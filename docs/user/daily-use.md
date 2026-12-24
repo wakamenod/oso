@@ -1039,7 +1039,7 @@ oso also reads them:
 These reads too happen at most once a minute per repository. A terminal session's
 `gh pr create` is not seen: the next read finds its pull request.
 
-The bar is on one pull request, which the keys act on. The float's bottom edge names its keys, dim
+The bar is on one pull request, which the keys act on. The float's last row names its keys, dim
 where one does nothing now; a narrow float names fewer, and cuts the last columns off. Any key not below closes the list and does
 what it does in the window beneath, and so does a click outside it:
 
@@ -2475,7 +2475,7 @@ shows as `M-x` calls it, under Other. Type a key as usual and the list goes; a k
 `C-x r` shows its own list at once.
 
 `C-h` after a prefix shows the list without waiting. When the list does not fit the window, its
-bottom edge says which page you see, and `C-h` shows the next one, and after the last the first.
+last row says which page you see, and `C-h` shows the next one, and after the last the first.
 `C-g` leaves the list and the prefix.
 
 The list says what your own keys do too: one you bind in `[keys.global]` is in its command's

@@ -28,7 +28,8 @@ keys: C-x b
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 2, column 2: 6 x 96
+float at row 1, column 2: 8 x 96
+│                                                                                                │
 │ 1/4 Switch to buffer:                                                                          │
 :                       ^                                                                        :
 │>*Messages*  log                                                                                │
@@ -63,7 +64,8 @@ keys: C-n C-n
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 2, column 2: 6 x 96
+float at row 1, column 2: 8 x 96
+│                                                                                                │
 │ 3/4 Switch to buffer:                                                                          │
 :                       ^                                                                        :
 │ *Messages*  log                                                                                │
@@ -98,7 +100,8 @@ keys: C-M-n
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 2, column 2: 6 x 96
+float at row 1, column 2: 8 x 96
+│                                                                                                │
 │ 3/4 Switch to buffer:                                                                          │
 :                       ^                                                                        :
 │ *Messages*  log                                                                                │
@@ -133,7 +136,8 @@ keys: read
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 2, column 2: 6 x 96
+float at row 1, column 2: 8 x 96
+│                                                                                                │
 │ 3/4 Switch to buffer:                                                                          │
 :                       ^                                                                        :
 │ *Messages*  log                                                                                │
@@ -168,7 +172,8 @@ keys: C-p
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 2, column 2: 6 x 96
+float at row 1, column 2: 8 x 96
+│                                                                                                │
 │ 2/4 Switch to buffer:                                                                          │
 :                       ^                                                                        :
 │ *Messages*  log                                                                                │

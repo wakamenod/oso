@@ -1,7 +1,7 @@
 //! The key list after a prefix key (ADR 0117, step 6): a float where a completion's opens
 //! (ADR 0315), as large as what it lists, over every other float but the toast. Its first row
 //! says the keys typed and what the prefix is for; under it are the groups in columns, each
-//! under its title, a key's cap before what it does; and its bottom edge says its own keys.
+//! under its title, a key's cap before what it does; and its last row says its own keys.
 //! A few entries have no group titles. What does not fit the window goes on further pages, all
 //! in a float of one size. It is never drawn with a prompt or a menu.
 //!
@@ -14,8 +14,7 @@ use oso_core::display_map::text_clusters;
 use oso_core::editor::Editor;
 use oso_core::frame::{CellRect, FloatFamily};
 use oso_render::{
-    Bands, Edge, EdgeChip, Face, FloatFill, Layer, Pane, PaneContent, PaneId, PaneRows, Panel,
-    Rules, Span,
+    Bands, Face, FloatFill, InFloat, Layer, Pane, PaneContent, PaneId, PaneRows, Panel, Rules, Span,
 };
 
 use self::columns::{COLUMN_GAP, Column, Columns, Item};
@@ -37,9 +36,9 @@ const PADDING: usize = 3;
 const MARGIN: (usize, usize) = (2, 1);
 /// The fewest columns and rows of entries it shows with.
 const LEAST: (usize, usize) = (20, 3);
-/// The rows a completion's float takes with its list full: the answer's, the candidates' and
-/// the keys' (ADR 0076). The list's top is where that one's is, so every list opens in one place.
-const COMPLETION_ROWS: usize = complete::ROWS + 2;
+/// The rows a completion's float takes with its list full: the answer's, the candidates',
+/// the keys' and the room around them (ADR 0076, ADR 0299). The list's top is where that one's is, so every list opens in one place.
+const COMPLETION_ROWS: usize = complete::ROWS + 1 + oso_core::frame::ROOM_ROWS;
 
 /// Between a key's cap and what it does, and between the keys typed and the title.
 const GAP: usize = 2;
@@ -68,12 +67,12 @@ pub(super) struct KeyList<'a> {
     outer: CellRect,
     /// The columns of the page shown, and where each is.
     columns: Vec<(CellRect, Column)>,
-    /// What its bottom edge says after `C-h`, where it has more pages.
+    /// What its last row says after `C-h`, where it has more pages.
     paging: Option<String>,
     /// The caps behind its keys.
     caps: Vec<(CellRect, Face)>,
-    /// The chip on its bottom edge, behind its own keys.
-    edge: [EdgeChip; 1],
+    /// The cells of its own keys, on its last row.
+    edge: CellRect,
 }
 
 /// The key list's words, which its panes' lines borrow.
@@ -146,15 +145,11 @@ impl<'a> KeyList<'a> {
             key_caps(&column, cells, entries, &mut caps);
             placed.push((cells, column));
         }
-        let edge = EdgeChip {
-            cells: CellRect {
-                row: top + rows - 1,
-                column: outer.column + PADDING - 1,
-                rows: 1,
-                columns: hint_cells.min(columns),
-            },
-            edge: Edge::Bottom,
-            pill: None,
+        let edge = CellRect {
+            row: top + rows - 1,
+            column: outer.column + PADDING,
+            rows: 1,
+            columns: hint_cells.min(columns),
         };
         Some(Self {
             shown,
@@ -163,7 +158,7 @@ impl<'a> KeyList<'a> {
             columns: placed,
             paging,
             caps,
-            edge: [edge],
+            edge,
         })
     }
 
@@ -196,8 +191,8 @@ impl<'a> KeyList<'a> {
             }
         }));
         words.push(Words {
-            cells: self.edge[0].cells,
-            rows: PaneRows::OnEdge(Edge::Bottom),
+            cells: self.edge,
+            rows: PaneRows::InFloat(InFloat::ViewKeys),
             spans: vec![hint(self.paging.as_deref())],
         });
         KeyListWords(words)
@@ -223,7 +218,12 @@ impl<'a> KeyList<'a> {
             marked: None,
             fill: FloatFill::Surface,
             edge: Face::FloatEdge,
-            chips: &self.edge,
+            chips: &[],
+            inside: oso_render::Inside {
+                first: Some(self.outer.row + 1),
+                keys: Some((self.edge.row, InFloat::ViewKeys)),
+                ..oso_render::Inside::NONE
+            },
         };
         list.push(Pane {
             panel: Some(panel),
@@ -287,7 +287,7 @@ fn span(text: &str, face: Face) -> Span<'_> {
     Span { text, face }
 }
 
-/// What the bottom edge says: `C-h` and `paging`, where there are more pages, and `C-g`.
+/// What its last row says: `C-h` and `paging`, where there are more pages, and `C-g`.
 fn hint(paging: Option<&str>) -> Vec<Span<'_>> {
     let mut spans = Vec::with_capacity(4);
     if let Some(paging) = paging {

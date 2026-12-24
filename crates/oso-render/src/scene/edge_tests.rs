@@ -77,7 +77,11 @@ fn the_focused_edge_follows_the_font_and_stays_within_the_padding() {
         assert_eq!(edge_width(Face::PaneEdge, pt), 1.0);
         assert_eq!(edge_width(Face::FloatEdge, pt), 1.0);
     }
-    let cards = oso_core::frame::Cards { gap: 0, padding: 1 };
+    let cards = oso_core::frame::Cards {
+        gap: 0,
+        padding: 1,
+        sides: 1,
+    };
     let origins = [(rect(1, 2, 3, 4), [20, 10])];
     let mut scene = Scene::new(LIMITS, theme());
     scene.place(Some(cards), crate::scene::Origins { cells: &origins });
@@ -121,6 +125,7 @@ fn under_cards_an_edge_is_at_its_window_s_origin_and_around_its_padding() {
     let cards = Cards {
         gap: 12,
         padding: 8,
+        sides: 8,
     };
     // The window's cells from (1, 2) start at (40, 30) on its grid: its cell (0, 0) is at
     // (40 - 2 * 10, 30 - 1 * 20).
@@ -154,6 +159,7 @@ fn edged_panel(edge: Face, chips: &[crate::pane::EdgeChip]) -> Pane<'_> {
             fill: FloatFill::Prompt,
             edge,
             chips,
+            inside: crate::pane::Inside::NONE,
         }),
         ..pane(
             3,
@@ -234,9 +240,9 @@ fn a_chip_on_the_frame_s_top_row_stays_on_its_cells() {
         "on its row, as the float hangs from the surface's edge"
     );
     // Words on an edge move as their chips do.
-    assert_eq!(PaneRows::OnEdge(Edge::Top).down(0, 20.0), 0.0);
-    assert_eq!(PaneRows::OnEdge(Edge::Top).down(4, 20.0), -10.0);
-    assert_eq!(PaneRows::OnEdge(Edge::Bottom).down(9, 20.0), 10.0);
+    assert_eq!(PaneRows::OnEdge(Edge::Top).down(0, (20.0, 1.0)), 0.0);
+    assert_eq!(PaneRows::OnEdge(Edge::Top).down(4, (20.0, 1.0)), -10.0);
+    assert_eq!(PaneRows::OnEdge(Edge::Bottom).down(9, (20.0, 1.0)), 10.0);
 }
 
 /// A composer's box is drawn a third of a row inside its cells at the top and the bottom, on the
@@ -266,7 +272,10 @@ fn a_composer_s_box_is_inside_its_cells_and_its_lowered_row_inside_the_box() {
     let [x, y, width, height] = whole.rect;
     assert_eq!(inside.rect, [x, y + 7.0, width, height - 14.0]);
     for height in [13.0, 16.0, 20.0, 33.0, 47.0_f32] {
-        let (down, inset) = (PaneRows::Lowered.down(9, height), (height / 3.0).round());
+        let (down, inset) = (
+            PaneRows::Lowered.down(9, (height, 1.0)),
+            (height / 3.0).round(),
+        );
         assert!(down > 0.0 && down < height - inset, "{height}");
     }
 }

@@ -184,6 +184,7 @@ fn panel_pane<'a>(
             fill: FloatFill::Content,
             edge,
             chips,
+            inside: super::inside::of_view(regions),
         }),
         bands: Bands::NONE,
         rules: Rules::NONE,

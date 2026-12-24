@@ -848,6 +848,7 @@ mod tests {
                 fill: FloatFill::Prompt,
                 edge: Face::FloatEdge,
                 chips: &[],
+                inside: crate::pane::Inside::NONE,
             }),
             ..pane(0, (0, 0, rows, 12), 16, None, &[])
         }];
@@ -961,6 +962,7 @@ mod tests {
                 fill: FloatFill::Prompt,
                 edge: Face::FloatEdge,
                 chips: &[],
+                inside: crate::pane::Inside::NONE,
             }),
             ..pane(0, (0, 0, 6, 12), 16, None, &[])
         }];
@@ -1059,6 +1061,7 @@ mod tests {
                 fill: FloatFill::Prompt,
                 edge: Face::FloatEdge,
                 chips: &[],
+                inside: crate::pane::Inside::NONE,
             }),
             ..pane(0, (0, 0, 6, 12), 16, None, &[])
         }];

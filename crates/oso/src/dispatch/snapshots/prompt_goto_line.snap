@@ -14,7 +14,7 @@ keys: M-g g
 │                                                                │
 │                                                                │
 "                                                                "
-float at row 1, column 10: 4 x 44
+float at row 1, column 10: 5 x 44
 │  Go to line:                               │
 │                                            │
 │ [                                        ] │
@@ -33,7 +33,7 @@ keys: 4 2
 │                                                                │
 │                                                                │
 "                                                                "
-float at row 1, column 10: 4 x 44
+float at row 1, column 10: 5 x 44
 │  Go to line:                               │
 │                                            │
 │ [42                                      ] │
@@ -52,7 +52,7 @@ keys: C-a C-b
 │                                                                │
 │                                                                │
 "                                                                "
-float at row 1, column 10: 4 x 44
+float at row 1, column 10: 5 x 44
 │  Go to line:                               │
 │                                            │
 │ [42                 [Beginning of buffer]] │
@@ -71,7 +71,7 @@ keys: C-e 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2
 │                                                                │
 │                                                                │
 "                                                                "
-float at row 1, column 10: 4 x 44
+float at row 1, column 10: 5 x 44
 │  Go to line:                               │
 │                                            │
 │ [4201234567890123456789012               ] │

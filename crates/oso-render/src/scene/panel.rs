@@ -9,7 +9,7 @@
 use oso_core::frame::{CellRect, PixelGrid, PixelRect};
 use oso_platform::text::CellMetrics;
 
-use crate::pane::{Edge, EdgeChip, Face, FloatFill, Panel};
+use crate::pane::{ABOVE, BESIDE, Edge, EdgeChip, Face, FloatFill, InFloat, Inside, Panel};
 use crate::shape::Rounded;
 use crate::theme::{FloatStyle, Theme};
 
@@ -156,7 +156,11 @@ pub(super) fn boxes(
     let clip = to_edge(grid.rect(region), region.row == 0);
     let attached = panel.cells.row == 0;
     let all = to_edge(grid.rect(panel.cells), attached);
-    let cells = inset(all, panel.fill, metrics.height);
+    let cells = roomy(
+        inset(all, panel.fill, metrics.height),
+        &panel.inside,
+        (&grid, pt),
+    );
     let line = edge_width(panel.edge, pt);
     let fill = edge_room(cells, clip, (attached, line));
     // A composer's box is inside its cells: what they lie over would show cut in half around it.
@@ -183,9 +187,20 @@ pub(super) fn boxes(
         .keys
         .iter()
         .filter_map(move |&(key, face)| key_chip(key, face, (&grid, metrics), theme, clip));
-    let selected = panel
-        .selected
-        .and_then(|row| selected_box(row, Band::Inside, &grid, pt, theme, fill, clip));
+    let selected = panel.selected.and_then(|row| {
+        // Below a list's input row the rows are lower than their cells.
+        let lower = panel.inside.line.is_some_and(|line| row.row > line);
+        let by = if lower {
+            (InFloat::List.points() * pt).round()
+        } else {
+            0.0
+        };
+        selected_box(row, Band::Inside, &grid.moved(by), pt, theme, fill, clip)
+    });
+    let line_under = panel
+        .inside
+        .line
+        .and_then(|row| input_line(row, (&grid, pt), theme, (fill, clip)));
     // A menu's default head is marked in its own column only (ADR 0117).
     let marked = panel
         .marked
@@ -202,10 +217,63 @@ pub(super) fn boxes(
     (under.into_iter())
         .chain(body)
         .chain(chips)
+        .chain(line_under)
         .chain(field)
         .chain(selected)
         .chain(marked)
         .chain(keys)
+}
+
+/// `rect`, a panel's cells, with the room `inside` it says: its sides out to the room beside text,
+/// its top a little above its first row, and its bottom a little below its keys'.
+fn roomy(rect: PixelRect, inside: &Inside, (grid, pt): (&PixelGrid, f32)) -> PixelRect {
+    let points = |size: f32| (size * pt).round();
+    let row = |row: usize| {
+        grid.rect(CellRect {
+            row,
+            column: 0,
+            rows: 1,
+            columns: 1,
+        })
+    };
+    let beside = match inside.sides {
+        0 => 0.0,
+        sides => (points(BESIDE) - sides as f32 * row(0).width).max(0.0),
+    };
+    let top = inside
+        .first
+        .map_or(rect.y, |first| row(first).y - points(ABOVE));
+    let bottom = inside.keys.map_or(rect.y + rect.height, |(keys, part)| {
+        let keys = row(keys);
+        keys.y + keys.height + points(part.points()) + points(part.below())
+    });
+    PixelRect {
+        x: rect.x - beside,
+        y: top,
+        width: rect.width + 2.0 * beside,
+        height: (bottom - top).max(0.0),
+    }
+}
+
+/// The line under a list's input `row`, one device pixel across the panel's `fill`.
+fn input_line(
+    row: usize,
+    (grid, pt): (&PixelGrid, f32),
+    theme: &Theme,
+    (fill, clip): (PixelRect, PixelRect),
+) -> Option<Rounded> {
+    let cells = grid.rect(CellRect {
+        row,
+        column: 0,
+        rows: 1,
+        columns: 1,
+    });
+    let line = PixelRect {
+        y: cells.y + cells.height + (ABOVE * pt).round(),
+        height: EDGE,
+        ..fill
+    };
+    plain(line, theme.foreground(Face::FloatEdge), cut(fill, clip)?)
 }
 
 /// `rect` in `fill`, square and with no edge, cut to `clip`.

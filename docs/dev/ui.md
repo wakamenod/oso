@@ -90,7 +90,7 @@ top rows take clicks as any other row does
   over the others (ADR 0326). A docked window is inside its host's card. Side by
   side windows draw no divider line. Once the window has a surface, the frame is laid out on
   its pixels (ADR 0298, PR 3): `[ui] pane_gap` points between cards and around the frame, 4
-  points of padding inside each edge, and each window's cells on a grid of its own,
+  points of padding inside each edge above and below and 8 at the sides, and each window's cells on a grid of its own,
   `WindowRegions::origin`. The renderer draws a pane at the origin of the cells it starts in,
   and every float at the origin its pane names, `Pane::origin`: its anchor's, its own
   window's or, for the editing area, the top-left window's (`Editor::float_origin`, ADR 0315,
@@ -197,9 +197,9 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
 - It takes **60% of its anchor's columns** (ADR 0315), at least 44 and never closer than 2 to
   an edge,
   with 2 columns of padding at its sides. It does not change while typing.
-- A row of padding is above the label, which has rows of its own. Below it, after a row of
-  padding, the answer is typed in a field with a thin accent outline, and a row of padding
-  ends the panel.
+- The label has rows of its own, with 6 points of room above it (ADR 0299, as amended). Below it,
+  after a row of padding, the answer is typed in a field with a thin accent outline, and the keys
+  are on a row under it, the panel's last.
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
@@ -209,7 +209,7 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
 │    let mut w│  Go to line:                         │t();         │
 │    words.sor│                                      │             │
 │    for (word│ [42█                 [Past the end]] │             │
-│        print│                                      │             │
+│        print│  RET answer  C-g leave               │             │
 │    }        ╰──────────────────────────────────────╯             │
 │▯   if let Some(line) = longest_line(text) {                      │
 ```
@@ -222,7 +222,7 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
 - The answer is one row and scrolls sideways. A long label breaks after a space onto at most
   three rows. A message from a key typed in the prompt shows at the end of its row, in
   brackets, until the next key.
-- A short frame moves the float up first, then gives up the padding below, then the row
+- A short frame moves the float up first, then gives up the keys' row, the padding below, then the row
   between the label and the answer, then the label's last rows: it keeps its first, the last of them cut with `…`. With one row
   of text, the label and the answer share it.
 - The window beneath keeps its text and modeline, and its cursor is drawn **hollow**. The
@@ -254,13 +254,14 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
   prompt.
 - **Completion** ([ADR 0076](adr/0076-completion-and-m-x.md)) floats at the **center** of its
   anchor (ADR 0315): 62% of its width, at least 96 columns, and as tall as the answer's row, the
-  rows it has, up to **18**, and a row of padding below for its keys. Its top is where a float of 18
+  rows it has, up to **18**, a row below for its keys, and two rows for the room around them. Its top is where a float of 18
   rows has it, so as the matches change only its bottom edge moves. While a list is on its way (a
   listing, a walk, a search, a server's answer, a worker's match) it keeps the rows it had and only
   grows, and with a preview beside the list it has all 18 while anything matches
   (`Editor::list_rows`). The other prompts open with their top on the same row (ADR 0241). A count such as `3/57`, the label and the answer share
-  the first row, with no field around the answer, and the candidates follow on the rows right
-  below it, with a column of padding at each side. Every float has the same frame
+  the first row, with 6 points of room above and below it, no field around the answer, and a thin
+  line under it; the candidates follow below the line, 10 points in from each side (ADR 0299, as
+  amended). Every float has the same frame
   ([ADR 0299](adr/0299-one-float-style-with-motion.md)): rounded corners, a one-pixel edge
   derived from the theme's fills, and the prompt's shadow. Completion, the date prompt, menus,
   the popup at point and hover are filled a step above the text's background; buffer floats
@@ -270,24 +271,26 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
 ```
 │Agenda   ╭────────────────────────────────────────────────────────────╮        │
 │- budget │ 2/2     M-x forw█                                          │        │
+│         ├────────────────────────────────────────────────────────────┤        │
 │- hiring │(forward-char (C-f)   Move point N characters forward (…   )│        │
 │- office │ forward-word (M-f)   Move point to the end of the next…    │        │
-│         ╰─ RET choose  TAB insert  C-g leave ────────────────────────╯        │
+│         │ RET choose  TAB insert  C-g leave                          │        │
+│         ╰────────────────────────────────────────────────────────────╯        │
 │Decisions                                                                      │
 │- keep the tokenizer                                                           │
 ```
 
 - **Words on a float's edges** ([ADR 0315](adr/0315-where-floats-appear-and-how-they-are-answered.md),
-  step 5) cost no row of their own: each is centred on the edge, half on the float's row of
-  padding along it and half past it.
-  - **The keys:** the float that takes the keys names them on its bottom edge, at the left, as
+  step 5): a title and a source cost no row of their own, each centred on the top edge, half on the
+  float's row of padding along it and half past it. The keys are inside the frame.
+  - **The keys:** the float that takes the keys names them on its last row, at the left, as
     they are bound where the person types: `RET answer · C-g leave` for a prompt,
     `RET choose · TAB insert · C-g leave` for a list, `C-c C-c keep · C-g leave` for a draft,
-    `C-g leave` for a question, whose answers keep their chips, and `? details · C-g leave`
+    `C-g leave` for a question, left of its answers, which keep their chips, and `? details · C-g leave`
     for an agent's, which `C-g` puts back to wait (step 7). A buffer float says `q close`, a call's
     questions' float `RET take · C-c C-c send · q hide` (ADR 0310), and the floating terminal `` C-` hide ``
     and `C-M-p move`. A key the person rebound shows as rebound, and a command no key runs is
-    left out. They sit in a tab of the float's own fill, which its edge goes around. The lists of
+    left out. The lists of
     pages, downloads and bookmarks share a mode and name their keys there by what each does in
     that list, `RET go  k close  q quit`, and nowhere in their text. A space's list of pull requests
     ([ADR 0243](adr/0243-a-spaces-pull-requests.md)) names all eight of its keys, dim where one does
@@ -311,8 +314,8 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
     `https://…`; the key card's line keeps the path and gives up the site.
     A buffer named after a site, `*web: example.com*` or `*Page: example.com*`, is cut around it,
     `*Page: …*<2>`, wherever a buffer's name is cut (`site_in_name` in `minibuffer/cut.rs`).
-  - **Where they go:** only on an edge with a row of padding along it and room past it in the
-    float's anchor. A small frame gives that padding up first, and the words with it. Menus
+  - **Where they go:** a title and a source only on an edge with a row of padding along it and room
+    past it in the float's anchor, the keys only on a row of padding. A small frame gives that padding up first, and the words with it. Menus
     keep their `q quit` row, and the popup and hover at point say no keys.
 
 - **Matching is orderless's:** words separated by spaces match in any order, each as
@@ -336,11 +339,11 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
 - **`M-x`** lists every command but those that read their key or belong to a keymap not active
   beneath it, runs the one taken with the prefix argument typed before `M-x` (its label says
   it, `C-u M-x`), and puts the one run last first, so `M-x RET` runs it again.
-- A short frame gives up candidate rows first, down to one, then the padding.
+- A short frame gives up the room around the rows first, then the keys' row, then candidate rows.
 - **A float that shows a buffer** ([ADR 0193](adr/0193-a-float-that-shows-a-buffer-and-a-date-prompt.md))
   has the completion float's looks, centred with a cap and a share of the frame, or at the
   completion float's centre, 62% wide and at least 64 columns, with rows of its owner's, fixed whatever its text, and a
-  row of padding above and below its text for its name and keys on its edges (ADR 0315). It is
+  row of padding above its text for its name on the edge, and one below for its keys (ADR 0315). It is
   selected while it shows: its mode's keys, then `q` and `C-g` close it, `C-v` and `SPC`,
   `M-v` and `DEL` scroll it, and any other key, or a press of the mouse, closes it and acts
   beneath. The wheel over it scrolls it. A prompt, isearch or a menu hides it, and it comes
@@ -767,7 +770,7 @@ list (step 6).
   A further prefix replaces the list at once, and any other key goes on as usual and closes it.
   The float is as large as its entries; what does not fit the window goes on pages of one size.
   `C-h` after a prefix that does not bind it shows the list at once, and while it shows, its next
-  page, past the last the first; the bottom edge says `C-h next page, 1 of 3  C-g leave`. A macro
+  page, past the last the first; its last row says `C-h next page, 1 of 3  C-g leave`. A macro
   records none of these keys. It is not shown with a prompt or a menu, during a replay or
   `describe-key`, while the keys in progress are withheld around a secret (ADR 0044), or in an
   anchor with fewer than 30 columns or 9 rows. Over a selected web page it is drawn, and the page
@@ -2443,7 +2446,7 @@ a switch made with its command stands until that setting changes in the file
   questions' float, `*questions: NAME*`, never by itself (ADR 0315): a request float
   (`FloatFamily::Request`) centred on the session's window, at most 80 columns wide and as tall as
   its rows where the window has room, scrolling past that; read-only, withheld from agents. Its top
-  edge says its name and, in the request accent, `◆ Claude asks`; its bottom edge
+  edge says its name and, in the request accent, `◆ Claude asks`; its last row
   `RET take · C-c C-c send · q hide`. Inside, each question's header, dim, and its whole text,
   `(several may be taken)` at the right where several may; then a row an option, `☑`/`☐` where
   several may be taken and `●`/`○` where one, its number, Claude's label and its whole

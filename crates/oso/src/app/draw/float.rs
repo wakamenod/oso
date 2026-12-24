@@ -23,10 +23,13 @@ use oso_render::{
     Span,
 };
 
+pub(super) use inside::ask_panel;
+
 mod answer;
 mod buffer;
 mod calendar;
 mod hover;
+pub(super) mod inside;
 mod picture;
 pub(super) mod popup;
 mod preview;
@@ -381,6 +384,7 @@ pub(super) fn panes<'a>(
     } else {
         &[]
     };
+    let inside = inside::of_parts(editor, parts, !chips.is_empty());
     // The panel's pane is its anchor, which its shadow stays in, so it never reaches a page
     // in the browser area (ADR 0315). A prompt on the echo row has none (ADR 0315, Q7), and one
     // on a page's ask line a card's, with no shadow past it (ADR 0323).
@@ -407,6 +411,7 @@ pub(super) fn panes<'a>(
             fill,
             edge,
             chips,
+            inside,
         }),
         bands: Bands::NONE,
         rules: Rules::NONE,
@@ -431,19 +436,11 @@ pub(super) fn panes<'a>(
         list.push(content(5, region, PaneContent::Lines(&lines.keys)));
     }
     answer_row_panes(editor, (parts, screens.answer), lines, list);
+    let from = list.len();
     list_panes(parts, lines, list);
     preview_panes(editor, (parts, screens), lines, list);
     calendar::pane(parts, lines, list);
-}
-
-/// The panel of an ask on a page's ask line, its cells `line`: a column wider at each side, as
-/// the search card's (ADR 0323, section 4).
-pub(super) fn ask_panel(line: CellRect) -> CellRect {
-    CellRect {
-        column: line.column.saturating_sub(1),
-        columns: line.columns + 2,
-        ..line
-    }
+    inside::lower_list(&mut list[from..], inner.row, &inside);
 }
 
 /// A pane of what the float shows, numbered `id`, at `region`.

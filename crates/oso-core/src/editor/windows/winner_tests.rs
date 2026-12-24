@@ -416,6 +416,7 @@ fn a_layout_comes_back_without_a_window_as_c_x_0_leaves_it_under_cards() {
         e.set_cards(Some(Cards {
             gap: 12,
             padding: 8,
+            sides: 8,
         }));
         e.set_surface(1500, 500);
     };

@@ -354,6 +354,7 @@ fn under_cards_the_toast_is_on_the_page_s_grid() {
     editor.set_cards(Some(Cards {
         gap: 12,
         padding: 8,
+        sides: 8,
     }));
     for (width, narrow) in [(1600, false), (520, true)] {
         editor.set_surface(width, 800);

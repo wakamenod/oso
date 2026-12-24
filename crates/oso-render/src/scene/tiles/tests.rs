@@ -68,6 +68,7 @@ fn scene_of(pictures: &[RowPicture<'_>], (height, wheel): (u32, isize), beside: 
             marked: None,
             keys: &[],
             chips: &[],
+            inside: crate::pane::Inside::NONE,
         });
         panes.insert(0, side);
     }

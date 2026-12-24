@@ -28,7 +28,8 @@ keys: M-s l
 │line 21                                                                                             │
 │line 22                                                                                             │
 "                                                                                                    "
-float at row 2, column 2: 2 x 96
+float at row 1, column 2: 4 x 96
+│                                                                                                │
 │ …/… Go to line:                                                                                │
 :                 ^                                                                              :
 └────────────────────────────────────────────────────────────────────────────────────────────────┘
@@ -59,7 +60,8 @@ keys: n e e d l e
 │line 21                                                                                             │
 │line 22                                                                                             │
 "                                                                                                    "
-float at row 2, column 2: 2 x 96
+float at row 1, column 2: 4 x 96
+│                                                                                                │
 │ …/… Go to line: needle                                                                         │
 :                       ^                                                                        :
 └────────────────────────────────────────────────────────────────────────────────────────────────┘
@@ -90,7 +92,8 @@ keys: search
 │line 21                                                                                             │
 │line 22                                                                                             │
 "                                                                                                    "
-float at row 2, column 2: 5 x 96
+float at row 1, column 2: 7 x 96
+│                                                                                                │
 │ 1/3 Go to line: needle                                                                         │
 :                       ^                                                                        :
 │>12: line 12 needle                                                                             │
@@ -124,7 +127,8 @@ keys: C-n
 │line 33                                                                                             │
 │line 34                                                                                             │
 "                                                                                                    "
-float at row 2, column 2: 5 x 96
+float at row 1, column 2: 7 x 96
+│                                                                                                │
 │ 2/3 Go to line: needle                                                                         │
 :                       ^                                                                        :
 │ 12: line 12 needle                                                                             │
@@ -158,7 +162,8 @@ keys: C-n
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 2, column 2: 5 x 96
+float at row 1, column 2: 7 x 96
+│                                                                                                │
 │ 3/3 Go to line: needle                                                                         │
 :                       ^                                                                        :
 │ 12: line 12 needle                                                                             │

@@ -43,6 +43,7 @@ pub use cards::Cards;
 pub(crate) use cells::match_cells_at;
 pub(crate) use cells::match_cells_on_row;
 pub use cells::{cursor_rect, match_cells, other_cursor_cells, region_cells};
+pub use float::ROOM_ROWS;
 #[cfg(test)]
 pub(crate) use float::at_point;
 pub(crate) use float::{Anchor, at_px};
@@ -614,18 +615,18 @@ mod tests {
 
     #[test]
     fn a_float_takes_three_fifths_of_the_columns_where_completion_starts() {
-        // 28 text rows: a completion's 19 start on row 4.
+        // 28 text rows: a completion's 22 start on row 3.
         let layout = frame(30, 100);
         let regions = float_regions(layout.tiled(), 1);
         // The padding above, the label, the gap, the answer and the padding below.
-        assert_eq!(regions.outer, rect(4, 20, 5, 60));
-        assert_eq!(regions.inner, rect(5, 22, 3, 56));
+        assert_eq!(regions.outer, rect(3, 20, 5, 60));
+        assert_eq!(regions.inner, rect(4, 22, 3, 56));
         assert!(regions.inner != regions.outer && regions.gap && regions.padded_below());
         assert_eq!(
             float_regions(frame(30, 200).tiled(), 1).outer,
-            rect(4, 40, 5, 120)
+            rect(3, 40, 5, 120)
         );
-        assert_eq!(float_regions(layout.tiled(), 3).outer, rect(4, 20, 7, 60));
+        assert_eq!(float_regions(layout.tiled(), 3).outer, rect(3, 20, 7, 60));
     }
 
     #[test]
@@ -647,13 +648,13 @@ mod tests {
 
     #[test]
     fn a_float_hangs_from_the_top_where_a_completion_does() {
-        // 20 text rows: a completion takes them from row 0, and the float is attached.
-        let regions = float_regions(frame(22, 100).tiled(), 1);
+        // 22 text rows: a completion takes them from row 0, and the float is attached.
+        let regions = float_regions(frame(24, 100).tiled(), 1);
         assert_eq!((regions.outer.row, regions.inner.row), (0, 0));
         assert_eq!(regions.outer.rows, regions.inner.rows + 1);
-        // 22: a completion, its keys' row of padding below (ADR 0315), starts on row 1, and so
-        // does the float, padded above.
-        let regions = float_regions(frame(24, 100).tiled(), 1);
+        // 24: a completion, with its keys' row and the room around them (ADR 0299), starts on
+        // row 1, and so does the float, padded above.
+        let regions = float_regions(frame(26, 100).tiled(), 1);
         assert_eq!((regions.outer.row, regions.inner.row), (1, 2));
     }
 
@@ -666,11 +667,13 @@ mod tests {
         assert_eq!(regions.outer.row + regions.outer.rows, 28);
         // An answer that will grow 20 rows: from row 3.
         assert_eq!(
-            float_regions_for(layout.tiled(), 1, (20, false)).outer.row,
+            float_regions_for(layout.tiled(), 1, (20, false), false)
+                .outer
+                .row,
             3
         );
         // One that cannot fit at all hangs from the top, as a short frame's float does.
-        let regions = float_regions_for(layout.tiled(), 1, (30, false));
+        let regions = float_regions_for(layout.tiled(), 1, (30, false), false);
         assert_eq!((regions.outer.row, regions.inner.row), (0, 0));
     }
 
@@ -679,7 +682,7 @@ mod tests {
         let layout = frame(30, 100);
         let tiled = layout.tiled();
         let usual = float_regions(layout.tiled(), 1);
-        let low = float_regions_for(layout.tiled(), 1, (0, true));
+        let low = float_regions_for(layout.tiled(), 1, (0, true), false);
         assert_eq!(low.outer.row + low.outer.rows, tiled.row + tiled.rows - 1);
         assert_eq!(low.inner.row, low.outer.row + 1, "padded above");
         assert_eq!(
@@ -691,7 +694,7 @@ mod tests {
         // A frame too short for it below hangs it from the top, as a usual one.
         let short = frame(6, 100);
         assert_eq!(
-            float_regions_for(short.tiled(), 1, (0, true)),
+            float_regions_for(short.tiled(), 1, (0, true), false),
             float_regions(short.tiled(), 1)
         );
     }
@@ -700,40 +703,44 @@ mod tests {
     fn a_prompt_takes_forty_four_columns_while_the_frame_keeps_two_at_each_edge() {
         assert_eq!(
             float_regions(frame(30, 64).tiled(), 1).outer,
-            rect(4, 10, 5, 44)
+            rect(3, 10, 5, 44)
         );
         assert_eq!(
             float_regions(frame(30, 30).tiled(), 1).outer,
-            rect(4, 2, 5, 26)
+            rect(3, 2, 5, 26)
         );
         assert_eq!(float_regions(frame(30, 4).tiled(), 1).outer.columns, 4);
     }
 
     #[test]
     fn a_completion_is_centered_with_its_rows_right_below_the_answer() {
-        // 40 text rows: the answer, 18 rows and a row of padding for the keys on its bottom
-        // edge (ADR 0315), centered. 62% of 120 is under a completion's 96.
+        // 40 text rows: a row of room, the answer, 18 rows, the keys' row and one more of room
+        // (ADR 0299), centered. 62% of 120 is under a completion's 96.
         let regions = completion_regions(frame(42, 120).tiled(), (18, 18), false);
-        assert_eq!(regions.outer, rect(10, 12, 20, 96));
+        assert_eq!(regions.outer, rect(9, 12, 22, 96));
         assert_eq!(regions.inner, rect(10, 13, 1, 94));
         assert_eq!(regions.candidates, rect(11, 13, 18, 94));
         let wide = completion_regions(frame(42, 200).tiled(), (18, 18), false);
-        assert_eq!(wide.outer, rect(10, 38, 20, 124));
+        assert_eq!(wide.outer, rect(9, 38, 22, 124));
         assert!(!regions.gap && !regions.padded_below() && regions.candidates_padded());
         // 155 columns, as a larger font gives a window of 1400 points: 62% is 96 already. In
         // 90, the float takes what the edges leave.
         let larger = completion_regions(frame(42, 155).tiled(), (18, 18), false);
         assert_eq!(larger.outer.columns, 96);
         let small = completion_regions(frame(42, 90).tiled(), (18, 18), false);
-        assert_eq!(small.outer, rect(10, 2, 20, 86));
+        assert_eq!(small.outer, rect(9, 2, 22, 86));
     }
 
     #[test]
     fn a_completion_is_as_tall_as_its_rows_and_its_top_stays() {
         let of = |wanted| completion_regions(frame(42, 120).tiled(), (18, wanted), false);
-        assert_eq!(of(3).outer, rect(10, 12, 5, 96));
+        assert_eq!(of(3).outer, rect(9, 12, 7, 96));
         assert_eq!(of(3).candidates, rect(11, 13, 3, 94));
-        assert_eq!(of(0).outer, rect(10, 12, 2, 96), "the answer and the keys");
+        assert_eq!(
+            of(0).outer,
+            rect(9, 12, 4, 96),
+            "the answer, the keys and the room"
+        );
         assert_eq!(of(18), of(40), "never past a full one");
         // In 19 rows a full list gives up the row of padding for its keys; a shorter one has it.
         let short = |wanted| completion_regions(frame(21, 120).tiled(), (18, wanted), false);
@@ -745,7 +752,7 @@ mod tests {
     #[test]
     fn a_date_s_list_is_as_tall_as_asked_and_keeps_its_64_columns() {
         let regions = list_regions(frame(42, 100).tiled(), 8);
-        assert_eq!(regions.outer, rect(15, 18, 10, 64));
+        assert_eq!(regions.outer, rect(14, 18, 12, 64));
         assert_eq!(regions.candidates, rect(16, 19, 8, 62));
     }
 
@@ -770,7 +777,9 @@ mod tests {
             let regions = completion_regions(frame(rows + 2, 100).tiled(), (18, 18), false);
             (regions.outer.rows, regions.candidates.rows)
         };
-        // The padding below goes first, then the candidates.
+        // The room goes first, then the keys' row, then the candidates.
+        assert_eq!(shape(22), (22, 18));
+        assert_eq!(shape(21), (20, 18));
         assert_eq!(shape(20), (20, 18));
         assert_eq!(shape(19), (19, 18));
         assert_eq!(shape(10), (10, 9));

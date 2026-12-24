@@ -37,7 +37,81 @@ pub struct Panel<'a> {
     pub edge: Face,
     /// What sits on its edges behind words drawn there (ADR 0315).
     pub chips: &'a [EdgeChip],
+    /// The room inside it, in points, that its cells do not say.
+    pub inside: Inside,
 }
+
+/// The room a float's panel keeps around what it shows, in points, where whole cells would be too
+/// much or too little (ADR 0299, as amended). The panel is drawn inside the cells reserved for it,
+/// or a few points past them, so that its text stays on whole cells.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Inside {
+    /// The columns of padding at each side of its text, which the panel makes up to the room text
+    /// has there; 0 leaves its sides on its cells.
+    pub sides: usize,
+    /// The first row it shows, which the panel starts a little above.
+    pub first: Option<usize>,
+    /// The row a thin line is drawn under, across the panel: a list's input row.
+    pub line: Option<usize>,
+    /// The row of its keys, its last, and where that is drawn.
+    pub keys: Option<(usize, InFloat)>,
+}
+
+impl Inside {
+    /// The panel on its cells.
+    pub const NONE: Self = Self {
+        sides: 0,
+        first: None,
+        line: None,
+        keys: None,
+    };
+}
+
+/// A part of a float drawn a few points below its cells, for the room above it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InFloat {
+    /// The rows of a list, below the line under its input row.
+    List,
+    /// The keys' row under a list or an answer.
+    Keys,
+    /// The keys' row right under a buffer's rows, or a key list's.
+    ViewKeys,
+    /// A question's answers, on its last row and on their cells.
+    Answers,
+}
+
+impl InFloat {
+    /// The points it is below its cells.
+    pub(crate) fn points(self) -> f32 {
+        match self {
+            Self::List => ABOVE + LINE_ROOM + BELOW_LINE,
+            Self::Keys => ABOVE + LINE_ROOM + BELOW_LINE + ABOVE_KEYS,
+            Self::ViewKeys => ABOVE_VIEW_KEYS,
+            Self::Answers => 0.0,
+        }
+    }
+
+    /// The points the panel goes on below it, where it is the last row.
+    pub(crate) fn below(self) -> f32 {
+        match self {
+            // As much as above the label.
+            Self::Answers => ABOVE,
+            Self::List | Self::Keys | Self::ViewKeys => BELOW_KEYS,
+        }
+    }
+}
+
+/// The room above and below an input row, in points; a line's below that; and the rest of what a
+/// float with keys and a list keeps, a row of 16 points in all.
+pub(crate) const ABOVE: f32 = 6.0;
+const LINE_ROOM: f32 = 1.0;
+const BELOW_LINE: f32 = 3.0;
+const ABOVE_KEYS: f32 = 2.0;
+const ABOVE_VIEW_KEYS: f32 = 3.0;
+/// The room under the keys' row, in points.
+const BELOW_KEYS: f32 = 4.0;
+/// The room beside a float's text, in points.
+pub(crate) const BESIDE: f32 = 10.0;
 
 /// What a float's panel is filled with, by its role (ADR 0299).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

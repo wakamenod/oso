@@ -166,6 +166,7 @@ fn under_cards_the_largest_stays_within_the_windows() {
     editor.set_cards(Some(Cards {
         gap: 12,
         padding: 8,
+        sides: 8,
     }));
     editor.set_surface(1700, 860);
     let file = picture(&mut editor, "1.png");

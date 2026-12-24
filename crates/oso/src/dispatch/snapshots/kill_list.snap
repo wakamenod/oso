@@ -56,7 +56,8 @@ keys: M-y
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 2, column 2: 4 x 96
+float at row 1, column 2: 6 x 96
+│                                                                                                │
 │ 1/2 Yank from kill ring:                                                                       │
 :                          ^                                                                     :
 │>econd                                                                                          │
@@ -90,7 +91,8 @@ keys: C-n
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 2, column 2: 4 x 96
+float at row 1, column 2: 6 x 96
+│                                                                                                │
 │ 2/2 Yank from kill ring:                                                                       │
 :                          ^                                                                     :
 │ econd                                                                                          │

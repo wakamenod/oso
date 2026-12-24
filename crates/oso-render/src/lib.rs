@@ -25,9 +25,9 @@ pub use capture::{Capture, CaptureError, Image};
 use paint::Painter;
 pub use pane::{
     Bands, CursorStyle, Edge, EdgeChip, Face, FlashFill, FloatFill, GridCell, GridColor,
-    GridCursor, GridCursorShape, GridRow, GridStyle, GridView, ImageMark, ImageView, Layer,
-    MarkedLines, Masked, Pane, PaneContent, PaneId, PaneImage, PaneRows, Panel, Placement,
-    RowPicture, RowTile, Rules, Shown, Span, TextMarks, TextView,
+    GridCursor, GridCursorShape, GridRow, GridStyle, GridView, ImageMark, ImageView, InFloat,
+    Inside, Layer, MarkedLines, Masked, Pane, PaneContent, PaneId, PaneImage, PaneRows, Panel,
+    Placement, RowPicture, RowTile, Rules, Shown, Span, TextMarks, TextView,
 };
 pub use scene::Origins;
 pub use sprite::{Sprite, Sprites};

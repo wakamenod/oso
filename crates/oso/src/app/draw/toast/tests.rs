@@ -416,6 +416,7 @@ fn with_headers() -> Editor {
     editor.set_cards(Some(oso_core::frame::Cards {
         gap: 12,
         padding: 8,
+        sides: 8,
     }));
     editor.set_surface(1000, 800);
     editor.set_window_line(oso_core::frame::WindowLine::Header);

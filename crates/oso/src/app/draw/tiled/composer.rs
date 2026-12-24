@@ -161,6 +161,7 @@ pub(super) fn panel_pane<'a>(
             fill: FloatFill::Composer,
             edge: said::edge_face(editor, drawn.looks.focused, id),
             chips: &[],
+            inside: oso_render::Inside::NONE,
         }),
         bands: Bands::NONE,
         rules: Rules::NONE,

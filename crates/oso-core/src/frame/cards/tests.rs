@@ -17,6 +17,7 @@ const D: WindowId = WindowId::new(3);
 const CARDS: Cards = Cards {
     gap: 12,
     padding: 8,
+    sides: 8,
 };
 
 /// `splits` laid out as `cards` on a surface of `surface` pixels, in cells of `cell` pixels.
@@ -70,7 +71,7 @@ fn tree(made: &[(usize, Way)]) -> Splits {
 /// The card around `window`'s cells.
 fn card(frame: &FrameLayout, window: WindowId) -> PxBox {
     let regions = frame.regions(window).unwrap();
-    frame.card_box(regions, frame.cards().unwrap().padding)
+    frame.card_box(regions, frame.cards().unwrap())
 }
 
 #[test]
@@ -187,6 +188,7 @@ fn a_gap_the_echo_row_cannot_take_with_it_leaves_the_row_out() {
     let small = Cards {
         gap: 30,
         padding: 0,
+        sides: 0,
     };
     let frame = lay(&tree(&[]), [100, 100], [4, 11], small);
     assert_eq!(frame.echo.rows, 0);
@@ -248,20 +250,49 @@ fn no_cards_keeps_the_one_grid_and_its_margin() {
     assert!(frame.regions(A).unwrap().divider.is_some());
 }
 
-/// A tree's splits, a surface, a cell and cards' gap and padding.
+/// The room at a card's sides takes columns, and the room above and below its cells takes rows
+/// (ADR 0298, as amended).
+#[test]
+fn a_card_s_sides_have_a_room_of_their_own() {
+    let wide = Cards { sides: 16, ..CARDS };
+    for splits in [Splits::new(A), tree(&[(0, Way::Across)])] {
+        let (usual, wide) = (
+            lay(&splits, [1000, 800], [10, 20], CARDS),
+            lay(&splits, [1000, 800], [10, 20], wide),
+        );
+        let (one, other) = (usual.regions(A).unwrap(), wide.regions(A).unwrap());
+        assert_eq!(other.origin(), [one.origin()[0] + 8, one.origin()[1]]);
+        assert_eq!(other.outer().rows, one.outer().rows);
+        assert!(other.outer().columns < one.outer().columns);
+        let (card, cells) = (card(&wide, A), other.outer());
+        assert_eq!(card.w, cells.columns as u32 * 10 + 32);
+        assert_eq!(card.h, cells.rows as u32 * 20 + 16);
+    }
+}
+
+/// A tree's splits, a surface, a cell and cards' gap, padding and sides.
 type Shape = (Vec<(usize, Way)>, [u32; 2], [u32; 2], Cards);
 
-/// A tree of up to four windows, a surface, a cell and cards' gap and padding.
+/// A tree of up to four windows, a surface, a cell and cards' gap, padding and sides.
 fn shapes() -> impl Strategy<Value = Shape> {
     let way = prop_oneof![Just(Way::Across), Just(Way::Down)];
     (
         prop::collection::vec((0usize..4, way), 0..4),
         (100u32..3000, 100u32..2000),
         (4u32..24, 8u32..48),
-        (0u32..32, 0u32..16),
+        (0u32..32, 0u32..16, 0u32..16),
     )
-        .prop_map(|(made, (w, h), (cw, ch), (gap, padding))| {
-            (made, [w, h], [cw, ch], Cards { gap, padding })
+        .prop_map(|(made, (w, h), (cw, ch), (gap, padding, sides))| {
+            (
+                made,
+                [w, h],
+                [cw, ch],
+                Cards {
+                    gap,
+                    padding,
+                    sides,
+                },
+            )
         })
 }
 
@@ -279,7 +310,7 @@ proptest! {
         let frame = lay(&splits, surface, cell, cards);
         let shown: Vec<(WindowId, PxBox)> = (frame.windows().iter())
             .filter(|(_, regions)| regions.has_cells())
-            .map(|(id, regions)| (*id, frame.card_box(regions, cards.padding)))
+            .map(|(id, regions)| (*id, frame.card_box(regions, cards)))
             .collect();
         for (id, card) in &shown {
             prop_assert!(card.x >= cards.gap && card.y >= cards.gap, "{id:?} {card:?}");

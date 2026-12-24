@@ -1,10 +1,10 @@
 //! The words on the edges of the float that takes the keys (ADR 0315): a view's title and a
-//! request's source on its top edge, and its keys on its bottom edge, each centred on the edge
-//! over a chip there. A view's title is its buffer's name in the selected header's pill
+//! request's source on its top edge, each centred on the edge over a chip there, and its keys on
+//! its last row, inside its frame. A view's title is its buffer's name in the selected header's pill
 //! (ADR 0300), or in the picture viewer the picture's, with its place among them at the edge's
 //! right (ADR 0325); a request's source is the request accent's pill, and its whole edge is in that
-//! accent; the keys sit in a tab of the float's own fill, which its edge goes around. Words go
-//! only where the float has a row of padding along the edge, which they half cover. A prompt on
+//! accent. Words go only where the float has a row of padding for them. A question's keys are left of
+//! its answers, on their row. A prompt on
 //! the echo row says its keys at the row's end (ADR 0315, Q7). With them is the key a review's
 //! header names for the list of its keys (ADR 0314, as amended).
 //!
@@ -19,6 +19,7 @@ use oso_render::{
     Bands, Edge, EdgeChip, Face, Layer, Pane, PaneContent, PaneId, PaneRows, Rules, Span,
 };
 
+use super::float::inside;
 use crate::dispatch::Dispatcher;
 
 mod says;
@@ -209,7 +210,6 @@ fn list(editor: &Editor, id: BufferId) -> Option<&'static [Says]> {
 enum Words {
     Title,
     Source,
-    Keys,
 }
 
 /// The words on the edges of the float that takes the keys, for one frame.
@@ -218,8 +218,8 @@ pub(super) struct Edges<'a> {
     prompt: bool,
     /// The face of the float's edge.
     edge: Face,
-    chips: [EdgeChip; 3],
-    words: [Words; 3],
+    chips: [EdgeChip; 2],
+    words: [Words; 2],
     count: usize,
     title: [Span<'a>; 1],
     source: [Span<'a>; 2],
@@ -231,11 +231,13 @@ pub(super) struct Edges<'a> {
     /// Where the keys go on the one row a prompt reads on, the echo row (ADR 0315, Q7) or a
     /// page's ask line (ADR 0323), if they do.
     on_row: Option<CellRect>,
+    /// Where that row is drawn.
+    on_rows: PaneRows<'static>,
 }
 
 /// Its edges' words as rows of spans, one a chip, and the keys on the echo row.
 pub(super) struct EdgeLines<'a> {
-    rows: [[&'a [Span<'a>]; 1]; 3],
+    rows: [[&'a [Span<'a>]; 1]; 2],
     on_row: [&'a [Span<'a>]; 1],
 }
 
@@ -259,9 +261,8 @@ fn questions(editor: &Editor, id: BufferId) -> bool {
 const CORNER: usize = 2;
 
 impl<'a> Edges<'a> {
-    /// The words on the edges of the float that takes the keys, if one shows: the prompt's, or
-    /// else the buffer float's unless `menu_shown` hides it; with the keys `keys` names for it.
-    pub(super) fn of(editor: &'a Editor, keys: &'a EdgeKeys, menu_shown: bool) -> Option<Self> {
+    /// No words, for a prompt: what [`Edges::of`] fills.
+    fn empty() -> Self {
         let blank = || Span {
             text: "",
             face: Face::Prompt,
@@ -272,15 +273,15 @@ impl<'a> Edges<'a> {
             rows: 0,
             columns: 0,
         };
-        let mut edges = Self {
+        Self {
             prompt: true,
             edge: Face::FloatEdge,
             chips: [EdgeChip {
                 cells: none,
                 edge: Edge::Top,
                 pill: None,
-            }; 3],
-            words: [Words::Keys; 3],
+            }; 2],
+            words: [Words::Title; 2],
             count: 0,
             title: [blank()],
             source: [blank(), blank()],
@@ -289,13 +290,22 @@ impl<'a> Edges<'a> {
             key_spans: 0,
             keeps_last: false,
             on_row: None,
-        };
+            on_rows: PaneRows::Grid,
+        }
+    }
+
+    /// The words on the edges of the float that takes the keys, if one shows: the prompt's, or
+    /// else the buffer float's unless `menu_shown` hides it; with the keys `keys` names for it.
+    pub(super) fn of(editor: &'a Editor, keys: &'a EdgeKeys, menu_shown: bool) -> Option<Self> {
+        let mut edges = Self::empty();
+        let mut chips_from = None;
         let mut on_row = None;
         let (regions, anchor, owner) = if let Some(prompt) = editor.prompt() {
             let layout = editor.prompt_layout()?;
             let one_row = editor.prompt_on_echo_row() || editor.prompt_on_ask_line();
             on_row = one_row.then_some(layout);
             let regions = layout.regions;
+            chips_from = prompt.kind().is_question().then_some(layout.keys[0]);
             if editor.prompt_source(prompt.id()).is_some() {
                 edges.edge = Face::SessionAlert;
             }
@@ -337,7 +347,10 @@ impl<'a> Edges<'a> {
         }
         match on_row {
             Some(layout) => edges.place_on_row(layout),
-            None => edges.place(&regions, anchor),
+            None => {
+                edges.place(&regions, anchor);
+                edges.place_keys(&regions, chips_from);
+            }
         }
         Some(edges)
     }
@@ -404,9 +417,7 @@ impl<'a> Edges<'a> {
         let outer = regions.outer;
         let room = outer.columns.saturating_sub(2 * CORNER);
         let above = outer.row == 0 || outer.row > anchor.row;
-        let below = outer.row + outer.rows < anchor.row + anchor.rows;
         let top = above && regions.inner.row > outer.row;
-        let bottom = below && bottom_padded(regions);
         let title = cells(&self.title);
         if top && title > 0 && title <= room {
             let cells = row_of(outer, outer.row, outer.column + CORNER, title);
@@ -419,7 +430,26 @@ impl<'a> Edges<'a> {
             let cells = row_of(outer, outer.row, column, source);
             self.push(cells, Edge::Top, self.source_pill, Words::Source);
         }
-        // The last key's gap after it is no part of the chip.
+    }
+
+    /// Places the keys on the float's last row, inside its frame, at `regions`' text's left: the row
+    /// below what it shows, or for a question that of its own keys, whose first is at `chips`, as
+    /// many as leave a gap before them.
+    fn place_keys(&mut self, regions: &FloatRegions, chips: Option<CellRect>) {
+        let inner = regions.inner;
+        let (row, room) = match chips {
+            // With no room for its keys' row, a question's label is on it.
+            Some(_) if inner.rows <= 1 => return,
+            Some(chips) => (
+                chips.row,
+                chips.column.saturating_sub(inner.column + ROW_GAP),
+            ),
+            None => match regions.keys_row() {
+                Some(row) => (row, inner.columns),
+                None => return,
+            },
+        };
+        // The last key's gap after it is no part of the row.
         while self.key_spans > 0 && cells(&self.keys[..self.key_spans - 1]) > room {
             if self.keeps_last && self.key_spans > 4 {
                 for at in self.key_spans - 4..self.key_spans {
@@ -428,11 +458,17 @@ impl<'a> Edges<'a> {
             }
             self.key_spans -= 4;
         }
-        if bottom && self.key_spans > 0 {
+        if self.key_spans > 0 {
             let width = cells(&self.keys[..self.key_spans - 1]);
-            let row = outer.row + outer.rows - 1;
-            let cells = row_of(outer, row, outer.column + CORNER, width);
-            self.push(cells, Edge::Bottom, None, Words::Keys);
+            self.on_row = Some(row_of(inner, row, inner.column, width));
+        }
+        if chips.is_none() {
+            let inside = if self.prompt {
+                inside::of_prompt(regions, false)
+            } else {
+                inside::of_view(regions)
+            };
+            self.on_rows = inside::keys_rows(&inside);
         }
     }
 
@@ -458,7 +494,6 @@ impl<'a> Edges<'a> {
             match words {
                 Words::Title => [&self.title[..]],
                 Words::Source => [&self.source[..]],
-                Words::Keys => [keys],
             }
         });
         EdgeLines {
@@ -504,7 +539,7 @@ impl<'a> Edges<'a> {
                 panel: None,
                 bands: Bands::NONE,
                 rules: Rules::NONE,
-                rows: PaneRows::Grid,
+                rows: self.on_rows,
                 content: PaneContent::Lines(&lines.on_row),
                 dim: 0.0,
             });
@@ -514,16 +549,6 @@ impl<'a> Edges<'a> {
 
 /// The first id of an edge's panes.
 const EDGE_PANES: u32 = 1 << 26;
-
-/// Whether a row of padding runs along `regions`' bottom: below a list's candidates, a date
-/// prompt's calendar, a prompt's answer or a buffer float's text.
-fn bottom_padded(regions: &FloatRegions) -> bool {
-    if regions.candidates.rows > 0 {
-        regions.candidates_padded()
-    } else {
-        regions.padded_below()
-    }
-}
 
 /// The cells of `spans`.
 fn cells(spans: &[Span<'_>]) -> usize {
@@ -567,8 +592,9 @@ mod tests {
     /// Each chip's words, its edge, its pill and its row.
     type Chip = (String, Edge, Option<Face>, usize);
 
-    /// The words of each chip, and where each is, and the float's edge's face.
-    fn said(editor: &Editor) -> (Vec<Chip>, Face) {
+    /// The words of each chip, and where each is, the keys' words and their row, and the float's
+    /// edge's face.
+    fn said(editor: &Editor) -> (Vec<Chip>, (String, Option<usize>), Face) {
         let mut keys = EdgeKeys::default();
         keys.update(editor, &Dispatcher::new(), None);
         let edges = Edges::of(editor, &keys, false).unwrap();
@@ -579,26 +605,26 @@ mod tests {
                 (text, chip.edge, chip.pill, chip.cells.row)
             })
             .collect();
-        (chips, edges.edge)
+        let keys = lines.on_row[0].iter().map(|span| span.text).collect();
+        (
+            chips,
+            (keys, edges.on_row.map(|cells| cells.row)),
+            edges.edge,
+        )
     }
 
     #[test]
-    fn a_list_says_its_keys_on_its_bottom_edge_in_a_tab_of_its_fill() {
+    fn a_list_says_its_keys_on_the_row_below_it_inside_its_frame() {
         let mut editor = editor();
         let items: Arc<[Candidate]> = Arc::from([Candidate::new("undo", "", "")]);
         editor.open_completion("M-x ", "commands", items).unwrap();
-        let outer = editor.prompt_layout().unwrap().regions.outer;
-        let (chips, edge) = said(&editor);
-        let bottom = outer.row + outer.rows - 1;
-        assert_eq!(
-            chips,
-            [(
-                "RET choose  TAB insert  C-g leave".to_owned(),
-                Edge::Bottom,
-                None,
-                bottom
-            )]
-        );
+        let regions = editor.prompt_layout().unwrap().regions;
+        let (chips, keys, edge) = said(&editor);
+        assert_eq!(chips, []);
+        let row = regions.candidates.row + regions.candidates.rows;
+        let words = "RET choose  TAB insert  C-g leave".to_owned();
+        assert_eq!(keys, (words, Some(row)));
+        assert!(row < regions.outer.row + regions.outer.rows);
         assert_eq!(edge, Face::FloatEdge);
     }
 
@@ -610,8 +636,9 @@ mod tests {
             .unwrap();
         editor.name_prompt_agent(id, "worker-3");
         editor.open_waiting_prompt().unwrap();
-        let outer = editor.prompt_layout().unwrap().regions.outer;
-        let (chips, edge) = said(&editor);
+        let layout = editor.prompt_layout().unwrap();
+        let outer = layout.regions.outer;
+        let (chips, keys, edge) = said(&editor);
         assert_eq!(edge, Face::SessionAlert);
         assert_eq!(
             chips[0],
@@ -622,8 +649,10 @@ mod tests {
                 outer.row
             )
         );
-        assert_eq!(chips[1].0, "? details  C-g leave");
-        assert_eq!(chips[1].1, Edge::Bottom);
+        assert_eq!(chips.len(), 1);
+        // On its answers' row, left of them.
+        let answers = layout.keys[0];
+        assert_eq!(keys, ("? details  C-g leave".to_owned(), Some(answers.row)));
     }
 
     /// Whether the prompt's float shows `words` whole, on a chip or in its label's rows.
@@ -675,7 +704,7 @@ mod tests {
     }
 
     /// A call's questions' float is a request: its source on its top edge and its edge in the
-    /// request accent, and its keys on its bottom edge (ADR 0310, ADR 0315).
+    /// request accent, and its keys on its last row (ADR 0310, ADR 0315).
     #[test]
     fn a_questions_float_says_its_source_and_its_keys_in_the_request_accent() {
         let mut editor = editor();
@@ -691,20 +720,17 @@ mod tests {
             rows: bound(2),
         };
         editor.open_request_float(id, place).unwrap();
-        let outer = editor.buffer_float_layout().unwrap().outer;
-        let (chips, edge) = said(&editor);
+        let regions = editor.buffer_float_layout().unwrap();
+        let (chips, keys, edge) = said(&editor);
         assert_eq!(edge, Face::SessionAlert);
         let words: Vec<(&str, Edge)> = chips.iter().map(|c| (c.0.as_str(), c.1)).collect();
         assert_eq!(
             words,
-            [
-                ("*questions: s*", Edge::Top),
-                ("◆ Claude asks", Edge::Top),
-                ("RET take  C-c C-c send  q hide", Edge::Bottom),
-            ]
+            [("*questions: s*", Edge::Top), ("◆ Claude asks", Edge::Top),]
         );
         assert_eq!(chips[1].2, Some(Face::SessionAlertLit));
-        assert_eq!(chips[2].3, outer.row + outer.rows - 1);
+        let says = "RET take  C-c C-c send  q hide".to_owned();
+        assert_eq!(keys, (says, regions.keys_row()));
     }
 
     /// The picture viewer names its picture, not the kept file, with its place among the others
@@ -734,39 +760,38 @@ mod tests {
         };
         let mut keys = EdgeKeys::default();
         keys.update(&editor, &Dispatcher::new(), Some(&says));
-        let words = |editor: &Editor, keys: &EdgeKeys| -> Vec<(String, Edge, Option<Face>)> {
+        let words = |editor: &Editor, keys: &EdgeKeys| {
             let edges = Edges::of(editor, keys, false).unwrap();
             let lines = edges.lines();
-            (edges.chips[..edges.count].iter().zip(&lines.rows))
-                .map(|(chip, row)| {
-                    let text = row[0].iter().map(|span| span.text).collect();
-                    (text, chip.edge, chip.pill)
-                })
-                .collect()
+            let chips: Vec<(String, Edge, Option<Face>)> =
+                (edges.chips[..edges.count].iter().zip(&lines.rows))
+                    .map(|(chip, row)| {
+                        let text = row[0].iter().map(|span| span.text).collect();
+                        (text, chip.edge, chip.pill)
+                    })
+                    .collect();
+            let says: String = lines.on_row[0].iter().map(|span| span.text).collect();
+            (chips, says)
         };
-        let all = words(&editor, &keys);
+        let (chips, says) = words(&editor, &keys);
         assert_eq!(
-            all,
+            chips,
             [
                 ("after.png".into(), Edge::Top, Some(Face::Modeline)),
                 ("3 / 6".into(), Edge::Top, None),
-                (
-                    "n next  p previous  RET open in a window  q close".into(),
-                    Edge::Bottom,
-                    None
-                ),
             ]
         );
+        assert_eq!(says, "n next  p previous  RET open in a window  q close");
         // In a narrow one, the keys that fit.
         editor.open_picture_float(id, sized(30)).unwrap();
-        assert_eq!(words(&editor, &keys)[2].0, "n next  p previous");
+        assert_eq!(words(&editor, &keys).1, "n next  p previous");
         // Another float takes nothing of it.
         editor.close_buffer_float();
         assert_eq!(keys.picture(&editor), None);
     }
 
     #[test]
-    fn a_view_has_its_name_on_its_top_edge_and_its_key_on_its_bottom_edge() {
+    fn a_view_has_its_name_on_its_top_edge_and_its_key_on_its_last_row() {
         let mut editor = editor();
         let id = editor.add_internal_buffer("*results*", Mode::Fundamental);
         let bound = |max| Bound {
@@ -779,33 +804,26 @@ mod tests {
             rows: bound(20),
         };
         editor.open_buffer_float(id, place).unwrap();
-        let outer = editor.buffer_float_layout().unwrap().outer;
-        let (chips, edge) = said(&editor);
+        let regions = editor.buffer_float_layout().unwrap();
+        let (chips, keys, edge) = said(&editor);
         assert_eq!(edge, Face::FloatEdge);
         assert_eq!(
             chips,
-            [
-                (
-                    "*results*".to_owned(),
-                    Edge::Top,
-                    Some(Face::Modeline),
-                    outer.row
-                ),
-                (
-                    "q close".to_owned(),
-                    Edge::Bottom,
-                    None,
-                    outer.row + outer.rows - 1
-                ),
-            ]
+            [(
+                "*results*".to_owned(),
+                Edge::Top,
+                Some(Face::Modeline),
+                regions.outer.row
+            )]
         );
+        assert_eq!(keys, ("q close".to_owned(), regions.keys_row()));
     }
 
     /// The lists of pages, downloads and bookmarks name the keys they share by what each does
     /// there, and no list writes them again in its text (ADR 0315).
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     #[test]
-    fn a_list_of_the_browser_s_names_its_own_keys_on_its_bottom_edge() {
+    fn a_list_of_the_browser_s_names_its_own_keys_on_its_last_row() {
         for (name, keys) in [
             (PAGES, "RET go  k close  q quit"),
             (DOWNLOADS, "RET show in Dired  k cancel  q quit"),
@@ -815,9 +833,7 @@ mod tests {
             let id = editor.add_internal_buffer(name, Mode::PageList);
             let place = FloatPlace::CompletionPlace { rows: 14 };
             editor.open_buffer_float(id, place).unwrap();
-            let (chips, _) = said(&editor);
-            let bottom = chips.last().unwrap();
-            assert_eq!((bottom.0.as_str(), bottom.1), (keys, Edge::Bottom));
+            assert_eq!(said(&editor).1.0, keys);
         }
     }
 
@@ -844,7 +860,7 @@ mod tests {
         keys.take_pulls(Some(shown));
         keys.update(&editor, &Dispatcher::new(), None);
         let edges = Edges::of(&editor, &keys, false).unwrap();
-        let row = edges.lines().rows[1][0];
+        let row = edges.lines().on_row[0];
         let dim = (row.chunks(4))
             .filter(|key| key[0].face == Face::LineNumber && key[2].face == Face::LineNumber)
             .map(|key| key[2].text.to_owned())
@@ -852,7 +868,7 @@ mod tests {
         (row.iter().map(|span| span.text).collect(), dim)
     }
 
-    /// Every action of the list of pull requests is on its edge, those that do nothing dim; on
+    /// Every action of the list of pull requests is on its last row, those that do nothing dim; on
     /// a narrow one keys leave from the end, but the one that closes it stays (ADR 0243).
     #[test]
     fn a_list_of_pull_requests_names_its_keys_and_dims_those_that_do_nothing() {
@@ -873,7 +889,7 @@ mod tests {
             "RET open  v view  w copy  D forget  + add  g read  q close"
         );
         let (narrower, _) = pulls(40, shown(false, true));
-        assert_eq!(narrower, "RET open  v view  q close");
+        assert_eq!(narrower, "RET open  v view  w copy  q close");
     }
 
     /// A prompt on the echo row over a selected page has no edges: its keys end the row, as

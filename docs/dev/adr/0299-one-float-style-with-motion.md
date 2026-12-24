@@ -1,6 +1,6 @@
 # 0299. One float style for every float, with a short motion on open
 
-- Status: Accepted (the author, 2026-12-13, through the orchestrator), amended by 0308 (the composer takes the float's frame), 0310 (the questions float) and 0326 (a float's edge while it has the keys)
+- Status: Accepted (the author, 2026-12-13, through the orchestrator), amended by 0308 (the composer takes the float's frame), 0310 (the questions float) and 0326 (a float's edge while it has the keys). Amended 2026-12-24 (the author, from pictures): room around what a float shows, in ["The room inside a float, as amended"](#the-room-inside-a-float-as-amended)
 - Date: 2026-12-13
 
 ## Context
@@ -56,6 +56,33 @@ What oso does today (`crates/oso-render/src/scene/panel.rs:41-90`, sizes in
 - **One `FloatStyle`** in `oso-render` replaces `PanelStyle`'s border fields and the
   `Panel::border` flag. `Panel` gains `fill: FloatFill` (`Prompt`, `Surface`, `Content`)
   instead.
+
+### The room inside a float, as amended
+
+Amended on 2026-12-24 by the author, from pictures of a draft beside what there was. A list's input
+row touched the panel's top edge and its first candidate, and the keys hung past the bottom edge and
+cut the row of text behind them.
+
+What holds now, in points, so that it follows the font's size:
+
+- **A list:** 6 above its input row and 6 below it, a line one device pixel wide across the panel in
+  `Face::FloatEdge`, 3 more, the candidates, 2, the keys' row, and 4 below that.
+- **A prompt** has the same 6 above its label, so that the two open with their text on one row, and
+  keeps its field. The author saw a line in the field's place, and kept the field.
+- **A question** has 6 above its label and 6 below its answers.
+- **A buffer float, the floating terminal, the picture viewer and the key list:** the keys' row is 3
+  below the last row, with 4 below it.
+- **The sides:** the panel reaches 10 from the text.
+- **As before:** a menu, and what is at point or part of a window: the popup, hover and the
+  composer. The author saw them with the wider sides too, and left them.
+
+**How:** text stays on whole cells. The layout keeps whole rows for the room, and the renderer draws the
+panel inside them, or a few points past them for the last row's (`Panel::inside`). An input row
+stays on its cells, so its cursor and the input method's window do; a list's rows and the keys' row are
+drawn a few points lower (`PaneRows::InFloat`). A point is a sixteenth of the font's own line, so
+the rows kept hold the room at every size and line height.
+
+**A short area** gives up a list's room first, then its keys' row, then its candidates.
 
 ### Motion
 

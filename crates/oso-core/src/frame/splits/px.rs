@@ -61,7 +61,7 @@ impl Node {
     /// children's most.
     fn chrome(&self, way: Way, cards: Cards) -> u32 {
         match self {
-            Self::Window(_) => 2 * cards.padding,
+            Self::Window(_) => 2 * cards.inside(way),
             Self::Run(run) => {
                 let each = run.children.iter().map(|c| c.node.chrome(way, cards));
                 if run.way == way {
@@ -193,19 +193,20 @@ pub(in crate::frame) fn window_in(
     px: Px,
     gutter: usize,
 ) -> WindowRegions {
-    let pad = px.cards.padding;
-    let cells = |len: u32, cell: u32| (len.saturating_sub(2 * pad) / cell.max(1)) as usize;
+    let Cards { padding, sides, .. } = px.cards;
+    let cells =
+        |len: u32, pad: u32, cell: u32| (len.saturating_sub(2 * pad) / cell.max(1)) as usize;
     let rect = CellRect {
         row: at[0],
         column: at[1],
-        rows: cells(area.h, px.cell[1]).min(cap[0]),
-        columns: cells(area.w, px.cell[0]).min(cap[1]),
+        rows: cells(area.h, padding, px.cell[1]).min(cap[0]),
+        columns: cells(area.w, sides, px.cell[0]).min(cap[1]),
     };
     let regions = window_regions(rect, false, gutter);
     WindowRegions {
         origin: [
-            (area.x + pad).saturating_sub(px_of(at[1], px.cell[0])),
-            (area.y + pad).saturating_sub(px_of(at[0], px.cell[1])),
+            (area.x + sides).saturating_sub(px_of(at[1], px.cell[0])),
+            (area.y + padding).saturating_sub(px_of(at[0], px.cell[1])),
         ],
         ..regions
     }
