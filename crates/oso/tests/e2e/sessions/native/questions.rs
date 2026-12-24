@@ -30,13 +30,13 @@ const REFUSED_FOR_NOW: [&str; 3] = [
     "The questions just showed: read them, then pick",
 ];
 
-/// The second request's question.
+/// The second request's question, with fields beside what it asks.
 pub(super) fn name() -> Value {
     json!({"questions": [{
         "question": "Which name?",
         "header": "Name",
-        "options": [{"label": "Ann"}, {"label": "Bob"}],
-    }]})
+        "options": [{"label": "Ann"}, {"label": "Bob", "preview": "Dear Bob,\nhello"}],
+    }], "metadata": {"source": "made-up"}, "annotations": {"Which name?": {"notes": "made up"}}})
 }
 
 /// The stream: the message replayed, and the two questions' calls.
@@ -140,7 +140,17 @@ fn answer_the_second(app: &mut App) {
     assert_eq!(state["buffer"]["name"], "*request: proj*", "{state}");
     assert_eq!(question(&state)["float"], false, "{state}");
     app.send_keys("C-c C-j");
-    app.wait_for("the second float", in_float);
+    let state = app.wait_for("the second float", in_float);
+    // What it gives beside its question is there to be read, as it goes back with the answer.
+    for row in [
+        "also preview",
+        "Dear Bob,",
+        "also metadata",
+        "\"source\": \"made-up\"",
+    ] {
+        assert!(shows(&state, row), "{row}: {state}");
+    }
+    assert!(!shows(&state, "annotations"), "never sent: {state}");
     read_all(app, 1);
     // `Other` is the row after the two options; `RET` there asks for the person's words.
     app.send_keys("C-n C-n");
@@ -184,6 +194,9 @@ fn check_answers(flow: &Flow) {
         "{}",
         answers[1]
     );
+    assert_eq!(answers[1]["updatedInput"]["metadata"], name()["metadata"]);
+    // Notes on the answers are the person's alone.
+    assert_eq!(answers[1]["updatedInput"].get("annotations"), None);
 }
 
 #[test]

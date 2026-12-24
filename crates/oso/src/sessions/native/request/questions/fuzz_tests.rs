@@ -34,8 +34,10 @@ pub(crate) fn asks() -> impl Strategy<Value = Value> {
         1 => (text_of(60), value())
             .prop_map(|(label, description)| json!({"label": label, "description": description})),
         1 => value().prop_map(|label| json!({"label": label})),
-    ]
-    .boxed();
+    ];
+    let option = (option, others())
+        .prop_map(|(option, others)| with(option, others))
+        .boxed();
     let parts = (
         text_of(60),
         0usize..10,
@@ -46,38 +48,58 @@ pub(crate) fn asks() -> impl Strategy<Value = Value> {
         ],
         prop::option::of(prop_oneof![40 => any::<bool>().prop_map(Value::Bool), 1 => value()]),
     );
-    let question = parts
-        .prop_map(|(question, apart, header, mut options, multi)| {
-            let mut asked = Map::new();
-            // Most labels are apart from the others too, as most questions are.
-            for (at, option) in options.iter_mut().enumerate() {
-                if let Some(Value::String(label)) = option.get_mut("label")
-                    && apart > 0
-                {
-                    label.push_str(&"x".repeat(at));
-                }
+    let question = parts.prop_map(|(question, apart, header, mut options, multi)| {
+        let mut asked = Map::new();
+        // Most labels are apart from the others too, as most questions are.
+        for (at, option) in options.iter_mut().enumerate() {
+            if let Some(Value::String(label)) = option.get_mut("label")
+                && apart > 0
+            {
+                label.push_str(&"x".repeat(at));
             }
-            let question = match apart {
-                0 => question,
-                _ => format!("{question}{}", "?".repeat(apart)),
-            };
-            asked.insert("question".into(), json!(question));
-            asked.insert("options".into(), json!(options));
-            if let Some(header) = header {
-                asked.insert("header".into(), json!(header));
-            }
-            if let Some(multi) = multi {
-                asked.insert("multiSelect".into(), multi);
-            }
-            Value::Object(asked)
-        })
+        }
+        let question = match apart {
+            0 => question,
+            _ => format!("{question}{}", "?".repeat(apart)),
+        };
+        asked.insert("question".into(), json!(question));
+        asked.insert("options".into(), json!(options));
+        if let Some(header) = header {
+            asked.insert("header".into(), json!(header));
+        }
+        if let Some(multi) = multi {
+            asked.insert("multiSelect".into(), multi);
+        }
+        Value::Object(asked)
+    });
+    let question = (question, others())
+        .prop_map(|(question, others)| with(question, others))
         .boxed();
-    prop_oneof![
+    let asks = prop_oneof![
         10 => prop::collection::vec(question.clone(), 1..5)
             .prop_map(|questions| json!({"questions": questions})),
         2 => prop::collection::vec(question, 0..7).prop_map(|questions| json!({"questions": questions})),
         1 => value().prop_map(|questions| json!({"questions": questions})),
+    ];
+    (asks, others()).prop_map(|(asks, others)| with(asks, others))
+}
+
+/// Other fields, mostly none.
+fn others() -> impl Strategy<Value = Vec<(String, Value)>> {
+    prop_oneof![
+        4 => Just(Vec::new()),
+        1 => prop::collection::vec((text_of(20), prop_oneof![value(), text_of(60).prop_map(Value::from)]), 1..3),
     ]
+}
+
+/// `value` with `others` beside its own fields.
+fn with(mut value: Value, others: Vec<(String, Value)>) -> Value {
+    if let Some(fields) = value.as_object_mut() {
+        for (name, other) in others {
+            fields.entry(name).or_insert(other);
+        }
+    }
+    value
 }
 
 proptest! {

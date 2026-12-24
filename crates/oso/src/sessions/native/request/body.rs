@@ -142,13 +142,23 @@ pub(super) fn body(
 }
 
 /// Whether a call's questions, `asked`, are within [`MAX_LINES`] lines together: each one's header, its
-/// text, and its options' labels and descriptions. Over them they are not asked (ADR 0310).
+/// text, its options' labels and descriptions, and its other fields. Over them they are not asked (ADR
+/// 0310).
 pub(super) fn fits(asked: &[Choices]) -> bool {
     let of = |asked: &Choices| {
         let options = asked.options.iter().flat_map(|(label, says)| [label, says]);
         let texts = [&asked.header, &asked.question].into_iter().chain(options);
         let shown = texts.filter(|text| !text.is_empty());
-        shown.map(|text| text.split('\n').count()).sum::<usize>()
+        let others = (asked.others.iter()).map(|(_, other)| match other {
+            Part::Field(_, Shown::Text(value) | Shown::Json(value)) => {
+                1 + value.split('\n').count()
+            }
+            _ => 0,
+        });
+        shown
+            .map(|text| text.split('\n').count())
+            .chain(others)
+            .sum::<usize>()
     };
     asked.iter().map(of).sum::<usize>() <= MAX_LINES
 }
@@ -373,7 +383,7 @@ impl Body {
 
 /// A field's name as it is on its line: as JSON unless it is plain, so that nothing of it can be
 /// read as its value, or as another field's.
-fn named(name: &str) -> Cow<'_, str> {
+pub(super) fn named(name: &str) -> Cow<'_, str> {
     let plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.');
     if !name.is_empty() && name.chars().all(plain) {
         return Cow::Borrowed(name);

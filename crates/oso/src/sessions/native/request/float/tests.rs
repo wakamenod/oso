@@ -5,8 +5,9 @@
 //! Must not depend on: the app; the tests give the picks and the width.
 
 use super::{Float, Row, Says, float};
-use crate::sessions::driver::event::ask::Choices;
+use crate::sessions::driver::event::ask::{Choices, Of, Part, Shown};
 use crate::sessions::native::render::Face;
+use crate::sessions::native::request::fuzz_tests::face_at;
 use crate::sessions::native::request::picks::{Picks, Spot};
 use oso_core::minibuffer::cells_of;
 
@@ -18,6 +19,7 @@ fn asked(header: &str, question: &str, options: &[(&str, &str)], multi: bool) ->
             .map(|(label, description)| ((*label).to_owned(), (*description).to_owned()))
             .collect(),
         multi,
+        others: Vec::new(),
     }
 }
 
@@ -78,6 +80,58 @@ fn the_sketch_at_80_columns() {
     assert_eq!(shown.row_of(Spot::Send), Some(9));
     assert_eq!(shown.rows_of(0), 0..5);
     assert_eq!(shown.rows_of(1), 5..9);
+}
+
+/// A field a request gives beside what it asks, `value` a text.
+fn other(of: Of, name: &str, value: &str) -> (Of, Part) {
+    let value = Shown::Text(value.to_owned());
+    (of, Part::Field(name.to_owned(), value))
+}
+
+/// Every other field is under what it is of, after oso's word in oso's face, and is among the rows that
+/// are read before the answers are sent.
+#[test]
+fn other_fields_stand_under_what_they_are_of() {
+    let options = [("Tabs", "Wide."), ("Blanks", "")];
+    let mut question = asked("", "Which?", &options, false);
+    question.others = vec![
+        other(Of::Question, "why", "to choose"),
+        other(Of::Option(0), "preview", "fn a() {\n\tb()\u{202e}\n}"),
+        other(Of::Option(1), "a name", "also x"),
+        other(Of::Request, "source", "made up"),
+    ];
+    let shown = float(&Picks::new(vec![question]), Says::default(), 60);
+    assert_eq!(
+        text(&shown),
+        concat!(
+            " Which?\n",
+            "   also why to choose\n",
+            "› ○  1 Tabs    Wide.\n",
+            "       also preview\n",
+            "         fn a() {\n",
+            "         \\tb()\\u{202e}\n",
+            "         }\n",
+            "  ○  2 Blanks\n",
+            "       also \"a name\" also x\n",
+            "  ✎    Other…\n",
+            " Its request also gives, beside the questions:\n",
+            "   also source made up",
+        )
+    );
+    assert_eq!(shown.rows_of(0), 0..12);
+    assert_eq!(
+        shown.spot_at(4),
+        Some(Spot::Option {
+            question: 0,
+            option: 0
+        })
+    );
+    assert_eq!(shown.spot_at(11), None);
+    // Oso's word alone is in oso's face.
+    let osos: Vec<bool> = (text(&shown).match_indices("also "))
+        .map(|(at, _)| face_at(&shown.shown, at) == Some(Face::Prompt))
+        .collect();
+    assert_eq!(osos, [true, true, true, false, true, true]);
 }
 
 #[test]

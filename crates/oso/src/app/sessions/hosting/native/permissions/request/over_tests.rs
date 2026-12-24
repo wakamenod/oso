@@ -392,6 +392,7 @@ fn questions_under_a_message_or_the_key_list_are_not_read() {
         header: String::new(),
         options: vec![("Stop and say which row".into(), String::new())],
         multi: false,
+        others: Vec::new(),
     };
     for listed in [false, true] {
         let mut setup = call(15, 70);

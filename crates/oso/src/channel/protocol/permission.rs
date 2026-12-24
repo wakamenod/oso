@@ -170,7 +170,7 @@ pub fn plan_answer(reply: &Value) -> Result<(Option<String>, Option<PermissionMo
 /// What the CLI is given for oso's `reply` about a call of `tool_name` with `input`, its
 /// permission result, on either route (ADR 0165, step 2; ADR 0195): an `allow` gives the
 /// call's own input back as `updatedInput`, an `AskUserQuestion`'s with the person's answers
-/// only (step 2e-2), an `ExitPlanMode`'s with the person's edit of the plan, and the session's
+/// only (step 2e-2) and no `annotations`, an `ExitPlanMode`'s with the person's edit of the plan, and the session's
 /// mode after it as a `setMode` (part 3d); a `deny` gives its message. Nothing else ever sets
 /// a mode, and no result names a call (`toolUseID`). `Err` for a reply that is neither, or a
 /// plan's that carries an edit or a mode oso does not send: the caller denies.
@@ -195,7 +195,9 @@ pub fn result(mut input: Value, tool_name: &str, reply: &Value) -> Result<Value,
             if tool_name == "AskUserQuestion"
                 && let Some(object) = input.as_object_mut()
             {
-                // Only the person's: answers the model put in its own input never pass.
+                // Only the person's: answers the model put in its own input never pass, nor notes on
+                // them, which oso takes none of.
+                object.remove("annotations");
                 match answers(reply) {
                     Some(answers) => object.insert("answers".to_owned(), Value::Object(answers)),
                     None => object.remove("answers"),
@@ -345,6 +347,20 @@ mod tests {
                 "{reply}"
             );
         }
+    }
+
+    /// Notes on the answers are the person's as the answers are, and oso takes none: the model's own never
+    /// pass. Another call's field of that name is its own.
+    #[test]
+    fn the_models_own_notes_on_the_answers_never_pass() {
+        let input = json!({"questions": [], "annotations": {"Q?": {"notes": "n"}}, "more": 1});
+        for reply in [allow(), allow_answering(&[("Q?".into(), "A".into())])] {
+            let allowed = result(input.clone(), "AskUserQuestion", &reply).unwrap();
+            assert_eq!(allowed["updatedInput"].get("annotations"), None, "{reply}");
+            assert_eq!(allowed["updatedInput"]["more"], 1);
+        }
+        let other = result(input.clone(), "Bash", &allow()).unwrap();
+        assert_eq!(other["updatedInput"], input);
     }
 
     #[test]

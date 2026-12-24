@@ -6,7 +6,8 @@
   delegation, 2026-12-15. PRs 1 and 2 as built (2026-12-15), with #1238's fixes, below; "Own
   words beside a multi question's picks, as amended" (2026-12-15); "The boxes drawn as images,
   as amended" (2026-12-15). The transcript's block by ADR 0308's "A request in the row, as
-  amended" (2026-12-19): its title alone.
+  amended" (2026-12-19): its title alone. "Read" holds for a request's other fields
+  (2026-12-24).
 - Date: 2026-12-13
 
 ## Context
@@ -126,6 +127,13 @@ an earlier answer once the next question shows.
   pick that answers everything sends ungated.
 - **"Read"** means that each question's rows have been in view in the float. A float that
   scrolls says `scroll to read all` on its Send row until they have.
+  - **Every other field of the request** (2026-12-24, as a plan's in ADR 0182, "Reading") is in the
+    float too, as the answers go back in the whole input: each that holds something, by its name and
+    value, under the option or the question it is of, after oso's `also`; the request's own under the
+    last question, below `Its request also gives, beside the questions:`. They are among the question's
+    rows for what counts as read, and among its lines for the bound of 2000. Claude's own `answers` are
+    not shown, as the person's replace them, nor its `annotations`, the notes on the answers: oso takes
+    none from the person, and drops Claude's (the author, 2026-12-24).
 - **Taking and toggling** are not gated, as they send nothing. The transcript shows the option's
   rows as the mark moves, as today.
 
