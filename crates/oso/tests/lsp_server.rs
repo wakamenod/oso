@@ -2125,8 +2125,9 @@ fn a_declared_command_runs_and_its_edit_waits_for_the_answer_an_undeclared_one_i
 #[test]
 fn the_command_that_runs_a_recipe_is_never_sent() {
     use oso_lsp::server::{Answered, AskContext, AskFailure, AskKind};
-    let file = scratch("recipe").join("justfile");
-    let uri = oso_lsp::uri::from_path(&file).unwrap();
+    let uri = oso_lsp::uri::from_path(&scratch("recipe").join("justfile")).unwrap();
+    // As a URI reads back: on Windows, with no `\\?\` prefix, which `canonicalize` gives.
+    let file = oso_lsp::uri::to_path(&uri).unwrap();
     let run = json!({"title": "build", "command": "just-lsp.run_recipe", "arguments": ["build", uri, false]});
     let script = json!({
         "rules": [
