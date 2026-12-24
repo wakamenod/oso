@@ -1,7 +1,7 @@
-//! A buffer's diagnostics, as a language server reported them (ADR 0138, Diagnostics): each
+//! A buffer's diagnostics, as its language servers reported them (ADR 0138, Diagnostics): each
 //! entry's byte range, severity, tags, source, code and message, sorted by start, with the
-//! strings in one arena of the set. The ranges follow each batch of edits, as the syntax runs
-//! do, until the next report replaces the set.
+//! strings of each report in one arena. The ranges follow each batch of edits, as the syntax
+//! runs do, until the next report of their server replaces that server's (ADR 0347, step 6).
 //!
 //! Must not depend on: `buffer`, `editor` or `window`; it sees only offsets.
 //!
@@ -78,9 +78,11 @@ pub struct Counts {
     pub information: u32,
 }
 
-/// One entry, its strings as ranges of the arena.
+/// One entry, its strings as ranges of its report's arena.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Entry {
+    /// Which of the set's reports it is of.
+    report: usize,
     start: usize,
     end: usize,
     severity: Severity,
@@ -90,17 +92,30 @@ struct Entry {
     message: (u32, u32),
 }
 
-/// A buffer's diagnostics, sorted by start, then the most severe first. Cloning copies the
-/// entries, at most a few thousand small ones, and shares the strings.
+/// A server's report: its name, then each entry's strings.
+#[derive(Clone, PartialEq, Eq)]
+struct Report {
+    arena: Arc<str>,
+    server: (u32, u32),
+}
+
+impl Report {
+    fn string(&self, (start, end): (u32, u32)) -> &str {
+        self.arena.get(start as usize..end as usize).unwrap_or("")
+    }
+}
+
+/// A buffer's diagnostics, the last report of each server that follows it, sorted by start, then
+/// the most severe first. Cloning copies the entries, at most a few thousand small ones, and
+/// shares the strings.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Diagnostics {
     entries: Vec<Entry>,
     /// The largest end of each entry and those before it, for finding what meets a range by
     /// binary search though ranges overlap.
     reach: Vec<usize>,
-    /// The server's name, then each entry's strings.
-    arena: Arc<str>,
-    server: (u32, u32),
+    /// The last report of each server, in the order the servers first reported: one or two.
+    reports: Vec<Report>,
     counts: Counts,
 }
 
@@ -143,19 +158,24 @@ impl<'a> Diagnostic<'a> {
         self.entry.tags
     }
 
+    /// The name of the server that reported it, which the echo area puts first.
+    pub fn server(&self) -> &'a str {
+        self.set.server_of(self.entry.report)
+    }
+
     /// What made it, as the server names it, or `""`.
     pub fn source(&self) -> &'a str {
-        self.set.string(self.entry.source)
+        self.set.string(self.entry.report, self.entry.source)
     }
 
     /// Its code, or `""`.
     pub fn code(&self) -> &'a str {
-        self.set.string(self.entry.code)
+        self.set.string(self.entry.report, self.entry.code)
     }
 
     /// Its whole message, which may have several lines.
     pub fn message(&self) -> &'a str {
-        self.set.string(self.entry.message)
+        self.set.string(self.entry.report, self.entry.message)
     }
 
     /// Its message's first line, up to any line break: `\n`, `\r`, NEL, or the line and
@@ -194,6 +214,7 @@ impl Diagnostics {
                 break;
             };
             kept.push(Entry {
+                report: 0,
                 start,
                 end,
                 severity: new.severity,
@@ -203,25 +224,46 @@ impl Diagnostics {
                 message,
             });
         }
-        kept.sort_by_key(|entry| (entry.start, entry.severity, entry.end));
-        let mut counts = Counts::default();
-        for entry in &kept {
-            match entry.severity {
-                Severity::Error => counts.errors += 1,
-                Severity::Warning => counts.warnings += 1,
-                Severity::Information => counts.information += 1,
-                Severity::Hint => {}
-            }
-        }
         let mut set = Self {
             entries: kept,
             reach: Vec::new(),
-            arena: Arc::from(arena),
-            server,
-            counts,
+            reports: vec![Report {
+                arena: Arc::from(arena),
+                server,
+            }],
+            counts: Counts::default(),
         };
+        set.entries.sort_by_key(order);
+        set.count_again();
         set.reach_again();
         set
+    }
+
+    /// Takes the reports of `newer`, a set for the same text, each in place of its server's here,
+    /// and leaves the other servers' entries as they are. O(entries), as both are sorted.
+    pub(crate) fn take(&mut self, newer: Self) {
+        // Where each report of `newer` goes here.
+        let mut places = Vec::with_capacity(newer.reports.len());
+        for report in newer.reports {
+            let name = report.string(report.server);
+            let place = (0..self.reports.len()).find(|&index| self.server_of(index) == name);
+            if let Some(index) = place {
+                self.entries.retain(|entry| entry.report != index);
+                self.reports[index] = report;
+                places.push(index);
+            } else {
+                places.push(self.reports.len());
+                self.reports.push(report);
+            }
+        }
+        self.entries
+            .extend(newer.entries.into_iter().map(|entry| Entry {
+                report: places[entry.report],
+                ..entry
+            }));
+        self.entries.sort_by_key(order);
+        self.count_again();
+        self.reach_again();
     }
 
     /// How many diagnostics it holds, hints included.
@@ -231,11 +273,6 @@ impl Diagnostics {
 
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
-    }
-
-    /// The name of the server that reported it, which the echo area puts first.
-    pub fn server(&self) -> &str {
-        self.string(self.server)
     }
 
     /// Its counts of errors, warnings and information.
@@ -321,9 +358,8 @@ impl Diagnostics {
         // The starts kept their order, as each moves as its offset's place does; a tie may
         // have changed which comes first only among equal starts, so they are sorted only then,
         // and a sorted set allocates nothing.
-        let key = |entry: &Entry| (entry.start, entry.severity, entry.end);
-        if !self.entries.is_sorted_by_key(key) {
-            self.entries.sort_by_key(key);
+        if !self.entries.is_sorted_by_key(order) {
+            self.entries.sort_by_key(order);
         }
         self.reach_again();
     }
@@ -342,9 +378,34 @@ impl Diagnostics {
         }));
     }
 
-    fn string(&self, (start, end): (u32, u32)) -> &str {
-        self.arena.get(start as usize..end as usize).unwrap_or("")
+    fn count_again(&mut self) {
+        let mut counts = Counts::default();
+        for entry in &self.entries {
+            match entry.severity {
+                Severity::Error => counts.errors += 1,
+                Severity::Warning => counts.warnings += 1,
+                Severity::Information => counts.information += 1,
+                Severity::Hint => {}
+            }
+        }
+        self.counts = counts;
     }
+
+    fn string(&self, report: usize, at: (u32, u32)) -> &str {
+        self.reports.get(report).map_or("", |kept| kept.string(at))
+    }
+
+    /// The name of the server whose report is the `report`th.
+    fn server_of(&self, report: usize) -> &str {
+        let kept = self.reports.get(report);
+        kept.map_or("", |kept| kept.string(kept.server))
+    }
+}
+
+/// The order of a set's entries: by start, then the most severe first; at a tie of all, in the
+/// order their servers first reported, so that a report does not change which comes first.
+fn order(entry: &Entry) -> (usize, Severity, usize, usize) {
+    (entry.start, entry.severity, entry.end, entry.report)
 }
 
 /// Puts `text` at the arena's end, and returns where it is, if its offsets fit.

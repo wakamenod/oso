@@ -81,6 +81,9 @@ pub struct Entry {
     /// In a worktree with no `.venv` it is given the main repository's, by `VIRTUAL_ENV`
     /// (ADR 0347), unless `env` names that variable. Only a built-in entry has it.
     pub main_venv: bool,
+    /// It stands beside its modes' own server (ADR 0347, step 6): it formats, and both report
+    /// and offer code actions. Only a built-in entry has it.
+    pub beside: bool,
 }
 
 impl Entry {
@@ -94,6 +97,12 @@ impl Entry {
         interpreter: impl FnOnce() -> Option<&'static str>,
     ) -> bool {
         self.modes.contains(&mode) && !self.skips.covers(path, interpreter)
+    }
+
+    /// Whether a mode would have both it and `other` in the same place: as its own server, or as
+    /// the one beside it.
+    fn clashes(&self, other: &Self) -> bool {
+        self.beside == other.beside && self.modes.iter().any(|mode| other.modes.contains(mode))
     }
 }
 
@@ -218,24 +227,44 @@ impl Lsp {
         }
     }
 
-    /// The server of `mode`, if one is on.
+    /// The server of `mode`, if one is on: its own, not the one beside it.
+    #[cfg(test)]
     pub fn for_mode(&self, mode: Mode) -> Option<&Entry> {
-        self.servers
-            .iter()
-            .find(|entry| entry.modes.contains(&mode))
+        self.of_mode(mode, false)
     }
 
-    /// The server of a buffer of `mode` visiting `path`, whose first line names the interpreter
-    /// `interpreter` gives, if one is on and follows that file: the mode's one server, which
-    /// may skip some of its files (ADR 0192, Q5).
+    /// The server of `mode` that stands beside its own, if `beside`, or its own.
+    fn of_mode(&self, mode: Mode, beside: bool) -> Option<&Entry> {
+        self.servers
+            .iter()
+            .find(|entry| entry.beside == beside && entry.modes.contains(&mode))
+    }
+
+    /// The mode's own server of a buffer, as [`Lsp::all_for_file`] reads one.
+    #[cfg(test)]
     pub fn for_file(
         &self,
         mode: Mode,
         path: &std::path::Path,
-        interpreter: impl FnOnce() -> Option<&'static str>,
+        interpreter: impl Fn() -> Option<&'static str>,
     ) -> Option<&Entry> {
-        self.for_mode(mode)
-            .filter(|entry| entry.follows(mode, path, interpreter))
+        self.all_for_file(mode, path, interpreter)
+            .find(|entry| !entry.beside)
+    }
+
+    /// The servers of a buffer of `mode` visiting `path`, whose first line names the interpreter
+    /// `interpreter` gives, that are on and follow that file: the mode's own, which may skip some
+    /// of its files (ADR 0192, Q5), then the one beside it.
+    pub fn all_for_file(
+        &self,
+        mode: Mode,
+        path: &std::path::Path,
+        interpreter: impl Fn() -> Option<&'static str>,
+    ) -> impl Iterator<Item = &Entry> {
+        [false, true]
+            .into_iter()
+            .filter_map(move |beside| self.of_mode(mode, beside))
+            .filter(move |entry| entry.follows(mode, path, &interpreter))
     }
 }
 
@@ -535,10 +564,7 @@ fn apply(mut entries: Vec<Entry>, changes: Vec<Change>, found: &mut Found) -> Ve
             );
             continue;
         }
-        if let Some(clash) = mine
-            .iter()
-            .find(|kept| kept.modes.iter().any(|mode| entry.modes.contains(mode)))
-        {
+        if let Some(clash) = mine.iter().find(|kept| kept.clashes(&entry)) {
             found.at(
                 change.at,
                 format_args!(
@@ -555,12 +581,9 @@ fn apply(mut entries: Vec<Entry>, changes: Vec<Change>, found: &mut Found) -> Ve
         mine.push(entry);
     }
     entries.retain(|entry| !off.contains(&entry.name));
-    // The person's entries win the modes they name.
-    entries.retain(|entry| {
-        !mine
-            .iter()
-            .any(|kept| kept.modes.iter().any(|mode| entry.modes.contains(mode)))
-    });
+    // The person's entries win the modes they name, from the modes' own servers only: one that
+    // stands beside those stays (ADR 0347, step 6).
+    entries.retain(|entry| !mine.iter().any(|kept| kept.clashes(entry)));
     mine.extend(entries);
     mine
 }

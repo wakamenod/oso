@@ -22,8 +22,12 @@ fn edit(buffer: &mut Buffer, range: std::ops::Range<usize>, text: &str) {
 }
 
 fn report(ranges: &[std::ops::Range<usize>], len: usize) -> Diagnostics {
+    report_of("fake", ranges, len)
+}
+
+fn report_of(server: &str, ranges: &[std::ops::Range<usize>], len: usize) -> Diagnostics {
     Diagnostics::new(
-        "fake",
+        server,
         ranges.iter().map(|range| New {
             range: range.clone(),
             severity: Severity::Error,
@@ -59,6 +63,22 @@ fn a_report_for_an_older_revision_follows_the_edits_since_and_each_edit_after() 
     assert_eq!(ranges(&buffer), Some(vec![4..5]));
     buffer.cross_whole(Direction::Undo).unwrap();
     assert_eq!(ranges(&buffer), Some(vec![9..10]), "an undo is a batch too");
+}
+
+#[test]
+fn two_servers_reports_stand_beside_each_other_each_from_its_own_revision() {
+    let mut buffer = followed("let x = 1;\n");
+    let first = buffer.revision();
+    assert!(buffer.take_diagnostics(first, report_of("types", &[4..5], 11)));
+    edit(&mut buffer, 0..0, "// a\n");
+    // The other's, made for the text before the edit.
+    assert!(buffer.take_diagnostics(first, report_of("lint", &[8..9], 11)));
+    assert_eq!(ranges(&buffer), Some(vec![9..10, 13..14]));
+    // One that no longer fits leaves both.
+    assert!(!buffer.take_diagnostics(buffer.revision(), report_of("lint", &[1..200], 300)));
+    assert_eq!(ranges(&buffer), Some(vec![9..10, 13..14]));
+    assert!(buffer.take_diagnostics(buffer.revision(), report_of("types", &[], 16)));
+    assert_eq!(ranges(&buffer), Some(vec![13..14]), "the other's stay");
 }
 
 #[test]

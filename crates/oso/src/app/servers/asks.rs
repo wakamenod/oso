@@ -42,6 +42,18 @@ pub(super) enum Who {
 }
 
 impl Asker {
+    /// The person's ask at the start of a buffer `window` shows, for a test.
+    #[cfg(test)]
+    pub(super) fn of_the_person(window: WindowId) -> Self {
+        Self {
+            serial: 0,
+            window,
+            revision: 0,
+            offset: 0,
+            who: Who::Person,
+        }
+    }
+
     /// The ask's serial, which numbers the list of its places too.
     pub(super) fn serial(&self) -> u64 {
         self.serial
@@ -155,15 +167,36 @@ impl App {
             .insert((at.buffer, kind), asker);
     }
 
-    /// The server to ask about `buffer`: one that follows it and runs. Otherwise the echo area
-    /// says why not, and `None`.
+    /// The server to ask about `buffer`: its mode's own, if it follows it and runs. Otherwise the
+    /// echo area says why not, and `None`.
     pub(super) fn server_to_ask(&mut self, buffer: BufferId) -> Option<usize> {
+        self.or_say_why(buffer, self.running_for(buffer))
+    }
+
+    /// The server to ask to format `buffer`, as [`App::server_to_ask`] gives its mode's own.
+    pub(super) fn formatter_to_ask(&mut self, buffer: BufferId) -> Option<usize> {
+        self.or_say_why(buffer, self.formatter_for(buffer))
+    }
+
+    /// The server that formats `buffer`: the one beside its mode's own, unless it never started,
+    /// as one not installed (ADR 0347, step 6), else its mode's own.
+    pub(super) fn formatter_for(&self, buffer: BufferId) -> Option<usize> {
+        let all = self.all_running_for(buffer);
+        let running = &self.servers.running;
+        (all.iter().copied())
+            .find(|&index| running[index].entry.beside && running[index].state != State::NotStarted)
+            .or(all.first().copied())
+    }
+
+    /// Server `index`, if it can be asked about `buffer`. Otherwise the echo area says why not,
+    /// and `None`.
+    fn or_say_why(&mut self, buffer: BufferId, index: Option<usize>) -> Option<usize> {
         if self.editor.buffer(buffer)?.is_secret() {
             self.editor
                 .message("No server for a buffer that may hold secrets");
             return None;
         }
-        let why = match self.asked_server(buffer) {
+        let why = match self.asked_server(buffer, index) {
             Ok(index) => return Some(index),
             Err(Some(why)) => why,
             // A review's side says which version it is, and how to reach the file (ADR 0321).
@@ -174,10 +207,14 @@ impl App {
         None
     }
 
-    /// The server that follows `buffer` and runs, or why it cannot be asked: `None` for no
+    /// Server `index`, if it follows `buffer` and runs, or why it cannot be asked: `None` for no
     /// server that follows it.
-    pub(super) fn asked_server(&self, buffer: BufferId) -> Result<usize, Option<String>> {
-        let followed = self.running_for(buffer).filter(|index| {
+    pub(super) fn asked_server(
+        &self,
+        buffer: BufferId,
+        index: Option<usize>,
+    ) -> Result<usize, Option<String>> {
+        let followed = index.filter(|index| {
             self.servers.running[*index]
                 .documents
                 .get(&buffer)
@@ -214,6 +251,11 @@ impl App {
             self.format_answered(index, taken, outcome);
             return;
         }
+        // A list of code actions waits for its failure too (ADR 0347, step 6).
+        if kind == AskKind::CodeAction {
+            self.code_actions_answered(index, taken, outcome);
+            return;
+        }
         let places = match outcome {
             Ok(Answered::Places(places)) => places,
             Ok(Answered::Completion(completions)) => {
@@ -227,10 +269,6 @@ impl App {
                 if taken.is_some() {
                     self.resolved(resolved);
                 }
-                return;
-            }
-            Ok(Answered::CodeActions(actions)) => {
-                self.code_actions_came(index, taken, actions);
                 return;
             }
             Ok(Answered::ActionResolved(resolved)) => {

@@ -57,6 +57,7 @@ pub(super) fn entry(name: &str, modes: &[Mode], command: &[&str]) -> Entry {
         xcode: false,
         watches: false,
         main_venv: false,
+        beside: false,
     }
 }
 

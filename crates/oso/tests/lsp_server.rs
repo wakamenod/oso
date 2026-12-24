@@ -1100,7 +1100,7 @@ fn a_report_for_the_first_version_lands_on_the_word_after_random_batches(
     assert_eq!(set.len(), 1);
     let range = set.get(0).unwrap().range();
     assert_eq!(&text[range], "marker", "seed {seed}");
-    assert_eq!(set.server(), "fake");
+    assert_eq!(set.get(0).unwrap().server(), "fake");
     seen.server.shut_down();
 }
 

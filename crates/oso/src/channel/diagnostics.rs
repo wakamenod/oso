@@ -331,7 +331,7 @@ impl Answer {
                 "message": message,
                 "source": source,
                 "code": code,
-                "server": open.set.server(),
+                "server": diagnostic.server(),
             }));
             if !taken {
                 return;

@@ -1,7 +1,8 @@
 # 0347. Python
 
 - Status: Accepted (the author, 2026-12-23), with the answers to Q1 to Q7 below. Steps 1
-  to 4 built (2026-12-23), and step 5 (2026-12-24).
+  to 4 built (2026-12-23), and step 5 (2026-12-24). Step 6's questions answered (the author,
+  2026-12-24), and its first part built, which lets a buffer have two servers.
 - Date: 2026-12-23
 
 ## Context
@@ -205,7 +206,8 @@ from Dart's steps.
 | 3 | The grammar with the scanner fixed, both queries, fences and Org's blocks | 900 |
 | 4 | Indentation, `TAB` and `DEL` | 2,000 |
 | 5 | `ty`'s entry, and a worktree's environment | 450 |
-| 6 | `ruff` beside it | 1,500 |
+| 6a | Two servers for one buffer, with no entry that uses it | 1,200 |
+| 6b | `ruff`'s entry | 400 |
 
 3, 4 and 5 follow 2, in any order; 3 comes after Swift's grammar, which changes the same files. 6
 follows 5.
@@ -226,6 +228,19 @@ Each by the author, 2026-12-23, through the coordinator.
 
 Not chosen: `basedpyright` (Q1), older and better known, but it needs Node; two levels for a `def`'s
 parameters, as Emacs's python-mode has it (Q5).
+
+### Step 6's
+
+Each by the author, 2026-12-24, through the coordinator.
+
+| Question | Chosen |
+|---|---|
+| What does the modeline show for two servers? | One `lsp`, in the worse state of the two |
+| Does a person's own entry for Python replace both? | `ty` only; `ruff` stays unless `enabled = false` |
+| May a person's own entry stand beside another? | Not for now |
+| What formats when `ruff` is not installed or is off? | The mode's own server |
+| When does the list of code actions open? | Once both answered, or 1 s after the first |
+| Does `ruff` get `XDG_CONFIG_HOME`? | Yes, as `ty` does |
 
 ## Changes to accepted ADRs
 
@@ -346,3 +361,28 @@ gains `amended by 0347`.
   once a run, `ty` had no child process and no socket.
 - **On Windows** no `.venv/bin/ty` runs and no environment is given, as no owner is read there
   ([ADR 0138](0138-language-servers.md), Windows).
+
+### Step 6a: two servers for one buffer
+
+- **`Entry::beside`,** which only a built-in entry can have, says that it stands beside its modes' own
+  server. A mode has at most one of each kind, and an entry of the person's replaces only one of its
+  own kind. No entry has it until step 6b.
+- **Both servers of a buffer** are started by a visit, told of its text and its saves, and started,
+  restarted and stopped by `lsp-start`, `lsp-restart` and `lsp-shutdown` (`servers/starting.rs`).
+- **A file outside the project** that a jump leads to joins the server that gave the place, and no
+  other: the packages `M-.` goes into are not linted.
+- **A buffer keeps one set of diagnostics,** in one order, and each knows its server
+  (`Diagnostic::server`, public, in place of `Diagnostics::server`). A report replaces its own
+  server's alone. When one server lets a buffer go, its diagnostics go and the other's stay.
+- **The modeline's mark** is the worse of the two: stopped, starting, working, ready. A server that is
+  not installed marks nothing.
+- **The code actions' time** starts with the first answer that holds some. After an answer of none, or a
+  failure, there is no list to open yet, so the other server is waited for as one alone is: at most
+  10 s, the request's own time (ADR 0138, step 13, Q7), and not once its run ends. If it gives none
+  either, the echo area says so. An edit, a move of the cursor, another window or a prompt drops the
+  list. `C-g` alone does not, as with one server. The mode's own server's actions come first,
+  whichever answered first.
+- **Formatting,** by hand and on save, asks the server beside the mode's own, and the mode's own when
+  that one is off, not installed or could not start. One that is starting, or that stopped after its
+  crashes, is named, and no other is asked.
+- **Everything else** asks the mode's own server, or the one beside it when that alone runs.

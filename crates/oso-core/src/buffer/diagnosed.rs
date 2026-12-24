@@ -1,5 +1,5 @@
-//! A buffer's diagnostics, as the language server that follows it last reported them (ADR 0138,
-//! Diagnostics, step 6): taken in mapped through the edits since the revision they were made
+//! A buffer's diagnostics, as each language server that follows it last reported them (ADR 0138,
+//! Diagnostics, step 6; two servers, ADR 0347, step 6): taken in mapped through the edits since the revision they were made
 //! for, then following each edit in place as it commits.
 //!
 //! Must not depend on: `editor` or `window`; the host hands over each set.
@@ -21,7 +21,7 @@ use crate::syntax::Splice;
 mod tests;
 
 impl Buffer {
-    /// What the server that follows it last reported, mapped through the edits since, or `None`
+    /// What the servers that follow it last reported, mapped through the edits since, or `None`
     /// while none follows it or it may hold secrets. A set with no entries is a server's report
     /// of none.
     pub fn diagnostics(&self) -> Option<&Diagnostics> {
@@ -29,7 +29,7 @@ impl Buffer {
     }
 
     /// Takes the diagnostics a server reported for `revision`, mapped through the edits since,
-    /// in place of those it had. Returns false, and keeps what it had, if no server follows it,
+    /// in place of those it had from that server. Returns false, and keeps what it had, if no server follows it,
     /// the log no longer reaches that revision, or the set does not fit the text: those it had
     /// followed the edits, and the next report puts them right.
     pub fn take_diagnostics(&mut self, revision: u64, mut diagnostics: Diagnostics) -> bool {
@@ -43,7 +43,10 @@ impl Buffer {
         if !diagnostics.fits(self.text.len()) {
             return false;
         }
-        self.diagnosed = Some(diagnostics);
+        match &mut self.diagnosed {
+            Some(had) => had.take(diagnostics),
+            None => self.diagnosed = Some(diagnostics),
+        }
         true
     }
 
