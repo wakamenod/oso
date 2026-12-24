@@ -14,6 +14,7 @@ mod hover;
 mod located;
 mod published;
 mod pulled;
+mod recipe;
 mod rename;
 #[cfg(test)]
 mod tests;
@@ -35,6 +36,7 @@ pub(crate) use located::{Implementing, implementing};
 pub use located::{Located, located, position_params, references_params};
 pub use published::{Published, Reported, published};
 pub(crate) use pulled::{Pulled, Pulling, diagnostic_params, pulled, pulling, retriggered};
+pub use recipe::{RUN_RECIPE, Recipe};
 pub(crate) use rename::new_name_fits;
 pub use rename::{Renaming, prepare_rename_params, prepared, rename_params, renaming};
 use serde_json::{Map, Value, json};

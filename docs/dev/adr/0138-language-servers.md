@@ -2507,3 +2507,9 @@ gains a row:
 Its `languageId` is the buffer's dialect, or `sql` with none, and a document whose dialect changes is
 closed at the server and opened again. It is told of files changed on disk too. No built-in entry
 connects to a database; a person's own may.
+
+## A command oso never sends, as amended
+
+Amended by [ADR 0349](0349-makefile-dockerfile-and-justfile.md) (the author, 2026-12-24), its step 7. A
+command that a server declared is sent to it when the person picks its action (Q5).
+`just-lsp.run_recipe` never is, whichever server declared it.

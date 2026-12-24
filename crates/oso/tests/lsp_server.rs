@@ -2120,6 +2120,73 @@ fn a_declared_command_runs_and_its_edit_waits_for_the_answer_an_undeclared_one_i
     seen.server.shut_down();
 }
 
+/// ADR 0349: the command that runs a recipe never goes to a server that declared it, a person's
+/// own entry too, whoever asks; the app is told which recipe it names.
+#[test]
+fn the_command_that_runs_a_recipe_is_never_sent() {
+    use oso_lsp::server::{Answered, AskContext, AskFailure, AskKind};
+    let file = scratch("recipe").join("justfile");
+    let uri = oso_lsp::uri::from_path(&file).unwrap();
+    let run = json!({"title": "build", "command": "just-lsp.run_recipe", "arguments": ["build", uri, false]});
+    let script = json!({
+        "rules": [
+            {"method": "initialize", "do": [{"reply": {"capabilities": {
+                "positionEncoding": "utf-16",
+                "textDocumentSync": {"openClose": true, "change": 2, "save": true},
+                "codeActionProvider": true,
+                "executeCommandProvider": {"commands": ["just-lsp.run_recipe"]},
+            }}}]},
+            {"method": "textDocument/codeAction", "do": [{"reply": [
+                {"title": "build", "kind": "source", "command": run},
+                run,
+            ]}]},
+            // It would run it, if it came.
+            {"method": "workspace/executeCommand", "do": [{"reply": null}]},
+            {"method": "shutdown", "do": [{"reply": null}]},
+        ],
+        "log_documents": true,
+        "encoding": "utf-16",
+    });
+    let mut seen = started("recipe", &script, open());
+    opened(&mut seen, 1, &uri, "build:\n");
+    let ask = |seen: &Seen, serial: u64, kind: AskKind, context: AskContext| {
+        seen.server.ask(oso_lsp::server::Ask {
+            serial,
+            document: 1,
+            kind,
+            revision: 7,
+            offset: 0,
+            context,
+        });
+    };
+    let at = AskContext::Range { start: 0, end: 0 };
+    ask(&seen, 5, AskKind::CodeAction, at);
+    seen.until(LIMIT, |seen| !seen.answers.is_empty());
+    let Ok(Answered::CodeActions(actions)) = seen.answers.pop().unwrap().outcome else {
+        panic!("code actions")
+    };
+    let recipe = oso_lsp::protocol::Recipe {
+        name: "build".to_owned(),
+        file,
+        needs_arguments: false,
+    };
+    // As a `CodeAction` and as a bare `Command`.
+    for (index, action) in actions.actions.iter().enumerate() {
+        assert_eq!(action.recipe, Some(Ok(recipe.clone())), "{index}");
+        let context = AskContext::Item { answer: 5, index };
+        ask(&seen, 6, AskKind::ExecuteCommand, context);
+        seen.until(LIMIT, |seen| !seen.answers.is_empty());
+        let refused = seen.answers.pop().unwrap().outcome;
+        assert!(
+            matches!(&refused, Err(AskFailure::Other(why)) if why.contains("never has a server run a recipe")),
+            "{index}: {refused:?}"
+        );
+    }
+    assert_eq!(actions.actions.len(), 2);
+    assert!(!seen.logged("workspace/executeCommand"));
+    seen.server.shut_down();
+}
+
 /// A script whose server renames, checking a place first if `prepares`, its rename's edit given
 /// by `renamed`, in UTF-16.
 fn rename_script(renamed: Value, prepare: Option<Value>) -> Value {

@@ -11,7 +11,7 @@
 //!   controls written as spaces, as a list shows it on one line, and its bidi and invisible
 //!   characters as `\u{…}`, so that no title reads as another or hides part of itself.
 //! - A command an action runs is named here; its arguments stay with the action the session
-//!   keeps as the server gave it (13b).
+//!   keeps as the server gave it (13b), but for the recipe that just-lsp's names (`recipe`).
 //! - `Debug` gives counts and titles only: an edit's text may quote what the server read.
 
 use std::fmt::Write as _;
@@ -21,6 +21,7 @@ use oso_core::display_map::cell::is_invisible;
 use serde_json::{Map, Value, json};
 
 use super::published::Reported;
+use super::recipe::{Recipe, recipe};
 use super::workspace_edit::{WireEdit, workspace_edit};
 use crate::json::array;
 use crate::limits::{ACTION_TITLE_BYTES_MAX, CODE_ACTIONS_MAX, COMMANDS_MAX};
@@ -161,8 +162,9 @@ pub struct ActionList {
 
 /// One code action, as the answer gives it: its title and kind, cut; whether the server
 /// prefers it; why it cannot be applied, if the server says; its edit, if it has one, or why
-/// the edit cannot be read; the command it runs, by name, if any; and whether a resolve may
-/// give it an edit: a `CodeAction` with none yet, never a bare `Command`.
+/// the edit cannot be read; the command it runs, by name, if any; the recipe that command runs,
+/// or why it cannot be told, if it is just-lsp's (ADR 0349); and whether a resolve may give it an
+/// edit: a `CodeAction` with none yet, never a bare `Command`.
 #[derive(Clone, PartialEq, Eq)]
 pub struct OfferedAction {
     pub title: String,
@@ -171,6 +173,7 @@ pub struct OfferedAction {
     pub disabled: Option<String>,
     pub edit: Option<Result<WireEdit, &'static str>>,
     pub command: Option<String>,
+    pub recipe: Option<Result<Recipe, &'static str>>,
     pub resolvable: bool,
 }
 
@@ -183,6 +186,7 @@ impl std::fmt::Debug for OfferedAction {
             .field("disabled", &self.disabled.is_some())
             .field("edit", &self.edit)
             .field("command", &self.command)
+            .field("recipe", &self.recipe.is_some())
             .field("resolvable", &self.resolvable)
             .finish()
     }
@@ -231,12 +235,13 @@ fn offered(value: &Value) -> Option<OfferedAction> {
             disabled: None,
             edit: None,
             command: Some(shown(name)),
+            recipe: recipe(value),
             resolvable: false,
         });
     }
     let edit = value.get("edit").map(workspace_edit);
-    let command = (value.get("command"))
-        .and_then(|command| command.get("command"))
+    let given = value.get("command");
+    let command = (given.and_then(|command| command.get("command")))
         .and_then(Value::as_str)
         .map(shown);
     Some(OfferedAction {
@@ -248,6 +253,7 @@ fn offered(value: &Value) -> Option<OfferedAction> {
         resolvable: edit.is_none(),
         edit,
         command,
+        recipe: given.and_then(recipe),
     })
 }
 

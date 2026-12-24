@@ -438,6 +438,7 @@ pub oso_lsp::protocol::OfferedAction::disabled: core::option::Option<alloc::stri
 pub oso_lsp::protocol::OfferedAction::edit: core::option::Option<core::result::Result<oso_lsp::protocol::WireEdit, &'static str>>
 pub oso_lsp::protocol::OfferedAction::kind: core::option::Option<alloc::string::String>
 pub oso_lsp::protocol::OfferedAction::preferred: bool
+pub oso_lsp::protocol::OfferedAction::recipe: core::option::Option<core::result::Result<oso_lsp::protocol::Recipe, &'static str>>
 pub oso_lsp::protocol::OfferedAction::resolvable: bool
 pub oso_lsp::protocol::OfferedAction::title: alloc::string::String
 impl core::clone::Clone for oso_lsp::protocol::OfferedAction
@@ -460,6 +461,18 @@ pub fn oso_lsp::protocol::Published::eq(&self, &oso_lsp::protocol::Published) ->
 impl core::fmt::Debug for oso_lsp::protocol::Published
 pub fn oso_lsp::protocol::Published::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_lsp::protocol::Published
+pub struct oso_lsp::protocol::Recipe
+pub oso_lsp::protocol::Recipe::file: std::path::PathBuf
+pub oso_lsp::protocol::Recipe::name: alloc::string::String
+pub oso_lsp::protocol::Recipe::needs_arguments: bool
+impl core::clone::Clone for oso_lsp::protocol::Recipe
+pub fn oso_lsp::protocol::Recipe::clone(&self) -> oso_lsp::protocol::Recipe
+impl core::cmp::Eq for oso_lsp::protocol::Recipe
+impl core::cmp::PartialEq for oso_lsp::protocol::Recipe
+pub fn oso_lsp::protocol::Recipe::eq(&self, &oso_lsp::protocol::Recipe) -> bool
+impl core::fmt::Debug for oso_lsp::protocol::Recipe
+pub fn oso_lsp::protocol::Recipe::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_lsp::protocol::Recipe
 pub struct oso_lsp::protocol::Renaming
 pub oso_lsp::protocol::Renaming::offers: bool
 pub oso_lsp::protocol::Renaming::prepares: bool
@@ -529,6 +542,7 @@ pub fn oso_lsp::protocol::WireFile::eq(&self, &oso_lsp::protocol::WireFile) -> b
 impl core::marker::StructuralPartialEq for oso_lsp::protocol::WireFile
 pub const oso_lsp::protocol::INVALID_PARAMS: i64
 pub const oso_lsp::protocol::METHOD_NOT_FOUND: i64
+pub const oso_lsp::protocol::RUN_RECIPE: &str
 pub fn oso_lsp::protocol::acting(&serde_json::value::Value) -> oso_lsp::protocol::Acting
 pub fn oso_lsp::protocol::answer(&oso_lsp::protocol::RequestId, core::result::Result<serde_json::value::Value, (i64, &str)>) -> alloc::vec::Vec<u8>
 pub fn oso_lsp::protocol::answer_for(&str, &serde_json::value::Value, core::option::Option<&str>, &serde_json::value::Value) -> core::result::Result<serde_json::value::Value, (i64, &'static str)>
@@ -749,6 +763,7 @@ pub oso_lsp::server::ActionResolved::answer: u64
 pub oso_lsp::server::ActionResolved::command: core::option::Option<alloc::string::String>
 pub oso_lsp::server::ActionResolved::edit: core::option::Option<core::result::Result<oso_lsp::server::ServerEdit, alloc::string::String>>
 pub oso_lsp::server::ActionResolved::index: usize
+pub oso_lsp::server::ActionResolved::recipe: core::option::Option<core::result::Result<oso_lsp::protocol::Recipe, &'static str>>
 impl core::clone::Clone for oso_lsp::server::ActionResolved
 pub fn oso_lsp::server::ActionResolved::clone(&self) -> oso_lsp::server::ActionResolved
 impl core::cmp::Eq for oso_lsp::server::ActionResolved
@@ -815,6 +830,7 @@ pub oso_lsp::server::CodeAction::disabled: core::option::Option<alloc::string::S
 pub oso_lsp::server::CodeAction::edit: core::option::Option<core::result::Result<oso_lsp::server::ServerEdit, alloc::string::String>>
 pub oso_lsp::server::CodeAction::kind: core::option::Option<alloc::string::String>
 pub oso_lsp::server::CodeAction::preferred: bool
+pub oso_lsp::server::CodeAction::recipe: core::option::Option<core::result::Result<oso_lsp::protocol::Recipe, &'static str>>
 pub oso_lsp::server::CodeAction::resolves: bool
 pub oso_lsp::server::CodeAction::title: alloc::string::String
 impl core::clone::Clone for oso_lsp::server::CodeAction

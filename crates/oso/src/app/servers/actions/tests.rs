@@ -32,6 +32,7 @@ fn some() -> Gave {
         disabled: None,
         edit: None,
         command: None,
+        recipe: None,
         resolves: false,
     }])
 }
