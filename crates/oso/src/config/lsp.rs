@@ -15,7 +15,8 @@ use toml::de::{DeTable, DeValue};
 
 use super::modes::{MODES, server_mode_names};
 use super::problems::{Found, cut, quoted};
-use super::settings::{env_names, switch};
+use super::sessions::env_names;
+use super::settings::switch;
 use super::{table, type_name, unknown};
 
 mod builtin;

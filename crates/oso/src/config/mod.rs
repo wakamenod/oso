@@ -46,6 +46,7 @@ mod save;
 mod session_mode;
 mod session_wake;
 mod session_widths;
+mod sessions;
 mod settings;
 mod source;
 mod spaces;
@@ -265,7 +266,7 @@ fn apply(
             "org" => settings.org = org::org(value, found),
             "indent" => settings.indent = indentation::indent(value, found),
             "modes" => settings.modes = indentation::modes(value, found),
-            "sessions" => settings.sessions = settings::sessions(value, found),
+            "sessions" => settings.sessions = sessions::sessions(value, found),
             "terminal" => settings.terminal = terminal::terminal(value, found),
             "spaces" => settings.spaces = spaces::spaces(value, found),
             "lsp" => settings.lsp = lsp::lsp(value, found),

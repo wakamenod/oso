@@ -9,7 +9,7 @@ use toml::de::DeValue;
 
 use super::paths::user_path;
 use super::problems::Found;
-use super::settings::env_names;
+use super::sessions::env_names;
 use super::{table, type_name, unknown};
 
 /// The longest path `sdk` takes, in bytes.
