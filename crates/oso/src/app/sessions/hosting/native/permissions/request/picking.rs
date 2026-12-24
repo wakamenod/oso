@@ -9,6 +9,8 @@
 //! - Picks are free, but a digit picks nothing in the float's first quiet wait, or from a macro.
 //!   The send is the one gated act, and where a pick sends, in a call of one single-choice
 //!   question, the pick is: one refused there picks nothing (`gate`).
+//! - `RET`, `SPC` and a digit take nothing that is out of the float's view: they bring it back into
+//!   view, the mark on it, and the next one takes it (ADR 0353).
 //! - The send waits until every question has an answer and was read.
 //! - The transcript shows the rows of the option at the mark, as the mark moves.
 //! - `Other`'s words are read in a prompt of their own, whose history `M-p` walks; one a yank made
@@ -28,7 +30,7 @@ use crate::app::sessions::hosting::native::permissions::card::{
 use crate::channel::protocol::permission;
 use crate::commands::agent_sessions::OWN_TEXT;
 use crate::sessions::native::request::float::named;
-use crate::sessions::native::request::picks::{Picks, Step};
+use crate::sessions::native::request::picks::{Picks, Spot, Step};
 use crate::sessions::worker::SessionKey;
 
 /// The most bytes of an own answer, as of a plan's edit: what the bridge carries whole.
@@ -42,6 +44,9 @@ const OWN_HISTORY: &str = "native-question-answer";
 
 /// What an own answer too long to keep says.
 const LONG: &str = "The answer is over 64 KiB: write a shorter one";
+
+/// What a key says that took nothing, as what it would take was out of view.
+const OUT_OF_VIEW: &str = "Not taken: it was out of view";
 
 /// Whether an own answer, `text`, is within [`MAX_OWN`] as JSON too, as it goes: four of them and
 /// their questions stay within a line the sessions' socket carries, escaped again.
@@ -148,11 +153,15 @@ impl App {
     }
 
     /// `RET` or `SPC` at session `key`'s mark: an option taken or toggled, `Other`'s prompt, or the
-    /// send. In a call of one single-choice question, an option's pick sends, as one gated act.
+    /// send. In a call of one single-choice question, an option's pick sends, as one gated act. With the
+    /// mark out of view it comes back into view, and that is all.
     fn take_at_mark(&mut self, key: SessionKey, buffer: BufferId) {
         let Some(mut trial) = self.picks(key).cloned() else {
             return;
         };
+        if self.question_out_of_view(key, trial.spot()) {
+            return self.bring_back(key, trial.spot());
+        }
         match trial.take() {
             Step::Sends => self.pick_and_send(key, buffer, trial),
             Step::Other(question) => self.ask_own(key, question),
@@ -163,7 +172,8 @@ impl App {
     }
 
     /// A digit, `number` from 1, in session `key`'s float: that option of the question at the mark,
-    /// as `RET` on it. Nothing in the float's first quiet wait, nor from a macro.
+    /// as `RET` on it. Nothing in the float's first quiet wait, nor from a macro. One out of view comes
+    /// into view, the mark on it, and is not picked.
     fn pick_number(&mut self, key: SessionKey, buffer: BufferId, number: usize) {
         let Some(mut trial) = self.picks(key).cloned() else {
             return;
@@ -171,6 +181,11 @@ impl App {
         match trial.pick(number) {
             Step::NoOption(number) => self.editor.message(format!("No option {number}")),
             Step::Nothing => self.editor.message("Go to a question first: C-n moves"),
+            _ if self.question_out_of_view(key, trial.spot()) => {
+                if self.question_admits(key, buffer, Gives::Pick).is_some() {
+                    self.bring_back(key, trial.spot());
+                }
+            }
             Step::Sends => self.pick_and_send(key, buffer, trial),
             _ => {
                 if self.question_admits(key, buffer, Gives::Pick).is_some() {
@@ -178,6 +193,16 @@ impl App {
                 }
             }
         }
+    }
+
+    /// The mark of session `key`'s questions goes to `spot`, which was out of the float's view, and that
+    /// comes into view: the key took nothing, as the person did not see what it would take.
+    fn bring_back(&mut self, key: SessionKey, spot: Spot) {
+        if let Some(picks) = self.picks_mut(key) {
+            picks.mark(spot);
+        }
+        self.draw_questions(key);
+        self.editor.message(OUT_OF_VIEW);
     }
 
     /// The picks of session `key` become `picks`.

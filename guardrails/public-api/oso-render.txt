@@ -458,6 +458,7 @@ pub oso_render::Sprite::List
 pub oso_render::Sprite::Lock
 pub oso_render::Sprite::Picked
 pub oso_render::Sprite::Placeholder
+pub oso_render::Sprite::Pointer
 pub oso_render::Sprite::Review
 pub oso_render::Sprite::Session
 pub oso_render::Sprite::Spinner(u8)

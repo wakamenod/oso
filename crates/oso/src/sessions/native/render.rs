@@ -106,7 +106,7 @@ pub enum Face {
     CardKey,
     /// A request's title, and what names it or says why a key did not answer (ADR 0353): oso's alone.
     RequestTitle,
-    /// A request's other key: oso's alone.
+    /// A request's other key, and the arrow at the chosen row of its questions: oso's alone.
     RequestKey,
     /// What a line of a request's block starts with, and oso's words there (ADR 0182): oso's alone.
     RequestBody,

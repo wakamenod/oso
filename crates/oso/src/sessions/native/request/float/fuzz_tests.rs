@@ -81,7 +81,15 @@ proptest! {
                 continue;
             }
             prop_assert!(row.starts_with([' ', '›']), "{:?}", row);
-            prop_assert_eq!(face_at(&shown.shown, start), Some(Face::Prompt));
+            // The accent is the arrow's and its blank's alone, so nothing of Claude's reads as it.
+            let accent = if row.starts_with(MARK) { MARK.len() + 1 } else { 0 };
+            let first = if accent > 0 { Face::RequestKey } else { Face::Prompt };
+            prop_assert_eq!(face_at(&shown.shown, start), Some(first));
+            for (offset, _) in row.char_indices() {
+                let is = face_at(&shown.shown, start + offset) == Some(Face::RequestKey);
+                prop_assert_eq!(is, offset < accent, "{:?}", row);
+            }
+            prop_assert_eq!(accent > 0, shown.boxes.contains(&start));
             // An option's first row: oso's box and number, then Claude's text alone.
             let Row::Spot(Spot::Option { question, option }) = shown.rows[index] else {
                 continue;

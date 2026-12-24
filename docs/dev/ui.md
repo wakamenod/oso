@@ -2496,13 +2496,15 @@ a switch made with its command stands until that setting changes in the file
   its rows where the window has room, scrolling past that; read-only, withheld from agents. Its look
   is the waiting request's (ADR 0353): an amber bar down its left edge, 3 points wide, and on its first row the block's
   title without its keys, `⚠ Claude asks 2 questions`, amber and bold; its last row says
-  `RET take · C-c C-c send · q hide`. Both stay in view while the rows between them scroll. Inside, each question's header, dim, and its whole text,
+  `RET take · C-c C-c send · q hide`, `C-c C-c` on a chip once every question was read and has an answer, and with
+  two questions or more `1 of 2 answered` at its right, where the keys leave room. Both stay in view while the rows between them scroll. Inside, each question's header, dim, and its whole text,
   `(several may be taken)` at the right where several may; then a row an option, `☑`/`☐` where
   several may be taken and `●`/`○` where one, its number, Claude's label and its whole
   description, dim, beside the question's lined-up labels or under its label; then `✎ Other…`; and
   last `↵ Send 2 answers` (`Send · 1 of 2 answered`, `Send · scroll to read all`), which a call of
   one single-choice question has none of. A blank row parts two questions; point never stays on it. `›`
-  in column 0 is on the mark's row, and a list's selected colour is behind every row of what the mark is on. Only the wheel and the page keys scroll it,
+  in column 0 is on the mark's row, drawn as a solid arrow in the accent, with no text cursor (with `[ui] marks = "text"`
+  as itself, with one), and a list's selected colour is behind every row of what the mark is on. Only the wheel and the page keys scroll it,
   and else no more than it takes to show the mark's row. `C-n`, `C-p` and
   the arrows move the mark across every option and `Other` row, `M-n` and `M-p` between
   questions. `RET` or `SPC` takes an option,
@@ -2510,7 +2512,8 @@ a switch made with its command stands until that setting changes in the file
   in a prompt, `M-p` walking the answers given before, and the words stand in for a single-choice
   question's pick, or follow a multi one's picks, which stay; on `Send` it sends. A digit 1 to 9
   takes the option it numbers of the question at the
-  mark, as `RET` on it would, but not in the float's first half second. `C-c C-c` sends every
+  mark, as `RET` on it would, but not in the float's first half second. None of the three takes what was scrolled
+  out of view: the first press brings it back, and the next takes it. `C-c C-c` sends every
   answer in the call's one reply once each question has one and was read, its rows all in the
   float's view while oso's window was in front, under the quiet wait since the float showed and
   since the picks last changed; otherwise it says why and moves the mark to the question that

@@ -311,12 +311,12 @@ fn claudes_text_that_would_read_as_osos_is_on_the_base() {
     }
 }
 
-/// The float names each option's box, and nothing of Claude's text that looks like one, for a
-/// view to draw the boxes as images (ADR 0310, as amended).
+/// The float names each option's box and the arrow of the mark's row, and nothing of Claude's text
+/// that looks like one, for a view to draw them as images (ADR 0310, as amended; ADR 0353).
 #[test]
 fn the_float_names_each_options_box_and_no_lookalike_in_claudes_text() {
     let picks = Picks::new(vec![
-        asked("", "Which?", &[("● 2 yes", "☐ no"), ("b", "")], true),
+        asked("", "Which?", &[("● 2 yes", "› no"), ("b", "")], true),
         asked("", "One?", &[("x", ""), ("○ y", "")], false),
     ]);
     let shown = float(&picks, Says::default(), 80);
@@ -324,17 +324,47 @@ fn the_float_names_each_options_box_and_no_lookalike_in_claudes_text() {
     let named: Vec<char> = (shown.boxes.iter())
         .map(|&at| text[at..].chars().next().unwrap())
         .collect();
-    assert_eq!(named, ['☐', '☐', '○', '○']);
+    assert_eq!(named, ['›', '☐', '☐', '○', '○']);
+    assert!(shown.boxes.is_sorted(), "a view looks them up in order");
     for &at in &shown.boxes {
         let line = text[..at].rfind('\n').map_or(0, |end| end + 1);
         assert_eq!(
             cells_of(&text[line..at]),
-            2,
-            "a box stands in the third column"
+            if text[at..].starts_with('›') { 0 } else { 2 },
+            "the arrow stands in the first column, a box in the third"
         );
     }
-    let lookalikes = text.matches(['●', '☐', '○']).count();
+    let lookalikes = text.matches(['›', '●', '☐', '○']).count();
     assert!(lookalikes > named.len(), "Claude's text has lookalikes too");
+}
+
+/// On every row the mark goes to, the arrow and the blank it is drawn into are in one face, the
+/// accent's, and what is after them is in oso's: no column moves with it.
+#[test]
+fn the_arrow_and_the_blank_after_it_are_in_the_accent_on_every_row_it_goes_to() {
+    let mut picks = ci();
+    let plain = |shown: &Float| text(shown).replacen('›', " ", 1);
+    let first = plain(&float(&picks, Says::default(), 80));
+    loop {
+        let shown = float(&picks, Says::default(), 80);
+        let at = shown
+            .boxes
+            .iter()
+            .find(|&&at| text(&shown)[at..].starts_with('›'));
+        let at = *at.expect("one arrow");
+        let accent: String = (shown.shown.faces.iter())
+            .filter(|(_, face)| *face == Face::RequestKey)
+            .map(|(range, _)| &text(&shown)[range.clone()])
+            .collect();
+        assert_eq!(accent, "› ", "{:?}", picks.spot());
+        let next = at + "› ".len();
+        let after = (shown.shown.faces.iter()).find(|(range, _)| range.contains(&next));
+        assert_eq!(after.map(|(_, face)| *face), Some(Face::Prompt));
+        assert_eq!(plain(&shown), first);
+        if !picks.move_spot(1) {
+            break;
+        }
+    }
 }
 
 #[test]

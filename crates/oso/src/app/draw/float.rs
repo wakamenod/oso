@@ -369,7 +369,7 @@ pub(super) struct Screens<'a> {
 /// Adds the float's panes to `list`, after the tiled ones.
 pub(super) fn panes<'a>(
     editor: &'a Editor,
-    (parts, screens, (chips, edge)): (&'a Parts<'a>, Screens<'a>, EdgeFrame<'a>),
+    (parts, screens, (chips, edge, _)): (&'a Parts<'a>, Screens<'a>, EdgeFrame<'a>),
     lines: &'a Lines<'a>,
     list: &mut Vec<Pane<'a>>,
 ) {

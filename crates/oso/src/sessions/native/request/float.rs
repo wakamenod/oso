@@ -9,7 +9,8 @@
 //! - Column 0 holds `›` on the row the mark is on, and nothing else. Oso's marks come next: a
 //!   question's rows start with a blank, an option's with its box (`☑`/`☐` where several may be
 //!   taken, `●`/`○` where one), two blanks and its number, `Other`'s with `✎` and `Send`'s with
-//!   `↵`. A view draws the boxes as images, into the first blank (ADR 0310, as amended).
+//!   `↵`. A view draws the boxes as images, into the first blank (ADR 0310, as amended), and `›` as
+//!   an arrow, into the blank after it (ADR 0353).
 //! - Claude's text is only after them, wrapped in line with its first column, whole: what would
 //!   break or turn a row escaped, and a line's start that would join oso's mark or read as one on
 //!   `◌`, as is a row's that would join the spaces before it. A header and a description are dim.
@@ -38,7 +39,7 @@ use super::title::cut;
 use crate::sessions::driver::event::ask::{Choices, Of, Part, Shown};
 use crate::sessions::native::render::{Face, Rendered};
 
-/// What stands before the row the mark is on, in oso's face.
+/// What stands before the row the mark is on, in the accent.
 pub const MARK: &str = "›";
 /// What says that several of a question's options may be taken.
 const SEVERAL: &str = "(several may be taken)";
@@ -80,8 +81,8 @@ pub enum Row {
 pub struct Float {
     pub shown: Rendered,
     pub rows: Vec<Row>,
-    /// The byte where each option's box starts, in order: a view draws these as images
-    /// (ADR 0310, as amended).
+    /// The bytes where `›` and each option's box start, in order: a view draws these as images
+    /// (ADR 0310, as amended; ADR 0353).
     pub boxes: Vec<usize>,
     /// The rows of the spot the mark is on: a view draws a list's selected colour behind them
     /// (ADR 0353).
@@ -276,9 +277,28 @@ impl Writer {
             self.shown.put("\n", None);
         }
         let marked = self.rows.last() != Some(&of) && of == Row::Spot(self.mark);
-        self.shown
-            .put(if marked { MARK } else { " " }, Some(Face::Prompt));
+        if marked {
+            self.boxes.push(self.shown.text.len());
+        }
+        let (mark, face) = match marked {
+            true => (MARK, Face::RequestKey),
+            false => (" ", Face::Prompt),
+        };
+        self.shown.put(mark, Some(face));
         self.rows.push(of);
+    }
+
+    /// Oso's `marks` of a row, a blank and then the others, after its first column. The blank is in
+    /// `›`'s face after it, as the arrow drawn there goes into it.
+    fn lead(&mut self, marks: &str) {
+        let marks = match self.shown.text.ends_with(MARK) {
+            true => {
+                self.shown.put(" ", Some(Face::RequestKey));
+                marks.strip_prefix(' ').unwrap_or(marks)
+            }
+            false => marks,
+        };
+        self.shown.put(marks, Some(Face::Prompt));
     }
 
     /// The blank row before another question.
@@ -381,8 +401,7 @@ impl Writer {
                 (false, false) => '○',
             };
             self.boxes.push(self.shown.text.len() + ' '.len_utf8());
-            self.shown
-                .put(&format!(" {mark}  {} ", option + 1), Some(Face::Prompt));
+            self.lead(&format!(" {mark}  {} ", option + 1));
             let rows = wrap(&[Run::theirs(label, None)], lead, lead, self.width);
             self.rows(&rows, lead, of);
             let described = !description.is_empty();
@@ -407,7 +426,7 @@ impl Writer {
         }
         let of = Row::Spot(Spot::Other(question));
         self.row(of);
-        self.shown.put(" ✎    ", Some(Face::Prompt));
+        self.lead(" ✎    ");
         match picks.own(question) {
             Some(own) => {
                 let rows = wrap(&[Run::theirs(own, None)], lead, lead, self.width);
@@ -442,7 +461,7 @@ impl Writer {
             (false, true) => format!("Send {count} answers"),
             (false, false) => format!("Send · {answered} of {count} answered"),
         };
-        self.shown.put(" ↵ ", Some(Face::Prompt));
+        self.lead(" ↵ ");
         let lead = 1 + cells_of(" ↵ ");
         let rows = wrap(&[Run::osos(&words)], lead, lead, self.width);
         self.rows(&rows, lead, Row::Spot(Spot::Send));

@@ -2,7 +2,8 @@
 //! fake asking about `AskUserQuestion`s its stream shows: no questions' float opens by itself,
 //! whatever the input source, and a digit typed in the composer is text there; `C-c C-j` opens it;
 //! once its questions are sent, a next request that waited already keeps point on its line, and
-//! its float opens on `C-c C-j` again; and a tall question is one row in the conversation.
+//! its float opens on `C-c C-j` again; a tall question is one row in the conversation; and no key
+//! takes an option that was scrolled out of view (ADR 0353).
 //!
 //! Must not depend on: the app's internals. The input source is the dev socket's, never the
 //! keyboard's.
@@ -214,5 +215,66 @@ fn a_question_takes_no_drafts_place_by_itself_and_one_that_went_leaves_point_in_
     });
     stays(&mut app, "the request gone", "a draft");
     assert_eq!(question(&app.state())["float"], false);
+    end(&flow, app);
+}
+
+/// Scrolls the float to its end, whose last rows are below the mark's, and then back to its start:
+/// its question was read, and its options, at the end, are out of view.
+fn scrolled_off(app: &mut App) {
+    for _ in 0..3 {
+        app.send_keys("C-v");
+    }
+    for _ in 0..20 {
+        app.send_keys("M-v");
+    }
+    read_all(app, 1);
+}
+
+/// What the echo area says of a key that took nothing, as what it would take was out of view.
+const OUT_OF_VIEW: &str = "Not taken: it was out of view";
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_key_brings_an_option_out_of_view_back_and_the_next_one_takes_it() {
+    let (flow, mut app) = asking("native-question-unseen", &[tall()]);
+    keyboard(&mut app, Plain);
+    thread::sleep(LONG);
+    asks(&flow, &mut app, "ask", Plain);
+    app.wait_for("the question's line", |state| {
+        super::questions::line_asks(state, 1)
+    });
+    app.send_keys("C-c C-j");
+    app.wait_for("the float", in_float);
+    // The question was read whole, so that nothing but the view keeps a pick from being sent.
+    scrolled_off(&mut app);
+    thread::sleep(LONG);
+    app.send_keys("RET");
+    let state = app.state();
+    assert_eq!(state["echo"], OUT_OF_VIEW, "{state}");
+    assert_eq!(question(&state)["picked"], json!([[]]), "{state}");
+    assert!(in_float(&state), "{state}");
+    // A digit is of the question at the mark, whose option may be out of view as well: the mark goes
+    // to it.
+    scrolled_off(&mut app);
+    thread::sleep(LONG);
+    app.send_keys("2");
+    let state = app.state();
+    assert_eq!(state["echo"], OUT_OF_VIEW, "{state}");
+    assert_eq!(question(&state)["picked"], json!([[]]), "{state}");
+    assert_eq!(question(&state)["spot"], json!([0, 1]), "{state}");
+    send(&mut app, "RET");
+    app.wait_for("the composer once answered", in_composer);
+    // The fake gathers `answers` of two requests: this is its only one's, once its line is whole.
+    let answered = loop {
+        let answered = flow.wait_for_file("answered");
+        if answered.ends_with('\n') {
+            break answered;
+        }
+        thread::sleep(LONG);
+    };
+    let answer = super::said(answered.trim_end());
+    let given = &answer["updatedInput"]["answers"];
+    let given: Vec<&Value> = given.as_object().unwrap().values().collect();
+    assert_eq!(given, [&json!("No")]);
     end(&flow, app);
 }

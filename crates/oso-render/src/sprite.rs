@@ -1,14 +1,14 @@
 //! Marks drawn as images (ADR 0231, step 2): the SVGs oso draws some one-cell marks with in
 //! place of their characters, such as `*Spaces*`' state marks and spinner, a fold's
 //! placeholder, a read-only buffer's lock, the boxes of an agent's questions (ADR 0310, as
-//! amended), a failure's mark (ADR 0301) and what a row that picks a file or a buffer stands for
+//! amended) and the arrow before the chosen one (ADR 0353), a failure's mark (ADR 0301) and what a row that picks a file or a buffer stands for
 //! (ADR 0330), which characters a view draws so, and their coverage at a size.
 //!
 //! Must not depend on: anything else in this crate; it knows SVGs, characters and pixels.
 //!
 //! - The SVGs are Lucide's icons, as released, under ISC and, for those from Feather, MIT
-//!   (`sprite/lucide/`, `licenses/`, `third-party.md`), embedded in the binary. Nothing else
-//!   reaches the parser: an SVG file is decoded in the image helper, never in oso's process
+//!   (`sprite/lucide/`, `licenses/`, `third-party.md`), but the arrow, which is oso's own
+//!   (`sprite/oso/`), embedded in the binary. Nothing else reaches the parser: an SVG file is decoded in the image helper, never in oso's process
 //!   (ADR 0231).
 //! - Only a subset is drawn: groups, and paths with a solid fill or stroke, of any cap and
 //!   join. [`supported`] says whether a tree keeps to it, and a test checks that every mark does.
@@ -65,6 +65,8 @@ pub enum Sprite {
     Unchecked,
     /// `☑`: an option taken, where several may be.
     Checked,
+    /// `›`: the arrow before the option the mark is on, there (ADR 0353).
+    Pointer,
     /// `✕`: a message that says something failed, on the echo row or in a toast (ADR 0301).
     Error,
     /// `↓`: a transcript's rows below its view, in the pill that goes to its end (ADR 0308, as
@@ -86,8 +88,8 @@ pub enum Sprite {
 /// [`Sprite::Spinner`] of its index.
 pub(crate) const SPINNER: [char; 10] = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 
-/// Each mark's SVG, by [`Sprite::source`]: Lucide's icon of the name.
-const SOURCES: [&[u8]; 22] = [
+/// Each mark's SVG, by [`Sprite::source`]: Lucide's icon of the name, or oso's own.
+const SOURCES: [&[u8]; 23] = [
     include_bytes!("sprite/lucide/chevron-down.svg"),
     include_bytes!("sprite/lucide/chevron-right.svg"),
     include_bytes!("sprite/lucide/triangle-alert.svg"),
@@ -110,6 +112,7 @@ const SOURCES: [&[u8]; 22] = [
     include_bytes!("sprite/lucide/square-terminal.svg"),
     include_bytes!("sprite/lucide/message-square.svg"),
     include_bytes!("sprite/lucide/list.svg"),
+    include_bytes!("sprite/oso/pointer.svg"),
 ];
 
 impl Sprite {
@@ -142,13 +145,15 @@ impl Sprite {
     }
 
     /// The box `c` draws as where a view draws an option's box as an image ([`Sprites::boxes`]),
-    /// if it is one: `○` and `●` are a box here, where elsewhere they are a session's state.
+    /// if it is one, or the arrow `›` before one: `○` and `●` are a box here, where elsewhere they
+    /// are a session's state.
     pub(crate) fn of_box(c: char) -> Option<Self> {
         Some(match c {
             '○' => Self::Unpicked,
             '●' => Self::Picked,
             '☐' => Self::Unchecked,
             '☑' => Self::Checked,
+            '›' => Self::Pointer,
             _ => return None,
         })
     }
@@ -183,6 +188,7 @@ impl Sprite {
             Self::Terminal => 19,
             Self::Session => 20,
             Self::List => 21,
+            Self::Pointer => 22,
         }
     }
 
@@ -215,8 +221,8 @@ pub struct Sprites<'a> {
     /// character. The same character anywhere else, as in a name, stays text, so a mark that
     /// is drawn is one the producer placed.
     pub marks: &'a [usize],
-    /// The bytes where an option's box its producer placed starts, in order, as in an agent's
-    /// questions (ADR 0310, as amended): each is drawn as an image if [`Sprite::of_box`] has one
+    /// The bytes where an option's box its producer placed starts, or the arrow before the chosen
+    /// one, in order, as in an agent's questions (ADR 0310, as amended; ADR 0353): each is drawn as an image if [`Sprite::of_box`] has one
     /// for its character.
     pub boxes: &'a [usize],
 }
@@ -451,6 +457,7 @@ mod tests {
             Sprite::Picked,
             Sprite::Unchecked,
             Sprite::Checked,
+            Sprite::Pointer,
             Sprite::Error,
             Sprite::Below,
             Sprite::Directory,
@@ -533,6 +540,24 @@ mod tests {
         let coverage = painter.coverage(Sprite::Failed, 8).unwrap();
         let row = |y: usize| coverage[y * 8..y * 8 + 8].iter().copied().max().unwrap();
         assert!(row(0) > 128 && row(7) > 128, "{coverage:?}");
+    }
+
+    /// The arrow stands at the left of its square, so that a box right after it keeps its room
+    /// (ADR 0353): pixels are blank at the right, and none at the left.
+    #[test]
+    fn the_arrow_is_one_beside_boxes_alone_and_leaves_room_at_its_right() {
+        assert_eq!(Sprite::of_box('›'), Some(Sprite::Pointer));
+        assert_eq!(Sprite::of('›'), None);
+        assert!(Sprite::Pointer.spills());
+        let mut painter = Painter::default();
+        for (side, room) in [(16_usize, 2), (32, 4)] {
+            let coverage = painter.coverage(Sprite::Pointer, side as u32).unwrap();
+            let inked = |x: usize| (0..side).any(|y| coverage[y * side + x] > 64);
+            let first = (0..side).find(|&x| inked(x)).unwrap();
+            let last = (0..side).rfind(|&x| inked(x)).unwrap();
+            assert!(first <= 1, "{first} at {side}");
+            assert!(side - 1 - last >= room, "{last} at {side}");
+        }
     }
 
     #[test]

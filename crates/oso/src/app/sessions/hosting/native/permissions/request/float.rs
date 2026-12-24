@@ -52,6 +52,8 @@ pub(super) struct Floated {
     stale: bool,
     /// Its first row's words, which do not scroll: what its block's title says (ADR 0353).
     title: String,
+    /// How many of its questions have an answer, of how many, and whether each was read as well.
+    left: (usize, usize, bool),
 }
 
 impl Floated {
@@ -192,6 +194,18 @@ impl Floated {
         Some(true)
     }
 
+    /// Whether the first row of `spot`, which has its mark and its first words, is out of the view of
+    /// the float the selected window shows.
+    fn out_of_view(&self, editor: &Editor, spot: Spot) -> bool {
+        let row = self.drawn().and_then(|drawn| drawn.row_of(spot));
+        let (Some(row), Some(layout)) = (row, editor.buffer_float_layout()) else {
+            return false;
+        };
+        let window = editor.window();
+        let top = window.top_row(&editor.shown(window).display());
+        !(top..top + layout.inner.rows).contains(&row)
+    }
+
     /// Point, whatever put it there, goes off a blank row; and the mark of `picks` goes to the row
     /// point is on, if that is one it goes to. Whether point was on a blank row.
     fn follow_point(&mut self, editor: &mut Editor, picks: &mut Picks) -> bool {
@@ -239,6 +253,10 @@ fn row_start(text: &str, row: usize) -> usize {
     (text.split_inclusive('\n').take(row)).map(str::len).sum()
 }
 
+/// A questions' float's title, the rows its mark is on, and how many of how many are answered and
+/// whether all were read and are.
+type QuestionsLook<'a> = (&'a str, Range<usize>, (usize, usize, bool));
+
 /// Point of the float that shows `drawn` goes off a blank row, to the row beside it that is in view;
 /// the view stays. Whether it was on one.
 fn leave_blank(editor: &mut Editor, drawn: &Float) -> bool {
@@ -271,15 +289,19 @@ impl NativeSessions {
     }
 
     /// What a frame draws of the questions' float that shows `buffer` beside its text, as it was
-    /// written last: its title, and the rows of the spot the mark is on (ADR 0353). `None` for
-    /// another buffer.
-    pub(in crate::app) fn questions_look(&self, buffer: BufferId) -> Option<(&str, Range<usize>)> {
+    /// written last: its title, the rows of the spot the mark is on, and how many questions have an
+    /// answer, of how many, and whether each was read too (ADR 0353). `None` for another buffer.
+    pub(in crate::app) fn questions_look(&self, buffer: BufferId) -> Option<QuestionsLook<'_>> {
         let floated = self.floated(buffer)?;
-        Some((&floated.title, floated.drawn()?.marked.clone()))
+        Some((
+            &floated.title,
+            floated.drawn()?.marked.clone(),
+            floated.left,
+        ))
     }
 
-    /// The bytes where the boxes of the questions' float that shows `buffer` start, as it was
-    /// written last, for a frame to draw them as images (ADR 0310, as amended): none for another
+    /// The bytes where the arrow and the boxes of the questions' float that shows `buffer` start, as
+    /// it was written last, for a frame to draw them as images (ADR 0310, as amended): none for another
     /// buffer.
     pub(in crate::app) fn question_boxes(&self, buffer: BufferId) -> &[usize] {
         let float = self.floated(buffer).and_then(Floated::drawn);
@@ -379,6 +401,13 @@ impl App {
         let rows = drawn.rows.len();
         if wrote {
             floated.title = asking.request().block.says(*width);
+            let (picks, count) = (asking.picks(), asking.picks().asked().len());
+            let answered = picks.answered_count();
+            floated.left = (
+                answered,
+                count,
+                answered == count && floated.all_read(count),
+            );
             self.request_redraw();
         }
         Some(rows)
@@ -394,6 +423,13 @@ impl App {
         if self.look_at_questions(key) {
             self.write_questions(key, true);
         }
+    }
+
+    /// Whether `spot` of session `key`'s questions is out of its float's view.
+    pub(super) fn question_out_of_view(&self, key: SessionKey, spot: Spot) -> bool {
+        let floated = self.hosting.natives.permissions.requests.of(key);
+        let floated = floated.and_then(|waiting| waiting.floated.as_ref());
+        self.questions_shown(key) && floated.is_some_and(|f| f.out_of_view(&self.editor, spot))
     }
 
     /// After each event: point goes off a blank row of session `key`'s questions' float, whatever put

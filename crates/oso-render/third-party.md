@@ -9,6 +9,8 @@ not a crate, so `cargo deny` does not see them; this list keeps track of them by
 - **As released:** each file in `src/sprite/lucide/` is the icon of that name from the npm
   package `lucide-static` at the version below, byte for byte, its licence comment included.
   oso changes none of them; how it draws them is in `src/sprite.rs`.
+- **Oso's own marks are apart:** `src/sprite/oso/` holds what was drawn for oso, the arrow at the
+  chosen row of an agent's questions. It is no icon of Lucide's, so the table leaves it out.
 - **Only those used:** an icon is added when a mark needs it and removed when none does.
 - **Their licence:** the package's `LICENSE`, unchanged, is
   `licenses/lucide-ISC-and-feather-MIT.txt`. Lucide is ISC; the icons Lucide took from Feather

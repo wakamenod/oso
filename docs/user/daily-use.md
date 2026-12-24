@@ -2051,14 +2051,16 @@ header, the whole question and its options, numbered. The row right above the co
 `C-c C-j  answers them`. As with a call, you stay
 where you are: `C-c C-j`, from the conversation, the composer or that line, opens a float over the
 conversation with every question in it, a blank row between two, and nothing opens it by itself. Its first row
-says what asks and its last the keys, and both stay while you scroll. Each option has `○`, or
+says what asks and its last the keys, and both stay while you scroll. With two questions or more, the last row
+also says how many have an answer, and `C-c C-c` lights up there once you can send. Each option has `○`, or
 `☐` where several may be taken, its number, its label and its whole description. Anything else Claude Code
 sends with an option, a question or the request, as an option's preview, is listed with it after `also`; under each
 question's options is `✎ Other…`, and at the bottom `↵ Send`. `C-n` and `C-p` (or the arrows) move
-the mark (`›`, on a coloured band) across every row, `M-n` and `M-p` from question to question, and the conversation
+the mark (an arrow, on a coloured band) across every row, `M-n` and `M-p` from question to question, and the conversation
 shows the marked option. `RET` or `SPC` takes an option (`●`), or ticks it (`☑`) where several may
 be taken, and sends nothing; a digit does the same for the option it numbers in the question at
-the mark, but not in the float's first half second. `RET` on `Other…` asks for your own words,
+the mark, but not in the float's first half second. If what you would take was scrolled out of view, the first
+press only brings it back, and the next one takes it. `RET` on `Other…` asks for your own words,
 which replace the pick of a question of one choice, and are sent after the ticks of one where
 several may be taken (`M-p` brings back what you wrote before). `C-c C-c`, or `RET`
 on `Send`, sends all your answers at once: only once every question has an answer, has been on
