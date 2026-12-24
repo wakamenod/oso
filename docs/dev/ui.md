@@ -1594,7 +1594,7 @@ As Emacs's motion by balanced expressions
   the mark a sexp on and shows the region; again, or while the region shows, it moves the mark
   on. `C-M-t` drags the sexp before point past the next; `C-u 0 C-M-t` swaps the sexps at point
   and the mark.
-- Strings and comments are as the highlighting says; with none (LaTeX, Just, Fundamental, a
+- Strings and comments are as the highlighting says; with none (LaTeX, Fundamental, a
   buffer that may hold secrets, past 12 MiB (2 MiB in Markdown), or before the first report),
   each line is read on its own.
 - The echo area says Emacs's words: "Containing expression ends prematurely", "Unbalanced
@@ -1655,8 +1655,23 @@ whatever `[modes.makefile]` or EditorConfig says
   of the spaces. Everywhere else in the file it changes nothing.
 - `M-i` inserts a TAB. `C-x TAB` moves what follows a line's first TAB, and gives a line that has
   none only spaces.
+- `C-M-\` and `[save] indent` put a TAB in place of the spaces before a recipe line. A line at
+  column 0 stays there, as it may be meant to be outside the recipe. So does a line that `make` reads
+  itself with spaces before it: a call such as `$(error …)`, a variable alone, or any line with a
+  rule's `:`, as `curl https://…`. `TAB` still puts a TAB before those.
 - A `define`'s body, directives, assignments and conditionals stay as they are, and so does every
   line under a `.RECIPEPREFIX` within 64 KiB above it.
+
+## Indentation in a Dockerfile
+
+By rules of oso's own ([ADR 0349](adr/0349-makefile-dockerfile-and-justfile.md)), four spaces a level:
+
+- `RET` after a line that ends in `\`, or in the backtick that `# escape=` names, goes one level in.
+  Later lines take the line before's indentation, and the next instruction is at column 0.
+- `TAB`, `C-M-\` and `[save] indent` move an instruction to column 0 and a line it goes on over from
+  column 0 to one level. A deeper line stays, and so does a comment between them.
+- A heredoc's text stays as it is, and `RET` in it copies the line before's indentation.
+- Past 64 KiB from the file's start, `TAB` leaves a line as it is and `RET` copies the line before's.
 
 ## Comments
 
@@ -1863,7 +1878,7 @@ step 3):
 - `C-M-l` (`reposition-window`) scrolls so that the defun point is in starts at the window's
   top, its comment with it, unless point would then be below the window: then point's line is
   at the bottom.
-- With no highlights (LaTeX, Just, Fundamental, a buffer past 12 MiB, 2 MiB in Markdown, or
+- With no highlights (LaTeX, Fundamental, a buffer past 12 MiB, 2 MiB in Markdown, or
   before the first report), a head inside a string or a block comment that spans lines is taken
   as one. A defun's head must be among the first 512 bytes of its line. A key reads at most 4 MiB, about
   25 ms; past that it stops at the last defun it found whole and says "Count too large".

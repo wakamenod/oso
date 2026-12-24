@@ -17,6 +17,7 @@
 mod bash;
 mod c;
 mod dart;
+mod dockerfile;
 mod fundamental;
 mod makefile;
 mod markdown;
@@ -338,6 +339,18 @@ pub fn sql(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget)
     pass::answers::<sql::Sql>(rope, settings, lines, budget)
 }
 
+/// The answers of a Dockerfile's rules for `lines`, as [`rust`] (ADR 0349): an instruction at
+/// column 0, the first line it goes on over one level in and each new one after it as the line
+/// before; an existing one moves only from column 0, and a heredoc's text is kept.
+pub fn dockerfile(
+    rope: &Rope,
+    settings: Settings,
+    lines: &[Line],
+    budget: &mut Budget,
+) -> Vec<Answer> {
+    pass::answers::<dockerfile::Dockerfile>(rope, settings, lines, budget)
+}
+
 /// The columns each of `rows`, ascending, of a Python buffer could take, in one pass; none
 /// inside a string, or past the budget.
 pub(crate) fn python_places(
@@ -439,6 +452,7 @@ mod sql_tests;
 pub(crate) use bash::starts_with_closing_word as bash_starts_with_closing_word;
 pub(crate) use makefile::{
     MakeLine, MakePlace, is_rule as is_make_rule, places as makefile_places,
+    untabbed as untabbed_recipe_lines,
 };
 pub(crate) use nesting::{is_void, tag_name_of};
 pub(crate) use org_src::{CodeLine, Native, code_line, region_blocks};

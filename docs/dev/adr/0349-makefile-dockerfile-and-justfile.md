@@ -442,3 +442,22 @@ gains `amended by 0349`.
   line.
 - **An ordinary Justfile takes about 0.25 s for each MB** in a release build, so one of more than about 8 MB
   stops at highlighting's limit of 2 s, and is plain.
+
+### Step 6: indentation
+
+In two pull requests: Makefiles and Dockerfiles, then Justfiles.
+
+- **A Makefile's `C-M-\` and `[save] indent`** change only a recipe line that starts with a space, whose
+  spaces become one TAB. A line at column 0 stays, as it may be meant to be outside the recipe, and so do
+  blank lines. Of lines joined by a `\`, only the first changes. A line that `make` reads itself with spaces
+  before it stays too, as a TAB would change what it means: one that starts with a call of a function, as
+  `$(error …)`, a variable alone on its line, and any line with a rule's `:`, a shell command's too. `TAB`
+  still gives each of them its TAB. `indent::makefile` tells these lines in one pass over the region.
+- **A Dockerfile's rules** are `indent::dockerfile` (public), read from the file's start, where `# escape=`
+  stands. Past 64 KiB from it, `TAB` leaves a line as it is and `RET` copies the line before's indentation.
+- **`TAB` in a Dockerfile** does to its line what `C-M-\` does, which "Indentation" does not name.
+- **`RET` in a heredoc's text** copies the line before's indentation. A comment, or a blank line, between
+  continued lines ends nothing, as Docker reads them.
+- **A heredoc** is one that `RUN`, `COPY` or `ADD` opens, after `ONBUILD` too. Past 16 of them at once, or a
+  name of 64 bytes, existing lines are left as they are.
+- **Reindenting 29,000 lines** took 30 to 50 ms in a release build, about as long as in Rust.

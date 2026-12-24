@@ -1,6 +1,6 @@
 //! Reading the lines of a run of rows in one pass (ADR 0115): each one's indentation, and where
-//! its text ends before trailing blanks, for the commands over a region's lines, and what such a
-//! read costs.
+//! its text ends before trailing blanks, for the commands over a region's lines, what such a
+//! read costs, and the indentation written in place of one.
 //!
 //! Must not depend on: `command` or `keymap`; it reads a rope.
 //!
@@ -9,9 +9,10 @@
 
 use std::ops::Range;
 
-use super::SCAN;
+use super::makefile::push_after_tab;
+use super::{SCAN, indentation_bytes};
 use crate::display_map::TabWidth;
-use crate::indent::LINE_COST;
+use crate::indent::{LINE_COST, Settings, Style};
 use crate::rope::Rope;
 
 /// What reading `runs` of rows costs, in bytes: each run's bytes, and at least [`LINE_COST`] a
@@ -37,6 +38,8 @@ pub(super) struct Lead {
     pub(super) blank: bool,
     /// The indentation starts with a TAB, as a Makefile's recipe line does (ADR 0349).
     pub(super) tabbed: bool,
+    /// A recipe line of a Makefile that lacks its TAB, as `makefile` tells it: never set here.
+    pub(super) lacks_tab: bool,
     /// The indentation is spaces only.
     pub(super) spaces: bool,
     /// The indentation has no tab after a space, so its tabs reach stops from the margin.
@@ -61,6 +64,7 @@ impl Lead {
             column: 0,
             blank: false,
             tabbed: false,
+            lacks_tab: false,
             spaces: true,
             tabs_first: true,
             long: false,
@@ -188,4 +192,53 @@ fn keep_base(rope: &Rope, tab_width: TabWidth, lead: &mut Lead) {
     lead.spaces = !blanks.contains('\t');
     lead.tabs_first = !blanks.contains(" \t");
     lead.first = rope.byte_at(text - 1);
+}
+
+/// Whether `lead` already is the indentation `column` makes in `settings`, or for a blank line,
+/// whether it is empty. It reads nothing: the scan noted what the indentation is made of. With
+/// `recipes`, in a Makefile, only the column and a TAB that lacks count.
+pub(super) fn is_right(lead: &Lead, column: usize, settings: Settings, recipes: bool) -> bool {
+    if lead.blank {
+        return lead.bytes == 0;
+    }
+    if recipes {
+        return lead.column == column && !lead.lacks_tab;
+    }
+    let made = match settings.style() {
+        Style::Spaces => lead.spaces,
+        Style::Tabs => lead.tabs_first,
+    };
+    made && lead.column == column && lead.bytes == indentation_bytes(settings, column)
+}
+
+/// Adds to `texts` the indentation that takes `lead` to `column`: none for a blank line, and with
+/// `recipes` as a Makefile's lines are written ([`push_after_tab`]).
+pub(super) fn push_lead(
+    texts: &mut String,
+    settings: Settings,
+    lead: &Lead,
+    column: usize,
+    recipes: bool,
+) {
+    if lead.blank {
+        return;
+    }
+    if recipes {
+        push_after_tab(texts, settings, lead, column);
+    } else {
+        push_indentation(texts, settings, column);
+    }
+}
+
+/// Adds to `texts` the indentation that reaches `column` in `settings`' style.
+pub(super) fn push_indentation(texts: &mut String, settings: Settings, column: usize) {
+    let (tabs, spaces) = match settings.style() {
+        Style::Spaces => (0, column),
+        Style::Tabs => {
+            let width = settings.tab_width().get() as usize;
+            (column / width, column % width)
+        }
+    };
+    texts.extend(std::iter::repeat_n('\t', tabs));
+    texts.extend(std::iter::repeat_n(' ', spaces));
 }

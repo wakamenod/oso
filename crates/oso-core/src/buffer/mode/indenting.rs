@@ -151,9 +151,11 @@ impl Mode {
             // ADR 0347.
             Self::Python => Some(indent::python),
             Self::Sql => Some(indent::sql),
+            // ADR 0349.
+            Self::Dockerfile => Some(indent::dockerfile),
             // LaTeX, Emacs Lisp and Lua have no rules of their own yet: lines keep the one
-            // before's, as Makefiles', Dockerfiles' and Justfiles' do until step 6 of ADR 0349,
-            // but for a recipe's TAB, which the editor's keys keep.
+            // before's, as Justfiles' do until step 6 of ADR 0349, and as Makefiles' do but for a
+            // recipe's TAB, which the editor's commands keep and put back.
             Self::Fundamental
             | Self::Diff
             | Self::Brief
@@ -163,7 +165,6 @@ impl Mode {
             | Self::ReviewMessage
             | Self::Latex
             | Self::Makefile
-            | Self::Dockerfile
             | Self::Just
             | Self::EmacsLisp
             | Self::Lua => Some(indent::fundamental),

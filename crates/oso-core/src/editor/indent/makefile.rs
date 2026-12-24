@@ -1,6 +1,6 @@
 //! What keeps the TAB of a Makefile's recipe lines (ADR 0349), whatever the indentation setting
-//! says: `RET`, which starts one with it, `TAB`, which puts back a missing one, and `C-x TAB`,
-//! which moves what follows it.
+//! says: `RET`, which starts one with it, `TAB`, `C-M-\` and a save's reindent, which put back a
+//! missing one, and `C-x TAB`, which moves what follows it.
 //!
 //! Must not depend on: `command` or `keymap`; the commands call this.
 //!
@@ -9,9 +9,8 @@
 
 use std::borrow::Cow;
 
-use super::leads::Lead;
+use super::leads::{Lead, push_indentation};
 use super::newline::{Break, Planned};
-use super::region::push_indentation;
 use super::{Budget, SCAN, leading, text_of};
 use crate::buffer::{Buffer, EditError, Mode, Replacement};
 use crate::display_map::TabWidth;
@@ -143,10 +142,35 @@ fn ends_open(rope: &Rope, at: usize) -> bool {
     slashes % 2 == 1
 }
 
+/// The column each of `leads`, lines of a Makefile in order, goes to for `C-M-\` and a save: one
+/// TAB for a recipe line that starts with a space, which it notes in the lead, and none for any
+/// other line, which stays as it is. A line at column 0 is one of them, as it may be meant to be
+/// outside the recipe. So is every line past the budget.
+pub(super) fn recipe_columns(
+    rope: &Rope,
+    settings: Settings,
+    leads: &mut [Lead],
+    budget: &mut Budget,
+) -> Vec<Option<usize>> {
+    let runs = leads.chunk_by(|lead, next| lead.row + 1 == next.row);
+    let spans =
+        runs.filter_map(|run| Some(run.first()?.start..rope.line_start(run.last()?.row + 1)));
+    let untabbed = indent::untabbed_recipe_lines(rope, spans, budget);
+    let mut untabbed = untabbed.into_iter().peekable();
+    (leads.iter_mut())
+        .map(|lead| {
+            while untabbed.next_if(|&start| start < lead.start).is_some() {}
+            let found = untabbed.next_if_eq(&lead.start).is_some();
+            lead.lacks_tab = found && !lead.tabbed && lead.bytes > 0;
+            (lead.lacks_tab).then(|| settings.tab_width().get() as usize)
+        })
+        .collect()
+}
+
 /// Adds to `texts` the indentation that takes `lead`, a line of a Makefile, to `column`: after
-/// the TAB it starts with, in `settings`' style, and in spaces for a line that starts with none.
+/// the TAB it starts with or lacks, in `settings`' style, and in spaces for any other line.
 pub(super) fn push_after_tab(texts: &mut String, settings: Settings, lead: &Lead, column: usize) {
-    if lead.tabbed {
+    if lead.tabbed || lead.lacks_tab {
         texts.push('\t');
         let tab = settings.tab_width().get() as usize;
         push_indentation(texts, settings, column.saturating_sub(tab));

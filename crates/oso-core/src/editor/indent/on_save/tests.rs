@@ -374,3 +374,38 @@ fn a_write_under_a_new_name_reindents_by_the_mode_the_buffer_has_before_it() {
     editor.end_undo_group();
     assert_eq!(text(&editor), "fn f() {\n      a();\nbc();\n}\n");
 }
+
+#[test]
+fn a_makefile_s_save_gives_recipe_lines_their_tab() {
+    let crooked = "a:\n    b\n  c\nD = e\n    F = g\n";
+    let mut editor = visiting_with("Makefile", crooked, IndentOnSave::All);
+    put_cursor(&mut editor, 0);
+    edit(&mut editor, 0..0, "a");
+    assert_eq!(save(&mut editor), Ok(true));
+    assert_eq!(text(&editor), "aa:\n\tb\n\tc\nD = e\n    F = g\n");
+    // Only the line edited, with `true`.
+    let mut editor = visiting_with("Makefile", crooked, IndentOnSave::Edited);
+    put_cursor(&mut editor, 0);
+    edit(&mut editor, 12..12, "d");
+    assert_eq!(save(&mut editor), Ok(true));
+    assert_eq!(text(&editor), "a:\n    b\n\tcd\nD = e\n    F = g\n");
+}
+
+#[test]
+fn a_dockerfile_s_save_follows_its_rules() {
+    let mut editor = visiting_with("Dockerfile", "RUN a \\\nb\n  CMD c\n", IndentOnSave::All);
+    put_cursor(&mut editor, 0);
+    edit(&mut editor, 5..5, "a");
+    assert_eq!(save(&mut editor), Ok(true));
+    assert_eq!(text(&editor), "RUN aa \\\n    b\nCMD c\n");
+}
+
+#[test]
+fn a_makefile_s_save_leaves_a_check_in_a_conditional() {
+    let check = "all: a.o\n\nifndef VERSION\n  $(error VERSION is not set)\nendif\n";
+    let mut editor = visiting_with("Makefile", check, IndentOnSave::All);
+    put_cursor(&mut editor, 0);
+    edit(&mut editor, 0..0, "b ");
+    assert_eq!(save(&mut editor), Ok(false));
+    assert_eq!(text(&editor), format!("b {check}"));
+}
