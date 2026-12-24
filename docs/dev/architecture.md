@@ -1618,7 +1618,9 @@ read. See [ADR 0019](adr/0019-configuration.md).
   cycles through and `DEL` goes back through ([ADR 0347](adr/0347-python.md)). A Makefile's
   recipe lines keep the TAB they start with, whatever the setting says: `indent` tells which lines
   they are, and `RET`, `TAB`, `M-i` and `C-x TAB` keep it
-  ([ADR 0349](adr/0349-makefile-dockerfile-and-justfile.md)).
+  ([ADR 0349](adr/0349-makefile-dockerfile-and-justfile.md)). SQL's rules go by the pieces
+  `oso_core::sql` reads, and `RET` reindents a line it leaves that starts with a clause's word
+  ([ADR 0348](adr/0348-sql.md)).
 
 ### Persistence
 

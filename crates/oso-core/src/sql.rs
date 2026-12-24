@@ -198,6 +198,18 @@ impl State {
         !self.begun && self.tag.is_empty() && self.depth == 0
     }
 
+    /// Whether the next line starts inside a string, a comment, a `$tag$` or what `DELIMITER`
+    /// named, so that a line that looks like a statement's start may be none.
+    pub(crate) fn is_inside(&self) -> bool {
+        self.is_kept() || !self.tag.is_empty() || !self.delimiter.is_empty()
+    }
+
+    /// Whether the next line starts inside a string, a comment or `COPY`'s data, whose text its
+    /// blanks belong to.
+    pub(crate) fn is_kept(&self) -> bool {
+        self.inside != Inside::Code || self.copying == Copying::Data
+    }
+
     fn end_statement(&mut self) {
         *self = Self {
             tag: self.tag,

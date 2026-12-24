@@ -102,8 +102,8 @@ type Rules = fn(&Rope, Settings, &[Line], &mut Budget) -> Vec<Answer>;
 
 /// The rules `TAB`, `indent-region` and a typed closer reindent a buffer's lines by, in a
 /// buffer of the person's: Rust's and TOML's, those of ADR 0164's languages of brackets and
-/// tags, Ruby's, C's, C++'s and Bash's (ADR 0215), Dart's (ADR 0343), Swift's (ADR 0346), and
-/// Python's, which move only lines that go on with a statement (ADR 0347). Markdown's, YAML's and
+/// tags, Ruby's, C's, C++'s and Bash's (ADR 0215), Dart's (ADR 0343), Swift's (ADR 0346),
+/// SQL's (ADR 0348), and Python's, which move only lines that go on with a statement (ADR 0347). Markdown's, YAML's and
 /// Python's `TAB` cycle through their stops instead, and Fundamental mode keeps the tab stops.
 fn reindenting(buffer: &Buffer) -> Option<Rules> {
     let language = matches!(
@@ -124,6 +124,7 @@ fn reindenting(buffer: &Buffer) -> Option<Rules> {
             | Mode::Dart
             | Mode::Swift
             | Mode::Python
+            | Mode::Sql
     ) && !buffer.is_internal();
     buffer.mode().indent_rules().filter(|_| language)
 }
@@ -138,12 +139,14 @@ fn org_rules(buffer: &Buffer) -> Option<Rules> {
 /// What tells, in a buffer in `mode`, a line that `RET` reindents as it leaves it: in Ruby, one
 /// that starts with `end` or a middle word such as `else`, in Bash with `fi`, `done`, `esac`,
 /// a middle word such as `then` or `;;` (ADR 0215), as Emacs's `electric-indent-mode`
-/// reindents it; in Python with `else`, `case` or their kin (ADR 0347).
+/// reindents it; in Python with `else`, `case` or their kin (ADR 0347); in SQL
+/// with a clause's word such as `FROM`, or a block's (ADR 0348).
 fn closing_words(mode: Mode) -> Option<fn(&[u8]) -> bool> {
     match mode {
         Mode::Ruby => Some(indent::ruby_starts_with_closing_word),
         Mode::Bash => Some(indent::bash_starts_with_closing_word),
         Mode::Python => Some(indent::python_may_start_with_clause),
+        Mode::Sql => Some(indent::sql_starts_with_closing_word),
         _ => None,
     }
 }
@@ -398,6 +401,8 @@ mod languages_tests;
 mod open_line_tests;
 #[cfg(test)]
 mod ruby_tests;
+#[cfg(test)]
+mod sql_tests;
 #[cfg(test)]
 mod swift_tests;
 #[cfg(test)]

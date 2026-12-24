@@ -1617,6 +1617,19 @@ starts a statement ([ADR 0347](adr/0347-python.md)):
 - `C-M-\` and `[save] indent` set only the lines that go on with a statement, and empty the blank
   ones.
 
+## Indentation in SQL
+
+By oso's own rules, the same in every dialect ([ADR 0348](adr/0348-sql.md)):
+
+- A query's clauses (`SELECT`, `FROM`, `JOIN`, `WHERE`, `GROUP BY` and the like) go at its
+  statement's column, and every other line that goes on with a statement one level in.
+- A bracket that ends its line, a `CASE`, and in a routine `BEGIN`, `IF` and the loops take what
+  they hold one level in. In a bracket with more after it, the lines line up with that.
+- `RET` leaves a line that starts with a clause's or a block's word, such as `FROM` or `END`, in its
+  place.
+- A line in a string, a block comment or `COPY`'s data keeps its indentation. The code in `$$ … $$`
+  is indented as code.
+
 ## Recipes in a Makefile
 
 `make` takes a line after a rule for shell code only if it starts with a TAB, so oso keeps that TAB

@@ -401,7 +401,6 @@ item notes when it must be settled.
   ([ADR 0349](adr/0349-makefile-dockerfile-and-justfile.md)): LaTeX has a mode and no grammar, and
   keeps the line before's indentation. So do Justfiles, Dockerfiles and
   Makefiles, but for a recipe's TAB, until step 6 of ADR 0349.
-  So does SQL, until step 4 of [ADR 0348](adr/0348-sql.md).
 - Indentation rules for Emacs Lisp and Lua (ADR 0228, step 8): both keep the line before's
   indentation for now, two spaces a level. Lisp's would follow Emacs's `lisp-indent-function`
   and the forms' `indent` declarations.
