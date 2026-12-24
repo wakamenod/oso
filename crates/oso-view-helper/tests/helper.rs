@@ -109,6 +109,11 @@ pub(crate) mod in_its_sandbox {
 
     use super::start;
 
+    /// How long a helper may take. macOS checks a newly built one at its first run, one new file
+    /// after another for the whole Mac, so while other suites run its start can take longer than
+    /// the 5 s oso gives it (`REQUEST_TIME`), which is not what these tests are about.
+    pub(super) const PATIENCE: Duration = Duration::from_secs(60);
+
     /// The helper started and greeted with a mapping, which it answered.
     pub(super) fn ready() -> (Child, Channel, SharedMap) {
         ready_as(&[])
@@ -119,8 +124,7 @@ pub(crate) mod in_its_sandbox {
         let (ours, theirs) = ControlStream::pair().unwrap();
         let child = super::start_as(args, Some(theirs.as_fd()));
         drop(theirs);
-        ours.set_read_timeout(Some(Duration::from_secs(10)))
-            .unwrap();
+        ours.set_read_timeout(Some(PATIENCE)).unwrap();
         let channel = Channel::new(ours);
         let map = SharedMap::create(MAP_LEN).unwrap();
         let hello = Request::Hello {
@@ -206,14 +210,18 @@ pub(crate) mod in_its_sandbox {
         let wake = Box::new(move || {
             let _ = sender.send(());
         });
-        let viewer = Viewer::start(helper, Vec::new(), Bounds::default(), wake).unwrap();
+        let bounds = Bounds {
+            time: PATIENCE,
+            ..Bounds::default()
+        };
+        let viewer = Viewer::start(helper, Vec::new(), bounds, wake).unwrap();
         let image = RgbaImage::from_pixel(3, 2, Rgba([10, 20, 30, 255]));
         let mut png = Vec::new();
         image
             .write_to(&mut Cursor::new(&mut png), ImageFormat::Png)
             .unwrap();
         let next = || {
-            woken.recv_timeout(Duration::from_secs(10)).unwrap();
+            woken.recv_timeout(2 * PATIENCE).unwrap();
             viewer.take().pop().unwrap()
         };
         viewer.ask(Job {

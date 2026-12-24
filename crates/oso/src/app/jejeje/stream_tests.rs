@@ -14,6 +14,11 @@ use std::time::{Duration, Instant};
 use super::{Ended, stream};
 use crate::app::jejeje::results::{Chunk, Lines};
 
+/// The limit of a run whose limit is not what is tested, for the tests that write their own `je`.
+/// macOS checks each new executable file at its first run, one after another for the whole Mac,
+/// so while other suites run a script just written can wait for seconds.
+pub(in crate::app::jejeje) const PATIENCE: Duration = Duration::from_secs(60);
+
 /// An empty directory of this test's own.
 fn scratch(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("oso-jejeje-stream-{}-{name}", std::process::id()));

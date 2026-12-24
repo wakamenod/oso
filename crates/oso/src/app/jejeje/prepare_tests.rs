@@ -143,6 +143,7 @@ mod jobs {
 
     use super::super::{ContestsJob, PrepareJob, contests, prepare};
     use crate::app::jejeje::Done;
+    use crate::app::jejeje::stream::tests::PATIENCE;
     use crate::app::jejeje::testing::Stop;
 
     /// An empty directory of this test's own.
@@ -193,7 +194,7 @@ mod jobs {
                 args.display()
             ),
         );
-        let listed = listed(&je, Duration::from_secs(10)).unwrap();
+        let listed = listed(&je, PATIENCE).unwrap();
         assert_eq!(
             fs::read_to_string(&args).unwrap(),
             "contests --limit 20000 atcoder\n"
@@ -232,7 +233,7 @@ mod jobs {
         let listing = dir.join("listing");
         fs::write(&listing, &text).unwrap();
         let je = stand_in(&dir, &format!("cat '{}'", listing.display()));
-        let listed = listed(&je, Duration::from_secs(20)).unwrap();
+        let listed = listed(&je, PATIENCE).unwrap();
         assert_eq!(listed.rows.len(), MAX_CONTESTS);
         assert_eq!(listed.queries.len(), MAX_CONTESTS);
         let url = |n: usize| format!("https://atcoder.jp/contests/{}", id(n));
@@ -252,12 +253,12 @@ mod jobs {
         let dir = scratch("contests-fail");
         let je = stand_in(&dir, "echo 'Error: network down' >&2; exit 1");
         assert_eq!(
-            listed(&je, Duration::from_secs(10)).unwrap_err(),
+            listed(&je, PATIENCE).unwrap_err(),
             "je contests failed (exit status 1): Error: network down"
         );
         let je = stand_in(&dir, "echo 'No contests found.'");
         assert_eq!(
-            listed(&je, Duration::from_secs(10)).unwrap_err(),
+            listed(&je, PATIENCE).unwrap_err(),
             "je contests listed no contest of atcoder"
         );
         // Past its limit, its whole group ends: the sleeper it left too.
@@ -285,7 +286,7 @@ mod jobs {
             project: None,
             directory: dir.to_path_buf(),
             query: query.to_owned(),
-            limit: Duration::from_secs(10),
+            limit: PATIENCE,
             stop: Arc::new(Stop::default()),
         };
         let mut done = Vec::new();
