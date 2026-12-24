@@ -25,7 +25,7 @@ use tree_sitter::{Node, ParseOptions, ParseState, Parser, Tree};
 
 use super::highlight::{Piece, lines, run};
 use super::shell::{just, recipe};
-use super::{Document, embedded, inline, reader, shell, until};
+use super::{Document, embedded, inline, shell, until};
 use crate::edit::point;
 use crate::language::Language;
 use crate::paint::Capture;
@@ -204,7 +204,11 @@ impl Document {
         parser.set_included_ranges(ranges).ok()?;
         let stopped = Cell::new(false);
         let mut progress = until::<ParseState>(deadline, &stopped);
-        let mut read = reader(&self.text, language.tail());
+        let stand_ins = match language {
+            Language::MarkdownInline => inline::stand_ins(&self.text, ranges),
+            _ => Vec::new(),
+        };
+        let mut read = inline::reader(&self.text, language.tail(), &stand_ins);
         let options = ParseOptions::new().progress_callback(&mut progress);
         let tree = parser.parse_with_options(&mut read, None, Some(options));
         if tree.is_none() {

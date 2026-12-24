@@ -104,7 +104,7 @@ const UPRIGHT: [RangeInclusive<char>; 8] = [
 ];
 
 /// Whether no font slants `c`.
-fn is_upright(c: char) -> bool {
+pub(crate) fn is_upright(c: char) -> bool {
     c >= *UPRIGHT[0].start() && UPRIGHT.iter().any(|range| range.contains(&c))
 }
 
