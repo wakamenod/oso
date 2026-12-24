@@ -24,7 +24,7 @@ pub use candidates::{
 pub(crate) use completion::CALENDAR_ROWS;
 pub(crate) use completion::{completion_layout, date_layout};
 use cut::rows_of;
-pub use cut::{cells_of, cut_middle, cut_to, fit_message, mask};
+pub use cut::{cells_of, cut_halves, cut_middle, cut_to, fit_message, mask};
 pub use picked::{PickedRows, Piece, Tone};
 pub(crate) use read::{DateRead, Offer, OfferedBy};
 

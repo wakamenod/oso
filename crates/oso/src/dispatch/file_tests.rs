@@ -235,7 +235,7 @@ fn c_x_c_w_writes_elsewhere_and_asks_over_a_file_found_there() {
     serve(&mut editor, TREE);
     send(&mut d, &mut editor, "c . m d M-RET");
     let question = editor.prompt().unwrap().label().to_owned();
-    assert!(question.starts_with("c.md exists"), "{question}");
+    assert!(question.starts_with("/notes/c.md exists"), "{question}");
     send(&mut d, &mut editor, "y");
     let job = editor.take_save_jobs().pop().unwrap();
     assert!(job.elsewhere.and_then(|elsewhere| elsewhere.over).is_some());

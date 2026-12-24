@@ -8172,6 +8172,7 @@ pub fn oso_core::minibuffer::aside_columns<'a>(usize, impl core::iter::traits::c
 pub fn oso_core::minibuffer::aside_row((&str, &str, &str, &str), usize, (usize, usize), bool) -> (oso_core::minibuffer::CandidateRow, core::option::Option<oso_core::minibuffer::AsideAt>)
 pub fn oso_core::minibuffer::candidate_row(&str, &str, &str, usize, usize) -> oso_core::minibuffer::CandidateRow
 pub fn oso_core::minibuffer::cells_of(&str) -> usize
+pub fn oso_core::minibuffer::cut_halves(&str, usize) -> core::option::Option<(&str, &str)>
 pub fn oso_core::minibuffer::cut_middle(&str, usize) -> core::option::Option<(&str, &str)>
 pub fn oso_core::minibuffer::cut_to(&str, usize) -> (&str, &'static str)
 pub fn oso_core::minibuffer::fit_message(&str, usize) -> (&str, &'static str)
