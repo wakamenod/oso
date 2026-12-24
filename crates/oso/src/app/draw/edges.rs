@@ -26,7 +26,7 @@ mod says;
 
 use says::{
     AGENT_QUESTION, ANSWER, DATE, DRAFT, FIND, LIST, LISTS, ON_ONE, PICK, PICTURE, PULLS, QUESTION,
-    QUESTIONS, REPLACE, Says, TERMINAL, VIEW,
+    QUESTIONS, REPLACE, Says, TERMINAL, USAGE, VIEW,
 };
 
 /// The chips on a float's edges, and its edge's face, as its panel takes them.
@@ -68,6 +68,8 @@ pub(in crate::app) struct PictureSays {
 pub(super) struct EdgeKeys {
     owner: Owner,
     keys: Vec<(String, &'static str)>,
+    /// Whether the last key, which closes the float, stays where not all fit.
+    keeps_last: bool,
     /// The review the person types in, and its key for the list of its keys.
     review: Option<(BufferId, Option<String>)>,
     /// What the list of pull requests shows, which the host gives before a frame.
@@ -135,6 +137,7 @@ impl EdgeKeys {
             says = FIND;
         }
         self.owner = owner;
+        self.keeps_last = says == PULLS || says == USAGE;
         self.keys.clear();
         for &(key, command, verb) in says.iter().take(MAX_KEYS) {
             if let Some(key) = dispatcher.edge_key(editor, key, command) {
@@ -188,6 +191,9 @@ fn owner(editor: &Editor) -> (Owner, &'static [Says]) {
                 .is_some_and(|b| b.mode() == Mode::SpacePulls) =>
         {
             (Owner::Float(id), PULLS)
+        }
+        Some(id) if editor.buffer(id).is_some_and(|b| b.mode() == Mode::Usage) => {
+            (Owner::Float(id), USAGE)
         }
         Some(id) if editor.buffer_float_family() == FloatFamily::Picture => {
             (Owner::Float(id), PICTURE)
@@ -358,7 +364,7 @@ impl<'a> Edges<'a> {
     /// Puts `keys`' keys and what each does in its words, dim where one does nothing now.
     fn name_keys(&mut self, keys: &'a EdgeKeys) {
         let pulls = keys.pulls.filter(|_| !self.prompt);
-        self.keeps_last = pulls.is_some();
+        self.keeps_last = keys.keeps_last;
         for (key, verb) in &keys.keys {
             let faces = if pulls.is_some_and(|pulls| pulls.dims(verb)) {
                 [Face::LineNumber; 2]
@@ -1029,6 +1035,33 @@ mod tests {
         );
         let (narrower, _) = pulls(40, shown(false, true));
         assert_eq!(narrower, "RET open  v view  w copy  q close");
+    }
+
+    /// `*usage*` names its keys on its last row; on a narrow one keys leave from the end, but the
+    /// one that closes it stays (ADR 0208, as amended).
+    #[test]
+    fn usage_names_its_keys_and_keeps_the_one_that_closes_it() {
+        let keys = |columns| {
+            let mut editor = editor();
+            editor.set_frame_size(FrameSize { rows: 42, columns });
+            let id = editor.add_internal_buffer("*usage*", Mode::Usage);
+            // As `usage_view`'s.
+            let bound = |max, share| Bound {
+                max,
+                share: Percent::new(share),
+                least: 0,
+            };
+            let place = FloatPlace::Centred {
+                columns: bound(100, 75),
+                rows: bound(30, 60),
+            };
+            editor.open_buffer_float(id, place).unwrap();
+            said(&editor).1.0
+        };
+        assert_eq!(keys(120), "g ask again  b breakdown  q close");
+        assert_eq!(keys(50), "g ask again  b breakdown  q close");
+        assert_eq!(keys(40), "g ask again  q close");
+        assert_eq!(keys(20), "q close");
     }
 
     /// A prompt on the echo row over a selected page has no edges: its keys end the row, as

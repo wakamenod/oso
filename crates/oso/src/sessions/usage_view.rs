@@ -71,6 +71,17 @@ impl Drawn {
         self.push(text, Some(Highlight::SessionHeading));
         self.text.push('\n');
     }
+
+    /// Leaves one line's end after the last part, not the blank line that parts it from a next.
+    fn end(&mut self) {
+        let end = self.text.trim_end_matches('\n').len();
+        self.text.truncate(end);
+        self.text.push('\n');
+        for (range, _) in &mut self.looks {
+            range.end = range.end.min(self.text.len());
+        }
+        self.looks.retain(|(range, _)| !range.is_empty());
+    }
 }
 
 /// Who answered.
@@ -82,12 +93,11 @@ pub enum Asked<'a> {
     Probe,
 }
 
-/// `*usage*` before an answer, or when none came: `note`, dim, and the keys.
+/// `*usage*` before an answer, or when none came: `note`, dim.
 pub fn note(note: &str) -> Drawn {
     let mut drawn = Drawn::default();
     drawn.heading("Claude Code usage");
     drawn.quiet(&format!("  {note}\n"));
-    keys(&mut drawn);
     drawn
 }
 
@@ -113,13 +123,8 @@ pub fn draw(report: &Report, now: i64, asked: Asked<'_>, breakdown: bool) -> Dra
         (None, true) => drawn.quiet("The CLI gave no breakdown of what spends the limits.\n\n"),
         (_, false) => drawn.quiet("What spends the limits is not asked for: b asks for it.\n\n"),
     }
-    keys(&mut drawn);
+    drawn.end();
     drawn
-}
-
-/// The keys, last.
-fn keys(drawn: &mut Drawn) {
-    drawn.quiet("g asks again \u{b7} b breakdown on or off \u{b7} q closes\n");
 }
 
 /// The plan's limits.
