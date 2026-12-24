@@ -145,6 +145,7 @@ pub(super) fn builtin() -> Vec<Entry> {
         ruff(),
         sql_language_server(),
         just_lsp(),
+        docker_langserver(),
     ]
 }
 
@@ -254,6 +255,16 @@ fn just_lsp() -> Entry {
         watches: true,
         ..entry("just-lsp", &[Mode::Just], &["just-lsp"])
     }
+}
+
+/// docker-langserver for Dockerfiles (ADR 0349). It is never asked for completions in a `FROM`, where
+/// it would look the image up on the network: the app holds that for every server.
+fn docker_langserver() -> Entry {
+    entry(
+        "docker-langserver",
+        &[Mode::Dockerfile],
+        &["docker-langserver", "--stdio"],
+    )
 }
 
 /// ruff for Python, beside ty: it lints, fixes and formats (ADR 0347, step 6).

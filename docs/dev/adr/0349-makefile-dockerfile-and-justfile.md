@@ -502,9 +502,10 @@ In two pull requests: the refusal to send the command, then the entry, the quest
 
 ### Step 8: the Dockerfile's server
 
-In two pull requests. The first makes the rule about `FROM`. The second will add the entry for
-`docker-langserver`: until then a Dockerfile has a server only if the person's own entry names one.
+In two pull requests: the rule about `FROM`, then the entry for `docker-langserver`.
 
+- **The entry** is `docker-langserver --stdio`, on `PATH` alone, with the base variables alone and no settings.
+  It is not told of files changed on disk.
 - **The rule holds for every server asked in a Dockerfile** (the author, 2026-12-25), so that a person's own
   entry for the same program has it too. It goes by the buffer's mode, not by the entry.
 - **It stands in the one function that every ask goes through,** so typing, a trigger character, an incomplete
@@ -514,3 +515,4 @@ In two pull requests. The first makes the rule about `FROM`. The second will add
   a `FROM`, after `ONBUILD` too, or the instruction starts more than 64 KiB back, no server is asked. So a line of
   a heredoc that starts with `FROM` gets no completion either.
 - **`completion-at-point` there says why** in the echo area. As the person types, nothing is said.
+- **The flow uses a stand-in.** The real `docker-langserver` was not run with this code.
