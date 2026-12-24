@@ -33,6 +33,7 @@ use std::time::Instant;
 
 mod card;
 mod orchestrator;
+mod plugin;
 pub(in crate::app::sessions::hosting::native) mod request;
 mod sight;
 mod stdio;
@@ -93,6 +94,8 @@ pub(in crate::app) struct Permissions {
     writing: Option<(Writing, String)>,
     /// The plans being edited before they are approved (part 3d).
     plans: card::Plans,
+    /// oso's plugins in the sessions' processes (ADR 0341, section 10).
+    plugins: plugin::Plugins,
 }
 
 impl Permissions {
@@ -177,7 +180,9 @@ impl App {
             return;
         }
         // Dropping it closes every connection and removes the socket, on a thread.
-        self.hosting.natives.permissions.socket = None;
+        let permissions = &mut self.hosting.natives.permissions;
+        permissions.socket = None;
+        permissions.plugins.all_gone(Instant::now());
         self.hosting.table.permission_bridges_gone();
     }
 
@@ -213,7 +218,26 @@ impl App {
                 let (peer, starts) = self.bridge_seen(&session, (peer, starts), above);
                 self.permission_claim(connection, &peer, (&session, starts), reply);
             }
-            (Event::Gone, _) => self.hosting.table.permission_bridge_gone(connection),
+            (
+                Event::Plugin {
+                    peer,
+                    first,
+                    say,
+                    started,
+                    above,
+                },
+                Some(reply),
+            ) => {
+                let above = above.map(|(process, _)| process.pid());
+                self.plugin_came(connection, (&peer, started, above), (&first, say), &reply);
+            }
+            (Event::PluginLine(line), _) => self.plugin_said(connection, &line),
+            (Event::PluginFlood, _) => self.plugin_flooded(connection),
+            (Event::Gone, _) => {
+                let plugins = &mut self.hosting.natives.permissions.plugins;
+                plugins.gone(connection, Instant::now());
+                self.hosting.table.permission_bridge_gone(connection);
+            }
             (_, Some(reply)) => {
                 let _ = reply.send(Err(
                     "the sessions' socket takes only a bridge's claim: a native session's requests come on its own stream".into(),

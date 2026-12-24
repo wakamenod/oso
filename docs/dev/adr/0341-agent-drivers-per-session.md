@@ -1,8 +1,8 @@
 # 0341. Agent drivers: a backend chosen per native session
 
 - Status: Accepted (the author, 2026-12-22), with the answers to Q1 to Q12 below. Two probes were
-  run the same day. Built so far: steps 1a, 2a to 5, 6.2, 6.3 and 6.5. Amended by 0353 (what a card leaves
-  out for a driver).
+  run the same day. Built so far: steps 1a, 2a to 5 and 6.2 to 6.5. Amended by 0353 (what a card leaves out
+  for a driver).
 - Date: 2026-12-22
 
 ## Context
@@ -355,6 +355,10 @@ no side questions"), and nothing of it is drawn. There is no emulation at first,
     configuration closes the socket too. In the fourth probe the new word came 769 ms later at the
     longest, mostly within 1.2 ms. opencode held each request made in a gap until the new word.
   - A project that undoes both rules, as below, has those 10 s as well.
+  - opencode unloads a directory after an hour with no work, and the plugin with it, so oso would end
+    an idle session. oso's configuration for the process turns that off
+    (`experimental.location_idle_timeout`; the author, 2026-12-24). A project's file did not turn it
+    on again in the sixth probe.
 - **Two gaps remain,** which the author accepted with Q12:
   - **A project that undoes both, while a session runs.** If its configuration comes to deny plugins
     and to allow `experimental.tool.auto`, opencode asks for nothing more. oso sees the plugin's
@@ -461,16 +465,17 @@ So oso loads **a small plugin of its own** (Q11):
 - It connects to a Unix socket of oso's and writes a line for each `session.execution.*` event of
   any session: its type and the session's id, never text. It takes one command, to interrupt the
   session. It also holds section 5's hook.
-- **It uses the sessions' socket** that the bridges use, if oso can tell the two apart at a
-  connection's first line; else one of its own that `channel/` listens on (the author, 2026-12-24).
-  Either stays within the places where the
-  architecture test lets oso listen (`crates/oso/tests/architecture/listening.rs`).
+- **It uses the sessions' socket** that the bridges use, as oso can tell the two apart at a
+  connection's first line (the author, 2026-12-24; step 6.4). So the places where the architecture test
+  lets oso listen stay as they are (`crates/oso/tests/architecture/listening.rs`).
 - oso proves the peer as it does the bridge: the process is `acp`'s child, at the depth the driver
   states. What it says is a state, never a permission: answers go over ACP alone.
 - **Each time it connects it names the turns it saw begin** and not end, after a reload too, and then
   says when each is over, as the end of a turn that ends while the socket is closed is lost otherwise
   (the author, 2026-12-24). opencode gives a plugin no list of the sessions that run. So a turn that
   begins while no plugin listens is not named, and only its end comes.
+- **Too many lines end the connection:** more than 2,000 in 10 s (the author, 2026-12-24). A turn gives
+  two or three. The person is told, and the session ends as when the plugin's word is gone.
 - When it does not connect, or its version does not fit, no message is sent and the session says
   why. A turn is never guessed.
 - An interrupt goes as `session/cancel` for oso's own turns, and by the plugin for the others. When
@@ -868,6 +873,27 @@ oso holds the plugin's text and can write it. Nothing loads it yet: 6.6 does.
   with the policies beside the hook. In 250 turns over 25 reloads no start and no end was lost. The
   memory outlives a reload, and `session.wait` answers once the turn is over. A search's path and
   filter reach the hook. A new time of the plugin's file loads it again, even with the same bytes.
+
+## As built, step 6.4 (2026-12-24)
+
+oso takes the plugin's connection and holds what it says. No session waits for a plugin yet: 6.6 has them.
+
+- **Told apart by the first line.** A bridge's is a request and has a `method`. The plugin's has `oso` and
+  none. On the agent channel it is a bad request, as before.
+- **The proof** is that the peer's parent is the process oso started for the session, which oso has not
+  reaped. The first process proved is bound by its id and its start. It may connect again, and another one
+  is refused. Where the parent's parent is that process and no plugin came yet, oso may have
+  started a launcher, and says so. A command of the agent's shell is as deep, and is refused too.
+- **It proves the process, not who speaks in it.** A project's own plugin runs in the same one and can say
+  the same lines, so none of them gives a permission.
+- **The word stands while the connection of the newest first line is open.** In a reload the close and the
+  new line come within 1 ms, on two threads, in either order. An older connection's close changes nothing.
+- **Only the newest connection is listened to.** Each one reports every turn of the process, and a first
+  line names all that run: a turn it does not name is over. An older one may still say how.
+- **Open until 6.6:** opencode loads the plugin once for each directory it works in, and this step does not
+  tell them apart. The first line will name the directory, and each one that came must stand.
+- **Bounds:** 1,024 turns at once, 8 connections of one plugin, and the socket's own limits on a first line.
+  What oso says goes through a thread of its own, so a plugin that does not read holds nobody up.
 
 ## Changes to accepted ADRs
 

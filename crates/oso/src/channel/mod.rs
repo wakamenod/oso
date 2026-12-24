@@ -28,7 +28,7 @@ use std::thread;
 
 use oso_platform::control::{CleanupGuard, ControlDir, Socket};
 
-pub use server::{Connection, Event, REFUSED_BY_THE_PERSON, Reply, Request};
+pub use server::{Connection, Event, REFUSED_BY_THE_PERSON, Reply, Request, Say};
 
 /// The running channel, owned by the app. Dropping it stops the channel: its threads end,
 /// its connections close and its socket goes.

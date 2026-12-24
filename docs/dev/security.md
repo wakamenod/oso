@@ -1473,11 +1473,11 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   - With Remote Control on, whoever holds the person's account answers the session's requests
     on claude.ai too, its calls, questions and plans; the CLI takes the first answer and
     withdraws the request here, and the call's row says `answered on claude.ai`.
-  - The sessions' socket, `<pid>-session.sock`, stays for the bridge's early claim alone: a
-    second socket a release build listens on without the person's command, from a native
-    session's start until none runs or starts, with the agent channel off or on. It lets in only
-    a connection that a running native session's bridge makes, as ADR 0121's claim judges it,
-    one per session; it never asks the person about a connection, and takes `version` and the
+  - The sessions' socket, `<pid>-session.sock`, stays for the bridge's early claim, and for
+    the plugin of the next point: a second socket a release build listens on without the
+    person's command, from a native session's start until none runs or starts, with the agent
+    channel off or on. As a bridge it lets in only a running native session's, as ADR 0121's
+    claim judges it, one per session; it never asks the person about a connection, and takes `version` and the
     claim alone. The bridge, started with `--claim`, connects as MCP's `initialize` comes,
     before the session's first turn, and lists no permission tool; a second process that claims
     a session's slot, as a command the session runs can, is refused, and the person is told.
@@ -1485,6 +1485,13 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     the channel's is, below. The claim proves only who holds the session's slots: a request is
     the session's as it comes on the standard output of the process oso started. Neither is a
     boundary against another process of the same user.
+  - The sessions' socket also takes oso's plugin in an agent's own process
+    ([ADR 0341](adr/0341-agent-drivers-per-session.md), section 10), told from a bridge by its first line.
+    It must be a child of the process oso started for a session, and the first one proved is the only one
+    let in while that process runs. This does not prove who speaks: it is the agent's program, not oso's,
+    and a project's own plugin runs in it. So what it says is a state and gives no permission, no line of
+    it is answered, and it reaches no method. A command the session runs is one process deeper, and is
+    refused. No session waits for a plugin yet.
   - The person is asked about the call as the session's own stream has it, by its id and tool,
     and only if the request's input reads to the same target; a request whose call does not
     wait in the stream within 2 s, or that stops waiting before it is asked, is denied unasked,
