@@ -5,6 +5,7 @@
 //! played here.
 
 use std::collections::HashSet;
+use std::io::ErrorKind;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -222,7 +223,12 @@ fn a_host_of_a_driver_not_known_is_let_go_with_nothing_acked() {
         };
         let taken = taken(attached, &sessions);
         (host.set_read_timeout(Some(Duration::from_secs(10)))).unwrap();
-        let said = read_frame(&mut host).unwrap();
+        // Let go with the line above unread, the host's end is reset on Linux and ends elsewhere.
+        // An ack would be read before either.
+        let said = match read_frame(&mut host) {
+            Err(e) if e.kind() == ErrorKind::ConnectionReset => None,
+            read => read.unwrap(),
+        };
         (taken, said.map(|body| ToHost::from_body(&body).unwrap()))
     };
     let ended = Claude::Ended(End::Code(0));
