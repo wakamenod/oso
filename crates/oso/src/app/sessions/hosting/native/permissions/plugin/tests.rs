@@ -5,7 +5,9 @@
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::Instant;
 
-use oso_platform::control::{ControlStream, Peer, PeerProcess};
+#[cfg(unix)]
+use oso_platform::control::ControlStream;
+use oso_platform::control::{Peer, PeerProcess};
 
 use super::{MAX_OPEN, NotTaken, Plugins};
 use crate::channel::{Connection, Say};
@@ -197,6 +199,8 @@ fn a_second_directory_is_the_plugins_too_and_must_stand() {
 }
 
 /// Who a real socket says is there: this process, whose parent stands for the session's.
+/// Only Unix has the socket (ADR 0032).
+#[cfg(unix)]
 #[test]
 fn a_real_connection_is_known_by_its_parent() {
     let (ours, _theirs) = ControlStream::pair().unwrap();
