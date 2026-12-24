@@ -3,7 +3,7 @@
 //!
 //! Must not depend on: key presses or how a frame is drawn; nothing here looks at a host.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::SystemTime;
 
 use oso_core::buffer::BufferId;
@@ -13,7 +13,7 @@ use oso_platform::process::Carried;
 
 use crate::app::App;
 use crate::sessions::hosted::Run;
-use crate::sessions::hosts::ENDS_BY_ITSELF;
+use crate::sessions::hosts::{ENDS_BY_ITSELF, Known, Seen, about};
 use crate::sessions::worker::SessionKey;
 
 /// The hosts' list, the stop asked, and the hosts left at start.
@@ -36,6 +36,32 @@ pub(in crate::app) struct Hosts {
     pub(in crate::app) foreign: HashMap<String, Option<String>>,
 }
 
+impl Hosts {
+    /// What a row, or a stop's question, needs besides its host: `here`, the hosts attached here,
+    /// `names`, those of the record's sessions, and, of what is kept here, this oso's state
+    /// directory and the sessions of drivers it does not know: the record's, and those of `stopped`
+    /// whose host said so as oso looked for it.
+    pub(super) fn known(
+        &self,
+        here: HashSet<u32>,
+        names: HashMap<String, String>,
+        stopped: &HashMap<&str, SessionKey>,
+    ) -> Known {
+        let mut foreign = self.foreign.clone();
+        for (id, key) in stopped {
+            if self.left.get(key).is_some_and(|left| left.foreign) {
+                foreign.entry((*id).to_owned()).or_default();
+            }
+        }
+        Known {
+            state_dir: self.state_dir,
+            here,
+            names,
+            foreign,
+        }
+    }
+}
+
 /// What a stop's `y` stops.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Stop {
@@ -55,6 +81,21 @@ pub(super) struct Left {
     pub(super) says: &'static str,
     /// When it started, if it could not be verified: it is never stopped, only named.
     pub(super) unverified: Option<SystemTime>,
+    /// Whether its driver is one this oso does not know (ADR 0341).
+    pub(super) foreign: bool,
+}
+
+/// What `k` in the hosts' list asks of host `seen`.
+pub(super) fn stop_question(seen: &Seen, known: &Known) -> String {
+    let (pid, about, agent) = (seen.pid, about(seen, known), known.agent(seen));
+    format!("Stop session host {pid} ({about})? It ends its {agent}.")
+}
+
+/// What `session-stop` asks of `left`, the host of stopped session `name`.
+pub(super) fn stop_left_question(name: &str, left: &Left) -> String {
+    let agent = if left.foreign { "agent" } else { "claude" };
+    let (pid, says) = (left.pid, left.says);
+    format!("Stop session host {pid} of {name}, {says}? It ends its {agent}.")
 }
 
 /// What `session-stop` says of session `name`, whose host `pid` could not be verified. The name
@@ -133,10 +174,7 @@ impl App {
             self.editor.message(said);
             return true;
         };
-        let question = format!(
-            "Stop session host {} of {name}, {}? It ends its claude.",
-            left.pid, left.says
-        );
+        let question = stop_left_question(name, &left);
         self.ask_host_stop(
             question,
             Stop::Host {

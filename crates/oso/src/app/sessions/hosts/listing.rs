@@ -9,10 +9,10 @@ use std::fmt::Write as _;
 use oso_core::buffer::{Buffer, Mode};
 use oso_session_host::wire::StateDir;
 
-use super::state::{Left, Stop, not_proven};
+use super::state::{Left, Stop, not_proven, stop_question};
 use crate::app::{App, UserEvent};
 use crate::sessions::hosted::Run;
-use crate::sessions::hosts::{Known, Seen, Unseen, about, look_all, row, state_dir};
+use crate::sessions::hosts::{Known, Seen, Unseen, look_all, row, state_dir};
 use crate::sessions::stream::host::{beside, found, versions};
 use crate::sessions::worker::SessionKey;
 
@@ -74,7 +74,8 @@ impl App {
         let Some(buffer) = alive.filter(|_| hosts.token == token) else {
             return;
         };
-        let known = self.known(listed.state_dir);
+        self.hosting.hosts.state_dir = listed.state_dir;
+        let known = self.known();
         let (text, rows) = match listed.seen {
             Ok(seen) if seen.is_empty() => ("No session hosts.\n".to_owned(), seen),
             Ok(seen) => {
@@ -90,22 +91,27 @@ impl App {
             ),
         };
         self.hosting.hosts.rows = rows;
-        self.hosting.hosts.state_dir = listed.state_dir;
         self.editor.set_internal_text(buffer, &text);
         self.request_redraw();
     }
 
-    /// What a row needs besides its host: `state_dir`, the hosts attached here, the names of the
-    /// sessions the record has, and those of drivers this oso does not know.
-    fn known(&self, state_dir: Option<StateDir>) -> Known {
-        Known {
-            state_dir,
-            here: self.hosting.natives.hosts_here().into_keys().collect(),
-            names: (self.hosting.table.iter())
-                .map(|session| (session.id.as_str().to_owned(), session.name.clone()))
-                .collect(),
-            foreign: self.hosting.hosts.foreign.clone(),
-        }
+    /// What a row, or a stop's question, needs besides its host ([`Hosts::known`]).
+    ///
+    /// [`Hosts::known`]: super::state::Hosts::known
+    fn known(&self) -> Known {
+        let here = self.hosting.natives.hosts_here().into_keys().collect();
+        let names = (self.hosting.table.iter())
+            .map(|session| (session.id.as_str().to_owned(), session.name.clone()))
+            .collect();
+        (self.hosting.hosts).known(here, names, &self.stopped_natives())
+    }
+
+    /// The native sessions stopped here, by id.
+    fn stopped_natives(&self) -> HashMap<&str, SessionKey> {
+        (self.hosting.table.iter())
+            .filter(|session| session.native && session.run == Run::Stopped)
+            .map(|session| (session.id.as_str(), session.key))
+            .collect()
     }
 
     /// `session-host-stop`: the stop a question asked, once its `y` runs this again; else the
@@ -118,8 +124,6 @@ impl App {
             return;
         };
         let (pid, here) = (seen.pid, self.hosting.natives.hosts_here());
-        let known = self.known(None);
-        let (about, agent) = (about(&seen, &known), known.agent(&seen));
         if let Some(&key) = here.get(&pid) {
             let name = (self.hosting.table.get(key)).map_or("", |session| session.name.as_str());
             let question = format!("Stop session {name}? Its host {pid} ends with it.");
@@ -128,7 +132,7 @@ impl App {
         let Some(started) = seen.stoppable() else {
             return (self.editor).message(not_proven(pid));
         };
-        let question = format!("Stop session host {pid} ({about})? It ends its {agent}.");
+        let question = stop_question(&seen, &self.known());
         self.ask_host_stop(question, Stop::Host { pid, started });
     }
 
@@ -156,11 +160,8 @@ impl App {
     /// here is kept for its row, and the echo says how many. After a restart it counts only those
     /// whose sessions did not come back for it: the hosts the instance before ended go meanwhile.
     pub(in crate::app) fn hosts_left(&mut self, left: Vec<found::Left>, restarted: bool) {
-        let stopped: HashMap<&str, _> = (self.hosting.table.iter())
-            .filter(|session| session.native && session.run == Run::Stopped)
-            .map(|session| (session.id.as_str(), session.key))
-            .collect();
-        self.hosting.hosts.left = kept(&left, &stopped);
+        let kept = kept(&left, &self.stopped_natives());
+        self.hosting.hosts.left = kept;
         let said = (left.iter())
             .filter(|host| !restarted || lost(host.why))
             .count();
@@ -196,6 +197,7 @@ pub(super) fn kept(
                 started,
                 says,
                 unverified,
+                foreign: host.why == found::Why::Driver,
             };
             kept.insert(key, host);
         }
