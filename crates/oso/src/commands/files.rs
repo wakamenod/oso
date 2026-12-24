@@ -4,14 +4,18 @@
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the
 //! host-owned state and does not know its keys. The host lists directories, loads and saves.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
+use oso_core::complete::typed_form;
 use oso_core::editor::{ListingRequest, SaveRefused};
 use oso_core::minibuffer;
 
 /// How many cells of a file's name a question shows, so that its own words always do.
 const NAME_CELLS: usize = 40;
+
+/// How many cells of a file's path a question shows, its name's [`NAME_CELLS`] at most among them.
+const PATH_CELLS: usize = 64;
 
 /// The commands for files.
 pub const COMMANDS: &[Command] = &[
@@ -161,11 +165,10 @@ fn write(ctx: &mut Ctx<'_>, path: PathBuf, over: bool) -> Result<(), CommandErro
             Ok(())
         }
         Err(SaveRefused::Exists) => {
-            let name = path
-                .file_name()
-                .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
-            let (cut, more) = minibuffer::cut_to(&name, NAME_CELLS);
-            let question = format!("{cut}{more} exists; write over it?");
+            let question = format!(
+                "{} exists; write over it?",
+                path_asked(&path, ctx.editor.home())
+            );
             super::session::ask(ctx, question, "write-file-over", ["write over", "keep"])
         }
         Err(SaveRefused::Unmodified) => {
@@ -173,5 +176,112 @@ fn write(ctx: &mut Ctx<'_>, path: PathBuf, over: bool) -> Result<(), CommandErro
             Ok(())
         }
         Err(refused) => Err(CommandError::new(refused.to_string())),
+    }
+}
+
+/// `path` as a question names it: from the home directory as `~/`, its directories cut in their
+/// middle to what its name leaves of [`PATH_CELLS`], and its name whole up to [`NAME_CELLS`], past
+/// which it is cut in its middle too, so that its end and its extension stay.
+fn path_asked(path: &Path, home: Option<&Path>) -> String {
+    let shown = typed_form(path, false, home);
+    let at = shown.rfind('/').map_or(0, |slash| slash + 1);
+    let (directory, name) = shown.split_at(at);
+    let joined = |(start, end): (&str, &str)| format!("{start}{}{end}", minibuffer::CUT);
+    let name = minibuffer::cut_middle(name, NAME_CELLS).map_or_else(|| name.to_owned(), joined);
+    let room = PATH_CELLS.saturating_sub(minibuffer::cells_of(&name));
+    let directory =
+        minibuffer::cut_halves(directory, room).map_or_else(|| directory.to_owned(), joined);
+    directory + &name
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use oso_core::minibuffer::cells_of;
+
+    use super::{NAME_CELLS, PATH_CELLS, path_asked};
+
+    fn asked(path: &str) -> String {
+        path_asked(Path::new(path), Some(Path::new("/home/me")))
+    }
+
+    #[test]
+    fn a_path_is_named_with_its_directory_from_home_or_the_root() {
+        assert_eq!(asked("/home/me/work/app/Makefile"), "~/work/app/Makefile");
+        assert_eq!(asked("/srv/app/Makefile"), "/srv/app/Makefile");
+        assert_eq!(asked("/Makefile"), "/Makefile");
+        let no_home = path_asked(Path::new("/home/me/a.md"), None);
+        assert_eq!(no_home, "/home/me/a.md");
+    }
+
+    #[test]
+    fn a_long_directory_is_cut_in_its_middle_and_the_name_stays() {
+        let long = format!("/home/me/first/{}/last.d/Makefile", "deep/".repeat(30));
+        let shown = asked(&long);
+        assert_eq!(cells_of(&shown), PATH_CELLS, "{shown}");
+        assert!(shown.starts_with("~/first/deep/"), "{shown}");
+        assert!(shown.ends_with("/last.d/Makefile"), "{shown}");
+        assert_eq!(shown.matches('…').count(), 1, "{shown}");
+        // One that just fits is whole.
+        let fits = format!("/{}/Makefile", "d".repeat(PATH_CELLS - "//Makefile".len()));
+        assert_eq!(asked(&fits), fits);
+    }
+
+    #[test]
+    fn a_name_of_its_most_cells_is_whole_and_its_directory_still_shows() {
+        let name = "n".repeat(NAME_CELLS);
+        let long = format!("/srv/{}/last/{name}", "deep/".repeat(30));
+        let shown = asked(&long);
+        assert!(shown.ends_with(&format!("/last/{name}")), "{shown}");
+        assert!(cells_of(&shown) <= PATH_CELLS, "{shown}");
+    }
+
+    #[test]
+    fn a_name_past_its_cells_is_cut_in_its_middle_so_its_end_still_tells_it() {
+        let report = |version: u8| {
+            let name = "quarterly-report-of-the-platform-team-final-version";
+            asked(&format!("/home/me/work/app/{name}-{version}.md"))
+        };
+        let shown = report(2);
+        assert!(
+            shown.starts_with("~/work/app/quarterly-report-of"),
+            "{shown}"
+        );
+        assert!(shown.ends_with("-version-2.md"), "{shown}");
+        let name = shown.strip_prefix("~/work/app/").unwrap();
+        assert_eq!(cells_of(name), NAME_CELLS, "{shown}");
+        // Two names that differ only at the end read apart.
+        assert_ne!(shown, report(3));
+        // A long directory above it is cut as well, and some of it shows.
+        let long = format!("/srv/{}/last/{}.md", "deep/".repeat(30), "n".repeat(60));
+        let shown = asked(&long);
+        assert_eq!(shown.matches('…').count(), 2, "{shown}");
+        assert!(shown.contains("/last/n"), "{shown}");
+        assert!(cells_of(&shown) <= PATH_CELLS, "{shown}");
+    }
+
+    #[test]
+    fn wide_characters_are_cut_whole_and_by_their_cells() {
+        let long = format!("/home/me/{}/議事録.md", "資料/".repeat(30));
+        let shown = asked(&long);
+        assert!(shown.starts_with("~/資料/"), "{shown}");
+        assert!(shown.ends_with("/議事録.md"), "{shown}");
+        // A wide character that would pass the edge goes whole, at each side of the cut.
+        let cells = cells_of(&shown);
+        assert!((PATH_CELLS - 2..=PATH_CELLS).contains(&cells), "{shown}");
+        let shown = asked(&format!("/srv/{}", "録".repeat(30)));
+        let name = shown.strip_prefix("/srv/").unwrap();
+        assert!(cells_of(name) <= NAME_CELLS, "{shown}");
+        assert!(name.starts_with('録') && name.ends_with('録'), "{shown}");
+    }
+
+    #[test]
+    fn a_control_character_stays_in_the_text_and_counts_the_cells_it_is_drawn_in() {
+        // The prompt draws it escaped, as it draws any label's.
+        assert_eq!(asked("/srv/a\nb/c\u{1b}d"), "/srv/a\nb/c\u{1b}d");
+        let shown = asked(&format!("/srv/{}/last/c", "\u{1b}".repeat(60)));
+        assert!(cells_of(&shown) <= PATH_CELLS, "{shown:?}");
+        assert!(shown.ends_with("/last/c"), "{shown:?}");
     }
 }

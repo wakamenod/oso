@@ -423,8 +423,9 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
   prefix (`su`), `C-n` or `C-p` then `RET`, or `TAB` still go into a directory's row.
 - A file already open shows its buffer. A file of 2 GiB or more asks
   `big.iso is 3.2 GiB, all held in memory; open it? (y or n)`.
-- `C-x C-w` writes the buffer under a new path, asking before it writes over a file, and the buffer
-  then visits it.
+- `C-x C-w` writes the buffer under a new path, and the buffer then visits it. Before it writes over
+  a file it asks `~/work/app/Makefile exists; write over it? (y or n)`: a long directory is cut in its
+  middle with `…`, and the file's name stays.
 
 ### A project's files (`C-x p f`)
 

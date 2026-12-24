@@ -396,3 +396,11 @@ accepted, the status of ADR 0030, ADR 0040, ADR 0051, ADR 0059 and ADR 0085 gain
   types, outside the files the person opened, is what ADR 0085 keeps it from writing.
 - **`unicode-normalization` now:** Japanese names stored decomposed would match, at the cost of a
   dependency before such names are seen to matter.
+
+## The question before a write over a file, as amended
+
+*Amended 2026-12-24, the author.* `C-x C-w`'s question named only the file's name, so a wrong
+directory went unseen. It names the directory too: `~/work/app/Makefile exists; write over it?`,
+from the home directory as `~/`. A path past 64 cells has its directories cut in their middle, with
+`…`, and the file's name stays. A name past 40 cells is cut in its middle too, so that its end and
+its extension stay, and names that differ only at their end read apart.

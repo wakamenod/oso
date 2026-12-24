@@ -30,7 +30,7 @@ pub fn cut_middle(text: &str, cells: usize) -> Option<(&str, &str)> {
 
 /// [`cut_middle`] for a path's directories, whose last `.` starts no extension: half the cells
 /// for each end, so that both the first and the last of them show (ADR 0330).
-pub(crate) fn cut_halves(text: &str, cells: usize) -> Option<(&str, &str)> {
+pub fn cut_halves(text: &str, cells: usize) -> Option<(&str, &str)> {
     cut_keeping(text, cells, 0)
 }
 
