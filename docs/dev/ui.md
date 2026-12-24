@@ -1673,6 +1673,21 @@ By rules of oso's own ([ADR 0349](adr/0349-makefile-dockerfile-and-justfile.md))
 - A heredoc's text stays as it is, and `RET` in it copies the line before's indentation.
 - Past 64 KiB from the file's start, `TAB` leaves a line as it is and `RET` copies the line before's.
 
+## Indentation in a Justfile
+
+`just` refuses a recipe that mixes spaces and TABs, so oso copies a recipe's own indentation byte for byte
+([ADR 0349](adr/0349-makefile-dockerfile-and-justfile.md)):
+
+- `RET` after a recipe's header goes one level in, four spaces. In a recipe, the new line copies the
+  indentation of the line it leaves.
+- `TAB` takes a recipe's line to the indentation of the recipe's first, and leaves a deeper one. A blank
+  line under a recipe goes in too. A line with text at column 0 goes in only directly under the header,
+  while the recipe has no body, as it may be the next recipe's header.
+- In brackets, a line is one level in from the line that opened them, and the closer is level with it.
+  `C-M-\` and `[save] indent` move only these lines.
+- A string's or a backtick block's text stays as it is.
+- Past 64 KiB from the file's start, `TAB` leaves a line as it is and `RET` copies the line's own.
+
 ## Comments
 
 As Emacs's `newcomment.el` ([ADR 0224](adr/0224-comment-commands.md)):

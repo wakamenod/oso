@@ -33,6 +33,7 @@ const SCAN: usize = 4096;
 
 mod comment;
 mod endwise;
+mod justfile;
 mod leads;
 mod line;
 mod makefile;
@@ -103,7 +104,7 @@ type Rules = fn(&Rope, Settings, &[Line], &mut Budget) -> Vec<Answer>;
 /// The rules `TAB`, `indent-region` and a typed closer reindent a buffer's lines by, in a
 /// buffer of the person's: Rust's and TOML's, those of ADR 0164's languages of brackets and
 /// tags, Ruby's, C's, C++'s and Bash's (ADR 0215), Dart's (ADR 0343), Swift's (ADR 0346),
-/// SQL's (ADR 0348), Dockerfiles' (ADR 0349), and Python's, which move only lines that go on with a statement (ADR 0347). Markdown's, YAML's and
+/// SQL's (ADR 0348), Dockerfiles' and Justfiles' (ADR 0349), and Python's, which move only lines that go on with a statement (ADR 0347). Markdown's, YAML's and
 /// Python's `TAB` cycle through their stops instead, and Fundamental mode keeps the tab stops.
 fn reindenting(buffer: &Buffer) -> Option<Rules> {
     let language = matches!(
@@ -126,6 +127,7 @@ fn reindenting(buffer: &Buffer) -> Option<Rules> {
             | Mode::Python
             | Mode::Sql
             | Mode::Dockerfile
+            | Mode::Just
     ) && !buffer.is_internal();
     buffer.mode().indent_rules().filter(|_| language)
 }
@@ -176,7 +178,8 @@ impl Editor {
     /// it. A line already right does not change. In Org, by `org-indent-line`'s rule (ADR 0228),
     /// which Org's `TAB` runs where it neither cycles nor moves anything. In Markdown it cycles each line through the
     /// columns its list gives it, and in YAML and Python through the levels the lines before allow. In a
-    /// Makefile it gives a recipe line the TAB it lacks (ADR 0349). In
+    /// Makefile it gives a recipe line the TAB it lacks, and in a Justfile a line its recipe's
+    /// indentation (ADR 0349). In
     /// Fundamental mode and internal buffers it runs [`Editor::tab_to_tab_stop`].
     pub fn indent_for_tab(&mut self) -> Result<(), EditError> {
         let (window, buffer) = self.current();
@@ -185,6 +188,9 @@ impl Editor {
         }
         if keeps_recipe_tabs(buffer) {
             return self.makefile_tab();
+        }
+        if justfile::is_justfile(buffer) {
+            return self.justfile_tab();
         }
         let Some(rules) = reindenting(buffer).or_else(|| org_rules(buffer)) else {
             if buffer.mode() == Mode::Markdown && !buffer.is_internal() {

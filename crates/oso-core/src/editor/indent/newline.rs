@@ -12,6 +12,7 @@
 use std::borrow::Cow;
 use std::ops::Range;
 
+use super::justfile::{self, is_justfile};
 use super::makefile::{self, keeps_recipe_tabs};
 use super::{SCAN, blanks_before, closing_words, endwise, python, reindenting, text_of};
 use crate::buffer::{EditError, Mode, Replacement};
@@ -289,6 +290,9 @@ impl Editor {
             };
             all.push(planned);
         }
+        if is_justfile(buffer) {
+            justfile::copy_leads(rope, settings, breaks, &cursors, &spots, &mut all, budget);
+        }
         all
     }
 }
@@ -357,7 +361,7 @@ fn closed<'a>(
 /// spaces and tabs around it, no further than the cursors beside it, and whether it is between
 /// an opener and its closer, which Rust, TOML's arrays and the languages of ADR 0164 open a line
 /// between (Ruby's, C's and C++'s too, and Bash's `{}` and `()`, ADR 0215; Dart's, ADR 0343;
-/// Swift's, ADR 0346; and Python's, ADR 0347), in HTML and JSX a start tag and its end tag too.
+/// Swift's, ADR 0346; Python's, ADR 0347; and a Justfile's, ADR 0349), in HTML and JSX a start tag and its end tag too.
 pub(super) fn spots(rope: &Rope, cursors: &[usize], mode: Mode) -> Vec<Break> {
     let mut spots: Vec<Break> = Vec::with_capacity(cursors.len());
     for (index, &at) in cursors.iter().enumerate() {
@@ -396,7 +400,8 @@ pub(super) fn spots(rope: &Rope, cursors: &[usize], mode: Mode) -> Vec<Break> {
             | Mode::Cpp
             | Mode::Dart
             | Mode::Swift
-            | Mode::Python => pair(&brackets),
+            | Mode::Python
+            | Mode::Just => pair(&brackets),
             Mode::Bash => pair(&[(b'{', b'}'), (b'(', b')')]),
             Mode::JavaScript | Mode::Tsx => {
                 pair(&brackets) || tag_pair(rope, start, range.clone(), false)
