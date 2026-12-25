@@ -407,12 +407,13 @@ fn sends_and_replies_at_once_each_go_whole_and_once() {
 }
 
 /// A shell as opencode with a prompt under way: it says that it was given the cancel, then does
-/// `then`; asked to end by a signal, it says so and does.
+/// `then`; asked to end by a signal, it says so and does. It answers an `initialize` with a line
+/// that oso cannot read, the only such.
 fn prompted(then: &str) -> (Stream, Receiver<Out>) {
     let (talk, reader) = opencode();
     let script = format!(
         "trap 'echo TERM >&2; exit 0' TERM; echo '{}'; while read -r line; do case \"$line\" in \
-         *session/cancel*) echo CANCEL >&2; {then} ;; esac; done; echo EOF >&2",
+         *session/cancel*) echo CANCEL >&2; {then} ;; *initialize*) echo here ;; esac; done; echo EOF >&2",
         unserved(1).trim_end()
     );
     let (deliver, got) = delivered();
@@ -428,6 +429,24 @@ fn prompted(then: &str) -> (Stream, Receiver<Out>) {
     reader.message("write it").unwrap();
     drop(reader);
     (stream, got)
+}
+
+/// Asserts that the process still runs and reads its input, and that it was told nothing but the cancel until
+/// oso kills it. A kill closes the input before it signals, so the process may see the input's end first.
+fn only_cancelled_until_killed(stream: &Stream, got: &Receiver<Out>) {
+    // What went before is read before this: an input that was closed, or a signal, leaves no answer.
+    stream.request(0, Request::Initialize).unwrap();
+    loop {
+        let out = got.recv_timeout(WAIT).expect("it still reads");
+        assert!(!matches!(out, Out::Ended { .. }), "{out:?}");
+        let here = |event: &Event| matches!(event, Event::Unreadable { .. });
+        if events(vec![out]).iter().any(here) {
+            break;
+        }
+    }
+    stream.kill();
+    let said = said(got);
+    assert!(["CANCEL\n", "CANCEL\nEOF\n"].contains(&&*said), "{said}");
 }
 
 /// What the process wrote on its standard error until its end.
@@ -484,9 +503,7 @@ fn an_exit_cancels_the_turns_and_goes_on_once_they_are_answered() {
     for (stream, got) in [one, two] {
         assert!(!stream.talk.prompted(), "it was answered");
         assert_eq!(stream.send("more"), Err(NotSent::Unable));
-        assert!(stream.pid().is_some(), "it runs on");
-        stream.kill();
-        assert_eq!(said(&got), "CANCEL\n");
+        only_cancelled_until_killed(&stream, &got);
     }
 }
 
@@ -500,8 +517,7 @@ fn an_exit_waits_once_for_turns_that_are_not_answered() {
     let wait = super::stop::CANCEL_WAIT;
     assert!(waited >= wait && waited < wait * 2, "{waited:?}");
     for (stream, got) in [one, two] {
-        stream.kill();
-        assert_eq!(said(&got), "CANCEL\n");
+        only_cancelled_until_killed(&stream, &got);
     }
 }
 
