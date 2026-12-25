@@ -1,0 +1,152 @@
+# 0359. Kotlin
+
+- Status: Accepted (the author, 2026-12-25), with the answers to Q1 to Q3 below. The language server is
+  open: it is decided after a try.
+- Date: 2026-12-25
+
+## Context
+
+The author asked on 2026-12-25 for Kotlin: a mode, colours by tree-sitter, indentation and a language
+server. A `.kt` or `.kts` file opens in Fundamental today. [ADR 0356](0356-java.md) adds Java in the same
+way and is the model for this one.
+
+What is said below was read in the projects' sources, release notes and metadata on 2026-12-25. What is
+marked *reported* was said by users or by authors of other clients. Nothing was run yet.
+
+### The grammar
+
+All candidates are MIT, need only `cc` and `tree-sitter-language`, and have an external scanner.
+
+| Crate | Release | `parser.c` | ABI | Newer Kotlin |
+|---|---|---|---|---|
+| `tree-sitter-kotlin`, the original | 0.3.8, 2024-08-03 | | | Later work is in its repository alone |
+| **`tree-sitter-kotlin-codanna`** | 0.4.0, 2026-11-22 | 35.3 MB | 14 | Context parameters, guards in `when`, `$$"…"` strings, explicit backing fields |
+| `tree-sitter-kotlin-ng` | 1.1.0, 2025-01-09 | 22.4 MB | 14 | None of these in its rules; no change since |
+| `tree-sitter-kotlin-sg` | 0.4.1, 2026-05-09 | 33.7 MB | 14 | An older copy of the original with fixes |
+
+- **`tree-sitter-kotlin-codanna` 0.4.0 is the original's repository at commit `d6af96d2e`,** published by
+  someone else. In the package, `grammar.js`, everything in `src/`, `build.rs`, the queries and the licence
+  are byte for byte that commit's. The manifest, the README and one comment in `lib.rs` differ, all by the
+  crate's name.
+- **How well it reads Kotlin:** its tests take 436 files of the Kotlin compiler's own (2.4.21), and 19 of
+  them give an error. Kotlin is at 2.5.0; what that adds was not compared.
+- **Size:** its largest table alone is about 5.4 MB, so 6 to 7 MB is expected in the program. Swift's grammar
+  added 4.2 MB.
+
+### The server
+
+`kotlin-lsp` of JetBrains is the only candidate. `kotlin-language-server` was deprecated by its author for it
+in 2025, and JetBrains' server for Java and Kotlin together needs a paid subscription after 30 days.
+
+It is Alpha, and partly closed source. It imports Gradle and Maven projects, Kotlin Multiplatform ones since
+November 2026, and Android ones as an experiment. Importing runs the project's build, as for Java. Four
+things do not fit oso's rules as they are:
+
+- **Each build stops starting** some weeks after its release (*reported*).
+- **Its Java process has a process group of its own** and goes on after the editor ended, holding gigabytes
+  (*reported*). oso's signals go to the group it started, and would not reach it.
+- **Its index,** about 1 GB for a project, is in the user's cache directory, wherever a client asks for it
+  (*reported*). A second server on the same project fails on the index's lock (*reported*).
+- **It watches the build files** and imports a saved one again by itself. For Java that waits for a command.
+
+## Decision
+
+### The mode
+
+- **`Mode::Kotlin`,** `Kotlin` in the modeline, `kotlin` in the configuration and the protocol, for `.kt` and
+  `.kts`, `build.gradle.kts` among them. `kotlin-mode` sets it by hand (reach `Look`). There is no new key.
+  A `.gradle` file is Groovy and stays Fundamental.
+- **Motion:** `sexp::Table::Kotlin`: `"`, `'` and `"""` strings, `//` and `/* */` comments. Defun heads by
+  line where no tree is: types, objects, functions, constructors and `init`, with a body in braces, after
+  `=`, or with none. `C-M-h` takes in the annotations above.
+- **Pairs and comments** as in Java: `()`, `[]`, `{}`, `"` and `'`; `M-;` with `// `.
+- **Its icon** is Devicon's `kotlin-plain`, under the rules of [ADR 0355](0355-marks-and-icons.md). The author
+  chooses its colour from pictures in step 2.
+
+### The grammar (Q2)
+
+- **`tree-sitter-kotlin-codanna =0.4.0`.** Its size is measured before it goes in.
+- **Its scanner is read and tried on crafted text first,** as every grammar's (ADR 0111). If it needs a
+  change, oso keeps a copy in `patches/`, as for Swift.
+- **Highlighting and definitions** by oso's own queries. The outline and imenu have types, objects,
+  functions, constructors, and the properties of a class or a file.
+- **Fences** tagged `kotlin`, `kt` and `kts`, and Org's blocks named `kotlin`.
+
+### Indentation
+
+- **Kotlin's official conventions:** four spaces, and one level for everything, where Java has two for what
+  goes on: parameters, arguments, what follows `=`, a chain's `.` and `?.`, a condition's further lines and
+  supertypes. A closer goes back to its statement's start. Nothing is lined up.
+- **EditorConfig and `[modes.kotlin]` override it.**
+- **`oso_core::indent::kotlin`,** hand-written as the others. Kotlin ends no statement with `;`, so a line's
+  end or the next line's start says whether it goes on. A line in a raw string is kept.
+
+### The server is open (Q1)
+
+oso gets no built-in entry for Kotlin now. `kotlin-lsp` is tried first, in a scratch directory it cannot
+write outside of, with its usage data off. The try answers the four points above, and also what it asks the
+network for, whether it has terms to accept, how much memory it takes, and how jumps go between Java and
+Kotlin. The author then decides, and this ADR gets an amendment. Until then a person can name a
+server for the mode in the configuration, as for any mode.
+
+## What is gated
+
+| Gate | What | Step |
+|---|---|---|
+| New dependency | `Cargo.toml`, `Cargo.lock`, `deny.toml`; perhaps `patches/` | 3 |
+| Third-party asset | `kotlin-plain.svg` | 2 |
+| Public API snapshots | `oso-core`, `oso-render`, `oso-syntax` | 2 to 4 |
+
+## Steps
+
+Each is one pull request, with its docs. Sizes are lines added, guessed from Java's.
+
+| # | What | Tests | Size |
+|---|---|---|---|
+| 1 | This ADR | | 250 |
+| 2 | The mode, its icon and motion | Units; pictures of the colours | 420 |
+| 3 | The grammar, both queries, fences and Org's blocks | Units on current Kotlin and crafted text; `syntax_perf` | 950 |
+| 4 | Indentation | Units, the fixed-point test, `text_perf` | 1,500 |
+| 5 | The server, if the author wants it after the try | To be said then | |
+| 6 | Library classes, if 5 comes | To be said then | |
+
+3 and 4 follow 2 and can go side by side. 5 also waits for step 5 of ADR 0356, whose trust and data
+directories it would use, and 6 for that ADR's step 7.
+
+## Questions, answered
+
+By the author, 2026-12-25, through the coordinator.
+
+| Question | Chosen |
+|---|---|
+| Q1: when does the server come? | Colours and indentation now; the server is tried, then decided |
+| Q2: 6 to 7 MB more for the grammar that knows today's Kotlin? | Yes, measured before it goes in |
+| Q3: what may be downloaded for it? | The grammar, Kotlin sources to read with it, the icon's package, the server, Gradle and what a small project fetches; in scratch only |
+
+## Changes to accepted ADRs
+
+Each passage stays in its ADR as written; what holds now follows it. The status of each ADR named gains
+`0359 (Kotlin)`.
+
+- [ADR 0111](0111-tree-sitter-highlighting.md), [ADR 0115](0115-indentation.md),
+  [ADR 0190](0190-emacs-motion-by-expressions-defuns-paragraphs-and-sentences.md) and
+  [ADR 0355](0355-marks-and-icons.md): Kotlin's grammar, indentation, defuns and icon.
+
+[ADR 0138](0138-language-servers.md) does not change until a server is decided.
+
+## Consequences
+
+- Kotlin files are in colour and indented, with no server for now.
+- **The program is expected to grow** by more than for any other grammar so far.
+- **Some valid code gives an error in the tree,** and may lose colour near it.
+- **The crate's publisher is not the grammar's author.** Each bump compares the package with the original's
+  repository, file by file. If the original makes a release again, oso can take that.
+
+## Alternatives considered
+
+- **`tree-sitter-kotlin-ng`:** smaller, perhaps 4 MB, but guards, context parameters and `$$` strings give errors.
+- **A copy of the original's repository in `patches/`:** 35 MB of generated C in oso's repository, for the same
+  files as the package.
+- **`willbooster-tree-sitter-kotlin`:** much smaller, but it needs a changed tree-sitter of its own and does not
+  support parsing again after an edit.
+- **A built-in server at once:** it would leave gigabytes running if the reports hold.
