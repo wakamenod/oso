@@ -184,11 +184,11 @@ impl Editor {
     }
 
     /// Whether the window at `index` may wrap: a tiled one, a buffer float's (ADR 0193), or a
-    /// review comment's draft (ADR 0122).
+    /// prompt's whose answer grows (ADR 0122, ADR 0241).
     fn may_wrap(&self, index: usize) -> bool {
         index < self.tiled_count()
             || self.buffer_float_index() == Some(index)
-            || self.is_draft_window(index)
+            || self.is_growing_window(index)
     }
 
     /// Gives the wraps their budget for what comes next: a command, a wheel scroll, a resize or
@@ -339,9 +339,9 @@ impl Editor {
                 self.sync_wrap(index);
             }
         }
-        // A draft's answer may take more rows or fewer (ADR 0122), and a docked window's
+        // A prompt's answer may take more rows or fewer (ADR 0122), and a docked window's
         // (ADR 0170).
-        self.draft_edited(id);
+        self.answer_edited(id);
         self.dock_edited(id);
         // `C-x b`'s stand-in follows as a window that shows it does (ADR 0232).
         self.behind_changed(id);

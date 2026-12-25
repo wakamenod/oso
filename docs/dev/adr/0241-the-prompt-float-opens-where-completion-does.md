@@ -5,7 +5,9 @@
   question's chips); "Where a prompt floats, as amended" (2026-12-07). Amended
   2026-12-25 (the author): completion's top row is a seventh of the way down
   ([ADR 0076](0076-completion-and-m-x.md#smaller-and-higher-as-amended)), and prompts open there with it;
-  they hang from the top edge in 16 tiled rows or fewer, not 20
+  they hang from the top edge in 16 tiled rows or fewer, not 20. Amended 2026-12-25 (the author, from
+  pictures): a prompt is 68 columns wide, and a typed text's answer grows to 3 rows, in "A prompt's
+  width and its answer's rows, as amended", below
 - Date: 2026-12-06
 
 ## Context
@@ -194,3 +196,40 @@ padded and rounded as off the top edge. A PDF's search does, when the float woul
 match and no scroll can show it ([ADR 0231](0231-images-and-pdfs.md), step 6b-2); and, since
 2026-12-25, the question before Remote Control, always, as its report is read above it
 ([ADR 0181](0181-remote-control-of-native-sessions.md)).
+
+## A prompt's width and its answer's rows, as amended
+
+Amended on 2026-12-25. In a wide window a prompt was a band of 60% of it, over 900 points for an answer
+of 20 characters. From pictures of six widths, the author chose 68 columns with an answer that grows
+to 3 rows (the author, 2026-12-25).
+
+- **A prompt with no list is 68 columns wide**, whatever it reads: a text, a number, a passphrase, a
+  question, a review's draft. In an anchor with less room it takes what is there, 2 columns from each
+  edge. An anchor still has to leave it 44 columns, or the next wider one is taken
+  ([ADR 0315](0315-where-floats-appear-and-how-they-are-answered.md)).
+- **A typed text's answer grows with it**, a row at a time, to 3 rows, and then scrolls. It wraps as a
+  review's draft does, which keeps its 10 rows
+  ([ADR 0122](0122-agent-review.md)). It shrinks again as text is deleted, and never
+  shows a blank row while rows above it are out of view. What an input method composes counts as
+  typed.
+- **It grows down.** Its top row, its column and its label stay, unless the anchor is too short below
+  it: then it goes up as far as it must, as before.
+- **A number and a passphrase keep one row**, and so does an answer on a page's echo row or ask line
+  (ADR 0315, Q7). They scroll sideways.
+- **Prompts with a list keep their widths**, and so does the date prompt.
+
+It replaces "Its width is unchanged" above, and with it the 60% of
+[ADR 0072](0072-floating-windows-the-minibuffer-and-questions.md) (2026-11-08), which ADR 0075, this
+ADR (2026-12-06) and ADR 0315 (2026-12-13) kept. For a typed text it also replaces ADR 0072's "The
+answer is one row and scrolls sideways". ADR 0072 turned down two parts of the choice, for reasons
+that do not hold for a prompt with no list:
+
+- **A fixed 80 columns** was too narrow for the preview beside a list.
+- **A prompt that grows in rows** would have moved the candidate rows below it.
+
+What it costs:
+
+- In a wide window a question holds less text before it is cut: half the anchor's rows of 64 cells. In
+  a window under about 113 columns it holds more than before. What an agent asks in a question that
+  must show whole is refused if it does not fit, as before.
+- The path in a review draft's label is cut sooner, at its left, in a wide window.

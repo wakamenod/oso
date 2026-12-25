@@ -11,7 +11,7 @@
 
 use super::Editor;
 use crate::buffer::{Buffer, BufferId, Mode};
-use crate::minibuffer::{self, Prompt, PromptId, PromptLayout};
+use crate::minibuffer::PromptId;
 use crate::window::WindowId;
 
 mod inline;
@@ -292,24 +292,6 @@ impl Editor {
         if self.prompts.last().is_some_and(|last| last.id == prompt) {
             self.relayout_prompt();
         }
-    }
-
-    /// Where `prompt`, a prompt of text with no candidates, floats with `message`, saying
-    /// `label`: low if its owner asked.
-    pub(super) fn text_prompt_layout(
-        &self,
-        prompt: &Prompt,
-        label: &str,
-        message: Option<&str>,
-    ) -> PromptLayout {
-        let place = (0, prompt.low);
-        minibuffer::layout_for(
-            self.float_anchor(self.family_of(prompt)),
-            label,
-            prompt.kind,
-            message,
-            place,
-        )
     }
 
     /// Shows the picture of the image-mode buffer `id` as its file's text, in Fundamental mode

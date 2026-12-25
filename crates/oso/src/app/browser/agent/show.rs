@@ -424,7 +424,7 @@ mod tests {
         );
     }
 
-    /// In the frame an 800 pixel window gives, 99 columns, whose question float is 59 columns
+    /// In the frame an 800 pixel window gives, 99 columns, whose question float is 68 columns
     /// wide, every question shows whole, the longest address `shown_host` lets included, as a
     /// question takes the rows it needs, for the longest name an agent outside oso is given and
     /// the longest a session's is cut to.
@@ -458,7 +458,7 @@ mod tests {
             .unwrap();
         editor.open_waiting_prompt().unwrap();
         let layout = editor.prompt_layout().unwrap();
-        assert_eq!(layout.regions.outer.columns, 59);
+        assert_eq!(layout.regions.outer.columns, 68);
         assert!(!layout.label_cut);
     }
 

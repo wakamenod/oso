@@ -15,9 +15,10 @@ use crate::buffer::{Buffer, Replacement};
 use crate::minibuffer::{
     self, Kind, MAX_DEPTH, Outcome, Prompt, PromptError, PromptId, PromptLayout,
 };
-use crate::window::{ViewSize, Window};
+use crate::window::Window;
 
 mod default;
+mod growing;
 mod third;
 mod waiting;
 pub(super) use waiting::Waiting;
@@ -465,8 +466,6 @@ impl Editor {
                     candidates.previews(),
                     rows,
                 ),
-                // A draft's answer grows with its text (ADR 0122).
-                None if prompt.kind == Kind::Draft => self.draft_prompt_layout(label, message),
                 // A date prompt floats at a completion's place, its calendar below (ADR 0193).
                 None if matches!(prompt.kind, Kind::Date { .. }) => {
                     minibuffer::date_layout(anchor, label, message)
@@ -475,12 +474,7 @@ impl Editor {
             })
         });
         self.prompt_layout = placed.map(|(layout, shown)| self.note_shown(layout, shown));
-        if let Some(layout) = &self.prompt_layout {
-            let rows = self.draft_window_rows(layout);
-            let size = ViewSize::new(rows, layout.input.columns);
-            self.windows[self.selected].set_size(size);
-            self.follow_draft();
-        }
+        self.size_answer();
         self.keep_selection_in_view();
     }
 

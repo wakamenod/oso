@@ -1,5 +1,5 @@
-//! A review comment's draft in the prompt float (ADR 0122, step 3, ADR 0241): the answer's rows grow with
-//! its text, wrapped as its window wraps it, up to [`MAX_DRAFT_ROWS`], and scroll past them.
+//! An answer that grows in the prompt float (ADR 0122, step 3, ADR 0241): its rows grow with its
+//! text, wrapped as its window wraps it, up to what its kind takes, and scroll past them.
 //!
 //! Must not depend on: `editor`, `command` or `keymap`, or the host's window.
 
@@ -8,25 +8,43 @@ use crate::display_map::DisplaySnapshot;
 use crate::display_map::wrap_map;
 use crate::frame::{CellRect, float_regions};
 
-/// The most rows a draft's answer takes; past them it scrolls.
+/// The most rows a review draft's answer takes; past them it scrolls.
 pub(crate) const MAX_DRAFT_ROWS: usize = 10;
+
+/// The most rows a typed text's answer takes; past them it scrolls.
+const MAX_TEXT_ROWS: usize = 3;
+
+/// The most rows an answer of `kind` takes.
+pub(crate) fn most_rows(kind: Kind) -> usize {
+    match kind {
+        Kind::Draft => MAX_DRAFT_ROWS,
+        Kind::Text { .. } => MAX_TEXT_ROWS,
+        Kind::Number { .. }
+        | Kind::Passphrase
+        | Kind::Complete { .. }
+        | Kind::Question { .. }
+        | Kind::Date { .. } => 1,
+    }
+}
 
 /// The cells a row of a label takes at most over an answer of its own rows, in a float at `area`.
 pub(crate) fn label_columns(area: CellRect) -> usize {
     float_regions(area, 1).inner.columns
 }
 
-/// Where a draft's parts go: as a prompt that reads text, its answer `rows` rows tall where
-/// its anchor has room below, the field and its room with it. The float goes up as far as that
-/// height needs before the answer gives up rows (ADR 0241).
-pub(crate) fn draft_layout(
+/// Where a prompt's parts go as [`super::layout`] puts them, its answer `rows` rows tall, up to
+/// what its kind takes, where its anchor has room below, the field and its room with it. The
+/// float goes up as far as that height needs before the answer gives up rows (ADR 0241); with
+/// `low`, it is at the anchor's bottom.
+pub(crate) fn growing_layout(
     area: CellRect,
     label: &str,
+    kind: Kind,
     message: Option<&str>,
-    rows: usize,
+    (rows, low): (usize, bool),
 ) -> PromptLayout {
-    let wanted = rows.clamp(1, MAX_DRAFT_ROWS).saturating_sub(1);
-    let mut placed = layout_for(area, label, Kind::Draft, message, (wanted, false));
+    let wanted = rows.clamp(1, most_rows(kind)) - 1;
+    let mut placed = layout_for(area, label, kind, message, (wanted, low));
     let outer = placed.regions.outer;
     // A float of one row keeps the label and the answer on it.
     if placed.regions.inner.rows <= 1 || placed.input.rows == 0 {
@@ -47,11 +65,11 @@ pub(crate) fn draft_layout(
     placed
 }
 
-/// The view rows the draft's text `display` takes in its window `columns` wide, broken where
-/// the window's wrap breaks them, at most [`MAX_DRAFT_ROWS`]: it reads only those rows, so a
-/// long draft costs no more than a short one.
-pub(crate) fn draft_rows(display: &DisplaySnapshot, columns: usize) -> usize {
-    wrap_map::rows_at_most(display, columns, MAX_DRAFT_ROWS)
+/// The view rows an answer's text `display` takes in its window `columns` wide, broken where
+/// the window's wrap breaks them, at most `most`: it reads only those rows, so a long answer
+/// costs no more than a short one.
+pub(crate) fn rows_taken(display: &DisplaySnapshot, columns: usize, most: usize) -> usize {
+    wrap_map::rows_at_most(display, columns, most)
 }
 
 #[cfg(test)]
@@ -71,7 +89,11 @@ mod tests {
     }
 
     fn rows_of(text: &str, columns: usize) -> usize {
-        draft_rows(&Buffer::from_text("draft", text).display(), columns)
+        rows_taken(
+            &Buffer::from_text("draft", text).display(),
+            columns,
+            MAX_DRAFT_ROWS,
+        )
     }
 
     #[test]
@@ -97,15 +119,33 @@ mod tests {
 
     #[test]
     fn the_answer_grows_down_and_the_label_stays() {
-        let one = draft_layout(frame().tiled(), "Reply to #7", None, 1);
-        let four = draft_layout(frame().tiled(), "Reply to #7", None, 4);
+        let one = growing_layout(
+            frame().tiled(),
+            "Reply to #7",
+            Kind::Draft,
+            None,
+            (1, false),
+        );
+        let four = growing_layout(
+            frame().tiled(),
+            "Reply to #7",
+            Kind::Draft,
+            None,
+            (4, false),
+        );
         assert_eq!(one.input.rows, 1);
         assert_eq!(four.input.rows, 4);
         assert_eq!(four.input.row, one.input.row);
         assert_eq!(four.label_cells, one.label_cells);
         assert_eq!(four.regions.outer.rows, one.regions.outer.rows + 3);
         assert_eq!(four.field.rows, 4);
-        let many = draft_layout(frame().tiled(), "Reply to #7", None, 50);
+        let many = growing_layout(
+            frame().tiled(),
+            "Reply to #7",
+            Kind::Draft,
+            None,
+            (50, false),
+        );
         assert_eq!(many.input.rows, MAX_DRAFT_ROWS);
     }
 
@@ -118,7 +158,7 @@ mod tests {
             },
             0,
         );
-        let placed = draft_layout(frame.tiled(), "Reply to #7", None, 10);
+        let placed = growing_layout(frame.tiled(), "Reply to #7", Kind::Draft, None, (10, false));
         let tiled = frame.tiled();
         let outer = placed.regions.outer;
         assert!(outer.row + outer.rows <= tiled.row + tiled.rows);

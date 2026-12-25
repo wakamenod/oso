@@ -35,6 +35,8 @@
   Amended 2026-12-25 (the author, 2026-12-25): what the person went to takes their next key, in "A going takes
   no wait, as amended", below, which every ADR's quiet wait before an answer now follows.
   Amended 2026-12-25: `C-c C-j` goes to sessions too, in "One key for all that waits, as amended", below.
+  Amended by 0241 (the author, 2026-12-25): a prompt with no list takes 68 columns, not 60% of its anchor, and a
+  typed text's answer grows to 3 rows.
   Amended by 0121 (2026-12-25): a question that waits out of sight is told again, by "A wait is told until it is
   answered, as amended"
 - Date: 2026-12-13
@@ -252,7 +254,7 @@ family's place, content rules and keys; its own ADR says only what differs.
 
 | Family | Place | Size |
 |---|---|---|
-| ① Ask | centred across; top on the completion row (0241), moving up when short | today's shares (60% for a prompt, 62% for a list) of the anchor, at least 44 / 64 columns, 96 for completion since 2026-12-19; since 2026-12-25 a list takes 44%, completion 72 to 96 columns, and 62% with a preview |
+| ① Ask | centred across; top on the completion row (0241), moving up when short | today's shares (60% for a prompt, 62% for a list) of the anchor, at least 44 / 64 columns, 96 for completion since 2026-12-19; since 2026-12-25 a prompt with no list takes 68 columns (0241); since 2026-12-25 a list takes 44%, completion 72 to 96 columns, and 62% with a preview |
 | ② View | centred; the terminal keeps top, centre and bottom (`C-M-p`) | today's caps and shares, of the editing area |
 | ③ At point | under or over the cursor row (unchanged) | unchanged |
 | ④ Request | the asker's window: a question at the ask place of that window; the questions float centred there (0310); the request line docked (0182) | as its family member |

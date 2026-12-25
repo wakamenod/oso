@@ -518,19 +518,19 @@ mod tests {
     }
 
     #[test]
-    fn a_float_takes_three_fifths_of_the_columns_where_completion_starts() {
+    fn a_float_takes_sixty_eight_columns_where_completion_starts() {
         // 28 text rows: a completion starts a seventh down, on row 4.
         let layout = frame(30, 100);
         let regions = float_regions(layout.tiled(), 1);
         // The padding above, the label, the gap, the answer and the padding below.
-        assert_eq!(regions.outer, rect(4, 20, 5, 60));
-        assert_eq!(regions.inner, rect(5, 22, 3, 56));
+        assert_eq!(regions.outer, rect(4, 16, 5, 68));
+        assert_eq!(regions.inner, rect(5, 18, 3, 64));
         assert!(regions.inner != regions.outer && regions.gap && regions.padded_below());
         assert_eq!(
             float_regions(frame(30, 200).tiled(), 1).outer,
-            rect(4, 40, 5, 120)
+            rect(4, 66, 5, 68)
         );
-        assert_eq!(float_regions(layout.tiled(), 3).outer, rect(4, 20, 7, 60));
+        assert_eq!(float_regions(layout.tiled(), 3).outer, rect(4, 16, 7, 68));
     }
 
     #[test]
@@ -567,7 +567,7 @@ mod tests {
         let layout = frame(30, 100);
         // A label of 22 rows: 25 rows and the padding above end on the last of 28 from row 2.
         let regions = float_regions(layout.tiled(), 22);
-        assert_eq!(regions.outer, rect(2, 20, 26, 60));
+        assert_eq!(regions.outer, rect(2, 16, 26, 68));
         assert_eq!(regions.outer.row + regions.outer.rows, 28);
         // An answer that will grow 20 rows: from row 3.
         assert_eq!(
@@ -604,10 +604,10 @@ mod tests {
     }
 
     #[test]
-    fn a_prompt_takes_forty_four_columns_while_the_frame_keeps_two_at_each_edge() {
+    fn a_prompt_narrower_than_its_columns_keeps_two_at_each_edge() {
         assert_eq!(
             float_regions(frame(30, 64).tiled(), 1).outer,
-            rect(4, 10, 5, 44)
+            rect(4, 2, 5, 60)
         );
         assert_eq!(
             float_regions(frame(30, 30).tiled(), 1).outer,
@@ -703,7 +703,7 @@ mod tests {
     fn a_short_frame_gives_up_the_padding_then_the_gap_then_the_label() {
         // Three text rows: no padding below.
         let regions = float_regions(frame(5, 100).tiled(), 1);
-        assert_eq!(regions.outer, rect(0, 20, 3, 60));
+        assert_eq!(regions.outer, rect(0, 16, 3, 68));
         assert!(regions.gap && !regions.padded_below());
         // Two: no gap either.
         let regions = float_regions(frame(4, 100).tiled(), 1);
@@ -712,12 +712,12 @@ mod tests {
         assert_eq!(float_regions(frame(4, 100).tiled(), 3).inner.rows, 2);
         // One: the label and the answer share it.
         let regions = float_regions(frame(3, 100).tiled(), 3);
-        assert_eq!(regions.outer, rect(0, 20, 1, 60));
-        assert_eq!(regions.inner, rect(0, 22, 1, 56));
+        assert_eq!(regions.outer, rect(0, 16, 1, 68));
+        assert_eq!(regions.inner, rect(0, 18, 1, 64));
         // A frame of one row has the float over it.
         assert_eq!(
             float_regions(frame(1, 100).tiled(), 1).outer,
-            rect(0, 20, 1, 60)
+            rect(0, 16, 1, 68)
         );
     }
 

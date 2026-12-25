@@ -43,7 +43,7 @@ mod picked;
 mod read;
 mod redacted;
 
-pub(crate) use draft::{MAX_DRAFT_ROWS, draft_layout, draft_rows, label_columns};
+pub(crate) use draft::{MAX_DRAFT_ROWS, growing_layout, label_columns, most_rows, rows_taken};
 pub(crate) use history::Histories;
 
 /// The most prompts open at once. One more is refused.
@@ -598,14 +598,9 @@ mod tests {
     use crate::frame::{FrameLayout, FrameSize, single as frame_layout};
     use crate::rope::Rope;
 
-    /// A frame whose floats are `columns` wide, as 60% of it gives, or, under their least
-    /// width, as the frame's edges leave.
+    /// A frame whose floats are `columns` wide, at most their 68, as its edges leave.
     fn frame(columns: usize) -> FrameLayout {
-        let frame_columns = if columns >= crate::frame::PROMPT_COLUMNS {
-            columns * 10 / 6
-        } else {
-            columns + 2 * crate::frame::FLOAT_EDGE
-        };
+        let frame_columns = columns + 2 * crate::frame::FLOAT_EDGE;
         let frame = frame_layout(
             FrameSize {
                 rows: 30,
@@ -748,7 +743,7 @@ mod tests {
         let short = frame_layout(
             FrameSize {
                 rows: 6,
-                columns: 40 * 10 / 6,
+                columns: 44,
             },
             0,
         );
