@@ -39,6 +39,8 @@ pub enum DefunKind {
     View,
     Index,
     Trigger,
+    /// A view's named preview, SwiftUI's `#Preview` (ADR 0360).
+    Preview,
 }
 
 impl DefunKind {
@@ -57,6 +59,7 @@ impl DefunKind {
             Self::View => "view",
             Self::Index => "index",
             Self::Trigger => "trigger",
+            Self::Preview => "preview",
         }
     }
 }

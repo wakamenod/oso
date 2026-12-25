@@ -62,7 +62,8 @@ impl Editor {
                     defun.kind.label(),
                     shown(&name)
                 );
-                push(row, defun.range.start);
+                // A preview may have no name (ADR 0360).
+                push(row.trim_end().to_owned(), defun.range.start);
             }
             return rows;
         }

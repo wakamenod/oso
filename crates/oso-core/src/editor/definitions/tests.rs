@@ -71,6 +71,38 @@ fn the_workers_defuns_are_listed_by_line_kind_and_name() {
 }
 
 #[test]
+fn a_preview_without_a_name_is_its_line_and_kind() {
+    let text = "#Preview {}\n#Preview(\"A b\") {}\n";
+    let mut buffer = Buffer::from_text("a.swift", text);
+    buffer.set_mode(Mode::Swift);
+    let revision = buffer.revision();
+    assert!(buffer.take_highlights(revision, Highlights::new(text.len())));
+    let kind = DefunKind::Preview;
+    let mut defuns = Defuns::new();
+    defuns.replace(
+        0..text.len(),
+        vec![
+            Defun {
+                range: 0..11,
+                name: 0..0,
+                kind,
+            },
+            Defun {
+                range: 12..31,
+                name: 22..25,
+                kind,
+            },
+        ],
+    );
+    assert!(buffer.take_defuns(revision, defuns));
+    let mut editor = Editor::with_buffer(buffer);
+    editor.open_definition_list("Imenu: ").unwrap();
+    assert_eq!(rows(&editor), ["1: preview", "2: preview A b"]);
+    editor.quit();
+    assert!(editor.go_to_listed_definition("1: preview"));
+}
+
+#[test]
 fn with_no_defuns_from_the_worker_the_lines_heads_are_listed() {
     let text = "# Title\n\ntext\n\n## Part\n";
     let mut buffer = Buffer::from_text("a.md", text);

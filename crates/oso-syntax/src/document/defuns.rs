@@ -93,7 +93,7 @@ impl Document {
                 let name = captures
                     .iter()
                     .filter(|capture| Some(capture.index) == prepared.name)
-                    .map(|capture| capture.node.byte_range())
+                    .map(|capture| name_in(capture.node))
                     .reduce(|first, last| first.start..last.end)
                     .filter(|name| range.start <= name.start && name.end <= range.end)
                     .unwrap_or(range.start..range.start);
@@ -144,6 +144,19 @@ fn first_byte(text: &Rope, row: usize) -> Option<u8> {
     text.chunks_in_range(start..start + text.line_len(row))
         .flat_map(str::bytes)
         .find(|byte| !byte.is_ascii_whitespace())
+}
+
+/// What `node` says as a name: a string's is what stands between its quotes (ADR 0360).
+fn name_in(node: Node) -> Range<usize> {
+    let quotes = node
+        .child(0)
+        .zip(node.child(node.child_count().saturating_sub(1)));
+    match quotes {
+        Some((open, close)) if node.kind() == "line_string_literal" => {
+            open.end_byte()..close.start_byte().max(open.end_byte())
+        }
+        _ => node.byte_range(),
+    }
 }
 
 /// Where `node` ends: a Makefile's rule or `define` with the last thing in it, and not the line
