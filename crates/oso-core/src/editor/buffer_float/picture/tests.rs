@@ -118,13 +118,12 @@ fn its_place_leaves_the_side_window_free_while_there_is_room_beside_it() {
     let spaces = editor.add_internal_buffer("*Spaces*", Mode::Fundamental);
     let side = editor.show_side_window(spaces, 40);
     let pane = editor.frame().regions(side).unwrap().outer();
-    let view = editor.float_anchor(FloatFamily::View);
     let anchor = editor.float_anchor(FloatFamily::Picture);
-    assert_eq!(view.column, 0, "a view is over the pane");
+    assert_eq!(anchor, editor.float_anchor(FloatFamily::View), "a view too");
     assert!(anchor.column >= pane.column + pane.columns);
     assert_eq!(
         anchor.column + anchor.columns,
-        view.column + view.columns,
+        whole.column + whole.columns,
         "to the editing area's end"
     );
     let file = picture(&mut editor, "1.png");
@@ -144,7 +143,7 @@ fn its_place_leaves_the_side_window_free_while_there_is_room_beside_it() {
     assert_eq!((inner.columns, inner.rows), (columns, rows));
     assert_eq!((inner.row, outer.rows), (outer.row + 1, inner.rows + 2));
 
-    // Beside the pane are fewer than 44 columns: over it, as any view.
+    // Beside the pane are fewer than 44 columns: over it.
     for columns in (60..110).rev() {
         editor.set_frame_size(FrameSize { rows: 42, columns });
         let Some(pane) = (editor.frame().regions(side)).filter(|pane| pane.has_cells()) else {

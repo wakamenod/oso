@@ -228,8 +228,8 @@ impl Editor {
     /// The rectangle a float of `family` is placed in, its anchor (ADR 0315). An ask's, a list's
     /// and a completion's is the editing area beside the side window, whichever window is selected,
     /// all of the editing area where that is too narrow, and then the tiled area
-    /// ([`Self::ask_anchor`]); a view's, the editing area; a
-    /// picture's, the editing area beside the side window ([`Self::picture_anchor`], ADR 0325). A
+    /// ([`Self::ask_anchor`]); a view's, the same area, or all of the editing area
+    /// ([`Self::view_anchor`]); a picture's, the editing area beside the side window ([`Self::picture_anchor`], ADR 0325). A
     /// request's is the window it is about, the selected one or the one beneath it, where it has
     /// room for the float: with its docks and footer, and from a docked one its host, so from a
     /// session's composer too (ADR 0310). A tell's is the buffer float's inner cells while it
@@ -240,7 +240,7 @@ impl Editor {
             FloatFamily::Ask => self.ask_anchor(PROMPT_COLUMNS),
             FloatFamily::List | FloatFamily::Completion => self.ask_anchor(LIST_COLUMNS),
             FloatFamily::Request => self.request_anchor(),
-            FloatFamily::View => self.editing_area(),
+            FloatFamily::View => self.view_anchor(),
             FloatFamily::Picture => self.picture_anchor(),
             FloatFamily::Tell | FloatFamily::Card => {
                 (self.buffer_float_layout()).map_or_else(|| self.tell_anchor(), |float| float.inner)

@@ -135,13 +135,13 @@ top rows take clicks as any other row does
   paper, 0.12 by default (ADR 0298). In use are the selected window, or the one beneath a
   prompt or a buffer float, and the windows of its card: a dock and its host (ADR 0170). Each
   face keeps one contrast tier under its floor; faded text and floats are not dimmed.
-- Prompts, completion, menus, the date prompt and the key list are centred on the editing area, the
+- Prompts, completion, menus, the date prompt, the key list and buffer floats are centred on the editing area, the
   tiled area less the browser area, beside the Spaces pane while it shows, whichever window is
-  selected. Buffer floats are centred on all of the editing area. So asks
-  open in one place from every window, the Spaces pane and a session's composer among them, and
+  selected. So they open in one place from every window, the Spaces pane and a session's composer among them, and
   leave a page live. Where that is too narrow, with fewer than 48 columns for a prompt or 68 for the
-  others, they take the whole editing area, then the tiled area (`Editor::float_anchor`, ADR 0315,
-  "Asks beside the Spaces pane, as amended").
+  others, asks take the whole editing area, then the tiled area; a buffer float takes the whole editing
+  area with fewer than 86 (`Editor::float_anchor`, ADR 0315, "Asks beside the Spaces pane, as
+  amended" and "Views beside the Spaces pane, as amended").
   A call's questions' float, and a prompt an agent or a page asks with, are placed on the window
   they are about (`FloatFamily::Request`), its gutter and text with its docks and footer, while it
   has 48 columns and 5 rows: from a composer, on the whole conversation (ADR 0310).
@@ -361,8 +361,8 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
   beneath. The wheel over it scrolls it. A prompt, isearch or a menu hides it, and it comes
   back as it was.
 - **The calendar** (`C-c w c`, [ADR 0253](adr/0253-a-browser-area-for-each-space.md)) is a web
-  page in such a float, at the floating terminal's place and size, centred: 62% of the frame's
-  columns, at least 100, and 62% of its rows. The page's view covers the float's text, and the
+  page in such a float, at the floating terminal's place and size, centred: 62% of the
+  columns beside the Spaces pane, at least 100, and 62% of the rows. The page's view covers the float's text, and the
   pages beneath show their snapshots, as under any float; a prompt or a menu hides the view
   with the float. Its keys are the page's, then `C-g`, which hides it, and the web menu on
   `C-c w`, whose `c` hides it too; any other of oso's keys hides it and acts beneath.

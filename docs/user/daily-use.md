@@ -1634,7 +1634,8 @@ terminal did, in its colors and at its width, and its header says `Copy`.
 `` C-` `` shows a terminal in a float over the windows, as Emacs's popterm does, and hides it
 again. The first time, it starts your shell where `M-x terminal` would. Hidden, the program keeps
 running, and the next `` C-` `` shows it as it was. It is 62% of the frame wide, at least 100
-columns, and 62% high.
+columns, and 62% high. While the Spaces pane is open, it is centred beside the pane and takes its
+share of the columns there.
 
 - Keys go to the program as in any terminal. `` C-` `` is oso's in every terminal, so the float
   always hides; `C-q` `` C-` `` sends it to the program.
@@ -3030,7 +3031,8 @@ agent reads them, and nothing is sent anywhere.
 ### The calendar
 
 `C-c w c` shows your calendar in a float over the middle of the frame, as wide as the floating
-terminal: 62% of the frame's columns, at least 100, and 62% of its rows. The pages beneath show
+terminal: 62% of the frame's columns, at least 100, and 62% of its rows, beside the Spaces pane
+while that is open. The pages beneath show
 a still picture of themselves while it is up. `C-c w c` again, or `C-g`, hides it; any other of
 oso's keys, such as `C-x b` or `M-x`, hides it and does what it does beneath. In the float the
 page takes a page's keys, as in the table above.

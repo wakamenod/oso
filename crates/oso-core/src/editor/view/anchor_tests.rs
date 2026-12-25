@@ -1,5 +1,5 @@
 //! Where floats are anchored (ADR 0315): a view on the editing area, the tiled area less the
-//! browser area at its right, so no float reaches a page there (step 2); what the person's own command
+//! browser area at its right and beside the side window at its left, so no float reaches a page there (step 2); what the person's own command
 //! asks there too, whichever window is selected, and on the tiled area when the editing area has no
 //! room; and a request on the window it is about, from a docked window on its host.
 //!
@@ -8,7 +8,8 @@
 use crate::buffer::{Buffer, Mode};
 use crate::editor::Editor;
 use crate::frame::{
-    CellRect, FloatFamily, FrameSize, Way, WindowLine, completion_regions, float_regions,
+    Bound, CellRect, FloatFamily, FloatPlace, FrameSize, Percent, Way, WindowLine, WindowRegions,
+    completion_regions, float_regions,
 };
 use crate::minibuffer::Kind;
 use crate::window::{DockSlot, WindowId};
@@ -148,7 +149,7 @@ fn an_ask_goes_on_the_editing_area_whichever_window_is_selected() {
     let page = placed(&mut editor);
     for shown in [true, false] {
         editor.set_area_shown(shown);
-        let area = editor.float_anchor(FloatFamily::View);
+        let area = editor.editing_area();
         assert_eq!(area.column, 0);
         for family in ASKS {
             editor.select_window(left);
@@ -399,13 +400,17 @@ fn side(editor: &mut Editor, columns: usize) -> WindowId {
     editor.side_window().expect("it shows")
 }
 
-/// What is asked is centred beside the side window, in one place from every window, a split, a
+/// An ask and a view are centred beside the side window, in one place from every window, a split, a
 /// composer and the side window itself, and off the browser area (ADR 0315, as amended).
 #[test]
-fn an_ask_is_centred_beside_the_side_window() {
+fn an_ask_and_a_view_are_centred_beside_the_side_window() {
     let mut editor = editor(260);
     let left = editor.window().id();
-    let before = ASKS.map(|family| editor.float_anchor(family));
+    let anchors = |editor: &Editor| {
+        let view = editor.float_anchor(FloatFamily::View);
+        (ASKS.map(|family| editor.float_anchor(family)), view)
+    };
+    let before = anchors(&editor);
     let spaces = side(&mut editor, 40);
     let check = |editor: &mut Editor, last: WindowId, windows: &[WindowId]| {
         let (first, last) = (outer(editor, left), outer(editor, last));
@@ -420,6 +425,7 @@ fn an_ask_is_centred_beside_the_side_window() {
             for family in ASKS {
                 assert_eq!(editor.float_anchor(family), all, "{family:?}");
             }
+            assert_eq!(editor.float_anchor(FloatFamily::View), all);
         }
     };
     check(&mut editor, left, &[left, spaces]);
@@ -433,11 +439,9 @@ fn an_ask_is_centred_beside_the_side_window() {
     check(&mut editor, right, &[left, right, spaces, page]);
     let ask = editor.float_anchor(FloatFamily::Ask);
     assert!(ask.column + ask.columns <= outer(&editor, page).column);
-    // A view stays on all of the editing area.
-    assert_eq!(editor.float_anchor(FloatFamily::View).column, 0);
     editor.set_area_shown(false);
     editor.hide_side_window();
-    assert_eq!(ASKS.map(|family| editor.float_anchor(family)), before);
+    assert_eq!(anchors(&editor), before);
 }
 
 /// Where what is left beside it is too narrow, an ask takes the editing area, then the tiled one.
@@ -450,5 +454,61 @@ fn a_side_window_that_leaves_too_little_gives_the_editing_area() {
     assert!(prompt.column >= 40 && prompt.columns >= 52, "{prompt:?}");
     for family in [FloatFamily::List, FloatFamily::Completion] {
         assert_eq!(editor.float_anchor(family), tiled, "{family:?}");
+    }
+}
+
+/// A view goes beside the side window from 80 columns of text on, and over it with fewer.
+#[test]
+fn a_view_is_beside_the_side_window_while_a_terminal_s_80_columns_fit() {
+    let mut editor = editor(260);
+    let left = editor.window().id();
+    let spaces = side(&mut editor, 40);
+    let mut seen = [false; 2];
+    for columns in 100..160 {
+        editor.set_frame_size(FrameSize { rows: 40, columns });
+        assert!(editor.regions(spaces).is_some_and(WindowRegions::has_cells));
+        let beside = outer(&editor, left);
+        let view = editor.float_anchor(FloatFamily::View);
+        let fits = beside.columns >= 86;
+        seen[usize::from(fits)] = true;
+        let column = if fits { beside.column } else { 0 };
+        assert_eq!(view.column, column, "{columns}: {beside:?}");
+        assert_eq!(view.column + view.columns, columns);
+    }
+    assert_eq!(seen, [true; 2]);
+}
+
+/// At each of its three places it is centred beside the side window, and its window is resized as
+/// that opens and closes, which the terminal's size follows (ADR 0315, as amended).
+#[test]
+fn the_terminals_float_moves_beside_the_side_window_as_it_opens_and_closes() {
+    let share = Percent::new(62);
+    let bound = |least| Bound {
+        max: usize::MAX,
+        share,
+        least,
+    };
+    let (columns, rows) = (bound(100), bound(0));
+    for place in [
+        FloatPlace::Top { columns, rows },
+        FloatPlace::Centred { columns, rows },
+        FloatPlace::Bottom { columns, rows },
+    ] {
+        let mut editor = editor(260);
+        let id = editor.add_internal_buffer("*float*", Mode::Fundamental);
+        editor.open_buffer_float(id, place).unwrap();
+        let before = editor.buffer_float_layout().unwrap();
+        let spaces = side(&mut editor, 44);
+        let pane = outer(&editor, spaces);
+        let beside = editor.buffer_float_layout().unwrap();
+        let (left, end) = (pane.column + pane.columns, 260);
+        let middle = 2 * beside.outer.column + beside.outer.columns;
+        assert!((left + end).abs_diff(middle) <= 2, "{place:?}: {beside:?}");
+        assert!(beside.inner.columns < before.inner.columns);
+        assert_eq!(beside.outer.row, before.outer.row, "{place:?}");
+        assert_eq!(editor.window().size(), beside.inner.view_size());
+        editor.hide_side_window();
+        assert_eq!(editor.buffer_float_layout().unwrap(), before);
+        assert_eq!(editor.window().size(), before.inner.view_size());
     }
 }

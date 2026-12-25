@@ -1,6 +1,6 @@
 //! The rectangles the floats are placed in (ADR 0315): the selected window while it has room for
-//! one, the editing area, and the part of it beside the side window, which an ask's (ADR 0315, as
-//! amended) and a picture's (ADR 0325) get.
+//! one, the editing area, and the part of it beside the side window, which an ask's, a view's
+//! (ADR 0315, as amended) and a picture's (ADR 0325) get.
 //!
 //! Must not depend on: the host; only the frame's layout is read.
 
@@ -13,17 +13,32 @@ use crate::window::WindowId;
 /// on the editing area.
 const ASK_ROWS: usize = 5;
 
+/// The fewest columns a view takes beside the side window: a terminal's usual 80 and its padding.
+const VIEW_COLUMNS: usize = 82;
+
 impl Editor {
     /// The anchor of what the person's own command asks, whichever window is selected: the windows
     /// of the editing area beside the side window while it shows, while they have `least` columns
     /// and [`FLOAT_EDGE`] a side, and otherwise [`Self::area_anchor`].
     pub(super) fn ask_anchor(&self, least: usize) -> CellRect {
-        let editing = self.editing_area();
-        let side = (self.side_window()).and_then(|side| self.frame.regions(side));
-        let beside = (side.filter(|side| side.has_cells()))
-            .and_then(|_| self.beside_side_window(editing))
-            .filter(|beside| beside.columns >= least + 2 * FLOAT_EDGE);
-        beside.unwrap_or_else(|| self.area_anchor(least))
+        self.wide_beside(least)
+            .unwrap_or_else(|| self.area_anchor(least))
+    }
+
+    /// The anchor of a view, whichever window is selected: as an ask's, with [`VIEW_COLUMNS`], and
+    /// otherwise the editing area, however narrow.
+    pub(super) fn view_anchor(&self) -> CellRect {
+        self.wide_beside(VIEW_COLUMNS)
+            .unwrap_or_else(|| self.editing_area())
+    }
+
+    /// The editing area beside the side window, while that shows and leaves `least` columns and
+    /// [`FLOAT_EDGE`] a side.
+    fn wide_beside(&self, least: usize) -> Option<CellRect> {
+        let side = self.frame.regions(self.side_window()?)?;
+        (side.has_cells())
+            .then(|| self.beside_side_window(self.editing_area()))?
+            .filter(|beside| beside.columns >= least + 2 * FLOAT_EDGE)
     }
 
     /// The editing area, while it has `least` columns and [`FLOAT_EDGE`] a side, and otherwise the
