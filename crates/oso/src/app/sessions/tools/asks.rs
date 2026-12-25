@@ -519,6 +519,16 @@ impl App {
         );
     }
 
+    /// Says `said`, what an agent did: a notice, which goes by itself, or a message where the
+    /// person was `asked` first, as it is then the answer to their `y` (ADR 0301, as amended).
+    pub(super) fn say_of_agent(&mut self, said: &str, asked: bool) {
+        let said = format!("Agent: {said}");
+        match asked {
+            true => self.editor.message(said),
+            false => self.editor.notice(said),
+        }
+    }
+
     /// Starts `plan`, `caller`'s call on `target`, at once when the person's configuration lets
     /// it start without asking (ADR 0135), else asks the person; `trusted` when the project it
     /// starts in is trusted now.

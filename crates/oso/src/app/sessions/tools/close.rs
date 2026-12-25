@@ -338,8 +338,7 @@ impl App {
                 looking: None,
                 next_look: None,
             });
-            self.editor
-                .message(format!("Agent: {}", close_waits_said(&caller_name, &label)));
+            self.say_of_agent(&close_waits_said(&caller_name, &label), false);
             self.agent_log("space_close: waits for the caller's turn");
             return pending.answer(Ok(json!({
                 "space": slug,
@@ -363,10 +362,7 @@ impl App {
         let Some(pages) = self.archive_space(at, keys, true) else {
             return pending.answer(Err("the person is busy; try again".into()));
         };
-        self.editor.message(format!(
-            "Agent: {}",
-            closed_said(&caller_name, &label, false, pages)
-        ));
+        self.say_of_agent(&closed_said(&caller_name, &label, false, pages), false);
         self.agent_log("space_close: closed");
         pending.answer(Ok(json!({
             "space": slug,

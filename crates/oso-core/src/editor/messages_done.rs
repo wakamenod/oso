@@ -1,7 +1,8 @@
-//! Done words and what is at point (ADR 0301, as amended): lines of the echo area said as
+//! Done words, notices and what is at point (ADR 0301, as amended): lines of the echo area said as
 //! [`Editor::message`] and [`Editor::echo`] say theirs, of a kind the host draws otherwise under
 //! `[ui] messages = "toast"`. A done word shows dim in the selected window's header, and not for
-//! long; what is at point keeps its toast to the narrower width, as it is not oso's own words.
+//! long; a notice looks as a message does, and goes by itself after a while under either
+//! setting; what is at point keeps its toast to the narrower width, as it is not oso's own words.
 //!
 //! Must not depend on: `command`, `keymap`, or the host's window, threads or I/O.
 
@@ -35,6 +36,37 @@ impl Editor {
         self.echo_alone(text.into(), false, Said::Done);
     }
 
+    /// As [`Editor::message`], for a notice: news from the background, such as a session that is
+    /// done. The host empties the echo area of it, with [`Editor::notice_over`], once the person
+    /// has had it in sight for 5 s, or the next key does, whichever is first; `*Messages*` keeps it
+    /// (ADR 0301, as amended).
+    ///
+    /// A line may be said so only if all three hold, and in doubt it is a message, which stays:
+    ///
+    /// 1. No key of the person's caused it: it is not the answer to one, however late, nor to
+    ///    what they said to a question.
+    /// 2. It says of no failure, refusal or loss.
+    /// 3. Nothing is lost if it goes unread: what the person must act on shows elsewhere too, as a
+    ///    session that needs input does in `*Spaces*`, and it says nothing of secrets or trust, nor
+    ///    that the person's text changed.
+    pub fn notice(&mut self, text: impl Into<String>) {
+        self.say(text.into(), true, Said::Notice);
+    }
+
+    /// While the echo line is a notice, [`Editor::notice`], which line of the echo area it is:
+    /// `None` also while keys in progress show in its place.
+    pub fn notice_said(&self) -> Option<u64> {
+        self.said_as(Said::Notice)
+    }
+
+    /// Empties the echo area if its line is still the notice `count`, as
+    /// [`Editor::notice_said`] gave it: its while is over.
+    pub fn notice_over(&mut self, count: u64) {
+        if self.notice_said() == Some(count) {
+            self.echo.line = None;
+        }
+    }
+
     /// As [`Editor::echo`], for what is at point, a diagnostic or a link's target: under toasts
     /// its toast keeps to the narrower width, as it is not oso's own words (ADR 0301, as
     /// amended).
@@ -50,7 +82,12 @@ impl Editor {
     /// While the echo line is a done word, [`Editor::done`], which line of the echo area it
     /// is: the host shows it for a while from when this changes (ADR 0301, as amended).
     pub fn done_said(&self) -> Option<u64> {
+        self.said_as(Said::Done)
+    }
+
+    /// Which line of the echo area its line is, while that was said as `said`.
+    fn said_as(&self, said: Said) -> Option<u64> {
         let echo = self.echo.line.as_ref()?;
-        (self.echo_line_said(self.echo_text()) == Some(Said::Done)).then_some(echo.count)
+        (self.echo_line_said(self.echo_text()) == Some(said)).then_some(echo.count)
     }
 }

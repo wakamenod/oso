@@ -1251,6 +1251,16 @@ would be. `C-u C-x v g` annotates a revision read in a prompt.
   command, a caught panic and an undefined key. Other messages keep the text's face. The mark
   and the face are only drawn: the control socket and the agent channel read the line as before
   ([ADR 0301](adr/0301-errors-that-look-like-errors-and-messages-as-toasts.md)).
+- A notice (`Editor::notice`) is news from the background that no key of the person's caused: a
+  session is done, failed, needs input or is ready for review; a request no longer waits for them;
+  or an agent did something that asked them nothing. It goes from the line, or as a toast, after
+  5 s or at the next key, whichever is first (`app/notice.rs`), and `*Messages*` keeps it. The 5 s
+  count only while oso's window is in front and not hidden and no keys in progress show in its
+  place, and start again once it is back in sight. Then `get-state`'s `echo` and the agent channel
+  say nothing, as after a key. An error, a refusal and the answer to a key stay until the next key.
+  `Editor::notice`'s doc comment has the rule a line must meet; in doubt it is a message
+  ([ADR 0301](adr/0301-errors-that-look-like-errors-and-messages-as-toasts.md), "Notices go by
+  themselves, as amended").
 - The minibuffer no longer lives there, so the line is for messages only, and for
   what is being typed: `C-x-` or `C-u 5-`, which comes ahead of any message.
 - Under `[ui] messages = "toast"` the frame has no echo area, on one grid or as cards, and the
@@ -1265,7 +1275,7 @@ would be. `C-u C-x v g` annotates a revision read in a prompt.
     keeps half; oso's own words that two rows of 40% do not hold take up to half, so none is cut
     more than before; what is at point (`Editor::echo_at_point`), a diagnostic or a link's
     target, keeps to 40% (`app/draw/toast/width.rs`). One shows at a time, until the next key,
-    as the line. An error's toast has an edge and a `✕` in the error face.
+    or a notice's 5 s, as the line. An error's toast has an edge and a `✕` in the error face.
   - A done word (`Editor::done`, `Editor::echo_done`, `Editor::done_unlogged`) shows dim in the
     selected window's header, left of its right group, or in place of the project and the space
     where the blanks do not hold it (`app/draw/tiled/header/done.rs`), and a toast where neither

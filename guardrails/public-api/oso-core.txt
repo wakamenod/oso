@@ -5264,6 +5264,9 @@ pub fn oso_core::editor::Editor::done_unlogged(&mut self, impl core::convert::In
 pub fn oso_core::editor::Editor::echo_at_point(&mut self, impl core::convert::Into<alloc::string::String>)
 pub fn oso_core::editor::Editor::echo_at_point_unless_news(&mut self, &str, impl core::convert::Into<alloc::string::String>)
 pub fn oso_core::editor::Editor::echo_done(&mut self, impl core::convert::Into<alloc::string::String>)
+pub fn oso_core::editor::Editor::notice(&mut self, impl core::convert::Into<alloc::string::String>)
+pub fn oso_core::editor::Editor::notice_over(&mut self, u64)
+pub fn oso_core::editor::Editor::notice_said(&self) -> core::option::Option<u64>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::draft(&self) -> core::option::Option<(oso_core::editor::ReviewId, &oso_core::editor::DraftFor)>
 pub fn oso_core::editor::Editor::kill_review_comment(&mut self, oso_core::editor::ReviewId, oso_core::review::CommentId) -> core::result::Result<usize, oso_core::review::CommentError>

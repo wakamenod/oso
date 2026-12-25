@@ -252,7 +252,9 @@ impl App {
                 Form::Plan(_) => "Claude's plan",
                 Form::Request(request) => request.block.tool(),
             };
-            self.request_gone(ask.key, what);
+            // Not after the person's interrupt, nor where oso could not ask.
+            let by_itself = !interrupting && matches!(gone, Gone::Stopped | Gone::Cancelled);
+            self.request_gone(ask.key, what, by_itself);
         }
         if let (Some(words), Some(_)) = (words, &ask.asked) {
             self.say_stopped(&ask, words);

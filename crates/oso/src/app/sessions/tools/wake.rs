@@ -53,12 +53,13 @@ impl App {
             worker.wake.rule = Some(rule);
         }
         self.remember_sessions();
-        self.editor.message(format!(
-            "Agent: {} set {}'s wake rule to {}",
+        let said = format!(
+            "{} set {}'s wake rule to {}",
             rules::quoted(&caller.name),
             rules::quoted(&name),
             rule.name()
-        ));
+        );
+        self.say_of_agent(&said, false);
         self.agent_log("session_wake: set");
         let mut reply = json!({
             "id": id.as_str(),

@@ -239,10 +239,7 @@ impl App {
             self.wake_after(LOOK_AGAIN);
             return;
         };
-        self.editor.message(format!(
-            "Agent: {}",
-            closed_said(&gone.caller_name, &label, true, pages)
-        ));
+        self.say_of_agent(&closed_said(&gone.caller_name, &label, true, pages), false);
         self.agent_log("space_close: closed after the caller's turn");
     }
 

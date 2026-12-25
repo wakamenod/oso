@@ -101,6 +101,9 @@ pub(super) enum Said {
     /// A done word, [`Editor::done`]: under toasts it shows quietly, and not for long
     /// (ADR 0301, as amended).
     Done,
+    /// News from the background that no key of the person's caused, [`Editor::notice`]: it goes
+    /// by itself after a while (ADR 0301, as amended).
+    Notice,
     /// What is at point, a diagnostic or a link's target, which comes from outside oso's own
     /// words: under toasts its toast keeps to the narrower width (ADR 0301, as amended).
     AtPoint,
@@ -659,6 +662,41 @@ mod tests {
         editor.clear_echo();
         assert_eq!(editor.done_said(), None);
         assert_eq!(done_or_at_point(&editor), (false, false));
+    }
+
+    #[test]
+    fn a_notice_is_a_message_that_goes_once_it_is_over() {
+        let mut editor = Editor::default();
+        editor.notice("fix-login is done");
+        assert_eq!(kinds(&editor), (true, false), "a message, no error");
+        assert_eq!(done_or_at_point(&editor), (false, false));
+        assert_eq!(editor.done_said(), None);
+        let first = editor.notice_said().unwrap();
+        // Keys in progress show in its place: it is not in sight, and stays for when they end.
+        editor.set_keys_in_progress("C-x-");
+        assert_eq!(editor.notice_said(), None);
+        editor.notice_over(first);
+        editor.set_keys_in_progress("");
+        assert_eq!(editor.notice_said(), Some(first));
+        // An older one's end takes no newer line away.
+        editor.notice("fix-login needs input");
+        let second = editor.notice_said().unwrap();
+        editor.notice_over(first);
+        assert_eq!(editor.notice_said(), Some(second));
+        editor.notice_over(second);
+        assert_eq!(editor.echo_text(), "");
+        let kept = messages_text(&editor);
+        assert!(kept.contains("fix-login is done") && kept.contains("fix-login needs input"));
+        // What answers a key, and an error, are none.
+        editor.message("Wrote notes.txt");
+        assert_eq!(editor.notice_said(), None);
+        editor.notice_over(second);
+        assert_eq!(editor.echo_text(), "Wrote notes.txt");
+        editor.error("Cannot save");
+        assert_eq!(editor.notice_said(), None);
+        editor.notice("fix-login is done");
+        editor.clear_echo();
+        assert_eq!(editor.echo_text(), "", "the next key empties it too");
     }
 
     #[test]

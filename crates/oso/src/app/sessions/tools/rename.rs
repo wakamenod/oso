@@ -188,11 +188,10 @@ impl App {
             Some(note) => format!("{said}; {note}"),
             None => said,
         };
-        let said = match by {
-            Some(_) => format!("Agent: {said}"),
-            None => said,
-        };
-        self.editor.message(said);
+        match by {
+            Some(_) => self.say_of_agent(&said, false),
+            None => self.editor.message(said),
+        }
         self.request_redraw();
         let messaging =
             (self.hosting.table().get(key)).map_or(messaging, |s| self.messaging_name(s));

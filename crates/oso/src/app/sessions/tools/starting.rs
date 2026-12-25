@@ -138,9 +138,10 @@ impl App {
     ) {
         match key {
             Some(key) => {
+                let asked = !pending.unasked;
                 self.hosting.tools.starts.insert(key, pending);
                 if let Some(said) = said {
-                    self.editor.message(format!("Agent: {said}"));
+                    self.say_of_agent(&said, asked);
                 }
             }
             None => pending.answer(Err(refused.into())),
