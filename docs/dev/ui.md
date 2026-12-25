@@ -194,6 +194,12 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
   fill of its own, clearly lighter than the text in the dark themes and darker in the light
   one, with the frame every float has (ADR 0299): rounded corners, a one-pixel edge and a
   soft shadow.
+- It **opens with a short motion**, as every float that takes keys, a float at point, the key list
+  and the search card do ([ADR 0299](adr/0299-one-float-style-with-motion.md), "Motion, as
+  amended"): 120 ms, from faint and 4 points low into place. Its cells are its own from the first
+  frame, and no key waits for the motion or ends it. One that follows another of its kind shows
+  at once. `[ui] motion = false` and macOS's "Reduce motion" turn it off; captures show floats in
+  place. The values are constants in `app/motion.rs`.
 - It takes **60% of its anchor's columns** (ADR 0315), at least 44 and never closer than 2 to
   an edge,
   with 2 columns of padding at its sides. It does not change while typing.

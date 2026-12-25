@@ -553,6 +553,9 @@ impl State {
         // there is none.
         self.update_secure(|_| {});
         let look_again = self.check_hidden_frame();
+        if self.refresh.motion_due() {
+            self.redraw.set(true);
+        }
         // Otherwise the frame waits for the display's next refresh, from what is new by then.
         if self.redraw.get() && self.refresh.may_draw() {
             self.redraw.set(false);
@@ -574,7 +577,8 @@ impl State {
             // alone, as no other thread sent anything.
             hooks.wake.wake_up();
         }
-        let wake = [self.deadline.get(), look_again, paced]
+        let moves = self.refresh.motion_at();
+        let wake = [self.deadline.get(), look_again, paced, moves]
             .into_iter()
             .flatten()
             .min();

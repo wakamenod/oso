@@ -6,7 +6,9 @@
 //! borrow, the interval starts again from it. If such a frame waited for its drawable, none
 //! was free and drawing early cannot show sooner: keys wait at the gate for a second. A frame
 //! whose drawable kept it waiting shows frames queued past their refresh: the gate waits one
-//! refresh more, which drains one (ADR 0262).
+//! refresh more, which drains one (ADR 0262). A frame that only moves a float on comes a
+//! refresh after the gate opens, so that a key finds a drawable free; it is asked for apart,
+//! and slows no other frame.
 //!
 //! Must not depend on: an OS binding or a clock of its own. The window layers tell it when a
 //! frame was presented, when the display refreshed and when a key asked for a frame, and give
@@ -52,6 +54,8 @@ pub struct FrameGate {
     key_owed: bool,
     /// Until when keys wait at the gate, after a key's frame drawn early waited.
     early_off_until: Option<Instant>,
+    /// When a motion asked for its next frame, and how many refreshes that waits for.
+    motion: Option<(Instant, u32)>,
 }
 
 impl FrameGate {
@@ -65,6 +69,7 @@ impl FrameGate {
             by_key: false,
             key_owed: false,
             early_off_until: None,
+            motion: None,
         }
     }
 
@@ -109,11 +114,40 @@ impl FrameGate {
             self.turns += 1;
         }
         self.by_key = std::mem::take(&mut self.key_owed);
+        // It showed the motion too, which asks again if it goes on.
+        self.motion = None;
+    }
+
+    /// The frame presented at `now` leaves a float moving: its next frame is due one refresh
+    /// after the gate opens, so at every second refresh (ADR 0258, "A motion's frames, as
+    /// amended"). Any other frame may be drawn as before, and shows the motion as well.
+    pub fn motion(&mut self, now: Instant) {
+        self.motion = Some((now, self.turns + 1));
+    }
+
+    /// Whether a motion's next frame is due at `now`. Said once: from then on it is owed as any
+    /// other frame, so nothing spins if it is not presented, as in a hidden window.
+    pub fn motion_due(&mut self, now: Instant) -> bool {
+        let due = self.motion.is_some_and(|(_, turns)| turns == 0)
+            || self.motion_at().is_some_and(|at| now >= at);
+        if due {
+            self.motion = None;
+        }
+        due
+    }
+
+    /// When a motion's next frame is due with no refresh said, if one is asked for.
+    pub fn motion_at(&self) -> Option<Instant> {
+        let (asked, turns) = self.motion?;
+        Some(asked + self.interval * self.waits(turns))
     }
 
     /// The display refreshed: the gate opens once it has waited for its turns.
     pub fn refreshed(&mut self) {
         self.turns = self.turns.saturating_sub(1);
+        if let Some((_, turns)) = &mut self.motion {
+            *turns = turns.saturating_sub(1);
+        }
         if self.turns == 0 {
             self.presented = None;
         }
@@ -139,11 +173,16 @@ impl FrameGate {
     /// When the gate opens with no refresh said, if it is shut: the frame clock's next
     /// refresh, or the safety wake of a display that said none.
     pub fn opens_at(&self) -> Option<Instant> {
-        let turns = match self.refreshes {
-            Refreshes::Signalled => self.turns + 1,
-            Refreshes::Clocked => self.turns,
-        };
-        self.presented.map(|at| at + self.interval * turns)
+        self.presented
+            .map(|at| at + self.interval * self.waits(self.turns))
+    }
+
+    /// How many intervals to wait for `turns` refreshes: one more where the display says them.
+    fn waits(&self, turns: u32) -> u32 {
+        match self.refreshes {
+            Refreshes::Signalled => turns + 1,
+            Refreshes::Clocked => turns,
+        }
     }
 }
 
@@ -394,5 +433,70 @@ mod tests {
         assert_eq!(refresh_interval(f64::NAN), DEFAULT_REFRESH);
         assert_eq!(refresh_interval(10_000.0), MS * 2);
         assert_eq!(refresh_interval(1.0), MS * 50);
+    }
+
+    /// The refreshes, of `count`, at which a frame is drawn on a display that signals, while a
+    /// float moves and, if `other`, something else asks for a frame all the time.
+    fn drawn_while_moving(count: u64, other: bool) -> Vec<u64> {
+        let start = Instant::now();
+        let mut gate = FrameGate::new(Refreshes::Signalled, MS * 10);
+        gate.presented(start, Duration::ZERO);
+        gate.motion(start);
+        let mut drawn = Vec::new();
+        for refresh in 1..=count {
+            let now = at(start, refresh * 10);
+            gate.refreshed();
+            if gate.may_draw(now) && (other || gate.motion_due(now)) {
+                gate.presented(now, Duration::ZERO);
+                gate.motion(now);
+                drawn.push(refresh);
+            }
+        }
+        drawn
+    }
+
+    #[test]
+    fn a_motion_is_drawn_at_every_second_refresh() {
+        assert_eq!(drawn_while_moving(6, false), [2, 4, 6]);
+    }
+
+    #[test]
+    fn a_motion_slows_no_other_frame() {
+        assert_eq!(drawn_while_moving(6, true), [1, 2, 3, 4, 5, 6]);
+    }
+
+    #[test]
+    fn a_key_during_a_motion_is_drawn_at_once_and_the_motion_after_it() {
+        let start = Instant::now();
+        let mut gate = FrameGate::new(Refreshes::Signalled, MS * 10);
+        gate.presented(start, Duration::ZERO);
+        gate.motion(start);
+        gate.key();
+        assert!(gate.may_draw(at(start, 3)));
+        gate.presented(at(start, 3), Duration::ZERO);
+        gate.motion(at(start, 3));
+        // The key's frame took the next refresh's turn, and the motion waits one more.
+        for refresh in 1..=2 {
+            gate.refreshed();
+            assert!(!gate.motion_due(at(start, refresh * 10)), "{refresh}");
+        }
+        gate.refreshed();
+        assert!(gate.motion_due(at(start, 30)));
+    }
+
+    #[test]
+    fn a_motion_on_the_frame_clock_waits_two_intervals_and_is_never_lost() {
+        let start = Instant::now();
+        for (refreshes, due) in [(Refreshes::Clocked, 20), (Refreshes::Signalled, 30)] {
+            let mut gate = FrameGate::new(refreshes, MS * 10);
+            assert_eq!(gate.motion_at(), None, "idle");
+            gate.presented(start, Duration::ZERO);
+            gate.motion(start);
+            assert_eq!(gate.motion_at(), Some(at(start, due)));
+            assert!(!gate.motion_due(at(start, due - 1)));
+            assert!(gate.motion_due(at(start, due)));
+            assert!(!gate.motion_due(at(start, due + 1)), "said once");
+            assert_eq!(gate.motion_at(), None, "no wake for one never presented");
+        }
     }
 }

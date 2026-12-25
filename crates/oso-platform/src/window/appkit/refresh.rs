@@ -6,7 +6,8 @@
 //! Must not depend on: the run loop's hooks or the delegates, which call in here.
 //!
 //! - The display link runs on the main run loop, in the common modes, and only from a present
-//!   until the next refresh: one wake a frame drawn, none while idle.
+//!   until the next refresh, or the one after while a float moves: one wake a frame drawn, two
+//!   for a motion's, none while idle.
 //! - The gate opens with no refresh two intervals after a present, or one on the frame clock,
 //!   through the deadline `before_waiting` sets, so a frame owed is never lost.
 
@@ -65,13 +66,31 @@ impl Refresh {
         }
     }
 
+    /// A float still moves after the frame just presented: its next frame is due at the second
+    /// refresh from now.
+    pub(super) fn motion(&self) {
+        self.update(|gate| gate.motion(Instant::now()));
+    }
+
+    /// Whether a motion's next frame is due now, said once.
+    pub(super) fn motion_due(&self) -> bool {
+        let mut due = false;
+        self.update(|gate| due = gate.motion_due(Instant::now()));
+        due
+    }
+
+    /// When a motion's next frame is due with no refresh, if one is asked for.
+    pub(super) fn motion_at(&self) -> Option<Instant> {
+        self.gate.get().motion_at()
+    }
+
     /// A key asked for a frame: it may be drawn at once.
     pub(super) fn key(&self) {
         self.update(FrameGate::key);
     }
 
-    /// The display refreshed. Once the gate is open, the display link rests until the next
-    /// present.
+    /// The display refreshed. Once the gate is open and no motion waits, the display link rests
+    /// until the next present.
     fn refreshed(&self) {
         self.update(FrameGate::refreshed);
         self.rest_link_if_open();
@@ -85,7 +104,8 @@ impl Refresh {
 
     fn rest_link_if_open(&self) {
         if let Some(link) = self.link.get()
-            && self.gate.get().opens_at().is_none()
+            && self.opens_at().is_none()
+            && self.motion_at().is_none()
         {
             link.setPaused(true);
         }

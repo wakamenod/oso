@@ -17,6 +17,7 @@ use raw_window_handle::{
     HasWindowHandle, RawDisplayHandle, RawWindowHandle, WindowHandle,
 };
 
+use super::appearance;
 use super::delegates::WindowDelegate;
 use super::runloop::Wake;
 use super::title_bar;
@@ -131,6 +132,12 @@ impl Window {
         self.state.refresh.configured();
     }
 
+    /// A float still moves after the frame just presented: its next frame is drawn at the second
+    /// refresh from now, or with any other frame before then (ADR 0258). It slows no other frame.
+    pub fn motion_frame(&self) {
+        self.state.refresh.motion();
+    }
+
     /// A key, typed text or the input method asked for the next frame: it does not wait behind
     /// a frame that was not a key's (ADR 0258).
     pub fn key_frame(&self) {
@@ -187,6 +194,11 @@ impl Window {
     /// person wants (ADR 0329). Until it is called, the app looks as the system does.
     pub fn set_dark(&self, dark: bool) {
         self.state.requests.borrow_mut().push(Request::Dark(dark));
+    }
+
+    /// Whether the person asked the system for less motion (ADR 0299), as its settings say now.
+    pub fn reduces_motion(&self) -> bool {
+        appearance::reduces_motion()
     }
 
     /// Asks for the person's attention, without taking the keyboard from another app.

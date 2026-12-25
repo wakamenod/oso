@@ -131,18 +131,20 @@ fn band(screen: &Screen, inner: CellRect, code: &[Range<usize>], out: &mut Vec<C
 /// The floats over the tiled panes and under a prompt's, into `list`: a description at point,
 /// which a prompt closes anyway, and a buffer float, which a prompt or a menu, `menu_shown`,
 /// hides (ADR 0138, ADR 0193), the floating terminal's with its grid from `drawn` (ADR 0202),
-/// and a list's icons beside its lines (ADR 0206).
+/// and a list's icons beside its lines (ADR 0206). Returns where in `list` the buffer float's
+/// panes start.
 pub(super) fn panes<'a>(
     editor: &'a Editor,
     (beneath, hover_fills): (&'a Beneath, &'a [(Face, &'a [CellRect])]),
     (drawn, copy_float): (&tiled::Drawn<'a>, float::CopyDrawn<'a>),
     (menu_shown, edges): (bool, Option<&'a edges::Edges<'a>>),
     list: &mut Vec<Pane<'a>>,
-) {
+) -> usize {
     on_grid(list, editor.selected_origin(), |list| {
         let marks = (&beneath.hover_named[..], hover_fills);
         float::hover_panes(editor, (&beneath.hover, marks), list);
     });
+    let under = list.len();
     let frame = edges::Edges::frame(edges, false);
     let shown = (
         &beneath.buffer_float,
@@ -162,6 +164,7 @@ pub(super) fn panes<'a>(
             float::buffer_float_panes(editor, shown, drawn, list);
         },
     );
+    under
 }
 
 #[cfg(test)]

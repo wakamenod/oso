@@ -1,11 +1,17 @@
 //! How the app looks around what oso draws: whether it is dark or light (ADR 0329), which is
 //! the whole app's, as web pages follow the app's appearance and not their window's; and
-//! whether the window shows what is behind it (ADR 0257).
+//! whether the window shows what is behind it (ADR 0257). It also reads whether the person asked
+//! the system for less motion (ADR 0299).
 //!
 //! Must not depend on: the handler, the view or the run loop's hooks; it sets what it is told.
 
-use objc2_app_kit::{NSAppearance, NSApplication, NSColor, NSWindow};
+use objc2_app_kit::{NSAppearance, NSApplication, NSColor, NSWindow, NSWorkspace};
 use objc2_foundation::{MainThreadMarker, NSString};
+
+/// Whether "Reduce motion" is on in the system's settings now.
+pub(super) fn reduces_motion() -> bool {
+    NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion()
+}
 
 /// Makes the app look dark or light, whatever the system's setting is.
 pub(super) fn set_dark(mtm: MainThreadMarker, dark: bool) {

@@ -43,6 +43,8 @@ pub struct Ui {
     /// unfocused, in hundredths from 0, off, to [`MAX_TRANSLUCENCY`]. Kept whole, so that the
     /// settings compare as equal.
     pub unfocused_translucency: Option<u8>,
+    /// `motion`: whether floats open with a short motion (ADR 0299).
+    pub motion: Option<bool>,
     /// `inactive_dim`: how far a window not in use goes toward its background, in hundredths
     /// from 0, off, to [`MAX_INACTIVE_DIM`].
     pub inactive_dim: Option<u8>,
@@ -106,6 +108,7 @@ pub(super) fn ui(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Ui {
             "pane_cards" => {
                 ui.pane_cards = switch(value, "[ui]", "pane_cards", found).or(ui.pane_cards);
             }
+            "motion" => ui.motion = switch(value, "[ui]", "motion", found).or(ui.motion),
             "pane_gap" => {
                 let (least, most) = (PANE_GAPS.start(), PANE_GAPS.end());
                 let takes =

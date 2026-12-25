@@ -20,6 +20,7 @@ use oso_core::window::{Screen, WindowId};
 use oso_render::{Acquired, Face, GridRow, Pane, Redraw, RenderState};
 
 use super::App;
+use super::motion::{Group, Motion};
 use super::shell::{Loop, Window};
 use crate::app::sessions::NativeSessions;
 use crate::dispatch::OpenMenu;
@@ -45,6 +46,7 @@ mod origins;
 pub(super) mod over;
 use origins::on_grid;
 mod pages;
+mod presented;
 mod replace_keys;
 mod spaces;
 mod theme;
@@ -125,6 +127,8 @@ pub(super) struct Cells {
     /// What the frames keep of the marks of rows below a transcript's view (ADR 0308, as
     /// amended).
     below: tiled::composer::below::Seen,
+    /// How far the floats that open are (ADR 0299); a capture's are in their places.
+    pub(super) motion: Motion,
     /// What the last frame drew over the windows' text (ADR 0182, "Reading").
     pub(super) over: Vec<over::Over>,
 }
@@ -294,9 +298,14 @@ pub(super) fn with_frame<R>(
     tiled::composer::below::panes(&belows, &below_lines, as_text, &mut list);
     over::note(editor, (&belows, &pills), (&toast, &keys), &mut cells.over);
     // After the windows, so that no amount of text can take its place (ADR 0061).
+    let from = list.len();
     echo::panes((editor, status), &echo, as_text, &mut list);
     if let (Some(keys), Some(lines)) = (&replace_keys, &replace_lines) {
         keys.pane(lines, &mut list);
+    }
+    // On a page's ask line it is no float.
+    if toast::ask_line(editor).is_none() {
+        cells.motion.draw(Group::Search, &mut list[from..]);
     }
     let preview_fills = [
         (Face::SearchCurrent, &cells.preview_matches.current[..]),
@@ -308,7 +317,8 @@ pub(super) fn with_frame<R>(
     let copy_float = (&copy_behind, &copy_labels[..], copy_looks);
     let hover_fills = cells.beneath.hover_fills();
     let edged = (edges.as_ref(), &edge_lines);
-    beneath::panes(
+    let from = list.len();
+    let under = beneath::panes(
         editor,
         (&cells.beneath, &hover_fills),
         (&drawn, copy_float),
@@ -317,6 +327,9 @@ pub(super) fn with_frame<R>(
     );
     // After the float, which may show one (ADR 0325).
     images::show(&cells.images, &image_lines, &mut list);
+    cells.motion.draw(Group::Point, &mut list[from..under]);
+    cells.motion.draw(Group::Keys, &mut list[under..]);
+    let from = list.len();
     if let (Some(parts), Some(lines)) = (&float, &lines) {
         let screens = float::Screens {
             answer: &cells.answer,
@@ -334,6 +347,11 @@ pub(super) fn with_frame<R>(
             float::side_panes(editor, &cells.edge_keys, menu_shown, list);
         });
     }
+    // One that reads on a row of the frame's is no float.
+    if !editor.prompt_on_echo_row() && !editor.prompt_on_ask_line() {
+        cells.motion.draw(Group::Keys, &mut list[from..]);
+    }
+    let from = list.len();
     // The completion popup at point goes over the tiled panes too (ADR 0138, step 9).
     let popup = tiled::selected_screen(editor, &cells.windows)
         .and_then(|screen| float::popup::PopupSpans::of(editor, screen));
@@ -343,6 +361,8 @@ pub(super) fn with_frame<R>(
             popup.panes(editor, lines, list);
         });
     }
+    cells.motion.draw(Group::Point, &mut list[from..]);
+    let from = list.len();
     // A menu never shows with a prompt, which closes it (ADR 0117, Q20).
     let menu_open = open_menu.filter(|_| menu_shown).map(OpenMenu::open);
     let mut menu_room = cells.menu.take_room();
@@ -354,13 +374,16 @@ pub(super) fn with_frame<R>(
             menu::panes(editor, &cells.menu, lines, list);
         });
     }
+    cells.motion.draw(Group::Keys, &mut list[from..]);
+    let from = list.len();
     key_list::panes(editor, (&keys, &key_words, &key_lines), &mut list);
+    cells.motion.draw(Group::KeyList, &mut list[from..]);
     let toast_lines = toast.as_ref().map(toast::ToastSpans::lines);
     on_grid(&mut list, toast::origin(editor), |list| {
         toast::panes((toast.as_ref(), toast_lines.as_ref()), as_text, list);
     });
     tiled::composer::give_way(&mut list);
-    let pages = (&cells.pages[..], &mut cells.covered);
+    let pages = (&cells.pages[..], &mut cells.covered, &mut cells.motion);
     let (result, panes) = pages::then_draw(editor, pages, list, draw);
     cells.panes = panes;
     cells.copy_labels = reuse(copy_labels);
@@ -398,6 +421,8 @@ pub(super) struct View {
     theme: Option<&'static str>,
     /// Whether that theme is a dark one, as the window was told (ADR 0329).
     pub(super) dark: bool,
+    /// Whether the system asks for less motion, as last read (ADR 0299).
+    still: bool,
 }
 
 impl View {
@@ -413,6 +438,7 @@ impl View {
         // Under `ControlFlow::Wait` nothing is drawn until requested, and
         // not every platform sends an initial resize or redraw.
         window.request_redraw();
+        let still = window.reduces_motion();
         Self {
             window,
             render_state,
@@ -423,6 +449,7 @@ impl View {
             cells: Cells::default(),
             theme: None,
             dark: true,
+            still,
         }
     }
 
@@ -432,24 +459,6 @@ impl View {
         self.font = font;
         self.font_used = used;
         self.render_state.set_text_system(base, scaled)
-    }
-
-    /// Tells the window if a frame was presented since `before` frames were: the next waits
-    /// for the display's next refresh (ADR 0258).
-    fn note_present(&self, before: u64) {
-        if self.render_state.presented_frames() > before {
-            self.window
-                .frame_presented(self.render_state.last_acquire_wait());
-        }
-    }
-
-    /// Requests a redraw if the renderer asked for one.
-    pub(super) fn redraw_if(&self, redraw: Redraw) {
-        match redraw {
-            Redraw::Needed => self.window.request_redraw(),
-            Redraw::WhenVisible => self.window.redraw_when_visible(),
-            Redraw::NotNeeded => {}
-        }
     }
 }
 
@@ -491,22 +500,6 @@ impl App {
         }
     }
 
-    /// Asks for a frame if the modeline or the echo area would read differently from
-    /// the last frame drawn or asked for. Comparing the text means no caller has anything
-    /// to get wrong, and a load's progress asks only when its number changes. What was
-    /// asked for counts as drawn, so a window that draws nothing is not asked again.
-    pub(super) fn ask_for_a_frame_if_status_changed(&mut self) {
-        // While work goes on over turns, its pace asks for frames (ADR 0119).
-        if self.view.is_none() || self.slices_go_on() {
-            return;
-        }
-        statuses_into(&self.editor, &mut self.next_statuses);
-        if self.next_statuses != self.statuses {
-            std::mem::swap(&mut self.statuses, &mut self.next_statuses);
-            self.request_redraw();
-        }
-    }
-
     /// Draws a frame of what the editor shows, with what has loaded by now.
     pub(super) fn draw_frame(&mut self) {
         let frame = Instant::now();
@@ -530,14 +523,15 @@ impl App {
         let presented = view.render_state.presented_frames();
         let surface = view.render_state.surface_size();
         let fits = (self.editor.frame()).fits(view.render_state.frame_size(), surface);
-        #[cfg(feature = "dev")]
         let rendering = Instant::now();
         let render_state = &mut view.render_state;
         let cells = &mut view.cells;
-        let flash = self.flash.strength(Instant::now());
+        let flash = self.flash.strength(rendering);
         cells.looks = tiled::Looks::of(&self.configuration, flash, self.terminals.focused);
         cells.looks.done_over = self.done_word.is_over(Instant::now());
         cells.key_list = self.dispatcher.key_list();
+        let moves = self.configuration.motion() && !view.still;
+        cells.motion.begin_frame(rendering, moves);
         let result = match acquired {
             Some(Ok(Acquired::Ready(drawable))) => {
                 let open_menu = self.dispatcher.menu();
@@ -553,7 +547,7 @@ impl App {
             Some(Err(e)) => Err(e),
             None => return,
         };
-        view.note_present(presented);
+        view.note_present(presented, rendering);
         // Panes stop at their regions, so the editor catches up now.
         let size = view.render_state.frame_size();
         let caught_up = origins::catch_up(&mut self.editor, size, view.render_state.surface_size());

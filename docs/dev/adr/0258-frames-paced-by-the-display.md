@@ -1,7 +1,7 @@
 # 0258. Frames paced by the display
 
 - Status: Accepted, amended by 0262; "A key's frame does not wait behind another's, as
-  amended" (2026-12-11)
+  amended" (2026-12-11); "A motion's frames, as amended" (2026-12-24)
 - Date: 2026-12-10
 
 ## Context
@@ -154,6 +154,44 @@ with 10 blocked acquires in 10 seconds instead of 189. `just perf`'s gates all p
 their thresholds unchanged. `review_refresh_ms` (ungated, one sample a run) went from 1.6 to
 12.7 and from 1.4 to 6.4 ms: the cost above, as the refresh key's early frame shows nothing
 new and the refreshed review then waits for the refresh it took.
+
+### A motion's frames, as amended
+
+Amended on 2026-12-24, by the author's choice from the measurements below, for the short motion
+of floats and toasts ([ADR 0299](0299-one-float-style-with-motion.md)).
+
+- **A frame that only moves a float on is drawn at every second refresh:** one refresh after
+  the gate opens for other frames. After a key's early frame, which took the next refresh's
+  turn, it so waits for three refreshes.
+- **No other frame is slowed.** A motion asks for its next frame apart from other requests
+  (`FrameGate::motion`, `Window::motion_frame`). A key's frame, a terminal's output, a spinner
+  or a worker's result is drawn when it was before, and shows the motion as far as it is by
+  then. The motion's next frame then counts from that one.
+- **The display link runs until the motion's frame is due,** one refresh longer than for other
+  frames, and rests once nothing moves. If no refresh comes, the frame is due after three
+  intervals; on the frame clock, after two.
+
+Why: a motion presents a frame at every refresh, so a key's early frame sometimes found no free
+drawable and waited for one. That starts the back-off above, and the keys of the next second
+wait at the gate, behind the motion's frames. Typing into `M-x` as it opens, key to present at
+p99, on a MacBook driving a display at 100 Hz, with little else running; the median of 5 runs,
+and the worst run:
+
+| Rule | Median | Worst |
+|---|---|---|
+| No motion | 2.4 ms | 2.5 ms |
+| A motion's frame at every refresh | 11.0 ms | 11.7 ms |
+| **At every second refresh** | 2.4 ms | 2.4 ms |
+| At every refresh, and one refresh more after a key's early frame | 2.9 ms | 8.3 ms |
+| The first key ends the motion | 7.1 ms | 9.7 ms |
+| Paced by the app with a timer, only after a key | 7.9 ms | 10.5 ms |
+| At every second refresh, only after a key | 17.8 ms | 19.3 ms |
+
+The budget is 8 ms. The rule measured slowed every frame that no key asked for, and waited for
+two refreshes after a key's early frame, not three. As decided here and built, it was measured
+again on 2026-12-25, on the same display, against main without motion: a median of 2.4 ms and a
+worst run of 2.5 ms, main's the same. One `M-x` presented 7 frames, once in ten 8, main's 1.
+60 and 120 Hz are not measured.
 
 ## Changes to accepted ADRs
 

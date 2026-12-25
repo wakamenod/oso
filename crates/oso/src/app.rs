@@ -52,6 +52,7 @@ mod key_list;
 mod loads;
 mod log_gate;
 mod migemo;
+mod motion;
 mod notice;
 mod opener;
 mod org;

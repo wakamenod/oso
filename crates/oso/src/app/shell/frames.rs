@@ -23,6 +23,11 @@ impl super::Window {
     pub(in crate::app) fn key_frame(&self) {
         self.frames.key();
     }
+
+    /// A float still moves: its next frame comes two refresh intervals from now (ADR 0258).
+    pub(in crate::app) fn motion_frame(&self) {
+        self.frames.motion();
+    }
 }
 
 /// A window's frame gate, on the frame clock, and whether a frame waits for it.
@@ -69,6 +74,12 @@ impl Frames {
         self.update(|gate| gate.presented(Instant::now(), waited));
     }
 
+    /// A float still moves after the frame just presented: its next frame is due two intervals
+    /// from now, or comes with any other frame before then.
+    pub(super) fn motion(&self) {
+        self.update(|gate| gate.motion(Instant::now()));
+    }
+
     /// A key asked for the next frame: it does not wait behind a frame that was not a key's.
     pub(super) fn key(&self) {
         self.update(FrameGate::key);
@@ -83,11 +94,17 @@ impl Frames {
     /// The loop is about to wait: whether to ask winit for the frame owed now, and otherwise
     /// when the gate opens for it.
     pub(super) fn before_wait(&self) -> (bool, Option<Instant>) {
-        if !self.owed.get() {
-            return (false, None);
-        }
+        let now = Instant::now();
+        self.update(|gate| {
+            if gate.motion_due(now) {
+                self.owed.set(true);
+            }
+        });
         let gate = self.gate.get();
-        if gate.may_draw(Instant::now()) {
+        if !self.owed.get() {
+            return (false, gate.motion_at());
+        }
+        if gate.may_draw(now) {
             self.owed.set(false);
             return (true, None);
         }
@@ -126,6 +143,18 @@ mod tests {
         frames.presented(Duration::ZERO);
         frames.key();
         assert!(!frames.ask(), "a key waits behind a key");
+    }
+
+    #[test]
+    fn a_motions_frame_wakes_the_loop_later_and_is_asked_for_once() {
+        let frames = Frames::new(Some(500_000));
+        frames.presented(Duration::ZERO);
+        frames.motion();
+        let (_, wake) = frames.before_wait();
+        assert!(wake.is_some(), "with nothing else owed");
+        std::thread::sleep(Duration::from_millis(10));
+        assert_eq!(frames.before_wait(), (true, None));
+        assert_eq!(frames.before_wait(), (false, None), "it does not spin");
     }
 
     #[test]
