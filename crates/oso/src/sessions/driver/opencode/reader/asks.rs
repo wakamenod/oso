@@ -14,7 +14,7 @@ use super::calls::kind;
 use crate::channel::protocol::permission;
 use crate::sessions::driver::acp::ask::Ask;
 use crate::sessions::driver::acp::fields::Raw;
-use crate::sessions::driver::event::ask::{About, Asked, Part, Shown};
+use crate::sessions::driver::event::ask::{About, Asked, Part, Row, Shown};
 use crate::sessions::driver::event::call::Kind;
 
 /// What `ask` asks; `None` for one with no input that can be shown whole, or with a name or a
@@ -37,10 +37,35 @@ pub(super) fn asked(ask: &Ask) -> Option<Asked> {
         },
         // Its kind may be the agent's hint, so nothing but the person may allow it (ADR 0341).
         acts: None,
+        // Until the reader has its row.
+        row: Row::Compared { same: false },
         call,
         input: input.clone(),
         person_only: false,
         classifier: false,
+        task: None,
+    })
+}
+
+/// `ask` as one the person may only deny, for a request that does not say wholly what would run;
+/// `None` for one whose call has no name or id that a label could show.
+pub(super) fn ungiven(ask: &Ask) -> Option<Asked> {
+    let name = ask.call.name.as_ref().filter(|name| !name.cut)?;
+    let mut named = Map::new();
+    named.insert("tool_name".to_owned(), json!(name.text));
+    named.insert("tool_use_id".to_owned(), json!(ask.call.id));
+    let call = permission::parse(&named).ok()?;
+    Some(Asked {
+        request_id: ask.id.name(),
+        about: About::Ungiven(kind(&call.tool_name, ask.call.kind.as_ref())),
+        acts: None,
+        // It has no input to compare.
+        row: Row::Compared { same: true },
+        call,
+        input: Value::Null,
+        person_only: false,
+        classifier: false,
+        task: None,
     })
 }
 

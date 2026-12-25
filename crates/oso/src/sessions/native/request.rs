@@ -128,12 +128,27 @@ impl Block {
         parts: Option<&[Part]>,
         deadline: Instant,
     ) -> Self {
-        let whole = title::whole_name(tool);
-        let name = (!title::known(tool)).then_some(whole.as_str());
-        let (body, count, hidden) = match parts {
+        Self::with(tool, does, |name| match parts {
             Some(parts) => body::body(name, parts, deadline),
             None => body::not_shown(name),
-        };
+        })
+    }
+
+    /// The block of a call of `tool` whose request does not say what would run: only a denial
+    /// answers it.
+    pub fn ungiven(tool: &str, does: call::Kind) -> Self {
+        Self::with(tool, does, body::ungiven)
+    }
+
+    /// The block of a call of `tool`, with the body `made` makes under the tool's name, which it is
+    /// given if the title does not say it whole.
+    fn with(
+        tool: &str,
+        does: call::Kind,
+        made: impl FnOnce(Option<&str>) -> (Rendered, Option<Count>, Hidden),
+    ) -> Self {
+        let whole = title::whole_name(tool);
+        let (body, count, hidden) = made((!title::known(tool)).then_some(whole.as_str()));
         Self {
             tool: title::short(&whole),
             kind: Kind::Call {

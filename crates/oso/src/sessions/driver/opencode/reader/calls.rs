@@ -50,6 +50,8 @@ struct Call {
     place: Option<(String, bool)>,
     input: Option<Raw>,
     told: Told,
+    /// Its input changed after what it works on was given, so its row shows an earlier one.
+    changed: bool,
 }
 
 /// The calls remembered, the one that started first at the front.
@@ -65,6 +67,11 @@ impl Calls {
     /// Whether call `id` of `session` was given before.
     pub(super) fn knows(&self, session: &str, id: &str) -> bool {
         self.at(session, id).is_some()
+    }
+
+    /// Whether call `id` of `session` was given with the input it has now, whole.
+    pub(super) fn as_given(&self, session: &str, id: &str) -> bool {
+        self.at(session, id).is_some_and(|at| !self.0[at].changed)
     }
 
     fn at(&self, session: &str, id: &str) -> Option<usize> {
@@ -127,6 +134,7 @@ impl Call {
             place: None,
             input: None,
             told: Told::Start,
+            changed: false,
         }
     }
 
@@ -143,7 +151,10 @@ impl Call {
             self.place = (places.read.first()).map(|place| (place.path.text.clone(), more));
         }
         self.hint = change.kind.clone().or(self.hint.take());
-        self.input = change.input.clone().or(self.input.take());
+        if let Some(input) = &change.input {
+            self.changed |= self.told != Told::Start && self.input.as_ref() != Some(input);
+            self.input = Some(input.clone());
+        }
     }
 
     fn called(&self) -> Called {

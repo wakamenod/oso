@@ -184,7 +184,7 @@ impl Keys {
             (_, false) => Self::ReadOn,
             (Hidden::Nothing, true) if reading.last_in_view() => Self::Allow,
             (Hidden::Nothing, true) => Self::ToEnd,
-            (Hidden::Lines(_) | Hidden::All, true) => Self::Unread,
+            (Hidden::Lines(_) | Hidden::All | Hidden::Ungiven, true) => Self::Unread,
         }
     }
 
@@ -246,6 +246,11 @@ impl Keys {
             (Self::Narrow, _) => &[],
             (_, Some(1)) => &[Key::GoIt],
             (_, Some(_)) => &[Key::GoThem],
+            (Self::Go, None) if block.hidden == Hidden::Ungiven => &[Key::Go, Key::Deny, Key::Why],
+            (Self::Chords | Self::ChordsUnread, None) if block.hidden == Hidden::Ungiven => {
+                &[Key::DenyChord, Key::WhyChord]
+            }
+            (_, None) if block.hidden == Hidden::Ungiven => &[Key::Deny, Key::Why],
             (Self::Go, None) => &[Key::Go, Key::Allow, Key::Deny, Key::Why],
             (Self::Allow, None) => &[Key::Allow, Key::Deny, Key::Why],
             (Self::ToEnd, None) => &[Key::ReadOn, Key::Deny, Key::Why],
@@ -498,7 +503,7 @@ fn right(block: &Block, reading: &Reading, short: bool) -> String {
         return String::new();
     }
     match reading.hidden() {
-        Hidden::All => not_shown(short).to_owned(),
+        Hidden::All | Hidden::Ungiven => not_shown(short).to_owned(),
         _ if reading.all_read() => "all read".to_owned(),
         // A plan its request cut: how much of it is not known.
         Hidden::Lines(0) if reading.shown_read() => {

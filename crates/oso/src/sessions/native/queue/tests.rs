@@ -363,6 +363,18 @@ fn a_send_now_goes_ahead_of_the_queue_which_then_goes_on() {
 }
 
 #[test]
+fn words_put_ahead_go_first_whatever_is_edited_and_the_queue_goes_on() {
+    let mut queue = Queue::default();
+    let a = queued(&mut queue, "a");
+    queue.edit(a);
+    assert_eq!(queue.ahead("words".into()), Sent::Ahead(2));
+    assert_eq!(queue.idle(IDLE), Some("words".into()));
+    assert_eq!(queue.idle(IDLE), None, "the person still edits it");
+    queue.give_up_edit();
+    assert_eq!(queue.idle(IDLE), Some("a".into()));
+}
+
+#[test]
 fn a_send_now_with_no_turn_to_interrupt_is_a_send() {
     let mut queue = Queue::default();
     assert_eq!(queue.send_now("a".into(), IDLE), Sent::Now("a".into()));

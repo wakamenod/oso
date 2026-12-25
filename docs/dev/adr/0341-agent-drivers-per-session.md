@@ -994,6 +994,28 @@ the setting, and no release starts one before 6.9.
   declined, and a row says so.
 - **Not shown:** the session's title, opencode's slash commands and its options.
 
+## As built, step 6.7 (2026-12-25)
+
+opencode's permission requests are asked, allowed and denied as Claude's are.
+
+- **What may be allowed is what the request itself gives whole.** One that names its call but leaves its
+  input out, or gives one over the limit or that is no object, is shown with that reason and can only be
+  denied. The reader writes no allow for it, whatever the app says. One that cannot be shown at all stays
+  open, as in 6.6.
+- **The call's row is compared by the driver,** the inputs whole, as opencode's tools have no parts that oso
+  knows. Where the row shows another input than the request gives, the request is denied unasked.
+- **A subagent's request says its task,** by the title that opencode gives with it, cut and shown as text.
+- **A denial's words** are queued first and the request rejected then, as its turn may end at once. They go
+  whole, before what is queued, and the row says that they were sent only if the queue took them. With words
+  that would begin as a command, "No: " goes before them.
+- **Words for a request that went meanwhile,** or that the queue does not take, go to the kill ring, and oso
+  says so. This holds for Claude's sessions too.
+- **A request opencode withdraws,** as it does with a message's others after a denial, leaves its row saying
+  that opencode stopped waiting.
+- **With `opencode_permissions = "own"`** the footer's words are in the alarm colour, with no key after them, as
+  no key changes it.
+- **A form is still declined,** until step 8.
+
 ## Changes to accepted ADRs
 
 - **ADR 0165:** "a native session is `claude -p`" becomes "is its driver's process". Q5 holds for

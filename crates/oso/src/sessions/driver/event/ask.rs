@@ -95,12 +95,16 @@ pub struct Asked {
     pub about: About,
     /// What it acts on, read from that input; none where the call has none.
     pub acts: Option<Box<Acts>>,
+    /// How it is told that the call's row shows what the request asks.
+    pub row: Row,
     /// The input whole, which an `allow` gives back.
     pub input: Value,
     /// Only the person answers it, never a stand-in.
     pub person_only: bool,
     /// Whether the auto mode's classifier handed the call to the person.
     pub classifier: bool,
+    /// The task of the subagent that made the call, where the request itself says it.
+    pub task: Option<String>,
 }
 
 impl Asked {
@@ -110,6 +114,16 @@ impl Asked {
     pub fn unaskable(&self) -> bool {
         self.person_only && !self.classifier && matches!(self.about, About::Call { .. })
     }
+}
+
+/// How a request is told to be about the call its row shows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Row {
+    /// By what it acts on, against what the stream said of the call.
+    #[default]
+    ByActs,
+    /// The driver compared the inputs whole: whether they are the same.
+    Compared { same: bool },
 }
 
 /// What a call acts on, by which it is judged and told from another (ADR 0186): the driver reads it
@@ -143,6 +157,9 @@ pub enum About {
         kind: Kind,
         parts: Option<Vec<Part>>,
     },
+    /// To run a call of this kind, of which the request does not say all that would run: it may be
+    /// denied, and never allowed.
+    Ungiven(Kind),
     /// Questions, or why they are not asked.
     Questions(Result<Vec<Choices>, Unasked>),
     /// To approve a plan; `None` for one that cannot be read.
@@ -153,7 +170,7 @@ impl About {
     /// What the tool of the call it is about does.
     pub fn kind(&self) -> Kind {
         match self {
-            Self::Call { kind, .. } => *kind,
+            Self::Call { kind, .. } | Self::Ungiven(kind) => *kind,
             Self::Questions(_) => Kind::Question,
             Self::Plan(_) => Kind::Plan,
         }

@@ -658,6 +658,8 @@ mod not_started;
 // It starts on macOS alone (ADR 0341, step 6).
 #[cfg(target_os = "macos")]
 mod opencode;
+#[cfg(target_os = "macos")]
+mod opencode_requests;
 mod past;
 mod peer;
 mod picture_grid;

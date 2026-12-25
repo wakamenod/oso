@@ -19,8 +19,9 @@
 
 use std::time::Instant;
 
-use super::STOPPED;
+use super::{STOPPED, STOPPED_ON_OPENCODE};
 use crate::app::App;
+use crate::sessions::driver::Driver;
 use crate::sessions::driver::event::Event as Line;
 use crate::sessions::driver::event::ask::{Reply, Request};
 use crate::sessions::native::asks::{Ask, Form, Given, Process, Refused, RequestId};
@@ -73,6 +74,8 @@ impl App {
             key,
             call: asked.call,
             acts: asked.acts,
+            row: asked.row,
+            task: asked.task,
             kind: asked.about.kind(),
             input: asked.input,
             person_only: asked.person_only,
@@ -110,7 +113,7 @@ impl App {
     ) {
         for request in requests {
             match request {
-                Asking::Request(request) => self.native_unasked(key, request),
+                Asking::Request(request) => self.native_unasked(key, *request),
                 Asking::Unread => {
                     log::warn!("native sessions: a request with no id oso can answer by");
                     self.native_note_row(
@@ -244,7 +247,13 @@ impl App {
             .is_some_and(|native| native.interrupt.interrupting());
         let connected =
             (self.hosting.natives.map.get(&ask.key)).is_some_and(|native| native.remote.marked());
-        let words = row_words(gone, interrupting, connected);
+        let words = row_words(gone, interrupting, connected).map(|words| {
+            let driver = self.hosting.natives.map.get(&ask.key);
+            match driver.map(|native| native.driver) {
+                Some(Driver::Opencode) if words == STOPPED => STOPPED_ON_OPENCODE,
+                _ => words,
+            }
+        });
         if let (Some(_), Some(form)) = (ask.shown, &ask.asked) {
             // oso's words, or the tool's name as the block's title says it.
             let what = match form {
@@ -299,7 +308,7 @@ impl App {
 /// the stream's batch gives them (ADR 0195).
 #[derive(Debug)]
 pub(in crate::app::sessions::hosting::native) enum Asking {
-    Request(Request),
+    Request(Box<Request>),
     Unread,
     Cancel(Option<String>),
 }
@@ -312,7 +321,7 @@ pub(in crate::app::sessions::hosting::native) fn split(
     let kept = (events.into_iter())
         .filter_map(|event| {
             let asking = match event {
-                Line::Request(request) => Asking::Request(*request),
+                Line::Request(request) => Asking::Request(request),
                 Line::RequestUnread => Asking::Unread,
                 Line::Cancel(id) => Asking::Cancel(id),
                 event => return Some(event),

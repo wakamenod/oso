@@ -229,6 +229,12 @@ impl Queue {
         if !(turn.busy && turn.run == Run::Running) {
             return self.send(text, turn);
         }
+        self.ahead(text)
+    }
+
+    /// Puts `text` first, to go once the session is idle, the queue going on after it, whatever the
+    /// person edits meanwhile: that goes back in its place.
+    pub fn ahead(&mut self, text: String) -> Sent {
         if text.len() > MAX_MESSAGE {
             return Sent::Refused(Refusal::TooLong);
         }

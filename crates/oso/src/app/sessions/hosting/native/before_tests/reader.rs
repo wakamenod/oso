@@ -38,14 +38,14 @@ pub(super) fn read(line: &str) -> Line {
 /// What `asking`, which oso answers unasked, is.
 pub(super) fn unasked(asking: &Asking) -> String {
     match asking {
-        Asking::Request(Request::Asked(_)) => "a call to ask about".to_owned(),
-        Asking::Request(Request::Unreadable { request_id, why }) => {
-            format!("{request_id} unreadable: {why}")
-        }
-        Asking::Request(Request::Unsupported {
-            request_id,
-            subtype,
-        }) => format!("{request_id} unsupported: {subtype}"),
+        Asking::Request(request) => match &**request {
+            Request::Asked(_) => "a call to ask about".to_owned(),
+            Request::Unreadable { request_id, why } => format!("{request_id} unreadable: {why}"),
+            Request::Unsupported {
+                request_id,
+                subtype,
+            } => format!("{request_id} unsupported: {subtype}"),
+        },
         Asking::Unread => "no id".to_owned(),
         Asking::Cancel(id) => format!("cancel {}", id.as_deref().unwrap_or("of no id")),
     }

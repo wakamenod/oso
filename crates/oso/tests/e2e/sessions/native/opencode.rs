@@ -19,7 +19,7 @@ use super::{Flow, MESSAGE, in_composer, text};
 const CONVERSATION: &str = "ses_0000000000abcdefABCDEF0001";
 
 /// `opencode`: the plugin's process first, whose parent is then the agent, as the script becomes it.
-const FAKE: &str = r#"#!/bin/sh
+pub(super) const FAKE: &str = r#"#!/bin/sh
 dir='DIR'
 printf '%s\n' "$@" > "$dir/args.part"
 mv "$dir/args.part" "$dir/args"
@@ -27,13 +27,13 @@ mv "$dir/args.part" "$dir/args"
 exec 'AGENT' "$dir/script.json" "$@" 2> "$dir/read"
 "#;
 
-fn update(update: &Value) -> Value {
+pub(super) fn update(update: &Value) -> Value {
     json!({ "notify": { "method": "session/update",
         "params": { "sessionId": CONVERSATION, "update": update } } })
 }
 
 /// What the agent does: its first turn is one reply, and a later one goes on until it is cancelled.
-fn script() -> Value {
+pub(super) fn script() -> Value {
     let reply = json!({ "sessionUpdate": "agent_message_chunk", "messageId": "m1",
         "content": { "type": "text", "text": "There is one file." } });
     json!({ "log": true, "rules": [
@@ -59,7 +59,7 @@ fn started(test: &str) -> (Flow, App) {
 }
 
 /// [`started`], the agent doing what `script` says.
-fn started_with(test: &str, script: &Value) -> (Flow, App) {
+pub(super) fn started_with(test: &str, script: &Value) -> (Flow, App) {
     let (flow, mut app) = begun(test, script, FAKE);
     app.send_keys(&keys(MESSAGE));
     app.send_keys("C-c C-c");
@@ -69,6 +69,11 @@ fn started_with(test: &str, script: &Value) -> (Flow, App) {
 
 /// A session begun on `fake`, with its composer selected and nothing written there.
 fn begun(test: &str, script: &Value, fake: &str) -> (Flow, App) {
+    begun_with(test, script, fake, "")
+}
+
+/// [`begun`], with `more` in `[sessions]`.
+pub(super) fn begun_with(test: &str, script: &Value, fake: &str, more: &str) -> (Flow, App) {
     let flow = Flow::new(test);
     let dir = flow.scratch.path().display().to_string();
     let agent = env!("CARGO_BIN_EXE_fake-acp-agent");
@@ -79,7 +84,7 @@ fn begun(test: &str, script: &Value, fake: &str) -> (Flow, App) {
         .write("script.json", script.to_string().as_bytes());
     let config = fs::read_to_string(&flow.config).unwrap();
     let ours = format!("driver = \"opencode\"\nopencode = \"{}\"\n", fake.display());
-    fs::write(&flow.config, config + &ours).unwrap();
+    fs::write(&flow.config, config + &ours + more).unwrap();
     let mut app = flow.start();
     app.open_file(&flow.project.join("notes.md"));
     trust_restricted(&mut app, "proj");
@@ -96,7 +101,7 @@ fn modeline(state: &Value) -> &str {
 }
 
 /// The messages the agent read of `method`.
-fn read(flow: &Flow, method: &str) -> Vec<Value> {
+pub(super) fn read(flow: &Flow, method: &str) -> Vec<Value> {
     let read = fs::read_to_string(flow.scratch.path().join("read")).unwrap_or_default();
     (read.lines())
         .filter_map(|line| serde_json::from_str(line.strip_prefix("read: ")?).ok())
@@ -218,7 +223,7 @@ fn a_note_opencode_would_run_as_a_command_is_not_put_into_the_composer() {
 }
 
 /// Sends `message` from the transcript, and waits until its turn is under way.
-fn send_long(app: &mut App, flow: &Flow, message: &str) {
+pub(super) fn send_long(app: &mut App, flow: &Flow, message: &str) {
     let before = read(flow, "session/prompt").len();
     app.send_keys("i");
     app.wait_for("the composer", in_composer);

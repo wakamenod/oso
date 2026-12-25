@@ -3,6 +3,8 @@
 //!
 //! Must not depend on: the app; the tests give a block and what of it was read.
 
+mod ungiven;
+
 use std::time::Instant;
 
 use serde_json::json;

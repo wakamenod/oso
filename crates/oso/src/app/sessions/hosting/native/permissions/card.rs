@@ -145,24 +145,19 @@ impl App {
 
     /// The person wrote `text` for the request the last `N` asked about, if it waits still.
     pub(in crate::app) fn card_written(&mut self, text: &str) {
-        let Some((writing, of)) = self.hosting.natives.permissions.writing.take() else {
-            return self
-                .editor
-                .message("What this was written for no longer waits");
+        let permissions = &mut self.hosting.natives.permissions;
+        let writing = permissions.writing.take();
+        let shown = (writing.as_ref())
+            .and_then(|(writing, _)| permissions.asks.shown(writing.session()))
+            .map(|ask| ask.call.tool_use_id.as_str());
+        let Some(writing) = still_waits(writing, shown) else {
+            return self.keep_words("What this was written for no longer waits", text);
         };
-        let shown = self
-            .hosting
-            .natives
-            .permissions
-            .asks
-            .shown(writing.session());
-        if shown.is_none_or(|ask| ask.call.tool_use_id != of) {
-            return self
-                .editor
-                .message("What this was written for no longer waits");
-        }
         match writing {
             Writing::Note(key) => {
+                if self.denied_on_opencode(key, text) {
+                    return;
+                }
                 let note = printable(text, permission::MAX_MESSAGE / 2);
                 let said = format!("The person denied this in oso, saying: {note}");
                 self.answer_card(key, Answer::Deny(said, note, By::Person));
@@ -233,6 +228,13 @@ fn fits(form: &Form, answer: &Answer) -> bool {
     }
 }
 
+/// What was written, if the call it was written for is the one its session shows, `shown`: one that
+/// went meanwhile took its `writing` with it, or another is in front.
+fn still_waits(writing: Option<(Writing, String)>, shown: Option<&str>) -> Option<Writing> {
+    let (writing, of) = writing?;
+    (shown == Some(of.as_str())).then_some(writing)
+}
+
 /// Who gave `answer`, as the queue keeps it.
 fn answerer(answer: &Answer) -> Answerer {
     match answer {
@@ -274,7 +276,7 @@ fn replied(
 
 #[cfg(test)]
 mod tests {
-    use super::{Answer, Approval, By, Mark, answerer, fits, replied};
+    use super::{Answer, Approval, By, Mark, Writing, answerer, fits, replied, still_waits};
     use crate::sessions::driver::event::ask::{self, Reply, With};
     use crate::sessions::native::asks::{Answerer, Form};
     use crate::sessions::native::plan::Approving;
@@ -283,6 +285,18 @@ mod tests {
     use crate::sessions::native::request::{Block, Request};
     use crate::sessions::native::rows::Answered;
     use crate::sessions::tools::answer::{denial, denied_row};
+    use crate::sessions::worker::SessionKey;
+
+    /// What is written for a request answers that one alone.
+    #[test]
+    fn a_note_goes_only_with_the_call_it_was_written_for() {
+        let key: SessionKey = 1;
+        let note = || Some((Writing::Note(key), "c1".to_owned()));
+        assert_eq!(still_waits(note(), Some("c1")), Some(Writing::Note(key)));
+        assert_eq!(still_waits(note(), Some("c2")), None, "the next in front");
+        assert_eq!(still_waits(note(), None), None, "none left");
+        assert_eq!(still_waits(None, Some("c1")), None, "it went meanwhile");
+    }
 
     /// A call, its tool and its input.
     fn call() -> (String, serde_json::Value) {

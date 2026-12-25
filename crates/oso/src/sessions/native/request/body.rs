@@ -52,6 +52,8 @@ pub enum Hidden {
     Lines(usize),
     /// Its whole input.
     All,
+    /// Its whole input, which its request did not give: it may only be denied.
+    Ungiven,
 }
 
 /// What a call's changes come to.
@@ -89,15 +91,24 @@ pub(in crate::sessions::native) fn unended(mut body: Rendered) -> Rendered {
 
 /// The body of a call whose input is not shown.
 pub(super) fn not_shown(name: Option<&str>) -> (Rendered, Option<Count>, Hidden) {
+    let kib = MAX_INPUT >> 10;
+    let why = format!("Its input is over {kib} KiB, or cannot be read: not shown at all");
+    (saying(name, &why), None, Hidden::All)
+}
+
+/// The body of a call whose request does not give its input.
+pub(super) fn ungiven(name: Option<&str>) -> (Rendered, Option<Count>, Hidden) {
+    let why = "Its request does not say what would run, so it can only be denied";
+    (saying(name, why), None, Hidden::Ungiven)
+}
+
+fn saying(name: Option<&str>, why: &str) -> Rendered {
     let mut body = Body::default();
     if let Some(name) = name {
         body.line((INDENT, Face::RequestBody), name, None);
     }
-    let kib = MAX_INPUT >> 10;
-    body.say(&format!(
-        "Its input is over {kib} KiB, or cannot be read: not shown at all"
-    ));
-    (body.out, None, Hidden::All)
+    body.say(why);
+    body.out
 }
 
 /// The row that says a subagent's `task`, on one line whatever it holds; none of a blank one.
