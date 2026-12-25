@@ -48,6 +48,7 @@ impl Mode {
             | Self::Swift
             | Self::Python
             | Self::Java
+            | Self::Kotlin
             | Self::Makefile
             | Self::Dockerfile
             | Self::Just
@@ -157,7 +158,7 @@ impl Mode {
             // ADR 0349.
             Self::Dockerfile => Some(indent::dockerfile),
             Self::Just => Some(indent::just),
-            // LaTeX, Emacs Lisp and Lua have no rules of their own yet: lines keep the one
+            // LaTeX, Emacs Lisp, Lua and Kotlin have no rules of their own yet: lines keep the one
             // before's, as Makefiles' do but for a recipe's TAB (ADR 0349), which the editor's commands keep and put back.
             Self::Fundamental
             | Self::Diff
@@ -169,7 +170,8 @@ impl Mode {
             | Self::Latex
             | Self::Makefile
             | Self::EmacsLisp
-            | Self::Lua => Some(indent::fundamental),
+            | Self::Lua
+            | Self::Kotlin => Some(indent::fundamental),
             Self::CopyList
             | Self::CopyView
             | Self::Worktrees

@@ -135,6 +135,7 @@ pub oso_core::buffer::Mode::JavaScript
 pub oso_core::buffer::Mode::Jejeje
 pub oso_core::buffer::Mode::Json
 pub oso_core::buffer::Mode::Just
+pub oso_core::buffer::Mode::Kotlin
 pub oso_core::buffer::Mode::Latex
 pub oso_core::buffer::Mode::Lua
 pub oso_core::buffer::Mode::Makefile
@@ -5367,7 +5368,7 @@ pub fn oso_core::editor::Editor::mode_indent(&self, oso_core::buffer::Mode) -> o
 pub fn oso_core::editor::Editor::request_editorconfig(&mut self, oso_core::buffer::BufferId)
 pub fn oso_core::editor::Editor::set_buffer_mode(&mut self, oso_core::buffer::BufferId, oso_core::buffer::Mode) -> bool
 pub fn oso_core::editor::Editor::set_editorconfig(&mut self, oso_core::buffer::BufferId, core::option::Option<oso_core::editorconfig::Applied>)
-pub fn oso_core::editor::Editor::set_mode_indents(&mut self, [(oso_core::buffer::Mode, oso_core::indent::Settings, oso_core::indent::Origins); 25])
+pub fn oso_core::editor::Editor::set_mode_indents(&mut self, [(oso_core::buffer::Mode, oso_core::indent::Settings, oso_core::indent::Origins); 26])
 pub fn oso_core::editor::Editor::take_editorconfig_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::ProjectRequest>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::electric_indent(&self) -> bool
@@ -9548,6 +9549,7 @@ pub oso_core::sexp::Table::Html
 pub oso_core::sexp::Table::Java
 pub oso_core::sexp::Table::Json
 pub oso_core::sexp::Table::Just
+pub oso_core::sexp::Table::Kotlin
 pub oso_core::sexp::Table::Latex
 pub oso_core::sexp::Table::Lisp
 pub oso_core::sexp::Table::Lua

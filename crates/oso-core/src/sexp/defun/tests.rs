@@ -321,6 +321,27 @@ fn bounds_take_in_javas_annotations_just_above() {
 }
 
 #[test]
+fn bounds_take_in_kotlins_annotations_just_above() {
+    assert_eq!(
+        bounds(
+            Table::Kotlin,
+            "class A {\n  // One.\n  @B\n  @get:C(d = [1]) // e\n  fun b() {\n|  }\n}\n"
+        ),
+        "class A {\n[  // One.\n  @B\n  @get:C(d = [1]) // e\n  fun b() {\n  }\n]}\n"
+    );
+    // One with a declaration on its line is that declaration's, though nothing ends it.
+    for line in ["@A val c = 1", "@A var c: Int", "@A(1) lateinit var c: D"] {
+        assert_eq!(
+            bounds(
+                Table::Kotlin,
+                &format!("class A {{\n  {line}\n  fun b() {{\n|  }}\n}}\n")
+            ),
+            format!("class A {{\n  {line}\n[  fun b() {{\n  }}\n]}}\n")
+        );
+    }
+}
+
+#[test]
 fn bounds_take_in_swifts_attributes_just_above() {
     assert_eq!(
         bounds(

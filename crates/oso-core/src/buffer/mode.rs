@@ -128,6 +128,8 @@ pub enum Mode {
     Python,
     /// Java source (ADR 0356).
     Java,
+    /// Kotlin source and scripts (ADR 0359).
+    Kotlin,
     /// A Makefile, whose recipe lines keep the TAB they start with (ADR 0349).
     Makefile,
     /// A Dockerfile or a Containerfile (ADR 0349).
@@ -356,6 +358,8 @@ impl Mode {
             Self::Dart
         } else if is("java") {
             Self::Java
+        } else if is("kt") || is("kts") {
+            Self::Kotlin
         } else if let Some(mode) = Self::of_script_extension(extension) {
             mode
         } else if let Some(format) = ImageFormat::of_extension(extension) {
@@ -461,6 +465,7 @@ impl Mode {
             Self::Dart => "Dart",
             Self::Python => "Python",
             Self::Java => "Java",
+            Self::Kotlin => "Kotlin",
             Self::Makefile => "Makefile",
             Self::Dockerfile => "Dockerfile",
             Self::Just => "Just",
@@ -701,6 +706,28 @@ mod tests {
         assert!(Mode::Java.indent_rules().is_some());
         assert_eq!(
             Mode::Java.default_indent(),
+            crate::indent::Settings::new(4, crate::indent::Style::Spaces, 8).unwrap()
+        );
+    }
+
+    #[test]
+    fn kotlin_files_and_scripts_have_their_mode() {
+        let mode = |path: &str| Mode::for_path(Path::new(path));
+        for (path, expected) in [
+            ("/p/src/Main.kt", Mode::Kotlin),
+            ("/p/MAIN.KT", Mode::Kotlin),
+            ("/p/build.gradle.kts", Mode::Kotlin),
+            ("/p/a.main.kts", Mode::Kotlin),
+            ("/p/build.gradle", Mode::Fundamental),
+            ("/p/a.ktx", Mode::Fundamental),
+            ("/p/Main.kt.orig", Mode::Fundamental),
+            ("/p/kt", Mode::Fundamental),
+        ] {
+            assert_eq!(mode(path), expected, "{path}");
+        }
+        assert_eq!(Mode::Kotlin.name(), "Kotlin");
+        assert_eq!(
+            Mode::Kotlin.default_indent(),
             crate::indent::Settings::new(4, crate::indent::Style::Spaces, 8).unwrap()
         );
     }

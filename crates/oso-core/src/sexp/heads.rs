@@ -5,8 +5,13 @@
 
 use super::{Kind, Table, lex};
 
+mod brackets;
 mod build_files;
 mod java;
+mod kotlin;
+
+use brackets::after_brackets;
+pub(super) use kotlin::stands_above as kotlin_stands_above;
 
 /// The first bytes of a line read to match a head. A head indented further is not seen.
 pub(super) const HEAD_MAX: usize = 512;
@@ -82,6 +87,7 @@ pub(super) fn head(table: Table, line: Line<'_>, json_indent: Option<usize>) -> 
         Table::Ruby => ruby(text).then(|| level(indent)),
         Table::Dart => braces(dart(text, line.last)),
         Table::Java => braces(java::declares(text, line.last)),
+        Table::Kotlin => braces(kotlin::declares(text)),
         Table::Python => python(text).then_some(Head {
             indent,
             level: indent,

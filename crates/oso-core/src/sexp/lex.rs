@@ -58,6 +58,13 @@ fn rules(table: Table) -> Rules {
         // backslash as an escape, and a nested block comment as ending at its first `*/`: the
         // highlights know better (ADR 0343, step 2). So do Java's `"""` text blocks (ADR 0356).
         Table::C | Table::Dart | Table::Java => (&[(b'"', true), (b'\'', true)], SLASHES, C_BLOCK),
+        // A name may stand in backticks. A `"""` string over lines and a nested block comment are
+        // read as Java's: the highlights know better (ADR 0359).
+        Table::Kotlin => (
+            &[(b'"', true), (b'\'', true), (b'`', false)],
+            SLASHES,
+            C_BLOCK,
+        ),
         Table::Ruby => (&[(b'"', true), (b'\'', true), (b'`', true)], HASH, None),
         // `"""` reads as an empty string and the start of another, so a string over lines is not
         // seen: the highlights know better (ADR 0347, step 3).
@@ -224,6 +231,25 @@ mod tests {
         assert_eq!(
             runs(Table::Fundamental, "\"(\" // x"),
             [("\"(\" // x", Code)]
+        );
+    }
+
+    /// A name in backticks may hold any of the marks (ADR 0359).
+    #[test]
+    fn kotlins_names_in_backticks_are_read_whole() {
+        use Kind::{Code, Comment};
+        assert_eq!(
+            runs(Table::Kotlin, "f(`it's )`, '\"') /* ( */ // d"),
+            [
+                ("f(", Code),
+                ("`it's )`", Kind::Str),
+                (", ", Code),
+                ("'\"'", Kind::Str),
+                (") ", Code),
+                ("/* ( */", Comment),
+                (" ", Code),
+                ("// d", Comment)
+            ]
         );
     }
 

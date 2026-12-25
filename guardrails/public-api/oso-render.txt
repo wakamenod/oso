@@ -390,6 +390,7 @@ pub oso_render::Icon::Html
 pub oso_render::Icon::Java
 pub oso_render::Icon::JavaScript
 pub oso_render::Icon::Json
+pub oso_render::Icon::Kotlin
 pub oso_render::Icon::List
 pub oso_render::Icon::Lua
 pub oso_render::Icon::Markdown

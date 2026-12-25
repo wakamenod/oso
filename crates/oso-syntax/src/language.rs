@@ -141,9 +141,10 @@ impl Language {
             Mode::Org => Some(Self::Org),
             Mode::Diff => Some(Self::Diff),
             Mode::Sql => Some(Self::Sql),
-            // LaTeX (ADR 0138) has no grammar yet.
+            // LaTeX (ADR 0138) and Kotlin (ADR 0359) have no grammar yet.
             Mode::Fundamental
             | Mode::Latex
+            | Mode::Kotlin
             | Mode::CopyList
             | Mode::CopyView
             | Mode::Brief
@@ -327,6 +328,7 @@ mod tests {
         assert_eq!(Language::of(Mode::Java), Some(Language::Java));
         for mode in [
             Mode::Latex,
+            Mode::Kotlin,
             Mode::Fundamental,
             Mode::CopyList,
             Mode::CopyView,

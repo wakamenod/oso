@@ -106,6 +106,7 @@ Tarball `devicon-2.18.0.tgz`, npm integrity
 | `java-plain` | Java |
 | `javascript-plain` | JavaScript |
 | `json-plain` | JSON |
+| `kotlin-plain` | Kotlin |
 | `lua-plain` | Lua |
 | `markdown-original` | Markdown |
 | `python-plain` | Python |
