@@ -2,7 +2,8 @@
 
 - Status: Accepted, amended by 0165 ("The mark", 2026-11-24) and by 0189 (connected at start, as
   Claude Code's `remoteControlAtStartup` says, 2026-11-28) and by 0195 (requests answered on claude.ai too, 2026-11-29)
-  and by 0140 ("A calm pane, as amended", 2026-12-19)
+  and by 0140 ("A calm pane, as amended", 2026-12-19), and in place ("The question below its report",
+  2026-12-25)
 - Date: 2026-11-24
 
 ## Context
@@ -211,6 +212,13 @@ the five calls that ask, and forks of an agent's session.
   then. git is read on a thread meanwhile. Its `y` counts only with the report whole and all of it
   in a window, a quiet moment after it was and after the key before, never from a macro, a held key
   or held input; everything is judged again then. It closes as oso's window loses the front.
+  **The question below its report,** amended 2026-12-25: since ADR 0241 the question's float
+  covered a part of the report, which still counted as whole. The float is now at the bottom (ADR 0241,
+  as amended) and the report starts at the window's top. The `y` counts only where no row of the
+  report was under the float, with one row free between them, judged after each event while the
+  question is open. Where the window is too small for both, the `y` is refused, and says to make the
+  window larger. The report is shorter, names all it named, and says that the session stays
+  connected until it is turned off or its claude ends, and that `oso-restart` may connect it again.
 - **Refused,** each in words: an agent's session and its forks (while oso runs, and over its
   restart; after a plain restart of oso a fork reads as the person's, as ADR 0135 has it); an
   orchestrator, an earlier one, and any session in a space's directory; no process, a start, a turn,
