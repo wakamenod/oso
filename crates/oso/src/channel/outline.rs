@@ -212,15 +212,17 @@ fn row(text: &Rope, defun: &Defun, depth: usize) -> String {
     let name = text.slice(name).to_string();
     // A name may be a whole type, over several lines.
     let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
-    format!(
-        "{:indent$}{}-{} {} {}\n",
+    let row = format!(
+        "{:indent$}{}-{} {} {}",
         "",
         first + 1,
         last + 1,
         defun.kind.label(),
         server_text(&name, false),
         indent = depth * 2,
-    )
+    );
+    // A preview may have no name (ADR 0360).
+    format!("{}\n", row.trim_end())
 }
 
 #[cfg(test)]

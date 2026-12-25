@@ -9776,6 +9776,7 @@ pub oso_core::syntax::DefunKind::Interface
 pub oso_core::syntax::DefunKind::Macro
 pub oso_core::syntax::DefunKind::Method
 pub oso_core::syntax::DefunKind::Module
+pub oso_core::syntax::DefunKind::Preview
 pub oso_core::syntax::DefunKind::Table
 pub oso_core::syntax::DefunKind::Trigger
 pub oso_core::syntax::DefunKind::Type

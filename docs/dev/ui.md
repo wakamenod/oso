@@ -1980,7 +1980,8 @@ step 3):
   (ADR 0347); Java's types, methods, constructors and annotation elements, each from after the
   annotations it starts with (ADR 0356); Kotlin's types, objects, functions and constructors, and the properties
   of a file or a class, each from after its annotations and context parameters (ADR 0359); a Dockerfile's stages, named by their `AS` or their image, and a Makefile's rules, named by their targets, and `define`s, and a Justfile's recipes (ADR 0349); and Swift's types, protocols, extensions, functions,
-  initializers, subscripts and computed properties, each from after its attributes (ADR 0346). SQL's reader gives
+  initializers, subscripts and computed properties, each from after its attributes (ADR 0346), and its previews, `#Preview`
+  by its name and a `PreviewProvider` by its type's (ADR 0360). SQL's reader gives
   its tables, views, indexes, functions, procedures, triggers and types, each to its `;`
   ([ADR 0348](adr/0348-sql.md)). The keys go by those, and stop where the lines
   would; until the first whole report, and in every other mode, by the lines.
@@ -1988,7 +1989,7 @@ step 3):
   the selected one shown in the window behind the float, as `C-.` shows the marks
   ([ADR 0233](adr/0233-previews-in-the-window-behind-as-the-authors-consult.md)). In the languages above a
   row is the line, the kind (`fn`, `method`, `type`, `interface`, `module`, `impl`, `macro`,
-  `const`, and in SQL `table`, `view`, `index`, `trigger`) and the name; elsewhere it is the line and the text of the line a defun starts on.
+  `const`, and in SQL `table`, `view`, `index`, `trigger`, and in Swift `preview`) and the name; elsewhere it is the line and the text of the line a defun starts on.
   `RET` goes there with one cursor and sets the mark where the cursor was. A buffer that may
   hold secrets is never parsed, so it is listed by its lines, and it is never shown behind:
   the selected row says `may hold secrets`.

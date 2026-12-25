@@ -3,10 +3,25 @@
 ; Written from the node types of tree-sitter-swift 0.7.4
 ; (https://github.com/alex-pinkus/tree-sitter-swift), MIT: types, protocols, extensions,
 ; functions at any depth, and a type's methods, initializers, subscripts and computed
-; properties. Each pattern captures the whole definition as @definition.<kind> and its name as
+; properties; and previews (ADR 0360), before the types, as a `PreviewProvider` is a type too and
+; the earlier pattern wins. Each pattern captures the whole definition as @definition.<kind> and its name as
 ; @name. Attributes are inside these nodes, so `defuns` starts a definition after them.
 ;
 ; Predicates: only #eq?, #match? and #any-of? (a unit test checks).
+
+(macro_invocation
+  . (simple_identifier) @_macro
+  (call_suffix
+    (value_arguments
+      . (value_argument
+        !name
+        value: (line_string_literal) @name))?)
+  (#eq? @_macro "Preview")) @definition.preview
+(class_declaration
+  name: (type_identifier) @name
+  (inheritance_specifier
+    inherits_from: (user_type (type_identifier) @_provider .))
+  (#eq? @_provider "PreviewProvider")) @definition.preview
 
 (class_declaration
   declaration_kind: ["class" "struct" "enum" "actor"]

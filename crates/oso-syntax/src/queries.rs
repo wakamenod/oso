@@ -532,6 +532,7 @@ pub(crate) fn defun_kind(capture: &str) -> Option<DefunKind> {
         "implementation" => DefunKind::Implementation,
         "macro" => DefunKind::Macro,
         "constant" => DefunKind::Constant,
+        "preview" => DefunKind::Preview,
         _ => return None,
     })
 }
