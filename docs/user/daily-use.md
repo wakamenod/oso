@@ -1914,6 +1914,11 @@ Code's Remote Control is off in native sessions until you turn it on for one; in
 (`C-c a t`), your own settings decide. A note in the transcript says so if a claude says that it is
 available all the same.
 
+Claude can publish a page to claude.ai from a native session (its `Artifact` tool), and the permission
+mode decides whether you are asked first. To be asked every time, put
+`"permissions": {"ask": ["Artifact"]}` in `~/.claude/settings.json`; `CLAUDE_CODE_ARTIFACT=0` in the
+environment oso starts with turns the tool off.
+
 `M-x native-remote-control`, in a native session's buffer or composer while it is idle, connects it
 to claude.ai, once you answered the question; the buffer beside it says what is sent. You then
 follow it, send it messages and stop it from a browser or your phone; Claude's questions are
