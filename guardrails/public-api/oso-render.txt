@@ -374,7 +374,9 @@ impl core::marker::Copy for oso_render::GridCursorShape
 impl core::marker::StructuralPartialEq for oso_render::GridCursorShape
 pub enum oso_render::Icon
 pub oso_render::Icon::Bash
+pub oso_render::Icon::Branch
 pub oso_render::Icon::C
+pub oso_render::Icon::Commits
 pub oso_render::Icon::Cpp
 pub oso_render::Icon::Css
 pub oso_render::Icon::Dart
@@ -395,11 +397,18 @@ pub oso_render::Icon::Ruby
 pub oso_render::Icon::Rust
 pub oso_render::Icon::Session
 pub oso_render::Icon::Settings
+pub oso_render::Icon::Staged
+pub oso_render::Icon::Stash
 pub oso_render::Icon::Svelte
 pub oso_render::Icon::Swift
 pub oso_render::Icon::Terminal
 pub oso_render::Icon::Toml
 pub oso_render::Icon::TypeScript
+pub oso_render::Icon::Unmerged
+pub oso_render::Icon::Unpulled
+pub oso_render::Icon::Unpushed
+pub oso_render::Icon::Unstaged
+pub oso_render::Icon::Untracked
 pub oso_render::Icon::WebPage
 pub oso_render::Icon::Yaml
 impl oso_render::Icon
@@ -903,6 +912,8 @@ pub oso_render::Span::face: oso_render::Face
 pub oso_render::Span::text: &'a str
 pub struct oso_render::Sprites<'a>
 pub oso_render::Sprites::boxes: &'a [usize]
+pub oso_render::Sprites::changes: &'a [(oso_core::frame::CellRect, [u16; 2])]
+pub oso_render::Sprites::icons: &'a [(usize, oso_render::Icon, oso_render::Face)]
 pub oso_render::Sprites::marks: &'a [usize]
 pub oso_render::Sprites::placeholders: bool
 impl<'a> core::clone::Clone for oso_render::Sprites<'a>

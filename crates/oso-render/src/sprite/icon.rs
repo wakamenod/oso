@@ -1,5 +1,5 @@
 //! The icons that say what a thing is (ADR 0355): a file's language, a directory, a web page, a
-//! terminal, a session, a list. Each has an SVG and a character that stands for it in a row.
+//! terminal, a session, a list, a part of a Git status. Each has an SVG and a character that stands for it in a row.
 //!
 //! Must not depend on: how a mark is drawn or placed; it knows files' bytes and characters.
 //!
@@ -69,10 +69,28 @@ pub enum Icon {
     TypeScript,
     /// YAML.
     Yaml,
+    /// The branch checked out.
+    Branch,
+    /// Paths a merge left in conflict.
+    Unmerged,
+    /// Files Git does not track.
+    Untracked,
+    /// Changes not staged.
+    Unstaged,
+    /// Changes staged.
+    Staged,
+    /// Stashes.
+    Stash,
+    /// Commits not pushed.
+    Unpushed,
+    /// Commits not pulled.
+    Unpulled,
+    /// Commits.
+    Commits,
 }
 
 /// Each icon with its character and its SVG, in the order of [`Icon`].
-pub(super) const ICONS: [(Icon, &str, &[u8]); 29] = [
+pub(super) const ICONS: [(Icon, &str, &[u8]); 38] = [
     (Icon::Folder, "\u{E000}", include_bytes!("oso/folder.svg")),
     (Icon::WebPage, "\u{E001}", include_bytes!("oso/web.svg")),
     (
@@ -198,6 +216,35 @@ pub(super) const ICONS: [(Icon, &str, &[u8]); 29] = [
         "\u{E01C}",
         include_bytes!("devicon/yaml-plain.svg"),
     ),
+    (Icon::Branch, "\u{E01D}", include_bytes!("oso/branch.svg")),
+    (
+        Icon::Unmerged,
+        "\u{E01E}",
+        include_bytes!("oso/unmerged.svg"),
+    ),
+    (
+        Icon::Untracked,
+        "\u{E01F}",
+        include_bytes!("oso/untracked.svg"),
+    ),
+    (
+        Icon::Unstaged,
+        "\u{E020}",
+        include_bytes!("oso/unstaged.svg"),
+    ),
+    (Icon::Staged, "\u{E021}", include_bytes!("oso/staged.svg")),
+    (Icon::Stash, "\u{E022}", include_bytes!("oso/stash.svg")),
+    (
+        Icon::Unpushed,
+        "\u{E023}",
+        include_bytes!("oso/unpushed.svg"),
+    ),
+    (
+        Icon::Unpulled,
+        "\u{E024}",
+        include_bytes!("oso/unpulled.svg"),
+    ),
+    (Icon::Commits, "\u{E025}", include_bytes!("oso/commits.svg")),
 ];
 
 impl Icon {

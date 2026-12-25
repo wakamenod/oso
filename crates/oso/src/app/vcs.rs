@@ -35,6 +35,7 @@ mod agent;
 mod blame;
 mod branch;
 mod colours;
+mod columns;
 mod commit;
 mod discard;
 mod draft;
@@ -50,6 +51,8 @@ mod sequence;
 mod stash;
 mod status;
 mod tag;
+
+use columns::narrowest;
 
 pub(crate) use blame::BlameEvent;
 pub(crate) use graph::GraphEvent;
@@ -127,6 +130,16 @@ struct Open {
     colours: colours::Told,
 }
 
+impl GitStatuses {
+    /// The statuses for a frame, in place of those of `out`: what each one's text shows.
+    pub(super) fn drawn_into(&self, out: &mut Vec<(BufferId, Arc<Built>)>) {
+        out.clear();
+        // Not only those a window shows: `C-x b` previews any behind its float (ADR 0232).
+        let open = self.open.iter();
+        out.extend(open.map(|open| (open.buffer, Arc::clone(&open.built))));
+    }
+}
+
 impl App {
     /// After commands and after each event: takes back the trust of projects no longer
     /// trusted, forgets killed buffers, carries out what git commands asked, reads a status
@@ -181,6 +194,7 @@ impl App {
                 Decision::Nothing => {}
             }
         }
+        self.fit_git();
         self.put_in_waiting_git();
         self.sync_git_colours();
     }
@@ -307,6 +321,7 @@ impl App {
         {
             return self.editor.message(runs::RUNNING);
         }
+        let icons = self.git_icons();
         let open = &mut self.gits.open[index];
         if open.revoked || !self.editor.project_trusted(open.project) {
             return self.editor.message(RESTRICTED);
@@ -324,6 +339,9 @@ impl App {
         open.asked = generation;
         open.stale = false;
         open.view.withheld = withheld(&self.editor, open.root.path());
+        open.view.icons = icons;
+        open.view.columns = narrowest(&self.editor, open.buffer).or(open.view.columns);
+        open.view.numbers = open.built.numbers;
         let view = open.view.clone();
         let request = match ask {
             Ask::Read => Request::Read { generation, view },

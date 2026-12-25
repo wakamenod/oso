@@ -39,6 +39,7 @@ use crate::theme::Theme;
 mod bands;
 mod bars;
 mod boxes;
+mod changes;
 mod cut;
 mod fills;
 mod grid_pane;
@@ -107,6 +108,8 @@ struct Draws {
     limits: Limits,
     rects: Vec<Rect>,
     rounded: Vec<Rounded>,
+    /// How many of `rounded` are parts of a change's bar (ADR 0355).
+    change_parts: usize,
     /// Wavy lines under text, such as a diagnostic's (ADR 0138).
     waves: Vec<Wave>,
     /// Pictures panes show (ADR 0206, B3c).
@@ -268,6 +271,7 @@ impl Scene {
                 limits,
                 rects: Vec::new(),
                 rounded: Vec::new(),
+                change_parts: 0,
                 waves: Vec::new(),
                 images: Vec::new(),
                 quads: Vec::new(),
@@ -406,6 +410,7 @@ impl Scene {
     ) {
         self.draws.rects.clear();
         self.draws.rounded.clear();
+        self.draws.change_parts = 0;
         self.draws.waves.clear();
         self.draws.images.clear();
         self.draws.quads.clear();

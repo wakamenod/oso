@@ -20,8 +20,8 @@ use std::ops::Range;
 use oso_core::review::Side;
 use oso_core::syntax::{Highlight, OrgLooks};
 
-use super::File;
 use super::write::Out;
+use super::{File, Numbers};
 use crate::dired::rows::{decoded_len, push_name};
 use crate::review::view::Projected;
 use crate::vcs::patch::Hunk;
@@ -57,6 +57,16 @@ pub(super) fn write_counts(out: &mut Out, (added, removed): (u64, u64)) {
         format!("-{removed}").as_bytes(),
         Some(Highlight::DiffRemoved),
     );
+}
+
+/// The same, each side ending where the widest of `numbers`' does, and no blank before them: the
+/// caller has put the line at their column.
+pub(super) fn write_counts_in(out: &mut Out, (added, removed): (u64, u64), numbers: Numbers) {
+    let (plus, minus) = (format!("+{added}"), format!("-{removed}"));
+    out.blanks(numbers.added.saturating_sub(plus.len()));
+    out.part(plus.as_bytes(), Some(Highlight::DiffAdded));
+    out.blanks(1 + numbers.removed.saturating_sub(minus.len()));
+    out.part(minus.as_bytes(), Some(Highlight::DiffRemoved));
 }
 
 /// The lines `files` add and remove together, where two or more have counts: one's are on its

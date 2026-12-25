@@ -27,10 +27,10 @@ pub use pane::{
     Bands, CursorStyle, Edge, EdgeChip, Face, FlashFill, FloatFill, GridCell, GridColor,
     GridCursor, GridCursorShape, GridRow, GridStyle, GridView, ImageMark, ImageView, InFloat,
     Inside, Layer, Lift, MarkedLines, Masked, Pane, PaneContent, PaneId, PaneImage, PaneRows,
-    Panel, Placement, RowPicture, RowTile, Rules, Shown, Span, TextMarks, TextView,
+    Panel, Placement, RowPicture, RowTile, Rules, Shown, Span, Sprites, TextMarks, TextView,
 };
 pub use scene::Origins;
-pub use sprite::{Icon, Sprite, Sprites};
+pub use sprite::{Icon, Sprite};
 pub use surface::{Acquired, Drawable};
 use text::TextSystems;
 use theme::{Theme, themes};

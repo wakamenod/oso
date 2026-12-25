@@ -4,15 +4,18 @@
 //! Must not depend on: the GPU or `text`.
 
 use crate::grid::{Grapheme, PlacedGlyph};
-use crate::sprite::{CellShape, GlyphRef, Sprite, Sprites};
+use crate::pane::{Face, Sprites};
+use crate::sprite::{CellShape, GlyphRef, Icon, Sprite};
 
-/// [`Sprites`], kept: whether a fold's placeholder draws as a mark, and the bytes of the marks
-/// and of the boxes drawn as images.
+/// [`Sprites`], kept: whether a fold's placeholder draws as a mark, the bytes of the marks
+/// and of the boxes drawn as images, and the icons drawn over blanks. The bars over a view's
+/// blanks are no row's, so they are not kept.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(super) struct SpriteRule {
     pub(super) placeholders: bool,
     pub(super) marks: Vec<usize>,
     pub(super) boxes: Vec<usize>,
+    pub(super) icons: Vec<(usize, Icon, Face)>,
 }
 
 impl SpriteRule {
@@ -20,13 +23,16 @@ impl SpriteRule {
     pub(super) fn set(&mut self, sprites: &Sprites<'_>) -> bool {
         let same = self.placeholders == sprites.placeholders
             && self.marks[..] == *sprites.marks
-            && self.boxes[..] == *sprites.boxes;
+            && self.boxes[..] == *sprites.boxes
+            && self.icons[..] == *sprites.icons;
         if !same {
             self.placeholders = sprites.placeholders;
             self.marks.clear();
             self.marks.extend_from_slice(sprites.marks);
             self.boxes.clear();
             self.boxes.extend_from_slice(sprites.boxes);
+            self.icons.clear();
+            self.icons.extend_from_slice(sprites.icons);
         }
         !same
     }

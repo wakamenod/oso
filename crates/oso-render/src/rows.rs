@@ -60,7 +60,8 @@ use oso_platform::text::{ShapedGlyph, TextSystem};
 
 use crate::grid::{Grapheme, PlacedGlyph, Placer};
 use crate::pane::Span;
-use crate::sprite::{Sprite, Sprites};
+use crate::pane::Sprites;
+use crate::sprite::Sprite;
 
 mod looks;
 mod pieces;
@@ -792,6 +793,7 @@ pub(crate) mod tests {
             placeholders: true,
             marks,
             boxes: &[],
+            ..Sprites::default()
         }
     }
 
@@ -862,6 +864,7 @@ pub(crate) mod tests {
             placeholders: false,
             marks: &[done],
             boxes: &boxes,
+            ..Sprites::default()
         };
         let mut rows = Rows::default();
         let mut system = Recorder::default();

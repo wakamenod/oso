@@ -1,7 +1,7 @@
 # 0127. Source control and GitHub
 
 - Status: Accepted, amended by 0168, 0177, 0191, 0225, 0243 (step 5b-2 again on 2026-12-20), 0284 and
-  0334 (step 1d's bands behind a diff file's lines) and 0335 (step 3a, an unmerged file's conflicts in smerge-mode) and 0354 (step 1a's faces); a refined word's looks (step 1d, 2026-12-24); "A message that a secret was yanked into, as
+  0334 (step 1d's bands behind a diff file's lines) and 0335 (step 3a, an unmerged file's conflicts in smerge-mode) and 0354 (step 1a's faces) and 0355 (step 1a's rows: icons, the counts' column and the bar); a refined word's looks (step 1d, 2026-12-24); "A message that a secret was yanked into, as
   amended" (2026-11-28); step 1d, syntax colours in hunks, amends step 1c (2026-12-12); step 4c,
   the graph's filters (2026-12-12); extended by [ADR 0209](0209-annotating-a-file-with-git-blame.md), a
   file's annotation (`C-x v g`)
@@ -524,6 +524,8 @@ agent, after ADR 0122's step 12. The plan's questions were answered (a) each:
   not shown: past 10,000 files a section, 256 KiB of one file's hunks, 64 MiB of text.
   - As amended by [ADR 0354](0354-strength-weight-and-size-of-osos-own-text.md) (the author, 2026-12-24): headings and the
     branch checked out are bold, labels, status letters and a subject's last `(#123)` are quiet, and commit ids are faint.
+  - As amended by [ADR 0355](0355-marks-and-icons.md) (the author, 2026-12-25): the branch, each heading and each file have
+    an icon, the counts stand in one column past the longest path, and a slim bar past them says how large a change is.
 - **Keys:** the ADR's `TAB`, `s`, `u` and `g`, and magit's where it left them open: `n`/`p` to the
   next and previous heading of any depth, `M-n`/`M-p` to the next and previous of the same depth
   within the section, `^` to the parent heading, `S` to stage every unstaged change of tracked

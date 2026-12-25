@@ -13,7 +13,7 @@ use oso_core::display_map::{
 use super::{CHARS_PER_COLUMN, Rows};
 use crate::grid::Grapheme;
 use crate::pane::{Face, Span};
-use crate::sprite::Sprite;
+use crate::sprite::{Icon, Sprite};
 
 /// The part of `text` that can show in `columns` columns: a display cluster takes
 /// at least one cell. A span is cut to this before it is read, since nothing past
@@ -78,16 +78,23 @@ impl Rows {
                 };
                 (self.clusters).push((cluster.column.saturating_sub(self.base), faced));
             }
-            // A fold's placeholder in its own face, which no highlight or style changes
-            // (ADR 0229).
+            // A fold's placeholder in its own face, and an icon in the icon's, which no
+            // highlight or style changes (ADR 0229, ADR 0355).
+            let icon = if own { None } else { self.icon_over(&cluster) };
             let shown = if own {
                 composed
+            } else if let Some((_, face)) = icon {
+                face
             } else if cluster.kind == CellKind::Placeholder {
                 Face::FoldPlaceholder
             } else {
                 Face::Text
             };
-            let sprite = if own { None } else { self.sprite_of(&cluster) };
+            let sprite = match icon {
+                Some((icon, _)) => Some(Sprite::Icon(icon)),
+                None if own => None,
+                None => self.sprite_of(&cluster),
+            };
             let cut = self.push_cluster(&cluster, shown, budget, &mut spent);
             if let Some(sprite) = sprite {
                 self.sprites_at.push((first, sprite));
@@ -114,6 +121,17 @@ impl Rows {
             }
             _ => None,
         }
+    }
+
+    /// The icon drawn over `cluster` and its colour, if it is a blank the view names (ADR 0355).
+    fn icon_over(&self, cluster: &DisplayCluster<'_>) -> Option<(Icon, Face)> {
+        let icons = &self.sprites.icons;
+        if icons.is_empty() || cluster.kind != CellKind::Text || cluster.text != " " {
+            return None;
+        }
+        let at = (icons.binary_search_by_key(&cluster.offset, |&(at, ..)| at)).ok()?;
+        let (_, icon, face) = icons[at];
+        Some((icon, face))
     }
 
     /// The mark `cluster` draws as where its producer placed it, if it is one mark's

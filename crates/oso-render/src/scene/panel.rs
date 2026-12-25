@@ -13,8 +13,10 @@ use crate::pane::{ABOVE, BESIDE, Edge, EdgeChip, Face, FloatFill, InFloat, Insid
 use crate::shape::Rounded;
 use crate::theme::{FloatStyle, Theme};
 
+mod change;
 mod tile;
 
+pub(super) use change::change;
 pub(super) use tile::{tile, tile_mark};
 
 /// A card's corner's radius, in points (ADR 0298).
@@ -84,7 +86,7 @@ pub(super) fn pill(rect: PixelRect, fill: [f32; 4], pt: f32) -> Option<Rounded> 
 }
 
 /// `size` points in whole pixels, at least one.
-fn whole(size: f32, pt: f32) -> f32 {
+pub(super) fn whole(size: f32, pt: f32) -> f32 {
     (size * pt).round().max(1.0)
 }
 

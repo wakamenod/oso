@@ -88,7 +88,32 @@ owner's trademark, and oso uses it only to name the language.
 - **An icon is drawn on its own grid.** Its blank border is kept, so that icons keep their sizes beside one another, and
   its square has an even number of pixels. Marks from the older set are still drawn as large as their paths allow.
 - **An icon has a character of Unicode's private use** that stands for it in a row. In a list it is only drawn, never
-  read. How an icon stands in a buffer's own text, as Git status and the transcript need, is decided with those steps.
+  read. How an icon stands in the transcript's text is decided with that step.
+- **In Git status an icon is drawn over blanks.** The text holds three blanks, and the layout names the first of them
+  with an icon and a colour. The icon takes two cells, and the third parts it from the words. So copying gives blanks,
+  a search finds no odd character, and no character of a file's name ever draws as an icon.
+
+### Git status, as built
+
+The author chose the bar, the headings and the column on 2026-12-25, from pictures of four drawings.
+
+- **Each part of a status has an icon:** the branch checked out, unmerged paths, untracked files, unstaged changes,
+  staged changes, stashes, commits not pushed, commits not pulled, and recent commits. The nine are drawn for oso, in one
+  style. An icon grows with its heading, which is 1.2 times larger (ADR 0354).
+- **A file has the icon and the colour that it has in the lists.**
+- **The numbers stand in one column** (the author), past the longest path of all sections, each side right-aligned. They
+  fit the narrowest window that shows the status. A row whose path is too long for them there is the exception: its
+  numbers follow its path, as before, it has no bar, and the other rows keep the column (the author). A path is never
+  cut. The column stays where it is, while it is wide enough and fits, so that staging a file does not move it.
+- **A slim bar past the numbers says how large a change is** (the author): 12 cells at most, 5 points high, with round
+  ends. The part added is filled and the part removed is an outline, so that the two differ without their colours. Its
+  length is on a square-root scale against the largest change of the status, so that one line still shows beside
+  thousands.
+- **A heading has its numbers alone** (the author), and so have a binary file, an untracked one and one with no line
+  changed. A window without room for a whole bar has none.
+- **With `[ui] marks = "text"` there are no icons, no blanks for them and no bars.** The numbers keep their column.
+- **At most 256 parts of bars are in a frame,** 128 rows with both parts, so that a float always has the room for its
+  frame. Rows past that keep their numbers and lose the bar.
 
 ## Changes to accepted ADRs
 
@@ -102,6 +127,8 @@ What each says of these points holds no more:
 - **[ADR 0314](0314-what-the-pane-header-shows-beyond-0300.md), "No icons":** the same.
 - **[ADR 0330](0330-rows-that-pick-a-file-or-a-buffer.md), "Marks":** "a plain file has none", the annotation's face, the
   five icons of Lucide, and "the headers keep no icons".
+- **[ADR 0127](0127-source-control-and-github.md), "Step 1a: the status buffer":** a row is no longer only its letter, its
+  path and its counts, two blanks apart. Icons, the column and the bar are added, as "Git status, as built" says.
 - **[ADR 0301](0301-errors-that-look-like-errors-and-messages-as-toasts.md):** an error's mark and a failed session's are
   one.
 
@@ -111,6 +138,7 @@ What each says of these points holds no more:
 - The few rows that are not files stand out less than under ADR 0330, as every row has an icon now.
 - Colour comes back to places ADR 0354 made quiet. It is on icons alone, not on text.
 - `oso-render`'s public API gains `Icon`, and eight faces. No new crate, crate edge or public trait.
+- In Git status too, it gains nine icons, and what a view draws over its blanks: icons and bars.
 - A new language needs a file, a row in `third-party.md` and a colour, or it has a document.
 
 ## Alternatives considered
@@ -120,4 +148,7 @@ What each says of these points holds no more:
 - **oso's own shapes for files too:** they say "code" or "settings", and not which language.
 - **A ring for working and a small square for stopped:** the ring is clearer as it turns and at scale 1, but both are
   heavier or lighter than the outlines beside them.
+- **Five squares for a change's size, a bar from a middle line, or a strip of where a file changes:** squares say little
+  of size, the middle line takes twice the room, and the strip needs every file's hunks, which the status does not read.
+- **An icon's character in Git status's text:** copying a row would give a character that nothing else can show.
 - **An icon font:** a dependency of megabytes for some thirty shapes.

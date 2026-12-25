@@ -10,13 +10,19 @@ use std::sync::Arc;
 use oso_core::editor::GitHeading;
 use oso_core::load::{Builder, LoadSnapshot};
 use oso_core::syntax::{Highlight, Highlights};
+use oso_render::{Face, Icon};
 
+use super::file_line::file_line;
 use super::lines::{Sides, sum_of, trim_break, write_counts, write_lines, write_subject};
+use super::numbers;
 use super::{Built, File, Head, Hunks, MAX_FILE_TEXT, MAX_FILES, MAX_TEXT, Row, Section, View};
 use crate::dired::rows::{decoded_len, push_name};
 use crate::vcs::history::Log;
 use crate::vcs::patch::Patch;
 use crate::vcs::sequence::{Doing, Stop};
+
+/// The blanks an icon takes in a line: its two cells, and one past it.
+pub(super) const ICON_CELLS: usize = 3;
 
 /// A status's text, highlights, outline and table.
 pub(crate) struct Laid {
@@ -62,13 +68,16 @@ pub(crate) fn lay_out_coloured(
     colours: &dyn HunkColours,
 ) -> Laid {
     let mut out = Out::default();
+    let numbers = numbers::of(&sections, view);
     let mut built = Built {
         branch: head.branch.clone(),
         stop: head.stop.clone(),
+        numbers,
+        largest: numbers::largest(&sections),
         ..Built::default()
     };
     let mut outline = Vec::new();
-    head_lines(&mut out, &mut built.rows, head);
+    head_lines(&mut out, &mut built.rows, head, view);
     // Only the branch's own: a line read before a checkout names another branch's.
     let ours = |pr: &&std::sync::Arc<crate::vcs::pr::PrHead>| {
         head.branch.head.as_deref() == Some(pr.branch.as_bytes())
@@ -112,6 +121,7 @@ pub(crate) fn lay_out_coloured(
         built.rows.push(Row::Other);
     }
     built.sections = sections;
+    built.icons = std::mem::take(&mut out.icons);
     let (text, highlights) = out.finish();
     Laid {
         text,
@@ -156,10 +166,7 @@ impl Shown<'_> {
             depth: 0,
         });
         built.headings.insert(section, built.rows.len());
-        out.part(
-            section.heading().as_bytes(),
-            Some(Highlight::GitSectionHeading),
-        );
+        out.heading(section, view);
         out.part(
             format!(" ({})", files.len()).as_bytes(),
             Some(Highlight::GitDetail),
@@ -183,7 +190,7 @@ impl Shown<'_> {
             built
                 .file_rows
                 .insert((section, file.path.clone()), (index, built.rows.len()));
-            file_line(out, file);
+            file_line(out, file, (view, built.numbers));
             built.rows.push(Row::File {
                 section,
                 file: index,
@@ -239,10 +246,7 @@ impl Shown<'_> {
             depth: 0,
         });
         built.headings.insert(section, built.rows.len());
-        out.part(
-            section.heading().as_bytes(),
-            Some(Highlight::GitSectionHeading),
-        );
+        out.heading(section, view);
         let names_upstream = matches!(section, Section::Unpushed | Section::Unpulled);
         if let Some(upstream) = upstream.filter(|_| names_upstream) {
             let mut name = b" ".to_vec();
@@ -287,8 +291,11 @@ impl Shown<'_> {
     }
 }
 
-fn head_lines(out: &mut Out, rows: &mut Vec<Row>, head: &Head) {
+fn head_lines(out: &mut Out, rows: &mut Vec<Row>, head: &Head, view: &View) {
     out.part(b"Head:     ", Some(Highlight::GitDetail));
+    if view.icons.is_some() {
+        out.icon((Icon::Branch, Face::GitBranchHead));
+    }
     match &head.branch.head {
         Some(branch) => {
             let mut name = Vec::new();
@@ -416,24 +423,6 @@ fn stop_lines(out: &mut Out, rows: &mut Vec<Row>, stop: &Stop) {
     }
 }
 
-fn file_line(out: &mut Out, file: &File) {
-    out.part(&file.letters, Some(Highlight::GitDetail));
-    out.part(b" ", None);
-    let mut path = Vec::new();
-    if let Some(from) = &file.from {
-        push_name(&mut path, from);
-        path.extend_from_slice(b" -> ");
-    }
-    push_name(&mut path, &file.path);
-    out.part(&path, None);
-    match file.counts {
-        Some(Some(counts)) => write_counts(out, counts),
-        Some(None) => out.part(b"  binary", Some(Highlight::GitDetail)),
-        None => {}
-    }
-    out.end_line();
-}
-
 /// Where a file's hunks are laid: its section, its index there, and what colours them.
 struct Place<'a> {
     section: Section,
@@ -536,6 +525,8 @@ pub(in crate::vcs) struct Out {
     builder: Option<Builder>,
     runs: Vec<(usize, Option<Highlight>)>,
     len: usize,
+    /// The blanks an icon is drawn over (ADR 0355).
+    icons: Vec<(usize, Icon, Face)>,
 }
 
 impl Out {
@@ -552,6 +543,26 @@ impl Out {
             _ if len > 0 => self.runs.push((len, face)),
             _ => {}
         }
+    }
+
+    /// Blanks for an icon two cells wide and the gap past it: the first is the one named, the
+    /// icon spills into the second.
+    pub(super) fn icon(&mut self, (icon, face): (Icon, Face)) {
+        self.icons.push((self.len, icon, face));
+        self.blanks(ICON_CELLS);
+    }
+
+    /// `section`'s icon, where `view` shows icons, and its heading.
+    fn heading(&mut self, section: Section, view: &View) {
+        if view.icons.is_some() {
+            self.icon(section.icon());
+        }
+        let heading = section.heading().as_bytes();
+        self.part(heading, Some(Highlight::GitSectionHeading));
+    }
+
+    pub(super) fn blanks(&mut self, count: usize) {
+        self.part(" ".repeat(count).as_bytes(), None);
     }
 
     pub(in crate::vcs) fn end_line(&mut self) {
