@@ -233,6 +233,11 @@ impl Connection {
         }
     }
 
+    /// A turn that no prompt started is over: how many permission requests of it were refused.
+    pub fn over(&mut self) -> usize {
+        std::mem::take(&mut self.refused)
+    }
+
     /// The open request `id`.
     pub fn request(&self, id: &Id) -> Option<&Request> {
         self.open.iter().find(|request| request.id() == id)

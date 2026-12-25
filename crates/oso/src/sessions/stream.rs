@@ -57,6 +57,7 @@ use oso_platform::process::pty::{Waker, Wakeup, wake_pair};
 use super::driver::claude::wire::remote::{Asked, Enable};
 use super::driver::event::Event;
 use super::driver::event::ask;
+use super::driver::opencode::plugin::lines::How;
 use super::driver::request::Request;
 use super::driver::talk::Talk;
 use super::driver::{Driver, Lines};
@@ -67,6 +68,8 @@ use pause::Pausing;
 pub use pause::Pipes;
 use process::Process;
 use read::Waiting;
+#[cfg(test)]
+pub use stop::CANCEL_WAIT;
 pub use stop::cancel_turns;
 use write::{Input, Line, Queue};
 
@@ -374,6 +377,21 @@ impl Stream {
     /// Whether the agent takes messages, but for a turn under way.
     pub fn takes_messages(&self) -> bool {
         self.talk.takes_messages()
+    }
+
+    /// Whether a prompt of oso's to opencode waits for its answer.
+    pub fn prompted(&self) -> bool {
+        self.talk.prompted()
+    }
+
+    /// What the end of a turn that opencode started itself gives, as [`Talk::over`] has it.
+    pub fn over(&self, how: How, cut: bool) -> Vec<Event> {
+        self.talk.over(how, cut)
+    }
+
+    /// Cancels the turn of a prompt with no answer, which its plugin says ended as `how`.
+    pub fn free(&self, how: How) -> Result<(), NotSent> {
+        self.made(|| self.talk.free(how))
     }
 
     /// Asks for the session once more, after the agent answered that it is not ready.

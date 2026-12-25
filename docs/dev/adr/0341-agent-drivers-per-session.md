@@ -1016,6 +1016,33 @@ opencode's permission requests are asked, allowed and denied as Claude's are.
   no key changes it.
 - **A form is still declined,** until step 8.
 
+## As built, step 6.8 (2026-12-25)
+
+The turns that opencode starts itself show as turns, and an interrupt reaches the one that runs. The rules are
+`driver/opencode/turns.rs`, without a clock or a socket; section 10 says where they come from.
+
+- **A turn is opencode's own** if it begins while no prompt of oso's waits for its answer, or still runs 1 s
+  after that answer. It is over 100 ms after the later of the plugin's word and the stream's last line, as the
+  two come on different ways.
+- **An interrupt** is judged each time it is sent: the plugin's for a turn of opencode's own, else the cancel.
+- **A prompt still with no answer 2 s after the plugin said that its turn is over** is freed with a cancel. How the
+  turn ended is what the plugin said.
+- **oso's exit stops the turns with no prompt of oso's too**: one that opencode started itself and a
+  subagent's, which may outlive its parent's. A cancel or an interrupt of the parent does nothing to a subagent, as
+  measured, so the plugin is told to interrupt each session that runs, but the one whose prompt is open. oso waits
+  a fixed 100 ms, as it reads no word of their ends then; measured, a subagent's command is gone 30 to 40 ms after
+  the interrupt, and up to 220 ms on a Mac held slow. This wait and the one for the answers run at once, so the
+  exit takes at most 1 s for both. With no such turn nothing is told and nothing waits.
+  The event loop has ended by then, so the plugin's lines are read on with nobody to take them: closing its
+  connection at the first would lose that word.
+- **`C-c C-k` interrupts the session's own turn alone**. While only a subagent works it says that no turn
+  runs, though the session shows as working; `session-stop` ends all of it.
+- **A session is done once nothing of its process works**. The end of its turn is held back from its
+  state, as it is from an orchestrator's wake, while a subagent runs or may start the session's next turn, and is
+  told once then, a failure as a failure.
+- **Words sent after a denial go on with its turn:** the end is told once they were answered, too. Not where they
+  wait for the person, as after an interrupt: the session is done until the person lets them go.
+
 ## Changes to accepted ADRs
 
 - **ADR 0165:** "a native session is `claude -p`" becomes "is its driver's process". Q5 holds for

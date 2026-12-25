@@ -36,6 +36,21 @@ pub struct TurnEnd {
     pub sent_to: Vec<String>,
 }
 
+impl TurnEnd {
+    /// The one end told for this and `next`, the turn that went on with its work.
+    pub fn joined(mut self, next: Self) -> Self {
+        let sum = |a: Option<Duration>, b: Option<Duration>| Some(a? + b?);
+        self.sent_to.extend(next.sent_to);
+        self.sent_to.truncate(MAX_SENDS);
+        Self {
+            state: next.state,
+            took: sum(self.took, next.took),
+            cost_usd: (self.cost_usd.zip(next.cost_usd)).map(|(a, b)| a + b),
+            sent_to: self.sent_to,
+        }
+    }
+}
+
 /// A turn's end as its row keeps it: its result, and what the turn alone cost, where that is known.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Ended {

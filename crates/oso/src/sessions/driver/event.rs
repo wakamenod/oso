@@ -68,6 +68,8 @@ pub enum Event {
         /// nothing else reads (ADR 0181).
         origin: remote::Origin,
     },
+    /// The agent started a turn with no message of oso's (ADR 0341, section 10).
+    TurnStarted,
     /// A turn ended, `local` where it was a command's that Claude Code ran itself.
     TurnEnded {
         turn: TurnEnded,

@@ -24,6 +24,7 @@ use super::acp::handshake;
 use super::event::Event;
 use super::event::ask::{Reply, With};
 use super::opencode::lines;
+use super::opencode::plugin::lines::How;
 use super::opencode::reader::{Gave, Reader, Told};
 use super::request::Request;
 
@@ -143,6 +144,28 @@ impl Talk {
         match self {
             Self::Claude => None,
             Self::Opencode(reader) => lock(reader)?.again(),
+        }
+    }
+
+    /// What the end of a turn that opencode started itself gives, which its plugin says ended as `how`,
+    /// `cut` if oso interrupted it.
+    pub fn over(&self, how: How, cut: bool) -> Vec<Event> {
+        match self {
+            Self::Claude => Vec::new(),
+            Self::Opencode(reader) => {
+                lock(reader).map_or_else(Vec::new, |mut reader| reader.over(how, cut))
+            }
+        }
+    }
+
+    /// The lines that have opencode answer a prompt whose turn is over, and ended as `how` says.
+    pub fn free(&self, how: How) -> Option<String> {
+        match self {
+            Self::Claude => None,
+            Self::Opencode(reader) => {
+                let lines = lock(reader)?.free(how);
+                (!lines.is_empty()).then(|| lines.concat())
+            }
         }
     }
 

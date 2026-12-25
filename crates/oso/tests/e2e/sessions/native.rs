@@ -660,6 +660,8 @@ mod not_started;
 mod opencode;
 #[cfg(target_os = "macos")]
 mod opencode_requests;
+#[cfg(target_os = "macos")]
+mod opencode_turns;
 mod past;
 mod peer;
 mod picture_grid;

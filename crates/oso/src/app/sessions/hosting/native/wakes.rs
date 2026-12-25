@@ -74,7 +74,13 @@ pub(super) fn watch_turn(native: &mut Native, event: &Event, new: bool) {
         && new
         && !native.interrupt.interrupting()
     {
-        native.turn.ends.push(end);
+        let ends = &mut native.turn.ends;
+        // Held, the turn before went on with this one.
+        let end = match native.opencode.is_some().then(|| ends.pop()).flatten() {
+            Some(before) => before.joined(end),
+            None => end,
+        };
+        ends.push(end);
     }
 }
 
@@ -94,7 +100,9 @@ impl App {
     /// orchestrator.
     pub(in crate::app) fn keep_turn_ends(&mut self) {
         let ended: Vec<(SessionKey, Vec<TurnEnd>)> = (self.hosting.natives.map.iter_mut())
-            .filter(|(_, native)| !native.turn.ends.is_empty())
+            .filter(|(_, native)| {
+                !native.turn.ends.is_empty() && !super::opencode::holds_ends(native)
+            })
             .map(|(key, native)| (*key, std::mem::take(&mut native.turn.ends)))
             .collect();
         for (key, ends) in ended {

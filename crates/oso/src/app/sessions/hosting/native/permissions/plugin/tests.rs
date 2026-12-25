@@ -245,3 +245,45 @@ fn a_real_connection_is_known_by_its_parent() {
     assert_eq!(come(std::process::id()), Err(NotTaken::NoSessions));
     assert_eq!(come(parent), Ok(KEY));
 }
+
+/// oso's exit stops a subagent's turn too, whose end the parent's own stop does not bring, and leaves the
+/// turn of an open prompt to its cancel.
+#[test]
+fn an_exit_stops_every_turn_that_runs_but_the_prompts() {
+    let mut plugins = waiting();
+    let (_, told) = come(&mut plugins, 1, &peer(900, 100), HELLO);
+    assert!(!plugins.interrupt_all(KEY, None), "no turn runs");
+    for session in ["ses_b", "ses_a"] {
+        let line = format!("{{\"type\":\"session.execution.started\",\"session\":\"{session}\"}}");
+        plugins.said(connection(1), &line);
+    }
+    let said = || told.try_iter().collect::<String>();
+    assert!(plugins.interrupt_all(KEY, None));
+    assert_eq!(
+        said(),
+        "{\"interrupt\":\"ses_a\"}\n{\"interrupt\":\"ses_b\"}\n"
+    );
+    assert!(plugins.interrupt_all(KEY, Some("ses_a")));
+    assert_eq!(said(), "{\"interrupt\":\"ses_b\"}\n");
+    assert!(!plugins.interrupt_all(KEY + 1, None), "another session's");
+}
+
+/// An interrupt goes to the newest connection alone, as a reload's old one may not hear it.
+#[test]
+fn an_interrupt_goes_to_the_newest_connection_of_its_session() {
+    let mut plugins = waiting();
+    assert!(!plugins.interrupt(KEY, "ses_a"), "no plugin yet");
+    let (_, first) = come(&mut plugins, 1, &peer(900, 100), HELLO);
+    let (_, second) = come(&mut plugins, 2, &peer(900, 100), HELLO);
+    assert!(plugins.interrupt(KEY, "ses_a"));
+    assert_eq!(
+        second.try_recv().as_deref(),
+        Ok("{\"interrupt\":\"ses_a\"}\n")
+    );
+    assert!(is_open(&first), "and it was told nothing");
+    assert!(!plugins.interrupt(KEY + 1, "ses_a"), "another session");
+    assert!(!plugins.interrupt(KEY, "x\"}"), "no id of opencode's");
+    plugins.gone(connection(2), Instant::now());
+    assert!(plugins.interrupt(KEY, "ses_a"));
+    assert!(first.try_recv().is_ok());
+}

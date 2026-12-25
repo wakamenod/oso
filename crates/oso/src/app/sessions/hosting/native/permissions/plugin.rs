@@ -195,6 +195,51 @@ impl Plugins {
         plugin.word.changes_at(now)
     }
 
+    /// Whether a turn runs in session `key`'s conversation `session`, and whether one does in another
+    /// session of its process, as its plugin says.
+    pub(in crate::app::sessions::hosting::native) fn runs(
+        &self,
+        key: SessionKey,
+        session: &str,
+    ) -> (bool, bool) {
+        let plugin = self.0.iter().find(|plugin| plugin.key == key);
+        plugin.map_or((false, false), |plugin| {
+            (plugin.word.runs(session), plugin.word.others_run(session))
+        })
+    }
+
+    /// Has session `key`'s plugin stop the turn of its conversation `session`. Whether that went.
+    pub(in crate::app::sessions::hosting::native) fn interrupt(
+        &self,
+        key: SessionKey,
+        session: &str,
+    ) -> bool {
+        let Some(plugin) = self.0.iter().find(|plugin| plugin.key == key) else {
+            return false;
+        };
+        let newest = plugin.word.connection();
+        let say = (plugin.open.iter()).find(|(open, _)| Some(*open) == newest);
+        (say.zip(lines::interrupt(session))).is_some_and(|((_, say), line)| say.say(line))
+    }
+
+    /// Has session `key`'s plugin stop every turn that runs in its process, a subagent's too, but the one of
+    /// `spared`. Whether any was told.
+    pub(in crate::app::sessions::hosting::native) fn interrupt_all(
+        &self,
+        key: SessionKey,
+        spared: Option<&str>,
+    ) -> bool {
+        let running = (self.0.iter().find(|plugin| plugin.key == key))
+            .map_or_else(Vec::new, |plugin| plugin.word.running());
+        let mut told = false;
+        for session in running {
+            if Some(session) != spared {
+                told |= self.interrupt(key, session);
+            }
+        }
+        told
+    }
+
     /// Session `key`'s process ended: its plugin's word with it.
     pub(in crate::app::sessions::hosting::native) fn forget(&mut self, key: SessionKey) {
         self.0.retain(|plugin| plugin.key != key);
@@ -325,10 +370,11 @@ impl App {
         let _ = reply.send(Ok(Value::Bool(taken.is_ok())));
         let name = |key| (self.hosting.table.get(key)).map(|session| session.name.clone());
         let (key, why) = match taken {
-            Ok((key, _)) => {
+            Ok((key, changes)) => {
                 if let Some(name) = name(key) {
                     self.agent_log(&format!("session {name}'s plugin connected"));
                 }
+                self.opencode_turned(key, changes);
                 return;
             }
             Err(NotTaken::NoSessions) => {
@@ -360,6 +406,7 @@ impl App {
         let plugins = &mut self.hosting.natives.permissions.plugins;
         if let Some((key, change)) = plugins.said(connection, line) {
             log::debug!("session {key:?}'s plugin: {change:?}");
+            self.opencode_turned(key, vec![change]);
         }
     }
 

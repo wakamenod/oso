@@ -296,3 +296,14 @@ fn a_move_and_a_request_that_waits_are_told_once_whoever_says_them() {
     assert_eq!(word.line(2, asked()), waits(), "another turn");
     assert_eq!(word.line(9, moved("/c")), None, "one never seen");
 }
+
+#[test]
+fn a_subagent_runs_beside_its_session() {
+    let (mut word, _) = stands(&["ses_a"]);
+    assert!(!word.others_run("ses_a"));
+    word.line(1, start("ses_b"));
+    word.line(1, end("ses_a", How::Succeeded));
+    assert!(word.others_run("ses_a"));
+    word.line(1, end("ses_b", How::Succeeded));
+    assert!(!word.others_run("ses_a"));
+}
