@@ -37,6 +37,14 @@ The definitions queries ([ADR 0190](0190-emacs-motion-by-expressions-defuns-para
 nothing, so it works in a restricted project too. A name that is computed is not known, and the row then has the line
 alone.
 
+**Kotlin, as built (step 4).** A function with `@Preview` is one preview, by the function's own name, and it starts at
+the function's head, as every Kotlin definition does. These are the plainest choices; the author has not seen them yet:
+
+- **Several `@Preview` on one function are one row.** Their own names, `@Preview(name = "…")`, are not shown.
+- **Only `@Preview` itself counts,** also as a qualified name. A function with an annotation that stands for several
+  previews, such as `@PreviewLightDark` or one of the project's own, is not listed.
+- The cursor on a preview's annotations chooses it, in Swift too.
+
 ### The window
 
 `M-x preview-open` shows the file's previews in the other window: the list, and the chosen one's picture. The

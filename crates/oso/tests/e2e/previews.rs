@@ -1,13 +1,15 @@
-//! The window of a file's previews (ADR 0360, step 3): it opens beside the code, follows the
+//! The window of a file's previews (ADR 0360, steps 3 and 4): it opens beside the code, follows the
 //! cursor and the text, and its keys choose a preview and go to it.
 //!
-//! Must not depend on: Xcode or a simulator: nothing is drawn.
+//! Must not depend on: Xcode, a simulator or the Android tools: nothing is drawn.
 
 use serde_json::Value;
 
 use super::harness::{App, Scratch};
 
 const CODE: &str = "import SwiftUI\n\nstruct Card: View {\n  var body: some View { Text(\"a\") }\n}\n\n#Preview(\"Card, short\") {\n  Card()\n}\n\n#Preview(\"Card, long\") {\n  Card()\n}\n\n#Preview {\n  Card()\n}\n";
+
+const KOTLIN: &str = "package a\n\n@Composable\nfun Card() {}\n\n@Preview(name = \"Short\")\n@Composable\nfun CardShort() {\n  Card()\n}\n\n@Preview(name = \"Light\")\n@Preview(name = \"Dark\")\n@Composable\nprivate fun CardLong() {\n  Card()\n}\n";
 
 fn shows(state: &Value, buffer: &str) -> bool {
     state["buffer"]["name"] == buffer
@@ -52,5 +54,37 @@ fn the_previews_of_a_swift_file_are_listed_beside_it_and_ret_goes_to_one() {
         state["windows"]
             .as_array()
             .is_some_and(|all| all.len() == 1)
+    });
+}
+
+/// A Kotlin file's list has a row for each function with `@Preview`, and says it is not drawn.
+/// The cursor on a preview's annotations chooses it.
+#[test]
+#[ignore = "opens a window; run with `just e2e`"]
+fn the_previews_of_a_kotlin_file_are_its_functions_with_the_annotation() {
+    let scratch = Scratch::new("previews-kotlin");
+    let file = scratch.write("Card.kt", KOTLIN.as_bytes());
+    let mut app = App::start(Some(&file), scratch.path());
+    app.wait_until_ready();
+    app.run_command("preview-open", None).unwrap();
+    app.send_keys("C-x o");
+    let state = app.wait_for("the list", |state| {
+        shows(state, "*previews*") && state["text"].to_string().contains("CardLong")
+    });
+    let rows = state["text"]["rows"].as_array().unwrap();
+    let words: Vec<Vec<&str>> = (rows.iter())
+        .map(|row| row.as_str().unwrap().split_whitespace().collect())
+        .collect();
+    assert_eq!(words[..2], [["CardShort", "8"], ["CardLong", "15"]]);
+    assert!(
+        state["text"]
+            .to_string()
+            .contains("Kotlin previews are listed, not drawn yet."),
+        "{state}"
+    );
+    // Line 13 is the second's second `@Preview`; its function starts on line 15.
+    app.send_keys("C-x o M-> C-p C-p C-p C-p C-p C-x o RET");
+    app.wait_for("the second preview", |state| {
+        shows(state, "Card.kt") && line(state) == Some(15)
     });
 }

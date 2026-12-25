@@ -24,7 +24,7 @@ const fn command(name: &'static str, doc: &'static str, run: CommandFn) -> Comma
 pub(super) const COMMANDS: &[Command] = &[
     command(
         "preview-open",
-        "List the SwiftUI previews of this file in the other window.\n\nSwift previews are listed, not drawn yet. The list follows the code as it is typed, and the preview the cursor is in is the chosen one. The selection stays in the code. With one window, that is split, to the right if it has 80 columns or more, else below. In the list, `n` and `p` choose another, `RET` goes to it in the code and `q` closes the window.",
+        "List this file's previews in the other window: SwiftUI's in Swift, and in Kotlin the functions with `@Preview`.\n\nThey are listed, not drawn yet. The list follows the code as it is typed, and the preview the cursor is in is the chosen one. The selection stays in the code. With one window, that is split, to the right if it has 80 columns or more, else below. In the list, `n` and `p` choose another, `RET` goes to it in the code and `q` closes the window.",
         open,
     ),
     command(
@@ -46,8 +46,10 @@ pub(super) const COMMANDS: &[Command] = &[
 
 fn open(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     super::not_in_prompt(ctx)?;
-    if ctx.editor.current().1.mode() != Mode::Swift {
-        return Err(CommandError::new("Only a Swift file's previews are listed"));
+    if !matches!(ctx.editor.current().1.mode(), Mode::Swift | Mode::Kotlin) {
+        return Err(CommandError::new(
+            "Only a Swift or Kotlin file's previews are listed",
+        ));
     }
     ask(ctx, PreviewRequest::Open)
 }
@@ -77,13 +79,15 @@ mod tests {
     use super::super::tests::{editor, run};
 
     #[test]
-    fn a_swift_files_previews_are_asked_for_and_the_lists_keys_work_in_it_alone() {
+    fn a_files_previews_are_asked_for_and_the_lists_keys_work_in_it_alone() {
         let mut editor = editor("#Preview { Text(\"a\") }\n");
         let no = run(&mut editor, "preview-open", Args::NONE).0;
-        assert!(no.unwrap_err().contains("Only a Swift file"));
+        assert!(no.unwrap_err().contains("Only a Swift or Kotlin file"));
         let id = editor.window().buffer();
-        assert!(editor.set_buffer_mode(id, Mode::Swift));
-        run(&mut editor, "preview-open", Args::NONE).0.unwrap();
+        for mode in [Mode::Kotlin, Mode::Swift] {
+            assert!(editor.set_buffer_mode(id, mode));
+            run(&mut editor, "preview-open", Args::NONE).0.unwrap();
+        }
         let elsewhere = run(&mut editor, "preview-next", Args::NONE).0;
         assert!(elsewhere.unwrap_err().contains("Not in a list of previews"));
         let list = editor.add_previews();
@@ -94,6 +98,7 @@ mod tests {
         assert_eq!(
             editor.take_preview_requests(),
             [
+                PreviewRequest::Open,
                 PreviewRequest::Open,
                 PreviewRequest::Step { forward: true },
                 PreviewRequest::Step { forward: false },

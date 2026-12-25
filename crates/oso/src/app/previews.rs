@@ -1,4 +1,4 @@
-//! The window of a file's previews (ADR 0360, step 3): which file it lists, which preview is
+//! The window of a file's previews (ADR 0360, steps 3 and 4): which file it lists, which preview is
 //! chosen, and the list as the code changes.
 //!
 //! Must not depend on: processes, threads or the file system: the rows are the definitions the
@@ -6,11 +6,13 @@
 //!
 //! - One list, of the file `preview-open` was last run in. It is written again only when what it
 //!   says changed, and only while a window shows it.
-//! - The selection stays in the code. The chosen preview is the one its cursor is in, else the
-//!   last one; with the list selected, it is the list's row.
+//! - The selection stays in the code. The chosen preview is the one its cursor is in, or in the
+//!   annotations of, else the last one; with the list selected, it is the list's row.
 
-use oso_core::buffer::BufferId;
+use oso_core::buffer::{Buffer, BufferId};
 use oso_core::editor::{NamedPreview, PreviewRequest};
+use oso_core::motion::WalkBudget;
+use oso_core::sexp::{self, Syntax, Table};
 use oso_core::window::WindowId;
 
 use super::App;
@@ -30,8 +32,9 @@ struct List {
     /// The buffer that shows it, and the file's.
     buffer: BufferId,
     of: BufferId,
-    /// The file's name, for when it is gone.
+    /// The file's name and its language's, for when it is gone.
     name: String,
+    language: &'static str,
     /// The file's previews as they were seen last.
     rows: Vec<NamedPreview>,
     choice: Choice,
@@ -69,6 +72,7 @@ impl App {
     fn open_previews(&mut self) {
         let (window, shown) = self.editor.tiled();
         let (of, name) = (window.buffer(), shown.name().to_owned());
+        let language = shown.mode().name();
         let there = (self.previews.list.as_ref().map(|list| list.buffer))
             .filter(|buffer| self.editor.buffer(*buffer).is_some());
         let seen = there.is_some_and(|buffer| self.columns_of(buffer).is_some());
@@ -87,6 +91,7 @@ impl App {
             buffer,
             of,
             name,
+            language,
             rows: Vec::new(),
             choice: Choice::default(),
             code: None,
@@ -149,10 +154,11 @@ impl App {
         let moved = (list.code.zip(code))
             .is_some_and(|(before, now)| before.0 == now.0 && before.1 != now.1);
         list.code = code;
-        if window.buffer() == list.of {
-            list.choice.enter(&list.rows, cursor);
-        } else if let Some((_, cursor)) = code.filter(|_| moved) {
-            list.choice.enter(&list.rows, cursor);
+        let code = (code.filter(|_| moved).map(|(_, cursor)| cursor))
+            .or((window.buffer() == list.of).then_some(cursor));
+        if let Some(cursor) = code {
+            let at = file.and_then(|file| annotated(file, &list.rows, cursor));
+            list.choice.enter(&list.rows, at.unwrap_or(cursor));
         } else if window.buffer() == list.buffer
             && let Some(written) = &list.written
         {
@@ -162,7 +168,11 @@ impl App {
             }
         }
         let chosen = list.choice.at();
-        let page = lines::page((&list.name, state), &list.rows, chosen, columns);
+        if let Some(file) = file {
+            list.language = file.mode().name();
+        }
+        let of = (list.name.as_str(), list.language, state);
+        let page = lines::page(of, &list.rows, chosen, columns);
         let row_kept =
             window.buffer() != list.buffer || shown.text().offset_to_point(cursor).row == page.row;
         if list.written.as_ref() == Some(&page) && row_kept {
@@ -215,4 +225,15 @@ impl App {
         self.editor.go_to_preview(start);
         self.request_redraw();
     }
+}
+
+/// Where the preview starts whose annotations, or the comment above them, hold the `cursor` in
+/// `file`: a definition starts after them, and Kotlin's `@Preview` is one of them.
+fn annotated(file: &Buffer, rows: &[NamedPreview], cursor: usize) -> Option<usize> {
+    let next = rows.get(rows.partition_point(|row| row.start <= cursor))?;
+    let display = file.display();
+    let syntax =
+        Syntax::new(&display, file.highlights(), Table::of(file.mode())).with_defuns(file.defuns());
+    let own = sexp::defun_bounds(&syntax, next.start, &mut WalkBudget::new())?;
+    own.contains(&cursor).then_some(next.start)
 }
