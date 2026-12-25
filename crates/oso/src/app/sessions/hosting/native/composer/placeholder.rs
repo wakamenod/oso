@@ -1,5 +1,5 @@
 //! What an empty composer's placeholder says (ADR 0170 and 0308, as amended): that it writes to
-//! Claude, as the row under its text names the keys; or, while its session has one, the CLI's prompt
+//! Claude, or to opencode where its session runs there (ADR 0341), as the row under its text names the keys; or, while its session has one, the CLI's prompt
 //! suggestion and the key that takes it (ADR 0165, part 3f). And the keys, as they are bound now,
 //! which that row, its session's footer, a hidden draft's pill and the mark of rows below name.
 //!
@@ -11,11 +11,14 @@ use super::super::NativeSessions;
 use super::says::send_keys;
 use crate::app::App;
 use crate::dispatch::Dispatcher;
+use crate::sessions::driver::Driver;
 use crate::sessions::native::render::QueueKeys;
 use crate::sessions::native::sends::SendKeys;
 
 /// What an empty composer with no suggestion says it is for.
-pub(in crate::app) const WRITE: &str = "Write to Claude";
+const WRITE: &str = "Write to Claude";
+/// The same in a session on opencode (ADR 0341).
+const WRITE_ON_OPENCODE: &str = "Write to opencode";
 
 /// What oso says with a suggestion in an empty composer, and the keys a composer's parts name.
 #[derive(Debug)]
@@ -55,6 +58,15 @@ impl NativeSessions {
     pub(in crate::app) fn suggested(&self, composer: BufferId) -> Option<&str> {
         let native = self.map.get(&self.composer_session(composer)?)?;
         native.composing.suggestion.as_deref()
+    }
+
+    /// What composer `composer`, empty and with no suggestion, says it is for: whom it writes to.
+    pub(in crate::app) fn writes_to(&self, composer: BufferId) -> &'static str {
+        let native = (self.composer_session(composer)).and_then(|key| self.map.get(&key));
+        match native.map(|native| native.driver) {
+            Some(Driver::Opencode) => WRITE_ON_OPENCODE,
+            _ => WRITE,
+        }
     }
 
     /// Forgets the keys the placeholder names, as the user's keys or menus changed, and what
@@ -139,9 +151,19 @@ impl NativeSessions {
 mod tests {
     use oso_core::keymap::Keymap;
 
-    use super::{queue_keys, texts};
+    use super::{Driver, NativeSessions, queue_keys, texts};
     use crate::dispatch::Dispatcher;
     use crate::sessions::native::render::QueueKeys;
+
+    /// A session's composer says whom it writes to, whatever ran before it.
+    #[test]
+    fn a_composer_names_who_its_session_runs_on() {
+        let composer = oso_core::editor::Editor::default().window().buffer();
+        let mut natives = NativeSessions::saying("", Some((composer, "")));
+        assert_eq!(natives.writes_to(composer), "Write to Claude");
+        natives.map.get_mut(&1).unwrap().driver = Driver::Opencode;
+        assert_eq!(natives.writes_to(composer), "Write to opencode");
+    }
 
     #[test]
     fn the_placeholder_names_the_keys_as_bound() {

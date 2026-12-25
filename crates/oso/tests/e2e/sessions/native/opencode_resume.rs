@@ -184,6 +184,7 @@ fn a_session_whose_turns_do_not_load_stays_stopped_and_says_why() {
         line(state).contains("the history is broken")
     });
     assert!(!line(&state).contains("There was one before."), "{state}");
+    assert!(!line(&state).contains("Resumed."), "{state}");
     assert_eq!(read(&flow, "session/prompt"), Vec::<Value>::new());
     exit(app);
 }

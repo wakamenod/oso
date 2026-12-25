@@ -27,7 +27,7 @@ mod queue_log;
 mod queued;
 mod says;
 
-pub(in crate::app) use placeholder::{Placeholder, WRITE};
+pub(in crate::app) use placeholder::Placeholder;
 pub(in crate::app) use says::Says;
 pub(super) use says::run_of;
 

@@ -25,9 +25,9 @@ pub(in crate::app::sessions::hosting::native) struct Cut {
 }
 
 impl Cut {
-    /// What the row of the resume says.
-    pub(in crate::app::sessions::hosting::native) fn resumed(self) -> String {
-        let mut said = "Resumed.".to_owned();
+    /// What the row of the resume says after `row`, that it resumed.
+    pub(in crate::app::sessions::hosting::native) fn resumed(self, row: &str) -> String {
+        let mut said = row.to_owned();
         if self.turn {
             said += " The last turn was cut off: nothing goes on until you write.";
         }
@@ -89,6 +89,20 @@ impl App {
         order
     }
 
+    /// Native session `key`'s start on opencode is over, and it takes messages: a resume's row is said now, as
+    /// one that failed before did not resume.
+    pub(super) fn opencode_takes_messages(&mut self, key: SessionKey) {
+        let watch =
+            (self.hosting.natives.map.get_mut(&key)).and_then(|native| native.opencode.as_mut());
+        let Some(watch) = watch else {
+            return;
+        };
+        watch.clock = None;
+        if let Some(said) = watch.resumed.take() {
+            self.native_note_row(key, &said);
+        }
+    }
+
     /// Notes what the end of native session `key`'s process on opencode cuts off, by the plugin's last word.
     /// One that never opened its session leaves what the process before it cut, and the notes that waited
     /// for its earlier turns are said now.
@@ -120,7 +134,7 @@ mod tests {
     /// Only what was cut off is said, and nothing is said to go on by itself.
     #[test]
     fn the_row_of_a_resume_says_what_was_cut_off() {
-        let said = |turn, subagents| Cut { turn, subagents }.resumed();
+        let said = |turn, subagents| Cut { turn, subagents }.resumed("Resumed.");
         assert_eq!(said(false, false), "Resumed.");
         assert_eq!(
             said(true, false),

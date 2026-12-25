@@ -55,7 +55,7 @@ use begin::NotBegun;
 pub(in crate::app) use begin::{Begin, Then};
 pub(in crate::app) use moving::{Moves, Moving};
 pub(in crate::app) use native::{
-    CarriedNative, NativeSessions, Placeholder, RequestWaits, Says, WRITE, with_transcripts_shown,
+    CarriedNative, NativeSessions, Placeholder, RequestWaits, Says, with_transcripts_shown,
 };
 pub(crate) use native::{Looked as RemoteLooked, Probed, PromptHistoryEvent, VisitDone};
 pub(in crate::app::sessions) use unsent::Briefs;

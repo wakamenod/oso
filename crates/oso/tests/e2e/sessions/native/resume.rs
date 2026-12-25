@@ -110,6 +110,32 @@ fn a_stopped_native_session_resumes_in_its_buffer_and_forks_natively() {
     app.wait_for_exit();
 }
 
+/// A resume that does not start says only why; the next one, which does, says so once.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_resume_says_so_only_once_it_started() {
+    let flow = Flow::new("native-resume-refused");
+    let mut app = spoken_and_stopped(&flow);
+    let fake = flow.scratch.path().join("fake-claude");
+    let away = flow.scratch.path().join("away");
+    fs::rename(&fake, &away).unwrap();
+    app.run_command("session-resume", None).unwrap();
+    app.send_keys("C-c C-o");
+    let state = app.wait_for("why it did not resume", |state| {
+        text(state).contains("It did not resume")
+    });
+    assert!(!text(&state).contains("Resumed."), "{state}");
+
+    fs::rename(&away, &fake).unwrap();
+    app.run_command("session-resume", None).unwrap();
+    flow.wait_for_file("run.2");
+    app.send_keys("C-c C-o");
+    let state = app.wait_for("the resume", |state| text(state).contains("Resumed."));
+    assert_eq!(text(&state).matches("Resumed.").count(), 1, "{state}");
+    let _ = app.exchange("exit", None);
+    app.wait_for_exit();
+}
+
 /// Whether a buffer named `name` is open.
 fn has_buffer(state: &Value, name: &str) -> bool {
     (state["buffers"].as_array()).is_some_and(|buffers| buffers.iter().any(|b| b["name"] == name))

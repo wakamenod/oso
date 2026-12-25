@@ -1104,6 +1104,13 @@ sends its earlier turns again. Where it holds some, it stays `session/resume`, s
 - **An agent's `session_resume` of a session on opencode stays refused until step 9,** and is asked again then (the author,
   2026-12-25).
 
+## As amended after step 7.2 (2026-12-25)
+
+- **"Resumed." comes once a resume succeeded** (the author, 2026-12-25): on opencode when the session takes messages, after
+  the earlier turns of a load. One that fails says only why. Claude Code's sessions had the same fault, and theirs comes once
+  the process started (ADR 0165, part 2b).
+- **The composer of a session on opencode says `Write to opencode`** (the author, 2026-12-25).
+
 ## Changes to accepted ADRs
 
 - **ADR 0165:** "a native session is `claude -p`" becomes "is its driver's process". Q5 holds for

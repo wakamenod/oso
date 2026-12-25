@@ -116,7 +116,7 @@ use oso_core::buffer::BufferId;
 use oso_core::project::ProjectId;
 
 pub(in crate::app) use self::adopt::CarriedNative;
-pub(in crate::app) use self::composer::{Placeholder, Says, WRITE};
+pub(in crate::app) use self::composer::{Placeholder, Says};
 use self::drawing::{draw, put_tail};
 use self::note::NativeState;
 pub(in crate::app) use self::permissions::RequestWaits;
