@@ -941,8 +941,8 @@ its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":null,"input_cut":false,"person_only":"questions and plans are the person's","shown_s":0,"tool":"AskUserQuestion"}
 questions
   asks [Colour] Which colour?
-  | ⚠ Claude asks · C-c C-j opens it¬
-  ^ 0-35 RequestTitle
+  | ⚠ Claude asks¬
+  ^ 0-15 RequestTitle
   |  Colour  Which colour?
   ^ 0-1 CommentPerson, 1-7 SessionQuiet, 7-9 CommentPerson
   | › ○  1 Red
@@ -1016,8 +1016,8 @@ its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":null,"input_cut":false,"person_only":"questions and plans are the person's","shown_s":0,"tool":"AskUserQuestion"}
 questions
   asks [Colour] Which room?
-  | ⚠ Claude asks · C-c C-j opens it¬
-  ^ 0-35 RequestTitle
+  | ⚠ Claude asks¬
+  ^ 0-15 RequestTitle
   |  Colour  Which room?
   ^ 0-1 CommentPerson, 1-7 SessionQuiet, 7-9 CommentPerson
   | › ○  1 Red
@@ -1073,8 +1073,8 @@ its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":null,"input_cut":false,"person_only":"questions and plans are the person's","shown_s":0,"tool":"AskUserQuestion"}
 questions
   asks [Colour] Which brush?
-  | ⚠ Claude asks · C-c C-j opens it¬
-  ^ 0-35 RequestTitle
+  | ⚠ Claude asks¬
+  ^ 0-15 RequestTitle
   |  Colour  Which brush?
   ^ 0-1 CommentPerson, 1-7 SessionQuiet, 7-9 CommentPerson
   | › ○  1 Red

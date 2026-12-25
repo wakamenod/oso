@@ -2503,8 +2503,8 @@ a switch made with its command stands until that setting changes in the file
   `C-v`, `M-v` and the wheel scroll the transcript, `M-<` and `M->` go to the block's ends, `i` to
   the composer, `C-c C-o` and `C-g` to the transcript. A key answers only after a quiet moment.
   An `AskUserQuestion` is asked in the conversation too, in one row (ADR 0182,
-  R2b; ADR 0310; ADR 0308, "A request in the row"): `⚠ Claude asks 2 questions · C-c C-j opens them`
-  (`⚠ Claude asks · C-c C-j opens it` for one), amber and bold on the ground, `1 of 2` at the right. The line says
+  R2b; ADR 0310; ADR 0308, "A request in the row"): `⚠ Claude asks 2 questions`
+  (`⚠ Claude asks` for one), amber and bold on the ground, `1 of 2` at the right. The line says
   `⚠ Claude asks 2 questions   C-c C-j  answers them` above the composer, or its keys alone while that title is in view, and on it `y`, `n`, `N` and
   `C-c C-k` answer nothing. `C-c C-j`, from the transcript, the composer or the line, opens the
   questions' float, `*questions: NAME*`, never by itself (ADR 0315): a request float

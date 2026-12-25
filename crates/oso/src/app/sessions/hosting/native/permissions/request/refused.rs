@@ -76,8 +76,9 @@ impl App {
     }
 }
 
-/// Whether the window that carries `native`'s line shows its block's title, above what lies over the
-/// bottom of its text.
+/// Whether the window that carries `native`'s line shows its block's title, whole, above what lies over
+/// the bottom of its text. By the pixels of the rows before it: a session's room is one row and less
+/// than a cell, and a picture one row and many cells.
 pub(super) fn title_shows(editor: &Editor, native: &Native) -> bool {
     let shown = || {
         let (id, regions) = carrier(editor, native.buffer, DockSlot::Card)?;
@@ -86,7 +87,8 @@ pub(super) fn title_shows(editor: &Editor, native: &Native) -> bool {
         let title = window.row_of(&display, super::head::first(native));
         let top = window.top_row(&display);
         let rows = uncovered(editor, native.buffer, regions);
-        Some((top..top + rows).contains(&title))
+        let past = window.row_count(&display) - editor.rows_past(id, rows);
+        Some((top..past).contains(&title))
     };
     shown().unwrap_or(false)
 }

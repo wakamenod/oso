@@ -300,8 +300,8 @@ listed: {"answerable":false,"id":"r0","input":null,"input_cut":false,"person_onl
 questions
   asks [Colour] Which colour?
   asks [Rooms] Which rooms?, several
-  | ⚠ Claude asks 2 questions · C-c C-j opens them¬
-  ^ 0-49 RequestTitle
+  | ⚠ Claude asks 2 questions¬
+  ^ 0-27 RequestTitle
   |  Colour  Which colour?
   ^ 0-1 CommentPerson, 1-7 SessionQuiet, 7-9 CommentPerson
   | › ○  1 Red   The first

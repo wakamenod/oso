@@ -232,17 +232,14 @@ fn a_questions_block_is_one_row_that_says_how_to_answer() {
     assert_eq!(two.body(), &Rendered::default());
     assert_eq!(two.questions_asked(), Some(2));
     let title = |block: &Block, place, width| block.title(place, width).text.trim_end().to_owned();
-    assert_eq!(
-        title(&two, (1, 1), 60),
-        "⚠ Claude asks 2 questions · C-c C-j opens them"
-    );
+    // The key is their line's alone to say.
+    assert_eq!(title(&two, (1, 1), 60), "⚠ Claude asks 2 questions");
     assert_eq!(
         title(&two, (1, 2), 60),
-        "⚠ Claude asks 2 questions · C-c C-j opens them        1 of 2"
+        format!("⚠ Claude asks 2 questions{}1 of 2", " ".repeat(29))
     );
-    assert_eq!(title(&two, (1, 1), 45), "⚠ Claude asks 2 questions");
     let one = block_of(&json!({"questions": [{"question": "Q", "options": [{"label": "a"}]}]}));
-    assert_eq!(title(&one, (1, 1), 60), "⚠ Claude asks · C-c C-j opens it");
+    assert_eq!(title(&one, (1, 1), 60), "⚠ Claude asks");
     assert!(one.hidden() == Hidden::Nothing);
     assert!(block(&json!({"command": "ls"})).questions_asked().is_none());
 }
