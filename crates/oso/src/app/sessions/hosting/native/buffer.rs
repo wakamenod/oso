@@ -227,6 +227,7 @@ impl App {
             result_of: None,
             calls: HashMap::new(),
             pictures: Default::default(),
+            signs: super::signs::Signs::new(self.configuration.marks_as_images()),
             // Its first message's turn is under way once it runs.
             composing: composer::Composing::starting(first.is_some()),
             markdown: markdown::Marks::default(),

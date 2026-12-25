@@ -89,9 +89,11 @@ owner's trademark, and oso uses it only to name the language.
 
 - **An icon is drawn on its own grid.** Its blank border is kept, so that icons keep their sizes beside one another, and
   its square has an even number of pixels. Marks from the older set are still drawn as large as their paths allow.
+  The octagon is drawn on its own grid too, and the two arrows are of one size, still or turning, so that neither presses
+  on the icon beside it.
 - **An icon has a character of Unicode's private use** that stands for it in a row. In a list it is only drawn, never
-  read. How an icon stands in the transcript's text is decided with that step.
-- **In Git status an icon is drawn over blanks.** The text holds three blanks, and the layout names the first of them
+  read.
+- **In Git status and in the transcript an icon is drawn over blanks.** The text holds three blanks, and oso's code names the first of them
   with an icon and a colour. The icon takes two cells, and the third parts it from the words. So copying gives blanks,
   a search finds no odd character, and no character of a file's name ever draws as an icon.
 
@@ -117,6 +119,25 @@ The author chose the bar, the headings and the column on 2026-12-25, from pictur
 - **At most 256 parts of bars are in a frame,** 128 rows with both parts, so that a float always has the room for its
   frame. Rows past that keep their numbers and lose the bar.
 
+### The transcript, as built
+
+The author chose the third of three drawings on 2026-12-25.
+
+- **Each tool has an icon** in the colour of what it does. Reading has a document, a command a terminal and the web a
+  web page. Writing, searching, an agent, tasks and any other tool have shapes drawn for oso.
+- **There is no tint behind it** (the author). ADR 0165's chip goes.
+- **A path to one file has that file's icon before it** (the author), in the colour that it has in the lists. This is for
+  a call that reads or changes one file. A row of several calls has none, and neither has a search, whose path may be a
+  directory's.
+- **A call that failed has the octagon, and a call or thinking under way has the two arrows.** Both are drawn in place of
+  the row's `✗` and `…`, which stay in the text. They are the same pictures as in *Spaces*, so those two marks and the
+  spinner change there too.
+- **A tool's name is one cell further right,** and a thought's name with it. A file's path is three cells further right.
+- **With `[ui] marks = "text"` a tool has its character, and a path has no blanks before it.** Another setting draws the
+  rows of calls and of thinking again.
+- **oso keeps the places of a row's icons with the row.** A frame looks up only the rows in view.
+- **The marks of messages that are being sent stay characters for now.**
+
 ## Changes to accepted ADRs
 
 What each says of these points holds no more:
@@ -131,6 +152,11 @@ What each says of these points holds no more:
   five icons of Lucide, and "the headers keep no icons".
 - **[ADR 0127](0127-source-control-and-github.md), "Step 1a: the status buffer":** a row is no longer only its letter, its
   path and its counts, two blanks apart. Icons, the column and the bar are added, as "Git status, as built" says.
+- **[ADR 0165](0165-native-claude-sessions-the-route.md), "The rows' colours, as built":** the badge's characters, where
+  marks are pictures, and the chip behind them.
+- **[ADR 0354](0354-strength-weight-and-size-of-osos-own-text.md), "A tool's name and what tells it from a reply":** "the
+  badge on its chip". What still tells the two apart is in its "No chip behind a tool's icon, as amended".
+- **[ADR 0327](0327-how-a-conversation-reads.md), "A folded thought's first line, as amended":** two blank cells.
 - **[ADR 0301](0301-errors-that-look-like-errors-and-messages-as-toasts.md):** an error's mark and a failed session's are
   one. Amended by the author, 2026-12-25: they are two again. A message's mark says "look here", and a failed session's how it
   ended.
@@ -142,6 +168,7 @@ What each says of these points holds no more:
 - Colour comes back to places ADR 0354 made quiet. It is on icons alone, not on text.
 - `oso-render`'s public API gains `Icon`, and eight faces. No new crate, crate edge or public trait.
 - In Git status too, it gains nine icons, and what a view draws over its blanks: icons and bars.
+- In the transcript, it gains five icons.
 - A new language needs a file, a row in `third-party.md` and a colour, or it has a document.
 
 ## Alternatives considered
@@ -154,4 +181,5 @@ What each says of these points holds no more:
 - **Five squares for a change's size, a bar from a middle line, or a strip of where a file changes:** squares say little
   of size, the middle line takes twice the room, and the strip needs every file's hunks, which the status does not read.
 - **An icon's character in Git status's text:** copying a row would give a character that nothing else can show.
+- **The tint kept behind a tool's icon,** with or without a file's icon: the author chose the icons alone.
 - **An icon font:** a dependency of megabytes for some thirty shapes.

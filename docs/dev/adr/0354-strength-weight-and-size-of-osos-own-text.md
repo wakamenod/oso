@@ -4,7 +4,8 @@
   amended" (2026-12-24), "Larger titles before a second scale, as amended" (2026-12-25), "What is not faint in a
   conversation, as amended" (2026-12-25), "A list's label is quiet, as amended" (2026-12-25), "A tool's name is
   pink again, as amended" (2026-12-25), "Dusk's faint colour is a blue-green, as amended" (2026-12-25), "Keys on chips
-  are bold, as amended" (2026-12-25), "Dired and messages, as amended" (2026-12-25)
+  are bold, as amended" (2026-12-25), "Dired and messages, as amended" (2026-12-25), "No chip behind a tool's icon, as
+  amended" (2026-12-25)
 - Date: 2026-12-24
 
 ## Context
@@ -243,6 +244,21 @@ for one thing, the colour of a tool's name on its row. Without the hue, the agen
 
 Turned down, in pictures of one conversation in the three themes: the text's colour, as it was; a mint green, which is near the
 teal of a reply's links; a hue for each kind of tool; and pink with what came of a call in the text's colour, as before step 3.
+
+## No chip behind a tool's icon, as amended
+
+Amended on 2026-12-25 (the author, from pictures, through the orchestrator), with [ADR 0355](0355-marks-and-icons.md).
+"A tool's name and what tells it from a reply" names the badge on its chip as one of three signs that a row is oso's. The
+chip is gone, and with pictures the badge is an icon. These still tell the row from a reply:
+
+- **The first two columns.** Only oso's marks and guides stand there. Every line of a reply is two columns in.
+- **The classes.** No parser gives `SessionTool`, or the class of a tool's icon. So a reply has neither the pink of a
+  tool's name nor an icon's colour.
+- **The icon.** It is drawn where oso's code put its place in the row. It is never found by reading the text, so no
+  character of a reply is drawn as one.
+
+A test holds the three: a reply that spells a tool's row, in plain text and as code, has no icon, starts no line in the
+first two columns, and is in no class of that row. The fuzz tests hold that each icon's place is on a tool's row.
 
 ## Dusk's faint colour is a blue-green, as amended
 

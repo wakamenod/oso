@@ -74,9 +74,7 @@ fn draw_one(editor: &mut Editor, native: &mut Native, change: RowChange) -> bool
     let grew = matches!(change, RowChange::Grew { .. });
     let rendered = match change {
         RowChange::Grew { at, .. } => render::tail(row, at, native.rows.width()),
-        RowChange::Added(_) | RowChange::Changed(_) => {
-            render::render(row, native.rows.directory(), native.rows.width())
-        }
+        RowChange::Added(_) | RowChange::Changed(_) => native.rendered(row, native.rows.width()),
     };
     kept_drawn(native, at, &rendered, grew);
     let runs = rendered.runs();
@@ -114,7 +112,7 @@ fn draw_run(editor: &mut Editor, native: &mut Native, rows: Range<usize>) -> boo
     let mut headings = Vec::new();
     for at in rows.clone() {
         let row = &native.rows.rows()[at];
-        let rendered = render::render(row, native.rows.directory(), native.rows.width());
+        let rendered = native.rendered(row, native.rows.width());
         kept_drawn(native, at, &rendered, false);
         let row_runs = rendered.runs();
         // Each row's runs end at its last face: the rest of it is plain.
@@ -151,8 +149,10 @@ fn kept_drawn(native: &mut Native, at: usize, rendered: &render::Rendered, grew:
     native.markdown.drawn(at);
 }
 
-/// Keeps where each call of row `at` and each picture's label is in it, as `rendered` says.
+/// Keeps where each call of row `at`, each of its signs and each picture's label is in it, as
+/// `rendered` says.
 pub(super) fn keep_places(native: &mut Native, at: usize, rendered: &render::Rendered) {
+    native.signs.drawn(at, rendered);
     if rendered.calls.is_empty() {
         native.calls.remove(&at);
     } else {

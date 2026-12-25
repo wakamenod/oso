@@ -174,7 +174,7 @@ pub enum Highlight {
     SessionThinking,
     /// The mark of a call or of thinking under way.
     SessionRunning,
-    /// The badge of a tool that reads, drawn on a chip as the 7 below are.
+    /// The icon of a tool that reads, or its character, as the 7 below.
     SessionIconRead,
     /// One that changes files.
     SessionIconWrite,

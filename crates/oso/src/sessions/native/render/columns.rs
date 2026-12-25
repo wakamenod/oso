@@ -1,4 +1,4 @@
-//! The columns of a tool's row after its mark and badge (ADR 0327): the tool's name, what came of
+//! The columns of a tool's row after its mark and icon (ADR 0327): the tool's name, what came of
 //! the call, then what it works on and what more is said of it.
 //!
 //! Must not depend on: the theme, the UI or what a tool is; plain functions over words.
@@ -37,6 +37,8 @@ pub(super) struct Columns {
     pub(super) target: String,
     /// What it works on is cut for the window's width, so that all the row says is on one line.
     pub(super) cut: bool,
+    /// The path of the one file it works on, whose icon stands before it (ADR 0355).
+    pub(super) file: Option<String>,
     /// What more is said of it.
     pub(super) after: Vec<(String, Option<Face>)>,
     /// The faces of the name and of what it works on, when they are not a tool's: a thought's row
@@ -76,6 +78,9 @@ impl Columns {
         let mut apart = " ".repeat(at - end);
         if !target.is_empty() {
             out.put(&apart, None);
+            if let Some(path) = &self.file {
+                out.file_icon(path);
+            }
             out.put(&target, Some(works_on));
             BETWEEN.clone_into(&mut apart);
         }

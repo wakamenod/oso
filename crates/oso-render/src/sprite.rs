@@ -7,11 +7,12 @@
 //!
 //! Must not depend on: anything else in this crate; it knows SVGs, characters and pixels.
 //!
-//! - The marks' SVGs are Lucide's icons, as released, under ISC and, for those from Feather, MIT
-//!   (`sprite/lucide/`, `licenses/`, `third-party.md`), but the arrow, which is oso's own
-//!   (`sprite/oso/`); the icons' are in `icon`. All are embedded in the binary. Nothing else
-//!   reaches the parser: an SVG file is decoded in the image helper, never in oso's process
-//!   (ADR 0231).
+//! - The marks' SVGs are as released (`licenses/`, `third-party.md`): Lucide's icons, under ISC
+//!   and, for those from Feather, MIT (`sprite/lucide/`), a failure's octagon and an error's circle
+//!   of Material Design Icons (`sprite/mdi/`) and Octicons' two arrows of what works (`sprite/octicons/`, ADR 0355).
+//!   The arrow is oso's own (`sprite/oso/`); the icons' are in `icon`. All are embedded in the
+//!   binary. Nothing else reaches the parser: an SVG file is decoded in the image helper, never in
+//!   oso's process (ADR 0231).
 //! - Only a subset is drawn: groups, and paths with a solid fill or stroke, of any cap and
 //!   join. [`supported`] says whether a tree keeps to it, and a test checks that every mark does.
 //! - A mark is drawn as large as its square holds its paths, past the blank border Lucide's
@@ -44,9 +45,9 @@ pub enum Sprite {
     FoldClosed,
     /// `⚠`: a session that needs the person.
     Alert,
-    /// `✗`: a session that failed.
+    /// `✗`: a session or a call that failed.
     Failed,
-    /// `▶`: a working session, standing still.
+    /// `▶`: a working session, standing still, or `…`, a call or thinking under way.
     Working,
     /// `◆`: a session ready for review.
     Review,
@@ -57,7 +58,7 @@ pub enum Sprite {
     /// `■`: a stopped session.
     Stopped,
     /// One of the spinner's ten frames, from 0, as its Braille characters `⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏`
-    /// come (ADR 0131, Q12): an arc turned a tenth of a turn a frame.
+    /// come (ADR 0131, Q12): two arrows in a circle, turned a tenth of a turn a frame.
     Spinner(u8),
     /// `▼`: a fold's placeholder (ADR 0229).
     Placeholder,
@@ -88,18 +89,18 @@ pub enum Sprite {
 /// [`Sprite::Spinner`] of its index.
 pub(crate) const SPINNER: [char; 10] = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 
-/// Each mark's SVG, by [`Sprite::source`]: Lucide's icon of the name, or oso's own.
+/// Each mark's SVG, by [`Sprite::source`].
 const SOURCES: [&[u8]; 18] = [
     include_bytes!("sprite/lucide/chevron-down.svg"),
     include_bytes!("sprite/lucide/chevron-right.svg"),
     include_bytes!("sprite/lucide/triangle-alert.svg"),
-    include_bytes!("sprite/lucide/x.svg"),
-    include_bytes!("sprite/lucide/play.svg"),
+    include_bytes!("sprite/mdi/close-octagon-outline.svg"),
+    include_bytes!("sprite/octicons/sync-16.svg"),
     include_bytes!("sprite/lucide/git-pull-request-arrow.svg"),
     include_bytes!("sprite/lucide/bell.svg"),
     include_bytes!("sprite/lucide/coffee.svg"),
     include_bytes!("sprite/lucide/circle-stop.svg"),
-    include_bytes!("sprite/lucide/loader-circle.svg"),
+    include_bytes!("sprite/octicons/sync-16.svg"),
     include_bytes!("sprite/lucide/lock.svg"),
     include_bytes!("sprite/lucide/circle.svg"),
     include_bytes!("sprite/lucide/disc.svg"),
@@ -119,7 +120,7 @@ impl Sprite {
             '▸' => Self::FoldClosed,
             '⚠' => Self::Alert,
             '✗' => Self::Failed,
-            '▶' => Self::Working,
+            '▶' | '…' => Self::Working,
             '◆' => Self::Review,
             '●' => Self::Done,
             '○' => Self::Idle,
@@ -192,17 +193,20 @@ impl Sprite {
         )
     }
 
-    /// Whether its SVG's own grid fills the square, blank border and all, so that icons keep their
-    /// sizes beside one another (ADR 0355). Any other mark is drawn as large as its paths allow.
+    /// Whether its SVG's own grid fills the square, blank border and all, so that icons, and the
+    /// mark of what failed beside them, keep their sizes beside one another (ADR 0355). Any other
+    /// mark is drawn as large as its paths allow.
     pub(crate) fn keeps_grid(self) -> bool {
-        matches!(self, Self::Icon(_))
+        matches!(self, Self::Icon(_) | Self::Failed)
     }
 
-    /// How far its SVG is turned, clockwise, in degrees.
-    fn turn(self) -> f32 {
+    /// How far its SVG is turned, clockwise, in degrees, if it is one that turns: what works, which
+    /// is as large while it stands still.
+    fn turn(self) -> Option<f32> {
         match self {
-            Self::Spinner(frame) => 360.0 * f32::from(frame) / SPINNER.len() as f32,
-            _ => 0.0,
+            Self::Spinner(frame) => Some(360.0 * f32::from(frame) / SPINNER.len() as f32),
+            Self::Working => Some(0.0),
+            _ => None,
         }
     }
 }
@@ -322,10 +326,11 @@ const THINNEST: f32 = 1.5;
 /// `tree`'s coverage in a square `side` pixels wide, with `margin` blank pixels around it, a
 /// byte a pixel, row by row from the top. Its paths are drawn as large as the square holds them
 /// about the SVG's middle, past the blank border Lucide's grid keeps, with each stroke at least
-/// `thinnest` pixels wide and inside the square, then turned `turn` degrees about the middle.
+/// `thinnest` pixels wide and inside the square, then turned `turn` degrees about the middle: one
+/// that turns is as large as fits the square at every angle, so that its frames are of one size.
 fn rendered(
     tree: &usvg::Tree,
-    turn: f32,
+    turn: Option<f32>,
     side: u32,
     margin: u32,
     thinnest: f32,
@@ -336,14 +341,20 @@ fn rendered(
     let mut pixmap = PixmapMut::from_bytes(&mut data, full, full)?;
     let size = tree.size();
     let (x, y) = (size.width() / 2.0, size.height() / 2.0);
-    // How far the paths reach from the middle, any way: kept whole as the mark turns.
+    // How far the paths reach from the middle, any way.
     let bounds = tree.root().abs_bounding_box()?;
     let reach = (x - bounds.left())
         .max(bounds.right() - x)
         .max(y - bounds.top())
         .max(bounds.bottom() - y);
+    let reach = match turn {
+        Some(_) => farthest(tree.root(), (x, y)),
+        None => reach,
+    };
     let span = 2.0 * reach;
     let own = widest(tree.root());
+    // A mark of fills alone has no stroke to leave room for.
+    let thinnest = if own > 0.0 { thinnest } else { 0.0 };
     let side_f = side as f32;
     // The paths' span and the widest stroke fit the square, at the stroke's own width or at
     // `thinnest` pixels, whichever is wider.
@@ -354,7 +365,7 @@ fn rendered(
     let middle = side_f / 2.0 + margin as f32;
     let transform = Transform::from_translate(-x, -y)
         .post_scale(scale, scale)
-        .post_rotate(turn)
+        .post_rotate(turn.unwrap_or_default())
         .post_translate(middle, middle);
     draw(tree.root(), transform, thinnest / scale, &mut pixmap);
     // Premultiplied RGBA: the alpha is the coverage.
@@ -374,6 +385,24 @@ fn on_grid(tree: &usvg::Tree, side: u32) -> Option<Vec<u8>> {
         .post_translate((side - width * scale) / 2.0, (side - height * scale) / 2.0);
     draw(tree.root(), transform, THINNEST / scale, &mut pixmap);
     Some(data.chunks_exact(4).map(|pixel| pixel[3]).collect())
+}
+
+/// How far the points of `group`'s paths are from `middle`, the farthest, in the SVG's units. A
+/// curve is no farther than the points that shape it.
+fn farthest(group: &usvg::Group, middle: (f32, f32)) -> f32 {
+    (group.children().iter())
+        .map(|node| match node {
+            usvg::Node::Group(group) => farthest(group, middle),
+            usvg::Node::Path(path) => {
+                let mut points = path.data().points().to_vec();
+                path.abs_transform().map_points(&mut points);
+                (points.iter())
+                    .map(|point| (point.x - middle.0).hypot(point.y - middle.1))
+                    .fold(0.0, f32::max)
+            }
+            usvg::Node::Image(_) | usvg::Node::Text(_) => 0.0,
+        })
+        .fold(0.0, f32::max)
 }
 
 /// The widest stroke in `group`, in the SVG's units.
@@ -545,7 +574,7 @@ mod tests {
     fn a_stroke_is_thickened_in_a_small_square_and_as_drawn_in_a_large_one() {
         let tree = parse(SOURCES[Sprite::Alert.source()]).unwrap();
         let ink = |side, thinnest| -> f64 {
-            let coverage = rendered(&tree, 0.0, side, 0, thinnest).unwrap();
+            let coverage = rendered(&tree, None, side, 0, thinnest).unwrap();
             coverage.iter().map(|&a| f64::from(a) / 255.0).sum()
         };
         // At 8 px, Lucide's 2 units are under a pixel: the triangle is drawn heavier.
@@ -557,8 +586,8 @@ mod tests {
     #[test]
     fn a_mark_fills_its_square_past_lucides_border() {
         let mut painter = Painter::default();
-        // The X spans 12 of the grid's 24 units, yet reaches the square's top and bottom rows.
-        let coverage = painter.coverage(Sprite::Failed, 8).unwrap();
+        // The box spans 18 of the grid's 24 units, yet reaches the square's top and bottom rows.
+        let coverage = painter.coverage(Sprite::Unchecked, 8).unwrap();
         let row = |y: usize| coverage[y * 8..y * 8 + 8].iter().copied().max().unwrap();
         assert!(row(0) > 128 && row(7) > 128, "{coverage:?}");
     }
@@ -579,6 +608,25 @@ mod tests {
             assert!(first <= 1, "{first} at {side}");
             assert!(side - 1 - last >= room, "{last} at {side}");
         }
+    }
+
+    /// What works and what failed are about as large as each other and as a tool's icon, which stands
+    /// beside them, and what works is as large while it turns.
+    #[test]
+    fn the_marks_beside_a_tools_icon_are_of_its_size() {
+        let mut painter = Painter::default();
+        let mut wide = |sprite| {
+            let coverage = painter.coverage(sprite, 32).unwrap();
+            let inked = |x: usize| (0..32).any(|y| coverage[y * 32 + x] > 64);
+            let first = (0..32).find(|&x| inked(x)).unwrap();
+            (0..32).rfind(|&x| inked(x)).unwrap() + 1 - first
+        };
+        let tool = wide(Sprite::Icon(Icon::Terminal));
+        for state in [Sprite::Working, Sprite::Failed] {
+            let state = wide(state);
+            assert!((tool - 9..=tool).contains(&state), "{state} beside {tool}");
+        }
+        assert_eq!(wide(Sprite::Working), wide(Sprite::Spinner(0)));
     }
 
     #[test]

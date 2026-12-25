@@ -462,7 +462,7 @@ fn on(ink: [f32; 4], under: [f32; 4], fill: [f32; 4]) -> f32 {
 /// An annotation's fills by age (ADR 0209) end it: a line's text keeps its age's face on them,
 /// which a dark theme draws in the age's colour on fills that are its background, and a light
 /// theme in [`Face::Text`]'s on its pale ones, each checked by the ages' own floors.
-pub(crate) const SYNTAX_FILLS: [Face; 46] = [
+pub(crate) const SYNTAX_FILLS: [Face; 38] = [
     Face::CurrentLine,
     // The band behind an Org block (ADR 0228, step 13).
     Face::OrgBlock,
@@ -486,19 +486,10 @@ pub(crate) const SYNTAX_FILLS: [Face; 46] = [
     Face::Request,
     // A request's keys' chips (ADR 0180): only oso's words are on them.
     Face::MenuKey,
-    // A native session's prompt and its badges' chips (ADR 0165): the person's words and mark
-    // are on the one, and only its own badge is on each of the others.
+    // A native session's prompt (ADR 0165): the person's words and mark are on it.
     Face::SessionPrompt,
     // An agent's words alone are on its brief's.
     Face::SessionBrief,
-    Face::SessionIconRead,
-    Face::SessionIconWrite,
-    Face::SessionIconShell,
-    Face::SessionIconSearch,
-    Face::SessionIconAgent,
-    Face::SessionIconWeb,
-    Face::SessionIconTask,
-    Face::SessionIconOther,
     Face::GitAge0,
     Face::GitAge1,
     Face::GitAge2,
@@ -1101,7 +1092,7 @@ pub(crate) mod tests {
                 (Face::SessionPoint, LABEL),
             ],
             // A native session's rows (ADR 0165): the person's words and inline code are read; a
-            // mark, a tool's name and a bullet are labels, and a badge is one on its own chip.
+            // mark, a tool's name, its icon and a bullet are labels.
             Face::SessionPromptMark => &[(Face::SessionPrompt, LABEL), (Face::CurrentLine, LABEL)],
             Face::SessionPrompt => &[(Face::SessionPrompt, READ), (Face::CurrentLine, READ)],
             Face::SessionBriefMark => &[(Face::Text, LABEL), (Face::CurrentLine, LABEL)],
@@ -1123,9 +1114,16 @@ pub(crate) mod tests {
                 (Face::CurrentLine, LABEL),
                 (Face::Float, LABEL),
             ],
-            Face::SessionTool | Face::SessionRunning => {
-                &[(Face::Text, LABEL), (Face::CurrentLine, LABEL)]
-            }
+            Face::SessionTool
+            | Face::SessionRunning
+            | Face::SessionIconRead
+            | Face::SessionIconWrite
+            | Face::SessionIconShell
+            | Face::SessionIconSearch
+            | Face::SessionIconAgent
+            | Face::SessionIconWeb
+            | Face::SessionIconTask
+            | Face::SessionIconOther => &[(Face::Text, LABEL), (Face::CurrentLine, LABEL)],
             // On a transcript's rows, and under a composer's text, whose float has the text's background;
             // and in `*Spaces*`, but not on the row at point, where it is quiet.
             Face::SessionFaint => &[
@@ -1141,14 +1139,6 @@ pub(crate) mod tests {
             // A table's rules are no text, and on the line at point they are seen at 3:1, as a
             // test of their own says.
             Face::SessionTable => &[(Face::Text, LABEL), (Face::Float, MARK)],
-            Face::SessionIconRead => &[(Face::SessionIconRead, LABEL)],
-            Face::SessionIconWrite => &[(Face::SessionIconWrite, LABEL)],
-            Face::SessionIconShell => &[(Face::SessionIconShell, LABEL)],
-            Face::SessionIconSearch => &[(Face::SessionIconSearch, LABEL)],
-            Face::SessionIconAgent => &[(Face::SessionIconAgent, LABEL)],
-            Face::SessionIconWeb => &[(Face::SessionIconWeb, LABEL)],
-            Face::SessionIconTask => &[(Face::SessionIconTask, LABEL)],
-            Face::SessionIconOther => &[(Face::SessionIconOther, LABEL)],
             // A listing's header is read as highlighted text is; its names in a terminal's
             // colours, and its details, as a session's marks and quiet text are (ADR 0134).
             Face::DiredHeader => &SYNTAX_PAIRS,
@@ -1692,17 +1682,8 @@ pub(crate) mod tests {
                 (Face::SessionShown, behind_text),
                 (Face::SessionShown, theme.background(Face::SessionFrontTint)),
                 (Face::SessionPoint, behind_text),
-                // The band of the person's message in a native session (ADR 0327), and the chips of
-                // its badges (ADR 0165).
+                // The band of the person's message in a native session (ADR 0327).
                 (Face::SessionPrompt, behind_text),
-                (Face::SessionIconRead, behind_text),
-                (Face::SessionIconWrite, behind_text),
-                (Face::SessionIconShell, behind_text),
-                (Face::SessionIconSearch, behind_text),
-                (Face::SessionIconAgent, behind_text),
-                (Face::SessionIconWeb, behind_text),
-                (Face::SessionIconTask, behind_text),
-                (Face::SessionIconOther, behind_text),
                 (Face::SessionPoint, theme.background(Face::SessionHeader)),
                 (Face::SessionPoint, theme.background(Face::SessionFrontTint)),
             ] {
@@ -2490,10 +2471,10 @@ pub(crate) mod tests {
         }
     }
 
-    /// The badges of a native session's rows are told apart by their colour, besides their
-    /// characters (ADR 0165).
+    /// The icons of a native session's tools are told apart by their colour, besides their
+    /// shapes (ADR 0165, ADR 0355).
     #[test]
-    fn a_native_sessions_badges_are_told_apart() {
+    fn a_native_sessions_tool_icons_are_told_apart() {
         let icons = [
             Face::SessionIconRead,
             Face::SessionIconWrite,

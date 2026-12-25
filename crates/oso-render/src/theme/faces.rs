@@ -200,14 +200,14 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::FoldPlaceholder => (FgPrompt, BgMain),
         Face::SessionThinking => (FgPrompt, BgMain),
         Face::SessionRunning => (FgRunning, BgMain),
-        Face::SessionIconRead => (FgIconRead, BgIconRead),
-        Face::SessionIconWrite => (FgIconWrite, BgIconWrite),
-        Face::SessionIconShell => (FgIconShell, BgIconShell),
-        Face::SessionIconSearch => (FgIconSearch, BgIconSearch),
-        Face::SessionIconAgent => (FgIconAgent, BgIconAgent),
-        Face::SessionIconWeb => (FgIconWeb, BgIconWeb),
-        Face::SessionIconTask => (FgIconTask, BgIconTask),
-        Face::SessionIconOther => (FgIconOther, BgIconOther),
+        Face::SessionIconRead => (FgIconRead, BgMain),
+        Face::SessionIconWrite => (FgIconWrite, BgMain),
+        Face::SessionIconShell => (FgIconShell, BgMain),
+        Face::SessionIconSearch => (FgIconSearch, BgMain),
+        Face::SessionIconAgent => (FgIconAgent, BgMain),
+        Face::SessionIconWeb => (FgIconWeb, BgMain),
+        Face::SessionIconTask => (FgIconTask, BgMain),
+        Face::SessionIconOther => (FgIconOther, BgMain),
         // A listing's names in a terminal's colours as `ls --color` gives them, which every
         // theme has apart from its text, even one with few syntax colours; its header as a
         // heading and its details as quiet as a session's (ADR 0134).

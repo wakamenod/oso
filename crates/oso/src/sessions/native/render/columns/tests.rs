@@ -10,6 +10,7 @@ fn row(name: &str, result: &str, target: &str, after: &[&str]) -> Columns {
         result: (!result.is_empty()).then(|| (result.to_owned(), None)),
         target: target.to_owned(),
         cut: false,
+        file: None,
         after: (after.iter())
             .map(|text| ((*text).to_owned(), Some(Face::Error)))
             .collect(),

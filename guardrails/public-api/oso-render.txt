@@ -373,6 +373,7 @@ pub fn oso_render::GridCursorShape::fmt(&self, &mut core::fmt::Formatter<'_>) ->
 impl core::marker::Copy for oso_render::GridCursorShape
 impl core::marker::StructuralPartialEq for oso_render::GridCursorShape
 pub enum oso_render::Icon
+pub oso_render::Icon::Agent
 pub oso_render::Icon::Bash
 pub oso_render::Icon::Branch
 pub oso_render::Icon::C
@@ -396,14 +397,17 @@ pub oso_render::Icon::Python
 pub oso_render::Icon::React
 pub oso_render::Icon::Ruby
 pub oso_render::Icon::Rust
+pub oso_render::Icon::Search
 pub oso_render::Icon::Session
 pub oso_render::Icon::Settings
 pub oso_render::Icon::Staged
 pub oso_render::Icon::Stash
 pub oso_render::Icon::Svelte
 pub oso_render::Icon::Swift
+pub oso_render::Icon::Tasks
 pub oso_render::Icon::Terminal
 pub oso_render::Icon::Toml
+pub oso_render::Icon::Tool
 pub oso_render::Icon::TypeScript
 pub oso_render::Icon::Unmerged
 pub oso_render::Icon::Unpulled
@@ -411,6 +415,7 @@ pub oso_render::Icon::Unpushed
 pub oso_render::Icon::Unstaged
 pub oso_render::Icon::Untracked
 pub oso_render::Icon::WebPage
+pub oso_render::Icon::Write
 pub oso_render::Icon::Yaml
 impl oso_render::Icon
 pub fn oso_render::Icon::text(self) -> &'static str

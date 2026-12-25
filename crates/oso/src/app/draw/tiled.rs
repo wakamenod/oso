@@ -50,6 +50,7 @@ pub(super) mod modeline;
 mod numbers;
 pub(super) mod placeholder;
 mod preview;
+pub(super) mod signs;
 
 pub(in crate::app) use looks::Looks;
 use looks::sprites;
@@ -71,10 +72,9 @@ use preview::{docked_behind, drawn_regions, excerpt, insertion};
 /// What a window's text fills and draws besides its rows, kept from frame to frame so that
 /// none of it is allocated again: the regions' (ADR 0071), isearch's matches' (ADR 0082), the
 /// current line's band and trailing whitespace (ADR 0097), the other cursors' boxes
-/// (ADR 0091), its rows in view (ADR 0104), its gutter's numbers (ADR 0097), a jump's
-/// matches and labels (ADR 0116), a review's bands (ADR 0122), a server's diagnostics and
-/// the gutter's signs (ADR 0138), dictation's provisional spans (ADR 0175), and a native
-/// session's rows' bands (ADR 0165).
+/// (ADR 0091), its rows in view (ADR 0104), its gutter's numbers (ADR 0097), a jump's matches and
+/// labels (ADR 0116), a review's bands (ADR 0122), a server's diagnostics and the gutter's signs
+/// (ADR 0138), dictation's spans (ADR 0175), and a native session's rows' bands (ADR 0165).
 #[derive(Default)]
 pub(super) struct WindowCells {
     region: Vec<CellRect>,

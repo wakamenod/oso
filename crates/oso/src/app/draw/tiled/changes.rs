@@ -18,6 +18,7 @@ use oso_core::display_map::DisplayPoint;
 use oso_core::editor::Editor;
 use oso_core::frame::{CellRect, cursor_rect};
 use oso_core::window::WindowId;
+use oso_render::{Face, Icon};
 
 use super::WindowCells;
 use crate::vcs::Built;
@@ -31,13 +32,16 @@ const LEAST: u16 = 5;
 /// The git statuses the app keeps, each with what its text was built with.
 pub(in crate::app) type Statuses = Vec<(BufferId, Arc<Built>)>;
 
-/// What a tiled window draws over a git status's blanks, kept between frames for its room.
+/// What a tiled window draws over the blanks of a git status, or of a session's rows, kept between
+/// frames for its room.
 #[derive(Default)]
 pub(super) struct Shown {
     /// The git status the window shows, whose icons it draws.
     pub(super) built: Option<Arc<Built>>,
     /// The bars of the changes in view.
     pub(super) bars: Vec<(CellRect, [u16; 2])>,
+    /// The icons in view of the session the window shows (`signs`).
+    pub(super) signs: Vec<(usize, Icon, Face)>,
 }
 
 /// Fills in what each tiled window that shows one of `statuses` draws over its blanks, after

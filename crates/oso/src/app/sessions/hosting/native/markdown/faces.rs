@@ -19,7 +19,6 @@ use super::super::Native;
 use super::{fits, row_range, set_highlights};
 use crate::app::freer::Freer;
 use crate::sessions::native::markdown::plain;
-use crate::sessions::native::render;
 
 /// The most rows whose faces are laid again in a slice.
 pub(super) const SLICE_ROWS: usize = 512;
@@ -120,7 +119,7 @@ fn lay_row(native: &Native, row: usize, highlights: &mut Highlights) {
     let runs = match plain(at, width) {
         Some(runs) => fits(&runs, &range).then_some(runs),
         None => {
-            let rendered = render::render(at, native.rows.directory(), width);
+            let rendered = native.rendered(at, width);
             // Its runs leave out what has none at its end.
             (rendered.text.len() == range.len()).then(|| rendered.runs())
         }

@@ -1,5 +1,6 @@
 //! The icons that say what a thing is (ADR 0355): a file's language, a directory, a web page, a
-//! terminal, a session, a list, a part of a Git status. Each has an SVG and a character that stands for it in a row.
+//! terminal, a session, a list, a part of a Git status, what a session's tool does. Each has an SVG
+//! and a character that stands for it in a row.
 //!
 //! Must not depend on: how a mark is drawn or placed; it knows files' bytes and characters.
 //!
@@ -89,10 +90,20 @@ pub enum Icon {
     Commits,
     /// Java.
     Java,
+    /// A tool that writes files.
+    Write,
+    /// A tool that searches.
+    Search,
+    /// A tool that runs an agent.
+    Agent,
+    /// A tool that keeps a list of tasks.
+    Tasks,
+    /// Any other tool.
+    Tool,
 }
 
 /// Each icon with its character and its SVG, in the order of [`Icon`].
-pub(super) const ICONS: [(Icon, &str, &[u8]); 39] = [
+pub(super) const ICONS: [(Icon, &str, &[u8]); 44] = [
     (Icon::Folder, "\u{E000}", include_bytes!("oso/folder.svg")),
     (Icon::WebPage, "\u{E001}", include_bytes!("oso/web.svg")),
     (
@@ -252,6 +263,11 @@ pub(super) const ICONS: [(Icon, &str, &[u8]); 39] = [
         "\u{E026}",
         include_bytes!("devicon/java-plain.svg"),
     ),
+    (Icon::Write, "\u{E027}", include_bytes!("oso/write.svg")),
+    (Icon::Search, "\u{E028}", include_bytes!("oso/search.svg")),
+    (Icon::Agent, "\u{E029}", include_bytes!("oso/agent.svg")),
+    (Icon::Tasks, "\u{E02A}", include_bytes!("oso/tasks.svg")),
+    (Icon::Tool, "\u{E02B}", include_bytes!("oso/tool.svg")),
 ];
 
 impl Icon {

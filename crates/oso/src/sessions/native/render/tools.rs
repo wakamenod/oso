@@ -1,5 +1,5 @@
 //! A native session's tool rows as text and faces (ADR 0165, "The rows' look"): a call's one
-//! line, its mark, its badge, its name and what it works on, then, unfolded, its input and
+//! line, its mark, its icon, its name and what it works on, then, unfolded, its input and
 //! its result or its change; and calls that share a row.
 //!
 //! Must not depend on: the theme, the UI or files; plain functions over a row.
@@ -85,6 +85,7 @@ pub(super) fn tool_row(
             None => squeezed(&target(tool, directory)),
         },
         cut: answered.is_some(),
+        file: one_file(tool).map(str::to_owned),
         after,
         faces: None,
     };
@@ -150,12 +151,21 @@ fn marked(out: &mut Rendered, (body, mark): (&str, &str), text: &str, words: &st
     }
 }
 
-/// How a tool row starts: its mark in its first column, and the badge of a tool of `kind`.
+/// How a tool row starts: its mark in its first column, and the icon of a tool of `kind`.
 fn head(out: &mut Rendered, indent: &str, (mark, face): (&str, Face), kind: Kind) {
     out.put(indent, Some(Face::Dim));
-    out.put(mark, Some(face));
+    out.mark(mark, face);
     let (badge, icon) = badge(kind);
-    out.put(badge, Some(Face::Icon(icon)));
+    out.tool_icon(badge, icon);
+}
+
+/// The path of the one file `tool` reads or changes, which its row says. A search's path may be a
+/// directory's, and any other tool's may be anything's.
+fn one_file(tool: &Tool) -> Option<&str> {
+    let says_path = tool.input.items.is_none() && tool.plan.is_none();
+    (tool.input.path.as_deref())
+        .filter(|path| says_path && !path.is_empty())
+        .filter(|_| matches!(tool.kind, Kind::Read | Kind::Edit))
 }
 
 /// The name of `tool` as its row has it: `server:tool` of an MCP server's (ADR 0327).
@@ -167,8 +177,8 @@ fn shown_name(tool: &Tool) -> String {
     }
 }
 
-/// The badge of a tool of `kind`, one plain character, one cell wide, with the
-/// space after it, which its chip is as wide as, and what the tool does.
+/// The badge of a tool of `kind` where marks are text, one plain character, one cell wide, with
+/// the space after it, and what the tool does.
 fn badge(kind: Kind) -> (&'static str, Icon) {
     match kind {
         Kind::Read => ("≡ ", Icon::Read),

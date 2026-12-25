@@ -306,7 +306,7 @@ fn the_folded_turn_keeps_its_picture(flow: &Flow, app: &mut App, size: &str) {
         )),
         "{shown}"
     );
-    assert!(!shown.contains("≡ Read"), "{shown}");
+    assert!(!squeezed(&shown).contains("Read /w/"), "{shown}");
     assert!(shown.contains("\n  image · u-1-0.png"), "{shown}");
     if crate::images::PICTURES {
         let state = app.wait_for("the folded turn's block", |state| {
@@ -352,9 +352,7 @@ fn a_pictures_label_shows_its_file_is_kept_private_and_ret_opens_it() {
         "{shown}"
     );
     assert!(
-        squeezed(&shown).contains(&format!(
-            "▾ ≡ Read /w/shot.png\n image · shot.png · {size}\n"
-        )),
+        squeezed(&shown).contains(&format!("▾ Read /w/shot.png\n image · shot.png · {size}\n")),
         "{shown}"
     );
 
