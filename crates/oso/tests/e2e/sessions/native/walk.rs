@@ -78,13 +78,19 @@ fn one_key_goes_through_all_that_waits() {
     let asks = format!("{}\n", ask(2, "Bash", "b1", &input));
     flow.scratch.write("asks.jsonl", asks.as_bytes());
     let mut app = sent(&flow);
-    app.run_command("claude", None).unwrap();
-    // A second in one directory is asked about first.
-    app.wait_for("the question of the second", |state| {
-        (state["prompts"][0]["prompt"].as_str())
-            .is_some_and(|prompt| prompt.starts_with("Another session runs in this directory"))
+    // Listed, the first has started: `claude` offers the sessions of its directory (ADR 0333). While
+    // one is still starting, it asks whether to start beside it instead.
+    app.wait_for("the first session listed", |state| {
+        (state["sessions"]["sessions"].as_array()).is_some_and(|sessions| sessions.len() == 1)
     });
-    app.send_keys("y");
+    app.run_command("claude", None).unwrap();
+    app.wait_for("the sessions here, a new one selected", |state| {
+        let prompt = &state["prompts"][0];
+        prompt["prompt"] == "Sessions in proj: "
+            && prompt["completion"]["rows"][0] == "New session"
+            && prompt["completion"]["selected"] == 0
+    });
+    app.send_keys("RET");
     app.wait_for("the second session's composer", |state| {
         in_composer(state) && state["buffer"]["name"].to_string().contains("proj-2")
     });
