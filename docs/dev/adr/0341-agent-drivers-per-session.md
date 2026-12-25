@@ -1085,6 +1085,25 @@ The turns that opencode starts itself show as turns, and an interrupt reaches th
   process on one conversation, so one open in its own program is not seen.
 - Until 7.2 a new oso shows none of the earlier turns, and the row says so.
 
+## As built, step 7.2 (2026-12-25)
+
+Where the buffer holds none of the conversation, as in a new oso, `session-resume` opens it by `session/load`, and opencode
+sends its earlier turns again. Where it holds some, it stays `session/resume`, so none is shown twice.
+
+- **They are drawn as Claude Code's are:** by the same rows, folded and in slices, after a note that says where they
+  are from and before "Resumed.".
+- **None of them is an event of the session's.** The reader keeps them until the load is answered and gives them at once,
+  before the session is ready, so no state, notification, count of turns or wake comes of them.
+- **Limits hold while they come:** 8 MiB of text, 4,000 messages and results, and 64 MiB of pictures. The newest are kept,
+  from a message of the person's on, and the note counts the person's messages left out.
+- **A load that fails** ends the start with opencode's words, and shows none of what came. So does an answer that names
+  another conversation.
+- **A request that comes before the answer is refused,** as nothing runs yet. None was seen.
+- **Missing against the live rows:** the steps of subagents, times, and how long a turn took. A denied call shows as a failed one.
+- **A stopped session only looked at shows none,** as reading them starts opencode.
+- **An agent's `session_resume` of a session on opencode stays refused until step 9,** and is asked again then (the author,
+  2026-12-25).
+
 ## Changes to accepted ADRs
 
 - **ADR 0165:** "a native session is `claude -p`" becomes "is its driver's process". Q5 holds for

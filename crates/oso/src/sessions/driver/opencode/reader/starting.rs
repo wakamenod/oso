@@ -5,6 +5,7 @@
 
 use super::super::begin::{Begin, Next};
 use super::super::lines;
+use super::loading::Loading;
 use super::{Reader, Start};
 use crate::sessions::driver::acp::connection::{Said, Sent};
 use crate::sessions::driver::acp::handshake::{self, Open};
@@ -55,8 +56,18 @@ impl Reader {
         }
     }
 
+    /// Has it start with the conversation's earlier turns, which opencode then sends.
+    pub fn with_earlier(mut self, earlier: bool) -> Self {
+        self.loading = earlier.then(Loading::default);
+        self
+    }
+
     fn open(&mut self) -> Option<String> {
-        let how = self.session.as_deref().map_or(Open::New, Open::Resume);
+        let how = match self.session.as_deref() {
+            None => Open::New,
+            Some(session) if self.loading.is_some() => Open::Load(session),
+            Some(session) => Open::Resume(session),
+        };
         let line = |id| handshake::open(id, how, &self.directory);
         Some(self.connection.send(Sent::Open, line)?.1)
     }

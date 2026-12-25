@@ -21,6 +21,8 @@
 //!   One that finds none, as after a rewind elsewhere, shows the newest turns, and says so.
 //! - Whatever is shown is said to be as the transcript records it: a file the person's own
 //!   tools can write.
+//! - A session on opencode has no transcript here: opencode sends its turns again itself, and
+//!   [`Past::loaded`] makes the same of them (ADR 0341, step 7.2).
 //! - `Debug` gives counts only: what a conversation says is never logged.
 
 use std::collections::{HashMap, HashSet};
@@ -28,6 +30,8 @@ use std::fmt;
 
 use crate::sessions::driver::claude::wire::images::encoded_len;
 use crate::sessions::driver::claude::wire::transcript::{self, Said, Shows};
+use crate::sessions::driver::event::Event;
+use crate::sessions::driver::opencode::reader::loading::Loaded;
 use crate::sessions::identity::SessionId;
 
 /// What a start asks of a session's transcript: its conversation `id`, and the ids of the
@@ -276,6 +280,8 @@ pub struct Past {
     /// Lines of the transcript that did not read, or were too long to.
     pub unreadable: usize,
     pub missing: Option<Missing>,
+    /// opencode sent them, and no transcript was read.
+    pub by_opencode: bool,
 }
 
 impl fmt::Debug for Past {
@@ -288,6 +294,7 @@ impl fmt::Debug for Past {
             .field("prompts_left_out", &self.prompts_left_out)
             .field("unreadable", &self.unreadable)
             .field("missing", &self.missing)
+            .field("by_opencode", &self.by_opencode)
             .finish()
     }
 }
@@ -301,6 +308,38 @@ impl Past {
         }
     }
 
+    /// What opencode sent again of a conversation it loaded.
+    pub fn loaded(loaded: Loaded) -> Self {
+        let said = |event| match event {
+            Event::Message(message) => Some(Said::Assistant(message)),
+            Event::User { mut message, .. } => Some(match message.text.take() {
+                Some(text) if message.results.is_empty() => Said::Prompt {
+                    text,
+                    uuid: None,
+                    images: Default::default(),
+                },
+                text => {
+                    message.text = text;
+                    Said::User(message)
+                }
+            }),
+            Event::Compacted(compacted) => Some(Said::Compacted {
+                pre: compacted.pre_tokens,
+                post: compacted.post_tokens,
+                uuid: compacted.uuid,
+            }),
+            _ => None,
+        };
+        Self {
+            said: loaded.events.into_iter().filter_map(said).collect(),
+            cut: loaded.cut,
+            prompts_left_out: loaded.prompts_left_out,
+            unreadable: loaded.unreadable,
+            by_opencode: true,
+            ..Self::default()
+        }
+    }
+
     /// The note before the turns shown, if any are: where they start, that they are as the
     /// transcript records them, and what was left out before them.
     pub fn before(&self) -> Option<String> {
@@ -308,6 +347,16 @@ impl Past {
         const WHOLE: &str = "session-search shows the whole conversation";
         if self.said.is_empty() {
             return None;
+        }
+        if self.by_opencode {
+            let said =
+                "Its earlier turns, as opencode sent them, with no times and no steps of subagents";
+            return Some(match (self.cut, self.prompts_left_out) {
+                (false, _) => format!("{said}."),
+                (true, 0) => format!("{said}; turns before them are not shown."),
+                (true, 1) => format!("{said}; 1 turn before them is not shown."),
+                (true, count) => format!("{said}; {count} turns before them are not shown."),
+            });
         }
         let said = match self.since {
             Since::Start => format!("Its earlier turns, {RECORDS}"),
@@ -336,6 +385,14 @@ impl Past {
         let mut notes = Vec::new();
         match self.unreadable {
             0 => {}
+            1 if self.by_opencode => {
+                notes.push(
+                    "1 line that opencode sent of them did not read, and is not shown.".into(),
+                );
+            }
+            count if self.by_opencode => notes.push(format!(
+                "{count} lines that opencode sent of them did not read, and are not shown."
+            )),
             1 => notes.push("1 line of its transcript did not read, and is not shown.".into()),
             count => notes.push(format!(
                 "{count} lines of its transcript did not read, and are not shown."

@@ -61,6 +61,18 @@ impl App {
         })
     }
 
+    /// Has the notes of native session `key`, `id`, which resumes on opencode, wait for its earlier turns,
+    /// if its rows hold none of them: opencode then sends them itself (ADR 0341, step 7.2).
+    pub(super) fn opencode_wants_past(&mut self, key: SessionKey, id: &SessionId) {
+        let from = self.hosting.table.started_by(id);
+        if let Some(native) = self.hosting.natives.map.get_mut(&key)
+            && !native.rows.holds_conversation()
+        {
+            native.notes_after_past.get_or_insert_with(Vec::new);
+            native.rows.note_started_by(from);
+        }
+    }
+
     /// Native fork `key`'s `order`, which reads the earlier turns of the conversation `from`,
     /// named `name`, that it copies, and says it was forked after them (Q5-5).
     pub(in crate::app::sessions::hosting) fn native_fork_order(

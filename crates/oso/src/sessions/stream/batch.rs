@@ -75,6 +75,10 @@ pub(super) fn batch(events: &Receiver<Item>, deliver: Deliver, acks: Option<Acks
                     hand.flush(&mut batch);
                     hand.on(Out::Asked(requested));
                 }
+                Some(Item::Past(past)) => {
+                    hand.flush(&mut batch);
+                    hand.on(Out::Past(past));
+                }
                 Some(Item::Paused(rest, kept)) => {
                     hand.flush(&mut batch);
                     hand.on(Out::Paused { rest, kept });

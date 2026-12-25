@@ -134,6 +134,7 @@ impl App {
             // No space's orchestrator starts on it.
             tools: Tools::of(origin, has_parent, false),
             conversation,
+            earlier: false,
         };
         NativeOrder {
             opencode: Some(Box::new(opencode)),
@@ -175,7 +176,8 @@ impl App {
                     self.decline_form(key, name);
                     continue;
                 }
-                Own::Said(_) => continue,
+                // Loaded turns come as `Out::Past`.
+                Own::Said(_) | Own::Loaded(_) => continue,
             };
             let native = self.hosting.natives.map.get_mut(&key);
             let Some(watch) = native.and_then(|native| native.opencode.as_mut()) else {
@@ -323,6 +325,8 @@ impl App {
             watch.failed = true;
         }
         debug_assert!(native.state != NativeState::Starting || native.stream.is_none());
+        // What waited for its earlier turns is said now, as none come.
+        self.native_past_given_up(key);
         let said = format!("oso ended it: {why}.");
         self.native_note_row(key, &said);
         if let Some(name) = name {

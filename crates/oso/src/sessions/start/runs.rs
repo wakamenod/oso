@@ -277,6 +277,7 @@ mod tests {
             permissions: Permissions::Ask,
             tools: Tools::of(Origin::Person, false, false),
             conversation: None,
+            earlier: false,
         }));
         assert_eq!(found_by_the_child("opencode", Runs::Native(given)), "unset");
         let mut editor = oso_core::editor::Editor::default();

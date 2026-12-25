@@ -11,6 +11,7 @@ use crate::sessions::driver::claude::wire::transcript::said;
 use crate::sessions::native::render::render;
 use crate::sessions::native::rows::{Kind, RowChange, Rows, ToolState};
 
+mod loaded;
 mod peer;
 mod remote;
 
