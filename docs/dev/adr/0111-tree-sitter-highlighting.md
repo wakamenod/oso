@@ -4,8 +4,8 @@
   mode's first lines, a line reader with no grammar), 0343 (Dart), 0346 (Swift), 0347 (Python),
   0348 (SQL), 0349 (Makefile, Dockerfile and Justfile), 0351 (Markdown's classes), 0356 (Java) and
   0359 (Kotlin); amended 2026-12-18 (a size limit of
-  12 MiB, see "Amendment (2026-12-18)") and 2026-12-24 (a query's longest call, see "Amendment
-  (2026-12-24)")
+  12 MiB, see "Amendment (2026-12-18)"), 2026-12-24 (a query's longest call, see "Amendment
+  (2026-12-24)") and 2026-12-25 (two readings of a text, see "Amendment (2026-12-25)")
 - Date: 2026-11-12
 
 ## Context
@@ -1091,3 +1091,16 @@ What holds now, of this ADR's passages:
 - "Its longest call took about 1 s" and "One call can run about 1 s on crafted text", of a query
   over repeated brackets: about 23 ms, at 11 MB. Other crafted texts can still pass a slice, as
   "One slice can overshoot its time" says.
+
+## Amendment (2026-12-25): two readings of a text
+
+oso's copy of tree-sitter has one more change, so that big Kotlin files parse in time.
+
+- **The cause:** where a grammar reads a text two ways, the parser compares the two trees, node by
+  node. Kotlin's reads a function under an annotation with arguments so, and the two trees share
+  most of what came before, which was read again each time: 2 MiB took 2.9 s to parse.
+- **The change:** the comparison passes over a pair that is the same tree, which always compares
+  equal. The 2 MiB now take 0.11 s. The trees of 26 grammars, over real files, odd texts and random
+  edits, are the same with and without it. The copy and its change are described in
+  `patches/README.md`.
+- **The limits do not change.** Highlighting's 2 s still leave some big files plain.

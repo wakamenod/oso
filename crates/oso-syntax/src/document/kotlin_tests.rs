@@ -15,7 +15,7 @@ use oso_core::syntax::Splice;
 
 use super::highlight_tests::{assert_runs, highlighted, runs};
 use super::lisp_lua_tests::bytes_read;
-use super::{Document, Failure, Highlighted, wall};
+use super::{Document, Failure, Highlighted, Parsed, wall};
 use crate::language::Language;
 use crate::queries::Queries;
 
@@ -355,4 +355,18 @@ fn a_long_run_of_dollars_in_kotlin_is_still_highlighted() {
     let mut document = Document::new(Language::Kotlin, Rope::from(text.as_str()));
     assert_eq!(run(&mut document), Highlighted::Done);
     assert_eq!(document.highlights().at(0), Some(Keyword));
+}
+
+/// Annotations with arguments above generic functions, which the parser reads two ways: it compares
+/// the two trees, and oso's copy of tree-sitter passes over what they share (`patches/README.md`).
+/// Without that, half a megabyte took more than the first parse's limit.
+#[test]
+fn many_annotated_functions_in_kotlin_are_parsed_in_time() {
+    let function = "@Since(\"1.4\")\n@OptIn(a.Inference::class)\n@Chosen\n@a.Named(\"mapAll\")\n\
+                    inline fun <T, R> Array<out T>.map(to: (T) -> List<R>): List<R> {\n    \
+                    return all(to)\n}\n\n";
+    let text = function.repeat((512 << 10) / function.len());
+    let mut document = Document::new(Language::Kotlin, Rope::from(text.as_str()));
+    let done = document.parse(Duration::from_secs(60), || None);
+    assert_eq!(done, Parsed::Done);
 }
