@@ -112,6 +112,10 @@ const SOURCES: [&[u8]; 18] = [
 ];
 
 impl Sprite {
+    /// A mark of a shaped row that turns, whose step goes in as the row is drawn
+    /// ([`GlyphRef::at_step`]).
+    pub(crate) const TURNING: Self = Self::Spinner(u8::MAX);
+
     /// The mark `c` draws as where a view draws it as an image ([`Sprites::marks`]), if it has
     /// one.
     pub fn of(c: char) -> Option<Self> {
@@ -254,6 +258,16 @@ impl GlyphRef {
                 Some((sprite, cells))
             }
             Self::Font(_) | Self::ScaledFont(_) | Self::Cell(_) | Self::ScaledCell(_) => None,
+        }
+    }
+
+    /// A mark that turns, at `step` of the spinner; anything else as it is.
+    pub(crate) fn at_step(self, step: u8) -> Self {
+        let shown = Sprite::Spinner(step % SPINNER.len() as u8);
+        match self {
+            Self::Sprite(Sprite::TURNING, cells) => Self::Sprite(shown, cells),
+            Self::ScaledSprite(Sprite::TURNING, cells) => Self::ScaledSprite(shown, cells),
+            other => other,
         }
     }
 

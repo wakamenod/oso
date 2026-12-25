@@ -22,7 +22,7 @@
 
 use std::ops::Range;
 
-use oso_core::frame::{CellRect, PixelRect};
+use oso_core::frame::CellRect;
 use oso_platform::text::{CellMetrics, TextSystem};
 
 use crate::atlas::AtlasGlyph;
@@ -125,6 +125,8 @@ struct Draws {
     plain: CellRows,
     /// Where its text is faded, as unnecessary code is (ADR 0138).
     faded: CellRows,
+    /// The step of its marks that turn.
+    step: u8,
     /// The frame's cells of the cursor box of the text pane being drawn, while it is filled:
     /// glyphs there are in the box's colours, and never faded.
     cursor_box: Option<CellRect>,
@@ -172,21 +174,7 @@ impl Draws {
         system: &mut dyn TextSystem,
         glyphs: &mut G,
     ) -> bool {
-        for (i, &(column, cells)) in shaped.boxes.iter().enumerate() {
-            // A box followed by another ends a pixel short, so two never read as one
-            // (ADR 0051, ADR 0089).
-            let joined = shaped
-                .boxes
-                .get(i + 1)
-                .is_some_and(|&(next, _)| next == column + cells);
-            let rect = layout
-                .display_cells(row, column, cells)
-                .map(|rect| PixelRect {
-                    width: rect.width - if joined { 1.0 } else { 0.0 },
-                    ..rect
-                });
-            self.fill(rect.filter(|rect| rect.width > 0.0), Face::Boxed);
-        }
+        self.row_boxes(layout, row, shaped);
         // Only glyphs in the pane's columns are looked up, so nothing out of
         // view is rasterized: a glyph paints only its own cells.
         let columns = layout.columns();
@@ -207,6 +195,7 @@ impl Draws {
                 continue;
             }
             let mut glyph = *glyph;
+            glyph.key = glyph.key.at_step(self.step);
             let text = glyph.face == Face::Text;
             if let Some(faces) = faces.as_mut().filter(|_| text) {
                 glyph.face = faces.face(glyph.column, cells.clone());
@@ -281,6 +270,7 @@ impl Scene {
                 theme,
                 plain: CellRows::default(),
                 faded: CellRows::default(),
+                step: 0,
                 cursor_box: None,
                 keys: Keys::default(),
                 over: Over::default(),

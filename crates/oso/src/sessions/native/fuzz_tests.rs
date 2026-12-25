@@ -262,7 +262,7 @@ fn only_oso_places_signs(row: &Row, directory: &Path, width: usize) -> bool {
                         })
                 }
                 Sign::File(_) => tools && before.chars().count() > 5 && after.starts_with("   "),
-                Sign::State => {
+                Sign::State { .. } => {
                     (tools || matches!(row.kind, Kind::Thinking { .. }))
                         && before.is_empty()
                         && after.starts_with(['…', '✗'])

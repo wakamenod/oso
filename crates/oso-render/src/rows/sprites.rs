@@ -8,12 +8,14 @@ use crate::pane::{Face, Sprites};
 use crate::sprite::{CellShape, GlyphRef, Icon, Sprite};
 
 /// [`Sprites`], kept: whether a fold's placeholder draws as a mark, the bytes of the marks
-/// and of the boxes drawn as images, and the icons drawn over blanks. The bars over a view's
-/// blanks are no row's, so they are not kept.
+/// and of the boxes drawn as images, which marks turn, and the icons drawn over blanks. The step of
+/// those that turn goes in as a row is drawn, and the bars over a view's blanks are no row's, so
+/// neither is kept.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(super) struct SpriteRule {
     pub(super) placeholders: bool,
     pub(super) marks: Vec<usize>,
+    pub(super) turning: Vec<usize>,
     pub(super) boxes: Vec<usize>,
     pub(super) icons: Vec<(usize, Icon, Face)>,
 }
@@ -23,12 +25,15 @@ impl SpriteRule {
     pub(super) fn set(&mut self, sprites: &Sprites<'_>) -> bool {
         let same = self.placeholders == sprites.placeholders
             && self.marks[..] == *sprites.marks
+            && self.turning[..] == *sprites.turning
             && self.boxes[..] == *sprites.boxes
             && self.icons[..] == *sprites.icons;
         if !same {
             self.placeholders = sprites.placeholders;
             self.marks.clear();
             self.marks.extend_from_slice(sprites.marks);
+            self.turning.clear();
+            self.turning.extend_from_slice(sprites.turning);
             self.boxes.clear();
             self.boxes.extend_from_slice(sprites.boxes);
             self.icons.clear();

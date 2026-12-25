@@ -42,6 +42,9 @@ pub(super) struct Shown {
     pub(super) bars: Vec<(CellRect, [u16; 2])>,
     /// The icons in view of the session the window shows (`signs`).
     pub(super) signs: Vec<(usize, Icon, Face)>,
+    /// Its marks in view that turn, and the spinner's step they show.
+    pub(super) turning: Vec<usize>,
+    pub(super) step: u8,
 }
 
 /// Fills in what each tiled window that shows one of `statuses` draws over its blanks, after

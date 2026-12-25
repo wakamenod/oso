@@ -943,6 +943,8 @@ pub oso_render::Sprites::changes: &'a [(oso_core::frame::CellRect, [u16; 2])]
 pub oso_render::Sprites::icons: &'a [(usize, oso_render::Icon, oso_render::Face)]
 pub oso_render::Sprites::marks: &'a [usize]
 pub oso_render::Sprites::placeholders: bool
+pub oso_render::Sprites::step: u8
+pub oso_render::Sprites::turning: &'a [usize]
 impl<'a> core::clone::Clone for oso_render::Sprites<'a>
 pub fn oso_render::Sprites<'a>::clone(&self) -> oso_render::Sprites<'a>
 impl<'a> core::cmp::Eq for oso_render::Sprites<'a>

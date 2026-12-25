@@ -255,3 +255,47 @@ fn an_icon_is_drawn_over_the_blank_named_in_its_own_colour() {
     assert_eq!(icons, [], "`M` is no blank");
     assert!(!colours.contains(&orange));
 }
+
+/// A mark that turns shows the spinner's step, in its character's colour and as large as it stands
+/// still; another step shapes no row again, and the same character not named to turn stands still.
+#[test]
+fn a_mark_that_turns_shows_each_step_and_shapes_nothing_again() {
+    let text = "… a\n… b";
+    let buffer = Buffer::from_text("t", text);
+    let second = text.find('b').unwrap() - "… ".len();
+    let runs = highlights(text, &[(0..3, Highlight::SessionRunning)]);
+    let mut scene = Scene::new(LIMITS, theme());
+    let drawn = |scene: &mut Scene, step: u8, turning: &[usize]| {
+        let mut atlas = FakeAtlas::default();
+        let sprites = Sprites {
+            marks: &[0, second],
+            turning,
+            step,
+            ..Sprites::default()
+        };
+        let look = Look {
+            highlights: Some(&runs),
+            ..Look::default()
+        };
+        let view = view(&buffer, 1, look, sprites);
+        build(scene, &[pane(0, rect(0, 0, 2, 20), 0, view)], &mut atlas);
+        let marks: Vec<_> = (atlas.looked_up.iter())
+            .filter_map(|key| key.sprite())
+            .collect();
+        (marks, scene.quads()[0].color(), scene.shaped_count())
+    };
+    let (still, green) = (
+        (Sprite::Working, 2),
+        theme().foreground(Face::SessionRunning),
+    );
+    let (marks, face, _) = drawn(&mut scene, 4, &[]);
+    assert_eq!((marks, face), (vec![still, still], green));
+    let (_, _, shaped) = drawn(&mut scene, 0, &[0]);
+    for step in [1, 9, 10, 13] {
+        let shown = (Sprite::Spinner(step % 10), 2);
+        assert_eq!(
+            drawn(&mut scene, step, &[0]),
+            (vec![shown, still], green, shaped)
+        );
+    }
+}

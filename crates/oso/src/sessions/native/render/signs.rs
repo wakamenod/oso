@@ -22,8 +22,9 @@ pub enum Sign {
     Tool(Icon),
     /// The file of this path, over the first of its blanks.
     File(String),
-    /// How a call or thinking is going, whose mark is the character there.
-    State,
+    /// How a call or thinking is going, whose mark is the character there; `runs` while it does,
+    /// and does not wait for the person.
+    State { runs: bool },
 }
 
 impl Rendered {
@@ -41,7 +42,12 @@ impl Rendered {
         if let Some(signs) = &mut self.signs
             && mark.starts_with(['…', '✗'])
         {
-            signs.push((at, Sign::State));
+            signs.push((
+                at,
+                Sign::State {
+                    runs: face == Face::Running,
+                },
+            ));
         }
         self.put(mark, Some(face));
     }

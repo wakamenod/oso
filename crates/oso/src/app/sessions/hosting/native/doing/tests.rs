@@ -12,7 +12,7 @@ use oso_core::window::DockSlot;
 use super::super::NativeSessions;
 use super::super::markdown::tests::native;
 use super::super::status::status_event;
-use super::{Doing, Native, Place, Run, doing, next_of, working};
+use super::{Clock, Doing, FRAME, Native, Pace, Place, Run, doing, next_of, runs, working};
 use crate::sessions::driver::claude::wire::parse;
 use crate::sessions::native::doing::How;
 
@@ -155,4 +155,78 @@ fn a_native_sessions_word_is_what_its_stream_says_it_does() {
     native.status.new_process();
     assert_eq!(says(&natives).as_deref(), Some(""));
     assert_eq!(natives.words_due(), None);
+}
+
+/// The marks of calls turn while the turn runs, and stand still while a request waits, a turn is
+/// interrupted, or none runs.
+#[test]
+fn a_transcripts_marks_turn_while_its_turn_runs_and_nothing_waits() {
+    let mut native = one();
+    assert!(!runs(&native, false, Run::Running), "no turn");
+    native.composing.busy = true;
+    assert!(runs(&native, false, Run::Running));
+    assert!(!runs(&native, true, Run::Running), "a request waits");
+    for run in [Run::Starting, Run::Ended] {
+        assert!(!runs(&native, false, run), "{run:?}");
+    }
+
+    let mut natives = NativeSessions::default();
+    let host = native.buffer;
+    natives.map.insert(7, native);
+    assert_eq!(natives.turning(host), None, "no frame said that it runs");
+    natives.map.get_mut(&7).unwrap().composing.runs = true;
+    assert_eq!(natives.turning(host), Some(0));
+    natives.pace.frame = Some(13);
+    assert_eq!(natives.turning(host), Some(3));
+    natives.pace.clock.set_spinner(false);
+    assert_eq!(natives.turning(host), None, "`[sessions] spinner = false`");
+}
+
+/// Only a frame that showed marks which turn asks for the next: with none in view, or in a hidden
+/// window, nothing is due.
+#[test]
+fn marks_wake_oso_only_while_they_are_in_view() {
+    let (mut pace, spaces, t) = (Pace::default(), Clock::default(), Instant::now());
+    let before = |pace: &mut Pace, runs, hidden, now| {
+        pace.before_frame(&spaces, (false, runs), None, (hidden, now));
+    };
+    before(&mut pace, true, false, t);
+    assert_eq!((pace.frame, pace.due), (None, None), "none in view yet");
+    pace.after_frame(true, t);
+    assert_eq!(pace.due, Some(t + FRAME));
+    for at in 0..3 {
+        let now = t + FRAME * (at + 1);
+        before(&mut pace, true, false, now);
+        assert_eq!(pace.frame, Some(at as usize));
+        pace.after_frame(true, now);
+        assert_eq!(pace.due, Some(now + FRAME), "one frame a step");
+    }
+    let later = t + FRAME * 4;
+    // Scrolled out of view: the frame that shows none asks for one more at most.
+    before(&mut pace, true, false, later);
+    pace.after_frame(false, later);
+    before(&mut pace, true, false, later + FRAME);
+    assert_eq!((pace.frame, pace.due), (None, None));
+    // The turn ended, or a request came, in the frame that shows them last.
+    pace.after_frame(true, later);
+    before(&mut pace, false, false, later);
+    assert_eq!((pace.frame, pace.due), (None, None));
+    pace.after_frame(true, later);
+    before(&mut pace, true, true, later);
+    assert_eq!((pace.frame, pace.due), (None, None), "a hidden window");
+}
+
+/// The marks are in step with the row above the composer and with `*Spaces*`, and add no frame of
+/// their own.
+#[test]
+fn marks_turn_in_step_with_the_others() {
+    let t = Instant::now();
+    let (mut pace, mut spaces) = (Pace::default(), Clock::default());
+    assert_eq!(spaces.frame(t), Some(0));
+    let now = t + FRAME * 3 + Duration::from_millis(10);
+    pace.before_frame(&spaces, (true, true), None, (false, now));
+    assert_eq!(pace.frame, Some(3));
+    let due = pace.due;
+    pace.after_frame(true, now + Duration::from_millis(5));
+    assert_eq!((due, pace.due), (Some(t + FRAME * 4), Some(t + FRAME * 4)));
 }

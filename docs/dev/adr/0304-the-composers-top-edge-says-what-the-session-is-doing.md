@@ -2,7 +2,8 @@
 
 - Status: Accepted (the author, 2026-12-13, through the orchestrator): Q1 by ADR 0308's Q1,
   Q2 to Q4 (a), Q5 (b). Amended by 0327 (2026-12-20): the words are drawn on the row above the
-  composer, a running turn's without `working`, and the stop key `stops`.
+  composer, a running turn's without `working`, and the stop key `stops`. Amended by the
+  author through 0355 (2026-12-25): the transcript's marks of what runs turn too.
 - Date: 2026-12-13
 
 ## Context
@@ -152,7 +153,8 @@ The options as they were put, the recommended first. The answers are in "The aut
   show, the note says `working Nm`.
 - **native-sessions-ux.md, proposal 21** ("a spinner in the running tool's mark only"): the
   composer's top edge carries the session's one spinner. The transcript's rows keep their static
-  marks.
+  marks. *Reversed by the author, 2026-12-25:* the marks of what runs turn with it (ADR 0355, "A
+  mark of what runs turns").
 
 ## REVIEW.md gates
 

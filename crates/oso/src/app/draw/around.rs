@@ -48,6 +48,17 @@ impl App {
         }
     }
 
+    /// After a frame: what turns or lights up in it asks for the next one while it is in view: a
+    /// server that starts (ADR 0354), and what runs in a transcript (ADR 0355).
+    pub(super) fn what_turns_was_drawn(&mut self) {
+        let (says, turns) = self.view.as_ref().map_or((false, false), |view| {
+            let turns = super::tiled::signs::turns(&view.cells.windows);
+            (view.cells.start.says, turns)
+        });
+        self.start_drawn(says);
+        self.marks_drawn(turns);
+    }
+
     /// After a frame: the page windows a float covered in it hide their pages' views, and each
     /// page's dim and chip are what the frame's statuses say (ADR 0313).
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]

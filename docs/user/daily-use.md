@@ -1833,7 +1833,8 @@ most = 0                             # how many sounds at most; 0 is no limit
 tools and points the agent to `start_worktree_session`, so its worktrees show in oso.
 `spinner = false` stops the working marks from turning, and `blink = false` stops waiting
 sessions from blinking; with both, the list runs no timer. With `spinner = false` the mark above a
-native session's composer stands still too, and its seconds go on. The letters of the header's `lsp`,
+native session's composer stands still too, and its seconds go on. The marks of the calls and
+thoughts that run in its conversation stand still with it, and while a request there waits for you. The letters of the header's `lsp`,
 which light up in turn while a language server starts, then stay faint. `prompt_history = false` also leaves the file there as it is (`M-x native-prompt-history-clear` empties it); it is off at once, and on again from oso's next start.
 An archived session's buffers close once it no longer runs: its terminal, or a native session's
 transcript and composer. They stay while one is in the selected window, and close once you
