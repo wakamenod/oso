@@ -167,10 +167,13 @@ Each step leaves main usable. Each is a pull request with its own approvals.
 5. A plan's text drawn whole, and its reading in its own bytes: pure functions, with a fuzz target that holds that
    everything in a plan is drawn, in order, but for its marks.
 6. The plan as a block, with its keys on the keys' row.
-7. The old card's code and names go.
+7. The old card's code and names go, in three (the author, 2026-12-25): 7a, what nothing reaches any more, with
+   its commands' names, which get no aliases; 7b, what stays is named after the request, the plan or the answer; 7c,
+   its modules move.
 
 Steps 1, 2a and 6 touch the trust model: their gate's tests are shown failing first, `security.md` changes with them,
-and the author approves each. Step 7 changes oso-core's public API; others may, and say so.
+and the author approves each. Steps 7a and 7b change the public API of oso-core and
+oso-render; others may, and say so.
 
 ## Consequences
 

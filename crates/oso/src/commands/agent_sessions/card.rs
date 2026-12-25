@@ -1,17 +1,14 @@
-//! A native session's plan's card, as keys (ADR 0165, step 2e-2; ADR 0170's card dock): `y`
-//! approves the plan, `n` keeps planning, `N` with a note, and `RET` shows the whole plan. A plan
-//! longer than its card pages with `SPC` and `DEL` (ADR 0180). Questions are asked in the
-//! conversation (ADR 0182). A plan's card (part 3d) also
-//! approves with accept edits (`a`) or auto (`A`, after `y` to a question) after it, or edits
-//! it (`e`) in `*plan: NAME*`, where `C-c C-c` approves the edit, `C-c C-a` and `C-c C-A` with
-//! those modes, after `y` to a question if it differs, and `C-c C-k` gives it up. Each asks the host,
-//! which holds the call and answers its bridge; a note is read in the minibuffer, from the host,
-//! which opens [`CARD_NOTE`]'s prompt.
+//! A native session's plan, as commands (ADR 0165, part 3d; ADR 0353): on its request's line it is
+//! approved with accept edits (`a`) or auto (`A`, after `y` to a question) after it, or edited (`e`)
+//! in `*plan: NAME*`, where `C-c C-c` approves the edit, `C-c C-a` and `C-c C-A` with those modes,
+//! after `y` to a question if it differs, and `C-c C-k` gives it up. The line's other keys are a
+//! call's (`request`). Each asks the host, which holds the call and answers its bridge; a note is read
+//! in the minibuffer, from the host, which opens [`CARD_NOTE`]'s prompt.
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the host-owned state
 //! and asks the host for the rest.
 //!
-//! Every key is `Person`: what a card answers lets a call of a session run, which no agent may
+//! Every key is `Person`: what these answer lets a call of a session run, which no agent may
 //! do (ADR 0165, Q2).
 
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
@@ -26,62 +23,6 @@ pub const CARD_NOTE: &str = "native-card-note-text";
 
 /// The commands of a native session's plan.
 pub const COMMANDS: &[Command] = &[
-    Command {
-        name: "native-card-allow",
-        doc: "Approve the plan a native session's request shows, if all of it was read.\n\nElse show what was not. With a prefix argument, approve it unread, after `y` to a question that says what was not read.",
-        args: ArgSpec::Count,
-        reach: Reach::Person,
-        run: allow,
-        state: None,
-    },
-    Command {
-        name: "native-card-deny",
-        doc: "Keep planning: decline the plan a native session's request shows.",
-        args: ArgSpec::None,
-        reach: Reach::Person,
-        run: deny,
-        state: None,
-    },
-    Command {
-        name: "native-card-note",
-        doc: "Keep planning, with a note, read in the minibuffer, which the session's claude is told.",
-        args: ArgSpec::None,
-        reach: Reach::Person,
-        run: note,
-        state: None,
-    },
-    Command {
-        name: "native-card-whole",
-        doc: "Show the plan a native session's request shows as Claude wrote it, or again as a reply is drawn.",
-        args: ArgSpec::None,
-        reach: Reach::Person,
-        run: whole,
-        state: None,
-    },
-    Command {
-        name: "native-card-page-down",
-        doc: "Show the next page of a native session's plan; with a prefix argument, as many pages on.",
-        args: ArgSpec::Count,
-        reach: Reach::Person,
-        run: page_down,
-        state: None,
-    },
-    Command {
-        name: "native-card-page-up",
-        doc: "Show the page before of a native session's plan; with a prefix argument, as many pages back.",
-        args: ArgSpec::Count,
-        reach: Reach::Person,
-        run: page_up,
-        state: None,
-    },
-    Command {
-        name: "native-card-leave",
-        doc: "Leave a native session's request for its transcript: it waits on.",
-        args: ArgSpec::None,
-        reach: Reach::Person,
-        run: leave,
-        state: None,
-    },
     Command {
         name: "native-card-approve-accept-edits",
         doc: "Approve the plan a native session's request shows, or as edited in *plan: NAME*, and let the session's edits run unasked after it (accept edits): `a` on its line, `C-c C-a` in the edit, after `y` to a question if it differs from Claude's plan.",
@@ -142,38 +83,6 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
 ];
-
-fn allow(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
-    let action = match args.raw() {
-        Some(_) => NativeAction::Unread,
-        None => NativeAction::Allow,
-    };
-    at_point(ctx, action)
-}
-
-fn deny(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
-    at_point(ctx, NativeAction::Deny)
-}
-
-fn note(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
-    at_point(ctx, NativeAction::Note)
-}
-
-fn whole(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
-    at_point(ctx, NativeAction::Open)
-}
-
-fn page_down(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
-    at_point(ctx, NativeAction::Page(args.count()))
-}
-
-fn page_up(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
-    at_point(ctx, NativeAction::Page(args.count().saturating_neg()))
-}
-
-fn leave(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
-    at_point(ctx, NativeAction::Transcript)
-}
 
 fn approve_accept_edits(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     at_point(ctx, NativeAction::Approve(Approval::AcceptEdits))

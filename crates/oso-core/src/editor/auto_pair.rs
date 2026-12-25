@@ -138,7 +138,6 @@ fn quotes(mode: Mode) -> Option<Quotes> {
         | Mode::RenamePreview
         | Mode::SessionMove
         | Mode::NativeSession
-        | Mode::Card
         | Mode::Request
         | Mode::Questions
         | Mode::Todo

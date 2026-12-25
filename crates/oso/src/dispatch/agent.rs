@@ -511,7 +511,6 @@ fn has_own_keys(mode: Mode) -> bool {
         | Mode::RenamePreview
         | Mode::GitDiscarded
         | Mode::NativeSession
-        | Mode::Card
         | Mode::Request
         | Mode::Answer
         | Mode::Questions
@@ -619,37 +618,6 @@ mod tests {
             .unwrap();
         ran.unwrap();
         assert_eq!(editor.current().1.text().to_string(), "y");
-    }
-
-    #[test]
-    fn no_command_of_an_agents_runs_while_a_permission_card_is_selected() {
-        use oso_core::buffer::Mode;
-        use oso_core::window::DockSlot;
-        let (mut dispatcher, mut editor) = (Dispatcher::new(), editor(""));
-        let host = editor.add_native_session_buffer("*claude: s*");
-        editor.show(host);
-        let card = editor.add_internal_buffer("*card: s*", Mode::Card);
-        editor.set_internal_text(card, "Bash wants to run\n│ $ ls\n[y] allow once");
-        editor.set_dock(host, DockSlot::Card, Some(card));
-        let window = editor.dock_window(host, DockSlot::Card).unwrap();
-        editor.select_window(window);
-        // Not even a look, as a scroll could hide what the card asks.
-        let why = refusal(
-            &mut dispatcher,
-            &mut editor,
-            "scroll-up-command",
-            Given::Count(2),
-            Reach::Look,
-        );
-        assert!(why.contains("request is selected"), "{why}");
-        let why = refusal(
-            &mut dispatcher,
-            &mut editor,
-            "toggle-truncate-lines",
-            Given::Nothing,
-            Reach::Look,
-        );
-        assert!(why.contains("request is selected"), "{why}");
     }
 
     #[test]

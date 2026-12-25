@@ -98,7 +98,6 @@ impl Face {
             Highlight::Decided => Self::ReviewDecided,
             Highlight::SessionAlert => Self::SessionAlert,
             Highlight::SessionAlertLit => Self::SessionAlertLit,
-            Highlight::CardTitle => Self::CardTitle,
             // As a menu's key, on its chip (ADR 0117).
             Highlight::CardKey => Self::MenuKey,
             Highlight::RequestTitle => Self::RequestTitle,

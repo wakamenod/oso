@@ -208,11 +208,8 @@ mod tests {
                 ArgSpec::Buffer { .. } => &[Given::Text("other.md"), Given::Text("*claude: s*")],
                 _ => &[Given::Nothing, Given::Count(3), Given::Text("x")],
             };
-            for (&given, form) in given
-                .iter()
-                .flat_map(|given| FORMS.map(|form| (given, form)))
-            {
-                let (mut editor, its) = beside_a_request(form);
+            for &given in given {
+                let (mut editor, its) = beside_a_request();
                 let mut dispatcher = Dispatcher::new();
                 let before = seen(&editor, &its);
                 assert_eq!(before.len(), 3, "the transcript, its dock and its composer");
@@ -230,12 +227,8 @@ mod tests {
         assert!(ran > 200, "{ran} ran");
     }
 
-    /// A card, and a call's line.
-    const FORMS: [Mode; 2] = [Mode::Card, Mode::Request];
-
-    /// A file in the selected window, and beside it a transcript with a card or a line, of mode
-    /// `form`, and a composer.
-    fn beside_a_request(form: Mode) -> (Editor, Vec<oso_core::buffer::BufferId>) {
+    /// A file in the selected window, and beside it a transcript with a request's line and a composer.
+    fn beside_a_request() -> (Editor, Vec<oso_core::buffer::BufferId>) {
         let lines: String = (0..60).map(|n| format!("line {n}\n")).collect();
         let mut editor = Editor::with_buffer(Buffer::from_text("notes.md", &lines));
         editor.set_frame_size(FrameSize {
@@ -245,15 +238,15 @@ mod tests {
         let _ = editor.add_buffer(Buffer::from_text("other.md", &lines));
         let host = editor.add_native_session_buffer("*claude: s*");
         editor.replace_native_rows(host, 0..0, &lines, &[]);
-        let card = editor.add_internal_buffer("*card: s*", form);
-        editor.set_internal_text(card, "Bash wants to run\n│ $ ls\n[y] allow once");
+        let line = editor.add_internal_buffer("*request: s*", Mode::Request);
+        editor.set_internal_text(line, " y  allow   n  deny");
         let composer = editor.add_internal_buffer("*compose: s*", Mode::Composer);
         let notes = editor.window().buffer();
         let first = editor.window().id();
         editor.split_window(Way::Across, true).unwrap();
         assert_ne!(editor.window().id(), first);
         editor.show(host);
-        editor.set_dock(host, DockSlot::Card, Some(card));
+        editor.set_dock(host, DockSlot::Card, Some(line));
         editor.set_dock(host, DockSlot::Composer, Some(composer));
         // Point is above the end.
         let end = editor.buffer(host).unwrap().text().len();
@@ -265,6 +258,6 @@ mod tests {
             .move_primary(reads.unwrap() - 12);
         editor.select_window(first);
         assert_eq!(editor.window().buffer(), notes);
-        (editor, vec![host, card, composer])
+        (editor, vec![host, line, composer])
     }
 }

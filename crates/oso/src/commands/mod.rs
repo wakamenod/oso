@@ -740,16 +740,9 @@ mod tests {
         "markdown-code-block-abort",
         "native-session-visit",
         "native-session-visit-pick",
-        // A native session's composer, queue and permission card: the person's message and
+        // A native session's composer, queue and denial's note: the person's message and
         // answers (ADR 0165, step 2).
-        "native-card-allow",
-        "native-card-deny",
-        "native-card-note",
         "native-card-note-text",
-        "native-card-leave",
-        "native-card-page-down",
-        "native-card-page-up",
-        "native-card-whole",
         // A call's line (ADR 0182).
         "native-request-allow",
         "native-request-deny",

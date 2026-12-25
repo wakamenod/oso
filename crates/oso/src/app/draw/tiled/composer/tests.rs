@@ -167,12 +167,12 @@ fn a_composers_text_is_in_its_own_row_inside_its_float() {
 }
 
 #[test]
-fn a_card_and_the_strip_are_carved_under_the_composers_float() {
+fn the_strip_and_another_dock_are_carved_under_the_composers_float() {
     let (mut editor, host) = session(24, 80);
-    let card = dock(
+    let other = dock(
         &mut editor,
         (host, DockSlot::Card),
-        Mode::Card,
+        Mode::Fundamental,
         "y  approve",
     );
     let strip = dock(
@@ -183,7 +183,7 @@ fn a_card_and_the_strip_are_carved_under_the_composers_float() {
     );
     let composer = dock(&mut editor, (host, DockSlot::Composer), Mode::Composer, "");
     assert_floats(&editor, composer, true);
-    assert_carved(&editor, card);
+    assert_carved(&editor, other);
     assert_carved(&editor, strip);
     let float = editor.frame().floated(composer).unwrap();
     let top = |id| editor.regions(id).unwrap().text.row;
@@ -252,7 +252,7 @@ fn lit(editor: &Editor, composer: WindowId) -> Face {
 
 #[test]
 fn another_buffer_in_the_composers_place_is_carved() {
-    for mode in [Mode::Request, Mode::Card, Mode::Fundamental, Mode::Answer] {
+    for mode in [Mode::Request, Mode::Fundamental, Mode::Answer] {
         let (mut editor, host) = session(24, 80);
         let id = dock(&mut editor, (host, DockSlot::Composer), mode, "");
         assert_carved(&editor, id);

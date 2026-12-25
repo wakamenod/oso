@@ -300,7 +300,7 @@ fn common_start(old: &Rope, range: Range<usize>, text: &str) -> usize {
 }
 
 /// What a key of a native session's transcript does at the row it is on (ADR 0165, step 1),
-/// or a key of its composer (step 2), its card (step 2e-2), its request's line (ADR 0182) or its
+/// or a key of its composer (step 2), its request's line (ADR 0182) or its
 /// plan's edit (part 3d) does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NativeAction {
@@ -327,7 +327,7 @@ pub enum NativeAction {
     /// From the composer: interrupt the turn, then send its text ahead of the queue.
     SendNow,
     /// From the composer: cancel the edit of a queued message, or interrupt the turn; from
-    /// `*plan: NAME*` (part 3d): give the plan's edit up, back to its card.
+    /// `*plan: NAME*` (part 3d): give the plan's edit up, back to its line.
     Cancel,
     /// From the composer: the message sent this many before, in any native session, after if
     /// negative.
@@ -353,12 +353,12 @@ pub enum NativeAction {
     DropQueued,
     /// On a queued message's row: move it this many places, up if negative.
     MoveQueued(isize),
-    /// From a request's line (ADR 0182): allow the call; from a plan's card (step 2e-2): approve it.
+    /// From a request's line (ADR 0182): allow the call, or approve the plan.
     Allow,
-    /// From a line, a card or the questions float: deny the call, decline the questions, or keep
+    /// From a line or the questions float: deny the call, decline the questions, or keep
     /// planning.
     Deny,
-    /// From a line or a card: deny, with a note the host reads in the minibuffer.
+    /// From a line: deny, with a note the host reads in the minibuffer.
     Note,
     /// From a question's answer input (ADR 0182): move the mark this many options on, back if
     /// negative; past the last option, to the input. From the questions float (ADR 0310): move
@@ -379,8 +379,7 @@ pub enum NativeAction {
     /// From the questions float (ADR 0310): the option of this number of the question at the
     /// mark, as `RET` on it would.
     Pick(usize),
-    /// From the transcript or the composer: to the request that waits, its line or its card
-    /// (ADR 0182).
+    /// From the transcript or the composer: to the request that waits (ADR 0182).
     Request,
     /// From a request's line: show the transcript this many pages on, back if negative;
     /// `isize::MIN` goes to the start of the request's block and `isize::MAX` to its end.
@@ -388,8 +387,6 @@ pub enum NativeAction {
     /// From a request's line: allow the call though not all of it was read, after `y` to a
     /// question, whose answer is [`NativeAction::Confirmed`].
     Unread,
-    /// Turns this many pages of the permission card at point on, back if negative (ADR 0180).
-    Page(isize),
     /// From the transcript or the composer (ADR 0165, part 3b): switch the session to its
     /// next permission mode.
     CycleMode,
@@ -402,10 +399,10 @@ pub enum NativeAction {
     /// From the transcript (ADR 0325): point went to this picture of the grid below the line,
     /// whose label names it.
     Picture(usize),
-    /// From a plan's card (part 3d): edit the plan in `*plan: NAME*`, in place of the
+    /// From a plan's line (part 3d): edit the plan in `*plan: NAME*`, in place of the
     /// transcript.
     EditPlan,
-    /// From a plan's card, approve the plan as Claude wrote it; from `*plan: NAME*`, as the
+    /// From a plan's line, approve the plan as Claude wrote it; from `*plan: NAME*`, as the
     /// person edited it. The session's permission mode then is the approval's.
     Approve(Approval),
     /// `y` to the question a native session's plan card or `*plan: NAME*` asked before

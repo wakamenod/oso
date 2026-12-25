@@ -107,10 +107,8 @@ pub enum Highlight {
     /// A waiting session's mark and name on the lit beat of its blink, drawn inverse on a fill
     /// in the alert's colour (ADR 0140, as amended): only the host's `*Spaces*` gives these.
     SessionAlertLit,
-    /// A native session's permission card's frame and title, oso's words (ADR 0180): only the host
-    /// gives these two; no parser does.
-    CardTitle,
-    /// A key of that card, or the one that answers a request, drawn on a chip.
+    /// The key that answers a native session's request, drawn on a chip: only the host gives it; no
+    /// parser does.
     CardKey,
     /// A request's title, and what names it in its keys' row (ADR 0353): oso's words alone; no
     /// parser gives this or the next.
@@ -118,7 +116,7 @@ pub enum Highlight {
     /// A key of a request's beside the one that answers.
     RequestKey,
     /// What a line of a native session's request starts with, under its title (ADR 0182), which
-    /// its tint is drawn by: oso's marks and words alone, as a card's title; no parser gives it.
+    /// its tint is drawn by: oso's marks and words alone; no parser gives it.
     RequestBody,
     /// The chosen row of enghi's task list (ADR 0191, E3): only the host gives it.
     EnghiCurrent,

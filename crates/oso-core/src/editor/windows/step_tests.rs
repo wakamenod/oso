@@ -22,7 +22,7 @@ fn session() -> (Editor, BufferId, [WindowId; 4]) {
     let mut docks = [
         (DockSlot::Composer, Mode::Composer),
         (DockSlot::Strip, Mode::Fundamental),
-        (DockSlot::Card, Mode::Card),
+        (DockSlot::Card, Mode::Request),
     ]
     .map(|(slot, mode)| {
         let mut buffer = Buffer::from_text("docked", "x");
