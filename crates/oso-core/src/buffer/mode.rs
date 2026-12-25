@@ -694,6 +694,7 @@ mod tests {
             assert_eq!(mode(path), expected, "{path}");
         }
         assert_eq!(Mode::Java.name(), "Java");
+        assert!(Mode::Java.indent_rules().is_some());
         assert_eq!(
             Mode::Java.default_indent(),
             crate::indent::Settings::new(4, crate::indent::Style::Spaces, 8).unwrap()
