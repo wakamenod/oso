@@ -1,11 +1,11 @@
 //! What of a request was read (ADR 0182, "Reading"): which rows of its block its window showed
-//! whole, unmoved, for long enough, kept as ranges of the body's bytes.
+//! whole in a frame the person was shown, kept as ranges of the body's bytes.
 //!
-//! Must not depend on: the app, the editor or the clock; the caller says what its window shows,
-//! whether a frame of that was presented, and the time.
+//! Must not depend on: the app, the editor or the clock; the caller says what its window shows, and
+//! whether a frame of that was presented.
 //!
-//! - A row is read once it was in view for [`READ_AFTER`], in a view that was presented, was
-//!   attended and did not change meanwhile: a look that finds another view starts the wait again.
+//! - A row is read once a frame that shows it was presented, in a view that was attended, however
+//!   short: there is no wait (the author, 2026-12-25; ADR 0315, "A going takes no wait").
 //! - A row is in view as [`rows::rows`] gives it from what is laid out: whole, and not clipped, as
 //!   one of a wrap not made yet is, wider than its window.
 //! - A row under a float is not read while it is (ADR 0182, "Reading"). A view that came to be covered,
@@ -17,15 +17,11 @@
 pub mod rows;
 
 use std::ops::Range;
-use std::time::{Duration, Instant};
 
 use oso_core::window::WindowId;
 
 use super::Block;
 use super::body::Hidden;
-
-/// How long a row is in view until it is read.
-pub const READ_AFTER: Duration = Duration::from_millis(500);
 
 /// What lies over a row in view.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -87,7 +83,7 @@ impl View {
 pub enum Left {
     /// What was not read is in view, under a message, which goes with the key.
     Message,
-    /// What was not read is in view, and is read in a moment.
+    /// What was not read is in view, and is read by the next frame.
     Moment,
     /// What was not read starts at this byte of the body.
     Unread(usize),
@@ -107,11 +103,9 @@ pub struct Reading {
     read: Vec<Range<usize>>,
     /// What is in view, whether or not it can be read now.
     view: View,
-    /// Since when a frame of that was presented, all the while attended.
-    since: Option<Instant>,
-    /// What is in view was read already.
-    settled: bool,
-    /// Some of it was in view for long enough.
+    /// A frame of that was presented, all the while attended.
+    presented: bool,
+    /// Some of it was in view in such a frame.
     seen: bool,
 }
 
@@ -155,15 +149,14 @@ impl Reading {
             hidden,
             read: Vec::new(),
             view: View::default(),
-            since: None,
-            settled: false,
+            presented: false,
             seen: false,
         }
     }
 
-    /// Looks at `view` at `now`, after each event while the request waits, before a key answers,
-    /// and as each frame was `presented`. Whether what was read, or may be, changed.
-    pub fn look(&mut self, view: &View, presented: bool, now: Instant) -> bool {
+    /// Looks at `view`, after each event while the request waits, before a key answers, and as each
+    /// frame was `presented`. Whether what was read, or may be, changed.
+    pub fn look(&mut self, view: &View, presented: bool) -> bool {
         let changed = self.view != *view;
         if changed {
             self.view.rows.clear();
@@ -174,31 +167,14 @@ impl Reading {
             self.view.across = view.across;
             self.view.attended = view.attended;
             // What it showed is gone, whether or not a frame of what it shows was presented.
-            self.since = None;
-            self.settled = false;
+            self.presented = false;
         }
-        if self.settled || !view.attended || !view.wraps {
+        if self.presented || !presented || !view.attended || !view.wraps {
             return changed;
         }
-        match self.since {
-            Some(since) if now.saturating_duration_since(since) >= READ_AFTER => {
-                self.settled = true;
-                self.take() || changed
-            }
-            Some(_) => changed,
-            None => {
-                self.since = presented.then_some(now);
-                changed || presented
-            }
-        }
-    }
-
-    /// When what is in view is read, unless something changes first: look again then.
-    pub fn due(&self) -> Option<Instant> {
-        let since = self.since.filter(|_| !self.settled)?;
-        let more = !self.view.rows.is_empty()
-            && (!self.seen || self.readable().any(|bytes| !self.covers(&bytes)));
-        more.then(|| since + READ_AFTER)
+        self.presented = true;
+        self.take();
+        true
     }
 
     /// The bytes of the rows in view that can be read.
@@ -207,15 +183,13 @@ impl Reading {
     }
 
     /// The rows in view that can be read are.
-    fn take(&mut self) -> bool {
+    fn take(&mut self) {
         let readable: Vec<Range<usize>> = self.readable().collect();
-        let mut more = !self.seen && !readable.is_empty();
-        self.seen |= more;
+        self.seen |= !readable.is_empty();
         for bytes in readable {
             if self.covers(&bytes) {
                 continue;
             }
-            more = true;
             // Those it meets become one with it.
             let from = self.read.partition_point(|read| read.end < bytes.start);
             let to = self.read.partition_point(|read| read.start <= bytes.end);
@@ -224,7 +198,6 @@ impl Reading {
             let end = (self.read[from..to].last()).map_or(bytes.end, |r| r.end.max(bytes.end));
             self.read.splice(from..to, std::iter::once(start..end));
         }
-        more
     }
 
     fn len(&self) -> usize {
@@ -291,10 +264,10 @@ impl Reading {
         }
     }
 
-    /// Whether `y` allows the call, the wait aside: all of it was read, and a frame of what is in
+    /// Whether `y` allows the call, the gate aside: all of it was read, and a frame of what is in
     /// view, its last row in it, was presented and is attended. Look first.
     pub fn allows(&self) -> bool {
-        self.all_read() && self.since.is_some() && self.last_in_view()
+        self.all_read() && self.presented && self.last_in_view()
     }
 
     /// What is left before `y` allows it, if anything is. Look first.
@@ -311,8 +284,8 @@ impl Reading {
         })
     }
 
-    /// Whether `C-u y` may ask about the rest, the wait aside: some of the block was in view for
-    /// long enough. Never one that may only be denied.
+    /// Whether `C-u y` may ask about the rest, the gate aside: some of the block was in view. Never
+    /// one that may only be denied.
     pub fn may_ask(&self) -> bool {
         self.seen && self.hidden != Hidden::Ungiven
     }

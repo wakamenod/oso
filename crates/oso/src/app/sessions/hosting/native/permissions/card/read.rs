@@ -7,7 +7,6 @@
 use oso_core::editor::Approval;
 
 use crate::app::App;
-use crate::app::sessions::hosting::native::permissions::request::gate::Pressed;
 use crate::app::sessions::hosting::native::permissions::request::keys::Words;
 use crate::sessions::native::plan::Approving;
 use crate::sessions::native::request::body::Hidden;
@@ -34,10 +33,10 @@ fn unread(plan: &Approving) -> Option<Unread> {
 }
 
 impl App {
-    /// Whether all of session `key`'s plan was read, its last row in view, as an approval is `pressed`;
+    /// Whether all of session `key`'s plan was read, its last row in view;
     /// else what was not is shown, and its line says so.
-    pub(super) fn plan_was_read(&mut self, key: SessionKey, pressed: Pressed) -> bool {
-        self.look_at_request(key, pressed.at);
+    pub(super) fn plan_was_read(&mut self, key: SessionKey) -> bool {
+        self.look_at_request(key);
         let shown = self.hosting.natives.permissions.asks.shown(key);
         let Some(plan) = shown.and_then(|ask| ask.plan()) else {
             return false;
@@ -52,16 +51,16 @@ impl App {
     }
 
     /// `C-u y` on session `key`'s plan's line: it asks about what was not read, once some of it was in
-    /// view for long enough; a plan all read is approved as `y` approves it.
-    pub(in super::super) fn approve_unread_plan(&mut self, key: SessionKey, pressed: Pressed) {
-        self.look_at_request(key, pressed.at);
+    /// view; a plan all read is approved as `y` approves it.
+    pub(in super::super) fn approve_unread_plan(&mut self, key: SessionKey) {
+        self.look_at_request(key);
         let shown = self.hosting.natives.permissions.asks.shown(key);
         let Some(plan) = shown.and_then(|ask| ask.plan()) else {
             return;
         };
         let seen = plan.plan().reading().may_ask();
         if self.plan_unread(key).is_none() || self.plan_edited(key) {
-            return self.approve_plan(key, Approval::Manual, pressed);
+            return self.approve_plan(key, Approval::Manual);
         }
         if !seen {
             return self.not_seen(key);

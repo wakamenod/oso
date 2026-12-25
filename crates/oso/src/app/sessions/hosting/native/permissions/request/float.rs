@@ -10,12 +10,11 @@
 //!   by itself as they come.
 //! - Its buffer is internal, read-only, withheld from agents, and does not wrap: its rows are the
 //!   float's text's, written at the float's width, which is fixed as it opens.
-//! - A question is read once each of its rows was in the float's view, oso's window in front, with
-//!   nothing open over the float and nothing drawn over the row's text ([`read::under`]).
+//! - A question is read once each of its rows was in the float's view, in a frame that was presented,
+//!   oso's window in front, with nothing open over the float and nothing drawn over the row's text ([`read::under`]).
 //! - Hidden, by `q` or `C-g`, it keeps the picks; the request going closes it.
 
 use std::ops::Range;
-use std::time::Instant;
 
 use oso_core::buffer::{BufferId, Mode};
 use oso_core::editor::Editor;
@@ -38,10 +37,6 @@ const COLUMNS: usize = 78;
 /// A call's questions' float, as the app holds it while the questions wait.
 #[derive(Debug, Default)]
 pub(super) struct Floated {
-    /// When it last came to show: a digit picks nothing for the quiet wait after.
-    pub(super) opened: Option<Instant>,
-    /// When the picks last changed: the send waits the quiet wait after.
-    pub(super) changed: Option<Instant>,
     /// Each question was read: its rows were all in view.
     read: Vec<bool>,
     /// Each of its rows, as written now, was in view.
@@ -73,7 +68,7 @@ impl Floated {
     }
 
     /// The float is written again at the next chance.
-    fn write_again(&mut self) {
+    pub(super) fn write_again(&mut self) {
         self.stale = true;
     }
 
@@ -135,12 +130,6 @@ impl Floated {
             }
         }
         came
-    }
-
-    /// The picks changed at `now`: the float is written again, and the send waits.
-    pub(super) fn changed(&mut self, now: Instant) {
-        self.changed = Some(now);
-        self.write_again();
     }
 
     /// Writes the float in its `buffer`, which the selected window shows, if it says another thing
@@ -357,6 +346,7 @@ impl App {
             return false;
         }
         if self.questions_shown(key) {
+            self.went_to_request();
             return true;
         }
         let Some(transcript) = self.hosting.natives.map.get(&key).map(|n| n.buffer) else {
@@ -380,12 +370,10 @@ impl App {
             return false;
         }
         if let Some(floated) = self.hosting.natives.permissions.requests.floated(key) {
-            floated.opened = Some(Instant::now());
             floated.drawn = None;
         }
         self.draw_questions(key);
-        self.note_current_card();
-        self.request_redraw();
+        self.went_to_request();
         true
     }
 
@@ -414,15 +402,12 @@ impl App {
     }
 
     /// Writes session `key`'s questions' float again, if it shows, its cursor on the mark's row, as
-    /// a key moved the mark or changed the picks; and notes what of it is in view.
+    /// a key moved the mark or changed the picks.
     pub(super) fn draw_questions(&mut self, key: SessionKey) {
         if !self.questions_shown(key) {
             return;
         }
         self.write_questions(key, true);
-        if self.look_at_questions(key) {
-            self.write_questions(key, true);
-        }
     }
 
     /// Whether `spot` of session `key`'s questions is out of its float's view.
@@ -434,8 +419,7 @@ impl App {
 
     /// After each event: point goes off a blank row of session `key`'s questions' float, whatever put
     /// it there; the mark goes to the row point is on, as a press put it there, if that row is one the
-    /// mark goes to; the float is written again if
-    /// it says another thing, point left where it is, and what of it is in view is noted.
+    /// mark goes to; and the float is written again if it says another thing, point left where it is.
     pub(super) fn sync_questions_float(&mut self, key: SessionKey) {
         if !self.questions_shown(key) {
             return;
@@ -449,12 +433,9 @@ impl App {
             self.request_redraw();
         }
         self.write_questions(key, false);
-        if self.look_at_questions(key) {
-            self.write_questions(key, false);
-        }
     }
 
-    /// A frame was drawn: what it showed of session `key`'s questions' float is seen, and the float
+    /// A frame was presented: what it showed of session `key`'s questions' float is seen, and the float
     /// is written again if it says another thing.
     pub(super) fn look_again_at_questions(&mut self, key: SessionKey) {
         if self.look_at_questions(key) {
@@ -514,9 +495,9 @@ impl App {
         self.editor.set_internal_text(id, "");
     }
 
-    /// Scrolls session `key`'s questions' float by `pages` of its rows, toward its end if more than
+    /// Scrolls the questions' float that shows by `pages` of its rows, toward its end if more than
     /// 0: what is below comes in view to be read.
-    pub(super) fn scroll_questions(&mut self, key: SessionKey, pages: isize) {
+    pub(super) fn scroll_questions(&mut self, pages: isize) {
         let Some(rows) = self.editor.buffer_float_layout().map(|l| l.inner.rows) else {
             return;
         };
@@ -525,10 +506,6 @@ impl App {
             .saturating_mul(pages);
         if !self.editor.scroll_buffer_float(rows) {
             self.editor.message("No more rows that way");
-        }
-        // Its cursor stays where the scroll left it, in view, until the mark moves.
-        if self.look_at_questions(key) {
-            self.write_questions(key, false);
         }
         self.request_redraw();
     }

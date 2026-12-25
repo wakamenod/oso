@@ -553,7 +553,7 @@ impl App {
             // Not fatal: the frame is skipped and the next one retries.
             Err(e) => log::error!("render error: {e}"),
         }
-        self.frame_of_requests_drawn(whole);
+        self.what_waits_was_drawn(whole);
         self.take_thumbs_seen();
         let says = (self.view.as_ref()).is_some_and(|view| view.cells.start.says);
         self.start_drawn(says);

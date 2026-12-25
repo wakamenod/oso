@@ -14,8 +14,6 @@
 //! - A frame's view is taken as the frame was built, before it was drawn: what came after is another.
 //! - Rows are laid out only while the request may be read: else a look costs a few seeks.
 
-use std::time::Instant;
-
 use oso_core::display_map::wrap_map::WrapSnapshot;
 use oso_core::editor::Editor;
 use oso_core::frame::CellRect;
@@ -170,11 +168,10 @@ impl App {
             && !self.composing()
     }
 
-    /// Looks at what the window of session `key`'s request shows, at `now`.
+    /// Looks at what the window of session `key`'s request shows.
     pub(in crate::app::sessions::hosting::native::permissions) fn look_at_request(
         &mut self,
         key: SessionKey,
-        now: Instant,
     ) {
         let watched = self.rows_are_seen(false);
         let mut room = std::mem::take(&mut self.hosting.natives.permissions.requests.room);
@@ -185,16 +182,15 @@ impl App {
             (&mut room.screen, &mut room.view),
         );
         lie_over(&mut room.view, text, self.drawn_over());
-        self.looked(key, &room.view, false, now);
+        self.looked(key, &room.view, false);
         self.hosting.natives.permissions.requests.room = room;
     }
 
-    /// What session `key`'s call's window showed at `now` was `view`, a frame of it `presented` or
-    /// not.
-    fn looked(&mut self, key: SessionKey, view: &View, presented: bool, now: Instant) {
+    /// What session `key`'s call's window showed was `view`, a frame of it `presented` or not.
+    fn looked(&mut self, key: SessionKey, view: &View, presented: bool) {
         let permissions = &mut self.hosting.natives.permissions;
         let ask = permissions.asks.shown_mut(key);
-        if !ask.is_some_and(|ask| ask.look(view, presented, now)) {
+        if !ask.is_some_and(|ask| ask.look(view, presented)) {
             return;
         }
         // What the line says of it may be another thing now; a question's choices say nothing of it.
@@ -233,35 +229,27 @@ impl App {
         self.hosting.natives.permissions.requests.room = room;
     }
 
-    /// The frame was drawn, and `presented` or not: what it showed was seen from now on.
+    /// The frame was drawn, and `presented` or not: what a presented one showed was read.
     pub(in crate::app) fn frame_of_requests_drawn(&mut self, presented: bool) {
         let requests = &mut self.hosting.natives.permissions.requests;
         if requests.room.framed == 0 {
             return;
         }
         requests.drawn_now = true;
+        if presented {
+            self.place_was_drawn();
+        }
+        let requests = &mut self.hosting.natives.permissions.requests;
         let mut room = std::mem::take(&mut requests.room);
         for (key, text, view) in room.frame.iter_mut().take(room.framed) {
             lie_over(view, *text, self.drawn_over());
-            self.looked(*key, view, presented, Instant::now());
-            // What a message lay over in a call's questions is in view once it went.
-            self.look_again_at_questions(*key);
+            self.looked(*key, view, presented);
+            if presented {
+                self.look_again_at_questions(*key);
+            }
             self.draw_line(*key);
         }
         self.hosting.natives.permissions.requests.room = room;
-    }
-
-    /// When what is in view of a call is read, if nothing changes first.
-    pub(in crate::app::sessions::hosting::native) fn request_read_deadline(
-        &self,
-    ) -> Option<Instant> {
-        let permissions = &self.hosting.natives.permissions;
-        (permissions.requests.waiting.iter())
-            .filter_map(|waiting| {
-                let shown = permissions.asks.shown(waiting.key)?.in_block()?;
-                shown.reading.due()
-            })
-            .min()
     }
 }
 

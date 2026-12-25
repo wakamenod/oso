@@ -179,7 +179,6 @@ impl App {
                     .chain(native.remote.deadline())
                     .chain(native.remote_control.deadline(&native.remote))
             })
-            .chain(self.request_read_deadline())
             .chain(self.line_lit_deadline())
             .chain(self.usage_deadline())
             .chain(self.usage_view_deadline())
@@ -196,7 +195,7 @@ impl App {
         // Where an answer may come from now: the person may have gone to a request's line, its composer
         // or a line by any key or click since the last event (ADR 0315).
         self.note_current_card();
-        self.requests_due(now);
+        self.requests_due();
         self.usage_due(now);
         self.usage_view_due(now);
         self.side_due(now);

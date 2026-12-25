@@ -47,7 +47,7 @@ impl App {
             return false;
         }
         self.point_moved_by_oso();
-        self.note_current_card();
+        self.came_to_request();
         self.request_redraw();
         true
     }

@@ -3,8 +3,6 @@
 //!
 //! Must not depend on: the app; the tests open the float in an editor.
 
-use std::time::Instant;
-
 use oso_core::buffer::{BufferId, Mode};
 use oso_core::editor::Editor;
 use oso_core::frame::FrameSize;
@@ -257,15 +255,12 @@ fn the_marks_row_is_in_view_after_a_move_and_after_a_resize() {
 }
 
 /// A row that lies under the title's row or the keys' was not seen: only the rows between them
-/// count, in a window that got taller or shorter too, and a resize starts neither quiet wait.
+/// count, in a window that got taller or shorter too.
 #[test]
 fn a_resize_counts_only_the_rows_between_the_title_and_the_keys() {
     let (mut editor, _, shown) = opened(12);
     let mut floated = Floated::default();
-    let (opened, changed) = (Some(Instant::now()), Some(Instant::now()));
-    floated.opened = opened;
     floated.wrote(Says { unread: true }, 60, shown);
-    floated.changed = changed;
     let look = |editor: &Editor, floated: &mut Floated| {
         let view = in_view(editor);
         floated.look(view, 3, |_, _| false);
@@ -286,7 +281,6 @@ fn a_resize_counts_only_the_rows_between_the_title_and_the_keys() {
     assert_eq!(resize(15), ((0, 9), [true, true, false]));
     // Room for all, the `Send` row too.
     assert_eq!(resize(30), ((0, 15), [true; 3]));
-    assert_eq!((floated.opened, floated.changed), (opened, changed));
 }
 
 /// The questions' float as the app holds it, driven as the app drives it.
@@ -439,7 +433,7 @@ fn a_tick_leaves_the_view_where_it_was_scrolled_to() {
                 }
                 let before = in_view(&held.editor);
                 held.picks.take();
-                held.floated.changed(Instant::now());
+                held.floated.write_again();
                 held.write(true);
                 assert_eq!(in_view(&held.editor), before, "{height} by {by}");
                 assert_eq!(point(&held.editor), held.mark());
@@ -463,7 +457,7 @@ fn own_words_leave_the_view_and_the_mark_in_view() {
     let words = "The days on which a train runs at all, and no other day. ".repeat(6);
     for (words, more) in [("Two days", false), (words.as_str(), true), ("", false)] {
         held.picks.set_own(0, words);
-        held.floated.changed(Instant::now());
+        held.floated.write_again();
         held.write(true);
         assert_eq!(held.rows() > rows, more, "{words}");
         assert!(held.mark_in_view(), "{words}");

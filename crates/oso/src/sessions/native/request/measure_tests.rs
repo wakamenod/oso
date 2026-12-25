@@ -6,7 +6,7 @@
 use serde_json::json;
 
 use super::line::{Point, Says, line};
-use super::reading::{READ_AFTER, Reading, Row, View};
+use super::reading::{Reading, Row, View};
 use super::tests::block;
 use super::*;
 
@@ -124,30 +124,24 @@ fn what_a_block_costs() {
         let mut reading = Reading::new(&shown);
         eprintln!("  reading made in {}", times(|| drop(Reading::new(&shown))));
         // Every other page, so that what was read is many ranges.
-        let now = Instant::now();
-        for (at, from) in (0..2000).step_by(2).enumerate() {
+        for from in (0..2000).step_by(2) {
             let mut view = view(&shown, from);
             view.rows.truncate(1);
-            let at = now + READ_AFTER * u32::try_from(at).unwrap();
-            reading.look(&view, true, at);
-            reading.look(&view, false, at + READ_AFTER);
+            reading.look(&view, true);
         }
         let (a, b) = (view(&shown, 0), view(&shown, 1));
-        let mut at = now + READ_AFTER * 4000;
         eprintln!(
             "  a look at another view {}",
             times(|| {
-                reading.look(&a, true, at);
-                reading.look(&b, true, at);
+                reading.look(&a, true);
+                reading.look(&b, true);
             })
         );
         eprintln!(
             "  a look that reads {}",
             times(|| {
                 let mut reading = reading.clone();
-                reading.look(&b, true, at);
-                at += READ_AFTER;
-                reading.look(&b, false, at);
+                reading.look(&b, true);
             })
         );
         for width in [20, 60, 100, 120] {

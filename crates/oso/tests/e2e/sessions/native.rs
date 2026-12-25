@@ -654,6 +654,7 @@ mod links;
 mod markdown;
 mod model;
 mod modes;
+mod no_wait;
 mod not_started;
 // It starts on macOS alone (ADR 0341, step 6).
 #[cfg(target_os = "macos")]

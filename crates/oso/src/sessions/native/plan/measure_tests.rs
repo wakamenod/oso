@@ -5,7 +5,7 @@
 
 use super::*;
 use crate::sessions::native::request::measure_tests::times;
-use crate::sessions::native::request::reading::{READ_AFTER, Row};
+use crate::sessions::native::request::reading::Row;
 
 /// The most a plan holds.
 const MOST: usize = 64 << 10;
@@ -115,9 +115,7 @@ fn what_a_plan_costs() {
                 rows: rows.step_by(2).collect(),
                 ..View::default()
             };
-            let now = Instant::now();
-            plan.look(&view, true, now);
-            plan.look(&view, true, now + READ_AFTER);
+            plan.look(&view, true);
             let ranges = plan.reading().ranges().len();
             let mut written = false;
             let turned = times(|| {

@@ -263,11 +263,6 @@ impl App {
         )
     }
 
-    /// A question the agent caused just opened: it takes no answer until a quiet moment.
-    pub(in crate::app) fn note_agent_question_opened(&mut self) {
-        self.agent.quiet_since = Some(Instant::now());
-    }
-
     /// The question `id` the agent caused lost its connection: it closes once innermost, and
     /// no `y` answers it any more.
     pub(in crate::app) fn orphan_agent_question(&mut self, id: oso_core::minibuffer::PromptId) {
@@ -292,7 +287,6 @@ impl App {
                 else {
                     return;
                 };
-                self.agent.quiet_since = Some(Instant::now());
                 if let Some(asking) = &mut self.agent.asking {
                     asking.question = Some(id);
                 }

@@ -193,6 +193,13 @@ fn a_call_that_does_not_say_what_would_run_is_only_denied_and_a_subagents_says_i
     });
     assert_eq!(state["request"]["allows"], false, "{state}");
     assert_eq!(state["request"]["may_ask"], false, "{state}");
+    // Nor once a frame showed it, however often it is pressed.
+    for key in ["y", "C-u y", "y"] {
+        answer(&mut app, key);
+        let state = app.state();
+        assert_eq!(state["request"]["refused"], "It can only be denied");
+        assert_eq!(state["prompts"], json!([]), "{state}");
+    }
     assert_eq!(answers(&flow), Vec::<Value>::new());
     answer(&mut app, "n");
     app.wait_for("the answer", |_| answers(&flow).len() == 1);

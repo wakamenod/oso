@@ -1,7 +1,8 @@
 # 0350. Code outlines and symbol places for agents
 
 - Status: Accepted (the author, 2026-12-24); `outline` is built, `code_places` is not (steps 4 to 6;
-  the author, 2026-12-24, after the trial in "Step 3, as built")
+  the author, 2026-12-24, after the trial in "Step 3, as built"); when its question takes an answer, by 0315's "A going takes no wait, as amended"
+  (2026-12-25)
 - Date: 2026-12-24
 
 The author answered the plan's nine questions on 2026-12-24, through the orchestrator. `outline` is

@@ -58,9 +58,6 @@ done
 rm -f "$entry"
 "#;
 
-/// How long the app takes no answer to an agent's question after a key, and a moment more.
-const QUIET: Duration = Duration::from_millis(700);
-
 /// What the outside session's agent asks: a space that is none, then the space.
 fn requests(space: &str) -> String {
     let request = |id: u64, method: &str, params: Value| {
@@ -118,7 +115,7 @@ fn session<'a>(state: &'a Value, name: &str) -> Option<&'a Value> {
 }
 
 /// Waits for the question that starts `start`, goes to it with `C-c C-j` as it waits for the
-/// person (ADR 0315), and answers it `y` after a quiet moment.
+/// person (ADR 0315), and answers it `y` with their next key.
 fn allow(app: &mut crate::harness::App, start: &str) -> String {
     app.wait_for("the question to wait", |state| {
         state["agent_question"]["waits"]
@@ -129,8 +126,7 @@ fn allow(app: &mut crate::harness::App, start: &str) -> String {
     let state = app.wait_for(start, |state| {
         asks(state).is_some_and(|question| question.starts_with(start))
     });
-    thread::sleep(QUIET);
-    app.send_keys("y");
+    super::agent::press_at_once(app, "y");
     asks(&state).unwrap_or_default()
 }
 

@@ -7,7 +7,6 @@
 use std::fs;
 use std::path::Path;
 use std::sync::Arc;
-use std::time::Duration;
 
 use oso_core::buffer::Mode;
 use oso_core::frame::{Bound, CellRect, FloatPlace, Percent};
@@ -24,7 +23,7 @@ use crate::sessions::driver::event::ask::Choices;
 use crate::sessions::list::SpaceBands;
 use crate::sessions::native::request::float::{Says, float};
 use crate::sessions::native::request::picks::Picks;
-use crate::sessions::native::request::reading::{READ_AFTER, Row, Under, View};
+use crate::sessions::native::request::reading::{Row, Under, View};
 use crate::sessions::native::tail::Part;
 use crate::terminal::hosted::Terminals;
 
@@ -60,7 +59,7 @@ fn call(lines: usize, cells: usize) -> Setup {
     setup
 }
 
-/// Draws a frame of `setup`, is at it for half a second, and checks that the rows under `what`'s
+/// Draws a frame of `setup`, and checks that the rows under `what`'s
 /// floats, some, are not read, and that the others in view are.
 fn check(what: &str, setup: &mut Setup, cells: &mut Cells) {
     let covers = floats(setup, cells);
@@ -176,7 +175,7 @@ fn rows_under_a_toast_are_not_read() {
     let mut cells = toasting(&mut setup);
     setup
         .editor
-        .message("Not read yet: wait a moment, then answer");
+        .message("Not all of it was read: here is the rest");
     assert_eq!(floats(&mut setup, &mut cells).len(), 1, "the toast alone");
     check("a toast", &mut setup, &mut cells);
 }
@@ -231,48 +230,33 @@ fn nothing_is_read_under_a_buffer_float_or_the_floating_terminal() {
     }
 }
 
-/// The time before a float opened or the key list showed does not count on once it went: what it lay
-/// over is in view for half a second after, from the frame that shows it.
+/// What a float or the key list lay over is read once it went, by the frame that shows it, and by no look
+/// before that.
 #[test]
-fn the_wait_starts_again_once_a_float_or_the_key_list_went() {
+fn what_a_float_or_the_key_list_lay_over_is_read_by_the_next_frame() {
     for listed in [false, true] {
         let mut setup = call(15, 70);
-        floats(&mut setup, &mut Cells::default());
-        let (start, short) = (setup.now, READ_AFTER - Duration::from_millis(1));
-        let look = |setup: &mut Setup, presented, after| {
-            let view = setup.view(true);
-            setup.reading.look(&view, presented, start + after);
-            setup.reading.lines().0
-        };
-        assert_eq!(look(&mut setup, true, Duration::ZERO), 0);
-        // All but a millisecond of the wait is over as it opens, and it stays for long.
         if listed {
             floats(&mut setup, &mut listing());
         } else {
             open_float(&mut setup, false);
         }
-        assert_eq!(look(&mut setup, true, short), 0);
-        assert_eq!(
-            look(&mut setup, true, READ_AFTER * 4),
-            0,
-            "listed: {listed}"
-        );
+        let look = |setup: &mut Setup, presented| {
+            let view = setup.view(true);
+            setup.reading.look(&view, presented);
+            setup.reading.lines().0
+        };
+        for _ in 0..3 {
+            assert_eq!(look(&mut setup, true), 0, "listed: {listed}");
+        }
         setup.editor.close_buffer_float();
         floats(&mut setup, &mut Cells::default());
-        // Not from before a frame without it was presented, and then for the whole wait.
-        assert_eq!(look(&mut setup, false, READ_AFTER * 5), 0);
-        assert_eq!(look(&mut setup, true, READ_AFTER * 6), 0);
-        assert_eq!(look(&mut setup, false, READ_AFTER * 6 + short), 0);
-        assert_eq!(
-            look(&mut setup, false, READ_AFTER * 7),
-            15,
-            "listed: {listed}"
-        );
+        assert_eq!(look(&mut setup, false), 0);
+        assert_eq!(look(&mut setup, true), 15, "listed: {listed}");
     }
 }
 
-/// What was read stays read as the key list or a message comes over it, and is allowed with no new
-/// wait by the key that ends them: their frame is the last one drawn then.
+/// What was read stays read as the key list or a message comes over it, and is allowed by the key that ends them: their frame is the last one drawn then.
 #[test]
 fn what_was_read_is_allowed_under_the_key_list_and_under_a_message() {
     let mut setup = call(15, 70);
@@ -287,13 +271,13 @@ fn what_was_read_is_allowed_under_the_key_list_and_under_a_message() {
         floats(&mut setup, cells);
         for presented in [true, false] {
             let view = setup.view(true);
-            setup.reading.look(&view, presented, setup.now);
+            setup.reading.look(&view, presented);
             assert!(setup.reading.allows());
         }
     }
 }
 
-/// What a message lies over is read once the message went, half a second after, with no scrolling:
+/// What a message lies over is read once the message went, by the next frame, with no scrolling:
 /// until then it counts as about to be, and the next key finds it so.
 #[test]
 fn what_a_message_lay_over_is_read_once_it_went() {
@@ -301,7 +285,7 @@ fn what_a_message_lay_over_is_read_once_it_went() {
     let mut cells = toasting(&mut setup);
     setup
         .editor
-        .message("Not read yet: wait a moment, then answer");
+        .message("Not all of it was read: here is the rest");
     floats(&mut setup, &mut cells);
     setup.seen();
     let (reading, all) = (&setup.reading, 15);
@@ -316,7 +300,7 @@ fn what_a_message_lay_over_is_read_once_it_went() {
 
 /// Whatever lies over the rows, in a window of any size that shows the line, with a draft hidden,
 /// tall or none, a call can be read to its end and allowed by pressing `y` again and again: each time what is
-/// left to read is brought to where it can be read, or waits half a second for it.
+/// left to read is brought to where it can be read, or waits for the frame that shows it.
 #[test]
 fn a_call_can_be_read_to_its_end_in_a_window_of_any_size() {
     let tall = "a\nb\nc\nd\ne\nf\ng\nh";

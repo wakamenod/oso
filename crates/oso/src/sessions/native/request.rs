@@ -10,7 +10,7 @@
 //! - `title`: the words on the title's band, the only text of a block drawn again.
 //! - `subagent`: what a block says of the subagent whose call it is.
 //! - `line`: the text of the dock that says the keys.
-//! - `reading`: what of the body was shown long enough, as ranges of its bytes.
+//! - `reading`: what of the body a frame showed, as ranges of its bytes.
 //! - `questions`: a call's questions read, their block, and the history of the person's own
 //!   answers; `picks` and `float`: their answers as the person picks them, and the text of the
 //!   float they are picked in (ADR 0310).

@@ -229,13 +229,11 @@ impl Ask {
     }
 
     /// As [`Reading::look`], at what it shows.
-    pub fn look(&mut self, view: &View, presented: bool, now: Instant) -> bool {
+    pub fn look(&mut self, view: &View, presented: bool) -> bool {
         match &mut self.asked {
-            Some(Form::Request(request)) => request.reading.look(view, presented, now),
-            Some(Form::Questions(asking)) => {
-                asking.request_mut().reading.look(view, presented, now)
-            }
-            Some(Form::Plan(plan)) => plan.plan_mut().look(view, presented, now),
+            Some(Form::Request(request)) => request.reading.look(view, presented),
+            Some(Form::Questions(asking)) => asking.request_mut().reading.look(view, presented),
+            Some(Form::Plan(plan)) => plan.plan_mut().look(view, presented),
             None => false,
         }
     }

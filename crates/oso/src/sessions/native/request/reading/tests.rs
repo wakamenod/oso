@@ -1,13 +1,13 @@
-//! What of a block is read (ADR 0182, "Reading"): what starts a view's wait again, what cannot be
+//! What of a block is read (ADR 0182, "Reading"): which frame reads a view, what cannot be
 //! read, and what was read against a model of its bytes.
 //!
-//! Must not depend on: the app or the clock; the tests give what the window shows, and the times.
+//! Must not depend on: the app or the clock; the tests give what the window shows.
+
+use std::time::{Duration, Instant};
 
 use serde_json::json;
 
 use super::*;
-
-const T: Duration = Duration::from_millis(1);
 
 /// A block of `lines` lines of 4 bytes, and what of it was read: nothing.
 fn reading(lines: usize) -> Reading {
@@ -51,12 +51,37 @@ fn every_line_is_read_however_the_text_ends() {
         };
         assert_eq!(reading.lines(), (0, lines), "{command:?}: {text:?}");
         assert_eq!(rows.len(), lines, "{command:?}");
-        let now = read(&mut reading, &of(&rows[..lines - 1]), Instant::now());
+        reading.look(&of(&rows[..lines - 1]), true);
         assert_eq!(reading.lines(), (lines - 1, lines), "{command:?}");
         assert!(!reading.allows() && !reading.last_in_view(), "{command:?}");
-        read(&mut reading, &of(&rows[lines - 1..]), now);
+        reading.look(&of(&rows[lines - 1..]), true);
         assert_eq!(reading.lines(), (lines, lines), "{command:?}");
         assert!(reading.allows(), "{command:?}");
+    }
+}
+
+/// A request that does not say what would run is never allowed, nor asked about unread, by the first frame
+/// that shows all of it or by any after it (ADR 0341, step 6.7).
+#[test]
+fn what_may_only_be_denied_is_not_allowed_once_drawn() {
+    let block = Block::ungiven("shell", crate::sessions::driver::event::call::Kind::Run);
+    let len = block.body.text.len();
+    let mut reading = Reading::new(&block);
+    let shown = View {
+        rows: vec![Row {
+            start: 0,
+            end: len,
+            at: 0,
+            cells: 60,
+            under: None,
+        }],
+        ..view(0..0)
+    };
+    for frame in 1..=3 {
+        reading.look(&shown, true);
+        assert!(reading.shown_read() && reading.last_in_view(), "{frame}");
+        assert!(!reading.allows() && !reading.may_ask(), "{frame}");
+        assert_eq!(reading.left(), Some(Left::Hidden), "{frame}");
     }
 }
 
@@ -80,107 +105,68 @@ fn view(lines: Range<usize>) -> View {
     }
 }
 
-/// Looks at `view` until it is read, from `now` on.
-fn read(reading: &mut Reading, view: &View, now: Instant) -> Instant {
-    reading.look(view, true, now);
-    let now = now + READ_AFTER;
-    reading.look(view, false, now);
-    now
-}
-
+/// A view is read by the first frame that shows it, with no wait (the author, 2026-12-25), and by no
+/// look before that.
 #[test]
-fn a_row_is_read_once_it_was_in_view_for_long_enough() {
-    let now = Instant::now();
+fn a_row_is_read_by_the_first_frame_that_shows_it() {
     let mut reading = reading(4);
     assert_eq!((reading.lines(), reading.unread()), ((0, 4), Some(0)));
-    // Not presented.
-    reading.look(&view(0..2), false, now);
-    reading.look(&view(0..2), false, now + READ_AFTER);
-    assert_eq!(reading.due(), None);
-    assert!(reading.look(&view(0..2), true, now));
-    assert_eq!(reading.due(), Some(now + READ_AFTER));
-    assert!(!reading.look(&view(0..2), true, now + READ_AFTER - T));
+    // Not presented, however often it is looked at.
+    assert!(reading.look(&view(0..2), false));
+    assert!(!reading.look(&view(0..2), false));
     assert_eq!(reading.lines(), (0, 4));
     assert!(!reading.may_ask() && !reading.unread_in_view());
-    assert!(reading.look(&view(0..2), false, now + READ_AFTER));
+    assert!(reading.look(&view(0..2), true));
     assert_eq!((reading.lines(), reading.unread()), ((2, 4), Some(8)));
-    assert_eq!(reading.due(), None);
     assert!(reading.may_ask());
+    assert!(!reading.look(&view(0..2), true), "nothing new");
     // The rest, in another view.
-    let now = now + READ_AFTER;
-    assert!(reading.look(&view(1..4), true, now));
+    assert!(reading.look(&view(1..4), false));
     assert!(reading.unread_in_view() && reading.last_in_view());
     assert!(!reading.all_read());
-    assert!(reading.look(&view(1..4), false, now + READ_AFTER));
-    assert!(reading.all_read());
+    assert_eq!(reading.left(), Some(Left::Moment));
+    assert!(reading.look(&view(1..4), true));
     assert_eq!((reading.lines(), reading.unread()), ((4, 4), None));
+    assert!(reading.allows());
     // It stays read, its last row out of view.
-    assert!(reading.look(&view(0..2), true, now + READ_AFTER));
+    assert!(reading.look(&view(0..2), true));
     assert!(reading.all_read() && !reading.last_in_view());
     // Its end in view again allows once a frame of it was presented.
-    reading.look(&view(1..4), false, now + READ_AFTER);
+    reading.look(&view(1..4), false);
     assert!(reading.last_in_view() && !reading.allows());
-    reading.look(&view(1..4), true, now + READ_AFTER);
+    reading.look(&view(1..4), true);
     assert!(reading.allows());
 }
 
 #[test]
 fn a_call_all_read_is_allowed_only_with_its_last_row_in_view() {
     let mut reading = reading(4);
-    let now = read(&mut reading, &view(0..4), Instant::now());
+    reading.look(&view(0..4), true);
     assert!(reading.allows());
     // Scrolled back, a frame of it presented.
-    reading.look(&view(0..3), true, now + T);
+    reading.look(&view(0..3), true);
     assert!(reading.all_read() && !reading.last_in_view());
     assert!(!reading.allows());
-    reading.look(&view(1..4), false, now + 2 * T);
+    reading.look(&view(1..4), false);
     assert!(!reading.allows(), "no frame of it yet");
-    reading.look(&view(1..4), true, now + 3 * T);
+    reading.look(&view(1..4), true);
     assert!(reading.allows());
 }
 
+/// A page no frame showed is not read, though the pages before and after it are: keys faster than the
+/// frames pass over nothing.
 #[test]
-fn a_view_that_changes_starts_the_wait_again() {
-    let start = Instant::now();
-    let one = view(0..2);
-    let mut others = vec![view(1..3)];
-    others.push(View {
-        columns: 79,
-        ..one.clone()
-    });
-    others.push(View {
-        wraps: false,
-        ..one.clone()
-    });
-    others.push(View {
-        attended: false,
-        ..one.clone()
-    });
-    let mut moved = one.clone();
-    moved.rows[0].at = 5;
-    others.push(moved);
-    let mut cut = one.clone();
-    cut.rows[1].cells = 81;
-    others.push(cut);
-    for other in others {
-        for presented in [false, true] {
-            let mut reading = reading(4);
-            reading.look(&one, true, start);
-            reading.look(&other, presented, start + READ_AFTER - T);
-            let back = start + READ_AFTER;
-            reading.look(&one, true, back);
-            assert_eq!(reading.lines(), (0, 4), "{other:?}");
-            reading.look(&one, true, back + READ_AFTER - T);
-            assert_eq!(reading.lines(), (0, 4), "{other:?}");
-            reading.look(&one, true, back + READ_AFTER);
-            assert_eq!(reading.lines(), (2, 4), "{other:?}");
-        }
-    }
+fn a_page_passed_before_a_frame_showed_it_is_not_read() {
+    let mut reading = reading(6);
+    reading.look(&view(0..2), true);
+    reading.look(&view(2..4), false);
+    reading.look(&view(4..6), true);
+    assert_eq!((reading.lines(), reading.unread()), ((4, 6), Some(8)));
+    assert!(reading.last_in_view() && !reading.allows());
 }
 
 #[test]
 fn what_cannot_be_read_is_not() {
-    let now = Instant::now();
     for spoil in [
         (|view: &mut View| view.wraps = false) as fn(&mut View),
         |view| view.attended = false,
@@ -194,36 +180,34 @@ fn what_cannot_be_read_is_not() {
         let mut reading = reading(2);
         let mut view = view(0..2);
         spoil(&mut view);
-        let now = read(&mut reading, &view, now);
-        read(&mut reading, &view, now);
+        reading.look(&view, true);
+        reading.look(&view, true);
         assert!(!reading.all_read());
         assert!(view.attended || !reading.may_ask());
         // What is in view may be so where no one attends to it.
         assert!(!view.attended || !reading.unread_in_view());
         assert!(!view.attended || !reading.allows());
         assert!(reading.unread().is_some());
-        assert_eq!(reading.due(), None);
     }
     // Nothing of it in view is none of it seen.
     let mut reading = reading(2);
-    read(&mut reading, &view(0..0), now);
+    reading.look(&view(0..0), true);
     assert!(!reading.may_ask());
 }
 
 #[test]
 fn a_block_that_does_not_show_all_is_never_all_read() {
-    let now = Instant::now();
     let mut lines = reading(3);
     // The last line says that two are not shown.
     lines.hidden = Hidden::Lines(2);
-    read(&mut lines, &view(1..3), now);
+    lines.look(&view(1..3), true);
     assert_eq!(lines.lines(), (1, 4));
-    read(&mut lines, &view(0..3), now + READ_AFTER);
+    lines.look(&view(0..3), true);
     assert_eq!(lines.lines(), (2, 4));
     assert!(lines.shown_read() && !lines.all_read());
     let mut none = reading(1);
     none.hidden = Hidden::All;
-    read(&mut none, &view(0..1), now);
+    none.look(&view(0..1), true);
     assert!(none.shown_read() && !none.all_read());
     assert_eq!(none.lines(), (0, 0));
 }
@@ -234,19 +218,17 @@ mod any {
     use super::*;
 
     proptest! {
-        /// What was read is the bytes of the views that stood, as a set of bytes has them, at any
+        /// What was read is the bytes of the views that were presented, as a set of bytes has them, at any
         /// width: never less after, and in as few ranges as they make.
         #[test]
-        fn what_was_read_is_what_stood_in_view(
+        fn what_was_read_is_what_was_presented(
             lines in 1usize..20,
-            steps in prop::collection::vec((0usize..90, 1usize..12, 1usize..6, 0u64..900, any::<bool>()), 0..40),
+            steps in prop::collection::vec((0usize..90, 1usize..12, 1usize..6, any::<bool>()), 0..40),
         ) {
             let mut reading = reading(lines);
             let len = reading.len();
             let mut model = vec![false; len];
-            let mut held: Option<(View, Instant)> = None;
-            let mut now = Instant::now();
-            for (from, rows, bytes, wait, presented) in steps {
+            for (from, rows, bytes, presented) in steps {
                 let from = from % len;
                 let mut shown = view(0..0);
                 for at in 0..rows {
@@ -256,15 +238,10 @@ mod any {
                         shown.rows.push(Row { start, end, at, cells: 3, under: None });
                     }
                 }
-                reading.look(&shown, presented, now);
-                if held.as_ref().is_none_or(|(view, _)| *view != shown) {
-                    held = presented.then(|| (shown.clone(), now));
-                }
-                now += Duration::from_millis(wait);
                 let before = reading.clone();
-                reading.look(&shown, false, now);
-                if let Some((view, since)) = &held && now - *since >= READ_AFTER {
-                    for row in &view.rows {
+                reading.look(&shown, presented);
+                if presented {
+                    for row in &shown.rows {
                         model[row.start..row.end].fill(true);
                     }
                 }

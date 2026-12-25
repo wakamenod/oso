@@ -14,9 +14,8 @@ use oso_core::buffer::BufferId;
 use oso_core::editor::{Approval, Editor, NativeAction};
 use oso_core::window::{DockSlot, ViewSize, WindowId, screen_lines};
 
-use super::gate::Pressed;
 use super::read::uncovered;
-use super::refused::TOO_SOON;
+use super::refused::{NOT_DRAWN, TOO_SOON};
 use crate::app::App;
 use crate::app::sessions::hosting::native::carrier::carrier;
 use crate::app::sessions::hosting::native::permissions::DENIED;
@@ -132,9 +131,6 @@ impl Words {
     };
 }
 
-/// What `y` says while what was not read is in view.
-const NOT_YET: &str = "Not read yet: wait a moment, then answer";
-
 /// What an answer says of questions, pressed outside their float.
 const IN_FLOAT: &str = "Questions are answered in their float: C-c C-j opens it";
 
@@ -217,15 +213,15 @@ impl App {
         if let Does::Nothing(said) = answer {
             return self.editor.message(said);
         }
-        let Some(pressed) = self.request_admits(key, place) else {
+        if self.request_admits(key, place).is_none() {
             return;
-        };
+        }
         let deny = |said: &str| Answer::Deny(said.to_owned(), BY_THE_PERSON.to_owned(), By::Person);
         match answer {
-            Does::Allow => self.allow_request(key, pressed),
-            Does::AllowUnread => self.allow_unread(key, pressed),
-            Does::Approve(after) => self.approve_plan(key, after, pressed),
-            Does::ApproveUnread => self.approve_unread_plan(key, pressed),
+            Does::Allow => self.allow_request(key),
+            Does::AllowUnread => self.allow_unread(key),
+            Does::Approve(after) => self.approve_plan(key, after),
+            Does::ApproveUnread => self.approve_unread_plan(key),
             Does::EditPlan => self.edit_plan(key),
             Does::Deny => self.answer_card(key, deny(DENIED)),
             Does::KeepPlanning => self.answer_card(key, deny(KEEP_PLANNING)),
@@ -236,8 +232,8 @@ impl App {
 
     /// `y` on session `key`'s line, which takes an answer: the call is allowed if all of it was
     /// read, its last row in view; else what is left to read is shown, and nothing is answered.
-    fn allow_request(&mut self, key: SessionKey, pressed: Pressed) {
-        self.look_at_request(key, pressed.at);
+    fn allow_request(&mut self, key: SessionKey) {
+        self.look_at_request(key);
         let shown = self.hosting.natives.permissions.asks.shown(key);
         // Questions are no call, and nor is a plan.
         let Some(request) = shown.and_then(|ask| ask.to_allow()) else {
@@ -270,7 +266,7 @@ impl App {
             // The message that lay over it went with this key, and no other takes its place: what
             // it lay over is read next.
             None | Some(Left::Message) => {}
-            Some(Left::Moment) => self.refuse(key, "Not read yet: press it again", NOT_YET),
+            Some(Left::Moment) => self.refuse(key, NOT_DRAWN, NOT_DRAWN),
             Some(Left::Unread(at)) => {
                 self.show_in_block(key, At::Body(at));
                 let why = format!("{not}: here is what was not read. {unread_by}");
@@ -289,9 +285,9 @@ impl App {
     }
 
     /// `C-u y` on session `key`'s line, which takes an answer: it asks about what was not read, once
-    /// some of the block was in view for long enough; a call all read is allowed as `y` allows it.
-    fn allow_unread(&mut self, key: SessionKey, pressed: Pressed) {
-        self.look_at_request(key, pressed.at);
+    /// some of the block was in view; a call all read is allowed as `y` allows it.
+    fn allow_unread(&mut self, key: SessionKey) {
+        self.look_at_request(key);
         let shown = self.hosting.natives.permissions.asks.shown(key);
         let Some(request) = shown.and_then(|ask| ask.to_allow()) else {
             return;
@@ -300,7 +296,7 @@ impl App {
             return self.refuse(key, "It can only be denied", ONLY_DENIED);
         }
         if request.reading.all_read() {
-            return self.allow_request(key, pressed);
+            return self.allow_request(key);
         }
         if !request.may_ask_unread() {
             return self.not_seen(key);
@@ -308,12 +304,12 @@ impl App {
         self.ask_unread(key);
     }
 
-    /// Session `key`'s request is not asked about unread, as none of it was in view for long enough.
+    /// Session `key`'s request is not asked about unread, as none of it was in view.
     pub(in crate::app::sessions::hosting::native::permissions) fn not_seen(
         &mut self,
         key: SessionKey,
     ) {
-        let why = "Wait until some of it was in view for a moment";
+        let why = "Not asked: none of it was in view yet";
         self.refuse(key, TOO_SOON, why);
     }
 
@@ -406,7 +402,7 @@ impl App {
             return;
         }
         match self.select_line(key) {
-            true => self.note_current_card(),
+            true => self.went_to_request(),
             false => self.editor.message(HIDDEN),
         }
     }

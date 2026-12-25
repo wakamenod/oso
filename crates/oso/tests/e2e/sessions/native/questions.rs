@@ -24,10 +24,9 @@ use super::request::{Keyboard, asks, until};
 use super::{Flow, MESSAGE, in_composer, sent, squeezed, text};
 
 /// What the echo area says of a key the gate refused for now: it is pressed again.
-const REFUSED_FOR_NOW: [&str; 3] = [
+const REFUSED_FOR_NOW: [&str; 2] = [
     "Wait a moment, then answer the request",
-    "Not sent: the picks just changed. Send again in half a second",
-    "The questions just showed: read them, then pick",
+    "Not drawn yet: press it again",
 ];
 
 /// The second request's question, with fields beside what it asks.

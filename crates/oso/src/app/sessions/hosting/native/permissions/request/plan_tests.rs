@@ -9,8 +9,9 @@ use oso_core::frame::{CellRect, Way};
 use oso_core::window::{DockSlot, Scroll};
 
 use super::{KEY, Setup};
+use crate::app::agent::QUIET;
 use crate::app::draw::over::Over;
-use crate::app::sessions::hosting::native::permissions::request::gate::{Pressed, waited};
+use crate::app::sessions::hosting::native::permissions::card::{Current, Early};
 use crate::app::sessions::hosting::native::permissions::request::keys::page_of;
 use crate::app::sessions::hosting::native::permissions::request::plan::{lay, lay_shown};
 use crate::app::sessions::hosting::native::permissions::request::{Waiting, head, put_block};
@@ -19,7 +20,7 @@ use crate::sessions::driver::event::ask::Plan;
 use crate::sessions::native::asks::Form;
 use crate::sessions::native::asks::tests::ask;
 use crate::sessions::native::plan::Approving;
-use crate::sessions::native::request::reading::{Left, READ_AFTER, Under};
+use crate::sessions::native::request::reading::{Left, Under};
 use crate::sessions::native::tail::Part;
 
 /// A plan of rows of each kind: a heading, a list, prose, and a table, whose box goes by the width.
@@ -74,13 +75,10 @@ impl Plans {
         let _ = native.rows.set_width(width);
     }
 
-    /// The frame under way is presented, and half a second goes by with nothing more.
+    /// The frame under way is presented.
     fn seen(&mut self) {
         let view = self.setup.view(true);
-        let now = self.setup.now;
-        self.plan.plan_mut().look(&view, true, now);
-        self.plan.plan_mut().look(&view, true, now + READ_AFTER);
-        self.setup.now += 2 * READ_AFTER;
+        self.plan.plan_mut().look(&view, true);
     }
 
     fn left(&self) -> Option<Left> {
@@ -136,7 +134,7 @@ fn rows_of_a_plan_under_what_a_frame_draws_over_them_are_not_read() {
         assert_eq!(plan.setup.view(true).rows[2].under, Some(under), "{over:?}");
         plan.seen();
         assert_eq!(plan.left(), Some(left), "{over:?}");
-        // Once it went, it is read after the wait.
+        // Once it went, it is read by the next frame.
         plan.setup.over.clear();
         plan.seen();
         assert_eq!(plan.left(), None, "{over:?}");
@@ -164,8 +162,8 @@ fn nothing_of_a_plan_is_read_unwatched_or_in_rows_not_shown_whole() {
     assert!(matches!(plan.left(), Some(Left::Unread(at)) if at > 0));
 }
 
-/// A key counts only once the quiet wait passed since the plan was last drawn anew, or came to be in rows
-/// of another width, however long the person had seen it as it was: what they answer is what they see.
+/// A plan drawn anew, or in rows of another width, under the hands of the person who is there takes no key
+/// for a quiet wait, however long they had seen it as it was: what they answer is what they see.
 #[test]
 fn a_plan_drawn_anew_just_before_a_key_waits_again() {
     let table = PLAN;
@@ -180,23 +178,27 @@ fn a_plan_drawn_anew_just_before_a_key_waits_again() {
         let mut plan = Plans::new((40, 80), text);
         plan.seen();
         assert!(plan.plan.plan().reading().allows());
-        let later = plan.waiting.came + 20 * READ_AFTER;
-        let pressed = |ms| Pressed {
-            at: later + std::time::Duration::from_millis(ms),
-            before: None,
+        let later = plan.waiting.came + 20 * QUIET;
+        let transcript = plan.setup.transcript;
+        let mut line = Current::new((KEY, transcript), true, true, plan.waiting.came);
+        line.shown(true, plan.waiting.came);
+        let early = |plan: &Plans, line: Current, ms| {
+            let at = later + std::time::Duration::from_millis(ms);
+            line.early((Some(plan.waiting.came), None), at)
         };
         assert!(!plan.lay(later), "nothing changed");
-        assert!(waited(plan.waiting.came, pressed(1)), "{what}");
+        assert_eq!(early(&plan, line, 1), None, "{what}");
         match change {
             0 => plan.width(60),
             1 => plan.plan.turn(),
             _ => plan.setup.editor.set_font_lock(false),
         }
         assert!(plan.lay(later), "{what}");
-        assert!(!waited(plan.waiting.came, pressed(1)), "{what}");
-        assert!(!waited(plan.waiting.came, pressed(499)), "{what}");
-        assert!(waited(plan.waiting.came, pressed(500)), "{what}");
-        assert!(!plan.lay(later + READ_AFTER), "once");
+        line.shown(true, later);
+        assert_eq!(early(&plan, line, 1), Some(Early::Wait), "{what}");
+        assert_eq!(early(&plan, line, 499), Some(Early::Wait), "{what}");
+        assert_eq!(early(&plan, line, 500), None, "{what}");
+        assert!(!plan.lay(later + QUIET), "once");
         // Nor before a frame of it as it is now was presented.
         if change != 0 || text == table {
             assert!(!plan.plan.plan().reading().allows(), "{what}");
@@ -327,14 +329,14 @@ fn a_question_open_as_the_plan_is_drawn_anew_waits_again() {
     let prompt = editor.ask("Approve?", "keyboard-quit").unwrap();
     let plans = &mut natives.permissions.plans;
     plans.asked_before(prompt, (KEY, "p1"), asked);
-    let later = asked + 20 * READ_AFTER;
+    let later = asked + 20 * QUIET;
     assert!(!lay_shown(&mut editor, &mut natives, KEY, later));
     assert!(natives.permissions.plans.question_answers(later));
     let _ = natives.map.get_mut(&KEY).unwrap().rows.set_width(50);
     assert!(lay_shown(&mut editor, &mut natives, KEY, later));
     let plans = &natives.permissions.plans;
-    assert!(!plans.question_answers(later + READ_AFTER / 2));
-    assert!(plans.question_answers(later + READ_AFTER));
+    assert!(!plans.question_answers(later + QUIET / 2));
+    assert!(plans.question_answers(later + QUIET));
 }
 
 /// A plan's headings have no room below them and are not larger, as those of a reply are (ADR 0354): each

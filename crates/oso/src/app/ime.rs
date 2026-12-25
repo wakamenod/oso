@@ -163,7 +163,8 @@ impl App {
     /// Returns whether it asked for a frame.
     pub(super) fn ime_event(&mut self, event_loop: &Loop<'_>, event: ImeEvent) -> bool {
         if let Some(by) = self.ime.ends.typed_by(&event, self.ime.allowed) {
-            self.person_typed(by);
+            log::trace!("the person typed: {by}");
+            self.person_typed();
         }
         self.ime.ends.reported(&event);
         let searching = self.editor.isearch().is_some();

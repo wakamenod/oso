@@ -3,15 +3,13 @@
 //!
 //! Must not depend on: the app; the tests lay out an editor's windows.
 
-use std::time::Duration;
-
 use oso_core::display_map::Block as Picture;
 use oso_core::frame::{FrameSize, PixelGrid, Way};
 use oso_core::window::{DockSlot, Screen, WindowId};
 
 use super::super::super::above::{KEY as ROOM, fit};
 use super::super::super::{put_title, refused};
-use super::{KEY, Part, READ_AFTER, Setup, put_tail};
+use super::{KEY, Part, Setup, put_tail};
 use crate::sessions::native::request::Block;
 use crate::sessions::native::request::questions::tests::asked;
 
@@ -212,44 +210,33 @@ fn a_title_replaced_moves_no_row_of_the_request() {
     setup.fit();
     let before = setup.view(true);
     assert_eq!(before.rows.len(), 2);
-    setup.reading.look(&before, true, setup.now);
-    setup.now += READ_AFTER / 2;
+    setup.reading.look(&before, true);
+    assert!(setup.reading.allows());
     title(&mut setup, 1);
     // Also before the room is fitted again, which has nothing to change.
     assert_eq!(setup.view(true), before);
     assert!(!setup.fit());
     let after = setup.view(true);
     assert_eq!(after, before);
-    assert!(!setup.reading.look(&after, false, setup.now));
-    setup.now += READ_AFTER / 2;
-    let view = setup.view(true);
-    setup.reading.look(&view, false, setup.now);
-    assert!(setup.reading.allows());
+    assert!(!setup.reading.look(&after, false));
+    assert!(setup.reading.allows(), "it needs no frame anew");
 }
 
-/// Rows that move are looked at anew: half a second from the frame that shows them there.
+/// Rows that move are looked at anew: they are read by the frame that shows them there.
 #[test]
-fn a_request_that_moves_waits_anew() {
+fn a_request_that_moves_is_read_by_the_next_frame() {
     let mut setup = setup((30, 80), "ls\npwd");
     setup.fit();
     let view = setup.view(true);
-    setup.reading.look(&view, true, setup.now);
-    setup.now += READ_AFTER.checked_sub(Duration::from_millis(1)).unwrap();
+    setup.reading.look(&view, false);
     setup.draft("a\nb\nc");
     setup.fit();
     let moved = setup.view(true);
     assert_ne!(moved, view);
-    // The event that moved it, then a frame of it, then not yet half a second.
-    setup.reading.look(&moved, false, setup.now);
-    setup.now += READ_AFTER;
-    setup.reading.look(&moved, false, setup.now);
+    // The event that moved it, then a frame of it.
+    setup.reading.look(&moved, false);
     assert_eq!(setup.reading.lines(), (0, 2), "no frame showed it there");
-    setup.reading.look(&moved, true, setup.now);
-    setup.now += READ_AFTER.checked_sub(Duration::from_millis(1)).unwrap();
-    setup.reading.look(&moved, false, setup.now);
-    assert_eq!(setup.reading.lines(), (0, 2));
-    setup.now += Duration::from_millis(1);
-    setup.reading.look(&moved, false, setup.now);
+    setup.reading.look(&moved, true);
     assert!(setup.reading.allows());
 }
 

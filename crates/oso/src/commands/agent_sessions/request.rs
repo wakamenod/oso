@@ -131,7 +131,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "native-request-take",
-        doc: "Take the option the mark of a native session's questions' float is on; in a question that takes several, mark or unmark it. On `Other`, write your own words in a prompt; on `Send`, send every answer.\n\nIn a call of one question that takes one option, taking it sends it, once it was read and the quiet wait passed.",
+        doc: "Take the option the mark of a native session's questions' float is on; in a question that takes several, mark or unmark it. On `Other`, write your own words in a prompt; on `Send`, send every answer.\n\nIn a call of one question that takes one option, taking it sends it, once it was read.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: take,
@@ -139,7 +139,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "native-request-pick",
-        doc: "Take the option the digit typed numbers of the question at the mark of a native session's questions' float, as `RET` on it would.\n\nIt picks nothing in the float's first half second, nor from a macro.",
+        doc: "Take the option the digit typed numbers of the question at the mark of a native session's questions' float, as `RET` on it would.\n\nIt picks nothing before the float is drawn, nor from a macro.",
         args: ArgSpec::Count,
         reach: Reach::Person,
         run: pick,
@@ -147,7 +147,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "native-request-answer",
-        doc: "Send every answer of a native session's questions' float in the call's one reply, once each question has one and was read, and the quiet wait passed since the float showed and the picks last changed.",
+        doc: "Send every answer of a native session's questions' float in the call's one reply, once each question has one and was read.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: answer,

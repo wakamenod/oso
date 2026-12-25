@@ -4,7 +4,6 @@
 //! Must not depend on: the app or the clock; the tests give a request's input, and the times.
 
 use std::ops::Range;
-use std::time::Instant;
 
 use oso_core::display_map::{CellKind, text_clusters};
 use serde_json::{Value, json};
@@ -12,7 +11,7 @@ use serde_json::{Value, json};
 use super::Approving;
 use crate::sessions::driver::claude::wire::card;
 use crate::sessions::native::request::body::Hidden;
-use crate::sessions::native::request::reading::{Left, READ_AFTER, Row, View};
+use crate::sessions::native::request::reading::{Left, Row, View};
 
 /// The row of oso's over them.
 const HEADING: &str = "Its request also gives, beside the plan:";
@@ -26,7 +25,7 @@ fn text(plan: &Approving) -> &str {
     &plan.plan().text().text
 }
 
-/// The rows `rows` of its text were on screen for long enough.
+/// The rows `rows` of its text were on screen in a frame.
 fn read(plan: &mut Approving, rows: Range<usize>) {
     let mut start = 0;
     let all: Vec<Row> = (text(plan).split_inclusive('\n').enumerate())
@@ -50,10 +49,8 @@ fn read(plan: &mut Approving, rows: Range<usize>) {
         rows: all[rows].to_vec(),
         ..View::default()
     };
-    let now = Instant::now();
-    plan.plan_mut().look(&View::default(), true, now);
-    plan.plan_mut().look(&view, true, now);
-    plan.plan_mut().look(&view, true, now + READ_AFTER);
+    plan.plan_mut().look(&View::default(), true);
+    plan.plan_mut().look(&view, true);
 }
 
 #[test]

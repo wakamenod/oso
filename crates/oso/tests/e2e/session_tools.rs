@@ -358,10 +358,7 @@ fn waits(state: &Value) -> bool {
 /// waits, the echo area and what the bridge said, which tell a call that never reached the app
 /// from another question.
 ///
-/// Nothing restarts the question's quiet moment once it takes an answer: on X11, winit holds
-/// its report that oso turned the IME off as the question opened until the next X event, which
-/// may be a finished session's urgency hint hundreds of milliseconds later, but oso's own end
-/// of the IME is no typing (ADR 0085).
+/// It takes one once a frame showed it: a question the person went to waits for nothing more (ADR 0315).
 pub(super) fn answer(app: &mut App, bridge: &Bridge, key: &str) -> String {
     let deadline = Instant::now() + DEADLINE;
     let state = loop {
