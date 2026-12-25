@@ -150,6 +150,21 @@ pub struct Answer {
     pub outcome: Result<Answered, AskFailure>,
 }
 
+/// A class of a library, as the server gave its text (ADR 0356): the source where the library
+/// has one, else decompiled, which its first line says.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Class {
+    /// Its number in the session, across the server's runs, for
+    /// [`Server::ask_class`](super::Server::ask_class).
+    pub number: u64,
+    /// Its name for a person, on one line: `ArrayList.java (java.base)`.
+    pub name: String,
+    /// At most [`CLASS_BYTES_MAX`](crate::limits::CLASS_BYTES_MAX) bytes.
+    pub text: String,
+    /// Where the definition is in `text`, in bytes.
+    pub offset: usize,
+}
+
 /// Why an ask has no answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AskFailure {
@@ -168,6 +183,8 @@ pub enum Answered {
     /// Definitions, references or implementations: at most
     /// [`LOCATIONS_MAX`](crate::limits::LOCATIONS_MAX) places, in the server's order.
     Places(Vec<Location>),
+    /// A definition in a class of a library, with none in a file (ADR 0356).
+    Class(Class),
     /// A description: the hover's text, or `None` for one that describes nothing.
     Hover(Option<Hover>),
     /// Completions (step 9).

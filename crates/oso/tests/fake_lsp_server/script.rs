@@ -17,9 +17,8 @@
 //! ```
 //!
 //! A rule matches a method, and with `nth` only its nth message, from 1; the first rule that
-//! matches is used. With `"log_answers": true`, each answer the client gives the server's requests
-//! goes to the standard error as a line, `answer: <JSON>`, as do `initialize: <its options>` and
-//! `workspace/executeCommand: <its parameters>`.
+//! matches is used. With `"log_answers": true`, the client's answers go to the standard error as
+//! `answer: <JSON>`, and what `initialize`, a command and `java/classFileContents` bring likewise.
 //! With `"log_documents": true`, it keeps its own copy of each document the client opens,
 //! applying each change with positions in `"encoding"` (`"utf-8"`, or `"utf-16"` unless it says),
 //! and writes `doc <uri> v<version> len=<bytes> hash=<FNV-1a 64, hex>` after each open and
@@ -147,8 +146,9 @@ impl Script {
         };
         let mut kept = self.keep(method, message);
         let options = message.pointer("/params/initializationOptions");
-        let command = (message.get("params")).filter(|_| method == "workspace/executeCommand");
-        if let Some(brought) = options.or(command).filter(|_| self.log_answers) {
+        let whole = ["workspace/executeCommand", "java/classFileContents"].contains(&method);
+        let shown = message.get("params").filter(|_| whole);
+        if let Some(brought) = options.or(shown).filter(|_| self.log_answers) {
             kept.push(Action::Err(format!("{method}: {brought}\n").into_bytes()));
         }
         if self.log_positions {

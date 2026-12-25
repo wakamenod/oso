@@ -13,6 +13,7 @@ use crate::json::string;
 use crate::limits::{LOCATIONS_MAX, URI_BYTES_MAX};
 use crate::position::Position;
 
+use super::classes::is_class;
 use super::published::range_of;
 
 /// One place an answer names, its range as the server counts it.
@@ -25,22 +26,34 @@ pub struct Located {
 }
 
 /// The places an answer names, and how many of those it named were left out: past
-/// [`LOCATIONS_MAX`], or not readable. `null` names none.
+/// [`LOCATIONS_MAX`], not readable, or in a class of a library (ADR 0356), of which an answer can
+/// hold thousands before the project's own. `null` names none.
 pub fn located(result: &Value) -> (Vec<Located>, usize) {
-    let items = match result {
-        Value::Array(items) => items.as_slice(),
-        Value::Null => return (Vec::new(), 0),
-        single => std::slice::from_ref(single),
-    };
-    let kept = &items[..items.len().min(LOCATIONS_MAX)];
-    let mut places = Vec::with_capacity(kept.len());
-    places.extend(kept.iter().filter_map(one));
+    let items = items(result);
+    let outside = items.iter().filter(|item| !in_a_class(item));
+    let mut places = Vec::with_capacity(items.len().min(LOCATIONS_MAX));
+    places.extend(outside.take(LOCATIONS_MAX).filter_map(one));
     let left = items.len() - places.len();
     (places, left)
 }
 
+/// The places of an answer as it gives them, none for `null`.
+pub(super) fn items(result: &Value) -> &[Value] {
+    match result {
+        Value::Array(items) => items.as_slice(),
+        Value::Null => &[],
+        single => std::slice::from_ref(single),
+    }
+}
+
+/// Whether the place `value` is in a class of a library.
+fn in_a_class(value: &Value) -> bool {
+    let uri = value.get("targetUri").or_else(|| value.get("uri"));
+    uri.and_then(Value::as_str).is_some_and(is_class)
+}
+
 /// A `Location`, or a `LocationLink` by its target.
-fn one(value: &Value) -> Option<Located> {
+pub(super) fn one(value: &Value) -> Option<Located> {
     let (uri, range) = match value.get("targetUri") {
         Some(uri) => (
             uri,

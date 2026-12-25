@@ -29,6 +29,7 @@ use super::{Diagnosed, Event, Gate, Start, State, Waits, shown_wait};
 mod actions;
 mod apply;
 mod asks;
+mod classes;
 mod commands;
 mod edits;
 mod ending;
@@ -112,6 +113,8 @@ pub(in crate::server) struct Session {
     /// gives one run reaches another's (step 13b).
     apply_serial: u64,
     diagnosed: super::diagnosed::Store,
+    /// The classes of libraries its answers led to (ADR 0356).
+    classes: classes::Classes,
 }
 
 impl Session {
@@ -137,6 +140,7 @@ impl Session {
             documents: super::documents::Documents::default(),
             apply_serial: 0,
             diagnosed: super::diagnosed::Store::default(),
+            classes: classes::Classes::default(),
         }
     }
 
@@ -203,6 +207,7 @@ impl Session {
                 // The next run reads the files as they are.
                 Event::FilesChanged(..) => {}
                 Event::Ask(ask) | Event::Rename(ask, _) => self.ask_idle(ask),
+                Event::AskClass(asked) => self.ask_idle(asked.0),
                 Event::RunCommand(_) => self.say(commands::NOT_READY.to_owned()),
                 // Nothing waits.
                 Event::Cancel(..) => {}
@@ -346,6 +351,7 @@ impl Session {
             formatting: crate::protocol::Formatting::default(),
             implementing: crate::protocol::Implementing::default(),
             build_changed: false,
+            classes: HashMap::new(),
         };
         let root_uri = uri::from_path(&start.root).unwrap_or_default();
         let root_name = start
@@ -359,6 +365,7 @@ impl Session {
             options: start.options.as_ref(),
             under: (start.section.as_deref()).filter(|_| start.settings_by_section),
             trigger_file: start.trigger_file.as_deref(),
+            shows_classes: start.shows_classes,
         });
         // A queue that is empty takes it.
         let _ = run.request(Asked::Initialize, "initialize", params, INITIALIZE_WAIT);
@@ -499,6 +506,9 @@ impl Session {
                 return self.files_changed(run, changes).err().map(End::Crashed);
             }
             Event::Ask(ask) => return self.ask(run, ask, None).err().map(End::Crashed),
+            Event::AskClass(asked) => {
+                return self.ask_class(run, *asked).err().map(End::Crashed);
+            }
             Event::Rename(ask, name) => {
                 return self.ask(run, ask, Some(name)).err().map(End::Crashed);
             }

@@ -45,8 +45,8 @@ use serde_json::Value;
 
 pub use actions::{ActionResolved, ApplyEdit, CodeAction, CodeActions};
 pub use asks::{
-    Answer, Answered, Ask, AskContext, AskFailure, AskKind, Completion, Completions, Location,
-    Prepared, Resolved, Target,
+    Answer, Answered, Ask, AskContext, AskFailure, AskKind, Class, Completion, Completions,
+    Location, Prepared, Resolved, Target,
 };
 pub use edits::{OpenEdit, ServerEdit, UnsentEdit};
 
@@ -83,6 +83,8 @@ enum Event {
     Save(u64),
     FilesChanged(Vec<FileChange>),
     Ask(Ask),
+    /// An ask about a class of a library, by its number, and its text (ADR 0356).
+    AskClass(Box<(Ask, u64, Rope)>),
     /// A rename, with its new name (step 14).
     Rename(Ask, Box<str>),
     /// Stop waiting for the ask of this kind about this document (step 14).
@@ -121,6 +123,9 @@ pub struct Start {
     /// (`triggerFiles`): in a project with no build file jdtls takes the folder of the sources from
     /// that file's package.
     pub trigger_file: Option<String>,
+    /// The first of these says that oso shows classes of libraries, as jdtls asks (ADR 0356): a
+    /// definition in one is then answered with its text ([`Answered::Class`]).
+    pub shows_classes: bool,
 }
 
 /// Whether the server may start now, and the program to start, run on its session thread
@@ -416,6 +421,15 @@ impl Server {
     /// server does not run, or the document's text there is not the one `ask` names.
     pub fn ask(&self, ask: Ask) {
         let _ = self.events.send(Event::Ask(ask));
+    }
+
+    /// Asks about the class `class` of a library, whose text is `text`, as [`Server::ask`] asks
+    /// about a document (ADR 0356): a definition, references, implementations or a description.
+    /// `ask`'s document and revision only come back with the answer.
+    pub fn ask_class(&self, ask: Ask, class: u64, text: Rope) {
+        let _ = self
+            .events
+            .send(Event::AskClass(Box::new((ask, class, text))));
     }
 
     /// Asks the server to rename what is at `ask`'s place to `name` (step 14), as
