@@ -63,6 +63,7 @@ fn the_template_opens_as_je_answers_with_no_key_after() {
             .as_str()
             .is_some_and(|name| name.starts_with("main.cpp<"))
     });
+    app.wait_until_ready();
     assert_eq!(rows(&mut app)[0], "// the template");
 
     // A file with no template of its name: the directory's listing.

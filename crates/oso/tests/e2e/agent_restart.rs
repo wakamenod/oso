@@ -115,6 +115,8 @@ fn a_restart_is_refused_while_a_secret_shows_and_after_the_persons_n() {
     let (mut app, mut bridge) = hosted(&flow);
     app.open_file(&flow.repo.join(".env"));
     app.wait_for(".env shown", |state| state["buffer"]["name"] == ".env");
+    // It is judged once it has loaded; until then a restart asks the person.
+    app.wait_until_ready();
     let (said, error) = bridge.tool_when_free("restart", &json!({}));
     assert!(error, "{said}");
     assert_eq!(
