@@ -61,8 +61,8 @@ changed copy of the one file, so the file itself stays as it is:
 - **For the Mac:** a process with no window draws the view and ends.
 - **For iOS:** a small host app of oso's shows the view in a simulator, and oso takes the picture there.
 
-Neither has been tried on a project like a real app. A trial comes first, and the section for each says what it starts
-and writes.
+Both drew a sample app on 2026-12-25; neither has been tried on a real project. "SwiftUI's drawing" below says what each
+starts and writes.
 
 - **In a trusted project only,** checked at the command and before each start. Drawing builds and runs the project's
   code. The first `preview-open` in a project says so.
@@ -75,6 +75,96 @@ and writes.
 - The view helper decodes the picture ([ADR 0231](0231-images-and-pdfs.md)), with a size limit.
 - What is missing is named with the command that repairs it. oso never runs that command.
 
+### SwiftUI's drawing (steps 6 and 7)
+
+Tried on 2026-12-25 on a sample app with images, a colour, a font, texts in two languages and a local package.
+**Everything in this section is proposed,** and is built only after a real project was tried.
+
+**How it works**
+
+1. The compiler gets a changed copy of the saved file through a file overlay. The copy has one more function at its
+   end, which gives the preview with a number. `#sourceLocation` keeps the person's own lines in errors.
+2. `xcodebuild` builds the app into a directory of oso's own, for Debug.
+3. oso copies the built app and puts its **drawing program** in the place of the app's own. So the app's images, fonts
+   and texts are found, and its start code does not run. The program loads the app's code, draws one preview, writes a
+   PNG and ends.
+4. For iOS the copy gets a bundle ID of its own and is started in a simulator.
+
+**What was measured** (low priority, on a busy machine)
+
+| | Mac | iOS |
+|---|---|---|
+| First build | 14.1 s | 32.4 s |
+| First build with the changed copy | 7.1 s | 4.9 s |
+| **Edit to picture,** three times | **4.5, 1.9, 2.0 s** | not timed as one run |
+| Build done to picture | about 0.25 s | about 1 s |
+| Start of a new simulator | – | 21.9 s |
+
+- Calling the compiler and the linker directly took 1.9 to 2.2 s from edit to picture. It gains nothing, so
+  `xcodebuild` stays.
+- **A compile error names the person's own file, line and column.** The same one can come up to three times. oso shows
+  the first.
+- **A crash in a preview** ends the drawing program alone. Its last lines are shown.
+
+**What is not known**
+
+- **A project that does not set `ENABLE_DEBUG_DYLIB`,** which puts the app's code in a library the drawing program can
+  load. The sample sets it. Whether oso can give it to `xcodebuild` for a project without it was not tried.
+- **A project with its own `OTHER_SWIFT_FLAGS`:** the overlay is passed there, with `$(inherited)`.
+- **A real project:** its size, its build time, outside packages, several targets, Objective-C, a preview in a package.
+- **Memory,** for the build and for the simulator.
+- **Whether every process of a build stays in `xcodebuild`'s process group.**
+
+**The picture**
+
+- **Colours are sRGB, 8 bits.** On iOS the drawing gave Display P3 with 16 bits. The view helper reads a PNG's numbers
+  and not its colour profile, so such a picture would look dull. The drawing program therefore converts it before it
+  writes the file. Tried afterwards on the trial's pictures: two colours then had the same numbers as in the
+  simulator's own screenshot.
+- **It is drawn at the scale of the display that shows it.** On the Mac this needs a window object that says the scale
+  and is never shown. `ImageRenderer` cannot draw a text field.
+- **It is in the project's development language,** unless the preview sets a locale. So it is the same on every Mac.
+
+**When the person is asked**
+
+- **Before the first drawing in a project,** once: the question names the scheme and says that oso builds the project
+  and runs its code, and that Xcode fetches packages the project names and does not have yet. The project must be
+  trusted.
+- **Before oso makes its simulator,** once: the question names the device and the iOS version, and says that it takes
+  1.6 GB or more. oso downloads no runtime. If none fits, it says so.
+
+**What oso runs and writes**
+
+- `/usr/bin/xcrun`, with `xcodebuild`, `swiftc`, `codesign` and `simctl`, with no shell and with the base variables and
+  `DEVELOPER_DIR`. `codesign` signs the copy for this Mac alone (`-`), with no identity and no keychain.
+- **The drawing program comes with oso as source** and is compiled once for each Xcode version.
+- **The compiler's sandbox for macros stays on.** The trial had to turn it off, as a sandbox was around its whole build.
+  So oso puts none around the build: it is the build the person would start.
+- **oso writes only in its own state directory,** `previews/`: one build directory for each project, the changed copy,
+  the app's copy and the picture. `xcodebuild` also writes in the system's temp directory and in Xcode's caches.
+- A build directory not used for 14 days is deleted at oso's start. The sample's was 0.2 GB.
+
+**How the processes end**
+
+- Each build and each drawing runs in a process group of its own. `C-g`, a closed window, a project that is no longer
+  trusted and oso's exit end it: `SIGTERM`, then `SIGKILL` after 5 s. A group is signalled only before its first process
+  is reaped.
+- Limits: 10 minutes for a build and 10 s for a drawing.
+- In the simulator the drawing is no child of oso. oso ends it with `simctl terminate`, by the device's UDID and the
+  copy's bundle ID.
+
+**The simulator**
+
+- **One, in a device set of its own** in oso's state directory. Every call for it names that set, so the person's
+  simulators are never touched, and the device pane ([ADR 0357](0357-a-device-pane.md)) does not list it.
+- **It starts at the first iOS drawing,** never at `preview-open` alone or for a Mac preview, and with no window.
+- **It is shut down** 10 minutes after the last drawing, when the last preview window closes, and at oso's exit. After a
+  crash, oso's next start shuts it down.
+- `M-x preview-delete-simulator` (`Person`) deletes it, after a question.
+- **One trace stays outside:** the runtime's "last used" time, which all device sets share.
+
+Before step 6 or 7 lands, `security.md` gets what that step starts, writes and signals.
+
 ### Steps
 
 | # | What | Needs |
@@ -84,8 +174,8 @@ and writes.
 | 3 | The window | 2 |
 | 4 | The finder for Kotlin | step 3 of ADR 0359 |
 | 5 | Compose pictures | 3 and 4; a section here |
-| 6 | SwiftUI pictures, for the Mac | 3, its trial; a section here |
-| 7 | SwiftUI pictures, for iOS | 6, its trial; a section here |
+| 6 | SwiftUI pictures, for the Mac | 3, a real project tried |
+| 7 | SwiftUI pictures, for iOS | 6 |
 | 8 | Dark mode, text size and device | 5 to 7 |
 
 Step 5 and steps 6 and 7 do not wait for each other.
