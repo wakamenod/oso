@@ -230,7 +230,7 @@ impl App {
             .map(|(count, what)| counted(count, what))
             .collect();
         if !lost.is_empty() {
-            self.editor.message(format!(
+            self.editor.error(format!(
                 "oso-restart: could not take over {} from the oso before: the terminals keep \
                  their last screen and the sessions stay stopped",
                 lost.join(" and ")

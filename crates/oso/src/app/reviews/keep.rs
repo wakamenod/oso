@@ -231,14 +231,14 @@ impl App {
                 saving.failed = !written;
                 self.editor.set_review_kept(review, written);
                 if say {
-                    self.editor.message(
+                    self.editor.error(
                         "The review could not be saved: C-x k and leaving oso ask about its comments",
                     );
                 }
             }
             Told::Closed { unsent } if !written && unsent > 0 => {
                 let comments = if unsent == 1 { "comment" } else { "comments" };
-                self.editor.message(format!(
+                self.editor.error(format!(
                     "The review closed could not be saved: {unsent} unsent {comments} of yours \
                      are lost, as the log says why"
                 ));
@@ -267,7 +267,7 @@ impl App {
             Err(why) => {
                 // A file that may not be read, or is another review's, is not written over.
                 self.reviews.open[index].saving.name = None;
-                self.editor.message(format!(
+                self.editor.error(format!(
                     "The saved review could not be read, and is not saved over: {}; \
                      M-x review-forget removes it",
                     one_line(&why, 120)

@@ -35,7 +35,7 @@ impl App {
             });
         if let Err(e) = started {
             log::error!("cannot start a thread to read dictation's log: {e}");
-            self.editor.message("Dictation's log could not be read");
+            self.editor.error("Dictation's log could not be read");
         }
     }
 
@@ -48,11 +48,11 @@ impl App {
         let Some(text) = text else {
             return self
                 .editor
-                .message("Dictation's log could not be read: oso's log says why");
+                .error("Dictation's log could not be read: oso's log says why");
         };
         let kept = &mut self.dictations.log_buffer;
         if !show_withheld(&mut self.editor, kept, BUFFER, &text) {
-            self.editor.message("Dictation's log could not be shown");
+            self.editor.error("Dictation's log could not be shown");
         }
         self.editor.follow_cursor();
         self.request_redraw();

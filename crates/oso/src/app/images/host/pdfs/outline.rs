@@ -132,7 +132,7 @@ impl App {
             }
             match read {
                 Ok(entries) => self.build_outline((window, pdf, revision), &entries, select),
-                Err(()) => self.editor.message("The PDF's outline could not be read"),
+                Err(()) => self.editor.error("The PDF's outline could not be read"),
             }
         }
     }

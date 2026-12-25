@@ -491,7 +491,7 @@ impl App {
                 Err(error) => {
                     log::warn!("the syntax threads could not start: {error}");
                     self.editor
-                        .message("Highlighting is off: its threads could not start");
+                        .error("Highlighting is off: its threads could not start");
                     self.syntax = Syntax {
                         broken: true,
                         ..Syntax::default()

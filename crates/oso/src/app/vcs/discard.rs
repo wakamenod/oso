@@ -289,7 +289,7 @@ impl App {
         let project = self.gits.commits.repos[index].project;
         match done {
             Ok(said) => self.editor.message(said),
-            Err(why) => return self.editor.message(format!("Not written back: {why}")),
+            Err(why) => return self.editor.error(format!("Not written back: {why}")),
         }
         if let Some(status) = (self.gits.open.iter()).position(|open| open.project == project) {
             self.git_ask(status, Ask::Read);

@@ -94,7 +94,7 @@ impl App {
         if spawned.is_err() {
             log::warn!("the thread that builds a rename's preview could not start");
             self.kill_opened(&opened);
-            self.editor.message(format!(
+            self.editor.error(format!(
                 "{}: not renamed: its preview could not be built",
                 server.1
             ));

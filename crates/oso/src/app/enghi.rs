@@ -336,7 +336,7 @@ impl App {
             log::error!("cannot start a tidy's thread: {e}");
             return self
                 .editor
-                .message("Captured to enghi's Inbox, not tidied: its thread did not start");
+                .error("Captured to enghi's Inbox, not tidied: its thread did not start");
         }
         self.enghi.tidies.push(Tidying { id, running });
         self.editor.message("Captured to enghi's Inbox; tidying");
@@ -432,7 +432,7 @@ impl App {
             if matches!(job.kind, Kind::Lists(_)) {
                 self.enghi.lists_under_way = self.enghi.lists_under_way.saturating_sub(1);
             }
-            return self.editor.message("enghi could not start its thread");
+            return self.editor.error("enghi could not start its thread");
         }
         let _ = jobs.send(Work::Job(job));
         self.enghi.jobs = Some(jobs);

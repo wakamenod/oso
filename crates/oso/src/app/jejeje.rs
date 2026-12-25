@@ -354,7 +354,7 @@ impl App {
             .spawn(move || work(&taken, &waker));
         if let Err(e) = started {
             log::error!("cannot start {name}: {e}");
-            return self.editor.message("jejeje could not start its thread");
+            return self.editor.error("jejeje could not start its thread");
         }
         let _ = jobs.send(job);
         *sender = Some(jobs);

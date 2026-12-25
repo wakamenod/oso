@@ -130,9 +130,9 @@ impl App {
         if !self.send_prompts(job) {
             match self.hosting.directory {
                 None => self.prompts_cleared(),
-                Some(_) => self.editor.message(
-                    "The prompt history's file is not cleared: its thread could not start",
-                ),
+                Some(_) => self
+                    .editor
+                    .error("The prompt history's file is not cleared: its thread could not start"),
             }
         }
     }

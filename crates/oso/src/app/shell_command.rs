@@ -304,7 +304,7 @@ impl App {
                     self.editor.drop_shell_places(places);
                 }
                 self.editor
-                    .echo(format!("The shell command could not start: {e}"));
+                    .error(format!("The shell command could not start: {e}"));
                 false
             }
         }

@@ -96,7 +96,7 @@ impl App {
         if let Err(e) = spawned {
             running.fetch_sub(1, Ordering::AcqRel);
             self.editor
-                .echo(format!("The place could not be looked for: {e}"));
+                .error(format!("The place could not be looked for: {e}"));
         }
     }
 

@@ -117,7 +117,7 @@ impl App {
         if !self.send_chosen(job) {
             match self.completion_directory() {
                 None => self.completion_history_cleared(),
-                Some(_) => self.editor.message(
+                Some(_) => self.editor.error(
                     "The completion history's file is not cleared: its thread could not start",
                 ),
             }
