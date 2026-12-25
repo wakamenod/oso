@@ -264,7 +264,7 @@ fn questions_are_answered_in_their_float_and_in_own_words_over_a_draft() {
     app.send_keys("C-c C-o");
     app.wait_for("the answered row", |state| {
         state["buffer"]["name"] == "*claude: proj*"
-            && squeezed(&text(state)).contains("? AskUserQuestion Size → Large · Hue → Red")
+            && squeezed(&text(state)).contains("… AskUserQuestion Size → Large · Hue → Red")
     });
     let _ = fs::remove_file(flow.scratch.path().join("go"));
     flow.scratch.write("go", b"0");
