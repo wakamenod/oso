@@ -11,7 +11,7 @@ use oso_core::frame::CellRect;
 
 use super::key_list::KeyList;
 use super::toast::ToastSpans;
-use super::{echo, tiled};
+use super::{echo, tiled, toast::leaving};
 use crate::app::App;
 use tiled::composer::{below::Below, pill::Pill};
 
@@ -34,7 +34,11 @@ pub(in crate::app) enum Over {
 pub(super) fn note(
     editor: &Editor,
     (belows, pills): (&[Below], &[Pill]),
-    (toast, keys): (&Option<ToastSpans<'_>>, &Option<KeyList<'_>>),
+    (toast, fading, keys): (
+        &Option<ToastSpans<'_>>,
+        &leaving::Fading<'_>,
+        &Option<KeyList<'_>>,
+    ),
     over: &mut Vec<Over>,
 ) {
     over.clear();
@@ -42,6 +46,8 @@ pub(super) fn note(
     over.extend(belows.iter().map(|mark| Over::Below(mark.cells)));
     over.extend(pills.iter().map(|pill| Over::Pill(pill.cells)));
     over.extend(toast.as_ref().map(|toast| Over::Toast(toast.outer())));
+    // One that fades is still over the text (ADR 0299).
+    over.extend(leaving::cells(fading).map(Over::Toast));
     let card = editor.search_card().map(echo::card_cells);
     over.extend(card.map(Over::SearchCard));
 }

@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use oso_core::frame::CellRect;
 use oso_render::{Bands, Layer, Lift, Pane, PaneContent, PaneId, PaneRows, Rules};
 
-use super::{FIRST, Group, Motion, OPEN, REOPEN, RISE, opening};
+use super::{FADE, FIRST, Group, Motion, OPEN, REOPEN, RISE, opening};
 
 fn pane(layer: Layer) -> Pane<'static> {
     Pane {
@@ -157,4 +157,70 @@ fn a_float_over_a_live_page_is_not_drawn_and_begins_once_the_hold_ends() {
     }
     let (lifts, more) = frame(&mut motion, now + ms(100), &[Group::Keys]);
     assert_eq!((lifts[0], more), (opening(FIRST), true));
+}
+
+/// A frame at `now` without a toast, presented: how the last one is drawn, and whether another
+/// frame is due.
+fn without(motion: &mut Motion, now: Instant) -> (Option<Lift>, bool) {
+    motion.begin_frame(now, true);
+    let lift = motion.leaving(Group::Toast);
+    (lift, motion.end_frame(now, true))
+}
+
+#[test]
+fn a_toast_that_goes_fades_in_place_and_then_no_frame_is_due() {
+    let (mut motion, now) = (Motion::default(), Instant::now());
+    assert_eq!(without(&mut motion, now), (None, false), "there was none");
+    frame(&mut motion, now, &[Group::Toast]);
+    frame(&mut motion, now + ms(500), &[Group::Toast]);
+    let gone = now + ms(1000);
+    let (lift, more) = without(&mut motion, gone);
+    let first = lift.unwrap();
+    assert!(more && first.opacity > 0.9 && first.opacity < 1.0 && first.down == 0.0);
+    let (lift, more) = without(&mut motion, gone + FADE / 2 - FIRST);
+    assert!(more && (lift.unwrap().opacity - 0.5).abs() < 1e-3);
+    assert_eq!(without(&mut motion, gone + FADE), (None, false));
+}
+
+#[test]
+fn a_toast_that_comes_while_the_last_fades_rises_from_there() {
+    let (mut motion, now) = (Motion::default(), Instant::now());
+    frame(&mut motion, now, &[Group::Toast]);
+    frame(&mut motion, now + ms(500), &[Group::Toast]);
+    let gone = now + ms(1000);
+    without(&mut motion, gone);
+    let at = gone + FADE / 2 - FIRST;
+    let (lifts, more) = frame(&mut motion, at, &[Group::Toast]);
+    assert!(more && (lifts[0].opacity - 0.5).abs() < 1e-3, "{lifts:?}");
+}
+
+#[test]
+fn a_toast_that_goes_while_it_opens_fades_from_where_it_was() {
+    let (mut motion, now) = (Motion::default(), Instant::now());
+    let (lifts, _) = frame(&mut motion, now, &[Group::Toast]);
+    let (lift, _) = without(&mut motion, now + ms(8));
+    assert!(lift.unwrap().opacity < lifts[0].opacity);
+}
+
+#[test]
+fn a_toast_goes_at_once_with_motion_off_and_in_a_capture() {
+    let (mut motion, now) = (Motion::default(), Instant::now());
+    assert_eq!(motion.leaving(Group::Toast), None, "a capture's");
+    frame(&mut motion, now, &[Group::Toast]);
+    motion.begin_frame(now + ms(500), false);
+    assert_eq!(motion.leaving(Group::Toast), None);
+    assert!(!motion.end_frame(now + ms(500), true));
+}
+
+#[test]
+fn a_toast_whose_picture_is_dropped_while_it_fades_leaves_no_frame_due() {
+    let (mut motion, now) = (Motion::default(), Instant::now());
+    frame(&mut motion, now, &[Group::Toast]);
+    frame(&mut motion, now + ms(500), &[Group::Toast]);
+    let gone = now + ms(1000);
+    assert!(without(&mut motion, gone).1);
+    // As when the window got another size: nothing asks how it fades any more.
+    assert!(!frame(&mut motion, gone + ms(8), &[]).1);
+    let (lifts, _) = frame(&mut motion, gone + REOPEN, &[Group::Toast]);
+    assert_eq!(lifts[0], opening(FIRST), "the next opens as ever");
 }

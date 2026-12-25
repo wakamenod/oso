@@ -411,5 +411,6 @@ only.** For every other message that answer holds. What holds now:
 - **Both settings:** the rule is the same under `"echo"` and `"toast"`.
 - **The line itself goes,** not only its drawing, unlike a done word. So `get-state`'s `echo` and
   the agent channel say nothing after it, as after a key. `*Messages*` and the log keep the text.
-- **Cost:** one wake and one frame a notice. No timer runs while no notice is in sight.
+- **Cost:** one wake a notice, and one frame, or the few of its toast's fade (ADR 0299). No timer
+  runs while no notice is in sight.
 - **Public API:** `Editor::notice`, `Editor::notice_said` and `Editor::notice_over`.

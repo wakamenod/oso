@@ -1,6 +1,6 @@
-//! The short motion of floats as they open (ADR 0299, "Motion, as amended"): how long it takes,
-//! how far a float rises and along what curve, all as constants here; the clock of each group of
-//! floats; and what a frame draws of a float at a time.
+//! The short motion of floats as they open and of toasts as they go too (ADR 0299, "Motion, as
+//! amended"): how long it takes, how far a float rises and along what curve, all as constants
+//! here; the clock of each group of floats; and what a frame draws of a float at a time.
 //!
 //! Must not depend on: the window, or how a frame is drawn beyond the panes a float added.
 //! [`Motion`] is told the time, so it is tested with no clock.
@@ -42,10 +42,17 @@ pub(super) enum Group {
     KeyList,
     /// The search card.
     Search,
+    /// A message's toast.
+    Toast,
+    /// The keys tell.
+    Tell,
 }
 
 /// How many [`Group`]s there are.
-const GROUPS: usize = 4;
+const GROUPS: usize = 6;
+
+/// How long a toast takes to fade once it is gone (the author, 2026-12-24).
+const FADE: Duration = Duration::from_millis(90);
 
 /// The curve: fast at first, then slower into place. `t` and what it gives are from 0 to 1.
 fn ease_out_cubic(t: f32) -> f32 {
@@ -64,11 +71,29 @@ fn opening(since: Duration) -> Lift {
     }
 }
 
+/// How long a float had been opening when it was as opaque as `opacity`.
+fn opened_for(opacity: f32) -> Duration {
+    OPEN.mul_f32(1.0 - (1.0 - opacity.clamp(0.0, 1.0)).cbrt())
+}
+
+/// How much is left of a toast `since` it began to go, evenly, from how opaque it was; none once
+/// it is gone.
+fn fading(since: Duration, from: f32) -> Option<f32> {
+    let left = 1.0 - since.as_secs_f32() / FADE.as_secs_f32();
+    (left > 0.0).then_some(from * left)
+}
+
 /// A group's clock.
 #[derive(Clone, Copy, Debug, Default)]
 struct Clock {
     /// When its float began to open, while it does.
     began: Option<Instant>,
+    /// When its toast began to go, and how opaque it was then, while it fades.
+    left: Option<(Instant, f32)>,
+    /// Whether the frame being built draws it as it fades: once none does, the fade is over.
+    fades: bool,
+    /// How opaque the group's float was in the last frame built that showed it.
+    opacity: f32,
     /// Whether the last frame presented showed one of its floats.
     up: bool,
     /// When the first frame without one was presented.
@@ -91,8 +116,10 @@ impl Motion {
         self.now = on.then_some(now);
         for clock in &mut self.clocks {
             clock.shown = false;
+            clock.fades = false;
             if !on {
                 clock.began = None;
+                clock.left = None;
             }
         }
     }
@@ -104,9 +131,15 @@ impl Motion {
         }
         let clock = &mut self.clocks[group as usize];
         let first = !std::mem::replace(&mut clock.shown, true);
+        clock.opacity = 1.0;
         let Some(now) = self.now else {
             return;
         };
+        // One that comes while the last fades goes on from there.
+        if let Some((left, from)) = clock.left.take() {
+            let there = fading(now.saturating_duration_since(left), from).unwrap_or(0.0);
+            clock.began = now.checked_sub(opened_for(there).max(FIRST));
+        }
         let just_gone =
             (clock.gone).is_some_and(|gone| now.saturating_duration_since(gone) < REOPEN);
         if first && !clock.up && !just_gone && clock.began.is_none() {
@@ -116,17 +149,35 @@ impl Motion {
             return;
         };
         let lift = opening(now.saturating_duration_since(began));
+        clock.opacity = lift.opacity;
         // A picture's pane may be a tiled window's.
         for pane in panes.iter_mut().filter(|pane| pane.layer >= Layer::FLOAT) {
             pane.lift = lift;
         }
     }
 
+    /// How a toast of `group` that the frame being built does not show is drawn, while it fades.
+    pub(super) fn leaving(&mut self, group: Group) -> Option<Lift> {
+        let now = self.now?;
+        let clock = &mut self.clocks[group as usize];
+        if clock.up && clock.left.is_none() {
+            clock.left = Some((now.checked_sub(FIRST).unwrap_or(now), clock.opacity));
+        }
+        let (left, from) = clock.left?;
+        let opacity = fading(now.saturating_duration_since(left), from);
+        if opacity.is_none() {
+            clock.left = None;
+            clock.gone = Some(now);
+        }
+        clock.fades = opacity.is_some();
+        opacity.map(|opacity| Lift { opacity, down: 0.0 })
+    }
+
     /// A float covers a page whose view still shows, over the frame, until its snapshot comes
     /// (ADR 0206, B3c): the floats in `list` that would begin to open in this frame are not drawn
     /// yet, and begin in the first frame without a hold.
     pub(super) fn hold(&mut self, list: &mut [Pane<'_>]) {
-        let moving = |clock: &Clock| clock.began.is_some() && clock.up;
+        let moving = |clock: &Clock| (clock.began.is_some() && clock.up) || clock.left.is_some();
         if self.clocks.iter().any(moving) {
             return;
         }
@@ -147,6 +198,7 @@ impl Motion {
         for clock in &mut self.clocks {
             if !presented {
                 clock.began = None;
+                clock.left = None;
                 clock.up |= clock.shown;
                 continue;
             }
@@ -160,7 +212,11 @@ impl Motion {
             if !clock.shown || clock.began.is_some_and(ended) {
                 clock.began = None;
             }
-            moves |= clock.began.is_some();
+            // Its picture was dropped, as when the window got another size.
+            if !clock.fades {
+                clock.left = None;
+            }
+            moves |= clock.began.is_some() || clock.left.is_some();
         }
         moves
     }
@@ -169,6 +225,7 @@ impl Motion {
     pub(super) fn end(&mut self) {
         for clock in &mut self.clocks {
             clock.began = None;
+            clock.left = None;
         }
     }
 }

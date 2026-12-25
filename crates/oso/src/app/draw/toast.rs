@@ -23,8 +23,10 @@ use oso_render::{
 
 use super::Cells;
 use super::echo::error_mark;
+use crate::app::motion::Group;
 use width::{Width, width_of};
 
+pub(super) mod leaving;
 mod width;
 
 /// The base of the toast's panes, a range of its own past the floats' edges'.
@@ -73,6 +75,8 @@ pub(super) struct Toast {
     mark: &'static str,
     /// It is over a selected page, where a chip over the live page shows it (ADR 0323).
     on_page: bool,
+    /// It is the keys tell, not a message.
+    tell: bool,
 }
 
 /// Where in its anchor a toast goes.
@@ -275,6 +279,7 @@ impl Toast {
             error: false,
             mark: "",
             on_page: false,
+            tell: place == Place::BottomLeft,
         })
     }
 
@@ -310,6 +315,16 @@ impl Toast {
 }
 
 impl<'a> ToastSpans<'a> {
+    /// The clock of its motion (ADR 0299): none under a chip over a page, which shows it.
+    pub(super) fn group(&self) -> Option<Group> {
+        let group = if self.toast.tell {
+            Group::Tell
+        } else {
+            Group::Toast
+        };
+        (!self.toast.on_page).then_some(group)
+    }
+
     /// The cells its panel covers.
     pub(super) fn outer(&self) -> CellRect {
         self.toast.outer
@@ -367,14 +382,23 @@ pub(super) fn panes<'a>(
     let (Some(spans), Some(lines)) = (spans, lines) else {
         return;
     };
-    let toast = &spans.toast;
-    let ids = if toast.on_page {
+    let ids = if spans.toast.on_page {
         PAGE_TOAST_PANES
     } else {
         TOAST_PANES
     };
+    push((PaneId(ids), spans, lines), marks_as_text, list);
+}
+
+/// Adds the two panes of a toast to `list`, `id` the first's.
+fn push<'a>(
+    (id, spans, lines): (PaneId, &'a ToastSpans<'a>, &'a [&'a [Span<'a>]; ROWS]),
+    marks_as_text: bool,
+    list: &mut Vec<Pane<'a>>,
+) {
+    let toast = &spans.toast;
     list.push(Pane {
-        id: PaneId(ids),
+        id,
         region: toast.anchor,
         layer: PANEL,
         origin: None,
@@ -403,7 +427,7 @@ pub(super) fn panes<'a>(
         lift: Lift::NONE,
     });
     list.push(Pane {
-        id: PaneId(ids + 1),
+        id: PaneId(id.0 + 1),
         region: toast.inner,
         layer: TEXT,
         origin: None,
@@ -503,91 +527,6 @@ pub(in crate::app) fn room(anchor: CellRect) -> (usize, usize) {
         .max(LEAST)
         .min(anchor.columns.saturating_sub(1));
     (most.saturating_sub(2), anchor.rows.min(ROWS))
-}
-
-/// `text` in rows of at most `columns` cells, the first after `taken` cells, each ending after
-/// its last space where a word would not fit, and at most `most`: their byte ranges, how many,
-/// whether text is left out, and the widest row's cells, `taken` included. A last row that
-/// leaves text out keeps a cell for `…`.
-fn wrap(
-    text: &str,
-    (columns, most): (usize, usize),
-    taken: usize,
-) -> ([Range<usize>; ROWS], usize, bool, usize) {
-    // A cluster: its bytes, its cells, and whether it is a space a row may end after.
-    struct Piece {
-        bytes: Range<usize>,
-        cells: usize,
-        space: bool,
-    }
-    // Only what two rows can hold is looked at, however long the message.
-    let mut seen = 0;
-    let room = most * columns;
-    let pieces: Vec<Piece> = text_clusters(text, 0)
-        .take_while(|cluster| {
-            let fits = seen <= room;
-            seen += cluster.cells;
-            fits
-        })
-        .map(|cluster| Piece {
-            bytes: cluster.offset..cluster.offset + cluster.text.len(),
-            cells: cluster.cells,
-            space: cluster.text == " ",
-        })
-        .collect();
-    let looked = pieces.last().map_or(0, |piece| piece.bytes.end);
-    let mut spans = [0..0, 0..0];
-    let mut count = 0;
-    let mut next = 0;
-    while next < pieces.len() && count < most {
-        let width = columns.saturating_sub(if count == 0 { taken } else { 0 });
-        let (first, mut end, mut used, mut after_space) = (next, next, 0, None);
-        while end < pieces.len() && used + pieces[end].cells <= width {
-            used += pieces[end].cells;
-            end += 1;
-            if pieces[end - 1].space {
-                after_space = Some(end);
-            }
-        }
-        // A word that would not fit goes to the next row, where there is one.
-        if end < pieces.len() && count + 1 < most {
-            end = after_space.filter(|&at| at > first).unwrap_or(end);
-        }
-        // A cluster wider than the row goes in anyway, cut by the pane.
-        end = end.max(first + 1);
-        spans[count] = first..end;
-        count += 1;
-        next = end;
-    }
-    let cut = next < pieces.len() || looked < text.len();
-    if cut && count > 0 {
-        // Room for `…` on the last row.
-        let last = &mut spans[count - 1];
-        let width = columns.saturating_sub(if count == 1 { taken } else { 0 });
-        let row_cells =
-            |row: &Range<usize>| pieces[row.clone()].iter().map(|p| p.cells).sum::<usize>();
-        while last.end > last.start + 1 && row_cells(&*last) + 1 > width {
-            last.end -= 1;
-        }
-    }
-    let bytes = |row: &Range<usize>| match (pieces.get(row.start), row.end.checked_sub(1)) {
-        (Some(first), Some(last)) if row.end > row.start => {
-            first.bytes.start..pieces[last].bytes.end
-        }
-        _ => 0..0,
-    };
-    let widths = spans
-        .clone()
-        .map(|row| pieces[row].iter().map(|p| p.cells).sum::<usize>());
-    let widest = (0..count)
-        .map(|index| {
-            widths[index]
-                + if index == 0 { taken } else { 0 }
-                + usize::from(cut && index + 1 == count)
-        })
-        .max()
-        .unwrap_or(0);
-    (spans.clone().map(|row| bytes(&row)), count, cut, widest)
 }
 
 #[cfg(test)]

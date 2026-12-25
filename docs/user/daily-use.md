@@ -2410,8 +2410,8 @@ A change applies at once.
 ## Motion
 
 A float, such as a prompt, a menu or the completion list, opens with a short motion: it fades in
-and rises into place in 120 ms. Nothing you type waits for it: keys take effect at once while a float
-still opens. To turn it off:
+and rises into place in 120 ms. A toast does so too, and fades out in 90 ms. Nothing you type waits
+for it: keys take effect at once while a float still opens. To turn it off:
 
 ```toml
 [ui]
