@@ -96,6 +96,7 @@ fn language_id(mode: Mode, path: &std::path::Path) -> &'static str {
         Mode::Bash => "shellscript",
         Mode::Dart => "dart",
         Mode::Python => "python",
+        Mode::Java => "java",
         Mode::Makefile => "makefile",
         Mode::Dockerfile => "dockerfile",
         Mode::Just => "just",

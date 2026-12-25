@@ -1,6 +1,6 @@
 //! Commands that set a buffer's major mode, which names its language, and turn highlighting on
 //! and off for every buffer (ADR 0111). Of the modes of ADR 0138, Go, TypeScript, TSX and
-//! JavaScript have a grammar (ADR 0147); LaTeX has none yet. HTML, CSS, JSON and YAML
+//! JavaScript have a grammar (ADR 0147); LaTeX and Java (ADR 0356) have none yet. HTML, CSS, JSON and YAML
 //! have theirs (ADR 0157), and C, C++, Ruby and Bash (ADR 0192), Dart (ADR 0343), Swift (ADR
 //! 0346), Python (ADR 0347), and Dockerfiles, Makefiles and Justfiles (ADR 0349).
 //!
@@ -158,6 +158,14 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "java-mode",
+        doc: "Set the current buffer's major mode to Java.\n\nIt has no highlighting yet.",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: java_mode,
+        state: None,
+    },
+    Command {
         name: "makefile-mode",
         doc: "Set the current buffer's major mode to Makefile.\n\nIts text is highlighted as a Makefile, and the shell commands in it as Bash. Setting it again in a buffer whose highlighting stopped tries again.\n\nA recipe line keeps the TAB it must start with: `RET` after a rule starts one, `TAB` puts back a missing one, and `tab-to-tab-stop` inserts a TAB.\n\nA file whose name has no extension and gives no mode is visited in it when its first line runs `make`, as `#!/usr/bin/make -f` does, unless it may hold secrets.",
         args: ArgSpec::None,
@@ -301,6 +309,10 @@ fn dart_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn python_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     set_mode(ctx, Mode::Python)
+}
+
+fn java_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    set_mode(ctx, Mode::Java)
 }
 
 fn makefile_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

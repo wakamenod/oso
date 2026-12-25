@@ -14,6 +14,10 @@ impl Mode {
     /// C and C++, as Emacs's Stroustrup style at two (ADR 0215), in Emacs Lisp and Lua (ADR
     /// 0228), and in Dart, as `dart format` writes it (ADR 0343); a tab a level in Go, as gofmt
     /// does; four spaces elsewhere. Tabs are eight columns wide.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "an arm for each mode, with no wildcard, so that a new mode says"
+    )]
     pub fn default_indent(self) -> Settings {
         let given = match self {
             Self::Html
@@ -43,6 +47,7 @@ impl Mode {
             | Self::Latex
             | Self::Swift
             | Self::Python
+            | Self::Java
             | Self::Makefile
             | Self::Dockerfile
             | Self::Just
@@ -114,6 +119,10 @@ impl Mode {
         clippy::type_complexity,
         reason = "the rules' own signature, which naming would make a public item of its own"
     )]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "an arm for each mode, with no wildcard, so that a new mode says"
+    )]
     pub fn indent_rules(self) -> Option<fn(&Rope, Settings, &[Line], &mut Budget) -> Vec<Answer>> {
         match self {
             Self::Rust => Some(indent::rust),
@@ -145,7 +154,7 @@ impl Mode {
             // ADR 0349.
             Self::Dockerfile => Some(indent::dockerfile),
             Self::Just => Some(indent::just),
-            // LaTeX, Emacs Lisp and Lua have no rules of their own yet: lines keep the one
+            // LaTeX, Emacs Lisp, Lua and Java have no rules of their own yet: lines keep the one
             // before's, as Makefiles' do but for a recipe's TAB (ADR 0349), which the editor's commands keep and put back.
             Self::Fundamental
             | Self::Diff
@@ -157,7 +166,8 @@ impl Mode {
             | Self::Latex
             | Self::Makefile
             | Self::EmacsLisp
-            | Self::Lua => Some(indent::fundamental),
+            | Self::Lua
+            | Self::Java => Some(indent::fundamental),
             Self::CopyList
             | Self::CopyView
             | Self::Worktrees

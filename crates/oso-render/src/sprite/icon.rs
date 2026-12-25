@@ -87,10 +87,12 @@ pub enum Icon {
     Unpulled,
     /// Commits.
     Commits,
+    /// Java.
+    Java,
 }
 
 /// Each icon with its character and its SVG, in the order of [`Icon`].
-pub(super) const ICONS: [(Icon, &str, &[u8]); 38] = [
+pub(super) const ICONS: [(Icon, &str, &[u8]); 39] = [
     (Icon::Folder, "\u{E000}", include_bytes!("oso/folder.svg")),
     (Icon::WebPage, "\u{E001}", include_bytes!("oso/web.svg")),
     (
@@ -245,6 +247,11 @@ pub(super) const ICONS: [(Icon, &str, &[u8]); 38] = [
         include_bytes!("oso/unpulled.svg"),
     ),
     (Icon::Commits, "\u{E025}", include_bytes!("oso/commits.svg")),
+    (
+        Icon::Java,
+        "\u{E026}",
+        include_bytes!("devicon/java-plain.svg"),
+    ),
 ];
 
 impl Icon {

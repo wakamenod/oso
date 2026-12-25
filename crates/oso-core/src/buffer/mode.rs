@@ -126,6 +126,8 @@ pub enum Mode {
     Dart,
     /// Python source and its stubs (ADR 0347).
     Python,
+    /// Java source (ADR 0356).
+    Java,
     /// A Makefile, whose recipe lines keep the TAB they start with (ADR 0349).
     Makefile,
     /// A Dockerfile or a Containerfile (ADR 0349).
@@ -349,6 +351,8 @@ impl Mode {
             Self::Cpp
         } else if is("dart") {
             Self::Dart
+        } else if is("java") {
+            Self::Java
         } else if let Some(mode) = Self::of_script_extension(extension) {
             mode
         } else if let Some(format) = ImageFormat::of_extension(extension) {
@@ -453,6 +457,7 @@ impl Mode {
             Self::Bash => "Bash",
             Self::Dart => "Dart",
             Self::Python => "Python",
+            Self::Java => "Java",
             Self::Makefile => "Makefile",
             Self::Dockerfile => "Dockerfile",
             Self::Just => "Just",
@@ -672,6 +677,27 @@ mod tests {
             crate::indent::Settings::new(4, crate::indent::Style::Spaces, 8).unwrap()
         );
         assert!(Mode::Python.indent_rules().is_some());
+    }
+
+    #[test]
+    fn java_files_have_their_mode() {
+        let mode = |path: &str| Mode::for_path(Path::new(path));
+        for (path, expected) in [
+            ("/p/src/Main.java", Mode::Java),
+            ("/p/MAIN.JAVA", Mode::Java),
+            ("/p/module-info.java", Mode::Java),
+            ("/p/Main.class", Mode::Fundamental),
+            ("/p/a.jar", Mode::Fundamental),
+            ("/p/Main.java.orig", Mode::Fundamental),
+            ("/p/java", Mode::Fundamental),
+        ] {
+            assert_eq!(mode(path), expected, "{path}");
+        }
+        assert_eq!(Mode::Java.name(), "Java");
+        assert_eq!(
+            Mode::Java.default_indent(),
+            crate::indent::Settings::new(4, crate::indent::Style::Spaces, 8).unwrap()
+        );
     }
 
     #[test]

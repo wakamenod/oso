@@ -137,9 +137,10 @@ impl Language {
             Mode::Org => Some(Self::Org),
             Mode::Diff => Some(Self::Diff),
             Mode::Sql => Some(Self::Sql),
-            // LaTeX (ADR 0138) has no grammar yet.
+            // LaTeX (ADR 0138) and Java (ADR 0356) have no grammar yet.
             Mode::Fundamental
             | Mode::Latex
+            | Mode::Java
             | Mode::CopyList
             | Mode::CopyView
             | Mode::Brief
@@ -319,6 +320,7 @@ mod tests {
         assert_eq!(Language::of(Mode::Python), Some(Language::Python));
         for mode in [
             Mode::Latex,
+            Mode::Java,
             Mode::Fundamental,
             Mode::CopyList,
             Mode::CopyView,
