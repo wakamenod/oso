@@ -27,7 +27,7 @@ fn a_server_that_starts_is_fainter_than_one_that_runs() {
         (ServerFace::Warning, Face::Warning),
     ] {
         status.lsp_face = state;
-        let laid = header(&status, (None, false, None), 80);
+        let laid = header(&status, (None, false, None), (80, None));
         let server = laid.spans.iter().find(|span| span.text == "lsp");
         assert_eq!(server.map(|span| span.face), Some(face), "{state:?}");
         texts.push(laid.spans.iter().map(|span| span.text).collect::<String>());

@@ -1,6 +1,6 @@
 # 0246. Variable row heights
 
-- Status: Accepted, amended by 0351 (headings' weights, and level 2 at 1.1 times), 0354 (which lines are scaled) and 0301 (a message's toast is in the scaled font, though it is no buffer's)
+- Status: Accepted, amended by 0351 (headings' weights, and level 2 at 1.1 times), 0354 (which lines are scaled) and 0301 (a message's toast is in the scaled font, though it is no buffer's); and by 0300, as amended (so is a header's name)
 - Date: 2026-12-07
 
 ## Context

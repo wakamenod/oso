@@ -197,7 +197,7 @@ fn a_native_session_is_handed_to_the_tui_which_resumes_its_conversation() {
     assert_eq!(flag(&tui, "settings"), None, "{tui:?}");
     // The terminal takes the session's name, and shows the TUI.
     app.wait_for("the TUI's screen", |state| {
-        state["buffer"]["name"] == "*claude: proj*" && screen(state).contains("Claude Code")
+        state["buffer"]["name"] == "*claude: proj*" && screen(state).contains("auto mode on")
     });
     // The record says it is a TUI's.
     wait_for_record(&flow.project, "the TUI session", |sessions| {
@@ -302,7 +302,7 @@ pub(super) fn in_the_tui(flow: &Flow) -> (super::super::super::harness::App, Str
 pub(super) fn tui_idle(app: &mut super::super::super::harness::App) {
     app.wait_for("the TUI idle", |state| {
         state["buffer"]["name"] == "*claude: proj*"
-            && screen(state).contains("Claude Code")
+            && screen(state).contains("auto mode on")
             && super::tracked(state) == "idle"
     });
 }

@@ -1,7 +1,8 @@
 # 0328. A web page's window has a header row
 
 - Status: Accepted (the author, 2026-12-20, from pictures of a draft): every choice as recommended
-- Amended: 2026-12-23, "An update's progress"
+- Amended: 2026-12-23, "An update's progress"; 2026-12-25, by 0300 (the header is higher than its row, so a page has that
+  much less besides the row, and its site is 1.2 times as large)
 - Date: 2026-12-20
 
 ## Context

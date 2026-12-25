@@ -96,6 +96,7 @@ pub(super) fn lay_out(
     let px = Px {
         cards,
         cell: [frame.cell_width, frame.cell_height],
+        header: frame.header_px(),
     };
     let [cell_w, cell_h] = px.cell;
     let (gap, pad) = (cards.gap, cards.sides);
@@ -117,7 +118,7 @@ pub(super) fn lay_out(
     frame.windows.clear();
     // What a card beside the tree leaves it: room for its narrowest, and a gap.
     let room = |tree: PxBox| {
-        let least = px_of(splits.least_columns(), cell_w) + splits.chrome(Way::Across, cards);
+        let least = px_of(splits.least_columns(), cell_w) + splits.chrome(Way::Across, px);
         (tree.w.saturating_sub(gap + 2 * pad + least) / cell_w) as usize
     };
     let column = side.map_or(0, |side| {
@@ -130,7 +131,7 @@ pub(super) fn lay_out(
         (taken >= AREA_LEAST).then_some((area, taken))
     });
     let area_box = area_cells.map(|(area, taken)| {
-        let w = px_of(taken, cell_w) + area.splits.chrome(Way::Across, cards);
+        let w = px_of(taken, cell_w) + area.splits.chrome(Way::Across, px);
         tree.w = tree.w.saturating_sub(w + gap);
         PxBox {
             x: tree.x + tree.w + gap,
@@ -279,6 +280,28 @@ impl FrameLayout {
         match self.cards() {
             Some(_) => self.surface == [surface.0, surface.1],
             None => self.size == size,
+        }
+    }
+
+    /// The physical pixels a header has over its row under cards (ADR 0300, as amended): the
+    /// height of the font's own line, and what a row of the scaled font, its name's, has over a
+    /// cell. None under [`WindowLine::Modeline`], and until the host gives its grid.
+    fn header_px(&self) -> u32 {
+        match (self.line, self.cell_sizes()) {
+            (WindowLine::Header, Some(([_, cell], [_, scaled]))) => {
+                self.line_height + scaled.saturating_sub(cell)
+            }
+            _ => 0,
+        }
+    }
+
+    /// The physical pixels over the header's row in the card of a window laid out in `regions`:
+    /// 0 without cards, and for a window with no header (ADR 0300, as amended).
+    pub fn header_room(&self, regions: &WindowRegions) -> u32 {
+        let on_top = regions.header.rows > 0 && regions.header.row < regions.text.row;
+        match self.cards() {
+            Some(_) if on_top => self.header_px(),
+            _ => 0,
         }
     }
 
@@ -460,9 +483,35 @@ impl FrameLayout {
         self.docked_in.iter().any(|(docked, _)| *docked == window)
     }
 
-    /// The pixels of the card around `regions`: its cells and its padding.
+    /// The pixels of the card around `regions`: its cells, its padding and what its header has
+    /// over its row.
     fn card_box(&self, regions: &WindowRegions, cards: Cards) -> PxBox {
-        self.card_box_of(regions.outer, regions.origin, cards)
+        let header = self.header_room(regions);
+        let card = self.card_box_of(regions.outer, regions.origin, cards);
+        PxBox {
+            y: card.y.saturating_sub(header),
+            h: card.h + header,
+            ..card
+        }
+    }
+
+    /// The card of a window laid out in `regions` whose header has room over its row
+    /// ([`FrameLayout::header_room`]), in physical pixels from the frame's cell `(0, 0)` on the
+    /// window's grid. None for any other, whose card is its cells and its padding.
+    pub fn card_under_header(&self, regions: &WindowRegions) -> Option<PixelRect> {
+        let cards = self.cards().filter(|_| self.header_room(regions) > 0)?;
+        let card = self.card_box(regions, cards);
+        let off = |pixel: u32, origin: u32| (f64::from(pixel) - f64::from(origin)) as f32;
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "a surface's pixels are far below f32's whole numbers"
+        )]
+        Some(PixelRect {
+            x: off(card.x, regions.origin[0]),
+            y: off(card.y, regions.origin[1]),
+            width: card.w as f32,
+            height: card.h as f32,
+        })
     }
 
     /// The pixels of `cells` on the grid of `origin`, and `cards`' room inside an edge around them.

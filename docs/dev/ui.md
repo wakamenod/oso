@@ -1384,6 +1384,10 @@ plan.txt        2 days ago  exit      420 B  not open         /home/me/notes/pla
     read-only, drawn as a lock where marks are images), the name and the mode, dimmed. The
     selected window's pill is in `Face::Modeline` on `BgMode`, its name bold (ADR 0354); another's is on `BgFloat`, its
     words quiet, in `Face::Prompt` (ADR 0326).
+  - Under cards the name, a page's site, is 1.2 times as large, and the header has room over its row
+    (`FrameLayout::header_room`), pixels of the card in which a click is on the row. The row, the pill and the name
+    are placed in it by `app/draw/tiled/header/name.rs` (ADR 0300, "A roomier header with a larger name, as amended").
+    Without cards the name is one of the row's words, as in a modeline.
   - At the right, the frame's marks, then groups two blanks apart, ` · ` between the parts of one
     (ADR 0326): the state (the server's and its counts, a terminal's or a session's note, what
     waits, how far an update of oso's is); the position and the region's size; where the window belongs (the project,

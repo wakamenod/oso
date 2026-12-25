@@ -29,8 +29,12 @@ pub enum PaneRows<'a> {
     InFloat(InFloat),
     /// In this box, in physical pixels from the frame's cell `(0, 0)` on the pane's grid, off its
     /// cells: the pane's panel is the box, and its lines are in the scaled font, from the box's
-    /// top left and cut to it. A message's toast (ADR 0301, as amended).
+    /// top left and cut to it. A message's toast (ADR 0301, as amended), and a header's name, whose
+    /// pill, and whose card's edge, are the box (ADR 0300, as amended).
     Boxed(PixelRect),
+    /// Its one row on the baseline of a row of the scaled font whose top is this many physical
+    /// pixels above the pane's cells: the rest of a header beside its name (ADR 0300, as amended).
+    OnBaseline(u32),
     /// Each row at the top and the height of this screen's row of the same index, as a
     /// window's text is drawn: its gutter's numbers and signs ([`PaneContent::Lines`] and
     /// [`PaneContent::Signs`]). A row past the screen's is a row of text's height below it.
@@ -47,7 +51,8 @@ impl<'a> PaneRows<'a> {
             | Self::OnEdge(_)
             | Self::Lowered
             | Self::InFloat(_)
-            | Self::Boxed(_) => None,
+            | Self::Boxed(_)
+            | Self::OnBaseline(_) => None,
         }
     }
 
@@ -60,7 +65,8 @@ impl<'a> PaneRows<'a> {
     }
 
     /// How far below its cells, the first on `row`, it is drawn, in physical pixels, for cells
-    /// `cell_height` pixels high and points of `pt` pixels.
+    /// `cell_height` pixels high and points of `pt` pixels. A row on a baseline is placed by the
+    /// two fonts' ascents, which the scene knows.
     pub(crate) fn down(self, row: usize, (cell_height, pt): (f32, f32)) -> f32 {
         match self {
             Self::Shifted(down) => down as f32,
@@ -68,7 +74,11 @@ impl<'a> PaneRows<'a> {
             Self::OnEdge(Edge::Bottom) => (cell_height / 2.0).round(),
             Self::Lowered => (cell_height / 5.0).round(),
             Self::InFloat(part) => (part.points() * pt).round(),
-            Self::OnEdge(_) | Self::Grid | Self::Boxed(_) | Self::Screen(_) => 0.0,
+            Self::OnEdge(_)
+            | Self::Grid
+            | Self::Boxed(_)
+            | Self::OnBaseline(_)
+            | Self::Screen(_) => 0.0,
         }
     }
 }

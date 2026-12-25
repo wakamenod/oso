@@ -467,6 +467,7 @@ pub oso_render::PaneRows::Boxed(oso_core::frame::pixels::PixelRect)
 pub oso_render::PaneRows::Grid
 pub oso_render::PaneRows::InFloat(oso_render::InFloat)
 pub oso_render::PaneRows::Lowered
+pub oso_render::PaneRows::OnBaseline(u32)
 pub oso_render::PaneRows::OnEdge(oso_render::Edge)
 pub oso_render::PaneRows::Screen(&'a oso_core::window::screen::Screen)
 pub oso_render::PaneRows::Shifted(i32)

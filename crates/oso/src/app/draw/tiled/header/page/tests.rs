@@ -77,7 +77,7 @@ fn laid_with<'a>(
         name: NAME,
         sessions,
     };
-    header(status, (page, None), columns)
+    header(status, (page, None), (columns, None))
 }
 
 fn laid<'a>(status: &'a Status, line: &PageLine, columns: usize) -> Header<'a> {
@@ -92,6 +92,40 @@ fn text(header: &Header<'_>) -> String {
 fn said(status: &Status, line: &PageLine, columns: usize) -> String {
     let text = text(&laid(status, line, columns));
     text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+#[test]
+fn a_site_is_the_larger_name_of_the_pill_and_is_whole_or_missing() {
+    let line = line();
+    let status = status(&line);
+    let page = PageShown {
+        security: line.security,
+        name: NAME,
+        sessions: SESSIONS,
+    };
+    let larger = Some(super::super::name::tests::larger());
+    let wide = header(&status, (page, None), (130, larger));
+    let (_, name) = wide.name.as_ref().unwrap();
+    // After the blank before the pill, "not secure" and its gap.
+    assert_eq!((name.spans[0].text, name.column), ("docs.example.com", 13));
+    assert_eq!(cells_of(&text(&wide)), 130);
+    let shown = text(&wide);
+    assert!(shown.starts_with(" not secure  "));
+    let (path, pill) = (shown.find("/a/b").unwrap(), wide.pill);
+    assert_eq!(
+        path,
+        pill.0 + pill.1 + 2,
+        "a blank of its own past the pill"
+    );
+    // What always stays, whether the page is secure among it, may be wider than the row.
+    let least = cells_of(&text(&header(&status, (page, None), (1, larger))));
+    for columns in 1..130 {
+        let laid = header(&status, (page, None), (columns, larger));
+        let (_, name) = laid.name.as_ref().unwrap();
+        let site = name.spans[0].text;
+        assert!(["docs.example.com", "…", ""].contains(&site), "{site:?}");
+        assert!(cells_of(&text(&laid)) <= columns.max(least), "{columns}");
+    }
 }
 
 #[test]

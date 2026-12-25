@@ -5,7 +5,7 @@
   conversation, as amended" (2026-12-25), "A list's label is quiet, as amended" (2026-12-25), "A tool's name is
   pink again, as amended" (2026-12-25), "Dusk's faint colour is a blue-green, as amended" (2026-12-25), "Keys on chips
   are bold, as amended" (2026-12-25), "Dired and messages, as amended" (2026-12-25), "No chip behind a tool's icon, as
-  amended" (2026-12-25)
+  amended" (2026-12-25); amended by 0300 (a window's name in its header is larger too, 2026-12-25)
 - Date: 2026-12-24
 
 ## Context

@@ -28,12 +28,12 @@ fn status_of(editor: &Editor) -> Status {
 
 /// `status`'s header in `columns` cells, with no review's key.
 fn header(status: &Status, columns: usize) -> Header<'_> {
-    super::header(status, (None, false, None), columns)
+    super::header(status, (None, false, None), (columns, None))
 }
 
 /// As [`header`], where a done word may show (ADR 0301, as amended).
 fn header_saying(status: &Status, columns: usize) -> Header<'_> {
-    super::header(status, (None, true, None), columns)
+    super::header(status, (None, true, None), (columns, None))
 }
 
 /// The header's text, and its spans' that are not blank, with their faces.
@@ -475,9 +475,10 @@ fn a_reviews_header_names_the_key_that_lists_its_keys() {
     let mut editor = editor(Buffer::from_text("main.txt", "text\n"), 80);
     show_review(&mut editor);
     let status = status_of(&editor);
-    let shown = |columns| text(&super::header(&status, (Some("?"), false, None), columns));
+    let keys = (Some("?"), false, None);
+    let shown = |columns| text(&super::header(&status, keys, (columns, None)));
     assert!(shown(80).ends_with("  ? keys "), "{:?}", shown(80));
-    let laid = super::header(&status, (Some("?"), false, None), 80);
+    let laid = super::header(&status, keys, (80, None));
     let key = (faces(&laid).into_iter()).find(|(text, _)| *text == "?");
     assert_eq!(key, Some(("?", Face::MenuKeyStay)));
     let narrow = shown(30);
@@ -486,7 +487,7 @@ fn a_reviews_header_names_the_key_that_lists_its_keys() {
     assert!(!text(&header(&status, 80)).contains("keys"));
     let mut quiet = status_of(&editor);
     quiet.selected = false;
-    assert!(!text(&super::header(&quiet, (Some("?"), false, None), 80)).contains("keys"));
+    assert!(!text(&super::header(&quiet, keys, (80, None))).contains("keys"));
 }
 
 #[test]

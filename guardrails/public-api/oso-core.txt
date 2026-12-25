@@ -6988,11 +6988,13 @@ impl core::marker::StructuralPartialEq for oso_core::frame::FloatRegions
 pub struct oso_core::frame::FrameLayout
 pub oso_core::frame::FrameLayout::echo: oso_core::frame::CellRect
 impl oso_core::frame::FrameLayout
+pub fn oso_core::frame::FrameLayout::card_under_header(&self, &oso_core::frame::WindowRegions) -> core::option::Option<oso_core::frame::PixelRect>
 pub fn oso_core::frame::FrameLayout::cards(&self) -> core::option::Option<oso_core::frame::Cards>
 pub fn oso_core::frame::FrameLayout::cell_at(&self, oso_core::frame::PixelGrid, f64, f64) -> core::option::Option<(usize, usize)>
 pub fn oso_core::frame::FrameLayout::fits(&self, oso_core::frame::FrameSize, (u32, u32)) -> bool
 pub fn oso_core::frame::FrameLayout::gap_at(&self, oso_core::frame::PixelGrid, f64, f64) -> core::option::Option<(oso_core::window::WindowId, oso_core::frame::Way)>
 pub fn oso_core::frame::FrameLayout::grid_of(&self, oso_core::frame::PixelGrid, oso_core::frame::CellRect) -> oso_core::frame::PixelGrid
+pub fn oso_core::frame::FrameLayout::header_room(&self, &oso_core::frame::WindowRegions) -> u32
 pub fn oso_core::frame::FrameLayout::origin_at(&self, usize, usize) -> [u32; 2]
 pub fn oso_core::frame::FrameLayout::origins(&self) -> impl core::iter::traits::iterator::Iterator<Item = (oso_core::frame::CellRect, [u32; 2])> + '_
 impl oso_core::frame::FrameLayout

@@ -34,6 +34,24 @@ fn lay(splits: &Splits, surface: [u32; 2], cell: [u32; 2], cards: Cards) -> Fram
     frame
 }
 
+/// [`lay`], with each window's status row a header, its name in `scaled` cells.
+fn lay_headed(
+    splits: &Splits,
+    surface: [u32; 2],
+    (cell, scaled): ([u32; 2], [u32; 2]),
+    cards: Cards,
+) -> FrameLayout {
+    let mut frame = lay(splits, surface, cell, cards);
+    frame.set_line(WindowLine::Header);
+    frame.set_grid(
+        PixelGrid::new(cell[0] as f32, cell[1] as f32)
+            .with_scaled(scaled[0] as f32, scaled[1] as f32),
+    );
+    let size = frame.size();
+    layout_into(&mut frame, size, (splits, None, None), A, |_| 0);
+    frame
+}
+
 /// The cell under the pixel at `x` and `y`, on a grid of the frame's cells without cards.
 fn at(frame: &FrameLayout, x: f64, y: f64) -> Option<(usize, usize)> {
     frame.cell_at(grid(frame), x, y)
@@ -270,6 +288,41 @@ fn a_card_s_sides_have_a_room_of_their_own() {
     }
 }
 
+#[test]
+fn a_header_has_room_over_its_row_which_is_its_cell_to_the_pointer() {
+    let sizes = ([10, 20], [12, 24]);
+    let frame = lay_headed(&Splits::new(A), [1000, 600], sizes, CARDS);
+    let regions = frame.regions(A).unwrap();
+    // A line of 20 pixels, and the 4 a scaled row has over a cell.
+    assert_eq!(frame.header_room(regions), 24);
+    assert_eq!(regions.origin(), [20, 12 + 8 + 24]);
+    let before = lay(&Splits::new(A), [1000, 600], [10, 20], CARDS);
+    let rows = |frame: &FrameLayout| frame.regions(A).unwrap().outer().rows;
+    assert_eq!(rows(&before) - rows(&frame), 1, "a row and a bit");
+    // The room is the card's, and its pixels are the header's row.
+    assert_eq!(card(&frame, A).y, 12);
+    assert_eq!(at(&frame, 105.0, 14.0), Some((0, 8)));
+    assert_eq!(at(&frame, 105.0, 43.0), Some((0, 8)));
+    assert_eq!(at(&frame, 105.0, 65.0), Some((1, 8)));
+    let under = frame.card_under_header(regions).unwrap();
+    assert_eq!((under.x, under.y), (-8.0, -32.0));
+    assert_eq!(before.card_under_header(before.regions(A).unwrap()), None);
+}
+
+#[test]
+fn a_window_too_low_for_a_header_keeps_its_row_and_has_no_room_over_it() {
+    // One row of 20, its padding and the gaps, and not the 24 a header would have besides.
+    let sizes = ([10, 20], [12, 24]);
+    let mut frame = lay_headed(&Splits::new(A), [1000, 82], sizes, CARDS);
+    frame.set_echo_area(false);
+    let size = frame.size();
+    layout_into(&mut frame, size, (&Splits::new(A), None, None), A, |_| 0);
+    let regions = frame.regions(A).unwrap();
+    assert_eq!((regions.outer().rows, regions.header.rows), (1, 0));
+    assert_eq!(frame.header_room(regions), 0);
+    assert_eq!(regions.origin(), [20, 20]);
+}
+
 /// A tree's splits, a surface, a cell and cards' gap, padding and sides.
 type Shape = (Vec<(usize, Way)>, [u32; 2], [u32; 2], Cards);
 
@@ -307,43 +360,48 @@ proptest! {
     #[test]
     fn cards_fit_the_surface_apart_and_map_back((made, surface, cell, cards) in shapes()) {
         let splits = tree(&made);
-        let frame = lay(&splits, surface, cell, cards);
-        let shown: Vec<(WindowId, PxBox)> = (frame.windows().iter())
-            .filter(|(_, regions)| regions.has_cells())
-            .map(|(id, regions)| (*id, frame.card_box(regions, cards)))
-            .collect();
-        for (id, card) in &shown {
-            prop_assert!(card.x >= cards.gap && card.y >= cards.gap, "{id:?} {card:?}");
-            prop_assert!(card.x + card.w + cards.gap <= surface[0], "{id:?} {card:?}");
-            prop_assert!(card.y + card.h + cards.gap <= surface[1], "{id:?} {card:?}");
-            let regions = frame.regions(*id).unwrap();
-            let outer = regions.outer();
-            for (row, column) in [
-                (outer.row, outer.column),
-                (outer.row + outer.rows - 1, outer.column + outer.columns - 1),
-            ] {
-                prop_assert_eq!(frame.origin_at(row, column), regions.origin());
-                let [x, y] = regions.origin();
-                let x = f64::from(x) + (column as f64 + 0.5) * f64::from(cell[0]);
-                let y = f64::from(y) + (row as f64 + 0.5) * f64::from(cell[1]);
-                prop_assert_eq!(at(&frame, x, y), Some((row, column)));
+        let scaled = [cell[0] * 6 / 5, cell[1] * 6 / 5];
+        for frame in [
+            lay(&splits, surface, cell, cards),
+            lay_headed(&splits, surface, (cell, scaled), cards),
+        ] {
+            let shown: Vec<(WindowId, PxBox)> = (frame.windows().iter())
+                .filter(|(_, regions)| regions.has_cells())
+                .map(|(id, regions)| (*id, frame.card_box(regions, cards)))
+                .collect();
+            for (id, card) in &shown {
+                prop_assert!(card.x >= cards.gap && card.y >= cards.gap, "{id:?} {card:?}");
+                prop_assert!(card.x + card.w + cards.gap <= surface[0], "{id:?} {card:?}");
+                prop_assert!(card.y + card.h + cards.gap <= surface[1], "{id:?} {card:?}");
+                let regions = frame.regions(*id).unwrap();
+                let outer = regions.outer();
+                for (row, column) in [
+                    (outer.row, outer.column),
+                    (outer.row + outer.rows - 1, outer.column + outer.columns - 1),
+                ] {
+                    prop_assert_eq!(frame.origin_at(row, column), regions.origin());
+                    let [x, y] = regions.origin();
+                    let x = f64::from(x) + (column as f64 + 0.5) * f64::from(cell[0]);
+                    let y = f64::from(y) + (row as f64 + 0.5) * f64::from(cell[1]);
+                    prop_assert_eq!(at(&frame, x, y), Some((row, column)));
+                }
             }
-        }
-        for (i, (a, one)) in shown.iter().enumerate() {
-            for (b, other) in &shown[i + 1..] {
-                let apart_x = one.x + one.w + cards.gap <= other.x
-                    || other.x + other.w + cards.gap <= one.x;
-                let apart_y = one.y + one.h + cards.gap <= other.y
-                    || other.y + other.h + cards.gap <= one.y;
-                prop_assert!(apart_x || apart_y, "{a:?} {one:?} and {b:?} {other:?}");
+            for (i, (a, one)) in shown.iter().enumerate() {
+                for (b, other) in &shown[i + 1..] {
+                    let apart_x = one.x + one.w + cards.gap <= other.x
+                        || other.x + other.w + cards.gap <= one.x;
+                    let apart_y = one.y + one.h + cards.gap <= other.y
+                        || other.y + other.h + cards.gap <= one.y;
+                    prop_assert!(apart_x || apart_y, "{a:?} {one:?} and {b:?} {other:?}");
+                }
             }
-        }
-        if frame.echo.rows > 0 {
-            let [_, y] = frame.origin_at(frame.echo.row, 0);
-            let top = y + frame.echo.row as u32 * cell[1];
-            let lowest = shown.iter().map(|(_, card)| card.y + card.h).max().unwrap_or(0);
-            prop_assert!(top >= lowest + cards.gap, "the echo area under the cards");
-            prop_assert!(top + cell[1] + cards.gap <= surface[1]);
+            if frame.echo.rows > 0 {
+                let [_, y] = frame.origin_at(frame.echo.row, 0);
+                let top = y + frame.echo.row as u32 * cell[1];
+                let lowest = shown.iter().map(|(_, card)| card.y + card.h).max().unwrap_or(0);
+                prop_assert!(top >= lowest + cards.gap, "the echo area under the cards");
+                prop_assert!(top + cell[1] + cards.gap <= surface[1]);
+            }
         }
     }
 

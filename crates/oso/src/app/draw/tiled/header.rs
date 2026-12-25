@@ -12,6 +12,8 @@
 //!   its keys.
 //! - **Strengths (ADR 0354):** the selected window's name is bold; at the right the state is quiet,
 //!   and the position and where the window belongs are faint. Warnings keep their colours.
+//! - **The name** is in the scaled font under cards, in the room the header has over its row, and
+//!   the rest of the row on its baseline (ADR 0300, as amended): [`name`].
 //! - **Between:** a hairline, over the blanks the two groups leave.
 //! - **A narrow row** drops an update's bar, the encoding or a review's key, what waits, the space, the project,
 //!   the note (cut at its end first), the mode, the server's state and the app's, the region's size, the
@@ -34,6 +36,7 @@ use oso_core::minibuffer::{cells_of, cut_middle};
 use oso_core::window::WindowId;
 use oso_render::{Bands, Face, Layer, Lift, MarkedLines, Pane, PaneContent, PaneRows, Rules, Span};
 
+use name::{Larger, Name, cells_in, held_in, lift_name};
 use note::cut_note;
 use right::right_group;
 use update::UpdateShown;
@@ -44,6 +47,7 @@ use super::modeline::{MODELINE_SPANS, modeline_spans};
 
 pub(super) mod done;
 mod help;
+pub(super) mod name;
 mod note;
 mod right;
 pub(in crate::app) mod server;
@@ -51,6 +55,8 @@ pub(in crate::app) mod update;
 
 /// The header's text, over its pill and its hairline.
 const OVER_TILED: Layer = Layer(Layer::TILED.0 + 1);
+/// The layer of its larger name, over the row's blanks and the card's edge.
+const NAME: Layer = Layer(Layer::EDGE.0 + 1);
 
 /// A window's status row: its modeline's spans, or its header's when the row is at its top
 /// (ADR 0300).
@@ -65,17 +71,18 @@ pub(in crate::app::draw) enum StatusRow<'a> {
 
 impl<'a> StatusRow<'a> {
     /// `status`' row in a window's `regions`, with what a header has besides, `keys`; `page` is the web page the window shows,
-    /// if it shows one.
+    /// if it shows one, and `larger` says how large its name is.
     pub(super) fn of(
         status: &'a Status,
         keys: HeaderKeys<'a>,
         page: Option<PageShown<'a>>,
-        regions: &WindowRegions,
+        (regions, larger): (&WindowRegions, Option<Larger>),
     ) -> Self {
         if has_header(regions) {
+            let row = (regions.header.columns, larger);
             Self::Header(match page {
-                Some(page) => page::header(status, (page, keys.2), regions.header.columns),
-                None => header(status, keys, regions.header.columns),
+                Some(page) => page::header(status, (page, keys.2), row),
+                None => header(status, keys, row),
             })
         } else {
             Self::Modeline(modeline_spans(status, keys.2))
@@ -88,11 +95,22 @@ impl<'a> StatusRow<'a> {
             Self::Header(header) => &header.spans,
         }
     }
+
+    /// The name's spans, where it is in the scaled font over the row.
+    pub(super) fn name(&self) -> &[Span<'a>] {
+        match self {
+            Self::Header(Header {
+                name: Some((_, name)),
+                ..
+            }) => &name.spans,
+            _ => &[],
+        }
+    }
 }
 
 /// Pushes window `id`'s header in `region` onto `list`, its text `lines` as `header` lays them
-/// out: the pill, then the hairline, in the edges' ink with cards and the divider's without,
-/// under the text, which has no background of its own. A sessions' mark draws as an image
+/// out, the row's and its name's: the pill, then the hairline, in the edges' ink with cards and the
+/// divider's without, under the text, which has no background of its own. A sessions' mark draws as an image
 /// unless `[ui] marks = "text"` (ADR 0231).
 pub(super) fn panes<'a>(
     (id, region): (WindowId, CellRect),
@@ -108,6 +126,8 @@ pub(super) fn panes<'a>(
     if region.rows == 0 || region.columns == 0 {
         return;
     }
+    let larger = header.name.as_ref();
+    let on_row = larger.map_or(PaneRows::Grid, |(larger, _)| larger.row());
     let pane = |part, region, layer, content| Pane {
         id: pane_id(id, part),
         region,
@@ -117,7 +137,7 @@ pub(super) fn panes<'a>(
         panel: None,
         bands: Bands::NONE,
         rules: Rules::NONE,
-        rows: PaneRows::Grid,
+        rows: on_row,
         content,
         dim: 0.0,
         lift: Lift::NONE,
@@ -131,7 +151,12 @@ pub(super) fn panes<'a>(
     let pill = cells(header.pill);
     if pill.columns > 0 {
         let content = PaneContent::Pill(header.pill_face);
-        list.push(pane(Part::Pill, pill, Layer::TILED, content));
+        list.push(Pane {
+            rows: larger.map_or(PaneRows::Grid, |(larger, name)| {
+                larger.pill(region, header.pill, name)
+            }),
+            ..pane(Part::Pill, pill, Layer::TILED, content)
+        });
     }
     if let Some(hairline) = header.hairline.map(cells) {
         let content = PaneContent::Rule {
@@ -148,8 +173,16 @@ pub(super) fn panes<'a>(
     } else {
         HEADER_MARKS
     };
-    let content = PaneContent::MarkedLines(MarkedLines { lines, marks });
+    let (row, name_line) = lines.split_at(lines.len().min(1));
+    let content = PaneContent::MarkedLines(MarkedLines { lines: row, marks });
     list.push(pane(Part::Modeline, region, OVER_TILED, content));
+    if let Some((larger, name)) = larger {
+        let taken = cells((name.column, cells_in(Some(*larger), name.cells)));
+        list.push(Pane {
+            rows: larger.name(region, name),
+            ..pane(Part::Name, taken, NAME, PaneContent::Lines(name_line))
+        });
+    }
 }
 
 /// How many spans a header is drawn in: each in its place, empty where it says nothing.
@@ -271,6 +304,8 @@ impl Segment<'_> {
 /// A header laid out in a row of its cells.
 pub(in crate::app::draw) struct Header<'a> {
     pub(super) spans: [Span<'a>; HEADER_SPANS],
+    /// Its name, in the scaled font over the blanks the row has for it.
+    pub(super) name: Option<(Larger, Name<'a>)>,
     /// The pill's cells from the row's left edge: its first column and how many it takes.
     pub(super) pill: (usize, usize),
     /// The pill's face, whose background fills it.
@@ -305,10 +340,14 @@ fn has_header(regions: &WindowRegions) -> bool {
     regions.header.rows > 0 && regions.header.row < regions.text.row
 }
 
-/// `status`'s header in a row of `columns` cells, with `help`, the key that lists a review's
+/// `status`'s header in a row of `columns` cells, its name as `larger` says, with `help`, the key that lists a review's
 /// keys, while it is selected, and the echo line's done word if `done` lets it show and the row
 /// has room for it.
-pub(super) fn header<'a>(status: &'a Status, keys: HeaderKeys<'a>, columns: usize) -> Header<'a> {
+pub(super) fn header<'a>(
+    status: &'a Status,
+    keys: HeaderKeys<'a>,
+    (columns, larger): (usize, Option<Larger>),
+) -> Header<'a> {
     let (help, done, update) = keys;
     // A window not selected has its name as quiet as the rest of its header (ADR 0326).
     let (pill_face, name_face, plain) = if status.selected {
@@ -327,15 +366,11 @@ pub(super) fn header<'a>(status: &'a Status, keys: HeaderKeys<'a>, columns: usiz
         name => name,
     };
     let mut mode = status.state_split().mode;
-    let mut name_cells = cells_of(name);
+    let mut name_cells = cells_in(larger, cells_of(name));
     let left = |mode: &str, name_cells: usize| {
         let warnings = cells_of(warnings) + usize::from(!warnings.is_empty());
-        let mode = if mode.is_empty() {
-            0
-        } else {
-            GAP.len() + cells_of(mode)
-        };
-        (warnings, cells_of(mark) + name_cells + mode)
+        let gap = if mode.is_empty() { 0 } else { GAP.len() };
+        (warnings, cells_of(mark) + name_cells + gap + cells_of(mode))
     };
     // Two blanks at least between the groups: the pill's after it, and one more.
     let width = |segments: &[Segment<'_>], mode: &str, name_cells: usize| {
@@ -361,26 +396,25 @@ pub(super) fn header<'a>(status: &'a Status, keys: HeaderKeys<'a>, columns: usiz
     // Then the name is cut in its middle, its extension kept (ADR 0300), but to a cell or
     // two; the mode has gone by then, so its spans take the cut and the name's end.
     let over = width(&segments, mode, name_cells).saturating_sub(columns);
-    let cut_name = cut_middle(name, name_cells.saturating_sub(over).max(MIN_NAME_CELLS));
+    let held = held_in(larger, name_cells.saturating_sub(over));
+    let cut_name = cut_middle(name, held.max(MIN_NAME_CELLS));
     let (name, end) = cut_name.unwrap_or((name, ""));
     if cut_name.is_some() {
-        name_cells = cells_of(name) + 1 + cells_of(end);
+        name_cells = cells_in(larger, cells_of(name) + 1 + cells_of(end));
     }
     let mut spans: [Span<'_>; HEADER_SPANS] = blank(plain);
     let (warnings_cells, pill_cells) = left(mode, name_cells);
     let left_cells = warnings_cells + 1 + pill_cells + 1;
     let blanks = columns.saturating_sub(left_cells + frame_cells);
     let room = done::make_room(&mut segments, done::word(status, done), blanks, plain);
-    let pill = (
-        mark,
-        name,
-        if cut_name.is_some() {
-            (CUT, end)
-        } else {
-            ("", mode)
-        },
-    );
+    let after = cut_name.map_or(("", mode), |(_, end)| (CUT, end));
+    let pill = (mark, name, after);
     place_left(&mut spans, (warnings, pill), (name_face, plain));
+    let name = larger.map(|larger| {
+        let column = warnings_cells + 1 + cells_of(mark);
+        let cut = cut_name.is_some();
+        (larger, lift_name(&mut spans, column, name_cells, cut))
+    });
     for (at, mark) in (AT_AGENT..=AT_DONE).zip(frame) {
         spans[at] = mark;
     }
@@ -389,6 +423,7 @@ pub(super) fn header<'a>(status: &'a Status, keys: HeaderKeys<'a>, columns: usiz
     let between = done::fill_between(&mut spans, between, room, plain);
     Header {
         spans,
+        name,
         pill: (warnings_cells + 1, pill_cells),
         pill_face,
         // The hairline keeps a blank from each group.

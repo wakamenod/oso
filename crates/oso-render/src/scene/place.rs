@@ -7,11 +7,15 @@ use oso_core::frame::{PixelGrid, PixelRect};
 use oso_core::window::ViewTop;
 use oso_platform::text::CellMetrics;
 
-use crate::pane::Pane;
+use crate::pane::{Pane, PaneRows};
 use crate::text::Layout;
 
-/// How far below its cells `pane` is drawn, in pixels.
-pub(super) fn down(pane: &Pane<'_>, metrics: CellMetrics) -> f32 {
+/// How far below its cells of the base font's `metrics` `pane` is drawn, in pixels, beside a row in
+/// `scaled` cells.
+pub(super) fn down(pane: &Pane<'_>, (metrics, scaled): (CellMetrics, CellMetrics)) -> f32 {
+    if let PaneRows::OnBaseline(up) = pane.rows {
+        return scaled.ascent - metrics.ascent - up as f32;
+    }
     let cells = (metrics.height, metrics.point());
     pane.rows.down(pane.region.row, cells)
 }
@@ -29,7 +33,7 @@ pub(super) fn layout_of(
     // A float at point off the grid, its panel and content with it (ADR 0246).
     let layout = Layout::new(metrics, pane.region, ViewTop::default())
         .at(origin)
-        .moved(down(pane, metrics));
+        .moved(down(pane, (metrics, scaled)));
     (layout, false)
 }
 
