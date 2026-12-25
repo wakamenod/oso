@@ -1057,6 +1057,9 @@ The turns that opencode starts itself show as turns, and an interrupt reaches th
   session stays on Claude Code until step 9, and `*Brief*` says so: its brief has it report back with `SendMessage`,
   which opencode has not before then. That is a limit, not a choice for good. One that an agent makes stays there too. The driver is chosen as the brief is sent, and
   what would keep its session from starting is said then, before the worktree is made.
+- **`C-c C-k` stops the subagents when only they work** (the author, 2026-12-25), each by the plugin's interrupt. With a
+  turn of the session's own it is that turn's alone, as before, so the next one stops them. Measured, opencode
+  then starts a turn of its own about each, which `C-c C-k` interrupts as any. The queue does not pause for it.
 
 ## Changes to accepted ADRs
 
