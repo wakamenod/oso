@@ -241,7 +241,7 @@ pub(super) fn send_long(app: &mut App, flow: &Flow, message: &str) {
 
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
-fn an_interrupt_and_a_stop_cancel_the_turn_and_a_restart_names_the_session() {
+fn an_interrupt_and_a_stop_cancel_the_turn() {
     let (flow, mut app) = started("opencode-stops");
     flow.scratch.write("plug", b"");
     app.wait_for("the reply", |state| {
@@ -258,18 +258,7 @@ fn an_interrupt_and_a_stop_cancel_the_turn_and_a_restart_names_the_session() {
     assert!(!modeline(&state).contains("stopped"), "{state}");
     assert_eq!(read(&flow, "session/cancel").len(), 1);
 
-    // It cannot be carried, so a restart asks, idle as it is.
-    app.run_command("oso-restart", None).unwrap();
-    let state = app.wait_for("the question", |state| {
-        !state["prompts"][0]["prompt"].is_null()
-    });
-    let asked = state["prompts"][0]["prompt"].as_str().unwrap_or_default();
-    let named = "*claude: proj* ends, as oso cannot carry a session on opencode yet";
-    assert!(asked.starts_with(named), "{asked}");
-    app.send_keys("n");
-
     // A stop cancels the turn too, before the process ends.
-    app.wait_for("no question", |state| state["prompts"][0].is_null());
     send_long(&mut app, &flow, "take long again");
     app.run_command("session-stop", None).unwrap();
     app.wait_for("whether to stop it", |state| {

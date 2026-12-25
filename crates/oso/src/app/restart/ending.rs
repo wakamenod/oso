@@ -1,6 +1,7 @@
 //! The native sessions an `oso-restart` ends before its thread starts, for the new instance to
 //! resume them (ADR 0165, part 4c): every one under the old way, as the new oso cannot take them
-//! over running (ADR 0281, section 6), or only those whose host it could not attach (`hosts`).
+//! over running (ADR 0281, section 6), or only those whose host it could not attach (`hosts`)
+//! and those on opencode, which no oso takes over running (ADR 0341, step 7.3).
 //!
 //! Must not depend on: processes; the sessions' streams stop them, and say when they ended.
 
@@ -29,35 +30,53 @@ const ENDING_TIME: Duration = Duration::from_secs(10);
 impl App {
     /// Starts the restart's thread, the native sessions it ends ending first, for the new
     /// instance to resume them (ADR 0165, part 4c): every one that runs under the old way, else
-    /// those whose host the new oso cannot attach. The export pauses the others, and the new
+    /// those whose host the new oso cannot attach and those on opencode. The export pauses the others, and the new
     /// instance takes them over running (ADR 0281).
     pub(super) fn end_natives_then_start(&mut self, start: carry::going::Start) {
-        let (message, ended) = match self.restart.old_way {
-            true => (
-                "Restarting: the native sessions stop, to resume in the new oso…".to_owned(),
-                self.end_natives_for_restart(None),
-            ),
+        let ended = match self.restart.old_way {
+            true => self.end_natives_for_restart(None),
             false => {
                 let mut ends = self.unattachable_natives();
                 ends.extend(self.natives_on_opencode());
-                (
-                    self.unattachable_end(),
-                    self.end_natives_for_restart(Some(&ends)),
-                )
+                self.end_natives_for_restart(Some(&ends))
             }
         };
-        self.restart.ended = ended;
-        if self.restart.ended.is_empty() {
+        let waiting: Vec<SessionKey> = ended.iter().map(|(key, _)| *key).collect();
+        // What this restart's first start ended is resumed too, but what ran since.
+        self.drop_ended_that_run();
+        self.restart.ended.extend(ended);
+        if waiting.is_empty() {
             self.start_the_restart(start);
         } else {
+            let message = match self.restart.old_way {
+                true => "Restarting: the native sessions stop, to resume in the new oso…".into(),
+                false => self.ending_said(&waiting),
+            };
             self.restart.ending = Some(Ending {
-                waiting: self.restart.ended.iter().map(|(key, _)| *key).collect(),
-                by: Instant::now() + ENDING_TIME,
+                waiting: waiting.into_iter().collect(),
+                by: Instant::now() + ending_time(),
                 since: Instant::now(),
                 start,
             });
             self.editor.message(message);
         }
+        self.request_redraw();
+    }
+
+    /// Forgets those of the sessions this restart ended that run again, or start.
+    fn drop_ended_that_run(&mut self) {
+        let table = &self.hosting.table;
+        (self.restart.ended).retain(|(key, _)| table.get(*key).is_some_and(|s| !s.runs()));
+    }
+
+    /// No restart waits or goes on any more: what its first start had ended resumes here.
+    pub(super) fn resume_ended_of_no_restart(&mut self) {
+        if self.restart.ended.is_empty() {
+            return;
+        }
+        self.drop_ended_that_run();
+        let ended = std::mem::take(&mut self.restart.ended);
+        self.resume_natives_ended(ended.into_iter().map(|(key, _)| key).collect());
         self.request_redraw();
     }
 
@@ -89,7 +108,11 @@ impl App {
             true => self.native_runs_or_starts(),
             false => {
                 let ended = &self.restart.ended;
-                self.native_of_runs_or_starts(|key| ended.iter().any(|(ended, _)| *ended == key))
+                // One on opencode that was given its first message meanwhile cannot be carried.
+                let on_opencode: Vec<SessionKey> = self.natives_on_opencode().collect();
+                self.native_of_runs_or_starts(|key| {
+                    on_opencode.contains(&key) || ended.iter().any(|(ended, _)| *ended == key)
+                })
             }
         };
         let checked = match started {
@@ -149,6 +172,15 @@ impl App {
         }
         natives
     }
+}
+
+/// [`ENDING_TIME`], or 1 s for an end-to-end flow of a session that has not ended by then.
+fn ending_time() -> Duration {
+    #[cfg(feature = "dev")]
+    if super::dev_fails_at("ending") {
+        return Duration::from_secs(1);
+    }
+    ENDING_TIME
 }
 
 /// Why the restart stays when `open` pages have not closed for a swap: short, as what the

@@ -495,8 +495,9 @@ impl App {
 }
 
 /// Whether a dev build's end-to-end flow asks the restart to stop short at `point`
-/// (`OSO_DEV_RESTART_FAIL`): `hello`, the new instance ends before it speaks, or `exit`, the
-/// instance going refuses to exit once the new one holds everything.
+/// (`OSO_DEV_RESTART_FAIL`): `hello`, the new instance ends before it speaks, `exit`, the
+/// instance going refuses to exit once the new one holds everything, or `ending`, the sessions it
+/// ends have only 1 s to.
 #[cfg(feature = "dev")]
 fn dev_fails_at(point: &str) -> bool {
     std::env::var("OSO_DEV_RESTART_FAIL").is_ok_and(|asked| asked == point)

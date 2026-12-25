@@ -64,16 +64,14 @@ pub(in crate::app) struct Resuming {
 }
 
 impl Resuming {
-    /// What a state that names `resumes` resumes. One of a driver this oso does not know, or
-    /// cannot resume, is left alone, as its line in the record is (ADR 0341, steps 4 and 6).
+    /// What a state that names `resumes` resumes. One of a driver this oso does not know is left
+    /// alone, as its line in the record is (ADR 0341, step 4).
     fn of(mut resumes: Vec<NativeResume>) -> Self {
         let named = resumes.len();
-        resumes.retain(|resume| Driver::of(resume.driver.as_ref()) == Some(Driver::Claude));
+        resumes.retain(|resume| Driver::of(resume.driver.as_ref()).is_some());
         let left = named - resumes.len();
         if left > 0 {
-            log::info!(
-                "oso-restart: {left} native sessions of drivers not resumed here stay as is"
-            );
+            log::info!("oso-restart: {left} native sessions of unknown drivers stay as is");
         }
         Self {
             resumes,

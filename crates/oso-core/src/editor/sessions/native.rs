@@ -270,27 +270,6 @@ impl Editor {
             .filter(|(_, buffer)| buffer.is_native_session() && buffer.is_unattachable())
             .map(|(id, _)| *id)
     }
-
-    /// Notes that the process of the native session shown in buffer `id` ends at a restart, which
-    /// can neither carry nor resume it, so that `oso-restart` asks about it first (ADR 0341). It
-    /// holds until the process ends. Nothing happens to another buffer.
-    pub fn set_session_ends_at_restart(&mut self, id: BufferId) {
-        if let Some(buffer) = self
-            .buffer_mut(id)
-            .filter(|buffer| buffer.is_native_session())
-        {
-            buffer.set_ends_at_restart();
-        }
-    }
-
-    /// The native session buffers whose process runs and ends at a restart, in the order they
-    /// were made.
-    pub fn sessions_ending_at_restart(&self) -> impl Iterator<Item = BufferId> + '_ {
-        self.buffers
-            .iter()
-            .filter(|(_, buffer)| buffer.is_native_session() && buffer.ends_at_restart())
-            .map(|(id, _)| *id)
-    }
 }
 
 /// Whether the session flags of a terminal (ADR 0121, 0132, 0133) apply to `buffer`: a

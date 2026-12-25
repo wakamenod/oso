@@ -15,7 +15,7 @@ use super::opencode_turns::{CHILD, says};
 use super::{Flow, text, tracked};
 
 /// What opencode sends again of the conversation: a turn with a call in it, then its answer `answer`.
-fn load(answer: &Value) -> Value {
+pub(super) fn load(answer: &Value) -> Value {
     let chunk = |kind: &str, id: &str, text: &str| {
         update(&json!({ "sessionUpdate": kind, "messageId": id,
             "content": { "type": "text", "text": text } }))
@@ -68,7 +68,7 @@ fn ended_at_work(test: &str, answer: &Value) -> (Flow, App) {
 }
 
 /// The transcript's text on one line, however it wraps.
-fn line(state: &Value) -> String {
+pub(super) fn line(state: &Value) -> String {
     text(state).split_whitespace().collect::<Vec<_>>().join(" ")
 }
 

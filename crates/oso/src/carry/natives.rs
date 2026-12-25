@@ -7,8 +7,8 @@
 //! Must not depend on: `app` or `sessions`; these are values. The app reads each field again
 //! as a session's id, a mode, a model and a level, and leaves out what does not read so.
 //!
-//! An entry may name its session's `driver` (ADR 0341, step 4). None, or `null`, is Claude's, and
-//! this build writes none. The app judges the name: an entry of a driver it does not know is not
+//! An entry may name its session's `driver` (ADR 0341, steps 4 and 7.3): that of a session on
+//! opencode does. None, or `null`, is Claude's. The app judges the name: an entry of a driver it does not know is not
 //! resumed.
 //!
 //! An entry that is not one this writes is left out, never refusing the restart: its session

@@ -1512,9 +1512,11 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     stopped at oso's exit by the plugin's interrupt, with a fixed wait of 100 ms inside the same second; no cancel
     of the session's own turn reaches it. Measured, a subagent's command was gone 30 to 40 ms after the interrupt,
     and up to 220 ms on a Mac held slow, so there the kill may come first.
-  - A resume (step 7.1) is the person's alone, never an agent's, and is gated as a start is, by the trust and the
-    permissions in force then. It opens the session's own conversation in its own directory, or nothing: an answer
-    that names another is refused, and a directory opencode names instead is shown and not followed. oso sends
+  - A resume (step 7.1) is the person's alone, never an agent's, but for what `oso-restart` ended (step 7.3), which an
+    agent can ask for (ADR 0230): the new oso, or this one if it stays, resumes that. Each is gated as a start is, by
+    the trust and the permissions in force then. The restart goes on only once each such process has ended, and stays
+    where one has not within 10 s. A resume opens the session's own conversation in its own directory, or nothing: an
+    answer that names another is refused, and a directory opencode names instead is shown and not followed. oso sends
     nothing by itself. Another process on the same conversation is not noticed, by oso or by opencode.
   - The earlier turns that a load brings (step 7.2) are opencode's text, shown as such and held within limits while they
     come. They decide nothing: no state, trust or answer comes of them, and a request among them is refused.

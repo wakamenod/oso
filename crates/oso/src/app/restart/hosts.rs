@@ -16,6 +16,8 @@
 //!   everything here.
 
 use oso_core::buffer::BufferId;
+use oso_core::editor::Editor;
+use oso_core::minibuffer::cells_of;
 use serde_json::Value;
 
 use super::super::App;
@@ -106,12 +108,6 @@ impl App {
     /// Why the restart stays, if a session it would end, as the new oso cannot attach its host,
     /// has background work that no question named.
     pub(super) fn unattachable_work_unasked(&self) -> Option<String> {
-        // One on opencode ends whatever it does (ADR 0341).
-        let ending = self.editor.sessions_ending_at_restart();
-        let unasked = super::wait::unagreed(&self.restart.agreed, ending);
-        if !unasked.is_empty() {
-            return Some(cannot_end(&names(&self.editor, &unasked), unasked.len()));
-        }
         let ends = self.ends_buffers();
         let work = (self.editor.background_sessions()).filter(|id| ends.contains(id));
         let unasked = super::wait::unagreed(&self.restart.agreed, work);
@@ -150,6 +146,16 @@ impl App {
             0 => "Restarting…".to_owned(),
             count => ends_and_resumes(&names(&self.editor, &ends), count) + self.browser_off(),
         }
+    }
+
+    /// What the echo area says while `ended`, which the restart ends, end: by name where one is on
+    /// opencode, whose sessions no new oso takes over running (ADR 0341).
+    pub(super) fn ending_said(&self, ended: &[SessionKey]) -> String {
+        if !(self.natives_on_opencode()).any(|key| ended.contains(&key)) {
+            return self.unattachable_end();
+        }
+        let ends = self.buffers_of(ended.iter().copied());
+        end_and_resume(&self.editor, &ends) + self.browser_off()
     }
 
     /// What the echo area says while the restart waits for the buffers `holding`, some of which
@@ -221,6 +227,29 @@ fn ends_and_resumes(named: &str, count: usize) -> String {
     format!("oso-restart: the new oso cannot attach {named}, so {ends} there")
 }
 
+/// The cells the echo area of an 800 pixel window has, by the default font.
+const ECHO_CELLS: usize = 96;
+
+/// The author's words (2026-12-25), naming as many of the sessions `ids` as fit
+/// [`ECHO_CELLS`], but at least one, and counting the rest.
+fn end_and_resume(editor: &Editor, ids: &[BufferId]) -> String {
+    let end = of(ids.len(), "ends and resumes", "end and resume");
+    let said = |named: String| format!("Restarting: {named} {end} in the new oso…");
+    let all = said(names(editor, ids));
+    if cells_of(&all) <= ECHO_CELLS {
+        return all;
+    }
+    let first = |shown: usize| match ids.len() - shown {
+        0 => names(editor, ids),
+        more => format!("{} and {more} more", names(editor, &ids[..shown])),
+    };
+    let two = said(first(ids.len().min(2)));
+    match cells_of(&two) <= ECHO_CELLS {
+        true => two,
+        false => said(first(ids.len().min(1))),
+    }
+}
+
 fn waits_to_end(named: &str, count: usize) -> String {
     let it = of(count, "it", "them");
     format!(
@@ -242,12 +271,6 @@ fn cannot_end_work(named: &str, count: usize) -> String {
     format!("the new oso cannot attach {named}, and ending {it} would end {its} background work")
 }
 
-/// Why the restart stays for sessions on opencode that no question named.
-fn cannot_end(named: &str, count: usize) -> String {
-    let (runs, it) = (of(count, "runs", "run"), of(count, "it", "them"));
-    format!("{named} {runs} on opencode now, and the restart would end {it}")
-}
-
 /// Why the restart stays after its second start; `named` is empty if each has ended since.
 fn cannot_either(named: &str) -> String {
     match named {
@@ -258,7 +281,10 @@ fn cannot_either(named: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{Look, cannot_either, cannot_end_work, ends_and_resumes, untold, waits_to_end};
+    use super::{
+        Look, cannot_either, cannot_end_work, end_and_resume, ends_and_resumes, untold,
+        waits_to_end,
+    };
 
     #[test]
     fn looks_that_told_nothing_of_any_host_are_said_and_one_that_told_is_enough() {
@@ -266,6 +292,43 @@ mod tests {
         assert!(untold(&[(1, Look::Unknown), (2, Look::Unknown)]).is_some());
         assert_eq!(untold(&[(1, Look::Unknown), (2, Look::Attaches)]), None);
         assert_eq!(untold(&[(1, Look::Cannot)]), None);
+    }
+
+    /// Past three sessions on opencode, the rest are counted.
+    #[test]
+    fn the_sessions_that_end_and_resume_are_named_or_counted() {
+        let mut editor = oso_core::editor::Editor::default();
+        let ids: Vec<_> = ["a", "b", "c", "d", "e", "f"]
+            .map(|name| editor.add_native_session_buffer(format!("*claude: {name}*")))
+            .into();
+        let said = |count: usize| end_and_resume(&editor, &ids[..count]);
+        assert_eq!(
+            said(1),
+            "Restarting: *claude: a* ends and resumes in the new oso…"
+        );
+        assert_eq!(
+            said(2),
+            "Restarting: *claude: a*, *claude: b* end and resume in the new oso…"
+        );
+        assert_eq!(
+            said(6),
+            "Restarting: *claude: a*, *claude: b*, *claude: c* and 3 more end and resume in the \
+             new oso…"
+        );
+        // As many names as the line has room for, and one at least.
+        let ids: Vec<_> = ["proj-4", "proj-5", "proj-6", "proj-7"]
+            .map(|name| editor.add_native_session_buffer(format!("*claude: {name}*")))
+            .into();
+        assert_eq!(
+            end_and_resume(&editor, &ids),
+            "Restarting: *claude: proj-4*, *claude: proj-5* and 2 more end and resume in the new oso…"
+        );
+        let long = "a-long-name-of-a-worktree-and-its-branch";
+        let ids = [1, 2].map(|n| editor.add_native_session_buffer(format!("*claude: {long}-{n}*")));
+        assert_eq!(
+            end_and_resume(&editor, &ids),
+            format!("Restarting: *claude: {long}-1* and 1 more end and resume in the new oso…")
+        );
     }
 
     #[test]

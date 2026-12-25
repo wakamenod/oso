@@ -105,7 +105,16 @@ impl App {
         session_hosts: bool,
     ) -> Result<(), String> {
         self.resume_paused_natives();
-        let running: Vec<SessionKey> = self.natives_to_resume().collect();
+        let mut running: Vec<SessionKey> = self.natives_to_resume().collect();
+        // None on opencode is carried (ADR 0341): `oso dev`'s order has the exit end them, and an
+        // `oso-restart` ended all it knew of.
+        let on_opencode: Vec<SessionKey> = self.natives_on_opencode().collect();
+        let given = running.iter().find(|key| on_opencode.contains(key));
+        if let Some(key) = given.filter(|_| self.restart_carries_natives()) {
+            let name = self.native_name(*key);
+            return Err(format!("cannot carry {name}: it runs on opencode now"));
+        }
+        running.retain(|key| !on_opencode.contains(key));
         if running.is_empty() {
             return Ok(());
         }
