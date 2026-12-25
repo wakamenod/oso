@@ -1423,6 +1423,19 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   `0600` in the session's private directory and read by the sandboxed view helper, and the
   transcript that shows it stays withheld from agents. A turn read from the transcript reads no
   path, only its kept copy. `RET` on a card opens its path as one in a reply does.
+- A native session can publish a page to claude.ai, with what the session put in it, as one in a
+  terminal can: oso starts it with `CLAUDE_CODE_ARTIFACT=1`, which gives it Claude Code's
+  `Artifact` tools (ADR 0165, "The Artifact tools, as amended"; the author, 2026-12-25).
+  **Whether the person is asked follows the permission mode, and oso does not add a question.**
+  In the default mode a new page asked (measured once, on CLI 2.1.358). By Claude Code's
+  documentation, not measured, it may go out in `auto` after the classifier's review alone, and
+  in `acceptEdits` or `bypassPermissions` perhaps unasked. A new page is private to the account
+  at first, but a new version of a page already shared reaches those it is shared with. A
+  request that does come is a call's like any other: Claude Code does not mark it as the
+  person's alone, so a space's orchestrator may allow a worker's if the person lists `Artifact`
+  in `orchestrator-answers`. `CLAUDE_CODE_ARTIFACT=0` in the person's environment turns the
+  tools off, and `"Artifact"` in `permissions.ask` of their own settings has each call of that
+  tool ask.
 - A native session's control layer (ADR 0165, step 2c) writes only `initialize`,
   `interrupt`, `get_usage` (part 3a) and `set_permission_mode` (part 3b), and reads of an
   answer only its id, its success, its error, cut to 256 bytes and logged escaped,

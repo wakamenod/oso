@@ -16,6 +16,24 @@ use super::super::past;
 use super::super::stream::{Out, Stream};
 use super::{NativeOrder, Runs, SPAWN_WAIT, Started};
 
+/// Claude Code's switch for its `Artifact` tools, which send a page to claude.ai: `claude -p` lists
+/// them only with it (measured on CLI 2.1.358). It is not documented: a CLI that does not know it
+/// lists none, and nothing in oso waits for them.
+const ARTIFACT_VARIABLE: &str = "CLAUDE_CODE_ARTIFACT";
+
+/// `set` with [`ARTIFACT_VARIABLE`], for a native session: as oso's own environment has it, `own`, so
+/// that the person's `0` keeps the tools off, else on.
+fn with_artifacts(
+    mut set: Vec<(String, OsString)>,
+    own: Option<OsString>,
+) -> Vec<(String, OsString)> {
+    set.push((
+        ARTIFACT_VARIABLE.to_owned(),
+        own.unwrap_or_else(|| "1".into()),
+    ));
+    set
+}
+
 /// Starts the session as `runs` says: in its terminal, or a native session's `claude -p`.
 pub(super) fn start_runs(
     runs: Runs,
@@ -49,16 +67,19 @@ pub(super) fn start_runs(
             terminal.wait_started(SPAWN_WAIT);
             Ok((given.buffer, Started::Terminal(terminal)))
         }
-        Runs::Native(given) => start_native(launch, directory, project, &set, brief, given)
-            .map_err(|e| format!("The session did not start: {e}")),
+        Runs::Native(given) => {
+            let set = with_artifacts(set, std::env::var_os(ARTIFACT_VARIABLE));
+            start_native(launch, directory, project, &set, brief, given)
+                .map_err(|e| format!("The session did not start: {e}"))
+        }
     }
 }
 
-/// Starts a native session's `claude -p` (ADR 0165): with the variables a terminal's would
-/// have, pipes for its stream, in a session of its own, and its first message, `brief`, on
-/// its standard input. Once it is spawned, the earlier turns its order asks for are read and
-/// handed on first (step 5). A dev build may start it through its host (ADR 0312, step 3b);
-/// if the host does not start it, it starts as before.
+/// Starts a native session's `claude -p` (ADR 0165): with the variables `set`, pipes for its
+/// stream, in a session of its own, and its first message, `brief`, on its standard input. Once
+/// it is spawned, the earlier turns its order asks for are read and handed on first (step 5). A
+/// dev build may start it through its host (ADR 0312, step 3b); if the host does not start it,
+/// it starts as before.
 fn start_native(
     launch: &Launch,
     directory: &Path,
@@ -171,4 +192,76 @@ fn through_host(
     host::connect(&host, &claude)
         .inspect_err(|e| log::warn!("the session's host did not start it, so oso does: {e}"))
         .ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::ffi::OsString;
+
+    use super::{ARTIFACT_VARIABLE, with_artifacts};
+
+    /// What `claude` gets for [`ARTIFACT_VARIABLE`] while oso's own environment has `own`.
+    fn given(own: Option<&str>) -> Vec<OsString> {
+        let set = vec![("OSO_SESSION".to_owned(), OsString::from("a"))];
+        let set = with_artifacts(set, own.map(OsString::from));
+        assert_eq!(set[0], ("OSO_SESSION".to_owned(), "a".into()));
+        (set.into_iter())
+            .filter(|(name, _)| name == ARTIFACT_VARIABLE)
+            .map(|(_, value)| value)
+            .collect()
+    }
+
+    #[test]
+    fn a_native_session_has_the_artifact_tools_unless_the_person_says_otherwise() {
+        assert_eq!(given(None), ["1"]);
+        for own in ["0", "1", "false", ""] {
+            assert_eq!(given(Some(own)), [own], "the person's own value stays");
+        }
+    }
+
+    /// What `sh`, started in `claude`'s place as `runs` says, finds in [`ARTIFACT_VARIABLE`].
+    #[cfg(unix)]
+    fn found_by_the_child(name: &str, runs: super::Runs) -> String {
+        use std::time::{Duration, Instant};
+
+        use oso_platform::process::Executable;
+
+        let dir = std::env::temp_dir().join(format!("oso-runs-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let script = format!(
+            "printf %s \"${{{ARTIFACT_VARIABLE}-unset}}\" > \"$0.part\"; mv \"$0.part\" \"$0\""
+        );
+        let found = dir.join("found");
+        let launch = super::Launch {
+            program: Executable::absolute("/bin/sh").unwrap(),
+            args: vec!["-c".into(), script.into(), found.clone().into()],
+        };
+        let started = super::start_runs(runs, &launch, &dir, None, Vec::new(), None).unwrap();
+        let until = Instant::now() + Duration::from_secs(20);
+        while !found.exists() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let text = std::fs::read_to_string(&found).unwrap();
+        drop(started);
+        let _ = std::fs::remove_dir_all(&dir);
+        text
+    }
+
+    /// The variable reaches a native session's process, and no terminal's.
+    #[cfg(unix)]
+    #[test]
+    fn only_a_native_sessions_process_is_given_the_variable() {
+        use super::super::connect::Leave;
+        use super::super::{Runs, line_tests, tests};
+
+        // As oso's own environment has it, if the tests run with it.
+        let own = std::env::var(ARTIFACT_VARIABLE).unwrap_or_else(|_| "1".to_owned());
+        let native = line_tests::native_with(Leave::Blocked);
+        assert_eq!(found_by_the_child("native", native), own);
+        let mut editor = oso_core::editor::Editor::default();
+        let buffer = editor.add_terminal_buffer("*claude: test*");
+        let terminal = Runs::Terminal(tests::terminal_order(buffer, None));
+        assert_eq!(found_by_the_child("terminal", terminal), "unset");
+    }
 }
