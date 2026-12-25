@@ -14,11 +14,12 @@ use std::ops::Range;
 
 use oso_platform::text::{FontStyle, GlyphFormat, TextSystem};
 
-/// A run of a chip's text, in one colour: sRGB bytes.
+/// A run of a chip's text, in one colour, sRGB bytes, and one style.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Run<'a> {
     pub(super) text: &'a str,
     pub(super) colour: [u8; 3],
+    pub(super) style: FontStyle,
 }
 
 /// A chip's picture: `width` x `height` pixels of RGBA, premultiplied, row by row from the top,
@@ -66,7 +67,7 @@ pub(super) fn paint_panel(
         let baseline = metrics.ascent + (index as u32 * row_height) as f32;
         let mut pen = 0.0_f32;
         for run in runs.iter().filter(|run| !run.text.is_empty()) {
-            system.shape(run.text, FontStyle::Regular, &mut glyphs);
+            system.shape(run.text, run.style, &mut glyphs);
             let start = pen;
             for glyph in &glyphs {
                 pen = pen.max(start + glyph.x + glyph.advance);
@@ -91,8 +92,8 @@ pub(super) fn paint_panel(
 pub(super) struct Line {
     /// Filled behind the text, each in its colour.
     pub(super) fills: Vec<(Range<usize>, [u8; 3])>,
-    /// Its text, each piece at the cell it starts at.
-    pub(super) texts: Vec<(usize, String, [u8; 3])>,
+    /// Its text, each piece at the cell it starts at, a key to press in bold (ADR 0354).
+    pub(super) texts: Vec<(usize, String, [u8; 3], FontStyle)>,
     /// Its cursor's box, and the colours of the text on it and of the box.
     pub(super) caret: Option<(Range<usize>, [u8; 3], [u8; 3])>,
     /// A composition's cells, those of the segment being converted, and their lines' colour.
@@ -121,8 +122,8 @@ pub(super) fn paint_line(
     }
     let mut glyphs = Vec::new();
     let mut texts = |picture: &mut Picture, clip: &Range<i64>, over: Option<[u8; 3]>| {
-        for (column, text, colour) in &line.texts {
-            system.shape(text, FontStyle::Regular, &mut glyphs);
+        for (column, text, colour, style) in &line.texts {
+            system.shape(text, *style, &mut glyphs);
             for glyph in &glyphs {
                 let Some(bitmap) = system.rasterize(glyph.key) else {
                     continue;
@@ -287,7 +288,7 @@ mod tests {
             }
         }
 
-        fn shape(&mut self, text: &str, _: FontStyle, out: &mut Vec<ShapedGlyph>) {
+        fn shape(&mut self, text: &str, style: FontStyle, out: &mut Vec<ShapedGlyph>) {
             out.clear();
             for (at, (cluster, c)) in text.char_indices().enumerate() {
                 out.push(ShapedGlyph {
@@ -296,6 +297,7 @@ mod tests {
                         glyph: GlyphId(match c {
                             ' ' => 0,
                             'w' => 2,
+                            _ if style == FontStyle::Bold => 3,
                             _ => 1,
                         }),
                     },
@@ -326,6 +328,15 @@ mod tests {
                     format: GlyphFormat::Coverage,
                     data: vec![255; 11],
                 }),
+                // In bold, a block twice as wide.
+                3 => Some(GlyphBitmap {
+                    width: 4,
+                    height: 2,
+                    left: 0,
+                    top: 4,
+                    format: GlyphFormat::Coverage,
+                    data: vec![255; 8],
+                }),
                 _ => None,
             }
         }
@@ -353,10 +364,12 @@ mod tests {
             vec![Run {
                 text: "ab",
                 colour: INK,
+                style: FontStyle::Regular,
             }],
             vec![Run {
                 text: "c",
                 colour: INK,
+                style: FontStyle::Bold,
             }],
         ];
         let picture = paint_panel(&mut Blocks, &rows, (FILL, EDGE), (80, 32)).unwrap();
@@ -385,7 +398,10 @@ mod tests {
         const ON: [u8; 3] = [1, 2, 3];
         let line = Line {
             fills: vec![(8..9, KEY)],
-            texts: vec![(1, "ab".to_owned(), INK), (8, "c".to_owned(), INK)],
+            texts: vec![
+                (1, "ab".to_owned(), INK, FontStyle::Regular),
+                (8, "c".to_owned(), INK, FontStyle::Bold),
+            ],
             caret: Some((2..3, ON, BOX)),
             composed: Some(((4..6, Some(5..6)), INK)),
         };
@@ -402,7 +418,8 @@ mod tests {
         assert_eq!(pixel(&picture, 4 * 8, 15), opaque(INK));
         assert_eq!(pixel(&picture, 4 * 8, 14), opaque(FILL));
         assert_eq!(pixel(&picture, 5 * 8, 14), opaque(INK));
-        // A key's fill inside the edge, its glyph on it.
+        // A key's fill inside the edge, its glyph on it, in bold.
+        assert_eq!(pixel(&picture, 8 * 8 + 3, 8), opaque(INK));
         assert_eq!(pixel(&picture, 8 * 8 + 4, 8), opaque(KEY));
         assert_eq!(pixel(&picture, 8 * 8, 8), opaque(INK));
         assert_eq!(pixel(&picture, 8 * 8 + 4, 0), opaque(EDGE));

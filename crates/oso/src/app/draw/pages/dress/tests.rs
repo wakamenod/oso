@@ -120,6 +120,11 @@ fn under_toasts_the_selected_pages_message_and_tell_are_a_toasts_chip() {
         },
         "the bottom left"
     );
+    assert_eq!(tell.rows[0][0].1, Face::Text);
+    // Keys in progress, told in the same place, are bold (ADR 0354).
+    editor.set_keys_in_progress("C-x-");
+    let tell = dress(&editor).unwrap().tell.clone().unwrap();
+    assert_eq!(tell.rows[0][0], ("C-x-".to_owned(), Face::OrgStrong));
 }
 
 /// The text of the ask line's chip over the selected page, with blanks where it shows none, and

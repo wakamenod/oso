@@ -12,7 +12,7 @@
 //! - Under `[ui] messages = "toast"`, a toast's chip, a panel with an edge, goes at the pixels of
 //!   the cells its toast takes in the page's window, and the ask line's at its (ADR 0323).
 
-use oso_platform::text::TextSystem;
+use oso_platform::text::{FontStyle, TextSystem};
 use oso_platform::window::OverlayChip;
 use oso_render::Face;
 
@@ -57,7 +57,7 @@ impl std::fmt::Debug for AskChip {
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct TellChip {
     rect: [u32; 4],
-    rows: Vec<Vec<(String, [u8; 3])>>,
+    rows: Vec<Vec<(String, [u8; 3], FontStyle)>>,
     fill: [u8; 3],
     edge: [u8; 3],
     font: Font,
@@ -160,7 +160,10 @@ fn tell_chip(
     TellChip {
         rect: pixels(grid, tell.cells),
         rows: (tell.rows.iter())
-            .map(|row| row.iter().map(|(text, face)| (text.clone(), ink(*face))))
+            .map(|row| {
+                row.iter()
+                    .map(|(text, face)| (text.clone(), ink(*face), style(*face)))
+            })
             .map(Iterator::collect)
             .collect(),
         fill,
@@ -177,9 +180,10 @@ fn pictures(system: &mut dyn TextSystem, wanted: &Dressed) -> Vec<(u32, u32, Pic
         let rows: Vec<Vec<Run<'_>>> = (tell.rows.iter())
             .map(|row| {
                 (row.iter())
-                    .map(|(text, colour)| Run {
+                    .map(|(text, colour, style)| Run {
                         text,
                         colour: *colour,
+                        style: *style,
                     })
                     .collect()
             })
@@ -193,6 +197,14 @@ fn pictures(system: &mut dyn TextSystem, wanted: &Dressed) -> Vec<(u32, u32, Pic
             .map(|picture| (x, y, picture))
     });
     tell.into_iter().chain(ask).collect()
+}
+
+/// The style of a chip's text in `face`: a key to press and keys in progress are bold (ADR 0354).
+fn style(face: Face) -> FontStyle {
+    match face {
+        Face::Key | Face::MenuKey | Face::OrgStrong => FontStyle::Bold,
+        _ => FontStyle::Regular,
+    }
 }
 
 /// The ask line's chip `ask` asks for, in `theme`'s colours, its place by `grid`, in `font`.
@@ -212,7 +224,7 @@ fn ask_chip(
                 .map(|(cells, face)| (cells.clone(), theme.face_srgb(*face).1))
                 .collect(),
             texts: (ask.texts.iter())
-                .map(|(column, text, face)| (*column, text.clone(), ink(*face)))
+                .map(|(column, text, face)| (*column, text.clone(), ink(*face), style(*face)))
                 .collect(),
             caret: ask.caret.clone().map(|cells| (cells, on, caret)),
             composed: composed.map(|cells| (cells, ink(Face::Preedit))),

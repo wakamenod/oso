@@ -461,8 +461,8 @@ pub(super) fn dusk(name: Name) -> Color {
         BgSelected => rgb(0x233670),
         FgMain => rgb(0xf3f3f6),
         FgPrompt => rgb(0xbfc7df),
-        // With no blue, as a bluish one at 4.5:1 is too near the quiet text.
-        FgFaint => rgb(0xbcbab2),
+        // A blue-green: a blue of the quiet text's hue is too near it at 4.5:1. Any lighter is no fainter.
+        FgFaint => rgb(0x90c3ca),
         // A pale green: no buffer text is drawn in it.
         FgQuestion => rgb(0xc8f7c0),
         Escape => rgb(0xf4ba83),

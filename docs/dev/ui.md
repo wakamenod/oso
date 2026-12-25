@@ -240,7 +240,7 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
   answer given again moves to the front. A prompt opened while a buffer that may hold secrets
   is shown keeps none.
 - A prompt can open from a prompt, 8 deep. Only the innermost shows, its depth first: `[2]`.
-- **Questions** show in the same float, with their keys as filled chips on the last row (ADR 0326),
+- **Questions** show in the same float, with their keys, bold, as filled chips on the last row (ADR 0326, ADR 0354),
   each with what it does: `[y] exit  [n] stay`. Only `y` and `n` answer, and `w` where a question has a
   third answer (below); `SPC`, `DEL` and `RET` do not, unlike in Emacs, and any other key says
   `Answer y or n`. A held
@@ -689,8 +689,8 @@ list (step 6).
   head that runs. A key the menu does not bind is refused with `x is not in this menu: q to quit`
   and drops the prefix argument. `C-g` first ends a half-typed head or the prefix argument, then
   closes one level of submenus; `q` closes one level too unless a head binds it.
-- The float is completion's panel at the center of the tiled area. Each key is a chip in the accent
-  (ADR 0326): a filled one for a head that closes the menu, and a quiet one, its letter in the
+- The float is completion's panel at the center of the tiled area. Each key is bold, on a chip in the accent
+  (ADR 0326, ADR 0354): a filled one for a head that closes the menu, and a quiet one, its letter in the
   accent, for a head that stays and for a switch, whose `[x]` sits on such a chip while it is on.
   Titles are quiet, notes dim and aligned in a column, and a head that cannot run now is dim with
   no chip. The head `RET` runs is marked with a box. `C-u 5-` shows at the end of the title's row while it is typed.
@@ -1254,9 +1254,9 @@ would be. `C-u C-x v g` annotates a revision read in a prompt.
 
 - A single line at the bottom of the frame shows messages such as "Saved"
   and errors, including caught command panics, until the next key.
-- An error is drawn in the error face, after a `✕` mark: a command that failed, an unknown
-  command, a caught panic and an undefined key. Other messages keep the text's face. The mark
-  and the face are only drawn: the control socket and the agent channel read the line as before
+- An error is drawn after a `✕` mark in the error face: a command that failed, an unknown
+  command, a caught panic and an undefined key. Its words are in the text's colour, as every message's are. The mark
+  is only drawn: the control socket and the agent channel read the line as before
   ([ADR 0301](adr/0301-errors-that-look-like-errors-and-messages-as-toasts.md)).
 - A notice (`Editor::notice`) is news from the background that no key of the person's caused: a
   session is done, failed, needs input or is ready for review; a request no longer waits for them;
@@ -1269,7 +1269,7 @@ would be. `C-u C-x v g` annotates a revision read in a prompt.
   ([ADR 0301](adr/0301-errors-that-look-like-errors-and-messages-as-toasts.md), "Notices go by
   themselves, as amended").
 - The minibuffer no longer lives there, so the line is for messages only, and for
-  what is being typed: `C-x-` or `C-u 5-`, which comes ahead of any message.
+  what is being typed: `C-x-` or `C-u 5-`, in bold, which comes ahead of any message (ADR 0354).
 - Under `[ui] messages = "toast"` the frame has no echo area, on one grid or as cards, and the
   windows take its row. `Editor::set_toasts` takes the setting and lays the frame out again when
   it changes ([ADR 0301](adr/0301-errors-that-look-like-errors-and-messages-as-toasts.md), B2).
@@ -2485,7 +2485,7 @@ a switch made with its command stands until that setting changes in the file
   oso's, white space marked. Its line, `*request: NAME*`, is the row right above the composer's
   float, on the same ground beside the same bar and as wide as the conversation's text, and the composer's own row stays as it is (ADR 0353), or carved from the window's rows where the float has no room: while point is
   elsewhere, `⚠ Bash asks to run   C-c C-j  then  y allow  n deny  N deny, saying why`, the answers
-  dim; on it, the key that answers on a chip and the others in the accent, each dim while it would be refused; in the composer, whatever
+  dim; on it, the key that answers on a chip and the others in the accent, all bold (ADR 0354), or dim and regular while they would be refused; in the composer, whatever
   is written there, its chords, `C-c y  allow  C-c d deny  C-c D deny, saying why`, as dim (ADR 0308,
   "An approval answered from the composer"); and at the right what was
   read, `34 of 202 rows read`, or, until the next key, why the last one did not answer, `Too soon: press it

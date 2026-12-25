@@ -11,7 +11,7 @@ use crate::rows::looks::tests::Setup;
 use crate::rows::tests::Recorder;
 
 /// Of a line's faces, the key list's key and group's name (ADR 0326, as amended), a header's name, a
-/// key to press and a list's selected name (ADR 0354), and the title of a call's questions (ADR 0353)
+/// key to press, on a chip or not, keys in progress and a list's selected name (ADR 0354), and the title of a call's questions (ADR 0353)
 /// alone are bold, and the same line again shapes nothing.
 #[test]
 fn a_line_is_bold_only_in_the_faces_that_say_so() {
@@ -24,21 +24,33 @@ fn a_line_is_bold_only_in_the_faces_that_say_so() {
         span("RET", Face::Key),
         span(" choose", Face::Prompt),
         span("asks", Face::RequestTitle),
+        span(" does ", Face::Prompt),
+        span(" y ", Face::MenuKey),
+        span(" stops ", Face::MenuNote),
+        span(" g ", Face::MenuKeyStay),
+        span(" stays ", Face::Text),
+        span("-a", Face::MenuKeySwitch),
+        span(" then ", Face::Text),
+        span("C-x-", Face::OrgStrong),
     ];
     let (mut rows, mut system) = (Rows::default(), Recorder::default());
     rows.line(0, (&spans, &[]), 128, &mut system);
     assert_eq!(
         system.shaped,
         [
-            "C-f", "  open  ", "Files", "front", "RET", " choose", "asks"
+            "C-f", "  open  ", "Files", "front", "RET", " choose", "asks", " does ", " y ",
+            " stops ", " g ", " stays ", "-a", " then ", "C-x-"
         ]
     );
     assert_eq!(
         system.styles,
-        [Bold, Regular, Bold, Regular, Bold, Regular, Bold]
+        [
+            Bold, Regular, Bold, Regular, Bold, Regular, Bold, Regular, Bold, Regular, Bold,
+            Regular, Bold, Regular, Bold
+        ]
     );
     rows.line(0, (&spans, &[]), 128, &mut system);
-    assert_eq!(system.shaped.len(), 7, "kept");
+    assert_eq!(system.shaped.len(), 15, "kept");
 }
 
 /// A header's name in bold is in the cells it has in regular, Japanese too, and an escape in it

@@ -280,6 +280,27 @@ fn keys_in_progress_show_in_the_keys_tell_under_toasts_only() {
     assert_eq!(drawn(&editor, false), (None, "C-x-".to_owned()));
 }
 
+/// Its keys are bold, and stay so as it fades, as the toast keeps their face (ADR 0354); a
+/// message's words are not.
+#[test]
+fn the_keys_tell_has_its_keys_in_bold() {
+    let mut editor = editor();
+    let face = |editor: &Editor| {
+        let mut statuses = Vec::new();
+        statuses_into(editor, &mut statuses);
+        let mut cells = Cells::default();
+        cells.looks.toasts = true;
+        let status = &statuses[0].1;
+        let toast = Toast::of(editor, status, &cells, false).expect("a toast");
+        toast.clone().spans(&status.echo).rows[0][1].face
+    };
+    editor.set_keys_in_progress("C-x-");
+    assert_eq!(face(&editor), Face::OrgStrong);
+    editor.set_keys_in_progress("");
+    editor.echo_error("C-x C-z is undefined");
+    assert_eq!(face(&editor), Face::Text);
+}
+
 #[test]
 fn isearchs_line_stays_on_the_echo_row() {
     let mut editor = editor();

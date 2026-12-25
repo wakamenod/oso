@@ -53,6 +53,9 @@ impl Look {
     pub(crate) fn of_face(face: Face) -> Self {
         let style = match face {
             Face::Key
+            | Face::MenuKey
+            | Face::MenuKeyStay
+            | Face::MenuKeySwitch
             | Face::CompletionName
             | Face::CompletionNameMatch
             | Face::KeyListKey
