@@ -63,7 +63,7 @@ fn page_tell(editor: &Editor, status: &Status, cells: &Cells) -> Option<PageTell
             [x.saturating_sub(left), y.saturating_sub(top), width, height]
         })
     });
-    let spans = toast.spans(&status.echo, &about);
+    let spans = toast.spans(&about);
     Some(PageTell {
         cells: CellRect {
             row: outer.row - text.row,

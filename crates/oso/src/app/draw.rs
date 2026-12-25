@@ -252,14 +252,11 @@ pub(super) fn with_frame<R>(
         echo::about_on_row(editor, status, &about),
     );
     let toast = toast::Toast::of(editor, status, cells, keys.is_some())
-        .map(|toast| toast.with_about(&about).spans(&status.echo, &about));
-    let said_last = (
-        toast.as_ref(),
-        (&status.echo[..], &about[..]),
-        keys.is_some(),
-    );
+        .map(|toast| toast.with_about(&about));
+    let said_last = (toast.as_ref(), &about[..], keys.is_some());
     let fading = (cells.leaving).frame(editor, said_last, &mut cells.motion);
     let fading_lines = toast::leaving::lines(&fading);
+    let toast = toast.as_ref().map(|toast| toast.spans(&about));
     let echo = echo::spans(status, words, toast.is_some(), as_text);
     let echo = echo::lines(&echo);
     let mut room = std::mem::take(&mut cells.room);

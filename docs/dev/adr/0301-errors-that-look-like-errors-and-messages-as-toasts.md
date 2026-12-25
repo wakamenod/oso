@@ -15,7 +15,8 @@
   the text's colour, as amended"; only what went wrong is an error, in "Only real failures are errors,
   as amended"; and what a prefix key is for, after the keys, in "The keys tell says what the prefix is
   for, as amended"; and a message's toast is larger, and an error's mark is a circle with "!", in "A larger toast, and a
-  sign for an error, as amended"
+  sign for an error, as amended"; and it is at most 420 points wide with the rows its text needs, in "A narrower toast with
+  all its rows, as amended"
 - Date: 2026-12-13
 
 ## Context
@@ -511,3 +512,29 @@ pale red.
   4.5:1 again.
 - **Public API:** `PaneRows::Boxed` in `oso-render`; `FrameLayout::cell_sizes`, `FrameLayout::points` and
   `PixelGrid::with_line` in `oso-core`.
+
+## A narrower toast with all its rows, as amended
+
+Amended on 2026-12-25 (the author, from pictures of drafts, through the orchestrator). In a wide window a toast of 40% or half
+of it was a band across the text, and a long error lost its reason after two rows.
+
+**This takes back:** B1's "at most 2 rows" (accepted 2026-12-13); the shares of the anchor's width as a toast's usual width (40%,
+or half for an error and oso's own words, 2026-12-21), which are now its limit in a narrow anchor; and "one or two rows" of the
+section above. It holds for what is at point too.
+
+- **At most 420 points wide,** or 30 columns of a buffer's cells where those are more, as with a large font. The shares hold
+  where they are less: 40% for what is at point, half for an error and for oso's own words, which take that half before another
+  row. Rows are as even as they can be, but an error's, and no row breaks a word that a row holds.
+- **As many rows as the text needs,** at most those its anchor holds with the room around the box. The last one ends with `…`
+  where text is left out. A message has at most 4096 bytes, so laying it out has a bound.
+- **The cursor's row stays free.** A toast of one or two rows moves to the other end of its anchor when it covers the cursor's
+  cell, as before. A taller one does so when it covers any of the cursor's row. If it fits at neither end, it is on the side of
+  that row with more room, cut to it.
+- **A path that no row holds is `…/` and its last name.** That is a word that starts with `/` or `~/`, after a quote or a bracket
+  or none. One that a row holds stays whole. Only the drawing is short: `*Messages*`, `get-state` and the agent channel have the
+  message as it was said.
+- **One toast shows at a time,** as before, so none is stacked under a tall one. One that fades has layers of its own: a panel is
+  drawn in all of its anchor, and the renderer takes no two that overlap in one layer.
+- **Over a web page** the same holds. The page has no cursor to keep free.
+- **In an anchor too low for a box** a message is on the frame's cells, with the rows the anchor has, 420 points wide at most.
+- **The keys tell stays** as it is: half its anchor and two rows.
