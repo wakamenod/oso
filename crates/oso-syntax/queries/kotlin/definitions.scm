@@ -5,6 +5,18 @@
 ;
 ; Predicates: only #eq?, #match? and #any-of? (a unit test checks).
 
+; A function with `@Preview` is a preview (ADR 0360), before the functions, as the earlier pattern
+; wins. One with several of them is one preview.
+(function_declaration
+  (modifiers
+    (annotation
+      [
+        (user_type (type_identifier) @_preview .)
+        (constructor_invocation (user_type (type_identifier) @_preview .))
+      ]))
+  (simple_identifier) @name
+  (#eq? @_preview "Preview")) @definition.preview
+
 (class_declaration "interface" . (type_identifier) @name) @definition.interface
 (class_declaration "class" . (type_identifier) @name) @definition.class
 (object_declaration "object" . (type_identifier) @name) @definition.class

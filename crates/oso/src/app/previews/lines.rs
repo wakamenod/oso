@@ -9,8 +9,8 @@ use oso_core::editor::NamedPreview;
 use oso_core::minibuffer::{cells_of, cut_to};
 use oso_core::syntax::{Highlight, Highlights};
 
-/// What stands below the rows until a step draws a picture.
-const NOT_DRAWN: &str = "Swift previews are listed, not drawn yet.";
+/// What stands below the rows until a step draws a picture, after the language.
+const NOT_DRAWN: &str = "previews are listed, not drawn yet.";
 /// What a preview with no name is called.
 const NO_NAME: &str = "—";
 
@@ -51,9 +51,9 @@ impl Page {
     }
 }
 
-/// The list of the file called `name`, for a window of `columns`.
+/// The list of the file called `name`, in `language`, for a window of `columns`.
 pub(super) fn page(
-    (name, state): (&str, State),
+    (name, language, state): (&str, &str, State),
     rows: &[NamedPreview],
     chosen: Option<usize>,
     columns: usize,
@@ -97,7 +97,10 @@ pub(super) fn page(
         }
     }
     page.push("\n", None);
-    page.push(&format!(" {NOT_DRAWN}"), Some(Highlight::SessionFaint));
+    page.push(
+        &format!(" {language} {NOT_DRAWN}"),
+        Some(Highlight::SessionFaint),
+    );
     page
 }
 
@@ -121,7 +124,7 @@ mod tests {
             row("カードの長い名前", 18),
             row("", 122),
         ];
-        let page = page(("Card.swift", State::Known), &rows, Some(1), 24);
+        let page = page(("Card.swift", "Swift", State::Known), &rows, Some(1), 24);
         let lines: Vec<&str> = page.text.lines().collect();
         assert_eq!(lines[0], " Card, short         14");
         assert_eq!(lines[2], " —                  122");
@@ -143,18 +146,20 @@ mod tests {
     #[test]
     fn a_name_too_long_is_cut_and_a_narrow_window_does_not_panic() {
         let rows = [row(&"long ".repeat(20), 7)];
-        let wide = page(("a.swift", State::Known), &rows, None, 20);
+        let wide = page(("a.kt", "Kotlin", State::Known), &rows, None, 20);
         let first = wide.text.lines().next().unwrap();
         assert!(first.contains('…') && first.ends_with("  7"), "{first:?}");
         assert_eq!(cells_of(first), 19);
+        let last = wide.text.lines().last().unwrap();
+        assert_eq!(last, " Kotlin previews are listed, not drawn yet.");
         for columns in 0..6 {
-            page(("a.swift", State::Known), &rows, Some(0), columns);
+            page(("a.kt", "Kotlin", State::Known), &rows, Some(0), columns);
         }
     }
 
     #[test]
     fn a_file_with_no_previews_or_none_known_says_so() {
-        let said = |state| page(("Card.swift", state), &[], None, 40).text;
+        let said = |state| page(("Card.swift", "Swift", state), &[], None, 40).text;
         assert_eq!(said(State::Known), " No previews in Card.swift");
         assert_eq!(
             said(State::Unknown),
