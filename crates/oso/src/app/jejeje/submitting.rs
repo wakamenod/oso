@@ -28,9 +28,9 @@ impl App {
             return None;
         }
         let shown = self.editor.buffer(buffer)?;
-        if shown.is_secret() {
+        if let Some(why) = shown.why_withheld() {
             self.editor
-                .message("A buffer that may hold secrets is not put in a page");
+                .message(why.says("A buffer that may hold secrets is not put in a page"));
             return None;
         }
         if shown.is_terminal() {

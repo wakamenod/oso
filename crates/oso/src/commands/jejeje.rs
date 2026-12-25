@@ -177,11 +177,10 @@ fn test(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     if ctx.editor.buffer_float() == Some(buffer) {
         return test_again(ctx, Args::NONE);
     }
-    if ctx.editor.current().1.is_secret() {
-        return Err(CommandError::new(
-            "A buffer that may hold secrets is not given to je",
-        ));
-    }
+    super::refuse_withheld(
+        ctx.editor.current().1,
+        "A buffer that may hold secrets is not given to je",
+    )?;
     let command = (ctx.answer().map(str::trim))
         .filter(|typed| !typed.is_empty())
         .map(str::to_owned);
@@ -193,11 +192,10 @@ fn test(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn prepare(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     super::not_in_prompt(ctx)?;
-    if ctx.editor.current().1.is_secret() {
-        return Err(CommandError::new(
-            "Not prepared from a buffer that may hold secrets",
-        ));
-    }
+    super::refuse_withheld(
+        ctx.editor.current().1,
+        "Not prepared from a buffer that may hold secrets",
+    )?;
     let answer = ctx.answer().unwrap_or_default().trim();
     let Some(judge) = JUDGES.iter().find(|judge| **judge == answer) else {
         return Err(CommandError::new(
@@ -248,11 +246,10 @@ fn browse_problem(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn submit(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     super::not_in_prompt(ctx)?;
-    if ctx.editor.current().1.is_secret() {
-        return Err(CommandError::new(
-            "A buffer that may hold secrets is not put in a page",
-        ));
-    }
+    super::refuse_withheld(
+        ctx.editor.current().1,
+        "A buffer that may hold secrets is not put in a page",
+    )?;
     ask(ctx, |buffer| JejejeRequest::Submit { buffer });
     Ok(())
 }

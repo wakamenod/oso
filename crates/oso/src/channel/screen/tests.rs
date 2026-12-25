@@ -17,6 +17,14 @@ use oso_core::window::DockSlot;
 use super::super::text::{ScreenAsk, TerminalScreen};
 use super::{Out, screen, write};
 
+/// A file its name says may hold secrets, judged.
+fn secret() -> Buffer {
+    let env = PathBuf::from("/tmp/.env");
+    let mut buffer = Buffer::visiting(env.clone());
+    buffer.judge_secret(Some(&[env]));
+    buffer
+}
+
 /// The text of a file the person may let an agent read, with a line too long for its window.
 const TEXT: &str = "fn main() {\n\tlet x = \"a long line that goes on past the edge\";\n}\n";
 
@@ -113,7 +121,7 @@ fn a_window_withheld_says_its_kind_alone() {
     type Make = fn(&mut Editor) -> BufferId;
     let kinds: [(&str, &str, Make); 7] = [
         ("may hold secrets", ".env", |editor| {
-            editor.add_buffer(Buffer::visiting(PathBuf::from("/tmp/.env")))
+            editor.add_buffer(secret())
         }),
         ("the person's only", "*Session explain*", |editor| {
             let mut buffer = Buffer::from_text("*Session explain*", "theirs");
@@ -189,7 +197,7 @@ fn nothing_of_a_page_s_header_is_said() {
 /// picture.
 #[test]
 fn a_secret_shown_holds_every_window_s_rows() {
-    let editor = beside(|editor| editor.add_buffer(Buffer::visiting(PathBuf::from("/tmp/.env"))));
+    let editor = beside(|editor| editor.add_buffer(secret()));
     let shown = text(&editor);
     assert!(
         shown.contains("windows' rows withheld: a buffer that may hold secrets is shown"),

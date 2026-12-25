@@ -50,11 +50,7 @@ pub const COMMANDS: &[Command] = &[
 /// The host checks the place and reads the new name.
 fn rename(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     super::not_in_prompt(ctx)?;
-    if ctx.editor.current().1.is_secret() {
-        return Err(CommandError::new(
-            "No server for a buffer that may hold secrets",
-        ));
-    }
+    super::refuse_withheld(ctx.editor.current().1, super::NO_SERVER)?;
     let at = ctx.editor.ask_at();
     ctx.editor.request_server(ServerRequest::Rename(at));
     ctx.request_redraw();

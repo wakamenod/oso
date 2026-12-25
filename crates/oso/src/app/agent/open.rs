@@ -506,7 +506,7 @@ mod tests {
         let file = stamp(Some((1, 7)), 2, 10);
         assert_eq!(reusable(&visited("/work/notes.md", file)), None);
         let unjudged = Buffer::visiting(PathBuf::from("/work/big.log"));
-        assert!(reusable(&unjudged).is_some_and(|why| why.contains("may hold secrets")));
+        assert!(reusable(&unjudged).is_some_and(|why| why.contains("still loading")));
         let mut loading = Buffer::visiting(PathBuf::from("/work/big.log"));
         loading.judge_secret(Some(&[PathBuf::from("/work/big.log")]));
         assert!(reusable(&loading).is_some_and(|why| why.contains("still loading")));

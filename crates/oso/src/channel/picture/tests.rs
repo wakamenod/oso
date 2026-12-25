@@ -18,6 +18,14 @@ use super::{
 };
 use crate::channel::png;
 
+/// A file its name says may hold secrets, judged.
+fn secret() -> Buffer {
+    let env = PathBuf::from("/tmp/.env");
+    let mut buffer = Buffer::visiting(env.clone());
+    buffer.judge_secret(Some(&[env]));
+    buffer
+}
+
 /// Cells of 10 by 20 pixels, inside the frame's margin.
 fn grid() -> PixelGrid {
     PixelGrid::new(10.0, 20.0)
@@ -59,7 +67,7 @@ type Make = fn(&mut Editor) -> BufferId;
 fn withheld_kinds() -> Vec<(&'static str, Make)> {
     vec![
         ("a file that may hold secrets", |editor| {
-            editor.add_buffer(Buffer::visiting(PathBuf::from("/tmp/.env")))
+            editor.add_buffer(secret())
         }),
         ("a buffer withheld from agents", |editor| {
             let mut buffer = Buffer::from_text("*Session explain*", "theirs");
@@ -229,7 +237,7 @@ fn a_page_s_header_is_never_drawn() {
 
 #[test]
 fn one_window_is_its_area_alone_or_text_s_reason() {
-    let editor = beside(|editor| editor.add_buffer(Buffer::visiting(PathBuf::from("/tmp/.env"))));
+    let editor = beside(|editor| editor.add_buffer(secret()));
     let ids: Vec<u64> = (editor.frame().windows().iter())
         .map(|(id, _)| id.get())
         .collect();
@@ -252,7 +260,7 @@ fn one_window_is_its_area_alone_or_text_s_reason() {
 
 #[test]
 fn no_window_the_agent_may_read_gives_no_picture() {
-    let mut editor = Editor::with_buffer(Buffer::visiting(PathBuf::from("/tmp/.env")));
+    let mut editor = Editor::with_buffer(secret());
     editor.set_frame_size(FrameSize {
         rows: 20,
         columns: 41,

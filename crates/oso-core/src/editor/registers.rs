@@ -22,7 +22,7 @@ use std::ops::Range;
 
 use super::Editor;
 use super::kill::yank_texts;
-use crate::buffer::{BufferId, EditError, Replacement};
+use crate::buffer::{BufferId, EditError, Replacement, WhyWithheld};
 use crate::kill::{self, Direction, Piece};
 use crate::selection::{MarkActive, OffsetEdit, follow_sorted};
 use crate::sum_tree::Bias;
@@ -140,6 +140,8 @@ pub enum RegisterError {
     /// The text is in a buffer that may hold secrets, or one withheld from the agent channel
     /// that runs the command.
     Secret,
+    /// The text's file is still loading, and is not judged yet.
+    Loading,
     /// No other register can be kept.
     Full,
     /// The registers would hold more than [`kill::MAX_BYTES`] of text.
@@ -160,6 +162,7 @@ impl fmt::Display for RegisterError {
             Self::NotPlace(name) => write!(f, "Register {name} does not hold a place"),
             Self::BufferGone => f.write_str("That register's buffer no longer exists"),
             Self::Secret => f.write_str("Not copied to a register: this buffer may hold secrets"),
+            Self::Loading => f.write_str(WhyWithheld::Loading.says("")),
             Self::Full => write!(f, "No room for another register: {MAX_REGISTERS} are kept"),
             Self::TooLarge => f.write_str("Too much text for registers"),
             Self::TooMuch => f.write_str("Too much text to insert"),
@@ -188,7 +191,8 @@ impl Editor {
     ///
     /// # Errors
     ///
-    /// [`RegisterError::Secret`] for a buffer that may hold secrets, and the bounds, with
+    /// [`RegisterError::Secret`] for a buffer that may hold secrets,
+    /// [`RegisterError::Loading`] for one not judged yet, and the bounds, with
     /// nothing changed; [`RegisterError::NotText`] for a place added to;
     /// [`RegisterError::Edit`] for a read-only buffer, after the text was kept, as a kill
     /// copies what it cannot delete.
@@ -201,6 +205,9 @@ impl Editor {
     ) -> Result<(), RegisterError> {
         let id = self.current().0.buffer();
         let buffer = self.buffer(id).ok_or(EditError::NoSuchBuffer)?;
+        if buffer.why_withheld() == Some(WhyWithheld::Loading) {
+            return Err(RegisterError::Loading);
+        }
         if self.kill_is_secret(id) || !buffer.verdict().may_be_killed() {
             return Err(RegisterError::Secret);
         }

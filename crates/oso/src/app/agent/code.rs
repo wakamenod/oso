@@ -22,7 +22,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Instant;
 
-use oso_core::buffer::Buffer;
+use oso_core::buffer::{Buffer, WhyWithheld};
 use oso_syntax::Queries;
 use serde_json::json;
 
@@ -45,6 +45,7 @@ const STACK: usize = 8 << 20;
 
 const WAITING: &str = "other agents' calls are waiting; try again in a moment";
 const SECRET: &str = "the file may hold secrets, so nothing of it is given; ask the person";
+const LOADING: &str = "the file is open and still loading; try again";
 const PERSONS: &str = "only the person reads that file";
 const KEPT: &str = "that file is one the person keeps for themselves";
 const SEVERAL_NAMES: &str = "the file has more than one name; ask the person";
@@ -81,6 +82,8 @@ struct Ask {
     path: PathBuf,
     /// The files of buffers that may hold secrets.
     secret: Vec<Held>,
+    /// The files of buffers still loading, not judged yet.
+    loading: Vec<Held>,
     /// The files of buffers withheld from agents.
     persons: Vec<Held>,
     /// The files of buffers with edits that are not on disk.
@@ -269,6 +272,9 @@ fn outline_of(ask: &Ask, queries: &mut Queries, until: Instant) -> Option<Result
     if ask.secret.iter().any(is) {
         return refused(SECRET);
     }
+    if ask.loading.iter().any(is) {
+        return refused(LOADING);
+    }
     if ask.persons.iter().any(is) {
         return refused(PERSONS);
     }
@@ -315,7 +321,8 @@ impl App {
         let kept = is_remembered_file(&path);
         let ask = Ask {
             path,
-            secret: held(&Buffer::is_secret),
+            secret: held(&|buffer| buffer.why_withheld() == Some(WhyWithheld::Secret)),
+            loading: held(&|buffer| buffer.why_withheld() == Some(WhyWithheld::Loading)),
             persons: held(&|buffer| unreadable(buffer) && !buffer.is_secret()),
             unsaved: held(&Buffer::is_modified),
         };

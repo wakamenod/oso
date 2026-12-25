@@ -49,10 +49,10 @@ impl App {
         let Some(shown) = self.editor.buffer(buffer) else {
             return self.editor.message("The buffer tested is gone");
         };
-        if shown.is_secret() {
+        if let Some(why) = shown.why_withheld() {
             return self
                 .editor
-                .message("A buffer that may hold secrets is not given to je");
+                .message(why.says("A buffer that may hold secrets is not given to je"));
         }
         let Some(file) = shown.path().filter(|path| path.is_absolute()) else {
             return self

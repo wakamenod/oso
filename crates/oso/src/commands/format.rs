@@ -23,11 +23,7 @@ pub const COMMANDS: &[Command] = &[Command {
 fn format_buffer(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     super::not_in_prompt(ctx)?;
     let (window, buffer) = ctx.editor.current();
-    if buffer.is_secret() {
-        return Err(CommandError::new(
-            "No server for a buffer that may hold secrets",
-        ));
-    }
+    super::refuse_withheld(buffer, super::NO_SERVER)?;
     let id = window.buffer();
     ctx.editor.request_server(ServerRequest::Format(id));
     ctx.request_redraw();

@@ -90,6 +90,16 @@ fn the_toggle_refuses_other_modes_and_buffers_that_may_hold_secrets() {
 }
 
 #[test]
+fn a_file_still_loading_says_so_and_shows_no_links() {
+    let mut editor = Editor::with_buffer(Buffer::visiting("/w/notes.md".into()));
+    assert_eq!(
+        editor.toggle_inline_images(),
+        Err("The file is still loading".into())
+    );
+    assert!(!editor.inline_images(editor.window().buffer()));
+}
+
+#[test]
 fn a_buffer_that_turns_secret_shows_no_links() {
     let (mut editor, id) = org("[[file:a.png]]\n");
     editor.toggle_inline_images().unwrap();

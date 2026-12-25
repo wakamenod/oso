@@ -11,7 +11,7 @@ use std::ops::Range;
 use std::sync::mpsc;
 use std::thread;
 
-use oso_core::buffer::{Buffer, BufferId};
+use oso_core::buffer::{Buffer, BufferId, WhyWithheld};
 use oso_core::editor::Editor;
 use oso_core::rope::Rope;
 use oso_core::sum_tree::Bias;
@@ -30,6 +30,9 @@ pub const MAX_REGION: usize = 64 * 1024;
 
 /// Why text is refused for a buffer the channel is still opening.
 const OPENING: &str = "the buffer is still opening; try again";
+
+/// Why the channel gives nothing of a buffer whose file is not judged yet.
+pub(super) const LOADING: &str = "the buffer is still loading; try again";
 
 /// Why text is refused for a buffer that may hold secrets.
 const WITHHELD: &str = "the buffer may hold secrets, so its text stays in the editor";
@@ -131,8 +134,8 @@ pub fn start(editor: &Editor, screen_of: ScreenOf<'_>, of: TextOf) -> Result<Tex
             let (window, shown) = editor.tiled();
             // Nothing of the region of a buffer that may hold secrets, not even whether
             // there is one.
-            if shown.is_secret() {
-                return Err(WITHHELD.into());
+            if let Some(why) = withheld(shown) {
+                return Err(why.into());
             }
             if shown.withheld_from_agents() {
                 return Err(PERSONS.into());
@@ -223,14 +226,22 @@ fn terminal_refusal(buffer: &Buffer) -> Option<&'static str> {
 /// Why a buffer's text is refused: one that may hold secrets, one withheld from agents, and one
 /// the channel is still opening.
 fn file_refusal(buffer: &Buffer) -> Option<&'static str> {
-    if buffer.is_secret() {
-        return Some(WITHHELD);
+    if let Some(why) = withheld(buffer) {
+        return Some(why);
     }
     if buffer.withheld_from_agents() {
         return Some(PERSONS);
     }
     // Nothing of a file the channel is still opening: its open may yet refuse it (ADR 0094).
     buffer.agent_pending().then_some(OPENING)
+}
+
+/// Why the text of a buffer that may hold secrets, or is not judged yet, is refused.
+fn withheld(buffer: &Buffer) -> Option<&'static str> {
+    buffer.why_withheld().map(|why| match why {
+        WhyWithheld::Loading => LOADING,
+        WhyWithheld::Secret => WITHHELD,
+    })
 }
 
 fn snapshot(editor: &Editor, id: BufferId, what: What) -> Result<TextJob, String> {
@@ -327,6 +338,12 @@ impl TextJob {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_file_not_judged_yet_is_refused_as_one_still_loading() {
+        let buffer = super::Buffer::visiting("/w/a.md".into());
+        assert_eq!(super::file_refusal(&buffer), Some(super::LOADING));
+    }
+
     use super::{
         ECHO_OFF, MAX_REGION, MAX_ROWS_TEXT, PERSONS, TERMINAL, row_range, row_texts, start,
     };
@@ -541,9 +558,17 @@ mod tests {
         assert!(refused.unwrap_err().contains("no buffer"));
     }
 
+    /// A file its name says may hold secrets, judged.
+    fn secret() -> Buffer {
+        let env = PathBuf::from("/tmp/.env");
+        let mut buffer = Buffer::visiting(env.clone());
+        buffer.judge_secret(Some(&[env]));
+        buffer
+    }
+
     #[test]
     fn refuses_a_buffer_that_may_hold_secrets() {
-        let mut editor = Editor::with_buffer(Buffer::visiting(PathBuf::from("/tmp/.env")));
+        let mut editor = Editor::with_buffer(secret());
         editor.set_view_size(ViewSize::new(10, 40));
         let buffer = id(&editor);
         let refused = start(
