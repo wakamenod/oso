@@ -191,7 +191,7 @@ fn agents_start_limit(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Option
     whole_in(value, found, 1..=MAX_AGENTS_START_LIMIT, &takes).map(StartLimit::Most)
 }
 
-/// `[sessions.notify]`: a switch for each kind; one left out or wrong keeps its default.
+/// `[sessions.notify]`: a switch for each kind, and for each way it is told; one left out or wrong keeps its default.
 fn notify(
     value: &Spanned<DeValue<'_>>,
     toggles: &mut crate::sessions::attention::Toggles,
@@ -208,6 +208,8 @@ fn notify(
             "done" => &mut toggles.done,
             "failed" => &mut toggles.failed,
             "ready_for_review" => &mut toggles.ready_for_review,
+            "words" => &mut toggles.words,
+            "system" => &mut toggles.system,
             other => {
                 unknown(found, name.span().start, other, TABLE);
                 continue;

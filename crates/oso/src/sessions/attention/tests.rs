@@ -218,6 +218,24 @@ fn the_mark_is_held_while_oso_is_not_focused_and_blinks_as_it_is() {
     assert_eq!(b.due(), None);
 }
 
+/// oso's words and the system's sign are told apart: one turned off keeps the other.
+#[test]
+fn words_and_the_systems_sign_are_each_told_without_the_other() {
+    for (words, system) in [(true, true), (true, false), (false, true), (false, false)] {
+        let t = Instant::now();
+        let mut a = Attention::new(Toggles {
+            words,
+            system,
+            ..Toggles::default()
+        });
+        a.changed(1, "a", ASK, true, false, t);
+        let notice = a.tick(t + DELAY, still(ASK)).expect("due either way");
+        let (said, kind) = a.ways(notice);
+        assert_eq!(said.as_deref(), words.then_some("a needs input"));
+        assert_eq!(kind, system.then_some(Kind::NeedsInput));
+    }
+}
+
 /// A failed turn is told, and blinks, as a session that failed, under the same toggle.
 #[test]
 fn a_failed_turn_is_told_as_a_failed_session() {

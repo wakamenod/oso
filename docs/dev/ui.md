@@ -2616,12 +2616,14 @@ a switch made with its command stands until that setting changes in the file
   done = true
   failed = true
   ready_for_review = false
+  words = true              # the line in the echo area
+  system = true             # the system's own sign
   ```
 
   A session that enters one of these while it is not shown in the selected window of a focused
-  oso window, nor a native one's conversation in any window of it (ADR 0121, Q10), and is still in it 1 s later, gets an echo-area line naming it, and on macOS a
-  Dock bounce: repeated until oso is focused for needs input and failed, once otherwise. On
-  Linux and Windows, the window's urgency hint. Several due within 2 s are one line ("3
+  oso window, nor a native one's conversation in any window of it (ADR 0121, Q10), and is still in it 1 s later, gets an echo-area line naming it (`words`), and on
+  Linux and Windows the window's urgency hint (`system`). On macOS nothing outside oso says it: the
+  Dock's bounce is gone (ADR 0121, as amended). Several due within 2 s are one line ("3
   sessions need input"). A notification names the session and its state, never screen text.
 - `*Spaces*` lists every session in a side window at the frame's left, 44 columns wide unless
   `[sessions] pane_width` (24 to 80) says otherwise, and narrower, down to 24, where the frame

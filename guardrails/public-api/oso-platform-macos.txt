@@ -441,7 +441,6 @@ impl core::fmt::Debug for oso_platform::notify::Kind
 pub fn oso_platform::notify::Kind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_platform::notify::Kind
 impl core::marker::StructuralPartialEq for oso_platform::notify::Kind
-pub fn oso_platform::notify::attention(oso_platform::notify::Kind, &str, &str)
 pub mod oso_platform::pdf
 pub enum oso_platform::pdf::Unopened
 pub oso_platform::pdf::Unopened::Failed

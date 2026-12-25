@@ -188,7 +188,7 @@ impl Window {
     }
 
     /// Asks for the person's attention for an agent session that became `kind`: urgent while
-    /// it waits on the person, once for news (ADR 0121). macOS asks through `notify` instead.
+    /// it waits on the person, once for news (ADR 0121). macOS asks nothing.
     pub(super) fn request_session_attention(&self, kind: oso_platform::notify::Kind) {
         use oso_platform::notify::Kind;
         let urgency = match kind {

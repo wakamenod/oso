@@ -408,7 +408,9 @@ only.** For every other message that answer holds. What holds now:
   no keys in progress show in the line's place. Otherwise the notice waits, and has its whole 5 s
   once it is back in sight. If oso is in front and the person is away from the desk, it goes.
 - **One that needs the person goes too:** `*Spaces*` keeps showing that the session needs input,
-  and the notice asked the system for attention.
+  and the notice asked the system for attention. Since later that day it asks nothing on macOS
+  ([ADR 0121](0121-agent-sessions-and-spaces.md), "No bounce, and words apart from the system's sign,
+  as amended"): there the header's mark and `*Spaces*` alone keep saying it.
 - **Both settings:** the rule is the same under `"echo"` and `"toast"`.
 - **The line itself goes,** not only its drawing, unlike a done word. So `get-state`'s `echo` and
   the agent channel say nothing after it, as after a key. `*Messages*` and the log keep the text.

@@ -234,8 +234,8 @@ impl Window {
         self.0.set_visible(visible);
     }
 
-    /// Asks for the person's attention for an agent session: on macOS `notify` asks the
-    /// application as a whole (ADR 0121), so a window asks nothing more.
+    /// Asks for the person's attention for an agent session: on macOS nothing does, as the Dock's
+    /// bounce told no one what it meant (ADR 0121, as amended).
     pub(super) fn request_session_attention(&self, kind: oso_platform::notify::Kind) {
         let _ = kind;
     }

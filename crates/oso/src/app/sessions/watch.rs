@@ -108,7 +108,7 @@ pub(in crate::app) struct Watch {
     joined: HashMap<SessionKey, crate::sessions::spaces::SpaceId>,
     /// Who messaged each session, and which can take a paste (step 5).
     sending: sending::Sending,
-    /// How many notices asked for attention, for end-to-end flows: the Dock cannot be seen.
+    /// How many notices were due, told or not, for end-to-end flows: the urgency cannot be seen.
     #[cfg(feature = "dev")]
     asked: u32,
 }
