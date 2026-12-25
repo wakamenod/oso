@@ -452,7 +452,7 @@ indent = true      # only the lines edited since the file was read or saved
 ```
 
 It works in the modes `TAB` reindents in (Rust, TOML, CSS, JSON, HTML, JavaScript, TypeScript,
-Go, Ruby, C, C++, Dart, Swift, Java, SQL and shell scripts), never in Markdown, YAML or plain text. Lines inside a string
+Go, Ruby, C, C++, Dart, Swift, Java, Kotlin, SQL and shell scripts), never in Markdown, YAML or plain text. Lines inside a string
 or a heredoc stay as they are, and so does a blank line with the cursor on it. It reindents first,
 then cleans whitespace, and one `C-z` puts back both (in a file past 256 KB, where the cleanup
 waits, an edit made while it waits keeps them apart). An `.editorconfig`'s `indent_style` and

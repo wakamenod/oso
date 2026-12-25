@@ -726,6 +726,7 @@ mod tests {
             assert_eq!(mode(path), expected, "{path}");
         }
         assert_eq!(Mode::Kotlin.name(), "Kotlin");
+        assert!(Mode::Kotlin.indent_rules().is_some());
         assert_eq!(
             Mode::Kotlin.default_indent(),
             crate::indent::Settings::new(4, crate::indent::Style::Spaces, 8).unwrap()
