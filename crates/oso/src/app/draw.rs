@@ -34,6 +34,8 @@ mod capture;
 mod chip;
 #[cfg(feature = "dev")]
 mod dev;
+#[cfg(target_os = "macos")]
+mod devices;
 mod echo;
 pub(super) mod edges;
 mod float;
@@ -60,6 +62,8 @@ mod transcript;
 pub(super) use dev::{composer_said, footer_said};
 
 pub(super) use capture::NotCaptured;
+#[cfg(target_os = "macos")]
+pub(super) use devices::DeviceDrawn;
 pub(super) use edges::PictureSays;
 pub(super) use float::{picture_cells, picture_side};
 pub(super) use images::{ImageDrawn, ImageShows};
@@ -311,6 +315,10 @@ pub(super) fn with_frame<R>(
     pages::tiled_panes(editor, &drawn, &cells.pages, &mut list);
     let image_spans = images::spans(&cells.images);
     let image_lines = images::lines(&image_spans);
+    #[cfg(target_os = "macos")]
+    let device_spans = devices::spans(&cells.images);
+    #[cfg(target_os = "macos")]
+    let device_lines = devices::lines(&device_spans);
     let (mut pictures, mut placed) = (Vec::new(), Vec::new());
     let (thumbs_seen, into) = (&mut cells.thumbs_seen, (&mut pictures, &mut placed));
     let thumbs = (&cells.thumbs, &cells.no_pixels);
@@ -355,6 +363,8 @@ pub(super) fn with_frame<R>(
     );
     // After the float, which may show one (ADR 0325).
     images::show(&cells.images, &image_lines, &mut list);
+    #[cfg(target_os = "macos")]
+    devices::show(&cells.images, &device_lines, &mut list);
     cells.motion.draw(Group::Point, &mut list[from..under]);
     cells.motion.draw(Group::Keys, &mut list[under..]);
     let from = list.len();
@@ -1127,6 +1137,7 @@ mod tests {
                         PaneContent::Masked(_) => String::new(),
                         PaneContent::Grid(_) => "grid".to_owned(),
                         PaneContent::Image(_) => "image".to_owned(),
+                        PaneContent::Device(_) => "device".to_owned(),
                         PaneContent::Icons(icons) => format!("icons {}", icons.len()),
                         PaneContent::Signs(signs) => format!("signs {signs:?}"),
                     };

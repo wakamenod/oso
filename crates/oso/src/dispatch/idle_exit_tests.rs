@@ -156,3 +156,14 @@ fn c_g_in_a_native_session_or_c_x_c_c_cancels_a_restart_that_waits() {
     send(&mut dispatcher, &mut editor, QUIT);
     assert!(!editor.restart_when_idle());
 }
+
+#[test]
+fn an_exit_that_waited_leaves_the_devices_on_and_opens_no_question() {
+    let mut dispatcher = Dispatcher::new();
+    let mut editor = Editor::default();
+    editor.set_quit_when_idle(true);
+    editor.set_devices_turned_on(vec!["iPhone 17".into()]);
+    assert!(dispatcher.exit_when_idle(&mut editor).unwrap().exit);
+    assert!(editor.prompt().is_none());
+    assert!(editor.take_device_requests().is_empty());
+}

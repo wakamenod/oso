@@ -22,6 +22,8 @@ mod cursors;
 mod defun;
 #[cfg(feature = "dev")]
 mod dev_tools;
+#[cfg(target_os = "macos")]
+pub(crate) mod device;
 mod dictation;
 mod diff;
 pub(crate) mod dired;
@@ -164,6 +166,8 @@ const TABLES: &[&[Command]] = &[
     defun::COMMANDS,
     #[cfg(feature = "dev")]
     dev_tools::COMMANDS,
+    #[cfg(target_os = "macos")]
+    device::COMMANDS,
     dictation::COMMANDS,
     diff::COMMANDS,
     dired::COMMANDS,
@@ -293,6 +297,18 @@ fn not_in_prompt(ctx: &Ctx<'_>) -> Result<(), CommandError> {
 
 /// Why a revision read in a prompt that a secret was yanked into is refused.
 const SECRET_REVISION: &str = "A revision holding what may be secret is not given to git";
+
+/// Whether the prompt over `list` shows the simulators, which come in their own order (ADR 0357).
+pub(crate) fn lists_devices(list: &str) -> bool {
+    #[cfg(target_os = "macos")]
+    let lists = device::listed_in_given_order(list);
+    #[cfg(not(target_os = "macos"))]
+    let lists = {
+        let _ = list;
+        false
+    };
+    lists
+}
 
 /// Refuses a command whose answer, read in a prompt, a secret was yanked into, saying `why`: a
 /// name, a title or a message it gives git, `gh`, a language server or a session's record would
@@ -505,6 +521,24 @@ mod tests {
         "flutter-show-log",
         "flutter-use-device",
         "flutter-visit-place",
+        // `simctl`, which turns a simulator on and off and shows what is on it, and a picture
+        // of it written where the person says (ADR 0357).
+        #[cfg(target_os = "macos")]
+        "device-choose",
+        #[cfg(target_os = "macos")]
+        "device-exit-leave-on",
+        #[cfg(target_os = "macos")]
+        "device-exit-shut-down",
+        #[cfg(target_os = "macos")]
+        "device-open",
+        #[cfg(target_os = "macos")]
+        "device-refresh",
+        #[cfg(target_os = "macos")]
+        "device-save-picture",
+        #[cfg(target_os = "macos")]
+        "device-shutdown",
+        #[cfg(target_os = "macos")]
+        "device-shutdown-confirm",
         // `je`, which jejeje runs, and the system's opener (ADR 0191).
         "jejeje-browse-problem",
         "jejeje-info",

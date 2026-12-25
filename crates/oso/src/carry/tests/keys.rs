@@ -31,7 +31,9 @@ use oso_core::selection::{Goal, MarkActive, Selection, SelectionSet};
 use oso_core::window::Scroll;
 use serde_json::Value;
 
+use super::super::format::DeviceEntry;
 use super::super::format::PageEntry;
+use super::super::format::device::add as add_devices;
 use super::super::format::icons::{self, IconEntry};
 use super::super::format::page::add as add_pages;
 use super::super::native_carried::{self, CarriedAsk, NativeCarried, Turn};
@@ -69,6 +71,7 @@ pub(super) fn every_key() -> Value {
     let (mut state, _) = export(&editor, &[], Some(frame), &[], 1, carried, &[], None).unwrap();
     // What the app adds, in its order (`App::export_texts`, `export_done`, `export_state`).
     add_browser(&mut state, &pages);
+    add_device(&mut state);
     add_terminal(&mut state);
     add_natives(&mut state, &editor, scratch);
     add_native_carried(&mut state);
@@ -184,6 +187,18 @@ fn every_selection() -> SelectionSet {
     .unwrap();
     selections.set_mark_active(MarkActive::Active);
     selections
+}
+
+/// Adds a device's buffer that no window shows, as `App::carry_devices` does.
+fn add_device(state: &mut Value) {
+    let device = DeviceEntry {
+        title: "*device: iPhone 17*".to_owned(),
+        udid: "0A1B2C3D-0000-4000-8000-00000000000A".to_owned(),
+        name: "iPhone 17".to_owned(),
+        system: "iOS 26.5".to_owned(),
+        turned_on: true,
+    };
+    add_devices(state, &[(9000, device)]);
 }
 
 /// Adds the pages, one withheld and one the calendar's, another side's area and an icon, as
@@ -530,7 +545,7 @@ fn the_keys_each_entry_is_written_with_are_the_pinned_ones() {
 #[test]
 fn the_state_with_every_key_reads_back() {
     let state = super::super::parse(&every_key()).unwrap();
-    assert_eq!(state.buffers.len(), 7, "{:?}", state.buffers);
+    assert_eq!(state.buffers.len(), 8, "{:?}", state.buffers);
     assert_eq!(state.terminals.len(), 1);
     assert!(state.area.is_some());
     assert_eq!(state.reviews.len(), 9);

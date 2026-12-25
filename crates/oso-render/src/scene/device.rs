@@ -1,0 +1,197 @@
+//! A device's frame, its screen and the words on it (ADR 0357): two rounded boxes, the frame's and
+//! an empty screen's, with the picture over them and the words' glyphs in fixed light colours, as
+//! what is under them is black in every theme.
+//!
+//! Must not depend on: `text_pane` or `grid_pane`, `paint` or a font backend.
+
+use oso_core::frame::{CellRect, PixelRect};
+use oso_platform::text::TextSystem;
+
+use super::image_pane::draw_image;
+use super::lines::draw_lines;
+use super::{Draws, GlyphSource, panel};
+use crate::pane::{DeviceView, Face, ImageView, Placement, Shown};
+use crate::rows::Rows;
+use crate::shape::MAX_ROUNDED;
+use crate::text::Layout;
+use crate::theme::decode;
+
+/// The colours, in sRGB: the frame, the line around it, an empty screen, its words and its keys.
+const BLACK: [u8; 3] = [0, 0, 0];
+const LINE: [u8; 3] = [0x5c, 0x60, 0x6b];
+const EMPTY: [u8; 3] = [0x0b, 0x0c, 0x10];
+const WORDS: [u8; 3] = [0xb2, 0xb0, 0xaa];
+const KEYS: [u8; 3] = [0x71, 0xa4, 0xff];
+
+fn colour(srgb: [u8; 3]) -> [f32; 4] {
+    let [r, g, b] = srgb.map(|value| decode(f32::from(value) / 255.0));
+    [r, g, b, 1.0]
+}
+
+/// Draws `view` in `region`.
+pub(super) fn draw_device<G: GlyphSource>(
+    draws: &mut Draws,
+    view: &DeviceView<'_>,
+    (layout, region): (&Layout, CellRect),
+    (rows, system, glyphs): (&mut Rows, &mut dyn TextSystem, &mut G),
+) {
+    let Some(pane) = layout.frame_cells(region) else {
+        return;
+    };
+    let frame = view.frame;
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a screen within a pane fits an f32's mantissa"
+    )]
+    let [left, top, width, height] = frame.screen.map(|side| side as f32);
+    let screen = PixelRect {
+        x: pane.x + left,
+        y: pane.y + top,
+        width,
+        height,
+    };
+    let (band, line) = frame.widths();
+    let body = PixelRect {
+        x: screen.x - band,
+        y: screen.y - band,
+        width: screen.width + 2.0 * band,
+        height: screen.height + 2.0 * band,
+    };
+    let radius = frame.radius();
+    let around = panel::framed(
+        body,
+        (radius + band, colour(BLACK)),
+        (colour(LINE), line),
+        pane,
+    );
+    let empty = (view.image.is_none())
+        .then(|| panel::framed(screen, (radius, colour(EMPTY)), ([0.0; 4], 0.0), pane))
+        .flatten();
+    let room = MAX_ROUNDED.saturating_sub(draws.rounded.len());
+    (draws.rounded).extend(around.into_iter().chain(empty).take(room));
+    if let Some(image) = view.image {
+        let [left, top, width, height] = frame.screen;
+        let shown = Shown {
+            width,
+            height,
+            scroll: (0, 0),
+            turns: 0,
+            flipped: false,
+            inset: (left, top),
+        };
+        let image = ImageView {
+            image,
+            dim: false,
+            placement: Placement::Shown(shown),
+            marks: &[],
+            recolour: None,
+        };
+        let before = draws.images.len();
+        draw_image(draws, &image, layout, region);
+        // A still's corners are square: those that reach past the frame, black by `simctl`'s mask,
+        // are cut.
+        if frame.corners_reach_out() {
+            for drawn in &mut draws.images[before..] {
+                drawn.instance.radius = radius;
+            }
+        }
+    }
+    // Undimmed, so that a key's glyphs are told by the colour they are drawn in: the frame's words
+    // stay as they are in a window not in use.
+    let dim = std::mem::take(&mut draws.dim.amount);
+    let from = draws.quads.len();
+    draw_lines(
+        draws,
+        (view.words, &[]),
+        (layout, None),
+        region.rows,
+        rows,
+        (system, false),
+        glyphs,
+    );
+    let key = draws.theme.foreground(Face::Key);
+    for quad in &mut draws.quads[from..] {
+        let ink = if quad.color == key { KEYS } else { WORDS };
+        *quad = quad.inked(colour(ink), colour(EMPTY));
+    }
+    draws.dim.amount = dim;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{EMPTY, KEYS, LINE, WORDS, colour};
+    use crate::pane::{DeviceFrame, DeviceView, Face, PaneContent, PaneImage, Span};
+    use crate::scene::Scene;
+    use crate::scene::tests::{FakeAtlas, LIMITS, build, pane, rect};
+    use crate::theme::themes;
+
+    /// A pane of 20 rows of 20 px by 40 cells of 10 and what it draws in the theme at `theme`.
+    fn drawn(theme: usize, image: Option<&PaneImage>, dim: f32) -> Scene {
+        let words: [&[Span<'_>]; 2] = [
+            &[Span {
+                text: "off",
+                face: Face::Text,
+            }],
+            &[Span {
+                text: "g",
+                face: Face::Key,
+            }],
+        ];
+        let view = DeviceView {
+            frame: DeviceFrame::fitted((400, 400), (402, 874)).unwrap(),
+            image,
+            words: if image.is_some() { &[] } else { &words },
+        };
+        let mut device = pane(0, rect(0, 0, 20, 40), 0, PaneContent::Device(view));
+        device.dim = dim;
+        let mut scene = Scene::new(LIMITS, themes()[theme]);
+        build(&mut scene, &[device], &mut FakeAtlas::default());
+        scene
+    }
+
+    #[test]
+    fn an_empty_screen_is_dark_with_light_words_in_every_theme_and_in_a_window_not_in_use() {
+        for theme in 0..themes().len() {
+            for dim in [0.0, 0.3] {
+                let scene = drawn(theme, None, dim);
+                let [frame, screen] = scene.rounded() else {
+                    panic!("the frame and its screen");
+                };
+                assert_eq!(frame.fill, [0.0, 0.0, 0.0, 1.0]);
+                assert_eq!(frame.outline, colour(LINE));
+                assert_eq!(screen.fill, colour(EMPTY));
+                assert!(frame.radii[0] > screen.radii[0]);
+                let inks: Vec<[f32; 4]> = scene.quads().iter().map(|quad| quad.color).collect();
+                let (words, key) = (colour(WORDS), colour(KEYS));
+                assert_eq!(inks, [words, words, words, key], "{theme} {dim}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_picture_fills_the_screen_inside_the_frame() {
+        let image = PaneImage {
+            id: 1,
+            version: 1,
+            keep: false,
+            width: 2,
+            height: 4,
+            pixels: vec![255; 32].into(),
+        };
+        let scene = drawn(0, Some(&image), 0.0);
+        assert_eq!(scene.rounded().len(), 1, "no empty screen under it");
+        let [picture] = scene.images() else {
+            panic!("one picture");
+        };
+        let [x, y, width, height] = picture.instance.rect;
+        let radius = picture.instance.radius;
+        assert!(radius > 0.0 && radius < scene.rounded()[0].radii[0]);
+        let [left, top, wide, high] = scene.rounded()[0].rect;
+        let band = x - left;
+        assert!(band >= 1.0);
+        assert_eq!(
+            [y - top, wide - width, high - height],
+            [band, 2.0 * band, 2.0 * band]
+        );
+    }
+}

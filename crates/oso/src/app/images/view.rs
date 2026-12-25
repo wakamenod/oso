@@ -19,7 +19,7 @@ use super::super::draw::ImageShows;
 use super::transform::{Room, Transform};
 
 /// How long a window keeps a new size before its picture is decoded again to fit it.
-pub(super) const REFIT_AFTER: Duration = Duration::from_secs(1);
+pub(in crate::app) const REFIT_AFTER: Duration = Duration::from_secs(1);
 
 /// The ids of the pictures views show, apart from pages' (their buffers') and their icons'.
 pub(super) const VIEW_IDS: u64 = 1 << 62;
@@ -233,7 +233,7 @@ impl View {
 }
 
 /// The one line that says why an answer gave no picture.
-fn why(answer: &Answer) -> String {
+pub(in crate::app) fn why(answer: &Answer) -> String {
     match answer {
         Answer::Refused(Refusal::TooLarge { width, height }) => {
             format!("The picture is too large to show: {width} × {height} pixels.")

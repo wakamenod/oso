@@ -234,6 +234,7 @@ fn fitted(rect: PixelRect, (width, height): (u32, u32)) -> Option<ImageInstance>
         ink: [0.0; 4],
         fore: [0.0; 4],
         back: [0.0; 4],
+        radius: 0.0,
     })
 }
 
@@ -256,6 +257,7 @@ fn placed(rect: PixelRect, (width, height): (u32, u32)) -> Option<ImageInstance>
         ink: [0.0; 4],
         fore: [0.0; 4],
         back: [0.0; 4],
+        radius: 0.0,
     })
 }
 
@@ -342,6 +344,7 @@ fn part_in(
         ink: [0.0; 4],
         fore: [0.0; 4],
         back: [0.0; 4],
+        radius: 0.0,
     })
 }
 

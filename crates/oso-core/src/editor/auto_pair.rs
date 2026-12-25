@@ -134,6 +134,7 @@ fn quotes(mode: Mode) -> Option<Quotes> {
         | Mode::GitLog
         | Mode::ShellOutput
         | Mode::FlutterLog
+        | Mode::Device
         | Mode::GitDiscarded
         | Mode::Conversation
         | Mode::RenamePreview

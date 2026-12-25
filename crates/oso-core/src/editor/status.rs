@@ -21,11 +21,12 @@ use std::ops::Range;
 pub(super) use self::cut::{keep_end, keep_end_from, keep_start_from};
 use self::cut::{keep_middle_from, push_cut, text_cells};
 use self::flutter::push_flutter;
+use self::name::{marker, push_name};
 pub use self::parts::StateSplit;
 use self::server::push_server;
 use self::state::{StateAt, push_copy_state, push_state};
 use super::Editor;
-use crate::buffer::{Buffer, Mode};
+use crate::buffer::Buffer;
 use crate::diagnostic::{Counts, Severity};
 use crate::frame::CellRect;
 use crate::window::WindowId;
@@ -287,8 +288,6 @@ fn push_waits(out: &mut String, buffer: &Buffer) {
     out.push_str(GAP);
 }
 
-/// `--`, or `**` once modified, with `%` in the first place for a read-only buffer,
-/// as Emacs marks them.
 /// The marker of what cannot be changed and is not modified.
 fn marker_read_only() -> &'static str {
     "%% "
@@ -297,34 +296,6 @@ fn marker_read_only() -> &'static str {
 /// The cells a recent file's modeline keeps for its marker, its gaps and `not open`
 /// (ADR 0232, PR B).
 const NOT_OPEN_CELLS: usize = 16;
-
-fn marker(buffer: &Buffer) -> &'static str {
-    match (buffer.read_only().is_some(), buffer.is_modified()) {
-        (false, false) => "--",
-        (false, true) => "**",
-        (true, false) => "%%",
-        (true, true) => "%*",
-    }
-}
-
-/// Sets `out` to `buffer`'s `marker` and name, cut to `cells`, and a gap: nothing for the
-/// spaces pane, whose note names it and says its keys (ADR 0140).
-fn push_name(out: &mut String, buffer: &Buffer, marker: &str, cells: usize) {
-    out.clear();
-    if buffer.mode() == Mode::Sessions && !buffer.mode_note().is_empty() {
-        return;
-    }
-    out.push_str(marker);
-    // A web page beside its site may give its name no cells, and the space before it then goes.
-    if cells > 0 {
-        out.push(' ');
-        // Cut in its middle, keeping its extension (ADR 0300), with the space, which a mark at
-        // the name's start joins, as the span is drawn.
-        out.push_str(buffer.name());
-        keep_middle_from(out, marker.len(), 1 + cells);
-    }
-    out.push_str(GAP);
-}
 
 /// The cells `buffer`'s name takes, where the modeline's other parts take `others` of `columns`:
 /// once a web page's line is fitted into `status.page` (ADR 0206, B2c), or else as a native
@@ -527,7 +498,8 @@ impl Editor {
             + text_cells(&status.state);
         let columns = self.columns_to_fit(named, &regions);
         let cells = name_cells(status, named, note, others, columns);
-        push_name(&mut status.name, named, marker, cells);
+        let device = self.device_label(window.buffer());
+        push_name(&mut status.name, (named, device), marker, cells);
 
         status.warnings_on_echo_row = Self::warnings_on_echo_row(window, &regions);
         self.echo_into(status);
@@ -588,6 +560,7 @@ impl Editor {
 mod cut;
 mod echo;
 mod flutter;
+mod name;
 mod note;
 mod page;
 mod parts;
@@ -599,7 +572,7 @@ mod tests {
     use super::note::NATIVE_NOTE_CELLS;
     use super::state::percent;
     use super::*;
-    use crate::buffer::Replacement;
+    use crate::buffer::{Mode, Replacement};
     use crate::display_map::text_clusters;
     use crate::editor::AgentChannel;
     use crate::editor::agent::{AGENT_ASKS, AGENT_ASKS_DARK};

@@ -107,6 +107,13 @@ const REFUSED: &[(&str, &str)] = &[
         "flutter-use-device",
         "What may be secret is not given to flutter",
     ),
+    #[cfg(target_os = "macos")]
+    ("device-choose", "What may be secret is not given to simctl"),
+    #[cfg(target_os = "macos")]
+    (
+        "device-save-picture",
+        "A name holding what may be secret is not written to disk",
+    ),
     (
         "swift-use-xcode-project",
         "What may be secret is not given to xcode-build-server",
@@ -142,6 +149,7 @@ fn asked(editor: &mut Editor) -> bool {
         || !editor.take_server_requests().is_empty()
         || !editor.take_jejeje_requests().is_empty()
         || !editor.take_flutter_requests().is_empty()
+        || !editor.take_device_requests().is_empty()
 }
 
 #[test]

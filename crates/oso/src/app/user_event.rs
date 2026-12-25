@@ -62,6 +62,9 @@ pub enum UserEvent {
     Jejeje(jejeje::Done),
     /// Flutter's threads did something (ADR 0343).
     Flutter(flutter::Done),
+    /// The devices' thread did something (ADR 0357).
+    #[cfg(target_os = "macos")]
+    Device(super::device::Done),
     /// An Xcode project was looked for, or bound, or not (ADR 0346).
     Xcode(xcode::Done),
     /// A shell command's thread has output, a second gone, or its end (ADR 0261).

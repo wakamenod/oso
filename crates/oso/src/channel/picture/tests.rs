@@ -90,6 +90,9 @@ fn withheld_kinds() -> Vec<(&'static str, Make)> {
             id
         }),
         ("a web page", |editor| editor.add_page_buffer("page")),
+        ("a device", |editor| {
+            editor.add_device("*device: iPhone 17*", "iPhone 17")
+        }),
     ]
 }
 

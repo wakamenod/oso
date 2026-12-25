@@ -160,6 +160,7 @@ pub(super) fn pane_cursor(pane: &Pane<'_>) -> Option<CellRect> {
         | PaneContent::Signs(_)
         | PaneContent::Rule { .. }
         | PaneContent::Image(_)
+        | PaneContent::Device(_)
         | PaneContent::Icons(_) => None,
     }
 }
@@ -272,6 +273,7 @@ pub(super) fn draw_shapes(
         | PaneContent::MarkedLines(_)
         | PaneContent::Masked(_)
         | PaneContent::Grid(_)
-        | PaneContent::Image(_) => {}
+        | PaneContent::Image(_)
+        | PaneContent::Device(_) => {}
     }
 }

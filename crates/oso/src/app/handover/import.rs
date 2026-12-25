@@ -171,6 +171,19 @@ impl App {
                 }
                 continue;
             }
+            if let Some(device) = entry.device {
+                #[cfg(target_os = "macos")]
+                named.push(
+                    self.device_handed_over(device, &mut added)
+                        .unwrap_or(scratch),
+                );
+                #[cfg(not(target_os = "macos"))]
+                {
+                    let _ = device;
+                    named.push(scratch);
+                }
+                continue;
+            }
             // A carried terminal's window, once its buffer is made below.
             if let Some(terminal) = entry.terminal {
                 stand_for.push((named.len(), terminal));

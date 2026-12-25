@@ -273,6 +273,8 @@ impl App {
             .map(|drawn| match &drawn.shows {
                 ImageShows::Picture(picture, ..) => picture.pixels.len() as u64,
                 ImageShows::Line(_) => 0,
+                #[cfg(target_os = "macos")]
+                ImageShows::Device(device) => device.bytes(),
             })
             .sum();
         let mut thumbs = std::mem::take(&mut view.cells.thumbs);

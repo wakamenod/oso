@@ -11,8 +11,9 @@ area: hidden layout selected windows
 area.layout: down weight window
 areas[]: hidden layout selected side windows
 areas[].layout: window
-buffers[]: changed_by id listing open_let_go opened_by_agent page path terminal text waits_open waits_save wraps
+buffers[]: changed_by device id listing open_let_go opened_by_agent page path terminal text waits_open waits_save wraps
 buffers[].listing: by_date details directory line switches
+buffers[].device: name system title turned_on udid
 buffers[].page: address calendar name owners title withheld
 buffers[].text: baseline binary bom changed_on_disk item line_ending own_spelling save_over
 buffers[].text.baseline: file location

@@ -65,7 +65,7 @@ fn page_pixels(page: u32, width: u32, height: u32) -> Answer {
 fn line(view: &PdfView) -> Option<String> {
     match view.shows() {
         ImageShows::Line(line) => Some(line),
-        ImageShows::Picture(..) => None,
+        _ => None,
     }
 }
 

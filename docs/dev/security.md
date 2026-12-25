@@ -728,6 +728,26 @@ features beyond the browser (T11).
   log or `*Messages*`. It gets the base variables, the Flutter, Android, Java, Ruby and Xcode ones ADR
   0343 names, `SSH_AUTH_SOCK`, and those the person names in `[flutter] env`. An answer that may be
   secret is not given to it.
+- `xcrun simctl` ([ADR 0357](adr/0357-a-device-pane.md)), on macOS only, starts only for the person's
+  device commands (`Reach::Person`) and for the stills of a device they opened, while a window shows it
+  and oso has the focus, also after a restart. It runs as `/usr/bin/xcrun`, with no shell, at the root
+  directory, with the base variables and `DEVELOPER_DIR`. No project, file or agent starts it. It is asked for five things:
+  the list, a boot, the wait for one, a still and a shutdown. All but the list name the device by a
+  UDID that reads as a UUID, never as `booted`. Each call has a limit: 10 s, and 180 s for a boot's
+  wait; 4 MiB is read of a list and 64 KiB of what another call says. Past it, and at oso's exit, oso
+  ends its own child's group. A boot goes on in the system's simulator service. oso shuts a device down
+  only after a question, and at an exit it does not wait for that. It never erases, creates or deletes
+  one.
+- What a device shows is outside text, and may be private. A device's name and what `simctl` says are
+  cleaned and cut, and reach the prompt, the echo area and the device's buffer, never the log or
+  `*Messages*`. The buffer is withheld from agents, and its window is painted over in the picture of oso
+  they may get. `simctl` writes a still only to a file, so oso makes that file first: new, `0600`, in a
+  `0700` directory of this process, `device-stills/PID-START` in the state directory. After the call
+  it is opened with no link followed, and refused unless it is a plain file with one name, this user's,
+  still `0600`, not empty and at most 32 MiB. Its name is removed at once; oso keeps the open file while
+  its picture shows. The view helper decodes it in its sandbox, as any picture. The directory goes at
+  exit; after a crash, a later start's first still removes those of processes that are gone. `s` writes
+  a picture to a new file the person names, never over one or through a link.
 - `flutter run` ([ADR 0343](adr/0343-dart-and-flutter.md)) builds and runs the project's code, so it
   starts only by `flutter-run` (`Reach::Person`), for a trusted project, checked again just before,
   from the same SDK by absolute path, in the package's directory, with no shell and the same
@@ -918,8 +938,8 @@ features beyond the browser (T11).
   answer, at the version read as the key was pressed. A date is taken only as `YYYY-MM-DD` in
   the years 0001 to 9999; a day enghi gave that is none opens the calendar on today, and a rule
   enghi gave that was cut or written out is not offered back. A question's `n` runs a command
-  only where it was asked with `Editor::ask_with_no`, which only the task list does, as a
-  guard keeps (`tests/architecture/questions.rs`):
+  only where it was asked with `Editor::ask_with_no`, which only the callers named by a
+  guard do (`tests/architecture/questions.rs`):
   `enghi-list-declined` needs a question's `n`, as `enghi-list-confirmed` needs a `y`, and is
   taken only from the list's own question once it closed. Every other question, the agent
   channel's among them, still runs nothing on `n`.

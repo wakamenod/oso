@@ -122,6 +122,12 @@ fn keyboard_quit(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
         ctx.request_redraw();
         return Ok(());
     }
+    // Then the wait for a device's boot, which goes on (ADR 0357).
+    if quit == Quit::Nothing && ctx.editor.device_waits() {
+        (ctx.editor).request_device(oso_core::editor::DeviceRequest::StopWaiting);
+        ctx.request_redraw();
+        return Ok(());
+    }
     log::debug!("Quit");
     ctx.editor.echo_done("Quit");
     Ok(())
@@ -207,14 +213,8 @@ fn save_buffers_kill_terminal(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandE
     }
     let lost = (!lost.is_empty()).then(|| lost.join(", and "));
     let question = match (ctx.editor.confirm_exit(ctx.confirmed()), lost) {
-        (Ok(()), None) => {
-            ctx.request_exit();
-            return Ok(());
-        }
-        (Ok(()), Some(_)) if ctx.confirmed() => {
-            ctx.request_exit();
-            return Ok(());
-        }
+        (Ok(()), None) => return leave(ctx),
+        (Ok(()), Some(_)) if ctx.confirmed() => return leave(ctx),
         (Ok(()), Some(lost)) => format!("{lost}; exit anyway?"),
         (Err(refused), None) => format!("{refused}; exit without saving?"),
         (Err(refused), Some(lost)) => format!("{lost}, and {refused}; exit without saving?"),
@@ -240,6 +240,44 @@ fn save_buffers_kill_terminal(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandE
         )
         .map_err(|error| CommandError::new(error.to_string()))?;
     ctx.request_redraw();
+    Ok(())
+}
+
+/// The `y` and the `n` of the question about devices oso turned on, at an exit (ADR 0357).
+pub(super) const EXIT_SHUT_DOWN: &str = "device-exit-shut-down";
+pub(super) const EXIT_LEAVE_ON: &str = "device-exit-leave-on";
+
+/// Exits, once the person said whether the devices oso turned on are to be shut down (ADR 0357):
+/// one question for all of them, after what the exit itself asked.
+fn leave(ctx: &mut Ctx<'_>) -> Result<(), CommandError> {
+    let on = ctx.editor.devices_turned_on();
+    let question = match on {
+        [] => {
+            ctx.request_exit();
+            return Ok(());
+        }
+        [name] => format!("Shut down {name}?"),
+        [first, second] => format!("Shut down {first} and {second}?"),
+        many => format!("Shut down {} devices?", many.len()),
+    };
+    ctx.editor
+        .ask_with_no(question, EXIT_SHUT_DOWN, EXIT_LEAVE_ON)
+        .map_err(|error| CommandError::new(error.to_string()))?;
+    ctx.request_redraw();
+    Ok(())
+}
+
+/// The answer to [`leave`]'s question: exits, shutting those devices down if `shut_down`. Not an
+/// answer to it, or with text at risk since, it asks as `C-x C-c` does.
+#[cfg(target_os = "macos")]
+pub(super) fn leave_devices(ctx: &mut Ctx<'_>, shut_down: bool) -> Result<(), CommandError> {
+    if !ctx.confirmed() || ctx.editor.confirm_exit(true).is_err() {
+        return save_buffers_kill_terminal(ctx, Args::NONE);
+    }
+    if shut_down {
+        (ctx.editor).request_device(oso_core::editor::DeviceRequest::ShutDownAtExit);
+    }
+    ctx.request_exit();
     Ok(())
 }
 

@@ -53,12 +53,14 @@ pub const MAX_ITEMS: usize = MAX_BUFFERS
 pub const MAX_FRAME_SIDE: u32 = 8192;
 
 pub(super) mod agent_restarts;
+pub(super) mod device;
 mod facts;
 pub mod icons;
 mod listing;
 pub(super) mod page;
 mod selections;
 
+pub use device::DeviceEntry;
 pub use facts::facts_state;
 use facts::parse_facts;
 pub use listing::ListingEntry;
@@ -173,6 +175,8 @@ pub struct BufferEntry {
     pub listing: Option<ListingEntry>,
     /// A web page's buffer, which is made again (ADR 0206, B2c).
     pub page: Option<PageEntry>,
+    /// A device's buffer, which is made again (ADR 0357).
+    pub device: Option<DeviceEntry>,
 }
 
 /// The text a buffer held unsaved, and what it knew of its file.
@@ -459,6 +463,10 @@ fn parse_buffer(entry: &Value, items: &mut Items, version: u64) -> Result<Buffer
     if (listing.is_some() && others) || (page.is_some() && (others || listing.is_some())) {
         return Err("a listing or a page has a path or a text".into());
     }
+    let device = device::parse(entry)?;
+    if device.is_some() && (others || listing.is_some() || page.is_some()) {
+        return Err("a device has a path, a text or a page".into());
+    }
     Ok(BufferEntry {
         path,
         carried,
@@ -469,6 +477,7 @@ fn parse_buffer(entry: &Value, items: &mut Items, version: u64) -> Result<Buffer
         terminal,
         listing,
         page,
+        device,
     })
 }
 

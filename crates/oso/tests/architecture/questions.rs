@@ -2,7 +2,8 @@
 //! any question but enghi's task list's, whose `n` answers "no end" or "no review date", and,
 //! as the author extended it on 2026-12-06, wdired's two, as Emacs's `y-or-n-p` (ADR 0134,
 //! "Editing names"): a file at a new name, whose `n` leaves that row, and `C-x C-q`'s save,
-//! whose `n` gives the names back.
+//! whose `n` gives the names back; and the question at an exit about the devices oso turned on,
+//! whose `n` leaves them on and exits (ADR 0357).
 //!
 //! Must not depend on: the file system or the other checks; it sees only tokens.
 //!
@@ -28,11 +29,12 @@ pub const DEFINED: [&str; 2] = [
 pub const ASKER: &str = "ask_with_no";
 
 /// The files that may call [`ASKER`], each once. Adding one needs the author's word and an ADR.
-pub const CALLERS: [&str; 4] = [
+pub const CALLERS: [&str; 5] = [
     "crates/oso/src/app/enghi/task_list.rs",
     "crates/oso/src/app/dired/names.rs",
     "crates/oso/src/commands/dired/names.rs",
     "crates/oso/src/app/sessions/spaces/duplicate.rs",
+    "crates/oso/src/commands/session.rs",
 ];
 
 /// What is wrong with `files`, given as paths and sources: `ask_with_no` named outside its
@@ -148,6 +150,7 @@ mod tests {
             ("crates/oso/src/app/dired/names.rs", CALL),
             ("crates/oso/src/commands/dired/names.rs", CALL),
             ("crates/oso/src/app/sessions/spaces/duplicate.rs", CALL),
+            ("crates/oso/src/commands/session.rs", CALL),
         ];
         list.extend_from_slice(more);
         files(&list)
@@ -196,13 +199,13 @@ mod tests {
     #[test]
     fn another_caller_or_a_second_call_is_refused() {
         let elsewhere = callers_and(&[(
-            "crates/oso/src/commands/session.rs",
+            "crates/oso/src/commands/restart.rs",
             "fn quit() { ctx.editor.ask_with_no(q, \"exit\", \"exit-now\"); }",
         )]);
         let found = problems(&elsewhere);
         assert_eq!(found.len(), 1, "{found:?}");
         assert!(
-            found[0].starts_with("crates/oso/src/commands/session.rs:1:"),
+            found[0].starts_with("crates/oso/src/commands/restart.rs:1:"),
             "{found:?}"
         );
         let mut twice = callers_and(&[]);
@@ -232,6 +235,7 @@ mod tests {
                 "crates/oso/src/app/dired/names.rs must call ask_with_no once, not 0 times",
                 "crates/oso/src/commands/dired/names.rs must call ask_with_no once, not 0 times",
                 "crates/oso/src/app/sessions/spaces/duplicate.rs must call ask_with_no once, not 0 times",
+                "crates/oso/src/commands/session.rs must call ask_with_no once, not 0 times",
             ]
         );
     }

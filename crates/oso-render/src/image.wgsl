@@ -34,6 +34,8 @@ struct Instance {
     @location(5) fore: vec4<f32>,
     // A recolour's background, linear, and how far the picture is faded in its alpha (ADR 0299).
     @location(6) back: vec4<f32>,
+    // The radius of its corners, in pixels, as a device's screen has them (ADR 0357).
+    @location(7) radius: f32,
 }
 
 struct VertexOutput {
@@ -43,6 +45,10 @@ struct VertexOutput {
     @location(2) @interpolate(flat) ink: vec4<f32>,
     @location(3) @interpolate(flat) fore: vec4<f32>,
     @location(4) @interpolate(flat) back: vec4<f32>,
+    // The point from the quad's middle, how far that is from its edges, and its corners' radius.
+    @location(5) from_middle: vec2<f32>,
+    @location(6) @interpolate(flat) middle: vec2<f32>,
+    @location(7) @interpolate(flat) radius: f32,
 }
 
 @vertex
@@ -59,6 +65,9 @@ fn vs_main(@builtin(vertex_index) index: u32, instance: Instance) -> VertexOutpu
     out.ink = instance.ink;
     out.fore = instance.fore;
     out.back = instance.back;
+    out.middle = instance.rect.zw * 0.5;
+    out.from_middle = (corner - vec2<f32>(0.5)) * instance.rect.zw;
+    out.radius = min(instance.radius, min(out.middle.x, out.middle.y));
     return out;
 }
 
@@ -125,10 +134,19 @@ fn recolour(straight: vec3<f32>, fore: vec4<f32>, back: vec3<f32>) -> vec3<f32> 
     return decode(ink + (encode(back) - ink) * light);
 }
 
+// How much of a point the rounded quad covers, with a pixel of antialiasing at its corners;
+// all of it with no radius.
+fn rounded(in: VertexOutput) -> f32 {
+    let q = abs(in.from_middle) - in.middle + vec2<f32>(in.radius);
+    let outside = length(max(q, vec2<f32>(0.0))) - in.radius;
+    return select(1.0, clamp(0.5 - outside, 0.0, 1.0), in.radius > 0.0 && min(q.x, q.y) > 0.0);
+}
+
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // Premultiplied, so a faded picture is its colour and its alpha alike lowered.
-    let color = textureSample(picture, picture_sampler, in.uv) * (1.0 - in.back.a);
+    let shown = (1.0 - in.back.a) * rounded(in);
+    let color = textureSample(picture, picture_sampler, in.uv) * shown;
     if (in.ink.a > 0.0) {
         // Lightness near the eye's, from the straight colour's luminance in linear light.
         let straight = color.rgb / max(color.a, 0.0001);

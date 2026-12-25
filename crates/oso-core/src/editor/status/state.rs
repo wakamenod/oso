@@ -95,6 +95,11 @@ pub(super) fn push_state(
         push_cut(out, buffer.mode_note(), NOTE_CELLS);
         return None;
     }
+    // Nor has a device's: only how it does (ADR 0357).
+    if buffer.mode() == Mode::Device {
+        push_cut(out, buffer.mode_note(), NOTE_CELLS);
+        return None;
+    }
     if let Some(progress) = buffer.loading() {
         let _ = match progress.total {
             Some(total) => write!(out, "Loading {}%{GAP}", percent(progress.read, total)),

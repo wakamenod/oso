@@ -40,6 +40,7 @@ mod bars;
 mod boxes;
 mod changes;
 mod cut;
+mod device;
 mod fills;
 mod grid_pane;
 mod highlight;
@@ -493,20 +494,18 @@ fn draw_pane<G: GlyphSource>(
         // What is no buffer's is drawn in the base font (ADR 0246), but in a box of its own
         // (ADR 0301, as amended).
         PaneContent::Lines(lines) => {
-            let lines = (*lines, &[][..]);
             draw_line_pane(
                 draws,
                 (pane, &unscrolled.with_scaled(scaled), metrics),
-                lines,
+                (*lines, &[][..]),
                 (rows, (systems.of(boxed), boxed), glyphs),
             );
         }
         PaneContent::MarkedLines(marked) => {
-            let lines = (marked.lines, marked.marks);
             draw_line_pane(
                 draws,
                 (pane, &unscrolled.with_scaled(scaled), metrics),
-                lines,
+                (marked.lines, marked.marks),
                 (rows, (systems.of(boxed), boxed), glyphs),
             );
         }
@@ -517,6 +516,10 @@ fn draw_pane<G: GlyphSource>(
         | PaneContent::Rule { .. }
         | PaneContent::Icons(_) => draw_shapes(draws, pane, &unscrolled, metrics),
         PaneContent::Image(view) => draw_image(draws, view, &unscrolled, pane.region),
+        PaneContent::Device(view) => {
+            let text = (rows, &mut *systems.base as &mut dyn TextSystem, glyphs);
+            device::draw_device(draws, view, (&unscrolled, pane.region), text);
+        }
         PaneContent::Grid(view) => {
             let layout = (&unscrolled, held, metrics);
             let text = (rows, &mut *systems.base as &mut dyn TextSystem, glyphs);

@@ -36,6 +36,9 @@ pub(in crate::app) enum ImageShows {
     Picture(PaneImage, Shown, Vec<ImageMark>, Option<Recolour>),
     /// Why there is no picture yet, or none at all; empty while the file loads.
     Line(String),
+    /// A device in its frame (ADR 0357).
+    #[cfg(target_os = "macos")]
+    Device(super::devices::DeviceDrawn),
 }
 
 /// One span for each of `images`' lines, in their order.
@@ -48,6 +51,8 @@ pub(super) fn spans(images: &[ImageDrawn]) -> Vec<[Span<'_>; 1]> {
                 face: Face::SyntaxComment,
             }]),
             ImageShows::Picture(..) => None,
+            #[cfg(target_os = "macos")]
+            ImageShows::Device(_) => None,
         })
         .collect()
 }
@@ -78,6 +83,9 @@ pub(super) fn show<'a>(
                 next_line += 1;
                 PaneContent::Lines(lines.get(at..=at).unwrap_or_default())
             }
+            // `devices` shows it, with its rows of words.
+            #[cfg(target_os = "macos")]
+            ImageShows::Device(_) => continue,
         };
         let id = match image.float {
             true => super::float::CONTENT,

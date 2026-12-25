@@ -7,6 +7,8 @@
 //! Must not depend on: the views, the cache or the editor; it takes requests and wakes the UI
 //! thread.
 
+#[cfg(target_os = "macos")]
+use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -20,11 +22,19 @@ use super::{Images, NotAsked};
 /// The view helper's executable, beside oso's, without the system's suffix.
 const HELPER: &str = "oso-view-helper";
 
-/// A request for the opener's thread: open `path` and ask the viewer `ask` of it, the PDF
+/// What a request reads.
+pub(super) enum What {
+    Path(PathBuf),
+    /// One open already, as a device's still, whose name is gone (ADR 0357).
+    #[cfg(target_os = "macos")]
+    File(File),
+}
+
+/// A request for the opener's thread: open `what` and ask the viewer `ask` of it, the PDF
 /// viewer's if `pdf`.
 pub(super) struct Open {
     pub(super) slot: u64,
-    pub(super) path: PathBuf,
+    pub(super) what: What,
     pub(super) ask: Ask,
     pub(super) pdf: bool,
 }
@@ -90,8 +100,14 @@ fn open_files(queue: &mpsc::Receiver<Open>, shared: &SharedViewer, waker: &Waker
             let _ = waker.send(UserEvent::NotViewed(open.slot, NotAsked::NoHelper));
             continue;
         };
-        match oso_platform::file_meta::open_for_reading(&open.path) {
-            Ok(Some((file, _))) => viewer.ask(Job {
+        let opened = match open.what {
+            What::Path(path) => oso_platform::file_meta::open_for_reading(&path)
+                .map(|opened| opened.map(|(file, _)| file)),
+            #[cfg(target_os = "macos")]
+            What::File(file) => Ok(Some(file)),
+        };
+        match opened {
+            Ok(Some(file)) => viewer.ask(Job {
                 slot: open.slot,
                 file,
                 ask: open.ask,

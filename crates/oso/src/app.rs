@@ -26,6 +26,8 @@ mod conflicts;
 #[cfg(feature = "dev")]
 mod control;
 mod copies;
+#[cfg(target_os = "macos")]
+mod device;
 mod dictation;
 mod diff_visits;
 mod dired;
@@ -56,6 +58,8 @@ mod motion;
 mod notice;
 mod opener;
 mod org;
+#[cfg(target_os = "macos")]
+mod other_window;
 mod project_lists;
 mod projects;
 mod recent_files;
@@ -166,6 +170,9 @@ pub struct App {
     jejeje: jejeje::Jejeje,
     /// Flutter: what is kept for each package (ADR 0343).
     flutter: flutter::Flutter,
+    /// The devices shown, and those oso turned on (ADR 0357).
+    #[cfg(target_os = "macos")]
+    devices: device::Devices,
     /// The Xcode project being bound for Swift's server (ADR 0346).
     xcode: xcode::Xcode,
     /// `diff-goto-source`'s looks for a hunk's file (ADR 0334).
@@ -381,6 +388,8 @@ impl App {
             dictations: dictation::Dictations::default(),
             jejeje: jejeje::Jejeje::default(),
             flutter: flutter::Flutter::default(),
+            #[cfg(target_os = "macos")]
+            devices: device::Devices::default(),
             xcode: xcode::Xcode::default(),
             diff_visits: diff_visits::DiffVisits::default(),
             conflict_scans: conflicts::ConflictScans::default(),

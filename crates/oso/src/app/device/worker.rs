@@ -1,0 +1,261 @@
+//! The devices' thread, `oso-devices` (ADR 0357, step 1): it does one job at a time with `simctl`
+//! and tells the UI thread what came of it. While it waits for a boot, which can take minutes, it
+//! goes on with the other jobs.
+//!
+//! Must not depend on: the editor or what a window shows.
+//!
+//! - Every job has a [`Handle`], by which the UI thread stops it.
+//! - A still that fails says what became of its device: the list is read once.
+
+use std::collections::VecDeque;
+use std::fs::{self, File, OpenOptions};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::time::Duration;
+
+use super::simctl::{Device, Failed, Handle, Kind, Power, Simctl, Udid};
+use super::stills::Stills;
+
+/// How long oso's exit waits for the thread to take its directory away.
+const LEAVE: Duration = Duration::from_millis(300);
+
+/// What the thread is asked to do.
+#[derive(Debug)]
+pub(super) enum Job {
+    /// Read the list of the simulators.
+    List,
+    /// Turn it on, if it is off, and wait until it is on.
+    Boot(Udid),
+    /// Take a still to show.
+    Still(Udid),
+    /// Take a still, and write it to the new file at this path.
+    Save(Udid, PathBuf),
+    ShutDown(Udid),
+}
+
+/// What became of a device whose still failed.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum Lost {
+    Off,
+    /// Its boot goes on.
+    Booting,
+    Gone,
+    /// It is on: why there is no still.
+    Failed(String),
+}
+
+/// What the thread tells.
+#[derive(Debug)]
+pub(in crate::app) enum Told {
+    Listed(Result<Vec<Device>, String>),
+    /// oso asked for its boot, which goes on: it was off.
+    TurnedOn(Udid),
+    /// The wait for a boot ended: it is on, or the wait was stopped or took too long, or why it
+    /// did not turn on.
+    Up(Udid, Result<bool, String>),
+    Still(Udid, Result<File, Lost>),
+    /// The picture was saved here, or why not.
+    Saved(PathBuf, Result<(), String>),
+    Down(Udid, Result<(), String>),
+}
+
+/// The thread, as the UI thread holds it.
+pub(super) struct Worker {
+    jobs: Sender<(Job, Arc<Handle>)>,
+    /// Those of the jobs not told of yet, which an exit ends.
+    handles: Vec<Arc<Handle>>,
+    gone: Receiver<()>,
+}
+
+impl Worker {
+    /// Starts the thread, which keeps its stills under `state` and gives each thing to `tell`.
+    ///
+    /// # Errors
+    ///
+    /// If the thread could not start.
+    pub(super) fn start(
+        simctl: Simctl,
+        state: Option<PathBuf>,
+        tell: impl Fn(Told) + Send + 'static,
+    ) -> std::io::Result<Self> {
+        let (jobs, queue) = mpsc::channel();
+        let (going, gone) = mpsc::channel();
+        std::thread::Builder::new()
+            .name("oso-devices".into())
+            .spawn(move || {
+                let mut serving = Serving {
+                    simctl,
+                    state,
+                    stills: None,
+                    tell: Box::new(tell),
+                };
+                serving.run(&queue);
+                // Its directory goes before the exit that waits is told.
+                drop(serving);
+                let _ = going.send(());
+            })?;
+        Ok(Self {
+            jobs,
+            handles: Vec::new(),
+            gone,
+        })
+    }
+
+    /// Hands it `job`, and gives how to stop it.
+    pub(super) fn send(&mut self, job: Job) -> Arc<Handle> {
+        let handle = Arc::new(Handle::default());
+        // Done with, once the thread holds it no more.
+        self.handles.retain(|handle| Arc::strong_count(handle) > 1);
+        self.handles.push(Arc::clone(&handle));
+        // It fails only once the thread is gone, which it goes only with this.
+        let _ = self.jobs.send((job, Arc::clone(&handle)));
+        handle
+    }
+
+    /// Ends what runs, at oso's exit, and waits a moment for the thread to go.
+    pub(super) fn leave(self) {
+        let Self {
+            jobs,
+            handles,
+            gone,
+        } = self;
+        for handle in &handles {
+            handle.end();
+        }
+        drop(jobs);
+        let _ = gone.recv_timeout(LEAVE);
+    }
+}
+
+/// What the thread works with.
+struct Serving {
+    simctl: Simctl,
+    state: Option<PathBuf>,
+    /// Made at the first still.
+    stills: Option<Stills>,
+    tell: Box<dyn Fn(Told)>,
+}
+
+/// The boots waited for, one after another.
+type Waits = VecDeque<(Udid, Arc<Handle>)>;
+
+impl Serving {
+    fn run(&mut self, queue: &Receiver<(Job, Arc<Handle>)>) {
+        let mut waits = Waits::new();
+        loop {
+            let Some((udid, handle)) = waits.pop_front() else {
+                match queue.recv() {
+                    Ok((job, handle)) => self.serve(job, handle, &mut waits),
+                    Err(_) => return,
+                }
+                continue;
+            };
+            let simctl = self.simctl.clone();
+            let up = simctl.wait_for_boot(&udid, &handle, &mut || {
+                while let Ok((job, handle)) = queue.try_recv() {
+                    self.serve(job, handle, &mut waits);
+                }
+            });
+            let up = match up {
+                Ok(()) => Ok(true),
+                Err(Failed::Stopped | Failed::TimedOut(_)) => Ok(false),
+                Err(failed) => Err(failed.to_string()),
+            };
+            (self.tell)(Told::Up(udid, up));
+        }
+    }
+
+    fn serve(&mut self, job: Job, handle: Arc<Handle>, waits: &mut Waits) {
+        let told = match job {
+            Job::List => Told::Listed(self.simctl.list(&handle).map_err(|e| e.to_string())),
+            Job::Boot(udid) => match self.boot(&udid, &handle) {
+                Ok(Power::On) => Told::Up(udid, Ok(true)),
+                Ok(Power::Booting | Power::Off) => {
+                    waits.push_back((udid, handle));
+                    return;
+                }
+                Err(why) => Told::Up(udid, Err(why)),
+            },
+            Job::Still(udid) => {
+                let still = self.still(&udid, Kind::Jpeg, &handle);
+                let still = still.map_err(|failed| self.lost(&udid, &failed, &handle));
+                Told::Still(udid, still)
+            }
+            Job::Save(udid, path) => {
+                let saved = (self.still(&udid, Kind::Png, &handle))
+                    .map_err(|e| e.to_string())
+                    .and_then(|still| save(still, &path).map_err(|e| e.to_string()));
+                Told::Saved(path, saved)
+            }
+            Job::ShutDown(udid) => {
+                let down = self.simctl.shut_down(&udid, &handle);
+                Told::Down(udid, down.map_err(|e| e.to_string()))
+            }
+        };
+        (self.tell)(told);
+    }
+
+    /// Asks for `udid` to turn on, and says so; how it is then. One that would not may be on by
+    /// now, or turning on: the list says.
+    fn boot(&self, udid: &Udid, handle: &Handle) -> Result<Power, String> {
+        let Err(failed) = self.simctl.boot(udid, handle) else {
+            (self.tell)(Told::TurnedOn(udid.clone()));
+            return Ok(Power::Booting);
+        };
+        match self.look(udid, handle) {
+            Ok(Some(power @ (Power::On | Power::Booting))) => Ok(power),
+            _ => Err(failed.to_string()),
+        }
+    }
+
+    fn still(&mut self, udid: &Udid, kind: Kind, handle: &Handle) -> Result<File, Failed> {
+        let refused = |e: std::io::Error| Failed::Said(format!("the still has no place: {e}"));
+        let stills = match &mut self.stills {
+            Some(stills) => stills,
+            none => {
+                let state = (self.state.as_deref())
+                    .ok_or_else(|| refused(std::io::Error::other("no state directory")))?;
+                let started = oso_platform::process::start_time;
+                none.insert(Stills::open(state, started).map_err(refused)?)
+            }
+        };
+        let simctl = &self.simctl;
+        stills.take(
+            |into| simctl.still(udid, kind, into, handle),
+            |e| Failed::Said(e.to_string()),
+        )
+    }
+
+    /// What became of `udid`, whose still `failed`.
+    fn lost(&self, udid: &Udid, failed: &Failed, handle: &Handle) -> Lost {
+        match self.look(udid, handle) {
+            Ok(None) => Lost::Gone,
+            Ok(Some(Power::Off)) => Lost::Off,
+            Ok(Some(Power::Booting)) => Lost::Booting,
+            Ok(Some(Power::On)) | Err(_) => Lost::Failed(failed.to_string()),
+        }
+    }
+
+    /// How `udid` is, as the list says; `None` if it is not there.
+    fn look(&self, udid: &Udid, handle: &Handle) -> Result<Option<Power>, Failed> {
+        let list = self.simctl.list(handle)?;
+        Ok(list.iter().find(|of| of.udid == *udid).map(|of| of.power))
+    }
+}
+
+/// Writes `still` to a new file at `path`, never over one there nor through a link; one not
+/// written whole goes.
+fn save(mut still: File, path: &Path) -> std::io::Result<()> {
+    let mut file = OpenOptions::new().write(true).create_new(true).open(path)?;
+    let copied = std::io::copy(&mut still, &mut file);
+    if let Err(e) = copied {
+        drop(file);
+        let _ = fs::remove_file(path);
+        return Err(e);
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;

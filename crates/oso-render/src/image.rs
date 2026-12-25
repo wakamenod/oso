@@ -59,6 +59,8 @@ pub(crate) struct ImageInstance {
     /// A recolour's background, linear, and in the alpha how far the picture is faded, from 0
     /// for none (ADR 0299).
     pub(crate) back: [f32; 4],
+    /// The radius of its corners, in pixels; 0 for square ones (ADR 0357).
+    pub(crate) radius: f32,
 }
 
 impl ImageInstance {
@@ -68,7 +70,7 @@ impl ImageInstance {
     }
 
     fn desc() -> wgpu::VertexBufferLayout<'static> {
-        const ATTRIBUTES: [wgpu::VertexAttribute; 7] = wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4, 4 => Float32x4, 5 => Float32x4, 6 => Float32x4];
+        const ATTRIBUTES: [wgpu::VertexAttribute; 8] = wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4, 4 => Float32x4, 5 => Float32x4, 6 => Float32x4, 7 => Float32];
         wgpu::VertexBufferLayout {
             array_stride: std::mem::size_of::<ImageInstance>() as wgpu::BufferAddress,
             step_mode: wgpu::VertexStepMode::Instance,
