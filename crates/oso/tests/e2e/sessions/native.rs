@@ -699,6 +699,7 @@ mod switch;
 mod taken_over;
 mod todo;
 mod wakes;
+mod walk;
 mod windmove;
 mod windows;
 mod wrap;

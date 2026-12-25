@@ -88,9 +88,19 @@ impl Editor {
     /// [`PromptError::NoPrompt`] with none waiting, and [`PromptError::TooDeep`] with
     /// [`MAX_DEPTH`] prompts open. Nothing changes.
     pub fn open_waiting_prompt(&mut self) -> Result<PromptId, PromptError> {
-        if self.waiting.0.is_empty() {
-            return Err(PromptError::NoPrompt);
-        }
+        let oldest = self.waiting.0.first().ok_or(PromptError::NoPrompt)?.id;
+        self.go_to_waiting_prompt(oldest)
+    }
+
+    /// As [`Editor::open_waiting_prompt`], of the agent's questions that wait the one that is `id`.
+    ///
+    /// # Errors
+    ///
+    /// [`PromptError::NoPrompt`] if `id` does not wait, and [`PromptError::TooDeep`] with
+    /// [`MAX_DEPTH`] prompts open. Nothing changes.
+    pub fn go_to_waiting_prompt(&mut self, id: PromptId) -> Result<PromptId, PromptError> {
+        let waits = self.waiting.0.iter().position(|prompt| prompt.id == id);
+        let at = waits.ok_or(PromptError::NoPrompt)?;
         if self.prompts.len() >= MAX_DEPTH {
             return Err(PromptError::TooDeep);
         }
@@ -100,7 +110,7 @@ impl Editor {
         self.jump_end();
         self.close_hover();
         self.close_completion_popup();
-        let mut prompt = self.waiting.0.remove(0);
+        let mut prompt = self.waiting.0.remove(at);
         let depth = self.prompts.len() + 1;
         if let Some(asked) = &prompt.asked {
             prompt.label = prompt_label(asked.to_string(), prompt.kind, true, depth);
@@ -220,6 +230,21 @@ mod tests {
         editor.answer_question(false).unwrap();
         assert!(editor.prompt().is_none() && editor.waiting_prompts().is_empty());
         assert!(!editor.take_agent_allowed());
+    }
+
+    #[test]
+    fn any_of_those_that_wait_can_be_gone_to() {
+        let mut editor = Editor::default();
+        let mut ask = |says| (editor.ask_for_agent(says, "agent-channel-allow", VERBS)).unwrap();
+        let (first, second) = (ask("Let a in?"), ask("Let b in?"));
+        assert_eq!(editor.go_to_waiting_prompt(second), Ok(second));
+        assert_eq!(editor.prompt().unwrap().id(), second);
+        assert_eq!(editor.waiting_prompts()[0].id(), first, "it waits on");
+        assert_eq!(
+            editor.go_to_waiting_prompt(second),
+            Err(PromptError::NoPrompt),
+            "it is open"
+        );
     }
 
     #[test]

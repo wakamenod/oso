@@ -10,6 +10,8 @@
 //!   looked at.
 //! - The transcript scrolls in the window that carries the line, and point stays on the line.
 
+use std::time::Instant;
+
 use oso_core::buffer::BufferId;
 use oso_core::editor::{Approval, Editor, NativeAction};
 use oso_core::window::{DockSlot, ViewSize, WindowId, screen_lines};
@@ -20,7 +22,7 @@ use crate::app::App;
 use crate::app::sessions::hosting::native::carrier::carrier;
 use crate::app::sessions::hosting::native::permissions::DENIED;
 use crate::app::sessions::hosting::native::permissions::card::{
-    Answer, BY_THE_PERSON, By, Writing,
+    Answer, BY_THE_PERSON, By, Early, Writing,
 };
 use crate::sessions::native::asks::{Ask, Form};
 use crate::sessions::native::request::body::Hidden;
@@ -390,13 +392,46 @@ impl App {
     /// `C-c C-j`: point goes to session `key`'s request, its line or a call's questions' float, which
     /// opens; with none, to an agent's question that waits (ADR 0315).
     pub(in crate::app::sessions::hosting::native) fn go_to_request(&mut self, key: SessionKey) {
-        if self.hosting.natives.permissions.asks.shown(key).is_none() {
-            // An agent's question that waits comes next (ADR 0315).
-            if self.editor.open_waiting_prompt().is_ok() {
-                return self.request_redraw();
-            }
-            return self.editor.message("Nothing waits for you here");
+        if self.request_waits_off_point(key) || self.request_at_point_holds(key) {
+            self.go_to_own_request(key);
+        } else {
+            // What else waits comes next (ADR 0315).
+            self.go_to_waiting(false, false);
         }
+    }
+
+    /// Whether session `key` shows a request.
+    pub(in crate::app::sessions) fn own_request_shows(&self, key: SessionKey) -> bool {
+        self.hosting.natives.permissions.asks.shown(key).is_some()
+    }
+
+    /// Whether session `key`'s request, which point is at, takes no answer for a moment, as it came
+    /// there by itself or changed: going to it ends that (ADR 0315, "A going takes no wait").
+    pub(in crate::app::sessions) fn request_at_point_holds(&self, key: SessionKey) -> bool {
+        let current = self.hosting.natives.permissions.current;
+        current
+            .filter(|at| at.key == key)
+            .is_some_and(|at| at.early(self.wait_turns_on(at), Instant::now()) == Some(Early::Wait))
+    }
+
+    /// Whether session `key` shows a request that point is not at: not on its line, nor in its
+    /// questions' float.
+    pub(in crate::app::sessions) fn request_waits_off_point(&self, key: SessionKey) -> bool {
+        let line = self.hosting.natives.map.get(&key).and_then(|n| n.line);
+        self.own_request_shows(key)
+            && !self.questions_shown(key)
+            && line != Some(self.editor.tiled().0.buffer())
+    }
+
+    /// Point leaves session `key` for another: its questions' float hides, the picks kept.
+    pub(in crate::app::sessions) fn leave_questions(&mut self, key: SessionKey) {
+        if self.questions_shown(key) {
+            self.hide_questions(key);
+        }
+    }
+
+    /// Point goes to session `key`'s request, which shows.
+    pub(in crate::app::sessions) fn go_to_own_request(&mut self, key: SessionKey) {
         if self.asks_question(key) {
             self.open_questions(key);
             return;

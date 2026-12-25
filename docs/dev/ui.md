@@ -2742,8 +2742,9 @@ a switch made with its command stands until that setting changes in the file
   matches as it matches the name (`site`, `!site`), and `C-c a b` names it after the space's name,
   `Fix the forecast · weather-site` (ADR 0332). Both keep the host's order
   (ADR 0136, "Session switches, as amended"): the space in front's first, each group by the
-  buffers' order, the one shown last first and the one the tree's selected window shows last. `C-c a n` shows the session
-  that has needed input longest, `C-c a d` the one done longest, `C-c a e` explains the shown
+  buffers' order, the one shown last first and the one the tree's selected window shows last. `C-c a n` shows the next session
+  that needs input, `C-c C-j` that or an agent's question, in the order of ADR 0315's "One key for all
+  that waits, as amended"; `C-c a d` the session done longest, `C-c a e` explains the shown
   session's state in `*Session explain*`.
 - With `[sessions] agents_start_without_asking`, a session the person started starts sessions with
   no question in a trusted project, up to `agents_start_limit` each, or with no limit but the

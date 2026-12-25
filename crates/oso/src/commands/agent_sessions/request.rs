@@ -171,7 +171,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "native-session-request",
-        doc: "Go to what waits for the person of the native session whose transcript or composer this is: its request's line, or its questions' float, which opens.\n\nWith none, go to an agent's question that waits for you, as `request-go` does.",
+        doc: "Go to what waits for the person of the native session whose transcript or composer this is: its request's line, or its questions' float, which opens.\n\nWith none, or from there, go to the next of what waits for you, as `request-go` does.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: request,

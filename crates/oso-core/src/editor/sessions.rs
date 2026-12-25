@@ -179,8 +179,10 @@ pub enum SessionRequest {
     TogglePane,
     /// Show the session whose buffer has this name, switching to its space (`session-switch`).
     Switch(String),
-    /// Show the session that has needed input longest (`session-next-waiting`).
+    /// Show the next session that needs input (`session-next-waiting`).
     NextWaiting,
+    /// Go to the next session or agent's question that waits (`request-go`); `quiet` with none.
+    GoWaiting { quiet: bool },
     /// Show the session done or ready for review longest (`session-next-done`).
     NextDone,
     /// Show the space of this name (`space-switch`).

@@ -51,6 +51,7 @@
 //!   `usage_probe`: the question asked of a `claude` started for it alone (ADR 0208).
 //! - `past`: a native session's earlier turns read from its transcript at its start (ADR
 //!   0165, step 5).
+//! - `waits`: which of what waits for the person `C-c C-j` goes to next (ADR 0315).
 //! - `wake`: when a worker's turn ends, the note oso writes to its space's orchestrator, and
 //!   when it goes (ADR 0302).
 //! - `paths`: whether a path a session named is on another computer, and where it leads,
@@ -99,6 +100,7 @@ pub mod tools;
 pub mod transcripts;
 pub mod usage_probe;
 pub mod usage_view;
+pub mod waits;
 pub mod wake;
 pub mod width;
 pub mod worker;
