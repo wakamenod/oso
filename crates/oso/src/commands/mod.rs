@@ -300,6 +300,21 @@ fn not_in_prompt(ctx: &Ctx<'_>) -> Result<(), CommandError> {
     }
 }
 
+/// What a command that asks a language server says in a buffer that may hold secrets.
+const NO_SERVER: &str = "No server for a buffer that may hold secrets";
+
+/// Refuses a command in `buffer` if its text is withheld: with `secret` if it may hold secrets,
+/// and saying that the file is still loading if it is not judged yet.
+fn refuse_withheld(
+    buffer: &oso_core::buffer::Buffer,
+    secret: &'static str,
+) -> Result<(), CommandError> {
+    match buffer.why_withheld() {
+        Some(why) => Err(CommandError::new(why.says(secret))),
+        None => Ok(()),
+    }
+}
+
 /// Why a revision read in a prompt that a secret was yanked into is refused.
 const SECRET_REVISION: &str = "A revision holding what may be secret is not given to git";
 
@@ -396,6 +411,51 @@ mod secret_answers_tests;
 
 #[cfg(test)]
 mod tests {
+    /// Refusals take their words from `Buffer::why_withheld`: none calls a file secret that is
+    /// only not judged yet. A command new in the registry is held to it too.
+    #[test]
+    fn no_command_calls_a_file_still_loading_a_secret() {
+        let registry = registry();
+        let mut said_so = Vec::new();
+        for path in ["/w/a.md", "/w/a.rs", "/w/a.org"] {
+            for (id, command) in registry.iter() {
+                let mut editor = Editor::with_buffer(Buffer::visiting(path.into()));
+                let mut ctx = Ctx::new(&mut editor);
+                let said = match registry.execute(id, &mut ctx, Args::NONE) {
+                    Err(ExecuteError::Failed { error, .. }) => error.message().to_owned(),
+                    _ => String::new(),
+                };
+                let mut status = oso_core::editor::Status::default();
+                editor.status_into(editor.tiled().0.id(), &mut status);
+                let words = format!("{said} {}", status.echo);
+                assert!(!words.contains("secret"), "{}: {words}", command.name);
+                if said == "The file is still loading" && !said_so.contains(&command.name) {
+                    said_so.push(command.name);
+                }
+            }
+        }
+        for name in [
+            "completion-at-point",
+            "describe-key",
+            "jejeje-prepare",
+            "jejeje-submit",
+            "jejeje-test",
+            "lsp-code-actions",
+            "lsp-describe-at-point",
+            "lsp-find-definition",
+            "lsp-find-implementation",
+            "lsp-find-references",
+            "lsp-format-buffer",
+            "lsp-next-diagnostic",
+            "lsp-previous-diagnostic",
+            "lsp-rename",
+            "markdown-toggle-inline-images",
+            "org-toggle-inline-images",
+        ] {
+            assert!(said_so.contains(&name), "{name}: {said_so:?}");
+        }
+    }
+
     use super::{TABLES, registry};
     use oso_core::buffer::Buffer;
     use oso_core::command::{ArgSpec, Args, Ctx, Effects, ExecuteError, Reach};

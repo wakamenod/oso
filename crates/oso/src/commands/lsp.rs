@@ -269,11 +269,7 @@ fn diagnostics(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 fn find_definition(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     super::not_in_prompt(ctx)?;
     let buffer = ctx.editor.current().1;
-    if buffer.is_secret() {
-        return Err(CommandError::new(
-            "No server for a buffer that may hold secrets",
-        ));
-    }
+    super::refuse_withheld(buffer, super::NO_SERVER)?;
     // The host says whether a server follows it.
     let at = ctx.editor.ask_at();
     ctx.editor.request_server(ServerRequest::Definition(at));
@@ -290,11 +286,7 @@ fn find_references(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
             "References are listed in a float, which only the person opens; `state` gives one the person has open, and your own tools search the project",
         ));
     }
-    if ctx.editor.current().1.is_secret() {
-        return Err(CommandError::new(
-            "No server for a buffer that may hold secrets",
-        ));
-    }
+    super::refuse_withheld(ctx.editor.current().1, super::NO_SERVER)?;
     ctx.editor.request_server(ServerRequest::References(at));
     Ok(())
 }
@@ -307,11 +299,7 @@ fn clear_completion_history(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandErr
 
 fn complete_at_point(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     super::not_in_prompt(ctx)?;
-    if ctx.editor.current().1.is_secret() {
-        return Err(CommandError::new(
-            "No server for a buffer that may hold secrets",
-        ));
-    }
+    super::refuse_withheld(ctx.editor.current().1, super::NO_SERVER)?;
     if ctx.editor.preedit().is_some() {
         return Err(CommandError::new("Not while an input method composes"));
     }
@@ -331,11 +319,7 @@ fn go_to_xref(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 /// Asks the server about the primary cursor's place; its answer shows in a float there.
 fn describe_at_point(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     super::not_in_prompt(ctx)?;
-    if ctx.editor.current().1.is_secret() {
-        return Err(CommandError::new(
-            "No server for a buffer that may hold secrets",
-        ));
-    }
+    super::refuse_withheld(ctx.editor.current().1, super::NO_SERVER)?;
     // The host says whether a server follows it.
     let at = ctx.editor.ask_at();
     ctx.editor.request_server(ServerRequest::Describe(at));
@@ -345,11 +329,7 @@ fn describe_at_point(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 /// Asks the server for the code actions of the region, or of the primary cursor's place (Q1).
 fn code_actions(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     super::not_in_prompt(ctx)?;
-    if ctx.editor.current().1.is_secret() {
-        return Err(CommandError::new(
-            "No server for a buffer that may hold secrets",
-        ));
-    }
+    super::refuse_withheld(ctx.editor.current().1, super::NO_SERVER)?;
     let selections = &ctx.editor.window().selections;
     let primary = selections.primary();
     // The region only while it is active; an inactive mark is no region.

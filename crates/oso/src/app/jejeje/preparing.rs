@@ -62,8 +62,9 @@ impl App {
         let Some(shown) = self.editor.buffer(buffer) else {
             return Err("The buffer prepared from is gone".to_owned());
         };
-        if shown.is_secret() {
-            return Err("Not prepared from a buffer that may hold secrets".to_owned());
+        if let Some(why) = shown.why_withheld() {
+            let secret = "Not prepared from a buffer that may hold secrets";
+            return Err(why.says(secret).to_owned());
         }
         if shown.is_terminal() {
             return Err("Not prepared from a terminal: run it from a file or a listing".to_owned());

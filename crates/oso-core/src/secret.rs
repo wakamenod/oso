@@ -56,6 +56,26 @@ pub enum Verdict {
     EchoOff,
 }
 
+/// Why a buffer's text is withheld, for what a refusal says: the one place that tells a file not
+/// judged yet from one that may hold secrets. Both are refused alike.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WhyWithheld {
+    /// Its file is still loading, and is not judged yet.
+    Loading,
+    /// It may hold secrets.
+    Secret,
+}
+
+impl WhyWithheld {
+    /// What a refused command says: `secret` for a buffer that may hold secrets.
+    pub const fn says(self, secret: &'static str) -> &'static str {
+        match self {
+            Self::Loading => "The file is still loading",
+            Self::Secret => secret,
+        }
+    }
+}
+
 impl Verdict {
     /// Whether dev tooling must withhold the text (ADR 0044). Anything not known to be
     /// ordinary is.

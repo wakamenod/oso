@@ -15,7 +15,7 @@
 //! - [`prompt`] and [`echo`]: what of a prompt and of the echo area may be told, as `state`
 //!   tells them.
 
-use oso_core::buffer::{Buffer, BufferId, Mode};
+use oso_core::buffer::{Buffer, BufferId, Mode, WhyWithheld};
 use oso_core::editor::{Editor, ServerFace, Status};
 use oso_core::minibuffer::Prompt;
 use oso_core::window::Window;
@@ -57,7 +57,7 @@ pub enum Kind {
     Secret,
     /// Any other buffer only the person reads (ADR 0121).
     Persons,
-    /// A file the channel is still opening (ADR 0094).
+    /// A file the channel is still opening (ADR 0094), or one not judged yet.
     Opening,
 }
 
@@ -104,7 +104,7 @@ pub fn buffer_seen(buffer: &Buffer) -> Seen {
     };
     let kind = if buffer.is_terminal() {
         Kind::Terminal
-    } else if buffer.is_secret() {
+    } else if buffer.why_withheld() == Some(WhyWithheld::Secret) {
         Kind::Secret
     } else if buffer.mode() == Mode::Composer {
         Kind::Draft

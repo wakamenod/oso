@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use oso_syntax::Queries;
 
 use super::{
-    Ask, Call, FILE_BYTES, Held, KEPT, MAX_WAITING, NO_PROJECT, PERSONS, Readers, SECRET,
+    Ask, Call, FILE_BYTES, Held, KEPT, LOADING, MAX_WAITING, NO_PROJECT, PERSONS, Readers, SECRET,
     SEVERAL_NAMES, State, UNREADABLE, WITHIN, lock, outline_of,
 };
 
@@ -44,6 +44,7 @@ fn ask(path: PathBuf) -> Ask {
     Ask {
         path,
         secret: Vec::new(),
+        loading: Vec::new(),
         persons: Vec::new(),
         unsaved: Vec::new(),
     }
@@ -131,6 +132,8 @@ fn a_file_a_buffer_withholds_is_refused_by_its_path_by_a_link_and_by_its_identit
         let mut asked = ask(path);
         asked.persons = vec![by_path(&file)];
         assert_eq!(answer(&asked).unwrap_err(), PERSONS);
+        asked.loading = vec![by_path(&file)];
+        assert_eq!(answer(&asked).unwrap_err(), LOADING);
         asked.secret = vec![by_path(&file)];
         assert_eq!(answer(&asked).unwrap_err(), SECRET);
     }

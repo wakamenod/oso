@@ -265,8 +265,8 @@ impl Editor {
     /// it wraps, which `Ok(true)` says. `Err` says why it did not move.
     pub fn to_diagnostic(&mut self, forward: bool) -> Result<bool, &'static str> {
         let (window, buffer) = self.current();
-        if buffer.is_secret() {
-            return Err("No server for a buffer that may hold secrets");
+        if let Some(why) = buffer.why_withheld() {
+            return Err(why.says("No server for a buffer that may hold secrets"));
         }
         let set = buffer.diagnostics().ok_or("No diagnostics")?;
         let display = buffer.display();

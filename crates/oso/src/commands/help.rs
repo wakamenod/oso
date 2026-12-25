@@ -115,7 +115,8 @@ fn in_buffer(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 fn describe_key(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     super::not_in_prompt(ctx)?;
     // The keys it reads would be the person's typing there (ADR 0150).
-    if ctx.editor.current().1.is_secret() || ctx.editor.around_secret() {
+    super::refuse_withheld(ctx.editor.current().1, SECRET)?;
+    if ctx.editor.around_secret() {
         return Err(CommandError::new(SECRET));
     }
     ctx.editor.echo("Describe the following key: ");

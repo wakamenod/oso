@@ -320,11 +320,7 @@ fn session_fix_error(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 /// The set of diagnostics of `buffer`, or why there is none to send.
 fn diagnosed(buffer: &Buffer) -> Result<&oso_core::diagnostic::Diagnostics, CommandError> {
-    if buffer.is_secret() {
-        return Err(CommandError::new(
-            "No server for a buffer that may hold secrets",
-        ));
-    }
+    super::super::refuse_withheld(buffer, super::super::NO_SERVER)?;
     buffer
         .diagnostics()
         .ok_or_else(|| CommandError::new("No language server reported on this buffer"))

@@ -58,7 +58,7 @@ mod trim;
 mod view;
 pub(crate) use trim::{Reads, TooLong, Trim, TrimRules, as_spans, trailing_whitespace};
 
-pub use crate::secret::Verdict;
+pub use crate::secret::{Verdict, WhyWithheld};
 pub use agent::ChangedBy;
 pub use baseline::{Baseline, DiskState, FileStamp};
 pub use carried::FileFacts;
@@ -454,7 +454,8 @@ impl Buffer {
 
     /// Whether the file may hold secrets (ADR 0028, ADR 0044). A file's text
     /// must not leave the editor through dev tooling while this is true. An
-    /// emergency save asks [`Verdict::may_be_copied`] instead (ADR 0051).
+    /// emergency save asks [`Verdict::may_be_copied`] instead (ADR 0051). What
+    /// tells why it refuses asks [`Self::why_withheld`].
     pub fn is_secret(&self) -> bool {
         self.verdict().is_withheld()
     }

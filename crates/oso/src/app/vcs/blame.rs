@@ -173,10 +173,10 @@ impl App {
         let Some(path) = file.path().map(PathBuf::from) else {
             return self.editor.message("This buffer visits no file");
         };
-        if file.is_secret() {
+        if let Some(why) = file.why_withheld() {
             return self
                 .editor
-                .message("A file that may hold secrets is not annotated");
+                .message(why.says("A file that may hold secrets is not annotated"));
         }
         let Some(project) = file.project() else {
             return self.editor.message("This file is of no project");
@@ -245,10 +245,10 @@ impl App {
                         .editor
                         .message("The file's buffer is gone: C-x v g in it annotates it again");
                 };
-                if file.is_secret() {
+                if let Some(why) = file.why_withheld() {
                     return self
                         .editor
-                        .message("A file that may hold secrets is not annotated");
+                        .message(why.says("A file that may hold secrets is not annotated"));
                 }
                 let input = Input::Text {
                     text: file.text().clone(),

@@ -45,8 +45,8 @@ impl Editor {
     ///
     /// # Errors
     ///
-    /// That the buffer is not an Org or Markdown buffer of the person's, may hold secrets, or
-    /// is an Org buffer too large.
+    /// That the buffer is not an Org or Markdown buffer of the person's, may hold secrets, is
+    /// not judged yet, or is an Org buffer too large.
     pub fn toggle_inline_images(&mut self) -> Result<bool, String> {
         let id = self.window().buffer();
         if self.views.inline.buffers.contains_key(&id) {
@@ -58,8 +58,9 @@ impl Editor {
         if !matches!(mode, Mode::Org | Mode::Markdown) || buffer.is_internal() {
             return Err("Not an Org or Markdown buffer".into());
         }
-        if buffer.is_secret() {
-            return Err("No inline images in a buffer that may hold secrets".into());
+        if let Some(why) = buffer.why_withheld() {
+            let secret = "No inline images in a buffer that may hold secrets";
+            return Err(why.says(secret).into());
         }
         if mode == Mode::Org && buffer.text().len() > ORG_OUTLINE_LIMIT {
             return Err("Org buffer too large for inline images".into());

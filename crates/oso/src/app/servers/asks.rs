@@ -196,9 +196,9 @@ impl App {
     /// Server `index`, if it can be asked about `buffer`. Otherwise the echo area says why not,
     /// and `None`.
     fn or_say_why(&mut self, buffer: BufferId, index: Option<usize>) -> Option<usize> {
-        if self.editor.buffer(buffer)?.is_secret() {
+        if let Some(why) = self.editor.buffer(buffer)?.why_withheld() {
             self.editor
-                .message("No server for a buffer that may hold secrets");
+                .message(why.says("No server for a buffer that may hold secrets"));
             return None;
         }
         let why = match self.asked_server(buffer, index) {

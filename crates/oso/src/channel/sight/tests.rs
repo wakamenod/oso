@@ -17,7 +17,13 @@ type Make = fn(&mut Editor) -> BufferId;
 fn withheld_kinds() -> Vec<(Kind, Make)> {
     vec![
         (Kind::Secret, |editor| {
-            editor.add_buffer(Buffer::visiting(PathBuf::from("/tmp/.env")))
+            let env = PathBuf::from("/tmp/.env");
+            let mut buffer = Buffer::visiting(env.clone());
+            buffer.judge_secret(Some(&[env]));
+            editor.add_buffer(buffer)
+        }),
+        (Kind::Opening, |editor| {
+            editor.add_buffer(Buffer::visiting(PathBuf::from("/tmp/not-judged.txt")))
         }),
         (Kind::Persons, |editor| {
             let mut buffer = Buffer::from_text("*Session explain*", "theirs");

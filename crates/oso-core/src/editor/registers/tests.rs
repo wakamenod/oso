@@ -233,6 +233,17 @@ fn a_place_past_the_text_is_clipped_and_a_killed_buffer_s_says_so() {
 }
 
 #[test]
+fn a_file_still_loading_says_so_and_is_not_copied() {
+    let mut editor = Editor::with_buffer(Buffer::visiting("/p/notes.md".into()));
+    let refused = editor.copy_to_register('s', [0..0], None, false);
+    assert_eq!(refused, Err(RegisterError::Loading));
+    assert_eq!(
+        RegisterError::Loading.to_string(),
+        "The file is still loading"
+    );
+}
+
+#[test]
 fn text_is_never_copied_from_a_buffer_that_may_hold_secrets() {
     let (mut editor, a, _) = two();
     let secret = visiting(&mut editor, "/p/.env", "KEY=value\n");

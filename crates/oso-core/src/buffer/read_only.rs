@@ -1,6 +1,9 @@
-//! Why a buffer cannot be edited, as [`super::Buffer::read_only`] says.
+//! Why a buffer cannot be edited, as [`super::Buffer::read_only`] says, and why its text is
+//! withheld, as [`super::Buffer::why_withheld`] does.
 //!
 //! Must not depend on: `window`, `editor` or `command`.
+
+use super::{Verdict, WhyWithheld};
 
 /// Why a buffer cannot be edited.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -55,6 +58,15 @@ impl super::Buffer {
         } else {
             None
         }
+    }
+
+    /// Why the text is withheld, exactly while [`Self::is_secret`] is true.
+    pub fn why_withheld(&self) -> Option<WhyWithheld> {
+        let loading = self.verdict() == Verdict::Unjudged && self.loading.is_some();
+        self.is_secret().then_some(match loading {
+            true => WhyWithheld::Loading,
+            false => WhyWithheld::Secret,
+        })
     }
 
     /// Whether a diff takes typing, as `C-x C-q` lets it (ADR 0334): false in any other mode.

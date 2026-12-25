@@ -34,7 +34,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, mpsc};
 use std::thread;
 
-use oso_core::buffer::Buffer;
+use oso_core::buffer::{Buffer, WhyWithheld};
 use oso_core::diagnostic::{Diagnostics, Severity};
 use oso_core::display_map::cell::is_invisible;
 use oso_core::editor::Editor;
@@ -210,8 +210,11 @@ pub fn start(
 
 /// Refuses a buffer whose diagnostics the channel may not read.
 fn refuse(buffer: &Buffer) -> Result<(), String> {
-    if buffer.is_secret() {
-        Err(WITHHELD.into())
+    if let Some(why) = buffer.why_withheld() {
+        Err(match why {
+            WhyWithheld::Loading => super::text::LOADING.into(),
+            WhyWithheld::Secret => WITHHELD.into(),
+        })
     } else if unreadable(buffer) {
         Err(PERSONS.into())
     } else {

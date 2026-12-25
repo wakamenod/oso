@@ -379,6 +379,20 @@ impl core::fmt::Debug for oso_core::buffer::Verdict
 pub fn oso_core::buffer::Verdict::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::buffer::Verdict
 impl core::marker::StructuralPartialEq for oso_core::buffer::Verdict
+pub enum oso_core::buffer::WhyWithheld
+pub oso_core::buffer::WhyWithheld::Loading
+pub oso_core::buffer::WhyWithheld::Secret
+impl oso_core::buffer::WhyWithheld
+pub const fn oso_core::buffer::WhyWithheld::says(self, &'static str) -> &'static str
+impl core::clone::Clone for oso_core::buffer::WhyWithheld
+pub fn oso_core::buffer::WhyWithheld::clone(&self) -> oso_core::buffer::WhyWithheld
+impl core::cmp::Eq for oso_core::buffer::WhyWithheld
+impl core::cmp::PartialEq for oso_core::buffer::WhyWithheld
+pub fn oso_core::buffer::WhyWithheld::eq(&self, &oso_core::buffer::WhyWithheld) -> bool
+impl core::fmt::Debug for oso_core::buffer::WhyWithheld
+pub fn oso_core::buffer::WhyWithheld::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::buffer::WhyWithheld
+impl core::marker::StructuralPartialEq for oso_core::buffer::WhyWithheld
 pub struct oso_core::buffer::Baseline
 pub oso_core::buffer::Baseline::file: core::option::Option<oso_core::buffer::FileStamp>
 pub oso_core::buffer::Baseline::location: std::path::PathBuf
@@ -494,6 +508,7 @@ impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::diff_takes_typing(&self) -> bool
 pub fn oso_core::buffer::Buffer::read_only(&self) -> core::option::Option<oso_core::buffer::ReadOnly>
 pub fn oso_core::buffer::Buffer::set_diff_takes_typing(&mut self, bool)
+pub fn oso_core::buffer::Buffer::why_withheld(&self) -> core::option::Option<oso_core::buffer::WhyWithheld>
 impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::directory(&self) -> core::option::Option<&std::path::Path>
 pub fn oso_core::buffer::Buffer::file_mode(&self) -> oso_core::buffer::Mode
@@ -3594,6 +3609,7 @@ pub oso_core::editor::RegisterError::BufferGone
 pub oso_core::editor::RegisterError::Edit(oso_core::buffer::EditError)
 pub oso_core::editor::RegisterError::Empty(char)
 pub oso_core::editor::RegisterError::Full
+pub oso_core::editor::RegisterError::Loading
 pub oso_core::editor::RegisterError::NotForAgent
 pub oso_core::editor::RegisterError::NotPlace(char)
 pub oso_core::editor::RegisterError::NotText(char)

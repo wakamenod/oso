@@ -5,7 +5,7 @@
 //! Must not depend on: the channel's socket or protocol, or `app`; the host decides when the
 //! channel may run anything at all.
 
-use oso_core::buffer::{Buffer, BufferId, Mode};
+use oso_core::buffer::{Buffer, BufferId, Mode, WhyWithheld};
 use oso_core::command::{ArgSpec, BufferPurpose, Invocation, MAX_REMOTE_COUNT, Reach};
 use oso_core::editor::Editor;
 use oso_core::window::WindowId;
@@ -433,11 +433,11 @@ fn showable(editor: &Editor, name: &str) -> Result<BufferId, &'static str> {
 /// a file it already holds (ADR 0094, ADR 0095).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Unshowable {
-    /// It may hold secrets, or is not judged yet.
+    /// It may hold secrets.
     Secret,
     /// The channel is still opening it: it is shown only once its open checked it.
     Opening,
-    /// It is still loading.
+    /// It is still loading, judged or not yet.
     Loading,
     /// It has keys of its own, which the person's typing would then reach.
     OwnKeys,
@@ -448,7 +448,7 @@ pub enum Unshowable {
 
 /// Why the channel may not show `buffer`, if it may not. One check for every way it shows one.
 pub fn unshowable(buffer: &Buffer) -> Option<Unshowable> {
-    if buffer.is_secret() {
+    if buffer.why_withheld() == Some(WhyWithheld::Secret) {
         Some(Unshowable::Secret)
     } else if buffer.withheld_from_agents() {
         Some(Unshowable::Withheld)
@@ -884,7 +884,7 @@ mod tests {
         let mut secret = Buffer::visiting(env.clone());
         secret.judge_secret(Some(&[env]));
         editor.add_buffer(secret);
-        // Not judged yet: it may hold secrets until it is.
+        // Not judged yet: refused as a secret is, until it is.
         editor.add_buffer(Buffer::visiting(PathBuf::from("/tmp/later.txt")));
         let buffers = editor.buffers().count();
         let mut switch = |editor: &mut Editor, name| {
@@ -899,7 +899,7 @@ mod tests {
         for (name, why) in [
             ("missing.md", "no buffer by that name"),
             (".env", "may hold secrets"),
-            ("later.txt", "may hold secrets"),
+            ("later.txt", "still loading"),
         ] {
             let Err(Refused(refused)) = switch(&mut editor, name) else {
                 panic!("{name} was shown");
