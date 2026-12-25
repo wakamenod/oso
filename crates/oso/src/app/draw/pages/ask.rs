@@ -52,7 +52,7 @@ impl fmt::Debug for PageAsk {
 pub(super) fn page_ask(editor: &Editor, status: &Status, cells: &Cells) -> Option<PageAsk> {
     let line = ask_line(editor).filter(|_| !takes_ask_line(editor, status))?;
     if !editor.prompt_on_ask_line() {
-        let spans = echo::spans(status, true, true);
+        let spans = echo::spans(status, Face::Text, true, true);
         let lines = echo::lines(&spans);
         let mut panes = Vec::new();
         echo::panes((editor, status), &lines, true, &mut panes);

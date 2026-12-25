@@ -11,7 +11,8 @@
   pictures): the keys tell gives way to the key list, in "B2a: the keys tell". Amended by the
   author, 2026-12-21, from pictures: done words, and a toast's width, in "Done words and a
   toast's width, as amended". Amended by the author, 2026-12-25: a notice goes after 5 s, in
-  "Notices go by themselves, as amended"
+  "Notices go by themselves, as amended"; and an error's words in the text's colour, in "An error's words are in
+  the text's colour, as amended"
 - Date: 2026-12-13
 
 ## Context
@@ -414,3 +415,13 @@ only.** For every other message that answer holds. What holds now:
 - **Cost:** one wake a notice, and one frame, or the few of its toast's fade (ADR 0299). No timer
   runs while no notice is in sight.
 - **Public API:** `Editor::notice`, `Editor::notice_said` and `Editor::notice_over`.
+
+## An error's words are in the text's colour, as amended
+
+Amended on 2026-12-25 (the author, from pictures, through the orchestrator). Part A has the mark and the text both in
+`Face::EchoError`, while a toast's words were in the text's colour from the start. A whole line in red is harder to read, and
+the echo row and the toast said the same error in two ways.
+
+- **Only the mark is in `Face::EchoError`,** and a toast's edge as before. The words are in the text's colour, on the echo row,
+  in a toast and over a web page.
+- What makes a line an error, how long it stays and what the socket and the channel say of it stay as they are.

@@ -235,12 +235,13 @@ pub(super) fn with_frame<R>(
     let keys = key_list::KeyList::of(editor, shown_keys.as_deref(), menu_shown);
     let key_words = keys.as_ref().map(key_list::KeyList::words);
     let key_lines = key_words.as_ref().map(key_list::KeyListWords::lines);
+    let words = echo::words_face(editor, status);
     let toast = toast::Toast::of(editor, status, cells, keys.is_some())
         .map(|toast| toast.spans(&status.echo));
     let said_last = (toast.as_ref(), &status.echo[..], keys.is_some());
     let fading = (cells.leaving).frame(editor, said_last, &mut cells.motion);
     let fading_lines = toast::leaving::lines(&fading);
-    let echo = echo::spans(status, toast.is_some(), as_text);
+    let echo = echo::spans(status, words, toast.is_some(), as_text);
     let echo = echo::lines(&echo);
     let mut room = std::mem::take(&mut cells.room);
     let hints = tiled::placeholder::rows(editor, &cells.windows, natives, &mut room.hints);

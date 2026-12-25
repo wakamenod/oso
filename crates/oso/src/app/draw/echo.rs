@@ -64,12 +64,28 @@ fn first_part<'a>(lines: &'a [&'a [Span<'a>]], marks_as_text: bool) -> PaneConte
     PaneContent::MarkedLines(MarkedLines { lines, marks })
 }
 
+/// The face of what the line or its toast says: strong for keys in progress, as a key to press is
+/// (ADR 0354), and the text's for the rest, an error's words too. An undo's progress and a page's
+/// hint are told as keys are, and are words.
+pub(super) fn words_face(editor: &Editor, status: &Status) -> Face {
+    if status.echo_is_tell() && editor.shows_keys_in_progress() {
+        Face::OrgStrong
+    } else {
+        Face::Text
+    }
+}
+
 /// What the echo area says, its warnings first, then an error's mark, and what comes after a
-/// composition; then the search card's line, before a composition and after it. An error is in
-/// [`Face::EchoError`], its mark too, as [`error_mark`] of `marks_as_text` (ADR 0301). While a
-/// toast shows the message, `toasted`, or the search card shows, the row keeps only its
-/// warnings.
-pub(super) fn spans(status: &Status, toasted: bool, marks_as_text: bool) -> [Span<'_>; 6] {
+/// composition; then the search card's line, before a composition and after it. What it says is
+/// in `words`, [`words_face`]'s, and an error's mark alone in [`Face::EchoError`], as
+/// [`error_mark`] of `marks_as_text` (ADR 0301, as amended). While a toast shows the message,
+/// `toasted`, or the search card shows, the row keeps only its warnings.
+pub(super) fn spans(
+    status: &Status,
+    words: Face,
+    toasted: bool,
+    marks_as_text: bool,
+) -> [Span<'_>; 6] {
     let span = |text, face| Span { text, face };
     let search = &status.search;
     let (before, after) = (status.search_composed.clone())
@@ -89,16 +105,16 @@ pub(super) fn spans(status: &Status, toasted: bool, marks_as_text: bool) -> [Spa
     }
     let end = status.echo.len();
     let (before, after) = composed(status).map_or((end, end), |range| (range.start, range.end));
-    let (mark, face) = if status.echo_error {
-        (error_mark(marks_as_text), Face::EchoError)
+    let mark = if status.echo_error {
+        span(error_mark(marks_as_text), Face::EchoError)
     } else {
-        ("", Face::Text)
+        span("", Face::Text)
     };
     [
         span(status.echo_warnings(), Face::Warning),
-        span(mark, face),
-        span(status.echo.get(..before).unwrap_or(&status.echo), face),
-        span(status.echo.get(after..).unwrap_or_default(), face),
+        mark,
+        span(status.echo.get(..before).unwrap_or(&status.echo), words),
+        span(status.echo.get(after..).unwrap_or_default(), words),
         card_before,
         card_after,
     ]
@@ -311,20 +327,40 @@ mod tests {
     }
 
     #[test]
-    fn an_error_is_drawn_in_the_error_face_after_its_mark() {
+    fn an_errors_mark_is_in_the_error_face_and_its_words_in_the_texts() {
         let faces = |status: &Status| {
-            spans(status, false, true).map(|span| (span.text.to_owned(), span.face))
+            spans(status, Face::Text, false, true).map(|span| (span.text.to_owned(), span.face))
         };
         let mut status = Status::default();
         status.echo = "C-x C-z is undefined".into();
         status.echo_error = true;
         let error = faces(&status);
         assert_eq!(error[1], ("✕ ".into(), Face::EchoError));
-        assert_eq!(error[2], ("C-x C-z is undefined".into(), Face::EchoError));
+        assert_eq!(error[2], ("C-x C-z is undefined".into(), Face::Text));
         status.echo_error = false;
         let plain = faces(&status);
         assert_eq!(plain[1], (String::new(), Face::Text));
         assert_eq!(plain[2], ("C-x C-z is undefined".into(), Face::Text));
+    }
+
+    /// Of what is told as keys are, only keys in progress are strong (ADR 0354).
+    #[test]
+    fn keys_in_progress_alone_are_strong() {
+        let mut editor = Editor::with_buffer(Buffer::from_text("a.txt", ""));
+        let said = |editor: &Editor| {
+            let mut statuses = Vec::new();
+            statuses_into(editor, &mut statuses);
+            let status = &statuses[0].1;
+            let line = &spans(status, words_face(editor, status), false, true)[2];
+            (line.text.to_owned(), line.face)
+        };
+        editor.echo_as_tell("Hint: AB");
+        assert_eq!(said(&editor), ("Hint: AB".into(), Face::Text));
+        editor.set_keys_in_progress("C-x-");
+        assert_eq!(said(&editor), ("C-x-".into(), Face::OrgStrong));
+        editor.set_keys_in_progress("");
+        editor.message("Saved a.txt");
+        assert_eq!(said(&editor), ("Saved a.txt".into(), Face::Text));
     }
 
     #[test]

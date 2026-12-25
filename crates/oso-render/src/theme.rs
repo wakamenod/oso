@@ -1297,8 +1297,8 @@ pub(crate) mod tests {
 
     /// Of every face, only a session's own six (ADR 0165), Org's five (ADR 0228), Markdown's
     /// bold headings (ADR 0246), the space in front's name (ADR 0140), the key list's keys and
-    /// groups' names (ADR 0326), a git status's headings and branch, a header's name, a key to press
-    /// and a list's selected name (ADR 0354) have a font style or a line.
+    /// groups' names (ADR 0326), a git status's headings and branch, a header's name, a key to press,
+    /// on a chip or not, and a list's selected name (ADR 0354) have a font style or a line.
     #[test]
     fn only_a_replys_classes_orgs_markdowns_the_key_lists_and_titles_have_a_look() {
         use crate::pane::Look;
@@ -1313,6 +1313,9 @@ pub(crate) mod tests {
             [
                 (Face::Key, Bold, false, false),
                 (Face::SyntaxHeading, Bold, false, false),
+                (Face::MenuKey, Bold, false, false),
+                (Face::MenuKeyStay, Bold, false, false),
+                (Face::MenuKeySwitch, Bold, false, false),
                 (Face::SessionFront, Bold, false, false),
                 (Face::GitSectionHeading, Bold, false, false),
                 (Face::SessionHeading, Bold, false, false),
@@ -2010,6 +2013,17 @@ pub(crate) mod tests {
                 let ratios = [Face::Text, quiet, Face::GitHash]
                     .map(|face| contrast(theme.foreground(face), paper));
                 assert!(ratios.is_sorted_by(|a, b| a > b), "{name}: {ratios:?}");
+            }
+            // It has a hue in every theme, and is taken for nothing that a hue says beside it.
+            for beside in [
+                Face::SessionLink,
+                Face::SessionCode,
+                Face::CompletionBinding,
+                Face::Warning,
+                Face::EchoError,
+            ] {
+                let apart = distance(faint, theme.foreground(beside));
+                assert!(apart >= 0.05, "{name}: faint and {beside:?} {apart:.3}");
             }
         }
     }

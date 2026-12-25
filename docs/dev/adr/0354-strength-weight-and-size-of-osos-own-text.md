@@ -3,7 +3,8 @@
 - Status: Accepted (the author, 2026-12-24, from drawings, through the orchestrator); "A language server that starts, as
   amended" (2026-12-24), "Larger titles before a second scale, as amended" (2026-12-25), "What is not faint in a
   conversation, as amended" (2026-12-25), "A list's label is quiet, as amended" (2026-12-25), "A tool's name is
-  pink again, as amended" (2026-12-25)
+  pink again, as amended" (2026-12-25), "Dusk's faint colour is a blue-green, as amended" (2026-12-25), "Keys on chips
+  are bold, as amended" (2026-12-25), "Dired and messages, as amended" (2026-12-25)
 - Date: 2026-12-24
 
 ## Context
@@ -242,6 +243,48 @@ for one thing, the colour of a tool's name on its row. Without the hue, the agen
 
 Turned down, in pictures of one conversation in the three themes: the text's colour, as it was; a mint green, which is near the
 teal of a reply's links; a hue for each kind of tool; and pink with what came of a call in the text's colour, as before step 3.
+
+## Dusk's faint colour is a blue-green, as amended
+
+Amended on 2026-12-25 (the author, from pictures, through the orchestrator). This takes back one point of 2026-12-24 in "Three
+strengths": "In `dusk` it is a grey with no blue", and its reason, that a bluish one at 4.5:1 is within 0.05 of the quiet text.
+That holds for a blue of the quiet text's own hue, and not for a blue-green.
+
+| `FgFaint` in `dusk` | Now | Before | Rule |
+|---|---|---|---|
+| Colour | `#90c3ca` | `#bcbab2` | |
+| on the text's background | 5.4:1 | 5.3:1 | 4.5:1 |
+| on the current line | 4.5:1 | 4.5:1 | 4.5:1 |
+| on a float | 4.6:1 | 4.6:1 | 4.5:1 |
+| on a card | 6.6:1 | 6.8:1 | 4.5:1 |
+| from the quiet text, in OKLab | 0.06 | 0.06 | 0.05 |
+
+- **The author chose a blue-green, and not this exact value.** The one in the pictures, `#90c6cc`, is 5.50:1 on the text's
+  background, where the quiet text of a list is 5.40:1, so it was the stronger of the two. `#90c3ca`, at 5.36:1, is the nearest
+  that keeps the order of the strengths, 0.008 from it in OKLab, too little to see.
+- **It has a hue, as in the other themes.** A test holds it 0.05 at least from a link, inline code, a list's binding, a
+  warning and an error, in every theme.
+- `dark` and `light` keep their colours.
+
+## Keys on chips are bold, as amended
+
+Amended on 2026-12-25 (the author, from pictures, through the orchestrator). This takes back one point of "Step 5, as
+built", of 2026-12-25: "A question's `y`, `n` and `w` and a menu's keys keep their chips, regular".
+
+- **Every key on a chip is bold,** as a key to press is elsewhere: a question's answers, over a web page too, a menu's keys with the
+  `[x]` of a switch that is on, `?` in a header, and the key that answers a request. The chips and their colours stay.
+- A request's other keys were bold already, and the one that answers was not.
+- A key inside a phrase stays as the phrase is.
+
+## Dired and messages, as amended
+
+Amended on 2026-12-25 (the author, from pictures, through the orchestrator). This settles what "Not decided here" left open.
+
+- **Dired stays as it is.** Its names stand out from its columns already, and its header names the directory in bold.
+- **Keys in progress are bold,** as `C-x-`, on the echo row, in the toast at the bottom left and over a web page. An undo's
+  progress and a page's hint, which show in the same place, are words and stay regular.
+- **An error's words are in the text's colour,** and only its mark and a toast's edge are red
+  ([ADR 0301](0301-errors-that-look-like-errors-and-messages-as-toasts.md), as amended). Other messages stay in the text's colour.
 
 ## Pull requests
 

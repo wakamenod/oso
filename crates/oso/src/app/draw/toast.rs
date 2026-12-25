@@ -22,7 +22,7 @@ use oso_render::{
 };
 
 use super::Cells;
-use super::echo::error_mark;
+use super::echo::{error_mark, words_face};
 use crate::app::motion::Group;
 use width::{Width, width_of};
 
@@ -73,6 +73,8 @@ pub(super) struct Toast {
     error: bool,
     /// The mark before its text, an error's or none.
     mark: &'static str,
+    /// The face of its text, [`words_face`]'s.
+    words: Face,
     /// It is over a selected page, where a chip over the live page shows it (ADR 0323).
     on_page: bool,
     /// It is the keys tell, not a message.
@@ -130,7 +132,11 @@ impl Toast {
         let tiled = super::tiled::selected_screen(editor, &cells.windows);
         let cursor = cursor_cell(editor, (tiled, &cells.beneath.buffer_float));
         if !message {
-            return Self::placed_at(anchor, (&status.echo, 0), cursor, Place::BottomLeft);
+            let tell = Self::placed_at(anchor, (&status.echo, 0), cursor, Place::BottomLeft);
+            return tell.map(|toast| Self {
+                words: words_face(editor, status),
+                ..toast
+            });
         }
         let mark = if status.echo_error {
             error_mark(cells.looks.marks_as_text)
@@ -173,6 +179,7 @@ impl Toast {
         Some(Self {
             error,
             mark,
+            words: words_face(editor, status),
             on_page: true,
             ..toast
         })
@@ -278,6 +285,7 @@ impl Toast {
             cut,
             error: false,
             mark: "",
+            words: Face::Text,
             on_page: false,
             tell: place == Place::BottomLeft,
         })
@@ -286,7 +294,7 @@ impl Toast {
     /// Its spans for `text`, the message it was made of: the mark, the row's text, and on the
     /// last row of a message cut short, `…`.
     pub(in crate::app) fn spans(self, text: &str) -> ToastSpans<'_> {
-        let mark = self.mark;
+        let (mark, words) = (self.mark, self.words);
         let row = |index: usize| text.get(self.rows[index].clone()).unwrap_or_default();
         let tail = |index: usize| {
             if self.cut && index + 1 == self.count {
@@ -300,13 +308,13 @@ impl Toast {
             rows: [
                 [
                     span(mark, Face::EchoError),
-                    span(row(0), Face::Text),
-                    span(tail(0), Face::Text),
+                    span(row(0), words),
+                    span(tail(0), words),
                 ],
                 [
                     span("", Face::Text),
-                    span(row(1), Face::Text),
-                    span(tail(1), Face::Text),
+                    span(row(1), words),
+                    span(tail(1), words),
                 ],
             ],
             toast: self,
