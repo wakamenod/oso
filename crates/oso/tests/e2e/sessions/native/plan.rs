@@ -100,14 +100,21 @@ fn no(app: &mut App) {
     assert_eq!(state["buffer"]["name"], "*plan: proj*");
 }
 
-/// An approval as the edit opens waits, or, on a machine too slow to be within the wait, asks.
-/// What was typed is taken back.
-fn an_approval_at_once_waits(app: &mut App) {
+/// An approval as the edit opens is refused before a frame showed the edit, or in the wait after oso's
+/// window came in front; else it asks. What was typed is taken back.
+fn an_approval_at_once_answers_nothing(app: &mut App) {
     app.send_keys("x C-c C-c");
     let state = app.state();
     assert_eq!(state["buffer"]["name"], "*plan: proj*", "{state}");
     if state["prompts"][0].is_null() {
-        assert_eq!(state["echo"], "Wait a moment, then approve the plan");
+        let refusals = [
+            "Not drawn yet: press it again",
+            "Wait a moment, then approve the plan",
+        ];
+        assert!(
+            refusals.iter().any(|says| state["echo"] == *says),
+            "{state}"
+        );
     } else {
         no(app);
     }
@@ -181,7 +188,7 @@ fn a_plan_is_edited_before_it_is_approved_and_approved_with_a_mode() {
         editing(&mut app, "the plan's edit").trim_end(),
         "Write hello.txt."
     );
-    an_approval_at_once_waits(&mut app);
+    an_approval_at_once_answers_nothing(&mut app);
     app.send_keys("M->");
     app.send_keys(&format!("RET {}", keys("Then write pelican.txt.")));
     app.wait_for("the edit", |state| {

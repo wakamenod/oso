@@ -9,6 +9,7 @@
 //! keyboard's.
 
 use std::thread;
+use std::time::Duration;
 
 use serde_json::{Value, json};
 
@@ -214,15 +215,25 @@ fn a_question_takes_no_drafts_place_by_itself_and_one_that_went_leaves_point_in_
 }
 
 /// Scrolls the float to its end, whose last rows are below the mark's, and then back to its start:
-/// its question was read, and its options, at the end, are out of view.
+/// its question was read, and its options, at the end, are out of view. A page is read once a frame
+/// showed it, so each stays for a while, and is gone to again if no frame came in it.
 fn scrolled_off(app: &mut App) {
-    for _ in 0..3 {
-        app.send_keys("C-v");
+    for _ in 0..5 {
+        app.call("focus", Some(json!({ "focused": true })));
+        for key in ["C-v", "M-v"] {
+            for _ in 0..20 {
+                app.send_keys(key);
+                thread::sleep(Duration::from_millis(100));
+                if app.state()["echo"] == "No more rows that way" {
+                    break;
+                }
+            }
+        }
+        if question(&app.state())["read"] == json!([true]) {
+            return;
+        }
     }
-    for _ in 0..20 {
-        app.send_keys("M-v");
-    }
-    read_all(app, 1);
+    panic!("the question was not read: {}", app.state());
 }
 
 /// What the echo area says of a key that took nothing, as what it would take was out of view.
