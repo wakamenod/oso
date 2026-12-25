@@ -8,9 +8,13 @@
 //!   fade while the message its key gave opens.
 //! - Nothing fades where its place is another's or gone: a tell the key list takes over, a
 //!   window that got another size, or a selected page, which a float would freeze (ADR 0323).
+//! - Over a selected page a toast is a chip, which has its picture already: only how it is drawn
+//!   is kept here ([`Leaving::chips`]), for the page's dress to follow.
 
+use oso_core::buffer::BufferId;
 use oso_core::editor::Editor;
 use oso_core::frame::{CellRect, FrameSize};
+use oso_core::window::WindowId;
 use oso_render::{Lift, Pane, PaneId, Span};
 
 use super::{ROWS, TOAST_PANES, Toast, ToastSpans, origin, over_page, push};
@@ -33,9 +37,21 @@ struct Kept {
     size: FrameSize,
 }
 
+/// A toast's chip over a page (ADR 0323): the page, the frame's size, and how it is drawn.
+#[derive(Clone, Copy, Debug)]
+struct Chip {
+    page: (WindowId, BufferId, FrameSize),
+    /// Whether it is a toast's that still shows, and does not fade.
+    shows: bool,
+    lift: Lift,
+}
+
 /// The last toast of each kind, while it shows or fades.
 #[derive(Debug, Default)]
-pub(in crate::app::draw) struct Leaving([Option<Kept>; 2]);
+pub(in crate::app::draw) struct Leaving {
+    kept: [Option<Kept>; 2],
+    chips: [Option<Chip>; 2],
+}
 
 /// The toasts that fade in a frame, with where their grids start and how far they are.
 pub(in crate::app::draw) type Fading<'a> = [Option<(ToastSpans<'a>, [u32; 2], Lift)>; 2];
@@ -52,7 +68,8 @@ impl Leaving {
         let size = editor.frame().size();
         let on_page = over_page(editor);
         let shown = shown.map(|spans| &spans.toast);
-        for (index, kept) in self.0.iter_mut().enumerate() {
+        self.take_chips(editor, (shown, listed), motion);
+        for (index, kept) in self.kept.iter_mut().enumerate() {
             let own = shown.filter(|toast| !toast.on_page && usize::from(toast.tell) == index);
             if let Some(toast) = own {
                 let origin = origin(editor);
@@ -75,7 +92,7 @@ impl Leaving {
                 *kept = None;
             }
         }
-        let [message, tell] = &mut self.0;
+        let [message, tell] = &mut self.kept;
         let shows = |index: usize| {
             shown.is_some_and(|toast| !toast.on_page && usize::from(toast.tell) == index)
         };
@@ -83,6 +100,55 @@ impl Leaving {
             fading(message, (GROUPS[0], shows(0)), motion),
             fading(tell, (GROUPS[1], shows(1)), motion),
         ]
+    }
+
+    /// The chips over the selected page in the frame: one that shows, and one that fades until it
+    /// is gone, or its page is, or the key list takes its place.
+    fn take_chips(
+        &mut self,
+        editor: &Editor,
+        (shown, listed): (Option<&Toast>, bool),
+        motion: &mut Motion,
+    ) {
+        let window = editor.tiled().0;
+        let page = (window.id(), window.buffer(), editor.frame().size());
+        let on_page = over_page(editor);
+        for (index, chip) in self.chips.iter_mut().enumerate() {
+            let shows =
+                shown.is_some_and(|toast| toast.on_page && usize::from(toast.tell) == index);
+            let stays = on_page
+                && !(listed && index == 1)
+                && chip.as_ref().is_some_and(|chip| chip.page == page);
+            let lift = if shows {
+                Some(motion.shown(GROUPS[index]))
+            } else if stays {
+                motion.leaving(GROUPS[index])
+            } else {
+                None
+            };
+            *chip = lift.map(|lift| Chip { page, shows, lift });
+        }
+    }
+
+    #[cfg(any(
+        test,
+        all(feature = "browser", target_os = "macos", target_arch = "aarch64")
+    ))]
+    /// How the last frame's chips over the selected page are drawn, a message's first; none for
+    /// one that does not show.
+    pub(in crate::app::draw) fn chips(&self) -> [Option<Lift>; 2] {
+        self.chips.map(|chip| chip.map(|chip| chip.lift))
+    }
+
+    /// The frame was not presented, so no other is due for the motion: a chip that shows is in
+    /// its place, and one that fades is gone.
+    pub(in crate::app::draw) fn settle(&mut self) {
+        for chip in &mut self.chips {
+            *chip = chip.filter(|chip| chip.shows);
+            if let Some(chip) = chip {
+                chip.lift = Lift::NONE;
+            }
+        }
     }
 }
 

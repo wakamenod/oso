@@ -203,6 +203,15 @@ impl Toast {
         self.error
     }
 
+    #[cfg(any(
+        test,
+        all(feature = "browser", target_os = "macos", target_arch = "aarch64")
+    ))]
+    /// Whether it is the keys tell's.
+    pub(in crate::app) fn tell(&self) -> bool {
+        self.tell
+    }
+
     /// The toast of `text`, after a mark of `taken` cells, in `anchor`: as wide as it needs, at
     /// most what `width` lets it take or [`LEAST`], whichever is more, at its top right, or its
     /// bottom right where `cursor` is under that. `None` where the anchor has no room.

@@ -183,7 +183,8 @@ ADR 0323 (chips over a page), so the author decided it again.
   once, and its motion goes on. One that hangs from the frame's top edge stays joined to it.
 - **Over a live page,** the whole float is held at opacity 0 until the page's snapshot is
   ready, for 150 ms at most (ADR 0206, B3c), and then opens. Chips over a page (ADR 0323) move
-  by their views' opacity and place, and are not painted again.
+  by their views' opacity and place, and are not painted again: a message's and the keys tell's,
+  as toasts. One fades only while its page stays selected in a frame of the same size.
 - **Frames:** there is no deadline. Each frame of the motion that is presented asks for the
   next, which ADR 0258's gate draws at every second refresh ("A motion's frames, as amended").
   Counting the last, which shows the float in its place, an opening takes 7 frames at 100 Hz
@@ -194,7 +195,9 @@ ADR 0323 (chips over a page), so the author decided it again.
   no motion. The author chose this from the numbers, not by eye, and knew that it may look
   stepped at 60 Hz. Ending the motion at the first key was measured too: it took 7.1 ms, and
   9.7 ms in the worst of 5 runs. So a key still does not end it.
-- **The look** is approved as built (the author, 2026-12-25, from a film).
+- **The look** is approved as built (the author, 2026-12-25, from a film). Over a live page the
+  author judged it smooth too, from a run on a real page on the same day: at 100 Hz a chip moved
+  every 20 ms, on a page that kept itself busy as well.
 - **60 Hz is neither measured nor seen.** By calculation, a float there shows at 19, 72, 95 and
   99.9% of its opacity, then in place. If that looks stepped, a frame at every refresh at 60 Hz
   alone is an option. Its typing would have to be measured first, on such a display.

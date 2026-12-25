@@ -129,11 +129,20 @@ impl Motion {
         if panes.iter().all(|pane| pane.layer < Layer::FLOAT) {
             return;
         }
+        let lift = self.shown(group);
+        // A picture's pane may be a tiled window's.
+        for pane in panes.iter_mut().filter(|pane| pane.layer >= Layer::FLOAT) {
+            pane.lift = lift;
+        }
+    }
+
+    /// The frame being built shows a float of `group`: how it is drawn.
+    pub(super) fn shown(&mut self, group: Group) -> Lift {
         let clock = &mut self.clocks[group as usize];
         let first = !std::mem::replace(&mut clock.shown, true);
         clock.opacity = 1.0;
         let Some(now) = self.now else {
-            return;
+            return Lift::NONE;
         };
         // One that comes while the last fades goes on from there.
         if let Some((left, from)) = clock.left.take() {
@@ -146,14 +155,11 @@ impl Motion {
             clock.began = Some(now.checked_sub(FIRST).unwrap_or(now));
         }
         let Some(began) = clock.began else {
-            return;
+            return Lift::NONE;
         };
         let lift = opening(now.saturating_duration_since(began));
         clock.opacity = lift.opacity;
-        // A picture's pane may be a tiled window's.
-        for pane in panes.iter_mut().filter(|pane| pane.layer >= Layer::FLOAT) {
-            pane.lift = lift;
-        }
+        lift
     }
 
     /// How a toast of `group` that the frame being built does not show is drawn, while it fades.

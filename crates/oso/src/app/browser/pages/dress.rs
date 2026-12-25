@@ -11,10 +11,12 @@
 //!   focus, and kept from then on.
 //! - Under `[ui] messages = "toast"`, a toast's chip, a panel with an edge, goes at the pixels of
 //!   the cells its toast takes in the page's window, and the ask line's at its (ADR 0323).
+//! - A toast's chip comes and goes with a toast's motion (ADR 0299): it is lifted as the frame
+//!   says, with the picture it has.
 
 use oso_platform::text::{FontStyle, TextSystem};
-use oso_platform::window::OverlayChip;
-use oso_render::Face;
+use oso_platform::window::{ChildView, OverlayChip};
+use oso_render::{Face, Lift};
 
 use super::super::super::App;
 use super::super::super::draw::{PageAsk, PageTell, page_dress};
@@ -26,9 +28,15 @@ mod chips;
 /// What a page's overlay was last asked to show.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(in crate::app::browser) struct Dressed {
-    tell: Option<TellChip>,
+    /// A message's chip, then the keys tell's.
+    tells: [Option<TellChip>; 2],
     ask: Option<AskChip>,
+    /// How each of `tells` is drawn (ADR 0299).
+    lifts: [Lift; 2],
 }
+
+/// The index of the ask line's chip, after the toasts'.
+const ASK: usize = 2;
 
 /// The ask line's chip as asked for (ADR 0323, section 4): its place and size in pixels from
 /// the page's top left, what is on it, its fill and its edge's colour, at the window's scale
@@ -102,46 +110,87 @@ impl App {
                 continue;
             };
             let shown = dressed.as_ref().filter(|dress| dress.window == window);
+            let (tell, lifts) = shown.map_or((None, [None; 2]), |dress| {
+                (dress.tell.as_ref(), dress.lifts)
+            });
+            let last = page.dressed.take();
+            let was = last.clone().unwrap_or_default();
+            let chip = |keys: bool| {
+                let own = tell.filter(|tell| tell.keys == keys);
+                own.map(|tell| tell_chip(tell, grid, (fill, &ink), font.clone()))
+                    // One that fades has its picture already.
+                    .or_else(|| lifts[usize::from(keys)].and(was.tells[usize::from(keys)].clone()))
+            };
             let wanted = Dressed {
-                tell: (shown.and_then(|dress| dress.tell.as_ref()))
-                    .map(|tell| tell_chip(tell, grid, (fill, &ink), font.clone())),
+                tells: [chip(false), chip(true)],
                 ask: (shown.and_then(|dress| dress.ask.as_ref()))
                     .and_then(|ask| ask_chip(ask, grid, &theme, font.clone())),
+                lifts: lifts.map(|lift| lift.unwrap_or(Lift::NONE)),
             };
-            if *page.dressed.as_ref().unwrap_or(&Dressed::default()) == wanted {
-                continue;
-            }
             // A page's overlay is made only while the window has the focus: made while it had
             // not, a page that had not shown yet sometimes never showed. It is made at the
             // first frame after the focus comes back, and kept then.
-            if page.dressed.is_none() && !focused {
+            if was == wanted || (last.is_none() && !focused) {
+                page.dressed = last;
                 continue;
             }
-            let loaded = dress.font.get_or_insert_with(|| ChipFont {
-                font: font.clone(),
-                system: crate::text::load(font),
-            });
-            if loaded.font != *font {
-                *loaded = ChipFont {
-                    font: font.clone(),
-                    system: crate::text::load(font),
-                };
+            if was.tells != wanted.tells || was.ask != wanted.ask {
+                let system = dress.system(font);
+                for index in 0..2 {
+                    if was.tells[index] != wanted.tells[index] {
+                        let tell = wanted.tells[index].as_ref();
+                        let picture = tell.and_then(|tell| tell_picture(system, tell));
+                        set_chip(child, index, picture.as_ref());
+                    }
+                }
+                if was.ask != wanted.ask {
+                    let ask = wanted.ask.as_ref();
+                    let picture = ask.and_then(|ask| ask_picture(system, ask));
+                    set_chip(child, ASK, picture.as_ref());
+                }
             }
-            let pictures = pictures(&mut *loaded.system, &wanted);
-            let chips: Vec<OverlayChip<'_>> = (pictures.iter())
-                .map(|(x, y, picture)| OverlayChip {
-                    x: *x,
-                    y: *y,
-                    width: picture.width,
-                    height: picture.height,
-                    radius: picture.radius,
-                    rgba: &picture.rgba,
-                })
-                .collect();
-            child.set_chips(&chips);
+            for (index, lift) in wanted.lifts.iter().enumerate() {
+                // A chip just set is in its place.
+                let is = if was.tells[index] == wanted.tells[index] {
+                    was.lifts[index]
+                } else {
+                    Lift::NONE
+                };
+                if is != *lift {
+                    child.lift_chip(index, lift.opacity, lift.down);
+                }
+            }
             page.dressed = Some(wanted);
         }
     }
+}
+
+impl Dress {
+    /// The text system of `font`, the window's, loaded once.
+    fn system(&mut self, font: &Font) -> &mut dyn TextSystem {
+        let load = || ChipFont {
+            font: font.clone(),
+            system: crate::text::load(font),
+        };
+        let loaded = self.font.get_or_insert_with(load);
+        if loaded.font != *font {
+            *loaded = load();
+        }
+        &mut *loaded.system
+    }
+}
+
+/// Shows `picture` and its place as the chip of `child` at `index`, or nothing.
+fn set_chip(child: &ChildView, index: usize, picture: Option<&(u32, u32, Picture)>) {
+    let chip = picture.map(|(x, y, picture)| OverlayChip {
+        x: *x,
+        y: *y,
+        width: picture.width,
+        height: picture.height,
+        radius: picture.radius,
+        rgba: &picture.rgba,
+    });
+    child.set_chip(index, chip.as_ref());
 }
 
 /// The toast's chip `tell` asks for, on `fill`, its faces in `ink`'s colours, its place by
@@ -172,31 +221,29 @@ fn tell_chip(
     }
 }
 
-/// The pictures of `wanted`'s chips, by `system`, each with its top left over the page: the
-/// toast's, then the ask line's.
-fn pictures(system: &mut dyn TextSystem, wanted: &Dressed) -> Vec<(u32, u32, Picture)> {
-    let tell = (wanted.tell.as_ref()).and_then(|tell| {
-        let [x, y, width, height] = tell.rect;
-        let rows: Vec<Vec<Run<'_>>> = (tell.rows.iter())
-            .map(|row| {
-                (row.iter())
-                    .map(|(text, colour, style)| Run {
-                        text,
-                        colour: *colour,
-                        style: *style,
-                    })
-                    .collect()
-            })
-            .collect();
-        paint_panel(system, &rows, (tell.fill, tell.edge), (width, height))
-            .map(|picture| (x, y, picture))
-    });
-    let ask = (wanted.ask.as_ref()).and_then(|ask| {
-        let [x, y, width, height] = ask.rect;
-        paint_line(system, &ask.line, (ask.fill, ask.edge), (width, height))
-            .map(|picture| (x, y, picture))
-    });
-    tell.into_iter().chain(ask).collect()
+/// The picture of `tell`'s chip, by `system`, with its top left over the page.
+fn tell_picture(system: &mut dyn TextSystem, tell: &TellChip) -> Option<(u32, u32, Picture)> {
+    let [x, y, width, height] = tell.rect;
+    let rows: Vec<Vec<Run<'_>>> = (tell.rows.iter())
+        .map(|row| {
+            (row.iter())
+                .map(|(text, colour, style)| Run {
+                    text,
+                    colour: *colour,
+                    style: *style,
+                })
+                .collect()
+        })
+        .collect();
+    paint_panel(system, &rows, (tell.fill, tell.edge), (width, height))
+        .map(|picture| (x, y, picture))
+}
+
+/// The picture of `ask`'s chip, by `system`, with its top left over the page.
+fn ask_picture(system: &mut dyn TextSystem, ask: &AskChip) -> Option<(u32, u32, Picture)> {
+    let [x, y, width, height] = ask.rect;
+    paint_line(system, &ask.line, (ask.fill, ask.edge), (width, height))
+        .map(|picture| (x, y, picture))
 }
 
 /// The style of a chip's text in `face`: a key to press and keys in progress are bold (ADR 0354).

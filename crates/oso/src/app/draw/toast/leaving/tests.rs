@@ -224,3 +224,101 @@ fn after_the_last_fade_no_frame_is_due_however_often_one_is_drawn() {
         assert!(drawn.is_empty() && !more, "{later} ms later");
     }
 }
+
+/// A page selected in a window of its own, and the window beside it.
+fn page() -> (Editor, oso_core::window::WindowId) {
+    let mut editor = editor();
+    let text = editor.window().id();
+    let right = editor.split_window(Way::Across, false).unwrap();
+    editor.select_window(right);
+    let page = editor.add_page_buffer("*web: example.com*");
+    editor.show(page);
+    (editor, text)
+}
+
+/// The chips over the page after a frame at `at`, and whether another frame is due.
+fn chips(editor: &Editor, cells: &mut Cells, at: Instant) -> ([Option<Lift>; 2], bool) {
+    let (drawn, more) = frame(editor, cells, (at, true));
+    assert!(drawn.is_empty(), "no toast of the frame's own: {drawn:?}");
+    (cells.leaving.chips(), more)
+}
+
+#[test]
+fn a_chip_over_a_page_opens_and_fades_as_a_toast_does() {
+    let ((mut editor, _), mut cells, start) = (page(), Cells::default(), Instant::now());
+    assert_eq!(chips(&editor, &mut cells, start), ([None; 2], false));
+    let at = start + ms(500);
+    editor.message("Copied the page's address");
+    let ([message, tell], more) = chips(&editor, &mut cells, at);
+    let first = message.expect("the message's");
+    assert!(more && tell.is_none());
+    assert!(first.opacity > 0.0 && first.opacity < 0.5 && first.down > 0.0);
+    let there = chips(&editor, &mut cells, at + ms(120));
+    assert_eq!(there, ([Some(Lift::NONE), None], false));
+    drop(editor.keep_echo());
+    let ([message, _], more) = chips(&editor, &mut cells, at + ms(500));
+    let fading = message.expect("it fades");
+    assert!(more && fading.opacity > 0.8 && fading.opacity < 1.0 && fading.down == 0.0);
+    let gone = chips(&editor, &mut cells, at + ms(600));
+    assert_eq!(gone, ([None; 2], false));
+}
+
+#[test]
+fn a_page_s_tell_fades_while_a_message_opens_over_it() {
+    let ((mut editor, _), mut cells, start) = (page(), Cells::default(), Instant::now());
+    editor.echo_as_tell("Hint: AB");
+    chips(&editor, &mut cells, start);
+    let shown = chips(&editor, &mut cells, start + ms(500));
+    assert_eq!(shown, ([None, Some(Lift::NONE)], false));
+    editor.message("No such hint");
+    let ([message, tell], more) = chips(&editor, &mut cells, start + ms(1000));
+    assert!(more && message.unwrap().opacity < 0.5 && tell.unwrap().opacity > 0.8);
+}
+
+#[test]
+fn a_chip_does_not_fade_once_its_page_is_not_selected_or_the_frame_changed_size() {
+    for resize in [false, true] {
+        let ((mut editor, text), mut cells, start) = (page(), Cells::default(), Instant::now());
+        editor.message("Copied");
+        chips(&editor, &mut cells, start);
+        chips(&editor, &mut cells, start + ms(500));
+        drop(editor.keep_echo());
+        assert!(chips(&editor, &mut cells, start + ms(1000)).0[0].is_some());
+        if resize {
+            editor.set_frame_size(FrameSize {
+                rows: 30,
+                columns: 90,
+            });
+        } else {
+            editor.select_window(text);
+        }
+        let gone = chips(&editor, &mut cells, start + ms(1020));
+        assert_eq!(gone, ([None; 2], false));
+    }
+}
+
+/// The next frame of a motion never comes for a window that shows none.
+#[test]
+fn a_frame_not_presented_leaves_no_chip_half_there() {
+    let ((mut editor, _), mut cells, start) = (page(), Cells::default(), Instant::now());
+    editor.message("Copied");
+    chips(&editor, &mut cells, start);
+    cells.leaving.settle();
+    assert_eq!(cells.leaving.chips(), [Some(Lift::NONE), None]);
+    chips(&editor, &mut cells, start + ms(500));
+    drop(editor.keep_echo());
+    assert!(chips(&editor, &mut cells, start + ms(1000)).0[0].is_some());
+    cells.leaving.settle();
+    assert_eq!(cells.leaving.chips(), [None; 2]);
+}
+
+#[test]
+fn with_motion_off_a_chip_shows_and_goes_at_once() {
+    let ((mut editor, _), mut cells, start) = (page(), Cells::default(), Instant::now());
+    editor.message("Copied");
+    frame(&editor, &mut cells, (start, false));
+    assert_eq!(cells.leaving.chips(), [Some(Lift::NONE), None]);
+    drop(editor.keep_echo());
+    let (_, more) = frame(&editor, &mut cells, (start + ms(500), false));
+    assert_eq!((cells.leaving.chips(), more), ([None; 2], false));
+}

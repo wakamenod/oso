@@ -18,6 +18,8 @@ impl View {
         if presented {
             self.window
                 .frame_presented(self.render_state.last_acquire_wait());
+        } else {
+            self.cells.leaving.settle();
         }
         // The next of a float that moves, at the second refresh from now (ADR 0258).
         if self.cells.motion.end_frame(built, presented) {
