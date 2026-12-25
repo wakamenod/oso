@@ -266,7 +266,7 @@ impl App {
             let opens = {
                 let engine = self.browser.engine.borrow();
                 let page = &engine.pages[at];
-                matches!(engine.phase, Phase::Running)
+                engine.makes_pages()
                     && page.id.is_none()
                     && page.ended.is_none()
                     && page.agent.is_none()

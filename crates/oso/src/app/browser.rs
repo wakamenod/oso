@@ -91,7 +91,7 @@ use oso_platform::window::Pump;
 use super::App;
 use super::browser_update::{BrowserInstall, BrowserUpdates, InstallEvent, Looked, Mark};
 
-pub(super) use ending::CLOSE_LIMIT;
+pub(super) use ending::RESTART_CLOSE_LIMIT;
 use pages::Page;
 use pixels::{points, whole_pixels};
 pub(super) use sites::Label;
@@ -291,9 +291,9 @@ struct Engine {
     ready: bool,
     /// The hidden view set aside for a page's next new window, while CEF runs (B4e-2).
     popup_spare: Option<oso_platform::window::ChildView>,
-    /// Every page was asked to close, for an exit or a restart: no new window is made from
-    /// now on, and one that comes is closed, not shown.
-    popups_stopped: bool,
+    /// Every page was asked to close, for an exit or a restart: until the restart stays, no page
+    /// gets a browser ([`Engine::makes_pages`]), and a new window that comes is closed, not shown.
+    pages_stopped: bool,
     /// The sites CEF was last told go to Brave (B4f).
     brave_sites: Option<Vec<String>>,
     /// How long this start of CEF took, until its context is ready (B5c).

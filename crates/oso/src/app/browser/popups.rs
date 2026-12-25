@@ -20,7 +20,7 @@ use oso_core::buffer::BufferId;
 use super::super::App;
 use super::names::host_of;
 use super::sites::Label;
-use super::{Echo, Phase, points};
+use super::{Echo, points};
 
 impl App {
     /// After each event: sets a spare view aside for a page's next new window, if CEF runs and
@@ -33,12 +33,11 @@ impl App {
         let scale = view.window.scale_factor();
         let mut engine = self.browser.engine.borrow_mut();
         let engine = &mut *engine;
-        let (Some(cef), true, Phase::Running, None, false) = (
+        let (Some(cef), true, true, None) = (
             &engine.cef,
             engine.ready,
-            &engine.phase,
+            engine.makes_pages(),
             &engine.popup_spare,
-            engine.popups_stopped,
         ) else {
             return;
         };
@@ -62,7 +61,7 @@ impl App {
     ) {
         {
             let engine = self.browser.engine.borrow();
-            if engine.popups_stopped
+            if engine.pages_stopped
                 && let Some(cef) = &engine.cef
             {
                 // Every page closes: this one too, in the spare view, which is taken out once

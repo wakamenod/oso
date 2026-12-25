@@ -1118,7 +1118,8 @@ need.
   restart waits, as it waits for the native sessions, with no wait on the UI thread: the pump
   goes on, and once the last `OnBeforeClose` has come, the restart's checks run again,
   `CefShutdown` is called and the thread starts. The new instance then finds the profile free,
-  and a bundle B7b swaps in starts no helper of this one. If a page has not closed in 1 s,
+  and a bundle B7b swaps in starts no helper of this one. If a page has not closed in 1 s
+  (5 s since "The pages before a swap, as amended"),
   `CefShutdown` is not called, the restart stays ("the browser's pages did not close"), and
   the browser runs on. After `CefShutdown`, a restart that stays leaves the browser off in
   this instance, which says so, until oso restarts: a restart can still stay after it, when its
@@ -1353,9 +1354,10 @@ instance starts (2026-12-01).
   copy is signed as this app is, and only then, `swap_in` calls back for CEF to end: the
   restart's thread asks the UI thread and waits, at most 10 s. The UI thread ends CEF at once if
   no page is open, or asks every page to close and ends it when the last has, as B1d did. Pages
-  that have not closed in 1 s refuse the swap: nothing is swapped, the restart stays, and the
-  browser runs on. A restart that stays after CEF ended for a swap leaves the browser off until
-  oso restarts, as before; the swap is then undone too.
+  that have not closed in 1 s (5 s since "The pages before a swap, as amended", below) refuse
+  the swap: nothing is swapped, the restart stays, and the browser runs on. A restart that stays
+  after CEF ended for a swap leaves the browser off until oso restarts, as before; the swap is
+  then undone too.
 - **The new instance** could load CEF once the instance before had closed the pair. But that
   instance's restart thread closes the pair as soon as it has agreed to exit, before its UI
   thread has ended CEF, and a second process on the profile is refused (E7). So the loading
@@ -1364,6 +1366,23 @@ instance starts (2026-12-01).
   not ended its browser yet. This holds for `oso-restart` only, whose new instance is the old
   one's child.
 - **New public item:** `update::swap_in` takes `end_cef`, called just before the swap.
+
+**The pages before a swap, as amended** (the author, 2026-12-25). A restart that swapped a build
+in was often refused, as its pages "did not close in 1 s", and the time was not the cause. A page
+shown in a window whose browser had closed got a new one at once, as any shown page without one
+does, while another page was still closing. Nothing asked the new one to close. In a hidden
+window, with a plain page and a heavy one shown side by side, 4 of 7 restarts were refused so,
+each of the two pages opened again; with the change, none of 6, the pages closed in 0.3 s or less.
+
+- From when the pages are asked to close until the restart stays, no page gets a browser: not
+  one shown, not one opened away, not an agent's, and no spare view is set aside. If the restart
+  stays with CEF running, the pages shown open again, and new windows are taken again.
+- The pages have 5 s before a swap, not 1 s, as the UI thread goes on meanwhile; the echo area
+  says "Restarting: the web pages close…". The exit keeps its 1 s, which holds the UI thread. The
+  restart's thread still waits 10 s in all.
+- Pages still open then refuse the swap as before. The echo area says how many, and to try again:
+  the build stays staged, so the next `oso-restart` swaps it in. The swap is never forced, as a
+  helper of this instance could then start from the swapped bundle.
 
 ### B2a. Page buffers
 

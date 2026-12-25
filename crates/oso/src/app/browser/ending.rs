@@ -10,10 +10,11 @@
 //!   which follow their parent. An `oso-restart` that swaps nothing ends CEF this way too,
 //!   once this instance has agreed to exit (B2): until then its pages stay usable, and they
 //!   go on if the restart stays.
-//! - Before a swap, the pages close as the pump goes on, with no wait on the UI thread; pages
-//!   that have not closed in 1 s keep the build from being swapped in: the restart stays, and
-//!   the browser runs on. Once CEF has ended, no helper of this instance starts from the
-//!   swapped bundle.
+//! - Before a swap, the pages close as the pump goes on, with no wait on the UI thread, so they
+//!   may take longer, 5 s; pages that have not closed by then keep the build from being swapped
+//!   in: the restart stays, and the browser runs on. No page gets a browser meanwhile: one made
+//!   for a page that closed before the others was never asked to close, and held the restart.
+//!   Once CEF has ended, no helper of this instance starts from the swapped bundle.
 //! - A page's new window that comes as the pages close, made by CEF or not yet shown by oso,
 //!   is closed within the same wait, never shown: its view is the spare one, taken out once
 //!   CEF says it closes. CEF does not end while it makes one.
@@ -35,8 +36,11 @@ use crate::carry::exit_record::{Recorder, Step};
 use super::super::App;
 use super::{Engine, Phase};
 
-/// How long the pages may take to close (ADR 0206).
-pub(in crate::app) const CLOSE_LIMIT: Duration = Duration::from_secs(1);
+/// How long the pages may take to close on oso's exit, which holds the UI thread (ADR 0206).
+const CLOSE_LIMIT: Duration = Duration::from_secs(1);
+
+/// How long the pages may take to close before a swap, while the UI thread goes on (ADR 0206).
+pub(in crate::app) const RESTART_CLOSE_LIMIT: Duration = Duration::from_secs(5);
 
 /// How long each wait between CEF's calls is while pages close.
 const CLOSE_STEP: Duration = Duration::from_millis(2);
@@ -97,28 +101,46 @@ impl App {
         matches!(self.browser.engine.borrow().phase, Phase::Ended)
     }
 
-    /// Whether every page has closed, so that CEF may end.
-    pub(in crate::app) fn browser_pages_closed(&self) -> bool {
+    /// How many pages have not closed yet: CEF may end once none is left.
+    pub(in crate::app) fn browser_open_pages(&self) -> usize {
         let engine = self.browser.engine.borrow();
-        engine.cef.as_ref().is_none_or(|cef| cef.open_pages() == 0)
+        engine.cef.as_ref().map_or(0, Cef::open_pages)
+    }
+
+    /// A restart stays: if it asked the pages to close, those shown open again, as may others.
+    pub(in crate::app) fn browser_pages_go_on(&self) {
+        self.browser.engine.borrow_mut().go_on();
     }
 }
 
 impl Engine {
+    /// Whether a page may get a browser now: CEF runs, and the pages were not asked to close.
+    pub(super) fn makes_pages(&self) -> bool {
+        matches!(self.phase, Phase::Running) && !self.pages_stopped
+    }
+
+    /// Pages may get browsers again. The spare view goes, as CEF was told of none: a new one is
+    /// set aside.
+    fn go_on(&mut self) {
+        if std::mem::take(&mut self.pages_stopped) {
+            self.popup_spare = None;
+        }
+    }
+
     /// Takes out the view of `closing`, a page CEF closes: its page's, or, once new windows
     /// stopped, the spare view, which holds the one page that has none, a new window that came
     /// as the pages closed.
     pub(super) fn take_out(&mut self, closing: PageId) {
         if let Some(page) = self.pages.iter_mut().find(|page| page.id == Some(closing)) {
             page.view = None;
-        } else if self.popups_stopped {
+        } else if self.pages_stopped {
             self.popup_spare = None;
         }
     }
 
-    /// Asks every open page to close, once; no new window is made after.
+    /// Asks every open page to close, once; no page gets a browser after.
     fn close_all(&mut self) {
-        self.popups_stopped = true;
+        self.pages_stopped = true;
         if let Some(cef) = &self.cef {
             cef.set_popup_parent(None);
             for page in self.pages.iter_mut().filter(|page| !page.closing) {
@@ -179,7 +201,7 @@ fn forget_records(profile: PathBuf) -> Option<mpsc::Receiver<()>> {
 /// page oso was not told of, as a new window CEF made as they closed.
 fn close_in_time(engine: &mut Engine, cef: &Cef) -> Result<(), String> {
     cef.set_popup_parent(None);
-    engine.popups_stopped = true;
+    engine.pages_stopped = true;
     let mut asked = Vec::new();
     for page in &mut engine.pages {
         if let Some(id) = page.id {
@@ -217,5 +239,29 @@ fn close_in_time(engine: &mut Engine, cef: &Cef) -> Result<(), String> {
             ));
         }
         std::thread::sleep(CLOSE_STEP);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{Engine, Phase};
+
+    #[test]
+    fn no_page_gets_a_browser_while_the_pages_close_for_a_restart() {
+        let mut engine = Engine {
+            phase: Phase::Running,
+            ..Engine::default()
+        };
+        assert!(engine.makes_pages());
+        engine.close_all();
+        assert!(!engine.makes_pages(), "one that closed first opens again");
+        // The restart stays: the pages go on.
+        engine.go_on();
+        assert!(engine.makes_pages());
+        // CEF ended before the restart stayed: it starts no more in this process.
+        engine.close_all();
+        engine.phase = Phase::Ended;
+        engine.go_on();
+        assert!(!engine.makes_pages());
     }
 }

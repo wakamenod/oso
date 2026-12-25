@@ -87,7 +87,7 @@ pub fn swap_in(
     }
     check_copy(&before, &new_of(app))
         .map_err(|e| format!("{}: {e}; nothing was swapped", new_of(app).display()))?;
-    end_cef().map_err(|why| format!("{why}; nothing was swapped"))?;
+    end_cef()?;
     file_meta::swap(app, &new_of(app)).map_err(|e| format!("cannot swap: {e}"))?;
     let after = before.swapped(next);
     if let Err(e) = note::write(browser, &after) {
