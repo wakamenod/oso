@@ -31,7 +31,7 @@
   which replaces two amendments of 2026-12-19 for these floats. Amended by 0353 (2026-12-24): the
   questions' float has its title and keys inside it.
   Amended 2026-12-25 (the author, from a picture): what the person's own command asks is centred beside the Spaces pane,
-  in "Asks beside the Spaces pane, as amended", below
+  in "Asks beside the Spaces pane, as amended", below, and so are views, in "Views beside the Spaces pane, as amended"
 - Date: 2026-12-13
 
 ## Context
@@ -695,7 +695,25 @@ window is selected, the Spaces pane too, stays.
   area, and then the tiled area, as before.
 - **With the pane closed** nothing changes.
 - **Under cards** they are on the grid of the first window beside the pane.
-- **As before:** views, which are centred on the whole editing area, and a request or a toast whose window has no room.
+- **As before:** a request or a toast whose window has no room, on the whole editing area. Views follow below.
+
+No public API changes.
+
+## Views beside the Spaces pane, as amended
+
+Amended on 2026-12-25 (the author, from a picture). With asks beside the Spaces pane, the floating terminal was the one left
+centred on the whole editing area. In a window of 1400 points it lay over the pane's edge, and in a wide one it stood left of
+the place `M-x` opens at. This replaces question 2's (a) while the pane is open, and what "Asks on the editing area, as amended"
+and "Asks beside the Spaces pane, as amended" say of views.
+
+- **Every buffer float, the floating terminal and a page in a float** are centred on the editing area less the Spaces pane,
+  the area asks have, and take their shares of its columns. A view is narrower while the pane is open.
+- **Up and down as before:** the terminal keeps its three places (`C-M-p`).
+- **Where fewer than 86 columns are left,** 80 of text, the float's padding and 2 a side, they take the whole editing area,
+  over the pane, as before. Programs in a terminal expect 80 columns. With 86 to 105 columns the terminal has less than its
+  usual least of 100, and fills them. Views never take the browser area.
+- **When the pane opens or closes** a view that shows moves and is resized, and a terminal's program with it.
+- **With the pane closed** nothing changes.
 
 No public API changes.
 

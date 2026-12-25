@@ -246,10 +246,10 @@ fn a_prompt_and_its_cursor_are_on_the_grid_of_the_anchor_it_was_placed_in() {
     );
 }
 
-/// Beside the side window an ask is on the grid of the first window there, its middle the middle of
+/// Beside the side window an ask and a view are on the grid of the first window there, its middle the middle of
 /// the windows beside it, to the cell.
 #[test]
-fn an_ask_beside_the_side_window_is_on_the_next_window_s_grid() {
+fn an_ask_and_a_view_beside_the_side_window_are_on_the_next_window_s_grid() {
     let mut editor = three_cards(3000);
     let spaces = editor.add_internal_buffer("*Spaces*", Mode::Fundamental);
     editor.show_side_window(spaces, 40);
@@ -266,7 +266,12 @@ fn an_ask_beside_the_side_window_is_on_the_next_window_s_grid() {
         .collect();
     windows.sort_by(|(one, _), (other, _)| one.x.total_cmp(&other.x));
     let ((first, origin), (last, _)) = (windows[0], windows[windows.len() - 1]);
-    for family in [FloatFamily::Ask, FloatFamily::List, FloatFamily::Completion] {
+    for family in [
+        FloatFamily::Ask,
+        FloatFamily::List,
+        FloatFamily::Completion,
+        FloatFamily::View,
+    ] {
         assert_eq!(editor.float_origin(family), origin, "{family:?}");
         let on = grid.with_origin(origin).rect(editor.float_anchor(family));
         assert_eq!(on.x, first.x, "{family:?}");

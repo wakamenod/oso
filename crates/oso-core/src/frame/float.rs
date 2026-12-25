@@ -32,7 +32,8 @@ pub enum FloatFamily {
     /// What the person's own command reads with completion (ADR 0076), and the key list after a
     /// prefix. It is placed as a list is, 72 to 96 columns wide where the anchor has them.
     Completion,
-    /// What the person's own command shows: a buffer float, a floating terminal.
+    /// What the person's own command shows: a buffer float, a floating terminal. It is placed beside
+    /// the side window as an ask is, while that leaves 80 columns of text, or on the editing area.
     View,
     /// A picture of a conversation's, which the person opened (ADR 0325). It is placed on the
     /// editing area less the side window at its left, as a picture is large and the pane would be
