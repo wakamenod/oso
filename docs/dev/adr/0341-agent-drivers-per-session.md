@@ -592,8 +592,8 @@ What holds for the whole step:
   `conversation` to the record.
 - **`C-u` before the start command asks for the driver first,** when opencode is set up, then for
   the directory and the name.
-- **`oso-restart` ends the opencode sessions,** and its question names them, until step 7 carries
-  them. A restart that an agent asks for then always asks the person.
+- **`oso-restart` ends the opencode sessions,** and its question names them. *Until step 7.3, which
+  resumes them and asks nothing for them (as built, below).*
 - **An interrupt that opencode does not heed** is said, and oso offers to stop the session. There is
   no second way to interrupt before step 7 can resume.
 - **Every request goes to the person.** The stand-in rules of ADR 0186 answer none of opencode's.
@@ -985,7 +985,7 @@ the setting, and no release starts one before 6.9.
 - **The record** has `driver` and `conversation`, written as soon as the session is open. Claude's lines are
   as before, with neither. A resume of a stopped session on opencode was refused in words until step 7.1.
 - **`oso-restart` asks whenever a session given a message runs on opencode,** idle or not, as it ends.
-  It waits for its turn, and stays when one that was not asked about runs by then.
+  It waits for its turn, and stays when one that was not asked about runs by then. *Until step 7.3.*
 - **oso does not hand opencode a command by itself.** opencode trims a message and then runs one that starts with
   `/` and a command's or a skill's name, so the space that is Claude Code's escape does nothing there. Text that
   oso composed and that would make the draft such a message is not put in, nor sent as a question, and oso says
@@ -1110,6 +1110,27 @@ sends its earlier turns again. Where it holds some, it stays `session/resume`, s
   the earlier turns of a load. One that fails says only why. Claude Code's sessions had the same fault, and theirs comes once
   the process started (ADR 0165, part 2b).
 - **The composer of a session on opencode says `Write to opencode`** (the author, 2026-12-25).
+
+## As built, step 7.3 (2026-12-26)
+
+`oso-restart` ends each session on opencode that was given a message, and the new oso resumes it.
+
+- **It asks nothing for them** (the author, 2026-12-25), a restart that an agent asks for included: that goes by
+  the rules for Claude Code's sessions ([ADR 0230](0230-agents-restart-oso-after-an-install.md)).
+- **It waits until no turn of theirs runs,** a subagent's and one that opencode started itself included, also one
+  that starts while it waits.
+- **While they end, the echo area names them** (the author, 2026-12-25): "Restarting: \*claude: a\* ends and
+  resumes in the new oso…". It names at most three, fewer where the line has no room, and counts the rest.
+- **The new oso resumes them** once the one before has gone, as `session-resume` does (steps 7.1 and 7.2): under the
+  trust and the permissions in force then, with their earlier turns above "Resumed after oso-restart.". Nothing is
+  sent. A state that an older oso wrote names them too, and they resume as well (the author, 2026-12-25).
+- **No second process for one conversation.** The restart goes on only once each process it ended has gone. If one
+  has not within 10 s, the restart stays here: what ended resumes here, and the one still ending does not. Its
+  row says that `session-resume` resumes it, which is refused while the process runs.
+- **A restart that starts twice** (ADR 0312, "The hosts looked at before a restart, as amended") keeps what its first
+  start ended, for the new oso, or for this one if the restart is cancelled between the two.
+- **None is carried running.** One given its first message while the others end keeps the restart here.
+- **A crash of oso still ends them,** until step 7.4.
 
 ## Changes to accepted ADRs
 

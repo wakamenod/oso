@@ -663,6 +663,8 @@ mod opencode_images;
 #[cfg(target_os = "macos")]
 mod opencode_requests;
 #[cfg(target_os = "macos")]
+mod opencode_restart;
+#[cfg(target_os = "macos")]
 mod opencode_resume;
 #[cfg(target_os = "macos")]
 mod opencode_taken;

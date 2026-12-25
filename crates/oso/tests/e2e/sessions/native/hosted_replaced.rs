@@ -84,13 +84,13 @@ fn ran_once(path: &Path) {
 }
 
 /// The hosted flow whose oso and host are copies.
-struct Copied {
-    hosted: Hosted,
+pub(super) struct Copied {
+    pub(super) hosted: Hosted,
     oso: PathBuf,
 }
 
 impl Copied {
-    fn new(test: &str) -> Self {
+    pub(super) fn new(test: &str) -> Self {
         let mut hosted = Hosted::with(test, FAKE);
         let built = bin(env!("CARGO_BIN_EXE_oso"));
         let dir = hosted.flow.runtime.path().join("bin");
@@ -104,7 +104,7 @@ impl Copied {
         Self { hosted, oso }
     }
 
-    fn start(&self) -> App {
+    pub(super) fn start(&self) -> App {
         let home = self.hosted.flow.scratch.path().join("home");
         let set = [
             ("HOME", home.as_os_str()),
@@ -118,7 +118,7 @@ impl Copied {
     }
 
     /// Puts another file in the place of the host's, as an install does, once a host runs.
-    fn replace_the_host(&self) {
+    pub(super) fn replace_the_host(&self) {
         // A session whose host was too slow to start has none: oso runs it itself.
         (self.hosted.flow.runtime).wait_for_hosts("the session's host", |hosts| hosts.len() == 1);
         let host = self.oso.with_file_name("oso-session-host");
@@ -137,7 +137,13 @@ impl Copied {
 
     /// Starts run `n` of the fake, a session in `project`, whose directory is called `name`, and
     /// sends `message`: its process ID.
-    fn session(&self, app: &mut App, (project, name): (&Path, &str), n: u32, message: &str) -> u32 {
+    pub(super) fn session(
+        &self,
+        app: &mut App,
+        (project, name): (&Path, &str),
+        n: u32,
+        message: &str,
+    ) -> u32 {
         app.open_file(&project.join("notes.md"));
         trust_restricted(app, name);
         app.wait_for("the project trusted", |state| {
@@ -160,7 +166,7 @@ impl Copied {
     }
 
     /// The id run `n` started with, and the transcript it would have.
-    fn id(&self, project: &Path, n: u32, message: &str) -> String {
+    pub(super) fn id(&self, project: &Path, n: u32, message: &str) -> String {
         let run = self.hosted.flow.wait_for_file(&format!("run.{n}"));
         let id = (run.lines())
             .find_map(|line| line.strip_prefix("arg --session-id="))
@@ -173,7 +179,7 @@ impl Copied {
 
     /// The instance the second start of `old`'s restart started, once `old` has exited: called
     /// as the echo area said why the first was stopped.
-    fn second_start(&self, old: &mut App, go: impl FnOnce()) -> App {
+    pub(super) fn second_start(&self, old: &mut App, go: impl FnOnce()) -> App {
         let runtime = &self.hosted.flow.runtime;
         let before = runtime.instances();
         go();

@@ -147,8 +147,8 @@ impl App {
         }
     }
 
-    /// The native sessions whose process on opencode runs: a restart can neither carry nor resume
-    /// them before ADR 0341's step 7.3.
+    /// The native sessions whose process on opencode runs: a restart ends them, for the new oso to
+    /// resume, as it cannot carry them (ADR 0341, step 7.3).
     pub(in crate::app) fn natives_on_opencode(&self) -> impl Iterator<Item = SessionKey> + '_ {
         (self.hosting.natives.map.iter())
             .filter(|(_, native)| native.opencode.is_some() && native.stream.is_some())
@@ -239,9 +239,6 @@ impl App {
             let (Some(watch), Some(stream)) = (&mut native.opencode, &native.stream) else {
                 continue;
             };
-            if native.spoke {
-                (self.editor).set_session_ends_at_restart(native.buffer);
-            }
             if watch.ended {
                 continue;
             }

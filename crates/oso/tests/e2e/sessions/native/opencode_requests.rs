@@ -91,6 +91,14 @@ fn shows(app: &mut App, words: &str) -> Value {
     panic!("no {words:?} in {}", flat(&app.state()));
 }
 
+/// The transcript, once the turn is over and folded under its message (ADR 0200), and `words` are in
+/// it with the fold open.
+fn worked(app: &mut App, words: &str) -> Value {
+    shows(app, "▸ Worked");
+    app.send_keys("C-u TAB");
+    shows(app, words)
+}
+
 fn exit(mut app: App) {
     let _ = app.exchange("exit", None);
     app.wait_for_exit();
@@ -120,7 +128,7 @@ fn a_call_of_opencodes_runs_once_allowed_and_a_form_is_declined() {
     app.wait_for("the answer", |_| answers(&flow).len() == 1);
     assert_eq!(answers(&flow)[0]["result"], chose("once")["result"]);
 
-    shows(&mut app, "echo one");
+    worked(&mut app, "echo one");
     send_long(&mut app, &flow, "ask me");
     app.wait_for("the form declined", |_| answers(&flow).len() == 2);
     assert_eq!(answers(&flow)[1]["result"]["action"], "decline");
@@ -153,10 +161,7 @@ fn a_denials_words_go_as_the_next_message_and_the_request_withdrawn_meanwhile_go
     });
     app.send_keys(&format!("{} RET", keys("use ls")));
     assert_eq!(prompt(&mut app, &flow, 2), "use ls");
-    // The turn is over, and folded under its message (ADR 0200).
-    shows(&mut app, "▸ Worked");
-    app.send_keys("C-u TAB");
-    let state = shows(
+    let state = worked(
         &mut app,
         "Denied; your words were sent as the next message.",
     );
@@ -208,7 +213,7 @@ fn a_call_that_does_not_say_what_would_run_is_only_denied_and_a_subagents_says_i
     app.wait_for("the answer", |_| answers(&flow).len() == 1);
     assert_eq!(answers(&flow)[0]["result"], chose("no")["result"]);
 
-    shows(&mut app, "shell");
+    worked(&mut app, "shell");
     send_long(&mut app, &flow, "go deep");
     request(&mut app, "the subagent's request");
     shows(&mut app, "Read the docs");
