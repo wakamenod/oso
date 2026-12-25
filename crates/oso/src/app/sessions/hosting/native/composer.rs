@@ -77,6 +77,8 @@ pub(super) struct Composing {
     says: Option<says::Says>,
     /// What the row above it says its session does, as the last frame had it (`doing`).
     pub(super) doing: Option<crate::sessions::native::doing::Doing>,
+    /// Whether its calls under way run, as the last frame had it, and none waits (`doing`).
+    pub(super) runs: bool,
 }
 
 impl Composing {

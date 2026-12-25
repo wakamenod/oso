@@ -563,8 +563,7 @@ impl App {
         }
         self.what_waits_was_drawn(whole);
         self.take_thumbs_seen();
-        let says = (self.view.as_ref()).is_some_and(|view| view.cells.start.says);
-        self.start_drawn(says);
+        self.what_turns_was_drawn();
         // Pages' views: hidden under a float (ADR 0206, B3c), and their dress (ADR 0313).
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         self.take_covered_pages();

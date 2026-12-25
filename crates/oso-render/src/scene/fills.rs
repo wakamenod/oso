@@ -7,7 +7,9 @@ use oso_core::frame::PixelRect;
 
 use super::Draws;
 use crate::pane::{Face, Layer};
+use crate::rows::ShapedRow;
 use crate::shape::Rect;
+use crate::text::Layout;
 
 impl Draws {
     /// The rectangle that fills `rect` in `face`'s background.
@@ -54,6 +56,25 @@ impl Draws {
         self.fill(rect, face);
         if let Some(rect) = self.rects.get_mut(start) {
             rect.color[3] *= strength.clamp(0.0, 1.0);
+        }
+    }
+
+    /// Fills the boxes of `row`, such as a control character's, under its glyphs.
+    pub(super) fn row_boxes(&mut self, layout: &Layout, row: usize, shaped: &ShapedRow) {
+        for (i, &(column, cells)) in shaped.boxes.iter().enumerate() {
+            // A box followed by another ends a pixel short, so two never read as one
+            // (ADR 0051, ADR 0089).
+            let joined = shaped
+                .boxes
+                .get(i + 1)
+                .is_some_and(|&(next, _)| next == column + cells);
+            let rect = layout
+                .display_cells(row, column, cells)
+                .map(|rect| PixelRect {
+                    width: rect.width - if joined { 1.0 } else { 0.0 },
+                    ..rect
+                });
+            self.fill(rect.filter(|rect| rect.width > 0.0), Face::Boxed);
         }
     }
 }

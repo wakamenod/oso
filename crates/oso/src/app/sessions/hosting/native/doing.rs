@@ -9,7 +9,10 @@
 //!   hidden.
 //! - The word each session's row of `*Spaces*` says (ADR 0306) is settled when `watch` asks, before
 //!   it draws the list, in a window or not (`watch::doing`).
-//! - The mark turns in step with `*Spaces*`', and stands still with it (`[sessions] spinner`).
+//! - The mark turns in step with `*Spaces*`', and stands still with it (`[sessions] spinner`). So do
+//!   the marks of what runs in a transcript's rows, while the session's turn runs and nothing of it
+//!   waits for the person: a call beside one that waits may not have started, which oso cannot
+//!   know. Whether one is in view is known once a frame was drawn, and with none they wake nothing.
 
 use std::time::{Duration, Instant};
 
@@ -23,7 +26,7 @@ use crate::app::draw::has_row;
 use crate::sessions::list::SPINNER;
 use crate::sessions::native::doing::{Doing, End, Piece, what_runs};
 use crate::sessions::native::queue::Run;
-use crate::sessions::spinner::Clock;
+use crate::sessions::spinner::{Clock, FRAME};
 use crate::sessions::worker::SessionKey;
 
 /// The mark of what runs while it does not turn, as `*Spaces*` has it.
@@ -35,8 +38,42 @@ pub(super) struct Pace {
     clock: Clock,
     /// The mark's frame, while it turns.
     frame: Option<usize>,
+    /// Whether the last frame showed marks of a transcript's rows that turn.
+    marks: bool,
     /// When the next frame, second or minute shows.
     due: Option<Instant>,
+}
+
+impl Pace {
+    /// Before a frame at `now`, in step with `spaces`: what `on_row` says, whether a mark on a row
+    /// above a composer turns; whether a session in the last frame's marks still `runs`; and when
+    /// the next second or minute is `due`. All stand still, and nothing is due, in a `hidden`
+    /// window.
+    fn before_frame(
+        &mut self,
+        spaces: &Clock,
+        (on_row, runs): (bool, bool),
+        due: Option<Instant>,
+        (hidden, now): (bool, Instant),
+    ) {
+        self.clock.set_spinner(spaces.spins());
+        self.clock.in_step(spaces);
+        let turns = (on_row || (self.marks && runs)) && !hidden;
+        self.frame = turns.then(|| self.clock.frame(now)).flatten();
+        self.clock.drawn(turns, false, now);
+        // Its frames are shorter than a second, and show each second as it comes.
+        self.due = self.clock.due().or(due).filter(|_| !hidden);
+    }
+
+    /// After a frame at `now`, with whether it showed marks in transcripts that `turn`.
+    fn after_frame(&mut self, turn: bool, now: Instant) {
+        self.marks = turn;
+        // With nothing else that turned in this frame, the clock starts with the next.
+        if turn && self.clock.due().is_none() {
+            let next = now + FRAME;
+            self.due = Some(self.due.map_or(next, |due| due.min(next)));
+        }
+    }
 }
 
 impl NativeSessions {
@@ -84,6 +121,14 @@ impl NativeSessions {
     fn mark(&self) -> String {
         let turns = self.pace.frame.map(|frame| SPINNER[frame % SPINNER.len()]);
         turns.unwrap_or(STILL).to_string()
+    }
+
+    /// The step of the spinner that the marks of what runs in the transcript `host` show, while they
+    /// turn.
+    pub(in crate::app) fn turning(&self, host: BufferId) -> Option<u8> {
+        let native = self.map.values().find(|native| native.buffer == host)?;
+        let turns = native.composing.runs && self.pace.clock.spins();
+        turns.then(|| step(self.pace.frame.unwrap_or(0)))
     }
 
     /// The clock of the marks, which `*Spaces*`' keeps in step with.
@@ -144,6 +189,21 @@ fn doing(native: &Native, waits: bool, run: Run, now: Instant) -> Option<Doing> 
     (native.rows.newest_end()).map(|ended| Doing::Ended(End::of(ended)))
 }
 
+/// The step of the spinner at `frame`.
+fn step(frame: usize) -> u8 {
+    u8::try_from(frame % SPINNER.len()).unwrap_or(0)
+}
+
+/// Whether the calls of `native` that have no result yet run, as far as oso can know: its turn is
+/// under way, not being interrupted or compacting, and no request of its `waits`.
+fn runs(native: &Native, waits: bool, run: Run) -> bool {
+    !waits
+        && run == Run::Running
+        && native.composing.busy
+        && !native.interrupt.interrupting()
+        && !native.status.compacting.state.under_way()
+}
+
 /// How long `native`'s turn under way has run at `now`.
 fn ran(native: &Native, now: Instant) -> Duration {
     (native.composing.turn_since)
@@ -173,19 +233,21 @@ impl App {
         let spaces = self.watch.clock();
         let natives = &mut self.hosting.natives;
         let (attaching, asks) = (&natives.resuming.attaching, &natives.permissions);
-        let (mut turns, mut due, mut headers) = (false, None::<Instant>, Vec::new());
+        let (mut turns, mut due, mut headers) = ((false, false), None::<Instant>, Vec::new());
         for (key, native) in &mut natives.map {
             let place = Place::of(&self.editor, native.buffer);
             let run = composer::run_of(native, attaching.awaits(*key));
             let waits = asks.waits(*key);
             let said = place.and_then(|_| doing(native, waits, run, now));
+            native.composing.runs = runs(native, waits, run);
+            turns.1 |= native.composing.runs;
             let minutes = match (place, &said) {
                 (Some(Place::Header), Some(Doing::Running { seconds, .. })) => Some(seconds / 60),
                 _ => None,
             };
             if let Some(said) = &said {
                 let on_row = place == Some(Place::Row);
-                turns |= on_row && said.moves();
+                turns.0 |= on_row && said.moves();
                 let next = match (on_row, minutes) {
                     (true, _) => next_of(native, said, 1, now),
                     (_, Some(_)) => next_of(native, said, 60, now),
@@ -199,17 +261,17 @@ impl App {
                 headers.push(*key);
             }
         }
-        let pace = &mut natives.pace;
-        pace.clock.set_spinner(spaces.spins());
-        pace.clock.in_step(spaces);
-        let turns = turns && !hidden;
-        pace.frame = turns.then(|| pace.clock.frame(now)).flatten();
-        pace.clock.drawn(turns, false, now);
-        // Its frames are shorter than a second, and show each second as it comes.
-        pace.due = pace.clock.due().or(due).filter(|_| !hidden);
+        (natives.pace).before_frame(spaces, turns, due, (hidden, now));
         for key in headers {
             self.write_native_note(key);
         }
+    }
+
+    /// After a frame, with whether it showed marks in transcripts that `turn`: the next step is due
+    /// if it did and oso's window is in sight.
+    pub(in crate::app) fn marks_drawn(&mut self, turn: bool) {
+        let turn = turn && !self.watch.out_of_sight();
+        (self.hosting.natives.pace).after_frame(turn, Instant::now());
     }
 
     /// What a window says of a session changes at `now`: it is drawn again, once.

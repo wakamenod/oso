@@ -207,6 +207,7 @@ pub(super) fn draw_text<G: GlyphSource>(
 ) {
     let display = &view.display;
     begin_rows(rows, view, store);
+    draws.step = view.sprites.step;
     let screen = view.screen;
     // From the window's left column; 0 while wrapped.
     let shaped = layout.shaped_columns();

@@ -1,5 +1,6 @@
 //! What a native session's rows draw as pictures (ADR 0355): the icon of each tool and of the one
-//! file a call works on, over blanks of the row's text, and the mark of a call that runs or failed.
+//! file a call works on, over blanks of the row's text, and the mark of a call that runs, which turns,
+//! or failed.
 //!
 //! Must not depend on: key presses or commands; a frame only reads the sessions' rows. What a sign
 //! stands for is the sessions' to say, and nothing of a row's text is read here.
@@ -28,6 +29,7 @@ pub(in crate::app::draw) fn fill(
         } = cells;
         let icons = &mut status.signs;
         icons.clear();
+        status.turning.clear();
         let shown = editor.drawn_window(*id);
         let Some((natives, (window, buffer, regions))) = natives.zip(shown) else {
             continue;
@@ -41,6 +43,8 @@ pub(in crate::app::draw) fn fill(
         };
         // The window's last row may end the buffer, and a row's end is not in it.
         let shown = first.start..last.end.saturating_add(1);
+        let step = natives.turning(window.buffer());
+        status.step = step.unwrap_or_default();
         natives.signs_in(window.buffer(), shown, |at, sign| match sign {
             Sign::Tool(does) => {
                 let (icon, face) = of_tool(*does);
@@ -50,9 +54,19 @@ pub(in crate::app::draw) fn fill(
                 let (icon, face) = of_file(path);
                 icons.push((at, icon, face));
             }
-            Sign::State => marks.push(at),
+            Sign::State { runs } => {
+                marks.push(at);
+                if *runs && step.is_some() {
+                    status.turning.push(at);
+                }
+            }
         });
     }
+}
+
+/// Whether a mark that turns is in view in one of `cells`.
+pub(in crate::app::draw) fn turns(cells: &[WindowCells]) -> bool {
+    cells.iter().any(|cells| !cells.status.turning.is_empty())
 }
 
 /// The icon of what a tool does, and its colour.

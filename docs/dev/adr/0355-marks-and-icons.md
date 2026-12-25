@@ -132,6 +132,14 @@ The author chose the third of three drawings on 2026-12-25.
 - **A call that failed has the octagon, and a call or thinking under way has the two arrows.** Both are drawn in place of
   the row's `✗` and `…`, which stay in the text. They are the same pictures as in *Spaces*, so those two marks and the
   spinner change there too.
+- **A mark of what runs turns** (the author, 2026-12-25, from a film of it), in step with the mark above the composer and
+  those in *Spaces*. This is the mark of a call, of a row of several calls while one of them runs, and of a thought, a
+  subagent's and a folded one's too.
+- **It stands still when oso cannot say that the call runs:** while a request of that conversation waits for the person
+  (the author), as a call beside one that waits may not have started; while the turn is being interrupted or the conversation
+  compacted; and in a session that has stopped. `[sessions] spinner = false` and `[ui] marks = "text"` keep it still too.
+- **Only the picture turns.** The text stays as it is, and a step shapes no row again. No step is drawn while no such mark
+  is in view or oso's window is hidden.
 - **A tool's name is one cell further right,** and a thought's name with it. A file's path is three cells further right.
 - **With `[ui] marks = "text"` a tool has its character, and a path has no blanks before it.** Another setting draws the
   rows of calls and of thinking again.
@@ -156,6 +164,8 @@ What each says of these points holds no more:
   marks are pictures, and the chip behind them.
 - **[ADR 0354](0354-strength-weight-and-size-of-osos-own-text.md), "A tool's name and what tells it from a reply":** "the
   badge on its chip". What still tells the two apart is in its "No chip behind a tool's icon, as amended".
+- **[ADR 0304](0304-the-composers-top-edge-says-what-the-session-is-doing.md), "Changes to accepted ADRs":** "the session's
+  one spinner", and the static marks of the transcript's rows.
 - **[ADR 0327](0327-how-a-conversation-reads.md), "A folded thought's first line, as amended":** two blank cells.
 - **[ADR 0301](0301-errors-that-look-like-errors-and-messages-as-toasts.md):** an error's mark and a failed session's are
   one. Amended by the author, 2026-12-25: they are two again. A message's mark says "look here", and a failed session's how it
@@ -168,7 +178,8 @@ What each says of these points holds no more:
 - Colour comes back to places ADR 0354 made quiet. It is on icons alone, not on text.
 - `oso-render`'s public API gains `Icon`, and eight faces. No new crate, crate edge or public trait.
 - In Git status too, it gains nine icons, and what a view draws over its blanks: icons and bars.
-- In the transcript, it gains five icons.
+- In the transcript, it gains five icons, which of a view's marks turn, and the step that they show.
+- A conversation scrolled up, whose composer is out of view, draws 8 frames a second while a mark that turns is in view.
 - A new language needs a file, a row in `third-party.md` and a colour, or it has a document.
 
 ## Alternatives considered

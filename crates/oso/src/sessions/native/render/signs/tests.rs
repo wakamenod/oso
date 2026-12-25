@@ -81,16 +81,38 @@ fn a_call_that_runs_or_failed_has_its_marks_place_and_one_done_has_none() {
         let drawn = drawn(&rows(lines));
         let row = drawn.last().unwrap();
         let found = signs(row).into_iter();
-        let state = found.filter(|(_, sign)| **sign == Sign::State);
-        state
-            .map(|(text, _)| text.chars().next().unwrap())
-            .collect::<String>()
+        let state = found.filter_map(|(text, sign)| match sign {
+            Sign::State { runs } => Some((text.chars().next().unwrap(), *runs)),
+            _ => None,
+        });
+        state.collect::<Vec<_>>()
     };
-    assert_eq!(state(&lines), "…");
+    assert_eq!(state(&lines), [('…', true)]);
     lines.push(ended("a", true));
-    assert_eq!(state(&lines), "✗");
+    assert_eq!(state(&lines), [('✗', false)]);
     lines[1] = ended("a", false);
-    assert_eq!(state(&lines), "");
+    assert_eq!(state(&lines), []);
+}
+
+/// A row of several calls runs while one of them does that the person is not asked about.
+#[test]
+fn a_call_that_waits_for_the_person_does_not_run() {
+    let read = |id: &str| call(id, "Read", &json!({"file_path": format!("/w/{id}.rs")}));
+    let mut rows = rows(&[read("a"), read("b")]);
+    let running = |rows: &crate::sessions::native::rows::Rows| {
+        let drawn = drawn(rows);
+        let signs = signs(drawn.last().unwrap());
+        let mut marks = signs.into_iter().filter_map(|(_, sign)| match sign {
+            Sign::State { runs } => Some(*runs),
+            _ => None,
+        });
+        (marks.next().unwrap(), marks.next())
+    };
+    assert_eq!(running(&rows), (true, None));
+    let _ = rows.waits("a", true);
+    assert_eq!(running(&rows), (true, None), "the other one runs");
+    let _ = rows.waits("b", true);
+    assert_eq!(running(&rows), (false, None));
 }
 
 #[test]

@@ -113,6 +113,9 @@ impl Rows {
             CellKind::Placeholder if self.sprites.placeholders => {
                 Sprite::of_placeholder(one_char(cluster)?)
             }
+            CellKind::Text if self.sprites.turning.binary_search(&cluster.offset).is_ok() => {
+                Self::mark_of(cluster).map(|_| Sprite::TURNING)
+            }
             CellKind::Text if self.sprites.marks.binary_search(&cluster.offset).is_ok() => {
                 Self::mark_of(cluster)
             }

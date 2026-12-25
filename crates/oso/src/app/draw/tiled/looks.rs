@@ -62,6 +62,8 @@ pub(super) fn sprites(as_text: bool, cells: &WindowCells) -> Sprites<'_> {
     Sprites {
         placeholders: true,
         marks: &cells.marks,
+        turning: &cells.status.turning,
+        step: cells.status.step,
         boxes: &[],
         icons: (cells.status.built.as_deref())
             .map_or(&cells.status.signs[..], |built| &built.icons),
