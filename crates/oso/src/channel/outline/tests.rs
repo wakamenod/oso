@@ -70,6 +70,7 @@ fn each_language_with_a_query_has_an_outline() {
         ("a.lua", "function a() end\n", "1-1 fn a"),
         ("a.dart", "class A {}\n", "1-1 type A"),
         ("A.java", "class A {}\n", "1-1 type A"),
+        ("A.kt", "class A\n", "1-1 type A"),
         ("a.swift", "class A {}\n", "1-1 type A"),
         ("a.py", "class A:\n    pass\n", "1-2 type A"),
         (

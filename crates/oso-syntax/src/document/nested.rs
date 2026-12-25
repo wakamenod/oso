@@ -166,7 +166,8 @@ impl Document {
                 continue;
             };
             let found = |node: Node, pattern, index: u32| {
-                if let Some(&Some(class)) = prepared.classes.get(index as usize) {
+                let class = prepared.classes.get(index as usize).copied().flatten();
+                if class.is_some() || prepared.plain == Some(index) {
                     captures.push(Capture {
                         range: node.byte_range(),
                         layer,

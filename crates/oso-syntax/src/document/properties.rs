@@ -31,9 +31,9 @@ use crate::language::Language;
 /// interpolation, a raw one's, directive and fence, Python's f-string, deeper block, joined
 /// line and fence, a Dockerfile's command, heredoc, its end, comment and stage, and a
 /// Makefile's rule, recipe line, shell call, conditional and fence, and Java's text block,
-/// annotation and fence. New pieces go at the end,
+/// annotation and fence, and Kotlin's template, backtick and fence. New pieces go at the end,
 /// as do new seeds, so that each keeps its index.
-const PIECES: [&str; 75] = [
+const PIECES: [&str; 78] = [
     "fn ",
     "{",
     "}",
@@ -109,6 +109,9 @@ const PIECES: [&str; 75] = [
     "\"\"\"",
     "@A(",
     "java\n",
+    "\"${",
+    "`",
+    "kotlin\n",
 ];
 
 /// One edit as drawn: where it starts, as a fraction of the text in ten-thousandths, how many

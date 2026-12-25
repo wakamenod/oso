@@ -477,6 +477,7 @@ impl Document {
             | Language::Make
             | Language::Just
             | Language::Java
+            | Language::Kotlin
             | Language::Org
             | Language::Diff
             | Language::Sql => MAX_BYTES,
@@ -580,6 +581,8 @@ mod highlight_tests;
 mod java_tests;
 #[cfg(test)]
 mod just_tests;
+#[cfg(test)]
+mod kotlin_tests;
 #[cfg(test)]
 mod last_child_tests;
 #[cfg(test)]

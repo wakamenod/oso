@@ -47,6 +47,7 @@ pub(in crate::editor) fn src_mode(word: Option<&str>) -> Mode {
         "make" | "makefile" => Mode::Makefile,
         "just" | "justfile" => Mode::Just,
         "java" => Mode::Java,
+        "kotlin" => Mode::Kotlin,
         "js" | "javascript" => Mode::JavaScript,
         "ts" | "typescript" => Mode::TypeScript,
         "tsx" => Mode::Tsx,

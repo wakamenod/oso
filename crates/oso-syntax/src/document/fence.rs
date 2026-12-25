@@ -101,6 +101,7 @@ fn named(text: &Rope, node: Node) -> Option<Language> {
         b"make" | b"makefile" => Some(Language::Make),
         b"just" | b"justfile" => Some(Language::Just),
         b"java" => Some(Language::Java),
+        b"kotlin" | b"kt" | b"kts" => Some(Language::Kotlin),
         name => super::sql::names(name).then_some(Language::Sql),
     }
 }

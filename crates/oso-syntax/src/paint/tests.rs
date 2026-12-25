@@ -14,8 +14,29 @@ fn capture(range: std::ops::Range<usize>, pattern: usize, class: Highlight) -> C
         range,
         layer: 0,
         pattern,
-        class,
+        class: Some(class),
     }
+}
+
+#[test]
+fn a_plain_capture_leaves_a_part_of_a_wider_one_plain() {
+    let mut plain = capture(2..8, 1, Highlight::String);
+    plain.class = None;
+    let captures = vec![
+        capture(0..10, 0, Highlight::String),
+        plain,
+        capture(3..5, 2, Highlight::Function),
+    ];
+    assert_eq!(
+        paint(&Rope::from("0123456789"), 0..10, captures),
+        [
+            (2, Some(Highlight::String)),
+            (1, None),
+            (2, Some(Highlight::Function)),
+            (3, None),
+            (2, Some(Highlight::String)),
+        ]
+    );
 }
 
 #[test]

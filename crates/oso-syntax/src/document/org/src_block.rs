@@ -80,6 +80,7 @@ pub(super) fn block_language(word: &str) -> Option<Language> {
         b"make" | b"makefile" => Some(Language::Make),
         b"just" | b"justfile" => Some(Language::Just),
         b"java" => Some(Language::Java),
+        b"kotlin" => Some(Language::Kotlin),
         b"js" | b"javascript" => Some(Language::JavaScript),
         b"ts" | b"typescript" => Some(Language::TypeScript),
         b"tsx" => Some(Language::Tsx),

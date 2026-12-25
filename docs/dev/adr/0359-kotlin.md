@@ -1,7 +1,7 @@
 # 0359. Kotlin
 
 - Status: Accepted (the author, 2026-12-25), with the answers to Q1 to Q3 below. The language server is
-  open: it is decided after a try.
+  open: it is decided after a try. Steps 2 and 3 are built.
 - Date: 2026-12-25
 
 ## Context
@@ -133,6 +133,50 @@ Each passage stays in its ADR as written; what holds now follows it. The status 
   [ADR 0355](0355-marks-and-icons.md): Kotlin's grammar, indentation, defuns and icon.
 
 [ADR 0138](0138-language-servers.md) does not change until a server is decided.
+
+## As built
+
+### Step 2: the mode and its icon
+
+- **Its icon is violet,** its logo's colour, as YAML's and Emacs Lisp's: the author, 2026-12-25, from pictures.
+- **By lines, a constructor after a modifier or an annotation is missed,** and a function with its body after
+  `=` can end too late. A buffer highlighted whole has both right.
+- **Lines keep the indentation of the line before** until step 4.
+
+### Step 3: the grammar
+
+- **`tree-sitter-kotlin-codanna` adds about 6.1 MB to the program,** measured from its C compiled alone.
+- **569 files of Kotlin's standard library and of its coroutines:** one has an error.
+- **It goes in as it is, though its scanner reads some text with the square of its length** (the author,
+  2026-12-25). It is an exception: oso's practice is a changed copy in `patches/` for such a scanner. The
+  shapes, with how many characters it reads for each one of the text, at 4, 8, 16 and 32 KiB:
+
+  | Text | Read for each character |
+  |---|---|
+  | `$`, repeated | 2,050, 4,098, 8,194, 16,386 |
+  | `a()`, a new line, `@B(return@`, repeated | 147, 293, 586, 1,171 |
+  | `a`, then lines of `/**/` to the end | 2, 2, 2, 3,277: by where the text is cut; JavaScript's grammar has the same |
+
+  8 KiB of `$` still gets its colours, and so does 1 MiB of it in lines of 8 KiB. 256 KiB of the second is
+  stopped by the parser's limit. None of the files above has such text.
+- **The parser itself is slow on some odd text,** which no change to the scanner would mend. In thousand
+  million instructions, for 2 KiB: `+;` repeated takes more than 40, and 0.33 in Java's grammar, 0.35 in
+  JavaScript's and 2.7 in Python's. `!}` takes more than 40 in Java's too, and 39 in JavaScript's.
+- **A big file can go over the parser's limit, by what is in it.** The standard library's `_Arrays.kt`, 985 KB,
+  has its colours in about 1 s. Its functions repeated to 2 MiB take 3.3 s, and to 4 MiB more than the 5 s, so
+  that file stays plain. The 569 files joined, 6.1 MB, take a twelfth of the 4 MiB's instructions. The time goes
+  to tree-sitter's comparison of two readings of the same text (`ts_subtree_compare`).
+- **Ordinary Kotlin is stopped from between 8 and 9 MB,** by the 2 s for highlighting. The 569 files take 1.4 s,
+  0.4 s of it to parse: about twice oso's own Rust for the same size, of which 12 MB still passes.
+- **What a person sees of it:** 8 KiB of `+;` in a Kotlin file stops its highlighting after 5 s, or 1 s when it
+  is pasted, with "Highlighting stopped in A.kt: it took too long". The file stays plain, typing stays free, no
+  edit tries again, and other buffers keep their colours. In a Markdown fence it stops the whole document's
+  highlighting at once, as Java's does.
+- **A string is one whole to the query, less the code in it.** The grammar hides the quotes, so a capture
+  `@plain` leaves a part of a wider one plain: `${…}` and what follows a `$`.
+- **The outline has the properties of a file and of a class,** so the motion by defuns stops at them too in a
+  buffer highlighted whole, and not in one without a tree. A parameter that declares one is not in it.
+  It calls them `const`, a `var` too, as it does Rust's statics and Emacs Lisp's options.
 
 ## Consequences
 

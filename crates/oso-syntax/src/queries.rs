@@ -58,6 +58,7 @@ const DOCKERFILE: &str = include_str!("../queries/dockerfile/highlights.scm");
 const MAKE: &str = include_str!("../queries/make/highlights.scm");
 const JUST: &str = include_str!("../queries/just/highlights.scm");
 const JAVA: &str = include_str!("../queries/java/highlights.scm");
+const KOTLIN: &str = include_str!("../queries/kotlin/highlights.scm");
 
 /// Finds, in Markdown's block tree, the text another grammar parses, as the grammar's own
 /// injection query does: the inline grammar's text, and fenced code blocks, whose info string
@@ -108,6 +109,7 @@ const DOCKERFILE_DEFINITIONS: &str = include_str!("../queries/dockerfile/definit
 const MAKE_DEFINITIONS: &str = include_str!("../queries/make/definitions.scm");
 const JUST_DEFINITIONS: &str = include_str!("../queries/just/definitions.scm");
 const JAVA_DEFINITIONS: &str = include_str!("../queries/java/definitions.scm");
+const KOTLIN_DEFINITIONS: &str = include_str!("../queries/kotlin/definitions.scm");
 
 /// A query once compiled, with the class each of its captures names; or the note that it
 /// could not be.
@@ -121,6 +123,8 @@ enum Compiled {
 pub(crate) struct Prepared {
     pub(crate) query: Query,
     pub(crate) classes: Vec<Option<Highlight>>,
+    /// The capture `@plain`: a part of a wider capture left plain.
+    pub(crate) plain: Option<u32>,
     pub(crate) kinds: Vec<Option<DefunKind>>,
     pub(crate) name: Option<u32>,
 }
@@ -163,11 +167,12 @@ pub(crate) enum Defined {
     Make,
     Just,
     Java,
+    Kotlin,
 }
 
 impl Defined {
     /// Every one, once each.
-    const ALL: [Self; 18] = [
+    const ALL: [Self; 19] = [
         Self::Rust,
         Self::Go,
         Self::JavaScript,
@@ -186,6 +191,7 @@ impl Defined {
         Self::Make,
         Self::Just,
         Self::Java,
+        Self::Kotlin,
     ];
 
     /// The one `language` is, if a query finds its defuns.
@@ -209,6 +215,7 @@ impl Defined {
             Language::Make => Some(Self::Make),
             Language::Just => Some(Self::Just),
             Language::Java => Some(Self::Java),
+            Language::Kotlin => Some(Self::Kotlin),
             Language::Markdown
             | Language::MarkdownInline
             | Language::Toml
@@ -276,6 +283,7 @@ impl Host {
             | Language::Swift
             | Language::Python
             | Language::Java
+            | Language::Kotlin
             | Language::Org
             | Language::Diff
             | Language::Sql => None,
@@ -347,9 +355,11 @@ impl Queries {
                         .map(|name| defun_kind(name))
                         .collect();
                     let name = query.capture_index_for_name("name");
+                    let plain = query.capture_index_for_name("plain");
                     Compiled::Ready(Prepared {
                         query,
                         classes,
+                        plain,
                         kinds,
                         name,
                     })
@@ -427,6 +437,8 @@ fn slot(kind: Kind) -> Option<usize> {
         Kind::Definitions(Defined::Just) => 45,
         Kind::Highlights(Language::Java) => 46,
         Kind::Definitions(Defined::Java) => 47,
+        Kind::Highlights(Language::Kotlin) => 48,
+        Kind::Definitions(Defined::Kotlin) => 49,
         Kind::Highlights(Language::Org | Language::Diff | Language::Sql) => return None,
     })
 }
@@ -482,6 +494,8 @@ fn source(kind: Kind) -> Option<(tree_sitter::Language, &'static str)> {
         Kind::Definitions(Defined::Just) => (Language::Just, JUST_DEFINITIONS),
         Kind::Highlights(Language::Java) => (Language::Java, JAVA),
         Kind::Definitions(Defined::Java) => (Language::Java, JAVA_DEFINITIONS),
+        Kind::Highlights(Language::Kotlin) => (Language::Kotlin, KOTLIN),
+        Kind::Definitions(Defined::Kotlin) => (Language::Kotlin, KOTLIN_DEFINITIONS),
         Kind::Highlights(Language::Org | Language::Diff | Language::Sql) => return None,
     };
     Some((language.grammar()?, text))

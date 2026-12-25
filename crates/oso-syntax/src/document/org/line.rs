@@ -36,7 +36,7 @@ pub(super) fn paint_line(
                 range: start + range.start..start + range.end,
                 layer: 0,
                 pattern: 0,
-                class,
+                class: Some(class),
             });
         }
     };

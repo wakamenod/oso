@@ -471,7 +471,7 @@ fn capture(
             range,
             layer,
             pattern: 0,
-            class,
+            class: Some(class),
         });
     }
 }
