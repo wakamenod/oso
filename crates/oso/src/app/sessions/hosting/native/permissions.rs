@@ -37,6 +37,7 @@ mod plugin;
 pub(in crate::app::sessions::hosting::native) mod request;
 mod sight;
 mod stdio;
+mod worded;
 
 pub(in crate::app) use card::RequestWaits;
 pub(super) use card::Writing;
@@ -51,8 +52,9 @@ use crate::sessions::bridge::Starts;
 use crate::sessions::hosted::Claim;
 use crate::sessions::identity::SessionId;
 use crate::sessions::native::asks::{Ask, Asks, Denied, Look, Made, Outcome};
+use crate::sessions::native::request::Subagent;
 
-use crate::sessions::driver::event::ask;
+use crate::sessions::driver::event::ask::{self, Row};
 use crate::sessions::driver::event::call::{Kind, ToolInput};
 use crate::sessions::native::rows::Tool;
 use crate::sessions::start::opencode::Listening;
@@ -63,6 +65,8 @@ use crate::sessions::worker::SessionKey;
 /// waiting for the person's answer: it cancelled the call, ended its bridge or gave the call its
 /// result (ADR 0165, part 2).
 const STOPPED: &str = "Claude Code stopped waiting before you answered";
+/// The same of a session on opencode, which withdraws a message's other requests after a denial.
+const STOPPED_ON_OPENCODE: &str = "opencode stopped waiting before you answered";
 
 /// What the CLI is told when the person says no.
 const DENIED: &str = "The person denied this call in oso.";
@@ -365,14 +369,21 @@ impl App {
             if ask.asked.is_some() {
                 return Look::Waits;
             }
-            if !says_the_same(tool, ask.acts.as_deref().map(|acts| &acts.input)) {
+            let same = match ask.row {
+                Row::ByActs => says_the_same(tool, ask.acts.as_deref().map(|acts| &acts.input)),
+                Row::Compared { same } => same,
+            };
+            if !same {
                 return Look::Differs;
             }
             if table.get(ask.key).is_none() {
                 return Look::Gone;
             }
             if !matches!(ask.made, Made::Nothing) {
-                return Look::Made(native.rows.subagent_of(tool));
+                let subagent = native.rows.subagent_of(tool);
+                return Look::Made(subagent.map(|subagent| Subagent {
+                    task: subagent.task.or_else(|| ask.task.clone()),
+                }));
             }
             Look::Unreadable
         });

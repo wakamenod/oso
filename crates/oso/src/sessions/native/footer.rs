@@ -33,6 +33,8 @@ pub const BETWEEN: &str = " · ";
 const APART: usize = 2;
 /// What is said of a mode no key here gave (ADR 0181).
 const STRAYED: &str = " · set by no key here";
+/// Of a session on opencode whose own configuration says what runs unasked (ADR 0341).
+const OPENCODES_OWN: &str = "⚠ opencode's own permissions";
 /// What is said while the mode is being changed, in the key's place.
 const CHANGING: &str = " (changing…)";
 
@@ -75,6 +77,8 @@ pub struct Footer {
     strayed: bool,
     changing: bool,
     model: Measured,
+    /// No key switches the mode.
+    fixed: bool,
 }
 
 /// A text, and the cells it takes, measured as it is made and not in each frame.
@@ -152,6 +156,17 @@ impl Footer {
             changing: said.changing && said.runs,
             mode: Measured::new(mode),
             model: Measured::new(format!("{kept}{cut}")),
+            fixed: false,
+        }
+    }
+
+    /// It, of a session that asks only what opencode's own configuration has it ask.
+    pub fn of_opencodes_own(self) -> Self {
+        Self {
+            tone: Tone::Alarm,
+            mode: Measured::new(OPENCODES_OWN.to_owned()),
+            fixed: true,
+            ..self
         }
     }
 
@@ -164,6 +179,7 @@ impl Footer {
             then: match () {
                 () if self.mode.text.is_empty() => "",
                 () if self.changing => CHANGING,
+                () if self.fixed => "",
                 () => key,
             },
             model: &self.model.text,

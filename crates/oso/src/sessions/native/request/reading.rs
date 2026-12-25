@@ -277,7 +277,7 @@ impl Reading {
     pub fn count(&self) -> usize {
         match self.hidden {
             Hidden::Lines(lines) => self.shown().saturating_add(lines),
-            Hidden::Nothing | Hidden::All => self.shown(),
+            Hidden::Nothing | Hidden::All | Hidden::Ungiven => self.shown(),
         }
     }
 
@@ -287,7 +287,7 @@ impl Reading {
             Hidden::Nothing => self.ends.len(),
             // The last line says how many are not shown, as the only one of none shown does.
             Hidden::Lines(_) => self.ends.len().saturating_sub(1),
-            Hidden::All => 0,
+            Hidden::All | Hidden::Ungiven => 0,
         }
     }
 
@@ -312,9 +312,9 @@ impl Reading {
     }
 
     /// Whether `C-u y` may ask about the rest, the wait aside: some of the block was in view for
-    /// long enough.
+    /// long enough. Never one that may only be denied.
     pub fn may_ask(&self) -> bool {
-        self.seen
+        self.seen && self.hidden != Hidden::Ungiven
     }
 
     /// Whether the body's last row is in view, shown whole.

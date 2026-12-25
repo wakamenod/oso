@@ -66,6 +66,43 @@ fn a_request_shows_its_call_first_and_all_it_would_run_with() {
     assert_eq!(reader.allow(&asked.request_id), None, "answered once");
 }
 
+/// A call's row keeps what it was given first, so a request is about it only with the same input.
+#[test]
+fn a_request_is_the_calls_only_with_the_input_its_row_shows() {
+    let row = |before: Option<Value>| {
+        let mut reader = reader();
+        if let Some(before) = before {
+            give(&mut reader, &own(&call("c", "in_progress", &before)));
+        }
+        asked(&give(&mut reader, &shell(1))).row
+    };
+    let same = |same| ask::Row::Compared { same };
+    assert_eq!(row(None), same(true), "its first row is the request's");
+    let input = |input: Value| Some(json!({ "rawInput": input }));
+    assert_eq!(row(input(json!({ "command": "ls" }))), same(true));
+    assert_eq!(row(input(json!({ "command": "rm" }))), same(false));
+    let more = json!({ "command": "ls", "background": true });
+    assert_eq!(
+        row(input(more)),
+        same(false),
+        "a field its row may not show"
+    );
+    assert_eq!(row(Some(json!({}))), same(false), "its row shows no input");
+}
+
+#[test]
+fn a_subagents_request_says_the_task_it_has() {
+    let of = |child: Value| {
+        let mut line = shell(1);
+        line["params"]["toolCall"]["_meta"] = json!({ "opencode/child-session": child });
+        let mut reader = reader();
+        asked(&give(&mut reader, &line)).task
+    };
+    let child = json!({ "id": "ses_c", "parentID": ROOT, "title": "Read the docs" });
+    assert_eq!(of(child), Some("Read the docs".to_owned()));
+    assert_eq!(of(json!({ "id": "ses_c", "parentID": ROOT })), None);
+}
+
 #[test]
 fn a_command_is_told_only_of_opencodes_own_shell() {
     let mut reader = reader();
@@ -90,10 +127,13 @@ fn a_request_that_does_not_say_what_would_run_is_never_allowed() {
     };
     let mut others = shell(1);
     others["params"]["sessionId"] = json!("ses_other");
-    let lines = [
+    // These have a name to ask about, so the person may deny them.
+    let named = [
         with("rawInput", Value::Null),
         with("rawInput", json!("ls")),
         with("rawInput", json!({ "command": "x".repeat(MAX_RAW) })),
+    ];
+    let lines = [
         with("name", Value::Null),
         with("name", json!("shell\u{202e}")),
         // Cut to its limit, it could be another tool's.
@@ -101,13 +141,21 @@ fn a_request_that_does_not_say_what_would_run_is_never_allowed() {
         with("_meta", json!({ "opencode/child-session": 1 })),
         others,
     ];
-    for line in lines {
+    let lines = lines.map(|line| (line, false));
+    for (line, asks) in named.map(|line| (line, true)).into_iter().chain(lines) {
         let mut reader = reader();
         // An input that an earlier update gave is not the request's.
         let earlier = json!({ "name": "shell", "rawInput": { "command": "ls" } });
         give(&mut reader, &own(&call("c", "pending", &earlier)));
         let gave = give(&mut reader, &line);
-        assert_eq!(gave.told, [Told::Own(Own::Ask("1".to_owned()))], "{line}");
+        if asks {
+            let asked = asked(&gave);
+            assert_eq!(asked.about, About::Ungiven(CallKind::Run));
+            assert_eq!((asked.call.input, asked.input), (None, Value::Null));
+            assert_eq!(asked.row, ask::Row::Compared { same: true });
+        } else {
+            assert_eq!(gave.told, [Told::Own(Own::Ask("1".to_owned()))], "{line}");
+        }
         assert_eq!(gave.reply, [""; 0], "it stays open");
         assert_eq!(reader.allow("1"), None);
         assert!(reader.request("1").is_some());
@@ -153,6 +201,32 @@ fn a_request_withdrawn_is_named_as_it_was_told() {
         let cancel = Event::Cancel(Some(name.to_owned()));
         assert_eq!(gave.told, [Told::Event(cancel)]);
         assert_eq!(reader.request(name), None);
+    }
+}
+
+/// After a denial opencode 2.6.7 may still send the message's next request, and withdraws it within
+/// 20 ms (probe p35, r1). An answer given at that moment is on its way or finds nothing: never two.
+#[test]
+fn a_request_withdrawn_as_it_is_answered_gets_one_answer() {
+    let withdrawn = json!({ "method": "$/cancel_request", "params": { "requestId": 2 } });
+    for answered_first in [true, false] {
+        let mut reader = reader();
+        give(&mut reader, &shell(1));
+        assert!(reader.reject("1").is_some());
+        let mut next = shell(2);
+        next["params"]["toolCall"]["toolCallId"] = json!("d");
+        assert_eq!(asked(&give(&mut reader, &next)).request_id, "2");
+        if answered_first {
+            assert!(reader.allow("2").is_some());
+            let gave = give(&mut reader, &withdrawn);
+            assert_eq!((events(&gave).len(), gave.reply.len()), (0, 0));
+        } else {
+            let gave = give(&mut reader, &withdrawn);
+            let cancel = Event::Cancel(Some("2".to_owned()));
+            assert_eq!(gave.told, [Told::Event(cancel)]);
+            assert_eq!(gave.reply.len(), 1, "it is answered as cancelled");
+            assert_eq!((reader.allow("2"), reader.reject("2")), (None, None));
+        }
     }
 }
 

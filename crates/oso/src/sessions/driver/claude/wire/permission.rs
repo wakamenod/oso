@@ -20,7 +20,7 @@ use serde_json::{Map, Value};
 
 use super::request::{about, acts};
 use crate::channel::protocol::permission;
-use crate::sessions::driver::event::ask::{Asked, Reply, Request, With};
+use crate::sessions::driver::event::ask::{Asked, Reply, Request, Row, With};
 
 /// The longest request id taken, in bytes: the CLI's are UUIDs.
 pub const MAX_REQUEST_ID: usize = 128;
@@ -67,6 +67,7 @@ pub fn request(mut object: Map<String, Value>) -> Option<Request> {
         request_id,
         about: about(&call.tool_name, call.input.as_ref()),
         acts: (call.input.as_ref()).map(|input| Box::new(acts(&call.tool_name, input))),
+        row: Row::ByActs,
         call,
         input,
         person_only: !matches!(
@@ -74,6 +75,7 @@ pub fn request(mut object: Map<String, Value>) -> Option<Request> {
             None | Some(Value::Bool(false))
         ),
         classifier: body.get("decision_reason_type").and_then(Value::as_str) == Some("classifier"),
+        task: None,
     }))
 }
 

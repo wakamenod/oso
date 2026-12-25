@@ -77,8 +77,8 @@ fn card_shown(flow: &Flow) -> App {
 }
 
 /// Waits until the questions are gone, the own answer's prompt still holding what was begun; then
-/// `RET` there says nothing waits for it, and point is in the composer. Then reads the transcript:
-/// the questions' call's row says [`STOPPED`].
+/// `RET` there says nothing waits for it and where the words are, and point is in the composer.
+/// Then reads the transcript: the questions' call's row says [`STOPPED`].
 fn closed_with_its_row(app: &mut App) {
     let state = app.wait_for("the questions closed", |state| {
         state["request"].is_null()
@@ -94,7 +94,9 @@ fn closed_with_its_row(app: &mut App) {
         in_composer(state) && state["prompts"].as_array().is_none_or(Vec::is_empty)
     });
     assert_eq!(
-        state["echo"], "What this was written for no longer waits",
+        state["echo"],
+        "What this was written for no longer waits (what you wrote is in the kill ring: C-y yanks \
+         it)",
         "{state}"
     );
     assert_eq!(

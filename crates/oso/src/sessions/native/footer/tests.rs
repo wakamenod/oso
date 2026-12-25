@@ -285,3 +285,18 @@ fn with_no_mode_the_composers_row_keeps_the_model() {
         );
     }
 }
+
+/// What runs unasked is opencode's own to say, and no key here changes it.
+#[test]
+fn opencodes_own_permissions_are_said_with_no_key() {
+    let own = Footer::of(said(None), "Opus 5.5").of_opencodes_own();
+    let sends = sends(Outcome::Sends, Holds::Text);
+    assert_eq!(
+        narrowing(&own, false, &sends),
+        [
+            "⚠ opencode's own permissions · Opus 5.5|C-c C-c sends",
+            "⚠ opencode's own permissions · Opus 5.5|",
+            "⚠ opencode's own permissions|",
+        ]
+    );
+}

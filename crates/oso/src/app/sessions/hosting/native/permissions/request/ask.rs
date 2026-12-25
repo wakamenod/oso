@@ -45,7 +45,7 @@ fn question(name: &str, block: &Block, reading: &Reading) -> String {
     let (read, of) = reading.lines();
     let unread = of - read;
     let said = match reading.hidden() {
-        Hidden::All => "its input is not shown at all".to_owned(),
+        Hidden::All | Hidden::Ungiven => "its input is not shown at all".to_owned(),
         _ if unread == 1 => format!("1 of its {of} rows is not read"),
         _ => format!("{unread} of its {of} rows are not read"),
     };
@@ -205,9 +205,11 @@ mod tests {
                     input: None,
                 },
                 acts: None,
+                row: Default::default(),
                 input: serde_json::json!({}),
                 kind: Kind::Run,
                 person_only: false,
+                task: None,
                 came: now,
                 made: Made::Call(Box::new(Block::call("Bash", None, now))),
                 asked: None,

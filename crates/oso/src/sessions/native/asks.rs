@@ -31,7 +31,7 @@ use super::request::questions::{self, Asking, Unasked};
 use super::request::reading::{Reading, View};
 use super::request::{Block, COMPARE_WITHIN, Request, Subagent};
 use crate::channel::protocol::permission::Call;
-use crate::sessions::driver::event::ask::{About, Acts};
+use crate::sessions::driver::event::ask::{About, Acts, Row};
 use crate::sessions::driver::event::call::Kind;
 use crate::sessions::worker::SessionKey;
 
@@ -133,6 +133,7 @@ impl Made {
                 let block = Block::of_call(tool, *kind, parts.as_deref(), deadline);
                 Self::Call(Box::new(block))
             }
+            About::Ungiven(kind) => Self::Call(Box::new(Block::ungiven(tool, *kind))),
             About::Plan(None) => Self::Nothing,
             About::Plan(Some(plan)) => {
                 Self::Plan(Box::new(Approving::new(plan, super::rows::UNSHOWN_WIDTH)))
@@ -156,6 +157,10 @@ pub struct Ask {
     pub kind: Kind,
     /// What the call acts on, as its driver read it; none where `call` has no input.
     pub acts: Option<Box<Acts>>,
+    /// How it is told that the call's row shows what the request asks.
+    pub row: Row,
+    /// The task of the subagent that made the call, where the request itself says it.
+    pub task: Option<String>,
     /// The call's input whole, which an allow gives back.
     pub input: Value,
     /// The CLI marks it as needing the person (`requires_user_interaction`): no stand-in

@@ -24,6 +24,7 @@ use crate::app::sessions::hosting::native::permissions::card::{
     Answer, BY_THE_PERSON, By, Writing,
 };
 use crate::sessions::native::asks::{Ask, Form};
+use crate::sessions::native::request::body::Hidden;
 use crate::sessions::native::request::input::input;
 use crate::sessions::native::request::reading::Left;
 use crate::sessions::native::tail::Part;
@@ -31,6 +32,10 @@ use crate::sessions::worker::SessionKey;
 
 /// What `C-c C-j` says where the request does not show.
 const HIDDEN: &str = "The request is hidden: the window is too short for it";
+
+/// What an allow says of a request that does not say wholly what would run.
+const ONLY_DENIED: &str =
+    "Not allowed: the request does not say what would run, so it can only be denied";
 
 /// What an answer's key does of the request that shows, by its form alone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -238,6 +243,9 @@ impl App {
         let Some(request) = shown.and_then(|ask| ask.to_allow()) else {
             return;
         };
+        if request.reading.hidden() == Hidden::Ungiven {
+            return self.refuse(key, "It can only be denied", ONLY_DENIED);
+        }
         if request.allows_call() {
             return self.answer_card(key, Answer::Allow(By::Person));
         }
@@ -288,6 +296,9 @@ impl App {
         let Some(request) = shown.and_then(|ask| ask.to_allow()) else {
             return;
         };
+        if request.reading.hidden() == Hidden::Ungiven {
+            return self.refuse(key, "It can only be denied", ONLY_DENIED);
+        }
         if request.reading.all_read() {
             return self.allow_request(key, pressed);
         }

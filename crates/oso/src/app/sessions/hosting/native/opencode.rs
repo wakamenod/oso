@@ -43,17 +43,26 @@ pub(super) struct Watch {
     ended: bool,
     /// oso stopped it for a reason its transcript says, which stays to be read.
     failed: bool,
+    /// opencode's own configuration says what it asks.
+    own: bool,
 }
 
 impl Watch {
-    /// The watch of a process started at `now`.
-    fn new(now: Instant) -> Self {
+    /// The watch of a process started at `now`, which asks as opencode's `own` configuration says or
+    /// as oso does.
+    fn new(now: Instant, own: bool) -> Self {
         Self {
             clock: Some(Clock::new(now)),
             told: false,
             ended: false,
             failed: false,
+            own,
         }
+    }
+
+    /// Whether opencode's own configuration says what it asks.
+    pub(super) fn own(&self) -> bool {
+        self.own
     }
 
     /// Whether oso stopped it.
@@ -106,7 +115,7 @@ impl App {
             native.driver = crate::sessions::driver::Driver::Opencode;
             native.control = Some(Control::none());
             native.interrupt = Interrupt::cancelling();
-            native.opencode = Some(Watch::new(Instant::now()));
+            native.opencode = Some(Watch::new(Instant::now(), permissions == Permissions::Own));
         }
         let opencode = Opencode {
             program: (self.configuration.session_opencode()).map(std::path::Path::to_path_buf),
@@ -337,7 +346,7 @@ mod tests {
     /// Once its session is open and its plugin's word stands, until the word is away or it stops.
     #[test]
     fn messages_wait_until_opencode_can_take_them() {
-        let mut watch = Watch::new(Instant::now());
+        let mut watch = Watch::new(Instant::now(), false);
         assert!(!watch.takes_messages());
         watch.told = true;
         assert!(!watch.takes_messages(), "its session is not open");

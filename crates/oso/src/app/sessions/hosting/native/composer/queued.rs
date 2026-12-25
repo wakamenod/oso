@@ -15,7 +15,7 @@ use oso_core::window::WindowId;
 
 use crate::app::App;
 use crate::app::sessions::hosting::native::put_tail;
-use crate::sessions::native::queue::Move;
+use crate::sessions::native::queue::{Move, Sent};
 use crate::sessions::native::render::{Face, queue_rows};
 use crate::sessions::native::tail::Part;
 use crate::sessions::worker::SessionKey;
@@ -202,6 +202,21 @@ impl App {
                 self.request_redraw();
             }
         }
+    }
+
+    /// Puts `text` first in native session `key`'s queue, to go once its turn is over; or why it was
+    /// not taken.
+    pub(in crate::app::sessions::hosting::native) fn queue_ahead(
+        &mut self,
+        key: SessionKey,
+        text: String,
+    ) -> Result<(), &'static str> {
+        let native = (self.hosting.natives.map.get_mut(&key)).ok_or("That session is gone")?;
+        if let Sent::Refused(why) = native.composing.queue.ahead(text) {
+            return Err(super::not_queued(why));
+        }
+        self.draw_queue(key);
+        Ok(())
     }
 
     /// The queued message whose row is at `offset` of native session `key`'s transcript; the

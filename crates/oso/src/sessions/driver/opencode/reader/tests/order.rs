@@ -48,7 +48,7 @@ fn step() -> impl Strategy<Value = Vec<u8>> {
 proptest! {
     /// Whatever comes: a text block starts, grows, stops and is given whole as what it grew to,
     /// one at a time in a session; a call starts, is given its input, then its result, each once;
-    /// and a request is an event only with its own input, and is allowed only then.
+    /// and a request is allowed only with its own input.
     #[test]
     fn every_block_and_call_is_given_in_order_and_once(steps in prop::collection::vec(step(), 0..40)) {
         let mut reader = reader();
@@ -107,15 +107,22 @@ proptest! {
                         let given = calls.get_mut(&(message.parent.clone(), result.tool_use_id));
                         prop_assert_eq!(given.map(|given| std::mem::replace(given, 3)), Some(2));
                     },
-                    // Its input was all in the request's own line, and may be allowed.
+                    // Its input was all in the request's own line; without it, it is never allowed.
                     Event::Request(request) => {
                         let ask::Request::Asked(asked) = *request else {
                             return Err(TestCaseError::fail("a request that cannot be read"));
                         };
                         let line: Value = serde_json::from_slice(line).expect("a request");
-                        prop_assert_eq!(&line["params"]["toolCall"]["rawInput"], &asked.input);
-                        prop_assert_eq!(asked.call.input.as_ref(), Some(&asked.input));
+                        let given = &line["params"]["toolCall"]["rawInput"];
                         prop_assert!(reader.request(&asked.request_id).is_some());
+                        if let ask::About::Ungiven(_) = asked.about {
+                            prop_assert!(!given.is_object());
+                            prop_assert_eq!((asked.call.input, asked.input), (None, Value::Null));
+                            prop_assert_eq!(reader.allow(&asked.request_id), None);
+                        } else {
+                            prop_assert_eq!(given, &asked.input);
+                            prop_assert_eq!(asked.call.input.as_ref(), Some(&asked.input));
+                        }
                     }
                     Event::TurnEnded { .. } => prop_assert!(!open.contains_key(&None)),
                     _ => {}

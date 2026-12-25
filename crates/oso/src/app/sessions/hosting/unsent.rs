@@ -78,6 +78,15 @@ impl App {
             .is_some()
     }
 
+    /// Keeps `text`, which the person wrote and which goes nowhere, in the kill ring, and says `why`.
+    /// No prompt that takes such a text gives a secret one.
+    pub(in crate::app::sessions::hosting) fn keep_words(&mut self, why: &str, text: &str) {
+        let kept = (self.editor)
+            .kill_new_from_program(text, false, false, None)
+            .is_some();
+        self.say_not_started(why, kept);
+    }
+
     /// Says `why` a session did not start, and where what was written to it is, if it was `kept`.
     pub(super) fn say_not_started(&mut self, why: &str, kept: bool) {
         if !kept {

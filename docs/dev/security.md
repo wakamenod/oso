@@ -1451,6 +1451,16 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     kill alone a command ran on for 1.15 to 10.2 s in one probe and for at most 0.12 s in the 41 runs of
     another; why they differ is not known. With oso's end of the input and the socket closed, as when oso dies,
     opencode and its command were gone within 0.19 s. A real oso killed outright was not measured.
+  - A request (step 6.7) can be allowed only if it gives its input whole, which oso reads from the request
+    itself, never from an earlier update of the call. One whose input is missing, over the limit or no object
+    can only be denied, and the reader writes no allow for it whatever the app says. Lines its block has no
+    room for are counted there, and only `C-u y` allows it then, after a question.
+  - A request whose call's row shows another input than the request gives is denied unasked. "Allow always" is
+    never sent, and no orchestrator answers a request of opencode's. A subagent's title is opencode's text, cut
+    and shown as text; it decides nothing. A denial's words are queued as the person's next message, and the
+    row says they were sent only if they were queued.
+  - With `opencode_permissions = "own"` what runs unasked is for opencode's own configuration to say, and the
+    footer says so in the alarm colour.
   - **A command that the agent detached lives on** after a stop, oso's exit and oso's death.
 - A native session's control layer (ADR 0165, step 2c) writes only `initialize`,
   `interrupt`, `get_usage` (part 3a) and `set_permission_mode` (part 3b), and reads of an

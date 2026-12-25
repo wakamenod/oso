@@ -365,6 +365,8 @@ fn questions_are_allowed_by_no_y() {
     assert_eq!(looked(asked), (false, false), "no y answers a question");
     let call = block("Bash", &json!({"command": "ls"}));
     assert_eq!(looked(call), (true, true), "a call read so is allowed");
+    let ungiven = Block::ungiven("shell", call::Kind::Run);
+    assert_eq!(looked(ungiven), (false, false), "it may only be denied");
 }
 
 /// The words a questions' float has on its first row are those its block's title starts with: escaped,

@@ -15,9 +15,10 @@
 //! - A subagent's updates have a lane of their own, so that its text never mixes with the
 //!   session's. They all have a parent, and an update that does not say readably whose it is, is
 //!   given as no event.
-//! - A request is an event only when `asks` can show all of what would run. Any other is an
-//!   [`Own::Ask`], which stays open and which [`Reader::allow`] never allows. So the connection
-//!   is the reader's own: nothing outside can answer past it.
+//! - A request may be allowed only when `asks` can show all of what would run. One that names its
+//!   call but does not say that is an event the person may only deny; any other is an [`Own::Ask`],
+//!   which stays open. [`Reader::allow`] never allows either. So the connection is the reader's own:
+//!   nothing outside can answer past it.
 //! - A turn was interrupted only where oso sent a cancel. opencode says `cancelled` of one it
 //!   ended for a refused permission too, which is done, with its denials counted.
 //! - It starts the session itself, as [`Begin`] says: `session/new` once the version is known, and the
@@ -274,7 +275,10 @@ impl Reader {
             Some(Request::Form(_)) => return (Vec::new(), Some(Own::Form(id.name()))),
             None => return (Vec::new(), None),
         };
-        let Some(request) = self.asks_wholly(&asked) else {
+        let readable = self.is_ours(&asked).then_some(&asked.ask);
+        let Some(mut request) =
+            readable.and_then(|ask| asks::asked(ask).or_else(|| asks::ungiven(ask)))
+        else {
             return (Vec::new(), Some(Own::Ask(id.name())));
         };
         // What it asks is the call's as it is now, which its row must show first. Asking, it has
@@ -284,16 +288,32 @@ impl Reader {
             ..asked.ask.call
         };
         let mut events = self.call(&call).unwrap_or_default();
+        // One that ran before it asked has a row already, which shows what it was given then.
+        let session = match lines::whose(call.meta.as_ref()) {
+            Whose::Child(child) => {
+                request.task = child.title.map(|title| title.text);
+                Some(child.id)
+            }
+            _ => self.session.clone(),
+        };
+        let same = session.is_some_and(|session| self.calls.as_given(&session, &call.id));
+        if request.call.input.is_some() {
+            request.row = ask::Row::Compared { same };
+        }
         events.push(Event::Request(Box::new(ask::Request::Asked(request))));
         (events, None)
     }
 
-    /// `asked` as the person can be asked it; `None` for one that does not say all of what would
-    /// run, or that is not readably the session's or a subagent's of it.
+    /// `asked` as the person can be asked to allow it; `None` for one that does not say all of what
+    /// would run, or that is not readably the session's or a subagent's of it.
     fn asks_wholly(&self, asked: &Asked) -> Option<ask::Asked> {
-        let known = lines::whose(asked.ask.call.meta.as_ref()) != Whose::Unknown;
-        let own = self.session.as_ref() == Some(&asked.ask.session);
-        (known && own).then(|| asks::asked(&asked.ask)).flatten()
+        (self.is_ours(asked)).then(|| asks::asked(&asked.ask))?
+    }
+
+    /// Whether `asked` is readably the session's or a subagent's of it.
+    fn is_ours(&self, asked: &Asked) -> bool {
+        lines::whose(asked.ask.call.meta.as_ref()) != Whose::Unknown
+            && self.session.as_ref() == Some(&asked.ask.session)
     }
 
     /// The session is open: `new` is its id, where the answer gives one. One whose id is none of

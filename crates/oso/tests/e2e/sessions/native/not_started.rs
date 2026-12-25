@@ -25,10 +25,15 @@ const COPIED: &str = "copied elsewhere";
 
 /// A trusted repository's app, whose sessions are native.
 fn native(test: &str) -> (Flow, App) {
+    native_with(test, |_| String::new())
+}
+
+/// [`native`], with what `more` says in `[sessions]`.
+fn native_with(test: &str, more: impl FnOnce(&Flow) -> String) -> (Flow, App) {
     let flow = Flow::new(test, "");
     let config = flow.scratch.path().join("config.toml");
     let set = fs::read_to_string(&config).unwrap();
-    fs::write(&config, set.replace("mode = \"tui\"\n", "")).unwrap();
+    fs::write(&config, set.replace("mode = \"tui\"\n", "") + &more(&flow)).unwrap();
     let (app, _) = flow.start();
     (flow, app)
 }
@@ -110,6 +115,39 @@ fn what_was_written_to_a_session_that_did_not_start_is_in_the_kill_ring() {
     let kept = json!(["the first\n\na draft"]);
     assert_eq!(state["kill_ring"]["newest"]["pieces"], kept, "{state}");
     assert_eq!(app.call("clipboard", None)["text"], COPIED);
+    exit(app);
+}
+
+/// The start's route is the same whatever it runs on; no opencode runs here, not even a fake one. On
+/// macOS alone, as oso refuses opencode elsewhere before there is a composer.
+#[cfg(target_os = "macos")]
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_refused_start_on_opencode_says_why_and_keeps_what_was_written() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let (flow, mut app) = native_with("not-started-opencode", |flow| {
+        let program = flow.scratch.path().join("fake-opencode");
+        fs::write(&program, "#!/bin/sh\n: > \"$0.ran\"\n").unwrap();
+        fs::set_permissions(&program, fs::Permissions::from_mode(0o700)).unwrap();
+        format!(
+            "driver = \"opencode\"\nopencode = \"{}\"\n",
+            program.display()
+        )
+    });
+    let state = refused(&flow, &mut app, |app| {
+        app.send_keys(&format!("{} C-c C-c", keys("the first")));
+        app.wait_for("the message queued", |state| {
+            (state["echo"].as_str()).is_some_and(|echo| echo.starts_with("Queued as 1"))
+        });
+        app.send_keys(&keys("a draft"));
+    });
+    assert!(!names(&state).contains("claude: "), "{state}");
+    assert!(state["echo"].as_str().unwrap().contains(KEPT), "{state}");
+    let kept = json!(["the first\n\na draft"]);
+    assert_eq!(state["kill_ring"]["newest"]["pieces"], kept, "{state}");
+    assert!(!flow.scratch.path().join("fake-opencode.ran").exists());
+    assert_eq!(flow.wait_for_runs(0).len(), 0, "Claude Code ran");
     exit(app);
 }
 

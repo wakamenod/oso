@@ -14,6 +14,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use oso_core::editor::Editor;
 
+use super::opencode::Watch;
 use crate::app::App;
 use crate::sessions::hosted::Run;
 use crate::sessions::native::footer::{Footer, Said};
@@ -137,7 +138,10 @@ impl App {
             strayed: native.mode.strays_now(),
             changing: native.mode.changing(),
         };
-        let footer = Footer::of(said, &model);
+        let mut footer = Footer::of(said, &model);
+        if said.runs && native.opencode.as_ref().is_some_and(Watch::own) {
+            footer = footer.of_opencodes_own();
+        }
         let buffer = native.buffer;
         // The note beside the footer is the whole's parts, and changes with the two.
         let same = native.status.footer.as_ref() == Some(&footer)
