@@ -2331,8 +2331,8 @@ pub(crate) mod tests {
         }
     }
 
-    /// What only a native session's rows are drawn in (ADR 0165), an agent's mark and a running mark,
-    /// is in no colour a reply's text has: not its Markdown's, nor a fence's
+    /// What only a native session's rows are drawn in (ADR 0165), a tool's name, an agent's mark
+    /// and a running mark, is in no colour a reply's text has: not its Markdown's, nor a fence's
     /// code's. And its bands are told apart from a change's.
     /// Each of a session's seven states is told from the others by its mark's colour alone
     /// (ADR 0131, as amended), in every theme. `pairs` holds each to a label's contrast on the
@@ -2374,7 +2374,11 @@ pub(crate) mod tests {
                 Face::SessionEmphasis,
                 Face::SessionLink,
             ];
-            for row in [Face::SessionBriefMark, Face::SessionRunning] {
+            for row in [
+                Face::SessionTool,
+                Face::SessionBriefMark,
+                Face::SessionRunning,
+            ] {
                 for reply in SYNTAX.into_iter().chain(replys) {
                     let apart = distance(ink(row), ink(reply));
                     assert!(apart >= 0.05, "{name}: {row:?} and {reply:?} {apart:.3}");
@@ -2398,8 +2402,8 @@ pub(crate) mod tests {
                     "{name}: a table's rules and {row:?} {apart:.3}"
                 );
             }
-            // A tool's name is told from a reply by its place, its badge and its class (ADR 0354).
-            assert_eq!(ink(Face::SessionTool), ink(Face::Text), "{name}");
+            let apart = distance(ink(Face::SessionTool), ink(Face::SessionCode));
+            assert!(apart >= 0.09, "{name}: a tool's name and code {apart:.3}");
             // Who said it is never in doubt: the person's bar is in the text's colour (ADR 0327).
             let bars = [Face::SessionPromptMark, Face::SessionBriefMark];
             let [said, brief] = bars.map(ink);

@@ -151,14 +151,14 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         // A request's (ADR 0353): on the card's background, with no band.
         Face::RequestTitle => (Warning, BgAsk),
         // A native session's rows (ADR 0165): the person's words on a neutral band, and the bar
-        // beside them in the text's colour (ADR 0327); a running mark in a hue no
+        // beside them in the text's colour (ADR 0327); a tool's name and a running mark in hues no
         // reply's text has; a badge on a chip of its own.
         Face::SessionPrompt => (FgMain, BgSaid),
         Face::SessionPromptMark => (FgMain, BgSaid),
         // An agent's, its bar and who it is from in a violet.
         Face::SessionBrief => (FgMain, BgMain),
         Face::SessionBriefMark => (FgBriefMark, BgMain),
-        Face::SessionTool => (FgMain, BgMain),
+        Face::SessionTool => (FgTool, BgMain),
         Face::SessionFaint => (FgFaint, BgMain),
         Face::SessionCode => (FgInlineCode, BgMain),
         Face::SessionBullet => (FgMark, BgMain),

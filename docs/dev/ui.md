@@ -2348,7 +2348,7 @@ a switch made with its command stands until that setting changes in the file
   trusted project runs `claude -p` and shows its conversation in `*claude: NAME*` as oso's own rows instead of a terminal: the
   person's messages beside a bar, drawn in the place of their `〉`, on a neutral band as wide as the text (ADR 0327) with 3 points of room above and below their words (ADR 0354), replies two columns in with their Markdown's marks hidden, in bold, italic and underlines, 4 points of room below a heading and one of level 1 also 1.2 times larger (ADR 0354), the lines of their fenced code on Org's band (ADR 0351), and their tables in boxes for the window's width, thinking as `▸   Thinking  N s` in the tool rows' columns, folded with the first line of its summary after it (`·` with no text to open, ADR 0200, as amended; ADR 0327, as amended), each tool
   call as one line in columns, its name, what came of it and what it works on (`▸ ≡ Read     48 lines   a.rs`,
-  two cells apart in a window under 60 cells, ADR 0327), the name in the text's colour and what came of it faint, as is
+  two cells apart in a window under 60 cells, ADR 0327), the name in pink and what came of it faint, as is
   a finished turn's line ([ADR 0354](adr/0354-strength-weight-and-size-of-osos-own-text.md)), with its badge on a chip, a change as a numbered diff, open, with a blank line between them (ADR 0165, "The rows' look, as built").
   A finished turn is `▸ Worked 42 s · 18:15 · 7 tools (…)`, its day before the time where that changes;
   under its last reply stands only what no other place says, such as `✗ interrupted`, `1 denied`, and,

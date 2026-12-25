@@ -2,7 +2,8 @@
 
 - Status: Accepted (the author, 2026-12-24, from drawings, through the orchestrator); "A language server that starts, as
   amended" (2026-12-24), "Larger titles before a second scale, as amended" (2026-12-25), "What is not faint in a
-  conversation, as amended" (2026-12-25), "A list's label is quiet, as amended" (2026-12-25)
+  conversation, as amended" (2026-12-25), "A list's label is quiet, as amended" (2026-12-25), "A tool's name is
+  pink again, as amended" (2026-12-25)
 - Date: 2026-12-24
 
 ## Context
@@ -228,6 +229,19 @@ the composer's footer faint. Quiet instead are:
 Amended on 2026-12-25 (the author, from pictures of the running app, through the orchestrator). "Step 5, as built" left the
 label of `M-x` in its teal. It is quiet, as "Three strengths" has labels, and so is the label of every prompt with a list. The titles
 of a list's groups and of the date prompt's calendar have the label's face, and follow it.
+
+## A tool's name is pink again, as amended
+
+Amended on 2026-12-25 (the author, from pictures, through the orchestrator). This reverses the author's choice of 2026-12-24
+for one thing, the colour of a tool's name on its row. Without the hue, the agent's rows did not stand out from its replies.
+
+- **A tool's name is in the pink it had,** `FgTool`: `#ff9ccf` in `dark`, `#bf1a5e` in `light` and `#ffaade` in `dusk`.
+- **The theme test is back:** the name is 0.05 at least in OKLab from every colour of a reply, and 0.09 from inline code.
+- **The rest of step 3 stays.** What came of a call, a finished turn's line and the composer's footer are faint. The marks,
+  the badge and the class still tell a row from a reply.
+
+Turned down, in pictures of one conversation in the three themes: the text's colour, as it was; a mint green, which is near the
+teal of a reply's links; a hue for each kind of tool; and pink with what came of a call in the text's colour, as before step 3.
 
 ## Pull requests
 
