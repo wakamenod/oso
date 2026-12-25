@@ -170,7 +170,10 @@ fn a_secret_composer_takes_no_image_and_none_is_kept() {
     transcript(&mut app);
     let env = flow.scratch.write(".env", b"KEY=abc\n");
     app.open_file(&env);
-    app.wait_for("the secret file", |state| state["buffer"]["secret"] == true);
+    // It is secret by its name, before its text is there.
+    app.wait_for("the secret file", |state| {
+        state["buffer"]["secret"] == true && state["buffer"]["loading"].is_null()
+    });
     app.send_keys("C-k");
     app.send_keys(&format!("C-x b {} RET", keys("*claude: proj*")));
     app.send_keys("i");
