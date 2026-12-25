@@ -1,0 +1,220 @@
+# 0357. A device pane: the iOS Simulator in a window
+
+- Status: Accepted (the author, 2026-12-25), nothing built yet
+- Date: 2026-12-25
+
+## Context
+
+oso runs a Flutter app and reloads it ([ADR 0343](0343-dart-and-flutter.md)), but the app shows in another program's
+window. The author wants the device beside the code, for the person and for an agent they let in.
+
+What was tried on 2026-12-25, on macOS 26.7.5 with Xcode 27.3 and an iOS 26.5 simulator made for it:
+
+- **Apple's public tools boot a device with no window** and give a still picture in about half a second (JPEG 0.49 s,
+  PNG 0.62 s, medians). `simctl` writes a still only to a file. It keeps the mode of a file that is there already, and
+  replaces a link instead of writing through it. Neither `simctl` nor `devicectl` can tap, swipe or type.
+- **A plain still has square corners.** With `--mask=black`, `simctl` paints black what is outside the round corners of
+  the real screen. That was tried on an iPhone 17, as JPEG and as PNG, and took no longer.
+- **A small program of our own got live frames and sent touch and keys,** through private frameworks of Xcode's. It
+  needed no Apple window, no Accessibility permission and no entitlement, with the hardened runtime on and an ad hoc
+  signature. It got 92 full frames a second at 9% of a core, on a busy Mac. A drag changed the picture after 40 ms.
+- **Both ways it can send input worked with Device Hub open** and showing the same device: a tap, a drag and keys, one
+  run each. Device Hub is Xcode's own window for simulators. An older Xcode was reported to lose one of the two ways
+  then.
+- **The device was off after Device Hub was quit.** Whether the person chose that is not known.
+- **Scaling a frame on the CPU cost four times the CPU of copying it whole.**
+
+Apple documents none of what that program uses, and it can change with any Xcode.
+
+## Decision
+
+### The whole
+
+The author decided on 2026-12-25, through the orchestrator:
+
+- **iOS goes through a helper of oso's own, after a first step with public tools only.**
+- **All eight steps are built, agents included,** in the order below.
+- **An agent uses only a device the person lends it, for that session. A loan is never kept.**
+- **Android comes after iOS.** Nothing is downloaded for it now, and it gets an ADR of its own.
+
+| Step | What | Needs before it is built |
+|---|---|---|
+| 1 | List, boot and shut down; a still picture in a window | this ADR |
+| 2 | `oso-device-helper`; the live picture | its section here: the crate, the protocol, `unsafe`, signing |
+| 3 | Touch by mouse and wheel, home, lock, rotate | step 2 |
+| 4 | Keys to the device, and paste | step 3 |
+| 6 | One choice of device for the pane and `flutter run` | an amendment of ADR 0343 |
+| 5 | The device's elements, and hint letters on them | step 3 |
+| 7 | Agents: lending a device and looking at it | its section here: the trust model and the agent channel |
+| 8 | Agents: acting on a lent device | step 7 |
+
+These hold for every step:
+
+- **oso itself loads no private framework.** Only the helper does, from step 2. If the helper cannot work with an Xcode,
+  oso says what is missing, and step 1's stills still work.
+- **No port, no download and no Accessibility permission.** oso and the helper talk over pipes and shared memory.
+- **Opening a file or a project boots nothing.** A boot is always the person's command.
+- **oso never erases, creates or deletes a device,** and changes no runtime.
+- **What a device shows is outside text and may be private.** It goes to no log, and to disk only as "The picture's
+  file" says or where the person saves it.
+- **The commands are there on macOS only.**
+
+### Step 1: a still picture
+
+**What the person sees.** `M-x device-open` completes over the simulators: the name, then the system and whether it is
+on. One that is off is booted. The device opens in the other window, as a buffer named `*device: iPhone 17*`, and the
+selection stays in the code (the author chose the other window, 2026-12-25).
+
+```
+( device  iPhone 17 · iOS 26.5 ) ───────────────────────── still 14:26:05
+```
+
+- **The other window** is the one after the selected one, docked windows and the browser area's apart, as for oso's
+  other commands that show something beside. **With one window** the frame is split: to the right where the window has
+  80 columns or more, as for a judge's problem, since a phone is tall; else below. With no room for either, oso says so
+  and boots nothing. A device that a window shows already stays there.
+- **An ordinary window.** The browser area takes web pages only ([ADR
+  0234](0234-a-browser-area-at-the-frames-right.md)), so a device is never placed there.
+- **An ordinary header** ([ADR 0328](0328-a-web-pages-window-has-a-header-row.md) gives a page's). The pill has oso's
+  words and the device's name; the state at the right is `booting`, `still` with the picture's time, `off`, `failed` or
+  `gone`.
+- **oso draws the picture itself,** fitted to the window and centred. So floats, messages and prompts go over it as over
+  text, and nothing of a page's overlay ([ADR 0313](0313-a-page-pane-that-shows-its-state.md), [ADR
+  0323](0323-a-selected-pages-tells-and-asks-on-its-overlay.md)) is needed.
+- **A thin black frame around the picture,** the same for every device (the author, 2026-12-25): an even black band of
+  3.5% of the screen's short side, with a thin grey line around it, so that it shows on a dark theme. It has no buttons,
+  and an older phone gets no home button. oso draws it with its own rounded boxes; no picture or file of Apple's is
+  used. It costs the picture of an iPhone 17 about 4% of its size, and about 8% in a narrow window.
+- **The corners rest on `simctl`'s mask.** The still shown is taken with `--mask=black`, so its corners run into the
+  frame. An older phone has no mask, so its corners stay square. oso cuts nothing. The frame's outer corners follow the
+  picture's proportions and are near the real ones, not equal to them.
+- **While the device boots and when it is off,** the frame stays, with an empty dark screen and the words inside it (the
+  author, 2026-12-25). The same goes for `failed`; `gone` has text alone, as there is no device. Where the words do not
+  fit, there is text alone. Before the first picture the frame has a usual iPhone's or iPad's shape, so an older phone's
+  changes once.
+- **With no picture,** the buffer's text says why, and which key tries again. The words in the frame are that text.
+
+**Commands,** all `Person`:
+
+| Command | Key in the buffer | What it does |
+|---|---|---|
+| `device-open` | – | Choose a simulator, boot it if it is off, show it |
+| `device-refresh` | `g` | Take a new still now |
+| `device-save-picture` | `s` | Ask for a file name and save a PNG: the plain picture, with no mask and no frame |
+| `device-shutdown` | `k` | Shut the shown device down, after a question |
+| `quit-window` | `q` | Close the window only: the buffer and the device stay as they are (the author, 2026-12-25) |
+
+`h`, `l`, `o`, `f`, `i` and `RET` are kept free for steps 3 to 5.
+
+**When a still is taken** (the author, 2026-12-25): 2 s after the last one came, while a window shows the device and oso
+has the focus. Also at opening, on `g`, and after a hot reload or restart that oso ran. One at a time; a hidden device
+takes none.
+
+**Turning off what oso turned on** (the author, 2026-12-25). Killing the buffer of a device that oso booted asks
+`Shut down iPhone 17? (y or n)`. oso's quit asks once for all it booted. `n` leaves them on. A device that was already
+on is left on, without a question. A restart carries the buffer and whether oso booted its device, and asks nothing.
+
+**`C-g` while a device boots** ends only oso's waiting. The system's simulator service does the boot, and it goes on.
+oso does not shut a half-booted device down by itself. The buffer says `iPhone 17 is still turning on. g looks again.`,
+the device still counts as one oso booted, and `k` or killing the buffer offers to shut it down. The 180 s limit does
+the same.
+
+**A device that changes under oso.** When a still fails, oso reads the list once and says what it finds:
+
+| The list says | The header | The buffer's text | Then |
+|---|---|---|---|
+| Turned off elsewhere, as when Device Hub is quit | `off` | `iPhone 17 is off. M-x device-open turns it on.` | No more stills; no question at a kill or quit |
+| Removed | `gone` | `iPhone 17 is no longer there. M-x device-open chooses another.` | The same; the buffer stays until it is killed |
+| Still on | `failed` | Why, from `simctl`, cleaned and cut | `g` tries again; no more stills by themselves |
+
+The last picture goes in all three, so that an old one is never taken for the device as it is.
+
+**How it runs**
+
+- **The program is `/usr/bin/xcrun`,** by that path, with `simctl` and arguments as a list, through
+  `oso-platform::process`. It gets the base variables and `DEVELOPER_DIR`, and no working directory in a project.
+- **The five calls:** `list -j devices available`, `boot`, `bootstatus`, `io … screenshot` and `shutdown`. All but the
+  list name the device by its UDID, which must read as a UUID. The word `booted` is never used, as it can mean another
+  device.
+- **Limits:** 10 s for a list, a still and a shutdown; 180 s of waiting for a boot, which took 36 s the first time and
+  6 s the second. At most 4 MiB of a list is read. Past a limit, oso ends its own child and says so.
+- **Off the UI thread:** one thread for the devices, which tells the UI thread what came, as the Flutter devices' does.
+- **A name from the list is cleaned** as any outside text before it is shown.
+
+**The picture's file**
+
+- **Each oso process has a directory of its own,** `device-stills/<pid>-<start time>` in the state directory, mode 0700,
+  made new and never through a link.
+- **oso makes the file first,** empty, new, mode 0600 and never through a link; `simctl` replaces it and the mode stays.
+  Before reading, oso opens it without following a link and checks that it is a plain file, the person's own and 0600.
+- **The file's name is removed as soon as oso has opened it.** oso keeps the open file while its picture shows, to fit
+  it again when the window changes size; the system frees it once it is closed, also after a crash. If oso crashes before
+  it opened the file, **that still stays on disk until oso's next start.**
+- **At its start, oso empties only what a dead process left:** a directory whose process ID and start time no running
+  process has. So two oso processes never empty each other's. One it cannot tell is left.
+- A shown still is a JPEG, taken with the mask; a saved one is a new PNG, taken then without it.
+- **The view helper decodes it** ([ADR 0231](0231-images-and-pdfs.md)), as any picture oso did not make. At most 32 MiB
+  is read.
+
+**Agents** learn that the buffer exists and nothing of what it shows. Its text is withheld, and its window is painted
+over in oso's own pictures ([ADR 0259](0259-a-picture-of-osos-window-for-agents.md)). An agent with a shell can still
+run `simctl` itself: oso's rules are about oso's tools.
+
+**Where the code goes**
+
+- `oso-core`: `Mode::Device`, and `editor/devices.rs` with `DeviceRequest`, which the commands ask the host with.
+- `oso`: `commands/device.rs`, and `app/device/` for the list, the calls, the stills and the buffer.
+- No new crate, dependency or `unsafe`.
+
+**Tests.** A fake `simctl` answers with recorded lists, a slow boot, a failure, too much output and a bad picture. Tests
+hold that every call names a UDID, that no still is taken while hidden, that the file is gone afterwards, that a link in
+its place is not followed, that a running process's directory is left, and that agents get no text. No test starts a
+real simulator. It is tried once by hand, with the author's leave.
+
+### Steps 2 to 8, in outline
+
+Each gets its section here, approved by the author, before its code.
+
+- **The frame in every later step:** a click on it does nothing, and coordinates are always of the screen inside it.
+- **Step 2.** One helper for each open device. It copies each new frame **at full size** into shared memory that oso
+  made, and the GPU scales it. oso keeps only the newest frame and draws it at the next refresh, never before a key's
+  frame ([ADR 0258](0258-frames-paced-by-the-display.md)). A hidden device sends none. Sizes are agreed first and every
+  length is checked. What uploading costs a key's 8 ms is measured before the step is accepted. If its frames come
+  without the mask, oso rounds their corners itself.
+- **Step 3.** Input goes to the simulator's own input service, after a check that it answers. If it stops, the header
+  says so; oso does not restart anything in the device to repair it. There are two ways to send input, and both work
+  with Device Hub open or closed. The one that can be asked whether it answers is used.
+- **Step 4.** Keys go to oso until `i` or `RET` hands them over, and the header says which. `C-g` takes them back, and
+  `Esc` goes to the device.
+- **Step 7.** `device-lend` names the agent and the device and says that the agent sees all it shows. The loan ends when
+  the buffer or the agent goes, oso restarts, or the person takes it back. An agent never boots, erases or installs,
+  reads no pasteboard and grants no permission.
+- **Step 8.** Each act is logged, waits while the person uses the device, and is refused if the element it names is
+  gone.
+
+## Consequences
+
+- After step 1 the app's look is beside the code, about two seconds behind. It cannot be touched yet.
+- From step 2, oso rests on things Apple does not document. Some repair with each yearly Xcode is likely, and stills are
+  what is left until then.
+- A simulator that is on uses the Mac's CPU and memory whether its window is shown or not.
+- A still passes through the disk. After a crash at the wrong moment it stays there until the next start.
+- `security.md` gets the device's screen as outside text (step 1), the helper (step 2) and the loan (step 7).
+
+## Alternatives considered
+
+- **Public tools only:** no touch and no live picture, ever.
+- **A ready-made tool that serves the simulator to a browser:** it needs Node and an open port that any program on the
+  Mac can use, and an encoded picture between two programs on one machine.
+- **The private frameworks inside oso:** a crash there would take the person's buffers with it.
+- **Capturing Device Hub's window:** it must stay open, needs the Screen Recording permission and takes no input.
+- **Scaling in the helper:** four times the CPU of a whole copy, and fewer frames.
+
+## The author's answers (2026-12-25, through the orchestrator)
+
+1. A new still comes 2 s after the last one, while the window is shown and oso has the focus.
+2. oso asks before it shuts down what it booted: when the buffer is killed, and once at quit.
+3. `q` closes the window only; the buffer and the device stay.
+4. `device-open` shows the device in the other window, so the code stays.
+5. A thin black frame is drawn around every device's screen. While booting and when off, the frame stays with the words
+   inside its empty screen, or with text alone where they do not fit.
