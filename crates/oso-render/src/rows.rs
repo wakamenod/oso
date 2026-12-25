@@ -648,7 +648,7 @@ pub(crate) mod tests {
     use super::read::visible_part;
     use super::*;
     use crate::pane::Face;
-    use crate::sprite::{CellShape, GlyphRef};
+    use crate::sprite::{CellShape, GlyphRef, Icon};
     use oso_core::buffer::Buffer;
     use oso_core::display_map::{DisplayMap, MAX_CLUSTER_BYTES, TabWidth, text_clusters};
     use oso_core::rope::Rope;
@@ -938,6 +938,38 @@ pub(crate) mod tests {
                 .count(),
             1
         );
+    }
+
+    /// An icon's character that oso did not place, in a file's text or first in a file's name,
+    /// stays text (ADR 0355): some fonts have pictures of their own there.
+    #[test]
+    fn an_icons_character_that_no_producer_placed_stays_text() {
+        let icon = Icon::Folder;
+        assert_eq!(icon.text(), "\u{e000}");
+        let buffer = Buffer::from_text("t", "\u{e000} ◆ \u{e000}\n");
+        let mut rows = Rows::default();
+        let mut system = Recorder::default();
+        // Another mark of the row is named, so the view does draw images.
+        rows.set_sprites(&at(&["\u{e000} ".len()]));
+        let shaped = rows.row(&buffer.display(), 0, 0..128, None, &mut system);
+        let drawn: Vec<_> = (sprites_of(shaped).into_iter())
+            .filter(|(_, sprite)| sprite.is_some())
+            .collect();
+        assert_eq!(drawn, [(2, Some(Sprite::Review))]);
+        assert_eq!(shaped.text, "\u{e000} ◆ \u{e000}");
+
+        // A list's row: its own icon, and a name that begins with the same character.
+        let spans = [icon.text(), "  ", "\u{e000}a.rs"].map(|text| Span {
+            text,
+            face: Face::Float,
+        });
+        let mut rows = Rows::default();
+        rows.begin_lines();
+        let shaped = rows.line(0, (&spans, &[(0, 0)]), 20, &mut system);
+        let drawn: Vec<_> = (sprites_of(shaped).into_iter())
+            .filter(|(_, sprite)| sprite.is_some())
+            .collect();
+        assert_eq!(drawn, [(0, Some(Sprite::Icon(icon)))]);
     }
 
     /// Box drawing and block elements draw as shapes of their cells in a buffer's rows and in

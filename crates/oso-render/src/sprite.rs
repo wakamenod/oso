@@ -1,14 +1,16 @@
 //! Marks drawn as images (ADR 0231, step 2): the SVGs oso draws some one-cell marks with in
 //! place of their characters, such as `*Spaces*`' state marks and spinner, a fold's
 //! placeholder, a read-only buffer's lock, the boxes of an agent's questions (ADR 0310, as
-//! amended) and the arrow before the chosen one (ADR 0353), a failure's mark (ADR 0301) and what a row that picks a file or a buffer stands for
-//! (ADR 0330), which characters a view draws so, and their coverage at a size.
+//! amended) and the arrow before the chosen one (ADR 0353), a failure's mark (ADR 0301) and the
+//! icons that say what a thing is (ADR 0355), which characters a view draws so, and their coverage
+//! at a size.
 //!
 //! Must not depend on: anything else in this crate; it knows SVGs, characters and pixels.
 //!
-//! - The SVGs are Lucide's icons, as released, under ISC and, for those from Feather, MIT
+//! - The marks' SVGs are Lucide's icons, as released, under ISC and, for those from Feather, MIT
 //!   (`sprite/lucide/`, `licenses/`, `third-party.md`), but the arrow, which is oso's own
-//!   (`sprite/oso/`), embedded in the binary. Nothing else reaches the parser: an SVG file is decoded in the image helper, never in oso's process
+//!   (`sprite/oso/`); the icons' are in `icon`. All are embedded in the binary. Nothing else
+//!   reaches the parser: an SVG file is decoded in the image helper, never in oso's process
 //!   (ADR 0231).
 //! - Only a subset is drawn: groups, and paths with a solid fill or stroke, of any cap and
 //!   join. [`supported`] says whether a tree keeps to it, and a test checks that every mark does.
@@ -25,8 +27,11 @@ use oso_platform::text::GlyphKey;
 use tiny_skia::{FillRule, Paint, PixmapMut, Transform};
 
 mod cells;
+mod icon;
 
 pub(crate) use cells::CellShape;
+use icon::ICONS;
+pub use icon::Icon;
 
 /// A mark drawn as an image.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -72,16 +77,8 @@ pub enum Sprite {
     /// `↓`: a transcript's rows below its view, in the pill that goes to its end (ADR 0308, as
     /// amended).
     Below,
-    /// `▣`: a directory, before its name in a list that picks a file or a buffer (ADR 0330).
-    Directory,
-    /// `◍`: a web page, there.
-    WebPage,
-    /// `▥`: a terminal, there.
-    Terminal,
-    /// `▢`: a session, there.
-    Session,
-    /// `▤`: a list or a log of oso's, there.
-    List,
+    /// What a thing is: a file's language, a directory, a web page (ADR 0355).
+    Icon(Icon),
 }
 
 /// The spinner's frames as characters, in order (ADR 0131, Q12): each draws as
@@ -89,7 +86,7 @@ pub enum Sprite {
 pub(crate) const SPINNER: [char; 10] = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 
 /// Each mark's SVG, by [`Sprite::source`]: Lucide's icon of the name, or oso's own.
-const SOURCES: [&[u8]; 23] = [
+const SOURCES: [&[u8]; 18] = [
     include_bytes!("sprite/lucide/chevron-down.svg"),
     include_bytes!("sprite/lucide/chevron-right.svg"),
     include_bytes!("sprite/lucide/triangle-alert.svg"),
@@ -107,11 +104,6 @@ const SOURCES: [&[u8]; 23] = [
     include_bytes!("sprite/lucide/square-check.svg"),
     include_bytes!("sprite/lucide/circle-x.svg"),
     include_bytes!("sprite/lucide/arrow-down.svg"),
-    include_bytes!("sprite/lucide/folder.svg"),
-    include_bytes!("sprite/lucide/globe.svg"),
-    include_bytes!("sprite/lucide/square-terminal.svg"),
-    include_bytes!("sprite/lucide/message-square.svg"),
-    include_bytes!("sprite/lucide/list.svg"),
     include_bytes!("sprite/oso/pointer.svg"),
 ];
 
@@ -132,12 +124,10 @@ impl Sprite {
             '%' => Self::Lock,
             '✕' => Self::Error,
             '↓' => Self::Below,
-            '▣' => Self::Directory,
-            '◍' => Self::WebPage,
-            '▥' => Self::Terminal,
-            '▢' => Self::Session,
-            '▤' => Self::List,
             _ => {
+                if let Some(icon) = Icon::of(c) {
+                    return Some(Self::Icon(icon));
+                }
                 let frame = SPINNER.iter().position(|&frame| frame == c)?;
                 Self::Spinner(u8::try_from(frame).ok()?)
             }
@@ -163,7 +153,8 @@ impl Sprite {
         (c == '▼').then_some(Self::Placeholder)
     }
 
-    /// The index of its SVG in [`SOURCES`]. A placeholder's `▼` is an open fold's chevron.
+    /// The index of its SVG in [`SOURCES`], or past them in [`ICONS`]. A placeholder's `▼` is an
+    /// open fold's chevron.
     fn source(self) -> usize {
         match self {
             Self::FoldOpen | Self::Placeholder => 0,
@@ -183,12 +174,8 @@ impl Sprite {
             Self::Checked => 14,
             Self::Error => 15,
             Self::Below => 16,
-            Self::Directory => 17,
-            Self::WebPage => 18,
-            Self::Terminal => 19,
-            Self::Session => 20,
-            Self::List => 21,
-            Self::Pointer => 22,
+            Self::Pointer => 17,
+            Self::Icon(icon) => SOURCES.len() + icon as usize,
         }
     }
 
@@ -200,6 +187,12 @@ impl Sprite {
             self,
             Self::FoldOpen | Self::FoldClosed | Self::Placeholder | Self::Lock
         )
+    }
+
+    /// Whether its SVG's own grid fills the square, blank border and all, so that icons keep their
+    /// sizes beside one another (ADR 0355). Any other mark is drawn as large as its paths allow.
+    pub(crate) fn keeps_grid(self) -> bool {
+        matches!(self, Self::Icon(_))
     }
 
     /// How far its SVG is turned, clockwise, in degrees.
@@ -290,11 +283,18 @@ impl From<GlyphKey> for GlyphRef {
 }
 
 /// The marks' trees, each parsed the first time it is drawn.
-#[derive(Default)]
 pub(crate) struct Painter {
     /// By [`Sprite::source`]: `None` until parsed, then the tree, or `None` for an SVG that
     /// does not parse or keeps to no [`supported`] subset.
-    trees: [Option<Option<usvg::Tree>>; SOURCES.len()],
+    trees: [Option<Option<usvg::Tree>>; SOURCES.len() + ICONS.len()],
+}
+
+impl Default for Painter {
+    fn default() -> Self {
+        Self {
+            trees: [const { None }; SOURCES.len() + ICONS.len()],
+        }
+    }
 }
 
 impl Painter {
@@ -303,10 +303,23 @@ impl Painter {
     pub(crate) fn coverage(&mut self, sprite: Sprite, side: u32) -> Option<Vec<u8>> {
         let source = sprite.source();
         let tree = self.trees[source]
-            .get_or_insert_with(|| parse(SOURCES[source]))
+            .get_or_insert_with(|| parse(svg(source)?))
             .as_ref()?;
+        if sprite.keeps_grid() {
+            return on_grid(tree, side);
+        }
         rendered(tree, sprite.turn(), side, 0, THINNEST)
     }
+}
+
+/// The SVG at `source`, a [`Sprite::source`].
+fn svg(source: usize) -> Option<&'static [u8]> {
+    let icon = || {
+        ICONS
+            .get(source.checked_sub(SOURCES.len())?)
+            .map(|icon| icon.2)
+    };
+    SOURCES.get(source).copied().or_else(icon)
 }
 
 /// The thinnest a stroke is drawn, in device pixels: about a font's mark's weight at the
@@ -352,6 +365,21 @@ fn rendered(
         .post_translate(middle, middle);
     draw(tree.root(), transform, thinnest / scale, &mut pixmap);
     // Premultiplied RGBA: the alpha is the coverage.
+    Some(data.chunks_exact(4).map(|pixel| pixel[3]).collect())
+}
+
+/// `tree`'s coverage in a square `side` pixels wide, a byte a pixel, row by row from the top, its
+/// own grid as large as the square and in its middle.
+fn on_grid(tree: &usvg::Tree, side: u32) -> Option<Vec<u8>> {
+    let pixels = usize::try_from(side).ok()?;
+    let mut data = vec![0; pixels.checked_mul(pixels)?.checked_mul(4)?];
+    let mut pixmap = PixmapMut::from_bytes(&mut data, side, side)?;
+    let (width, height) = (tree.size().width(), tree.size().height());
+    let side = side as f32;
+    let scale = side / width.max(height);
+    let transform = Transform::from_scale(scale, scale)
+        .post_translate((side - width * scale) / 2.0, (side - height * scale) / 2.0);
+    draw(tree.root(), transform, THINNEST / scale, &mut pixmap);
     Some(data.chunks_exact(4).map(|pixel| pixel[3]).collect())
 }
 
@@ -460,19 +488,16 @@ mod tests {
             Sprite::Pointer,
             Sprite::Error,
             Sprite::Below,
-            Sprite::Directory,
-            Sprite::WebPage,
-            Sprite::Terminal,
-            Sprite::Session,
-            Sprite::List,
         ];
         all.extend((0..SPINNER.len() as u8).map(Sprite::Spinner));
+        all.extend(ICONS.map(|icon| Sprite::Icon(icon.0)));
         all
     }
 
     #[test]
     fn every_svg_parses_and_keeps_to_the_subset_drawn() {
-        for (i, svg) in SOURCES.iter().enumerate() {
+        let icons = ICONS.iter().map(|icon| &icon.2);
+        for (i, svg) in SOURCES.iter().chain(icons).enumerate() {
             let tree = usvg::Tree::from_data(svg, &usvg::Options::default())
                 .unwrap_or_else(|e| panic!("mark {i} does not parse: {e}"));
             assert!(supported(tree.root()), "mark {i} uses more than is drawn");
@@ -498,12 +523,15 @@ mod tests {
     fn each_mark_has_ink_and_all_of_it_inside_its_square_at_one_and_two_times() {
         let mut painter = Painter::default();
         for sprite in all() {
-            let tree = parse(SOURCES[sprite.source()]).unwrap();
+            let tree = parse(svg(sprite.source()).unwrap()).unwrap();
             for side in [8, 17] {
                 let coverage = painter.coverage(sprite, side).unwrap();
                 assert_eq!(coverage.len(), (side * side) as usize);
                 let ink: u32 = coverage.iter().map(|&a| u32::from(a)).sum();
                 assert!(ink > 0, "{sprite:?} at {side} px draws nothing");
+                if sprite.keeps_grid() {
+                    continue;
+                }
                 // Drawn with two blank pixels around it, only anti-aliasing's faint fringe
                 // reaches them: no stroke is cut by the square, thickened as it is.
                 let margin = 2;
@@ -603,9 +631,27 @@ mod tests {
         // The mark of the rows below has a space to spill into.
         assert_eq!(Sprite::of('↓'), Some(Sprite::Below));
         assert!(Sprite::Below.spills());
-        // A kind's mark before a name in a list that picks one spills too.
-        let kinds = ['▣', '◍', '▥', '▢', '▤'].map(|c| Sprite::of(c).unwrap());
-        assert_eq!((kinds[0], kinds[4]), (Sprite::Directory, Sprite::List));
-        assert!(kinds.into_iter().all(Sprite::spills));
+        // An icon before a name spills too.
+        let rust = Icon::Rust.text().chars().next().unwrap();
+        assert_eq!(Sprite::of(rust), Some(Sprite::Icon(Icon::Rust)));
+        assert!(Sprite::Icon(Icon::Rust).spills());
+    }
+
+    /// No path of an icon is cut at its square's edge: each keeps inside its own grid.
+    #[test]
+    fn an_icon_keeps_inside_its_grid() {
+        for (icon, _, svg) in ICONS {
+            let tree = parse(svg).unwrap();
+            let bounds = tree.root().abs_stroke_bounding_box().unwrap();
+            let size = tree.size();
+            let slack = size.width() * 0.01;
+            assert!(
+                bounds.left() >= -slack
+                    && bounds.top() >= -slack
+                    && bounds.right() <= size.width() + slack
+                    && bounds.bottom() <= size.height() + slack,
+                "{icon:?}: {bounds:?}"
+            );
+        }
     }
 }

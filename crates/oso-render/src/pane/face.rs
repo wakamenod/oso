@@ -477,6 +477,23 @@ pub enum Face {
     /// A card's edge, a tiled window's but the one in use's (ADR 0298): its foreground, the
     /// text's background mixed 15% toward the text's colour, is decoration with no floor.
     PaneEdge,
+    /// The colours of the icons that say what a thing is (ADR 0355), a hue each, so that kinds are
+    /// told apart before a name is read. Used by icons alone, never by text.
+    IconRed,
+    /// The same, orange.
+    IconOrange,
+    /// The same, yellow.
+    IconYellow,
+    /// The same, green.
+    IconGreen,
+    /// The same, cyan.
+    IconCyan,
+    /// The same, sky.
+    IconSky,
+    /// The same, blue.
+    IconBlue,
+    /// The same, magenta.
+    IconMagenta,
     /// The edge of the card in use (ADR 0298), and of a float the keys go to: its foreground, the
     /// accent, at 4.5:1 on the text's background (ADR 0326). Drawn wider than any other edge.
     PaneEdgeFocused,

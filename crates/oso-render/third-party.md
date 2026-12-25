@@ -1,16 +1,20 @@
 # Third-party assets in oso-render
 
-oso-render embeds icons from [Lucide](https://lucide.dev), to draw some one-cell marks as
-images ([ADR 0231](../../docs/dev/adr/0231-images-and-pdfs.md), step 2). They are SVG files,
-not a crate, so `cargo deny` does not see them; this list keeps track of them by hand.
+oso-render embeds SVG files from three sets, to draw one-cell marks and icons as images:
+[Lucide](https://lucide.dev) for marks
+([ADR 0231](../../docs/dev/adr/0231-images-and-pdfs.md), step 2), and
+[Devicon](https://devicon.dev) and one shape of [Nerd Fonts](https://www.nerdfonts.com) for
+files' languages ([ADR 0355](../../docs/dev/adr/0355-marks-and-icons.md)). They are files, not
+crates, so `cargo deny` does not see them; this list keeps track of them by hand.
 
-## How they are kept
+## How Lucide's are kept
 
 - **As released:** each file in `src/sprite/lucide/` is the icon of that name from the npm
   package `lucide-static` at the version below, byte for byte, its licence comment included.
   oso changes none of them; how it draws them is in `src/sprite.rs`.
 - **Oso's own marks are apart:** `src/sprite/oso/` holds what was drawn for oso, the arrow at the
-  chosen row of an agent's questions. It is no icon of Lucide's, so the table leaves it out.
+  chosen row of an agent's questions and the icons of ADR 0355. They are no icons of Lucide's, so
+  the table leaves them out.
 - **Only those used:** an icon is added when a mark needs it and removed when none does.
 - **Their licence:** the package's `LICENSE`, unchanged, is
   `licenses/lucide-ISC-and-feather-MIT.txt`. Lucide is ISC; the icons Lucide took from Feather
@@ -46,8 +50,57 @@ Tarball `lucide-static-1.88.0.tgz`, npm integrity
 | `square-check` | ISC | `☑` an option taken where several may be, in an agent's questions float |
 | `arrow-down` | MIT (Feather) | `↓` the rows below a transcript's view |
 | `circle-x` | MIT (Feather's `x-circle`) | `✕` a message that says something failed, on the echo row or in a toast |
-| `folder` | ISC | `▣` a directory, before its name in a list of files or buffers |
-| `globe` | ISC | `◍` a web page, in a list of buffers |
-| `square-terminal` | ISC | `▥` a terminal, in a list of buffers |
-| `message-square` | ISC | `▢` a session, in a list of buffers |
-| `list` | ISC | `▤` a list or a log of oso's, in a list of buffers |
+
+## devicon 2.18.0
+
+Tarball `devicon-2.18.0.tgz`, npm integrity
+`sha512-jmLZPdTfO9d0GlnTX8Qw2SxZj71My6WAVEZtgmWErVju/uSUqmk2hxKzXo9Pw7IfqV9PEwcOKrywZA1etryRPA==`.
+
+- **As released:** each file in `src/sprite/devicon/` is `icons/NAME/FILE` of the package, byte for
+  byte. oso draws it in one colour of its theme, not in the file's.
+- **Only those used:** an icon is added when a language needs it and removed when none does.
+- **Their licence:** MIT, the package's `LICENSE`, unchanged, as `licenses/devicon-MIT.txt`.
+- **The logos are their owners' trademarks.** The licence covers the drawings and gives no right to
+  the marks. oso uses each only to say which language a file is in.
+- **At a bump:** fetch the new tarball, check its integrity against the npm registry's, copy the
+  icons used and the `LICENSE` again, and update the table.
+
+| Icon | Files |
+|---|---|
+| `bash-plain` | shell scripts |
+| `c-original` | C |
+| `cplusplus-plain` | C++ |
+| `css3-plain` | CSS |
+| `dart-plain` | Dart |
+| `docker-plain` | Dockerfiles |
+| `emacs-original` | Emacs Lisp |
+| `go-plain` | Go |
+| `html5-plain` | HTML |
+| `javascript-plain` | JavaScript |
+| `json-plain` | JSON |
+| `lua-plain` | Lua |
+| `markdown-original` | Markdown |
+| `python-plain` | Python |
+| `react-original` | TSX |
+| `ruby-plain` | Ruby |
+| `rust-original` | Rust |
+| `svelte-plain` | Svelte |
+| `swift-plain` | Swift |
+| `typescript-plain` | TypeScript |
+| `yaml-plain` | YAML |
+
+## Nerd Fonts 3.5.1
+
+One shape, from the tag `v3.5.1` (commit `b894ea7803af6aade63d60a4381e006098ec9c4d`) of
+`ryanoasis/nerd-fonts`. No font is embedded.
+
+- **As released:** `src/sprite/nerd-fonts/toml_nf.svg` is the repository's `src/svgs/toml_nf.svg`,
+  byte for byte: SHA-256 `d64691c064fa306a35f62fde371af902da1b77cc02ea136f0e0af4a2ad60f615`. The
+  repository says that a name in `_nf` is of its own set.
+- **Its licence:** MIT, as the repository's `LICENSE` says of source files in no folder with a
+  licence of its own. That file, unchanged, is `licenses/nerd-fonts.txt`; its other part, the SIL
+  Open Font License, is for the fonts, which oso does not use.
+
+| Icon | Files |
+|---|---|
+| `toml_nf` | TOML |

@@ -304,6 +304,16 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         // the accent (ADR 0326).
         Face::PaneEdge => (FgMain, BgMain),
         Face::PaneEdgeFocused => (Accent, BgMain),
+        // The icons' hues (ADR 0355): a terminal's bright colours, which every theme has apart from
+        // its text, and an orange and a sky blue that it has for a session's states.
+        Face::IconRed => (Terminal(9), BgMain),
+        Face::IconOrange => (FgIdle, BgMain),
+        Face::IconYellow => (Terminal(11), BgMain),
+        Face::IconGreen => (Terminal(10), BgMain),
+        Face::IconCyan => (Terminal(14), BgMain),
+        Face::IconSky => (FgInfo, BgMain),
+        Face::IconBlue => (Terminal(12), BgMain),
+        Face::IconMagenta => (Terminal(13), BgMain),
         // A date prompt's calendar (ADR 0193), on the completion float's background, the
         // text's: today in the info's blue and the default in the warning's amber, which no other
         // part of it uses, and the selected day on a candidate's bar, as a list's selected row.

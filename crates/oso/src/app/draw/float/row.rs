@@ -7,11 +7,12 @@
 
 use std::ops::Range;
 
-use oso_core::complete::{Candidate, PickedKind, ShownRow};
+use oso_core::complete::{Candidate, ShownRow};
 use oso_core::minibuffer::{self, PickedRows, Piece, Tone, cells_of};
 use oso_render::{Face, Span};
 
 use super::{Parts, blank, preview};
+use crate::app::draw::icons;
 use crate::sessions::list::{MARKS, NEW_MARK, mark_face};
 
 /// What a line break in a `M-y` row reads as, drawn in the annotation's face (ADR 0091).
@@ -291,25 +292,12 @@ const CHECK_CELLS: usize = 2;
 /// A marked row's mark in that column.
 const CHECK: &str = "✓";
 
-/// The cells before the names of a list whose rows may have a kind's mark: the mark, which spills
-/// into the cell after it, and a space (ADR 0330).
+/// The cells before the names of a list whose rows have an icon: the icon, which spills into the
+/// cell after it, and a space (ADR 0330, ADR 0355).
 const KIND_CELLS: usize = 3;
 
-/// The mark of `kind`, none for a plain file. Its character is never read, as only the image is
-/// drawn: with marks as text, there is none.
-fn kind_mark(kind: PickedKind) -> Option<&'static str> {
-    Some(match kind {
-        PickedKind::File => return None,
-        PickedKind::Directory => "▣",
-        PickedKind::Page => "◍",
-        PickedKind::Terminal => "▥",
-        PickedKind::Session => "▢",
-        PickedKind::List => "▤",
-    })
-}
-
-/// The cells the rows of `candidates` take before their names in `columns` cells: a kind's mark's
-/// where the list has such marks, whichever of its rows show, and not `marks_as_text`; else a
+/// The cells the rows of `candidates` take before their names in `columns` cells: an icon's
+/// where the list has icons and not `marks_as_text`; else a
 /// state's mark's where one has one, as the float `claude` opens has (ADR 0333), drawn as text
 /// with `marks_as_text`.
 fn kind_lead<'c>(
@@ -358,12 +346,12 @@ fn check_spans(check: usize, checked: bool) -> Vec<Span<'static>> {
     spans
 }
 
-/// The mark before a picked row's name: its kind's, drawn as an image, else its state's, in the
-/// state's face, drawn as an image where it is a session's and not `marks_as_text`.
+/// The mark before a picked row's name: the icon of what it stands for, always drawn as an image, as
+/// with marks as text a list has none (ADR 0355), else its state's, in the state's face, drawn as an image where it is a session's and not `marks_as_text`.
 fn row_mark(candidate: &Candidate, marks_as_text: bool) -> Option<RowMark> {
-    if let Some(text) = candidate.kind().and_then(kind_mark) {
-        let face = Face::CompletionAnnotation;
-        return Some((text, face, true));
+    if let Some(kind) = candidate.kind() {
+        let (icon, face) = icons::of_picked(kind, candidate.text());
+        return Some((icon.text(), face, true));
     }
     let mark = candidate.mark()?;
     let face = mark_face(mark).map(Face::of_highlight);
@@ -561,8 +549,8 @@ mod tests {
     use oso_render::Face;
 
     use super::{
-        Asides, KIND_CELLS, Named, annotation_column, candidate_spans, kind_lead, kind_mark,
-        lead_of, piece_spans,
+        Asides, KIND_CELLS, Named, annotation_column, candidate_spans, kind_lead, lead_of,
+        piece_spans, row_mark,
     };
 
     /// The row's text, as its spans draw it.
@@ -697,29 +685,24 @@ mod tests {
     }
 
     #[test]
-    fn a_kinds_mark_is_an_image_before_names_that_start_in_one_column() {
+    fn an_icon_is_an_image_in_its_colour_before_names_that_start_in_one_column() {
         let name = [Piece {
             column: 0,
             text: "src/",
             tone: Tone::Name,
         }];
-        for (kind, start) in [(PickedKind::Directory, "▣  "), (PickedKind::File, "   ")] {
-            let mark = kind_mark(kind).map(|text| (text, Face::CompletionAnnotation, true));
+        use PickedKind::{Directory, File, List, Page, Session, Terminal};
+        for kind in [File, Directory, Page, Terminal, Session, List] {
+            let mark = row_mark(&Candidate::new("a.rs", "", "").of_kind(kind), false);
+            let (text, face, image) = mark.unwrap();
+            assert!(image && cells_of(text) == 1, "{kind:?}");
+            assert!(oso_render::Sprite::of(text.chars().next().unwrap()).is_some());
             let (spans, images) = piece_spans(&name, (KIND_CELLS, mark), Named::PLAIN);
             let drawn: String = spans.iter().map(|span| span.text).collect();
-            assert_eq!(drawn, format!("{start}src/"));
-            assert_eq!(images, mark.map_or(vec![], |_| vec![0]));
-            if mark.is_some() {
-                assert_eq!(spans[0].face, Face::CompletionAnnotation);
-            }
+            assert_eq!(drawn, format!("{text}  src/"));
+            assert_eq!((images, spans[0].face), (vec![0], face));
             // A renderer's mark spills only where the cell after it is a plain space.
-            assert!(spans[1].text.starts_with(' ') || mark.is_none());
-        }
-        use PickedKind::{Directory, List, Page, Session, Terminal};
-        for kind in [Directory, Page, Terminal, Session, List] {
-            let mark = kind_mark(kind).unwrap();
-            let image = oso_render::Sprite::of(mark.chars().next().unwrap());
-            assert!(image.is_some() && cells_of(mark) == 1, "{kind:?}");
+            assert!(spans[1].text.starts_with(' '));
         }
     }
 
@@ -730,7 +713,7 @@ mod tests {
         assert_eq!(
             lead(60, false),
             KIND_CELLS,
-            "none of the rows shown has a mark"
+            "a list of files alone has icons"
         );
         assert_eq!(lead(60, true), 0);
         assert_eq!(lead(KIND_CELLS, false), 0);

@@ -1,0 +1,123 @@
+# 0355. Marks that say how, and icons that say what
+
+- Status: Accepted (the author, 2026-12-25, from pictures)
+- Date: 2026-12-25
+
+## Context
+
+oso draws its marks as images from one set of thin outlines (ADR 0231). The author asked for marks that look designed
+for oso, and compared whole screens in several looks.
+
+- **Where icons are matters more than how they are drawn.** New state marks alone changed little. An icon beside each
+  file changed much: files are told apart before their names are read.
+- **Git status and the lists are almost only text.**
+- ***Spaces* has its marks and colours already.** A folder on each space said the same thing ten times.
+
+## Decision
+
+The author decided the points marked so, on 2026-12-25, from pictures and through the orchestrator.
+
+### Two families
+
+1. **A mark that says how something is going is an outline, from Material Design Icons or Octicons** (the author). It is
+   the same everywhere a state shows: *Spaces*, the header, a session switch, a toast and a transcript. So no state has
+   two marks. *Spaces* has no folder icons (the author).
+2. **An icon that says what something is, is solid** (the author): files, tools and Git. A
+   file's language has its own logo, from Devicon, and TOML has Nerd Fonts' shape. A directory, a web page, a terminal,
+   a session, a list, a document and a settings file have shapes drawn for oso.
+
+| State | Mark |
+|---|---|
+| needs the person | triangle with `!` |
+| failed: a session, a call, a turn or a message | octagon with a cross |
+| working, still or turning | two arrows in a circle |
+| ready for review | pull request |
+| done | bell |
+| idle | cup |
+| stopped | square in a circle |
+| a turn's end | check in a circle |
+
+The author chose the two arrows and the circled square last. Earlier the same day the author had agreed to a ring for
+working and a small square for stopped, with another look for *Spaces*. **This choice reverses that one.**
+
+Fold chevrons stay as they are.
+
+### Where icons go
+
+The author chose four places, a pull request each, and sees each before the next:
+
+1. `C-x b`, `C-x k`, `C-x C-f` and `C-x C-w`
+2. the pane header
+3. Git status
+4. the transcript
+
+### In a list
+
+- **Every row has an icon.** A file's is found from its name, as its mode is (`Mode::for_path`), and never from what it
+  holds. So a script with no extension has a document's.
+- **A kind that is not a file never takes an icon from its name.** So a page called `main.rs` has a web page's.
+- **A file of no language told apart has a document,** in the annotation's quiet colour. A Makefile and a Justfile have
+  a settings file's.
+- **LaTeX has a document too.** Its logo is a word in thin letters, which cannot be read at 12 pixels.
+- **With `[ui] marks = "text"` there is no icon and no room for one,** as ADR 0330 says. The words say the kind, and a
+  file's name says its language.
+
+### Colours
+
+Eight faces, `IconRed` to `IconMagenta`, are for icons alone. Each is read at 4.5:1 on a list, on its selected row, on
+the text's background and on the current line, in every theme. A colour is a second sign, never the only one: icons of
+one colour differ in shape.
+
+### Other marks
+
+- **A turn's end has a quiet check only where its row already has words** (the author): above the composer, and on a
+  transcript's row that says something.
+- **`●` loses three of its meanings** (the author). A running conversation in the search and running checks take the
+  working mark, and comments not sent take a pencil.
+- **The questions' arrow is a solid dart in the accent colour** (the author). It is built apart from this ADR.
+
+### Outside material
+
+The author approved SVG files of only the shapes used, from Devicon (MIT), Nerd Fonts (MIT, the TOML shape alone),
+Material Design Icons (Apache 2.0) and Octicons (MIT). No font and no crate is added. Each file is as its project
+released it, and `crates/oso-render/third-party.md` lists it with its version and licence. A language's logo is its
+owner's trademark, and oso uses it only to name the language.
+
+### Drawing
+
+- **An icon is drawn on its own grid.** Its blank border is kept, so that icons keep their sizes beside one another, and
+  its square has an even number of pixels. Marks from the older set are still drawn as large as their paths allow.
+- **An icon has a character of Unicode's private use** that stands for it in a row. In a list it is only drawn, never
+  read. How an icon stands in a buffer's own text, as Git status and the transcript need, is decided with those steps.
+
+## Changes to accepted ADRs
+
+What each says of these points holds no more:
+
+- **[ADR 0231](0231-images-and-pdfs.md), "Step 2, as built":** Lucide's icons for the states, and `play` for a working
+  session that stands still. The bell, the cup, the pull request and the
+  circled square stay as pictures, from other sets. "A mark fills its cell's square" does not hold for icons.
+- **[ADR 0300](0300-a-pane-header-in-place-of-the-modeline.md), "No icon font" and question 7:** the header gets icons.
+  There is still no icon font.
+- **[ADR 0314](0314-what-the-pane-header-shows-beyond-0300.md), "No icons":** the same.
+- **[ADR 0330](0330-rows-that-pick-a-file-or-a-buffer.md), "Marks":** "a plain file has none", the annotation's face, the
+  five icons of Lucide, and "the headers keep no icons".
+- **[ADR 0301](0301-errors-that-look-like-errors-and-messages-as-toasts.md):** an error's mark and a failed session's are
+  one.
+
+## Consequences
+
+- A file is found by its shape and colour before its name.
+- The few rows that are not files stand out less than under ADR 0330, as every row has an icon now.
+- Colour comes back to places ADR 0354 made quiet. It is on icons alone, not on text.
+- `oso-render`'s public API gains `Icon`, and eight faces. No new crate, crate edge or public trait.
+- A new language needs a file, a row in `third-party.md` and a colour, or it has a document.
+
+## Alternatives considered
+
+- **New solid marks for states and nothing more:** the author found it unremarkable.
+- **One outside set for everything:** its thin places and files are weak at scale 1.
+- **oso's own shapes for files too:** they say "code" or "settings", and not which language.
+- **A ring for working and a small square for stopped:** the ring is clearer as it turns and at scale 1, but both are
+  heavier or lighter than the outlines beside them.
+- **An icon font:** a dependency of megabytes for some thirty shapes.

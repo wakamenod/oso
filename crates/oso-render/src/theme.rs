@@ -933,6 +933,21 @@ pub(crate) mod tests {
             Face::CompletionAnnotation | Face::CompletionBinding | Face::MenuNote => {
                 &[(LIST[0], LABEL), (LIST[1], LABEL)]
             }
+            // An icon is a shape to know, with letters in some (ADR 0355): in a list, on its selected
+            // row, and in a buffer.
+            Face::IconRed
+            | Face::IconOrange
+            | Face::IconYellow
+            | Face::IconGreen
+            | Face::IconCyan
+            | Face::IconSky
+            | Face::IconBlue
+            | Face::IconMagenta => &[
+                (LIST[0], LABEL),
+                (LIST[1], LABEL),
+                (Face::Text, LABEL),
+                (Face::CurrentLine, LABEL),
+            ],
             // Faint, so never on a selected row (ADR 0354).
             Face::CompletionPrompt | Face::CompletionCount => &[(Face::Float, LABEL)],
             // The gutter has no band, and a menu's titles are on a surface's fill (ADR 0299).

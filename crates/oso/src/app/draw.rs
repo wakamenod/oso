@@ -39,6 +39,7 @@ mod echo;
 pub(super) mod edges;
 mod float;
 mod grids;
+mod icons;
 mod images;
 mod key_list;
 mod menu;
