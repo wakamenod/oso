@@ -87,6 +87,8 @@ enum Event {
     Rename(Ask, Box<str>),
     /// Stop waiting for the ask of this kind about this document (step 14).
     Cancel(u64, AskKind),
+    /// A command of the server's to run, by its name (ADR 0356).
+    RunCommand(&'static str),
     /// The UI's answer to the server's `workspace/applyEdit` of this token (13b).
     AnswerApplyEdit(u64, Result<(), String>),
     Frame(u64, Frame),
@@ -263,6 +265,9 @@ pub struct Report {
     /// The server's `workspace/applyEdit`s while one of its commands waited, which wait for
     /// [`Server::answer_apply_edit`] (step 13b).
     pub apply_edits: Vec<ApplyEdit>,
+    /// The server said that a build file changed, and offers to import the project again (ADR
+    /// 0356): once a run, and once more after each [`Server::run_command`].
+    pub build_changed: bool,
 }
 
 /// How long a session waits, for an answer, a stop and a start after a crash: `limits.rs`'s
@@ -424,6 +429,14 @@ impl Server {
     /// the server with `$/cancelRequest` (step 14): the ask gets no answer.
     pub fn cancel(&self, document: u64, kind: AskKind) {
         let _ = self.events.send(Event::Cancel(document, kind));
+    }
+
+    /// Asks the server to run its command `name`, with no arguments, if it declared one of that
+    /// name (ADR 0356). The caller passes a name it holds as a constant, never one a server
+    /// sent. Its answer is dropped; a failure is a message for the person, and an edit it asks
+    /// for is refused.
+    pub fn run_command(&self, name: &'static str) {
+        let _ = self.events.send(Event::RunCommand(name));
     }
 
     /// Answers the server's `workspace/applyEdit` of `token` (step 13b): `applied: true`, or

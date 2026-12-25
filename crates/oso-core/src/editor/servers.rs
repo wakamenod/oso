@@ -138,6 +138,9 @@ pub enum ServerRequest {
     CancelFormat,
     /// What `swift-bind-xcode` and its prompts ask (ADR 0346, step 6).
     Xcode(XcodeRequest),
+    /// `java-reload-project`: the server of this buffer's project that imports a build imports it
+    /// again (ADR 0356).
+    ImportAgain(BufferId),
 }
 
 /// What binding an Xcode project asks of the host (ADR 0346, step 6).

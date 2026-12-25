@@ -56,6 +56,7 @@ mod implementation;
 pub(crate) mod indent;
 mod inline_images;
 mod isearch;
+mod java;
 pub(crate) mod jejeje;
 mod jump;
 mod kill;
@@ -190,6 +191,7 @@ const TABLES: &[&[Command]] = &[
     isearch::COMMANDS,
     jejeje::COMMANDS,
     flutter::COMMANDS,
+    java::COMMANDS,
     jump::COMMANDS,
     kill::COMMANDS,
     lines::COMMANDS,
@@ -1167,6 +1169,8 @@ mod tests {
         "lsp-run-recipe",
         "lsp-shutdown",
         "lsp-start",
+        // It runs the project's build (ADR 0356).
+        "java-reload-project",
         // They run a program of others that writes a file in the project (ADR 0346).
         "swift-bind-xcode",
         "swift-bind-xcode-again",

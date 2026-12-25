@@ -59,6 +59,7 @@ pub(super) fn entry(name: &str, modes: &[Mode], command: &[&str]) -> Entry {
         watches: false,
         main_venv: false,
         keeps_data: false,
+        imports_by: None,
         beside: false,
     }
 }
@@ -171,6 +172,8 @@ fn jdtls() -> Entry {
             "project": {"referencedLibraries": []},
         })),
         keeps_data: true,
+        // Of its requests the one that reaches builds in subfolders too.
+        imports_by: Some("java.project.import"),
         // It takes each save's text with `didSave`, which oso does not send: this instead.
         watches: true,
         ..entry(

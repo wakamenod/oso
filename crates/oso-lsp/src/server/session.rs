@@ -29,6 +29,7 @@ use super::{Diagnosed, Event, Gate, Start, State, Waits, shown_wait};
 mod actions;
 mod apply;
 mod asks;
+mod commands;
 mod edits;
 mod ending;
 mod files;
@@ -80,6 +81,8 @@ enum Asked {
     Ask(super::Ask),
     /// A pull of a document's diagnostics (ADR 0192, step 4).
     Pull(pulls::Pull),
+    /// A command of the server's, by its name (ADR 0356).
+    Command(&'static str),
 }
 
 /// Where a stop the person asked for is: waiting for `shutdown`'s answer, for the process to
@@ -200,6 +203,7 @@ impl Session {
                 // The next run reads the files as they are.
                 Event::FilesChanged(..) => {}
                 Event::Ask(ask) | Event::Rename(ask, _) => self.ask_idle(ask),
+                Event::RunCommand(_) => self.say(commands::NOT_READY.to_owned()),
                 // Nothing waits.
                 Event::Cancel(..) => {}
                 // No run waits for it.
@@ -341,6 +345,7 @@ impl Session {
             pulls: pulls::Pulls::default(),
             formatting: crate::protocol::Formatting::default(),
             implementing: crate::protocol::Implementing::default(),
+            build_changed: false,
         };
         let root_uri = uri::from_path(&start.root).unwrap_or_default();
         let root_name = start
@@ -436,7 +441,7 @@ impl Session {
         if let Some((asked, _)) = run.overdue(now) {
             run.pending.retain(|_, (_, deadline)| *deadline > now);
             match asked {
-                Asked::Ask(_) | Asked::Pull(_) => {}
+                Asked::Ask(_) | Asked::Pull(_) | Asked::Command(_) => {}
                 Asked::Initialize => {
                     return Some(End::Crashed(format!(
                         "did not answer initialize within {} s",
@@ -496,6 +501,9 @@ impl Session {
             Event::Ask(ask) => return self.ask(run, ask, None).err().map(End::Crashed),
             Event::Rename(ask, name) => {
                 return self.ask(run, ask, Some(name)).err().map(End::Crashed);
+            }
+            Event::RunCommand(name) => {
+                return self.run_command(run, name).err().map(End::Crashed);
             }
             Event::Cancel(document, kind) => {
                 return self

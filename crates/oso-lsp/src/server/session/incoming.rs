@@ -140,6 +140,7 @@ impl Session {
                 return Err(format!("refused initialize: {message} ({code})"));
             }
             (Asked::Shutdown, _) => run.exit(now),
+            (Asked::Command(name), outcome) => self.ran_command(id, name, &outcome),
             (Asked::Ask(ask), outcome) => self.answered(run, (id, ask), outcome, deadline, now),
             (Asked::Pull(pull), outcome) => {
                 let took = (now + crate::limits::PULL_WAIT)
@@ -178,6 +179,11 @@ impl Session {
                 }
             }
             "textDocument/publishDiagnostics" => self.published(run, params),
+            // jdtls's own. Its text and its commands are not used.
+            "language/actionableNotification" => {
+                self.reporter.log(format!("told {method}"));
+                self.build_changed(run, params);
+            }
             _ => self.reporter.log(format!("told {method}")),
         }
     }

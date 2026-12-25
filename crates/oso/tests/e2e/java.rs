@@ -108,7 +108,10 @@ fn a_trusted_java_project_starts_its_server_and_a_restricted_one_does_not() {
     assert!(log.contains("referencedLibraries"), "{log}");
     // The first ones name the file visited, by which it finds the folder of the sources.
     let uri = oso_lsp::uri::from_path(&file).unwrap();
-    let options = log.lines().find(|line| line.contains("options: ")).unwrap();
+    let options = log
+        .lines()
+        .find(|line| line.contains("initialize: "))
+        .unwrap();
     assert!(options.contains(r#"{"settings":{"java":{"#), "{options}");
     let named = format!(r#""triggerFiles":["{uri}"]"#);
     assert!(options.contains(&named), "{options}");
@@ -187,4 +190,64 @@ fn the_rename_of_a_class_says_that_its_file_keeps_its_name() {
         (state["echo"].as_str())
             .is_some_and(|echo| echo.contains("C-x s saves; the file is still named App.java"))
     });
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_saved_build_file_imports_nothing_and_the_command_does_from_that_file() {
+    let scratch = Scratch::new("java-reload");
+    set_mode(scratch.path(), 0o700);
+    let file = scratch.write("proj-java/App.java", b"class App {}\n");
+    let build = scratch.write("proj-java/build.gradle", b"plugins { id 'java' }\n");
+    let root = project(&scratch, "proj-java", &[]);
+    let rules = json!({"log_answers": true, "rules": [
+        {"method": "initialize", "do": [{"reply": {"capabilities": {
+            "positionEncoding": "utf-8",
+            "textDocumentSync": {"openClose": true, "change": 2},
+            "executeCommandProvider": {"commands": ["java.project.import"]},
+        }}}]},
+        {"method": "workspace/didChangeWatchedFiles", "do": [{"notify": {
+            "method": "language/actionableNotification", "params": {
+                "severity": 3,
+                "message": "Words of the server's",
+                "commands": [{"title": "Yes", "command": "java.projectConfiguration.status"}],
+            },
+        }}]},
+        {"method": "workspace/executeCommand", "do": [{"reply": null}]},
+        {"method": "shutdown", "do": [{"reply": null}]},
+    ]});
+    let mut app = visiting(&scratch, &file, &[&root], &rules);
+    lsp_log_with(&mut app, "App.java", "] initialized in ", 1);
+
+    let echo_says = |app: &mut App, what: &str, words: &str| {
+        app.wait_for(what, |state| state["echo"].as_str() == Some(words));
+    };
+    app.open_file(&build);
+    app.wait_for("the build file's text", |state| {
+        state["buffer"]["name"] == "build.gradle" && state["buffer"]["loading"].is_null()
+    });
+    app.send_keys("C-e SPC C-x C-s");
+    echo_says(
+        &mut app,
+        "the word on the build file",
+        "jdtls: a build file changed; M-x java-reload-project imports it again",
+    );
+    let log = lsp_log_with(
+        &mut app,
+        "build.gradle",
+        "told language/actionableNotification",
+        1,
+    );
+    assert!(!log.contains("workspace/executeCommand"), "{log}");
+
+    let command = super::typing("java-reload-project");
+    app.send_keys(&format!("M-x {command} RET"));
+    echo_says(
+        &mut app,
+        "the word on the import",
+        "jdtls: importing the project again",
+    );
+    let import = r#"workspace/executeCommand: {"arguments":[],"command":"java.project.import"}"#;
+    let log = lsp_log_with(&mut app, "build.gradle", import, 1);
+    assert_eq!(log.matches("executeCommand: ").count(), 1, "{log}");
 }

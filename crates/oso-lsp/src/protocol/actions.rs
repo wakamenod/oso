@@ -266,6 +266,17 @@ pub(crate) fn applied_edit(
     (label, params.get("edit").map(workspace_edit))
 }
 
+/// Whether a `language/actionableNotification` of jdtls's offers to import the project again, as
+/// it does once a build file changed (ADR 0356).
+pub(crate) fn offers_import(params: &Value) -> bool {
+    (params.get("commands").and_then(Value::as_array)).is_some_and(|commands| {
+        (commands.iter().take(COMMANDS_MAX)).any(|command| {
+            command.get("command").and_then(Value::as_str)
+                == Some("java.projectConfiguration.status")
+        })
+    })
+}
+
 /// `text` cut at [`ACTION_TITLE_BYTES_MAX`], at a character, its controls as spaces and its
 /// bidi and invisible characters as `\u{…}`.
 pub(crate) fn shown(text: &str) -> String {

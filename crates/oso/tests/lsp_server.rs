@@ -29,6 +29,8 @@ struct Seen {
     answers: Vec<oso_lsp::server::Answer>,
     completing: Option<oso_lsp::protocol::Completing>,
     apply_edits: Vec<oso_lsp::server::ApplyEdit>,
+    /// How many reports said that a build file changed.
+    builds_changed: usize,
     dir: PathBuf,
 }
 
@@ -111,6 +113,7 @@ fn started_with(name: &str, script: &Value, gate: Gate, waits: Waits) -> Seen {
         answers: Vec::new(),
         completing: None,
         apply_edits: Vec::new(),
+        builds_changed: 0,
         dir,
     }
 }
@@ -147,6 +150,7 @@ impl Seen {
         self.diagnosed.extend(report.diagnostics);
         self.answers.extend(report.answers);
         self.apply_edits.extend(report.apply_edits);
+        self.builds_changed += usize::from(report.build_changed);
         if report.completing.is_some() {
             self.completing = report.completing;
         }
@@ -663,6 +667,7 @@ fn a_crash_ends_what_the_server_left_in_its_group() {
         answers: Vec::new(),
         completing: None,
         apply_edits: Vec::new(),
+        builds_changed: 0,
         dir,
     };
     seen.until(LIMIT, |seen| {
@@ -747,6 +752,55 @@ fn files_told(seen: &Seen) -> Vec<&str> {
     (seen.log.iter())
         .filter_map(|line| line.strip_prefix("stderr: file "))
         .collect()
+}
+
+/// ADR 0356: a command oso names runs with no arguments, only if the server declared it; and a
+/// build file's change is told once, until oso runs a command.
+#[test]
+fn a_named_command_runs_if_declared_and_a_changed_build_is_told_once_until_then() {
+    let offer = |command: &str| {
+        json!({"notify": {"method": "language/actionableNotification", "params": {
+            "severity": 3, "message": "Ignore me", "commands": [{"title": "Yes", "command": command}],
+        }}})
+    };
+    let changed = || offer("java.projectConfiguration.status");
+    let script = json!({"log_answers": true, "rules": [
+        {"method": "initialize", "do": [{"reply": {"capabilities": {
+            "executeCommandProvider": {"commands": ["fake.import", "fake.fails"]},
+        }}}]},
+        {"method": "initialized", "do": [offer("fake.other"), changed(), changed()]},
+        {"method": "workspace/executeCommand", "nth": 1, "do": [
+            {"reply": null}, changed(), changed(), {"stderr": {"text": "said\n", "repeat": 1}},
+        ]},
+        {"method": "workspace/executeCommand", "do": [{"error": {"code": -1, "message": "no\u{202e}"}}]},
+        {"method": "shutdown", "do": [{"reply": null}]},
+    ]});
+    let mut seen = started("named-command", &script, open());
+    let told = |seen: &Seen| {
+        let part = "told language/actionableNotification";
+        seen.log.iter().filter(|line| line.contains(part)).count()
+    };
+    seen.until(LIMIT, |seen| told(seen) == 3);
+    assert_eq!(seen.builds_changed, 1);
+    assert!(seen.shown.is_empty(), "{:?}", seen.shown);
+
+    seen.server.run_command("fake.undeclared");
+    seen.until(LIMIT, |seen| !seen.shown.is_empty());
+    assert_eq!(
+        seen.shown[0].1,
+        "this version has no command fake.undeclared"
+    );
+    assert!(!seen.logged("executeCommand: "), "nothing was sent");
+
+    seen.server.run_command("fake.import");
+    seen.until(LIMIT, |seen| told(seen) == 5 && seen.logged("stderr: said"));
+    assert!(seen.logged(r#"executeCommand: {"arguments":[],"command":"fake.import"}"#));
+    assert_eq!((seen.builds_changed, seen.shown.len()), (2, 1));
+
+    seen.server.run_command("fake.fails");
+    seen.until(LIMIT, |seen| seen.shown.len() == 2);
+    assert_eq!(seen.shown[1].1, "fake.fails failed: no\\u{202e} (-1)");
+    seen.server.shut_down();
 }
 
 /// ADR 0346: files changed while the server initializes are told once it is ready, and later

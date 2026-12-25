@@ -3904,6 +3904,7 @@ pub oso_core::editor::ServerRequest::Format(oso_core::buffer::BufferId)
 pub oso_core::editor::ServerRequest::FormatForSave(oso_core::buffer::BufferId)
 pub oso_core::editor::ServerRequest::GoToXref
 pub oso_core::editor::ServerRequest::Implementation(oso_core::editor::AskAt)
+pub oso_core::editor::ServerRequest::ImportAgain(oso_core::buffer::BufferId)
 pub oso_core::editor::ServerRequest::References(oso_core::editor::AskAt)
 pub oso_core::editor::ServerRequest::Rename(oso_core::editor::AskAt)
 pub oso_core::editor::ServerRequest::RenameTo(alloc::boxed::Box<str>)

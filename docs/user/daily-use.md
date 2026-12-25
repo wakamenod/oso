@@ -623,6 +623,9 @@ Before you trust a Java project, know this:
 - **Opening a Java file in a trusted project runs its build.** The server imports the project, which runs
   its Gradle build scripts and downloads what a Gradle or Maven build asks for. Trust only what you would
   build yourself. In a restricted project nothing starts.
+- **`M-x java-reload-project` runs the build again,** each time you use it. Use it after you save a
+  `build.gradle` or a `pom.xml`, from that file or any other of the project. A save alone imports nothing: the
+  echo area then names the command, once until you use it or the server starts again.
 - **It takes a gigabyte of memory or more** for each project, and each worktree is one. The server's own
   heap is 2 GB at most. A Gradle project has a Gradle daemon besides, which ends after 10 idle minutes.
 - **Once a day at most it asks `services.gradle.org`** which versions of Gradle there are, in a project with no
