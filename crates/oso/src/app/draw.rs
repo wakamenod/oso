@@ -21,7 +21,7 @@ use oso_render::{Acquired, Face, GridRow, Pane, Redraw, RenderState};
 
 use super::App;
 use super::motion::{Group, Motion};
-use super::shell::{Loop, Window};
+use super::shell::Window;
 use crate::app::sessions::NativeSessions;
 use crate::dispatch::OpenMenu;
 use crate::sessions::list::SpaceBands;
@@ -42,6 +42,7 @@ mod grids;
 mod images;
 mod key_list;
 mod menu;
+mod open;
 mod origins;
 pub(super) mod over;
 use origins::on_grid;
@@ -129,6 +130,8 @@ pub(super) struct Cells {
     below: tiled::composer::below::Seen,
     /// How far the floats that open are (ADR 0299); a capture's are in their places.
     pub(super) motion: Motion,
+    /// The toast that fades once it is gone (ADR 0299).
+    leaving: toast::leaving::Leaving,
     /// What the last frame drew over the windows' text (ADR 0182, "Reading").
     pub(super) over: Vec<over::Over>,
 }
@@ -233,6 +236,9 @@ pub(super) fn with_frame<R>(
     let key_lines = key_words.as_ref().map(key_list::KeyListWords::lines);
     let toast = toast::Toast::of(editor, status, cells, keys.is_some())
         .map(|toast| toast.spans(&status.echo));
+    let said_last = (toast.as_ref(), &status.echo[..], keys.is_some());
+    let fading = (cells.leaving).frame(editor, said_last, &mut cells.motion);
+    let fading_lines = toast::leaving::lines(&fading);
     let echo = echo::spans(status, toast.is_some(), as_text);
     let echo = echo::lines(&echo);
     let mut room = std::mem::take(&mut cells.room);
@@ -296,7 +302,12 @@ pub(super) fn with_frame<R>(
     tiled::composer::doing::panes(&doing, &doing_lines, &mut list);
     tiled::composer::pill::panes(&pills, &pill_lines, &mut list);
     tiled::composer::below::panes(&belows, &below_lines, as_text, &mut list);
-    over::note(editor, (&belows, &pills), (&toast, &keys), &mut cells.over);
+    over::note(
+        editor,
+        (&belows, &pills),
+        (&toast, &fading, &keys),
+        &mut cells.over,
+    );
     // After the windows, so that no amount of text can take its place (ADR 0061).
     let from = list.len();
     echo::panes((editor, status), &echo, as_text, &mut list);
@@ -379,9 +390,14 @@ pub(super) fn with_frame<R>(
     key_list::panes(editor, (&keys, &key_words, &key_lines), &mut list);
     cells.motion.draw(Group::KeyList, &mut list[from..]);
     let toast_lines = toast.as_ref().map(toast::ToastSpans::lines);
+    toast::leaving::panes(&fading, &fading_lines, as_text, &mut list);
+    let from = list.len();
     on_grid(&mut list, toast::origin(editor), |list| {
         toast::panes((toast.as_ref(), toast_lines.as_ref()), as_text, list);
     });
+    if let Some(group) = toast.as_ref().and_then(toast::ToastSpans::group) {
+        cells.motion.draw(group, &mut list[from..]);
+    }
     tiled::composer::give_way(&mut list);
     let pages = (&cells.pages[..], &mut cells.covered, &mut cells.motion);
     let (result, panes) = pages::then_draw(editor, pages, list, draw);
@@ -425,69 +441,7 @@ pub(super) struct View {
     still: bool,
 }
 
-impl View {
-    /// Opens the window and sets up its renderer, with `font` at the window's scale.
-    pub(super) fn open(event_loop: &Loop<'_>, font: text::Font) -> Self {
-        let started = Instant::now();
-        let window = event_loop.open_window();
-        let (width, height) = window.inner_size();
-        // With a scaled line's font, which its rows are drawn in (ADR 0246).
-        let font = font.at(window.scale_factor());
-        let (base, scaled, font_used) = text::load_both(&font);
-        let render_state = window.start_renderer(width, height, (base, scaled));
-        // Under `ControlFlow::Wait` nothing is drawn until requested, and
-        // not every platform sends an initial resize or redraw.
-        window.request_redraw();
-        let still = window.reduces_motion();
-        Self {
-            window,
-            render_state,
-            font,
-            font_used,
-            font_said: None,
-            started: Some(started),
-            cells: Cells::default(),
-            theme: None,
-            dark: true,
-            still,
-        }
-    }
-
-    /// Draws with `font` from the next frame on.
-    pub(super) fn load_font(&mut self, font: text::Font) -> Redraw {
-        let (base, scaled, used) = text::load_both(&font);
-        self.font = font;
-        self.font_used = used;
-        self.render_state.set_text_system(base, scaled)
-    }
-}
-
 impl App {
-    /// Opens the window, unless it is open already.
-    pub(super) fn open_window(&mut self, event_loop: &Loop<'_>) {
-        let _busy = self.emergency.busy(crate::emergency::Phase::Start);
-        if self.view.is_none() {
-            if let Some(started) = self.started {
-                log::debug!("resumed {:?} after start", started.elapsed());
-            }
-            self.view = Some(View::open(event_loop, self.font_at(1.0)));
-            // Before the first frame, so that it is drawn in the remembered theme.
-            self.take_remembered_theme();
-            // A read done by the first frame applies before it (ADR 0108).
-            self.configuration_reported();
-            self.sync_font();
-            // At once: it costs under 1 µs and does not slow the first frame.
-            self.sync_ime(event_loop);
-            self.sync_secure_input();
-            // A focus change before the window opened found no view to apply to (ADR 0257).
-            self.apply_translucency();
-            self.update_frame_size();
-            // Content that loaded while the window opened shows in the
-            // first frame.
-            self.poll_loads();
-        }
-    }
-
     /// Gives the window's new size to the renderer and the editor.
     pub(super) fn resize(&mut self, width: u32, height: u32) {
         if let Some(view) = &mut self.view {

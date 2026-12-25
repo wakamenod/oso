@@ -43,7 +43,7 @@ pub struct Ui {
     /// unfocused, in hundredths from 0, off, to [`MAX_TRANSLUCENCY`]. Kept whole, so that the
     /// settings compare as equal.
     pub unfocused_translucency: Option<u8>,
-    /// `motion`: whether floats open with a short motion (ADR 0299).
+    /// `motion`: whether floats open and toasts go with a short motion (ADR 0299).
     pub motion: Option<bool>,
     /// `inactive_dim`: how far a window not in use goes toward its background, in hundredths
     /// from 0, off, to [`MAX_INACTIVE_DIM`].

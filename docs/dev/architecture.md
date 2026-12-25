@@ -833,7 +833,7 @@ gate waits one refresh more, which drains it
 ([ADR 0262](adr/0262-a-frame-queued-past-its-refresh-is-drained.md)). `FrameGate` in
 `oso-platform` holds the rule for both window layers; the app tells its window when a frame
 was presented, when typing asked for one, and when the surface was configured again, which
-opens the gate. A frame that only moves a float on (ADR 0299) is asked for apart, with
+opens the gate. A frame that only moves a float or a toast on (ADR 0299) is asked for apart, with
 `Window::motion_frame`, and drawn at every second refresh; any other frame is drawn when it would
 be without it, and shows the motion as far as it is by then. The
 refresh comes from a `CADisplayLink` on macOS 14 and later, and elsewhere from a frame

@@ -8,10 +8,11 @@
 
 use std::ops::Range;
 
+use oso_core::display_map::text_clusters;
 use oso_core::editor::Status;
 use oso_core::frame::CellRect;
 
-use super::{LEAST, ROWS, room, wrap};
+use super::{LEAST, ROWS, room};
 
 /// The rows [`wrap`] gives: their byte ranges, how many, whether text is left out, and the
 /// widest row's cells.
@@ -83,6 +84,91 @@ fn even(text: &str, taken: usize, (columns, most): (usize, usize), rows: Rows) -
         }
     }
     best
+}
+
+/// `text` in rows of at most `columns` cells, the first after `taken` cells, each ending after
+/// its last space where a word would not fit, and at most `most`: their byte ranges, how many,
+/// whether text is left out, and the widest row's cells, `taken` included. A last row that
+/// leaves text out keeps a cell for `…`.
+fn wrap(
+    text: &str,
+    (columns, most): (usize, usize),
+    taken: usize,
+) -> ([Range<usize>; ROWS], usize, bool, usize) {
+    // A cluster: its bytes, its cells, and whether it is a space a row may end after.
+    struct Piece {
+        bytes: Range<usize>,
+        cells: usize,
+        space: bool,
+    }
+    // Only what two rows can hold is looked at, however long the message.
+    let mut seen = 0;
+    let room = most * columns;
+    let pieces: Vec<Piece> = text_clusters(text, 0)
+        .take_while(|cluster| {
+            let fits = seen <= room;
+            seen += cluster.cells;
+            fits
+        })
+        .map(|cluster| Piece {
+            bytes: cluster.offset..cluster.offset + cluster.text.len(),
+            cells: cluster.cells,
+            space: cluster.text == " ",
+        })
+        .collect();
+    let looked = pieces.last().map_or(0, |piece| piece.bytes.end);
+    let mut spans = [0..0, 0..0];
+    let mut count = 0;
+    let mut next = 0;
+    while next < pieces.len() && count < most {
+        let width = columns.saturating_sub(if count == 0 { taken } else { 0 });
+        let (first, mut end, mut used, mut after_space) = (next, next, 0, None);
+        while end < pieces.len() && used + pieces[end].cells <= width {
+            used += pieces[end].cells;
+            end += 1;
+            if pieces[end - 1].space {
+                after_space = Some(end);
+            }
+        }
+        // A word that would not fit goes to the next row, where there is one.
+        if end < pieces.len() && count + 1 < most {
+            end = after_space.filter(|&at| at > first).unwrap_or(end);
+        }
+        // A cluster wider than the row goes in anyway, cut by the pane.
+        end = end.max(first + 1);
+        spans[count] = first..end;
+        count += 1;
+        next = end;
+    }
+    let cut = next < pieces.len() || looked < text.len();
+    if cut && count > 0 {
+        // Room for `…` on the last row.
+        let last = &mut spans[count - 1];
+        let width = columns.saturating_sub(if count == 1 { taken } else { 0 });
+        let row_cells =
+            |row: &Range<usize>| pieces[row.clone()].iter().map(|p| p.cells).sum::<usize>();
+        while last.end > last.start + 1 && row_cells(&*last) + 1 > width {
+            last.end -= 1;
+        }
+    }
+    let bytes = |row: &Range<usize>| match (pieces.get(row.start), row.end.checked_sub(1)) {
+        (Some(first), Some(last)) if row.end > row.start => {
+            first.bytes.start..pieces[last].bytes.end
+        }
+        _ => 0..0,
+    };
+    let widths = spans
+        .clone()
+        .map(|row| pieces[row].iter().map(|p| p.cells).sum::<usize>());
+    let widest = (0..count)
+        .map(|index| {
+            widths[index]
+                + if index == 0 { taken } else { 0 }
+                + usize::from(cut && index + 1 == count)
+        })
+        .max()
+        .unwrap_or(0);
+    (spans.clone().map(|row| bytes(&row)), count, cut, widest)
 }
 
 #[cfg(test)]
