@@ -814,6 +814,7 @@ it oso's own tools through `oso mcp`.
 | `b` | `session-switch` | Show a session, picked by name: the space in front's first, the one you used last first. A session of a space of several repositories names its repository after its space. |
 | `l` | `space-session-switch` | Show a session of the space in front, picked by name, the one you used last first. In a space of several repositories, each row names its session's repository, and typing part of one keeps its sessions. |
 | `n` | `session-next-waiting` | Show the next session that waits for input: the longest waiting of those you have not gone to, then those you left. |
+| `Q` | `notify-quiet` | No sound for what waits for you, for an hour or as many minutes as a prefix argument says; again ends it |
 | `d` | `session-next-done` | Show the session that has been done longest. |
 | `f` | `session-follow-message` | Show the session that sent this one its newest message. |
 | `m` | `session-send` | Paste the region, or a note, into a session. |
@@ -1819,6 +1820,10 @@ failed = true
 ready_for_review = false
 words = true                         # a line says it: `fix-login needs input · C-c C-j`
 system = true                        # the window's urgency on Linux and Windows; macOS has none
+sound = "none"                       # "all" plays sounds for what waits for you (macOS); see below
+volume = 0.2                         # of the sound, 0 to 1 of your computer's own
+repeat = 30                          # seconds between two sounds, 30 or more, or 0 for one only
+most = 0                             # how many sounds at most; 0 is no limit
 ```
 
 `steer_worktrees` gives each new session a hook that turns down Claude Code's own worktree
@@ -1849,6 +1854,15 @@ The `[sessions.notify]` values shown are the defaults. The first four say which 
 `words` and `system` how; one turned off keeps the other. On macOS the Dock icon no longer bounces for
 a session. What waits for your answer, a session or an agent's question, is told again until you answer: a
 second after you turn from it, leave oso or come back while you cannot see it. `C-c C-j` goes to it.
+
+With `sound = "all"`, on macOS, oso plays a short, soft phrase 1 s after something begins to wait for your answer, and another
+every 30 s until you have answered all of it, also while you read it. Which one comes is random, and never the same twice in a row.
+To hear only some, name them, `sound = ["pairs", "calm"]`, or one, `sound = "calm"`. The six are `pairs`, `answer`, `calm`,
+`cradle`, `sigh` and `window`. `M-x notify-try` plays the next one once and says its name, to choose by and to set `volume` by.
+`C-c a Q` (`notify-quiet`) is silent for an hour, or for as many minutes as a numeric prefix argument says, and pressed again
+ends that: use it before a call, as oso does not see that you are in one. It is silent by itself while the display sleeps,
+while you dictate in oso, and after 30 minutes with no input on the Mac. To know that, oso asks the Mac how many seconds ago the last input was, and
+nothing else: not which key it was, nor in which app.
 
 `mode = "tui"` starts new sessions, forks, adopted ones and new orchestrators as Claude Code's TUI in a terminal,
 as oso did before [native sessions](#native-sessions), the default. A session oso hosts keeps

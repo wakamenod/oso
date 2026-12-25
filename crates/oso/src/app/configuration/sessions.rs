@@ -51,6 +51,7 @@ impl super::App {
         // `[sessions.notify]` applies from the next change of a session's state.
         let sessions = &self.configuration.in_force.sessions;
         self.watch.set_toggles(sessions.notify);
+        self.watch.ringer.set_rules(sessions.sound);
         self.watch.set_spinner(!sessions.no_spinner);
         self.watch.set_blink(!sessions.no_blink);
         // Wrapped again only when it changes, as on a resize (ADR 0327), and so laid out.

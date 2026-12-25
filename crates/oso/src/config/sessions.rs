@@ -40,6 +40,8 @@ pub struct Sessions {
     pub text: session_widths::Text,
     /// `[sessions.notify]`: which states ask for the person's attention (ADR 0121, step 3).
     pub notify: crate::sessions::attention::Toggles,
+    /// `[sessions.notify]`'s `sound`, `volume`, `repeat` and `most` (ADR 0358): off unless set.
+    pub sound: crate::sessions::ringing::Rules,
     /// `agents_start_without_asking`: a session the person started may start sessions with no
     /// question, in a trusted project (ADR 0135). Off unless set; applies from oso's start.
     pub agents_start_without_asking: bool,
@@ -137,7 +139,7 @@ pub(super) fn sessions(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Sessi
             }
             "pane_width" => sessions.pane_width = session_widths::pane(value, found),
             key @ ("text_width" | "text_align") => sessions.text.read(key, value, found),
-            "notify" => notify(value, &mut sessions.notify, found),
+            "notify" => notify(value, &mut sessions, found),
             key @ "agents_start_without_asking" => {
                 let on = switch(value, "[sessions]", key, found);
                 sessions.agents_start_without_asking = on == Some(true);
@@ -191,12 +193,10 @@ fn agents_start_limit(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Option
     whole_in(value, found, 1..=MAX_AGENTS_START_LIMIT, &takes).map(StartLimit::Most)
 }
 
-/// `[sessions.notify]`: a switch for each kind, and for each way it is told; one left out or wrong keeps its default.
-fn notify(
-    value: &Spanned<DeValue<'_>>,
-    toggles: &mut crate::sessions::attention::Toggles,
-    found: &mut Found,
-) {
+/// `[sessions.notify]`: a switch for each kind, and for each way it is told, and the sound; one left out or
+/// wrong keeps its default.
+fn notify(value: &Spanned<DeValue<'_>>, sessions: &mut Sessions, found: &mut Found) {
+    let (toggles, sound) = (&mut sessions.notify, &mut sessions.sound);
     const TABLE: &str = "[sessions.notify]";
     let Some(entries) = table(value, TABLE, found) else {
         return;
@@ -210,6 +210,7 @@ fn notify(
             "ready_for_review" => &mut toggles.ready_for_review,
             "words" => &mut toggles.words,
             "system" => &mut toggles.system,
+            other if super::session_sound::read(other, value, sound, found) => continue,
             other => {
                 unknown(found, name.span().start, other, TABLE);
                 continue;

@@ -252,6 +252,7 @@ const TABLES: &[&[Command]] = &[
     agent_sessions::REQUEST_COMMANDS,
     agent_sessions::SEARCH_COMMANDS,
     agent_sessions::SEND_COMMANDS,
+    agent_sessions::SOUND_COMMANDS,
     agent_sessions::SPACE_COMMANDS,
     agent_sessions::WAKE_COMMANDS,
     sexp::COMMANDS,
@@ -845,6 +846,9 @@ mod tests {
         "sessions-select",
         "session-next-done",
         "session-next-waiting",
+        // Whether the person is called by a sound (ADR 0358).
+        "notify-quiet",
+        "notify-try",
         "sessions-archive",
         "sessions-pin",
         "session-archive",

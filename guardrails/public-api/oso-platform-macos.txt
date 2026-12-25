@@ -868,6 +868,10 @@ pub fn oso_platform::signature::file_sha256(&std::path::Path) -> std::io::error:
 pub fn oso_platform::signature::own_signer() -> core::result::Result<oso_platform::signature::Signer, oso_platform::signature::SignatureError>
 pub fn oso_platform::signature::own_team() -> core::result::Result<core::option::Option<alloc::string::String>, oso_platform::signature::SignatureError>
 pub fn oso_platform::signature::verify_digest(oso_platform::signature::KeyKind, &[u8], &[u8; 32], &[u8]) -> bool
+pub mod oso_platform::sound
+pub fn oso_platform::sound::display_asleep() -> bool
+pub fn oso_platform::sound::play(&[u8], f32) -> bool
+pub fn oso_platform::sound::since_input() -> core::option::Option<core::time::Duration>
 pub mod oso_platform::text
 pub enum oso_platform::text::FontStyle
 pub oso_platform::text::FontStyle::Bold

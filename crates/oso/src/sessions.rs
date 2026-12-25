@@ -51,6 +51,8 @@
 //!   `usage_probe`: the question asked of a `claude` started for it alone (ADR 0208).
 //! - `past`: a native session's earlier turns read from its transcript at its start (ADR
 //!   0165, step 5).
+//! - `ringing` and `tone`: when the sound for what waits plays, and the sound itself, computed (ADR
+//!   0358).
 //! - `unanswered`: when the person is told of what waits and is out of their sight (ADR 0121).
 //! - `waits`: which of what waits for the person `C-c C-j` goes to next (ADR 0315).
 //! - `wake`: when a worker's turn ends, the note oso writes to its space's orchestrator, and
@@ -85,6 +87,7 @@ pub mod recap;
 pub mod record;
 pub mod registry;
 pub mod registry_look;
+pub mod ringing;
 pub mod rules;
 pub mod screen;
 pub mod send;
@@ -97,6 +100,7 @@ pub mod state;
 pub mod stream;
 pub mod tidy;
 pub mod titles;
+pub mod tone;
 pub mod tools;
 pub mod transcripts;
 pub mod unanswered;

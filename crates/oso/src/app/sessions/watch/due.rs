@@ -15,6 +15,7 @@ impl App {
             self.watch.feed.due(),
             self.watch.attention.due(),
             self.watch.unanswered.due(),
+            self.watch.ringer.due(),
             self.watch.asks.due(),
             self.watch.seen.due(),
             self.sessions_clock_due(),
@@ -34,6 +35,7 @@ impl App {
         }
         // What waits comes first: another state's notice then waits for it.
         self.tell_unanswered(now);
+        self.ring(now);
         if self.watch.attention.due().is_some_and(|due| now >= due) {
             self.tell_attention(now);
         }

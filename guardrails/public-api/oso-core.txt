@@ -3951,6 +3951,8 @@ pub oso_core::editor::SessionRequest::OnBuffer(oso_core::buffer::BufferId, oso_c
 pub oso_core::editor::SessionRequest::PaneWidth(isize)
 pub oso_core::editor::SessionRequest::Pick(oso_core::editor::PickAct)
 pub oso_core::editor::SessionRequest::QuestionDetails
+pub oso_core::editor::SessionRequest::Quiet
+pub oso_core::editor::SessionRequest::Quiet::minutes: core::option::Option<u32>
 pub oso_core::editor::SessionRequest::ReadConversation
 pub oso_core::editor::SessionRequest::ReadConversation::message: usize
 pub oso_core::editor::SessionRequest::ReadConversation::session: alloc::string::String
@@ -3982,6 +3984,7 @@ pub oso_core::editor::SessionRequest::SwitchMode(oso_core::buffer::BufferId)
 pub oso_core::editor::SessionRequest::Tidy
 pub oso_core::editor::SessionRequest::Tidy::days: core::option::Option<u32>
 pub oso_core::editor::SessionRequest::TogglePane
+pub oso_core::editor::SessionRequest::TrySound
 pub oso_core::editor::SessionRequest::Usage
 pub oso_core::editor::SessionRequest::UsageBreakdown
 pub oso_core::editor::SessionRequest::UsageRefresh

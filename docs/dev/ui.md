@@ -2658,6 +2658,10 @@ a switch made with its command stands until that setting changes in the file
   ready_for_review = false
   words = true              # the line in the echo area
   system = true             # the system's own sign
+  sound = "none"            # or "all", a name or a list of names (ADR 0358)
+  volume = 0.2              # 0 to 1
+  repeat = 30               # seconds, 30 or more, or 0 for one sound only
+  most = 0                  # sounds from the newest wait on; 0 is no limit
   ```
 
   A session that becomes done, failed or ready for review while it is not shown in the selected window of a focused
@@ -2669,6 +2673,9 @@ a switch made with its command stands until that setting changes in the file
   sight for 1 s, and again each time they turn from it unanswered, leave oso or come back: `fix-login
   needs input · C-c C-j`, or `3 wait for you · C-c C-j` for all that are out of sight
   (`sessions/unanswered.rs`; ADR 0121, "A wait is told until it is answered, as amended").
+  On macOS a sound can say it too, one of the chosen at random, off unless `sound` names any (ADR 0358): 1 s after something begins to wait and every
+  `repeat` seconds until all is answered, in sight or not, on one clock for all (`sessions/ringing.rs`). It is held back during oso's
+  dictation, while the display sleeps, after 30 minutes with no input on the computer, and by `notify-quiet` (`C-c a Q`).
 - `*Spaces*` lists every session in a side window at the frame's left, 44 columns wide unless
   `[sessions] pane_width` (24 to 80) says otherwise, and narrower, down to 24, where the frame
   has no room for that beside the tree's narrowest window; below 24 it takes no cells. `<` and

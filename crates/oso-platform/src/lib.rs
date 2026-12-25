@@ -3,7 +3,8 @@
 //! file beyond its mode, the control sockets' transport (ADR 0085), process spawning
 //! and pseudo-terminals (ADR 0120), asking for the person's attention for agent sessions,
 //! random bytes from the system (ADR 0121), the machine's name (ADR 0141), and the CPU time
-//! a thread has run, for the syntax worker's limits (ADR 0172). With the `browser` feature, on
+//! a thread has run, for the syntax worker's limits (ADR 0172), and the sound for what waits, with
+//! whether anybody may be there to hear it (ADR 0358). With the `browser` feature, on
 //! macOS, loading a library by its path and checking that code is signed as this app is, for
 //! CEF's framework, and decoding a web page's snapshot (ADR 0206); and reading a generic password
 //! from the person's keychain, for a dist's token (ADR 0212). For the view helper (ADR 0231),
@@ -44,6 +45,7 @@ pub mod sandbox;
 pub mod shared_map;
 #[cfg(target_os = "macos")]
 pub mod signature;
+pub mod sound;
 pub mod text;
 pub mod thread_time;
 pub mod window;

@@ -55,11 +55,16 @@ impl App {
         self.window_seen_since().is_some()
     }
 
-    /// All that waits, and whether the person can see it. Nothing with `needs_input` turned off.
+    /// What waits and is told in words: nothing with `needs_input` turned off.
     fn unanswered_now(&self) -> Vec<Wait<To>> {
-        if !self.watch.attention.tells_waits() {
-            return Vec::new();
+        match self.watch.attention.tells_waits() {
+            true => self.all_waits(),
+            false => Vec::new(),
         }
+    }
+
+    /// All that waits, and whether the person can see it.
+    pub(super) fn all_waits(&self) -> Vec<Wait<To>> {
         let at_oso = self.at_oso();
         let sight = |seen| match (at_oso, seen) {
             (false, _) => Sight::Away,

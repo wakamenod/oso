@@ -28,6 +28,7 @@ mod pulls;
 mod request;
 mod search;
 mod send;
+mod sound;
 mod spaces;
 mod wake;
 
@@ -53,6 +54,7 @@ pub use search::COMMANDS as SEARCH_COMMANDS;
 pub use send::{
     COMMANDS as SEND_COMMANDS, MAX_SEND_BYTES, MENTION_LIST, SEND_LIST, YANK_IMAGE, too_large,
 };
+pub use sound::COMMANDS as SOUND_COMMANDS;
 pub use spaces::{
     ANOTHER_DIRECTORY, ARCHIVED_LIST, CLOSE_LIST, COMMANDS as SPACE_COMMANDS, MEMBERS_LIST,
     NEW_REPOSITORIES_LIST, REPOSITORIES_LIST, SPACE_ISSUE_TO, SPACE_NEW_DIRECTORY,
