@@ -60,11 +60,57 @@ fn every_definitions_capture_is_a_kind_or_the_name() {
         for (name, defun) in prepared.query.capture_names().iter().zip(&prepared.kinds) {
             // A capture whose name starts with `_` is only a predicate's (ADR 0228).
             assert!(
-                defun.is_some() || *name == "name" || name.starts_with('_'),
+                defun.is_some() || ["name", "top"].contains(name) || name.starts_with('_'),
                 "{kind:?} captures @{name}"
             );
         }
     }
+}
+
+/// A pattern that starts at the file itself makes tree-sitter look at every node there again for
+/// each piece, so that a big file takes time by the square of its size (ADR 0111). A definitions
+/// query marks such a node with `@top` instead.
+#[test]
+fn no_pattern_starts_at_the_whole_file() {
+    let mut parser = tree_sitter::Parser::new();
+    for kind in ALL {
+        let (grammar, text) = source(kind).unwrap();
+        parser.set_language(&grammar).unwrap();
+        // Markdown's inline grammar reads no empty text.
+        let trees = ["", "a"].map(|text| parser.parse(text, None).unwrap());
+        let file = (trees.iter().map(|tree| tree.root_node()))
+            .find(|root| !root.is_error())
+            .unwrap()
+            .kind();
+        assert!(!names(text, file), "{kind:?} has a pattern at ({file}");
+    }
+}
+
+/// Whether query `text` has a node of `kind` in it, its comments and quoted tokens aside.
+fn names(text: &str, kind: &str) -> bool {
+    text.lines()
+        .filter(|line| !line.trim_start().starts_with(';'))
+        .flat_map(|line| {
+            let line = unquoted(line);
+            line.split('(')
+                .skip(1)
+                .map(|rest| {
+                    let end = rest.find(|c: char| !c.is_alphanumeric() && c != '_');
+                    rest[..end.unwrap_or(rest.len())].to_owned()
+                })
+                .collect::<Vec<_>>()
+        })
+        .any(|name| name == kind)
+}
+
+#[test]
+fn the_whole_file_check_sees_one() {
+    let text = "; (program) in a comment\n(\"(program\")\n[\n  (program\n    (a) @b)]";
+    assert!(names(text, "program"));
+    assert!(!names(
+        "; (program) here\n(\"(program\" (programs))",
+        "program"
+    ));
 }
 
 #[test]

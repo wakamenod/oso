@@ -163,10 +163,9 @@ Each passage stays in its ADR as written; what holds now follows it. The status 
   million instructions, for 2 KiB: `+;` repeated takes more than 40, and 0.33 in Java's grammar, 0.35 in
   JavaScript's and 2.7 in Python's. `!}` takes more than 40 in Java's too, and 39 in JavaScript's.
 - **A big file can go over a time limit, by what is in it.** The standard library's `_Arrays.kt`, 985 KB, has its
-  colours in about 0.3 s. Its functions repeated to 2 MiB take 1 s, and to 4 MiB more than the 2 s that
-  highlighting may take, so that file stays plain. The 569 files joined, 6.1 MB, take 1.4 s. Parsing was the
-  limit before oso's copy of tree-sitter passed over what two readings of a text share
-  ([ADR 0111](0111-tree-sitter-highlighting.md), "Amendment (2026-12-25)"): the 2 MiB took 3.3 s.
+  colours in about 0.2 s. Its functions repeated to 2 MiB take 0.33 s, and to 12 MiB 1.3 s. The 569 files
+  joined, 6.1 MB, take 1.4 s. The 2 MiB took 3.3 s, and 4 MiB stayed plain, before two changes
+  ([ADR 0111](0111-tree-sitter-highlighting.md), the amendments of 2026-12-25 and 2026-12-26).
 - **Ordinary Kotlin is stopped from between 8 and 9 MB,** by the 2 s for highlighting. The 569 files take 1.4 s,
   0.4 s of it to parse: about twice oso's own Rust for the same size, of which 12 MB still passes.
 - **What a person sees of it:** 8 KiB of `+;` in a Kotlin file stops its highlighting after 5 s, or 1 s when it

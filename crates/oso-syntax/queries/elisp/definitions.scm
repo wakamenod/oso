@@ -8,51 +8,47 @@
 ; top level are defuns, as in Emacs.
 ;
 ; Predicates: only #eq?, #match? and #any-of? (a unit test checks).
+;
+; `@top` keeps a match only where its node stands directly in the file. A pattern that starts at the
+; file itself would look at every node there again for each piece (ADR 0111).
 
-(source_file
-  (function_definition
-    name: (symbol) @name) @definition.function)
+(function_definition
+  name: (symbol) @name) @definition.function @top
 
-(source_file
-  (macro_definition
-    name: (symbol) @name) @definition.macro)
+(macro_definition
+  name: (symbol) @name) @definition.macro @top
 
-(source_file
-  (special_form
-    ["defvar" "defconst"]
-    .
-    (symbol) @name) @definition.constant)
+(special_form
+  ["defvar" "defconst"]
+  .
+  (symbol) @name) @definition.constant @top
 
-(source_file
-  (list
-    .
-    (symbol) @_definer
-    .
-    (symbol) @name
-    (#any-of? @_definer
-      "cl-defun" "cl-defgeneric" "cl-defmethod" "cl-defsubst" "define-inline" "defun*"
-      "define-minor-mode" "define-derived-mode" "define-globalized-minor-mode")) @definition.function)
+(list
+  .
+  (symbol) @_definer
+  .
+  (symbol) @name
+  (#any-of? @_definer
+    "cl-defun" "cl-defgeneric" "cl-defmethod" "cl-defsubst" "define-inline" "defun*"
+    "define-minor-mode" "define-derived-mode" "define-globalized-minor-mode")) @definition.function @top
 
-(source_file
-  (list
-    .
-    (symbol) @_definer
-    .
-    (symbol) @name
-    (#any-of? @_definer "cl-defmacro" "defmacro*")) @definition.macro)
+(list
+  .
+  (symbol) @_definer
+  .
+  (symbol) @name
+  (#any-of? @_definer "cl-defmacro" "defmacro*")) @definition.macro @top
 
-(source_file
-  (list
-    .
-    (symbol) @_definer
-    .
-    (symbol) @name
-    (#any-of? @_definer "defcustom" "defvar-local" "defface" "defgroup" "defvar-keymap")) @definition.constant)
+(list
+  .
+  (symbol) @_definer
+  .
+  (symbol) @name
+  (#any-of? @_definer "defcustom" "defvar-local" "defface" "defgroup" "defvar-keymap")) @definition.constant @top
 
-(source_file
-  (list
-    .
-    (symbol) @_definer
-    .
-    (symbol) @name
-    (#eq? @_definer "cl-defstruct")) @definition.type)
+(list
+  .
+  (symbol) @_definer
+  .
+  (symbol) @name
+  (#eq? @_definer "cl-defstruct")) @definition.type @top
