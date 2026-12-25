@@ -2,7 +2,8 @@
 
 - Status: Accepted, amended by 0115, 0122, 0147, 0157, 0165, 0172, 0192, 0278, 0334 (diff
   mode's first lines, a line reader with no grammar), 0343 (Dart), 0346 (Swift), 0347 (Python),
-  0348 (SQL), 0349 (Makefile, Dockerfile and Justfile), 0351 (Markdown's classes) and 0356 (Java); amended 2026-12-18 (a size limit of
+  0348 (SQL), 0349 (Makefile, Dockerfile and Justfile), 0351 (Markdown's classes), 0356 (Java) and
+  0359 (Kotlin); amended 2026-12-18 (a size limit of
   12 MiB, see "Amendment (2026-12-18)") and 2026-12-24 (a query's longest call, see "Amendment
   (2026-12-24)")
 - Date: 2026-11-12
