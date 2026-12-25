@@ -341,3 +341,17 @@ fn ui_ligatures_are_on_or_off() {
         ["2:13: [ui] ligatures takes true or false, not a string"]
     );
 }
+
+#[test]
+fn ui_motion_is_on_or_off() {
+    let f = Fixture::new();
+    let motion = |text: &str| f.parse(text).settings.ui.motion;
+    assert_eq!(motion("[ui]\n"), None);
+    assert_eq!(motion("[ui]\nmotion = false\n"), Some(false));
+    let bad = f.parse("[ui]\nmotion = 120\n");
+    assert_eq!(bad.settings.ui.motion, None);
+    assert_eq!(
+        messages(&bad),
+        ["2:10: [ui] motion takes true or false, not a number"]
+    );
+}

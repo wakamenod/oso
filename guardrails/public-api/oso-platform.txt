@@ -1069,6 +1069,9 @@ impl oso_platform::window::FrameGate
 pub fn oso_platform::window::FrameGate::configured(&mut self)
 pub fn oso_platform::window::FrameGate::key(&mut self)
 pub fn oso_platform::window::FrameGate::may_draw(&self, std::time::Instant) -> bool
+pub fn oso_platform::window::FrameGate::motion(&mut self, std::time::Instant)
+pub fn oso_platform::window::FrameGate::motion_at(&self) -> core::option::Option<std::time::Instant>
+pub fn oso_platform::window::FrameGate::motion_due(&mut self, std::time::Instant) -> bool
 pub fn oso_platform::window::FrameGate::new(oso_platform::window::Refreshes, core::time::Duration) -> Self
 pub fn oso_platform::window::FrameGate::opens_at(&self) -> core::option::Option<std::time::Instant>
 pub fn oso_platform::window::FrameGate::presented(&mut self, std::time::Instant, core::time::Duration)

@@ -65,6 +65,7 @@ impl App {
     /// The window is in front again, as its event or the dev socket's `window-focus` says.
     pub(super) fn window_gained_focus(&mut self) {
         self.window_focused();
+        self.look_at_motion();
         self.look_at_configuration_again();
         self.forget_flutter_looks();
         self.list_adoptable_on_focus();
@@ -460,6 +461,7 @@ impl App {
                 self.sessions_occluded(true);
                 self.reviews_occluded(true);
                 self.end_flash();
+                self.end_motion();
             }
             Event::InputSource(source) => self.input_source_chosen(source),
             Event::Other => {}

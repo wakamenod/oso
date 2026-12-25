@@ -215,6 +215,11 @@ impl Window {
         self.0.key_frame();
     }
 
+    /// A float still moves: its next frame comes at the second refresh from now (ADR 0258).
+    pub(super) fn motion_frame(&self) {
+        self.0.motion_frame();
+    }
+
     /// oso's own layer draws a frame owed at the display's refresh by itself (ADR 0258).
     pub(super) fn pace_frames(&self) -> Option<Instant> {
         None
@@ -278,6 +283,11 @@ impl Window {
     /// Makes the app look dark or light, and tells its web pages so (ADR 0329).
     pub(super) fn set_dark(&self, dark: bool) {
         self.0.set_dark(dark);
+    }
+
+    /// Whether the person asked the system for less motion (ADR 0299).
+    pub(super) fn reduces_motion(&self) -> bool {
+        self.0.reduces_motion()
     }
 
     /// Whether the app wants secure input (ADR 0073).

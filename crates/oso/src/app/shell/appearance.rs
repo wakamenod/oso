@@ -12,4 +12,10 @@ impl Window {
     /// Makes the app look dark or light (ADR 0329). Nothing here: these builds show no web page,
     /// and oso draws everything else itself.
     pub(in crate::app) fn set_dark(&self, _dark: bool) {}
+
+    /// Whether the person asked the system for less motion: not read here, only `[ui] motion`
+    /// turns it off (ADR 0299).
+    pub(in crate::app) fn reduces_motion(&self) -> bool {
+        false
+    }
 }

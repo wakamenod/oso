@@ -116,6 +116,9 @@ pub struct InForce {
     pub inactive_dim: u8,
     /// `[ui] pane_cards`: each tiled window is a card with an edge (ADR 0298).
     pub pane_cards: bool,
+    /// `[ui] motion`: whether floats open with a short motion (ADR 0299). Read each frame, so
+    /// that a change applies at once.
+    pub motion: bool,
     /// `[ui] pane_gap`, in points: the gap between cards and around them (ADR 0298).
     pub pane_gap: u8,
     /// `[ui] font`: the families the frame's text is drawn in before the default ones, or `None`
@@ -261,6 +264,7 @@ impl InForce {
             line_height: None,
             // Off: a joined form is cut at its cells' edges (ADR 0052, ADR 0339).
             ligatures: false,
+            motion: true,
             // `[ui] window_line`'s default, the header (ADR 0300, PR 3); the core's own
             // default, which tests start from, stays the modeline.
             window_line: WindowLine::Header,
@@ -336,6 +340,7 @@ impl InForce {
             font_size: settings.ui.font_size.unwrap_or(compiled.font_size),
             line_height: settings.ui.line_height.or(compiled.line_height),
             ligatures: or(settings.ui.ligatures, compiled.ligatures),
+            motion: or(settings.ui.motion, compiled.motion),
             window_line: settings.ui.window_line.unwrap_or(compiled.window_line),
             toasts: or(settings.ui.toasts, compiled.toasts),
             agent_channel_start: settings
@@ -609,6 +614,7 @@ mod tests {
                 font_size: 130,
                 line_height: None,
                 ligatures: false,
+                motion: true,
                 window_line: WindowLine::Header,
                 toasts: false,
                 agent_channel_start: false,
@@ -695,6 +701,7 @@ mod tests {
                 font_size: Some(150),
                 line_height: Some(130),
                 ligatures: Some(true),
+                motion: Some(false),
                 window_line: Some(WindowLine::Modeline),
                 toasts: Some(true),
             },
@@ -740,6 +747,7 @@ mod tests {
                 font_size: 150,
                 line_height: Some(130),
                 ligatures: true,
+                motion: false,
                 window_line: WindowLine::Modeline,
                 toasts: true,
                 agent_channel_start: true,

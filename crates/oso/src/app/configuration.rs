@@ -123,6 +123,11 @@ impl Configuration {
         self.in_force.toasts
     }
 
+    /// `[ui] motion`: floats open with a short motion (ADR 0299).
+    pub(super) fn motion(&self) -> bool {
+        self.in_force.motion
+    }
+
     /// `[ui] pane_gap`: the gap between cards and around them, in points (ADR 0298).
     pub(super) fn pane_gap(&self) -> u8 {
         self.in_force.pane_gap

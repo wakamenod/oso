@@ -15,6 +15,7 @@ use oso_render::{
     Span,
 };
 
+use super::super::motion::Motion;
 use super::tiled::{self, Part, pane_id};
 
 #[cfg(any(
@@ -82,14 +83,19 @@ pub(super) fn tiled_panes<'a>(
 }
 
 /// Draws the frame's `list` with `draw`, after noting into `covered` the page windows of `pages`
-/// a float covers part of. Gives `list`'s room back, emptied.
+/// a float covers part of; a float that would begin to open over a page whose view still shows is
+/// held by `motion` (ADR 0299). Gives `list`'s room back, emptied.
 pub(super) fn then_draw<R>(
     editor: &Editor,
-    (pages, covered_now): (&[PageDrawn], &mut Vec<WindowId>),
-    list: Vec<Pane<'_>>,
+    (pages, covered_now, motion): (&[PageDrawn], &mut Vec<WindowId>, &mut Motion),
+    mut list: Vec<Pane<'_>>,
     draw: impl FnOnce(&[Pane<'_>]) -> R,
 ) -> (R, Vec<Pane<'static>>) {
     covered(editor, pages, &list, covered_now);
+    let live = |page: &&PageDrawn| matches!(page.shows, PageShows::Live);
+    if (pages.iter().filter(live)).any(|page| covered_now.contains(&page.window)) {
+        motion.hold(&mut list);
+    }
     (draw(&list), super::reuse(list))
 }
 
