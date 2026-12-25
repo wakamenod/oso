@@ -14,6 +14,8 @@ use super::super::{Document, Highlighted, wall};
 use crate::language::Language;
 use crate::queries::Queries;
 
+mod java;
+
 /// Each defun's kind, name and first bytes, by start.
 fn defuns(document: &Document) -> Vec<(DefunKind, String, String)> {
     let text = document.text.to_string();

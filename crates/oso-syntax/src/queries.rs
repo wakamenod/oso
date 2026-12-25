@@ -57,6 +57,7 @@ const PYTHON: &str = include_str!("../queries/python/highlights.scm");
 const DOCKERFILE: &str = include_str!("../queries/dockerfile/highlights.scm");
 const MAKE: &str = include_str!("../queries/make/highlights.scm");
 const JUST: &str = include_str!("../queries/just/highlights.scm");
+const JAVA: &str = include_str!("../queries/java/highlights.scm");
 
 /// Finds, in Markdown's block tree, the text another grammar parses, as the grammar's own
 /// injection query does: the inline grammar's text, and fenced code blocks, whose info string
@@ -106,6 +107,7 @@ const PYTHON_DEFINITIONS: &str = include_str!("../queries/python/definitions.scm
 const DOCKERFILE_DEFINITIONS: &str = include_str!("../queries/dockerfile/definitions.scm");
 const MAKE_DEFINITIONS: &str = include_str!("../queries/make/definitions.scm");
 const JUST_DEFINITIONS: &str = include_str!("../queries/just/definitions.scm");
+const JAVA_DEFINITIONS: &str = include_str!("../queries/java/definitions.scm");
 
 /// A query once compiled, with the class each of its captures names; or the note that it
 /// could not be.
@@ -160,11 +162,12 @@ pub(crate) enum Defined {
     Dockerfile,
     Make,
     Just,
+    Java,
 }
 
 impl Defined {
     /// Every one, once each.
-    const ALL: [Self; 17] = [
+    const ALL: [Self; 18] = [
         Self::Rust,
         Self::Go,
         Self::JavaScript,
@@ -182,6 +185,7 @@ impl Defined {
         Self::Dockerfile,
         Self::Make,
         Self::Just,
+        Self::Java,
     ];
 
     /// The one `language` is, if a query finds its defuns.
@@ -204,6 +208,7 @@ impl Defined {
             Language::Dockerfile => Some(Self::Dockerfile),
             Language::Make => Some(Self::Make),
             Language::Just => Some(Self::Just),
+            Language::Java => Some(Self::Java),
             Language::Markdown
             | Language::MarkdownInline
             | Language::Toml
@@ -270,6 +275,7 @@ impl Host {
             | Language::Dart
             | Language::Swift
             | Language::Python
+            | Language::Java
             | Language::Org
             | Language::Diff
             | Language::Sql => None,
@@ -419,6 +425,8 @@ fn slot(kind: Kind) -> Option<usize> {
         Kind::Highlights(Language::Just) => 43,
         Kind::Injections(Host::Just) => 44,
         Kind::Definitions(Defined::Just) => 45,
+        Kind::Highlights(Language::Java) => 46,
+        Kind::Definitions(Defined::Java) => 47,
         Kind::Highlights(Language::Org | Language::Diff | Language::Sql) => return None,
     })
 }
@@ -472,6 +480,8 @@ fn source(kind: Kind) -> Option<(tree_sitter::Language, &'static str)> {
         Kind::Highlights(Language::Just) => (Language::Just, JUST),
         Kind::Injections(Host::Just) => (Language::Just, JUST_INJECTIONS),
         Kind::Definitions(Defined::Just) => (Language::Just, JUST_DEFINITIONS),
+        Kind::Highlights(Language::Java) => (Language::Java, JAVA),
+        Kind::Definitions(Defined::Java) => (Language::Java, JAVA_DEFINITIONS),
         Kind::Highlights(Language::Org | Language::Diff | Language::Sql) => return None,
     };
     Some((language.grammar()?, text))

@@ -105,4 +105,5 @@ deny = [
     { crate = "codebook-tree-sitter-just", wrappers = ["oso-syntax"], reason = "C parsers stay in oso-syntax (ADR 0111, ADR 0349)" },
     { crate = "tree-sitter-containerfile", wrappers = ["oso-syntax"], reason = "C parsers stay in oso-syntax (ADR 0111, ADR 0349)" },
     { crate = "tree-sitter-make", wrappers = ["oso-syntax"], reason = "C parsers stay in oso-syntax (ADR 0111, ADR 0349)" },
+    { crate = "tree-sitter-java", wrappers = ["oso-syntax"], reason = "C parsers stay in oso-syntax (ADR 0111, ADR 0356)" },
 ]

@@ -79,6 +79,7 @@ pub(super) fn block_language(word: &str) -> Option<Language> {
         b"dockerfile" | b"docker" | b"containerfile" => Some(Language::Dockerfile),
         b"make" | b"makefile" => Some(Language::Make),
         b"just" | b"justfile" => Some(Language::Just),
+        b"java" => Some(Language::Java),
         b"js" | b"javascript" => Some(Language::JavaScript),
         b"ts" | b"typescript" => Some(Language::TypeScript),
         b"tsx" => Some(Language::Tsx),

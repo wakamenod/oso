@@ -68,6 +68,7 @@ fn has_definitions(language: Language) -> bool {
             | Language::Dockerfile
             | Language::Make
             | Language::Just
+            | Language::Java
             | Language::Sql
     )
 }

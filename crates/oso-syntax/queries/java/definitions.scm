@@ -1,0 +1,33 @@
+; oso's definitions query for Java (ADR 0356; ADR 0190, step 7).
+;
+; Written from the node types of tree-sitter-java 0.23.5
+; (https://github.com/tree-sitter/tree-sitter-java), MIT: types
+; at any depth, and their methods and constructors, with a body or without. Each pattern captures
+; the whole definition as @definition.<kind> and its name as @name. Annotations are inside these
+; nodes, among the modifiers, so `defuns` starts a definition after those it starts with. Where
+; two patterns capture the same node, the first one wins.
+;
+; Predicates: only #eq?, #match? and #any-of? (a unit test checks).
+
+[
+  (class_declaration name: (identifier) @name)
+  (enum_declaration name: (identifier) @name)
+  (record_declaration name: (identifier) @name)
+] @definition.class
+
+[
+  (annotation_type_declaration name: (identifier) @name)
+  (interface_declaration name: (identifier) @name)
+] @definition.interface
+
+; Outside every type, as a compact source file has them.
+
+(program
+  (method_declaration name: (identifier) @name) @definition.function)
+
+[
+  (annotation_type_element_declaration name: (identifier) @name)
+  (compact_constructor_declaration name: (identifier) @name)
+  (constructor_declaration name: (identifier) @name)
+  (method_declaration name: (identifier) @name)
+] @definition.method
