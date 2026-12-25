@@ -58,6 +58,9 @@ waits, and its last row the keys that answer. Questions stay the float of ADR 03
   does. Its float does not move as a request comes, and its edge is in the accent only while the keys go to it.
 - **It names what waits** where the card's title is out of view, scrolled up or above a tall card. In a window so
   narrow that the name has a row of its own it is always there, as that row would be blank.
+- **Under 20 columns it takes no answer,** and does not repeat the title either (2026-12-25): while that
+  is in view, it says `C-c C-j` alone, which goes to the request, or nothing where that has no room or point is on a
+  call's or a plan's row already. With the title out of view it names what waits, cut.
 - **A refusal,** as `Too soon: press it again`, shows at its right until the next key, and lies over no row that is
   being read. Where it does not fit with every key, the echo area says it, in full, as before.
 - **No row of oso's own is between it and the request's last row.** A call's text no longer ends in a line break, which

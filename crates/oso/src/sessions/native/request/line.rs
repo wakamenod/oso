@@ -75,7 +75,7 @@ pub enum Keys {
     Chords,
     /// The composer's chords, of a call not all shown, which the line alone allows.
     ChordsUnread,
-    /// None: the window is too narrow.
+    /// None that answers: the window is too narrow.
     Narrow,
 }
 
@@ -262,7 +262,7 @@ pub fn line(block: &Block, reading: &Reading, says: Says, width: usize) -> Line 
     let keys = Keys::of(block, says, reading, width);
     let mut shown = Rendered::default();
     if keys == Keys::Narrow {
-        shown.put(&said(block, "", width), Some(Face::RequestTitle));
+        narrow(&mut shown, block, says, width);
         return Line {
             shown,
             rows: 1,
@@ -326,6 +326,23 @@ pub fn line(block: &Block, reading: &Reading, says: Says, width: usize) -> Line 
         keys,
         refused: said,
         shown,
+    }
+}
+
+/// What `block`'s line says where it takes no answer, `width` cells wide: what asks, or, while the
+/// title right above it says that, the key that goes to the request, if it has the room.
+fn narrow(shown: &mut Rendered, block: &Block, says: Says, width: usize) {
+    if !says.titled {
+        shown.put(&said(block, "", width), Some(Face::RequestTitle));
+        return;
+    }
+    // On a call's or a plan's line, the key goes nowhere.
+    let goes = says.point != Point::Line || block.questions_asked().is_some();
+    let (key, ..) = Key::Go.words();
+    if goes && BEFORE + cells_of(key) + AFTER <= width {
+        shown.put(&" ".repeat(BEFORE), Some(Face::RequestBody));
+        // With no cell beside it on its chip: one at a line's end would be marked as a space there.
+        shown.put(key, Some(Face::CardKey));
     }
 }
 

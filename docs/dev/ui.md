@@ -2490,7 +2490,9 @@ a switch made with its command stands until that setting changes in the file
   "An approval answered from the composer"); and at the right what was
   read, `34 of 202 rows read`, or, until the next key, why the last one did not answer, `Too soon: press it
   again`, which the echo area says where the line has no room for it. While the block's title is in view the
-  line leaves out `⚠ Bash asks to run`, but in a narrow window. The block has no blank row under
+  line leaves out `⚠ Bash asks to run`, but in a narrow window where that has a row of its own. Under 20
+  columns, where the line takes no answer, it then says `C-c C-j` alone, or nothing where that has no room
+  or point is on a call's or a plan's line. The block has no blank row under
   its last, so the line is right under it: in a conversation shorter than its window blank rows,
   a block's (ADR 0250), stand above the block, as many as the window with the line needs. In a narrow window it takes 2 or 3 rows, with every answer, and says
   `34/202 read`, the tool's name cut if it must be. What is under
