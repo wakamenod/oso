@@ -5,6 +5,7 @@
 //! Must not depend on: `app`, threads or a process; these tests drive the pure part only.
 
 mod asks;
+mod loading;
 mod order;
 mod resuming;
 mod turns;

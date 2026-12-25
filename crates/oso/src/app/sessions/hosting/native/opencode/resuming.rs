@@ -25,12 +25,9 @@ pub(in crate::app::sessions::hosting::native) struct Cut {
 }
 
 impl Cut {
-    /// What the row of the resume says; `shown` is whether the session's earlier turns are there.
-    pub(in crate::app::sessions::hosting::native) fn resumed(self, shown: bool) -> String {
+    /// What the row of the resume says.
+    pub(in crate::app::sessions::hosting::native) fn resumed(self) -> String {
         let mut said = "Resumed.".to_owned();
-        if !shown {
-            said += " Its earlier turns are not shown yet.";
-        }
         if self.turn {
             said += " The last turn was cut off: nothing goes on until you write.";
         }
@@ -82,11 +79,19 @@ impl App {
         };
         let started = (session.origin, session.parent.is_some());
         let conversation = session.conversation.clone();
-        self.on_opencode(key, order, started, conversation)
+        // Its notes wait for its earlier turns only where its rows hold none of them.
+        let earlier = (self.hosting.natives.map.get(&key))
+            .is_some_and(|native| native.notes_after_past.is_some());
+        let mut order = self.on_opencode(key, order, started, conversation);
+        if let Some(opencode) = &mut order.opencode {
+            opencode.earlier = earlier;
+        }
+        order
     }
 
     /// Notes what the end of native session `key`'s process on opencode cuts off, by the plugin's last word.
-    /// One that never opened its session leaves what the process before it cut.
+    /// One that never opened its session leaves what the process before it cut, and the notes that waited
+    /// for its earlier turns are said now.
     pub(in crate::app::sessions::hosting::native) fn note_cut(&mut self, key: SessionKey) {
         let conversation =
             (self.hosting.table.get(key)).and_then(|session| session.conversation.as_deref());
@@ -102,6 +107,9 @@ impl App {
                 subagents,
             };
         }
+        if (self.hosting.natives.map.get(&key)).is_some_and(|native| native.opencode.is_some()) {
+            self.native_past_given_up(key);
+        }
     }
 }
 
@@ -112,22 +120,18 @@ mod tests {
     /// Only what was cut off is said, and nothing is said to go on by itself.
     #[test]
     fn the_row_of_a_resume_says_what_was_cut_off() {
-        let said = |turn, subagents, shown| Cut { turn, subagents }.resumed(shown);
-        assert_eq!(said(false, false, true), "Resumed.");
+        let said = |turn, subagents| Cut { turn, subagents }.resumed();
+        assert_eq!(said(false, false), "Resumed.");
         assert_eq!(
-            said(false, false, false),
-            "Resumed. Its earlier turns are not shown yet."
-        );
-        assert_eq!(
-            said(true, false, true),
+            said(true, false),
             "Resumed. The last turn was cut off: nothing goes on until you write."
         );
         assert_eq!(
-            said(false, true, true),
+            said(false, true),
             "Resumed. Subagents that were at work are gone, and the agent does not know it."
         );
         assert_eq!(
-            said(true, true, true),
+            said(true, true),
             "Resumed. The last turn was cut off: nothing goes on until you write. Subagents that were at \
              work are gone, and the agent does not know it."
         );

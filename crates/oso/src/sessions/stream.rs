@@ -138,7 +138,8 @@ pub enum Out {
     /// The process ended, with its status if it exited, and the end of its standard error.
     Ended { status: Option<i32>, stderr: String },
     /// The session's earlier turns, read from its transcript before its stream (step 5):
-    /// handed on first, by the start thread.
+    /// handed on first, by the start thread. On opencode they come in its stream, before the session is
+    /// open (ADR 0341, step 7.2).
     Past(Box<super::native::past::Past>),
     /// A call's request, and what it shows (ADR 0195).
     Asked(Box<Requested>),

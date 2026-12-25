@@ -93,12 +93,17 @@ impl App {
         // opencode's turns are in no transcript of Claude Code's.
         let on_opencode =
             (self.hosting.table.get(key)).is_some_and(|session| session.driver == Driver::Opencode);
-        let past = id.filter(|_| !on_opencode);
-        let past = past.and_then(|id| self.native_wants_past(key, &id));
+        let past = match id {
+            Some(id) if on_opencode => {
+                self.opencode_wants_past(key, &id);
+                None
+            }
+            id => id.and_then(|id| self.native_wants_past(key, &id)),
+        };
         let mut said = "Resumed.".to_owned();
         if let Some(native) = self.hosting.natives.map.get_mut(&key) {
             if on_opencode {
-                said = native.cut.resumed(native.rows.holds_conversation());
+                said = native.cut.resumed();
             }
             native.first = false;
             native.ended = None;

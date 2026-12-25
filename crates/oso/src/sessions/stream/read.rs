@@ -31,7 +31,9 @@ use super::write::Replies;
 use super::{Failed, MAX_ERR, NotSent, Noted, Requested, STOP_WAIT};
 use crate::sessions::driver::event::ask::Request;
 use crate::sessions::driver::event::{Event, MAX_LINE};
+use crate::sessions::driver::opencode::reader::Own;
 use crate::sessions::driver::talk::Talk;
+use crate::sessions::native::past::Past;
 
 /// How much is read from standard output at a time, at most.
 const CHUNK: usize = 64 << 10;
@@ -41,6 +43,8 @@ pub(super) enum Item {
     Event(Event),
     /// A call's request, handed on at once after the events before it.
     Asked(Box<Requested>),
+    /// The conversation's earlier turns, as opencode sent them again (ADR 0341, step 7.2).
+    Past(Box<Past>),
     /// The stream paused, with what was read past its last whole line, and the CLI's lines
     /// kept.
     Paused(Vec<u8>, Box<Kept>),
@@ -61,6 +65,10 @@ pub(super) fn item(event: Event, pid: u32) -> Item {
         Event::Request(request) => match *request {
             Request::Asked(asked) => Item::Asked(Box::new(Requested::of(asked, pid))),
             other => Item::Event(Event::Request(Box::new(other))),
+        },
+        Event::Opencode(own) => match *own {
+            Own::Loaded(loaded) => Item::Past(Box::new(Past::loaded(*loaded))),
+            own => Item::Event(Event::Opencode(Box::new(own))),
         },
         event => Item::Event(event),
     }

@@ -7,10 +7,10 @@
 //!   installed or updated by oso.
 //! - **It does not start unless oso can be asked:** the sessions' socket listens first, which this
 //!   thread waits for, so that the UI thread never does.
-//! - It starts through no session host, reads no earlier turns and has no Remote Control: ADR 0341's
-//!   step 7 has the first two.
-//! - **A resume** (step 7.1) opens the conversation there is already, writes it nothing, and starts under what
-//!   gates it now. Claude Code's registry of live sessions knows none of opencode's, so it is not asked.
+//! - It starts through no session host and has no Remote Control: ADR 0341's step 7 has the first.
+//! - **A resume** (step 7.1) opens the conversation there is already, by a load where its earlier turns are
+//!   to be shown (step 7.2), writes it nothing, and starts under what gates it now. Claude Code's registry of
+//!   live sessions knows none of opencode's, so it is not asked.
 //! - What gates a native session gates it too, looked at again just before (`still_gated`).
 
 use std::ffi::{OsStr, OsString};
@@ -67,6 +67,8 @@ pub struct Opencode {
     pub tools: Tools,
     /// The conversation it resumes, as opencode names it.
     pub conversation: Option<String>,
+    /// Whether opencode sends that conversation's earlier turns, as the rows hold none of them.
+    pub earlier: bool,
 }
 
 /// What is said of a session on opencode where it does not start.
@@ -169,8 +171,11 @@ pub(super) fn start(
         args_logged: false,
     })?;
     // The first message goes through the reader, not as the stream's own.
+    let earlier = (given.opencode.as_ref()).is_some_and(|opencode| opencode.earlier);
     let conversation = given.opencode.and_then(|opencode| opencode.conversation);
-    let reader = Reader::new(told.to_owned(), conversation).starting(brief);
+    let reader = Reader::new(told.to_owned(), conversation)
+        .with_earlier(earlier)
+        .starting(brief);
     let stream = Stream::run(
         Talk::Opencode(Arc::new(Mutex::new(reader))),
         child,

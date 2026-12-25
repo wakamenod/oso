@@ -22,14 +22,16 @@
 //! - A turn was interrupted only where oso sent a cancel. opencode says `cancelled` of one it
 //!   ended for a refused permission too, which is done, with its denials counted.
 //! - It starts the session itself, as [`Begin`] says: `session/new` once the version is known, or
-//!   `session/resume` for a conversation there is already, which sends nothing of its turns again; and the
-//!   person's first message once the session is open and the plugin's word stands.
+//!   `session/resume` for a conversation there is already, which sends nothing of its turns again, or
+//!   `session/load`, which sends them all (`loading`); and the person's first message once the session is
+//!   open and the plugin's word stands.
 //! - No line says that a turn starts, or that one opencode started itself ends. Its caller hears of
 //!   both from oso's plugin (`turns`), and tells the end by [`Reader::over`].
 
 mod asks;
 mod calls;
 mod lanes;
+pub mod loading;
 mod results;
 mod starting;
 #[cfg(test)]
@@ -59,6 +61,7 @@ use crate::sessions::driver::event::turn::{Compacted, Fault, How, Status, TurnEn
 use crate::sessions::driver::event::{Event, ask};
 use calls::Calls;
 use lanes::{Kind, Lanes};
+use loading::{Loaded, Loading};
 
 /// JSON-RPC's code, as ACP has it, for a request that was cancelled.
 const CANCELLED: i64 = -32800;
@@ -92,6 +95,8 @@ pub enum Own {
     Form(String),
     /// Where the session's start is, once it changes.
     Start(Start),
+    /// The conversation's earlier turns, before anything of the session itself.
+    Loaded(Box<Loaded>),
     /// Anything else, as it was read. What the events before it say of the same line is in it
     /// too.
     Said(Box<Said>),
@@ -138,6 +143,8 @@ pub struct Reader {
     compacted: Option<String>,
     /// How the open prompt's turn ended, where that is known before its answer.
     told: Option<How>,
+    /// Its earlier turns, from its start until the load of them is answered; none where none are asked for.
+    loading: Option<Loading>,
 }
 
 impl Reader {
@@ -227,6 +234,9 @@ impl Reader {
         let mut read = self.connection.take(line);
         let (line, start) = self.starts(&read.said);
         read.reply.extend(line);
+        if self.loading.is_some() {
+            return self.loads(read, start, turn);
+        }
         let (events, own) = self.told(read.said, turn);
         let events = events.into_iter().map(Told::Event);
         let own = own.into_iter().chain(start.map(Own::Start));

@@ -1469,6 +1469,8 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     permissions in force then. It opens the session's own conversation in its own directory, or nothing: an answer
     that names another is refused, and a directory opencode names instead is shown and not followed. oso sends
     nothing by itself. Another process on the same conversation is not noticed, by oso or by opencode.
+  - The earlier turns that a load brings (step 7.2) are opencode's text, shown as such and held within limits while they
+    come. They decide nothing: no state, trust or answer comes of them, and a request among them is refused.
   - **A command that the agent detached lives on** after a stop, oso's exit and oso's death.
 - A native session's control layer (ADR 0165, step 2c) writes only `initialize`,
   `interrupt`, `get_usage` (part 3a) and `set_permission_mode` (part 3b), and reads of an
