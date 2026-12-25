@@ -15,6 +15,9 @@
 //!   that holds rules of its own: it ends with the last thing of its recipe (ADR 0349).
 //! - Of two matches of one node, the earlier pattern's kind wins: in Rust, an `impl`'s
 //!   function is a method.
+//! - A match with a `@top` capture counts only where that node stands directly in the file. The
+//!   query does not say so itself: a pattern that starts at the file would look at every node there
+//!   for each piece, and take time by the square of the file (ADR 0111).
 //! - A piece the slice stops is done again; one past the match limit finds none.
 
 use std::ops::Range;
@@ -22,7 +25,7 @@ use std::time::Instant;
 
 use oso_core::rope::Rope;
 use oso_core::syntax::Defun;
-use tree_sitter::{Node, Tree};
+use tree_sitter::{Node, QueryCapture, Tree};
 
 use super::Document;
 use super::highlight::{Piece, run_by_match};
@@ -82,6 +85,12 @@ impl Document {
             piece,
             deadline,
             |pattern, captures| {
+                let elsewhere = |capture: &QueryCapture| {
+                    Some(capture.index) == prepared.top && !is_top(tree, capture.node)
+                };
+                if captures.iter().any(elsewhere) {
+                    return;
+                }
                 let defun = captures.iter().find_map(|capture| {
                     let kind = (*prepared.kinds.get(capture.index as usize)?)?;
                     let node = capture.node;
@@ -115,6 +124,13 @@ impl Document {
         });
         Ok(Some(found.into_iter().map(|(defun, _)| defun).collect()))
     }
+}
+
+/// Whether `node` stands directly in the file, and the file was read as one. It asks the root which
+/// of its children holds the node, a step for each time the tree halves its long lists.
+fn is_top(tree: &Tree, node: Node) -> bool {
+    let root = tree.root_node();
+    !root.is_error() && root.child_with_descendant(node) == Some(node)
 }
 
 /// Where the stage whose `FROM` is `from` ends, before `next`, the start of the next stage, if

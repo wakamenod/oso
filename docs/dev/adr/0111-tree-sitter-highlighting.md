@@ -5,7 +5,8 @@
   0348 (SQL), 0349 (Makefile, Dockerfile and Justfile), 0351 (Markdown's classes), 0356 (Java) and
   0359 (Kotlin); amended 2026-12-18 (a size limit of
   12 MiB, see "Amendment (2026-12-18)"), 2026-12-24 (a query's longest call, see "Amendment
-  (2026-12-24)") and 2026-12-25 (two readings of a text, see "Amendment (2026-12-25)")
+  (2026-12-24)"), 2026-12-25 (two readings of a text, see "Amendment (2026-12-25)") and 2026-12-26
+  (definitions directly in the file, see "Amendment (2026-12-26)")
 - Date: 2026-11-12
 
 ## Context
@@ -1104,3 +1105,23 @@ oso's copy of tree-sitter has one more change, so that big Kotlin files parse in
   edits, are the same with and without it. The copy and its change are described in
   `patches/README.md`.
 - **The limits do not change.** Highlighting's 2 s still leave some big files plain.
+
+## Amendment (2026-12-26): definitions directly in the file
+
+A definitions query no longer has a pattern that starts at the file, so that a big file of many
+small definitions keeps its colours.
+
+- **The cause:** such a pattern, as Kotlin's `(source_file (function_declaration …))`, makes
+  tree-sitter look at every node directly in the file, for each piece of 16 KiB. The time went by the
+  square of the size. Kotlin, Java, Swift and Emacs Lisp had some. 2 MiB of small functions in Kotlin
+  stayed plain, and of small classes in Java.
+- **The change:** the pattern names the definition alone, with the capture `@top`, and `defuns.rs`
+  drops a match whose node does not stand directly in the file. A test fails if a query names the
+  file's own node again. 8 MiB of the same now take 1.7 s in Kotlin and 1.2 s in Java.
+- **The definitions are the same,** compared over 5,073 files in the four languages, and three broken
+  copies of each.
+- **What it costs:** Emacs Lisp nested 1,500 deep takes 20 % more instructions, and one function of
+  40,000 calls 10 % more. Ordinary files take 11 % fewer in Emacs Lisp, 24 % fewer in Kotlin, and as many in
+  Java.
+- **Not mended:** the same shape at a class's body, in Kotlin's and Swift's queries. One Swift class
+  of 50,000 functions, 800 KB, still stays plain.

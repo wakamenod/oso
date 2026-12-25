@@ -127,6 +127,8 @@ pub(crate) struct Prepared {
     pub(crate) plain: Option<u32>,
     pub(crate) kinds: Vec<Option<DefunKind>>,
     pub(crate) name: Option<u32>,
+    /// The capture `@top`: its match counts only where the node stands directly in the file.
+    pub(crate) top: Option<u32>,
 }
 
 /// The compiled highlight queries, one per language. The worker owns it and lends it to each
@@ -355,6 +357,7 @@ impl Queries {
                         .map(|name| defun_kind(name))
                         .collect();
                     let name = query.capture_index_for_name("name");
+                    let top = query.capture_index_for_name("top");
                     let plain = query.capture_index_for_name("plain");
                     Compiled::Ready(Prepared {
                         query,
@@ -362,6 +365,7 @@ impl Queries {
                         plain,
                         kinds,
                         name,
+                        top,
                     })
                 }
                 Err(_) => Compiled::Broken,

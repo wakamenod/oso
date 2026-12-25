@@ -36,7 +36,10 @@
 (macro_declaration
   (simple_identifier) @name) @definition.macro
 
-(source_file (function_declaration "func" . name: _ @name) @definition.function)
+; `@top` keeps a match only where its node stands directly in the file. A pattern that starts at the
+; file itself would look at every node there again for each piece (ADR 0111).
+
+(function_declaration "func" . name: _ @name) @definition.function @top
 (statements (function_declaration "func" . name: _ @name) @definition.function)
 
 (class_body

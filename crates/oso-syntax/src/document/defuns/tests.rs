@@ -17,6 +17,7 @@ use crate::queries::Queries;
 mod java;
 mod kotlin;
 mod swift_previews;
+mod top_level;
 
 /// Each defun's kind, name and first bytes, by start.
 fn defuns(document: &Document) -> Vec<(DefunKind, String, String)> {

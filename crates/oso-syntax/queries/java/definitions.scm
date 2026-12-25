@@ -21,9 +21,10 @@
 ] @definition.interface
 
 ; Outside every type, as a compact source file has them.
+; `@top` keeps a match only where its node stands directly in the file. A pattern that starts at the
+; file itself would look at every node there again for each piece (ADR 0111).
 
-(program
-  (method_declaration name: (identifier) @name) @definition.function)
+(method_declaration name: (identifier) @name) @definition.function @top
 
 [
   (annotation_type_element_declaration name: (identifier) @name)

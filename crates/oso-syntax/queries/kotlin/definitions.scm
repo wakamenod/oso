@@ -10,15 +10,16 @@
 (object_declaration "object" . (type_identifier) @name) @definition.class
 (type_alias "typealias" . (type_identifier) @name) @definition.type
 
-(source_file
-  (function_declaration (simple_identifier) @name) @definition.function)
+; `@top` keeps a match only where its node stands directly in the file. A pattern that starts at the
+; file itself would look at every node there again for each piece (ADR 0111).
+
+(function_declaration (simple_identifier) @name) @definition.function @top
 (function_declaration (simple_identifier) @name) @definition.method
 
 ; The properties of a file or a class, not a function's variables.
 
-(source_file
-  (property_declaration
-    (variable_declaration . (simple_identifier) @name)) @definition.constant)
+(property_declaration
+  (variable_declaration . (simple_identifier) @name)) @definition.constant @top
 (class_body
   (property_declaration
     (variable_declaration . (simple_identifier) @name)) @definition.constant)
