@@ -31,9 +31,11 @@ const CHANNEL_TIME: Duration = Duration::from_secs(5);
 /// What a resume under way says of itself.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) enum ResumeFor {
-    /// "Resumed." as it is ordered, or a repository added once it runs (ADR 0176).
+    /// None under way, or one with a repository added, whose row says so (ADR 0176).
     #[default]
     Asked,
+    /// One the person or oso ordered.
+    Ordered,
     /// The resume of a session the instance before ran, in the mode carried, if any.
     Restarted(Option<PermissionMode>),
     /// The resume of a session ended for a restart that stayed here.
@@ -45,6 +47,7 @@ impl ResumeFor {
     fn resumed(self) -> Option<&'static str> {
         match self {
             ResumeFor::Asked => None,
+            ResumeFor::Ordered => Some("Resumed."),
             ResumeFor::Restarted(_) => Some("Resumed after oso-restart."),
             ResumeFor::Stayed => Some("oso-restart stayed here: resumed."),
         }
@@ -53,7 +56,7 @@ impl ResumeFor {
     /// The row of a resume refused as `why` says.
     fn refused(self, why: &str) -> String {
         match self {
-            ResumeFor::Asked => format!("It did not resume: {why}"),
+            ResumeFor::Asked | ResumeFor::Ordered => format!("It did not resume: {why}"),
             ResumeFor::Restarted(None) => format!("It did not resume after oso-restart: {why}"),
             ResumeFor::Restarted(Some(mode)) => format!(
                 "It did not resume after oso-restart: {why}. Its next resume starts in {}.",
@@ -188,10 +191,14 @@ impl App {
         }
     }
 
-    /// Whether native session `key`'s resume says so once its process started.
-    pub(super) fn resume_says_on_start(&self, key: SessionKey) -> bool {
-        (self.hosting.natives.map.get(&key))
-            .is_some_and(|native| native.resuming_for.resumed().is_some())
+    /// Has native session `key`, whose resume is ordered, say so once its process started, unless a row
+    /// of its own is said then.
+    pub(super) fn resume_ordered(&mut self, key: SessionKey) {
+        if let Some(native) = self.hosting.natives.map.get_mut(&key)
+            && native.resuming_for == ResumeFor::Asked
+        {
+            native.resuming_for = ResumeFor::Ordered;
+        }
     }
 
     /// Native session `key`'s process started: its resume's row, and nothing is left to say of
@@ -201,7 +208,11 @@ impl App {
             return;
         };
         native.not_resumed = None;
-        if let Some(row) = std::mem::take(&mut native.resuming_for).resumed() {
+        let row = std::mem::take(&mut native.resuming_for).resumed();
+        if let Some(watch) = &mut native.opencode {
+            // Said once its session is open, as opencode may refuse it until then (ADR 0341).
+            watch.resumed = row.map(|row| native.cut.resumed(row));
+        } else if let Some(row) = row {
             self.native_note_row(key, row);
         }
         self.sessions_touched();
@@ -283,6 +294,7 @@ mod tests {
     fn a_resumes_row_says_how_it_went_and_why() {
         let why = NOT_ONE;
         assert_eq!(ResumeFor::Asked.resumed(), None);
+        assert_eq!(ResumeFor::Ordered.resumed(), Some("Resumed."));
         assert_eq!(
             ResumeFor::Restarted(None).resumed(),
             Some("Resumed after oso-restart.")
@@ -291,10 +303,9 @@ mod tests {
             ResumeFor::Stayed.resumed(),
             Some("oso-restart stayed here: resumed.")
         );
-        assert_eq!(
-            ResumeFor::Asked.refused(why),
-            format!("It did not resume: {why}")
-        );
+        for asked in [ResumeFor::Asked, ResumeFor::Ordered] {
+            assert_eq!(asked.refused(why), format!("It did not resume: {why}"));
+        }
         assert_eq!(
             ResumeFor::Restarted(None).refused(why),
             format!("It did not resume after oso-restart: {why}")

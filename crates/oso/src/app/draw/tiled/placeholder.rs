@@ -17,7 +17,7 @@ use oso_render::{Bands, Face, Layer, Lift, Pane, PaneContent, PaneRows, Rules, S
 
 use super::{Part, WindowCells, pane_id};
 use crate::app::draw::reuse;
-use crate::app::sessions::{NativeSessions, Placeholder, WRITE, empty_composer};
+use crate::app::sessions::{NativeSessions, Placeholder, empty_composer};
 
 /// The fewest cells a suggestion is cut to, its `…` among them: with no room for them, it is not
 /// shown.
@@ -50,7 +50,8 @@ pub(in crate::app::draw) fn rows<'a>(
         let windows = editor.frame().windows();
         rows.extend(windows.iter().zip(cells).filter_map(|(place, cells)| {
             let (composer, region) = shown(editor, (place.0, &place.1), &cells.screen)?;
-            let texts = texts(says, natives.suggested(composer), region.columns);
+            let suggested = natives.suggested(composer);
+            let texts = texts(says, suggested, natives.writes_to(composer), region.columns);
             // Dim on the float's background, which a composer has.
             let span = |text| Span {
                 text,
@@ -106,9 +107,14 @@ fn shown(
 }
 
 /// The texts of a placeholder in `columns` cells: what is `suggested`, cut with `…` for the key
-/// after it, which is whole; with none, or with no room for both, what the composer is for, cut by
-/// its pane.
-fn texts<'a>(says: &'a Placeholder, suggested: Option<&'a str>, columns: usize) -> [&'a str; 3] {
+/// after it, which is whole; with none, or with no room for both, `writes_to`, what the composer is for,
+/// cut by its pane.
+fn texts<'a>(
+    says: &'a Placeholder,
+    suggested: Option<&'a str>,
+    writes_to: &'a str,
+    columns: usize,
+) -> [&'a str; 3] {
     if let Some(text) = suggested {
         let takes = says.takes.as_str();
         let room = columns.saturating_sub(cells_of(takes));
@@ -117,7 +123,7 @@ fn texts<'a>(says: &'a Placeholder, suggested: Option<&'a str>, columns: usize) 
             return [kept, cut, takes];
         }
     }
-    [WRITE, "", ""]
+    [writes_to, "", ""]
 }
 
 /// The pane of a placeholder over its window's text, `line` its spans, in `layer`, just over its

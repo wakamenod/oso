@@ -166,7 +166,10 @@ fn nothing_is_said_of_the_kill_ring_when_nothing_was_written() {
 fn a_secret_draft_of_a_session_that_did_not_start_stays_secret() {
     let (flow, mut app) = native("not-started-secret");
     app.open_file(&flow.repo.join(".env"));
-    app.wait_for("the secret file", |state| state["buffer"]["secret"] == true);
+    // Secret by its name while it loads, when there is nothing to kill yet.
+    app.wait_for("the secret file", |state| {
+        state["buffer"]["loading"].is_null() && state["buffer"]["secret"] == true
+    });
     app.send_keys("C-k");
     app.send_keys(&format!("C-x b {} RET", keys("README.md")));
     app.wait_for("the other file", |state| {

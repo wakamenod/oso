@@ -51,6 +51,8 @@ pub(super) struct Watch {
     failed: bool,
     /// opencode's own configuration says what it asks.
     own: bool,
+    /// What a resume's row says once its start is over.
+    pub(super) resumed: Option<String>,
     /// The turns opencode starts itself.
     pub(super) turning: turning::Turning,
 }
@@ -65,6 +67,7 @@ impl Watch {
             ended: false,
             failed: false,
             own,
+            resumed: None,
             turning: turning::Turning::default(),
         }
     }
@@ -189,7 +192,7 @@ impl App {
                         clock.waits(Instant::now());
                     }
                 }
-                Start::Ready => watch.clock = None,
+                Start::Ready => self.opencode_takes_messages(key),
                 Start::Failed(why) => {
                     let why = not_started(why);
                     self.end_opencode(key, &why);
@@ -249,7 +252,7 @@ impl App {
             }
             // The word may be the last its start waited for, which no line of opencode's then says.
             if watch.clock.is_some() && watch.told && stream.takes_messages() {
-                watch.clock = None;
+                self.opencode_takes_messages(key);
             }
             self.sync_turns(key, now);
             if standing == Some(Standing::Gone) {

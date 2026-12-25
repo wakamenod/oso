@@ -70,7 +70,7 @@ impl App {
         (self.native_trust_listed(directory, root, by_claim)).map_err(|why| not_trusted(name, why))
     }
 
-    /// Native session `key`'s `buffer` made ready to run again: a "Resumed" row, no turn under
+    /// Native session `key`'s `buffer` made ready to run again: a "Resumed" row once it runs, no turn under
     /// way, as no message is written yet, and a queue that ended waiting for an empty
     /// `C-c C-c`; shown, with the composer selected, if `shown`. The start thread's order,
     /// which reads its earlier turns if its rows hold none of them, or those after its rows
@@ -100,11 +100,7 @@ impl App {
             }
             id => id.and_then(|id| self.native_wants_past(key, &id)),
         };
-        let mut said = "Resumed.".to_owned();
         if let Some(native) = self.hosting.natives.map.get_mut(&key) {
-            if on_opencode {
-                said = native.cut.resumed();
-            }
             native.first = false;
             native.ended = None;
             // Its conversation is there: it may be resumed again.
@@ -112,10 +108,9 @@ impl App {
             native.composing.busy = false;
             native.composing.resumed();
         }
-        // One resumed with a repository added, or by a restart, says so once its start thread
-        // reports.
-        if !self.resume_takes_dirs(key) && !self.resume_says_on_start(key) {
-            self.native_note_row(key, &said);
+        // It says that it resumed only once it did (`resumed`).
+        if !self.resume_takes_dirs(key) {
+            self.resume_ordered(key);
         }
         // Its project is found again, as a terminal's is (ADR 0132).
         self.mark_session_buffer(key, buffer);

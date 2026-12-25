@@ -804,7 +804,8 @@ and queue variants.
 R1 as built, with the author's Q2 (a) and their choices of 2026-11-22:
 
 - **A resume** of a stopped native session (`session-resume`, and an agent's `session_resume`,
-  ADR 0153) is native, in its own buffer: its rows stay, one "Resumed." row follows, no turn is
+  ADR 0153) is native, in its own buffer: its rows stay, one "Resumed." row follows once its process
+  started (as amended, 2026-12-25; it came as the resume was ordered, also above a refusal), no turn is
   under way, and, for the person's, the buffer is shown with its composer selected. It takes
   no baseline. A queue that ended stays paused, its heading back to "paused, an empty C-c C-c
   sends the next" (as amended, 2026-12-21). A start the start thread refuses, as when the
