@@ -506,7 +506,9 @@ So oso loads **a small plugin of its own** (Q11):
   (the author, 2026-12-24). opencode gives a plugin no list of the sessions that run. So a turn that
   begins while no plugin listens is not named, and only its end comes.
 - **Too many lines end the connection:** more than 2,000 in 10 s (the author, 2026-12-24). A turn gives
-  two or three. The person is told, and the session ends as when the plugin's word is gone.
+  two or three. The person is told, and the session ends as when the plugin's word is gone. *As amended
+  2026-12-26:* so does a line that is none of the plugin's or is too long. In each case the word ends at once and not
+  after 10 s, as the plugin connects again.
 - When it does not connect, or its version does not fit, no message is sent and the session says
   why. A turn is never guessed.
 - An interrupt goes as `session/cancel` for oso's own turns, and by the plugin for the others. When
@@ -524,9 +526,19 @@ So oso loads **a small plugin of its own** (Q11):
   run by itself in the 6 s it was watched: opencode gives it to the model with the next prompt, as it
   does an interrupted message that it had taken. So oso does not put it back into the composer (the
   author, 2026-12-24).
-- **The plugin does not connect again.** It knows the socket of the oso that started its process alone. A process
-  that is ended and resumed gets a new plugin; how one that lives on over a restart finds the new oso is decided
-  before step 7.4. *Corrected 2026-12-25: this said that it connects again.*
+- **When its connection closes, the plugin connects again to the same path** (the author, 2026-12-26), until
+  opencode ends or unloads it. It waits 0.25, 0.5, 1, 2 and 4 s, then 5 s each time; after a connection that stood for
+  more than 5 s the waits begin anew. The hook goes on asking meanwhile, with nobody to answer.
+  - **On each connection it says its present state** (the author, 2026-12-26): the first line with the turns that run,
+    then where each session that moved is, then each session with a request that waits. What began and ended while it
+    had no connection is not said.
+  - A request that is answered in the moment of a reload, with no plugin listening, is said to wait until its turn
+    ends. The person sees nothing of it: oso reads that line, and shows nothing by it yet.
+  - Measured with opencode 2.6.7 (2026-12-26): it came back after gaps of 1 s, 3 s and 10 minutes, after a reload with
+    no oso there, and with two directories. A request that waited over the 10 minutes ran nothing, and once when
+    answered.
+  - Until the rest of step 7.4 the process ends with its oso, so no other oso takes it over. *This said on 2026-12-25
+    that the plugin does not connect again.*
 - **Its text is gated:** it is shown to the author, with its SHA-256, before it is committed.
 
 There is no exception to ADR 0010: a Unix socket is what the bridge uses today.
@@ -539,7 +551,6 @@ No step before 6 changes what a person sees.
 - **0. Probes.** Four done (above). **Still to confirm,** each before the step that needs it:
   - before 6.3 is merged: the first three points of the fourth probe, on the plugin's new text;
   - before 6 starts on Linux: the fourth probe there;
-  - before 7.4: what a host holds while nothing reads it, and the plugin's link to the new oso;
   - before 8: a real provider, which needs the person's own sign-in;
   - at each new minor version of opencode: the second probe's table, kept as a script, as
     `experimental.tool.auto` is experimental and undocumented.

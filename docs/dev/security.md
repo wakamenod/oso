@@ -1632,7 +1632,9 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     2026-12-24): when oso's is lost, and with it the hook, it can say that all stands, and oso cannot tell.
     Trust in the project is the guard. The plugin names the directory it works in, which is shown only
     escaped and cut; each directory that came must stand, at most 32, or the session ends. A command the
-    session runs is one process deeper, and is refused.
+    session runs is one process deeper, and is refused. The plugin connects again to the same path when its
+    connection closes, for as long as opencode runs; oso proves the process each time. Where oso closed it for what
+    came on it (too many lines, or one that is none of the plugin's), the session ends and the plugin is not let in again.
   - opencode's own tools for sessions, worktrees and automations do not ask, but for a move to another
     project, and making a worktree runs the repository's `post-checkout` hook. oso turns them off in a session an agent started, also on the
     person's `y`, and in a space's orchestrator; they are on in one the person started (the author,

@@ -99,7 +99,13 @@ where
     }
     write_on_a_thread(writer, said, Arc::clone(cut))?;
     let mut flood = Flood::default();
-    while let Ok(Line::Text(line)) = lines.recv() {
+    loop {
+        let line = match lines.recv() {
+            Ok(Line::Text(line)) => line,
+            // None of the plugin's is so long: the UI is told as of any that is none.
+            Ok(Line::TooLong) => String::new(),
+            Ok(Line::End) | Err(_) => break,
+        };
         if shared.stop.load(Ordering::Acquire) || cut.load(Ordering::Acquire) {
             break;
         }
