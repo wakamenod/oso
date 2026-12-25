@@ -17,7 +17,8 @@
   amended" amended by "The mark is an arrow alone, as amended" (2026-12-20), below. `C-x o`, and what
   `C-v` and `C-M-v` scroll from the composer, by "Between the composer and the conversation, as amended"
   (2026-12-19), below. "A request in the row, as amended" amended by 0353 (2026-12-24): the line is the row
-  above the float, and the footer stays in it.
+  above the float, and the footer stays in it, and in place on 2026-12-25: a questions' title no longer
+  says its key.
 - Date: 2026-12-13
 
 ## Context
@@ -555,8 +556,10 @@ What holds now:
 - **The float's edge is blue on the line too,** as the keys go to the composer's card.
 - **The transcript says it once,** in the block at its end; a call's own row no longer says
   `waiting for you`, but for a plan's, which is asked on a card. The block of a call's questions is
-  its title alone, `⚠ Claude asks 2 questions · C-c C-j opens them`, as their text is in the float
-  ([ADR 0310](0310-all-of-a-calls-questions-in-one-float.md)).
+  its title alone, `⚠ Claude asks 2 questions`, as their text is in the float
+  ([ADR 0310](0310-all-of-a-calls-questions-in-one-float.md)). Amended on 2026-12-25 (the author): this
+  takes back the key in that title, `· C-c C-j opens them`, as the row right below says the same key,
+  `C-c C-j  answers them`.
 - **No notice comes for a conversation in view** ([ADR 0121](0121-agent-sessions-and-spaces.md),
   Q10).
 - **The dev socket:** `get-state`'s `footer` is null while a request waits with the float shown, and

@@ -162,12 +162,7 @@ fn a_question_taller_than_its_window_is_one_row_until_its_float_opens() {
     let state = app.state();
     assert_eq!(state["buffer"]["name"], "*claude: proj*", "{state}");
     let shown = text(&state);
-    assert!(
-        shown
-            .trim_end()
-            .ends_with("⚠ Claude asks · C-c C-j opens it"),
-        "{state}"
-    );
+    assert!(shown.trim_end().ends_with("⚠ Claude asks"), "{state}");
     assert!(!shown.contains("line 79 of"), "{state}");
     // Its float, shorter than its rows, is declined unread: a decline needs no reading.
     app.send_keys("C-c C-j");

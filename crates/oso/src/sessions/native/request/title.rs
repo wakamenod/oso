@@ -72,16 +72,7 @@ pub(super) fn cut(name: &str, cells: usize) -> String {
 
 /// `block`'s title, `width` cells wide, as request `at` of `of` that wait.
 pub(super) fn title(block: &Block, (at, of): (usize, usize), width: usize) -> Rendered {
-    let mut said = said(block, MARK, width);
-    // Questions are one row, which says how to answer them.
-    let opens = match block.questions_asked() {
-        Some(1) => " · C-c C-j opens it",
-        Some(_) => " · C-c C-j opens them",
-        None => "",
-    };
-    if cells_of(&said) + cells_of(opens) <= width {
-        said.push_str(opens);
-    }
+    let said = said(block, MARK, width);
     let place = (of > 1).then(|| format!("{at} of {of}"));
     let counted = block.count.map(counted);
     let room = width.saturating_sub(cells_of(&said) + GAP);
