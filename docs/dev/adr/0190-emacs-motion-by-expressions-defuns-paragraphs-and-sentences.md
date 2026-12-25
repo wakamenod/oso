@@ -1,6 +1,6 @@
 # 0190. Emacs's motion by expressions, defuns, paragraphs and sentences
 
-- Status: Accepted, amended by 0192, 0233, 0308 (the other window of a session is its conversation, 2026-12-19), 0343 (Dart), 0346 (Swift), 0347 (Python), 0348 (SQL), 0349 (Makefile, Dockerfile and Justfile), 0350 (its queries serve an outline for agents), 0356 (Java) and 0359 (Kotlin)
+- Status: Accepted, amended by 0192, 0233, 0308 (the other window of a session is its conversation, 2026-12-19), 0343 (Dart), 0346 (Swift), 0347 (Python), 0348 (SQL), 0349 (Makefile, Dockerfile and Justfile), 0350 (its queries serve an outline for agents), 0356 (Java), 0359 (Kotlin) and 0360 (previews)
 - Date: 2026-11-29
 
 ## Context
