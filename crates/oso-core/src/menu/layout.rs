@@ -8,7 +8,7 @@
 use std::fmt::Write as _;
 
 use super::{Definition, Note, Notes};
-use crate::frame::CellRect;
+use crate::frame::{CellRect, list_top};
 use crate::minibuffer::cells_of;
 
 /// Where an open menu's float and its parts go.
@@ -17,7 +17,7 @@ pub struct Layout {
     /// All of it: the cells its fill covers, padding included. The ring goes around it.
     pub outer: CellRect,
     /// What it shows, inside the padding; where the padding does not fit, the same rows as
-    /// `outer` and a column in from each of its sides, so that no key sits on its ring.
+    /// `outer` and a column in from each of its sides, so that no key touches its edge.
     pub inner: CellRect,
     /// The title's row, short of the prefix argument's cells where one is shown.
     pub title: CellRect,
@@ -39,7 +39,7 @@ pub struct Column {
     pub group: usize,
     /// The row of its title, if it has one and the frame leaves room for titles.
     pub title: Option<CellRect>,
-    /// The row of the `╌` rule under its title.
+    /// The row of the rule under its title.
     pub rule: Option<CellRect>,
     /// The heads it shows, each on a row of its own: `key  [x] label  note`, the labels and the
     /// notes each starting in one column of their own.
@@ -58,7 +58,7 @@ pub struct Row {
     pub head: usize,
     /// The whole row.
     pub cells: CellRect,
-    /// Its keys, as wide as they are spelled: their chip.
+    /// Its keys, as wide as they are spelled.
     pub key: CellRect,
     /// The cells of `[x]` or `[ ]`, for a switch or a command with a state.
     pub check: Option<CellRect>,
@@ -76,8 +76,8 @@ const EDGE_ROWS: usize = 1;
 const SIDE_COLUMNS: usize = 2;
 const SIDE_ROWS: usize = 1;
 
-/// The columns kept on each side where the padding does not fit: a key's chip reaches a little
-/// past its cells, and would sit on the ring at the panel's edge.
+/// The columns kept on each side where the padding does not fit, so that no key touches the
+/// panel's edge.
 const LEAST_SIDE_COLUMNS: usize = 1;
 
 /// The fits tried in turn, padded and titled, until one fits: columns move onto new rows
@@ -112,8 +112,9 @@ pub(crate) fn capped(text: &str) -> &str {
     &text[..end]
 }
 
-/// Where `definition`'s float and its parts go, centred in `area`, the tiled area, and fitted to
-/// its content: the title, the describe function's line, then its rows of columns, each column
+/// Where `definition`'s float and its parts go in `area`, its anchor: centred across it, its top at
+/// a completion's ([`list_top`], ADR 0315), or higher as far as its rows need, and fitted to its
+/// content: the title, the describe function's line, then its rows of columns, each column
 /// with an optional title over a rule and a head per row, then `q quit`. `checks` has, by head,
 /// `Some(on)` for a switch or a command with a state, and `None` for any other or a head past
 /// its end. Hidden heads are left out, and a group left with none. `prefix` is the cells of the
@@ -181,7 +182,14 @@ pub fn layout(
             _ => break,
         }
     }
-    place(definition, notes, &blocks, &fit, shape, room)
+    place(
+        definition,
+        notes,
+        &blocks,
+        &fit,
+        shape,
+        (room, list_top(area)),
+    )
 }
 
 /// What a float has beside its columns.

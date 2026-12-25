@@ -7,7 +7,7 @@ use proptest::prelude::*;
 
 use super::{Layout, layout};
 use crate::command::{ArgSpec, Args, Command, CommandError, CommandId, Ctx, Reach, Registry};
-use crate::frame::CellRect;
+use crate::frame::{CellRect, list_top};
 use crate::menu::{Definition, Head, HeadAction, Note, Notes};
 
 fn noop(_: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
@@ -74,32 +74,53 @@ fn rect(row: usize, column: usize, rows: usize, columns: usize) -> CellRect {
 }
 
 #[test]
-fn a_menu_is_centred_and_fitted_to_its_content() {
+fn a_menu_opens_on_a_completions_row_fitted_to_its_content() {
     let layout = layout(&size_menu(), &Notes::default(), &[], 0, area(40, 100));
     // `a  narrower` is 11 cells; with 2 columns and 1 row of padding on each side: 15 by 10, for
     // the title, a blank row, the column's title and rule, two heads, a blank row and `q quit`.
-    assert_eq!(layout.outer, rect(15, 42, 10, 15));
-    assert_eq!(layout.inner, rect(16, 44, 8, 11));
-    assert_eq!(layout.title, rect(16, 44, 1, 11));
+    // Its top is a completion's, a seventh of the area down (ADR 0315).
+    assert_eq!(layout.outer.row, list_top(area(40, 100)));
+    assert_eq!(layout.outer, rect(5, 42, 10, 15));
+    assert_eq!(layout.inner, rect(6, 44, 8, 11));
+    assert_eq!(layout.title, rect(6, 44, 1, 11));
     assert_eq!(layout.line, None);
     let column = &layout.columns[0];
-    assert_eq!(column.title, Some(rect(18, 44, 1, 11)));
-    assert_eq!(column.rule, Some(rect(19, 44, 1, 11)));
+    assert_eq!(column.title, Some(rect(8, 44, 1, 11)));
+    assert_eq!(column.rule, Some(rect(9, 44, 1, 11)));
     let cells: Vec<_> = column
         .rows
         .iter()
         .map(|row| (row.head, row.cells))
         .collect();
-    assert_eq!(cells, [(0, rect(20, 44, 1, 11)), (1, rect(21, 44, 1, 11))]);
+    assert_eq!(cells, [(0, rect(10, 44, 1, 11)), (1, rect(11, 44, 1, 11))]);
     // `a`, two cells apart, then the label.
     let row = &column.rows[0];
     assert_eq!(
         (row.key, row.label),
-        (rect(20, 44, 1, 1), rect(20, 47, 1, 8))
+        (rect(10, 44, 1, 1), rect(10, 47, 1, 8))
     );
     assert_eq!((row.check, row.note), (None, None));
     assert_eq!(column.more, None);
-    assert_eq!(layout.quit, Some(rect(23, 44, 1, 6)));
+    assert_eq!(layout.quit, Some(rect(13, 44, 1, 6)));
+}
+
+/// A menu too tall for a completion's row moves up only as far as its rows need, and keeps a row
+/// above and below it.
+#[test]
+fn a_tall_menu_opens_as_far_above_a_completions_row_as_it_needs() {
+    let heads = many("x", 20);
+    let menu = menu(&[(Some("Long"), 1, &borrowed(&heads))]);
+    for (rows, top) in [(30, 1), (31, 2), (33, 4), (60, 8)] {
+        let outer = layout(&menu, &Notes::default(), &[], 0, area(rows, 100)).outer;
+        assert_eq!((outer.row, outer.rows), (top, 28), "{rows} rows");
+    }
+    assert_eq!(list_top(area(60, 100)), 8);
+    let low = layout(&size_menu(), &Notes::default(), &[], 0, area(12, 100)).outer;
+    assert_eq!(
+        (low.row, low.rows),
+        (1, 10),
+        "off the edge a completion is on"
+    );
 }
 
 #[test]
@@ -232,7 +253,7 @@ fn a_small_frame_gives_up_titles_then_padding_but_a_column_a_side() {
     assert_eq!(untitled.inner.column, untitled.outer.column + 2);
     assert_eq!(untitled.columns[0].title, None);
     // Unpadded: the title, two heads and `q quit`, 4 rows, and still a column a side, so that no
-    // key's chip sits on the ring.
+    // key touches the panel's edge.
     let unpadded = layout(&menu, &notes, &[], 0, area(8, 100));
     assert_eq!((unpadded.outer.rows, unpadded.inner.rows), (4, 4));
     assert_eq!(unpadded.inner.column, unpadded.outer.column + 1);

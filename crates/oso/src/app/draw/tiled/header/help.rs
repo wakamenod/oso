@@ -12,7 +12,7 @@ pub(super) fn help_key(help: Option<&str>, plain: Face) -> Segment<'_> {
     if let Some(key) = help {
         spans[0] = Span {
             text: key,
-            face: Face::MenuKeyStay,
+            face: Face::KeyListKey,
         };
         spans[1] = Span {
             text: " keys",

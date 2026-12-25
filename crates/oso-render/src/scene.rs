@@ -1199,8 +1199,8 @@ mod tests {
     }
 
     #[test]
-    fn a_menus_chips_reach_past_their_keys_and_its_default_head_is_marked_in_its_column() {
-        let keys = [(rect(2, 3, 1, 1), Face::MenuKeyStay)];
+    fn a_questions_chips_reach_past_their_keys_and_a_menus_default_head_is_marked_in_its_column() {
+        let keys = [(rect(2, 3, 1, 1), Face::MenuKey)];
         let panes = [Pane {
             rows: PaneRows::Grid,
             panel: Some(Panel {
@@ -1221,7 +1221,7 @@ mod tests {
         build(&mut scene, &panes, &mut FakeAtlas::default());
         let rounded = scene.rounded();
         let chip = rounded.last().unwrap();
-        assert_eq!(chip.fill, theme().background(Face::MenuKeyStay));
+        assert_eq!(chip.fill, theme().background(Face::MenuKey));
         // The key's cell is x 38..48: the chip reaches 3 points (4 px of a 20 px cell) past it.
         assert_eq!((chip.rect[0], chip.rect[2]), (34.0, 18.0));
         let marked = rounded[rounded.len() - 2];

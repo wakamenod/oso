@@ -19,9 +19,9 @@ pub struct Panel<'a> {
     /// The cells the field may reach into past its own, such as the padding around them. Its
     /// box, outline included, is cut to them.
     pub field_room: CellRect,
-    /// Cells drawn as key chips, each in its face's background: a menu's keys and a question's in
-    /// [`Face::MenuKey`], [`Face::MenuKeyStay`] or [`Face::MenuKeySwitch`], reaching a little past
-    /// their cells, which hold only the key (ADR 0117), and in another face inside them.
+    /// Cells drawn as key chips, each in its face's background: a question's in [`Face::MenuKey`],
+    /// reaching a little past their cells, which hold only the key, and in another face inside
+    /// them.
     pub keys: &'a [(CellRect, Face)],
     /// A row drawn as the selected candidate's rounded band in [`Face::CompletionSelected`],
     /// inside the fill; beside a preview it ends at the dividing column (ADR 0088, ADR 0299).

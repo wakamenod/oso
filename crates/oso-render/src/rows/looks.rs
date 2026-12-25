@@ -166,8 +166,6 @@ impl Rows {
                 | Face::RequestTitle
                 | Face::Key
                 | Face::MenuKey
-                | Face::MenuKeyStay
-                | Face::MenuKeySwitch
                 | Face::OrgStrong
                 | Face::CompletionName
                 | Face::CompletionNameMatch => Look::of_face(grapheme.face),

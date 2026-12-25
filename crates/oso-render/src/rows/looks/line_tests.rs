@@ -27,10 +27,6 @@ fn a_line_is_bold_only_in_the_faces_that_say_so() {
         span(" does ", Face::Prompt),
         span(" y ", Face::MenuKey),
         span(" stops ", Face::MenuNote),
-        span(" g ", Face::MenuKeyStay),
-        span(" stays ", Face::Text),
-        span("-a", Face::MenuKeySwitch),
-        span(" then ", Face::Text),
         span("C-x-", Face::OrgStrong),
     ];
     let (mut rows, mut system) = (Rows::default(), Recorder::default());
@@ -39,18 +35,17 @@ fn a_line_is_bold_only_in_the_faces_that_say_so() {
         system.shaped,
         [
             "C-f", "  open  ", "Files", "front", "RET", " choose", "asks", " does ", " y ",
-            " stops ", " g ", " stays ", "-a", " then ", "C-x-"
+            " stops ", "C-x-"
         ]
     );
     assert_eq!(
         system.styles,
         [
-            Bold, Regular, Bold, Regular, Bold, Regular, Bold, Regular, Bold, Regular, Bold,
-            Regular, Bold, Regular, Bold
+            Bold, Regular, Bold, Regular, Bold, Regular, Bold, Regular, Bold, Regular, Bold
         ]
     );
     rows.line(0, (&spans, &[]), 128, &mut system);
-    assert_eq!(system.shaped.len(), 15, "kept");
+    assert_eq!(system.shaped.len(), 11, "kept");
 }
 
 /// A header's name in bold is in the cells it has in regular, Japanese too, and an escape in it

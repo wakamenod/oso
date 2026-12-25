@@ -11,14 +11,14 @@ before each feature is built.
 ```
 +--------------------------------------------------------------+
 |              +--------------------------------+              |
-|              | M-x: find_                     |  minibuffer  |
-|              | > find-file                    |  (top center)|
-|              |   find-file-other-window       |              |
+|              | M-x: find_                     |  minibuffer, |
+|              | > find-file                    |  menus       |
+|              |   find-file-other-window       |  (top center)|
 |              +--------------------------------+              |
 | code code code code         | code code code code            |
-| code code code   +---------------------+   code code         |
-| code code code   |  menu (center)      |   code code         |
-| code code code   +---------------------+   code code         |
+| code code code code         | code code code code            |
+| code code code code         | code code code code            |
+| code code code code         | code code code code            |
 | code code code code         | code code code code            |
 |-modeline (active)-----------|-modeline (inactive)------------|
 | echo area: one line for messages                             |
@@ -683,8 +683,8 @@ behind the float ([ADR 0233](adr/0233-previews-in-the-window-behind-as-the-autho
 
 ## Menus
 
-Hydra/transient-style menus float at the **center** of their anchor (ADR 0315), as they do
-with hydra-posframe today ([ADR 0117](adr/0117-menus.md)). Steps 1 to 3 are built: menus
+Hydra/transient-style menus ([ADR 0117](adr/0117-menus.md)) float where completion does, their
+top on its row (ADR 0315). Steps 1 to 3 are built: menus
 from `config.toml`, the open menu with its float, and the built-in menus, and so is the key
 list (step 6).
 
@@ -692,11 +692,11 @@ list (step 6).
   head that runs. A key the menu does not bind is refused with `x is not in this menu: q to quit`
   and drops the prefix argument. `C-g` first ends a half-typed head or the prefix argument, then
   closes one level of submenus; `q` closes one level too unless a head binds it.
-- The float is completion's panel at the center of the tiled area. Each key is bold, on a chip in the accent
-  (ADR 0326, ADR 0354): a filled one for a head that closes the menu, and a quiet one, its letter in the
-  accent, for a head that stays and for a switch, whose `[x]` sits on such a chip while it is on.
-  Titles are quiet, notes dim and aligned in a column, and a head that cannot run now is dim with
-  no chip. The head `RET` runs is marked with a box. `C-u 5-` shows at the end of the title's row while it is typed.
+- The float is completion's panel, its top on completion's row, or higher where it needs the room. Each key is
+  bold, in the accent and on no chip, whatever it does (ADR 0117, as amended). A switch says `[x]` or `[ ]`. The title and
+  the columns' titles are bold, with a thin solid rule under a column's. Notes are dim and aligned in a column, and a
+  head that cannot run now is dim. The head `RET` runs is on the selected row's band. `C-u 5-` shows at the end of the title's row
+  while it is typed.
 - `C-u` and `M-1` to `M-9` begin a prefix argument for the next head, and `M--` and `M-0` go on it;
   plain digits are heads. Alone, `M--` and `M-0` zoom the frame, and the menu stays.
 - A head that opens a prompt, a search or a replay closes the menu first; no menu opens in a

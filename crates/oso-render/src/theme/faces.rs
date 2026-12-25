@@ -70,10 +70,8 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::JumpLabel => (FgJump, BgJump),
         Face::JumpLabelNext => (FgJumpNext, BgJumpNext),
         // A menu's float is a completion's panel, on the text's background (ADR 0117).
-        // A key that ends what shows it is a filled chip, and one that does not a quiet one
-        // (ADR 0326).
+        // A key that answers a question or a request is on a filled chip (ADR 0326).
         Face::MenuKey => (FgMenuKey, Accent),
-        Face::MenuKeyStay | Face::MenuKeySwitch => (Accent, BgKey),
         Face::MenuTitle => (FgPrompt, BgMain),
         Face::MenuNote => (Slate, BgMain),
         // A review's rows (ADR 0122): each text face on its band, which the window fills behind
@@ -295,7 +293,7 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::DiagnosticInfo => (FgInfo, BgMain),
         // A failed message's mark and its toast's edge, in a fuller red than words (ADR 0301).
         Face::EchoError => (ErrorMark, BgMain),
-        // The key list's rows are on a list's surface (ADR 0117, ADR 0299).
+        // The key list's rows, and a menu's keys and titles, are on a list's surface (ADR 0117, ADR 0299).
         Face::KeyListPrefix | Face::KeyListKey => (Accent, BgFloat),
         Face::KeyListGroup => (FgMain, BgFloat),
         // A card's edge (ADR 0298), on the text's background: its foreground is derived from the

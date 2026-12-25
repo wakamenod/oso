@@ -12,6 +12,9 @@
   Amended 2026-12-21 (the author): a menu moves its columns onto new rows before it gives up its
   titles and its padding, and keeps a column a side, in
   ["A frame too small, as amended"](#a-frame-too-small-as-amended)
+  Amended 2026-12-25 (the author, from pictures): a menu's keys are bold and on no chip, its titles are bold, its
+  rules are solid, and it opens where completion does, in
+  ["Menus without chips, as amended"](#menus-without-chips-as-amended)
 - Key changed by [ADR 0184](0184-continue-a-review-where-it-was-left.md): the review key is the
   agents menu's `v`, `C-c a v`, and the review menu its `V`, `C-c a V`.
 - Date: 2026-11-13
@@ -967,6 +970,26 @@ What holds now:
 Tests check that each name in the table is of a command, a prefix or a menu oso has, so that a
 renamed command leaves none behind, and that each of oso's own keys after a prefix has words and
 each such prefix a title, so that a new command never shows its bare name.
+
+### Menus without chips, as amended
+
+Amended on 2026-12-25, the author's choice from pictures of the running app, through the orchestrator. A menu has up to
+some 30 keys, and as many filled chips were louder than the words beside them, as they were in the key list
+([ADR 0326](0326-colours-by-role-and-the-selected-windows-edge.md)).
+
+It takes back Q8's three faces and "Chips" in "Step 2, as built"; that the kinds of key are told apart by a filled or a quiet
+chip (ADR 0326, 2026-12-20); "A menu keeps its chips and rules" (2026-12-24); and that a menu is at the centre (Q6).
+
+- **A key is in the accent and bold, on no chip,** in the key list's `KeyListKey`, whatever it does. `MenuKeyStay` and
+  `MenuKeySwitch` are gone, and `MenuKey` is a question's and a request's.
+- **A switch still shows `[x]` or `[ ]`.** While it is on, its `[x]` is in its key's face.
+- **Nothing marks a key that keeps the menu open.** Pressing it shows what it does.
+- **A menu's title and its columns' titles** are in the text's colour and bold, in `KeyListGroup`.
+- **The rule under a title is a thin solid line,** `─`, not `╌`.
+- **A menu's top is on completion's row,** a seventh of its anchor down
+  ([ADR 0315](0315-where-floats-appear-and-how-they-are-answered.md)). Where its rows do not fit below that, it moves up as
+  far as they need. It is still centred from side to side and as large as its content.
+- **Unchanged:** notes and a head that cannot run now are dim, and the head `RET` runs is on the selected row's band.
 
 ### A frame too small, as amended
 

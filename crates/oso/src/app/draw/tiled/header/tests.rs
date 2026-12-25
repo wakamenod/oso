@@ -480,7 +480,7 @@ fn a_reviews_header_names_the_key_that_lists_its_keys() {
     assert!(shown(80).ends_with("  ? keys "), "{:?}", shown(80));
     let laid = super::header(&status, keys, (80, None));
     let key = (faces(&laid).into_iter()).find(|(text, _)| *text == "?");
-    assert_eq!(key, Some(("?", Face::MenuKeyStay)));
+    assert_eq!(key, Some(("?", Face::KeyListKey)));
     let narrow = shown(30);
     assert!(!narrow.contains("keys"), "{narrow:?}");
     assert!(narrow.contains("*review: staged p*"), "{narrow:?}");

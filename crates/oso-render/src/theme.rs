@@ -886,7 +886,9 @@ pub(crate) mod tests {
             // which dusk's fuller red needs (ADR 0301). Words in this face would need `LABEL`.
             Face::EchoError => &[(Face::Text, MARK)],
             // What leads to more keys in the key list, a label on a list's surface (ADR 0117).
-            Face::KeyListPrefix | Face::KeyListKey | Face::KeyListGroup => &[(Face::Float, LABEL)],
+            // A menu's keys are on its default head's band too.
+            Face::KeyListKey => &[(LIST[0], LABEL), (LIST[1], LABEL)],
+            Face::KeyListPrefix | Face::KeyListGroup => &[(Face::Float, LABEL)],
             // The edge of the card in use, in the accent, which a key is read in too, on the
             // text's background, a list's fill and its selected row (ADR 0326). Another card's
             // edge is decoration, with no floor.
@@ -991,14 +993,12 @@ pub(crate) mod tests {
             // the text's glyphs under a label are not drawn: no escape or mark lists its fill.
             Face::JumpLabel => &[(Face::JumpLabel, READ)],
             Face::JumpLabelNext => &[(Face::JumpLabelNext, READ)],
-            // A menu's keys on their chips (ADR 0117).
+            // A question's keys on their chips (ADR 0326).
             Face::MenuKey => &[(Face::MenuKey, LABEL)],
             // Claude's text on a request's ground is read as on a float's (ADR 0180).
             Face::Request => &[(Face::Request, READ)],
             // On its ground, and on its questions' float (ADR 0353).
             Face::RequestTitle => &[(Face::Request, READ), (Face::Text, READ)],
-            Face::MenuKeyStay => &[(Face::MenuKeyStay, LABEL)],
-            Face::MenuKeySwitch => &[(Face::MenuKeySwitch, LABEL)],
             // A review's text on its bands (ADR 0122): the headers share one band, and the
             // comments another.
             // A changed line's text keeps its side's colour on the changed band (ADR 0199).
@@ -1305,8 +1305,6 @@ pub(crate) mod tests {
                 (Face::Key, Bold, false, false),
                 (Face::SyntaxHeading, Bold, false, false),
                 (Face::MenuKey, Bold, false, false),
-                (Face::MenuKeyStay, Bold, false, false),
-                (Face::MenuKeySwitch, Bold, false, false),
                 (Face::SessionFront, Bold, false, false),
                 (Face::GitSectionHeading, Bold, false, false),
                 (Face::SessionHeading, Bold, false, false),
@@ -1817,26 +1815,15 @@ pub(crate) mod tests {
         }
     }
 
-    /// A menu's filled chip is a mark on its panel and on the box that marks the default head's row,
-    /// at 3:1, and on a request's. A quiet one is a ground and no mark, so its letter is read on it,
-    /// as `pairs` holds, and the two kinds are told apart by their fills (ADR 0117, ADR 0326).
+    /// A filled chip is a mark on every panel it is drawn on, at 3:1 (ADR 0326).
     #[test]
-    fn a_menus_filled_chips_stand_out_on_its_panel_and_from_the_quiet_ones() {
+    fn a_filled_chip_stands_out_on_its_panel() {
         for theme in &themes() {
             let name = theme.name();
             let filled = theme.background(Face::MenuKey);
-            for under in [
-                Face::Text,
-                Face::Float,
-                Face::CompletionSelected,
-                Face::Request,
-            ] {
+            for under in [Face::Text, Face::Float, Face::Request] {
                 let ratio = contrast(filled, theme.background(under));
                 assert!(ratio >= 3.0, "{name}: on {under:?} {ratio:.2}");
-            }
-            for quiet in [Face::MenuKeyStay, Face::MenuKeySwitch] {
-                let ratio = contrast(filled, theme.background(quiet));
-                assert!(ratio >= 3.0, "{name}: beside {quiet:?} {ratio:.2}");
             }
         }
     }

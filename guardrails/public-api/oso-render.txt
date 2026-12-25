@@ -198,8 +198,6 @@ pub oso_render::Face::KeyListPrefix
 pub oso_render::Face::LineNumber
 pub oso_render::Face::LineNumberCurrent
 pub oso_render::Face::MenuKey
-pub oso_render::Face::MenuKeyStay
-pub oso_render::Face::MenuKeySwitch
 pub oso_render::Face::MenuNote
 pub oso_render::Face::MenuTitle
 pub oso_render::Face::Modeline
