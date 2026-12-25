@@ -149,6 +149,7 @@ pub oso_core::buffer::Mode::Pdf
 pub oso_core::buffer::Mode::PdfOccur
 pub oso_core::buffer::Mode::PdfOutline
 pub oso_core::buffer::Mode::Plan
+pub oso_core::buffer::Mode::Previews
 pub oso_core::buffer::Mode::Python
 pub oso_core::buffer::Mode::Questions
 pub oso_core::buffer::Mode::RenamePreview
@@ -3470,6 +3471,20 @@ impl core::fmt::Debug for oso_core::editor::PreviewAt
 pub fn oso_core::editor::PreviewAt::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::PreviewAt
 impl core::marker::StructuralPartialEq for oso_core::editor::PreviewAt
+pub enum oso_core::editor::PreviewRequest
+pub oso_core::editor::PreviewRequest::Open
+pub oso_core::editor::PreviewRequest::Step
+pub oso_core::editor::PreviewRequest::Step::forward: bool
+pub oso_core::editor::PreviewRequest::Visit
+impl core::clone::Clone for oso_core::editor::PreviewRequest
+pub fn oso_core::editor::PreviewRequest::clone(&self) -> oso_core::editor::PreviewRequest
+impl core::cmp::Eq for oso_core::editor::PreviewRequest
+impl core::cmp::PartialEq for oso_core::editor::PreviewRequest
+pub fn oso_core::editor::PreviewRequest::eq(&self, &oso_core::editor::PreviewRequest) -> bool
+impl core::fmt::Debug for oso_core::editor::PreviewRequest
+pub fn oso_core::editor::PreviewRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::PreviewRequest
+impl core::marker::StructuralPartialEq for oso_core::editor::PreviewRequest
 pub enum oso_core::editor::PullAct
 pub oso_core::editor::PullAct::CopyLink
 pub oso_core::editor::PullAct::Forget
@@ -4824,6 +4839,13 @@ pub fn oso_core::editor::Editor::set_page_line(&mut self, oso_core::buffer::Buff
 pub fn oso_core::editor::Editor::set_page_text(&mut self, oso_core::buffer::BufferId, &str)
 pub fn oso_core::editor::Editor::take_browser_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::BrowserRequest>
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::add_previews(&mut self) -> oso_core::buffer::BufferId
+pub fn oso_core::editor::Editor::go_to_preview(&mut self, usize)
+pub fn oso_core::editor::Editor::named_previews(&self, oso_core::buffer::BufferId) -> core::option::Option<alloc::vec::Vec<oso_core::editor::NamedPreview>>
+pub fn oso_core::editor::Editor::request_preview(&mut self, oso_core::editor::PreviewRequest)
+pub fn oso_core::editor::Editor::set_previews(&mut self, oso_core::buffer::BufferId, impl core::convert::Into<alloc::string::String>, (&str, oso_core::syntax::Highlights), usize)
+pub fn oso_core::editor::Editor::take_preview_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::PreviewRequest>
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::add_project(&mut self, oso_core::project::Found) -> oso_core::project::ProjectId
 pub fn oso_core::editor::Editor::project(&self, oso_core::project::ProjectId) -> core::option::Option<&oso_core::project::Project>
 pub fn oso_core::editor::Editor::project_found(&mut self, &oso_core::editor::ProjectRequest, core::option::Option<oso_core::project::Found>)
@@ -6109,6 +6131,19 @@ impl core::fmt::Debug for oso_core::editor::NameField
 pub fn oso_core::editor::NameField::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::NameField
 impl core::marker::StructuralPartialEq for oso_core::editor::NameField
+pub struct oso_core::editor::NamedPreview
+pub oso_core::editor::NamedPreview::end: usize
+pub oso_core::editor::NamedPreview::line: usize
+pub oso_core::editor::NamedPreview::name: alloc::string::String
+pub oso_core::editor::NamedPreview::start: usize
+impl core::clone::Clone for oso_core::editor::NamedPreview
+pub fn oso_core::editor::NamedPreview::clone(&self) -> oso_core::editor::NamedPreview
+impl core::cmp::Eq for oso_core::editor::NamedPreview
+impl core::cmp::PartialEq for oso_core::editor::NamedPreview
+pub fn oso_core::editor::NamedPreview::eq(&self, &oso_core::editor::NamedPreview) -> bool
+impl core::fmt::Debug for oso_core::editor::NamedPreview
+pub fn oso_core::editor::NamedPreview::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::NamedPreview
 pub struct oso_core::editor::NoSuchTheme(pub alloc::string::String)
 impl core::cmp::Eq for oso_core::editor::NoSuchTheme
 impl core::cmp::PartialEq for oso_core::editor::NoSuchTheme
@@ -6311,6 +6346,7 @@ pub oso_core::editor::ReviewCells::added: alloc::vec::Vec<oso_core::frame::CellR
 pub oso_core::editor::ReviewCells::ages: [alloc::vec::Vec<oso_core::frame::CellRect>; 19]
 pub oso_core::editor::ReviewCells::cards: alloc::vec::Vec<oso_core::frame::CellRect>
 pub oso_core::editor::ReviewCells::changed: alloc::vec::Vec<oso_core::frame::CellRect>
+pub oso_core::editor::ReviewCells::chosen: alloc::vec::Vec<oso_core::frame::CellRect>
 pub oso_core::editor::ReviewCells::current_added: alloc::vec::Vec<oso_core::frame::CellRect>
 pub oso_core::editor::ReviewCells::current_changed: alloc::vec::Vec<oso_core::frame::CellRect>
 pub oso_core::editor::ReviewCells::current_removed: alloc::vec::Vec<oso_core::frame::CellRect>

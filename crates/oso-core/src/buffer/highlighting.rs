@@ -464,8 +464,8 @@ impl Buffer {
     /// ones, `*Spaces*`, a directory's listing (ADR 0134), a git status (ADR 0127), a native
     /// session's conversation and what is docked under it but its composer (ADR 0165), a
     /// terminal's copy (ADR 0203), a web page's text (ADR 0206, B4c), a PDF's occur list (ADR
-    /// 0231, step 6c), a space's pull requests (ADR 0243), a Flutter app's log (ADR 0343) or a
-    /// server's description (ADR 0138); or a web page's buffer (ADR 0206).
+    /// 0231, step 6c), a space's pull requests (ADR 0243), a Flutter app's log (ADR 0343), a
+    /// file's previews (ADR 0360) or a server's description (ADR 0138); or a web page's buffer (ADR 0206).
     fn generated(&self) -> bool {
         if self.page || self.described {
             return true;
@@ -497,6 +497,7 @@ impl Buffer {
                     | Mode::PdfOccur
                     | Mode::SpacePulls
                     | Mode::FlutterLog
+                    | Mode::Previews
             ) && self.internal)
     }
 

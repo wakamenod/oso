@@ -1,0 +1,218 @@
+//! The window of a file's previews (ADR 0360, step 3): which file it lists, which preview is
+//! chosen, and the list as the code changes.
+//!
+//! Must not depend on: processes, threads or the file system: the rows are the definitions the
+//! editor has.
+//!
+//! - One list, of the file `preview-open` was last run in. It is written again only when what it
+//!   says changed, and only while a window shows it.
+//! - The selection stays in the code. The chosen preview is the one its cursor is in, else the
+//!   last one; with the list selected, it is the list's row.
+
+use oso_core::buffer::BufferId;
+use oso_core::editor::{NamedPreview, PreviewRequest};
+use oso_core::window::WindowId;
+
+use super::App;
+use super::other_window::{ACROSS, other_or_split};
+use choice::Choice;
+
+mod choice;
+mod lines;
+
+/// The list, once `preview-open` was run.
+#[derive(Default)]
+pub(in crate::app) struct Previews {
+    list: Option<List>,
+}
+
+struct List {
+    /// The buffer that shows it, and the file's.
+    buffer: BufferId,
+    of: BufferId,
+    /// The file's name, for when it is gone.
+    name: String,
+    /// The file's previews as they were seen last.
+    rows: Vec<NamedPreview>,
+    choice: Choice,
+    /// The file's revision and its cursor in a window, as they were seen last.
+    code: Option<(u64, usize)>,
+    /// What was written, and the row the cursor was put on.
+    written: Option<lines::Page>,
+}
+
+impl App {
+    /// After an event: carries out what commands asked of the previews, and brings the list up
+    /// to date with the code and the cursor.
+    pub(super) fn sync_previews(&mut self) {
+        for request in self.editor.take_preview_requests() {
+            match request {
+                PreviewRequest::Open => self.open_previews(),
+                PreviewRequest::Step { forward } => {
+                    self.note_previews();
+                    if let Some(list) = &mut self.previews.list {
+                        list.choice.step(&list.rows, forward);
+                        // The cursor's row chooses again only once it moved.
+                        list.written = None;
+                    }
+                }
+                PreviewRequest::Visit => {
+                    self.note_previews();
+                    self.visit_preview();
+                }
+            }
+        }
+        self.note_previews();
+    }
+
+    /// Lists the selected window's file, beside it.
+    fn open_previews(&mut self) {
+        let (window, shown) = self.editor.tiled();
+        let (of, name) = (window.buffer(), shown.name().to_owned());
+        let there = (self.previews.list.as_ref().map(|list| list.buffer))
+            .filter(|buffer| self.editor.buffer(*buffer).is_some());
+        let seen = there.is_some_and(|buffer| self.columns_of(buffer).is_some());
+        let window = match seen {
+            true => None,
+            false => match other_or_split(&mut self.editor, Some(ACROSS)) {
+                Ok(window) => Some(window),
+                Err(_) => {
+                    let said = "There is no room for another window";
+                    return self.editor.echo(said);
+                }
+            },
+        };
+        let buffer = there.unwrap_or_else(|| self.editor.add_previews());
+        self.previews.list = Some(List {
+            buffer,
+            of,
+            name,
+            rows: Vec::new(),
+            choice: Choice::default(),
+            code: None,
+            written: None,
+        });
+        if let Some(window) = window {
+            self.editor.show_in(window, buffer);
+        }
+        self.request_redraw();
+    }
+
+    /// The columns of the first window that shows `buffer`.
+    fn columns_of(&self, buffer: BufferId) -> Option<usize> {
+        (self.editor.frame().windows().iter())
+            .filter(|(id, regions)| {
+                let shows = |window: &oso_core::window::Window| window.buffer() == buffer;
+                regions.text.rows > 0
+                    && regions.text.columns > 0
+                    && self.editor.window_by_id(*id).is_some_and(shows)
+            })
+            .map(|(_, regions)| regions.text.columns)
+            .next()
+    }
+
+    /// Reads the file's previews again, chooses, and writes the list if it changed.
+    fn note_previews(&mut self) {
+        let Some(list) = &self.previews.list else {
+            return;
+        };
+        if self.editor.buffer(list.buffer).is_none() {
+            self.previews.list = None;
+            return;
+        }
+        let Some(columns) = self.columns_of(list.buffer) else {
+            return;
+        };
+        let editor = &mut self.editor;
+        let Some(list) = &mut self.previews.list else {
+            return;
+        };
+        let file = editor.buffer(list.of);
+        let state = match (file, editor.named_previews(list.of)) {
+            (None, _) => lines::State::Closed,
+            (Some(_), None) => lines::State::Unknown,
+            (Some(file), Some(rows)) => {
+                list.choice.follow(&list.rows, &rows, !file.is_modified());
+                list.rows = rows;
+                lines::State::Known
+            }
+        };
+        if let Some(file) = file {
+            file.name().clone_into(&mut list.name);
+        }
+        let (window, shown) = editor.tiled();
+        let cursor = window.selections.primary().cursor;
+        // Keys that ran in one event, as a macro's do, can have moved it and left its window.
+        let code = (editor.windows().find(|window| window.buffer() == list.of))
+            .zip(file)
+            .map(|(window, file)| (file.revision(), window.selections.primary().cursor));
+        let moved = (list.code.zip(code))
+            .is_some_and(|(before, now)| before.0 == now.0 && before.1 != now.1);
+        list.code = code;
+        if window.buffer() == list.of {
+            list.choice.enter(&list.rows, cursor);
+        } else if let Some((_, cursor)) = code.filter(|_| moved) {
+            list.choice.enter(&list.rows, cursor);
+        } else if window.buffer() == list.buffer
+            && let Some(written) = &list.written
+        {
+            let row = shown.text().offset_to_point(cursor).row;
+            if row != written.row {
+                list.choice.take(&list.rows, row);
+            }
+        }
+        let chosen = list.choice.at();
+        let page = lines::page((&list.name, state), &list.rows, chosen, columns);
+        let row_kept =
+            window.buffer() != list.buffer || shown.text().offset_to_point(cursor).row == page.row;
+        if list.written.as_ref() == Some(&page) && row_kept {
+            return;
+        }
+        let highlights = page.highlights();
+        editor.set_previews(
+            list.buffer,
+            list.name.as_str(),
+            (&page.text, highlights),
+            page.row,
+        );
+        list.written = Some(page);
+        self.request_redraw();
+    }
+
+    /// `RET`: goes to the chosen preview, in the window that shows its file, or else in the
+    /// other one.
+    fn visit_preview(&mut self) {
+        let Some(list) = &self.previews.list else {
+            return;
+        };
+        let of = list.of;
+        let Some(start) = (list.choice.at())
+            .and_then(|at| list.rows.get(at))
+            .map(|row| row.start)
+        else {
+            return self.editor.echo("No preview is chosen");
+        };
+        if self.editor.buffer(of).is_none() {
+            return self.editor.echo("The file is closed");
+        }
+        let there: Option<WindowId> = (self.editor.windows())
+            .find(|window| window.buffer() == of)
+            .map(oso_core::window::Window::id);
+        let window = match there {
+            Some(window) => window,
+            None => match other_or_split(&mut self.editor, Some(ACROSS)) {
+                Ok(window) => {
+                    self.editor.show_in(window, of);
+                    window
+                }
+                Err(_) => {
+                    let said = "There is no room for another window";
+                    return self.editor.echo(said);
+                }
+            },
+        };
+        self.editor.select_window(window);
+        self.editor.go_to_preview(start);
+        self.request_redraw();
+    }
+}

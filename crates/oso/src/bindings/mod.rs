@@ -52,6 +52,7 @@ mod org;
 mod point;
 mod popup;
 mod prefix;
+pub(crate) mod previews;
 mod projects;
 mod recovery;
 mod registers;

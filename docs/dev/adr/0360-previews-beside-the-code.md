@@ -51,7 +51,23 @@ selection stays in the code. The chosen preview is the one the cursor is in, els
 | `preview-save-picture` | `s` | Save the PNG |
 | `quit-window` | `q` | Close the window |
 
-All are `Person`. The old picture stays, marked `old`, until the new one is there.
+All are `Person`.
+
+- **The list is above the picture,** at every width (A, 2026-12-25).
+- **While a new picture is drawn, the old one is fainter,** at 40% of its strength, and marked `old` (A). It gets
+  fainter only once drawing has lasted 300 ms, so that a quick one does not blink.
+- **After a failed build** the first error takes the picture's place. The old picture is not shown beside it as if it
+  were new.
+- **The chosen preview does not change while its row is missing for a moment,** as while a bracket is open. It gives way
+  once the file is saved without it.
+
+The author chose the two marked (A) from drawings. The delay, the failed build and the missing row are the
+orchestrator's and the worker's.
+
+**Step 3 lands the list alone.** Below the rows it says `Swift previews are listed, not drawn yet.`, and the command's
+own doc says so too. **The picture half comes with step 5,** the first that draws: the picture, its old state, the error,
+`preview-refresh` and `preview-save-picture`. Nothing could use them before. There is one list, of the file
+`preview-open` was last run in.
 
 ### Drawing
 
@@ -78,7 +94,7 @@ starts and writes.
 ### SwiftUI's drawing (steps 6 and 7)
 
 Tried on 2026-12-25 on a sample app with images, a colour, a font, texts in two languages and a local package.
-**Everything in this section is proposed,** and is built only after a real project was tried.
+The author accepted this section on 2026-12-25. It is built only after a real project was tried.
 
 **How it works**
 

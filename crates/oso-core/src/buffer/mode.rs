@@ -261,6 +261,9 @@ pub enum Mode {
     /// `*device: NAME*`, a simulator's picture, which the host draws (ADR 0357): `g` takes a new
     /// still, `s` saves one, `k` shuts the device down and `q` quits the window, never the device.
     Device,
+    /// `*previews*`, the named previews of a file of code, which oso writes (ADR 0360): `n` and `p`
+    /// choose another, `RET` goes to it and `q` quits the window.
+    Previews,
     /// `*usage*`, Claude Code's plan usage as a CLI's `get_usage` answers it, which oso writes
     /// and a buffer float shows (ADR 0208): `g` asks again, `b` turns the breakdown on or off.
     Usage,
@@ -501,6 +504,7 @@ impl Mode {
             Self::ShellOutput => "Shell Output",
             Self::FlutterLog => "Flutter Log",
             Self::Device => "device",
+            Self::Previews => "previews",
             Self::GitDiscarded => "Git Discarded",
             Self::Conversation => "Conversation",
             Self::RenamePreview => "Rename",

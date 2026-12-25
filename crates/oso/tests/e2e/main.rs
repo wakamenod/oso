@@ -72,6 +72,7 @@ mod org_indent;
 mod org_modern;
 mod pdfs;
 mod png;
+mod previews;
 mod projects;
 mod prompts;
 #[cfg(unix)]

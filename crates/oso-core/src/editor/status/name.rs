@@ -9,8 +9,9 @@ use crate::buffer::{Buffer, Mode};
 /// `--`, or `**` once modified, with `%` in the first place for a read-only buffer, as Emacs
 /// marks them.
 pub(super) fn marker(buffer: &Buffer) -> &'static str {
-    // A device's picture has no text to change, so no lock says so (ADR 0357).
-    if super::super::devices::is_device(buffer) {
+    // A device's picture and a file's previews have no text to change, so no lock says so (ADR
+    // 0357, ADR 0360).
+    if super::super::devices::is_device(buffer) || super::super::previews::is_previews(buffer) {
         return "--";
     }
     match (buffer.read_only().is_some(), buffer.is_modified()) {
@@ -25,7 +26,7 @@ pub(super) fn marker(buffer: &Buffer) -> &'static str {
 /// spaces pane, whose note names it and says its keys (ADR 0140).
 pub(super) fn push_name(
     out: &mut String,
-    (buffer, device): (&Buffer, Option<&str>),
+    (buffer, label): (&Buffer, Option<(&str, &str)>),
     marker: &str,
     cells: usize,
 ) {
@@ -39,10 +40,11 @@ pub(super) fn push_name(
         out.push(' ');
         // Cut in its middle, keeping its extension (ADR 0300), with the space, which a mark at
         // the name's start joins, as the span is drawn.
-        match device {
-            Some(device) => {
-                out.push_str("device  ");
-                out.push_str(device);
+        match label {
+            Some((what, of)) => {
+                out.push_str(what);
+                out.push_str("  ");
+                out.push_str(of);
             }
             None => out.push_str(buffer.name()),
         }

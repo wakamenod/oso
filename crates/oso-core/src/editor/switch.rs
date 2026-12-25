@@ -571,7 +571,8 @@ impl Editor {
 /// preview (ADR 0138), what a session's move waits for, whose kill cancels it (ADR 0151), a
 /// native session's (ADR 0165), a web page's text (ADR 0206, B4c), `*Tangle*` (ADR 0228), or
 /// a PDF's outline (ADR 0231, step 5d) or its occur list (step 6c), as pdf-tools' are,
-/// or a Flutter run's log (ADR 0343), or a device's picture (ADR 0357).
+/// or a Flutter run's log (ADR 0343), or a device's picture (ADR 0357),
+/// or a file's previews (ADR 0360).
 pub(super) fn kept_as_users(buffer: &Buffer) -> bool {
     let kept = [
         Mode::GitDiscarded,
@@ -584,6 +585,7 @@ pub(super) fn kept_as_users(buffer: &Buffer) -> bool {
         Mode::ShellOutput,
         Mode::FlutterLog,
         Mode::Device,
+        Mode::Previews,
     ];
     super::listings::is_listing(buffer)
         || super::git::is_git_status(buffer)

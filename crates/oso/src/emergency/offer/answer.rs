@@ -169,6 +169,7 @@ impl Offer {
             | Mode::ShellOutput
             | Mode::FlutterLog
             | Mode::Device
+            | Mode::Previews
             | Mode::Jejeje
             | Mode::Usage
             | Mode::SideQuestion

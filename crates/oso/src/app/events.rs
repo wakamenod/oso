@@ -89,6 +89,8 @@ impl App {
         // And of the devices (ADR 0357).
         #[cfg(target_os = "macos")]
         self.sync_devices();
+        // What commands asked of a file's previews, and what an edit or a move changed (ADR 0360).
+        self.sync_previews();
         // What `diff-goto-source` asked to look for (ADR 0334).
         self.serve_diff_visits();
         // The conflicts smerge-mode asked to find again (ADR 0335).

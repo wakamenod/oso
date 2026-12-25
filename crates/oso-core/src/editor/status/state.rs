@@ -95,8 +95,8 @@ pub(super) fn push_state(
         push_cut(out, buffer.mode_note(), NOTE_CELLS);
         return None;
     }
-    // Nor has a device's: only how it does (ADR 0357).
-    if buffer.mode() == Mode::Device {
+    // Nor has a device's or a file's previews: only how it does (ADR 0357, ADR 0360).
+    if matches!(buffer.mode(), Mode::Device | Mode::Previews) {
         push_cut(out, buffer.mode_note(), NOTE_CELLS);
         return None;
     }
