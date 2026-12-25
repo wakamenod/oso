@@ -66,6 +66,11 @@ crates/
 │                   bin: the view helper, which decodes pictures in the
 │                   system's sandbox, out of oso's process; the only crate
 │                   with image decoders (ADR 0231)
+├── oso-device/     the device helper's protocol: messages, the limits both
+│                   sides check, the channel over a control stream's pair,
+│                   and oso's side: one live picture a device, which starts
+│                   the helper, checks what it says and keeps the newest
+│                   frame (ADR 0357)
 └── oso-platform/   OS abstractions: the text-system trait and its
                     shaping/rasterizing backends, the window layer,
                     clipboard, filesystem and paths (the home
@@ -120,7 +125,9 @@ calls CEF through function pointers that `oso_platform::library` finds with `dls
 `oso_platform::signature` has checked the framework; it has no `extern` block and links
 nothing. `oso-view` depends on `oso-platform` only; the tip crate and `oso-view-helper` use it
 ([ADR 0231](adr/0231-images-and-pdfs.md)). `oso-view-helper` holds every image decoder (`image`,
-`resvg`, and ImageIO through `oso-platform`'s `view-decoders` feature, which only it turns on). These rules, and the allowed layers of
+`resvg`, and ImageIO through `oso-platform`'s `view-decoders` feature, which only it turns on).
+`oso-device` depends on `oso-platform` only ([ADR 0357](adr/0357-a-device-pane.md)); nothing uses
+it yet. These rules, and the allowed layers of
 modules inside each crate, are listed in
 [`guardrails/layers.txt`](../../guardrails/layers.txt) and enforced by
 `crates/oso/tests/architecture`

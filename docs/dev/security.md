@@ -786,6 +786,14 @@ features beyond the browser (T11).
   its picture shows. The view helper decodes it in its sandbox, as any picture. The directory goes at
   exit; after a crash, a later start's first still removes those of processes that are gone. `s` writes
   a picture to a new file the person names, never over one or through a link.
+- A device's live picture ([ADR 0357](adr/0357-a-device-pane.md), step 2) comes from a helper of oso's, a
+  process of its own, which `oso-device` starts and speaks to. No build has the helper yet, and nothing
+  asks for it. oso trusts nothing it says. It refuses a side over 4,096 pixels, a row shorter than its
+  pixels and a frame over 64 MiB before it makes any memory. It makes the memory itself, with no name and a
+  size that cannot change, and maps it only to read. Each frame is copied out within its bounds, so a
+  helper that breaks its word only makes wrong pixels. Messages are at most 256 bytes, and any that is
+  not whole and known ends the helper. It has 5 s to its first frame, and three early ends in a row are
+  the last until the person asks again. It is killed when nobody shows the device any more.
 - `flutter run` ([ADR 0343](adr/0343-dart-and-flutter.md)) builds and runs the project's code, so it
   starts only by `flutter-run` (`Reach::Person`), for a trusted project, checked again just before,
   from the same SDK by absolute path, in the package's directory, with no shell and the same
