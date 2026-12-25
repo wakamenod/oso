@@ -288,6 +288,10 @@ impl Document {
         // holds one block, or blocks within its own bytes, and still shrinks when it is slow.
         let (mut widened, mut code, mut blocks) = (piece.clone(), Vec::new(), Vec::new());
         for src in table.src_in(&piece) {
+            if self.slow.holds(src.block.start) {
+                self.slow.met.push(src.block.clone());
+                continue;
+            }
             // Whole lines, its last line's break too.
             let block = lines(&self.text, src.block.clone(), usize::MAX);
             let alone =
@@ -321,7 +325,9 @@ impl Document {
             .map(|(body, language)| (included(&self.text, body), language))
             .collect();
         let at = (widened.clone(), 2);
-        if let Some(outcome) = self.highlight_nested(queries, texts, at, deadline, &mut captures) {
+        if let Some(outcome) =
+            self.highlight_nested(queries, (texts, &blocks), at, deadline, &mut captures)
+        {
             return (widened, outcome);
         }
         let runs = paint(&self.text, widened.clone(), captures);

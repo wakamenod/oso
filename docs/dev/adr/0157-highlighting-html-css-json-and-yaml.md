@@ -1,6 +1,7 @@
 # 0157. Highlighting HTML, CSS, JSON and YAML
 
-- Status: Accepted, amended by 0164, 0192 and 0349 (Makefile, Dockerfile and Justfile hold shell code)
+- Status: Accepted, amended by 0164, 0192, 0349 (Makefile, Dockerfile and Justfile hold shell code)
+  and 0111's amendment of 2026-12-26 (a slow element)
 - Date: 2026-11-18
 
 ## Context
@@ -269,3 +270,6 @@ gains `amended by 0157`.
 - **Compiling the queries,** release, fresh each time, 5 runs: HTML's two 0.02–0.42 ms, CSS's
   0.5–1.2 ms, JSON's 0.01–0.03 ms, YAML's 2.2–4.3 ms, and JavaScript's at a page's first
   `<script>` 7.2–10.6 ms (ADR 0147: 7.6–12 ms).
+- **Since 2026-12-26** (ADR 0111, "Amendment (2026-12-26)"), an HTML piece widens to one large element at most, and an
+  element too slow for a slice stays plain alone: "A piece widened past the limit fails as before" holds
+  no longer.

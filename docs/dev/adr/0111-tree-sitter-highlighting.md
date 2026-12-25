@@ -5,8 +5,9 @@
   0348 (SQL), 0349 (Makefile, Dockerfile and Justfile), 0351 (Markdown's classes), 0356 (Java) and
   0359 (Kotlin); amended 2026-12-18 (a size limit of
   12 MiB, see "Amendment (2026-12-18)"), 2026-12-24 (a query's longest call, see "Amendment
-  (2026-12-24)"), 2026-12-25 (two readings of a text, see "Amendment (2026-12-25)") and 2026-12-26
-  (definitions directly in the file, see "Amendment (2026-12-26)")
+  (2026-12-24)"), 2026-12-25 (two readings of a text, see "Amendment (2026-12-25)"), 2026-12-26
+  (definitions directly in the file, see "Amendment (2026-12-26)") and 2026-12-26 (a slow block of code, see
+  "Amendment (2026-12-26)")
 - Date: 2026-11-12
 
 ## Context
@@ -1125,3 +1126,31 @@ small definitions keeps its colours.
   Java.
 - **Not mended:** the same shape at a class's body, in Kotlin's and Swift's queries. One Swift class
   of 50,000 functions, 800 KB, still stays plain.
+
+## Amendment (2026-12-26): a slow block of code
+
+The author, on 2026-12-26, chose, as Claude proposed, that one block of code too slow for a slice no longer takes the colours of the
+whole document. This changes step 7's Q1 and Q6.
+
+- **Real code got there,** not only crafted text. A piece widened to a fence fails once it ran half a
+  slice, 10 ms, and was stopped. On a busy Mac, 16 KiB of some C++ and Swift was. A piece could also
+  hold several fences, whose costs add up: 12 fences of 2 KiB of one C++ file failed every time.
+- **A piece holds one large block** (Q1), as Org's does (ADR 0228): a fence the piece starts in, or that
+  starts with it and runs past its end, is the piece alone; at one that starts later and runs past its
+  end, the piece ends. So blocks within a piece shrink with it.
+- **Only that block stays plain** (Q6), in Markdown, HTML and Org. The document lists the block that took
+  most of the piece, does the piece again without it, and maps the list through edits. The block's
+  delimiters keep their colours. A block whose opening line goes, or that no longer holds code, leaves
+  the list.
+- **One more try:** the first edit inside a listed block has it tried again, as it may have been slow
+  only because the system held the thread back. Slow again, it stays plain through later edits.
+- **Nothing is said** of such a block, as nothing is of one past the cap.
+- **What still stops the document:** 2 s of highlighting in all, so about a hundred slow blocks at once;
+  slow text outside such a block; and the shell code of Dockerfiles, Makefiles and Justfiles.
+
+What holds now, of this ADR's passages:
+
+- Step 3's "a Markdown piece widened past the limit, still outlasts a slice", of a document that fails:
+  only if no block of code took most of it.
+- Q1's "a Markdown piece widens to the whole of each fence it meets": to one large fence at most.
+- Q6's "stops the document as too slow" and "only crafted text gets there": as above.

@@ -384,3 +384,44 @@ fn a_key_among_fences_in_a_container_ends() {
         assert_eq!(all_runs(&document), all_runs(&fresh), "{prefix:?}");
     }
 }
+
+/// A piece takes in one fence, or one HTML element, past its own bytes at most, so that large
+/// ones' costs never add up; small ones within its bytes share it, and shrink with it. No clock
+/// judges this: the ranges the pieces ran over say it.
+#[test]
+fn a_piece_holds_one_large_block() {
+    let body = "let x = 1;\n".repeat(700);
+    let fence = format!("```rust\n{body}```\n");
+    let script = format!("<script>\n{body}</script>\n");
+    for (language, block) in [(Language::Markdown, fence), (Language::Html, script)] {
+        let block = block.trim_end();
+        let text = format!("{block}\n\n{block}\n\n{block}\n");
+        let mut document = Document::new(language, Rope::from(text.as_str()));
+        let mut queries = Queries::new();
+        // Compiles every query it needs.
+        assert_eq!(
+            document.highlight(&mut queries, &[], LONG, wall),
+            Highlighted::Done
+        );
+        let deadline = Instant::now() + LONG;
+        let mut run = |piece: Range<usize>| document.highlight_piece(&mut queries, piece, deadline);
+        let second = block.len() + 2;
+        let blocks = |piece: &Piece| match piece {
+            Piece::Done(_, blocks, _) => blocks.len(),
+            _ => panic!("the piece ran to its end"),
+        };
+        // From inside the first into the second: the first alone.
+        let (painted, piece) = run(100..second + 50);
+        assert_eq!((painted.start, blocks(&piece)), (0, 1), "{language:?}");
+        assert!(painted.end <= second, "{language:?}: {painted:?}");
+        // From before the second: ends where it starts.
+        let (painted, piece) = run(second - 1..second + 50);
+        assert_eq!((painted.end, blocks(&piece)), (second, 0), "{language:?}");
+        // The first and the second whole, within its own bytes: both.
+        let (painted, piece) = run(0..second * 2 - 1);
+        assert_eq!((painted.start, blocks(&piece)), (0, 2), "{language:?}");
+        // The first whole, and a part of the second.
+        let (painted, piece) = run(0..second + 50);
+        assert_eq!((painted, blocks(&piece)), (0..second, 1), "{language:?}");
+    }
+}

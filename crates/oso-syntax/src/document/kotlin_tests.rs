@@ -341,10 +341,12 @@ fn the_limits_stop_kotlins_slow_texts() {
         assert_eq!(highlights.runs(0..text.len()).count(), 1);
         assert_eq!(highlights.at(0), None);
     }
-    // In a fence, the whole document stops: a piece too slow for any slice.
+    // In a fence, that fence alone stays plain: a piece too slow for any slice.
     let text = format!("# T\n\n```kotlin\n{slow}\n```\n");
     let mut document = Document::new(Language::Markdown, Rope::from(text.as_str()));
-    assert_eq!(run(&mut document), stopped);
+    assert_eq!(run(&mut document), Highlighted::Done);
+    assert!(document.highlights().at(0).is_some(), "the heading");
+    assert_eq!(document.highlights().at(text.find("+;").unwrap()), None);
 }
 
 /// A run of `$` makes the scanner read on to the end from each (ADR 0359): the parser's own time

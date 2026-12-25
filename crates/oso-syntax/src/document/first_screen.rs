@@ -218,7 +218,8 @@ impl Document {
                     self.changes += 1;
                     self.first_screen.painted = true;
                     settled = true;
-                    at = done.end.max(piece.end);
+                    // Past what it painted: a piece ends before a large block it meets.
+                    at = done.end;
                 }
                 // A query compiled for code in it: the piece again.
                 Piece::Compiled => {}
