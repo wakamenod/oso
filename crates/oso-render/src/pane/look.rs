@@ -54,8 +54,6 @@ impl Look {
         let style = match face {
             Face::Key
             | Face::MenuKey
-            | Face::MenuKeyStay
-            | Face::MenuKeySwitch
             | Face::CompletionName
             | Face::CompletionNameMatch
             | Face::KeyListKey

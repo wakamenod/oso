@@ -5,7 +5,8 @@
   2026-12-20). Amended by 0353 (the bar beside what waits for the person takes attention's amber)
   and 0354 (three strengths of text);
   amended 2026-12-24 (the author, from pictures): a key in the key list after a prefix is bold, on
-  no chip, in "Keys"; and 2026-12-25 by 0301 (a message's mark and edge have a fuller red)
+  no chip, in "Keys"; and 2026-12-25 by 0301 (a message's mark and edge have a fuller red) and by 0117 (a menu's keys
+  are bold on no chip, whatever they do, and its titles are bold, so a quiet chip is no more)
 - Date: 2026-12-20
 
 ## Context

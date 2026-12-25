@@ -1,6 +1,6 @@
-//! The panes of an open menu's float (ADR 0117): its panel, with a chip for each key, and what
-//! it shows, a pane for its title, its describe function's line, each column and `q quit`, so
-//! that a column's region cuts what it shows and nothing of one reaches another.
+//! The panes of an open menu's float (ADR 0117): its panel, and what it shows, a pane for its
+//! title, its describe function's line, each column and `q quit`, so that a column's region cuts
+//! what it shows and nothing of one reaches another.
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state and the
 //! open menu the dispatcher gives it.
@@ -16,7 +16,7 @@ use std::ops::Range;
 
 use oso_core::editor::Editor;
 use oso_core::frame::{CellRect, FloatFamily};
-use oso_core::menu::{self, Definition, HeadAction, Layout, Open, Stay};
+use oso_core::menu::{self, Definition, HeadAction, Layout, Open};
 use oso_core::minibuffer::cells_of;
 use oso_render::{
     Bands, Face, FloatFill, Layer, Lift, Pane, PaneContent, PaneId, PaneRows, Panel, Rules, Span,
@@ -69,9 +69,8 @@ pub(super) struct MenuCells {
     keys: Vec<String>,
     /// Each cut column's `… N more`.
     more: Vec<String>,
-    /// `╌` as many times as the widest column.
+    /// `─` as many times as the widest column.
     rule: String,
-    chips: Vec<(CellRect, Face)>,
     /// The row of the head `RET` runs, where it is the default head and shown.
     marked: Option<CellRect>,
     /// Room for each frame's spans, empty between frames.
@@ -98,8 +97,7 @@ impl MenuCells {
             self.layout_for = None;
             return false;
         };
-        let open = menu.open();
-        let definition = open.definition();
+        let definition = menu.open().definition();
         std::mem::swap(&mut self.notes, &mut self.before);
         menu.notes_into(editor, &mut self.notes);
         menu.checks_into(editor, &mut self.checks);
@@ -134,7 +132,6 @@ impl MenuCells {
             self.more_and_rule();
         }
         self.line = self.line_without_its_site(editor);
-        self.chips_of(open);
         true
     }
 
@@ -183,41 +180,7 @@ impl MenuCells {
         }
         let have = self.rule.chars().count();
         if have < widest {
-            self.rule.extend(std::iter::repeat_n('╌', widest - have));
-        }
-    }
-
-    /// The chips of the keys shown, by kind, and of the switches that are on.
-    fn chips_of(&mut self, open: &Open) {
-        self.chips.clear();
-        let Some(layout) = &self.layout else {
-            return;
-        };
-        let definition = open.definition();
-        for row in rows(layout) {
-            if matches!(self.notes.now(row.head), HeadNow::Unavailable(_)) {
-                continue;
-            }
-            let Some(head) = definition.heads().get(row.head) else {
-                continue;
-            };
-            self.chips.push((row.key, key_face(definition, row.head)));
-            let on = matches!(head.action, HeadAction::Switch(_))
-                && self.checks.get(row.head).copied().flatten() == Some(true);
-            if let Some(check) = row.check.filter(|_| on) {
-                let check = CellRect {
-                    columns: check.columns.min(CHECK),
-                    ..check
-                };
-                self.chips.push((check, Face::MenuKeySwitch));
-            }
-        }
-        if let Some(quit) = layout.quit {
-            let q = CellRect {
-                columns: quit.columns.min(1),
-                ..quit
-            };
-            self.chips.push((q, Face::MenuKey));
+            self.rule.extend(std::iter::repeat_n('─', widest - have));
         }
     }
 }
@@ -225,15 +188,6 @@ impl MenuCells {
 /// Every shown head's row, column after column.
 fn rows(layout: &Layout) -> impl Iterator<Item = &menu::Row> {
     layout.columns.iter().flat_map(|column| &column.rows)
-}
-
-/// The face of `head`'s key: a stay head's, a switch's or the usual one (ADR 0117, Q8).
-fn key_face(definition: &Definition, head: usize) -> Face {
-    match definition.heads().get(head).map(|head| &head.action) {
-        Some(HeadAction::Switch(_)) => Face::MenuKeySwitch,
-        Some(HeadAction::Command(_)) if definition.stay(head) == Stay::Stay => Face::MenuKeyStay,
-        _ => Face::MenuKey,
-    }
 }
 
 /// `n` spaces, at most as many as [`SPACES`] holds.
@@ -324,7 +278,7 @@ impl<'a> MenuSpans<'a> {
                 let group = definition.groups().get(column.group);
                 let title = group.and_then(|group| group.title()).unwrap_or("");
                 let start = spans.len();
-                spans.push(span(title, Face::MenuTitle));
+                spans.push(span(title, Face::KeyListGroup));
                 rows.push(start..spans.len());
             }
             if let Some(rule) = column.rule {
@@ -355,13 +309,13 @@ impl<'a> MenuSpans<'a> {
         }
         let notes = cells.notes.notes();
         Some(Self {
-            title: [span(definition.title(), Face::MenuTitle)],
+            title: [span(definition.title(), Face::KeyListGroup)],
             prefix: [span(&cells.prefix, Face::MenuNote)],
             line: [span(
                 (cells.line.as_deref().or(notes.line.as_deref())).unwrap_or(""),
                 Face::MenuNote,
             )],
-            quit: [span("q", Face::MenuKey), span(" quit", Face::MenuNote)],
+            quit: [span("q", Face::KeyListKey), span(" quit", Face::MenuNote)],
             spans,
             rows,
             columns,
@@ -407,17 +361,20 @@ fn row_spans<'a>(
         at = part.column + part.columns;
     };
     let key = cells.keys.get(row.head).map_or("", String::as_str);
-    let key_face = if dim {
-        Face::MenuNote
-    } else {
-        key_face(definition, row.head)
-    };
-    put(row.key, key, key_face);
+    put(
+        row.key,
+        key,
+        if dim {
+            Face::MenuNote
+        } else {
+            Face::KeyListKey
+        },
+    );
     if let Some(check) = row.check {
         let on = cells.checks.get(row.head).copied().flatten() == Some(true);
         let switch = matches!(head.action, HeadAction::Switch(_));
         let (text, face) = match (on, switch) {
-            (true, true) => ("[x]", Face::MenuKeySwitch),
+            (true, true) => ("[x]", Face::KeyListKey),
             (true, false) => ("[x]", Face::Text),
             (false, true) => ("[ ]", Face::MenuNote),
             (false, false) => ("[ ]", Face::Text),
@@ -474,8 +431,8 @@ pub(super) fn panes<'a>(
         dim: 0.0,
         lift: Lift::NONE,
     };
-    // A completion's panel, at the center of its anchor (ADR 0117 step 2, ADR 0315), its
-    // shadow cut to it.
+    // A completion's panel, at its row in their anchor (ADR 0117 step 2, ADR 0315), its shadow
+    // cut to it.
     list.push(Pane {
         id: PaneId(PANEL),
         region: editor.float_anchor(FloatFamily::List),
@@ -490,7 +447,7 @@ pub(super) fn panes<'a>(
                 columns: 0,
                 ..layout.outer
             },
-            keys: &cells.chips,
+            keys: &[],
             selected: None,
             marked: cells.marked,
             fill: FloatFill::Surface,

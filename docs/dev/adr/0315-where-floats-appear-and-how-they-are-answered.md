@@ -17,6 +17,8 @@
   Amended 2026-12-25 (the author, from pictures): completion takes 44% of its anchor, from 72 to 96
   columns, and it and the date prompt open a seventh of the way down it; so do prompts and the key
   list, which share their row, while menus stay centred ([ADR 0076](0076-completion-and-m-x.md#smaller-and-higher-as-amended)).
+  Amended 2026-12-25 (the author): menus open on completion's row too, and are centred only from side to side
+  ([ADR 0117](0117-menus.md#menus-without-chips-as-amended)).
   Amended 2026-12-19 (the author's choice, from pictures): completion on a window too narrow for
   it, in "Completion on a narrow window, as amended", below; (the same day, the author's choice,
   from pictures) the key list after a prefix opens where completion does, in "The key list, as

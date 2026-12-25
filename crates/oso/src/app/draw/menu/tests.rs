@@ -151,7 +151,7 @@ fn drawn(d: &Dispatcher, editor: &Editor) -> Drawn {
 }
 
 #[test]
-fn a_menus_float_has_its_panel_its_parts_each_in_a_pane_and_chips_by_kind() {
+fn a_menus_float_has_its_panel_its_parts_each_in_a_pane_and_no_chips() {
     let (d, editor) = opened();
     let (floats, chips, marked) = drawn(&d, &editor);
     let content: Vec<_> = floats
@@ -182,10 +182,12 @@ fn a_menus_float_has_its_panel_its_parts_each_in_a_pane_and_chips_by_kind() {
             .map(|(_, f)| *f)
             .collect()
     };
-    assert_eq!(faces(&rows[2]), [Face::MenuKey, Face::Text]);
+    assert_eq!(rows[0][0].1, Face::KeyListGroup, "a title");
+    assert_eq!(faces(&rows[2]), [Face::KeyListKey, Face::Text]);
     assert_eq!(
         faces(&rows[3]),
-        [Face::MenuKeyStay, Face::Text, Face::MenuNote]
+        [Face::KeyListKey, Face::Text, Face::MenuNote],
+        "a key that keeps the menu open has no mark"
     );
     assert_eq!(rows[3].last().unwrap().0, "12 files");
     assert_eq!(
@@ -193,18 +195,15 @@ fn a_menus_float_has_its_panel_its_parts_each_in_a_pane_and_chips_by_kind() {
         [Face::MenuNote, Face::MenuNote],
         "unavailable: dim"
     );
-    // Chips: `e`, `f`, the switch's key and its `[x]`, and `q`; none for the unavailable `b`.
-    let kinds: Vec<Face> = chips.iter().map(|(_, face)| *face).collect();
+    // The switch that is on: its key and its `[x]` are in one face.
+    let switch = (content.iter())
+        .find(|(.., rows)| rows.iter().flatten().any(|(text, _)| text == "[x]"))
+        .unwrap();
     assert_eq!(
-        kinds,
-        [
-            Face::MenuKey,
-            Face::MenuKeyStay,
-            Face::MenuKeySwitch,
-            Face::MenuKeySwitch,
-            Face::MenuKey
-        ]
+        faces(switch.3.last().unwrap()),
+        [Face::KeyListKey, Face::KeyListKey, Face::Text]
     );
+    assert!(chips.is_empty(), "no chips: {chips:?}");
     // The default head's row is marked.
     let first_row = CellRect {
         rows: 1,

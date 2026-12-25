@@ -11,14 +11,15 @@ use crate::frame::CellRect;
 use crate::menu::{Definition, Notes};
 use crate::minibuffer::cells_of;
 
-/// The cells of each part, for `fit`, centred in `room`.
+/// The cells of each part, for `fit`, centred across `room`, with its top at row `top` or as far
+/// above it as its rows need.
 pub(super) fn place(
     definition: &Definition,
     notes: &Notes,
     blocks: &[Block<'_>],
     fit: &Fit,
     shape: Shape,
-    room: CellRect,
+    (room, top): (CellRect, usize),
 ) -> Layout {
     let (columns_width, columns_rows) = fit.columns_size(blocks);
     let line_cells = notes
@@ -40,10 +41,11 @@ pub(super) fn place(
     let inner_rows = fit
         .inner_rows(columns_rows, shape)
         .min(room.rows.saturating_sub(2 * ends));
+    let rows = (inner_rows + 2 * ends).min(room.rows);
     let outer = CellRect {
-        row: room.row + room.rows.saturating_sub(inner_rows + 2 * ends) / 2,
+        row: top.min(room.row + room.rows - rows).max(room.row),
         column: room.column + room.columns.saturating_sub(inner_columns + 2 * side) / 2,
-        rows: (inner_rows + 2 * ends).min(room.rows),
+        rows,
         columns: (inner_columns + 2 * side).min(room.columns),
     };
     let inner = CellRect {

@@ -440,7 +440,7 @@ fn key_chip(
     let across = (style.key_inset[0] * pt).round();
     let top = whole(style.key_inset[1], pt);
     let across = match face {
-        Face::MenuKey | Face::MenuKeyStay | Face::MenuKeySwitch => -(style.key_reach * pt).round(),
+        Face::MenuKey => -(style.key_reach * pt).round(),
         _ => across,
     };
     Rounded {
