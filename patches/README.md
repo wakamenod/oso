@@ -34,9 +34,18 @@ bytes (`.gitattributes`), never with its line breaks converted.
     read all of them each time, between two times it asks whether to stop. A query gives the same
     matches. None of oso's queries has such an anchor; `last_child_tests.rs` in `oso-syntax`
     tests one that has.
+
+  And one in `src/subtree.c`:
+  - `ts_subtree_compare`, which picks one of two readings of the same text, passes over a pair that
+    is the same tree, where it read all of both, node by node. Such a pair always compares equal, so
+    a text parses to the same tree. In Kotlin, 256 KiB of functions with annotations took 23 times
+    as many instructions. Upstream has the line since its commit
+    `ac9e2f9890fd06a75339b43dd2335ed64be5c120` (2026-12-02), with a larger change to how it compares
+    repetitions, which oso did not take.
 - **At a bump:** as for tree-sitter-yaml below, after reading the new release's `stack.c` for
-  other recursion over the parse stack, and for these three changes. Upstream had not made the
-  first as of 2026-12-14, and 0.27.1 has none of them.
+  other recursion over the parse stack, and for these four changes. Upstream had not made the
+  first as of 2026-12-14, 0.27.1 has none of them, and a release with the commit named above has
+  the fourth.
 - `cargo audit` does not look this crate up either: check RustSec for `tree-sitter` by hand, as
   for tree-sitter-yaml.
 
