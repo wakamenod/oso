@@ -199,7 +199,7 @@ impl App {
             });
         if spawned.is_err() {
             self.terminals.copies.by_terminal.remove(&terminal);
-            self.editor.message("The terminal's copy could not be made");
+            self.editor.error("The terminal's copy could not be made");
         }
     }
 

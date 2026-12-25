@@ -276,7 +276,7 @@ impl App {
             log::warn!("restart: the carried terminals' masters did not come");
             let count = self.handover.coming.terminals.len();
             self.abandon_terminals();
-            self.editor.message(format!(
+            self.editor.error(format!(
                 "oso-restart: gave up {} carried here, as their masters did not come in {} s: \
                  each keeps its last screen",
                 crate::app::handover::counted(count, "terminal"),

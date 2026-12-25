@@ -204,7 +204,7 @@ impl App {
         if stream.side(line).is_err() {
             native.side.not_written(native.control.as_mut());
             self.editor
-                .message("The side question was not written: the session ended");
+                .error("The side question was not written: the session ended");
         }
         self.side_show(key);
         true

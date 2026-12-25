@@ -40,7 +40,7 @@ impl App {
         drop(engine);
         let mut kept = self.browser.own.list_buffer;
         if show_internal(&mut self.editor, &mut kept, (NAME, &text), false, true).is_none() {
-            self.editor.message(format!("{NAME} could not be shown"));
+            self.editor.error(format!("{NAME} could not be shown"));
         }
         self.browser.own.list_buffer = kept;
         self.request_redraw();

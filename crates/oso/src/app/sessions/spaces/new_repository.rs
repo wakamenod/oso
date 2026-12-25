@@ -86,7 +86,7 @@ impl App {
         let Some(worker) = &self.sessions else {
             return self
                 .editor
-                .message("Spaces need the sessions worker, which did not start".to_owned());
+                .error("Spaces need the sessions worker, which did not start".to_owned());
         };
         worker.send(Job::Space(SpaceJob::MainCheckouts { check, roots }));
         self.hosting.spaces.new_repository = NewRepository {

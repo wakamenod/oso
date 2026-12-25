@@ -188,9 +188,7 @@ impl App {
     /// Says `why` the sound did not play: to the person who tried it, else in the log.
     fn sound_failed(&mut self, tried: bool, why: &str) {
         match tried {
-            true => self
-                .editor
-                .message(format!("The sound did not play: {why}")),
+            true => self.editor.error(format!("The sound did not play: {why}")),
             false => log::warn!("the sound did not play: {why}"),
         }
     }

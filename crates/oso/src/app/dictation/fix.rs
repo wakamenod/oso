@@ -124,7 +124,7 @@ impl App {
         if let Err(e) = started {
             log::error!("cannot start a dictation fix's thread: {e}");
             self.editor.end_dictation_span(span);
-            return self.editor.message("Dictation could not start its fix");
+            return self.editor.error("Dictation could not start its fix");
         }
         self.dictations.fixes.push(Fixing {
             id,

@@ -160,7 +160,7 @@ impl App {
                     }),
                 });
             }
-            Err(e) => (self.editor).echo(format!("flutter pub get could not start: {e}")),
+            Err(e) => (self.editor).error(format!("flutter pub get could not start: {e}")),
         }
     }
 

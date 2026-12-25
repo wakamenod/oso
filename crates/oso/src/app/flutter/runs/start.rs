@@ -365,7 +365,7 @@ impl App {
                     error_shown: false,
                 });
             }
-            Err(e) => self.editor.echo(format!("flutter could not start: {e}")),
+            Err(e) => self.editor.error(format!("flutter could not start: {e}")),
         }
     }
 }

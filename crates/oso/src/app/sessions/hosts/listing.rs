@@ -33,7 +33,7 @@ impl App {
     /// `session-hosts`: `*Session Hosts*`, filled once every host is looked at.
     pub(super) fn list_hosts(&mut self) {
         let Some(program) = beside() else {
-            return (self.editor).message("oso's own executable could not be found");
+            return (self.editor).error("oso's own executable could not be found");
         };
         let hosts = &mut self.hosting.hosts;
         let kept =

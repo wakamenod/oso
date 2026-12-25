@@ -217,7 +217,7 @@ impl App {
             Ok(handle) => handle,
             Err(e) => {
                 log::error!("cannot start a dictation's thread: {e}");
-                return self.editor.message("Dictation could not start");
+                return self.editor.error("Dictation could not start");
             }
         };
         // Text still waiting on a composition goes as it would at its limit.

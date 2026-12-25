@@ -362,7 +362,7 @@ impl App {
         if !done {
             return self
                 .editor
-                .message("The push did not go: the pull request is not made; C-c C-c again");
+                .error("The push did not go: the pull request is not made; C-c C-c again");
         }
         if self.pr_message(message).is_none() {
             return self

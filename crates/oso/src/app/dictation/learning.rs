@@ -164,6 +164,11 @@ pub(crate) struct Forgot {
 }
 
 impl Forgot {
+    /// Something of what was learned stays, though the person asked to forget it.
+    fn failed(&self) -> bool {
+        !self.record || matches!(self.typewhisper, Taken::Unknown)
+    }
+
     /// What to say of it.
     fn said(self) -> String {
         match (self.record, self.typewhisper) {
@@ -366,7 +371,7 @@ impl App {
         });
         if !self.learn(Work::Forget(endpoint, done)) {
             self.editor
-                .message("Dictation could not forget what it learned");
+                .error("Dictation could not forget what it learned");
         }
     }
 
@@ -374,7 +379,11 @@ impl App {
     pub(in crate::app) fn dictation_forgot(&mut self, forgot: Forgot) {
         // It may have been shown again before the log was gone.
         self.empty_dictation_log();
-        self.editor.message(forgot.said());
+        if forgot.failed() {
+            self.editor.error(forgot.said());
+        } else {
+            self.editor.message(forgot.said());
+        }
         self.request_redraw();
     }
 }
@@ -612,5 +621,22 @@ mod tests {
         );
         assert_eq!(history(&directory, "x", 86_400), History::default());
         let _ = std::fs::remove_dir_all(directory.parent().unwrap());
+    }
+
+    /// ADR 0301: what stays though the person asked to forget it is an error, and an entry that
+    /// goes later is not.
+    #[test]
+    fn a_forget_fails_if_something_stays() {
+        let failed = |record, typewhisper| {
+            Forgot {
+                record,
+                typewhisper,
+            }
+            .failed()
+        };
+        assert!(failed(false, Taken::All { kept: 0 }));
+        assert!(failed(true, Taken::Unknown));
+        assert!(!failed(true, Taken::All { kept: 1 }));
+        assert!(!failed(true, Taken::Left(2)));
     }
 }

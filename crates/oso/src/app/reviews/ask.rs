@@ -352,7 +352,7 @@ impl App {
             Some(Run::Stopped | Run::Failed) => {
                 self.reviews.asking.held = None;
                 let name = self.review_session_name(key);
-                return self.editor.message(format!(
+                return self.editor.error(format!(
                     "{name} did not resume: the question was not sent; M-p in the question's \
                      prompt brings it back"
                 ));

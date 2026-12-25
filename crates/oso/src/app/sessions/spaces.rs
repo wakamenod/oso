@@ -212,7 +212,7 @@ impl App {
             None => {
                 self.hosting.spaces.pending.remove(&token);
                 self.editor
-                    .message("Spaces need the sessions worker, which did not start".to_owned());
+                    .error("Spaces need the sessions worker, which did not start".to_owned());
             }
         }
     }

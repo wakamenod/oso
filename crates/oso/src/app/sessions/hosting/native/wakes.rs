@@ -340,7 +340,7 @@ impl App {
                     self.type_wake(key, id, &notice);
                 } else if !self.write_wake(key, &notice.text(), &notice.summary()) {
                     self.editor
-                        .message("oso's wake was not written; the ends it held are lost");
+                        .error("oso's wake was not written; the ends it held are lost");
                 }
                 // Its row, also when only the clock brought it.
                 self.request_redraw();
