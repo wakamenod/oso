@@ -5,9 +5,20 @@
 //! Must not depend on: key presses or how a frame is drawn; the host is looked at and attached
 //! on `oso-native-attach`, never on the UI thread.
 
-use crate::app::{App, UserEvent};
+use std::time::Duration;
+
+use crate::app::{App, UserEvent, Waker};
 use crate::sessions::hosts::Seen;
 use crate::sessions::stream::host::found;
+
+/// Tells, once the opencodes of `ending` have gone or were waited for long enough: after what the look found
+/// was handed on, so that no other session waits for them.
+pub(in crate::app::sessions) fn say_gone(waker: &Waker, ending: Vec<found::Unfinished>) {
+    if !ending.is_empty() {
+        found::wait_gone(&ending);
+        waker.send(UserEvent::HostsEnded(ending));
+    }
+}
 
 impl App {
     /// `session-host-attach`: the host at point in `*Session Hosts*`, attached on a thread of
@@ -23,16 +34,22 @@ impl App {
                 return (self.editor).message(format!("Session host {pid} is not attached: {why}"));
             }
         };
-        let waker = self.waker.clone();
+        let (waker, names) = (self.waker.clone(), self.names_taker(Duration::ZERO));
         let started = std::thread::Builder::new()
             .name("oso-native-attach".into())
             .spawn(move || {
-                let found = found::attach_one(pid, session);
-                waker.send(UserEvent::HostAttached(pid, Box::new(found)));
+                let mut found = found::attach_one(pid, session);
+                let names = names.take(&mut found);
+                let ending = found.unfinished();
+                waker.send(UserEvent::HostAttached(pid, Box::new(found), names));
+                say_gone(&waker, ending);
             });
         match started {
             Ok(_) => (self.editor).message(format!("Attaching session host {pid}…")),
-            Err(e) => (self.editor).error(format!("Session host {pid} is not attached: {e}")),
+            Err(e) => {
+                self.names_taken(Vec::new());
+                (self.editor).error(format!("Session host {pid} is not attached: {e}"));
+            }
         }
     }
 
@@ -79,6 +96,7 @@ impl App {
                     )),
                 },
                 found::Looked::Ended { session, end } => self.host_ended(&session, end),
+                found::Looked::Unfinished(unfinished) => self.host_ending(&unfinished),
             }
         }
         self.request_redraw();

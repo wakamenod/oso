@@ -13,6 +13,8 @@ use oso_core::buffer::{Buffer, BufferId, Replacement};
 use oso_core::editor::{Editor, NativeAction};
 use oso_core::window::WindowId;
 
+#[cfg(unix)]
+use super::Composing;
 use crate::app::App;
 use crate::app::sessions::hosting::native::put_tail;
 use crate::sessions::native::queue::{Move, Sent};
@@ -62,6 +64,14 @@ fn stay_on_row(
         let (mut selections, scroll) = (shown.selections.clone(), shown.scroll());
         selections.move_primary(offset);
         editor.restore_positions_in(window, selections, scroll);
+    }
+}
+
+#[cfg(unix)]
+impl Composing {
+    /// Puts `text`, which an oso before did not send, first in the queue, where it waits for the person.
+    pub(in crate::app::sessions::hosting::native) fn offer(&mut self, text: String) {
+        self.queue.failed(Some(text));
     }
 }
 

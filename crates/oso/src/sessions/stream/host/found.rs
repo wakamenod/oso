@@ -19,6 +19,9 @@
 //!   and it goes back to its orphan timeout, which starts again.
 //! - A host whose `claude` ended is told that its end was read, so that it exits: the session
 //!   stays stopped, and says how it ended.
+//! - One whose opencode was still starting is told to end, and its session resumes once it has gone: no line
+//!   of it says how to go on (ADR 0341, step 7.4). The caller hands on the others first, then waits once for
+//!   all of these ([`wait_gone`]).
 //! - A host whose `claude` runs: what it replays is read, then its stream starts at once, as a
 //!   host lets go of an owner that does not read. What the stream reads waits behind a [`Gate`]
 //!   until the app has drawn the session's earlier turns.
@@ -60,8 +63,10 @@ pub struct Found {
     pub orphaned: Duration,
     /// The last request of oso's that the host's log holds: the next is asked after it.
     pub asked: Option<u64>,
-    /// The uuid of each `result` its host replays that has one.
+    /// What names each turn's end its host replays that has a name.
     pub results: Vec<String>,
+    /// Of one on opencode, whether a message went to it.
+    pub prompted: bool,
     pub stream: Stream,
     /// What the stream read, until the app opens it.
     pub gate: Gate,
@@ -76,6 +81,79 @@ pub enum Looked {
         session: String,
         end: End,
     },
+    /// Its opencode cannot go on with this oso, and was told to end: the session resumes once it has gone
+    /// (ADR 0341, step 7.4).
+    Unfinished(Unfinished),
+}
+
+/// A session whose opencode was still starting as the oso before went, or whose plugin cannot find this
+/// one.
+#[derive(Debug, Clone)]
+pub struct Unfinished {
+    pub session: String,
+    /// The opencode told to end, and when it started.
+    pub pid: u32,
+    pub started: SystemTime,
+    /// What the oso before kept in the host.
+    pub blob: Vec<u8>,
+    /// Whether a message went to it.
+    pub prompted: bool,
+}
+
+/// How long the opencodes that were told to end are waited for, all together: longer than a host's grace
+/// before `SIGKILL`.
+const GONE_WITHIN: Duration = Duration::from_secs(6);
+
+impl Unfinished {
+    /// Whether its opencode may still run: then nothing else may work in its conversation.
+    fn runs(&self) -> bool {
+        process::Carried::new(self.pid, self.started)
+            .runs()
+            .unwrap_or(true)
+    }
+}
+
+/// Waits until each of `ending` has gone, for [`GONE_WITHIN`] at most over all.
+pub fn wait_gone(ending: &[Unfinished]) {
+    wait_gone_within(ending, GONE_WITHIN);
+}
+
+fn wait_gone_within(ending: &[Unfinished], limit: Duration) {
+    let until = Instant::now() + limit;
+    while ending.iter().any(Unfinished::runs) && Instant::now() < until {
+        thread::sleep(BUSY_AGAIN);
+    }
+}
+
+impl Hosts {
+    /// Tells each session found that this oso cannot take over, as `takes` says, to end. Nothing is waited
+    /// for.
+    pub fn end_unless(&mut self, takes: impl Fn(&Found) -> bool) {
+        for looked in &mut self.looked {
+            if let Looked::Found(found) = looked
+                && !takes(found)
+            {
+                found.stream.kill();
+                *looked = Looked::Unfinished(Unfinished {
+                    session: std::mem::take(&mut found.session),
+                    pid: found.claude,
+                    started: found.claude_started,
+                    blob: std::mem::take(&mut found.blob),
+                    prompted: found.prompted,
+                });
+            }
+        }
+    }
+
+    /// Those told to end.
+    pub fn unfinished(&self) -> Vec<Unfinished> {
+        (self.looked.iter())
+            .filter_map(|looked| match looked {
+                Looked::Unfinished(unfinished) => Some(unfinished.clone()),
+                _ => None,
+            })
+            .collect()
+    }
 }
 
 /// A host not attached: one of this state directory, or one that could not be looked at.
@@ -358,9 +436,7 @@ fn taken(attached: Attached, sessions: &HashSet<String>) -> Result<Looked, Taken
         log::info!("session host {pid}: let go: its session is not one this oso has stopped");
         return Err(Taken::Not(Some(hello.session), Why::NotStopped));
     }
-    // The stream can read opencode's (`again`), but the app does not take such a session over yet.
-    let driver = Driver::of(host_blob::driver(&hello.blob).as_ref());
-    let Some(driver) = driver.filter(|driver| driver.lines().is_some()) else {
+    let Some(driver) = Driver::of(host_blob::driver(&hello.blob).as_ref()) else {
         log::info!("session host {pid}: let go: this oso does not know its session's driver");
         return Err(Taken::Not(Some(hello.session), Why::Driver));
     };
@@ -385,15 +461,23 @@ fn taken(attached: Attached, sessions: &HashSet<String>) -> Result<Looked, Taken
         log::info!("session host {pid}: let go: when it started could not be read");
         return Err(not(&hello.session));
     };
+    let host = Host::Attached(process::Carried::new(pid, started));
+    let claude_started = UNIX_EPOCH + Duration::from_nanos(started_ns);
     let Some(talk) = replay.talk else {
-        log::info!("session host {pid}: let go: its session was still starting");
-        return Err(not(&hello.session));
+        log::info!("session host {pid}: ended: its opencode was still starting");
+        host.terminate();
+        return Ok(Looked::Unfinished(Unfinished {
+            session: hello.session,
+            pid: claude,
+            started: claude_started,
+            blob: hello.blob,
+            prompted: replay.prompted,
+        }));
     };
     (connection.set_write_timeout(Some(HOST_WRITE))).map_err(|_| not(&hello.session))?;
     let gate = Gate::default();
-    let claude_started = UNIX_EPOCH + Duration::from_nanos(started_ns);
     let connected = Connected {
-        host: Host::Attached(process::Carried::new(pid, started)),
+        host,
         connection,
         claude,
         claude_started,
@@ -409,6 +493,7 @@ fn taken(attached: Attached, sessions: &HashSet<String>) -> Result<Looked, Taken
         orphaned: Duration::from_millis(hello.orphaned_ms),
         asked: replay.asked,
         results: replay.results,
+        prompted: replay.prompted,
         stream,
         gate,
     })))

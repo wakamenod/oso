@@ -52,6 +52,11 @@ impl ControlDir {
     }
 
     /// Unreachable: no `ControlDir` exists.
+    pub fn listen_for_gone(&self, _socket: Socket, _pid: u32) -> io::Result<ControlListener> {
+        match self.never {}
+    }
+
+    /// Unreachable: no `ControlDir` exists.
     pub fn connect(&self, _socket: Socket, _pid: Option<u32>) -> io::Result<(u32, ControlStream)> {
         match self.never {}
     }

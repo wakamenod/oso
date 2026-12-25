@@ -14,8 +14,9 @@
 use std::time::SystemTime;
 
 use super::super::carried::{carried_bridge, running_child};
+use super::opencode::Watch;
 use crate::app::App;
-use crate::carry::host_blob::{self, HostBlob};
+use crate::carry::host_blob::{self, First, HostBlob};
 use crate::sessions::worker::SessionKey;
 
 impl App {
@@ -44,13 +45,18 @@ impl App {
             resume.mode = native.mode.in_force_mode();
         }
         let blob = HostBlob {
-            oso: Some(std::process::id()),
+            oso: Some(self.name_known_to(key)),
             resume,
             name: Some(session.name.clone()),
             bridge: carried_bridge(running_child(&session.run), session.bridge_bound),
             turn: (native.composing.turn_since)
                 .and_then(|since| SystemTime::now().checked_sub(since.elapsed())),
             ended: self.told_end(key),
+            own_permissions: (native.opencode.as_ref()).is_some_and(Watch::own),
+            own_turn: (native.opencode.as_ref())
+                .is_some_and(|watch| watch.turning.runs_own(stream.prompted())),
+            first: (native.opencode.as_ref())
+                .and_then(|watch| watch.first.clone().map(First::Kept)),
         };
         if let Some(blob) = host_blob::write(&blob) {
             stream.keep_in_host(blob);

@@ -26,7 +26,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::thread;
 
-use oso_platform::control::{CleanupGuard, ControlDir, Socket};
+use oso_platform::control::{CleanupGuard, ControlDir, ControlListener, Socket};
 
 pub use server::{Connection, Event, REFUSED_BY_THE_PERSON, Reply, Request, Say};
 
@@ -38,6 +38,8 @@ pub struct Channel {
     socket: Socket,
     /// Where the socket is.
     path: std::path::PathBuf,
+    /// Whose name the socket has: this process's, or that of an oso that has gone.
+    pid: u32,
     shared: Arc<server::Shared>,
     /// Taken when the channel stops, by the thread that removes the socket.
     cleanup: Option<CleanupGuard>,
@@ -57,7 +59,8 @@ pub fn start<S>(run: u64, send: S) -> io::Result<Channel>
 where
     S: Fn(Request) -> bool + Clone + Send + 'static,
 {
-    start_on(Socket::Agent, server::Shared::new(run), send)
+    let own = |dir: &ControlDir| Ok((dir.listen(Socket::Agent)?, std::process::id()));
+    start_on(Socket::Agent, own, server::Shared::new(run), send)
 }
 
 /// Starts the sessions' socket's run `run` on `<pid>-session.sock` (ADR 0165, step 2): it lets
@@ -68,15 +71,43 @@ pub fn start_sessions<S>(run: u64, send: S) -> io::Result<Channel>
 where
     S: Fn(Request) -> bool + Clone + Send + 'static,
 {
-    start_on(Socket::Session, server::Shared::sessions(run), send)
+    let own = |dir: &ControlDir| Ok((dir.listen(Socket::Session)?, std::process::id()));
+    start_on(Socket::Session, own, server::Shared::sessions(run), send)
 }
 
-fn start_on<S>(socket: Socket, shared: server::Shared, send: S) -> io::Result<Channel>
+/// Starts run `run` of the sessions' socket of the oso `pid`, which has gone, under its name: the plugin of
+/// a session taken over from it knows no other (ADR 0341, step 7.4). As [`start_sessions`] otherwise.
+///
+/// # Errors
+///
+/// [`io::ErrorKind::AddrInUse`] while a process with that ID runs, whatever it is, as the name may be its own; or
+/// why the name cannot be taken. One that starts in the moment after this looked finds its name taken, and says so.
+#[cfg(unix)]
+pub fn start_sessions_of<S>(pid: u32, run: u64, send: S) -> io::Result<Channel>
+where
+    S: Fn(Request) -> bool + Clone + Send + 'static,
+{
+    if oso_platform::process::start_time(pid)?.is_some() {
+        return Err(io::Error::new(
+            io::ErrorKind::AddrInUse,
+            format!("process {pid} runs, whose socket this would be"),
+        ));
+    }
+    let of = |dir: &ControlDir| Ok((dir.listen_for_gone(Socket::Session, pid)?, pid));
+    start_on(Socket::Session, of, server::Shared::sessions(run), send)
+}
+
+fn start_on<S>(
+    socket: Socket,
+    listen: impl FnOnce(&ControlDir) -> io::Result<(ControlListener, u32)>,
+    shared: server::Shared,
+    send: S,
+) -> io::Result<Channel>
 where
     S: Fn(Request) -> bool + Clone + Send + 'static,
 {
     let dir = ControlDir::open()?;
-    let listener = dir.listen(socket)?;
+    let (listener, pid) = listen(&dir)?;
     let cleanup = listener.cleanup_guard();
     let path = listener.socket_path();
     let shared = Arc::new(shared);
@@ -90,6 +121,7 @@ where
         dir,
         socket,
         path,
+        pid,
         shared,
         cleanup: Some(cleanup),
     })
@@ -115,17 +147,29 @@ impl Drop for Channel {
         // The accept loop waits for a connection; this one wakes it to see the stop. It sends
         // nothing, so nothing asks the person. Connecting can wait, so it happens on a thread
         // of its own, which then removes the socket.
-        let (dir, socket) = (self.dir.clone(), self.socket);
+        let (dir, socket, pid) = (self.dir.clone(), self.socket, self.pid);
         let cleanup = self.cleanup.take();
         let spawned = thread::Builder::new()
             .name("oso-agent-stop".into())
             .spawn(move || {
-                let _ = dir.connect(socket, Some(std::process::id()));
+                let _ = dir.connect(socket, Some(pid));
                 // Held to here, so that the socket goes only after the loop woke.
                 let _removes_the_socket = cleanup;
             });
         if let Err(e) = spawned {
             log::warn!("agent channel: cannot start the thread that stops it: {e}");
         }
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use std::io::ErrorKind;
+
+    /// The name of an oso that runs is its own, this one's among them.
+    #[test]
+    fn the_name_of_a_process_that_runs_is_not_taken() {
+        let taken = super::start_sessions_of(std::process::id(), 1, |_| true);
+        assert_eq!(taken.unwrap_err().kind(), ErrorKind::AddrInUse);
     }
 }

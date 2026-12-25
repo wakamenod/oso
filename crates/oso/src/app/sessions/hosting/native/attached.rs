@@ -35,6 +35,8 @@
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant, SystemTime};
 
+use oso_platform::process::Carried;
+
 use crate::app::App;
 use crate::carry::host_blob::ToldEnd;
 use crate::sessions::driver::event::Event;
@@ -60,9 +62,23 @@ pub(in crate::app) struct Attaching {
     /// Those whose replay has a turn's end the oso before told, until it comes (ADR 0312, "An
     /// end already told, as amended").
     retold: HashMap<SessionKey, Again>,
+    /// The opencodes that were told to end (ADR 0341, step 7.4): nothing else may work in the conversation of
+    /// one that still runs.
+    ending: HashMap<SessionKey, Carried>,
 }
 
 impl Attaching {
+    /// The opencode of session `key`, `process`, was told to end.
+    #[cfg(unix)]
+    pub(super) fn ends(&mut self, key: SessionKey, process: Carried) {
+        self.ending.insert(key, process);
+    }
+
+    /// Whether session `key`'s opencode, which was told to end, may still run.
+    pub(super) fn still_ends(&self, key: SessionKey) -> bool {
+        (self.ending.get(&key)).is_some_and(|process| process.runs().unwrap_or(true))
+    }
+
     /// The end of session `key` its replay tells again, if it is to come.
     pub(super) fn retold(&mut self, key: SessionKey) -> Option<&mut Again> {
         if self.retold.get(&key).is_some_and(|again| again.over) {
@@ -200,9 +216,6 @@ impl super::NativeSessions {
     }
 }
 
-/// What a session's rows say when its host crashed (ADR 0312, section 9).
-const HOST_CRASHED: &str = "claude's host ended unexpectedly.";
-
 impl App {
     /// Whether native session `key`'s host ended with no end of its `claude`'s said.
     pub(super) fn native_host_crashed(&self, key: SessionKey) -> bool {
@@ -218,7 +231,9 @@ impl App {
         let Some(native) = self.hosting.natives.map.get_mut(&key) else {
             return;
         };
-        let change = native.rows.note(HOST_CRASHED);
+        // ADR 0312, section 9.
+        let said = format!("{}'s host ended unexpectedly.", native.driver.name());
+        let change = native.rows.note(&said);
         super::draw(&mut self.editor, native, [change]);
     }
 

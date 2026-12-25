@@ -141,3 +141,22 @@ fn an_end_with_no_start_is_nothing() {
     assert_eq!(turns.due(IDLE, at + LINGER), None);
     assert!(!turns.goes_on());
 }
+
+/// A turn of its own that ran as the oso before went, and that the plugin does not name any more.
+#[test]
+fn a_turn_that_ended_with_no_oso_there_ends() {
+    let (mut turns, at) = (Turns::taken_over(true), Instant::now());
+    assert!(turns.by_plugin(false), "until the plugin comes");
+    assert_eq!(turns.started(false), [], "it still runs");
+    turns.ended(How::Unsaid, false, at);
+    assert_eq!(turns.due(IDLE, at + SETTLE), Some(Do::Ended(How::Unsaid)));
+    // A prompt whose turn is over, but whose answer never came, is freed.
+    let mut turns = Turns::taken_over(false);
+    turns.ended(How::Unsaid, true, at);
+    let unanswered = Seen {
+        prompted: true,
+        ..IDLE
+    };
+    let due = turns.due(unanswered, at + UNANSWERED);
+    assert_eq!(due, Some(Do::Free(How::Unsaid)));
+}

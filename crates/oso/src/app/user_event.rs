@@ -245,10 +245,22 @@ pub enum UserEvent {
     /// The hosts of the native sessions stopped were looked for, and those found attached
     /// (ADR 0312, step 4b); after a restart, if it says so (step 5).
     #[cfg(unix)]
-    HostsFound(Box<crate::sessions::stream::host::found::Hosts>, bool),
+    HostsFound(
+        Box<crate::sessions::stream::host::found::Hosts>,
+        Vec<crate::app::sessions::NameAsked>,
+        bool,
+    ),
+    /// The opencodes that a look for hosts told to end, once they have gone or were waited for long enough
+    /// (ADR 0341, step 7.4).
+    #[cfg(unix)]
+    HostsEnded(Vec<crate::sessions::stream::host::found::Unfinished>),
     /// The host the person's `a` asked for, by its ID, attached or not (ADR 0312, step 7a).
     #[cfg(unix)]
-    HostAttached(u32, Box<crate::sessions::stream::host::found::Hosts>),
+    HostAttached(
+        u32,
+        Box<crate::sessions::stream::host::found::Hosts>,
+        Vec<crate::app::sessions::NameAsked>,
+    ),
     /// `session-hosts`' look, by its token, ended (ADR 0312, step 6b).
     #[cfg(unix)]
     HostsListed(u64, Box<sessions::HostsListed>),

@@ -243,9 +243,17 @@ impl App {
             UserEvent::NativeSession(key, out) => self.native_reported(key, out),
             UserEvent::NativeAdopted(key, stream) => self.native_adopted(key, *stream),
             #[cfg(unix)]
-            UserEvent::HostsFound(found, restarted) => self.hosts_found(*found, restarted),
+            UserEvent::HostsFound(found, names, restarted) => {
+                self.names_taken(names);
+                self.hosts_found(*found, restarted);
+            }
             #[cfg(unix)]
-            UserEvent::HostAttached(pid, found) => self.host_attached(pid, *found),
+            UserEvent::HostsEnded(ended) => self.hosts_unfinished(ended),
+            #[cfg(unix)]
+            UserEvent::HostAttached(pid, found, names) => {
+                self.names_taken(names);
+                self.host_attached(pid, *found);
+            }
             #[cfg(unix)]
             UserEvent::HostsListed(token, listed) => self.hosts_listed(token, *listed),
             UserEvent::StoppedPast(key, past) => self.native_stopped_past(key, *past),

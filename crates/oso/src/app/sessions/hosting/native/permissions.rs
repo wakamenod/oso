@@ -32,6 +32,7 @@ use std::sync::mpsc::Sender;
 use std::time::Instant;
 
 mod answer;
+pub(in crate::app::sessions::hosting::native) mod names;
 mod orchestrator;
 mod plugin;
 pub(in crate::app::sessions::hosting::native) mod request;
@@ -82,6 +83,10 @@ pub(in crate::app) struct Permissions {
     /// Counted up each time the socket starts, so that nothing of a stopped run passes for a
     /// connection of the next.
     run: u64,
+    /// The last run given to a listener, this oso's own or of a name it has.
+    runs: u64,
+    /// The sockets under the names of osos that have gone.
+    names: names::Names,
     asks: Asks,
     /// When the loop is woken next to deny a request whose call has not shown.
     wake_at: Option<Instant>,
@@ -141,7 +146,8 @@ impl App {
         if permissions.socket.is_some() || permissions.starting {
             return;
         }
-        permissions.run += 1;
+        permissions.runs += 1;
+        permissions.run = permissions.runs;
         // Ids count on from oso's start, a thousand to the millisecond, so that an id an
         // orchestrator kept from an instance before never names one of this (ADR 0186).
         let start = super::super::super::hosting::now_ms().saturating_mul(1000);
@@ -204,12 +210,15 @@ impl App {
 
     /// After each event: the sessions' socket stops once no native session runs or starts.
     pub(super) fn sync_sessions_socket(&mut self) {
+        self.sync_names();
         let natives = &self.hosting.natives;
         if natives.permissions.socket.is_none() {
             return;
         }
         let needed = (natives.map.iter()).any(|(key, native)| {
-            native.stream.is_some() || self.hosting.starting.contains_key(key)
+            native.stream.is_some()
+                || self.hosting.starting.contains_key(key)
+                || natives.resuming.adopting.takes(*key)
         });
         if needed {
             return;
@@ -229,7 +238,8 @@ impl App {
             reply,
         } = request;
         let permissions = &self.hosting.natives.permissions;
-        if permissions.socket.is_none() || connection.run != permissions.run {
+        let own = permissions.socket.is_some() && connection.run == permissions.run;
+        if !own && !permissions.names.hears(connection.run) {
             if let Some(reply) = reply {
                 let _ = reply.send(Err("the sessions' socket stopped".into()));
             }

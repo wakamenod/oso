@@ -16,7 +16,9 @@ use oso_session_host::wire::{
     write_frame,
 };
 
-use super::{Choice, Gate, Looked, Taken, Why, attach_within, choose, taken};
+use super::{
+    Choice, Gate, Looked, Taken, Unfinished, Why, attach_within, choose, taken, wait_gone_within,
+};
 use crate::sessions::hosts::{Seen, Unseen};
 use crate::sessions::stream::Out;
 
@@ -237,7 +239,7 @@ fn a_host_of_a_driver_not_known_is_let_go_with_nothing_acked() {
         started_ns: 1,
     };
     for claude in [running, ended] {
-        for driver in [r#""unknown""#, r#""opencode""#, "3"] {
+        for driver in [r#""unknown""#, "3"] {
             let blob = format!(r#"{{"v":1,"session":{{"id":"a","driver":{driver}}}}}"#);
             let (taken, said) = taken_of(&blob, claude);
             let Err(Taken::Not(session, why)) = taken else {
@@ -247,7 +249,11 @@ fn a_host_of_a_driver_not_known_is_let_go_with_nothing_acked() {
             assert_eq!(said, None, "let go in silence");
         }
     }
-    for blob in [r#"{"v":1,"session":{"driver":"claude"}}"#, r#"{"v":1}"#, ""] {
+    let (claude, opencode) = (
+        r#"{"v":1,"session":{"driver":"claude"}}"#,
+        r#"{"v":1,"session":{"driver":"opencode"}}"#,
+    );
+    for blob in [claude, opencode, r#"{"v":1}"#, ""] {
         let (taken, said) = taken_of(blob, ended);
         assert!(matches!(taken, Ok(Looked::Ended { .. })), "{blob}");
         assert_eq!(said, Some(ToHost::Ack(1)), "{blob}");
@@ -256,4 +262,77 @@ fn a_host_of_a_driver_not_known_is_let_go_with_nothing_acked() {
         Why::Driver.not_attached(),
         "this oso does not know its driver"
     );
+}
+
+/// An opencode that was still starting is ended through its host, and what the oso before kept in the host
+/// comes with it, its first message too, with whether the log shows that one went.
+#[test]
+fn an_opencode_that_was_still_starting_is_ended_and_said() {
+    let greeting = r#"{"id":1,"method":"initialize","params":{}}"#;
+    let blob = br#"{"v":1,"session":{"id":"a","driver":"opencode"},"first":"hello"}"#;
+    let mut process = crate::sessions::stream::host::tests::stand_in();
+    let (ours, mut host) = ControlStream::pair().unwrap();
+    let line = FromHost::Line(Line {
+        seq: 1,
+        kind: Kind::In,
+        bytes: greeting.into(),
+    });
+    write_frame(&mut host, &line.to_bytes()).unwrap();
+    host.shutdown_write();
+    let attached = Attached {
+        pid: process.id(),
+        hello: Hello {
+            versions: (1, 2),
+            session: "a".to_owned(),
+            // This process, which started at another time.
+            claude: Claude::Running {
+                pid: std::process::id(),
+                started_ns: 1,
+            },
+            blob: blob.to_vec(),
+            floor: 1,
+            pins: Vec::new(),
+            orphaned_ms: 5,
+        },
+        connection: ours,
+    };
+    let taken = taken(attached, &HashSet::from(["a".to_owned()]));
+    let Ok(Looked::Unfinished(unfinished)) = taken else {
+        let _ = process.kill();
+        panic!("{:?}", taken.is_ok());
+    };
+    assert_eq!(unfinished.session, "a");
+    assert_eq!(unfinished.blob, blob);
+    assert!(!unfinished.prompted);
+    assert_eq!(unfinished.pid, std::process::id());
+    // Its host was told to end; else this waits for its whole minute.
+    let began = std::time::Instant::now();
+    let _ = process.wait();
+    assert!(began.elapsed() < Duration::from_secs(30));
+}
+
+/// Those told to end are waited for together, for one limit over all, and one that has gone for none of it.
+#[test]
+fn those_told_to_end_are_waited_for_once() {
+    let own = std::process::id();
+    let runs = oso_platform::process::start_time(own).unwrap().unwrap();
+    let ending = |started| Unfinished {
+        session: "a".to_owned(),
+        pid: own,
+        started,
+        blob: Vec::new(),
+        prompted: false,
+    };
+    // This process as one started at another time has gone.
+    let gone = ending(std::time::UNIX_EPOCH);
+    let limit = Duration::from_millis(200);
+    let took = |ending: &[Unfinished], limit| {
+        let began = std::time::Instant::now();
+        wait_gone_within(ending, limit);
+        began.elapsed()
+    };
+    assert!(took(&[gone.clone(), gone.clone()], Duration::from_secs(60)) < Duration::from_secs(30));
+    let many = vec![ending(runs); 50];
+    let waited = took(&many, limit);
+    assert!(waited >= limit && waited < limit * 25, "{waited:?}");
 }

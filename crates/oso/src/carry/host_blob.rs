@@ -9,9 +9,14 @@
 //!   "ended": {"result", "at", "unseen", "failed"}}`, the session as a restart's resume says it
 //!   (`natives`), the bridge as a carried one's (`terminals`), the last turn's end told already
 //!   by its `result`'s uuid, times in microseconds since the Unix epoch.
-//! - The session's `driver` names what it runs on (ADR 0341); this oso writes none, as each is
+//! - The session's `driver` names what it runs on (ADR 0341): one on opencode says it, and none is
 //!   Claude's. It is read by itself ([`driver`]), before the host is taken: whether oso knows
 //!   it is the caller's to judge.
+//! - A session on opencode says more (ADR 0341, step 7.4): `oso` is the one whose socket's name its plugin
+//!   knows; `"asks": "own"` that opencode's own configuration says what it asks; the turn's `"own"` that
+//!   opencode started it; and `first`, the first message while no line of the host's log is known to have
+//!   it, or `"first_left_out"` where it has no room. It is the person's text: it is in the host's memory
+//!   alone, and in no report or log.
 //! - Additive, as the host's wire: a key this build does not know is passed over, a newer `v`
 //!   read for the keys it knows. A field that does not read is left out alone; a blob that is
 //!   not a JSON object reads as one that says nothing. The stream's own word wins over what the
@@ -27,6 +32,9 @@ use super::terminals::{CarriedBridge, micros, parse_bridge};
 
 /// The blob's version, which a reader of any version reads for the keys it knows.
 const VERSION: u64 = 1;
+
+/// The `asks` of a session whose asking opencode's own configuration says.
+const OWN: &str = "own";
 
 /// The longest session name a blob keeps.
 const MAX_NAME: usize = 256;
@@ -48,6 +56,23 @@ pub struct ToldEnd {
     pub failed: bool,
 }
 
+/// The first message of a session on opencode, which waits until the session is open.
+#[derive(Clone, PartialEq, Eq)]
+pub enum First {
+    Kept(String),
+    /// It has no room in the blob.
+    LeftOut,
+}
+
+impl std::fmt::Debug for First {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Kept(_) => "Kept(..)",
+            Self::LeftOut => "LeftOut",
+        })
+    }
+}
+
 /// What a blob says; each part `None` where it does not say, or did not read.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct HostBlob {
@@ -61,11 +86,28 @@ pub struct HostBlob {
     pub turn: Option<SystemTime>,
     /// The last turn's end told already.
     pub ended: Option<ToldEnd>,
+    /// opencode's own configuration says what it asks.
+    pub own_permissions: bool,
+    /// opencode started the turn under way itself.
+    pub own_turn: bool,
+    pub first: Option<First>,
 }
 
-/// The blob's bytes, `None` if they would pass [`MAX_BLOB`].
+/// The blob's bytes, `None` if they would pass [`MAX_BLOB`]. A first message with no room is left out, and
+/// the blob says so.
 #[must_use]
 pub fn write(blob: &HostBlob) -> Option<Vec<u8>> {
+    let kept = matches!(blob.first, Some(First::Kept(_)));
+    write_whole(blob).or_else(|| {
+        let first = kept.then_some(First::LeftOut)?;
+        write_whole(&HostBlob {
+            first: Some(first),
+            ..blob.clone()
+        })
+    })
+}
+
+fn write_whole(blob: &HostBlob) -> Option<Vec<u8>> {
     let mut value = json!({ "v": VERSION });
     if let Some(oso) = blob.oso {
         value["oso"] = json!(oso);
@@ -74,6 +116,9 @@ pub fn write(blob: &HostBlob) -> Option<Vec<u8>> {
         let mut session = natives::entry(resume);
         if let Some(name) = blob.name.as_ref().filter(|name| name.len() <= MAX_NAME) {
             session["name"] = json!(name);
+        }
+        if blob.own_permissions {
+            session["asks"] = json!(OWN);
         }
         value["session"] = session;
     }
@@ -84,6 +129,14 @@ pub fn write(blob: &HostBlob) -> Option<Vec<u8>> {
     }
     if let Some(started) = blob.turn.and_then(micros) {
         value["turn"] = json!({ "started": started });
+        if blob.own_turn {
+            value["turn"]["own"] = json!(true);
+        }
+    }
+    match &blob.first {
+        Some(First::Kept(text)) => value["first"] = json!(text),
+        Some(First::LeftOut) => value["first_left_out"] = json!(true),
+        None => {}
     }
     if let Some(end) = blob.ended.as_ref().filter(|end| fits(&end.result))
         && let Some(at) = micros(end.at)
@@ -108,6 +161,9 @@ pub fn read(bytes: &[u8]) -> HostBlob {
         return HostBlob::default();
     };
     let session = blob.get("session").and_then(Value::as_object);
+    let is = |object: Option<&Map<String, Value>>, key: &str| {
+        object.and_then(|object| object.get(key)?.as_bool()) == Some(true)
+    };
     HostBlob {
         oso: (blob.get("oso").and_then(Value::as_u64))
             .and_then(|pid| u32::try_from(pid).ok())
@@ -120,6 +176,12 @@ pub fn read(bytes: &[u8]) -> HostBlob {
             .and_then(|turn| turn.get("started")?.as_u64())
             .and_then(time),
         ended: (blob.get("ended").and_then(Value::as_object)).and_then(ended),
+        own_permissions: session.and_then(|session| session.get("asks")?.as_str()) == Some(OWN),
+        own_turn: is(blob.get("turn").and_then(Value::as_object), "own"),
+        first: match blob.get("first").and_then(Value::as_str) {
+            Some(text) => Some(First::Kept(text.to_owned())),
+            None => is(Some(&blob), "first_left_out").then_some(First::LeftOut),
+        },
     }
 }
 

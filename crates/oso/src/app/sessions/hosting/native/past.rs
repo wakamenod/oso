@@ -44,6 +44,10 @@ impl App {
     pub(super) fn native_wants_past(&mut self, key: SessionKey, id: &SessionId) -> Option<PastAsk> {
         // A stopped one's read, if under way, gives way to this (part 5c).
         self.native_stopped_past_over(key);
+        // opencode's earlier turns are in no transcript that oso reads.
+        if self.hosting.table.on_opencode(key) {
+            return None;
+        }
         let from = self.hosting.table.started_by(id);
         let native = self.hosting.natives.map.get_mut(&key)?;
         let after = match native.rows.holds_conversation() {

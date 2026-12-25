@@ -25,6 +25,8 @@ mod listing;
 #[cfg(unix)]
 mod state;
 #[cfg(unix)]
+pub(in crate::app::sessions) use attaching::say_gone;
+#[cfg(unix)]
 pub(crate) use listing::Listed;
 #[cfg(unix)]
 pub(in crate::app) use state::Hosts;

@@ -217,3 +217,36 @@ fn what_a_load_before_sent_is_left_out() {
     assert_eq!(text(&again), Vec::<String>::new());
     assert!(!(again.told.iter()).any(|(_, told)| matches!(told, Told::Own(Own::Loaded(_)))));
 }
+
+/// The answer to a prompt names its turn's end, the same to each oso that reads it, and no two alike.
+#[test]
+fn an_end_has_the_same_name_when_it_is_read_again() {
+    let (mut before, mut log) = open();
+    let mut names = Vec::new();
+    for word in ["one", "two"] {
+        let id = prompt(&mut before, &mut log, word);
+        log.opencode(
+            &mut before,
+            &json!({ "id": id, "result": { "stopReason": "end_turn" } }),
+        );
+        names.push(Some(format!("prompt-{id}")));
+    }
+    let told = log.again().unwrap().told;
+    let ends: Vec<_> = (told.into_iter())
+        .filter_map(|(_, told)| match told {
+            Told::Event(Event::TurnEnded { turn, .. }) => Some(turn.uuid),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(ends, names);
+}
+
+/// Open, but its first message had not gone: it takes one once the plugin is back, and sends none itself.
+#[test]
+fn a_session_open_with_nothing_sent_takes_messages_once_the_plugin_is_back() {
+    let (_, log) = open();
+    let mut reader = log.again().unwrap().reader;
+    assert!(!reader.takes_messages());
+    assert_eq!(reader.word(true), None);
+    assert!(reader.takes_messages());
+}

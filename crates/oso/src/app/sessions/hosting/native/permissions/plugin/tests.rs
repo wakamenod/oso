@@ -301,3 +301,12 @@ fn an_interrupt_goes_to_the_newest_connection_of_its_session() {
     assert!(plugins.interrupt(KEY, "ses_a"));
     assert!(first.try_recv().is_ok());
 }
+
+/// One left of an oso that has gone tries again every few seconds, and does not fill the log.
+#[test]
+fn a_plugin_of_no_session_is_said_once_in_a_while() {
+    let (mut strangers, now) = (super::Strangers::default(), Instant::now());
+    assert!(strangers.says(now));
+    assert!(!strangers.says(now + super::Duration::from_secs(5)));
+    assert!(strangers.says(now + super::STRANGER_SAID));
+}

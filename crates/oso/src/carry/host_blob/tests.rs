@@ -6,7 +6,7 @@ use std::time::{Duration, SystemTime};
 
 use serde_json::json;
 
-use super::{HostBlob, MAX_BLOB, MAX_RESULT, ToldEnd, driver, read, write};
+use super::{First, HostBlob, MAX_BLOB, MAX_RESULT, ToldEnd, driver, read, write};
 use crate::carry::natives::NativeResume;
 use crate::carry::terminals::CarriedBridge;
 use crate::channel::protocol::mode::PermissionMode;
@@ -36,6 +36,7 @@ fn whole() -> HostBlob {
         }),
         turn: Some(at(1_700_000_002_000_000)),
         ended: Some(told(RESULT)),
+        ..HostBlob::default()
     }
 }
 
@@ -210,4 +211,29 @@ fn a_blobs_driver_is_given_as_it_stands() {
     assert_eq!(given(json!({ "v": 0, "session": { "driver": "x" } })), None);
     assert_eq!(given(json!({ "v": 1, "session": "x" })), None);
     assert_eq!(driver(b"blob"), None);
+}
+
+/// What a session on opencode says besides, none of it for Claude's; the first message is shown in no log.
+#[test]
+fn a_blob_of_a_session_on_opencode_says_what_is_its_own() {
+    let mut blob = whole();
+    blob.resume.as_mut().unwrap().driver = Some("opencode".into());
+    blob.own_permissions = true;
+    blob.own_turn = true;
+    blob.first = Some(First::Kept("a \"secret\"\nword".into()));
+    assert_eq!(read(&write(&blob).unwrap()), blob);
+    assert!(!format!("{blob:?}").contains("secret"));
+    let claudes: serde_json::Value = serde_json::from_slice(&write(&whole()).unwrap()).unwrap();
+    assert!(claudes.get("first").is_none() && claudes["session"].get("asks").is_none());
+    assert!(claudes["turn"].get("own").is_none());
+}
+
+/// The rest is kept without a first message that has no room.
+#[test]
+fn a_first_message_with_no_room_is_left_out_and_said() {
+    let mut blob = whole();
+    blob.first = Some(First::Kept("m".repeat(MAX_BLOB)));
+    let kept = read(&write(&blob).unwrap());
+    blob.first = Some(First::LeftOut);
+    assert_eq!(kept, blob);
 }

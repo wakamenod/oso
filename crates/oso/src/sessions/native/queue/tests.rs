@@ -459,3 +459,24 @@ fn a_message_confirmed_elsewhere_leaves_a_paused_queue_paused() {
     );
     assert_eq!(queue.paused(), paused, "only the person's send goes on");
 }
+
+/// A message an oso before did not send, offered again: first, and it goes at the person's word alone,
+/// whether its session is taken over or ends and resumes.
+#[test]
+fn a_message_offered_again_waits_for_the_person() {
+    for resumes in [false, true] {
+        let mut queue = Queue::default();
+        queued(&mut queue, "later");
+        queue.failed(Some("first".to_owned()));
+        if resumes {
+            queue.ended();
+            queue.resumed();
+        }
+        assert_eq!(texts(&queue), ["first", "later"]);
+        assert_eq!(queue.idle(IDLE), None, "not by itself");
+        assert_eq!(
+            queue.send(String::new(), IDLE),
+            Sent::Next("first".to_owned())
+        );
+    }
+}

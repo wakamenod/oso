@@ -8,6 +8,7 @@
     reason = "the control sockets are the one user of Unix domain sockets"
 )]
 
+mod gone;
 mod peer;
 pub use peer::descends;
 pub(super) use peer::grandparent;
@@ -120,7 +121,10 @@ impl ControlDir {
     /// channel, the sessions' socket and a session's host's, only its own socket. Other stale
     /// files are left to [`Self::remove_stale`], which may block.
     pub fn listen(&self, socket: Socket) -> io::Result<ControlListener> {
-        let pid = std::process::id();
+        self.listen_as(socket, std::process::id())
+    }
+
+    fn listen_as(&self, socket: Socket, pid: u32) -> io::Result<ControlListener> {
         let name = socket.file_name(pid);
         let path = self.path.join(&name);
         match socket {
@@ -984,6 +988,31 @@ mod tests {
         assert!(first.socket_path().exists());
         let (pid, _client) = dir.connect(Socket::Agent, None).unwrap();
         assert_eq!(pid, std::process::id());
+    }
+
+    /// Under the name of a process that has gone alone, and its guard removes that socket.
+    #[test]
+    fn listens_under_the_name_of_a_process_that_has_gone() {
+        // No process has this ID.
+        const GONE: u32 = i32::MAX.unsigned_abs();
+        let scratch = Scratch::new();
+        let dir = ControlDir::at(scratch.join("c")).unwrap();
+        let err = |socket, pid| dir.listen_for_gone(socket, pid).unwrap_err().kind();
+        assert_eq!(
+            err(Socket::Session, std::process::id()),
+            ErrorKind::InvalidInput
+        );
+        assert_eq!(err(Socket::Dev, GONE), ErrorKind::InvalidInput);
+        let path = dir.path().join(Socket::Session.file_name(GONE));
+        drop(UnixListener::bind(&path).unwrap());
+        let listener = dir.listen_for_gone(Socket::Session, GONE).unwrap();
+        assert_eq!(listener.socket_path(), path);
+        assert_eq!(mode(&path), 0o600);
+        assert_eq!(err(Socket::Session, GONE), ErrorKind::AlreadyExists);
+        dir.remove_stale();
+        assert!(path.exists(), "it listens, so it is not swept");
+        drop(listener.cleanup_guard());
+        assert!(!path.exists());
     }
 
     #[test]

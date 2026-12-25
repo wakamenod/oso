@@ -1143,6 +1143,32 @@ sends its earlier turns again. Where it holds some, it stays `session/resume`, s
 - **None is carried running.** One given its first message while the others end keeps the restart here.
 - **A crash of oso still ends them,** until step 7.4.
 
+## As built, step 7.4, taking over (2026-12-26)
+
+An oso takes over a session on opencode whose host runs on, as it takes over one of Claude Code's (ADR 0312). No
+session starts in a host yet, so nobody reaches this until the step that switches it on.
+
+- **The reader is made again from the host's log.** No line is sent to opencode for it.
+- **The new oso listens at the name of the one before,** `PID-session.sock`, as the plugin knows only that path. It
+  takes the name only when no process with that number runs. If one does (after `oso-restart` it is waited for up to
+  2 s), the opencode is ended and the session resumes, as step 7.3 has it (the author, 2026-12-26). The name is kept
+  as long as a session that knows it runs here, and the host says it to the next oso.
+- **Nothing is sent until the plugin is back,** as in a start. What the person sends waits in the queue. If the plugin
+  is not back within 120 s, oso ends the session and says why.
+- **The plugin's first line says what runs.** A turn that opencode started itself and that it does not name is over;
+  a prompt whose turn is over and that has no answer is cancelled.
+- **An end told before is not told again.** A prompt's end is known by the number of its request. The end of a turn that
+  opencode started itself has no line in the log: it is told by the oso that is there when the plugin says it.
+- **An opencode that was still starting is ended,** and the session resumes. If opencode never opened it, there is
+  nothing to resume, and its row says so.
+- **No second process for one conversation.** An opencode that is told to end is waited for, all of them together for
+  at most 6 s. The other sessions are taken over first and do not wait. If one still runs then, its session stays
+  stopped and a row says so. `session-resume` is refused as long as that process runs.
+- **The first message is in the host's memory until it goes.** It is never in a file, a log or a report, and goes with the
+  host. The next oso reads the log first: a message that is in it went, and is not offered. Otherwise it waits first in the
+  queue, and only the person sends it. One with no room in the host's 64 KiB is not kept, and a row says so.
+- **Turns from before the process started** are not shown yet.
+
 ## Changes to accepted ADRs
 
 - **ADR 0165:** "a native session is `claude -p`" becomes "is its driver's process". Q5 holds for
