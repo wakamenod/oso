@@ -29,7 +29,9 @@
   Amended 2026-12-22 (the author, 2026-12-22): what the person's own command asks is placed on the
   editing area, whichever window is selected, in "Asks on the editing area, as amended", below,
   which replaces two amendments of 2026-12-19 for these floats. Amended by 0353 (2026-12-24): the
-  questions' float has its title and keys inside it
+  questions' float has its title and keys inside it.
+  Amended 2026-12-25 (the author, from a picture): what the person's own command asks is centred beside the Spaces pane,
+  in "Asks beside the Spaces pane, as amended", below
 - Date: 2026-12-13
 
 ## Context
@@ -676,6 +678,24 @@ whoever asks.
 
 **The cost,** which the author accepted: in a frame split side by side, a float opens away from the
 window being typed in, over the middle windows. This was the reason against (b).
+
+No public API changes.
+
+## Asks beside the Spaces pane, as amended
+
+Amended on 2026-12-25 (the author, from a picture of a wide window). Centred on the editing area with the Spaces pane open,
+completion stood left of the middle of the conversation. It shows more since completion is narrower.
+
+This changes what the centre is counted from in "Asks on the editing area, as amended". That they open in one place whichever
+window is selected, the Spaces pane too, stays.
+
+- **Prompts, questions, drafts, dates, menus, completion and the key list** are centred on the editing area less the Spaces
+  pane: from the leftmost window beside it to the end of the rightmost. The picture viewer has the same area (ADR 0325).
+- **Where that is too narrow,** with fewer than 48 columns for a prompt or 68 for the others, they take the whole editing
+  area, and then the tiled area, as before.
+- **With the pane closed** nothing changes.
+- **Under cards** they are on the grid of the first window beside the pane.
+- **As before:** views, which are centred on the whole editing area, and a request or a toast whose window has no room.
 
 No public API changes.
 

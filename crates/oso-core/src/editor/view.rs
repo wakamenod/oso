@@ -226,8 +226,9 @@ impl Editor {
     }
 
     /// The rectangle a float of `family` is placed in, its anchor (ADR 0315). An ask's, a list's
-    /// and a completion's is the editing area, whichever window is selected, and the tiled area
-    /// where the editing area is too narrow ([`Self::ask_anchor`]); a view's, the editing area; a
+    /// and a completion's is the editing area beside the side window, whichever window is selected,
+    /// all of the editing area where that is too narrow, and then the tiled area
+    /// ([`Self::ask_anchor`]); a view's, the editing area; a
     /// picture's, the editing area beside the side window ([`Self::picture_anchor`], ADR 0325). A
     /// request's is the window it is about, the selected one or the one beneath it, where it has
     /// room for the float: with its docks and footer, and from a docked one its host, so from a

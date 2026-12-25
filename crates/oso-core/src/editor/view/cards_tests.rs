@@ -245,3 +245,32 @@ fn a_prompt_and_its_cursor_are_on_the_grid_of_the_anchor_it_was_placed_in() {
         "the IME's cursor on the float's grid"
     );
 }
+
+/// Beside the side window an ask is on the grid of the first window there, its middle the middle of
+/// the windows beside it, to the cell.
+#[test]
+fn an_ask_beside_the_side_window_is_on_the_next_window_s_grid() {
+    let mut editor = three_cards(3000);
+    let spaces = editor.add_internal_buffer("*Spaces*", Mode::Fundamental);
+    editor.show_side_window(spaces, 40);
+    let side = editor.side_window().unwrap();
+    let grid = PixelGrid::new(10.0, 20.0);
+    let mut windows: Vec<_> = (editor.frame().windows().iter())
+        .filter(|(id, _)| *id != side)
+        .map(|(_, regions)| {
+            (
+                grid.with_origin(regions.origin()).rect(regions.outer()),
+                regions.origin(),
+            )
+        })
+        .collect();
+    windows.sort_by(|(one, _), (other, _)| one.x.total_cmp(&other.x));
+    let ((first, origin), (last, _)) = (windows[0], windows[windows.len() - 1]);
+    for family in [FloatFamily::Ask, FloatFamily::List, FloatFamily::Completion] {
+        assert_eq!(editor.float_origin(family), origin, "{family:?}");
+        let on = grid.with_origin(origin).rect(editor.float_anchor(family));
+        assert_eq!(on.x, first.x, "{family:?}");
+        let short = last.x + last.width - (on.x + on.width);
+        assert!((0.0..=80.0).contains(&short), "{family:?}: {short}");
+    }
+}
