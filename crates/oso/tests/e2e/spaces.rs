@@ -299,6 +299,14 @@ pub(super) fn in_project(state: &Value, project: &str) -> bool {
     (state["modeline"].as_str()).is_some_and(|modeline| modeline.contains(&parts))
 }
 
+/// Waits until the agent channel is on, as the first session's start turns it on: oso says so in
+/// the echo area, over what a key said there. What it says of a new space's name comes before.
+pub(super) fn channel_on(app: &mut crate::harness::App) {
+    app.wait_for("the channel on for the first session", |state| {
+        (state["modeline"].as_str()).is_some_and(|modeline| modeline.starts_with("Agent  "))
+    });
+}
+
 /// What the echo area says.
 pub(super) fn echo(state: &Value) -> String {
     state["echo"].as_str().unwrap_or_default().to_owned()

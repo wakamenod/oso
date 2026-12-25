@@ -13,7 +13,8 @@ use serde_json::Value;
 
 use super::sessions_tree::point_at;
 use super::spaces::{
-    PrivateRoot, answer_issue, echo, keep_repository, line_starting, show_readme, space, space_menu,
+    PrivateRoot, answer_issue, channel_on, echo, keep_repository, line_starting, show_readme,
+    space, space_menu,
 };
 use super::worktrees::{Flow, asks, keys};
 
@@ -70,6 +71,7 @@ fn a_space_s_issue_names_it_and_its_row_gives_its_address() {
     let made = space(&state, "12-fix-login").unwrap();
     assert_eq!(made["display"], "Fix login #12");
     assert_eq!(made["issue"], "github.com/acme/web#12");
+    channel_on(&mut app);
 
     on_row(&mut app, "Fix login #12", "y");
     app.wait_for("the address copied", |state| {

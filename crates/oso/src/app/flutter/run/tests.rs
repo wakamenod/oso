@@ -187,6 +187,7 @@ fn a_reload_and_a_restart_are_asked_for_and_their_answers_told_in_order() {
 read -r line; echo "$line" > "$here/reload"
 echo '[{"id":1,"result":{"code":0,"message":"Reloaded"}}]'
 read -r line; echo "$line" > "$here/restart"
+while [ ! -s "$here/go" ]; do sleep 0.05; done
 echo 'a compile error'
 echo '[{"id":99,"error":"another request"}]'
 echo '[{"id":2,"result":{"code":1,"message":"it does not compile"}}]'
@@ -198,8 +199,9 @@ read -r line; echo "$line" > "$here/asked"
     let (_, full, result) = reloaded(&run);
     assert_eq!((full, result), (false, Ok(())));
     run.handle.reload(true);
-    // One at a time: this one is passed over.
+    // One at a time: this one is passed over, as the restart is answered only after it.
     run.handle.reload(false);
+    fs::write(run.dir.join("sdk/bin/go"), "go\n").unwrap();
     let (text, full, result) = reloaded(&run);
     assert_eq!((full, result), (true, Err("it does not compile".into())));
     assert_eq!(text, "a compile error\nanother request\n");
@@ -213,6 +215,7 @@ read -r line; echo "$line" > "$here/asked"
     run.handle.stop();
     assert_eq!(run.end().1, Ended::Stopped);
     assert_eq!(asked("asked")[0]["id"], 3);
+    assert_eq!(asked("asked")[0]["method"], "app.stop");
 }
 
 #[test]
