@@ -37,6 +37,7 @@ mod cards;
 mod cells;
 pub(crate) mod docks;
 mod float;
+mod pixels;
 mod regions;
 mod splits;
 pub use cards::Cards;
@@ -54,6 +55,7 @@ pub(crate) use float::{
 #[cfg(test)]
 pub(crate) use float::{ROOM_ROWS, at_point};
 pub(crate) use float::{completion_regions, list_regions};
+pub use pixels::{PixelGrid, PixelRect};
 pub(crate) use regions::{Hit, Part};
 pub use regions::{WindowLine, WindowRegions};
 pub(crate) use splits::Splits;
@@ -64,10 +66,7 @@ pub use splits::{BadTiling, Side, Tiling, TooSmall, Way};
 /// area.
 const RESERVED_ROWS: usize = 2;
 
-// Top-left margin, in physical pixels, without cards (ADR 0298).
-const MARGIN_X: f32 = 8.0;
-const MARGIN_Y: f32 = 8.0;
-/// The same margin, in whole physical pixels: where the frame's cell `(0, 0)` is on its grid.
+/// The top-left margin without cards, in whole physical pixels: where the frame's cell `(0, 0)` is on its grid.
 pub(crate) const MARGIN: [u32; 2] = [8, 8];
 
 /// A frame's size in whole cells. Either may be 0, for a surface smaller than
@@ -147,6 +146,8 @@ pub struct FrameLayout {
     /// A cell's width, and a scaled line's cell's width and height, likewise (ADR 0246).
     cell_width: u32,
     scaled_cell: [u32; 2],
+    /// The height of the font's own line, 16 points of what oso draws, likewise.
+    line_height: u32,
     /// Whether the tiled windows are cards, with pixel gaps between them (ADR 0298), and the
     /// surface's size in physical pixels, which they are laid out on.
     cards: Option<Cards>,
@@ -175,6 +176,19 @@ impl FrameLayout {
         self.cell_height = whole(grid.cell[1]);
         self.cell_width = whole(grid.cell[0]);
         self.scaled_cell = [whole(grid.scaled[0]), whole(grid.scaled[1])];
+        self.line_height = whole(grid.line);
+    }
+
+    /// A cell's width and height, and a scaled line's cell's (ADR 0246), in whole physical
+    /// pixels: `None` until the host gives its grid.
+    pub fn cell_sizes(&self) -> Option<([u32; 2], [u32; 2])> {
+        let given = self.cell_height > 1;
+        given.then_some(([self.cell_width, self.cell_height], self.scaled_cell))
+    }
+
+    /// `points` of what oso draws in whole physical pixels, as `CellMetrics::point` counts them.
+    pub fn points(&self, points: u32) -> u32 {
+        (points.saturating_mul(self.line_height) + 8) / 16
     }
 
     /// The heights a text area's rows are placed by, and its cells' widths (ADR 0246).
@@ -332,6 +346,7 @@ pub(crate) fn layout(
         cell_height: 1,
         cell_width: 1,
         scaled_cell: [1, 1],
+        line_height: 1,
         cards: None,
         surface: [0, 0],
         echo_origin: MARGIN,
@@ -468,117 +483,6 @@ impl FrameLayout {
         let places = self.windows.iter().enumerate();
         self.by_id.extend(places.map(|(at, (id, _))| (*id, at)));
         self.by_id.sort_unstable();
-    }
-}
-
-/// A rectangle on the surface, in physical pixels.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct PixelRect {
-    pub x: f32,
-    pub y: f32,
-    pub width: f32,
-    pub height: f32,
-}
-
-/// Where the frame's cells are on the surface.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct PixelGrid {
-    origin: [f32; 2],
-    cell: [f32; 2],
-    /// A cell of a line drawn at a scale (ADR 0246).
-    scaled: [f32; 2],
-}
-
-impl PixelGrid {
-    /// The grid for cells of this size, in whole physical pixels, as
-    /// `CellMetrics` gives them. A row count then survives the trip to pixels and
-    /// back exactly.
-    pub fn new(cell_width: f32, cell_height: f32) -> Self {
-        Self {
-            origin: [MARGIN_X, MARGIN_Y],
-            cell: [cell_width, cell_height],
-            scaled: [cell_width, cell_height],
-        }
-    }
-
-    /// The same grid with a line drawn at a scale in cells of this size, in whole physical
-    /// pixels, as the scaled font's `CellMetrics` gives them (ADR 0246); as the frame's cells
-    /// until it is given.
-    pub fn with_scaled(self, cell_width: f32, cell_height: f32) -> Self {
-        Self {
-            scaled: [cell_width, cell_height],
-            ..self
-        }
-    }
-
-    /// How wide and tall a scaled line's cell is, in physical pixels (ADR 0246).
-    pub fn scaled_cell(self) -> [f32; 2] {
-        self.scaled
-    }
-
-    /// The same grid `down` physical pixels lower, above if negative: where a float at point
-    /// whose row is off the grid draws its cells (ADR 0246).
-    pub fn moved(self, down: f32) -> Self {
-        Self {
-            origin: [self.origin[0], self.origin[1] + down],
-            ..self
-        }
-    }
-
-    /// The whole cells a surface of `width` x `height` physical pixels holds.
-    pub fn frame_size(self, width: u32, height: u32) -> FrameSize {
-        FrameSize {
-            rows: whole_cells(height, self.origin[1], self.cell[1]),
-            columns: whole_cells(width, self.origin[0], self.cell[0]),
-        }
-    }
-
-    /// The top-left corner of the cell at `row` and `column` of the frame, in
-    /// physical pixels. A cell scrolled out above or to the left of the grid has
-    /// a negative row or column.
-    pub fn cell(self, row: i64, column: i64) -> [f32; 2] {
-        [
-            self.origin[0] + column as f32 * self.cell[0],
-            self.origin[1] + row as f32 * self.cell[1],
-        ]
-    }
-
-    /// The row and column of the cell that holds the physical pixel at `x` and `y`, as the
-    /// inverse of [`PixelGrid::cell`], for the pointer (ADR 0112). `None` in the margins to the
-    /// left and above the grid, and for a place that is not finite. A pixel past the frame's
-    /// last whole cell gives a cell past the frame, which no region holds.
-    pub fn cell_at(self, x: f64, y: f64) -> Option<(usize, usize)> {
-        let along = |pixel: f64, axis: usize| {
-            let cells = (pixel - f64::from(self.origin[axis])) / f64::from(self.cell[axis]);
-            // Saturates at usize::MAX, which no frame reaches.
-            (cells.is_finite() && cells >= 0.0).then_some(cells as usize)
-        };
-        Some((along(y, 1)?, along(x, 0)?))
-    }
-
-    /// How wide a cell is, in physical pixels.
-    pub(crate) fn cell_width(self) -> f32 {
-        self.cell[0]
-    }
-
-    /// Where `cells` are, in physical pixels.
-    pub fn rect(self, cells: CellRect) -> PixelRect {
-        let [x, y] = self.cell(cells.row as i64, cells.column as i64);
-        PixelRect {
-            x,
-            y,
-            width: cells.columns as f32 * self.cell[0],
-            height: cells.rows as f32 * self.cell[1],
-        }
-    }
-}
-
-/// How many cells of `cell` pixels fit in `pixels` after `margin`.
-fn whole_cells(pixels: u32, margin: f32, cell: f32) -> usize {
-    if cell > 0.0 {
-        ((pixels as f32 - margin).max(0.0) / cell) as usize
-    } else {
-        0
     }
 }
 

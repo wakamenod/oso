@@ -1,6 +1,6 @@
 # 0299. One float style for every float, with a short motion on open
 
-- Status: Accepted (the author, 2026-12-13, through the orchestrator), amended by 0308 (the composer takes the float's frame), 0310 (the questions float) and 0326 (a float's edge while it has the keys). Amended 2026-12-24 (the author, from pictures): room around what a float shows, in ["The room inside a float, as amended"](#the-room-inside-a-float-as-amended). Its motion was amended before it was built (the author, 2026-12-24: "Motion, as amended")
+- Status: Accepted (the author, 2026-12-13, through the orchestrator), amended by 0308 (the composer takes the float's frame), 0310 (the questions float) and 0326 (a float's edge while it has the keys). Amended 2026-12-24 (the author, from pictures): room around what a float shows, in ["The room inside a float, as amended"](#the-room-inside-a-float-as-amended). Amended 2026-12-25 by 0301 (a message's toast is placed in points, off the cells). Its motion was amended before it was built (the author, 2026-12-24: "Motion, as amended")
 - Date: 2026-12-13
 
 ## Context
@@ -75,6 +75,8 @@ What holds now, in points, so that it follows the font's size:
 - **The sides:** the panel reaches 10 from the text.
 - **As before:** a menu, and what is at point or part of a window: the popup, hover and the
   composer. The author saw them with the wider sides too, and left them.
+- **A message's toast** has 10 on every side of its text, and is placed in points from its anchor's edges, not on cells
+  (ADR 0301, as amended).
 
 **How:** text stays on whole cells. The layout keeps whole rows for the room, and the renderer draws the
 panel inside them, or a few points past them for the last row's (`Panel::inside`). An input row

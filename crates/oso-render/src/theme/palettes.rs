@@ -26,6 +26,9 @@ pub(super) enum Name {
     Accent,
     /// What failed (ADR 0326), apart from a terminal's red.
     Error,
+    /// A failed message's mark and edge, fuller than [`Name::Error`], which words are read in
+    /// (ADR 0301).
+    ErrorMark,
     BgRegion,
     BgEscape,
     BgMatch,
@@ -228,6 +231,7 @@ pub(super) fn dark(name: Name) -> Color {
         BgMode => rgb(0x2c3f6e),
         Accent => rgb(0x71a4ff),
         Error => rgb(0xff8a82),
+        ErrorMark => rgb(0xf4473f),
         BgRegion => rgb(0x26365c),
         BgEscape => rgb(0x3a2718),
         BgMatch => rgb(0x3a2e10),
@@ -341,6 +345,7 @@ pub(super) fn light(name: Name) -> Color {
         BgMode => rgb(0xb8cdf2),
         Accent => rgb(0x265bc0),
         Error => rgb(0xa72126),
+        ErrorMark => rgb(0xd3222a),
         BgRegion => rgb(0xc8d6f5),
         BgEscape => rgb(0xf7e2cf),
         BgMatch => rgb(0xf6e6b4),
@@ -454,6 +459,7 @@ pub(super) fn dusk(name: Name) -> Color {
         BgMode => rgb(0x44507a),
         Accent => rgb(0xa2caff),
         Error => rgb(0xffb1a8),
+        ErrorMark => rgb(0xff7a70),
         BgRegion => rgb(0x3f5375),
         BgEscape => rgb(0x6b452b),
         BgMatch => rgb(0x613f10),

@@ -22,9 +22,9 @@ use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
 use std::time::Instant;
 
-use oso_platform::text::{CellMetrics, GlyphBitmap, GlyphFormat, TextSystem};
+use oso_platform::text::{GlyphBitmap, GlyphFormat, TextSystem};
 
-use crate::sprite::{GlyphRef, Painter, Sprite};
+use crate::sprite::{GlyphRef, Painter, sprite_bitmap};
 
 /// The side of a new atlas texture, in pixels.
 const INITIAL_SIDE: u32 = 512;
@@ -295,48 +295,6 @@ impl Page {
 fn runs(pending: &[Pending]) -> impl Iterator<Item = &[Pending]> {
     pending.chunk_by(|a, b| {
         a.format == b.format && a.uv[1] == b.uv[1] && a.uv[0] + a.bitmap.width == b.uv[0]
-    })
-}
-
-/// `sprite`'s bitmap, drawn by `painter`: as large a square as fits `cells` cells and the row's
-/// height, centred there, the cells being its own and any space it spills into (ADR 0231), placed
-/// from the pen at the cells' left and from the baseline up to its top. Over more than one cell
-/// it keeps a fifth of a cell clear at each side, so it never meets the next character. `None`
-/// for cells too small to draw in.
-fn sprite_bitmap(
-    painter: &mut Painter,
-    metrics: CellMetrics,
-    sprite: Sprite,
-    cells: u32,
-) -> Option<GlyphBitmap> {
-    let width = metrics.width * cells.max(1) as f32;
-    let clear = if cells > 1 { 0.4 * metrics.width } else { 0.0 };
-    let mut side = (width - clear).min(metrics.height).floor();
-    // An icon's grid is of an even number of units, so an even side keeps its middle sharp.
-    if sprite.keeps_grid() {
-        side = (side / 2.0).floor() * 2.0;
-    }
-    if side < 1.0 {
-        return None;
-    }
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "a cell's side is a few hundred pixels at most, and at least one here"
-    )]
-    let pixels = side as u32;
-    let data = painter.coverage(sprite, pixels)?;
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "a cell's offsets are a few hundred pixels at most"
-    )]
-    Some(GlyphBitmap {
-        width: pixels,
-        height: pixels,
-        left: ((width - side) / 2.0).round() as i32,
-        top: (metrics.ascent - (metrics.height - side) / 2.0).round() as i32,
-        format: GlyphFormat::Coverage,
-        data,
     })
 }
 
@@ -633,6 +591,9 @@ mod tests {
         // Two cells: 1.6 of them, centred across and down.
         let two = sprite_bitmap(&mut painter, metrics, Sprite::Done, 2).unwrap();
         assert_eq!((two.width, two.left, two.top), (13, 2, 11));
+        // An error's is nine tenths of the row's height where its cells are as wide (ADR 0301).
+        let error = sprite_bitmap(&mut painter, metrics, Sprite::Error, 2).unwrap();
+        assert_eq!((error.width, error.height), (15, 15));
         // A mark with room for a space after it: a pixel clear at least of either side, so it
         // never meets the next character (ADR 0231).
         assert!(two.left >= 1 && (two.left as f32 + two.width as f32) <= 2.0 * metrics.width - 1.0);

@@ -891,8 +891,9 @@ pub(crate) mod tests {
             Face::ModelineInactive => &[(Face::ModelineInactive, LABEL)],
             // A line to notice on the text's background (ADR 0112).
             Face::Divider => &[(Face::Text, MARK)],
-            // An error on the echo row, read as a label (ADR 0301).
-            Face::EchoError => &[(Face::Text, LABEL)],
+            // A failed message's mark and its toast's edge, never words: WCAG's floor for graphics,
+            // which dusk's fuller red needs (ADR 0301). Words in this face would need `LABEL`.
+            Face::EchoError => &[(Face::Text, MARK)],
             // What leads to more keys in the key list, a label on a list's surface (ADR 0117).
             Face::KeyListPrefix | Face::KeyListKey | Face::KeyListGroup => &[(Face::Float, LABEL)],
             // The edge of the card in use, in the accent, which a key is read in too, on the

@@ -1261,7 +1261,7 @@ would be. `C-u C-x v g` annotates a revision read in a prompt.
 
 - A single line at the bottom of the frame shows messages such as "Saved"
   and errors, including caught command panics, until the next key.
-- An error is drawn after a `✕` mark in the error face. It says that something went wrong: a save
+- An error is drawn after a circle with "!" (`✕` as text) in the error face. It says that something went wrong: a save
   that did not happen or that the disk did not confirm, an operation that gave back an error, a caught
   panic (`Editor::error`, `CommandError::failed`). A refusal such as "End of buffer", an undefined key
   and mistyped input are messages. An error's words are in the text's colour, as every message's are. The mark
@@ -1287,14 +1287,16 @@ would be. `C-u C-x v g` annotates a revision read in a prompt.
   it changes ([ADR 0301](adr/0301-errors-that-look-like-errors-and-messages-as-toasts.md), B2).
   What the line would say shows in the selected window, or in the buffer float that holds the
   keys:
-  - A message is a toast, one float at the top right, under the header (a row down on the
-    frame's top row), or at the bottom right while the cursor is under that. It is at most 40%
-    of the window's columns and at least 30, and two rows at most, or as many as there are,
+  - A message is a toast, one float at the top right, under the header, or at the bottom right
+    while the cursor is under that. Its text is in the scaled font, in a box placed in points off
+    the cells (`app/draw/toast/place.rs`, `PaneRows::Boxed`); on the cells in the base font where
+    its anchor is too low. It is at most 40% of the window's width and at least 30 columns, and two rows at most, or as many as there are,
     wrapped after a space and cut with `…`; two rows are made as even as they can be. An error
     keeps half; oso's own words that two rows of 40% do not hold take up to half, so none is cut
     more than before; what is at point (`Editor::echo_at_point`), a diagnostic or a link's
     target, keeps to 40% (`app/draw/toast/width.rs`). One shows at a time, until the next key,
-    or a notice's 5 s, as the line. An error's toast has an edge and a `✕` in the error face.
+    or a notice's 5 s, as the line. An error's toast has an edge and a circle
+    with "!" (`✕` as text) in the error face.
   - A done word (`Editor::done`, `Editor::echo_done`, `Editor::done_unlogged`) shows dim in the
     selected window's header, left of its right group, or in place of the project and the space
     where the blanks do not hold it (`app/draw/tiled/header/done.rs`), and a toast where neither

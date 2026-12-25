@@ -21,7 +21,7 @@ use oso_render::{Face, Lift};
 use super::super::super::App;
 use super::super::super::draw::{PageAsk, PageTell, page_dress};
 use crate::text::Font;
-use chips::{Line, Picture, Run, paint_line, paint_panel};
+use chips::{Line, Look, Picture, Run, paint_line, paint_panel};
 
 mod chips;
 
@@ -65,6 +65,8 @@ impl std::fmt::Debug for AskChip {
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct TellChip {
     rect: [u32; 4],
+    /// Where its text starts in it, if it is in a box of its own, in the scaled font.
+    inside: Option<[u32; 2]>,
     rows: Vec<Vec<(String, [u8; 3], FontStyle)>>,
     fill: [u8; 3],
     edge: [u8; 3],
@@ -82,6 +84,19 @@ pub(in crate::app::browser) struct Dress {
 struct ChipFont {
     font: Font,
     system: Box<dyn TextSystem>,
+    /// A message's, the scaled font (ADR 0301, as amended).
+    scaled: Box<dyn TextSystem>,
+}
+
+impl ChipFont {
+    fn load(font: &Font) -> Self {
+        let (system, scaled, _) = crate::text::load_both(font);
+        Self {
+            font: font.clone(),
+            system,
+            scaled,
+        }
+    }
 }
 
 impl App {
@@ -135,17 +150,17 @@ impl App {
                 continue;
             }
             if was.tells != wanted.tells || was.ask != wanted.ask {
-                let system = dress.system(font);
+                let fonts = dress.fonts(font);
                 for index in 0..2 {
                     if was.tells[index] != wanted.tells[index] {
                         let tell = wanted.tells[index].as_ref();
-                        let picture = tell.and_then(|tell| tell_picture(system, tell));
+                        let picture = tell.and_then(|tell| tell_picture(fonts, tell));
                         set_chip(child, index, picture.as_ref());
                     }
                 }
                 if was.ask != wanted.ask {
                     let ask = wanted.ask.as_ref();
-                    let picture = ask.and_then(|ask| ask_picture(system, ask));
+                    let picture = ask.and_then(|ask| ask_picture(&mut *fonts.system, ask));
                     set_chip(child, ASK, picture.as_ref());
                 }
             }
@@ -166,17 +181,13 @@ impl App {
 }
 
 impl Dress {
-    /// The text system of `font`, the window's, loaded once.
-    fn system(&mut self, font: &Font) -> &mut dyn TextSystem {
-        let load = || ChipFont {
-            font: font.clone(),
-            system: crate::text::load(font),
-        };
-        let loaded = self.font.get_or_insert_with(load);
+    /// The text systems of `font`, the window's, loaded once.
+    fn fonts(&mut self, font: &Font) -> &mut ChipFont {
+        let loaded = self.font.get_or_insert_with(|| ChipFont::load(font));
         if loaded.font != *font {
-            *loaded = load();
+            *loaded = ChipFont::load(font);
         }
-        &mut *loaded.system
+        loaded
     }
 }
 
@@ -207,7 +218,10 @@ fn tell_chip(
         Face::FloatEdge
     };
     TellChip {
-        rect: pixels(grid, tell.cells),
+        rect: (tell.boxed).map_or_else(|| pixels(grid, tell.cells), |[panel, _]| panel),
+        inside: tell
+            .boxed
+            .map(|[panel, text]| [text[0] - panel[0], text[1] - panel[1]]),
         rows: (tell.rows.iter())
             .map(|row| {
                 row.iter()
@@ -221,8 +235,9 @@ fn tell_chip(
     }
 }
 
-/// The picture of `tell`'s chip, by `system`, with its top left over the page.
-fn tell_picture(system: &mut dyn TextSystem, tell: &TellChip) -> Option<(u32, u32, Picture)> {
+/// The picture of `tell`'s chip, by `fonts`, a message's in a box in the scaled one, with its top
+/// left over the page.
+fn tell_picture(fonts: &mut ChipFont, tell: &TellChip) -> Option<(u32, u32, Picture)> {
     let [x, y, width, height] = tell.rect;
     let rows: Vec<Vec<Run<'_>>> = (tell.rows.iter())
         .map(|row| {
@@ -235,7 +250,12 @@ fn tell_picture(system: &mut dyn TextSystem, tell: &TellChip) -> Option<(u32, u3
                 .collect()
         })
         .collect();
-    paint_panel(system, &rows, (tell.fill, tell.edge), (width, height))
+    let look = Look::on_cells(fonts.system.metrics());
+    let (system, look) = match tell.inside {
+        Some(inside) => (&mut *fonts.scaled, Look { inside, ..look }),
+        None => (&mut *fonts.system, look),
+    };
+    paint_panel(system, &rows, (tell.fill, tell.edge), (width, height), look)
         .map(|picture| (x, y, picture))
 }
 

@@ -1,6 +1,7 @@
 //! A message as a toast under `[ui] messages = "toast"` (ADR 0301, B1): one small float at the
 //! top right of its anchor, the tell's (ADR 0315), or at its bottom right while the primary
 //! cursor's cell is under it, which shows what the echo line says, wrapped to two rows.
+//! Its text is 1.2 times as large as a buffer's, in a box with room around it (`place`).
 //! An error's edge and mark are in the error face. Keys in progress and an undo's progress show
 //! the same way in the keys tell (ADR 0301, B2): at the anchor's bottom left, just above the key
 //! list while it shows, or at its top left while the cursor's row is one of its rows. A jump's
@@ -13,7 +14,7 @@ use std::ops::Range;
 
 use oso_core::display_map::text_clusters;
 use oso_core::editor::{Editor, Status};
-use oso_core::frame::{CellRect, FloatFamily, cursor_rect};
+use oso_core::frame::{CellRect, FloatFamily, PixelRect, cursor_rect};
 use oso_core::motion::cursor_cells;
 use oso_core::window::Screen;
 use oso_render::{
@@ -24,9 +25,13 @@ use oso_render::{
 use super::Cells;
 use super::echo::{ABOUT, error_mark, words_face};
 use crate::app::motion::Group;
+#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+pub(in crate::app) use place::room;
+use place::{Boxed, Place, Sizes};
 use width::{Width, width_of};
 
 pub(super) mod leaving;
+mod place;
 mod width;
 
 /// The base of the toast's panes, a range of its own past the floats' edges'.
@@ -61,8 +66,11 @@ pub(super) struct Toast {
     anchor: CellRect,
     /// The cells its panel covers.
     outer: CellRect,
-    /// The cells its text takes, a column in from each side.
+    /// The cells its text takes, a column in from each side; those of `outer` in a box.
     inner: CellRect,
+    /// Where its box and its text are in pixels, its text in the scaled font: a message's, where
+    /// its anchor has the height; on the grid otherwise.
+    boxed: Option<Boxed>,
     /// Its rows of the message, in bytes of it.
     rows: [Range<usize>; ROWS],
     /// How many of `rows` it has.
@@ -81,16 +89,6 @@ pub(super) struct Toast {
     on_page: bool,
     /// It is the keys tell, not a message.
     tell: bool,
-}
-
-/// Where in its anchor a toast goes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Place {
-    /// A message's: the top right, or the bottom right while the cursor is under it.
-    TopRight,
-    /// The keys tell's: the bottom left, or the top left while the cursor's row is one of its
-    /// rows, as a cursor at a line's start is left of its panel.
-    BottomLeft,
 }
 
 /// The toast's spans, row by row.
@@ -146,7 +144,8 @@ impl Toast {
             ""
         };
         let width = width_of(status);
-        Self::placed(anchor, (&status.echo, cells_of(mark), width), cursor).map(|toast| Self {
+        let text = (&status.echo[..], cells_of(mark), width);
+        Self::placed(anchor, text, cursor, Sizes::of(editor)).map(|toast| Self {
             error: status.echo_error,
             mark,
             ..toast
@@ -177,7 +176,11 @@ impl Toast {
             (false, _) => ("", Place::BottomLeft, Width::Half),
         };
         let text = (&status.echo[..], cells_of(mark), width);
-        let toast = Self::placed_in(anchor, text, None, place)?;
+        let toast = if message {
+            Self::placed(anchor, text, None, Sizes::of(editor))?
+        } else {
+            Self::placed_in(anchor, text, None, place)?
+        };
         Some(Self {
             error,
             mark,
@@ -200,6 +203,15 @@ impl Toast {
         test,
         all(feature = "browser", target_os = "macos", target_arch = "aarch64")
     ))]
+    /// Its box and its text's place, if it is in one.
+    pub(in crate::app) fn boxed(&self) -> Option<Boxed> {
+        self.boxed
+    }
+
+    #[cfg(any(
+        test,
+        all(feature = "browser", target_os = "macos", target_arch = "aarch64")
+    ))]
     /// Whether it says something failed.
     pub(in crate::app) fn error(&self) -> bool {
         self.error
@@ -212,95 +224,6 @@ impl Toast {
     /// Whether it is the keys tell's.
     pub(in crate::app) fn tell(&self) -> bool {
         self.tell
-    }
-
-    /// The toast of `text`, after a mark of `taken` cells, in `anchor`: as wide as it needs, at
-    /// most what `width` lets it take or [`LEAST`], whichever is more, at its top right, or its
-    /// bottom right where `cursor` is under that. `None` where the anchor has no room.
-    fn placed(
-        anchor: CellRect,
-        text: (&str, usize, Width),
-        cursor: Option<CellRect>,
-    ) -> Option<Self> {
-        Self::placed_in(anchor, text, cursor, Place::TopRight)
-    }
-
-    /// As [`Self::placed`], at `place`, at most half the anchor's columns.
-    fn placed_at(
-        anchor: CellRect,
-        (text, taken): (&str, usize),
-        cursor: Option<CellRect>,
-        place: Place,
-    ) -> Option<Self> {
-        Self::placed_in(anchor, (text, taken, Width::Half), cursor, place)
-    }
-
-    /// As [`Self::placed`], at `place`.
-    fn placed_in(
-        anchor: CellRect,
-        (text, taken, width): (&str, usize, Width),
-        cursor: Option<CellRect>,
-        place: Place,
-    ) -> Option<Self> {
-        if room(anchor).0 <= taken {
-            return None;
-        }
-        let (rows, count, cut, widest) = width::rows(text, taken, anchor, width);
-        if count == 0 {
-            return None;
-        }
-        let outer_columns = widest + 2;
-        // On the frame's top row a panel hangs from the frame's edge, as a prompt's does
-        // (ADR 0075); a toast floats a row lower, its edge whole, where the anchor has the rows.
-        let below_edge = usize::from(anchor.row == 0 && anchor.rows > count);
-        let top_row = anchor.row + below_edge;
-        let bottom_row = anchor.row + anchor.rows - count;
-        let (column, first, second) = match place {
-            Place::TopRight => {
-                let right = anchor.column + anchor.columns - 1;
-                (right - outer_columns, top_row, bottom_row)
-            }
-            Place::BottomLeft => (anchor.column + 1, bottom_row, top_row),
-        };
-        let first = CellRect {
-            row: first,
-            column,
-            rows: count,
-            columns: outer_columns,
-        };
-        let under = |cursor: CellRect| match place {
-            Place::TopRight => overlap(cursor, first),
-            Place::BottomLeft => {
-                cursor.row < first.row + first.rows && first.row < cursor.row + cursor.rows
-            }
-        };
-        let outer = if cursor.is_some_and(under) {
-            CellRect {
-                row: second,
-                ..first
-            }
-        } else {
-            first
-        };
-        let inner = CellRect {
-            column: outer.column + 1,
-            columns: widest,
-            ..outer
-        };
-        Some(Self {
-            anchor,
-            outer,
-            inner,
-            rows,
-            count,
-            cut,
-            error: false,
-            mark: "",
-            words: Face::Text,
-            about: false,
-            on_page: false,
-            tell: place == Place::BottomLeft,
-        })
     }
 
     /// The keys tell with `about`, [`echo::about`](super::echo::about)'s, after its keys, on
@@ -468,7 +391,7 @@ fn push<'a>(
         }),
         bands: Bands::NONE,
         rules: Rules::NONE,
-        rows: PaneRows::Grid,
+        rows: rows_of(toast, |boxed| boxed.panel),
         content: PaneContent::Lines(&[]),
         dim: 0.0,
         lift: Lift::NONE,
@@ -480,9 +403,12 @@ fn push<'a>(
         origin: None,
         background: None,
         panel: None,
-        bands: Bands::NONE,
+        bands: Bands {
+            above: toast.boxed.is_some(),
+            below: toast.boxed.is_some(),
+        },
         rules: Rules::NONE,
-        rows: PaneRows::Grid,
+        rows: rows_of(toast, |boxed| boxed.text),
         content: PaneContent::MarkedLines(MarkedLines {
             lines: &lines[..toast.count],
             marks: if toast.error && !marks_as_text && !toast.on_page {
@@ -494,6 +420,19 @@ fn push<'a>(
         dim: 0.0,
         lift: Lift::NONE,
     });
+}
+
+/// Where a pane of `toast` is: in the part of its box that `part` gives, if it is in one.
+fn rows_of(toast: &Toast, part: impl Fn(Boxed) -> [u32; 4]) -> PaneRows<'static> {
+    toast.boxed.map_or(PaneRows::Grid, |boxed| {
+        let [x, y, width, height] = part(boxed).map(|px| px as f32);
+        PaneRows::Boxed(PixelRect {
+            x,
+            y,
+            width,
+            height,
+        })
+    })
 }
 
 /// Whether the selected window shows a page and no buffer float holds the keys, where a toast
@@ -554,26 +493,9 @@ fn beside_card(anchor: CellRect, card: Option<CellRect>) -> CellRect {
     }
 }
 
-/// Whether two rectangles share a cell.
-fn overlap(a: CellRect, b: CellRect) -> bool {
-    a.row < b.row + b.rows
-        && b.row < a.row + a.rows
-        && a.column < b.column + b.columns
-        && b.column < a.column + a.columns
-}
-
 /// The cells `text` takes.
 fn cells_of(text: &str) -> usize {
     text_clusters(text, 0).map(|cluster| cluster.cells).sum()
-}
-
-/// The cells of text a row of a toast in `anchor` has at most, and its rows.
-pub(in crate::app) fn room(anchor: CellRect) -> (usize, usize) {
-    // A column of the anchor at its right, so the toast stands off the edge.
-    let most = (anchor.columns / 2)
-        .max(LEAST)
-        .min(anchor.columns.saturating_sub(1));
-    (most.saturating_sub(2), anchor.rows.min(ROWS))
 }
 
 #[cfg(test)]

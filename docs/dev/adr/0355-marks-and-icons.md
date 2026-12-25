@@ -1,6 +1,7 @@
 # 0355. Marks that say how, and icons that say what
 
-- Status: Accepted (the author, 2026-12-25, from pictures), amended by 0356 (Java's icon)
+- Status: Accepted (the author, 2026-12-25, from pictures), amended the same day by 0301 (a message's mark) and by
+  0356 (Java's icon)
 - Date: 2026-12-25
 
 ## Context
@@ -20,7 +21,7 @@ The author decided the points marked so, on 2026-12-25, from pictures and throug
 ### Two families
 
 1. **A mark that says how something is going is an outline, from Material Design Icons or Octicons** (the author). It is
-   the same everywhere a state shows: *Spaces*, the header, a session switch, a toast and a transcript. So no state has
+   the same everywhere a state shows: *Spaces*, the header, a session switch and a transcript. So no state has
    two marks. *Spaces* has no folder icons (the author).
 2. **An icon that says what something is, is solid** (the author): files, tools and Git. A
    file's language has its own logo, from Devicon, and TOML has Nerd Fonts' shape. A directory, a web page, a terminal,
@@ -29,7 +30,8 @@ The author decided the points marked so, on 2026-12-25, from pictures and throug
 | State | Mark |
 |---|---|
 | needs the person | triangle with `!` |
-| failed: a session, a call, a turn or a message | octagon with a cross |
+| failed: a session, a call or a turn | octagon with a cross |
+| a message that says something failed | circle with `!` (amended, the author, 2026-12-25; ADR 0301) |
 | working, still or turning | two arrows in a circle |
 | ready for review | pull request |
 | done | bell |
@@ -130,7 +132,8 @@ What each says of these points holds no more:
 - **[ADR 0127](0127-source-control-and-github.md), "Step 1a: the status buffer":** a row is no longer only its letter, its
   path and its counts, two blanks apart. Icons, the column and the bar are added, as "Git status, as built" says.
 - **[ADR 0301](0301-errors-that-look-like-errors-and-messages-as-toasts.md):** an error's mark and a failed session's are
-  one.
+  one. Amended by the author, 2026-12-25: they are two again. A message's mark says "look here", and a failed session's how it
+  ended.
 
 ## Consequences
 

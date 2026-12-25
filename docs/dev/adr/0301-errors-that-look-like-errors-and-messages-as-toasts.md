@@ -14,7 +14,8 @@
   "Notices go by themselves, as amended"; and an error's words in the text's colour, in "An error's words are in
   the text's colour, as amended"; only what went wrong is an error, in "Only real failures are errors,
   as amended"; and what a prefix key is for, after the keys, in "The keys tell says what the prefix is
-  for, as amended"
+  for, as amended"; and a message's toast is larger, and an error's mark is a circle with "!", in "A larger toast, and a
+  sign for an error, as amended"
 - Date: 2026-12-13
 
 ## Context
@@ -481,3 +482,32 @@ As before:
 
 - The tell gives way to the key list. On the echo row the line stays as it is while the list shows.
 - `Status::echo` stays `C-x-`, so `get-state` and the agent channel say what they said. The words are the frame's alone.
+
+## A larger toast, and a sign for an error, as amended
+
+Amended on 2026-12-25 (the author, from pictures of drafts, through the orchestrator). A toast's text was as large as a
+buffer's, in a panel that touched it above and below, so it was easy to miss. The error's crossed circle was thin, in a
+pale red.
+
+**This takes back:** B1's look (text on the frame's cells, a column of padding a side and none above or below) and its place
+(a column in from the right edge, on the anchor's top row); and A2's mark, its size and the reason for its colour's floor.
+
+- **The text is 1.2 times as large,** in the scaled font that headings have (ADR 0246). It takes one or two rows, as before.
+- **Room and place, in points:** 10 on each side of the text, and 11 between the box and its anchor's edges. The box is
+  placed in pixels, off the frame's cells. While the cursor is in a cell it covers, it goes to the bottom.
+- **The shares of its width stay,** 40% or half, now of its anchor's points. The floor is 30 columns of a buffer's cells, so a
+  narrow window's toast is no wider than it was, and holds less text.
+- **An anchor too low for two rows of it** has the toast as it was, on the frame's cells.
+- **Over a web page** a message's chip has the same text, room and place.
+- **The keys tell and the echo row's text** stay as they are.
+- **An error's mark is a circle with "!",** Material Design Icons' `alert-circle-outline` 7.4.47, as released (Apache 2.0). The
+  circle is nine tenths of its row high. The echo row has it too, so one message has one sign. As text, and over a web page,
+  which draws no image, it stays `✕`.
+- **A failed session keeps its own mark,** in *Spaces*, the header and a transcript. That mark says how something ended, in a
+  list one reads down. A toast's sign says "look here" about a line that explains itself.
+- **`Face::EchoError` has a red of its own,** fuller than the one words are read in: `#f4473f` in `dark`, `#d3222a` in `light`,
+  `#ff7a70` in `dusk`. On a toast's fill they are 4.8:1, 4.8:1 and 3.5:1. Its floor is 3:1, WCAG's for graphics, no longer
+  4.5:1: only a mark and an edge have been in this face since an error's words took the text's colour. Words in it would need
+  4.5:1 again.
+- **Public API:** `PaneRows::Boxed` in `oso-render`; `FrameLayout::cell_sizes`, `FrameLayout::points` and
+  `PixelGrid::with_line` in `oso-core`.

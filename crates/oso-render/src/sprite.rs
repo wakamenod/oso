@@ -28,10 +28,12 @@ use tiny_skia::{FillRule, Paint, PixmapMut, Transform};
 
 mod cells;
 mod icon;
+mod mark;
 
 pub(crate) use cells::CellShape;
 use icon::ICONS;
 pub use icon::Icon;
+pub(crate) use mark::sprite_bitmap;
 
 /// A mark drawn as an image.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -72,7 +74,8 @@ pub enum Sprite {
     Checked,
     /// `›`: the arrow before the option the mark is on, there (ADR 0353).
     Pointer,
-    /// `✕`: a message that says something failed, on the echo row or in a toast (ADR 0301).
+    /// `✕`: a message that says something failed, on the echo row or in a toast (ADR 0301): a
+    /// circle nine tenths of its row high.
     Error,
     /// `↓`: a transcript's rows below its view, in the pill that goes to its end (ADR 0308, as
     /// amended).
@@ -102,7 +105,7 @@ const SOURCES: [&[u8]; 18] = [
     include_bytes!("sprite/lucide/disc.svg"),
     include_bytes!("sprite/lucide/square.svg"),
     include_bytes!("sprite/lucide/square-check.svg"),
-    include_bytes!("sprite/lucide/circle-x.svg"),
+    include_bytes!("sprite/mdi/alert-circle-outline.svg"),
     include_bytes!("sprite/lucide/arrow-down.svg"),
     include_bytes!("sprite/oso/pointer.svg"),
 ];
@@ -292,7 +295,13 @@ impl Painter {
         if sprite.keeps_grid() {
             return on_grid(tree, side);
         }
-        rendered(tree, sprite.turn(), side, 0, THINNEST)
+        // An error's has no stroke to thicken, and its size is its own ([`Sprite::Error`]).
+        let thinnest = if sprite == Sprite::Error {
+            0.0
+        } else {
+            THINNEST
+        };
+        rendered(tree, sprite.turn(), side, 0, thinnest)
     }
 }
 

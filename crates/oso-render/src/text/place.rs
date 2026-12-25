@@ -13,7 +13,7 @@
 
 use std::ops::Range;
 
-use oso_core::frame::{CellRect, PixelRect};
+use oso_core::frame::{CellRect, PixelGrid, PixelRect};
 use oso_core::window::{Screen, ScreenRow, ViewTop};
 use oso_platform::text::CellMetrics;
 
@@ -186,6 +186,25 @@ impl Layout {
             grid,
             clip: grid.rect(self.region),
             ..self
+        }
+    }
+
+    /// The layout of lines in cells of `metrics`, the scaled font's, from the top left of `rect`
+    /// and cut to it (ADR 0301, as amended), but for the bands of its first and last row.
+    pub(crate) fn boxed(metrics: CellMetrics, rect: PixelRect) -> Self {
+        let whole = |px: f32| px.round().max(0.0) as u32;
+        let grid = PixelGrid::new(metrics.width, metrics.height)
+            .with_origin([whole(rect.x), whole(rect.y)]);
+        let region = CellRect {
+            row: 0,
+            column: 0,
+            rows: (rect.height / metrics.height).round() as usize,
+            columns: (rect.width / metrics.width).round() as usize,
+        };
+        Self {
+            grid,
+            clip: rect,
+            ..Self::new(metrics, region, ViewTop::default())
         }
     }
 

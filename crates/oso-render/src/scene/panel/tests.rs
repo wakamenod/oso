@@ -29,7 +29,7 @@ fn panel(cells: CellRect, keys: &[(CellRect, Face)]) -> Panel<'_> {
 
 /// The boxes of `panel` in a pane over `region`.
 fn drawn(panel: &Panel<'_>, region: CellRect, metrics: CellMetrics) -> Vec<Rounded> {
-    boxes(panel, (region, 0.0, None), metrics, &theme()).collect()
+    boxes(panel, ((region, None), 0.0, None), metrics, &theme()).collect()
 }
 
 /// The system's font at each size the caps are checked at; none where it does not load.

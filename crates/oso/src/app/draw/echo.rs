@@ -39,7 +39,7 @@ fn composed(status: &Status) -> Option<std::ops::Range<usize>> {
 }
 
 /// The mark before a line that says something failed, so that colour alone does not say it
-/// (ADR 0301): drawn as Lucide's `circle-x`, it spills into the space after it, as a state
+/// (ADR 0301): drawn as a circle with "!", it spills into the space after it, as a state
 /// mark does, so it has a second one, which keeps a gap before the text; with `[ui] marks =
 /// "text"`, `marks_as_text`, it is the character and one space (ADR 0231).
 pub(super) fn error_mark(marks_as_text: bool) -> &'static str {

@@ -3,6 +3,7 @@
 //! Must not depend on: `atlas`, `cells`, `grid`, `rows`, `scene`, `shape`, `text` or the
 //! GPU, as the rest of the pane's types.
 
+use oso_core::frame::PixelRect;
 use oso_core::window::Screen;
 
 use super::{Edge, InFloat};
@@ -26,6 +27,10 @@ pub enum PaneRows<'a> {
     Lowered,
     /// A part of a float, a few points below its cells (ADR 0299, as amended).
     InFloat(InFloat),
+    /// In this box, in physical pixels from the frame's cell `(0, 0)` on the pane's grid, off its
+    /// cells: the pane's panel is the box, and its lines are in the scaled font, from the box's
+    /// top left and cut to it. A message's toast (ADR 0301, as amended).
+    Boxed(PixelRect),
     /// Each row at the top and the height of this screen's row of the same index, as a
     /// window's text is drawn: its gutter's numbers and signs ([`PaneContent::Lines`] and
     /// [`PaneContent::Signs`]). A row past the screen's is a row of text's height below it.
@@ -37,9 +42,20 @@ impl<'a> PaneRows<'a> {
     pub(crate) fn screen(self) -> Option<&'a Screen> {
         match self {
             Self::Screen(screen) => Some(screen),
-            Self::Grid | Self::Shifted(_) | Self::OnEdge(_) | Self::Lowered | Self::InFloat(_) => {
-                None
-            }
+            Self::Grid
+            | Self::Shifted(_)
+            | Self::OnEdge(_)
+            | Self::Lowered
+            | Self::InFloat(_)
+            | Self::Boxed(_) => None,
+        }
+    }
+
+    /// The box it is in, if it is off its cells in one.
+    pub(crate) fn boxed(self) -> Option<PixelRect> {
+        match self {
+            Self::Boxed(rect) => Some(rect),
+            _ => None,
         }
     }
 
@@ -52,7 +68,7 @@ impl<'a> PaneRows<'a> {
             Self::OnEdge(Edge::Bottom) => (cell_height / 2.0).round(),
             Self::Lowered => (cell_height / 5.0).round(),
             Self::InFloat(part) => (part.points() * pt).round(),
-            Self::OnEdge(_) | Self::Grid | Self::Screen(_) => 0.0,
+            Self::OnEdge(_) | Self::Grid | Self::Boxed(_) | Self::Screen(_) => 0.0,
         }
     }
 }
