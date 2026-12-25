@@ -132,8 +132,24 @@ fn a_comments_lines_follow_its_start() {
     let text = "/**\n* a\nb\n*/\nclass A {\n/* x\n* y */\n// z\n}";
     assert_eq!(
         reindented(java, text),
-        [0, 1, 1, 1, 0, 4, 5, 4, 0].map(Some)
+        [
+            Some(0),
+            Some(1),
+            None,
+            Some(1),
+            Some(0),
+            Some(4),
+            Some(5),
+            Some(4),
+            Some(0)
+        ]
     );
+    // A drawing keeps its shape, and a new line goes on where the one before is.
+    assert_eq!(
+        reindented(java, "/*\n   +--+\n   |  |\n     a\n */"),
+        [Some(0), None, None, None, Some(1)]
+    );
+    assert_eq!(new_line("/*\n   +--+|"), Some(3));
 }
 
 #[test]

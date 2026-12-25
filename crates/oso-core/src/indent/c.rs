@@ -283,6 +283,8 @@ pub(super) struct C<const CPP: bool> {
 }
 
 impl<const CPP: bool> Lexer for C<CPP> {
+    const MORE: &'static [&'static str] = super::pass::OPERATORS;
+
     fn fresh(settings: Settings) -> Self {
         Self {
             settings,

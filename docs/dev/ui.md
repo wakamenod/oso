@@ -1788,6 +1788,9 @@ As Emacs's `electric-pair-mode`, on by default
   letter or in a comment; `` ` `` in Markdown, Go, JavaScript, TypeScript, Ruby, Bash, Makefile, Dockerfile and Just, and in a commit's,
   a pull request's and a review's message, a session's composer and a brief. No quote pairs
   inside a string, next to the same quote, or before a letter.
+- `RET` before the `)` or `]` an opener brought goes where the next argument does, if a `,` or an operator
+  asks for one: `f(a,|)`. Else the closer goes under its opener's line, and `RET` in `f(|)` opens a line
+  between ([ADR 0115](adr/0115-indentation.md)).
 - A closer typed right before the one an opener brought steps over it. `DEL` between an empty
   pair deletes both. An opener typed over the region wraps it.
 - Each cursor decides for itself, and one key is one undo step, joined with the typing around it.

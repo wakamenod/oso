@@ -294,6 +294,9 @@ pub(super) struct Dart {
 }
 
 impl Lexer for Dart {
+    const MORE: &'static [&'static str] =
+        &[",", "+", "-", "*", "/", "%", "&", "|", "=", "=>", "??"];
+
     fn fresh(settings: Settings) -> Self {
         Self {
             settings,

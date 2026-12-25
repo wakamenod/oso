@@ -237,6 +237,8 @@ pub(super) struct Bash {
 }
 
 impl Lexer for Bash {
+    const MORE: &'static [&'static str] = &["|", "&&"];
+
     fn fresh(settings: Settings) -> Self {
         Self {
             settings,

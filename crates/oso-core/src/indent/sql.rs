@@ -94,6 +94,8 @@ impl<'a> Start<'a> {
 }
 
 impl Lexer for Sql {
+    const MORE: &'static [&'static str] = super::pass::OPERATORS;
+
     fn fresh(settings: Settings) -> Self {
         Self {
             settings,

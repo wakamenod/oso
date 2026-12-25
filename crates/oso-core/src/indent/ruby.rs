@@ -235,6 +235,8 @@ pub(super) struct Ruby {
 }
 
 impl Lexer for Ruby {
+    const MORE: &'static [&'static str] = super::pass::OPERATORS;
+
     fn fresh(settings: Settings) -> Self {
         Self {
             settings,
