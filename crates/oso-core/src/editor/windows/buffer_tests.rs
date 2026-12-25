@@ -340,9 +340,9 @@ fn the_agent_segment_goes_to_the_bottom_modeline_too_while_a_float_covers_the_se
         says(&editor, top) && !says(&editor, bottom),
         "the selected one's alone"
     );
-    // Split twice more, the top one has too few rows for a completion's float, which centres on
-    // the editing area instead (ADR 0315), its list over the top window's modeline.
-    let below = [(); 2].map(|()| editor.split_window(Way::Down, false).unwrap());
+    // Split once more, the top one's modeline is under a completion's float, whose top is a seventh
+    // of the editing area down (ADR 0315).
+    let below = [(); 1].map(|()| editor.split_window(Way::Down, false).unwrap());
     let items: std::sync::Arc<[crate::complete::Candidate]> = (0..18)
         .map(|n| crate::complete::Candidate::new(format!("command-{n}"), "", ""))
         .collect();

@@ -34,29 +34,23 @@ keys: M-x
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 4, column 2: 22 x 96
-│                                                                                                │
-│ M-x                                                                                       1/28 │
-:     ^                                                                                          :
-│>undo  C-z             Undo the last N changes to the buffer (redo them if N is negative).      │
-│ yank  C-y             Insert the newest kill at every cursor, or what another app put on the … │
-│ insert                Insert text at every cursor, as one undo step.                           │
-│ newline  RET          Insert a line break at every cursor, N times, and with `electric-indent… │
-│ find-file  C-x C-f    Visit a file, its path read with completion by segments, from the direc… │
-│ goto-line  M-g g      Move point to the start of line N, counting from 1.                      │
-│ kill-line  C-k        Kill the rest of the line at every cursor, or N lines (backward if N is… │
-│ kill-word  M-d        Kill from every cursor to the end of the next word, N times (backward i… │
-│ next-line  C-n        Move point N lines down (up if N is negative), keeping the goal column.  │
-│ undo-redo  C-M-z      Redo the last N undone changes (undo if N is negative).                  │
-│ edit-lines  C-x SPC   Put a cursor on each line from the mark's to the cursor's, at the curso… │
-│ load-theme            Draw with the theme named in a prompt, which completes over the themes.  │
-│ write-file  C-x C-w   Write the buffer to a file, its path read with completion, and visit th… │
-│ beacon-mode  C-c t b  Toggle the cursor flash after a large jump.                              │
-│ delete-char  C-d      Delete the N characters after every cursor (before it if N is negative)… │
-│ kill-buffer  C-x k    Kill a buffer, read with completion, the current one first.              │
-│ next-buffer  M-/      Go the other way from `previous-buffer`, so this after it comes back.    │
-│ save-buffer  C-x C-s  Save the buffer to its file, if it is modified.                          │
-└────────────────────────────────────────────────────────────────────────────────────────────────┘
+float at row 5, column 14: 16 x 72
+│                                                                        │
+│ M-x                                                               1/28 │
+:     ^                                                                  :
+│>undo  C-z            Undo the last N changes to the buffer (redo them… │
+│ yank  C-y            Insert the newest kill at every cursor, or what … │
+│ insert               Insert text at every cursor, as one undo step.    │
+│ newline  RET         Insert a line break at every cursor, N times, an… │
+│ find-file  C-x C-f   Visit a file, its path read with completion by s… │
+│ goto-line  M-g g     Move point to the start of line N, counting from… │
+│ kill-line  C-k       Kill the rest of the line at every cursor, or N … │
+│ kill-word  M-d       Kill from every cursor to the end of the next wo… │
+│ next-line  C-n       Move point N lines down (up if N is negative), k… │
+│ undo-redo  C-M-z     Redo the last N undone changes (undo if N is neg… │
+│ edit-lines  C-x SPC  Put a cursor on each line from the mark's to the… │
+│ load-theme           Draw with the theme named in a prompt, which com… │
+└────────────────────────────────────────────────────────────────────────┘
 
 keys: f o r w
 --- test  1:0  Fundamental  UTF-8 LF                                                                 -
@@ -90,17 +84,17 @@ keys: f o r w
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 4, column 2: 7 x 96
-│                                                                                                │
-│ M-x forw                                                                                   1/3 │
-:         ^                                                                                      :
-│>forward-char  C-f     Move point N characters forward (backward if N is negative).             │
-: ****                                                                                           :
-│ forward-word  M-f     Move point to the end of the next word, N times (backward if N is negat… │
-: ****                                                                                           :
-│ isearch-forward  C-s  Search forward as you type.                                              │
-:         ****                                                                                   :
-└────────────────────────────────────────────────────────────────────────────────────────────────┘
+float at row 5, column 14: 7 x 72
+│                                                                        │
+│ M-x forw                                                           1/3 │
+:         ^                                                              :
+│>forward-char  C-f     Move point N characters forward (backward if N … │
+: ****                                                                   :
+│ forward-word  M-f     Move point to the end of the next word, N times… │
+: ****                                                                   :
+│ isearch-forward  C-s  Search forward as you type.                      │
+:         ****                                                           :
+└────────────────────────────────────────────────────────────────────────┘
 
 keys: C-n
 --- test  1:0  Fundamental  UTF-8 LF                                                                 -
@@ -134,17 +128,17 @@ keys: C-n
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 4, column 2: 7 x 96
-│                                                                                                │
-│ M-x forw                                                                                   2/3 │
-:         ^                                                                                      :
-│ forward-char  C-f     Move point N characters forward (backward if N is negative).             │
-: ****                                                                                           :
-│>forward-word  M-f     Move point to the end of the next word, N times (backward if N is negat… │
-: ****                                                                                           :
-│ isearch-forward  C-s  Search forward as you type.                                              │
-:         ****                                                                                   :
-└────────────────────────────────────────────────────────────────────────────────────────────────┘
+float at row 5, column 14: 7 x 72
+│                                                                        │
+│ M-x forw                                                           2/3 │
+:         ^                                                              :
+│ forward-char  C-f     Move point N characters forward (backward if N … │
+: ****                                                                   :
+│>forward-word  M-f     Move point to the end of the next word, N times… │
+: ****                                                                   :
+│ isearch-forward  C-s  Search forward as you type.                      │
+:         ****                                                           :
+└────────────────────────────────────────────────────────────────────────┘
 
 keys: SPC , w
 --- test  1:0  Fundamental  UTF-8 LF                                                                 -
@@ -178,13 +172,13 @@ keys: SPC , w
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 4, column 2: 5 x 96
-│                                                                                                │
-│ M-x forw ,w                                                                                1/1 │
-:            ^                                                                                   :
-│>forward-word  M-f  Move point to the end of the next word, N times (backward if N is negative… │
-: ****    *                                                                                      :
-└────────────────────────────────────────────────────────────────────────────────────────────────┘
+float at row 5, column 14: 5 x 72
+│                                                                        │
+│ M-x forw ,w                                                        1/1 │
+:            ^                                                           :
+│>forward-word  M-f  Move point to the end of the next word, N times (b… │
+: ****    *                                                              :
+└────────────────────────────────────────────────────────────────────────┘
 
 keys: C-a C-SPC C-e
 --- test  1:0  Fundamental  UTF-8 LF                                                                 -
@@ -218,14 +212,14 @@ keys: C-a C-SPC C-e
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 4, column 2: 5 x 96
-│                                                                                                │
-│ M-x forw ,w                                                                                1/1 │
-:            ^                                                                                   :
-+     *******                                                                                    +
-│>forward-word  M-f  Move point to the end of the next word, N times (backward if N is negative… │
-: ****    *                                                                                      :
-└────────────────────────────────────────────────────────────────────────────────────────────────┘
+float at row 5, column 14: 5 x 72
+│                                                                        │
+│ M-x forw ,w                                                        1/1 │
+:            ^                                                           :
++     *******                                                            +
+│>forward-word  M-f  Move point to the end of the next word, N times (b… │
+: ****    *                                                              :
+└────────────────────────────────────────────────────────────────────────┘
 
 keys: C-g C-g
 =-- test  1:0  Fundamental  UTF-8 LF                                                                 =

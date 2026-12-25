@@ -2,7 +2,9 @@
 
 - Status: Accepted, amended by 0089, 0096, 0112, 0114, 0116, 0143, 0299 (room around the input row and a line under it, 2026-12-24), 0315 (placed in the anchor), 0326 (a binding in the accent), 0330 (rows that pick a file or a buffer), 0332 (a session's repository in a column of its own), 0333 (`TAB` marks a row in `claude`'s float) and 0354 (the count's place, and a binding with no parentheses).
   Amended 2026-12-19 (the author's choice, from pictures): the float is as tall as its rows and at
-  least 96 columns wide, in ["The float's height and width, as amended"](#the-floats-height-and-width-as-amended)
+  least 96 columns wide, in ["The float's height and width, as amended"](#the-floats-height-and-width-as-amended).
+  Amended 2026-12-25 (the author, from pictures): the float is narrower, has up to 12 rows and opens
+  higher, in ["Smaller and higher, as amended"](#smaller-and-higher-as-amended)
 - Date: 2026-11-08
 
 ## Context
@@ -430,6 +432,28 @@ The date prompt's calendar, menus and buffer floats at completion's place keep t
 "A height that fits the matches at every key", under the alternatives below, was refused because the
 panel's edge jumps. The author now takes that for the text it gives back; the fixed top and the
 steady height while a list loads leave one edge moving, once a key.
+
+## Smaller and higher, as amended
+
+Amended on 2026-12-25, the author's choice from pictures of the running app, through the orchestrator.
+It takes back three things: 62% of the width (2026-11-08), at least 96 columns (2026-12-19) and up to
+18 rows (2026-11-08).
+
+What holds now:
+
+- **44% of its anchor's columns, at least 72 and at most 96,** or what its anchor leaves, 2 a side. Long
+  summaries are cut earlier than in 96 columns.
+- **A list with a preview beside it keeps its width:** 62%, at least 96. Its candidates get two fifths
+  of it, and in 72 columns too little of a long name would show.
+- **Up to 12 rows of candidates and groups' titles.** The float still follows what matches, and a page
+  of `C-v` is 12 rows. A preview has 12 rows too.
+- **Its top is a seventh of its anchor's rows down,** where it was centred, so more of the text under
+  it stays in view. In a short anchor it is as much higher as 12 rows need. It never moves while a name is
+  typed, as before. Prompts, the date prompt and the key list open on the same row
+  ([ADR 0241](0241-the-prompt-float-opens-where-completion-does.md)). Menus stay centred.
+- **The date prompt** is 44% wide too, and keeps its 64 columns at least.
+- **A buffer float at completion's place** keeps its size and its place: centred, 62%, at least 64
+  columns. It is read, not picked from.
 
 ## Alternatives considered
 

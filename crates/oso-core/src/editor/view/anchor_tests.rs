@@ -206,13 +206,13 @@ fn a_prompt_an_agent_or_a_page_asks_with_goes_on_the_window_it_is_about() {
 
 #[test]
 fn a_completion_in_a_frame_narrower_than_it_takes_the_frames_columns() {
-    let mut editor = editor(90);
+    let mut editor = editor(74);
     editor.split_window(Way::Across, false).unwrap();
     let anchor = editor.float_anchor(FloatFamily::Completion);
     assert_eq!(anchor, editor.frame().tiled());
     assert_eq!(
-        completion_regions(anchor, (18, 18), false).outer.columns,
-        86
+        completion_regions(anchor, (12, 12), false).outer.columns,
+        70
     );
 }
 

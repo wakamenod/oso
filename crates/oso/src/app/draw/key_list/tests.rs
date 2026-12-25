@@ -59,8 +59,8 @@ fn said(keys: &KeyList<'_>) -> Vec<(CellRect, Vec<String>)> {
 fn it_opens_where_a_completions_float_does_and_is_as_large_as_its_list() {
     let shown = list(many("Files", "a", 3, 8), 0);
     let keys = KeyList::placed(ANCHOR, &shown).unwrap();
-    // A completion's 22 rows centred on 40 start at row 10.
-    assert_eq!(keys.outer.row, 10);
+    // A completion's top is a seventh of 40 rows down, from row 1.
+    assert_eq!(keys.outer.row, 6);
     assert_eq!(keys.outer.rows, 3 + CHROME);
     // As wide as its title, and centred.
     let title = cells_of("C-x  Files, buffers, windows");
@@ -99,7 +99,7 @@ fn its_groups_go_down_columns_under_their_titles() {
     assert_eq!(said[3].1[1..], ["g  git status", "u  undo"]);
     assert_eq!(said.last().unwrap().1, ["C-g leave"]);
     // The columns are side by side, under the title and a blank row.
-    assert!(said[1..4].iter().all(|(cells, _)| cells.row == 13));
+    assert!(said[1..4].iter().all(|(cells, _)| cells.row == 9));
     assert!(said[1].0.column + said[1].0.columns < said[2].0.column);
 }
 

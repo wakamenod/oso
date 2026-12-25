@@ -14,6 +14,9 @@
   frame, not on its bottom edge (step 5);
   amended by 0325 (the picture viewer leaves the Spaces pane free) and 0328 (a selected page has a
   header; its messages and asks go where they went).
+  Amended 2026-12-25 (the author, from pictures): completion takes 44% of its anchor, from 72 to 96
+  columns, and it and the date prompt open a seventh of the way down it; so do prompts and the key
+  list, which share their row, while menus stay centred ([ADR 0076](0076-completion-and-m-x.md#smaller-and-higher-as-amended)).
   Amended 2026-12-19 (the author's choice, from pictures): completion on a window too narrow for
   it, in "Completion on a narrow window, as amended", below; (the same day, the author's choice,
   from pictures) the key list after a prefix opens where completion does, in "The key list, as
@@ -242,7 +245,7 @@ family's place, content rules and keys; its own ADR says only what differs.
 
 | Family | Place | Size |
 |---|---|---|
-| ① Ask | centred across; top on the completion row (0241), moving up when short | today's shares (60% for a prompt, 62% for a list) of the anchor, at least 44 / 64 columns, 96 for completion since 2026-12-19 |
+| ① Ask | centred across; top on the completion row (0241), moving up when short | today's shares (60% for a prompt, 62% for a list) of the anchor, at least 44 / 64 columns, 96 for completion since 2026-12-19; since 2026-12-25 a list takes 44%, completion 72 to 96 columns, and 62% with a preview |
 | ② View | centred; the terminal keeps top, centre and bottom (`C-M-p`) | today's caps and shares, of the editing area |
 | ③ At point | under or over the cursor row (unchanged) | unchanged |
 | ④ Request | the asker's window: a question at the ask place of that window; the questions float centred there (0310); the request line docked (0182) | as its family member |

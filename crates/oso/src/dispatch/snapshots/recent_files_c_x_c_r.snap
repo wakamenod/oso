@@ -28,13 +28,13 @@ keys: C-x C-r
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 1, column 2: 6 x 96
-│                                                                                                │
-│ Open recent file:                                                                          1/2 │
-:                   ^                                                                            :
-│>todo.md  ~/notes                                                                               │
-│ main.rs  ~/src                                                                                 │
-└────────────────────────────────────────────────────────────────────────────────────────────────┘
+float at row 4, column 14: 6 x 72
+│                                                                        │
+│ Open recent file:                                                  1/2 │
+:                   ^                                                    :
+│>todo.md  ~/notes                                                       │
+│ main.rs  ~/src                                                         │
+└────────────────────────────────────────────────────────────────────────┘
 
 keys: m a i n
 --- plan.md  1:0  Fundamental  UTF-8 LF                                                              -
@@ -62,13 +62,13 @@ keys: m a i n
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 1, column 2: 5 x 96
-│                                                                                                │
-│ Open recent file: main                                                                     1/1 │
-:                       ^                                                                        :
-│>main.rs  ~/src                                                                                 │
-: ****                                                                                           :
-└────────────────────────────────────────────────────────────────────────────────────────────────┘
+float at row 4, column 14: 5 x 72
+│                                                                        │
+│ Open recent file: main                                             1/1 │
+:                       ^                                                :
+│>main.rs  ~/src                                                         │
+: ****                                                                   :
+└────────────────────────────────────────────────────────────────────────┘
 
 keys: C-g
 =-- plan.md  1:0  Fundamental  UTF-8 LF                                                              =
