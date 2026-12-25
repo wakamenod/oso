@@ -62,6 +62,8 @@ pub(super) struct Run {
     pub(super) formatting: protocol::Formatting,
     /// Whether it finds implementations, as `initialize` said (ADR 0316).
     pub(super) implementing: protocol::Implementing,
+    /// The UI was told that a build file changed, since the last command oso ran (ADR 0356).
+    pub(super) build_changed: bool,
 }
 
 /// What a run keeps of its code actions (step 13): what `initialize` said of them, the last

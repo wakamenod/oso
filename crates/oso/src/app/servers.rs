@@ -18,6 +18,7 @@ mod find;
 mod format;
 mod gate;
 pub(in crate::app) mod hover;
+mod importing;
 mod places;
 mod recipes;
 mod rename;
@@ -129,6 +130,12 @@ struct Running {
 }
 
 impl Running {
+    /// Its name in `*LSP*`: the entry's and the project's.
+    fn label(&self) -> String {
+        let project = self.root.file_name().map(|name| name.to_string_lossy());
+        format!("{} {}", self.entry.name, project.unwrap_or_default())
+    }
+
     /// The buffer of the document `document` open with it.
     fn buffer_of(&self, document: u64) -> Option<BufferId> {
         (self.documents.keys().copied()).find(|id| id.get() == document)
@@ -198,6 +205,8 @@ impl App {
                 ServerRequest::FormatForSave(id) => self.format_for_save(id),
                 ServerRequest::CancelFormat => self.cancel_format(),
                 ServerRequest::Xcode(request) => self.xcode_asked(request),
+                // The person's only: the command is `Person` (ADR 0356).
+                ServerRequest::ImportAgain(id) => self.import_again(id),
             }
         }
         self.step_save_formats();
@@ -227,15 +236,7 @@ impl App {
             changed |= running.state != report.state;
             running.state = report.state;
             if !report.log.is_empty() {
-                let label = format!(
-                    "{} {}",
-                    running.entry.name,
-                    running
-                        .root
-                        .file_name()
-                        .map(|name| name.to_string_lossy())
-                        .unwrap_or_default()
-                );
+                let label = running.label();
                 // One edit for the whole report, however many lines it has.
                 self.editor.server_log(
                     &label,
@@ -277,6 +278,10 @@ impl App {
                 );
                 self.editor
                     .message_unlogged(format!("{}: {}", running.entry.name, shown.text));
+                said = true;
+            }
+            if report.build_changed {
+                (self.editor).message(importing::build_changed(&running.entry.name));
                 said = true;
             }
             answers.extend(report.answers.into_iter().map(|answer| (index, answer)));

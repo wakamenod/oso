@@ -936,6 +936,7 @@ impl core::marker::StructuralPartialEq for oso_lsp::server::OpenEdit
 pub struct oso_lsp::server::Report
 pub oso_lsp::server::Report::answers: alloc::vec::Vec<oso_lsp::server::Answer>
 pub oso_lsp::server::Report::apply_edits: alloc::vec::Vec<oso_lsp::server::ApplyEdit>
+pub oso_lsp::server::Report::build_changed: bool
 pub oso_lsp::server::Report::completing: core::option::Option<oso_lsp::protocol::Completing>
 pub oso_lsp::server::Report::diagnostics: alloc::vec::Vec<oso_lsp::server::Diagnosed>
 pub oso_lsp::server::Report::documents: alloc::vec::Vec<(u64, core::option::Option<oso_lsp::server::Closed>)>
@@ -975,6 +976,7 @@ pub fn oso_lsp::server::Server::open(&self, oso_lsp::server::Document)
 pub fn oso_lsp::server::Server::quit(&self)
 pub fn oso_lsp::server::Server::rename(&self, oso_lsp::server::Ask, alloc::boxed::Box<str>)
 pub fn oso_lsp::server::Server::restart(&self, oso_lsp::server::Start, oso_lsp::server::Gate)
+pub fn oso_lsp::server::Server::run_command(&self, &'static str)
 pub fn oso_lsp::server::Server::save(&self, u64)
 pub fn oso_lsp::server::Server::shut_down(&self)
 pub fn oso_lsp::server::Server::start(oso_lsp::server::Start, oso_lsp::server::Gate, oso_lsp::server::Wake, oso_lsp::server::Waits) -> std::io::error::Result<oso_lsp::server::Server>

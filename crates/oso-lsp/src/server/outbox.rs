@@ -41,6 +41,7 @@ struct Waiting {
     answers: Vec<Answer>,
     completing: Option<crate::protocol::Completing>,
     apply_edits: Vec<super::ApplyEdit>,
+    build_changed: bool,
 }
 
 /// What a waiting set of diagnostics is of: an open document, or a file.
@@ -65,6 +66,7 @@ impl Default for Waiting {
             answers: Vec::new(),
             completing: None,
             apply_edits: Vec::new(),
+            build_changed: false,
         }
     }
 }
@@ -97,6 +99,7 @@ impl Outbox {
             answers: mem::take(&mut waiting.answers),
             completing: waiting.completing.take(),
             apply_edits: mem::take(&mut waiting.apply_edits),
+            build_changed: mem::take(&mut waiting.build_changed),
         })
     }
 
@@ -153,6 +156,12 @@ impl Reporter {
     /// (step 13b).
     pub(super) fn apply_edit(&mut self, edit: super::ApplyEdit) {
         self.outbox.with(|waiting| waiting.apply_edits.push(edit));
+        self.wake_now();
+    }
+
+    /// The server said that a build file changed (ADR 0356), which wakes the UI at once.
+    pub(super) fn build_changed(&mut self) {
+        self.outbox.with(|waiting| waiting.build_changed = true);
         self.wake_now();
     }
 

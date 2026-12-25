@@ -681,8 +681,12 @@ features beyond the browser (T11).
   does, from `PATH`, never from the project. **Trusting a Java project runs its code:** visiting its first
   Java file starts the import, which runs its Gradle build scripts, with the Gradle its wrapper names, and
   lets Gradle and Maven download what the build names.
-  - An agent that can write in a trusted project can write its build files, and the server's next start runs
-    them.
+  - A build file saved since runs nothing: the server says that it changed, and oso names
+    `java-reload-project`. That command (`Reach::Person`, so no agent runs it) asks the server to import
+    the project again, which runs its build each time. oso sends one fixed command name
+    (`java.project.import`), and neither shows nor runs what the server's notification offers.
+  - An agent that can write in a trusted project can write its build files, and the server's next start, or
+    the person's next `java-reload-project`, runs them.
   - A Gradle daemon goes on for up to 10 idle minutes after oso ends or the project is no longer trusted.
     oso does not end it: it may serve the person's own `gradle` too.
   - Once a day at most, when it starts, the server asks `services.gradle.org` for Gradle's versions,

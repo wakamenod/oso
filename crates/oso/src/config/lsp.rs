@@ -88,6 +88,8 @@ pub struct Entry {
     /// oso gives it a directory for its data, one for each root, unless `command` names one
     /// (ADR 0356). Only a built-in entry has it.
     pub keeps_data: bool,
+    /// Its command that imports the project again (ADR 0356): only a built-in entry has it.
+    pub imports_by: Option<&'static str>,
     /// It stands beside its modes' own server (ADR 0347, step 6): it formats, and both report
     /// and offer code actions. Only a built-in entry has it.
     pub beside: bool,
