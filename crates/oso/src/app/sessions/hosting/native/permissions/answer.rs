@@ -1,19 +1,17 @@
 //! The answers to a native session's request in the app (ADR 0165, step 2e-2 and part 3d; ADR 0182):
 //! each request found is shown by `request`, in its session's conversation, and what the person, or the
 //! space's orchestrator, answers is told to the session on its standard input (ADR 0195). And what is a
-//! plan's alone: its approvals and its edit (`plan`), and what of it is left to read (`read`).
+//! plan's alone: its approvals and its edit (`plan`), and what of it is left to read (`plan::read`).
 //!
 //! Must not depend on: key presses or how a frame is drawn; `request`'s keys ask, and this carries out.
 //!
 //! - An answer goes only to a request of its form ([`fits`]): an allow to a call, an approval to a plan,
 //!   answers to questions. So none but an approval, which says the mode after it, ever answers a plan.
-//! - A plan is approved once all of it was read, by a call's rule, or asks first (`read`, ADR 0182).
+//! - A plan is approved once all of it was read, by a call's rule, or asks first (`plan::read`, ADR 0182).
 
 mod focus;
 mod front;
-mod gate;
 mod plan;
-mod read;
 
 pub(super) use focus::Early;
 pub(in crate::app) use front::RequestWaits;
@@ -26,7 +24,7 @@ use oso_core::editor::Approval;
 
 use crate::app::App;
 use crate::channel::protocol::permission;
-use crate::commands::agent_sessions::CARD_NOTE;
+use crate::commands::agent_sessions::REQUEST_NOTE;
 use crate::git::printable;
 use crate::sessions::driver::event::ask::{Reply, With};
 use crate::sessions::native::asks::{Answerer, Form};
@@ -123,7 +121,7 @@ impl App {
             self.tell_tracker(key, target);
             self.show_request(key);
             // A new one in the place in front, which the person had seen another in: it waits.
-            self.wait_on_card_again(key);
+            self.wait_on_request_again(key);
         }
         self.point_kept_for_none();
         if !shown.is_empty() {
@@ -131,10 +129,10 @@ impl App {
         }
     }
 
-    /// Opens `writing`'s prompt, whose answer comes back as [`App::card_written`].
-    pub(super) fn write_for_card(&mut self, writing: Writing) {
+    /// Opens `writing`'s prompt, whose answer comes back as [`App::request_written`].
+    pub(super) fn write_for_request(&mut self, writing: Writing) {
         let command = match writing {
-            Writing::Note(_) => CARD_NOTE,
+            Writing::Note(_) => REQUEST_NOTE,
             // Its prompt is opened as the float's `Other` is taken, labelled with the question.
             Writing::Own(..) => return,
         };
@@ -153,7 +151,7 @@ impl App {
     }
 
     /// The person wrote `text` for the request the last `N` asked about, if it waits still.
-    pub(in crate::app) fn card_written(&mut self, text: &str) {
+    pub(in crate::app) fn request_written(&mut self, text: &str) {
         let permissions = &mut self.hosting.natives.permissions;
         let writing = permissions.writing.take();
         let shown = (writing.as_ref())
@@ -169,7 +167,7 @@ impl App {
                 }
                 let note = printable(text, permission::MAX_MESSAGE / 2);
                 let said = format!("The person denied this in oso, saying: {note}");
-                self.answer_card(key, Answer::Deny(said, note, By::Person));
+                self.answer_request(key, Answer::Deny(said, note, By::Person));
             }
             Writing::Own(key, question) => self.own_written(key, question, text),
         }
@@ -177,7 +175,7 @@ impl App {
 
     /// Answers session `key`'s shown request as `answer` says: the CLI is told on the session's
     /// standard input (ADR 0195), its call's row says a denial, and what it shows goes.
-    pub(super) fn answer_card(&mut self, key: SessionKey, answer: Answer) {
+    pub(super) fn answer_request(&mut self, key: SessionKey, answer: Answer) {
         let by = answerer(&answer);
         let form =
             (self.hosting.natives.permissions.asks.shown(key)).and_then(|a| a.asked.as_ref());

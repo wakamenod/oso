@@ -26,13 +26,13 @@ pub(super) fn dock_face(editor: &Editor, id: WindowId) -> Option<Face> {
 
 /// What a request's line fills behind its text, kept from frame to frame.
 #[derive(Default)]
-pub(super) struct CardFills {
+pub(super) struct RequestFills {
     /// Its rows, which its bar is beside.
     pub(super) bar: Vec<CellRect>,
     pub(super) keys: Vec<CellRect>,
 }
 
-impl CardFills {
+impl RequestFills {
     /// Fills in what window `id`, as `screen` shows it, draws behind a line, if it shows one,
     /// which has no band of the current line's, `band`.
     pub(super) fn fill(
@@ -120,7 +120,7 @@ mod tests {
             let text = editor.regions(window).unwrap().text;
             let mut screen = Screen::default();
             editor.screen_of(window, &mut screen);
-            let (mut fills, mut band) = (CardFills::default(), vec![text]);
+            let (mut fills, mut band) = (RequestFills::default(), vec![text]);
             fills.fill(&editor, (window, &screen), &mut band);
             assert!(band.is_empty(), "no current line's band");
             assert_eq!(fills.bar, [text]);

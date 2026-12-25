@@ -12,7 +12,7 @@ use oso_core::buffer::BufferId;
 use oso_core::frame::WindowRegions;
 use oso_core::window::DockSlot;
 
-use super::super::card::{Current, Early};
+use super::super::answer::{Current, Early};
 use super::refused::NOT_DRAWN;
 use crate::app::App;
 use crate::app::agent::{QUIET, Typed};
@@ -252,7 +252,7 @@ impl App {
         };
         log::debug!("native sessions: a question took no answer: {refusal:?}");
         if refusal == Refusal::NotCurrent {
-            self.note_current_card();
+            self.note_current_request();
         }
         self.editor.message(refusal.message());
         None
@@ -267,7 +267,7 @@ impl App {
         log::debug!("native sessions: a request took no answer: {refusal:?}");
         // Point came to it with this key.
         if refusal == Refusal::NotCurrent {
-            self.note_current_card();
+            self.note_current_request();
         }
         self.refuse(key, refusal.shortly(), refusal.message());
         None

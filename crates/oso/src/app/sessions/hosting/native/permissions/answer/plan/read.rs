@@ -52,7 +52,7 @@ impl App {
 
     /// `C-u y` on session `key`'s plan's line: it asks about what was not read, once some of it was in
     /// view; a plan all read is approved as `y` approves it.
-    pub(in super::super) fn approve_unread_plan(&mut self, key: SessionKey) {
+    pub(in super::super::super) fn approve_unread_plan(&mut self, key: SessionKey) {
         self.look_at_request(key);
         let shown = self.hosting.natives.permissions.asks.shown(key);
         let Some(plan) = shown.and_then(|ask| ask.plan()) else {

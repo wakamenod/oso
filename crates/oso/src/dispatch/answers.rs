@@ -78,7 +78,7 @@ mod tests {
     use oso_core::key::KeySequence;
 
     use super::{ANSWERS, Dispatcher, MACRO, WRITTEN};
-    use crate::commands::agent_sessions::{CARD_COMMANDS, REQUEST_COMMANDS};
+    use crate::commands::agent_sessions::{PLAN_COMMANDS, REQUEST_COMMANDS};
     use crate::commands::registry;
 
     fn line(editor: &mut Editor) {
@@ -122,7 +122,7 @@ mod tests {
             "native-request-next-question",
             "native-request-previous-question",
         ];
-        for command in CARD_COMMANDS.iter().chain(REQUEST_COMMANDS) {
+        for command in PLAN_COMMANDS.iter().chain(REQUEST_COMMANDS) {
             let placed = [ANSWERS, WRITTEN, &NO_ANSWER[..]]
                 .iter()
                 .filter(|names| names.contains(&command.name))

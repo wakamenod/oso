@@ -1928,14 +1928,14 @@ Full details are in [`security.md`](security.md).
     `request::picks`, its text in `request::float`, opened, written and read in
     `permissions/request/float.rs`, its keys in `request/picking.rs` and its send's gate in
     `request/gate.rs`. A plan is a form of its own (`sessions::native::plan::Approving`, ADR 0353), read of the call by
-    `sessions::driver::claude::wire::card`: its text drawn whole, and what of it was read in its own bytes
+    `sessions::driver::claude::wire::plan`: its text drawn whole, and what of it was read in its own bytes
     (`sessions::native::plan`), drawn for its rows' width by `request/plan.rs`. What each form's keys do is decided in
-    `request/keys.rs` alone, and an answer of another form's is dropped in `permissions/card.rs`. What is left before
-    an approval is shown by `card/read.rs`, and `card/plan.rs` has its approvals and its edit. What answers runs only as the person's key is pressed (`dispatch/answers.rs`). The
+    `request/keys.rs` alone, and an answer of another form's is dropped in `permissions/answer.rs`. What is left before
+    an approval is shown by `answer/plan/read.rs`, and `answer/plan.rs` has its approvals and its edit. What answers runs only as the person's key is pressed (`dispatch/answers.rs`). The
     composer's chords answer a call and a plan (`composer_answers` in `permissions/request/keys.rs`),
     through the one gate with the composer as the place
     ([ADR 0308](adr/0308-the-composer-floats-over-the-transcript.md)). A plan's
-    approval asks in `card/plan/ask.rs`, and `card/front.rs` tells the agent channel
+    approval asks in `answer/plan/ask.rs`, and `answer/front.rs` tells the agent channel
     (`app/agent/requests.rs`) where a request waits. What stands after a transcript's rows, the
     messages being sent (`sessions::native::render::sending_rows`), the queue's and the block, is
     `sessions::native::tail`'s.

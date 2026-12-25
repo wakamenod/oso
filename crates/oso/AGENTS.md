@@ -329,14 +329,15 @@ often, so it must rebuild within 2 s.
   `app/ime/source.rs`, a tall block's head in
   `request/head.rs`, ADR 0182), a call's questions in a float over its window (`*questions: NAME*`,
   `Mode::Questions`, opened, written and read in `request/float.rs`, its keys and own answers in
-  `request/picking.rs`, its send's gate in `request/gate.rs`, ADR 0310), and a plan on the
-  session's card (`permissions/card.rs`, over `sessions::native::card`, step 2e-2; when point goes
-  to it in `card/focus.rs`, the composer's chords that answer it in `request/keys.rs`, its pages in
-  `card/pages.rs`, its size in `card/size.rs`, and what is drawn behind both in
-  `app/draw/card.rs` and `app/draw/transcript.rs`, ADR 0180), what answers running only as the person's
-  key is pressed (`dispatch/answers.rs`), and a plan's
-  edit and its approvals with a mode in `permissions/card/plan.rs` (part 3d), the question before
-  them in `card/plan/ask.rs`; `card/front.rs` says where a request waits, for
+  `request/picking.rs`, its send's gate in `request/gate.rs`, ADR 0310), and a plan as a
+  block of the conversation (`request/plan.rs`, over `sessions::native::plan`, ADR 0353). What the
+  person or an orchestrator answers is carried out in `permissions/answer.rs`: when a request's place
+  takes a key in `answer/focus.rs`, the composer's chords in `request/keys.rs`, and what is drawn
+  behind a request's line in `app/draw/request.rs` and behind its block in
+  `app/draw/transcript.rs` (ADR 0180). What answers runs
+  only as the person's key is pressed (`dispatch/answers.rs`). A plan's
+  edit and its approvals with a mode are in `answer/plan.rs` (part 3d), the question before
+  them in `answer/plan/ask.rs`; `answer/front.rs` says where a request waits, for
   `app/agent/requests.rs` and what is shown late (ADR 0182). `src/app/agent.rs` answers it on the UI thread, and
   `src/dispatch/agent.rs` runs its commands. `channel/diagnostics.rs` reads `oso-lsp`'s
   reports and URI rules, the one module of the channel that does (ADR 0138, step 11).

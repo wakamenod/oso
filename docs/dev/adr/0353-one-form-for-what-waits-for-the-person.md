@@ -1,7 +1,7 @@
 # 0353. One form for what waits for the person
 
-- Status: Accepted (the author, 2026-12-24, through the orchestrator), with the answers below. Steps 1 to
-  7b of "Order" are built (steps 1 and 2 on 2026-12-24, steps 3 to 7b on 2026-12-25).
+- Status: Accepted (the author, 2026-12-24, through the orchestrator), with the answers below. The steps of
+  "Order" are built (steps 1 and 2 on 2026-12-24, steps 3 to 7 on 2026-12-25).
   "What does not change" amended by 0315's "A going takes no wait, as amended" (2026-12-25): the 500 ms of reading
   and the quiet waits after a going.
 - Date: 2026-12-24

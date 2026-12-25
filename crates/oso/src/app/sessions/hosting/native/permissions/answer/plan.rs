@@ -25,6 +25,8 @@
 //! - Auto, an edit that differs, and a plan not all read ask y or n first (`ask`).
 
 mod ask;
+mod gate;
+mod read;
 
 use std::time::Instant;
 
@@ -147,7 +149,7 @@ impl App {
                 return self.ask_approval(key, approval, None);
             }
         }
-        self.answer_card(key, Answer::Plan(None, approval));
+        self.answer_request(key, Answer::Plan(None, approval));
     }
 
     /// `e` on session `key`'s plan's line: its edit, made the first time for this call, shown in
@@ -298,7 +300,7 @@ impl App {
         let Some(edit) = self.hosting.natives.permissions.plans.take(key) else {
             return;
         };
-        self.answer_card(key, Answer::Plan(edited, approval));
+        self.answer_request(key, Answer::Plan(edited, approval));
         self.leave_edit(key, edit.buffer);
         self.composer_go(key, true);
     }
@@ -311,7 +313,7 @@ impl App {
         };
         self.leave_edit(key, edit.buffer);
         if self.plan_waits(key) && self.select_line(key) {
-            self.note_current_card();
+            self.note_current_request();
         } else {
             self.composer_go(key, true);
         }

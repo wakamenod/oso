@@ -15,8 +15,8 @@
 //!   (tier 2, step 2c), and the CLI's requests, their cancels and oso's answers `permission`'s
 //!   (ADR 0195). A line of Claude Code's transcript of a conversation, read for a
 //!   session's earlier turns, is `transcript`'s (step 5).
-//! - `messages` reads the messages' bodies, `tools` a tool call's input, `card` what a
-//!   permission card shows, `request` what a request's block does (ADR 0182),
+//! - `messages` reads the messages' bodies, `tools` a tool call's input, `plan` what a
+//!   plan's block shows, `request` what a request's block does (ADR 0182),
 //!   `questions` what a question's asks, `control` the control protocol's lines, `permission`
 //!   the stdio route's requests and answers (ADR 0195), `slash` the slash commands
 //!   listed, `status_line` what the status line reads of the answers (part 3a), `todo` the
@@ -26,12 +26,12 @@
 //!   and `transcript`, the only places
 //!   that touch JSON.
 
-pub mod card;
 pub mod control;
 pub mod images;
 mod messages;
 pub mod peer;
 pub mod permission;
+pub mod plan;
 pub mod questions;
 pub mod remote;
 pub mod request;

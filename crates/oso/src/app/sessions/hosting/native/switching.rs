@@ -63,7 +63,7 @@ impl App {
             runs: native.stream.is_some(),
             starting: native.starting(),
             turn: native.composing.busy,
-            card: self.native_asks_person(key),
+            asks: self.native_asks_person(key),
             interrupting: native.interrupt.interrupting(),
             mode_changing: native.mode.switching(),
             queued: native.composing.queued(),

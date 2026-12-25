@@ -3,7 +3,7 @@
 //! in `*plan: NAME*`, where `C-c C-c` approves the edit, `C-c C-a` and `C-c C-A` with those modes,
 //! after `y` to a question if it differs, and `C-c C-k` gives it up. The line's other keys are a
 //! call's (`request`). Each asks the host, which holds the call and answers its bridge; a note is read
-//! in the minibuffer, from the host, which opens [`CARD_NOTE`]'s prompt.
+//! in the minibuffer, from the host, which opens [`REQUEST_NOTE`]'s prompt.
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the host-owned state
 //! and asks the host for the rest.
@@ -19,7 +19,7 @@ use super::native::at_point;
 /// The command a question's `y` runs to approve a plan (part 3d).
 pub const PLAN_CONFIRMED: &str = "native-plan-confirmed";
 /// The command whose prompt reads a denial's note.
-pub const CARD_NOTE: &str = "native-request-note-text";
+pub const REQUEST_NOTE: &str = "native-request-note-text";
 
 /// The commands of a native session's plan.
 pub const COMMANDS: &[Command] = &[
@@ -72,7 +72,7 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
-        name: CARD_NOTE,
+        name: REQUEST_NOTE,
         doc: "Give the request the host asked about the note read in its prompt, and deny its call with it.",
         args: ArgSpec::Text {
             prompt: "Deny with a note: ",
@@ -111,7 +111,7 @@ fn confirmed(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     at_point(ctx, NativeAction::Confirmed)
 }
 
-/// The answer of [`CARD_NOTE`]'s prompt, for the request the host asked about.
+/// The answer of [`REQUEST_NOTE`]'s prompt, for the request the host asked about.
 fn text(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     super::super::not_in_prompt(ctx)?;
     // A yank of a secret entry turns it secret: it never goes to the session.

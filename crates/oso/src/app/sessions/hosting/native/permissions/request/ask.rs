@@ -100,8 +100,8 @@ impl App {
             return true;
         }
         if asked.waits(&self.hosting.natives.permissions.asks) {
-            let allow = super::super::card::Answer::Allow(super::super::card::By::Person);
-            self.answer_card(asked.key, allow);
+            let allow = super::super::answer::Answer::Allow(super::super::answer::By::Person);
+            self.answer_request(asked.key, allow);
         } else {
             self.editor
                 .message("Not allowed: the call asked about no longer waits");

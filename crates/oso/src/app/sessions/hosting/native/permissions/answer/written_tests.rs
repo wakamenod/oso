@@ -1,6 +1,6 @@
 //! What each answer to a request comes to on the CLI's input, byte for byte (ADR 0341, step 3).
 //!
-//! Must not depend on: the app or a process. [`written`] goes the way of `App::answer_card`
+//! Must not depend on: the app or a process. [`written`] goes the way of `App::answer_request`
 //! and the stream's writer.
 //!
 //! - **A step-3 change leaves the snapshot as it is.** It may change [`written`], never what is

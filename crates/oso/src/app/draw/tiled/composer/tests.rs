@@ -194,7 +194,7 @@ fn the_strip_and_another_dock_are_carved_under_the_composers_float() {
     );
 }
 
-/// A request's line is right above the float, over its host's text on a card's face, however many rows
+/// A request's line is right above the float, over its host's text on a request's face, however many rows
 /// it and the draft have; the float keeps its rows and its footer, and its edge is lit while the keys go
 /// to it alone. With no composer, or too few rows for both, the line is carved.
 #[test]

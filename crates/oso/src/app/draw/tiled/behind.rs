@@ -92,8 +92,8 @@ fn fills_of(cells: &WindowCells) -> [(Face, &[CellRect]); FILLS] {
         (Face::Request, &cells.transcript.asked[..]),
         (Face::RequestTitle, &cells.transcript.asked_bar[..]),
         // The bar beside a request's line, and its keys (ADR 0180, ADR 0353).
-        (Face::RequestTitle, &cells.card.bar[..]),
-        (Face::MenuKey, &cells.card.keys[..]),
+        (Face::RequestTitle, &cells.request.bar[..]),
+        (Face::MenuKey, &cells.request.keys[..]),
         (Face::DiffAdded, &cells.review.added[..]),
         (Face::DiffRemoved, &cells.review.removed[..]),
         (Face::DiffChanged, &cells.review.changed[..]),

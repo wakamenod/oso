@@ -82,7 +82,7 @@ impl App {
     }
 
     /// The session the tree's window shows (ADR 0140): its terminal, or a native session's
-    /// transcript, composer or card, whether oso is focused or a prompt is open. While the side
+    /// transcript, composer or request's line, whether oso is focused or a prompt is open. While the side
     /// window is selected, the tree's window selected last; while a docked window is, the one
     /// it is laid out in.
     pub(in crate::app) fn shown_session(&self) -> Option<SessionKey> {

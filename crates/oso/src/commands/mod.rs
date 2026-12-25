@@ -244,7 +244,7 @@ const TABLES: &[&[Command]] = &[
     agent_sessions::DELETE_COMMANDS,
     agent_sessions::HOST_COMMANDS,
     agent_sessions::COMPOSER_COMMANDS,
-    agent_sessions::CARD_COMMANDS,
+    agent_sessions::PLAN_COMMANDS,
     agent_sessions::REQUEST_COMMANDS,
     agent_sessions::SEARCH_COMMANDS,
     agent_sessions::SEND_COMMANDS,

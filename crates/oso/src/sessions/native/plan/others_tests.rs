@@ -9,7 +9,7 @@ use oso_core::display_map::{CellKind, text_clusters};
 use serde_json::{Value, json};
 
 use super::Approving;
-use crate::sessions::driver::claude::wire::card;
+use crate::sessions::driver::claude::wire::plan;
 use crate::sessions::native::request::body::Hidden;
 use crate::sessions::native::request::reading::{Left, Row, View};
 
@@ -18,7 +18,7 @@ const HEADING: &str = "Its request also gives, beside the plan:";
 
 /// The plan of a request with `input`.
 fn asked(input: &Value) -> Approving {
-    Approving::new(&card::plan(input).unwrap(), 80)
+    Approving::new(&plan::plan(input).unwrap(), 80)
 }
 
 fn text(plan: &Approving) -> &str {
@@ -202,6 +202,6 @@ fn a_cut_plan_says_so_and_is_never_all_read() {
 #[test]
 fn only_an_object_with_a_plan_that_is_text_is_a_plans() {
     for input in [json!([]), json!("plan"), json!({"plan": ["a"], "more": 1})] {
-        assert_eq!(card::plan(&input), None, "{input}");
+        assert_eq!(plan::plan(&input), None, "{input}");
     }
 }

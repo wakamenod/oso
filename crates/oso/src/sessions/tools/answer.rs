@@ -142,7 +142,7 @@ pub fn judge(call: &Answering<'_>) -> Result<(), String> {
         return Err(PERSON_ANSWERING.into());
     }
     match shown.held {
-        Held::Card => return Err(PersonOnly::Card.says().into()),
+        Held::Asks => return Err(PersonOnly::Asks.says().into()),
         Held::Marked => return Err(PersonOnly::Marked.says().into()),
         Held::Rules => {}
     }

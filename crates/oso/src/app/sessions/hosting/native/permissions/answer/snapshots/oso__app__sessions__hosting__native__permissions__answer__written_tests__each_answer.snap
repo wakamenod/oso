@@ -1,5 +1,5 @@
 ---
-source: crates/oso/src/app/sessions/hosting/native/permissions/card/written_tests.rs
+source: crates/oso/src/app/sessions/hosting/native/permissions/answer/written_tests.rs
 expression: said
 ---
 == allow

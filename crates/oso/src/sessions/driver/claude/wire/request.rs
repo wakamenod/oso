@@ -11,7 +11,7 @@
 
 use serde_json::{Map, Value};
 
-use super::card::plan;
+use super::plan::plan;
 use super::questions::questions;
 use super::tools::{decode, fits, indented, kind};
 use crate::sessions::driver::event::ask::{About, Acts, Part, Place, Shown, Unasked};

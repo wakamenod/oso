@@ -9,7 +9,7 @@
 
 use std::borrow::Cow;
 
-use super::card::{Answer, BY_THE_PERSON, By};
+use super::answer::{Answer, BY_THE_PERSON, By};
 use crate::app::App;
 use crate::sessions::driver::Driver;
 use crate::sessions::worker::SessionKey;
@@ -42,7 +42,7 @@ impl App {
             watch.turning.goes_on_with_words();
         }
         let denied = Answer::Deny(String::new(), row.to_owned(), By::Person);
-        self.answer_card(key, denied);
+        self.answer_request(key, denied);
         if let Err(why) = queued {
             self.keep_words(why, words);
         }

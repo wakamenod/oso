@@ -27,7 +27,7 @@ use oso_render::{
     PaneRows, Rules, Span, TextMarks, TextView,
 };
 
-use super::card::CardFills;
+use super::request::RequestFills;
 use super::spaces::SpacesFills;
 use super::transcript::TranscriptFills;
 use crate::app::sessions::NativeSessions;
@@ -91,7 +91,7 @@ pub(super) struct WindowCells {
     /// `*Spaces*`' fills and bar, in the side window (ADR 0140).
     pane: SpacesFills,
     transcript: TranscriptFills,
-    card: CardFills,
+    request: RequestFills,
     pub(super) screen: Screen,
     gutter: Gutter,
     /// The band each gutter row carries in a review's two panes (ADR 0201).
@@ -158,7 +158,7 @@ impl WindowCells {
         self.pane
             .fill((editor, bands), (id, screen), &mut self.band);
         self.transcript.fill(editor, (id, screen));
-        self.card.fill(editor, (id, screen), &mut self.band);
+        self.request.fill(editor, (id, screen), &mut self.band);
         self.marks.clear();
         let list = (editor.window_by_id(id)).and_then(|window| editor.buffer(window.buffer()));
         if list.is_some_and(|buffer| buffer.mode() == Mode::Sessions) {
@@ -350,7 +350,7 @@ pub(super) fn panes<'a>(editor: &'a Editor, drawn: &Drawn<'a>, list: &mut Vec<Pa
     // modeline is active, which is a selected dock's host (ADR 0170).
     let selected = editor.window().id();
     // A docked window's text is drawn over the float's face, as a prompt's answer is, so that
-    // a card or the strip reads apart from the transcript; the composer's over its float's panel.
+    // a request's line or the strip reads apart from the transcript; the composer's over its panel.
     let layered = |(id, layer), region, background, content| Pane {
         id,
         region,
@@ -375,7 +375,7 @@ pub(super) fn panes<'a>(editor: &'a Editor, drawn: &Drawn<'a>, list: &mut Vec<Pa
         .collect();
     // A floating composer's text is on its panel, with no background of its own.
     let floats = |id: WindowId| composer::float_of(editor, id).is_some();
-    let docked_face = |id: WindowId| super::card::dock_face(editor, id).filter(|_| !floats(id));
+    let docked_face = |id: WindowId| super::request::dock_face(editor, id).filter(|_| !floats(id));
     // The selected window's text last, or the text of the one beneath the prompts.
     let tiled = editor.tiled().0.id();
     for last in [false, true] {
@@ -480,7 +480,7 @@ fn gutter_panes<'a>(
         let its = (pane_id(*id, Part::Gutter), layers_of(editor, *id)[0]);
         let composer = docked.contains(id) && composer::is_composer(editor, *id);
         let floats = composer::float_of(editor, *id).is_some();
-        let background = super::card::dock_face(editor, *id).filter(|_| composer && !floats);
+        let background = super::request::dock_face(editor, *id).filter(|_| composer && !floats);
         list.push(pane(its, (numbers, &cells.screen), background, content));
     }
 }

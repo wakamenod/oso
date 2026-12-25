@@ -480,7 +480,7 @@ impl App {
         if questions.is_some_and(|id| self.editor.buffer_float() == Some(id)) {
             self.editor.close_buffer_float();
         }
-        self.note_current_card();
+        self.note_current_request();
         self.request_redraw();
     }
 

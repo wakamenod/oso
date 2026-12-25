@@ -22,7 +22,7 @@ use oso_core::minibuffer::PromptId;
 use similar::Algorithm;
 use similar::algorithms::{DiffHook, diff_slices_deadline};
 
-use super::super::read::Unread;
+use super::read::Unread;
 use super::{Plans, answered_in_time};
 use crate::app::App;
 use crate::commands::agent_sessions::PLAN_CONFIRMED;

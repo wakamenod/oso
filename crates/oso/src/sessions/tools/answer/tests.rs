@@ -205,8 +205,8 @@ fn a_card_is_neither_allowed_nor_denied() {
         shown: Some(Shown {
             id: r("r3"),
             tool: "ExitPlanMode",
-            held: Held::Card,
-            verdict: Err(PersonOnly::Card),
+            held: Held::Asks,
+            verdict: Err(PersonOnly::Asks),
         }),
         ..allowed()
     };

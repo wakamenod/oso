@@ -31,7 +31,7 @@
 use std::sync::mpsc::Sender;
 use std::time::Instant;
 
-mod card;
+mod answer;
 mod orchestrator;
 mod plugin;
 pub(in crate::app::sessions::hosting::native) mod request;
@@ -39,8 +39,8 @@ mod sight;
 mod stdio;
 mod worded;
 
-pub(in crate::app) use card::RequestWaits;
-pub(super) use card::Writing;
+pub(in crate::app) use answer::RequestWaits;
+pub(super) use answer::Writing;
 use oso_core::buffer::BufferId;
 use oso_platform::control::Peer;
 use serde_json::Value;
@@ -90,7 +90,7 @@ pub(in crate::app) struct Permissions {
     /// Whether the person can see oso's window.
     sight: sight::Sight,
     /// Where an answer to a request may come from now, and since when.
-    current: Option<card::Current>,
+    current: Option<answer::Current>,
     /// The tiled buffer selected as that was last looked at, and when: point moved if it is another.
     selected: Option<(BufferId, Instant)>,
     /// Whether a prompt an agent opened is open, and when the last one closed.
@@ -100,7 +100,7 @@ pub(in crate::app) struct Permissions {
     /// call it is of.
     writing: Option<(Writing, String)>,
     /// The plans being edited before they are approved (part 3d).
-    plans: card::Plans,
+    plans: answer::Plans,
     /// oso's plugins in the sessions' processes (ADR 0341, section 10).
     pub(super) plugins: plugin::Plugins,
 }

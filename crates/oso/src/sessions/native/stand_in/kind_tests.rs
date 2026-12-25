@@ -184,8 +184,8 @@ fn a_kinds_call_meets_every_other_rule() {
             PersonOnly::Secret,
         ),
         ("Glob", json!({"pattern": "*.rs"}), PersonOnly::Outside),
-        ("AskUserQuestion", json!({}), PersonOnly::Card),
-        ("ExitPlanMode", json!({}), PersonOnly::Card),
+        ("AskUserQuestion", json!({}), PersonOnly::Asks),
+        ("ExitPlanMode", json!({}), PersonOnly::Asks),
     ] {
         assert_eq!(judge(tool, input.clone()), Err(why), "{tool} {input}");
     }
