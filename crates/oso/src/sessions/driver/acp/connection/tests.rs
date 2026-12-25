@@ -4,7 +4,7 @@
 //!
 //! Must not depend on: `app`, threads or a process; these tests drive the pure part only.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 
 use proptest::prelude::*;
 use serde_json::{Value, json};
@@ -70,6 +70,25 @@ fn reply(line: &str) -> (Value, String) {
     let says = says.into_iter().find(|says| !says.is_null());
     let says = says.expect("an answer").to_string();
     (line["id"].clone(), says.trim_matches('"').to_owned())
+}
+
+/// The kinds, in `options` of a permission request, of the one that the answer `line` chose, if it chose
+/// one; no kind for one it did not offer. An option's id is the agent's to give, so a refusal may well be
+/// called "once".
+fn chosen(line: &str, options: &Value) -> Vec<Value> {
+    let line: Value = serde_json::from_str(line).expect("oso writes JSON");
+    let id = &line["result"]["outcome"]["optionId"];
+    if id.is_null() {
+        return Vec::new();
+    }
+    let options = options.as_array().into_iter().flatten();
+    let kinds: Vec<Value> = (options.filter(|option| option["optionId"] == *id))
+        .map(|option| option["kind"].clone())
+        .collect();
+    match kinds.is_empty() {
+        true => vec![Value::Null],
+        false => kinds,
+    }
 }
 
 fn replies(lines: &[String]) -> Vec<(Value, String)> {
@@ -373,6 +392,8 @@ proptest! {
         let mut connection = Connection::default();
         // How many requests came under each id, less the answers written to it.
         let mut waiting: HashMap<String, i64> = HashMap::new();
+        // The options of each of them, in the order they came, which is the one they are answered in.
+        let mut offered: HashMap<String, VecDeque<Value>> = HashMap::new();
         for step in steps {
             // The id of the call that may be allowed by this step.
             let mut may = None;
@@ -388,6 +409,8 @@ proptest! {
                         let unnamed = read.reply.last().is_some_and(|line| reply(line).0.is_null());
                         let id = if unnamed { Value::Null } else { request["id"].clone() };
                         *waiting.entry(id.to_string()).or_default() += 1;
+                        let options = request["params"]["options"].clone();
+                        offered.entry(id.to_string()).or_default().push_back(options);
                     }
                     read.reply
                 }
@@ -414,10 +437,13 @@ proptest! {
                 Step::Answer(..) => Vec::new(),
             };
             for line in &written {
-                let (id, says) = reply(line);
+                let (id, _) = reply(line);
                 *waiting.entry(id.to_string()).or_default() -= 1;
-                prop_assert_ne!(&says, "always");
-                prop_assert!(says != "once" || may.as_ref() == Some(&id), "allowed unasked");
+                let options = offered.get_mut(&id.to_string()).and_then(VecDeque::pop_front);
+                for kind in chosen(line, &options.unwrap_or_default()) {
+                    let once = kind == "allow_once" && may.as_ref() == Some(&id);
+                    prop_assert!(once || kind == "reject_once", "allowed unasked: {}", kind);
+                }
             }
             let mut open: HashMap<String, i64> = HashMap::new();
             for request in &connection.open {
