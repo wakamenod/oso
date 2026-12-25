@@ -512,7 +512,7 @@ fn piece() -> impl Strategy<Value = &'static str> {
     ])
 }
 
-const TABLES: [Table; 19] = [
+const TABLES: [Table; 20] = [
     Table::Fundamental,
     Table::Rust,
     Table::Go,
@@ -527,6 +527,7 @@ const TABLES: [Table; 19] = [
     Table::Swift,
     Table::Dart,
     Table::Java,
+    Table::Kotlin,
     Table::Python,
     Table::Makefile,
     Table::Dockerfile,

@@ -282,6 +282,7 @@ fn modes_with_a_grammar_can_be_highlighted_unless_secret() {
         (Mode::Yaml, true),
         (Mode::Latex, false),
         (Mode::Java, true),
+        (Mode::Kotlin, false),
         (Mode::Makefile, true),
         (Mode::Dockerfile, true),
         (Mode::Just, true),

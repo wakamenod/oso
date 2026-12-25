@@ -258,6 +258,7 @@ impl Editor {
             | Mode::Dart
             | Mode::Python
             | Mode::Java
+            | Mode::Kotlin
             | Mode::Makefile
             | Mode::Dockerfile
             | Mode::Just

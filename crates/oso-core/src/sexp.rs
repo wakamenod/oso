@@ -70,6 +70,8 @@ pub enum Table {
     Python,
     /// Java (ADR 0356).
     Java,
+    /// Kotlin (ADR 0359).
+    Kotlin,
     /// Makefiles (ADR 0349).
     Makefile,
     /// Dockerfiles (ADR 0349).
@@ -82,6 +84,10 @@ pub enum Table {
 
 impl Table {
     /// The table of a buffer in `mode`.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "an arm for each mode, with no wildcard, so that a new mode says"
+    )]
     pub fn of(mode: Mode) -> Self {
         match mode {
             Mode::Rust => Self::Rust,
@@ -104,6 +110,7 @@ impl Table {
             Mode::Dart => Self::Dart,
             Mode::Python => Self::Python,
             Mode::Java => Self::Java,
+            Mode::Kotlin => Self::Kotlin,
             Mode::Makefile => Self::Makefile,
             Mode::Dockerfile => Self::Dockerfile,
             Mode::Just => Self::Just,

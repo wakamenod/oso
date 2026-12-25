@@ -6,7 +6,7 @@
 //! - One with no body, as an interface's method, or over several lines, has no head here: the
 //!   tree finds it, once the buffer is highlighted.
 
-use super::{Kind, Table, after_word, blanks, keyword, lex, word_byte};
+use super::{Kind, Table, after_brackets, after_word, blanks, keyword, lex, word_byte};
 
 const MODIFIERS: &[&[u8]] = &[
     b"public",
@@ -66,23 +66,7 @@ fn after_annotation(text: &[u8]) -> Option<&[u8]> {
     if name == 0 || !rest.starts_with(b"(") {
         return (name > 0).then_some(rest);
     }
-    let mut depth = 0_usize;
-    for (range, kind) in runs(rest) {
-        if kind != Kind::Code {
-            continue;
-        }
-        for at in range {
-            match rest[at] {
-                b'(' => depth += 1,
-                b')' => depth = depth.saturating_sub(1),
-                _ => continue,
-            }
-            if depth == 0 {
-                return Some(blanks(&rest[at + 1..]));
-            }
-        }
-    }
-    None
+    after_brackets(Table::Java, rest)
 }
 
 /// Whether `text`, a line that ends with `{`, declares the method of the body it opens: it

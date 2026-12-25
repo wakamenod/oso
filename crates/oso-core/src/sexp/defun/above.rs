@@ -29,8 +29,8 @@ impl ByLines<'_> {
     }
 
     /// Where the lines that go with the line that starts at `line` start above it, but not
-    /// above `floor`: comments alone, and in Rust and Swift attributes, in Dart and Java
-    /// annotations, in Python decorators.
+    /// above `floor`: comments alone, and in Rust and Swift attributes, in Dart, Java
+    /// and Kotlin annotations, in Python decorators.
     pub(super) fn above_line(
         &mut self,
         line: usize,
@@ -71,8 +71,8 @@ impl ByLines<'_> {
     }
 
     /// Whether a line goes with the head below it: a comment alone, in Rust an attribute, in
-    /// Python a decorator, or in Dart or Java an annotation or in Swift an attribute with no
-    /// declaration after it.
+    /// Python a decorator, or in Dart, Java or Kotlin an annotation or in Swift an attribute with
+    /// no declaration after it.
     pub(super) fn is_above(
         &self,
         line: LineAt,
@@ -89,6 +89,10 @@ impl ByLines<'_> {
         }
         if matches!(table, Table::Dart | Table::Java) && text[blanks..].starts_with(b"@") {
             return Ok(!matches!(line.last, Some(b';' | b'{' | b'}' | b',')));
+        }
+        // Nothing ends a declaration on an annotation's line in Kotlin, so the line is read.
+        if table == Table::Kotlin && heads::kotlin_stands_above(&text[blanks..]) {
+            return Ok(true);
         }
         if table == Table::Python && decorates(text) {
             return Ok(true);

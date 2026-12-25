@@ -112,7 +112,8 @@ fn markers_of(buffer: &Buffer) -> Result<Markers, CommentError> {
         | Mode::Cpp
         | Mode::Swift
         | Mode::Dart
-        | Mode::Java => ("//", ""),
+        | Mode::Java
+        | Mode::Kotlin => ("//", ""),
         Mode::Ruby
         | Mode::Bash
         | Mode::Toml

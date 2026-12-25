@@ -94,6 +94,7 @@ fn configure_two_spaces(editor: &mut Editor) {
         Mode::Dart,
         Mode::Python,
         Mode::Java,
+        Mode::Kotlin,
         Mode::Makefile,
         Mode::Dockerfile,
         Mode::Just,

@@ -100,10 +100,12 @@ pub enum Icon {
     Tasks,
     /// Any other tool.
     Tool,
+    /// Kotlin.
+    Kotlin,
 }
 
 /// Each icon with its character and its SVG, in the order of [`Icon`].
-pub(super) const ICONS: [(Icon, &str, &[u8]); 44] = [
+pub(super) const ICONS: [(Icon, &str, &[u8]); 45] = [
     (Icon::Folder, "\u{E000}", include_bytes!("oso/folder.svg")),
     (Icon::WebPage, "\u{E001}", include_bytes!("oso/web.svg")),
     (
@@ -268,6 +270,11 @@ pub(super) const ICONS: [(Icon, &str, &[u8]); 44] = [
     (Icon::Agent, "\u{E029}", include_bytes!("oso/agent.svg")),
     (Icon::Tasks, "\u{E02A}", include_bytes!("oso/tasks.svg")),
     (Icon::Tool, "\u{E02B}", include_bytes!("oso/tool.svg")),
+    (
+        Icon::Kotlin,
+        "\u{E02C}",
+        include_bytes!("devicon/kotlin-plain.svg"),
+    ),
 ];
 
 impl Icon {

@@ -7,7 +7,7 @@
 //! - A head holds the heads of a greater level that follow it while it lasts: nested items
 //!   are found by indentation, a Markdown section's by its level.
 //! - A defun's bounds are whole lines, from the comment just above it (and in Rust its
-//!   attributes, in Dart and Java its annotations, in Swift its attributes,
+//!   attributes, in Dart, Java and Kotlin its annotations, in Swift its attributes,
 //!   in Python its decorators) to the start of the line after its end.
 //! - What the commands ask goes through [`Find`]: the worker's ranges answer where the buffer
 //!   has them (step 7, `ranges`), and the lines elsewhere.

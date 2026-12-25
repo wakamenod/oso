@@ -1751,7 +1751,7 @@ As Emacs's `newcomment.el` ([ADR 0224](adr/0224-comment-commands.md)):
   shown, its lines, and point stays. `M-x comment-region` and `M-x uncomment-region` always
   comment or uncomment.
 - The markers are the mode's: `//` (Rust, Go, JavaScript, TypeScript, TSX, C, C++, Swift,
-  Dart, Java), `#` (Ruby, Bash, Python, TOML, YAML, Makefile, Dockerfile, Just), `%` (LaTeX), `;;` (Emacs Lisp), `--` (Lua, SQL), or around each line `/* */` (CSS)
+  Dart, Java, Kotlin), `#` (Ruby, Bash, Python, TOML, YAML, Makefile, Dockerfile, Just), `%` (LaTeX), `;;` (Emacs Lisp), `--` (Lua, SQL), or around each line `/* */` (CSS)
   and `<!-- -->` (HTML, Markdown). They go at the region's least indentation with one space after; uncommenting takes
   the marker and one space. JSON, Fundamental mode and the text buffers have none: "No comment
   syntax is defined in this mode".
@@ -1765,7 +1765,7 @@ As Emacs's `electric-pair-mode`, on by default
 
 - `(`, `[` and `{` bring their closer, the cursor between, but not before a letter, digit or
   `_`, nor after `\`. `"` pairs in every mode that pairs but LaTeX; `'` only in TOML, CSS,
-  HTML, YAML, C, C++, Go, Java, JavaScript, TypeScript, Ruby, Bash, Lua, Dart, Python, Makefile, Dockerfile, Just and SQL, never after a
+  HTML, YAML, C, C++, Go, Java, Kotlin, JavaScript, TypeScript, Ruby, Bash, Lua, Dart, Python, Makefile, Dockerfile, Just and SQL, never after a
   letter or in a comment; `` ` `` in Markdown, Go, JavaScript, TypeScript, Ruby, Bash, Makefile, Dockerfile and Just, and in a commit's,
   a pull request's and a review's message, a session's composer and a brief. No quote pairs
   inside a string, next to the same quote, or before a letter.
@@ -1920,7 +1920,9 @@ step 3):
   theirs, and a function, method, getter or constructor whose line ends with its body's `{`
   (not one with a `=>` body or over several lines); in Java `class`, `interface`, `enum`,
   `record` and `@interface` after modifiers and annotations, and a method or constructor whose
-  line ends with its body's `{`; in C and C++ a line at the line's start
+  line ends with its body's `{`; in Kotlin `class`, `interface`, `object`, `typealias` and `fun`
+  with a name, after modifiers and annotations, `companion object`, and `constructor` and `init`
+  with nothing before them; in C and C++ a line at the line's start
   that begins with a name, not a
   `namespace`, `extern`, `using` or `template` line, a label, or one ending with `,` or `\`; in
   Ruby `def`, `class` and `module`, after `private` and its kin, ending before the next of its
@@ -1939,13 +1941,13 @@ step 3):
 - Every cursor moves, and Shift selects. The mark is set where the cursors were, with "Mark
   set", unless a region shows or the key repeats.
 - `C-M-h` (`mark-defun`) leaves one cursor at the start of the defun point is in, or of the one
-  after it, with the comment just above it (and in Rust and Swift its attributes, in Dart and Java its annotations, in Python its decorators), and the mark past its
+  after it, with the comment just above it (and in Rust and Swift its attributes, in Dart, Java and Kotlin its annotations, in Python its decorators), and the mark past its
   end, and shows the region. A count marks that many; repeated, or while a region shows, the
   mark goes on past the next defun.
 - `C-M-l` (`reposition-window`) scrolls so that the defun point is in starts at the window's
   top, its comment with it, unless point would then be below the window: then point's line is
   at the bottom.
-- With no highlights (LaTeX, Fundamental, a buffer past 12 MiB, 2 MiB in Markdown, or
+- With no highlights (LaTeX, Kotlin, Fundamental, a buffer past 12 MiB, 2 MiB in Markdown, or
   before the first report), a head inside a string or a block comment that spans lines is taken
   as one. A defun's head must be among the first 512 bytes of its line. A key reads at most 4 MiB, about
   25 ms; past that it stops at the last defun it found whole and says "Count too large".
@@ -2167,7 +2169,7 @@ highlights. A buffer's language is its major mode, from the file's name
 on a visit and on `C-x C-w`, and set by hand with `rust-mode`, `markdown-mode`, `toml-mode`,
 `go-mode`, `typescript-mode`, `tsx-mode`, `javascript-mode`, `html-mode`, `css-mode`,
 `json-mode`, `yaml-mode`, `c-mode`, `cpp-mode`, `ruby-mode`, `bash-mode`, `dart-mode`, `python-mode`, `makefile-mode`,
-`dockerfile-mode`, `just-mode`, `java-mode`, `latex-mode`,
+`dockerfile-mode`, `just-mode`, `java-mode`, `kotlin-mode`, `latex-mode`,
 `swift-mode` and `fundamental-mode` (`M-x`, no keys),
 which refuse an internal buffer. Go, TypeScript, TSX and JavaScript are highlighted too (ADR
 0147), and HTML, CSS, JSON and YAML (ADR 0157): an HTML page's `<script>` is JavaScript, or
@@ -2183,7 +2185,8 @@ code in fences tagged `emacs-lisp` or `elisp`, and `lua` (ADR 0228): in Lisp the
 common macros and definers at a list's head are keywords, `:keywords`, `nil`, `t`, numbers and
 characters constants, and a definition's name a function's or a variable's; an unclosed long
 string or comment in Lua runs to the end, as Lua reads it. They have no mode command. LaTeX
-has no highlighting yet: it is there for its language server (ADR 0138). Java (`.java`) is highlighted too, and in fences
+has no highlighting yet: it is there for its language server (ADR 0138). Nor has Kotlin (`.kt`, `.kts`), which
+has its mode and icon alone so far ([ADR 0359](adr/0359-kotlin.md)). Java (`.java`) is highlighted too, and in fences
 tagged `java` ([ADR 0356](adr/0356-java.md)): a text block is a string throughout, an annotation's name
 is a macro's, and a word such as `record` or `when` is a keyword only where Java reads it as one. Dart (`.dart`, and a script whose `#!` line runs `dart`) is highlighted too, and in
 fences tagged `dart` (ADR 0343): a string's text is a string and the code after its `$` or in
