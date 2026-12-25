@@ -27,7 +27,7 @@
 
 use std::ops::Range;
 
-use super::{Kind, Row, RowChange, Rows, Tool, ToolState, close, ends};
+use super::{Kind, Row, RowChange, Rows, Tool};
 use crate::sessions::driver::event::call::{self, Server};
 use crate::sessions::driver::event::images::{AtPoint, Image};
 use crate::sessions::driver::event::incoming::Peer;
@@ -243,39 +243,16 @@ impl Rows {
 
     /// Closes what still streams or runs, as its turn or its process ended: the rows that changed.
     pub(super) fn close_turn(&mut self) -> Vec<RowChange> {
-        let mut changes = Vec::new();
-        for open in std::mem::take(&mut self.open) {
-            let kind = &mut self.rows[open.row].kind;
-            if let Kind::Reply {
-                text, streaming, ..
-            } = kind
-            {
-                *streaming = false;
-                changes.extend(ends(&open, text));
-            } else if close(kind) {
-                changes.push(RowChange::Changed(open.row));
-            }
-        }
+        let open = std::mem::take(&mut self.open);
+        let mut changes = self.close_blocks(open);
         changes.extend(self.unfinish_turn());
         changes
     }
 
     /// The calls of the turn that still stream or run are unfinished now: their rows changed.
     pub(super) fn unfinish_turn(&mut self) -> Vec<RowChange> {
-        let mut changes = Vec::new();
-        for id in std::mem::take(&mut self.turn) {
-            let Some(&(row, slot)) = self.calls.get(&id) else {
-                continue;
-            };
-            if let Kind::Tools(tools) = &mut self.rows[row].kind
-                && let Some(tool) = tools.get_mut(slot)
-                && matches!(tool.state, ToolState::Streaming | ToolState::Running)
-            {
-                tool.state = ToolState::Unfinished;
-                changes.push(RowChange::Changed(row));
-            }
-        }
-        changes
+        let turn = std::mem::take(&mut self.turn);
+        turn.iter().filter_map(|id| self.unfinish(id)).collect()
     }
 
     /// Row `row`'s call brought pictures after its turn folded: the turn keeps them too, and its

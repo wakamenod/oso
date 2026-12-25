@@ -24,4 +24,6 @@ pub struct Child {
     pub call: Option<String>,
     /// What it is doing now, or what it is for.
     pub doing: Option<String>,
+    /// Whether it is over, however it ended.
+    pub over: bool,
 }

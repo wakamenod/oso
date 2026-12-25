@@ -87,7 +87,7 @@ proptest! {
                             prop_assert_eq!((&block.0, block.1, block.3), (&message_id, index, false));
                             block.3 = true;
                         }
-                        Part::Other => prop_assert!(false),
+                        Part::Message | Part::Other => prop_assert!(false),
                     },
                     Event::Message(message) => {
                         prop_assert_eq!(message.blocks.len(), 1);

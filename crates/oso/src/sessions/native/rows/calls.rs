@@ -142,10 +142,18 @@ impl Rows {
         vec![RowChange::Changed(open.row)]
     }
 
-    pub(super) fn child(&mut self, child: Child) -> Option<RowChange> {
-        let id = child.call?;
-        let doing = child.doing?;
-        self.update_call(&id, |tool| tool.progress = Some(doing))
+    /// What the agent or the task that a call started does, or that it is over.
+    pub(super) fn child(&mut self, child: Child) -> Vec<RowChange> {
+        let Some(id) = child.call else {
+            return Vec::new();
+        };
+        let doing = (child.doing)
+            .and_then(|doing| self.update_call(&id, |tool| tool.progress = Some(doing)));
+        let mut changes: Vec<RowChange> = doing.into_iter().collect();
+        if child.over {
+            changes.extend(self.agent_over(&id));
+        }
+        changes
     }
 
     /// Turns the row at `index` between folded and not, or with `slot` that call of the row

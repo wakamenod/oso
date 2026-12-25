@@ -99,7 +99,7 @@ fn short(events: &[Event]) -> Vec<String> {
                 },
                 Part::Delta { text, .. } => format!("{under}+{text}"),
                 Part::Stop { .. } => format!("{under}stop"),
-                Part::Other => "?".to_owned(),
+                Part::Message | Part::Other => "?".to_owned(),
             }
         }
         Event::Message(message) => match &message.blocks[..] {
