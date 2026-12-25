@@ -218,7 +218,7 @@ fn a_status_shows_each_section() {
         "{shown}"
     );
     assert!(
-        shown.contains("Unstaged changes (1)\nM  kept.txt  +1 -1\n"),
+        shown.contains("Unstaged changes (1)\nM  kept.txt    +1 -1\n"),
         "{shown}"
     );
     assert!(

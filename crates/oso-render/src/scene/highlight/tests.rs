@@ -71,6 +71,7 @@ fn faces(scene: &Scene) -> Vec<Face> {
         Face::SessionAlert,
         Face::SessionQuiet,
         Face::GitAge0,
+        Face::IconOrange,
     ];
     scene
         .quads()

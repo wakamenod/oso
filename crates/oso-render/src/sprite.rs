@@ -204,22 +204,6 @@ impl Sprite {
     }
 }
 
-/// Which marks of a text view are drawn as images (ADR 0231). None, by default.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct Sprites<'a> {
-    /// Whether a fold's placeholder `▼` is.
-    pub placeholders: bool,
-    /// The bytes of the buffer, at the view's revision, where a mark its producer placed
-    /// starts, in order: each is drawn as an image if [`Sprite::of`] has one for its
-    /// character. The same character anywhere else, as in a name, stays text, so a mark that
-    /// is drawn is one the producer placed.
-    pub marks: &'a [usize],
-    /// The bytes where an option's box its producer placed starts, or the arrow before the chosen
-    /// one, in order, as in an agent's questions (ADR 0310, as amended; ADR 0353): each is drawn as an image if [`Sprite::of_box`] has one
-    /// for its character.
-    pub boxes: &'a [usize],
-}
-
 /// What a placed glyph draws: a font's glyph, a mark as wide as `cells` cells, or a shape the
 /// size of its cell, each at the base size or on a scaled line (ADR 0246). A scaled line's glyph
 /// comes from the scaled font's text system, whose keys may equal the base's, and a scaled mark or

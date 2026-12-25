@@ -102,6 +102,7 @@ impl App {
             // How far an update of oso's is (ADR 0212).
             cells.update = self.update_shown();
         }
+        self.gits.drawn_into(&mut cells.statuses);
         // What the windows that show pictures draw, as the window's frame has them (ADR 0231).
         if let Some(view) = &self.view {
             let grid = view.render_state.pixel_grid();

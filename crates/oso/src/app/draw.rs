@@ -39,7 +39,7 @@ mod echo;
 pub(super) mod edges;
 mod float;
 mod grids;
-mod icons;
+pub(super) mod icons;
 mod images;
 mod key_list;
 mod menu;
@@ -111,6 +111,9 @@ pub(super) struct Cells {
     /// The windows that show image-mode buffers, and what they show, which the host gives
     /// (ADR 0231).
     pub(super) images: Vec<ImageDrawn>,
+    /// The git statuses, whose icons and bars the windows that show them draw, which the host gives
+    /// (ADR 0355).
+    pub(super) statuses: tiled::changes::Statuses,
     /// A transcript's thumbnails with pixels, by serial, which the host gives, and those the
     /// frame showed, for the host after it (ADR 0231, step 8).
     pub(super) thumbs: std::collections::HashMap<u64, ThumbDrawn>,
@@ -213,6 +216,7 @@ pub(super) fn with_frame<R>(
 ) -> R {
     let menu_shown = cells.menu.update(editor, open_menu);
     tiled::fill(editor, (bands, terminals), &mut cells.windows);
+    tiled::changes::fill(editor, &cells.statuses, &mut cells.windows);
     let hosted = (bands, terminals);
     tiled::copy_float::fill(editor, hosted, &mut cells.beneath.copy_float);
     editor.prompt_screen(&mut cells.answer);
@@ -480,12 +484,12 @@ impl App {
         let surface = view.render_state.surface_size();
         let fits = (self.editor.frame()).fits(view.render_state.frame_size(), surface);
         let rendering = Instant::now();
-        let render_state = &mut view.render_state;
-        let cells = &mut view.cells;
+        let (render_state, cells) = (&mut view.render_state, &mut view.cells);
         let flash = self.flash.strength(rendering);
         cells.looks = tiled::Looks::of(&self.configuration, flash, self.terminals.focused);
         cells.looks.done_over = self.done_word.is_over(Instant::now());
         cells.key_list = self.dispatcher.key_list();
+        self.gits.drawn_into(&mut cells.statuses);
         let moves = self.configuration.motion() && !view.still;
         cells.motion.begin_frame(rendering, moves);
         let result = match acquired {

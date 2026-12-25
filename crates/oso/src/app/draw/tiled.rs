@@ -35,6 +35,7 @@ use crate::sessions::list::SpaceBands;
 use crate::terminal::hosted::Terminals;
 
 mod behind;
+pub(in crate::app) mod changes;
 pub(super) mod composer;
 pub(super) mod copy_float;
 mod copy_looks;
@@ -99,6 +100,7 @@ pub(super) struct WindowCells {
     signs: Vec<Option<Face>>,
     /// The bytes of `*Spaces*`' marks drawn as images, in a window that shows it (ADR 0231).
     marks: Vec<usize>,
+    status: changes::Shown,
     pub(super) copy: copy_looks::CopyLooks,
 }
 
@@ -558,7 +560,7 @@ fn text<'a>(
             faded: &cells.diagnostics.unnecessary,
             struck: &cells.diagnostics.deprecated,
         },
-        sprites: sprites(drawn.looks.marks_as_text, &cells.marks),
+        sprites: sprites(drawn.looks.marks_as_text, cells),
         pictures: &[],
         secret: buffer.is_secret(),
         looks: &cells.copy.cells,

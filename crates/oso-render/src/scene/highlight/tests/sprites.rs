@@ -10,10 +10,11 @@ use oso_core::frame::CellRect;
 use oso_core::syntax::Highlight;
 
 use super::{Look, faces, highlights};
+use crate::pane::Sprites;
 use crate::pane::{Face, PaneContent};
 use crate::scene::Scene;
 use crate::scene::tests::{FakeAtlas, LIMITS, build, pane, rect, theme};
-use crate::sprite::{GlyphRef, Sprite, Sprites};
+use crate::sprite::{GlyphRef, Icon, Sprite};
 
 /// A view of `buffer` at `revision`, as [`super::view`] gives it, that draws `sprites`' marks
 /// as images.
@@ -44,6 +45,7 @@ fn a_mark_drawn_as_an_image_takes_its_characters_colour() {
         placeholders: true,
         marks: &[1],
         boxes: &[],
+        ..Sprites::default()
     };
     let mut scene = Scene::new(LIMITS, theme());
     let mut atlas = FakeAtlas::default();
@@ -102,6 +104,7 @@ fn spill(
         placeholders: true,
         marks,
         boxes: &[],
+        ..Sprites::default()
     };
     let mut scene = Scene::new(LIMITS, theme());
     let mut atlas = FakeAtlas::default();
@@ -173,6 +176,7 @@ fn a_mark_lit_with_its_space_spills_over_its_fill() {
         placeholders: true,
         marks: &[1],
         boxes: &[],
+        ..Sprites::default()
     };
     let mut scene = Scene::new(LIMITS, theme());
     let mut atlas = FakeAtlas::default();
@@ -208,4 +212,46 @@ fn a_mark_lit_with_its_space_spills_over_its_fill() {
         (mark.position()[0], mark.size()[0]),
         (unlit[1].0[0], unlit[1].1[0])
     );
+}
+
+/// An icon over a blank its producer names (ADR 0355) is as wide as the two blanks and in its own
+/// colour, whatever the text's highlight; the other blanks, and a named byte that is no blank,
+/// stay as they are.
+#[test]
+fn an_icon_is_drawn_over_the_blank_named_in_its_own_colour() {
+    let text = "M   a";
+    let buffer = Buffer::from_text("t", text);
+    let runs = highlights(text, &[(0..text.len(), Highlight::Comment)]);
+    let drawn = |icons: &[(usize, Icon, Face)]| {
+        let mut scene = Scene::new(LIMITS, theme());
+        let mut atlas = FakeAtlas::default();
+        let look = Look {
+            highlights: Some(&runs),
+            ..Look::default()
+        };
+        let sprites = Sprites {
+            icons,
+            ..Sprites::default()
+        };
+        let content = view(&buffer, 1, look, sprites);
+        build(
+            &mut scene,
+            &[pane(0, rect(0, 0, 1, 20), 0, content)],
+            &mut atlas,
+        );
+        let icons: Vec<_> = (atlas.looked_up.iter())
+            .filter(|glyph| matches!(glyph, GlyphRef::Sprite(..)))
+            .copied()
+            .collect();
+        (icons, faces(&scene))
+    };
+    let (c, orange) = (Face::SyntaxComment, Face::IconOrange);
+    let (icons, colours) = drawn(&[(2, Icon::Rust, orange)]);
+    assert_eq!(icons, [GlyphRef::Sprite(Sprite::Icon(Icon::Rust), 2)]);
+    assert!(colours.contains(&orange), "{colours:?}");
+    assert_eq!(colours.iter().filter(|face| **face == orange).count(), 1);
+    assert!(colours.iter().all(|face| [c, orange].contains(face)));
+    let (icons, colours) = drawn(&[(0, Icon::Rust, orange)]);
+    assert_eq!(icons, [], "`M` is no blank");
+    assert!(!colours.contains(&orange));
 }

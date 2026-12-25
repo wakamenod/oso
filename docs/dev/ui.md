@@ -998,6 +998,11 @@ to run: M-x trust-project".
   a subject's last `(#123)` are quiet, and commits' ids faint
   ([ADR 0354](adr/0354-strength-weight-and-size-of-osos-own-text.md)). A graph and the pages of pull requests
   and issues look the same, with their headings at the text's size.
+- The branch, each heading and each file have an icon, drawn over blanks of the text, so that copying gives blanks. The
+  numbers of lines stand in one column past the longest path, in the narrowest window that shows the status. A path too
+  long for that has its numbers right after it and no bar, and the others keep the column. Past the column, a bar of up to 12 cells says how large a change is beside the largest: filled for
+  lines added, an outline for lines removed. A window without room for it has none. `[ui] marks = "text"` turns the icons
+  and the bars off ([ADR 0355](adr/0355-marks-and-icons.md)).
 - `TAB` on a file shows its hunks under it, as git's patch has them, in the diff faces; on a
   section's heading it folds the section (`…`); on a hunk it hides its file's hunks. A file that
   may hold secrets, an untracked or unmerged file and a submodule show why they have no hunks

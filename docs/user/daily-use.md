@@ -1443,6 +1443,10 @@ sent, how many hunks are done and how many viewed, as
 head, the untracked, unstaged and staged files, then the unpushed, unpulled and recent commits.
 It runs git, so the project must be trusted.
 
+Each heading and each file has an icon. Past a file's numbers, a bar says how large its change is
+beside the largest one: filled for lines added, an outline for lines removed. A narrow window has
+the numbers without the bars, and `[ui] marks = "text"` in `config.toml` turns icons and bars off.
+
 | Key | Does |
 |---|---|
 | `TAB` | Show a file's hunks, or fold a section |

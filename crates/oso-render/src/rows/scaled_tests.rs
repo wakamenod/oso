@@ -12,7 +12,8 @@ use oso_platform::text::{
 
 use super::tests::Recorder;
 use super::{Rows, ShapedRow};
-use crate::sprite::{CellShape, GlyphRef, Sprite, Sprites};
+use crate::pane::Sprites;
+use crate::sprite::{CellShape, GlyphRef, Sprite};
 
 /// A text system of a font 1.2 times the [`Recorder`]'s: one glyph per character, 12 px apart in
 /// cells 12 × 24 px, the glyph the character, which records what it shaped.
@@ -153,6 +154,7 @@ fn a_mark_on_a_scaled_row_is_keyed_at_its_scale_and_keeps_it_when_cut() {
         placeholders: true,
         marks: &[0],
         boxes: &[],
+        ..Sprites::default()
     });
     let shaped = row(
         &mut rows,

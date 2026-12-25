@@ -16,11 +16,14 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
 use oso_core::editor::ScopeKind;
+use oso_render::{Face, Icon};
 
 use super::history::{Commit, Log};
 use super::patch::Patch;
 use super::sequence::Stop;
 use super::status::{Branch, Counts, Entry, Kind, Status};
+
+pub(crate) use numbers::Numbers;
 
 /// The most files a section shows; the rest are counted.
 pub(crate) const MAX_FILES: usize = 10_000;
@@ -70,6 +73,20 @@ impl Section {
             Section::Unpushed => "Unpushed to",
             Section::Unpulled => "Unpulled from",
             Section::Recent => "Recent commits",
+        }
+    }
+
+    /// The icon before its heading, and its colour (ADR 0355).
+    fn icon(self) -> (Icon, Face) {
+        match self {
+            Section::Unmerged => (Icon::Unmerged, Face::SessionFailed),
+            Section::Untracked => (Icon::Untracked, Face::IconGreen),
+            Section::Unstaged => (Icon::Unstaged, Face::SessionAlert),
+            Section::Staged => (Icon::Staged, Face::IconSky),
+            Section::Stashes => (Icon::Stash, Face::IconMagenta),
+            Section::Unpushed => (Icon::Unpushed, Face::IconCyan),
+            Section::Unpulled => (Icon::Unpulled, Face::IconCyan),
+            Section::Recent => (Icon::Commits, Face::GitDetail),
         }
     }
 }
@@ -212,9 +229,12 @@ pub(crate) struct Head {
     pub(crate) stop: Option<Stop>,
 }
 
+/// The icon of the file at a path, and its colour, which the host chooses as in its lists.
+pub(crate) type IconOf = fn(&str) -> (Icon, Face);
+
 /// What is folded and open (sections hidden, and files whose hunks show), and what the host
 /// read that the text shows: the files withheld, and the branch's pull request.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct View {
     pub(crate) folded: BTreeSet<Section>,
     /// The paths, from the root, of files whose open buffer may hold secrets: their hunks are
@@ -226,6 +246,13 @@ pub(crate) struct View {
     /// while that branch is checked out (step 5a). Not a fold: what the host read, laid out
     /// with the rest.
     pub(crate) pr: Option<std::sync::Arc<crate::vcs::pr::PrHead>>,
+    /// What gives each file its icon; `None` where marks are text (`[ui] marks`), and then no
+    /// line has an icon or room for one (ADR 0355).
+    pub(crate) icons: Option<IconOf>,
+    /// The columns a line has in the narrowest window that shows the status, if one does.
+    pub(crate) columns: Option<usize>,
+    /// Where the counts stood in the text shown.
+    pub(crate) numbers: Option<Numbers>,
 }
 
 impl View {
@@ -368,6 +395,12 @@ pub(crate) struct Built {
     /// Where each hunk shown has its lines in the text, past its header, by section, file and
     /// hunk: what a paint of its colours replaces (step 1d).
     pub(crate) hunk_spans: HashMap<(Section, usize, usize), std::ops::Range<usize>>,
+    /// The bytes of the blanks an icon is drawn over, in order, each with its colour (ADR 0355).
+    pub(crate) icons: Vec<(usize, Icon, Face)>,
+    /// Where the counts stand, if they fit past every path; else each follows its path.
+    pub(crate) numbers: Option<Numbers>,
+    /// The most lines a file of it changes, against which each one's bar is as long as it is.
+    pub(crate) largest: u64,
 }
 
 /// What `RET` visits: a file of the work tree, by its path from the root, at a line, from 1, and
@@ -395,6 +428,14 @@ impl Built {
         (self.sections.iter())
             .find(|(of, _)| *of == section)
             .map_or(&[], |(_, files)| files.as_slice())
+    }
+
+    /// The lines added and removed by the file whose row `line` is, if it was counted.
+    pub(crate) fn counts_at(&self, line: usize) -> Option<(u64, u64)> {
+        let Some(Row::File { section, file }) = self.rows.get(line).copied() else {
+            return None;
+        };
+        self.file(section, file)?.counts.flatten()
     }
 
     /// The file a row names, if any.
@@ -530,7 +571,9 @@ impl Built {
     }
 }
 
+mod file_line;
 pub(crate) mod lines;
+mod numbers;
 pub(crate) mod write;
 
 #[cfg(test)]

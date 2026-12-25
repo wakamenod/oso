@@ -32,7 +32,7 @@ fn file_name(name: &str) -> &str {
 
 /// The icon of the file at `path`: its language's, else a shape of oso's own, a document's where
 /// nothing more is known, in the annotation's quiet colour.
-fn of_file(path: &str) -> (Icon, Face) {
+pub(in crate::app) fn of_file(path: &str) -> (Icon, Face) {
     let path = Path::new(path);
     match Mode::for_path(path) {
         Mode::Rust => (Icon::Rust, Face::IconOrange),

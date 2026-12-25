@@ -48,6 +48,16 @@ impl Draws {
         self.quads.push(quad);
     }
 
+    /// `face`'s foreground over the text's background, as dimmed as its text is in the pane being drawn.
+    pub(super) fn dimmed_foreground(&self, face: Face) -> [f32; 4] {
+        let ink = self.theme.foreground(face);
+        let dim = self.dim.amount.min(self.theme.inactive_cap(face));
+        if dim <= 0.0 {
+            return ink;
+        }
+        unfocused_ink(ink, self.theme.background(Face::Text), dim)
+    }
+
     fn dimmed(&mut self, mut quad: GlyphInstance, face: Face) -> GlyphInstance {
         let amount = self.dim.amount;
         if amount <= 0.0 {

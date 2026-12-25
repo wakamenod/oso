@@ -5,6 +5,7 @@
 
 use oso_render::Sprites;
 
+use super::WindowCells;
 use crate::app::configuration::Configuration;
 
 /// What every pane of a frame draws alike, which the app sets each frame.
@@ -51,17 +52,19 @@ impl Looks {
     }
 }
 
-/// Which marks a window draws as images (ADR 0231): a fold's placeholder in every buffer, and
-/// `marks`, the bytes of those `*Spaces*` placed, in its window; none with `[ui] marks =
-/// "text"`.
-pub(super) fn sprites(as_text: bool, marks: &[usize]) -> Sprites<'_> {
+/// Which marks the window of `cells` draws as images (ADR 0231): a fold's placeholder in every
+/// buffer, those `*Spaces*` placed, and a git status's icons and bars (ADR 0355), each in its
+/// window; none with `[ui] marks = "text"`.
+pub(super) fn sprites(as_text: bool, cells: &WindowCells) -> Sprites<'_> {
     if as_text {
         return Sprites::default();
     }
     Sprites {
         placeholders: true,
-        marks,
+        marks: &cells.marks,
         boxes: &[],
+        icons: (cells.status.built.as_deref()).map_or(&[], |built| &built.icons),
+        changes: &cells.status.bars,
     }
 }
 

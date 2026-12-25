@@ -18,6 +18,7 @@ use super::bands::fills_cells;
 use super::bars;
 use super::boxes::{Line, line_under, row_lines};
 use super::boxes::{fill_cursor, outline_others};
+use super::changes::draw_changes;
 use super::cut::{covered_and_cut, draw_cut};
 use super::highlight::RowCells;
 use super::image_pane::draw_row_pictures;
@@ -52,6 +53,7 @@ pub(super) fn draw_text_pane<G: GlyphSource>(
     }
     draw_text(draws, view, pane, &layout, rows, systems, glyphs);
     draw_row_pictures(draws, view, unscrolled);
+    draw_changes(draws, view.sprites.changes, (unscrolled, view.screen));
     draws.cursor_box = None;
     draws.held -= held;
     // The cursors' boxes are over the lines, in their whole cells.

@@ -137,7 +137,8 @@ fn open_message(app: &mut App) {
     });
     rows_until(app, |rows| rows.iter().any(|row| row.contains("README.md")));
     app.send_keys("S");
-    rows_until(app, |rows| has(rows, "Staged changes (1)"));
+    // Past its icon's blanks (ADR 0355).
+    rows_until(app, |rows| has(rows, "   Staged changes (1)"));
     app.send_keys("c c");
     app.wait_for("the message", |state| {
         state["buffer"]["name"] == "*commit: repo*"

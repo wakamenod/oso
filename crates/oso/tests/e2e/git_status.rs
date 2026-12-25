@@ -4,7 +4,8 @@
 //! files; `RET` visits a hunk's line; `q` goes back. And an agent's save in the repository
 //! runs no git: the status is only marked stale until the person's next key in it, while a
 //! save of the person's reads it again. Once its project's trust was taken back and given again,
-//! `g` reads it.
+//! `g` reads it. With marks as images, as they are unless told, icons and a change's bar are drawn
+//! over blanks (ADR 0355); the other flows turn them off, and read the rows as text.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. The layout, the
 //! staging and the keys have their own tests.
@@ -15,6 +16,7 @@ use super::agent::{insert, let_in};
 use super::config::set_mode;
 use super::harness::{App, Scratch};
 use super::review::{git, rows};
+use super::row_heights::{grid, numbers};
 use super::{cursor, typing};
 
 const TEXT: &str = "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n";
@@ -76,12 +78,17 @@ fn at_point(app: &mut App) -> String {
         .unwrap_or_default()
 }
 
-fn started(scratch: &Scratch, file: &Path) -> App {
+/// No language server of the machine's starts in the trusted repository (ADR 0138), and no icon
+/// takes room in a status's rows (ADR 0355).
+const AS_TEXT: &str = "[lsp]\nstart = \"manual\"\n[ui]\nmarks = \"text\"\n";
+/// The same with the icons, and the bars of changes.
+const WITH_ICONS: &str = "[lsp]\nstart = \"manual\"\n";
+
+fn started(scratch: &Scratch, file: &Path, config: &str) -> App {
     // The configuration in a directory of its own: the agent never saves into it, and the
     // project is beside it.
     set_mode(scratch.path(), 0o700);
-    // No language server of the machine's starts in the trusted repository (ADR 0138).
-    let config = scratch.write("conf/config.toml", b"[lsp]\nstart = \"manual\"\n");
+    let config = scratch.write("conf/config.toml", config.as_bytes());
     set_mode(&scratch.path().join("conf"), 0o700);
     set_mode(&config, 0o644);
     let mut app = App::start_with_config(Some(file), scratch.path(), &config);
@@ -97,7 +104,11 @@ fn started(scratch: &Scratch, file: &Path) -> App {
 /// An instance on `file`, whose status `C-x g` first refuses, as its project is restricted, then
 /// shows once the project is trusted.
 pub(super) fn trusted_status(scratch: &Scratch, file: &Path) -> App {
-    let mut app = started(scratch, file);
+    trusted_status_with(scratch, file, AS_TEXT)
+}
+
+fn trusted_status_with(scratch: &Scratch, file: &Path, config: &str) -> App {
+    let mut app = started(scratch, file, config);
     // A restricted project runs no git: the status refuses.
     app.send_keys("C-x g");
     let state = app.state();
@@ -255,6 +266,48 @@ fn a_status_stages_a_hunk_alone_unstages_it_and_stages_a_section() {
     // `q` goes back to the file.
     app.send_keys("q");
     assert_eq!(app.state()["buffer"]["name"], "a.txt");
+}
+
+/// The rows keep blanks where the icons are, so that copying gives no odd character; the icons
+/// and the bar past the numbers are drawn over them.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_status_draws_icons_and_the_size_of_a_change_over_blanks() {
+    let scratch = Scratch::new("git-status-icons");
+    let file = project(&scratch);
+    let mut app = trusted_status_with(&scratch, &file, WITH_ICONS);
+    let changed = "M     a.txt  +2 -2";
+    let shown = rows_until(&mut app, |rows| has(rows, changed));
+    for row in ["   Untracked files (1)", "?     new.txt"] {
+        assert!(has(&shown, row), "{row}: {shown:?}");
+    }
+    assert!(shown[0].starts_with("Head:        main "), "{shown:?}");
+
+    let state = app.state();
+    let ([x0, y0], [width, height]) = grid(&state);
+    let area = &state["windows"][0]["area"];
+    let cell = |key: &str| area[key].as_f64().expect("an area's cell");
+    let (left, top) = (x0 + cell("column") * width, y0 + cell("row") * height);
+    let (tops, picture) = (numbers(&state, "tops"), app.screenshot());
+    // Whether anything is drawn in these cells of the row that shows `text`.
+    let drawn = |text: &str, columns: std::ops::Range<usize>| {
+        let row = (shown.iter().position(|row| row == text)).expect("the row");
+        let at = |column: usize| (left + column as f64 * width).round() as u32;
+        let y = |row: usize| (top + tops[row] as f64).round() as u32;
+        let cells = at(columns.start) + 1..at(columns.end) - 1;
+        (picture.foreground_in(cells, y(row) + 1..y(row + 1) - 1)).is_some()
+    };
+    assert!(drawn(changed, 3..5), "the file's icon");
+    assert!(!drawn(changed, 5..6), "the blank past it");
+    assert!(drawn("?     new.txt", 3..5), "an untracked file's icon");
+    let numbers_end = changed.len();
+    assert!(drawn(changed, numbers_end + 2..numbers_end + 14), "its bar");
+    assert!(!drawn(changed, numbers_end..numbers_end + 2), "the gap");
+    let untracked = "?     new.txt".len();
+    assert!(
+        !drawn("?     new.txt", untracked..untracked + 14),
+        "no bar for a file with no counts"
+    );
 }
 
 #[test]
