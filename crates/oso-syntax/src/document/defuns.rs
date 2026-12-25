@@ -6,9 +6,9 @@
 //! - A defun is a match's `@definition.<kind>` capture, named by its `@name`, or from the first
 //!   to the last of several, as Dart's `Point.origin`. A match that meets the piece counts, so a
 //!   defun that holds the piece is found again with its extent.
-//! - Dart's grammar puts a definition's annotations in its node, and Swift's its attributes: the
-//!   defun starts after them, on the line its head is on, as one found by its line does (ADR 0343,
-//!   ADR 0346).
+//! - Dart's and Java's grammars put a definition's annotations in its node, and Swift's its
+//!   attributes: the defun starts after them, on the line its head is on, as one found by its line
+//!   does (ADR 0343, ADR 0346, ADR 0356).
 //! - A Dockerfile's tree has no node for a stage, only its `FROM` line: where each ends is worked
 //!   out from where the next starts, once all is highlighted (ADR 0349).
 //! - A Makefile's rule goes on over the blank lines after its recipe, and over a conditional there
@@ -210,14 +210,14 @@ fn is_a_recipes(conditional: Node) -> bool {
 }
 
 /// Where `node` starts past the annotations or attributes it starts with, and the comments after
-/// them. Swift's are the first of its `modifiers`.
+/// them. Swift's and Java's are the first of their `modifiers`.
 fn after_annotations(node: Node) -> usize {
     let mut cursor = node.walk();
     if !cursor.goto_first_child() {
         return node.start_byte();
     }
-    let swift = cursor.node().kind() == "modifiers";
-    if swift {
+    let modifiers = cursor.node().kind() == "modifiers";
+    if modifiers {
         cursor.goto_first_child();
     }
     if !is_annotation(cursor.node()) {
@@ -230,16 +230,20 @@ fn after_annotations(node: Node) -> usize {
                 return child.start_byte();
             }
         }
-        // Swift's modifiers are attributes alone: past them, in the definition.
-        if !swift || !cursor.goto_parent() || cursor.node() == node {
+        // The modifiers are attributes or annotations alone: past them, in the definition.
+        if !modifiers || !cursor.goto_parent() || cursor.node() == node {
             return node.start_byte();
         }
     }
 }
 
-/// Whether `node` is one of Dart's annotations or of Swift's attributes, or a line of Just's.
+/// Whether `node` is one of Dart's or Java's annotations or of Swift's attributes, or a line of
+/// Just's.
 fn is_annotation(node: Node) -> bool {
-    matches!(node.kind(), "annotation" | "attribute" | "attributes")
+    matches!(
+        node.kind(),
+        "annotation" | "marker_annotation" | "attribute" | "attributes"
+    )
 }
 
 #[cfg(test)]

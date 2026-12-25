@@ -60,6 +60,8 @@ pub enum Language {
     /// Justfiles (`codebook-tree-sitter-just`); the recipes in them are parsed with Bash's
     /// grammar, or their interpreter's.
     Just,
+    /// Java (`tree-sitter-java`).
+    Java,
     /// Org (ADR 0228): read by `oso_core::org`'s line parser, with no tree-sitter grammar.
     Org,
     /// A unified diff (ADR 0334): read by `oso_core::diff`'s line reader, with no tree-sitter
@@ -73,7 +75,7 @@ pub enum Language {
 impl Language {
     /// Every language with a tree-sitter grammar, once each: all but [`Self::Org`],
     /// [`Self::Diff`] and [`Self::Sql`].
-    pub(crate) const ALL: [Self; 24] = [
+    pub(crate) const ALL: [Self; 25] = [
         Self::Rust,
         Self::Markdown,
         Self::MarkdownInline,
@@ -98,6 +100,7 @@ impl Language {
         Self::Dockerfile,
         Self::Make,
         Self::Just,
+        Self::Java,
     ];
 
     /// The grammar a buffer in `mode` is parsed with, if any. Markdown's inline grammar is never
@@ -134,13 +137,13 @@ impl Language {
             Mode::Dockerfile => Some(Self::Dockerfile),
             Mode::Makefile => Some(Self::Make),
             Mode::Just => Some(Self::Just),
+            Mode::Java => Some(Self::Java),
             Mode::Org => Some(Self::Org),
             Mode::Diff => Some(Self::Diff),
             Mode::Sql => Some(Self::Sql),
-            // LaTeX (ADR 0138) and Java (ADR 0356) have no grammar yet.
+            // LaTeX (ADR 0138) has no grammar yet.
             Mode::Fundamental
             | Mode::Latex
-            | Mode::Java
             | Mode::CopyList
             | Mode::CopyView
             | Mode::Brief
@@ -222,6 +225,7 @@ impl Language {
             Self::Dockerfile => "dockerfile",
             Self::Make => "makefile",
             Self::Just => "just",
+            Self::Java => "java",
             Self::Org => "org",
             Self::Diff => "diff",
             Self::Sql => "sql",
@@ -256,6 +260,7 @@ impl Language {
             Self::Dockerfile => tree_sitter_containerfile::LANGUAGE.into(),
             Self::Make => tree_sitter_make::LANGUAGE.into(),
             Self::Just => codebook_tree_sitter_just::LANGUAGE.into(),
+            Self::Java => tree_sitter_java::LANGUAGE.into(),
             Self::Org | Self::Diff | Self::Sql => return None,
         })
     }
@@ -318,9 +323,9 @@ mod tests {
         assert_eq!(Language::of(Mode::Swift), Some(Language::Swift));
         assert_eq!(Language::of(Mode::Dart), Some(Language::Dart));
         assert_eq!(Language::of(Mode::Python), Some(Language::Python));
+        assert_eq!(Language::of(Mode::Java), Some(Language::Java));
         for mode in [
             Mode::Latex,
-            Mode::Java,
             Mode::Fundamental,
             Mode::CopyList,
             Mode::CopyView,

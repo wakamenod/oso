@@ -1,8 +1,8 @@
 //! Commands that set a buffer's major mode, which names its language, and turn highlighting on
 //! and off for every buffer (ADR 0111). Of the modes of ADR 0138, Go, TypeScript, TSX and
-//! JavaScript have a grammar (ADR 0147); LaTeX and Java (ADR 0356) have none yet. HTML, CSS, JSON and YAML
+//! JavaScript have a grammar (ADR 0147); LaTeX has none yet. HTML, CSS, JSON and YAML
 //! have theirs (ADR 0157), and C, C++, Ruby and Bash (ADR 0192), Dart (ADR 0343), Swift (ADR
-//! 0346), Python (ADR 0347), and Dockerfiles, Makefiles and Justfiles (ADR 0349).
+//! 0346), Python (ADR 0347), Java (ADR 0356), and Dockerfiles, Makefiles and Justfiles (ADR 0349).
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the
 //! host-owned state and does not know its keys.
@@ -159,7 +159,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "java-mode",
-        doc: "Set the current buffer's major mode to Java.\n\nIt has no highlighting yet.",
+        doc: "Set the current buffer's major mode to Java.\n\nIts text is highlighted as Java. Setting it again in a buffer whose highlighting stopped tries again.",
         args: ArgSpec::None,
         reach: Reach::Look,
         run: java_mode,

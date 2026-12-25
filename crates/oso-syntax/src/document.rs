@@ -476,6 +476,7 @@ impl Document {
             | Language::Dockerfile
             | Language::Make
             | Language::Just
+            | Language::Java
             | Language::Org
             | Language::Diff
             | Language::Sql => MAX_BYTES,
@@ -575,6 +576,8 @@ mod first_screen_tests;
 mod highlight_properties;
 #[cfg(test)]
 mod highlight_tests;
+#[cfg(test)]
+mod java_tests;
 #[cfg(test)]
 mod just_tests;
 #[cfg(test)]

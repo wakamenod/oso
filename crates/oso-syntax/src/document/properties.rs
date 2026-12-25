@@ -30,9 +30,10 @@ use crate::language::Language;
 /// interpolation, type arguments, an unclosed comment and its fence, Swift's raw string,
 /// interpolation, a raw one's, directive and fence, Python's f-string, deeper block, joined
 /// line and fence, a Dockerfile's command, heredoc, its end, comment and stage, and a
-/// Makefile's rule, recipe line, shell call, conditional and fence. New pieces go at the end,
+/// Makefile's rule, recipe line, shell call, conditional and fence, and Java's text block,
+/// annotation and fence. New pieces go at the end,
 /// as do new seeds, so that each keeps its index.
-const PIECES: [&str; 72] = [
+const PIECES: [&str; 75] = [
     "fn ",
     "{",
     "}",
@@ -105,6 +106,9 @@ const PIECES: [&str; 72] = [
     "$(",
     "ifdef A\n",
     "make\n",
+    "\"\"\"",
+    "@A(",
+    "java\n",
 ];
 
 /// One edit as drawn: where it starts, as a fraction of the text in ten-thousandths, how many
