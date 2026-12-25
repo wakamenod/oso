@@ -101,7 +101,8 @@ impl WrapSnapshot {
                         break;
                     }
                 }
-                if *budget == 0 && at < display.len() {
+                // Nor joined there: its rows of no bytes would be neither new nor old.
+                if *budget == 0 && at < display.len() && !stream.inside_placeholder() {
                     let near = if at > edit.new.end {
                         at.checked_add_signed(-delta).unwrap_or(0)
                     } else {
@@ -486,8 +487,10 @@ impl WrapSnapshot {
             }
             Some(WrapItem::Rows(rows)) => {
                 let mut at = head.bytes;
+                // Rows wholly inside a placeholder have no bytes, and start where the row at
+                // `from` does when that is the fold's end: they come before it (ADR 0229).
                 for row in rows.iter().take_while(|row| {
-                    let before = at < from;
+                    let before = at < from || (at == from && row.inside_only());
                     at += row.len as usize;
                     before
                 }) {
@@ -523,7 +526,9 @@ impl WrapSnapshot {
                 Some(WrapItem::Rows(rows)) => {
                     let mut at = tail.bytes;
                     for row in rows.iter() {
-                        if at >= until {
+                        // Those inside a placeholder that ends at `until` come before it, so
+                        // `fresh` has them.
+                        if at > until || (at == until && !row.inside_only()) {
                             builder.row(*row);
                         }
                         at += row.len as usize;
@@ -531,16 +536,16 @@ impl WrapSnapshot {
                 }
                 Some(WrapItem::Lines { .. }) | None => last = until,
             }
-            if last == old_end {
-                // The empty line after a last line break has no bytes, so the range takes
-                // it too, and it goes back.
+            if last > until {
+                // Items of no bytes after the last one cut are in the range too, and go back:
+                // the empty line after a last line break, and rows inside a placeholder.
                 cursor.next();
                 while let Some(item) = cursor.item() {
                     match item {
                         WrapItem::Lines { lines, bytes: 0 } => builder.lines(*lines, 0),
                         // With a block below it, that line is a row of its own (ADR 0250). So
-                        // is the part of a fold's placeholder that wraps past the buffer's end,
-                        // when the fold reaches it: a row of no bytes, at the end.
+                        // is a part of a fold's placeholder that wraps, past the buffer's end
+                        // when the fold reaches it: a row of no bytes, at the fold's end.
                         WrapItem::Rows(rows) if rows.iter().all(|row| row.len == 0) => {
                             rows.iter().for_each(|row| builder.row(*row));
                         }
