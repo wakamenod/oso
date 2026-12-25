@@ -1999,6 +1999,20 @@ step 3):
   the selected row says `may hold secrets`.
   With none it says "No definitions".
 
+## Previews of a Swift file
+
+`M-x preview-open` lists the file's previews in the other window ([ADR 0360](adr/0360-previews-beside-the-code.md),
+step 3). **They are listed, not drawn yet,** and the window says so below the list.
+
+- With one window, that is split, to the right if it has 80 columns or more, else below. The selection stays in the code.
+- A row is a preview's name, or `—` if it has none, and its line at the right. The list follows the code as it is typed.
+- The chosen preview has the colour of a list's selected row. It is the one the cursor is in, else the last one; with the
+  list selected, the row the cursor is on. One that the grammar loses for a moment, as while a bracket is open, stays in
+  mind and comes back; if it is gone when the file is saved, the row it was on is chosen.
+- In the list, `n` and `p` choose the next and the previous one, `RET` goes to it in the code and `q` closes the window.
+- There is one list. Run in another file, `preview-open` lists that one. A restart does not bring it back.
+- Agents do not see it.
+
 ## query-replace
 
 - `M-%` reads the string and its replacement in two prompts, which take Japanese as the prompt

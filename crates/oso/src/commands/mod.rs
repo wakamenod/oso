@@ -78,6 +78,7 @@ mod pdfs;
 mod point;
 mod popup;
 mod prefix;
+mod previews;
 mod projects;
 mod recovery;
 mod registers;
@@ -183,6 +184,7 @@ const TABLES: &[&[Command]] = &[
     images::COMMANDS,
     inline_images::COMMANDS,
     pdfs::COMMANDS,
+    previews::COMMANDS,
     pdf_outline::COMMANDS,
     pdf_search::COMMANDS,
     pdf_occur::COMMANDS,
@@ -542,6 +544,11 @@ mod tests {
         "device-shutdown",
         #[cfg(target_os = "macos")]
         "device-shutdown-confirm",
+        // A file's previews, whose drawing will build and run the project's code (ADR 0360).
+        "preview-next",
+        "preview-open",
+        "preview-previous",
+        "preview-visit",
         // `je`, which jejeje runs, and the system's opener (ADR 0191).
         "jejeje-browse-problem",
         "jejeje-info",

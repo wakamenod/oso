@@ -93,6 +93,7 @@ mod pairs;
 mod past_prompts;
 mod peek;
 mod preedit;
+mod previews;
 mod project_list;
 mod project_search;
 mod projects;
@@ -176,6 +177,7 @@ pub use registers::RegisterError;
 pub use shell_command::{MAX_ASYNC_OUTPUT, PlacesLost, ShellCommandRequest, ShellPlaces};
 pub use tangle::TangleRequest;
 // A project's search and a search of conversations (ADR 0114, ADR 0145).
+pub use previews::{NamedPreview, PreviewRequest};
 pub use project_list::ProjectScanRequest;
 pub use project_search::*;
 pub use projects::{ProjectRequest, TrustRefused};
@@ -418,6 +420,8 @@ pub struct Editor {
     tools: tool_requests::ToolRequests,
     /// What is asked of the devices and noted of them (ADR 0357).
     devices: devices::Devices,
+    /// What is asked of the window of previews, and the file it lists (ADR 0360).
+    previews: previews::Previews,
     /// Shell commands' requests and the buffers they run in (ADR 0261).
     shells: shell_command::Shells,
     /// What browser commands asked of the host (ADR 0206), in order.
@@ -553,6 +557,7 @@ impl Editor {
             hidden_commands: Arc::new([]),
             tools: tool_requests::ToolRequests::default(),
             devices: devices::Devices::default(),
+            previews: previews::Previews::default(),
             shells: shell_command::Shells::default(),
             browser_requests: Vec::new(),
             tangle_requests: Vec::new(),

@@ -1,0 +1,157 @@
+//! Which of a file's previews is chosen, as the code changes (ADR 0360, step 3).
+//!
+//! Must not depend on: the editor, or how the list is written.
+//!
+//! - While a bracket is open the grammar may lose a preview for a moment. The chosen one is then
+//!   kept in mind, and no other takes its place until the file is saved without it.
+
+use oso_core::editor::NamedPreview;
+
+/// The chosen preview: its place among the rows, or what is known of it while it is missing.
+#[derive(Default)]
+pub(super) struct Choice {
+    kept: Option<Kept>,
+    at: Option<usize>,
+}
+
+struct Kept {
+    name: String,
+    /// How many of its name come before it.
+    nth: usize,
+    /// Its row when it was seen last.
+    row: usize,
+}
+
+impl Choice {
+    /// Its row; `None` with no preview, and while it is missing.
+    pub(super) fn at(&self) -> Option<usize> {
+        self.at
+    }
+
+    /// Chooses the row `at` of `rows`, if there is one.
+    pub(super) fn take(&mut self, rows: &[NamedPreview], at: usize) {
+        let Some(row) = rows.get(at) else {
+            return;
+        };
+        self.at = Some(at);
+        self.kept = Some(Kept {
+            name: row.name.clone(),
+            nth: (rows[..at].iter()).filter(|r| r.name == row.name).count(),
+            row: at,
+        });
+    }
+
+    /// Chooses the one that holds the cursor, if any does.
+    pub(super) fn enter(&mut self, rows: &[NamedPreview], cursor: usize) {
+        let held = |row: &NamedPreview| (row.start..row.end).contains(&cursor);
+        if let Some(at) = rows.iter().rposition(held) {
+            self.take(rows, at);
+        }
+    }
+
+    /// Chooses the next or the previous one; the ends stay.
+    pub(super) fn step(&mut self, rows: &[NamedPreview], forward: bool) {
+        let from = self.at.or(self.kept.as_ref().map(|kept| kept.row));
+        let to = match (from, forward) {
+            (Some(at), true) => at + 1,
+            (Some(at), false) => at.saturating_sub(1),
+            (None, _) => 0,
+        };
+        self.take(rows, to.min(rows.len().saturating_sub(1)));
+    }
+
+    /// Finds the chosen one in `now`, which was `before`: by its name, else by its row when
+    /// there are as many as before, as when it was renamed. One that is missing is kept in mind
+    /// until the file is `saved`, and then the row it was on, or the last, is chosen.
+    pub(super) fn follow(&mut self, before: &[NamedPreview], now: &[NamedPreview], saved: bool) {
+        let Some(kept) = &self.kept else {
+            return self.take(now, 0);
+        };
+        let row = kept.row;
+        let named = (now.iter().enumerate())
+            .filter(|(_, r)| r.name == kept.name)
+            .nth(kept.nth)
+            .map(|(at, _)| at);
+        let same_count = (self.at.is_some() && before.len() == now.len()).then_some(row);
+        let found = named.or(same_count);
+        match found.or_else(|| saved.then(|| row.min(now.len().saturating_sub(1)))) {
+            Some(at) if at < now.len() => self.take(now, at),
+            _ => self.at = None,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Choice, NamedPreview};
+
+    fn rows(names: &[&str]) -> Vec<NamedPreview> {
+        (names.iter().enumerate())
+            .map(|(at, name)| NamedPreview {
+                name: (*name).to_owned(),
+                line: at * 4 + 1,
+                start: at * 40,
+                end: at * 40 + 30,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_cursors_preview_is_chosen_and_stays_when_it_leaves() {
+        let all = rows(&["a", "b", "c"]);
+        let mut choice = Choice::default();
+        choice.follow(&[], &all, true);
+        assert_eq!(choice.at(), Some(0), "the first at the start");
+        choice.enter(&all, 45);
+        assert_eq!(choice.at(), Some(1));
+        choice.enter(&all, 75);
+        assert_eq!(choice.at(), Some(1), "between two");
+        choice.step(&all, true);
+        choice.step(&all, true);
+        assert_eq!(choice.at(), Some(2), "the end stays");
+        choice.step(&all, false);
+        assert_eq!(choice.at(), Some(1));
+    }
+
+    #[test]
+    fn a_chosen_preview_that_is_missing_for_a_moment_is_not_replaced() {
+        let all = rows(&["a", "b", "c"]);
+        let mut choice = Choice::default();
+        choice.take(&all, 1);
+        // A bracket is open: it and what is below it are lost.
+        let fewer = rows(&["a"]);
+        choice.follow(&all, &fewer, false);
+        assert_eq!(choice.at(), None);
+        // Still open at the next key.
+        choice.follow(&fewer, &fewer, false);
+        assert_eq!(choice.at(), None);
+        choice.follow(&fewer, &all, false);
+        assert_eq!(choice.at(), Some(1), "it is back");
+    }
+
+    #[test]
+    fn one_that_is_gone_when_the_file_is_saved_gives_way_to_its_row() {
+        let all = rows(&["a", "b", "c"]);
+        let mut choice = Choice::default();
+        choice.take(&all, 2);
+        let fewer = rows(&["a", "b"]);
+        choice.follow(&all, &fewer, false);
+        assert_eq!(choice.at(), None);
+        choice.follow(&fewer, &fewer, true);
+        assert_eq!(choice.at(), Some(1));
+        choice.follow(&fewer, &[], true);
+        assert_eq!(choice.at(), None);
+    }
+
+    #[test]
+    fn a_rename_an_insertion_and_twins_keep_the_choice() {
+        let mut choice = Choice::default();
+        let before = rows(&["a", "", ""]);
+        choice.take(&before, 2);
+        choice.follow(&before, &rows(&["new", "a", "", ""]), false);
+        assert_eq!(choice.at(), Some(3), "the second with no name");
+        let now = rows(&["new", "a", "", "named"]);
+        choice.follow(&rows(&["new", "a", "", ""]), &now, false);
+        assert_eq!(choice.at(), Some(3), "renamed");
+    }
+}

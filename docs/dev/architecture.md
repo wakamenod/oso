@@ -345,6 +345,9 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   hands both to the browser (`app/browser/submit.rs`), which reads the page's languages in a
   world of oso's, asks for one, and fills the form with `oso-browser`'s `judge.js` in the
   page's main world.
+- **The list of a file's previews** (`app/previews.rs`, [ADR 0360](adr/0360-previews-beside-the-code.md)) is brought up
+  to date after each event, while a window shows it, from the definitions the editor has. `previews/choice.rs` says which
+  one is chosen as the code changes, and `previews/lines.rs` lays the rows out.
 - **Flutter** (`app/flutter.rs`, [ADR 0343](adr/0343-dart-and-flutter.md)) finds the SDK
   (`flutter/find.rs`, with `near.rs` for the file's package and a worktree's main repository) and
   chooses a package's device. `flutter/tool.rs` is the one place that starts the SDK's `flutter`, and

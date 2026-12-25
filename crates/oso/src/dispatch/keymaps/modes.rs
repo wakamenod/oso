@@ -68,6 +68,8 @@ pub(super) struct Modes {
     flutter_log: Keymap,
     /// A device's own keys, above the global ones (ADR 0357).
     device: Keymap,
+    /// The list of a file's previews' own keys, above the global ones (ADR 0360).
+    previews: Keymap,
     /// `*usage*`'s own keys, above the float's (ADR 0208).
     usage: Keymap,
     /// `*btw: NAME*`'s own keys, above the float's (ADR 0239).
@@ -159,6 +161,7 @@ impl Modes {
             flutter_log: Keymap::from_table(registry, bindings::flutter::LOG).unwrap_or_default(),
             // Empty for a registry without its commands: they are there on macOS only.
             device: Keymap::from_table(registry, bindings::device::KEYS).unwrap_or_default(),
+            previews: Keymap::from_table(registry, bindings::previews::KEYS).unwrap_or_default(),
             shell_output: Keymap::from_table(registry, bindings::shell_command::OUTPUT)
                 .unwrap_or_default(),
             usage: bindings::usage_keymap(registry),
@@ -196,7 +199,7 @@ impl Modes {
         clippy::too_many_lines,
         reason = "one line for each keymap, so that none is left out"
     )]
-    pub(super) fn all(&self) -> [&Keymap; 58] {
+    pub(super) fn all(&self) -> [&Keymap; 59] {
         let Self {
             copy: [list, copy],
             markdown: [markdown, code_block],
@@ -220,6 +223,7 @@ impl Modes {
             shell_output,
             flutter_log,
             device,
+            previews,
             usage,
             side_question,
             conversations: [searching, conversation],
@@ -278,6 +282,7 @@ impl Modes {
             shell_output,
             flutter_log,
             device,
+            previews,
             usage,
             side_question,
             searching,
@@ -378,6 +383,7 @@ impl Modes {
             Mode::ShellOutput => Some(&self.shell_output),
             Mode::FlutterLog => Some(&self.flutter_log),
             Mode::Device => Some(&self.device),
+            Mode::Previews => Some(&self.previews),
             Mode::Jejeje => Some(&self.jejeje),
             Mode::Usage => Some(&self.usage),
             Mode::SideQuestion => Some(&self.side_question),

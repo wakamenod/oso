@@ -58,8 +58,8 @@ mod motion;
 mod notice;
 mod opener;
 mod org;
-#[cfg(target_os = "macos")]
 mod other_window;
+mod previews;
 mod project_lists;
 mod projects;
 mod recent_files;
@@ -173,6 +173,8 @@ pub struct App {
     /// The devices shown, and those oso turned on (ADR 0357).
     #[cfg(target_os = "macos")]
     devices: device::Devices,
+    /// The window of a file's previews (ADR 0360).
+    previews: previews::Previews,
     /// The Xcode project being bound for Swift's server (ADR 0346).
     xcode: xcode::Xcode,
     /// `diff-goto-source`'s looks for a hunk's file (ADR 0334).
@@ -390,6 +392,7 @@ impl App {
             flutter: flutter::Flutter::default(),
             #[cfg(target_os = "macos")]
             devices: device::Devices::default(),
+            previews: previews::Previews::default(),
             xcode: xcode::Xcode::default(),
             diff_visits: diff_visits::DiffVisits::default(),
             conflict_scans: conflicts::ConflictScans::default(),

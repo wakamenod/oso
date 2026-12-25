@@ -86,6 +86,7 @@ impl Mode {
             | Self::ShellOutput
             | Self::FlutterLog
             | Self::Device
+            | Self::Previews
             | Self::Jejeje
             | Self::Usage
             | Self::SideQuestion
@@ -202,6 +203,7 @@ impl Mode {
             | Self::ShellOutput
             | Self::FlutterLog
             | Self::Device
+            | Self::Previews
             | Self::Jejeje
             | Self::Usage
             | Self::SideQuestion

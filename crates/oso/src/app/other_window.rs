@@ -1,5 +1,5 @@
 //! The window beside the selected one that takes what a command shows there: a page's text, a
-//! judge's page (ADR 0206, ADR 0191) and a device (ADR 0357).
+//! judge's page (ADR 0206, ADR 0191), a device (ADR 0357) and a file's previews (ADR 0360).
 //!
 //! Must not depend on: the app, or what is shown; only an editor's windows.
 

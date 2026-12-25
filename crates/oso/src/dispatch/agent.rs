@@ -503,6 +503,7 @@ fn has_own_keys(mode: Mode) -> bool {
         | Mode::ShellOutput
         | Mode::FlutterLog
         | Mode::Device
+        | Mode::Previews
         | Mode::Jejeje
         | Mode::Usage
         | Mode::SideQuestion

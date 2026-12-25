@@ -26,7 +26,7 @@ pub use self::parts::StateSplit;
 use self::server::push_server;
 use self::state::{StateAt, push_copy_state, push_state};
 use super::{Editor, WaitSign};
-use crate::buffer::Buffer;
+use crate::buffer::{Buffer, BufferId};
 use crate::diagnostic::{Counts, Severity};
 use crate::frame::CellRect;
 use crate::window::WindowId;
@@ -408,6 +408,12 @@ impl Editor {
         }
     }
 
+    /// What a header calls a buffer that is no file's: a device, or a file's previews.
+    fn header_label(&self, buffer: BufferId) -> Option<(&str, &str)> {
+        (self.device_label(buffer).map(|of| ("device", of)))
+            .or_else(|| self.previews_label(buffer).map(|of| ("preview", of)))
+    }
+
     /// The status of the window `id`, as `found`, it with the buffer it shows and its regions,
     /// says.
     fn status_of(
@@ -496,8 +502,8 @@ impl Editor {
             + text_cells(&status.state);
         let columns = self.columns_to_fit(named, &regions);
         let cells = name_cells(status, named, note, others, columns);
-        let device = self.device_label(window.buffer());
-        push_name(&mut status.name, (named, device), marker, cells);
+        let label = self.header_label(window.buffer());
+        push_name(&mut status.name, (named, label), marker, cells);
 
         status.warnings_on_echo_row = Self::warnings_on_echo_row(window, &regions);
         self.echo_into(status);

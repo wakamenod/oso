@@ -40,7 +40,8 @@ impl<'a> Behind<'a> {
 
 /// The fills behind a window's text, from the back: `*Spaces*`' and the lit beat of its
 /// blink, in the side window only (ADR 0140), an annotation's rows by age (ADR 0209), the band
-/// behind an Org buffer's blocks (ADR 0228, step 13), the current line's band, a native session's rows' bands (ADR 0165), a review's bands (added,
+/// behind an Org buffer's blocks (ADR 0228, step 13), the current line's band, the chosen row of
+/// a list of previews (ADR 0360), a native session's rows' bands (ADR 0165), a review's bands (added,
 /// removed and changed lines (ADR 0199), a pane's filler rows, their refined words, file headers
 /// and comment cards), trailing whitespace, a dictation's text while Claude fixes it (ADR 0175),
 /// then the current match first, so that it always has room, a jump's matches as isearch's
@@ -82,6 +83,8 @@ fn fills_of(cells: &WindowCells) -> [(Face, &[CellRect]); FILLS] {
         // The band of a reply's fenced code (ADR 0351), as Org's.
         (Face::OrgBlock, &cells.transcript.code[..]),
         (Face::CurrentLine, &cells.band[..]),
+        // The chosen row of a list of previews (ADR 0360), as a completion's chosen candidate.
+        (Face::CompletionSelected, &cells.review.chosen[..]),
         // A native session's rows': the messages' bars (ADR 0327), then a change's bands, as a
         // review's (ADR 0165).
         (Face::SessionPromptMark, &cells.transcript.prompts[..]),
@@ -116,7 +119,7 @@ fn fills_of(cells: &WindowCells) -> [(Face, &[CellRect]); FILLS] {
 }
 
 /// How many lists of cells a window fills behind its text.
-const FILLS: usize = 51;
+const FILLS: usize = 52;
 
 #[cfg(test)]
 mod tests {

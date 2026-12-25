@@ -4,7 +4,7 @@
 //! as cells for a frame; the bands and refined words of a git status's rows in view, from its
 //! highlights (ADR 0127, steps 1c and 1d); an annotation's rows by their commit's age (ADR
 //! 0209); and the sides and markers of the conflicts in view of a buffer in smerge-mode (ADR
-//! 0335).
+//! 0335); and the chosen row of a list of previews (ADR 0360).
 //!
 //! Must not depend on: `command` or `keymap`, or the renderer; this says which cells, and the
 //! renderer fills them.
@@ -17,6 +17,7 @@ use std::ops::Range;
 use crate::buffer::{BufferId, Mode};
 use crate::conflict;
 use crate::editor::Editor;
+use crate::editor::previews::is_previews;
 use crate::frame::{self, CellRect};
 use crate::review::{RowKind, Side};
 use crate::sum_tree::Bias;
@@ -51,6 +52,8 @@ pub struct ReviewCells {
     /// The rows of conflict markers in view, whose text is faded (ADR 0335); their band is in
     /// `headers`.
     pub markers: Vec<CellRect>,
+    /// The chosen row of a list of previews (ADR 0360).
+    pub chosen: Vec<CellRect>,
     /// Room for the byte spans of a row's refined words.
     spans: Vec<Range<usize>>,
 }
@@ -73,6 +76,7 @@ impl ReviewCells {
             ages.clear();
         }
         self.markers.clear();
+        self.chosen.clear();
         self.spans.clear();
     }
 }
@@ -263,6 +267,22 @@ impl Editor {
         done
     }
 
+    /// The chosen row of the list of previews the window `id` shows, known by its face.
+    fn chosen_preview_cells(&self, id: WindowId, screen: &Screen, out: &mut ReviewCells) {
+        let Some((_, shown, regions)) = self.window_in_tree(id) else {
+            return;
+        };
+        let Some(highlights) = shown.highlights() else {
+            return;
+        };
+        let area = regions.text;
+        for (index, row) in screen.rows().iter().enumerate().take(area.rows) {
+            if highlights.at(row.start) == Some(Highlight::EnghiCurrent) {
+                push_row(&mut out.chosen, area, area.row + index);
+            }
+        }
+    }
+
     /// The bands and the words refinement marked in the rows in view of a git status the
     /// window `id` shows, from its highlights, into `out`'s lists: a hunk's header and its added
     /// and removed lines take a review's bands, known by their first character's face, which
@@ -277,6 +297,9 @@ impl Editor {
         }
         if shown.smerge() {
             return self.conflict_cells(window, screen, out);
+        }
+        if is_previews(shown) {
+            return self.chosen_preview_cells(window, screen, out);
         }
         // A diff's file (ADR 0334) is banded as a status's hunks are.
         if self.git_status_of(shown_window.buffer()).is_none() && shown.mode() != Mode::Diff {
