@@ -100,10 +100,9 @@ pub(super) struct Modes {
     session: Keymap,
     /// A native session's buffer's own keys and session mode's (ADR 0165).
     native: Keymap,
-    /// A native session's composer's keys, its card's (ADR 0165, step 2), its request's line's (ADR
-    /// 0182), its questions' float's (ADR 0310), and its plan's edit's (part 3d).
+    /// A native session's composer's keys, its request's line's (ADR 0182),
+    /// its questions' float's (ADR 0310), and its plan's edit's (part 3d).
     composer: Keymap,
-    card: Keymap,
     request: Keymap,
     questions: Keymap,
     plan: Keymap,
@@ -178,7 +177,6 @@ impl Modes {
             session: bindings::session_keymap(registry),
             native: bindings::native_session_keymap(registry),
             composer: bindings::composer_keymap(registry, false),
-            card: bindings::card_keymap(registry),
             request: bindings::request_keymap(registry),
             questions: bindings::questions_keymap(registry),
             plan: bindings::plan_keymap(registry),
@@ -194,7 +192,7 @@ impl Modes {
         clippy::too_many_lines,
         reason = "one line for each keymap, so that none is left out"
     )]
-    pub(super) fn all(&self) -> [&Keymap; 58] {
+    pub(super) fn all(&self) -> [&Keymap; 57] {
         let Self {
             copy: [list, copy],
             markdown: [markdown, code_block],
@@ -237,7 +235,6 @@ impl Modes {
             session,
             native,
             composer,
-            card,
             request,
             questions,
             plan,
@@ -296,7 +293,6 @@ impl Modes {
             session,
             native,
             composer,
-            card,
             request,
             questions,
             plan,
@@ -360,7 +356,6 @@ impl Modes {
             Mode::Image(_) => Some(&self.image[0]),
             Mode::NativeSession => Some(&self.native),
             Mode::Composer => Some(&self.composer),
-            Mode::Card => Some(&self.card),
             Mode::Request => Some(&self.request),
             Mode::Questions => Some(&self.questions),
             Mode::Plan => Some(&self.plan),

@@ -462,7 +462,7 @@ fn on(ink: [f32; 4], under: [f32; 4], fill: [f32; 4]) -> f32 {
 /// An annotation's fills by age (ADR 0209) end it: a line's text keeps its age's face on them,
 /// which a dark theme draws in the age's colour on fills that are its background, and a light
 /// theme in [`Face::Text`]'s on its pale ones, each checked by the ages' own floors.
-pub(crate) const SYNTAX_FILLS: [Face; 47] = [
+pub(crate) const SYNTAX_FILLS: [Face; 46] = [
     Face::CurrentLine,
     // The band behind an Org block (ADR 0228, step 13).
     Face::OrgBlock,
@@ -484,9 +484,7 @@ pub(crate) const SYNTAX_FILLS: [Face; 47] = [
     // A request's block's tint (ADR 0182): why it runs and its kept lines keep their quiet
     // colour on it.
     Face::Card,
-    // A permission card's title band and its keys' chips (ADR 0180): only oso's words are on
-    // them.
-    Face::CardTitle,
+    // A request's keys' chips (ADR 0180): only oso's words are on them.
     Face::MenuKey,
     // A native session's prompt and its badges' chips (ADR 0165): the person's words and mark
     // are on the one, and only its own badge is on each of the others.
@@ -759,7 +757,7 @@ pub(crate) mod tests {
 
     /// An escape's label sits wherever text can: on every fill behind buffer text, a review's
     /// bands among them, in a modeline's name and on a float.
-    const ESCAPE_PAIRS: [(Face, f32); 45] = [
+    const ESCAPE_PAIRS: [(Face, f32); 44] = [
         // A native session's prompt (ADR 0165).
         (Face::SessionPrompt, 4.5),
         (Face::SessionBrief, 4.5),
@@ -786,9 +784,8 @@ pub(crate) mod tests {
         (Face::DiffRefineRemoved, 4.5),
         (Face::DiffFileHeader, 4.5),
         (Face::ReviewCommentPerson, 4.5),
-        // A permission card and its title (ADR 0180).
+        // A request's ground (ADR 0180).
         (Face::Card, 4.5),
-        (Face::CardTitle, 4.5),
         // An annotation's rows' fills (ADR 0209).
         (Face::GitAge0, 4.5),
         (Face::GitAge1, 4.5),
@@ -1004,10 +1001,8 @@ pub(crate) mod tests {
             Face::JumpLabelNext => &[(Face::JumpLabelNext, READ)],
             // A menu's keys on their chips (ADR 0117).
             Face::MenuKey => &[(Face::MenuKey, LABEL)],
-            // A permission card's frame and words, on its background and its title's band
-            // (ADR 0180); Claude's text on that background is read as on a float's.
+            // Claude's text on a request's ground is read as on a float's (ADR 0180).
             Face::Card => &[(Face::Card, READ)],
-            Face::CardTitle => &[(Face::Card, READ), (Face::CardTitle, READ)],
             // On its ground, and on its questions' float (ADR 0353).
             Face::RequestTitle => &[(Face::Card, READ), (Face::Text, READ)],
             Face::MenuKeyStay => &[(Face::MenuKeyStay, LABEL)],
@@ -1083,7 +1078,6 @@ pub(crate) mod tests {
                 (Face::DiffAdded, LABEL),
                 (Face::DiffRemoved, LABEL),
                 (Face::Card, LABEL),
-                (Face::CardTitle, LABEL),
                 (Face::Float, LABEL),
             ],
             // The to-do strip's item under way too, on a float's background (ADR 0165), in the
@@ -1653,7 +1647,6 @@ pub(crate) mod tests {
                 (Face::ModelineInactive, behind_text),
                 (Face::Float, behind_text),
                 (Face::Card, behind_text),
-                (Face::CardTitle, theme.background(Face::Card)),
                 (Face::Boxed, behind_text),
                 // A question's key's chip and an input field sit on a prompt's panel (ADR 0241).
                 (Face::MenuKey, theme.panel().prompt),
@@ -1852,7 +1845,6 @@ pub(crate) mod tests {
                 Face::Float,
                 Face::CompletionSelected,
                 Face::Card,
-                Face::CardTitle,
             ] {
                 let ratio = contrast(filled, theme.background(under));
                 assert!(ratio >= 3.0, "{name}: on {under:?} {ratio:.2}");
@@ -2407,7 +2399,6 @@ pub(crate) mod tests {
                 Face::SessionAlert,
                 Face::SessionWorking,
                 Face::SessionFailed,
-                Face::CardTitle,
                 Face::DiffAdded,
                 Face::DiffRemoved,
             ] {

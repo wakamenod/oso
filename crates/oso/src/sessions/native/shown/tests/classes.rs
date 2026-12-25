@@ -50,7 +50,6 @@ pub(super) fn of_a_reply(highlight: Highlight) -> bool {
         | Highlight::Decided
         | Highlight::SessionAlert
         | Highlight::SessionAlertLit
-        | Highlight::CardTitle
         | Highlight::CardKey
         | Highlight::RequestTitle
         | Highlight::RequestKey

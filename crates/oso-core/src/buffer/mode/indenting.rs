@@ -14,10 +14,6 @@ impl Mode {
     /// C and C++, as Emacs's Stroustrup style at two (ADR 0215), in Emacs Lisp and Lua (ADR
     /// 0228), and in Dart, as `dart format` writes it (ADR 0343); a tab a level in Go, as gofmt
     /// does; four spaces elsewhere. Tabs are eight columns wide.
-    #[expect(
-        clippy::too_many_lines,
-        reason = "an arm for each mode, with no wildcard, so that a new mode says"
-    )]
     pub fn default_indent(self) -> Settings {
         let given = match self {
             Self::Html
@@ -95,7 +91,6 @@ impl Mode {
             | Self::RenamePreview
             | Self::SessionMove
             | Self::NativeSession
-            | Self::Card
             | Self::Request
             | Self::Questions
             | Self::Answer
@@ -118,10 +113,6 @@ impl Mode {
     #[expect(
         clippy::type_complexity,
         reason = "the rules' own signature, which naming would make a public item of its own"
-    )]
-    #[expect(
-        clippy::too_many_lines,
-        reason = "an arm for each mode, with no wildcard, so that a new mode says"
     )]
     pub fn indent_rules(self) -> Option<fn(&Rope, Settings, &[Line], &mut Budget) -> Vec<Answer>> {
         match self {
@@ -206,7 +197,6 @@ impl Mode {
             | Self::RenamePreview
             | Self::SessionMove
             | Self::NativeSession
-            | Self::Card
             | Self::Request
             | Self::Questions
             | Self::Answer

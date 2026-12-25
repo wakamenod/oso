@@ -305,7 +305,6 @@ impl Editor {
             | Mode::RenamePreview
             | Mode::SessionMove
             | Mode::NativeSession
-            | Mode::Card
             | Mode::Request
             | Mode::Questions
             | Mode::Answer

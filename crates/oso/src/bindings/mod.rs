@@ -487,12 +487,6 @@ pub fn questions_keymap(registry: &Registry) -> Keymap {
     Keymap::from_table(registry, agent_sessions::QUESTIONS).unwrap_or_default()
 }
 
-/// The keymap of a native session's permission card (ADR 0165, step 2e-2). Empty for a
-/// registry without its commands, as in tests that bring their own.
-pub fn card_keymap(registry: &Registry) -> Keymap {
-    Keymap::from_table(registry, agent_sessions::CARD).unwrap_or_default()
-}
-
 /// The keymap of a native session's plan's edit, `*plan: NAME*` (ADR 0165, part 3d). Empty
 /// for a registry without its commands, as in tests that bring their own.
 pub fn plan_keymap(registry: &Registry) -> Keymap {

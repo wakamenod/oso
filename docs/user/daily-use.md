@@ -1947,7 +1947,7 @@ You can read back without leaving the composer: `C-v` and `M-v` there scroll the
 of your message is in view; a message too long for the composer scrolls itself, and `C-M-v` and `C-M-S-v`
 scroll the conversation even then. With a file beside the session, `C-x o` goes between the two and comes
 back to where you last were in the session, the conversation or the composer. With no other window, it goes
-from the conversation to the composer and back, past a to-do line or a card if there is one.
+from the conversation to the composer and back, past a to-do line or a request's line if there is one.
 
 While the composer is empty it says in grey what it is and its keys. `i` goes there and `C-c C-o` back, `C-c C-c` sends (`RET` too with `ret_sends = true` in
 [Session settings](#session-settings)), and `M-p` and `M-n` bring back what you

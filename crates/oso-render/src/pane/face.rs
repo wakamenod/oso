@@ -184,8 +184,6 @@ pub enum Face {
     /// A native session's permission card (ADR 0180): the background of its own it is drawn
     /// on, apart from the text's and a float's.
     Card,
-    /// The card's frame and what oso says in it, and the band behind its title row.
-    CardTitle,
     /// A request's title on [`Face::Card`], and the bar at its card's left (ADR 0353), in
     /// attention's amber.
     RequestTitle,

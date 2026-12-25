@@ -100,8 +100,7 @@ fn fills_of(cells: &WindowCells) -> [(Face, &[CellRect]); FILLS] {
         (ICONS[5], &cells.transcript.icons[5][..]),
         (ICONS[6], &cells.transcript.icons[6][..]),
         (ICONS[7], &cells.transcript.icons[7][..]),
-        // A card's title, the bar beside a request's line, and the keys of both (ADR 0180, ADR 0353).
-        (Face::CardTitle, &cells.card.title[..]),
+        // The bar beside a request's line, and its keys (ADR 0180, ADR 0353).
         (Face::RequestTitle, &cells.card.bar[..]),
         (Face::MenuKey, &cells.card.keys[..]),
         (Face::DiffAdded, &cells.review.added[..]),
@@ -126,7 +125,7 @@ fn fills_of(cells: &WindowCells) -> [(Face, &[CellRect]); FILLS] {
 }
 
 /// How many lists of cells a window fills behind its text.
-const FILLS: usize = 60;
+const FILLS: usize = 59;
 
 #[cfg(test)]
 mod tests {

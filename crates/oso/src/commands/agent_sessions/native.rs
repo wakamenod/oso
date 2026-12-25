@@ -157,7 +157,7 @@ pub(super) fn at_point(ctx: &mut Ctx<'_>, action: NativeAction) -> Result<(), Co
     let (window, buffer) = ctx.editor.current();
     let its = matches!(
         buffer.mode(),
-        Mode::Composer | Mode::Card | Mode::Request | Mode::Questions | Mode::Plan
+        Mode::Composer | Mode::Request | Mode::Questions | Mode::Plan
     );
     if !buffer.is_native_session() && !its {
         return Err(CommandError::new("This buffer is no native session"));

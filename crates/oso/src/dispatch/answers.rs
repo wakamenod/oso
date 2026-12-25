@@ -102,14 +102,11 @@ mod tests {
             .collect()
     }
 
-    /// Every command of a card, of a plan and of a line answers, is what was written for an answer, or
+    /// Every command of a plan and of a line answers, is what was written for an answer, or
     /// is named here: a new one is placed.
     #[test]
     fn every_command_of_a_request_is_placed() {
-        const NO_ANSWER: [&str; 16] = [
-            "native-card-page-down",
-            "native-card-page-up",
-            "native-card-leave",
+        const NO_ANSWER: [&str; 13] = [
             "native-card-edit-plan",
             "native-plan-cancel",
             "native-request-input",
@@ -137,7 +134,7 @@ mod tests {
         }
     }
 
-    /// A card's, a plan's and a question's answers, as a line's: from a macro, held, and repeated.
+    /// A plan's and a question's answers, as a line's: from a macro, held, and repeated.
     #[test]
     fn only_a_key_pressed_now_answers_of_every_kind() {
         let (mut d, mut editor) = (Dispatcher::new(), Editor::default());

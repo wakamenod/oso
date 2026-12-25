@@ -68,13 +68,9 @@ use std::path::PathBuf;
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
 use oso_core::editor::{PickAct, SessionRequest};
 
-/// The commands that answer a native session's request: its card's, its plan's edit's, its call's
+/// The commands that answer a native session's request: its plan's, its plan's edit's, its call's
 /// line's, and the question's before one of them.
 pub const ANSWERS: &[&str] = &[
-    "native-card-allow",
-    "native-card-deny",
-    "native-card-note",
-    "native-card-whole",
     "native-card-approve-accept-edits",
     "native-card-approve-auto",
     "native-plan-approve",

@@ -151,7 +151,6 @@ fn language_id(mode: Mode, path: &std::path::Path) -> &'static str {
         | Mode::RenamePreview
         | Mode::SessionMove
         | Mode::NativeSession
-        | Mode::Card
         | Mode::Request
         | Mode::Questions
         | Mode::Answer

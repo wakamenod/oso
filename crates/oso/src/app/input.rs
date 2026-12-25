@@ -46,19 +46,17 @@ fn held_from_the_window(
     key != oso_core::keymap::CANCEL && innermost.is_some_and(|id| remote.contains(&id))
 }
 
-/// Whether `key` in a buffer of `mode`, or in a question, is an answer and not something to
-/// repeat. Where a letter answers, holding it must not go on through the rows, and some answers
-/// delete; on a native session's card `RET` answers too, in its plan's edit a chord does, while
-/// `sequence` says one is under way, on its request's line every key but those that move, and in a
-/// question's answer input `RET`, `TAB` and a chord, a letter repeating as text: no repeat of one
-/// answers (ADR 0182). The app also
-/// drops the repeats of a press this was true of, as an answer can move the window to a file,
-/// where the same letter would type, and a held `y` must answer once (ADR 0072).
+/// Whether `key` in a buffer of `mode`, or in a question, is an answer and not something to repeat.
+/// Where a letter answers, holding it must not go on through the rows, and some answers delete; in
+/// a native session's plan's edit a chord answers too, while `sequence` says one is under way, on
+/// its request's line every key but those that move, and in a question's answer input `RET`, `TAB`
+/// and a chord, a letter repeating as text: no repeat of one answers (ADR 0182). The app also drops
+/// the repeats of a press this was true of, as an answer can move the window to a file, where the
+/// same letter would type, and a held `y` must answer once (ADR 0072).
 fn answers_once(mode: Mode, question: bool, sequence: bool, key: KeyPress) -> bool {
     let letter = key.text().is_some();
     (question && letter)
         || match mode {
-            Mode::Card => letter || key.key == Key::Named(NamedKey::Return),
             Mode::Request => {
                 (letter && key.text() != Some(' '))
                     || key.key == Key::Named(NamedKey::Return)
@@ -537,10 +535,6 @@ mod tests {
         let once = [
             (Mode::CopyList, false, false, "d"),
             (Mode::CopyView, false, false, "r"),
-            // A held `y` on a native session's card answers once, and types nothing after it.
-            (Mode::Card, false, false, "y"),
-            (Mode::Card, false, false, "RET"),
-            (Mode::Card, false, false, "S-RET"),
             // A questions' float: a digit picks, `RET` and `SPC` take, a chord sends or declines.
             (Mode::Questions, false, false, "3"),
             (Mode::Questions, false, false, "RET"),
@@ -556,6 +550,7 @@ mod tests {
             (Mode::Request, false, false, "A"),
             (Mode::Request, false, false, "e"),
             (Mode::Request, false, false, "RET"),
+            (Mode::Request, false, false, "S-RET"),
             (Mode::Request, false, true, "C-k"),
             (Mode::Request, false, true, "C-u"),
             // In a plan's edit, what comes in a chord.
@@ -574,9 +569,6 @@ mod tests {
         let repeats = [
             (Mode::CopyList, false, false, "C-n"),
             (Mode::CopyList, false, false, "<down>"),
-            (Mode::Card, false, false, "C-n"),
-            (Mode::Card, false, false, "<down>"),
-            (Mode::Card, false, false, "DEL"),
             (Mode::Request, false, false, "SPC"),
             (Mode::Request, false, false, "DEL"),
             (Mode::Request, false, false, "C-v"),

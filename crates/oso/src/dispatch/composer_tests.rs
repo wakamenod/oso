@@ -97,27 +97,6 @@ fn the_transcripts_letters_go_to_the_composer_and_act_on_a_queued_message() {
 }
 
 #[test]
-fn a_plans_cards_keys_answer_it_and_a_digit_is_no_key_of_it() {
-    let (mut d, mut editor) = (Dispatcher::new(), Editor::default());
-    let card = editor.add_internal_buffer("*card: s*", Mode::Card);
-    editor.show(card);
-    // It takes no suggestion.
-    send(&mut d, &mut editor, "y n N o 3 RET C-c C-s");
-    assert_eq!(
-        actions(&mut editor),
-        [
-            NativeAction::Allow,
-            NativeAction::Deny,
-            NativeAction::Note,
-            // `o` and a digit are no card's keys since questions left it (ADR 0182).
-            NativeAction::Open,
-        ]
-    );
-    // Its text is oso's: a key types nothing into it.
-    assert_eq!(editor.current().1.text().to_string(), "");
-}
-
-#[test]
 fn a_requests_line_answers_its_call_pages_the_transcript_and_types_nothing() {
     let (mut d, mut editor) = (Dispatcher::new(), Editor::default());
     let line = editor.add_internal_buffer("*request: s*", Mode::Request);
@@ -229,9 +208,9 @@ fn c_c_c_y_in_the_transcript_asks_for_the_image_and_elsewhere_it_is_refused() {
         [SessionRequest::YankImage(transcript)]
     );
     assert!(!d.take_image_yank_origin());
-    // On a card, a request's line or a plan's edit, or with a prompt over the composer, nothing is
+    // On a request's line or a plan's edit, or with a prompt over the composer, nothing is
     // asked and no origin noted.
-    for mode in [Mode::Card, Mode::Request, Mode::Plan, Mode::Fundamental] {
+    for mode in [Mode::Request, Mode::Plan, Mode::Fundamental] {
         let other = editor.add_buffer(Buffer::from_text("*other*", ""));
         assert!(editor.buffer_mut(other).unwrap().set_mode(mode) || mode == Mode::Fundamental);
         editor.show(other);
@@ -280,22 +259,6 @@ pub(super) fn composer(editor: &mut Editor, text: &str) {
 
 pub(super) fn text(editor: &Editor) -> String {
     editor.current().1.text().to_string()
-}
-
-#[test]
-fn a_cards_page_keys_turn_it_by_their_count() {
-    let (mut d, mut editor) = (Dispatcher::new(), Editor::default());
-    let card = editor.add_internal_buffer("*card: s*", Mode::Card);
-    editor.show(card);
-    send(&mut d, &mut editor, "SPC DEL M-3 SPC");
-    assert_eq!(
-        actions(&mut editor),
-        [
-            NativeAction::Page(1),
-            NativeAction::Page(-1),
-            NativeAction::Page(3),
-        ]
-    );
 }
 
 fn list_commands(editor: &mut Editor) {

@@ -1,8 +1,7 @@
-//! What a native session's card and a request's line draw behind their text (ADR 0180, ADR 0182):
-//! the band behind a card's title row, the bar beside each row of a line (ADR 0353), and a chip behind each key of oso's.
-//! A band and a chip are where the highlights say oso's words and keys are, which only
-//! `sessions::native::card` and `sessions::native::request` give, and only to oso's own words: what
-//! Claude's text holds is never looked at.
+//! What a native session's request's line draws behind its text (ADR 0180, ADR 0182): the bar beside
+//! each of its rows (ADR 0353), and a chip behind each key of oso's.
+//! A chip is where the highlights say oso's keys are, which only `sessions::native::request` gives, and
+//! only to oso's own words: what Claude's text holds is never looked at.
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
 
@@ -15,7 +14,7 @@ use oso_render::Face;
 
 use super::chip::chip;
 
-/// The face docked window `id` is drawn over, if it is one: a card's or a line's own, and the
+/// The face docked window `id` is drawn over, if it is one: a line's own, and the
 /// float's for the others (ADR 0170).
 pub(super) fn dock_face(editor: &Editor, id: WindowId) -> Option<Face> {
     let (_, slot) = editor.window_by_id(id)?.docked()?;
@@ -25,17 +24,16 @@ pub(super) fn dock_face(editor: &Editor, id: WindowId) -> Option<Face> {
     }
 }
 
-/// What a card fills behind its text, kept from frame to frame.
+/// What a request's line fills behind its text, kept from frame to frame.
 #[derive(Default)]
 pub(super) struct CardFills {
-    pub(super) title: Vec<CellRect>,
-    /// A request's line's rows, which its bar is beside.
+    /// Its rows, which its bar is beside.
     pub(super) bar: Vec<CellRect>,
     pub(super) keys: Vec<CellRect>,
 }
 
 impl CardFills {
-    /// Fills in what window `id`, as `screen` shows it, draws behind a card or a line, if it shows one,
+    /// Fills in what window `id`, as `screen` shows it, draws behind a line, if it shows one,
     /// which has no band of the current line's, `band`.
     pub(super) fn fill(
         &mut self,
@@ -43,12 +41,11 @@ impl CardFills {
         (id, screen): (WindowId, &Screen),
         band: &mut Vec<CellRect>,
     ) {
-        self.title.clear();
         self.bar.clear();
         self.keys.clear();
         let Some(buffer) = (editor.window_by_id(id))
             .and_then(|window| editor.buffer(window.buffer()))
-            .filter(|buffer| matches!(buffer.mode(), Mode::Card | Mode::Request))
+            .filter(|buffer| buffer.mode() == Mode::Request)
         else {
             return;
         };
@@ -57,35 +54,19 @@ impl CardFills {
             return;
         };
         let text = regions.text;
-        let line_of = buffer.mode() == Mode::Request;
-        if line_of {
-            self.bar.push(text);
-        }
-        let (display, highlights) = (buffer.display(), buffer.highlights());
+        self.bar.push(text);
+        let Some(highlights) = buffer.highlights() else {
+            return;
+        };
+        let display = buffer.display();
         for (index, row) in screen.rows().iter().take(text.rows).enumerate() {
-            // A block's rows below a line hold no text and take no band (ADR 0250).
+            // A block's rows below a line hold no text (ADR 0250).
             if row.block.is_some() {
                 continue;
             }
             // The buffer line the row is of, folded or not (ADR 0229).
             let line = buffer.text().offset_to_point(row.start).row;
-            let on_row = CellRect {
-                row: text.row + index,
-                rows: 1,
-                ..text
-            };
-            let Some(highlights) = highlights else {
-                // Highlighting off: a card's title row has its band.
-                if line == 0 && !line_of {
-                    self.title.push(on_row);
-                }
-                continue;
-            };
             let (start, end) = (buffer.text().line_start(line), buffer.text().line_end(line));
-            // A card's title row has its band, and a line is on the ground alone.
-            if line == 0 && !line_of {
-                self.title.push(on_row);
-            }
             for (bytes, highlight) in highlights.runs(start..end) {
                 if highlight != Some(Highlight::CardKey) {
                     continue;
@@ -142,7 +123,6 @@ mod tests {
             let (mut fills, mut band) = (CardFills::default(), vec![text]);
             fills.fill(&editor, (window, &screen), &mut band);
             assert!(band.is_empty(), "no current line's band");
-            assert!(fills.title.is_empty(), "the ground alone");
             assert_eq!(fills.bar, [text]);
             assert_eq!(dock_face(&editor, window), Some(Face::Card));
             (line.rows, text.rows, fills.keys.len())

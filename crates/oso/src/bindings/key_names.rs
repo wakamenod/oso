@@ -54,7 +54,6 @@ const COMMANDS: &[Group] = &[
             ("native-plan-cancel", "cancel plan"),
             ("native-card-approve-accept-edits", "approve, accept edits"),
             ("native-card-approve-auto", "approve, auto mode"),
-            ("native-card-leave", "leave waiting"),
         ],
     ),
     (

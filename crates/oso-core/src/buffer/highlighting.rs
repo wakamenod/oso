@@ -475,7 +475,6 @@ impl Buffer {
                 self.mode,
                 Mode::Sessions
                     | Mode::NativeSession
-                    | Mode::Card
                     | Mode::Request
                     | Mode::Questions
                     | Mode::Todo
