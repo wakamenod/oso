@@ -14,7 +14,7 @@ use super::opencode::{CONVERSATION, read, script, send_long, started_with, updat
 use super::{Flow, text, tracked};
 
 /// Has the plugin say, as its line number `nth`, that `session`'s turn is `what`.
-fn says(flow: &Flow, nth: usize, session: &str, what: &str) {
+pub(super) fn says(flow: &Flow, nth: usize, session: &str, what: &str) {
     let line = json!({ "type": format!("session.execution.{what}"), "session": session });
     // Whole at once, as the plugin reads it as soon as it is there.
     let part = flow.scratch.write("part", format!("{line}\n").as_bytes());
@@ -165,7 +165,7 @@ fn osos_exit_stops_a_turn_opencode_started_itself_by_the_plugin() {
 }
 
 /// A subagent's turn, which outlives the session's own.
-const CHILD: &str = "ses_child";
+pub(super) const CHILD: &str = "ses_child";
 
 /// The session works until its last subagent ends, though its own turn was answered, and is done then.
 #[test]

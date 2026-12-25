@@ -27,10 +27,18 @@ const CANCEL_POLL: Duration = Duration::from_millis(5);
 /// together. Only a cancel ends a shell command that opencode runs before its process goes; the caller
 /// kills the processes next, answered or not. With no such turn it does nothing.
 pub fn cancel_turns<'a>(streams: impl IntoIterator<Item = &'a Stream>) {
+    cancel_turns_within(streams, CANCEL_WAIT);
+}
+
+/// As [`cancel_turns`], waiting at most `wait`.
+pub(super) fn cancel_turns_within<'a>(
+    streams: impl IntoIterator<Item = &'a Stream>,
+    wait: Duration,
+) {
     let mut left: Vec<&Stream> = (streams.into_iter())
         .filter(|stream| stream.cancel_turn())
         .collect();
-    let until = Instant::now() + CANCEL_WAIT;
+    let until = Instant::now() + wait;
     loop {
         left.retain(|stream| stream.talk.prompted() && !stream.process.exited());
         if left.is_empty() {
@@ -38,7 +46,7 @@ pub fn cancel_turns<'a>(streams: impl IntoIterator<Item = &'a Stream>) {
         }
         if Instant::now() >= until {
             let n = left.len();
-            return log::warn!("{n} opencode sessions did not answer a cancel in {CANCEL_WAIT:?}");
+            return log::warn!("{n} opencode sessions did not answer a cancel in {wait:?}");
         }
         std::thread::sleep(CANCEL_POLL);
     }

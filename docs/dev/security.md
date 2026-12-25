@@ -1423,7 +1423,7 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   `0600` in the session's private directory and read by the sandboxed view helper, and the
   transcript that shows it stays withheld from agents. A turn read from the transcript reads no
   path, only its kept copy. `RET` on a card opens its path as one in a reply does.
-- A native session can publish a page to claude.ai, with what the session put in it, as one in a
+- A native session on Claude Code, and on no other driver, can publish a page to claude.ai, with what the session put in it, as one in a
   terminal can: oso starts it with `CLAUDE_CODE_ARTIFACT=1`, which gives it Claude Code's
   `Artifact` tools (ADR 0165, "The Artifact tools, as amended"; the author, 2026-12-25).
   **Whether the person is asked follows the permission mode, and oso does not add a question.**
@@ -1465,6 +1465,10 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     stopped at oso's exit by the plugin's interrupt, with a fixed wait of 100 ms inside the same second; no cancel
     of the session's own turn reaches it. Measured, a subagent's command was gone 30 to 40 ms after the interrupt,
     and up to 220 ms on a Mac held slow, so there the kill may come first.
+  - A resume (step 7.1) is the person's alone, never an agent's, and is gated as a start is, by the trust and the
+    permissions in force then. It opens the session's own conversation in its own directory, or nothing: an answer
+    that names another is refused, and a directory opencode names instead is shown and not followed. oso sends
+    nothing by itself. Another process on the same conversation is not noticed, by oso or by opencode.
   - **A command that the agent detached lives on** after a stop, oso's exit and oso's death.
 - A native session's control layer (ADR 0165, step 2c) writes only `initialize`,
   `interrupt`, `get_usage` (part 3a) and `set_permission_mode` (part 3b), and reads of an

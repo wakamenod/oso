@@ -31,7 +31,7 @@ const VERSIONS: [(u64, u64); 2] = [(2, 6), (3, 0)];
 /// What an answer brings.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Next {
-    /// `session/new` is to be sent.
+    /// `session/new` is to be sent, or `session/resume` for a conversation there is already.
     Open,
     /// It is to be sent again, [`AGAIN`] later.
     Wait,
@@ -47,6 +47,8 @@ pub enum Why {
     /// Its version, as it says it, which oso does not know.
     Version(String),
     SignedOut,
+    /// The conversation there is already works in this other directory now.
+    Elsewhere(String),
     /// It refused, in its own words.
     Refused(String),
     /// Its answer cannot be read, or names no session oso can use.
@@ -174,10 +176,20 @@ fn not_ready(failure: &Failure) -> bool {
     data.is_some_and(|data| data["errorName"] == "CatalogNotReady")
 }
 
+/// The directory opencode says a conversation belongs to, as it refuses to open it in another.
+fn elsewhere(failure: &Failure) -> Option<String> {
+    let data = failure.data.as_ref().and_then(Raw::value)?;
+    (data["sessionId"].is_string() && data["cwd"].is_string())
+        .then(|| data["directory"].as_str().map(str::to_owned))?
+}
+
 fn why(refusal: &Refusal) -> Why {
     match refusal {
         Refusal::Failed(failure) if failure.signed_out() => Why::SignedOut,
-        Refusal::Failed(failure) => Why::Refused(failure.message.text.clone()),
+        Refusal::Failed(failure) => match elsewhere(failure) {
+            Some(directory) => Why::Elsewhere(directory),
+            None => Why::Refused(failure.message.text.clone()),
+        },
         Refusal::Unread => Why::Unread,
     }
 }

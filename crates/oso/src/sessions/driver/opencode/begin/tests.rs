@@ -137,3 +137,32 @@ fn a_slow_start_is_said_once_and_ends_at_the_limit() {
     clock.waits(now + LIMIT);
     assert_eq!(clock.due(now + LIMIT), Some(Due::Over));
 }
+
+/// The refusal of a conversation that moved, as measured, says where it works now.
+#[test]
+fn a_conversation_that_works_elsewhere_says_where() {
+    let refusal = |data| {
+        Err(Refusal::Failed(Failure {
+            code: Some(-32602),
+            message: Text::new("no", 64),
+            data: Some(Raw::Whole(data)),
+        }))
+    };
+    let whole = json!({ "sessionId": "ses_1", "cwd": "/a", "directory": "/b" });
+    assert_eq!(
+        asked().opened(&refusal(whole), false),
+        Some(Next::Fail(Why::Elsewhere("/b".to_owned())))
+    );
+    for data in [
+        json!({ "sessionId": "ses_1" }),
+        json!({ "sessionId": "ses_1", "cwd": "/a", "directory": 3 }),
+        json!({ "directory": "/b" }),
+        json!(null),
+    ] {
+        assert_eq!(
+            asked().opened(&refusal(data.clone()), false),
+            Some(Next::Fail(Why::Refused("no".to_owned()))),
+            "{data}"
+        );
+    }
+}

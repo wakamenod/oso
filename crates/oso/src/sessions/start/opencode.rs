@@ -7,8 +7,10 @@
 //!   installed or updated by oso.
 //! - **It does not start unless oso can be asked:** the sessions' socket listens first, which this
 //!   thread waits for, so that the UI thread never does.
-//! - It starts through no session host, and has no earlier turns and no Remote Control: ADR 0341's
-//!   step 7 has the first.
+//! - It starts through no session host, reads no earlier turns and has no Remote Control: ADR 0341's
+//!   step 7 has the first two.
+//! - **A resume** (step 7.1) opens the conversation there is already, writes it nothing, and starts under what
+//!   gates it now. Claude Code's registry of live sessions knows none of opencode's, so it is not asked.
 //! - What gates a native session gates it too, looked at again just before (`still_gated`).
 
 use std::ffi::{OsStr, OsString};
@@ -63,6 +65,8 @@ pub struct Opencode {
     pub socket: Listening,
     pub permissions: Permissions,
     pub tools: Tools,
+    /// The conversation it resumes, as opencode names it.
+    pub conversation: Option<String>,
 }
 
 /// What is said of a session on opencode where it does not start.
@@ -86,15 +90,21 @@ pub(super) fn launch_of(
     opencode: &Opencode,
     id: &SessionId,
     shell: &Executable,
+    gated: bool,
 ) -> Result<(Launch, Vec<(String, OsString)>), String> {
     let failed = |why: &str| format!("The session did not start: {why}");
     if let Some(why) = refused_on(std::env::consts::OS) {
         return Err(failed(why));
     }
-    // The app asks for no other: a resume, a fork or a space's start would run without what it needs.
-    if !matches!(order.kind, Kind::New) || order.space.is_some() {
+    // The app asks for no other: a fork or a space's start would run without what it needs.
+    let kind = match order.kind {
+        Kind::New => opencode.conversation.is_none(),
+        Kind::Resume(_) => opencode.conversation.is_some(),
+        Kind::Fork(_) => false,
+    };
+    if !kind || order.space.is_some() || gated {
         return Err(failed(
-            "on opencode, oso starts only a new session outside a space",
+            "on opencode, oso only starts a session or resumes one, outside a space's directory",
         ));
     }
     let program = launch::configured_opencode(opencode.program.as_deref())?;
@@ -159,7 +169,8 @@ pub(super) fn start(
         args_logged: false,
     })?;
     // The first message goes through the reader, not as the stream's own.
-    let reader = Reader::new(told.to_owned(), None).starting(brief);
+    let conversation = given.opencode.and_then(|opencode| opencode.conversation);
+    let reader = Reader::new(told.to_owned(), conversation).starting(brief);
     let stream = Stream::run(
         Talk::Opencode(Arc::new(Mutex::new(reader))),
         child,

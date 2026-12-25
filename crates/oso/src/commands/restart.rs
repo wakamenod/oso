@@ -45,7 +45,7 @@ pub(crate) fn background_ended(editor: &Editor) -> Vec<BufferId> {
 }
 
 /// The native sessions whose end `oso-restart` asks about: [`background_ended`], and those that end
-/// for good whatever they do (ADR 0341).
+/// whatever they do (ADR 0341).
 pub(crate) fn asked_to_end(editor: &Editor) -> Vec<BufferId> {
     let mut ends = background_ended(editor);
     let others: Vec<BufferId> = (editor.sessions_ending_at_restart())

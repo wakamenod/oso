@@ -24,6 +24,8 @@ pub(super) fn held_back(order: &Order) -> Option<Report> {
         });
     }
     match &order.kind {
+        // The registry is Claude Code's: it neither knows nor could say no of one on opencode.
+        Kind::Resume(_) if order.runs.opencode().is_some() => None,
         Kind::Resume(id) => live(id).map(|(pid, directory)| Report::Live {
             token,
             pid,

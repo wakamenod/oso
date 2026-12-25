@@ -196,6 +196,7 @@ struct Native {
     /// What it runs on.
     driver: Driver,
     opencode: Option<opencode::Watch>,
+    cut: opencode::Cut,
     buffer: BufferId,
     rows: Rows,
     placed: Placed,

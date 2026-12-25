@@ -524,7 +524,9 @@ So oso loads **a small plugin of its own** (Q11):
   run by itself in the 6 s it was watched: opencode gives it to the model with the next prompt, as it
   does an interrupted message that it had taken. So oso does not put it back into the composer (the
   author, 2026-12-24).
-- After a restart the plugin connects again to the new oso.
+- **The plugin does not connect again.** It knows the socket of the oso that started its process alone. A process
+  that is ended and resumed gets a new plugin; how one that lives on over a restart finds the new oso is decided
+  before step 7.4. *Corrected 2026-12-25: this said that it connects again.*
 - **Its text is gated:** it is shown to the author, with its SHA-256, before it is committed.
 
 There is no exception to ADR 0010: a Unix socket is what the bridge uses today.
@@ -537,7 +539,7 @@ No step before 6 changes what a person sees.
 - **0. Probes.** Four done (above). **Still to confirm,** each before the step that needs it:
   - before 6.3 is merged: the first three points of the fourth probe, on the plugin's new text;
   - before 6 starts on Linux: the fourth probe there;
-  - before 7: a pipe carried over `oso-restart`, and the plugin's new connection after it;
+  - before 7.4: what a host holds while nothing reads it, and the plugin's link to the new oso;
   - before 8: a real provider, which needs the person's own sign-in;
   - at each new minor version of opencode: the second probe's table, kept as a script, as
     `experimental.tool.auto` is experimental and undocumented.
@@ -556,7 +558,11 @@ No step before 6 changes what a person sees.
   1,500 to 2,500 lines.
 - **6. opencode sessions,** behind a setting: start, trust, turns, permissions, interrupt, the
   bridge, and section 10. About 3,400 lines, in the parts below.
-- **7. Resume, load, restart.** About 1,000 lines.
+- **7. Resume, load, restart.** About 1,000 lines, in this order (the author, 2026-12-25):
+  - **7.1.** `session-resume`, in the session's own buffer;
+  - **7.2.** the earlier turns, by `session/load`, where the buffer has none;
+  - **7.3.** `oso-restart` waits for the turns, ends the process, and the new oso resumes it;
+  - **7.4.** the session host. Pipes are not carried without one, unlike what section 8 allows.
 - **8. Models, agents, questions, steering.**
 - **9. The tools' `driver`,** briefs, reports and wakes.
 
@@ -977,9 +983,8 @@ the setting, and no release starts one before 6.9.
 - **It starts natively or not at all,** at the root of a trusted project and outside a space's directory: in a
   terminal oso would have no rules for it.
 - **The record** has `driver` and `conversation`, written as soon as the session is open. Claude's lines are
-  as before, with neither. A resume of a stopped session on opencode is refused in words, and its transcript
-  says so when a later oso brings it back.
-- **`oso-restart` asks whenever a session given a message runs on opencode,** idle or not, as it ends for good.
+  as before, with neither. A resume of a stopped session on opencode was refused in words until step 7.1.
+- **`oso-restart` asks whenever a session given a message runs on opencode,** idle or not, as it ends.
   It waits for its turn, and stays when one that was not asked about runs by then.
 - **oso does not hand opencode a command by itself.** opencode trims a message and then runs one that starts with
   `/` and a command's or a skill's name, so the space that is Claude Code's escape does nothing there. Text that
@@ -1060,6 +1065,25 @@ The turns that opencode starts itself show as turns, and an interrupt reaches th
 - **`C-c C-k` stops the subagents when only they work** (the author, 2026-12-25), each by the plugin's interrupt. With a
   turn of the session's own it is that turn's alone, as before, so the next one stops them. Measured, opencode
   then starts a turn of its own about each, which `C-c C-k` interrupts as any. The queue does not pause for it.
+
+## As built, step 7.1 (2026-12-25)
+
+`session-resume` goes on with a stopped session on opencode, in its own buffer and directory.
+
+- **It is a start as any:** what gates a session is judged then, the permissions in force then hold, and no message goes
+  before the session is open and the plugin's word stands. It has opencode's own tools only if it had them.
+- **It opens its own conversation or none,** by `session/resume`. An answer that names another is refused.
+- **oso sends nothing** (the author, 2026-12-25). opencode goes on with nothing by itself: in 18 cut turns nothing ran in the 18 s
+  after the resume. The row says that the last turn was cut off, if it was.
+- **A subagent that was cut off is lost,** and the agent goes on expecting its result. Where oso saw one at work the row says so
+  to the person, and oso puts no words into their message (the author). A new oso does not know of either.
+- **A conversation that moved to another directory is not resumed.** opencode refuses it in the first one and names the
+  other, which the transcript then shows; oso does not follow, as trust was given for the first.
+- **Only the person resumes one.** An agent's `session_resume` refuses it, as what an agent starts stays on Claude Code.
+- **Not in a space's own directory,** whose rules are for Claude Code's line, and on macOS alone, as every start.
+- **Claude Code's registry of live sessions is not asked,** as it knows none of opencode's. opencode refuses no second
+  process on one conversation, so one open in its own program is not seen.
+- Until 7.2 a new oso shows none of the earlier turns, and the row says so.
 
 ## Changes to accepted ADRs
 

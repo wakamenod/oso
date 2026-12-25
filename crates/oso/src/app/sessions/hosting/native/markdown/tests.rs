@@ -114,6 +114,7 @@ pub(in crate::app::sessions::hosting::native) fn native(buffer: BufferId) -> Nat
         remote_control: crate::app::sessions::hosting::native::remote::RemoteControl::default(),
         not_resumed: None,
         may_have_gone_on: false,
+        cut: Default::default(),
         stopped_past: super::super::stopped::StoppedPast::None,
         earlier: Default::default(),
         side: Default::default(),
@@ -125,9 +126,8 @@ fn setup() -> Setup {
     let mut editor = Editor::with_buffer(Buffer::from_text("*scratch*", ""));
     let buffer = editor.add_native_session_buffer("*claude: a*");
     editor.show(buffer);
-    let native = native(buffer);
     let mut natives = NativeSessions::default();
-    natives.map.insert(SESSION, native);
+    natives.map.insert(SESSION, native(buffer));
     let stand = Stand::default();
     natives.replies.opener = Some(Box::new(stand.clone()));
     Setup {

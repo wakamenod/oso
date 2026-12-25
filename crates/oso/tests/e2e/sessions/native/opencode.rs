@@ -154,7 +154,7 @@ fn a_session_on_opencode_takes_a_message_only_once_its_plugin_stands() {
     let _ = app.exchange("exit", None);
     app.wait_for_exit();
 
-    // The next oso knows what it ran on: it promises no resume.
+    // The next oso knows what it ran on, and shows none of its turns yet.
     let mut app = flow.start();
     app.open_file(&flow.project.join("notes.md"));
     app.send_keys(&format!("C-x b {} RET", keys("*claude: proj*")));

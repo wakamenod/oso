@@ -27,6 +27,7 @@ use oso_core::buffer::BufferId;
 use super::note::NativeState;
 use crate::app::App;
 use crate::git::TrustedRoot;
+use crate::sessions::driver::Driver;
 use crate::sessions::identity::SessionId;
 use crate::sessions::native::choice::Choice;
 use crate::sessions::native::mode::ModeState;
@@ -89,8 +90,16 @@ impl App {
             .table
             .get(key)
             .map(|session| session.id.clone());
-        let past = id.and_then(|id| self.native_wants_past(key, &id));
+        // opencode's turns are in no transcript of Claude Code's.
+        let on_opencode =
+            (self.hosting.table.get(key)).is_some_and(|session| session.driver == Driver::Opencode);
+        let past = id.filter(|_| !on_opencode);
+        let past = past.and_then(|id| self.native_wants_past(key, &id));
+        let mut said = "Resumed.".to_owned();
         if let Some(native) = self.hosting.natives.map.get_mut(&key) {
+            if on_opencode {
+                said = native.cut.resumed(native.rows.holds_conversation());
+            }
             native.first = false;
             native.ended = None;
             // Its conversation is there: it may be resumed again.
@@ -101,7 +110,7 @@ impl App {
         // One resumed with a repository added, or by a restart, says so once its start thread
         // reports.
         if !self.resume_takes_dirs(key) && !self.resume_says_on_start(key) {
-            self.native_note_row(key, "Resumed.");
+            self.native_note_row(key, &said);
         }
         // Its project is found again, as a terminal's is (ADR 0132).
         self.mark_session_buffer(key, buffer);
@@ -115,10 +124,11 @@ impl App {
             self.editor.show(buffer);
             self.composer_go(key, true);
         }
-        NativeOrder {
+        let order = NativeOrder {
             past,
             ..self.native_order(key, buffer, connect)
-        }
+        };
+        self.resumes_on_its_driver(key, order)
     }
 
     /// A refused start of native session `key`, which shows `buffer`: a resume's buffer, which

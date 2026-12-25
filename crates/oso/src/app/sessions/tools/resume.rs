@@ -15,6 +15,7 @@ use super::asks::{Plan, Then, Words};
 use super::question::details;
 use super::space::in_place;
 use super::{Caller, Pending, shown};
+use crate::sessions::driver::Driver;
 use crate::sessions::hosted::Hosted;
 use crate::sessions::identity::SessionId;
 use crate::sessions::spaces::SpaceId;
@@ -169,6 +170,10 @@ impl App {
             .table()
             .get(key)
             .ok_or("that session is gone")?;
+        // As a start: what an agent starts runs on Claude Code (ADR 0341, step 7.1).
+        if session.driver == Driver::Opencode {
+            return Err("that session runs on opencode, which only the person resumes");
+        }
         let name_taken = (self.hosting.table().iter()).any(|other| {
             other.key != key && !other.archived && other.name.eq_ignore_ascii_case(&session.name)
         });

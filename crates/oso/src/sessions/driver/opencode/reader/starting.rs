@@ -46,7 +46,7 @@ impl Reader {
         }
     }
 
-    /// The line of `session/new` once more, after [`Start::Waits`].
+    /// The line that opens the session once more, after [`Start::Waits`].
     pub fn again(&mut self) -> Option<String> {
         if self.begin.again() {
             self.open()
@@ -56,7 +56,8 @@ impl Reader {
     }
 
     fn open(&mut self) -> Option<String> {
-        let line = |id| handshake::open(id, Open::New, &self.directory);
+        let how = self.session.as_deref().map_or(Open::New, Open::Resume);
+        let line = |id| handshake::open(id, how, &self.directory);
         Some(self.connection.send(Sent::Open, line)?.1)
     }
 
@@ -66,10 +67,11 @@ impl Reader {
             Said::Initialized(answer) => self.begin.greeted(answer),
             Said::Opened(answer) => {
                 let new = answer.as_ref().ok().and_then(|new| new.session.as_deref());
-                let usable = self.conversation(new).is_some();
+                let conversation = self.conversation(new);
+                let usable = conversation.is_some();
                 // The first message names it.
-                if answer.is_ok() {
-                    self.session = self.conversation(new);
+                if answer.is_ok() && usable {
+                    self.session = conversation;
                 }
                 self.begin.opened(answer, usable)
             }
@@ -87,10 +89,12 @@ impl Reader {
         }
     }
 
-    /// The conversation's id, `new` being what an answer gave: none if it is none of opencode's.
+    /// The conversation's id, `new` being what an answer gave: none if it is none of opencode's, or not the
+    /// one this reader has already, as another's rows are not in its buffer.
     pub(super) fn conversation(&self, new: Option<&str>) -> Option<String> {
-        let id = new.or(self.session.as_deref());
-        id.filter(|id| lines::is_conversation(id))
-            .map(str::to_owned)
+        let ours = self.session.as_deref();
+        let id = new.or(ours)?;
+        let same = ours.is_none_or(|ours| ours == id);
+        (same && lines::is_conversation(id)).then(|| id.to_owned())
     }
 }

@@ -253,17 +253,32 @@ mod tests {
         text
     }
 
-    /// The variable reaches a native session's process, and no terminal's.
+    /// The variable reaches the process of a native session on Claude Code, and no terminal's or opencode's.
     #[cfg(unix)]
     #[test]
-    fn only_a_native_sessions_process_is_given_the_variable() {
+    fn only_a_native_sessions_process_on_claude_code_is_given_the_variable() {
         use super::super::connect::Leave;
+        use super::super::opencode::{Listening, Opencode};
         use super::super::{Runs, line_tests, tests};
+        use crate::sessions::driver::opencode::config::{Permissions, Tools};
+        use crate::sessions::identity::Origin;
 
         // As oso's own environment has it, if the tests run with it.
         let own = std::env::var(ARTIFACT_VARIABLE).unwrap_or_else(|_| "1".to_owned());
         let native = line_tests::native_with(Leave::Blocked);
         assert_eq!(found_by_the_child("native", native), own);
+        let Runs::Native(mut given) = line_tests::native_with(Leave::Blocked) else {
+            panic!("a native start");
+        };
+        given.opencode = Some(Box::new(Opencode {
+            program: None,
+            // The start of the process does not look at it: its line was made before.
+            socket: Listening(std::sync::mpsc::channel().1),
+            permissions: Permissions::Ask,
+            tools: Tools::of(Origin::Person, false, false),
+            conversation: None,
+        }));
+        assert_eq!(found_by_the_child("opencode", Runs::Native(given)), "unset");
         let mut editor = oso_core::editor::Editor::default();
         let buffer = editor.add_terminal_buffer("*claude: test*");
         let terminal = Runs::Terminal(tests::terminal_order(buffer, None));
