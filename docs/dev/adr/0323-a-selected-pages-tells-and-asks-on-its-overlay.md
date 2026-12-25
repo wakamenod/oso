@@ -2,8 +2,8 @@
 
 - Status: Accepted (the author, 2026-12-19, through the orchestrator). B2c built (2026-12-19);
   B2d built (2026-12-19); B2e built (2026-12-19); amended by 0313 (a name pill's name is never
-  cut) and 0328 (the warnings are in the page's header, and a message's chip starts at the page's
-  first row)
+  cut), 0328 (the warnings are in the page's header, and a message's chip starts at the page's
+  first row) and 0299 (a message's chip and the keys tell's come and go with a toast's motion)
 - Date: 2026-12-19
 
 ## Context

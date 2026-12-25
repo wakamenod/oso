@@ -230,11 +230,15 @@ impl ChildView {
         }
     }
 
-    /// Shows `chips` over the view, in place of those before (ADR 0313).
-    pub fn set_chips(&self, chips: &[OverlayChip<'_>]) {
-        let scale = self.state.scale_factor();
-        let mtm = self.state.mtm;
-        self.with_overlay(|overlay| overlay.set_chips(mtm, chips, scale));
+    /// Shows `chip` over the view at `index`, opaque and in its place, or nothing (ADR 0313).
+    pub fn set_chip(&self, index: usize, chip: Option<&OverlayChip<'_>>) {
+        let (mtm, scale) = (self.state.mtm, self.state.scale_factor());
+        self.with_overlay(|overlay| overlay.set_chip(mtm, (index, chip), scale));
+    }
+
+    /// Shows the chip at `index` at `opacity` and `down` points below its place (ADR 0299).
+    pub fn lift_chip(&self, index: usize, opacity: f32, down: f32) {
+        self.with_overlay(|overlay| overlay.lift_chip(index, opacity, down));
     }
 
     /// Runs `change` on the overlay, made just above the view first if there is none.

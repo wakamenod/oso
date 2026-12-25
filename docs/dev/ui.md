@@ -1299,7 +1299,8 @@ would be. `C-u C-x v g` annotates a revision read in a prompt.
   - isearch and query-replace read in the search card, one row at the window's bottom, or at its
     top while the primary cursor is on the last row; an input method composes there, and a
     message leaves it. In a narrow window isearch's label gives way to what was typed.
-  - Over a selected web page the toasts are native chips on the live page. An ask of one row, as
+  - Over a selected web page the toasts are native chips on the live page, which open and fade
+    as toasts do ([ADR 0299](adr/0299-one-float-style-with-motion.md)). An ask of one row, as
     find in page, and a search read on the ask line, a chip at the page's bottom. On a page
     under 48 columns the line cuts a label and names no keys, and a question it does not hold
     whole is a float

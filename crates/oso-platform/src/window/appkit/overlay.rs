@@ -9,6 +9,8 @@
 //!   gives each event to the child view beneath, and it never becomes the first responder.
 //! - Its layers are AppKit's backing layers of plain views, which change at once, with no
 //!   implicit animation.
+//! - A chip that comes or goes moves by its view's opacity and place, and keeps its picture
+//!   (ADR 0299).
 //! - A chip is the app's RGBA, premultiplied, in sRGB, at the window's pixels; its corners are
 //!   cut by its layer.
 
@@ -61,10 +63,16 @@ define_class!(
     }
 );
 
-/// The overlay of one child view: its view, and a view in it for each chip.
+/// The overlay of one child view: its view, and a view in it for each place a chip was shown at.
 pub(super) struct Overlay {
     view: Retained<OverlayView>,
-    chips: Vec<Retained<NSView>>,
+    chips: Vec<Slot>,
+}
+
+/// A chip's view, and its place in points while it does not move.
+struct Slot {
+    view: Retained<NSView>,
+    place: NSPoint,
 }
 
 impl Overlay {
@@ -94,40 +102,49 @@ impl Overlay {
         self.view.setHidden(hidden);
     }
 
-    /// Shows `chips`, in place of those before, at `scale` pixels per point.
-    pub(super) fn set_chips(
+    /// Shows `chip` at `index`, in place of the one before there, at `scale` pixels per point,
+    /// opaque and in its place; nothing for `None`.
+    pub(super) fn set_chip(
         &mut self,
         mtm: MainThreadMarker,
-        chips: &[OverlayChip<'_>],
+        (index, chip): (usize, Option<&OverlayChip<'_>>),
         scale: f64,
     ) {
-        while self.chips.len() < chips.len() {
-            let chip = NSView::initWithFrame(NSView::alloc(mtm), NSRect::ZERO);
-            chip.setWantsLayer(true);
-            self.view.addSubview(&chip);
-            self.chips.push(chip);
+        while self.chips.len() <= index {
+            let view = NSView::initWithFrame(NSView::alloc(mtm), NSRect::ZERO);
+            view.setWantsLayer(true);
+            view.setHidden(true);
+            self.view.addSubview(&view);
+            let place = NSPoint::ZERO;
+            self.chips.push(Slot { view, place });
         }
-        for (at, view) in self.chips.iter().enumerate() {
-            let Some(chip) = chips.get(at) else {
-                view.setHidden(true);
-                continue;
-            };
-            let Some(image) = image(chip.width, chip.height, chip.rgba) else {
-                view.setHidden(true);
-                continue;
-            };
-            let points = |pixels: u32| f64::from(pixels) / scale;
-            view.setFrame(NSRect::new(
-                NSPoint::new(points(chip.x), points(chip.y)),
-                NSSize::new(points(chip.width), points(chip.height)),
-            ));
-            set_contents(view, &image);
-            if let Some(layer) = view.layer() {
-                layer.setContentsScale(scale);
-                layer.setCornerRadius(CGFloat::from(points(chip.radius)));
-                layer.setMasksToBounds(true);
-            }
-            view.setHidden(false);
+        let Slot { view, place } = &mut self.chips[index];
+        let shown = chip.and_then(|chip| Some((chip, image(chip.width, chip.height, chip.rgba)?)));
+        let Some((chip, image)) = shown else {
+            view.setHidden(true);
+            return;
+        };
+        let points = |pixels: u32| f64::from(pixels) / scale;
+        *place = NSPoint::new(points(chip.x), points(chip.y));
+        view.setFrame(NSRect::new(
+            *place,
+            NSSize::new(points(chip.width), points(chip.height)),
+        ));
+        view.setAlphaValue(1.0);
+        set_contents(view, &image);
+        if let Some(layer) = view.layer() {
+            layer.setContentsScale(scale);
+            layer.setCornerRadius(CGFloat::from(points(chip.radius)));
+            layer.setMasksToBounds(true);
+        }
+        view.setHidden(false);
+    }
+
+    /// Shows the chip at `index` at `opacity`, `down` points below its place.
+    pub(super) fn lift_chip(&self, index: usize, opacity: f32, down: f32) {
+        if let Some(Slot { view, place }) = self.chips.get(index) {
+            view.setFrameOrigin(NSPoint::new(place.x, place.y + f64::from(down)));
+            view.setAlphaValue(CGFloat::from(opacity));
         }
     }
 

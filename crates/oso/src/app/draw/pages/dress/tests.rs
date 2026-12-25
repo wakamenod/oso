@@ -93,7 +93,7 @@ fn under_toasts_the_selected_pages_message_and_tell_are_a_toasts_chip() {
     let tell = dress(&editor).unwrap().tell.clone().expect("a chip");
     let rows: Vec<String> = tell.rows.iter().map(|row| text(row)).collect();
     assert_eq!(rows, ["Saved"]);
-    assert!(!tell.error);
+    assert!(!tell.error && !tell.keys);
     let at = tell.cells;
     assert_eq!(at.row, 0, "the header is above the page");
     assert_eq!(
@@ -110,6 +110,7 @@ fn under_toasts_the_selected_pages_message_and_tell_are_a_toasts_chip() {
 
     editor.echo_as_tell("Hint: AB");
     let tell = dress(&editor).unwrap().tell.clone().unwrap();
+    assert!(tell.keys);
     assert_eq!(
         tell.cells,
         CellRect {
