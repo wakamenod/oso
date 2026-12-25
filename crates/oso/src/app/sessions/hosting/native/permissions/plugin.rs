@@ -34,7 +34,25 @@ const MAX_OPEN: usize = 2 * MAX_DIRECTORIES;
 
 /// The plugins of the sessions that have one.
 #[derive(Debug, Default)]
-pub(in crate::app::sessions::hosting::native) struct Plugins(Vec<Plugin>, Vec<Early>);
+pub(in crate::app::sessions::hosting::native) struct Plugins(Vec<Plugin>, Vec<Early>, Strangers);
+
+/// When a plugin of no session was last said to be refused.
+#[derive(Debug, Default)]
+struct Strangers(Option<Instant>);
+
+/// How often that is said: such a plugin tries again every few seconds as long as its opencode runs.
+const STRANGER_SAID: Duration = Duration::from_secs(600);
+
+impl Strangers {
+    /// Whether one refused at `now` is said.
+    fn says(&mut self, now: Instant) -> bool {
+        let says = (self.0).is_none_or(|last| now.saturating_duration_since(last) >= STRANGER_SAID);
+        if says {
+            self.0 = Some(now);
+        }
+        says
+    }
+}
 
 /// How long a connection is held that may be the plugin of a session whose process is not known yet.
 const HELD: Duration = Duration::from_secs(2);
@@ -389,7 +407,9 @@ impl App {
                 return;
             }
             Err(NotTaken::NoSessions) => {
-                self.agent_log("refused a plugin that no session's process started");
+                if self.hosting.natives.permissions.plugins.2.says(now) {
+                    self.agent_log("refused a plugin that no session's process started");
+                }
                 return;
             }
             Err(NotTaken::Another(key)) => (key, "came from a second process"),

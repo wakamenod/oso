@@ -46,7 +46,7 @@ impl Drop for Played {
     }
 }
 
-fn stand_in() -> Child {
+pub(super) fn stand_in() -> Child {
     process::spawn(&Spawn {
         executable: &Executable::absolute("/bin/sleep").unwrap(),
         args: &["60".into()],

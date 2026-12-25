@@ -289,3 +289,19 @@ fn a_session_is_done_since_the_end_told_unless_seen() {
     attaching.ended(2);
     assert!(attaching.retold(2).is_none());
 }
+
+/// Nothing resumes a session while the opencode that was told to end runs.
+#[cfg(unix)]
+#[test]
+fn an_opencode_told_to_end_holds_its_session_until_it_has_gone() {
+    use oso_platform::process::{Carried, start_time};
+    let own = std::process::id();
+    let started = start_time(own).unwrap().unwrap();
+    let mut attaching = super::Attaching::default();
+    assert!(!attaching.still_ends(1));
+    attaching.ends(1, Carried::new(own, started));
+    // Another process has its number now.
+    attaching.ends(2, Carried::new(own, SystemTime::UNIX_EPOCH));
+    assert!(attaching.still_ends(1));
+    assert!(!attaching.still_ends(2));
+}

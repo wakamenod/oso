@@ -9,6 +9,8 @@
 //! - While the word is only away, as opencode loads the plugin again, its stream takes no message.
 
 mod resuming;
+#[cfg(unix)]
+mod taking;
 mod turning;
 
 pub(super) use resuming::Cut;
@@ -55,6 +57,12 @@ pub(super) struct Watch {
     pub(super) resumed: Option<String>,
     /// The turns opencode starts itself.
     pub(super) turning: turning::Turning,
+    /// The first message, until opencode has it: its host keeps it for the next oso.
+    pub(super) first: Option<String>,
+    /// The number of the oso whose socket's name its plugin knows, if it is not this one.
+    pub(super) name: Option<u32>,
+    /// Its process was taken over from its host, its session open already.
+    taken_over: bool,
 }
 
 impl Watch {
@@ -69,7 +77,28 @@ impl Watch {
             own,
             resumed: None,
             turning: turning::Turning::default(),
+            first: None,
+            name: None,
+            taken_over: false,
         }
+    }
+
+    /// The watch of a process taken over at `now`, whose plugin knows the socket of the oso `name`, as
+    /// that asked by opencode's `own` configuration or by oso, and had a turn of `own_turn` under way.
+    #[cfg(unix)]
+    fn of_taken_over(now: Instant, own: bool, own_turn: bool, name: Option<u32>) -> Self {
+        Self {
+            clock: Some(Clock::taken_over(now)),
+            turning: turning::Turning::taken_over(own_turn),
+            name: name.filter(|name| *name != std::process::id()),
+            taken_over: true,
+            ..Self::new(now, own)
+        }
+    }
+
+    /// Whether its session was opened, so that its end cuts off what ran.
+    fn opened(&self) -> bool {
+        self.clock.is_none() || self.taken_over
     }
 
     /// Whether opencode's own configuration says what it asks.
@@ -144,6 +173,18 @@ impl App {
             // No host takes it before step 7.4.
             host: false,
             ..order
+        }
+    }
+
+    /// Native session `key`, which starts on opencode, sends `first` once its session is open.
+    pub(in crate::app::sessions::hosting) fn first_on_opencode(
+        &mut self,
+        key: SessionKey,
+        first: Option<String>,
+    ) {
+        let native = self.hosting.natives.map.get_mut(&key);
+        if let Some(watch) = native.and_then(|native| native.opencode.as_mut()) {
+            watch.first = first.filter(|first| super::has_brief(Some(first)));
         }
     }
 

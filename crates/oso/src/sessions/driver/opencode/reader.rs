@@ -184,7 +184,7 @@ impl Reader {
     /// interrupted it.
     pub fn over(&mut self, how: plugin::How, cut: bool) -> Vec<Event> {
         let refused = self.connection.over();
-        self.ends(ended_so(how, cut), refused)
+        self.ends(ended_so(how, cut), refused, None)
     }
 
     /// The lines that cancel the turn of a prompt that opencode does not answer, though its turn is
@@ -540,12 +540,15 @@ impl Reader {
         let told = self.told.take();
         // One that the plugin says is over had its turn, whatever its answer is.
         let mut events = self.answered(outcome.is_err() && told.is_none());
-        events.extend(self.ends(told.unwrap_or(how), turn.refused));
+        // A host's log has the answer, so that the next oso knows this end again.
+        let name = turn.prompt.map(|number| format!("prompt-{number}"));
+        events.extend(self.ends(told.unwrap_or(how), turn.refused, name));
         events
     }
 
-    /// What a turn's end gives, that ended as `how` says and had `denials` of its calls denied.
-    fn ends(&mut self, how: How, denials: usize) -> Vec<Event> {
+    /// What a turn's end gives, that ended as `how` says and had `denials` of its calls denied, by the
+    /// `name` it has in its process.
+    fn ends(&mut self, how: How, denials: usize, name: Option<String>) -> Vec<Event> {
         let conversation = self.session.clone().unwrap_or_default();
         let mut events = self.lanes.end(&conversation);
         let model = Some(&self.model).filter(|model| !model.is_empty());
@@ -555,6 +558,7 @@ impl Reader {
                 cost_usd: self.cost,
                 denials,
                 conversation,
+                uuid: name,
                 windows: model.cloned().zip(self.window).into_iter().collect(),
                 ..TurnEnded::default()
             },

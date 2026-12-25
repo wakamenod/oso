@@ -20,6 +20,8 @@ mod tools;
 mod watch;
 mod worktrees;
 pub(super) use conversations::conversations;
+#[cfg(unix)]
+pub(crate) use hosting::NameAsked;
 pub(super) use hosting::{
     CarriedNative, Hosting, NativeSessions, Placeholder, RequestWaits, Says, with_transcripts_shown,
 };

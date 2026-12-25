@@ -3,7 +3,7 @@
 //!
 //! Must not depend on: `app` or the UI thread; the attach thread reads it.
 //!
-//! - An opencode whose start was not over has no reader: its host is let go, and the caller says so.
+//! - An opencode whose start was not over has no reader: its caller ends it, and the session resumes.
 
 use std::io;
 use std::sync::{Arc, Mutex};
@@ -13,6 +13,7 @@ use oso_session_host::wire::{Kind, Line};
 
 use super::opencode::Replayed;
 use super::replay::{self, Before};
+use crate::sessions::driver::acp::written::{Written, written};
 use crate::sessions::driver::event::Event;
 use crate::sessions::driver::opencode::reader::again::{Again, Logged};
 use crate::sessions::driver::opencode::reader::{Reader, Told};
@@ -28,6 +29,8 @@ pub(super) struct Read {
     pub(super) last: Option<u64>,
     /// The last request of oso's that it holds.
     pub(super) asked: Option<u64>,
+    /// Whether it holds a message of the person's that went to opencode.
+    pub(super) prompted: bool,
     /// What names the end of each turn in it that has one.
     pub(super) results: Vec<String>,
 }
@@ -47,6 +50,7 @@ impl Read {
                     last: replay.lines.last().map(|line| line.line.seq),
                     asked: replay.asked,
                     results: replay.results(),
+                    prompted: false,
                     before: Before::Claude(replay),
                 })
             }
@@ -80,8 +84,13 @@ impl Read {
                 _ => None,
             })
             .collect();
+        let prompted = lines.iter().any(|line| {
+            line.kind == Kind::In
+                && matches!(written(&line.bytes), Written::Request { text: Some(_), .. })
+        });
         Self {
             talk,
+            prompted,
             before: Before::Opencode(Replayed {
                 lines,
                 told,

@@ -19,9 +19,9 @@ use crate::sessions::worker::SessionKey;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(in crate::app::sessions::hosting::native) struct Cut {
     /// A turn whose end nothing said.
-    turn: bool,
+    pub(super) turn: bool,
     /// Subagents at work, as the plugin said last.
-    subagents: bool,
+    pub(super) subagents: bool,
 }
 
 impl Cut {
@@ -59,6 +59,9 @@ impl App {
         // A terminal's resume is Claude Code's.
         if !self.hosting.natives.has(session.key) {
             return not("oso has no transcript of it");
+        }
+        if (self.hosting.natives.resuming.attaching).still_ends(session.key) {
+            return not("its opencode has not ended yet");
         }
         if session.conversation.is_none() {
             return not("opencode never opened it, so there is nothing to go on with");
@@ -98,8 +101,13 @@ impl App {
             return;
         };
         watch.clock = None;
+        // It is in the host's log now, which says so to the next oso whatever the blob says.
+        let first = watch.first.take().is_some();
         if let Some(said) = watch.resumed.take() {
             self.native_note_row(key, &said);
+        }
+        if first {
+            self.keep_in_host(key);
         }
     }
 
@@ -114,7 +122,7 @@ impl App {
             plugins.runs(key, conversation).1
         });
         if let Some(native) = self.hosting.natives.map.get_mut(&key)
-            && (native.opencode.as_ref()).is_some_and(|watch| watch.clock.is_none())
+            && (native.opencode.as_ref()).is_some_and(super::Watch::opened)
         {
             native.cut = Cut {
                 turn: native.composing.busy,

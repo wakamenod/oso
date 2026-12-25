@@ -54,6 +54,8 @@ pub(in crate::app) use adopt::Adopting;
 use begin::NotBegun;
 pub(in crate::app) use begin::{Begin, Then};
 pub(in crate::app) use moving::{Moves, Moving};
+#[cfg(unix)]
+pub(crate) use native::NameAsked;
 pub(in crate::app) use native::{
     CarriedNative, NativeSessions, Placeholder, RequestWaits, Says, with_transcripts_shown,
 };

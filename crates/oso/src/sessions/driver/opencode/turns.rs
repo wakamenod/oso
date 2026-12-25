@@ -86,6 +86,16 @@ enum Others {
 }
 
 impl Turns {
+    /// The turns of a process taken over, a turn of opencode's `own` under way there as the oso before had
+    /// it: the plugin's next first line says whether it still is.
+    #[cfg(any(unix, test))]
+    pub fn taken_over(own: bool) -> Self {
+        Self {
+            state: if own { State::Own } else { State::Quiet },
+            ..Self::default()
+        }
+    }
+
     /// The plugin says that a turn of the session began, a prompt open or not (`prompted`).
     pub fn started(&mut self, prompted: bool) -> Vec<Do> {
         let before = std::mem::replace(

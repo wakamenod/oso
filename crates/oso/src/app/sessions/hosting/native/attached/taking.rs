@@ -13,10 +13,12 @@ use oso_session_host::wire::End;
 use super::super::adopt::CARRIED;
 use super::super::told::Told;
 use super::{Replaying, again, credible, kept_running};
-use crate::app::App;
+use crate::app::sessions::hosts::say_gone;
+use crate::app::{App, UserEvent};
 use crate::carry::host_blob;
 use crate::carry::native_carried::{NativeCarried, Turn};
 use crate::carry::terminals::CarriedBridge;
+use crate::sessions::driver::Driver;
 use crate::sessions::hosted::Run;
 use crate::sessions::stream::host::{self, found};
 use crate::sessions::stream::{self, Out};
@@ -73,26 +75,27 @@ impl App {
             self.looked_for_hosts();
             return;
         }
-        let waker = self.waker.clone();
+        let busy = if restarted {
+            RESTART_BUSY
+        } else {
+            Duration::ZERO
+        };
+        let (waker, names) = (self.waker.clone(), self.names_taker(busy));
         let started = std::thread::Builder::new()
             .name("oso-native-attach".into())
             .spawn(move || {
                 if let Some(delay) = host::attach_delay() {
                     std::thread::sleep(delay);
                 }
-                let busy = if restarted {
-                    RESTART_BUSY
-                } else {
-                    Duration::ZERO
-                };
-                let found = found::find(&stopped, busy);
-                waker.send(crate::app::UserEvent::HostsFound(
-                    Box::new(found),
-                    restarted,
-                ));
+                let mut found = found::find(&stopped, busy);
+                let names = names.take(&mut found);
+                let ending = found.unfinished();
+                waker.send(UserEvent::HostsFound(Box::new(found), names, restarted));
+                say_gone(&waker, ending);
             });
         if let Err(e) = started {
             log::warn!("session hosts: cannot start the thread that attaches them: {e}");
+            self.names_taken(Vec::new());
             self.looked_for_hosts();
         }
     }
@@ -115,6 +118,7 @@ impl App {
                     names.extend(self.take_over_host(*found, restarted));
                 }
                 found::Looked::Ended { session, end } => self.host_ended(&session, end),
+                found::Looked::Unfinished(unfinished) => self.host_ending(&unfinished),
             }
         }
         self.hosts_left(found.left, restarted);
@@ -199,7 +203,7 @@ impl App {
             true => CARRIED.to_owned(),
             false => kept_running(found.orphaned),
         };
-        let told = credible(blob.ended, found.claude_started, SystemTime::now());
+        let told = credible(blob.ended.clone(), found.claude_started, SystemTime::now());
         let attaching = &mut self.hosting.natives.resuming.attaching;
         match again(told.as_ref(), &found.results) {
             Some(again) => _ = attaching.retold.insert(key, again),
@@ -213,9 +217,17 @@ impl App {
             found.stream.kill();
             return None;
         };
+        let on_opencode = found.stream.driver() == Driver::Opencode;
+        if on_opencode {
+            self.taken_over_on_opencode(key, &blob);
+            self.offer_first(key, blob.first, found.prompted);
+        }
         let attaching = &mut self.hosting.natives.resuming.attaching;
         attaching.attached.insert(key);
-        attaching.replaying.insert(key, Replaying::default());
+        // Nothing of an opencode's was drawn before, and its messages have no ids to know them by.
+        if !on_opencode {
+            attaching.replaying.insert(key, Replaying::default());
+        }
         self.follow_oso(blob.oso);
         self.let_through(key, past, found.stream, found.gate);
         self.hosting
@@ -247,7 +259,7 @@ impl App {
         let directory = (self.hosting.table.get(key)).map(|session| session.directory.clone());
         let (waker, adopted) = (self.waker.clone(), self.waker.clone());
         let mut deliver: stream::Deliver = Box::new(move |out| {
-            waker.send(crate::app::UserEvent::NativeSession(key, out));
+            waker.send(UserEvent::NativeSession(key, out));
         });
         let started = std::thread::Builder::new()
             .name("oso-native-attach-past".into())
@@ -257,25 +269,26 @@ impl App {
                     deliver(Out::Past(Box::new(past)));
                 }
                 gate.open(deliver);
-                adopted.send(crate::app::UserEvent::NativeAdopted(
-                    key,
-                    Box::new(Ok(stream)),
-                ));
+                adopted.send(UserEvent::NativeAdopted(key, Box::new(Ok(stream))));
             });
         if started.is_err() {
             self.native_adopted(key, Err("its thread did not start".into()));
         }
     }
 
-    /// Session `id`'s `claude` ended while no oso was attached, as `end` says.
+    /// Session `id`'s process ended while no oso was attached, as `end` says.
     pub(in crate::app) fn host_ended(&mut self, id: &str, end: End) {
         let Some(key) = self.stopped_native(id) else {
             return;
         };
+        let Some(who) = (self.hosting.natives.map.get(&key)).map(|native| native.driver.name())
+        else {
+            return;
+        };
         let note = match end {
-            End::Code(code) => format!("claude ended while oso was not, with exit code {code}."),
-            End::Signal(signal) => format!("claude ended while oso was not, by signal {signal}."),
-            End::Unknown => "claude ended while oso was not.".to_owned(),
+            End::Code(code) => format!("{who} ended while oso was not, with exit code {code}."),
+            End::Signal(signal) => format!("{who} ended while oso was not, by signal {signal}."),
+            End::Unknown => format!("{who} ended while oso was not."),
         };
         self.native_note_row(key, &note);
     }

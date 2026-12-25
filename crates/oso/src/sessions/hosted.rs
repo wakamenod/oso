@@ -356,6 +356,13 @@ impl Table {
         }
     }
 
+    /// Whether session `key` runs on opencode. One whose start is under way is not here yet, as a fork is: its order
+    /// says what it runs on.
+    pub fn on_opencode(&self, key: SessionKey) -> bool {
+        self.get(key)
+            .is_some_and(|session| session.driver == Driver::Opencode)
+    }
+
     pub fn get(&self, key: SessionKey) -> Option<&Hosted> {
         self.sessions.iter().find(|session| session.key == key)
     }
@@ -548,6 +555,19 @@ mod tests {
     fn add(table: &mut Table, n: u8, directory: &str, base: &str) -> u64 {
         let (key, _) = table.reserve(Path::new(directory), base);
         table.add(key, new(n)).unwrap().key
+    }
+
+    /// A fork asks for its earlier turns before it is in the table, and is Claude Code's.
+    #[test]
+    fn a_session_not_here_yet_is_not_on_opencode() {
+        let mut table = Table::default();
+        let (key, _) = table.reserve(Path::new("/p"), "fork");
+        assert!(table.get(key).is_none() && !table.on_opencode(key));
+        for (n, driver) in [(1, Driver::Claude), (2, Driver::Opencode)] {
+            let key = add(&mut table, n, "/p", "a");
+            table.get_mut(key).unwrap().driver = driver;
+            assert_eq!(table.on_opencode(key), driver == Driver::Opencode);
+        }
     }
 
     #[test]

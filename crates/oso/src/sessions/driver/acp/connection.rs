@@ -186,6 +186,8 @@ pub struct Turn {
     pub cancelled: bool,
     /// The permission requests it refused, for the person or by itself.
     pub refused: usize,
+    /// The number of its prompt, while that waits for its answer.
+    pub prompt: Option<u64>,
 }
 
 /// One connection.
@@ -231,6 +233,8 @@ impl Connection {
         Turn {
             cancelled: self.cancelling.is_some(),
             refused: self.refused,
+            prompt: (self.sent.iter())
+                .find_map(|(number, sent)| matches!(sent, Sent::Prompt).then_some(*number)),
         }
     }
 

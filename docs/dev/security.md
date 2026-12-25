@@ -1844,6 +1844,16 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     running 5 s later is sent `SIGTERM`, its group while it leads one, through
     `process::Carried`, by its ID and the start its host said, so that a reused ID is never
     signalled.
+  - A session on opencode (ADR 0341, step 7.4) is taken over the same way, and more is needed for its plugin, which asks
+    the person's permission and knows only the socket of the oso that started its process:
+    - oso listens at `PID-session.sock` of an oso that has gone, for the sessions' socket alone, and only when no
+      process has that ID and nothing listens there. It proves each connection there as on its own socket: the same
+      user, and a plugin only of the process taken over. If it cannot take the name, it ends that opencode through its
+      host (`SIGTERM`, by the ID and the start proven at the look), and the session resumes under the trust in force
+      once that process has gone, and not before, by the person's command neither.
+    - Until the plugin is back, opencode's calls that must be asked wait, and oso sends nothing.
+    - The host's memory holds the person's first message until opencode has it, as it already holds what the person
+      sent in its log. Neither is written to a file or a log. It is never sent by itself.
   - Two dev hooks, in no release build (`just release-safety`): `OSO_DEV_HOST_ORPHAN_MS` asks
     each host for a shorter orphan timeout, which a host takes only from its owner and only to
     shorten; `OSO_DEV_HOST_VERSIONS` makes the versions an attach and a look say.

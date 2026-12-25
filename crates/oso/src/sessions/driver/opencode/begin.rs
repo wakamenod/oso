@@ -227,6 +227,15 @@ impl Clock {
         }
     }
 
+    /// That of a process taken over at `now`, whose session is open: only its plugin is waited for.
+    #[cfg(unix)]
+    pub fn taken_over(now: Instant) -> Self {
+        Self {
+            told_slow: true,
+            ..Self::new(now)
+        }
+    }
+
     /// [`Next::Wait`] came at `now`.
     pub fn waits(&mut self, now: Instant) {
         self.again = Some(now + AGAIN);

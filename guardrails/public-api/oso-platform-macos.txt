@@ -164,6 +164,8 @@ pub fn oso_platform::control::ControlDir::path(&self) -> &std::path::Path
 pub fn oso_platform::control::ControlDir::pids(&self, oso_platform::control::Socket) -> std::io::error::Result<alloc::vec::Vec<u32>>
 pub fn oso_platform::control::ControlDir::remove_stale(&self)
 pub fn oso_platform::control::ControlDir::write_private_file(&self, &str, &[u8]) -> std::io::error::Result<std::path::PathBuf>
+impl oso_platform::control::ControlDir
+pub fn oso_platform::control::ControlDir::listen_for_gone(&self, oso_platform::control::Socket, u32) -> std::io::error::Result<oso_platform::control::ControlListener>
 impl core::clone::Clone for oso_platform::control::ControlDir
 pub fn oso_platform::control::ControlDir::clone(&self) -> oso_platform::control::ControlDir
 impl core::fmt::Debug for oso_platform::control::ControlDir

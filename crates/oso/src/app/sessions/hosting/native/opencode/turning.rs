@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 use super::super::Native;
 use crate::app::App;
 use crate::sessions::driver::event::Event;
+use crate::sessions::driver::opencode::plugin::lines::How;
 use crate::sessions::driver::opencode::plugin::state::Change;
 use crate::sessions::driver::opencode::turns::{Do, Seen, Turns};
 use crate::sessions::driver::request::Request;
@@ -45,6 +46,8 @@ pub(in crate::app::sessions::hosting::native) struct Turning {
     told: Told,
     /// The turns' ends still to come before what the person wrote as they denied a request is answered.
     worded: u8,
+    /// The process was taken over, and its plugin has not said here what runs.
+    unheard: bool,
 }
 
 /// What the tracker was told of the session's turns. It hears of an end once, when nothing of the process
@@ -88,6 +91,21 @@ impl Told {
 }
 
 impl Turning {
+    /// Those of a process taken over, a turn of opencode's `own` under way as the oso before had it.
+    #[cfg(unix)]
+    pub(super) fn taken_over(own: bool) -> Self {
+        Self {
+            turns: Turns::taken_over(own),
+            unheard: true,
+            ..Self::default()
+        }
+    }
+
+    /// Whether a turn of opencode's own is under way, a prompt open or not.
+    pub(in crate::app::sessions::hosting::native) fn runs_own(&self, prompted: bool) -> bool {
+        self.turns.by_plugin(prompted)
+    }
+
     /// The person's words go as the next message once the turn under way ends.
     pub(in crate::app::sessions::hosting::native) fn goes_on_with_words(&mut self) {
         self.worded = 2;
@@ -157,6 +175,22 @@ impl App {
             for then in then {
                 self.turn_step(key, then);
             }
+        }
+        self.first_word_after_takeover(key, &conversation, now);
+    }
+
+    /// The plugin of native session `key`, taken over, said what runs for the first time here: a turn it
+    /// does not name ended while no oso was there.
+    fn first_word_after_takeover(&mut self, key: SessionKey, conversation: &str, now: Instant) {
+        let (runs, _) = (self.hosting.natives.permissions.plugins).runs(key, conversation);
+        let Some(native) = self.hosting.natives.map.get_mut(&key) else {
+            return;
+        };
+        if let (Some(watch), Some(stream)) = (&mut native.opencode, &native.stream)
+            && std::mem::take(&mut watch.turning.unheard)
+            && !runs
+        {
+            (watch.turning.turns).ended(How::Unsaid, stream.prompted(), now);
         }
     }
 
@@ -252,6 +286,8 @@ impl App {
             }
         };
         self.native_events(key, events);
+        // Whether the turn under way is opencode's own is known here alone.
+        self.keep_in_host(key);
     }
 
     /// The stream of native session `key` said something, `events`.
