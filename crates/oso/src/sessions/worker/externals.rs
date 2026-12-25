@@ -17,6 +17,8 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
+use oso_core::display_map::escape;
+
 use crate::sessions::identity::SessionId;
 use crate::sessions::recap;
 use crate::sessions::registry::{self, Live};
@@ -66,7 +68,7 @@ impl External {
     /// no space of oso's holds it.
     pub fn directory_name(&self) -> String {
         let name = self.directory.as_deref().and_then(Path::file_name);
-        name.map_or_else(String::new, |name| recap::clean(&name.to_string_lossy()))
+        name.map_or_else(String::new, |name| shown(&name.to_string_lossy()))
     }
 }
 
@@ -250,30 +252,22 @@ fn shown_name(entry: &registry::Entry) -> Option<String> {
     entry
         .name
         .as_deref()
-        .map(|name| {
-            let drawn: String = name.chars().filter(|&c| !draws_nothing(c)).collect();
-            recap::clean(&drawn)
-        })
+        .map(shown)
         .filter(|name| !name.is_empty())
 }
 
-/// Whether `c` draws nothing, or a blank that is not white space.
+/// `text` as a recap is cleaned, without the characters that draw nothing or a blank.
+fn shown(text: &str) -> String {
+    let drawn: String = text.chars().filter(|&c| !draws_nothing(c)).collect();
+    recap::clean(&drawn)
+}
+
+/// Whether `c` draws nothing, or a blank that is not white space: what oso boxes in a buffer, and
+/// two jamo fillers and the empty Braille pattern, which it does not. Controls stay, as
+/// [`recap::clean`] parts words at them.
 fn draws_nothing(c: char) -> bool {
-    matches!(
-        c,
-        '\u{00AD}'
-            | '\u{034F}'
-            | '\u{115F}'
-            | '\u{1160}'
-            | '\u{180E}'
-            | '\u{200B}'..='\u{200D}'
-            | '\u{2060}'..='\u{2064}'
-            | '\u{2800}'
-            | '\u{3164}'
-            | '\u{FE00}'..='\u{FE0F}'
-            | '\u{FEFF}'
-            | '\u{FFA0}'
-    )
+    let boxed = escape(c).is_some() && !c.is_control() && !c.is_whitespace();
+    boxed || matches!(c, '\u{115F}' | '\u{1160}' | '\u{2800}')
 }
 
 #[cfg(test)]
@@ -337,6 +331,10 @@ mod tests {
         assert_eq!(external(Some(2_000)).since(now, wall), Some(now));
         assert_eq!(external(None).since(now, SystemTime::now()), None);
         assert_eq!(external(None).directory_name(), "ab");
+        // It stands in the list as a session's name does.
+        let mut hidden = external(None);
+        hidden.directory = Some("/work/o\u{E0041}s\u{200B}o".into());
+        assert_eq!(hidden.directory_name(), "oso");
     }
 
     #[test]
@@ -357,5 +355,11 @@ mod tests {
             super::shown_name(&named(Some("fi\u{200B}x"))).as_deref(),
             Some("fix")
         );
+        // Tag characters and a Mongolian variation selector would copy another session's name.
+        let tagged = named(Some("fix\u{E0066}\u{E007F}-lo\u{180B}gin"));
+        assert_eq!(super::shown_name(&tagged).as_deref(), Some("fix-login"));
+        for hidden in ["\u{E0041}", "\u{180B}", "\u{200E}", "\u{206A}", "\u{FFF9}"] {
+            assert_eq!(super::shown_name(&named(Some(hidden))), None, "{hidden:?}");
+        }
     }
 }
