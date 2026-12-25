@@ -116,10 +116,7 @@ impl App {
             .is_some_and(|(by, _)| Instant::now() >= *by)
             && let Some((_, reply)) = self.restart.browser_ending.take()
         {
-            let _ = reply.send(Err(format!(
-                "the browser's pages did not close in {} s",
-                super::super::browser::CLOSE_LIMIT.as_secs()
-            )));
+            let _ = reply.send(Err(pages_left(self.browser_open_pages())));
         }
         let Some(ending) = &self.restart.ending else {
             return;
@@ -151,5 +148,30 @@ impl App {
             return Some(natives.map_or(*browser, |natives| natives.min(*browser)));
         }
         natives
+    }
+}
+
+/// Why the restart stays when `open` pages have not closed for a swap: short, as what the
+/// restart says around it must fit the echo area of an 800 pixel window with it.
+#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+fn pages_left(open: usize) -> String {
+    let limit = super::super::browser::RESTART_CLOSE_LIMIT.as_secs();
+    let pages = if open == 1 { "page" } else { "pages" };
+    format!("{open} web {pages} did not close in {limit} s, try again")
+}
+
+#[cfg(all(
+    test,
+    feature = "browser",
+    target_os = "macos",
+    target_arch = "aarch64"
+))]
+mod tests {
+    use super::pages_left;
+
+    #[test]
+    fn a_refusal_counts_the_pages_that_did_not_close() {
+        assert_eq!(pages_left(1), "1 web page did not close in 5 s, try again");
+        assert_eq!(pages_left(3), "3 web pages did not close in 5 s, try again");
     }
 }

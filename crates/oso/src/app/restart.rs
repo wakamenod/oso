@@ -301,10 +301,10 @@ impl App {
 
     /// The restart's thread asks for CEF to end before it swaps a build into `oso.app` (ADR
     /// 0206, B2): at once if no page is open, else once every page has closed, and an error if
-    /// they have not in [`CLOSE_LIMIT`](super::browser::CLOSE_LIMIT) or this instance is
-    /// leaving. Only a restart that swaps a build ends CEF before the new instance starts;
-    /// any other leaves it running until this instance exits, so that its pages stay usable if
-    /// the restart stays.
+    /// they have not in [`RESTART_CLOSE_LIMIT`](super::browser::RESTART_CLOSE_LIMIT) or this
+    /// instance is leaving. Only a restart that swaps a build ends CEF before the new instance
+    /// starts; any other leaves it running until this instance exits, so that its pages stay
+    /// usable if the restart stays.
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     pub(in crate::app) fn end_browser_for_swap(
         &mut self,
@@ -318,8 +318,9 @@ impl App {
             let _ = reply.send(Ok(()));
             return;
         }
-        let by = Instant::now() + super::browser::CLOSE_LIMIT;
+        let by = Instant::now() + super::browser::RESTART_CLOSE_LIMIT;
         self.restart.browser_ending = Some((by, reply));
+        self.editor.message("Restarting: the web pages close…");
         self.request_redraw();
     }
 
@@ -327,7 +328,7 @@ impl App {
     /// waits for it, and the restart's thread is told.
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     pub(in crate::app) fn browser_closed_for_restart(&mut self) {
-        if self.restart.browser_ending.is_none() || !self.browser_pages_closed() {
+        if self.restart.browser_ending.is_none() || self.browser_open_pages() > 0 {
             return;
         }
         let Some((_, reply)) = self.restart.browser_ending.take() else {
@@ -336,6 +337,7 @@ impl App {
         let ended = if self.leaving.is_under_way() {
             Err("oso is quitting".to_owned())
         } else if self.end_browser_for_restart() {
+            self.editor.message("Restarting…");
             Ok(())
         } else {
             Err("the browser did not end".to_owned())
@@ -439,6 +441,7 @@ impl App {
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         {
             self.restart.browser_ending = None;
+            self.browser_pages_go_on();
         }
         // A new oso that cannot take the sessions over running: the restart waits for them to be
         // idle, ends them, and starts again (section 6). The channel is back meanwhile.

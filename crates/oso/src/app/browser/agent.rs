@@ -465,8 +465,7 @@ impl App {
         {
             let mut engine = self.browser.engine.borrow_mut();
             let engine = &mut *engine;
-            let (Some(cef), true, Phase::Running) = (&engine.cef, engine.ready, &engine.phase)
-            else {
+            let (Some(cef), true, true) = (&engine.cef, engine.ready, engine.makes_pages()) else {
                 return;
             };
             for page in &mut engine.pages {

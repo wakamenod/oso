@@ -12,15 +12,15 @@ use oso_browser::update;
 
 use super::offer::named_installed;
 use super::{Event, browser_dir};
-use crate::app::browser::Told;
+use crate::app::browser::{RESTART_CLOSE_LIMIT, Told};
 use crate::app::{App, UserEvent};
 use crate::carry::going::{Before, Undo};
 use crate::commands::browser::ROLLBACK_CONFIRMED;
 
 /// How long the restart's thread waits for the UI thread to end CEF before a swap: the pages'
-/// [`CLOSE_LIMIT`](crate::app::browser::CLOSE_LIMIT), `CefShutdown`, and room for the UI thread
-/// to come round.
+/// [`RESTART_CLOSE_LIMIT`], `CefShutdown`, and room for the UI thread to come round.
 const END_FOR_SWAP: Duration = Duration::from_secs(10);
+const _: () = assert!(END_FOR_SWAP.as_secs() >= 2 * RESTART_CLOSE_LIMIT.as_secs());
 
 impl App {
     /// `browser-rollback`: asks whether to roll back from what oso installed last, named.

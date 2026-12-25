@@ -20,7 +20,6 @@ use std::time::Instant;
 
 use super::super::App;
 use super::Echo;
-use super::Phase;
 use super::pages::Page;
 use super::pixels::points;
 use super::sites::Label;
@@ -94,7 +93,7 @@ impl App {
         let (Some(frame), Some(view)) = (size, &self.view) else {
             return;
         };
-        let (Some(cef), true, Phase::Running) = (&engine.cef, engine.ready, &engine.phase) else {
+        let (Some(cef), true, true) = (&engine.cef, engine.ready, engine.makes_pages()) else {
             return;
         };
         let scale = view.window.scale_factor();

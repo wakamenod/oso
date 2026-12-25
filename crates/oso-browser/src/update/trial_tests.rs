@@ -151,10 +151,7 @@ fn cef_ends_only_for_a_swap_that_happens_and_a_refusal_swaps_nothing() {
         Err("the browser's pages did not close".into())
     })
     .unwrap_err();
-    assert_eq!(
-        error,
-        "the browser's pages did not close; nothing was swapped"
-    );
+    assert_eq!(error, "the browser's pages did not close");
     assert_eq!(state(&browser), Some(State::Staged));
     assert!(new_of(&app).exists());
     let mut ended = false;
