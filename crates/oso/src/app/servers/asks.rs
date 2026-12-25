@@ -20,6 +20,7 @@ use oso_core::window::WindowId;
 use oso_lsp::server::{Answer, Answered, Ask, AskContext, AskKind, State};
 
 use super::super::App;
+use super::Running;
 use crate::channel::Connection;
 
 /// Who asked, and where, kept until the answer, which must bring its serial back.
@@ -39,6 +40,16 @@ pub(super) enum Who {
     Person,
     Agent(Connection),
     Host,
+}
+
+/// Why `running`'s server cannot be asked now, if it cannot.
+pub(super) fn cannot_ask(running: &Running) -> Option<String> {
+    let why = match running.state {
+        State::Ready | State::Working(_) => return None,
+        State::Starting | State::Waiting => "is starting",
+        State::Stopped | State::NotStarted | State::Ended => "does not run",
+    };
+    Some(format!("{} {why}", running.entry.name))
 }
 
 impl Asker {
@@ -91,7 +102,11 @@ impl App {
         if at.agent && agent.is_none() {
             return;
         }
-        let Some(index) = self.server_to_ask(at.buffer) else {
+        let index = match self.class_server(at, kind, agent) {
+            Some(of_the_class) => of_the_class,
+            None => self.server_to_ask(at.buffer),
+        };
+        let Some(index) = index else {
             return;
         };
         let who = agent.map_or(Who::Person, Who::Agent);
@@ -158,7 +173,16 @@ impl App {
         };
         match name {
             Some(name) => running.server.rename(ask, name),
-            None => running.server.ask(ask),
+            None => match self.servers.classes.number(at.buffer) {
+                Some(class) => {
+                    let text = self
+                        .editor
+                        .buffer(at.buffer)
+                        .map(|shown| shown.text().clone());
+                    (running.server).ask_class(ask, class, text.unwrap_or_default());
+                }
+                None => running.server.ask(ask),
+            },
         }
         let asker = Asker {
             serial,
@@ -206,6 +230,7 @@ impl App {
             Err(Some(why)) => why,
             // A review's side says which version it is, and how to reach the file (ADR 0321).
             Err(None) => (self.side_has_no_server(buffer))
+                .or_else(|| self.class_has_no_server(buffer))
                 .unwrap_or_else(|| "No language server follows this buffer".to_owned()),
         };
         self.editor.message(why);
@@ -226,13 +251,7 @@ impl App {
                 .is_some_and(|open| open.closed.is_none())
         });
         let index = followed.ok_or(None)?;
-        let running = &self.servers.running[index];
-        let why = match running.state {
-            State::Ready | State::Working(_) => return Ok(index),
-            State::Starting | State::Waiting => "is starting",
-            State::Stopped | State::NotStarted | State::Ended => "does not run",
-        };
-        Err(Some(format!("{} {why}", running.entry.name)))
+        cannot_ask(&self.servers.running[index]).map_or(Ok(index), |why| Err(Some(why)))
     }
 
     /// What server `index` answered. The places go to the freeing thread, as up to 1000 paths
@@ -292,6 +311,7 @@ impl App {
                 self.step_rename();
                 return;
             }
+            Ok(Answered::Class(class)) => return self.class_answered(index, taken, class),
             // A kind a later step asks for.
             Ok(_) => return,
             // A rename's failure ends it, wherever the person is now (step 14).

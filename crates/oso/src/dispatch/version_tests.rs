@@ -33,6 +33,15 @@ fn m_dot_and_m_question_ask_in_a_read_only_version_of_a_file() {
         editor.take_server_requests().as_slice(),
         [ServerRequest::References(at)] if at.buffer == side
     ));
+    // A library's class has its server's mark, and so all of the server's keys (ADR 0356).
+    let ready = Some(oso_core::buffer::ServerMark::Ready);
+    editor.buffer_mut(side).unwrap().set_server(ready);
+    send(&mut d, &mut editor, "C-c C-d");
+    assert!(matches!(
+        editor.take_server_requests().as_slice(),
+        [ServerRequest::Describe(at)] if at.buffer == side
+    ));
+    editor.buffer_mut(side).unwrap().set_server(None);
     // Of no language: nothing is asked.
     let plain = editor.add_side_buffer("*new: a.bin \u{b7} pull request #7*", Mode::Fundamental);
     editor.set_internal_text(plain, "x\n");

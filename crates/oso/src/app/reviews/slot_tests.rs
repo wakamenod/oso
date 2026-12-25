@@ -559,6 +559,19 @@ fn the_slot_never_brings_back_a_buffer_that_may_hold_secrets() {
     assert_ne!(editor.window().buffer(), env);
 }
 
+/// ADR 0356, step 7: a library's class is the person's alone, so no review's layout holds it.
+#[test]
+fn the_slot_never_brings_back_a_library_s_class() {
+    let (mut editor, review, file, _) = editor();
+    let class = editor.add_side_buffer("A.java (m.jar)", oso_core::buffer::Mode::Java);
+    editor.buffer_mut(class).unwrap().withhold_from_agents();
+    editor.show(class);
+    editor.show(editor.review_buffer(review).unwrap());
+    let mut kept = Vec::new();
+    assert!(enter(&mut editor, &mut kept, review, anywhere()));
+    assert_eq!(windows(&editor)[1].1, file, "a.rs, not the class");
+}
+
 #[path = "slot_ask_tests.rs"]
 mod ask;
 

@@ -526,9 +526,10 @@ fn minor_mode_on(buffer: &Buffer) -> bool {
 }
 
 /// Whether `buffer` is a version of a file shown read-only, as a review's side is: a buffer of
-/// oso's own highlighted as its language's mode says, which no server follows (ADR 0321).
+/// oso's own highlighted as its language's mode says, which no server follows (ADR 0321). A
+/// library's class whose server runs has that server's keys instead (ADR 0356).
 fn is_version(buffer: &Buffer) -> bool {
-    buffer.is_internal() && buffer.can_highlight()
+    buffer.is_internal() && buffer.can_highlight() && !lsp_on(buffer)
 }
 
 /// Whether the `lsp` layer is on in `buffer`: a server follows it, open with it, as the

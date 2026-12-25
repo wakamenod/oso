@@ -1,6 +1,6 @@
 //! Java's server in the running app (ADR 0356): it starts for a trusted project alone, with its
-//! data in oso's state directory, one directory for each root, another when one is in use; and the
-//! word after a class is renamed.
+//! data in oso's state directory, one directory for each root, another when one is in use; the word
+//! after a class is renamed; and a library's class, shown read-only and to the person alone.
 //!
 //! Must not depend on: a `jdtls` or a Java installed; the fake server stands in for it. What is
 //! never removed is `servers/data.rs`'s own tests'.
@@ -112,7 +112,7 @@ fn a_trusted_java_project_starts_its_server_and_a_restricted_one_does_not() {
         .lines()
         .find(|line| line.contains("initialize: "))
         .unwrap();
-    assert!(options.contains(r#"{"settings":{"java":{"#), "{options}");
+    assert!(options.contains(r#""settings":{"java":{"#), "{options}");
     let named = format!(r#""triggerFiles":["{uri}"]"#);
     assert!(options.contains(&named), "{options}");
     let made = directories(&scratch);
@@ -250,4 +250,190 @@ fn a_saved_build_file_imports_nothing_and_the_command_does_from_that_file() {
     let import = r#"workspace/executeCommand: {"arguments":[],"command":"java.project.import"}"#;
     let log = lsp_log_with(&mut app, "build.gradle", import, 1);
     assert_eq!(log.matches("executeCommand: ").count(), 1, "{log}");
+}
+
+/// The URI of a library's class, with a path in it as the server's own have, and its text, whose
+/// control and invisible characters are drawn and do nothing.
+const CLASS: (&str, &str) = (
+    "jdt://contents/java.base/java.lang/String.java?=/pathword%5C/x",
+    "package java.lang;\n// libraryword \u{202e}\u{7}\nclass String {}\n",
+);
+
+/// Where `uri` is gone to: the class's name in [`CLASS`].
+fn place(uri: &str) -> Value {
+    json!({"uri": uri, "range": {
+        "start": {"line": 2, "character": 6}, "end": {"line": 2, "character": 12},
+    }})
+}
+
+/// The app at `App.java`, in a trusted project with a server that does `more`.
+fn with_library(name: &str, more: impl Fn(&str) -> Vec<Value>) -> (Scratch, App) {
+    let scratch = Scratch::new(name);
+    set_mode(scratch.path(), 0o700);
+    let file = scratch.write(
+        "proj-java/App.java",
+        b"class App {\n  String s;\n  String t;\n}\n",
+    );
+    let root = project(&scratch, "proj-java", &[]);
+    let uri = oso_lsp::uri::from_path(&file).unwrap();
+    let mut app = visiting(&scratch, &file, &[&root], &rules(&more(&uri)));
+    lsp_log_with(&mut app, "App.java", "] initialized in ", 1);
+    (scratch, app)
+}
+
+fn shows(app: &mut App, name: &str) -> Value {
+    app.wait_for(name, |state| state["buffer"]["name"] == name)
+}
+
+fn says(app: &mut App, words: &str) {
+    app.wait_for(words, |state| state["echo"].as_str() == Some(words));
+}
+
+const SHOWN: &str = "String.java (java.base)";
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_library_class_opens_read_only_and_m_comma_goes_back() {
+    let (_scratch, mut app) = with_library("java-class", |here| {
+        vec![
+            json!({"method": "textDocument/definition", "do": [{"reply": [place(CLASS.0)]}]}),
+            json!({"method": "java/classFileContents", "do": [{"reply": CLASS.1}]}),
+            json!({"method": "textDocument/hover", "do": [{"reply": {"contents": "A string."}}]}),
+            json!({"method": "textDocument/references", "do": [{"reply": [
+                place(CLASS.0), place(CLASS.0), place(here),
+            ]}]}),
+        ]
+    });
+    let log = lsp_log_with(&mut app, "App.java", "initialize: ", 1);
+    assert!(log.contains(r#""classFileContentsSupport":true"#), "{log}");
+    assert!(log.contains(r#""scope":"projectOnly""#), "{log}");
+
+    app.send_keys("C-n C-f C-f M-.");
+    let state = shows(&mut app, SHOWN);
+    assert_eq!(
+        (&state["cursor"]["row"], &state["cursor"]["column"]),
+        (&json!(2), &json!(6))
+    );
+    modeline_has(&mut app, "the server's mark", "lsp");
+    let text = app.call("get-text", Some(json!({"start_row": 0, "rows": 9})));
+    assert_eq!(text["rows"][2], "class String {}", "{text}");
+    app.send_keys("x");
+    let after = app.call("get-text", Some(json!({"start_row": 0, "rows": 9})));
+    assert_eq!(after["rows"], text["rows"], "read-only");
+
+    // The description works in it, and a definition in the class it shows stays there.
+    app.send_keys("C-c C-d");
+    app.wait_for("the description", |state| !state["hover"].is_null());
+    app.send_keys("C-g C-a M-.");
+    app.wait_for("the same class", |state| {
+        state["buffer"]["name"] == SHOWN && state["cursor"]["column"] == 6
+    });
+    app.send_keys("M-, M-,");
+    let state = shows(&mut app, "App.java");
+    assert_eq!(
+        (&state["cursor"]["row"], &state["cursor"]["column"]),
+        (&json!(1), &json!(2))
+    );
+    app.send_keys("C-M-,");
+    shows(&mut app, SHOWN);
+
+    // `M-?` there lists the project's uses: here one, gone to.
+    app.send_keys("M-?");
+    let state = shows(&mut app, "App.java");
+    assert_eq!(state["cursor"]["row"], 2);
+
+    // The server gone, the text stays, and an ask says why there is none.
+    app.run_command("lsp-shutdown", None).unwrap();
+    app.wait_for("the server's end", |state| {
+        let modeline = state["modeline"].as_str();
+        modeline.is_some_and(|modeline| !modeline.contains("  lsp"))
+    });
+    app.run_command("lsp-go-back", None).unwrap();
+    shows(&mut app, SHOWN);
+    app.send_keys("M-.");
+    says(
+        &mut app,
+        "The jdtls that gave this class has ended: go to the class again from a file",
+    );
+}
+
+/// No URI of a server's is read as a path: only the server gets a class's back.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_crafted_uri_of_a_class_opens_no_file() {
+    let (scratch, mut app) = with_library("java-crafted", |here| {
+        let file = here.strip_prefix("file://").unwrap();
+        let answer = |nth: u32, uri: &str| json!({"method": "textDocument/definition", "nth": nth, "do": [{"reply": place(uri)}]});
+        vec![
+            answer(1, &format!("jdt://{file}")),
+            answer(2, &format!("jdt:{file}")),
+            answer(3, &format!("jdt://contents/../../..{file}")),
+            json!({"method": "java/classFileContents", "do": [{"reply": ""}]}),
+        ]
+    });
+    drop(fs::write(
+        scratch.path().join("proj-java/Other.java"),
+        "class Other {}\n",
+    ));
+    for words in [
+        "No definition found",
+        "No definition found",
+        "jdtls: definition failed: it has no text of that class",
+    ] {
+        app.send_keys("C-f M-.");
+        says(&mut app, words);
+    }
+    let state = app.state();
+    assert_eq!(state["buffer"]["name"], "App.java");
+}
+
+/// The author's answer of 2026-12-25: an agent reads no library's class, in no way it has.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn an_agent_gets_nothing_of_a_library_class() {
+    let (_scratch, mut app) = with_library("java-class-agent", |_| {
+        vec![
+            json!({"method": "textDocument/definition", "do": [{"reply": place(CLASS.0)}]}),
+            json!({"method": "java/classFileContents", "do": [{"reply": CLASS.1}]}),
+        ]
+    });
+    let mut agent = super::agent::let_in(&mut app);
+    // Its own jump says so and shows nothing.
+    agent
+        .run("lsp-find-definition", None, "look")
+        .expect("it asks");
+    says(
+        &mut app,
+        "The definition is in a library's class, which agents do not read",
+    );
+    assert_eq!(app.state()["buffer"]["name"], "App.java");
+
+    app.send_keys("C-f M-.");
+    let state = shows(&mut app, SHOWN);
+    let (buffer, window) = (&state["buffer"]["id"], &state["window"]["id"]);
+    // The channel waits while the person types.
+    std::thread::sleep(std::time::Duration::from_millis(1300));
+    for (method, params) in [
+        ("state", None),
+        ("screen", None),
+        ("picture", None),
+        ("picture", Some(json!({"window": window}))),
+        ("text", Some(json!({"buffer": buffer}))),
+        ("text", Some(json!({"region": true}))),
+        ("diagnostics", Some(json!({"buffer": buffer}))),
+    ] {
+        let shown = format!("{:?}", agent.call(method, params.clone()));
+        for word in [
+            "libraryword",
+            "class String",
+            "java.lang",
+            "pathword",
+            "java.base",
+        ] {
+            assert!(!shown.contains(word), "{method} {params:?}: {shown}");
+        }
+    }
+    let ran = agent.run("lsp-find-definition", None, "look");
+    assert!(!format!("{ran:?}").contains("libraryword"), "{ran:?}");
+    says(&mut app, "A library's class is the person's alone");
 }

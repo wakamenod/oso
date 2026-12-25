@@ -39,6 +39,21 @@ fn a_jump_goes_there_with_one_cursor_and_back_and_forward_walk_the_history() {
     assert_eq!(editor.window().selections.primary().mark, Some(4));
 }
 
+/// ADR 0356, step 7: a class's buffer that oso lets go of does not stop `M-,` from going on.
+#[test]
+fn a_place_in_a_buffer_of_oso_s_own_goes_with_it() {
+    let mut editor = Editor::with_buffer(Buffer::from_text("a.rs", "abc def\n"));
+    let a = editor.window().buffer();
+    let side = editor.add_side_buffer("A.java (m.jar)", crate::buffer::Mode::Java);
+    editor.set_internal_text(side, "class A {}\n");
+    let b = editor.add_buffer(Buffer::from_text("b.rs", "xyz\n"));
+    editor.xref_to_place(side, 6);
+    editor.xref_to_place(b, 1);
+    assert!(editor.remove_internal_buffer(side).is_some());
+    assert_eq!(editor.xref_back(), Ok(()));
+    assert_eq!(cursor(&editor), (a, 0));
+}
+
 #[test]
 fn a_place_follows_edits_and_goes_with_its_buffer() {
     let mut editor = Editor::with_buffer(Buffer::from_text("a.rs", "abc def\n"));

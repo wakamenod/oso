@@ -204,6 +204,7 @@ impl Editor {
         for window in &mut self.windows {
             window.way_back_mut().retain(|other| *other != id);
             window.places_mut().forget(id);
+            window.jumps_mut().forget(id);
         }
         self.global_marks.forget(id);
         let position = self.buffers.iter().position(|(other, _)| *other == id)?;
