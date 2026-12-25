@@ -1,0 +1,129 @@
+//! The messages' bytes: what is written reads back, and any bytes read as an error or a message,
+//! never a panic, with a long fuzz run by hand.
+//!
+//! Must not depend on: `channel` or `client`.
+
+use proptest::prelude::*;
+
+use super::{Asked, Error, MAX_MESSAGE, Told, Words, body_len};
+use crate::limits::{Layout, MAX_WORDS, PLACES};
+
+fn layout() -> impl Strategy<Value = Layout> {
+    (1u32..=4096, 1u32..=2048, 0u32..512)
+        .prop_filter_map("within the bounds", |(width, height, more)| {
+            Layout::new(width, height, width * 4 + more)
+        })
+}
+
+fn told() -> impl Strategy<Value = Told> {
+    prop_oneof![
+        any::<u32>().prop_map(|version| Told::Hello { version }),
+        layout().prop_map(Told::Size),
+        (0..PLACES).prop_map(|place| Told::Frame { place }),
+        Just(Told::Off),
+        Just(Told::Gone),
+        any::<String>().prop_map(|text| Told::Missing(Words::new(&text))),
+        any::<String>().prop_map(|text| Told::Failed(Words::new(&text))),
+    ]
+}
+
+fn asked() -> impl Strategy<Value = Asked> {
+    prop_oneof![
+        any::<u32>().prop_map(|len| Asked::Memory { len }),
+        (0..PLACES).prop_map(|place| Asked::Free { place }),
+    ]
+}
+
+/// A message's body, whose length its first 4 bytes give.
+fn body(bytes: &[u8]) -> &[u8] {
+    let (head, body) = bytes.split_first_chunk::<4>().unwrap();
+    assert_eq!(body_len(*head), Ok(body.len()));
+    body
+}
+
+proptest! {
+    #[test]
+    fn what_is_written_reads_back(told in told(), asked in asked()) {
+        prop_assert_eq!(Told::decode(body(&told.encode())), Ok(told));
+        prop_assert_eq!(Asked::decode(body(&asked.encode())), Ok(asked));
+    }
+
+    #[test]
+    fn a_message_cut_short_or_with_more_is_never_taken_for_a_size_or_a_place(
+        layout in layout(), cut in 1usize..13,
+    ) {
+        let bytes = Told::Size(layout).encode();
+        prop_assert_eq!(Told::decode(&bytes[4..4 + cut]), Err(Error::Short));
+        let mut more = bytes[4..].to_vec();
+        more.push(0);
+        prop_assert_eq!(Told::decode(&more), Err(Error::Long));
+    }
+
+    #[test]
+    fn any_bytes_read_as_an_error_or_a_message(bytes in prop::collection::vec(any::<u8>(), 0..300)) {
+        let _ = (Told::decode(&bytes), Asked::decode(&bytes));
+    }
+
+    #[test]
+    fn words_are_short_and_have_no_control_character(text in any::<String>()) {
+        let words = Words::new(&text);
+        prop_assert!(words.as_str().len() <= MAX_WORDS);
+        prop_assert!(!words.as_str().contains(char::is_control));
+    }
+}
+
+#[test]
+fn sizes_and_places_past_the_limits_are_errors() {
+    let size = |sides: [u32; 3]| {
+        let mut body = vec![2];
+        body.extend(sides.into_iter().flat_map(u32::to_le_bytes));
+        Told::decode(&body)
+    };
+    assert_eq!(
+        size([1206, 2622, 4800]),
+        Err(Error::Bounds),
+        "a row too short"
+    );
+    assert_eq!(size([5000, 10, 20_000]), Err(Error::Bounds), "too wide");
+    assert_eq!(size([1, 4096, u32::MAX]), Err(Error::Bounds), "too large");
+    assert_eq!(size([0, 0, 0]), Err(Error::Bounds), "nothing");
+    assert_eq!(Told::decode(&[3, PLACES]), Err(Error::Bounds));
+    assert_eq!(Asked::decode(&[2, PLACES]), Err(Error::Bounds));
+}
+
+#[test]
+fn lengths_and_tags_no_message_has_are_errors() {
+    assert_eq!(body_len(0u32.to_le_bytes()), Err(Error::Short));
+    assert_eq!(body_len(u32::MAX.to_le_bytes()), Err(Error::Long));
+    assert_eq!(body_len(256u32.to_le_bytes()), Ok(MAX_MESSAGE));
+    assert_eq!(Told::decode(&[]), Err(Error::Short));
+    assert_eq!(Told::decode(&[99]), Err(Error::Unknown));
+    assert_eq!(Told::decode(&[4, 0]), Err(Error::Long));
+    assert_eq!(Told::decode(&[6, 0xff]), Err(Error::Text));
+}
+
+#[test]
+fn a_reason_is_cut_at_a_characters_edge_and_its_escapes_go() {
+    let words = Words::new("\u{1b}[31mno SimDevice\r\n\u{7f}");
+    assert_eq!(words.as_str(), "[31mno SimDevice");
+    let long = Words::new(&"あ".repeat(100));
+    assert_eq!(long.as_str().len(), 198);
+}
+
+/// The long run, by hand: `cargo test -p oso-device -- --ignored`.
+#[test]
+#[ignore = "long"]
+fn fuzz_the_protocol() {
+    let mut runner = proptest::test_runner::TestRunner::new(ProptestConfig::with_cases(5_000_000));
+    let bytes = (0u8..9, prop::collection::vec(any::<u8>(), 0..64));
+    runner
+        .run(&bytes, |(tag, mut bytes)| {
+            bytes.insert(0, tag);
+            if let Ok(told) = Told::decode(&bytes) {
+                prop_assert_eq!(Told::decode(&told.encode()[4..]), Ok(told));
+            }
+            let _ = Asked::decode(&bytes);
+            Ok(())
+        })
+        .unwrap();
+}

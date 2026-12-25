@@ -1642,6 +1642,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "oso-device"
+version = "0.1.0"
+dependencies = [
+ "oso-platform",
+ "proptest",
+]
+
+[[package]]
 name = "oso-lsp"
 version = "0.1.0"
 dependencies = [

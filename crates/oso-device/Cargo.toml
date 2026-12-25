@@ -1,0 +1,18 @@
+[package]
+name = "oso-device"
+description = "The device helper's protocol (ADR 0357): messages, limits, the channel, and oso's side of a live picture"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# The channel, the shared memory, and the helper's start.
+oso-platform.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

@@ -21,8 +21,9 @@ oso oso-browser-helper oso-view-helper
 # `oso-term` holds the terminal model (ADR 0120), `oso-lsp` the language server client
 # (ADR 0138), and `oso-browser` the browser in a pane through CEF (ADR 0206). `oso-view` holds
 # the view helper's protocol (ADR 0231). `oso-session-host` is a native session's host, its
-# binary, and the protocol oso speaks to it (ADR 0312).
-oso-render oso-syntax oso-term oso-lsp oso-browser oso-view oso-session-host
+# binary, and the protocol oso speaks to it (ADR 0312). `oso-device` holds the device helper's
+# protocol and oso's side of a live picture (ADR 0357).
+oso-render oso-syntax oso-term oso-lsp oso-browser oso-view oso-session-host oso-device
 oso-core oso-platform
 
 [oso-core]
@@ -196,6 +197,15 @@ attach
 start proof
 log
 wire
+limits
+
+[oso-device]
+# The device helper's protocol (ADR 0357): the client drives the helper over the channel, which
+# moves the messages, which claim no more than the limits allow.
+crate
+client
+channel
+message
 limits
 
 [oso-view]
