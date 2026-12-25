@@ -32,6 +32,7 @@ mod stop;
 use super::hosting::{Briefs, Hosting};
 use super::watch::Watch;
 use crate::git::TrustedRoot;
+use crate::sessions::driver::Driver;
 use crate::sessions::hosted::{Hosted, Run};
 use crate::sessions::identity::SessionId;
 use crate::sessions::state::State;
@@ -82,6 +83,8 @@ struct Brief {
     base: Option<String>,
     from: Option<Handover>,
     parent: Option<SessionId>,
+    /// What its session runs on, chosen as it was sent.
+    driver: Option<Driver>,
     /// Where its worktree goes, for the check of unsent briefs.
     place: PathBuf,
     buffer: BufferId,

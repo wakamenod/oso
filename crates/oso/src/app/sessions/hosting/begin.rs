@@ -101,11 +101,12 @@ impl Begin {
     }
 
     /// Whether it runs on opencode, `first` being whether `[sessions] driver` says so: only one the
-    /// person makes by a key. An agent's start, a worktree's and a space's stay on Claude Code (ADR
-    /// 0341), whose escape is the only one [`Begin::brief_to_send`] knows.
+    /// person makes by a key, a worktree's too. An agent's start and a space's stay on Claude Code (ADR
+    /// 0341), whose escape is the only one [`Begin::brief_to_send`] knows; so does one that has a parent, a
+    /// worktree's made from a session, as opencode has no way to report back to it before step 9.
     fn on_opencode(&self, first: bool) -> bool {
         let persons = self.origin == Origin::Person && self.parent.is_none();
-        let plain = self.space.is_none() && self.orchestrator_of.is_none() && !self.worktree;
+        let plain = self.space.is_none() && self.orchestrator_of.is_none();
         let chosen = match self.driver {
             Some(driver) => driver == Driver::Opencode,
             None => first,
@@ -250,6 +251,22 @@ impl App {
         begin.on_opencode(self.configuration.opencode_first())
     }
 
+    /// What a worktree the person makes now by a key runs on, `from_session` or from none, or why its session
+    /// would not start: said before the worktree is made.
+    pub(in crate::app) fn worktree_driver(
+        &self,
+        from_session: bool,
+    ) -> Result<Driver, &'static str> {
+        if from_session || !self.configuration.opencode_first() {
+            return Ok(Driver::Claude);
+        }
+        match crate::sessions::start::opencode::refused_on(std::env::consts::OS) {
+            Some(why) => Err(why),
+            None if !self.natively(None) => Err(ONLY_TRUSTED),
+            None => Ok(Driver::Opencode),
+        }
+    }
+
     /// Refuses `begin` where it is to run on opencode, which this system has none of.
     pub(super) fn runs_here(&self, begin: &Begin) -> Result<(), NotBegun> {
         match crate::sessions::start::opencode::refused_on(std::env::consts::OS) {
@@ -318,10 +335,23 @@ mod tests {
             assert_eq!(begin.brief_to_send().as_deref(), Some(" /init"));
             assert!(!begin.on_opencode(true), "{origin:?}");
         }
-        let worktree = Begin {
+    }
+
+    /// A worktree the person makes goes where their sessions do, but one made from a session, which it
+    /// reports back to, and any an agent makes.
+    #[test]
+    fn only_the_persons_worktree_from_no_session_goes_to_opencode() {
+        let begin = |origin, parent: Option<SessionId>| Begin {
             worktree: true,
-            ..begin(Origin::Person)
+            origin,
+            parent,
+            ..Begin::default()
         };
-        assert!(!worktree.on_opencode(true));
+        assert!(begin(Origin::Person, None).on_opencode(true));
+        assert!(!begin(Origin::Person, None).on_opencode(false));
+        assert!(!begin(Origin::Person, Some(SessionId::from_random([1; 16]))).on_opencode(true));
+        for origin in [Origin::Answered, Origin::Unasked, Origin::Unknown] {
+            assert!(!begin(origin, None).on_opencode(true), "{origin:?}");
+        }
     }
 }
