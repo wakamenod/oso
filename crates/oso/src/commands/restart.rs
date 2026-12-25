@@ -12,7 +12,7 @@ use oso_core::editor::Editor;
 /// The restart's command.
 pub const COMMANDS: &[Command] = &[Command {
     name: "oso-restart",
-    doc: "Move to the oso installed in this one's place, keeping terminals, sessions and unsaved text.\n\nStarts the binary this instance came from, once it is owned by you or root and no one else can change it or a directory above it, and hands it the buffers, the windows, the kill ring, the histories and every running terminal and session. Then this instance exits. If the new one does not start or take over, everything stays here and the terminals read again. A full-screen program's other screen is redrawn by it. A native session's `claude` goes on in the new oso, with its turn, its questions to you and its background work; off Unix, or if the new oso cannot take it over or attach its host, it ends and resumes there. While git commits or a shell command or a Flutter app runs, it asks first, as that work ends with this instance, and so does a native session's background work where the sessions end; a terminal's session keeps its work. Background work that starts while it waits, in a session you were not asked about, stops the restart, and the echo area says where. While a native session is starting, being interrupted or switched, or waits for an answer to a request oso sent it or to a side question, or while git or a file operation runs, it waits until nothing has for 2 seconds, while what is queued goes as it would, and the echo area names what it waits for; where the sessions end, it waits for their turns and their questions to you too. `C-g` where oso has the keys, `C-x C-c` or `quit-when-idle` cancels the wait.",
+    doc: "Move to the oso installed in this one's place, keeping terminals, sessions and unsaved text.\n\nStarts the binary this instance came from, once it is owned by you or root and no one else can change it or a directory above it, and hands it the buffers, the windows, the kill ring, the histories and every running terminal and session. Then this instance exits. If the new one does not start or take over, everything stays here and the terminals read again. A full-screen program's other screen is redrawn by it. A native session's `claude` goes on in the new oso, with its turn, its questions to you and its background work; off Unix, or if the new oso cannot take it over or attach its host, it ends and resumes there; one on opencode ends for good, which is asked first. While git commits or a shell command or a Flutter app runs, it asks first, as that work ends with this instance, and so does a native session's background work where the sessions end; a terminal's session keeps its work. Background work that starts while it waits, in a session you were not asked about, stops the restart, and the echo area says where. While a native session is starting, being interrupted or switched, or waits for an answer to a request oso sent it or to a side question, or while git or a file operation runs, it waits until nothing has for 2 seconds, while what is queued goes as it would, and the echo area names what it waits for; where the sessions end, it waits for their turns and their questions to you too. `C-g` where oso has the keys, `C-x C-c` or `quit-when-idle` cancels the wait.",
     args: ArgSpec::None,
     reach: Reach::Person,
     run: restart,
@@ -44,6 +44,17 @@ pub(crate) fn background_ended(editor: &Editor) -> Vec<BufferId> {
     ended(editor, carries())
 }
 
+/// The native sessions whose end `oso-restart` asks about: [`background_ended`], and those that end
+/// for good whatever they do (ADR 0341).
+pub(crate) fn asked_to_end(editor: &Editor) -> Vec<BufferId> {
+    let mut ends = background_ended(editor);
+    let others: Vec<BufferId> = (editor.sessions_ending_at_restart())
+        .filter(|id| !ends.contains(id))
+        .collect();
+    ends.extend(others);
+    ends
+}
+
 /// [`background_ended`], for a build that `carries` native sessions running, or not.
 fn ended(editor: &Editor, carries: bool) -> Vec<BufferId> {
     let unattachable: Vec<BufferId> = editor.unattachable_sessions().collect();
@@ -54,18 +65,17 @@ fn ended(editor: &Editor, carries: bool) -> Vec<BufferId> {
 
 /// What the restart asks first, if anything: git's runs end with this instance, as with
 /// `C-x C-c`, which asks first (ADR 0127, Q7), and so do shell commands, whose pipes have no
-/// screen to carry (ADR 0261), and a Flutter app's (ADR 0343), and a native session's background work where the restart ends
-/// its process (ADR 0165, part 4b). A terminal's session is carried, its work running on, as a
+/// screen to carry (ADR 0261), and a Flutter app's (ADR 0343), a session on opencode (ADR 0341),
+/// and a native session's background work where the restart ends its process (ADR 0165, part 4b). A terminal's session is carried, its work running on, as a
 /// native session's is where this build `carries` it (ADR 0281) and the new oso can attach its
 /// host, if it has one (ADR 0312).
 fn question(editor: &Editor, carries: bool) -> Option<String> {
     let runs: Vec<_> = editor.git_runs().collect();
-    let background = ended(editor, carries);
+    let mut background = ended(editor, carries);
+    let ending: Vec<_> = editor.sessions_ending_at_restart().collect();
+    background.retain(|id| !ending.contains(id));
     let shells: Vec<_> = editor.shell_runs().collect();
     let apps: Vec<_> = editor.flutter_runs().collect();
-    if runs.is_empty() && background.is_empty() && shells.is_empty() && apps.is_empty() {
-        return None;
-    }
     let names = |ids: &[_]| super::session::names(editor, ids);
     let mut what = Vec::new();
     if !runs.is_empty() {
@@ -76,6 +86,13 @@ fn question(editor: &Editor, carries: bool) -> Option<String> {
     }
     if !apps.is_empty() {
         what.push(format!("a Flutter app runs in {}", names(&apps)));
+    }
+    if !ending.is_empty() {
+        let end = if ending.len() == 1 { "ends" } else { "end" };
+        what.push(format!(
+            "{} {end}, as oso cannot carry a session on opencode yet",
+            names(&ending)
+        ));
     }
     if !background.is_empty() {
         let named = names(&background);
@@ -88,12 +105,12 @@ fn question(editor: &Editor, carries: bool) -> Option<String> {
             format!("background work in {named}")
         });
     }
-    Some(format!("{}; restart anyway?", what.join(", and ")))
+    (!what.is_empty()).then(|| format!("{}; restart anyway?", what.join(", and ")))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{ended, question};
+    use super::{asked_to_end, ended, question};
     use crate::commands::tests::{editor, run};
     use oso_core::command::Args;
 
@@ -175,6 +192,31 @@ mod tests {
                 "git runs in *git log: p*, and background work in *claude: a* ends, as the new \
                  oso cannot attach it; restart anyway?"
             )
+        );
+    }
+
+    /// A session on opencode is named whatever it does, once, and agreed to with the others.
+    #[test]
+    fn a_restart_with_a_session_on_opencode_asks_first() {
+        let mut editor = editor("text");
+        let first = editor.add_native_session_buffer("*claude: a*");
+        editor.set_running(first, true);
+        editor.set_session_ends_at_restart(first);
+        assert_eq!(asked_to_end(&editor), [first]);
+        let one =
+            "*claude: a* ends, as oso cannot carry a session on opencode yet; restart anyway?";
+        for (background, carries) in [(false, true), (true, true), (true, false)] {
+            editor.set_session_background(first, background);
+            assert_eq!(question(&editor, carries).as_deref(), Some(one));
+            assert_eq!(asked_to_end(&editor), [first]);
+        }
+        let second = editor.add_native_session_buffer("*claude: b*");
+        editor.set_running(second, true);
+        editor.set_session_ends_at_restart(second);
+        assert!(
+            question(&editor, true)
+                .unwrap()
+                .starts_with("*claude: a*, *claude: b* end, as")
         );
     }
 

@@ -71,6 +71,7 @@ mod lacking;
 mod markdown;
 mod mode;
 mod note;
+mod opencode;
 mod past;
 mod permissions;
 mod pictures;
@@ -193,6 +194,7 @@ pub(in crate::app) struct NativeSessions {
 struct Native {
     /// What it runs on.
     driver: Driver,
+    opencode: Option<opencode::Watch>,
     buffer: BufferId,
     rows: Rows,
     placed: Placed,
@@ -333,7 +335,7 @@ impl NativeSessions {
     }
 
     /// The driver of session `key`, if it is native.
-    pub(in crate::app::sessions::hosting) fn driver(&self, key: SessionKey) -> Option<Driver> {
+    pub(in crate::app::sessions) fn driver(&self, key: SessionKey) -> Option<Driver> {
         self.map.get(&key).map(|native| native.driver)
     }
 }
@@ -474,6 +476,7 @@ impl App {
     pub(in crate::app) fn native_reported(&mut self, key: SessionKey, out: Out) {
         match out {
             Out::Events(mut events) => {
+                self.opencode_said(key, &events);
                 self.drop_adopted_repeats(key, &mut events);
                 self.drop_attached_repeats(key, &mut events);
                 let rows = self

@@ -3,13 +3,14 @@
 //!
 //! Must not depend on: the socket's threads, which stay behind the channel's requests.
 //!
-//! - Only a session that waits for a plugin takes one, [`Plugins::wait_for`]. None does before
-//!   ADR 0341's step 6.6.
+//! - Only a session that waits for a plugin takes one, [`Plugins::wait_for`]: one of opencode's.
+//! - A plugin may come before the UI knows its session's process. It is held for [`HELD`] at most,
+//!   not taken and not heard meanwhile, and judged as any other once a process is known.
 //! - The first process proved is the session's plugin's as long as its process runs. It may connect
 //!   again, as opencode loads the plugin again; another process is refused, and the person is told.
 //! - What a plugin says gives no permission: a project's own plugin runs in the same process.
 
-use std::time::{Instant, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use oso_platform::control::Peer;
 use serde_json::Value;
@@ -19,8 +20,10 @@ use crate::app::App;
 use crate::channel::{Connection, Reply, Say};
 use crate::sessions::bridge::{Bound, PluginOf, plugin_of};
 use crate::sessions::driver::opencode::plugin::lines::{self, Refused};
-use crate::sessions::driver::opencode::plugin::state::{Change, MAX_DIRECTORIES, NotHeld, Word};
-use crate::sessions::hosted::Run;
+use crate::sessions::driver::opencode::plugin::state::{
+    Change, MAX_DIRECTORIES, NotHeld, Standing, Word,
+};
+use crate::sessions::hosted::{Run, Table};
 use crate::sessions::worker::SessionKey;
 
 /// The most connections of one plugin at once: one for each directory, and in a reload two for a
@@ -29,7 +32,26 @@ const MAX_OPEN: usize = 2 * MAX_DIRECTORIES;
 
 /// The plugins of the sessions that have one.
 #[derive(Debug, Default)]
-pub(super) struct Plugins(Vec<Plugin>);
+pub(in crate::app::sessions::hosting::native) struct Plugins(Vec<Plugin>, Vec<Early>);
+
+/// How long a connection is held that may be the plugin of a session whose process is not known yet.
+const HELD: Duration = Duration::from_secs(2);
+
+/// The most connections held.
+const MAX_HELD: usize = 16;
+
+/// A connection held until its session's process is known.
+#[derive(Debug)]
+struct Early {
+    connection: Connection,
+    peer: Peer,
+    started: Option<SystemTime>,
+    above: Option<u32>,
+    first: String,
+    say: Say,
+    reply: Sender<Reply>,
+    until: Instant,
+}
 
 /// One session's plugin.
 #[derive(Debug)]
@@ -93,11 +115,11 @@ enum NotTaken {
 impl Plugins {
     /// Has session `key`'s new process wait for its plugin, which must hold its hook if
     /// `needs_hook`. What a former process's said is forgotten, and its connections close.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "opencode's sessions start in ADR 0341's step 6.6")
-    )]
-    fn wait_for(&mut self, key: SessionKey, needs_hook: bool) {
+    pub(in crate::app::sessions::hosting::native) fn wait_for(
+        &mut self,
+        key: SessionKey,
+        needs_hook: bool,
+    ) {
         self.0.retain(|plugin| plugin.key != key);
         self.0.push(Plugin {
             key,
@@ -148,8 +170,72 @@ impl Plugins {
         }
     }
 
+    /// The sessions that wait for a plugin or have one.
+    pub(in crate::app::sessions::hosting::native) fn keys(&self) -> Vec<SessionKey> {
+        self.0.iter().map(|plugin| plugin.key).collect()
+    }
+
+    /// Whether session `key`'s hook stands; `None` for a session that has no plugin.
+    pub(in crate::app::sessions::hosting::native) fn standing(
+        &mut self,
+        key: SessionKey,
+        now: Instant,
+    ) -> Option<Standing> {
+        let plugin = self.0.iter_mut().find(|plugin| plugin.key == key)?;
+        Some(plugin.word.standing(now))
+    }
+
+    /// When [`Plugins::standing`] may say something else of session `key` with nothing heard.
+    pub(in crate::app::sessions::hosting::native) fn changes_at(
+        &self,
+        key: SessionKey,
+        now: Instant,
+    ) -> Option<Instant> {
+        let plugin = self.0.iter().find(|plugin| plugin.key == key)?;
+        plugin.word.changes_at(now)
+    }
+
+    /// Session `key`'s process ended: its plugin's word with it.
+    pub(in crate::app::sessions::hosting::native) fn forget(&mut self, key: SessionKey) {
+        self.0.retain(|plugin| plugin.key != key);
+    }
+
+    /// Whether the process of a session here started `peer`.
+    fn are_of(
+        &self,
+        (peer, started, above): (&Peer, Option<SystemTime>, Option<u32>),
+        child: impl Fn(SessionKey) -> Option<u32>,
+    ) -> bool {
+        let sessions = (self.0.iter()).map(|plugin| (child(plugin.key), plugin.bound));
+        !matches!(plugin_of(peer, started, above, sessions), PluginOf::No)
+    }
+
+    /// Whether a session waits whose process `child` does not know yet.
+    fn waits(&self, child: impl Fn(SessionKey) -> Option<u32>) -> bool {
+        self.0.iter().any(|plugin| child(plugin.key).is_none())
+    }
+
+    /// Whether one more connection may be held.
+    fn has_room(&self) -> bool {
+        self.1.len() < MAX_HELD
+    }
+
+    /// The first of the held to be judged again: once no session waits for its process, or its
+    /// time is over.
+    fn next_early(&mut self, waits: bool, now: Instant) -> Option<Early> {
+        let due = |early: &Early| !waits || early.until <= now;
+        let at = self.1.iter().position(due)?;
+        Some(self.1.remove(at))
+    }
+
+    /// When the first held is judged at the latest.
+    pub(in crate::app::sessions::hosting::native) fn held_until(&self) -> Option<Instant> {
+        self.1.iter().map(|early| early.until).min()
+    }
+
     /// `connection` went.
     pub(super) fn gone(&mut self, connection: Connection, now: Instant) {
+        self.1.retain(|early| early.connection != connection);
         for plugin in &mut self.0 {
             plugin.open.retain(|&(open, _)| open != connection);
             plugin.word.closed(connection, now);
@@ -158,6 +244,7 @@ impl Plugins {
 
     /// The socket stopped, and with it every connection: their ends are not heard any more.
     pub(super) fn all_gone(&mut self, now: Instant) {
+        self.1.clear();
         for plugin in &mut self.0 {
             for (connection, _) in std::mem::take(&mut plugin.open) {
                 plugin.word.closed(connection, now);
@@ -167,6 +254,14 @@ impl Plugins {
 
     fn of(&mut self, connection: Connection) -> Option<&mut Plugin> {
         (self.0.iter_mut()).find(|plugin| plugin.open.iter().any(|&(open, _)| open == connection))
+    }
+}
+
+/// The process of session `key` that runs in `table`, if it is known.
+fn child_of(table: &Table, key: SessionKey) -> Option<u32> {
+    match table.get(key)?.run {
+        Run::Running { child } => child,
+        _ => None,
     }
 }
 
@@ -180,14 +275,53 @@ impl App {
         said: (&str, Say),
         reply: &Sender<Reply>,
     ) {
-        self.refresh_running_children();
+        self.judge_plugin(connection, from, said, reply, true);
+    }
+
+    /// Judges the held connections whose time came: each session's process is known, or the
+    /// connection waited long enough.
+    pub(in crate::app::sessions::hosting::native) fn judge_early_plugins(&mut self) {
         let table = &self.hosting.table;
-        let child = |key| match table.get(key)?.run {
-            Run::Running { child } => child,
-            _ => None,
-        };
         let plugins = &mut self.hosting.natives.permissions.plugins;
-        let taken = plugins.came(connection, from, said, child, Instant::now());
+        let waits = plugins.waits(|key| child_of(table, key));
+        while let Some(early) =
+            (self.hosting.natives.permissions.plugins).next_early(waits, Instant::now())
+        {
+            let from = (&early.peer, early.started, early.above);
+            let said = (early.first.as_str(), early.say);
+            self.judge_plugin(early.connection, from, said, &early.reply, false);
+        }
+    }
+
+    /// [`App::plugin_came`], which may `hold` the connection.
+    fn judge_plugin(
+        &mut self,
+        connection: Connection,
+        from: (&Peer, Option<SystemTime>, Option<u32>),
+        said: (&str, Say),
+        reply: &Sender<Reply>,
+        hold: bool,
+    ) {
+        self.refresh_running_children();
+        let now = Instant::now();
+        let table = &self.hosting.table;
+        let child = |key| child_of(table, key);
+        let plugins = &mut self.hosting.natives.permissions.plugins;
+        // Its session's process may be one the start thread has not said yet.
+        if hold && plugins.has_room() && !plugins.are_of(from, child) && plugins.waits(child) {
+            plugins.1.push(Early {
+                connection,
+                peer: from.0.clone(),
+                started: from.1,
+                above: from.2,
+                first: said.0.to_owned(),
+                say: said.1,
+                reply: reply.clone(),
+                until: now + HELD,
+            });
+            return;
+        }
+        let taken = plugins.came(connection, from, said, child, now);
         let _ = reply.send(Ok(Value::Bool(taken.is_ok())));
         let name = |key| (self.hosting.table.get(key)).map(|session| session.name.clone());
         let (key, why) = match taken {
@@ -221,7 +355,7 @@ impl App {
         }
     }
 
-    /// A line of a plugin that was taken. Its change is the session's from ADR 0341's step 6.6 on.
+    /// A line of a plugin that was taken: what stands is looked at after the event.
     pub(super) fn plugin_said(&mut self, connection: Connection, line: &str) {
         let plugins = &mut self.hosting.natives.permissions.plugins;
         if let Some((key, change)) = plugins.said(connection, line) {

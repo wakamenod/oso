@@ -92,7 +92,7 @@ impl App {
     /// the person agreed to end (part 4b, amended 2026-11-29).
     pub(in crate::app) fn restart_asked_for(&mut self) {
         self.restart_asked_afresh();
-        self.restart.agreed = crate::commands::restart::background_ended(&self.editor);
+        self.restart.agreed = crate::commands::restart::asked_to_end(&self.editor);
         // The person's own restart replaces an agent's that waits (ADR 0230).
         self.agent_restart_dropped();
         self.begin_restart();

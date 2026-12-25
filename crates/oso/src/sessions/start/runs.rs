@@ -10,10 +10,11 @@ use oso_core::buffer::BufferId;
 use oso_platform::process::{self, Sink, Source, Spawn};
 use oso_term::Terminal;
 
-use super::super::driver::Driver;
+use super::super::driver::Lines;
 use super::super::launch::{self, Launch};
 use super::super::past;
 use super::super::stream::{Out, Stream};
+use super::opencode;
 use super::{NativeOrder, Runs, SPAWN_WAIT, Started};
 
 /// Claude Code's switch for its `Artifact` tools, which send a page to claude.ai: `claude -p` lists
@@ -67,6 +68,10 @@ pub(super) fn start_runs(
             terminal.wait_started(SPAWN_WAIT);
             Ok((given.buffer, Started::Terminal(terminal)))
         }
+        Runs::Native(given) if given.opencode.is_some() => {
+            opencode::start(launch, (directory, project), &set, brief, given)
+                .map_err(|e| format!("The session did not start: {e}"))
+        }
         Runs::Native(given) => {
             let set = with_artifacts(set, std::env::var_os(ARTIFACT_VARIABLE));
             start_native(launch, directory, project, &set, brief, given)
@@ -108,7 +113,7 @@ fn start_native(
             if let Some(ask) = &given.past {
                 out(Out::Past(Box::new(past::read(ask, directory))));
             }
-            let stream = Stream::through(Driver::Claude, connected, brief.as_deref(), out)?;
+            let stream = Stream::through(Lines::Claude, connected, brief.as_deref(), out)?;
             return Ok((given.buffer, Started::Native(stream)));
         }
         None => out,
@@ -134,7 +139,7 @@ fn start_native(
     if let Some(ask) = &given.past {
         out(Out::Past(Box::new(past::read(ask, directory))));
     }
-    let stream = Stream::run(Driver::Claude, child, brief.as_deref(), out)?;
+    let stream = Stream::run(Lines::Claude, child, brief.as_deref(), out)?;
     Ok((given.buffer, Started::Native(stream)))
 }
 

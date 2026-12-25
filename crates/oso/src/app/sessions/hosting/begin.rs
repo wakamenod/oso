@@ -6,15 +6,22 @@
 //!
 //! Must not depend on: key presses or how a frame is drawn.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use super::Written;
 use crate::app::App;
 use crate::app::sessions::tools::Pending;
 use crate::git::TrustedRoot;
+use crate::sessions::driver::Driver;
+use crate::sessions::hosted::New;
 use crate::sessions::identity::{Origin, SessionId};
 use crate::sessions::spaces::SpaceId;
+use crate::sessions::start::{NativeOrder, Ready, Started};
 use crate::sessions::worker::SessionKey;
+
+/// Why a session on opencode does not start where none runs natively.
+pub(super) const ONLY_TRUSTED: &str = "A session on opencode starts only natively, at the root of a trusted project that is open, \
+     outside a space's directory; [sessions] driver = \"claude\" starts Claude Code";
 
 /// What a new session starts with. Its default is the person's start, by a key.
 #[derive(Debug, Clone)]
@@ -55,6 +62,8 @@ pub(in crate::app) struct Begin {
     /// How an agent's tool asked it to run (ADR 0121, "A start's mode, as amended"); `None`
     /// as `[sessions] mode` says.
     pub mode: Option<crate::channel::protocol::sessions::RunMode>,
+    /// What the person chose to run it on; `None` as `[sessions] driver` says (ADR 0341).
+    pub driver: Option<Driver>,
 }
 
 impl Default for Begin {
@@ -73,6 +82,7 @@ impl Default for Begin {
             behind: false,
             model: None,
             mode: None,
+            driver: None,
         }
     }
 }
@@ -88,6 +98,19 @@ impl Begin {
             Origin::Person => brief.to_owned(),
             _ => crate::sessions::send::for_claude(brief, None).into_owned(),
         })
+    }
+
+    /// Whether it runs on opencode, `first` being whether `[sessions] driver` says so: only one the
+    /// person makes by a key. An agent's start, a worktree's and a space's stay on Claude Code (ADR
+    /// 0341), whose escape is the only one [`Begin::brief_to_send`] knows.
+    fn on_opencode(&self, first: bool) -> bool {
+        let persons = self.origin == Origin::Person && self.parent.is_none();
+        let plain = self.space.is_none() && self.orchestrator_of.is_none() && !self.worktree;
+        let chosen = match self.driver {
+            Some(driver) => driver == Driver::Opencode,
+            None => first,
+        };
+        persons && plain && chosen
     }
 }
 
@@ -150,6 +173,24 @@ impl App {
         self.began(begun, then);
     }
 
+    /// What native session `key`, `name`, starts with in `directory` as `begin` says, on opencode where
+    /// that is asked for; its `brief` stays with its composer where it cannot go as it is.
+    pub(super) fn native_begun(
+        &mut self,
+        (key, name, directory): (SessionKey, &str, &Path),
+        begin: &Begin,
+        shown: bool,
+        brief: &mut Option<String>,
+    ) -> NativeOrder {
+        let from = (self.hosting.table).brief_from(begin.origin, begin.parent.as_ref());
+        let at = directory.to_path_buf();
+        let order = self.native_start_buffer(key, name, at, shown, brief, from.as_deref());
+        match self.wants_opencode(begin) {
+            true => self.on_opencode(key, order, (begin.origin, begin.parent.is_some())),
+            false => order,
+        }
+    }
+
     /// `+ New session` in the float `claude` opened, in `directory`, whose row said whether
     /// another session runs there: nothing more is asked (ADR 0333).
     pub(in crate::app) fn start_session_picked(&mut self, directory: PathBuf) {
@@ -200,5 +241,87 @@ impl App {
                 self.tool_began(key, pending, None, refused);
             }
         }
+    }
+}
+
+impl App {
+    /// Whether `begin` is to run on opencode, as [`Begin::on_opencode`] says.
+    pub(super) fn wants_opencode(&self, begin: &Begin) -> bool {
+        begin.on_opencode(self.configuration.opencode_first())
+    }
+
+    /// Refuses `begin` where it is to run on opencode, which this system has none of.
+    pub(super) fn runs_here(&self, begin: &Begin) -> Result<(), NotBegun> {
+        match crate::sessions::start::opencode::refused_on(std::env::consts::OS) {
+            Some(why) if self.wants_opencode(begin) => Err(NotBegun::Refused(why)),
+            _ => Ok(()),
+        }
+    }
+
+    /// `claude`: a new session in `directory`, else the selected buffer's project root, else
+    /// its file's directory, as a new terminal, else the directory oso started in, named
+    /// `name`, else after its directory, on `driver`, if one was chosen. It turns the agent channel on if it is off (Q20).
+    pub(in crate::app) fn start_session(
+        &mut self,
+        driver: Option<&str>,
+        name: Option<String>,
+        directory: Option<PathBuf>,
+    ) {
+        let begin = Begin {
+            driver: driver.and_then(Driver::named),
+            name,
+            directory,
+            check_shared: true,
+            ..Begin::default()
+        };
+        self.begin_session(begin, super::Then::Nothing);
+    }
+
+    /// Puts the session that `ready` got ready in the table, under the name it held; whether it did.
+    pub(super) fn add_started(&mut self, ready: &Ready) -> bool {
+        let key = ready.token;
+        // Only an agent's tool puts an origin here; a start of the person's has none.
+        let (origin, unasked_brief) =
+            (self.hosting.origins.remove(&key)).unwrap_or((Origin::Person, None));
+        let new = New {
+            id: ready.id.clone(),
+            root: ready.project.clone(),
+            parent: self.hosting.parents.remove(&key),
+            origin,
+            unasked_brief,
+            changed: super::now_ms(),
+            native: matches!(ready.started, Started::Native(_)),
+            driver: ready.started.driver(),
+            model: self.hosting.models.remove(&key),
+        };
+        self.hosting.table.add(key, new).is_some()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Each brief oso escapes is for Claude Code, whatever driver is asked for: opencode would run
+    /// one that starts with `/` for all its escape.
+    #[test]
+    fn no_brief_that_is_not_the_persons_own_goes_to_opencode() {
+        let begin = |origin| Begin {
+            brief: Some("/init".to_owned()),
+            origin,
+            driver: Some(Driver::Opencode),
+            ..Begin::default()
+        };
+        assert!(begin(Origin::Person).on_opencode(false));
+        for origin in [Origin::Answered, Origin::Unasked, Origin::Unknown] {
+            let begin = begin(origin);
+            assert_eq!(begin.brief_to_send().as_deref(), Some(" /init"));
+            assert!(!begin.on_opencode(true), "{origin:?}");
+        }
+        let worktree = Begin {
+            worktree: true,
+            ..begin(Origin::Person)
+        };
+        assert!(!worktree.on_opencode(true));
     }
 }

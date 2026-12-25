@@ -655,6 +655,9 @@ mod markdown;
 mod model;
 mod modes;
 mod not_started;
+// It starts on macOS alone (ADR 0341, step 6).
+#[cfg(target_os = "macos")]
+mod opencode;
 mod past;
 mod peer;
 mod picture_grid;

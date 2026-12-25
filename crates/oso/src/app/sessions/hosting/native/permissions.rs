@@ -55,6 +55,7 @@ use crate::sessions::native::asks::{Ask, Asks, Denied, Look, Made, Outcome};
 use crate::sessions::driver::event::ask;
 use crate::sessions::driver::event::call::{Kind, ToolInput};
 use crate::sessions::native::rows::Tool;
+use crate::sessions::start::opencode::Listening;
 use crate::sessions::state::{Reason, Target};
 use crate::sessions::worker::SessionKey;
 
@@ -71,6 +72,8 @@ const DENIED: &str = "The person denied this call in oso.";
 pub(in crate::app) struct Permissions {
     socket: Option<channel::Channel>,
     starting: bool,
+    /// The starts that wait for the socket (ADR 0341).
+    awaited: Vec<Sender<Result<std::path::PathBuf, String>>>,
     /// Counted up each time the socket starts, so that nothing of a stopped run passes for a
     /// connection of the next.
     run: u64,
@@ -92,10 +95,18 @@ pub(in crate::app) struct Permissions {
     /// The plans being edited before they are approved (part 3d).
     plans: card::Plans,
     /// oso's plugins in the sessions' processes (ADR 0341, section 10).
-    plugins: plugin::Plugins,
+    pub(super) plugins: plugin::Plugins,
 }
 
 impl Permissions {
+    /// Tells each start that waits for the socket where it is, or why it did not start.
+    fn tell_awaited(&mut self, said: &Result<std::path::PathBuf, String>) {
+        for start in self.awaited.drain(..) {
+            // A start given up meanwhile hears nothing.
+            let _ = start.send(said.clone());
+        }
+    }
+
     /// Whether a request of session `key`'s waits.
     pub(super) fn waits(&self, key: SessionKey) -> bool {
         self.asks.shown(key).is_some()
@@ -141,8 +152,23 @@ impl App {
             });
         match spawned {
             Ok(_) => permissions.starting = true,
-            Err(e) => log::warn!("native sessions: cannot start the sessions' socket: {e}"),
+            Err(e) => {
+                log::warn!("native sessions: cannot start the sessions' socket: {e}");
+                permissions.tell_awaited(&Err(e.to_string()));
+            }
         }
+    }
+
+    /// The sessions' socket for a start that needs it, which this starts if it does not run.
+    pub(super) fn sessions_socket(&mut self) -> Listening {
+        let (sender, receiver) = std::sync::mpsc::channel();
+        self.hosting.natives.permissions.awaited.push(sender);
+        self.start_sessions_socket();
+        let permissions = &mut self.hosting.natives.permissions;
+        if let Some(path) = (permissions.socket.as_ref()).map(|socket| socket.path().to_owned()) {
+            permissions.tell_awaited(&Ok(path));
+        }
+        Listening(receiver)
     }
 
     /// The sessions' socket started, or could not: its sessions' calls that would ask are
@@ -153,8 +179,13 @@ impl App {
     ) {
         self.hosting.natives.permissions.starting = false;
         match started {
-            Ok(socket) => self.hosting.natives.permissions.socket = Some(socket),
+            Ok(socket) => {
+                let permissions = &mut self.hosting.natives.permissions;
+                permissions.tell_awaited(&Ok(socket.path().to_owned()));
+                permissions.socket = Some(socket);
+            }
             Err(e) => {
+                (self.hosting.natives.permissions).tell_awaited(&Err(e.to_string()));
                 log::warn!("native sessions: the sessions' socket did not start: {e}");
                 self.editor.error(format!(
                     "Native sessions cannot ask you about their calls, which are denied: {e}"

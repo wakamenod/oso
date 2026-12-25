@@ -19,9 +19,8 @@ use serde_json::{Value, json};
 use super::pause::Pausing;
 use super::write::{Input, Line, Queue, offer, write};
 use super::{Deliver, Failed, MAX_REPLIES, MAX_WAITING, NotSent, Out, Pipes, Stream};
-use crate::sessions::driver::Driver;
+use crate::sessions::driver::Lines;
 use crate::sessions::driver::acp::connection::Sent;
-use crate::sessions::driver::acp::handshake::{self, Open};
 use crate::sessions::driver::acp::tests::RECORDED;
 use crate::sessions::driver::event::{Event, ask};
 use crate::sessions::driver::opencode::reader::{Reader, Told};
@@ -156,8 +155,10 @@ fn recorded_lines_go_through_a_stream_as_the_reader_reads_them() {
     for (n, line) in RECORDED.lines().enumerate() {
         match n {
             0 => drop(alone.send(Sent::Initialize, |_| String::new()).unwrap()),
-            1 => drop(alone.send(Sent::Open, |_| String::new()).unwrap()),
-            2 => drop(alone.send(Sent::Prompt, |_| String::new()).unwrap()),
+            2 => {
+                alone.word(true);
+                alone.message("write it").unwrap();
+            }
             _ => {}
         }
         told.extend(alone.read(line.as_bytes()).told);
@@ -175,15 +176,19 @@ fn recorded_lines_go_through_a_stream_as_the_reader_reads_them() {
     let mut say = |agent: &mut Agent| writeln!(agent.writes, "{}", lines.next().unwrap()).unwrap();
     stream.request(0, Request::Initialize).unwrap();
     assert_eq!(agent.line()["method"], "initialize");
-    let open = |id| handshake::open(id, Open::New, "/work");
-    reader.lock().unwrap().send(Sent::Open, open).unwrap();
     say(&mut agent);
+    assert_eq!(agent.line()["method"], "session/new");
     say(&mut agent);
     let until = Instant::now() + WAIT;
     while reader.lock().unwrap().session().is_none() {
         assert!(Instant::now() < until, "no session in time");
         std::thread::sleep(Duration::from_millis(2));
     }
+    assert_eq!(stream.send("early"), Err(NotSent::Unable));
+    assert!(!stream.takes_messages());
+    // The last to come: no line of opencode's says that it is ready.
+    stream.word(true).unwrap();
+    assert!(stream.takes_messages());
     stream.send("write it").unwrap();
     assert_eq!(agent.line()["method"], "session/prompt");
     assert_eq!(stream.send("more"), Err(NotSent::Unable));
@@ -214,7 +219,7 @@ fn a_reply_has_a_place_whatever_messages_wait() {
     assert_eq!(replies.offer("late\n".into()), Err(NotSent::Closed));
     let mut written = Vec::new();
     write(
-        Driver::Claude,
+        Lines::Claude,
         &mut written,
         &lines,
         &Pausing::new(Vec::new()),
@@ -263,7 +268,7 @@ fn a_reply_taken_but_not_written_still_counts() {
     let writer = std::thread::spawn(move || {
         let held = Held(starts, let_go);
         write(
-            Driver::Claude,
+            Lines::Claude,
             held,
             &lines,
             &Pausing::new(Vec::new()),
@@ -399,4 +404,119 @@ fn sends_and_replies_at_once_each_go_whole_and_once() {
     assert!(replies.into_iter().eq(0..EACH as u64));
     assert!(requests.into_iter().eq(1..=60));
     assert_eq!(stream.failed(), None);
+}
+
+/// A shell as opencode with a prompt under way: it says that it was given the cancel, then does
+/// `then`; asked to end by a signal, it says so and does.
+fn prompted(then: &str) -> (Stream, Receiver<Out>) {
+    let (talk, reader) = opencode();
+    let script = format!(
+        "trap 'echo TERM >&2; exit 0' TERM; echo '{}'; while read -r line; do case \"$line\" in \
+         *session/cancel*) echo CANCEL >&2; {then} ;; esac; done; echo EOF >&2",
+        unserved(1).trim_end()
+    );
+    let (deliver, got) = delivered();
+    let stream = Stream::run(talk, shell(&script), None, deliver).unwrap();
+    // The trap is set once the shell speaks.
+    let first = got.recv_timeout(WAIT).unwrap();
+    assert!(!matches!(first, Out::Ended { .. }));
+    let mut reader = reader.lock().unwrap();
+    let mut lines = RECORDED.lines();
+    reader.read(lines.next().unwrap().as_bytes());
+    reader.read(lines.next().unwrap().as_bytes());
+    reader.word(true);
+    reader.message("write it").unwrap();
+    drop(reader);
+    (stream, got)
+}
+
+/// What the process wrote on its standard error until its end.
+fn said(got: &Receiver<Out>) -> String {
+    let ended = until_the_end(got).pop();
+    let Some(Out::Ended { stderr, .. }) = ended else {
+        panic!("no end")
+    };
+    stderr
+}
+
+/// A stop cancels the turn, waits for the prompt's answer, and only then ends the process.
+#[test]
+fn a_stop_cancels_the_turn_and_waits_for_its_answer() {
+    let answer = r#"echo '{"jsonrpc":"2.0","id":3,"result":{"stopReason":"cancelled"}}'"#;
+    let (stream, got) = prompted(answer);
+    stream.stop_turn();
+    assert_eq!(stream.send("more"), Err(NotSent::Unable));
+    let said = said(&got);
+    assert!(said.starts_with("CANCEL\n"), "{said}");
+    assert!(!stream.talk.prompted());
+}
+
+/// With no answer the process is ended all the same, no sooner than the wait.
+#[test]
+fn a_stop_with_no_answer_ends_the_process_after_its_wait() {
+    let (stream, got) = prompted(":");
+    let began = Instant::now();
+    stream.stop_turn();
+    assert!(said(&got).starts_with("CANCEL\n"));
+    assert!(began.elapsed() >= super::stop::CANCEL_WAIT);
+    assert_eq!(stream.pid(), None, "it was reaped");
+}
+
+/// With no turn there is nothing to cancel.
+#[test]
+fn a_stop_with_no_turn_is_at_once() {
+    let (talk, _reader) = opencode();
+    let (stream, mut agent, _got) = adopted(talk);
+    stream.stop_turn();
+    assert_eq!(to_the_end(agent.reads), Vec::<u8>::new());
+    let _ = agent.writes.flush();
+}
+
+/// oso's exit cancels each turn under way and goes on once all are answered; the process is the
+/// caller's to kill, and is not signalled before.
+#[test]
+fn an_exit_cancels_the_turns_and_goes_on_once_they_are_answered() {
+    let answer = r#"echo '{"jsonrpc":"2.0","id":3,"result":{"stopReason":"cancelled"}}'"#;
+    let (one, two) = (prompted(answer), prompted(answer));
+    let began = Instant::now();
+    super::stop::cancel_turns([&one.0, &two.0]);
+    assert!(began.elapsed() < super::stop::CANCEL_WAIT);
+    for (stream, got) in [one, two] {
+        assert!(!stream.talk.prompted(), "it was answered");
+        assert_eq!(stream.send("more"), Err(NotSent::Unable));
+        assert!(stream.pid().is_some(), "it runs on");
+        stream.kill();
+        assert_eq!(said(&got), "CANCEL\n");
+    }
+}
+
+/// With no answer the exit goes on after one wait, however many turns there are.
+#[test]
+fn an_exit_waits_once_for_turns_that_are_not_answered() {
+    let (one, two) = (prompted(":"), prompted(":"));
+    let began = Instant::now();
+    super::stop::cancel_turns([&one.0, &two.0]);
+    let waited = began.elapsed();
+    let wait = super::stop::CANCEL_WAIT;
+    assert!(waited >= wait && waited < wait * 2, "{waited:?}");
+    for (stream, got) in [one, two] {
+        stream.kill();
+        assert_eq!(said(&got), "CANCEL\n");
+    }
+}
+
+/// A session with no turn is written nothing at the exit, and neither is Claude Code, whatever it does.
+#[test]
+fn an_exit_leaves_what_has_no_turn_on_opencode_alone() {
+    let (idle, idles, _got) = adopted(opencode().0);
+    let (claude, claudes, _told) = adopted(Talk::Claude);
+    claude.send("go").unwrap();
+    let began = Instant::now();
+    super::stop::cancel_turns([&idle, &claude]);
+    assert!(began.elapsed() < super::stop::CANCEL_WAIT);
+    idle.close_input();
+    claude.close_input();
+    assert_eq!(to_the_end(idles.reads), b"");
+    let written = String::from_utf8(to_the_end(claudes.reads)).unwrap();
+    assert_eq!(written.lines().count(), 1, "the message alone: {written}");
 }

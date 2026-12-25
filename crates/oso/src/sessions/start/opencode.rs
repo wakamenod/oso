@@ -1,0 +1,219 @@
+//! How a session of opencode's starts (ADR 0341, step 6.6): `opencode acp`, with oso's
+//! configuration and plugin for this process alone, and pipes for its stream.
+//!
+//! Must not depend on: `app` or the UI thread; it runs on the session's start thread.
+//!
+//! - **It spawns a process:** the person's own `opencode`, found as their `claude` is, never
+//!   installed or updated by oso.
+//! - **It does not start unless oso can be asked:** the sessions' socket listens first, which this
+//!   thread waits for, so that the UI thread never does.
+//! - It starts through no session host, and has no earlier turns and no Remote Control: ADR 0341's
+//!   step 7 has the first.
+//! - What gates a native session gates it too, looked at again just before (`still_gated`).
+
+use std::ffi::{OsStr, OsString};
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, RecvTimeoutError};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use oso_core::buffer::BufferId;
+use oso_platform::process::{self, Executable, Sink, Source, Spawn};
+
+use super::{Kind, NativeOrder, Order, Started};
+use crate::sessions::driver::opencode::config::{self, ARGUMENTS, Parts, Permissions, SET, Tools};
+use crate::sessions::driver::opencode::plugin;
+use crate::sessions::driver::opencode::reader::Reader;
+use crate::sessions::driver::talk::Talk;
+use crate::sessions::identity::SessionId;
+use crate::sessions::launch::{self, Launch};
+use crate::sessions::stream::Stream;
+
+/// How long a start waits for the sessions' socket.
+const SOCKET_WAIT: Duration = Duration::from_secs(5);
+
+/// The sessions' socket, once it listens: where it is, or why it does not.
+#[derive(Debug)]
+pub struct Listening(pub Receiver<Result<PathBuf, String>>);
+
+impl Listening {
+    /// Where the socket is, within `wait`.
+    ///
+    /// # Errors
+    ///
+    /// Why nothing could ask the person.
+    fn wait(&self, wait: Duration) -> Result<PathBuf, String> {
+        let why = match self.0.recv_timeout(wait) {
+            Ok(Ok(path)) => return Ok(path),
+            Ok(Err(why)) => why,
+            Err(RecvTimeoutError::Timeout) => "it took too long".to_owned(),
+            Err(RecvTimeoutError::Disconnected) => "it was given up".to_owned(),
+        };
+        Err(format!(
+            "opencode could not ask you anything, as oso's socket for sessions did not start: {why}"
+        ))
+    }
+}
+
+/// What a start of opencode's needs beside a native one's.
+#[derive(Debug)]
+pub struct Opencode {
+    /// `[sessions] opencode`, an absolute path.
+    pub program: Option<PathBuf>,
+    pub socket: Listening,
+    pub permissions: Permissions,
+    pub tools: Tools,
+}
+
+/// What is said of a session on opencode where it does not start.
+const NOT_MEASURED: &str = "oso starts opencode only on macOS so far, as it is not tested with it on \
+                            this system; [sessions] driver = \"claude\" starts Claude Code";
+
+/// Why no session starts on opencode on `os`, as `std::env::consts::OS` names it, if none does: how its
+/// processes end and what asks was measured on macOS alone (ADR 0341, step 6).
+pub fn refused_on(os: &str) -> Option<&'static str> {
+    (os != "macos").then_some(NOT_MEASURED)
+}
+
+/// The program that starts session `id` as `order` says, in `shell`, and the variables oso sets
+/// for it. The plugin's file is made ready first, in oso's state directory.
+///
+/// # Errors
+///
+/// Why it does not start.
+pub(super) fn launch_of(
+    order: &Order,
+    opencode: &Opencode,
+    id: &SessionId,
+    shell: &Executable,
+) -> Result<(Launch, Vec<(String, OsString)>), String> {
+    let failed = |why: &str| format!("The session did not start: {why}");
+    if let Some(why) = refused_on(std::env::consts::OS) {
+        return Err(failed(why));
+    }
+    // The app asks for no other: a resume, a fork or a space's start would run without what it needs.
+    if !matches!(order.kind, Kind::New) || order.space.is_some() {
+        return Err(failed(
+            "on opencode, oso starts only a new session outside a space",
+        ));
+    }
+    let program = launch::configured_opencode(opencode.program.as_deref())?;
+    let oso =
+        std::env::current_exe().map_err(|e| failed(&format!("oso cannot find itself: {e}")))?;
+    let state = (order.state.as_deref()).ok_or_else(|| failed("oso has no state directory"))?;
+    let plugin = plugin::ready(state)
+        .map_err(|e| failed(&format!("oso's plugin for opencode is not in place: {e}")))?;
+    let socket = opencode
+        .socket
+        .wait(SOCKET_WAIT)
+        .map_err(|why| failed(&why))?;
+    let set = config::variables(&Parts {
+        oso: &oso,
+        oso_pid: std::process::id(),
+        session: id,
+        plugin: &plugin,
+        socket: &socket,
+        permissions: opencode.permissions,
+        tools: opencode.tools,
+    })
+    .map_err(|_| failed("a path oso gives opencode is not UTF-8"))?;
+    let args = ARGUMENTS.map(OsString::from).to_vec();
+    let launch = launch::launch_opencode(shell, program.as_ref(), args, order.project.as_deref())
+        .map_err(|e| failed(&e.to_string()))?;
+    Ok((launch, set))
+}
+
+/// Starts it in `directory`, with `set` beside what it inherits, and `brief` as its first message,
+/// which goes once the session is open and the plugin's word stands.
+pub(super) fn start(
+    launch: &Launch,
+    (directory, project): (&Path, Option<&Path>),
+    set: &[(String, OsString)],
+    brief: Option<String>,
+    given: NativeOrder,
+) -> std::io::Result<(BufferId, Started)> {
+    // opencode is told it in JSON: another spelling could be another directory.
+    let told = (directory.to_str()).ok_or_else(|| {
+        std::io::Error::other("its directory's name is not UTF-8, which opencode cannot be told")
+    })?;
+    let names = launch::opencode_inherit(&given.settings.env, &given.env, &SET);
+    let inherit: Vec<&str> = names.iter().map(String::as_str).collect();
+    let set: Vec<(&str, &OsStr)> = (set.iter())
+        .map(|(name, value)| (name.as_str(), value.as_os_str()))
+        .collect();
+    let child = process::spawn(&Spawn {
+        executable: &launch.program,
+        args: &launch.args,
+        cwd: Some(directory),
+        project,
+        inherit: &inherit,
+        stdin: Source::Piped,
+        stdout: Sink::Piped,
+        stderr: Sink::Piped,
+        own_process_group: false,
+        own_session: true,
+        set: &set,
+        terminal: None,
+        pass_fd: None,
+        // The project's path is among them: none of them reaches the log.
+        args_logged: false,
+    })?;
+    // The first message goes through the reader, not as the stream's own.
+    let reader = Reader::new(told.to_owned(), None).starting(brief);
+    let stream = Stream::run(
+        Talk::Opencode(Arc::new(Mutex::new(reader))),
+        child,
+        None,
+        given.out,
+    )?;
+    Ok((given.buffer, Started::Native(stream)))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    use super::{Listening, refused_on};
+
+    /// Where opencode was not measured nothing starts, and the reason names what does start.
+    #[test]
+    fn opencode_starts_on_macos_alone() {
+        assert_eq!(refused_on("macos"), None);
+        for os in ["linux", "windows", "freebsd"] {
+            let why = refused_on(os).unwrap();
+            assert!(why.contains("only on macOS"), "{why}");
+            assert!(why.contains("driver = \"claude\""), "{why}");
+        }
+    }
+
+    /// Nothing starts that could not ask the person: no path, and the reason.
+    #[test]
+    fn a_start_waits_for_the_socket_and_without_it_says_why() {
+        let said = |sent: Option<Result<PathBuf, String>>, held: bool| {
+            let (sender, receiver) = mpsc::channel();
+            if let Some(sent) = sent {
+                sender.send(sent).unwrap();
+            }
+            let _held = held.then_some(sender);
+            Listening(receiver).wait(Duration::from_millis(20))
+        };
+        let path = PathBuf::from("/run/1-session.sock");
+        assert_eq!(said(Some(Ok(path.clone())), true), Ok(path));
+        for (sent, held, why) in [
+            (Some(Err("no room".to_owned())), true, "no room"),
+            (None, true, "it took too long"),
+            (None, false, "it was given up"),
+        ] {
+            let refused = said(sent, held).unwrap_err();
+            assert_eq!(
+                refused,
+                format!(
+                    "opencode could not ask you anything, as oso's socket for sessions did not \
+                     start: {why}"
+                )
+            );
+        }
+    }
+}

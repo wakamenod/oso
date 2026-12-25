@@ -19,10 +19,10 @@ use oso_core::project::ProjectId;
 
 use super::super::App;
 use crate::git::TrustedRoot;
-use crate::sessions::hosted::{New, Run, Table};
+use crate::sessions::hosted::{Run, Table};
 use crate::sessions::identity::Origin;
 use crate::sessions::identity::SessionId;
-use crate::sessions::start::{self, Kind, NativeOrder, Order, Ready, Report, Runs};
+use crate::sessions::start::{self, Kind, Order, Ready, Report, Runs};
 use crate::sessions::worker::SessionKey;
 
 mod adopt;
@@ -268,26 +268,10 @@ impl App {
         self.sessions_touched();
     }
 
-    /// `claude`: a new session in `directory`, else the selected buffer's project root, else
-    /// its file's directory, as a new terminal, else the directory oso started in, named
-    /// `name`, else after its directory. It turns the agent channel on if it is off (Q20).
-    pub(in crate::app) fn start_session(
-        &mut self,
-        name: Option<String>,
-        directory: Option<PathBuf>,
-    ) {
-        let begin = Begin {
-            name,
-            directory,
-            check_shared: true,
-            ..Begin::default()
-        };
-        self.begin_session(begin, Then::Nothing);
-    }
-
     /// Starts a new session as `begin` says in `directory`, whole, and returns the key it
     /// starts under, unless it was refused at once or waits for the person's answer.
     fn begin_in(&mut self, mut begin: Begin, directory: PathBuf) -> Result<SessionKey, NotBegun> {
+        self.runs_here(&begin)?;
         let trusted = self.judge_given_trust(begin.trusted.take());
         begin.trusted = trusted.map_err(NotBegun::Refused)?;
         if begin.check_shared && self.hosting.table.runs_in(&directory) {
@@ -305,6 +289,10 @@ impl App {
             .then(|| self.project_at_root(&directory))
             .flatten();
         let native = self.native_start(&begin, &directory, project, gate.is_some());
+        if !native && self.wants_opencode(&begin) {
+            self.hosting.table.release(key);
+            return Err(NotBegun::Refused(begin::ONLY_TRUSTED));
+        }
         if let Some(parent) = begin.parent.clone() {
             self.hosting.parents.insert(key, parent);
         }
@@ -330,14 +318,9 @@ impl App {
         let shown = begin.origin == Origin::Person && !begin.behind;
         let mut brief = begin.brief_to_send();
         let runs = if native {
-            let from = (self.hosting.table).brief_from(begin.origin, begin.parent.as_ref());
-            let at = directory.clone();
-            let order =
-                self.native_start_buffer(key, &name, at, shown, &mut brief, from.as_deref());
-            Runs::Native(NativeOrder {
-                gate: gate.unwrap_or_default(),
-                ..order
-            })
+            let mut order = self.native_begun((key, &name, &directory), &begin, shown, &mut brief);
+            order.gate = gate.unwrap_or_default();
+            Runs::Native(order)
         } else {
             Runs::Terminal(self.session_terminal(key, &name, None, shown))
         };
@@ -520,23 +503,7 @@ impl App {
         let key = ready.token;
         let new = self.hosting.table.get(key).is_none();
         if new {
-            // Only an agent's tool puts an origin here; a start of the person's has none.
-            let (origin, unasked_brief) =
-                (self.hosting.origins.remove(&key)).unwrap_or((Origin::Person, None));
-            let added = self.hosting.table.add(
-                key,
-                New {
-                    id: ready.id.clone(),
-                    root: ready.project.clone(),
-                    parent: self.hosting.parents.remove(&key),
-                    origin,
-                    unasked_brief,
-                    changed: now_ms(),
-                    native: matches!(ready.started, start::Started::Native(_)),
-                    model: self.hosting.models.remove(&key),
-                },
-            );
-            if added.is_none() {
+            if !self.add_started(&ready) {
                 return;
             }
             self.space_session_started(key);

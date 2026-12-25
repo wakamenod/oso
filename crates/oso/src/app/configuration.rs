@@ -560,6 +560,12 @@ fn plain_settings(editor: &mut Editor, in_force: &InForce) {
     editor.set_format_on_save(in_force.format_on_save.clone());
     editor.set_migemo(in_force.migemo);
     editor.set_toasts(in_force.toasts);
+    let drivers = in_force.sessions.drivers.choices().iter();
+    let drivers = drivers.map(|name| oso_core::complete::Candidate::new(*name, "", ""));
+    editor.set_listed(
+        crate::commands::agent_sessions::DRIVERS_LIST,
+        drivers.collect(),
+    );
 }
 
 #[cfg(test)]

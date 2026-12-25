@@ -26,7 +26,7 @@ mod registry;
 mod spec;
 
 pub use registry::{CommandId, ExecuteError, RegisterError, Registry};
-pub use spec::{ArgSpec, BufferPurpose};
+pub use spec::{ArgSpec, BufferPurpose, Choice};
 
 /// The function behind a command.
 pub type CommandFn = fn(&mut Ctx<'_>, Args) -> Result<(), CommandError>;
@@ -267,6 +267,9 @@ pub struct Invocation<'a> {
     /// [`ArgSpec::DirectoryAndTextOnPrefix`], [`ArgSpec::ListedAndNoteUnlessRegion`] and,
     /// after a prefix argument, the base of [`ArgSpec::BranchAndBaseOnPrefix`] (ADR 0121).
     pub second: Option<&'a str>,
+    /// What the prompt before these read, for [`ArgSpec::DirectoryAndTextOnPrefix`] with a
+    /// [`Choice`] (ADR 0341).
+    pub choice: Option<&'a str>,
     /// It runs because the person answered `y` to a question it asked.
     pub confirmed: bool,
     /// Its key had Shift, which its binding has not (Emacs's shift translation).
@@ -368,6 +371,12 @@ impl<'a> Ctx<'a> {
     /// no prompt read them: with no prefix argument.
     pub fn directory_and_text(&self) -> Option<(&'a str, &'a str)> {
         Some((self.answer()?, self.invocation.second.unwrap_or_default()))
+    }
+
+    /// What a prompt read before the directory, for a command whose [`ArgSpec`] is
+    /// `DirectoryAndTextOnPrefix` with a [`Choice`]; `None` when none did.
+    pub fn choice(&self) -> Option<&'a str> {
+        self.invocation.choice
     }
 
     /// The candidate and the note two prompts read for a command whose [`ArgSpec`] is

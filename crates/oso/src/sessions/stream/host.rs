@@ -67,7 +67,7 @@ use super::read::{Item, item};
 use super::write::Queue;
 use super::{Deliver, MAX_ERR, Stream, named};
 use crate::sessions::driver::event::Event;
-use crate::sessions::driver::{Driver, Wrote};
+use crate::sessions::driver::{Lines, Wrote};
 
 /// How long a frame may wait for the host to take it before the connection closes.
 const HOST_WRITE: Duration = Duration::from_secs(10);
@@ -323,7 +323,7 @@ impl Stream {
     /// read to `deliver`, then writes `initialize` and `first`, as [`Stream::run`] does. On any
     /// error, the host is sent `SIGTERM`.
     pub fn through(
-        driver: Driver,
+        driver: Lines,
         connected: Connected,
         first: Option<&str>,
         deliver: Deliver,
@@ -338,7 +338,7 @@ impl Stream {
 
     /// The threads over `connected`'s connection, the reader's first lines `replay`'s.
     fn start_through(
-        driver: Driver,
+        driver: Lines,
         connected: Connected,
         replay: Option<Replay>,
         deliver: Deliver,
@@ -439,7 +439,7 @@ fn write_frames(mut connection: ControlStream, cut: &Cut, to_write: &Receiver<Ve
 /// connection does, handing on its output's events, each line's number after them, and its
 /// end with the end of its standard error; pinning in the log each line it keeps.
 fn read(
-    driver: Driver,
+    driver: Lines,
     connection: &mut Rereading,
     replay: Option<Replay>,
     queue: &Sender<Item>,
@@ -491,7 +491,7 @@ fn read(
 
 /// What the reader holds between the host's lines.
 struct Reader {
-    driver: Driver,
+    driver: Lines,
     pid: u32,
     kept: Kept,
     pinned: Vec<u64>,

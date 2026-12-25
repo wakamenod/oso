@@ -71,10 +71,6 @@ pub fn configured(claude: Option<&Path>) -> Result<Option<Executable>, String> {
 /// # Errors
 ///
 /// It names no executable file.
-#[cfg_attr(
-    not(all(test, unix)),
-    expect(dead_code, reason = "opencode's sessions start in ADR 0341's step 6.6")
-)]
 pub fn configured_opencode(opencode: Option<&Path>) -> Result<Option<Executable>, String> {
     configured_as(OPENCODE, opencode)
 }
@@ -113,10 +109,6 @@ pub fn inherit(terminal: &[String], sessions: &[String]) -> Vec<String> {
 
 /// The names an `opencode acp` takes from oso's environment (ADR 0341): a session's, but for
 /// Claude Code's directory, and for `set`, the names oso gives values of its own.
-#[cfg_attr(
-    not(all(test, unix)),
-    expect(dead_code, reason = "opencode's sessions start in ADR 0341's step 6.6")
-)]
 pub fn opencode_inherit(terminal: &[String], sessions: &[String], set: &[&str]) -> Vec<String> {
     let mut names = inherit(terminal, sessions);
     names.retain(|name| {
@@ -172,10 +164,6 @@ pub fn launch(
 }
 
 /// What starts `opencode` with `args`, as [`launch()`] does `claude`.
-#[cfg_attr(
-    not(all(test, unix)),
-    expect(dead_code, reason = "opencode's sessions start in ADR 0341's step 6.6")
-)]
 pub fn launch_opencode(
     shell: &Executable,
     opencode: Option<&Executable>,

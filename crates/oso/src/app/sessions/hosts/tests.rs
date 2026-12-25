@@ -11,6 +11,7 @@ use oso_session_host::wire::{Claude, Looked, StateDir};
 use super::listing::{echo, kept, lost};
 use super::state::{Hosts, not_proven, runs_on, stop_left_question, stop_question};
 use crate::app::sessions::hosting::Hosting;
+use crate::sessions::driver::Driver;
 use crate::sessions::hosted::New;
 use crate::sessions::hosts::{Seen, Unseen};
 use crate::sessions::identity::{Origin, SessionId};
@@ -154,7 +155,7 @@ fn a_stops_question_says_the_directory_and_the_agent_as_the_row_does() {
     let mut hosts = Hosts::default();
     hosts.state_dir = Some(ours);
     hosts.left = kept(&found, &stopped);
-    hosts.foreign = HashMap::from([("record".to_owned(), Some("opencode".to_owned()))]);
+    hosts.foreign = HashMap::from([("record".to_owned(), Some("unknown".to_owned()))]);
     let asked = |hosts: &Hosts, session| {
         let known = hosts.known(HashSet::new(), HashMap::new(), &stopped);
         stop_question(&seen(session), &known)
@@ -167,7 +168,7 @@ fn a_stops_question_says_the_directory_and_the_agent_as_the_row_does() {
     assert_eq!(
         asked(&hosts, "record"),
         "Stop session host 41 (record  this state directory  orphaned 9 s  agent running  its \
-         driver is not known here (opencode))? It ends its agent."
+         driver is not known here (unknown))? It ends its agent."
     );
     assert_eq!(
         asked(&hosts, "blob"),
@@ -210,6 +211,7 @@ fn a_stopped_session_whose_hosts_driver_is_not_known_holds_its_worktree() {
         let (key, _) = hosting.table.reserve(Path::new(directory), "s");
         let new = New {
             native: true,
+            driver: Driver::Claude,
             model: None,
             id: SessionId::from_random([n; 16]),
             root: None,
@@ -230,11 +232,11 @@ fn a_stopped_session_whose_hosts_driver_is_not_known_holds_its_worktree() {
     hosting.hosts.left = kept(&found, &keys);
     hosting.worktrees.foreign = vec![ForeignSession {
         directory: "/r/c".into(),
-        driver: Some("opencode".to_owned()),
+        driver: Some("unknown".to_owned()),
     }];
     let foreign = hosting.foreign_sessions();
     let holding = |worktree: &str| foreign_in(&foreign, Path::new(worktree));
     assert_eq!(holding("/r/a"), [None], "its host names no driver");
     assert!(holding("/r/b").is_empty());
-    assert_eq!(holding("/r/c"), [Some("opencode".to_owned())]);
+    assert_eq!(holding("/r/c"), [Some("unknown".to_owned())]);
 }

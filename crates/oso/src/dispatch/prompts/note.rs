@@ -42,7 +42,7 @@ impl Dispatcher {
                 then: if region {
                     Then::Run
                 } else {
-                    Then::DirectoryThenText(read.note)
+                    Then::DirectoryThenText(read.note, None)
                 },
                 ..Reading::run(id, prefix, prompt)
             }),

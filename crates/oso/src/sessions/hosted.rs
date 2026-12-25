@@ -14,6 +14,7 @@ use oso_core::buffer::BufferId;
 
 mod claims;
 use super::bridge::Bound;
+use super::driver::Driver;
 use super::identity::Origin;
 use super::identity::{SessionId, unique_name};
 use super::record::Remembered;
@@ -84,6 +85,10 @@ pub struct Hosted {
     pub archived: bool,
     /// A native session (ADR 0165): `claude -p` shown in oso's rows, not a terminal.
     pub native: bool,
+    /// What it runs on (ADR 0341).
+    pub driver: Driver,
+    /// Its conversation as opencode names it, once there is one.
+    pub conversation: Option<String>,
     /// When it last changed, in ms since the epoch.
     pub changed: u64,
     /// The bridge connection that holds it, at most one.
@@ -140,6 +145,8 @@ impl Hosted {
             pinned: self.pinned,
             archived: self.archived,
             native: self.native,
+            driver: self.driver,
+            conversation: self.conversation.clone(),
             changed: self.changed,
             baseline: self.baseline.clone(),
             space: self.space.clone(),
@@ -190,6 +197,8 @@ pub struct New {
     pub changed: u64,
     /// A native session (ADR 0165).
     pub native: bool,
+    /// What it runs on.
+    pub driver: Driver,
     /// The model a tool started it with.
     pub model: Option<String>,
 }
@@ -247,6 +256,8 @@ impl Table {
             pinned: false,
             archived: false,
             native: new.native,
+            driver: new.driver,
+            conversation: None,
             changed: new.changed,
             bridge: None,
             permission_bridge: None,
@@ -311,6 +322,8 @@ impl Table {
                 wake: session.wake,
                 pinned: session.pinned,
                 native: session.native,
+                driver: session.driver,
+                conversation: session.conversation,
                 archived: session.archived,
                 changed: session.changed,
                 bridge: None,
@@ -512,6 +525,7 @@ mod tests {
     use super::{Claim, New, Run, Table, exit_of};
     use crate::channel::Connection;
     use crate::sessions::bridge::Starts;
+    use crate::sessions::driver::Driver;
     use crate::sessions::identity::Origin;
     use crate::sessions::identity::SessionId;
     use crate::sessions::record::Remembered;
@@ -520,6 +534,7 @@ mod tests {
     fn new(n: u8) -> New {
         New {
             native: false,
+            driver: Driver::Claude,
             model: None,
             id: SessionId::from_random([n; 16]),
             root: None,
@@ -566,6 +581,8 @@ mod tests {
     fn remembered(n: u8, archived: bool) -> Remembered {
         Remembered {
             native: false,
+            driver: Driver::Claude,
+            conversation: None,
             id: SessionId::from_random([n; 16]),
             name: format!("r{n}"),
             directory: PathBuf::from("/p"),

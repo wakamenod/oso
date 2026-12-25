@@ -75,6 +75,13 @@ pub const CLAUDE: Features = Features {
     deny_words: true,
 };
 
+/// What opencode can do of these: nothing yet (ADR 0341, step 6).
+pub const OPENCODE: Features = Features {
+    name: "opencode",
+    has: &[],
+    deny_words: false,
+};
+
 /// Why a command that needs `feature` is refused to a session whose driver can do `features`;
 /// `None` if it is not.
 pub fn refusal(features: &Features, feature: Feature) -> Option<String> {
@@ -122,6 +129,8 @@ mod tests {
     fn a_driver_that_can_do_nothing_refuses_each_in_its_words() {
         for (feature, words) in WORDS {
             assert_eq!(refusal(&only(&[]), feature).as_deref(), Some(words));
+            let opencode = Driver::Opencode.features();
+            assert_eq!(refusal(opencode, feature).as_deref(), Some(words));
         }
     }
 

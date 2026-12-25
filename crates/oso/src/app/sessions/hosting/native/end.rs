@@ -13,7 +13,8 @@
 //! - A session never given a message left Claude Code no conversation, and `--resume` of it
 //!   fails ("No conversation found", a probe of 2026-11-22; step 2). It is forgotten, its line
 //!   dropped from the record, when it ends cleanly with nothing in its composer or queue, when
-//!   its buffer is killed, and at oso's exit. Ended any other way, it stays, stopped or failed,
+//!   its buffer is killed, and at oso's exit. Ended any other way, or by oso for a reason it says,
+//!   it stays, stopped or failed,
 //!   with what it said and what the person wrote; its resume says it has no conversation.
 
 use super::interrupting::SIGNALS;
@@ -28,6 +29,7 @@ use crate::sessions::native::interrupt::Interrupt;
 use crate::sessions::native::remote::Remote;
 use crate::sessions::start::connect::Connect;
 use crate::sessions::state::Exit;
+use crate::sessions::stream::{Failed, cancel_turns};
 use crate::sessions::worker::{Job, SessionKey};
 
 impl super::NativeSessions {
@@ -71,7 +73,9 @@ impl App {
         }
         // A stream that ended with its process not reaped, as when its reader failed, ends
         // that process's group now: no writer of the conversation goes on unseen (part 4d).
-        let unreaped = (native.stream.take()).is_some_and(|stream| stream.kill_unreaped());
+        let stream = native.stream.take();
+        let failed = stream.as_ref().and_then(|stream| stream.failed());
+        let unreaped = stream.is_some_and(|stream| stream.kill_unreaped());
         // Ended for a switch to the TUI (part 4d): stopped, as oso ended it, and resumes not.
         let switching = self.hosting.natives.switches.ending(key).is_some();
         // A stop made meanwhile, at the person's `k` or a space's close or a worktree's removal,
@@ -81,9 +85,9 @@ impl App {
         // Interrupted with a signal, or stopped to resume in another mode (part 3b), it ended
         // as asked, and resumes (step 2c): unless the person stopped it, or a resume is held.
         native.control_gone();
-        // What it ran ends with it, which no result says.
-        let closed = native.rows.process_ended();
-        draw(&mut self.editor, native, closed);
+        let by_oso = (native.opencode.as_ref()).is_some_and(|opencode| opencode.failed());
+        let said = ended_rows(&mut self.editor, native, failed);
+        self.hosting.natives.permissions.plugins.forget(key);
         // Only its process's end clears Remote Control's mark (ADR 0181), and what it was stopped
         // for holds for this end alone.
         let marked = native.remote.marked();
@@ -117,7 +121,7 @@ impl App {
             return;
         };
         let status = if hung_up || resumes { Some(0) } else { status };
-        let unspoken = !native.spoke && native.composing.queued() == 0;
+        let unspoken = !native.spoke && !by_oso && native.composing.queued() == 0;
         // A clean end with nothing said or written: nothing is left to keep.
         if unspoken && status == Some(0) && self.composer_empty(key) {
             self.replaced_orchestrator_ended(key, true);
@@ -132,18 +136,14 @@ impl App {
         let Some(native) = self.hosting.natives.map.get_mut(&key) else {
             return;
         };
-        if status != Some(0) {
+        if status != Some(0) && !said {
             failed_rows(&mut self.editor, native, status, stderr);
         }
         self.editor.set_running(buffer, false);
         let Some(exit) = self.hosting.table.ended(key, status, now_ms()) else {
             return;
         };
-        let state = match exit {
-            Exit::Stopped => NativeState::Stopped,
-            Exit::Failed => NativeState::Failed,
-        };
-        self.set_native_state(key, state);
+        self.set_native_state(key, state_of(exit));
         self.native_exited(key, exit, status);
         self.remember_sessions();
         if switching {
@@ -247,6 +247,7 @@ impl App {
     /// turn that ended out of sight is recapped (part 3f), and what a restart left stopped is said.
     pub(in crate::app) fn sync_native_sessions(&mut self) {
         self.sync_sessions_socket();
+        self.sync_opencode();
         self.sweep_killed_natives();
         self.sweep_aside();
         // Before the queue: a resume with a repository added goes once its session is idle.
@@ -323,7 +324,8 @@ impl App {
 
     /// As oso exits: every native session's process group is killed, as nothing else would
     /// end it, but those a restart carries or lets their hosts keep; and the record keeps none
-    /// given no message.
+    /// given no message. A turn on opencode is cancelled first, which waits at most 1 s (ADR 0341):
+    /// a shell command it runs may live on for seconds otherwise.
     pub(in crate::app) fn kill_native_sessions(&mut self) {
         let left_out = self.natives_left_out();
         // As a restart starts, the new instance is to read a record without them. As it exits,
@@ -334,6 +336,12 @@ impl App {
                 true => self.watch.spaces_mut().drop_orchestrators(&left_out),
             }
         }
+        let natives = &self.hosting.natives;
+        let ends = |key| !natives.going.lets_go(key) && !natives.going.detaches(key);
+        cancel_turns(
+            (natives.map.iter())
+                .filter_map(|(key, native)| native.stream.as_ref().filter(|_| ends(*key))),
+        );
         let mut unspoken = Vec::new();
         for (key, native) in &mut self.hosting.natives.map {
             // One handed over runs on in the new instance, which reads it, as does every one
@@ -399,6 +407,32 @@ impl App {
     }
 }
 
+/// Draws in `native`'s rows that its process is over: what it ran ends with it, which no result says,
+/// and why its stream ended it, `failed`, if it did. Whether its transcript says why already, as oso
+/// ended it on opencode.
+fn ended_rows(
+    editor: &mut oso_core::editor::Editor,
+    native: &mut Native,
+    failed: Option<Failed>,
+) -> bool {
+    let closed = native.rows.process_ended();
+    draw(editor, native, closed);
+    if let Some(why) = failed {
+        let change = native.rows.note(super::opencode::failed(why));
+        draw(editor, native, [change]);
+    }
+    let opencode = native.opencode.take();
+    failed.is_some() || opencode.is_some_and(|opencode| opencode.ended())
+}
+
+/// What its buffer shows of a process that ended as `exit`.
+fn state_of(exit: Exit) -> NativeState {
+    match exit {
+        Exit::Stopped => NativeState::Stopped,
+        Exit::Failed => NativeState::Failed,
+    }
+}
+
 /// Draws in `native`'s rows how its process failed, with `status`, and the end of what it wrote
 /// on standard error, `stderr`.
 fn failed_rows(
@@ -409,9 +443,10 @@ fn failed_rows(
 ) {
     let end = stderr.trim();
     let end = &end[end.floor_char_boundary(end.len().saturating_sub(MAX_ERR_SHOWN))..];
+    let program = native.driver.name();
     let said = match status {
-        Some(code) => format!("claude exited with status {code}"),
-        None => "claude ended by a signal".to_owned(),
+        Some(code) => format!("{program} exited with status {code}"),
+        None => format!("{program} ended by a signal"),
     };
     let mut changes = vec![native.rows.note(&said)];
     if !end.is_empty() {

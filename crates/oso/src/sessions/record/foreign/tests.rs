@@ -16,7 +16,7 @@ use crate::sessions::identity::SessionId;
 const NEWER: &str = concat!(
     r#"{"id":"0a0a0a0a-0a0a-4a0a-8a0a-0a0a0a0a0a0a","name":"oso-1","directory":"/work/oso","origin":"person","pinned":false,"archived":false,"native":true,"changed":20}"#,
     "\n",
-    r#"{ "id":"0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b","name":"oso 2","directory":"/work/oso","native":true,"driver":"opencode","conversation":"ses_\u0061bc","later":[1.50,{"é":null}],"wake":"often","changed":30 }"#,
+    r#"{ "id":"0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b","name":"oso 2","directory":"/work/oso","native":true,"driver":"unknown","conversation":"ses_\u0061bc","later":[1.50,{"é":null}],"wake":"often","changed":30 }"#,
     "\n",
 );
 
@@ -68,7 +68,7 @@ fn a_newer_osos_session_is_no_session_here_and_its_line_stays_byte_for_byte() {
     let [one] = kept.foreign.as_slice() else {
         panic!("{:?}", kept.foreign);
     };
-    assert_eq!(one.driver.as_deref(), Some("opencode"));
+    assert_eq!(one.driver.as_deref(), Some("unknown"));
     assert_eq!((one.changed, one.archived), (30, false));
     // Write after write, as this oso's session changes, is archived, and goes.
     let known: HashSet<SessionId> = [ours.id.clone()].into();
@@ -131,8 +131,8 @@ fn a_session_of_claudes_is_written_with_no_driver() {
 
 #[test]
 fn a_line_with_no_sessions_id_is_dropped_whatever_its_driver() {
-    let bad = r#"{"id":"x","driver":"opencode","changed":1}"#;
-    let none = r#"{"driver":"opencode","changed":1}"#;
+    let bad = r#"{"id":"x","driver":"unknown","changed":1}"#;
+    let none = r#"{"driver":"unknown","changed":1}"#;
     let scratch = Scratch::holding("ids", &format!("{bad}\n{none}\n"));
     assert_eq!(read(&scratch.oso()), Default::default());
     write(&scratch.oso(), &[], &HashSet::new()).unwrap();
@@ -141,7 +141,7 @@ fn a_line_with_no_sessions_id_is_dropped_whatever_its_driver() {
 
 #[test]
 fn the_last_line_of_an_id_wins_of_either_kind() {
-    let (claude, other) = (line(1, ""), line(1, r#","driver":"opencode""#));
+    let (claude, other) = (line(1, ""), line(1, r#","driver":"unknown""#));
     let scratch = Scratch::holding("last", &format!("{claude}\n{other}\n"));
     let kept = read(&scratch.oso());
     assert_eq!((kept.sessions.len(), kept.foreign.len()), (0, 1));
@@ -157,7 +157,7 @@ fn a_foreign_line_of_a_session_held_or_removed_here_is_not_written_back() {
     let scratch = Scratch::holding("held", &line(1, ""));
     let ours = read(&scratch.oso()).sessions;
     let known: HashSet<SessionId> = ours.iter().map(|session| session.id.clone()).collect();
-    let theirs = line(1, r#","driver":"opencode""#);
+    let theirs = line(1, r#","driver":"unknown""#);
     for (sessions, known, kept) in [
         (ours.as_slice(), &HashSet::new(), (1, 0)),
         (&[], &known, (0, 0)),
@@ -174,7 +174,7 @@ fn a_foreign_line_of_a_session_held_or_removed_here_is_not_written_back() {
 
 #[test]
 fn foreign_lines_count_among_the_most_sessions_and_bytes() {
-    let driver = r#","driver":"opencode""#;
+    let driver = r#","driver":"unknown""#;
     let scratch = Scratch::holding(
         "caps",
         &format!("{}\n{}\n", line(1, driver), line(9, driver)),
@@ -216,12 +216,12 @@ fn what_is_left_alone_is_said_in_plain_words_and_archived_ones_are_not() {
     let of = |n: u8, name: &str| line(n, &format!(r#","driver":"{name}""#));
     assert_eq!(said(&[line(1, "")]), None);
     assert_eq!(
-        said(&[of(1, "opencode")]).as_deref(),
-        Some("1 session left alone: this oso does not know its driver (opencode)")
+        said(&[of(1, "unknown")]).as_deref(),
+        Some("1 session left alone: this oso does not know its driver (unknown)")
     );
     assert_eq!(
-        said(&[of(1, "opencode"), of(2, "opencode"), of(3, "b-2")]).as_deref(),
-        Some("3 sessions left alone: this oso does not know their drivers (b-2, opencode)")
+        said(&[of(1, "unknown"), of(2, "unknown"), of(3, "b-2")]).as_deref(),
+        Some("3 sessions left alone: this oso does not know their drivers (b-2, unknown)")
     );
     assert_eq!(
         said(&[of(1, "a"), of(2, "b"), of(3, "c"), of(4, "d")]).as_deref(),
@@ -235,6 +235,6 @@ fn what_is_left_alone_is_said_in_plain_words_and_archived_ones_are_not() {
             "{name}"
         );
     }
-    let archived = line(1, r#","driver":"opencode","archived":true"#);
+    let archived = line(1, r#","driver":"unknown","archived":true"#);
     assert_eq!(said(&[archived]), None);
 }

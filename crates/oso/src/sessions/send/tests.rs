@@ -8,12 +8,21 @@ use std::path::{Path, PathBuf};
 use oso_core::editor::{SendExcerpt, SendPart};
 
 use super::{
-    Command, InputBox, MAX_BYTES, NoBox, Standing, TooLarge, compose, fence, holds_line, input_box,
-    place, refusal,
+    Command, InputBox, MAX_BYTES, NoBox, Standing, To, TooLarge, compose, fence, holds_line,
+    input_box, place, refusal,
 };
+use crate::sessions::driver::Driver;
 use crate::sessions::state::{Reason, State};
 
 const DIRECTORY: &str = "/work/repo";
+
+/// A session on Claude Code there.
+fn claude() -> To<'static> {
+    To {
+        directory: Path::new(DIRECTORY),
+        driver: Driver::Claude,
+    }
+}
 
 fn excerpt(path: Option<&str>, first: usize, last: usize, text: Option<&str>) -> SendExcerpt {
     SendExcerpt {
@@ -26,7 +35,7 @@ fn excerpt(path: Option<&str>, first: usize, last: usize, text: Option<&str>) ->
 }
 
 fn sent(parts: &[SendPart]) -> String {
-    compose(parts, Path::new(DIRECTORY)).unwrap()
+    compose(parts, claude()).unwrap()
 }
 
 #[test]
@@ -73,16 +82,34 @@ fn the_place_alone_is_a_path_and_lines() {
 #[test]
 fn a_path_outside_the_directory_stays_absolute() {
     let outside = excerpt(Some("/elsewhere/lib.rs"), 1, 2, None);
-    assert_eq!(
-        place(&outside, Path::new(DIRECTORY)),
-        "/elsewhere/lib.rs:1-2"
-    );
+    assert_eq!(place(&outside, claude()), "/elsewhere/lib.rs:1-2");
     // A sibling whose name starts as the directory's is outside it.
     let sibling = excerpt(Some("/work/repo-2/lib.rs"), 4, 4, None);
+    assert_eq!(place(&sibling, claude()), "/work/repo-2/lib.rs:4");
+}
+
+/// A region of a file outside the project is no command, so it goes to opencode too: the place has a
+/// word before it there. What Claude Code gets is as it was, byte for byte.
+#[test]
+fn a_region_from_outside_goes_to_opencode_as_text() {
+    let opencode = To {
+        driver: Driver::Opencode,
+        ..claude()
+    };
+    let outside = |text| excerpt(Some("/elsewhere/lib.rs"), 1, 2, text);
+    let region = [SendPart::Excerpt(outside(Some("one\ntwo\n")))];
+    let sent = compose(&region, opencode).unwrap();
+    assert_eq!(sent, "file /elsewhere/lib.rs:1-2\n```\none\ntwo\n```");
+    assert!(!Driver::Opencode.reads_command(&sent));
+    assert_eq!(Driver::Opencode.refuses_composed(&sent), None);
     assert_eq!(
-        place(&sibling, Path::new(DIRECTORY)),
-        "/work/repo-2/lib.rs:4"
+        compose(&region, claude()).unwrap(),
+        "/elsewhere/lib.rs:1-2\n```\none\ntwo\n```"
     );
+    // Inside the project it is the same for both.
+    let inside = excerpt(Some("/work/repo/a.rs"), 3, 3, None);
+    assert_eq!(place(&inside, opencode), "a.rs:3");
+    assert_eq!(place(&inside, claude()), "a.rs:3");
 }
 
 #[test]
@@ -94,14 +121,11 @@ fn a_buffer_with_no_file_is_named_as_a_buffer() {
 #[test]
 fn control_bidi_and_invisible_characters_in_a_path_are_escaped() {
     let path = "/work/repo/a\nb\u{202e}c\u{200b}d\te.rs";
-    let shown = place(&excerpt(Some(path), 1, 1, None), Path::new(DIRECTORY));
+    let shown = place(&excerpt(Some(path), 1, 1, None), claude());
     assert_eq!(shown, "a\\u{a}b\\u{202e}c\\u{200b}d\\u{9}e.rs:1");
     let mut named = excerpt(None, 1, 1, None);
     named.buffer = "*x\u{1b}[31m*".to_owned();
-    assert_eq!(
-        place(&named, Path::new(DIRECTORY)),
-        "buffer *x\\u{1b}[31m*, lines 1"
-    );
+    assert_eq!(place(&named, claude()), "buffer *x\\u{1b}[31m*, lines 1");
 }
 
 #[test]
@@ -123,7 +147,7 @@ fn a_send_is_at_most_256_kib() {
     assert_eq!(sent(&[fits]).len(), MAX_BYTES);
     let over = SendPart::Note("x".repeat(MAX_BYTES + 1));
     assert_eq!(
-        compose(&[over], Path::new(DIRECTORY)),
+        compose(&[over], claude()),
         Err(TooLarge {
             bytes: MAX_BYTES + 1
         })
@@ -131,7 +155,7 @@ fn a_send_is_at_most_256_kib() {
     // The fence and the place count too.
     let text = "y".repeat(MAX_BYTES - 4);
     let region = SendPart::Excerpt(excerpt(Some("/work/repo/a"), 1, 1, Some(&text)));
-    assert!(compose(&[region], Path::new(DIRECTORY)).is_err());
+    assert!(compose(&[region], claude()).is_err());
 }
 
 fn standing(state: Option<State>) -> Standing {

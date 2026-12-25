@@ -5,6 +5,15 @@
 
 use super::Prefix;
 
+/// One of the candidates the host keeps in `list`, in the host's order, read in a prompt that says
+/// `prompt` and kept in the history `history`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Choice {
+    pub list: &'static str,
+    pub prompt: &'static str,
+    pub history: &'static str,
+}
+
 /// Which arguments a command takes. It documents the command
 /// (`describe-function`) and tells `run-command` what to accept.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -43,7 +52,11 @@ pub enum ArgSpec {
     /// `history` (ADR 0121). An empty answer to either stands for the command's own default.
     /// Only keys give them: the agent channel runs such a command with neither. The command
     /// reads both with [`Ctx::directory_and_text`](super::Ctx::directory_and_text).
+    ///
+    /// While the host keeps candidates in the list `choice` names, one of them is read before the
+    /// directory (ADR 0341), which the command reads with [`Ctx::choice`](super::Ctx::choice).
     DirectoryAndTextOnPrefix {
+        choice: Option<Choice>,
         directory: &'static str,
         directory_history: &'static str,
         prompt: &'static str,

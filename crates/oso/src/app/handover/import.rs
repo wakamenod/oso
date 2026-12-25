@@ -499,10 +499,10 @@ fn carried_native(
     entry: carry::native_carried::NativeCarried,
     take: &mut impl FnMut(usize) -> Result<LoadSnapshot, &'static str>,
 ) -> Result<CarriedNative, String> {
-    match Driver::of(entry.resume.driver.as_ref()) {
-        // The one that `adopt` takes over.
-        Some(Driver::Claude) => {}
-        None => return Err("a session that runs is on a driver this oso does not know".into()),
+    // Only one that remembers nothing between lines can be taken over (`adopt`).
+    let driver = Driver::of(entry.resume.driver.as_ref());
+    if driver.and_then(Driver::lines).is_none() {
+        return Err("a session that runs is on a driver this oso does not know".into());
     }
     let mut text = |item: usize| take(item).map(|text| text.text().to_string());
     let mut line = |item: Option<usize>| item.map(&mut text).transpose();
@@ -584,8 +584,9 @@ mod tests {
             (vec!["ask".to_owned()], vec!["sent".to_owned()])
         );
         assert_eq!(carried.rest, b"ab");
-        // Of a driver this oso does not know, it refuses the state (ADR 0341, step 4).
-        for (named, taken) in [("claude", true), ("opencode", false)] {
+        // Of a driver this oso does not know, or cannot take over running, it refuses the state
+        // (ADR 0341, step 4).
+        for (named, taken) in [("claude", true), ("opencode", false), ("unknown", false)] {
             entry.resume.driver = Some(named.into());
             let carried = carried_native(entry.clone(), &mut take);
             assert_eq!(carried.is_ok(), taken, "{named}");

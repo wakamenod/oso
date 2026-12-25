@@ -8,8 +8,9 @@ use std::path::PathBuf;
 use oso_platform::process::Executable;
 use serde_json::Value;
 
+use super::line::launch_of;
 use super::tests::terminal_order;
-use super::{Chosen, Extra, Kind, NativeOrder, Order, Runs, connect, launch_of, space_gate, trust};
+use super::{Chosen, Extra, Kind, NativeOrder, Order, Runs, connect, space_gate, trust};
 use crate::sessions::identity::SessionId;
 use crate::terminal::shell::Settings;
 
@@ -44,6 +45,7 @@ pub(super) fn native_with(remote: connect::Leave) -> Runs {
         past: None,
         tui_to_end: None,
         host: false,
+        opencode: None,
     })
 }
 

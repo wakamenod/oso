@@ -27,6 +27,16 @@ pub struct Drivers {
 }
 
 impl Drivers {
+    /// The names of the drivers `C-u` offers for one start, the one in force first; none unless
+    /// opencode is set up.
+    pub fn choices(&self) -> &'static [&'static str] {
+        match (self.opencode_first, &self.opencode) {
+            (true, _) => &["opencode", "claude"],
+            (false, Some(_)) => &["claude", "opencode"],
+            (false, None) => &[],
+        }
+    }
+
     /// Reads `key`, one of `[sessions]`, and says whether it is one of these.
     pub(super) fn read(
         &mut self,

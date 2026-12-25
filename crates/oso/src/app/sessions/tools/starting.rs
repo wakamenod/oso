@@ -176,6 +176,7 @@ impl App {
                 // As the reads stand now, the worktree made.
                 let reads = self.reads_now(creating.reads);
                 let begin = Begin {
+                    driver: None,
                     name: creating.name,
                     directory: Some(created.path),
                     brief: Some(created.prompt),

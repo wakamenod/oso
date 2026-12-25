@@ -10,7 +10,7 @@ use oso_session_host::wire::{FromHost, Kind, Line, write_frame};
 use serde_json::json;
 
 use super::{SETTLE, read, settle};
-use crate::sessions::driver::Driver;
+use crate::sessions::driver::Lines;
 use crate::sessions::driver::claude::wire::{self, control};
 use crate::sessions::driver::event::Event;
 use crate::sessions::driver::event::ask::{Reply, With};
@@ -49,7 +49,7 @@ fn line(seq: u64, kind: Kind, bytes: &str) -> Line {
 
 /// The event of the line numbered `seq` in what `lines` replay, and whether it was dealt with.
 fn dealt(lines: Vec<Line>, floor: u64) -> Vec<(u64, bool)> {
-    let replay = settle(Driver::Claude, lines, floor, Vec::new());
+    let replay = settle(Lines::Claude, lines, floor, Vec::new());
     (replay.lines.iter())
         .filter_map(|replayed| {
             let event = replayed.event.as_ref()?;
@@ -115,19 +115,14 @@ fn what_oso_wrote_is_read_back() {
             control::request(3, Request::GetUsage).trim_end(),
         ),
     ];
-    assert_eq!(settle(Driver::Claude, lines, 0, Vec::new()).asked, Some(7));
-    assert_eq!(
-        settle(Driver::Claude, Vec::new(), 0, Vec::new()).asked,
-        None
-    );
+    assert_eq!(settle(Lines::Claude, lines, 0, Vec::new()).asked, Some(7));
+    assert_eq!(settle(Lines::Claude, Vec::new(), 0, Vec::new()).asked, None);
     let message = wire::user_message("hello\nthere");
     assert_eq!(
-        Driver::Claude
-            .text(message.trim_end().as_bytes())
-            .as_deref(),
+        Lines::Claude.text(message.trim_end().as_bytes()).as_deref(),
         Some("hello\nthere")
     );
-    assert_eq!(Driver::Claude.text(answer("a").as_bytes()), None);
+    assert_eq!(Lines::Claude.text(answer("a").as_bytes()), None);
 }
 
 /// The replay is what comes until the connection is quiet between two frames: a frame begun is
@@ -151,7 +146,7 @@ fn the_replay_ends_where_the_connection_is_quiet() {
         host
     });
     let began = Instant::now();
-    let replay = read(Driver::Claude, &mut ours, 0, vec![1]).unwrap();
+    let replay = read(Lines::Claude, &mut ours, 0, vec![1]).unwrap();
     let seqs: Vec<u64> = replay
         .lines
         .iter()

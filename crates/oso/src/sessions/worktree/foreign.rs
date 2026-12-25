@@ -48,7 +48,7 @@ mod tests {
             driver: driver.map(str::to_owned),
         };
         let sessions = [
-            at("/r/w", Some("opencode")),
+            at("/r/w", Some("unknown")),
             at("/r/w/sub", None),
             at("/r/w2", Some("other")),
         ];
@@ -59,7 +59,7 @@ mod tests {
         let refused = |path| held_refusal(&holding(path)).map(|check| check.why());
         assert_eq!(
             refused("/r/w"),
-            Some("this oso does not know the drivers of 2 sessions in it (opencode)".to_owned())
+            Some("this oso does not know the drivers of 2 sessions in it (unknown)".to_owned())
         );
         assert_eq!(
             refused("/r/w/sub"),

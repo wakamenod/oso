@@ -217,6 +217,7 @@ impl App {
         // session then joins the same.
         self.hold_made_worktree(brief.parent.as_ref(), &created.path, &created.main);
         let begin = Begin {
+            driver: None,
             origin: crate::sessions::identity::Origin::Person,
             name: None,
             directory: Some(created.path),

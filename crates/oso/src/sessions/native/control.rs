@@ -77,6 +77,17 @@ impl Control {
         }
     }
 
+    /// That of a process that has none of these requests, as opencode has not.
+    pub fn none() -> Self {
+        Self {
+            initialize: Initialize::Refused,
+            receipt: None,
+            last_id: INITIALIZE,
+            waiting: Vec::new(),
+            said: true,
+        }
+    }
+
     /// The id of the next request oso writes: what a process carried over `oso-restart` is
     /// asked with next (ADR 0281).
     pub fn next_request(&self) -> u64 {

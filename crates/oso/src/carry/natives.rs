@@ -23,9 +23,10 @@ use crate::channel::protocol::mode::PermissionMode;
 /// The most native sessions a state resumes.
 pub const MAX_NATIVE_RESUMES: usize = 64;
 
-/// The drivers whose native sessions this build takes over, as `native_drivers` in `oso-restart`'s
+/// The drivers whose running native sessions this build takes over, as `native_drivers` in `oso-restart`'s
 /// hello and `oso dev`'s `version` (ADR 0341, step 4). One that says none knows only Claude's.
-/// `sessions::driver` has a test that these are its own.
+/// `sessions::driver` has a test that these are the ones read by their lines alone; opencode's come
+/// with step 7.
 pub const NATIVE_DRIVERS: [&str; 1] = ["claude"];
 
 /// The longest model a state carries, as a session's choice keeps it (`event::MAX_NAME`).
@@ -338,7 +339,7 @@ mod tests {
     /// Whatever it is, it is kept for the app to judge; `null` is none, and none is not written.
     #[test]
     fn an_entrys_driver_goes_and_comes_back_as_it_is_and_claudes_says_none() {
-        for named in [json!("opencode"), json!(""), json!(7), json!({ "a": 1 })] {
+        for named in [json!("unknown"), json!(""), json!(7), json!({ "a": 1 })] {
             let resumes = vec![NativeResume {
                 driver: Some(named),
                 ..resume(ID)

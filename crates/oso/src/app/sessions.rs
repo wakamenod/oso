@@ -53,6 +53,14 @@ pub(super) fn worker(waker: &Waker, state: Option<&std::path::Path>) -> Option<W
 }
 
 impl App {
+    /// Drops what a question the person left unanswered was to do.
+    fn drop_unanswered(&mut self) {
+        self.drop_unasked_stop();
+        self.drop_unasked_host_stop();
+        self.drop_unanswered_rename();
+        self.drop_unanswered_plan_question();
+    }
+
     /// After each event: hands what commands asked about sessions to the worker.
     pub(super) fn sync_sessions(&mut self) {
         self.settle_pulls_list();
@@ -62,8 +70,12 @@ impl App {
                 SessionRequest::ExplainFile(path) => {
                     Job::ExplainFile(path, self.request_waits().holds_shown())
                 }
-                SessionRequest::Start { name, directory } => {
-                    self.start_session(name, directory);
+                SessionRequest::Start {
+                    driver,
+                    name,
+                    directory,
+                } => {
+                    self.start_session(driver.as_deref(), name, directory);
                     continue;
                 }
                 SessionRequest::Resume(buffer) => {
@@ -124,10 +136,7 @@ impl App {
         self.show_waiting_adoptable();
         // After the requests, so that a `session-stop` that a question's yes ran finds its
         // stop still asked.
-        self.drop_unasked_stop();
-        self.drop_unasked_host_stop();
-        self.drop_unanswered_rename();
-        self.drop_unanswered_plan_question();
+        self.drop_unanswered();
         self.forget_unanswered_space();
         // A space entered gives `session-search` its scope (ADR 0145).
         self.keep_space_scope(false);

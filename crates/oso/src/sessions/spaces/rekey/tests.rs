@@ -10,6 +10,7 @@ use std::path::PathBuf;
 use oso_core::project::DirIdentity;
 
 use super::*;
+use crate::sessions::driver::Driver;
 use crate::sessions::identity::{Origin, SessionId};
 use crate::sessions::spaces::SpaceId;
 
@@ -64,6 +65,8 @@ fn space(directory: &Path, members: Vec<Member>) -> Stored {
 fn session(reads: Vec<Member>) -> Remembered {
     Remembered {
         native: false,
+        driver: Driver::Claude,
+        conversation: None,
         id: SessionId::parse("00000000-0000-4000-8000-000000000001").unwrap(),
         name: "s".into(),
         directory: PathBuf::from("/w"),

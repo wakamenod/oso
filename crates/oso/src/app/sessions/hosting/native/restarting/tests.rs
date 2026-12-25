@@ -47,9 +47,9 @@ fn a_session_the_restart_resumes_is_awaited() {
     assert!(!resuming.awaits(1, Some("a")));
 }
 
-/// A state may name a session of a driver this oso does not know (ADR 0341, step 4).
+/// A state may name a session of a driver this oso does not know, or cannot resume (ADR 0341).
 #[test]
-fn a_state_resumes_only_the_sessions_of_drivers_known_here() {
+fn a_state_resumes_only_the_sessions_of_drivers_resumed_here() {
     let named = |id: &str, driver: serde_json::Value| NativeResume {
         driver: Some(driver),
         ..resume(id)
@@ -58,6 +58,7 @@ fn a_state_resumes_only_the_sessions_of_drivers_known_here() {
         resume("a"),
         named("b", "opencode".into()),
         named("c", "claude".into()),
+        named("g", "unknown".into()),
         named("d", "Claude".into()),
         named("e", "".into()),
         named("f", 7.into()),

@@ -172,7 +172,7 @@ impl App {
         let any = (self.hosting.table().iter())
             .any(|session| !session.archived && same_place(&session.directory, &directory));
         if !any {
-            return self.start_session(None, Some(directory));
+            return self.start_session(None, None, Some(directory));
         }
         self.watch.picker = Some(Picker {
             directory,

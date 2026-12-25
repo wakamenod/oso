@@ -9,7 +9,7 @@ use std::time::Instant;
 use oso_platform::control::ControlStream;
 use oso_platform::control::{Peer, PeerProcess};
 
-use super::{MAX_OPEN, NotTaken, Plugins};
+use super::{Early, HELD, MAX_HELD, MAX_OPEN, NotTaken, Plugins};
 use crate::channel::{Connection, Say};
 use crate::sessions::driver::opencode::plugin::lines::How;
 use crate::sessions::driver::opencode::plugin::state::{Change, Standing};
@@ -60,6 +60,35 @@ fn come(
 
 fn is_open(told: &Receiver<String>) -> bool {
     told.try_recv() == Err(TryRecvError::Empty)
+}
+
+/// With no room for more, those held still wait for their session's process: the real plugin is
+/// among them.
+#[test]
+fn as_many_as_are_held_wait_until_the_sessions_process_is_known() {
+    let mut plugins = waiting();
+    let now = Instant::now();
+    for number in 0..MAX_HELD {
+        assert!(plugins.has_room(), "{number}");
+        plugins.1.push(Early {
+            connection: connection(number as u64),
+            peer: peer(900, 100),
+            started: None,
+            above: None,
+            first: HELLO.to_owned(),
+            say: Say::heard().0,
+            reply: std::sync::mpsc::channel().0,
+            until: now + HELD,
+        });
+    }
+    assert!(!plugins.has_room());
+    let unknown = plugins.waits(|_| None);
+    assert!(unknown);
+    assert!(plugins.next_early(unknown, now).is_none());
+    assert_eq!(plugins.1.len(), MAX_HELD);
+    let known = plugins.waits(|_| Some(100));
+    let judged = std::iter::from_fn(|| plugins.next_early(known, now)).count();
+    assert_eq!(judged, MAX_HELD, "each once its process is known");
 }
 
 #[test]

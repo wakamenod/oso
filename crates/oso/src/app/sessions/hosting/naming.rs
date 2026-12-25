@@ -121,6 +121,7 @@ mod tests {
     use std::path::{Path, PathBuf};
 
     use super::Naming;
+    use crate::sessions::driver::Driver;
     use crate::sessions::hosted::{New, Run, Table};
     use crate::sessions::identity::{Origin, SessionId};
     use crate::sessions::worker::externals::External;
@@ -148,6 +149,7 @@ mod tests {
             let (key, _) = table.reserve(Path::new("/p"), &format!("s{n}"));
             let new = New {
                 native: false,
+                driver: Driver::Claude,
                 id: SessionId::from_random([n; 16]),
                 root: None,
                 parent: None,
