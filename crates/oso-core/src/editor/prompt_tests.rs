@@ -498,8 +498,8 @@ fn an_agent_s_question_fits_unless_the_frame_cuts_it() {
     // Longer than half the text area holds, the most a question takes.
     let long = format!("Show {}? ", "x ".repeat(400));
     editor.set_frame_size(FrameSize {
-        rows: 12,
-        columns: 400,
+        rows: 40,
+        columns: 80,
     });
     assert!(editor.agent_question_fits("Show it?", verbs));
     assert!(editor.agent_question_fits(&long, verbs));
@@ -515,13 +515,13 @@ fn an_agent_s_question_fits_unless_the_frame_cuts_it() {
     assert!(editor.prompt_layout().unwrap().label_cut);
 }
 
-/// An answer a composition scrolled comes back whole once it fits again, and a longer one
-/// leaves no blank cells after its end.
+/// An answer of one row that a composition scrolled comes back whole once it fits again, and a
+/// longer one leaves no blank cells after its end.
 #[test]
 fn an_answer_that_fits_again_after_a_composition_shows_whole() {
     let mut editor = editor(3);
     editor
-        .open_prompt("Find: ", Kind::Text { history: None })
+        .open_prompt("Line: ", Kind::Number { history: None })
         .unwrap();
     type_in_prompt(&mut editor, "text");
     editor.follow_cursor();

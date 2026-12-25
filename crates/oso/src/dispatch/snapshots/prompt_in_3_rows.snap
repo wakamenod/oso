@@ -7,14 +7,14 @@ keys: M-g g 1
 │notes                                                           │
 :o                                                               :
 "                                                                "
-float at row 1, column 10: 1 x 44
-│  Go to line: 1                             │
-:               ^                            :
+float at row 1, column 2: 1 x 60
+│  Go to line: 1                                             │
+:               ^                                            :
 
 keys: C-g x C-x C-c
 -** test  1:1  Fundamental  UTF-8 LF                             -
 │xnotes                                                          │
 : o                                                              :
 "                                                                "
-float at row 1, column 10: 1 x 44
-│  1 modified buffer; exit without… [y] [n]  │
+float at row 1, column 2: 1 x 60
+│  1 modified buffer; exit without saving?          [y] [n]  │

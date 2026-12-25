@@ -201,9 +201,9 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
   frame, and no key waits for the motion or ends it. One that follows another of its kind shows
   at once. A toast also fades out, in 90 ms. `[ui] motion = false` and macOS's "Reduce motion"
   turn it off; captures show floats in place. The values are constants in `app/motion.rs`.
-- It takes **60% of its anchor's columns** (ADR 0315), at least 44 and never closer than 2 to
-  an edge,
-  with 2 columns of padding at its sides. It does not change while typing.
+- It takes **68 columns** ([ADR 0241](adr/0241-the-prompt-float-opens-where-completion-does.md), as
+  amended), or what its anchor (ADR 0315) has 2 columns from each edge, with 2 columns of padding at
+  its sides. Its width does not change while typing.
 - The label has rows of its own, with 6 points of room above it (ADR 0299, as amended). Below it,
   after a row of padding, the answer is typed in a field with a thin accent outline, and the keys
   are on a row under it, the panel's last.
@@ -226,8 +226,9 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
   row, where it hangs from the window's edge as before: square at the top, with no padding
   row there, its bottom corners rounded.
 
-- The answer is one row and scrolls sideways. A long label breaks after a space onto at most
-  three rows. A message from a key typed in the prompt shows at the end of its row, in
+- A typed text's answer grows with it to 3 rows, then scrolls, and shrinks again. A number's, a
+  passphrase's and one on a page's echo row are one row and scroll sideways. A long label breaks
+  after a space onto at most three rows. A message from a key typed in the prompt shows at the end of its row, in
   brackets, until the next key.
 - A short frame moves the float up first, then gives up the keys' row, the padding below, then the row
   between the label and the answer, then the label's last rows: it keeps its first, the last of them cut with `…`. With one row

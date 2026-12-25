@@ -9,8 +9,8 @@ keys: M-g g 1
 │                                                                │
 │                                                                │
 "                                                                "
-float at row 1, column 10: 3 x 44
-│  Go to line:                               │
-│                                            │
-│ [1                                       ] │
-:   ^                                        :
+float at row 1, column 2: 3 x 60
+│  Go to line:                                               │
+│                                                            │
+│ [1                                                       ] │
+:   ^                                                        :

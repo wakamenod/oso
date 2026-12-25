@@ -52,7 +52,8 @@ pub enum FloatFamily {
     Card,
 }
 
-/// The fewest columns a prompt's float takes, while its anchor allows (ADR 0315).
+/// The fewest columns an anchor a prompt's float is placed in leaves it, before a wider one is
+/// taken (ADR 0315).
 pub(crate) const PROMPT_COLUMNS: usize = 44;
 
 /// The fewest columns a toast takes, while its anchor allows (ADR 0301, ADR 0315).
@@ -134,8 +135,8 @@ impl FloatRegions {
     }
 }
 
-/// The share of the frame's columns a float takes, in tenths, before its bounds.
-const FLOAT_TENTHS: usize = 6;
+/// The columns an ask's float takes, while its anchor allows (ADR 0315).
+const ASK_COLUMNS: usize = 68;
 
 /// The columns a float keeps from each edge of its anchor.
 pub(crate) const FLOAT_EDGE: usize = 2;
@@ -145,8 +146,8 @@ const FLOAT_SIDE: usize = 2;
 
 /// Where a float with `rows` rows of label goes in `area`, its anchor (ADR 0315), centered
 /// across it whatever the windows' layout, with its top on the row a completion's float starts
-/// on (ADR 0026, ADR 0075, ADR 0097, ADR 0112, ADR 0241). It takes 60% of those columns, at least
-/// [`PROMPT_COLUMNS`], and never comes closer than 2 to an edge. A row of padding comes above the label, and
+/// on (ADR 0026, ADR 0075, ADR 0097, ADR 0112, ADR 0241). It takes [`ASK_COLUMNS`], or fewer so
+/// that it never comes closer than 2 to an edge. A row of padding comes above the label, and
 /// below it a row of padding, the answer's row and a row of padding, with 2 columns of padding
 /// on each side. A float that does not fit below that row moves up as far as it must; on the
 /// anchor's top row it hangs from the top edge, where the margin above pads it instead.
@@ -415,7 +416,11 @@ fn answer_regions(
     keys: bool,
 ) -> FloatRegions {
     let text = area;
-    let columns = float_columns(text.columns, (FLOAT_TENTHS, 10), PROMPT_COLUMNS);
+    // An anchor with no room for both edges is the float's whole.
+    let columns = match text.columns.saturating_sub(2 * FLOAT_EDGE) {
+        0 => text.columns,
+        room => ASK_COLUMNS.min(room),
+    };
     let side = float_side(columns);
     let rows = rows.max(1);
     let below = usize::from(text.rows >= rows + 3) + usize::from(keys && text.rows >= rows + 4);

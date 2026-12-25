@@ -375,11 +375,12 @@ fn a_label_keeps_to_one_row_with_the_files_name_and_the_place() {
         (editor.prompt().unwrap().label().to_owned(), rows)
     };
     let long = "crates/oso/src/app/sessions/hosting/native/permissions/card/size.rs";
-    let (wide, rows) = label(200, long, line(102));
+    let short = "crates/oso/src/app/sessions/card/size.rs";
+    let (wide, rows) = label(200, short, line(102));
     assert_eq!(rows, 1);
     assert_eq!(
         wide,
-        format!("Comment on {long} L102 (new)"),
+        format!("Comment on {short} L102 (new)"),
         "it fits whole"
     );
     let (cut, rows) = label(80, long, line(102));

@@ -5,17 +5,27 @@
 
 use crate::display_map::DisplaySnapshot;
 use crate::editor::{Editor, Preedit};
-use crate::window::{self, Scroll, Window, WindowId};
+use crate::window::{self, Scroll, ViewTop, Window, WindowId};
 
 /// Scrolls `window`, a prompt's, back where it leaves blank cells after its answer, with
-/// `preedit` in it, so that an answer that fits again, as after a composition, shows whole.
+/// `preedit` in it, or, while it wraps, blank rows below it, so that an answer that fits again,
+/// as after a composition or a deletion, shows whole.
 pub(super) fn back_to_the_end(
     window: &mut Window,
     display: &DisplaySnapshot,
     preedit: Option<&Preedit>,
 ) {
     let scroll = window.scroll();
-    if scroll.left == 0 || window.rows(display).wrapped() {
+    let rows = window.rows(display);
+    if rows.wrapped() {
+        let last = rows.count().saturating_sub(window.size().rows.max(1));
+        if window.top_row(display) > last {
+            let top = ViewTop { row: last, left: 0 };
+            window.set_view_top(top, display);
+        }
+        return;
+    }
+    if scroll.left == 0 {
         return;
     }
     let row = window.cursor_point(display).row;

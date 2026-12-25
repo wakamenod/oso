@@ -14,15 +14,14 @@
 //!   OS clipboard.
 
 use super::{Editor, ReviewId};
-use crate::buffer::{BufferId, Replacement};
+use crate::buffer::Replacement;
 use crate::display_map::cell::is_invisible;
 use crate::frame::FloatFamily;
 use crate::kill::Piece;
 use crate::minibuffer::cut::cut_path;
-use crate::minibuffer::{self, Kind, PromptError, PromptId, PromptLayout, cells_of};
+use crate::minibuffer::{self, Kind, PromptError, PromptId, cells_of};
 use crate::review::{Anchor, Author, CommentError, CommentId, Side};
 use crate::rope::Rope;
-use crate::window::WindowId;
 
 /// The fewest cells of a path a draft's label keeps, in a float too narrow for the label on one
 /// row, which then takes another.
@@ -43,11 +42,10 @@ pub enum DraftFor {
     Edit { comment: CommentId },
 }
 
-/// The open draft: its prompt and the window it is typed in, its review and what it is for.
+/// The open draft: its prompt, its review and what it is for.
 #[derive(Debug)]
 pub(in crate::editor) struct Draft {
     prompt: PromptId,
-    window: WindowId,
     review: ReviewId,
     draft: DraftFor,
 }
@@ -78,18 +76,13 @@ impl Editor {
         let area = self.float_anchor(FloatFamily::Ask);
         let label = draft_label(&draft, minibuffer::label_columns(area));
         let prompt = self.open_prompt(label, Kind::Draft)?;
-        let window = self.current().0.id();
         let buffer = self.current().0.buffer();
-        if let Some(shown) = self.buffer_mut(buffer) {
-            shown.set_wraps(true);
-        }
         if !text.is_empty() {
             // The cursor ends after it, as after any insertion in the selected window.
             let _ = self.apply_edits(buffer, &[Replacement { range: 0..0, text }]);
         }
         self.reviews.draft = Some(Draft {
             prompt,
-            window,
             review,
             draft,
         });
@@ -108,61 +101,6 @@ impl Editor {
     fn innermost_draft(&self) -> Option<&Draft> {
         let draft = self.reviews.draft.as_ref()?;
         (self.prompt()?.id() == draft.prompt).then_some(draft)
-    }
-
-    /// Whether the window at `index` is the innermost draft's, which wraps as a tiled window
-    /// does.
-    pub(in crate::editor) fn is_draft_window(&self, index: usize) -> bool {
-        self.innermost_draft().is_some_and(|draft| {
-            (self.windows.get(index)).is_some_and(|window| window.id() == draft.window)
-        })
-    }
-
-    /// Where the innermost prompt's parts go as a draft labelled `label`: its answer as many
-    /// rows as its window wraps its text into at the answer's width, up to 10 (ADR 0122).
-    pub(in crate::editor) fn draft_prompt_layout(
-        &self,
-        label: &str,
-        message: Option<&str>,
-    ) -> PromptLayout {
-        let columns = minibuffer::layout(
-            self.float_anchor(FloatFamily::Ask),
-            label,
-            Kind::Draft,
-            message,
-        )
-        .input
-        .columns;
-        let rows = self
-            .innermost_draft()
-            .and_then(|_| self.buffer(self.prompt()?.buffer))
-            .map_or(1, |buffer| {
-                minibuffer::draft_rows(&buffer.display(), columns)
-            });
-        minibuffer::draft_layout(self.float_anchor(FloatFamily::Ask), label, message, rows)
-    }
-
-    /// The rows of the innermost prompt's window under `layout`: its answer's for a draft, one
-    /// for any other prompt.
-    pub(in crate::editor) fn draft_window_rows(&self, layout: &PromptLayout) -> usize {
-        match self.draft() {
-            Some(_) => layout.input.rows.max(1),
-            None => 1,
-        }
-    }
-
-    /// Keeps the cursor of a draft's window in view once it is sized: it wraps at its width.
-    pub(in crate::editor) fn follow_draft(&mut self) {
-        if self.draft().is_some() {
-            self.follow_window(self.selected);
-        }
-    }
-
-    /// Lays the draft out again when its text changed, as its answer may take more rows.
-    pub(in crate::editor) fn draft_edited(&mut self, buffer: BufferId) {
-        if self.draft().is_some() && self.prompt().is_some_and(|prompt| prompt.buffer == buffer) {
-            self.relayout_prompt();
-        }
     }
 
     /// Forgets the draft of the prompt `id`, which closed.

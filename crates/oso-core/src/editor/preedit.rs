@@ -138,6 +138,7 @@ impl Editor {
             self.preedit_withheld = false;
         }
         self.note_secret_shown();
+        self.answer_composed();
         self.isearch().is_none() && self.follow_cursor()
     }
 

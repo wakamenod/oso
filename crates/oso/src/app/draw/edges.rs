@@ -808,7 +808,7 @@ mod tests {
             .unwrap();
         editor.open_waiting_prompt().unwrap();
         assert_eq!(said(&editor).1.0, "? details  C-g leave");
-        editor.prompt_says("Agent: wait a moment, then answer");
+        editor.prompt_says("Agent: wait, then answer");
         assert_eq!(said(&editor).1.0, "? details");
         let layout = editor.prompt_layout().unwrap();
         assert_eq!(said(&editor).1.1, Some(layout.message.row));
