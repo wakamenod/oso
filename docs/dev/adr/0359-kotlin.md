@@ -1,7 +1,7 @@
 # 0359. Kotlin
 
 - Status: Accepted (the author, 2026-12-25), with the answers to Q1 to Q3 below. The language server is
-  open: it is decided after a try. Steps 2 and 3 are built.
+  open: it is decided after a try. Steps 2 to 4 are built.
 - Date: 2026-12-25
 
 ## Context
@@ -177,6 +177,29 @@ Each passage stays in its ADR as written; what holds now follows it. The status 
 - **The outline has the properties of a file and of a class,** so the motion by defuns stops at them too in a
   buffer highlighted whole, and not in one without a tree. A parameter that declares one is not in it.
   It calls them `const`, a `var` too, as it does Rust's statics and Emacs Lisp's options.
+
+### Step 4: indentation
+
+- **`oso_core::indent::kotlin`, its lexer in `indent/kotlin/scan.rs`.** What an annotation on its own line is of
+  goes to the annotation's column.
+- **A line in a `/* */` comment that does not start with `*` keeps its place,** where the other languages'
+  rules give it the line before's. The coroutines' sources draw state machines in comments.
+- **Checked on the 569 files of step 3:** 502 stay as they are written, and 308 of 144,414 lines with text
+  would move. The kinds:
+
+  | Lines | Kind | Example |
+  |---|---|---|
+  | 99 | Two levels or more for what goes on, an older style | `"… a best-effort migration. " +`, then its next string at 12 for 8 |
+  | 67 | A class's `constructor`, supertypes or `where` on the next line: written at the class's column, or its parameters three levels in | `internal constructor(` at 0 for 4, below `public open class ULongProgression` |
+  | 47 | `//` comments, most of them code taken out at column 0 | `//    } else {` at 0 for 4 |
+  | 35 | An annotation on its own line above a `get`, and what follows it | `@JvmName("getJavaClass")` at 4 for 0 |
+  | 33 | A comment's `*` lines right under its `/*` | ` * leaked to user code` at 8 for 9 |
+  | 14 | Less than one level | a string at 4 for 8, below `message =` |
+  | 13 | Columns that are no level | `initialValueSelector =` at 11 for 8, under the first argument |
+
+- **The annotation above a `get` is a limit of the rules,** which read nothing below the line they place. By the
+  annotation alone, the next declaration is as likely. The others are the files' own style against the
+  conventions.
 
 ## Consequences
 

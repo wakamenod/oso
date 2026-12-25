@@ -1694,6 +1694,20 @@ EditorConfig or `[modes.java]` says otherwise ([ADR 0356](adr/0356-java.md)):
 - A `case` typed after another's lines stays where it is until `TAB`.
 - A line in a text block keeps its indentation; a new one takes the line before's.
 
+## Indentation in Kotlin
+
+As Kotlin's official conventions say, four spaces a level unless EditorConfig or `[modes.kotlin]` says
+otherwise ([ADR 0359](adr/0359-kotlin.md)):
+
+- Everything goes one level in, where Java has two for what goes on with a statement: a block's lines, what a
+  bracket holds, a value on the line after its `=`, a chain's `.` and `?.`, and a body with no braces.
+  Nothing is lined up.
+- A property's `get` and `set` go one level in from it, and what an annotation on its own line is of goes to
+  the annotation's column.
+- `TAB` on an annotation above a `get` moves it to the property's column, as the `get` is not read yet.
+- A line in a raw string keeps its indentation; a new one takes the line before's. So does a line in a
+  `/* */` comment that does not start with `*`, so that a drawing keeps its shape.
+
 ## Recipes in a Makefile
 
 `make` takes a line after a rule for shell code only if it starts with a TAB, so oso keeps that TAB
