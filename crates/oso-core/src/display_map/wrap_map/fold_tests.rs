@@ -98,6 +98,55 @@ fn a_fold_change_rewraps_the_rows_it_changed() {
     assert_eq!(rope.len(), TEXT.len());
 }
 
+/// A row inside a placeholder that an edit moved to an item of its own, of no bytes, stays when
+/// the next edit's rows join the old ones in the item before it.
+#[test]
+fn a_row_inside_a_placeholder_in_an_item_of_its_own_stays_after_an_edit_before_it() {
+    let mut rope = Rope::from("日日日日 aaaXtail");
+    let mut map = DisplayMap::new(&rope, TabWidth::new(4));
+    assert!(map.fold(16..17, "bbbbbbbbbbbbbbbb"));
+    let mut wrap = WrapSnapshot::new(&map.snapshot(), 10);
+    for insert in ["日日日日", "a"] {
+        let before = map.snapshot();
+        let edit = rope.replace(0..0, insert);
+        map.sync_replaced(
+            &rope,
+            &edit,
+            0..0,
+            insert.len(),
+            crate::display_map::EditKind::Spliced,
+        );
+        let after = map.snapshot();
+        // The insertion alone, as the rope's edit takes the whole short text.
+        let typed = RopeEdit {
+            old: 0..0,
+            new: 0..insert.len(),
+        };
+        wrap = wrap.edited(&before, &after, &typed);
+        let fresh = WrapSnapshot::new(&after, 10);
+        assert_eq!(shape(&wrap, &after), shape(&fresh, &after));
+    }
+}
+
+/// A budget spent inside a placeholder still lays out its rows to the fold's end, as a
+/// provisional row starts at an offset, which is at the placeholder's last cell's end.
+#[test]
+fn a_budget_spent_inside_a_placeholder_leaves_none_of_its_rows_out() {
+    let (_, mut map) = folded("aaXcccc cccc cccc cccc", &[]);
+    let before = map.snapshot();
+    let wrap = WrapSnapshot::new(&before, 10);
+    assert!(map.fold(2..3, "bbbbbbbbbbbbbbbb"));
+    let after = map.snapshot();
+    let edit = changed(&before, &after, 2..3);
+    let (edited, stale) = wrap.edited_within(&before, &after, &edit, &mut 1);
+    assert_eq!(stale.map(|stale| stale.start), Some(3), "the rest waits");
+    let rows = shape(&edited, &after);
+    assert_eq!(
+        rows[..3],
+        [(0, 0, 0, true), (3, 0, 9, true), (3, 0, 18, true)]
+    );
+}
+
 /// What the editor splices for a fold change asked over `range`: the range and every fold
 /// it met before or meets now.
 fn changed(before: &DisplaySnapshot, after: &DisplaySnapshot, range: Range<usize>) -> RopeEdit {
@@ -112,6 +161,26 @@ fn changed(before: &DisplaySnapshot, after: &DisplaySnapshot, range: Range<usize
         old: changed.clone(),
         new: changed,
     }
+}
+
+/// A fold whose placeholder takes a whole row between its first and its last, then a fold
+/// further along the line: the rewrap starts at the first fold's end, where that row, of no
+/// bytes, ends too, and keeps it.
+#[test]
+fn a_row_inside_a_placeholder_stays_when_the_rewrap_starts_at_its_folds_end() {
+    let text = "  日\n\naa日a    日日 日a日 日  日日 a\n \n\na  日\n\n\n\n\na a\n日日日\n日日 \n ";
+    let (_, mut map) = folded(text, &[(36..49, " ▼"), (13..17, "a b c d e f g")]);
+    let before = map.snapshot();
+    let wrap = WrapSnapshot::new(&before, 10);
+    assert!(map.fold(35..36, " ▼"));
+    let after = map.snapshot();
+    let edited = wrap.edited(&before, &after, &changed(&before, &after, 35..36));
+    let rows = shape(&edited, &after);
+    assert_eq!(rows, shape(&WrapSnapshot::new(&after, 10), &after));
+    assert_eq!(
+        rows[2..5],
+        [(7, 2, 0, true), (17, 2, 9, true), (17, 2, 18, true)]
+    );
 }
 
 proptest! {
@@ -154,6 +223,51 @@ proptest! {
                     prop_assert!(cluster.column == row.column || row.start == after.len());
                 }
             }
+        }
+    }
+
+    /// With any budget, what a fold change leaves stale rewraps to a wrap from scratch, and
+    /// rows wrapped near the view again, any number of them, stay as they are.
+    #[test]
+    fn fold_changes_past_their_budget_settle_to_a_wrap_from_scratch(
+        text in "[ab \n日]{0,60}",
+        changes in prop::collection::vec(
+            (any::<usize>(), any::<usize>(), 0..4usize, any::<bool>(), 0..60usize),
+            1..6,
+        ),
+        rows in 0..12usize,
+        columns in 10usize..24,
+    ) {
+        let rope = Rope::from(text.as_str());
+        let mut map = DisplayMap::new(&rope, TabWidth::new(4));
+        let bounds: Vec<usize> =
+            text.char_indices().map(|(at, _)| at).chain([text.len()]).collect();
+        let mut wrap = WrapSnapshot::new(&map.snapshot(), columns);
+        for (a, b, placeholder, unfold, mut budget) in changes {
+            let (a, b) = (bounds[a % bounds.len()], bounds[b % bounds.len()]);
+            let range = a.min(b)..a.max(b);
+            let before = map.snapshot();
+            let done = if unfold {
+                map.unfold(range.clone())
+            } else {
+                map.fold(range.clone(), [" ▼", "…", "a b c d e f g", "日日日日日"][placeholder])
+            };
+            if !done {
+                continue;
+            }
+            let after = map.snapshot();
+            let edit = changed(&before, &after, range);
+            let (edited, stale) = wrap.edited_within(&before, &after, &edit, &mut budget);
+            prop_assert_eq!(edited.tree.summary().bytes, text.len());
+            let fresh = shape(&WrapSnapshot::new(&after, columns), &after);
+            wrap = match stale {
+                Some(stale) => edited.rewrapped_unless(&after, stale, &|| false).unwrap().0,
+                None => edited,
+            };
+            prop_assert_eq!(shape(&wrap, &after), fresh.clone());
+            let mut near = WrapMap::new(&after, columns).detached();
+            near.realize(&after, 0, rows);
+            prop_assert_eq!(shape(near.snapshot(), &after), fresh);
         }
     }
 

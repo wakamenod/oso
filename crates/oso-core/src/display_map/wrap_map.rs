@@ -120,6 +120,12 @@ impl Row {
         self.flags & CONTINUES != 0
     }
 
+    /// Whether all it shows is inside a fold's placeholder, from a cell past its first: it has
+    /// no bytes, and starts at the fold's end, as the row after it may (ADR 0229, 7).
+    fn inside_only(self) -> bool {
+        self.len == 0 && self.back > 0
+    }
+
     /// Whether it holds a tab.
     fn tabs(self) -> bool {
         self.flags & TABS != 0

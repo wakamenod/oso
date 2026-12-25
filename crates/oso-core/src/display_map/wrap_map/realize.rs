@@ -92,7 +92,11 @@ impl WrapSnapshot {
             if start > target {
                 past += 1;
             }
-            if reached >= end || (reached > target && past >= rows) || *budget == 0 {
+            // Never inside a placeholder, whose rows of no bytes the old rows would not give
+            // (ADR 0229, 7).
+            if (reached >= end || (reached > target && past >= rows) || *budget == 0)
+                && !stream.inside_placeholder()
+            {
                 ended = false;
                 break;
             }
