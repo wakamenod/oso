@@ -1,6 +1,6 @@
 # 0355. Marks that say how, and icons that say what
 
-- Status: Accepted (the author, 2026-12-25, from pictures)
+- Status: Accepted (the author, 2026-12-25, from pictures), amended by 0356 (Java's icon)
 - Date: 2026-12-25
 
 ## Context
