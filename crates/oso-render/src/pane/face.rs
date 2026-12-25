@@ -220,7 +220,7 @@ pub enum Face {
     /// Who it is from, the mark before it and the bar in its place, as the person's, in a hue of
     /// its own.
     SessionBriefMark,
-    /// A tool's name on a native session's row, in the text's colour (ADR 0354).
+    /// A tool's name on a native session's row, in no colour a reply's text has.
     SessionTool,
     /// What is looked up and not read in a native session: what came of a call, a finished turn's line, and
     /// what its composer says under its text; and in `*Spaces*` an age and a plain count (ADR 0354).
