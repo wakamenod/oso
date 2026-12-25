@@ -1914,12 +1914,13 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     that file, a session's own tools among them, turns it on for later starts, as it does for
     the TUI. The person's command turns a session off, and it then stays off until they turn it
     on again.
-  - The person's command connects one, by a question with a report of what is sent; leave for it
+  - The person's command connects one, by a question with a report of what is sent, whose `y`
+    counts only with all of the report in a window and none of it under the question; leave for it
     is for one resume. Either leave is judged again under the trust of that start, or a space
     directory's gate, where the git remotes' addresses must hold no password and no user name
     but ssh's `git`; a space's own directory must be in no repository. The session is marked
     until its process ended. Whoever holds the account then drives it: its messages are no
-    person's at oso, its questions are answered in oso alone, its session tools ask or go
+    person's at oso, it answers the session's requests as said above, its session tools ask or go
     unasked as the configuration says, as a TUI session's do, and it may set a mode in which
     calls run unasked. What the session read stays on Anthropic's servers.
     `oso-restart` connects it again only where the session there, the directory, its repository

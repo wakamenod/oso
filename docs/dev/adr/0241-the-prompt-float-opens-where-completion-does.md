@@ -190,5 +190,7 @@ For each built-in theme, in `oso-render`'s theme tests:
 
 Amended on 2026-12-07. The author chose that a PDF's search keeps its match in view. A prompt
 whose owner asks for it opens at the bottom of the tiled area instead, one row above its edge,
-padded and rounded as off the top edge; only a PDF's search does, when the float would hide its
-match and no scroll can show it ([ADR 0231](0231-images-and-pdfs.md), step 6b-2).
+padded and rounded as off the top edge. A PDF's search does, when the float would hide its
+match and no scroll can show it ([ADR 0231](0231-images-and-pdfs.md), step 6b-2); and, since
+2026-12-25, the question before Remote Control, always, as its report is read above it
+([ADR 0181](0181-remote-control-of-native-sessions.md)).

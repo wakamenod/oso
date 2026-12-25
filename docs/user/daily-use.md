@@ -1960,9 +1960,10 @@ mode decides whether you are asked first. To be asked every time, put
 environment oso starts with turns the tool off.
 
 `M-x native-remote-control`, in a native session's buffer or composer while it is idle, connects it
-to claude.ai, once you answered the question; the buffer beside it says what is sent. You then
-follow it, send it messages and stop it from a browser or your phone; Claude's questions are
-answered in oso alone. A mode set there can let calls run that oso would ask about: the header
+to claude.ai, once you answered the question; the report above it says what is sent. `y` counts
+only while you can see the whole report: if oso says that it was not shown whole, make the window
+larger and ask again. You then follow it, send it messages, answer its requests and stop it from a
+browser or your phone. A mode set there can let calls run that oso would ask about: the header
 shows it, and no later start takes it. `⇄` marks the session in the header and in `*Spaces*`.
 The command again turns it off: claude ends and resumes, after a turn under way or 60 s at the
 latest, and at once at a second press. claude.ai keeps what it has. `M-x

@@ -8,7 +8,7 @@
 //!   filled in once a thread read it, under the trust judged then: what may not be sent closes the
 //!   question, saying why.
 //! - Its `y` counts only for the session and the conversation it asked about, with its report whole
-//!   and in a window, a quiet moment after the report was whole, the question opened or oso's window came
+//!   and in a window, no row of it under the question's float, which is at the bottom, a quiet moment after the report was whole, the question opened or oso's window came
 //!   in front, and after the key before it; never from a macro, nor as the repeat of a held key.
 //!   Everything is judged again then.
 //! - It closes as oso's window loses the front or goes out of sight; closed any way, its report
@@ -18,6 +18,7 @@
 use std::time::Instant;
 
 use oso_core::buffer::{Buffer, BufferId};
+use oso_core::editor::Editor;
 use oso_core::minibuffer::PromptId;
 
 use super::super::permissions::request::gate::{Pressed, waited};
@@ -33,8 +34,9 @@ use crate::sessions::worker::SessionKey;
 /// The most characters of a path in the report.
 const MAX_PATH: usize = 400;
 
-/// The rows of the frame's top the question's float may take.
-const FLOAT_ROWS: usize = 6;
+/// The rows kept free between the report and the question's float, whose edge and shadow reach
+/// past its own rows.
+const FREE_ROWS: usize = 1;
 
 const READING: &str = "reading…";
 
@@ -58,6 +60,9 @@ pub(in crate::app::sessions::hosting::native) struct Question {
     /// What its report says, and since when it may be answered, once the report is whole.
     sent: Option<(Sent, Instant)>,
     opened: Instant,
+    /// Whether the last frame's layout had no row of the report under the question's float,
+    /// kept as the `y` closes the float before it is judged.
+    clear: bool,
 }
 
 /// What the report says.
@@ -79,27 +84,23 @@ impl Report<'_> {
                 sent.branch.clone().unwrap_or_else(|| "none".to_owned()),
             ),
         };
-        // Below the question's float, at the frame's top.
-        let below = "\n".repeat(FLOAT_ROWS);
         format!(
-            "{below}Remote Control of {name}\n\
-             \n\
-             Connected, this goes to Anthropic's servers and stays there:\n\
-             \n\
-             \x20 - all that was said in this session, so far and from now on\n\
-             \x20 - all its tools gave and give, the files they read among it\n\
-             \x20 - its name: {name}\n\
+            "Connected, this goes to Anthropic's servers and stays there, so far and from now on:\n\
+             \x20 - all that is said in this session\n\
+             \x20 - all its tools give, the files they read too\n\
+             \x20 - its branch: {branch}, and its name: {name}\n\
              \x20 - its git remotes' addresses: {remotes}\n\
-             \x20 - its branch: {branch}\n\
              \x20 - its directory: {directory}\n\
              \n\
-             Whoever holds your account can follow it at claude.ai, send it messages, stop it and \
-             change its permission mode, to auto too, where calls run without asking you. They may \
-             read its files, and answer its requests there as you do here: its calls, questions \
-             and plans. The first answer goes.\n\
+             Whoever holds your account can follow it at claude.ai, send it messages, stop it, \
+             read its files, answer its calls, questions and plans as you do here (the first \
+             answer goes), and change its permission mode, to auto too, where calls run without \
+             asking you.\n\
              \n\
-             claude ends and resumes its conversation to connect. claude.ai may go on with a session \
-             it lists for this conversation already. Turned off again, it keeps what it has.\n",
+             claude ends and resumes its conversation to connect. claude.ai may go on with a \
+             session it lists for this conversation already. It stays connected until you turn it \
+             off or its claude ends; oso-restart may connect it again. claude.ai keeps what it \
+             has.\n",
             name = self.name,
             directory = self.directory,
         )
@@ -117,6 +118,27 @@ fn rows(text: &str, columns: usize) -> usize {
     (text.lines())
         .map(|line| 1 + cells(line) * 2 / (columns.max(1) * 2 - 1))
         .sum()
+}
+
+/// Whether a report of `rows` rows from the frame's row `top` ends above a float whose first row is
+/// `float`, with [`FREE_ROWS`] between them.
+fn ends_above(top: usize, rows: usize, float: usize) -> bool {
+    top + rows + FREE_ROWS <= float
+}
+
+/// Whether the innermost prompt's float leaves every row of `report` uncovered in a window that
+/// shows it. Not while no prompt is laid out.
+fn is_clear(editor: &Editor, report: BufferId) -> bool {
+    let (Some(buffer), Some(layout)) = (editor.buffer(report), editor.prompt_layout()) else {
+        return false;
+    };
+    let text = buffer.text().to_string();
+    let float = layout.regions.outer.row;
+    (editor.windows().filter(|window| window.buffer() == report)).any(|window| {
+        (editor.regions(window.id())).is_some_and(|regions| {
+            ends_above(regions.text.row, rows(&text, regions.text.columns), float)
+        })
+    })
 }
 
 impl App {
@@ -155,10 +177,8 @@ impl App {
         .text();
         let mut report = None;
         let title = format!("*Remote Control: {name}*");
-        if !show_withheld(&mut self.editor, &mut report, &title, &text) {
-            return;
-        }
-        let Some(report) = report else {
+        let shown = show_withheld(&mut self.editor, &mut report, &title, &text);
+        let Some(report) = report.filter(|_| shown) else {
             return;
         };
         self.editor.set_wraps(report, true);
@@ -171,6 +191,8 @@ impl App {
                 return self.editor.error(format!("Cannot ask: {e}"));
             }
         };
+        // The report is read from its top, so the question is below it.
+        self.editor.set_prompt_low(prompt, true);
         let natives = &mut self.hosting.natives;
         natives.remotes.token += 1;
         let token = natives.remotes.token;
@@ -183,6 +205,7 @@ impl App {
             composer,
             sent: None,
             opened: Instant::now(),
+            clear: is_clear(&self.editor, report),
         });
         let waker = self.waker.clone();
         let state = crate::app::reviews::state();
@@ -248,7 +271,7 @@ impl App {
         let Some(question) = self.hosting.natives.remotes.question.take() else {
             return self.editor.message("Nothing was asked");
         };
-        let shown = self.report_shows_all(question.report);
+        let shown = question.clear && self.report_shows_all(question.report);
         let Question {
             key,
             report,
@@ -322,6 +345,10 @@ impl App {
         };
         let open = (self.editor.prompts().iter()).any(|prompt| prompt.id() == question.prompt);
         if open {
+            let clear = is_clear(&self.editor, question.report);
+            if let Some(question) = &mut self.hosting.natives.remotes.question {
+                question.clear = clear;
+            }
             return;
         }
         if let Some(question) = self.hosting.natives.remotes.question.take() {
@@ -359,7 +386,8 @@ impl App {
         let open = self.editor.prompt().map(|prompt| prompt.id());
         let pressed = Pressed::next(self.person_typed_at(), Instant::now());
         (open == Some(question.prompt)).then(|| {
-            self.report_shows_all(question.report)
+            is_clear(&self.editor, question.report)
+                && self.report_shows_all(question.report)
                 && (question.sent.as_ref())
                     .is_some_and(|(_, since)| waited(self.waits_after_agents(*since), pressed))
         })
@@ -368,7 +396,11 @@ impl App {
 
 #[cfg(test)]
 mod tests {
-    use super::{FLOAT_ROWS, READING, Report, Sent};
+    use oso_core::buffer::{BufferId, Mode};
+    use oso_core::editor::Editor;
+    use oso_core::frame::FrameSize;
+
+    use super::{FREE_ROWS, READING, Report, Sent, ends_above, is_clear, rows};
 
     fn report(sent: Option<&Sent>) -> String {
         Report {
@@ -379,6 +411,20 @@ mod tests {
         .text()
     }
 
+    /// An editor of `size` rows and columns whose window shows a report of `lines` short lines.
+    fn shows(size: (usize, usize), lines: usize) -> (Editor, BufferId) {
+        let mut editor = Editor::default();
+        resize(&mut editor, size);
+        let id = editor.add_internal_buffer("*Remote Control: wa*", Mode::Fundamental);
+        editor.set_internal_text(id, &"said\n".repeat(lines));
+        editor.show(id);
+        (editor, id)
+    }
+
+    fn resize(editor: &mut Editor, (rows, columns): (usize, usize)) {
+        editor.set_frame_size(FrameSize { rows, columns });
+    }
+
     #[test]
     fn the_report_says_what_is_sent_where_it_stays_and_who_drives_it() {
         let sent = Sent {
@@ -387,24 +433,86 @@ mod tests {
         };
         let text = report(Some(&sent));
         for said in [
-            "Anthropic's servers and stays there",
-            "all that was said in this session, so far and from now on",
-            "all its tools gave and give",
-            "its name: wa\n",
+            "goes to Anthropic's servers and stays there, so far and from now on:\n",
+            "all that is said in this session\n",
+            "all its tools give, the files they read too\n",
+            "its branch: main, and its name: wa\n",
             "its git remotes' addresses: https://h/r, git@h:f\n",
-            "its branch: main\n",
             "its directory: /w/wa\n",
-            "Whoever holds your account can",
-            "send it messages, stop it and \
-             change its permission mode, to auto too",
-            "answer its requests there as you do here: its calls, questions and plans",
-            "Turned off again, it keeps what it has",
+            "Whoever holds your account can follow it at claude.ai, send it messages, stop it, read \
+             its files, answer its calls, questions and plans as you do here",
+            "change its permission mode, to auto too, where calls run without asking you",
+            "claude.ai may go on with a session it lists for this conversation already",
+            "It stays connected until you turn it off or its claude ends",
+            "oso-restart may connect it again. claude.ai keeps what it has",
         ] {
             assert!(text.contains(said), "{said}:\n{text}");
         }
-        assert!(text.starts_with(&"\n".repeat(FLOAT_ROWS)));
+        assert!(text.starts_with("Connected, "), "nothing before it");
         let none = report(Some(&Sent::default()));
-        assert!(none.contains("addresses: none\n") && none.contains("branch: none\n"));
+        assert!(none.contains("addresses: none\n") && none.contains("branch: none, "));
         assert_eq!(report(None).matches(READING).count(), 2);
+    }
+
+    #[test]
+    fn a_report_ends_above_the_float_with_a_row_free() {
+        assert!(ends_above(1, 23, 25));
+        assert!(!ends_above(1, 24, 25), "its edge is drawn over the row");
+        assert!(!ends_above(1, 25, 25));
+        assert!(!ends_above(1, 40, 25));
+        assert!(!ends_above(1, 1, 0), "a float over all of it");
+    }
+
+    #[test]
+    fn a_question_over_the_report_is_not_clear_and_one_below_it_is() {
+        let (mut editor, report) = shows((34, 100), 12);
+        assert!(!is_clear(&editor, report), "no question yet");
+        // It opens after the report was whole, where questions do.
+        let prompt = editor.ask("Connect wa?", "keyboard-quit").unwrap();
+        assert!(!is_clear(&editor, report));
+        editor.set_prompt_low(prompt, true);
+        assert!(is_clear(&editor, report));
+        // Another prompt over it, where prompts open, covers the report again.
+        editor.ask("Another?", "keyboard-quit").unwrap();
+        assert!(!is_clear(&editor, report));
+        editor.quit();
+        assert!(is_clear(&editor, report));
+    }
+
+    #[test]
+    fn a_window_resized_or_a_report_grown_under_the_question_is_judged_again() {
+        let (mut editor, report) = shows((34, 100), 12);
+        let prompt = editor.ask("Connect wa?", "keyboard-quit").unwrap();
+        editor.set_prompt_low(prompt, true);
+        assert!(is_clear(&editor, report));
+        resize(&mut editor, (16, 100));
+        assert!(!is_clear(&editor, report), "the float came up over it");
+        resize(&mut editor, (34, 100));
+        assert!(is_clear(&editor, report));
+        // The addresses came, more of them than fit.
+        editor.set_internal_text(report, &"said\n".repeat(33));
+        assert!(!is_clear(&editor, report));
+        // A narrower window wraps what fitted.
+        editor.set_internal_text(report, &format!("{}\n", "said ".repeat(18)).repeat(12));
+        assert!(is_clear(&editor, report));
+        resize(&mut editor, (34, 40));
+        assert!(!is_clear(&editor, report));
+    }
+
+    #[test]
+    fn the_report_fits_above_its_question_in_a_small_window() {
+        // 800x600 beside the spaces: 49 columns, and the float's first row is the frame's 25th.
+        let sent = Sent {
+            addresses: vec!["git@example.com:someone/tidepool.git".into()],
+            branch: Some("main".into()),
+        };
+        let text = Report {
+            name: "tidepool",
+            directory: "/Users/someone/Projects/tidepool",
+            sent: Some(&sent),
+        }
+        .text();
+        assert!(ends_above(1, rows(&text, 49), 25), "{}", rows(&text, 49));
+        assert_eq!(FREE_ROWS, 1);
     }
 }
