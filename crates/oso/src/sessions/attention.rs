@@ -1,7 +1,8 @@
 //! When oso asks for the person's attention for a session (ADR 0121, Q10, step 3): a session
-//! that enters needs input, failed, ready for review or done while it is not shown in a focused
-//! oso window is told about if it is still so 1 s later; several due within 2 s are told as
-//! one; and a session not shown that enters needs input or failed blinks the modeline's mark.
+//! that enters failed, ready for review or done while it is not shown in a focused oso window is
+//! told about if it is still so 1 s later; several due within 2 s are told as one; what waits for
+//! the person is told as `unanswered` says, under the toggles here; and a session not shown that
+//! enters needs input or failed blinks the modeline's mark.
 //! An agent's question that waits for the person blinks `⚠ Agent asks` in the same rhythm, again
 //! every [`ASKS_AGAIN`] while it waits, and not while oso is not focused (ADR 0315, as amended).
 //!
@@ -63,10 +64,9 @@ impl Default for Toggles {
 }
 
 impl Toggles {
-    /// The kind of `state` if it is told about.
+    /// The kind of `state` if it is told about as it begins: not one that waits for the person.
     fn kind(self, state: State) -> Option<Kind> {
         match state {
-            State::NeedsInput(_) if self.needs_input => Some(Kind::NeedsInput),
             State::Failed | State::TurnFailed if self.failed => Some(Kind::Failed),
             State::Done if self.done => Some(Kind::Done),
             State::ReadyForReview if self.ready_for_review => Some(Kind::ReadyForReview),
@@ -218,6 +218,16 @@ impl Attention {
         self.toggles = toggles;
     }
 
+    /// Whether what waits for the person is told about.
+    pub fn tells_waits(&self) -> bool {
+        self.toggles.needs_input
+    }
+
+    /// Something else was told at `now`: what is due here comes [`MERGE`] after it.
+    pub fn hold(&mut self, now: Instant) {
+        self.told = Some(now);
+    }
+
     /// How `notice` is told, each way unless `[sessions.notify]` turns it off: oso's words, and
     /// the kind the system's sign is for.
     pub fn ways(&self, notice: Notice) -> (Option<String>, Option<Kind>) {
@@ -312,12 +322,7 @@ impl Attention {
 /// One notice for `told`, which is not empty: the most urgent kind, and a line naming the
 /// session if there is one, else counting each kind.
 fn notice(told: &[Pending]) -> Notice {
-    let order = [
-        Kind::NeedsInput,
-        Kind::Failed,
-        Kind::ReadyForReview,
-        Kind::Done,
-    ];
+    let order = [Kind::Failed, Kind::ReadyForReview, Kind::Done];
     let kind = order
         .into_iter()
         .find(|kind| told.iter().any(|pending| pending.kind == *kind))
@@ -339,8 +344,8 @@ fn notice(told: &[Pending]) -> Notice {
 /// What a notice says of `count` sessions of `kind`, after their name or their count.
 fn says(kind: Kind, count: usize) -> &'static str {
     match (kind, count) {
-        (Kind::NeedsInput, 1) => "needs input",
-        (Kind::NeedsInput, _) => "sessions need input",
+        // Told as `unanswered` says, never here.
+        (Kind::NeedsInput, _) => "needs input",
         (Kind::Failed, 1) => "failed",
         (Kind::Failed, _) => "sessions failed",
         (Kind::ReadyForReview, 1) => "is ready for review",

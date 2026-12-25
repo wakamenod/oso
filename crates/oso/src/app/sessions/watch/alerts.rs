@@ -14,7 +14,7 @@ use oso_core::project::ProjectId;
 use crate::app::{App, UserEvent};
 use crate::git::TrustedRoot;
 use crate::review::{self, Reviewer};
-use crate::sessions::attention::Seen as Where;
+use crate::sessions::attention::{Notice, Seen as Where};
 use crate::sessions::state::{ChangesFound, State};
 use crate::sessions::worker::{Job, SessionKey};
 use crate::sessions::worktree::jobs::Trust;
@@ -196,20 +196,27 @@ impl App {
             (seen.iter().find(|(k, _)| *k == key)).map(|(_, seen)| *seen)
         });
         if let Some(notice) = notice {
-            let (words, kind) = self.watch.attention.ways(notice);
-            if let Some(words) = words {
-                self.editor.notice(words);
-            }
-            #[cfg(feature = "dev")]
-            {
-                self.watch.asked += 1;
-            }
-            if let (Some(kind), Some(view)) = (kind, &self.view) {
-                view.window.request_session_attention(kind);
-            }
+            self.watch.unanswered.hold(now);
+            self.tell_notice(notice, true);
         }
         // The blink's phase may have turned.
         self.watch.stale = true;
+    }
+
+    /// Tells `notice`, in words, and by the system's own sign if `sign`, each unless
+    /// `[sessions.notify]` turns it off.
+    pub(super) fn tell_notice(&mut self, notice: Notice, sign: bool) {
+        let (words, kind) = self.watch.attention.ways(notice);
+        if let Some(words) = words {
+            self.editor.notice(words);
+        }
+        #[cfg(feature = "dev")]
+        {
+            self.watch.asked += 1;
+        }
+        if let (Some(kind), Some(view)) = (kind.filter(|_| sign), &self.view) {
+            view.window.request_session_attention(kind);
+        }
     }
 
     /// Blinks `⚠ Agent asks` while an agent's question waits and oso is focused (ADR 0315, as
