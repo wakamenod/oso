@@ -12,8 +12,9 @@
   author, 2026-12-21, from pictures: done words, and a toast's width, in "Done words and a
   toast's width, as amended". Amended by the author, 2026-12-25: a notice goes after 5 s, in
   "Notices go by themselves, as amended"; and an error's words in the text's colour, in "An error's words are in
-  the text's colour, as amended"; and only what went wrong is an error, in "Only real failures are errors,
-  as amended"
+  the text's colour, as amended"; only what went wrong is an error, in "Only real failures are errors,
+  as amended"; and what a prefix key is for, after the keys, in "The keys tell says what the prefix is
+  for, as amended"
 - Date: 2026-12-13
 
 ## Context
@@ -452,3 +453,31 @@ the regex that does not compile (2026-12-18). What holds now:
 - How an error looks, how long it stays and what the socket and the channel say of it do not change.
 - **Public API:** `CommandError::failed` and `CommandError::is_failure` come; `Editor::echo_error` goes, as nothing
   that is only echoed is an error now.
+
+## The keys tell says what the prefix is for, as amended
+
+Amended on 2026-12-25 (the author, from pictures, through the orchestrator). B2a has the keys alone, `C-x-`. The key list says
+what a prefix is for, but only after its delay.
+
+The author decided:
+
+- **The words come after the keys,** `C-x-  Files, buffers, windows`: the keys bold, the words in the quiet colour, two cells
+  between them.
+- **They are those of the key list's title row** ([ADR 0117](0117-menus.md#the-key-list-in-plain-words-as-amended)): oso's own,
+  or the person's in `[key-list.labels]`.
+- **Nothing else is said there,** as that `C-h` shows the list. A prefix without words shows its keys alone.
+
+Proposed with it, and accepted by the author on 2026-12-25:
+
+- **Whole or not at all.** Where the keys and the words do not fit on one row, the keys show alone. The words are never cut or
+  wrapped.
+- **Past half the window.** With its words the tell may be as wide as its anchor, a column in from each side, not half of it. So
+  `C-x` has its words in a window split in two.
+- **The echo row says them too,** by the same rule, and so does the chip over a web page.
+- **Keys alone where no key list may show:** in a prompt or a menu, during a replay or `describe-key`, and while the keys are
+  withheld around a secret. `[key-list] enabled = false` turns off the list, not the words.
+
+As before:
+
+- The tell gives way to the key list. On the echo row the line stays as it is while the list shows.
+- `Status::echo` stays `C-x-`, so `get-state` and the agent channel say what they said. The words are the frame's alone.

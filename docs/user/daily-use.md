@@ -2536,6 +2536,9 @@ the page stays still until you answer. A change applies at once.
 
 ## The keys after a prefix
 
+As soon as you type a prefix key, oso says it and what it is for: `C-x-  Files, buffers, windows`. In
+a narrow window it says the key alone.
+
 When you type a prefix key such as `C-x` and wait a second, a list opens where `M-x` does and
 says what every key that may follow does: `C-f` is "open file…" and `o` "next window". The keys
 are in groups, such as Files, Buffers and Windows, and `…` means that oso asks you something
@@ -2557,7 +2560,7 @@ enabled = true     # false never shows it
 
 [key-list.labels]
 "C-x C-f" = "visit a file"  # what C-f says in C-x's list
-"C-x r" = "my registers"    # what r says there, and the title of its own list
+"C-x r" = "my registers"    # what r says there, and what C-x r is for
 ```
 
 A label is at most 64 characters. A change applies at once.

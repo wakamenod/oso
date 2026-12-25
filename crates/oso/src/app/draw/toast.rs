@@ -22,7 +22,7 @@ use oso_render::{
 };
 
 use super::Cells;
-use super::echo::{error_mark, words_face};
+use super::echo::{ABOUT, error_mark, words_face};
 use crate::app::motion::Group;
 use width::{Width, width_of};
 
@@ -75,6 +75,8 @@ pub(super) struct Toast {
     mark: &'static str,
     /// The face of its text, [`words_face`]'s.
     words: Face,
+    /// What the prefix key is for comes after its text (ADR 0301).
+    about: bool,
     /// It is over a selected page, where a chip over the live page shows it (ADR 0323).
     on_page: bool,
     /// It is the keys tell, not a message.
@@ -295,14 +297,41 @@ impl Toast {
             error: false,
             mark: "",
             words: Face::Text,
+            about: false,
             on_page: false,
             tell: place == Place::BottomLeft,
         })
     }
 
-    /// Its spans for `text`, the message it was made of: the mark, the row's text, and on the
-    /// last row of a message cut short, `…`.
-    pub(in crate::app) fn spans(self, text: &str) -> ToastSpans<'_> {
+    /// The keys tell with `about`, [`echo::about`](super::echo::about)'s, after its keys, on
+    /// their row and whole, past half its anchor if need be, a column in from each side; without
+    /// it where that has no room, and any other toast as it is (ADR 0301).
+    pub(super) fn with_about(self, about: &str) -> Self {
+        let columns = self.inner.columns + cells_of(about);
+        if about.is_empty() || !self.tell || self.count != 1 || self.cut {
+            return self;
+        }
+        // A column of padding and one of the anchor at each side.
+        if columns + 4 > self.anchor.columns {
+            return self;
+        }
+        Self {
+            outer: CellRect {
+                columns: columns + 2,
+                ..self.outer
+            },
+            inner: CellRect {
+                columns,
+                ..self.inner
+            },
+            about: true,
+            ..self
+        }
+    }
+
+    /// Its spans for `text`, the message it was made of: the mark, the row's text, and after it
+    /// `about`, if it takes it, or on the last row of a message cut short, `…`.
+    pub(in crate::app) fn spans<'a>(self, text: &'a str, about: &'a str) -> ToastSpans<'a> {
         let (mark, words) = (self.mark, self.words);
         let row = |index: usize| text.get(self.rows[index].clone()).unwrap_or_default();
         let tail = |index: usize| {
@@ -313,13 +342,14 @@ impl Toast {
             }
         };
         let span = |text, face| Span { text, face };
+        let after = if self.about {
+            span(about, ABOUT)
+        } else {
+            span(tail(0), words)
+        };
         ToastSpans {
             rows: [
-                [
-                    span(mark, Face::EchoError),
-                    span(row(0), words),
-                    span(tail(0), words),
-                ],
+                [span(mark, Face::EchoError), span(row(0), words), after],
                 [
                     span("", Face::Text),
                     span(row(1), words),

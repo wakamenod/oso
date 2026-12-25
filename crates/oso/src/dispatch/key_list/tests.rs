@@ -153,6 +153,33 @@ fn two_keys_of_one_command_share_an_entry() {
     assert_eq!(entry(&shown(&d), "y").unwrap().keys, ["y", "C-y"]);
 }
 
+/// The words after the keys in progress are the list's title, before the list shows and with it
+/// turned off; none after an argument alone, or where no list may show (ADR 0301).
+#[test]
+fn the_words_of_a_pending_prefix_are_its_lists_title() {
+    let (mut d, mut editor) = at("a\n", &[0]);
+    assert_eq!(d.prefix_words(&editor), "");
+    send(&mut d, &mut editor, "C-u 5");
+    assert_eq!(d.prefix_words(&editor), "", "an argument is no prefix key");
+    send(&mut d, &mut editor, "C-x");
+    assert_eq!(d.prefix_words(&editor), "Files, buffers, windows");
+    send(&mut d, &mut editor, "p");
+    assert_eq!(d.prefix_words(&editor), "Project");
+    send(&mut d, &mut editor, "C-g");
+    assert_eq!(d.prefix_words(&editor), "");
+    let labels = vec![(
+        "C-x".parse::<KeySequence>().unwrap().0,
+        "My keys".to_owned(),
+    )];
+    d.set_key_list(false, labels);
+    send(&mut d, &mut editor, "C-x");
+    assert!(!d.key_list_waits(&editor), "the list is off");
+    assert_eq!(d.prefix_words(&editor), "My keys");
+    send(&mut d, &mut editor, "C-g M-x C-x");
+    assert_eq!(echo(&editor), "C-x-");
+    assert_eq!(d.prefix_words(&editor), "", "nor in a prompt, as its list");
+}
+
 #[test]
 fn a_label_names_a_prefix_its_list_and_a_command() {
     let (mut d, mut editor) = at("a\n", &[0]);

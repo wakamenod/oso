@@ -140,11 +140,27 @@ impl Dispatcher {
         true
     }
 
-    /// Whether a list may show now: a prefix key is pending, and no menu, prompt, replay,
-    /// `describe-key` or secret's withheld keys are about (ADR 0117, ADR 0315).
+    /// What the pending prefix is for, in the words of its list's title, for the host to show
+    /// after the keys in progress (ADR 0301); empty for one with no words, or where no list may
+    /// show. `[key-list] enabled = false` turns off the list, not these.
+    pub fn prefix_words(&self, editor: &Editor) -> &str {
+        if !self.prefix_may_be_told(editor) {
+            return "";
+        }
+        let prefix = self.resolver.pending();
+        self.key_list
+            .title(prefix, &display_keys(prefix).to_string())
+    }
+
+    /// Whether a list may show now.
     fn key_list_may_show(&self, editor: &Editor) -> bool {
-        !self.key_list.off
-            && !self.resolver.pending().is_empty()
+        !self.key_list.off && self.prefix_may_be_told(editor)
+    }
+
+    /// Whether what a prefix key leads to may show now: one is pending, and no menu, prompt,
+    /// replay, `describe-key` or secret's withheld keys are about (ADR 0117, ADR 0315).
+    fn prefix_may_be_told(&self, editor: &Editor) -> bool {
+        !self.resolver.pending().is_empty()
             && !self.menu_open()
             && !self.describing()
             && editor.prompt().is_none()
@@ -207,10 +223,7 @@ impl Dispatcher {
         }
         let typed = display_keys(&prefix).to_string();
         keys.push_str(&typed);
-        let title = (self.key_list.label(&prefix))
-            .or_else(|| key_names::prefix_title(&typed))
-            .unwrap_or_default()
-            .to_owned();
+        let title = self.key_list.title(&prefix, &typed).to_owned();
         let entries = self.key_list_entries(editor, &prefix);
         self.key_list.shown = Some(Arc::new(KeyListShown {
             prefix,
@@ -318,6 +331,14 @@ impl KeyList {
         (self.labels.iter())
             .find(|(of, _)| *of == keys)
             .map(|(_, label)| label.as_str())
+    }
+
+    /// What the prefix `keys`, `typed` in Emacs notation, is for: the person's words, or oso's
+    /// own; empty for one with none.
+    fn title(&self, keys: &[KeyPress], typed: &str) -> &str {
+        (self.label(keys))
+            .or_else(|| key_names::prefix_title(typed))
+            .unwrap_or_default()
     }
 }
 

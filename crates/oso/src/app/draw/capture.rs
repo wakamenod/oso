@@ -82,7 +82,7 @@ impl App {
         cells.looks = Looks::of(&self.configuration, None, true);
         // A done word whose while is over is in no capture either (ADR 0301, as amended).
         cells.looks.done_over = self.done_word.is_over(std::time::Instant::now());
-        cells.key_list = self.dispatcher.key_list();
+        cells.take_prefix(&self.dispatcher, &self.editor);
         // The keys the float's edge names, as the window's frame has them (ADR 0315).
         cells.take_pulls(self.watch.pulls_shown());
         cells.take_described(self.described.code());

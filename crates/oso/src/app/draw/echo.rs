@@ -75,17 +75,41 @@ pub(super) fn words_face(editor: &Editor, status: &Status) -> Face {
     }
 }
 
+/// The face of what a prefix key is for, as the key list's title row has it (ADR 0117).
+pub(super) const ABOUT: Face = Face::MenuTitle;
+
+/// What comes after the keys in progress: a gap, then `words`, what their prefix is for (ADR
+/// 0301). Empty where the line says anything else, or there are no words.
+pub(super) fn about(editor: &Editor, status: &Status, words: &str) -> String {
+    if words.is_empty() || !status.echo_is_tell() || !editor.shows_keys_in_progress() {
+        return String::new();
+    }
+    format!("  {words}")
+}
+
+/// `about` where the echo row has room for the whole of it after the line, and nothing where it
+/// has not (ADR 0301).
+pub(super) fn about_on_row<'a>(editor: &Editor, status: &Status, about: &'a str) -> &'a str {
+    let line = cells(status.echo_warnings()) + cells(&status.echo);
+    if about.is_empty() || line + cells(about) > editor.frame().echo.columns {
+        ""
+    } else {
+        about
+    }
+}
+
 /// What the echo area says, its warnings first, then an error's mark, and what comes after a
 /// composition; then the search card's line, before a composition and after it. What it says is
-/// in `words`, [`words_face`]'s, and an error's mark alone in [`Face::EchoError`], as
+/// in the face of `words`, [`words_face`]'s, with [`about_on_row`]'s after it, and an error's
+/// mark alone in [`Face::EchoError`], as
 /// [`error_mark`] of `marks_as_text` (ADR 0301, as amended). While a toast shows the message,
 /// `toasted`, or the search card shows, the row keeps only its warnings.
-pub(super) fn spans(
-    status: &Status,
-    words: Face,
+pub(super) fn spans<'a>(
+    status: &'a Status,
+    (words, about): (Face, &'a str),
     toasted: bool,
     marks_as_text: bool,
-) -> [Span<'_>; 6] {
+) -> [Span<'a>; 7] {
     let span = |text, face| Span { text, face };
     let search = &status.search;
     let (before, after) = (status.search_composed.clone())
@@ -101,7 +125,15 @@ pub(super) fn spans(
     if toasted || !search.is_empty() {
         let warnings = span(status.echo_warnings(), Face::Warning);
         let none = || span("", Face::Text);
-        return [warnings, none(), none(), none(), card_before, card_after];
+        return [
+            warnings,
+            none(),
+            none(),
+            none(),
+            none(),
+            card_before,
+            card_after,
+        ];
     }
     let end = status.echo.len();
     let (before, after) = composed(status).map_or((end, end), |range| (range.start, range.end));
@@ -114,6 +146,7 @@ pub(super) fn spans(
         span(status.echo_warnings(), Face::Warning),
         mark,
         span(status.echo.get(..before).unwrap_or(&status.echo), words),
+        span(about, ABOUT),
         span(status.echo.get(after..).unwrap_or_default(), words),
         card_before,
         card_after,
@@ -121,9 +154,9 @@ pub(super) fn spans(
 }
 
 /// Their lines: the row's before a composition and after it, then the search card's.
-pub(super) fn lines<'a>(spans: &'a [Span<'a>; 6]) -> [&'a [Span<'a>]; 4] {
-    let (row, card) = spans.split_at(4);
-    let (before, after) = row.split_at(3);
+pub(super) fn lines<'a>(spans: &'a [Span<'a>; 7]) -> [&'a [Span<'a>]; 4] {
+    let (row, card) = spans.split_at(5);
+    let (before, after) = row.split_at(4);
     [before, after, &card[..1], &card[1..]]
 }
 
@@ -329,7 +362,8 @@ mod tests {
     #[test]
     fn an_errors_mark_is_in_the_error_face_and_its_words_in_the_texts() {
         let faces = |status: &Status| {
-            spans(status, Face::Text, false, true).map(|span| (span.text.to_owned(), span.face))
+            spans(status, (Face::Text, ""), false, true)
+                .map(|span| (span.text.to_owned(), span.face))
         };
         let mut status = Status::default();
         status.echo = "C-x C-z is undefined".into();
@@ -351,7 +385,7 @@ mod tests {
             let mut statuses = Vec::new();
             statuses_into(editor, &mut statuses);
             let status = &statuses[0].1;
-            let line = &spans(status, words_face(editor, status), false, true)[2];
+            let line = &spans(status, (words_face(editor, status), ""), false, true)[2];
             (line.text.to_owned(), line.face)
         };
         editor.echo_as_tell("Hint: AB");

@@ -32,6 +32,8 @@ const PANES: [u32; 2] = [TOAST_PANES + 32, TOAST_PANES + 48];
 struct Kept {
     toast: Toast,
     text: String,
+    /// What came after its text, as [`Toast::spans`] takes it.
+    about: String,
     /// Where the grid it is on starts, and the frame's size.
     origin: [u32; 2],
     size: FrameSize,
@@ -57,12 +59,12 @@ pub(in crate::app::draw) struct Leaving {
 pub(in crate::app::draw) type Fading<'a> = [Option<(ToastSpans<'a>, [u32; 2], Lift)>; 2];
 
 impl Leaving {
-    /// The frame shows `shown`, the toast of `text`, or none, and the key list if `listed`:
+    /// The frame shows `shown`, the toast of `text` and what comes after it, or none, and the key list if `listed`:
     /// keeps it, and gives those that fade in this frame.
     pub(in crate::app::draw) fn frame(
         &mut self,
         editor: &Editor,
-        (shown, text, listed): (Option<&ToastSpans<'_>>, &str, bool),
+        (shown, (text, about), listed): (Option<&ToastSpans<'_>>, (&str, &str), bool),
         motion: &mut Motion,
     ) -> Fading<'_> {
         let size = editor.frame().size();
@@ -74,13 +76,14 @@ impl Leaving {
             if let Some(toast) = own {
                 let origin = origin(editor);
                 let same = kept.as_ref().is_some_and(|kept| {
-                    (&kept.toast, &kept.text[..], kept.origin, kept.size)
-                        == (toast, text, origin, size)
+                    (&kept.toast, &kept.text[..], &kept.about[..]) == (toast, text, about)
+                        && (kept.origin, kept.size) == (origin, size)
                 });
                 if !same {
                     *kept = Some(Kept {
                         toast: toast.clone(),
                         text: text.to_owned(),
+                        about: about.to_owned(),
                         origin,
                         size,
                     });
@@ -166,7 +169,11 @@ fn fading<'a>(
         *kept = None;
     }
     let kept = kept.as_ref()?;
-    Some((kept.toast.clone().spans(&kept.text), kept.origin, lift?))
+    Some((
+        kept.toast.clone().spans(&kept.text, &kept.about),
+        kept.origin,
+        lift?,
+    ))
 }
 
 /// The rows of each toast that fades.
