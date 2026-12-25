@@ -1,0 +1,219 @@
+//! The reader made again from a host's log (ADR 0341, step 7.4): it goes on as the one before would have.
+//!
+//! Must not depend on: `app`, threads or a process.
+
+use serde_json::{Value, json};
+
+use super::{ROOT, chunk, give, own, reader};
+use crate::sessions::driver::acp::connection::Sent;
+use crate::sessions::driver::acp::handshake;
+use crate::sessions::driver::event::Event;
+use crate::sessions::driver::opencode::reader::again::{Again, Logged};
+use crate::sessions::driver::opencode::reader::{Own, Reader, Told};
+
+/// A host's log: whose each line is.
+#[derive(Default)]
+struct Log(Vec<(bool, String)>);
+
+impl Log {
+    /// The oso before wrote `line`.
+    fn oso(&mut self, line: impl Into<String>) {
+        self.0.push((true, line.into()));
+    }
+
+    /// opencode wrote `line`, which `reader` reads, and writes what it answers by itself.
+    fn opencode(&mut self, reader: &mut Reader, line: &Value) {
+        self.0.push((false, line.to_string()));
+        for reply in give(reader, line).reply {
+            self.oso(reply);
+        }
+    }
+
+    fn again(&self) -> Option<Again> {
+        let lines = (1..).zip(&self.0).map(|(seq, (oso, line))| match oso {
+            true => Logged::Oso(seq, line.as_bytes()),
+            false => Logged::Opencode(seq, line.as_bytes()),
+        });
+        Reader::made_again(lines)
+    }
+}
+
+/// A session open and ready, with its log.
+fn open() -> (Reader, Log) {
+    let (mut reader, mut log) = (reader(), Log::default());
+    let (id, line) = reader
+        .send(Sent::Initialize, |id| handshake::initialize(id, "1", None))
+        .unwrap();
+    log.oso(line);
+    let info = json!({ "name": "OpenCode", "version": "2.6.7" });
+    let hello = json!({ "id": id, "result": { "protocolVersion": 1, "agentInfo": info } });
+    log.opencode(&mut reader, &hello);
+    log.opencode(&mut reader, &json!({ "id": id + 1, "result": {} }));
+    reader.word(true);
+    (reader, log)
+}
+
+fn prompt(reader: &mut Reader, log: &mut Log, text: &str) -> u64 {
+    let line = reader.message(text).unwrap();
+    let id = serde_json::from_str::<Value>(&line).unwrap()["id"].clone();
+    log.oso(line);
+    id.as_u64().unwrap()
+}
+
+fn ask(id: u64, call: &str) -> Value {
+    json!({ "id": id, "method": "session/request_permission", "params": {
+        "sessionId": ROOT,
+        "toolCall": { "toolCallId": call, "name": "shell", "title": "ls", "kind": "execute",
+            "status": "pending", "rawInput": { "command": "ls" },
+            "_meta": {} },
+        "options": [
+            { "optionId": "once", "kind": "allow_once", "name": "Allow" },
+            { "optionId": "no", "kind": "reject_once", "name": "Reject" },
+        ],
+    }})
+}
+
+fn text(again: &Again) -> Vec<String> {
+    let one = |(_, told): &(u64, Told)| match told {
+        Told::Event(Event::Wrote(text)) => Some(format!("wrote {text}")),
+        Told::Event(Event::Message(_)) => Some("message".to_owned()),
+        Told::Event(Event::Request(request)) => Some(format!("asks {}", request.id())),
+        Told::Event(Event::Cancel(_)) => Some("cancel".to_owned()),
+        Told::Event(Event::TurnEnded { .. }) => Some("end".to_owned()),
+        Told::Own(own @ (Own::Ask(_) | Own::Form(_) | Own::Start(_))) => Some(format!("{own:?}")),
+        _ => None,
+    };
+    again.told.iter().filter_map(one).collect()
+}
+
+/// In a text: what comes next goes on in the same block, and its end ends the turn.
+#[test]
+fn a_turn_under_way_goes_on() {
+    let (mut before, mut log) = open();
+    let id = prompt(&mut before, &mut log, "hello");
+    log.opencode(
+        &mut before,
+        &own(&chunk("agent_message", Some("msg_1"), "one ")),
+    );
+    let again = log.again().unwrap();
+    assert_eq!(text(&again), ["wrote hello"]);
+    assert_eq!(again.reply, Vec::<String>::new());
+    let mut reader = again.reader;
+    assert!(reader.prompted());
+    assert!(!reader.takes_messages(), "the plugin has not come");
+    assert_eq!(reader.word(true), None);
+    assert_eq!(reader.message("second"), None, "one prompt at a time");
+    let more = own(&chunk("agent_message", Some("msg_1"), "two"));
+    assert_eq!(give(&mut reader, &more), give(&mut before, &more));
+    let end = json!({ "id": id, "result": { "stopReason": "end_turn" } });
+    assert_eq!(give(&mut reader, &end), give(&mut before, &end));
+    assert_eq!(
+        prompt(&mut reader, &mut log, "next"),
+        id + 1,
+        "no number twice"
+    );
+}
+
+/// Of three requests the one still open is told, and its first id answers it.
+#[test]
+fn only_an_open_request_is_told() {
+    let (mut before, mut log) = open();
+    prompt(&mut before, &mut log, "hello");
+    log.opencode(&mut before, &ask(0, "a"));
+    log.oso(before.allow("0").unwrap());
+    log.opencode(&mut before, &ask(1, "b"));
+    log.opencode(
+        &mut before,
+        &json!({ "method": "$/cancel_request", "params": { "requestId": 1 } }),
+    );
+    log.opencode(&mut before, &ask(2, "c"));
+    let again = log.again().unwrap();
+    assert_eq!(text(&again).last().unwrap(), "asks 2", "{:?}", again.told);
+    assert_eq!(
+        text(&again)
+            .iter()
+            .filter(|text| text.starts_with("asks"))
+            .count(),
+        1
+    );
+    assert_eq!(again.reply, Vec::<String>::new());
+    let mut reader = again.reader;
+    assert_eq!(reader.allow("0"), None);
+    assert_eq!(reader.allow("2"), before.allow("2"));
+}
+
+/// How many calls the oso before refused counts in the end of its turn.
+#[test]
+fn a_refusal_before_counts() {
+    let (mut before, mut log) = open();
+    let id = prompt(&mut before, &mut log, "hello");
+    log.opencode(&mut before, &ask(0, "a"));
+    log.oso(before.reject("0").unwrap());
+    let end = json!({ "id": id, "result": { "stopReason": "cancelled" } });
+    let mut reader = log.again().unwrap().reader;
+    assert_eq!(give(&mut reader, &end), give(&mut before, &end));
+}
+
+/// A cancel before reads as an interruption, and what is asked until the end is answered.
+#[test]
+fn a_cancel_before_holds() {
+    let (mut before, mut log) = open();
+    let id = prompt(&mut before, &mut log, "hello");
+    log.opencode(&mut before, &ask(0, "a"));
+    before.cancel().into_iter().for_each(|line| log.oso(line));
+    let mut reader = log.again().unwrap().reader;
+    assert_eq!(
+        give(&mut reader, &ask(1, "b")),
+        give(&mut before, &ask(1, "b"))
+    );
+    let end = json!({ "id": id, "result": { "stopReason": "cancelled" } });
+    assert_eq!(give(&mut reader, &end), give(&mut before, &end));
+}
+
+/// What the oso before had to answer by itself, and did not, is answered now; what it did is not.
+#[test]
+fn what_no_one_answered_is_answered_once() {
+    let (mut before, mut log) = open();
+    let unserved = |id: u64| json!({ "id": id, "method": "fs/read_text_file", "params": {} });
+    log.opencode(&mut before, &unserved(5));
+    assert_eq!(log.again().unwrap().reply, Vec::<String>::new());
+    log.0.push((false, unserved(6).to_string()));
+    let reply = log.again().unwrap().reply;
+    assert_eq!(reply.len(), 1);
+    assert_eq!(serde_json::from_str::<Value>(&reply[0]).unwrap()["id"], 6);
+}
+
+/// A start that was not over is not taken over.
+#[test]
+fn a_start_that_was_not_over_gives_no_reader() {
+    let (_, mut log) = open();
+    log.0.pop();
+    assert!(log.again().is_none(), "the session is not open");
+    log.0.truncate(1);
+    assert!(log.again().is_none());
+    assert!(Log::default().again().is_none());
+}
+
+/// A session that was loaded: its earlier turns are not told again.
+#[test]
+fn what_a_load_before_sent_is_left_out() {
+    let (mut before, mut log) = (reader().with_earlier(true), Log::default());
+    let hello = |id| handshake::initialize(id, "1", None);
+    let (id, line) = before.send(Sent::Initialize, hello).unwrap();
+    log.oso(line);
+    let info = json!({ "name": "OpenCode", "version": "2.6.7" });
+    let hello = json!({ "id": id, "result": { "protocolVersion": 1, "agentInfo": info } });
+    log.opencode(&mut before, &hello);
+    log.opencode(
+        &mut before,
+        &own(&chunk("user_message", Some("msg_0"), "earlier")),
+    );
+    log.opencode(
+        &mut before,
+        &own(&chunk("agent_message", Some("msg_1"), "said")),
+    );
+    log.opencode(&mut before, &json!({ "id": id + 1, "result": {} }));
+    let again = log.again().unwrap();
+    assert_eq!(text(&again), Vec::<String>::new());
+    assert!(!(again.told.iter()).any(|(_, told)| matches!(told, Told::Own(Own::Loaded(_)))));
+}

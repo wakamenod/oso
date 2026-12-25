@@ -43,12 +43,12 @@ use std::os::unix::ffi::OsStrExt as _;
 use std::os::unix::fs::MetadataExt as _;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, SystemTime};
 
-use oso_platform::control::{ControlStream, Cut, Rereading};
+use oso_platform::control::{ControlStream, Rereading};
 use oso_platform::process::{self, Child, Executable, PassedFd, Signal, Sink, Source, Spawn};
 use oso_session_host::limits::{LOOK_AGAIN, QUIET_PEER};
 use oso_session_host::wire::{
@@ -56,10 +56,11 @@ use oso_session_host::wire::{
     write_frame,
 };
 
+use frames::{pin_all, write_frames};
 use input::Input;
-use replay::{Replay, Settled};
+use replay::{Before, Replay, Settled};
 
-use super::batch::{self, Acks};
+use super::batch;
 use super::kept::Kept;
 use super::pause::Pausing;
 use super::process::Process;
@@ -67,6 +68,7 @@ use super::read::{Item, item};
 use super::write::Queue;
 use super::{Deliver, MAX_ERR, Stream, named};
 use crate::sessions::driver::event::Event;
+use crate::sessions::driver::talk::Talk;
 use crate::sessions::driver::{Lines, Wrote};
 
 /// How long a frame may wait for the host to take it before the connection closes.
@@ -323,12 +325,12 @@ impl Stream {
     /// read to `deliver`, then writes `initialize` and `first`, as [`Stream::run`] does. On any
     /// error, the host is sent `SIGTERM`.
     pub fn through(
-        driver: Lines,
+        talk: impl Into<Talk>,
         connected: Connected,
         first: Option<&str>,
         deliver: Deliver,
     ) -> io::Result<Self> {
-        let stream = Self::start_through(driver, connected, None, deliver)?;
+        let stream = Self::start_through(talk.into(), connected, Before::Nothing, deliver)?;
         if stream.begin(first).is_err() {
             stream.kill();
             return Err(io::ErrorKind::BrokenPipe.into());
@@ -336,11 +338,11 @@ impl Stream {
         Ok(stream)
     }
 
-    /// The threads over `connected`'s connection, the reader's first lines `replay`'s.
+    /// The threads over `connected`'s connection, the reader's first lines `before`'s.
     fn start_through(
-        driver: Lines,
+        talk: Talk,
         connected: Connected,
-        replay: Option<Replay>,
+        before: Before,
         deliver: Deliver,
     ) -> io::Result<Self> {
         let Connected {
@@ -373,7 +375,7 @@ impl Stream {
         let reaped = Arc::new(AtomicBool::new(false));
         let (input, lines) = Queue::new();
         let stream = Self {
-            talk: driver.into(),
+            talk: talk.clone(),
             process: Arc::clone(&hosted),
             input: super::write::Input::new(input),
             reaped: Arc::clone(&reaped),
@@ -381,10 +383,7 @@ impl Stream {
             failed: Arc::default(),
         };
         let (queue, events) = mpsc::channel();
-        let acks = frames.clone();
-        let acks: Acks = Box::new(move |seq| {
-            let _ = acks.send(ToHost::Ack(seq).to_bytes());
-        });
+        let acks = frames::acks(frames.clone());
         let pins = frames.clone();
         // A dev build's shorter orphan timeout, for an end-to-end flow (step 7a).
         if let Some(ms) = switch::orphan_ms() {
@@ -400,9 +399,16 @@ impl Stream {
         })
         .and_then(|()| {
             let (hosted, pausing) = (Arc::clone(&hosted), Arc::clone(&pausing));
+            let ours = opencode::Ours {
+                queue,
+                frames: pins,
+                replies: stream.input.replies(),
+                failed: Arc::clone(&stream.failed),
+            };
+            let talk = talk.clone();
             named("oso-native-read", move || {
                 let mut reading = reading;
-                read(driver, &mut reading, replay, &queue, &hosted, &pins);
+                read_as(&talk, &mut reading, before, &ours, &hosted);
                 reaped.store(true, Ordering::Release);
                 pausing.end();
             })
@@ -413,7 +419,7 @@ impl Stream {
                     frames,
                     line: Vec::new(),
                 };
-                super::write::write(driver, input, &lines, &pausing, |_| None);
+                super::write::write(talk, input, &lines, &pausing, |_| None);
             })
         });
         if let Err(e) = started {
@@ -424,15 +430,21 @@ impl Stream {
     }
 }
 
-/// Writes each frame `to_write` gives to `connection`, until every sender has gone or a write
-/// fails; then cuts the reader, and the host reads the end.
-fn write_frames(mut connection: ControlStream, cut: &Cut, to_write: &Receiver<Vec<u8>>) {
-    while let Ok(frame) = to_write.recv() {
-        if write_frame(&mut connection, &frame).is_err() {
-            break;
+/// Reads the host's lines as the driver of `talk` does, what `before` holds first.
+fn read_as(
+    talk: &Talk,
+    reading: &mut Rereading,
+    before: Before,
+    ours: &opencode::Ours,
+    hosted: &Process,
+) {
+    match talk.plain() {
+        Some(driver) => {
+            let replay = before.claude();
+            read(driver, reading, replay, &ours.queue, hosted, &ours.frames);
         }
+        None => opencode::read(talk, reading, before.opencode(), ours, hosted),
     }
-    cut.cut();
 }
 
 /// Reads the host's lines, `replay`'s first, then from `connection`, until `claude` ends or the
@@ -520,7 +532,7 @@ impl Reader {
                 self.between_turns |= matches!(event, Event::TurnEnded { .. });
                 self.kept
                     .note(self.driver, &line.bytes, &event, Some(line.seq));
-                pin(&self.kept, &mut self.pinned, pins);
+                pin_all(self.kept.pins(), &mut self.pinned, pins);
                 let dealt = settled.is_some_and(|settled| settled.dealt_with(&event, line.seq));
                 (!dealt).then(|| item(event, self.pid))
             }
@@ -561,26 +573,13 @@ impl Reader {
     }
 }
 
-/// Pins in the host's log each line `kept` keeps that is not `pinned` yet, then unpins those
-/// it no longer keeps.
-fn pin(kept: &Kept, pinned: &mut Vec<u64>, frames: &Sender<Vec<u8>>) {
-    let now = kept.pins();
-    if now == *pinned {
-        return;
-    }
-    let pin = now.iter().filter(|seq| !pinned.contains(seq));
-    let unpin = pinned.iter().filter(|seq| !now.contains(seq));
-    let sent = (pin.map(|seq| ToHost::Pin(*seq)))
-        .chain(unpin.map(|seq| ToHost::Unpin(*seq)))
-        .try_for_each(|frame| frames.send(frame.to_bytes()));
-    if sent.is_ok() {
-        *pinned = now;
-    }
-}
-
+mod again;
 mod crashed;
 pub mod found;
+mod frames;
+mod holding;
 mod input;
+mod opencode;
 mod switch;
 
 pub use switch::{attach_delay, beside, may_attach, present, versions, wanted};

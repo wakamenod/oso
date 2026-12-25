@@ -24,7 +24,7 @@
 //! - `fields` holds the limits' readers, `handshake` `initialize` and the sessions' starts,
 //!   `prompt` a turn's start, end and cancel, `update` what comes during it, `tools` a tool
 //!   call, `options` the session's options and commands, `ask` a permission request and
-//!   `form` a question's form.
+//!   `form` a question's form. `written` reads back the lines oso wrote.
 
 pub mod ask;
 pub mod connection;
@@ -39,6 +39,7 @@ pub mod prompt;
 pub(crate) mod tests;
 pub mod tools;
 pub mod update;
+pub mod written;
 
 use serde_json::{Map, Value, json};
 

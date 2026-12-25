@@ -28,6 +28,7 @@
 //! - No line says that a turn starts, or that one opencode started itself ends. Its caller hears of
 //!   both from oso's plugin (`turns`), and tells the end by [`Reader::over`].
 
+pub mod again;
 mod asks;
 mod calls;
 mod lanes;
@@ -148,6 +149,8 @@ pub struct Reader {
     told: Option<How>,
     /// Its earlier turns, from its start until the load of them is answered; none where none are asked for.
     loading: Option<Loading>,
+    /// It sends nothing by itself, as `again` reads what was written before.
+    silent: bool,
 }
 
 impl Reader {

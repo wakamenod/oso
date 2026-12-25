@@ -36,7 +36,8 @@ use oso_platform::process;
 use oso_session_host::attach::{Attached, NotAttached, attach, hosts};
 use oso_session_host::wire::{Attach, Claude, End, Refusal, StateDir, ToHost, write_frame};
 
-use super::{Connected, HOST_WRITE, Host, replay};
+use super::again::Read;
+use super::{Connected, HOST_WRITE, Host};
 use crate::carry::host_blob;
 use crate::sessions::hosts::{Seen, Unseen, look_one, session_under};
 use crate::sessions::registry;
@@ -357,21 +358,21 @@ fn taken(attached: Attached, sessions: &HashSet<String>) -> Result<Looked, Taken
         log::info!("session host {pid}: let go: its session is not one this oso has stopped");
         return Err(Taken::Not(Some(hello.session), Why::NotStopped));
     }
-    // Only one that remembers nothing can be read from where its log starts.
+    // The stream can read opencode's (`again`), but the app does not take such a session over yet.
     let driver = Driver::of(host_blob::driver(&hello.blob).as_ref());
-    let Some(driver) = driver.and_then(Driver::lines) else {
+    let Some(driver) = driver.filter(|driver| driver.lines().is_some()) else {
         log::info!("session host {pid}: let go: this oso does not know its session's driver");
         return Err(Taken::Not(Some(hello.session), Why::Driver));
     };
-    let replay = replay::read(driver, &mut connection, hello.floor, hello.pins.clone())
+    let replay = Read::of(driver, &mut connection, (hello.floor, hello.pins.clone()))
         .inspect_err(|e| log::info!("session host {pid}: let go: its replay did not read: {e}"))
         .map_err(|_| not(&hello.session))?;
     let (claude, started_ns) = match hello.claude {
         Claude::Running { pid, started_ns } => (pid, started_ns),
         Claude::Ended(end) => {
             // Its end read: the host exits once it is acked.
-            if let Some(last) = replay.lines.last() {
-                let _ = write_frame(&mut connection, &ToHost::Ack(last.line.seq).to_bytes());
+            if let Some(last) = replay.last {
+                let _ = write_frame(&mut connection, &ToHost::Ack(last).to_bytes());
             }
             return Ok(Looked::Ended {
                 session: hello.session,
@@ -384,10 +385,12 @@ fn taken(attached: Attached, sessions: &HashSet<String>) -> Result<Looked, Taken
         log::info!("session host {pid}: let go: when it started could not be read");
         return Err(not(&hello.session));
     };
+    let Some(talk) = replay.talk else {
+        log::info!("session host {pid}: let go: its session was still starting");
+        return Err(not(&hello.session));
+    };
     (connection.set_write_timeout(Some(HOST_WRITE))).map_err(|_| not(&hello.session))?;
     let gate = Gate::default();
-    let asked = replay.asked;
-    let results = replay.results();
     let claude_started = UNIX_EPOCH + Duration::from_nanos(started_ns);
     let connected = Connected {
         host: Host::Attached(process::Carried::new(pid, started)),
@@ -395,7 +398,7 @@ fn taken(attached: Attached, sessions: &HashSet<String>) -> Result<Looked, Taken
         claude,
         claude_started,
     };
-    let stream = Stream::start_through(driver, connected, Some(replay), gate.deliver())
+    let stream = Stream::start_through(talk, connected, replay.before, gate.deliver())
         .inspect_err(|e| log::warn!("session host {pid}: its stream did not start: {e}"))
         .map_err(|_| not(&hello.session))?;
     Ok(Looked::Found(Box::new(Found {
@@ -404,8 +407,8 @@ fn taken(attached: Attached, sessions: &HashSet<String>) -> Result<Looked, Taken
         claude_started,
         blob: hello.blob,
         orphaned: Duration::from_millis(hello.orphaned_ms),
-        asked,
-        results,
+        asked: replay.asked,
+        results: replay.results,
         stream,
         gate,
     })))

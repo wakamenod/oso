@@ -19,6 +19,7 @@ use crate::sessions::driver::Lines;
 use crate::sessions::driver::event::Event;
 use crate::sessions::stream::{Out, Stream};
 
+mod opencode;
 mod written;
 
 /// How long a test waits for a frame or an end.
@@ -258,7 +259,13 @@ fn attached(lines: &[(u64, Kind, &str)], floor: u64) -> Played {
         claude_started: std::time::UNIX_EPOCH,
     };
     let deliver = Box::new(move |out| into.lock().unwrap().push(out));
-    let stream = Stream::start_through(Lines::Claude, connected, Some(replay), deliver).unwrap();
+    let stream = Stream::start_through(
+        Lines::Claude.into(),
+        connected,
+        super::replay::Before::Claude(replay),
+        deliver,
+    )
+    .unwrap();
     Played {
         stream,
         host,
