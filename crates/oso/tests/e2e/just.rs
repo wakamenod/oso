@@ -117,9 +117,13 @@ impl Flow {
     }
 
     /// Another oso, or the person's editor, takes the project out of the record.
-    fn untrust(&mut self) {
+    fn empty_record(&self) {
         let record = self.scratch.write("conf/trusted-projects", b"");
         set_mode(&record, 0o600);
+    }
+
+    /// Waits for the modeline to say that the project is not trusted.
+    fn restricted(&mut self) {
         self.app.wait_for("the trust gone", |state| {
             (state["modeline"].as_str()).is_some_and(|line| line.contains("restricted"))
         });
@@ -225,7 +229,8 @@ fn a_recipe_does_not_run_once_its_project_is_no_longer_trusted() {
     let mut flow = Flow::new("just-untrusted");
     flow.pick(0);
     flow.question(QUESTION);
-    flow.untrust();
+    flow.empty_record();
+    flow.restricted();
     flow.app.send_keys("y");
     flow.echoes("No recipe ran: this buffer is in no trusted project");
     assert!(!flow.asked.exists(), "nothing ran: {}", flow.ran(0));
@@ -240,8 +245,12 @@ fn a_recipe_that_runs_ends_once_its_project_is_no_longer_trusted() {
     flow.question(QUESTION);
     flow.app.send_keys("y");
     flow.ran(1);
-    flow.output("built");
-    flow.untrust();
+    let output = flow.output("built");
+    assert!(!output.contains("Process "), "it runs still: {output}");
+    flow.empty_record();
+    // Only oso's own stop says this. Before `restricted`, as the echo of a command's end keeps
+    // the modeline out of the state until the next key, which `output` types.
     let output = flow.output("Process stopped");
     assert!(!output.contains("Process finished"), "{output}");
+    flow.restricted();
 }
