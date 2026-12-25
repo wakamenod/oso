@@ -1951,11 +1951,11 @@ step 3):
 - `C-M-l` (`reposition-window`) scrolls so that the defun point is in starts at the window's
   top, its comment with it, unless point would then be below the window: then point's line is
   at the bottom.
-- With no highlights (LaTeX, Kotlin, Fundamental, a buffer past 12 MiB, 2 MiB in Markdown, or
+- With no highlights (LaTeX, Fundamental, a buffer past 12 MiB, 2 MiB in Markdown, or
   before the first report), a head inside a string or a block comment that spans lines is taken
   as one. A defun's head must be among the first 512 bytes of its line. A key reads at most 4 MiB, about
   25 ms; past that it stops at the last defun it found whole and says "Count too large".
-- In Rust, Go, JavaScript, TypeScript, TSX, C, C++, Ruby, Bash, Emacs Lisp, Lua, Dart, Swift, Python, Java, Dockerfiles, Makefiles and Justfiles the highlighter's definitions
+- In Rust, Go, JavaScript, TypeScript, TSX, C, C++, Ruby, Bash, Emacs Lisp, Lua, Dart, Swift, Python, Java, Kotlin, Dockerfiles, Makefiles and Justfiles the highlighter's definitions
   query finds the defuns once a buffer is highlighted whole (step 7): a class's methods with no
   keyword, an `impl`'s items, functions held in variables, C's functions and types with a body,
   C++'s namespaces, classes and methods, named in full when defined as `Box::run`, and Ruby's
@@ -1964,7 +1964,8 @@ step 3):
   extensions, functions and members, with a `=>` body, a body on the same line or none too, each
   from after its annotations (ADR 0343); Python's classes, methods and functions, each from its `def`, `async` or `class`
   (ADR 0347); Java's types, methods, constructors and annotation elements, each from after the
-  annotations it starts with (ADR 0356); a Dockerfile's stages, named by their `AS` or their image, and a Makefile's rules, named by their targets, and `define`s, and a Justfile's recipes (ADR 0349); and Swift's types, protocols, extensions, functions,
+  annotations it starts with (ADR 0356); Kotlin's types, objects, functions and constructors, and the properties
+  of a file or a class, each from after its annotations and context parameters (ADR 0359); a Dockerfile's stages, named by their `AS` or their image, and a Makefile's rules, named by their targets, and `define`s, and a Justfile's recipes (ADR 0349); and Swift's types, protocols, extensions, functions,
   initializers, subscripts and computed properties, each from after its attributes (ADR 0346). SQL's reader gives
   its tables, views, indexes, functions, procedures, triggers and types, each to its `;`
   ([ADR 0348](adr/0348-sql.md)). The keys go by those, and stop where the lines
@@ -2189,8 +2190,10 @@ code in fences tagged `emacs-lisp` or `elisp`, and `lua` (ADR 0228): in Lisp the
 common macros and definers at a list's head are keywords, `:keywords`, `nil`, `t`, numbers and
 characters constants, and a definition's name a function's or a variable's; an unclosed long
 string or comment in Lua runs to the end, as Lua reads it. They have no mode command. LaTeX
-has no highlighting yet: it is there for its language server (ADR 0138). Nor has Kotlin (`.kt`, `.kts`), which
-has its mode and icon alone so far ([ADR 0359](adr/0359-kotlin.md)). Java (`.java`) is highlighted too, and in fences
+has no highlighting yet: it is there for its language server (ADR 0138). Kotlin (`.kt`, `.kts`) is highlighted too,
+and in fences tagged `kotlin`, `kt` or `kts` ([ADR 0359](adr/0359-kotlin.md)): a string's text is a string and the
+code after its `$` or in its `${…}` is code, an annotation's name is a macro's, and a word such as `data` or `get`
+is a keyword only where Kotlin reads it as one. Java (`.java`) is highlighted too, and in fences
 tagged `java` ([ADR 0356](adr/0356-java.md)): a text block is a string throughout, an annotation's name
 is a macro's, and a word such as `record` or `when` is a keyword only where Java reads it as one. Dart (`.dart`, and a script whose `#!` line runs `dart`) is highlighted too, and in
 fences tagged `dart` (ADR 0343): a string's text is a string and the code after its `$` or in

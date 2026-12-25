@@ -28,7 +28,8 @@ pub(crate) struct Capture {
     pub(crate) layer: u8,
     /// Its pattern in that query: of two with the same span, the first wins.
     pub(crate) pattern: usize,
-    pub(crate) class: Highlight,
+    /// None leaves it plain inside what is around it: the code in a string's template.
+    pub(crate) class: Option<Highlight>,
 }
 
 /// The runs of `piece`, as lengths with what each is, from `captures`, which may reach past it.
@@ -51,7 +52,7 @@ pub(crate) fn paint(text: &Rope, piece: Range<usize>, mut captures: Vec<Capture>
     // The piece's line breaks, read once: the sweep only goes forward.
     let mut breaks = Vec::new();
     // Where its letters no font slants are, read only if it has emphasis.
-    let emphasis = (captures.iter()).any(|capture| coloured(capture.class).is_some());
+    let emphasis = (captures.iter()).any(|capture| capture.class.and_then(coloured).is_some());
     let mut upright = Vec::new();
     let mut chunk_start = piece.start;
     for chunk in text.chunks_in_range(piece.clone()) {
@@ -80,10 +81,10 @@ pub(crate) fn paint(text: &Rope, piece: Range<usize>, mut captures: Vec<Capture>
     for capture in captures {
         sweep.advance(capture.range.start);
         let mut class = capture.class;
-        if let Some(coloured) = coloured(class) {
+        if let Some(coloured) = class.and_then(coloured) {
             let next = upright.partition_point(|at| *at < capture.range.start);
             if upright.get(next).is_some_and(|at| *at < capture.range.end) {
-                class = coloured;
+                class = Some(coloured);
             }
         }
         sweep.push(capture.range.end, class);
@@ -141,7 +142,7 @@ fn nested(class: Highlight, around: OrgLooks) -> Highlight {
 /// A capture open where the sweep is.
 struct Open {
     end: usize,
-    class: Highlight,
+    class: Option<Highlight>,
     /// The looks what is inside it takes.
     looks: OrgLooks,
     /// Whether it is, or is inside, emphasis no font slants, whose colour what is inside keeps.
@@ -201,12 +202,21 @@ struct Sweep {
 }
 
 impl Sweep {
-    /// Opens a capture of `class` to `end`, at `at`.
-    fn push(&mut self, end: usize, class: Highlight) {
+    /// Opens a capture of `class`, or a plain one, to `end`, at `at`.
+    fn push(&mut self, end: usize, class: Option<Highlight>) {
         self.close();
         let (around, upright) = (self.open.last()).map_or((OrgLooks::default(), false), |open| {
             (open.looks, open.upright)
         });
+        let Some(class) = class else {
+            self.open.push(Open {
+                end,
+                class: None,
+                looks: around,
+                upright,
+            });
+            return;
+        };
         let own = inside(class);
         let held = upright
             || matches!(
@@ -242,7 +252,7 @@ impl Sweep {
         };
         self.open.push(Open {
             end,
-            class,
+            class: Some(class),
             looks,
             upright: held,
         });
@@ -260,7 +270,7 @@ impl Sweep {
         while self.at < to {
             self.close();
             let (end, class) = match self.open.last() {
-                Some(open) => (open.end.min(to), Some(open.class)),
+                Some(open) => (open.end.min(to), open.class),
                 None => (to, None),
             };
             match class {

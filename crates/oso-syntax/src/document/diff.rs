@@ -99,7 +99,7 @@ impl Table {
                 range: range.clone(),
                 layer: 0,
                 pattern: 0,
-                class: *class,
+                class: Some(*class),
             })
             .collect()
     }

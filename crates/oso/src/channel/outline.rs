@@ -69,6 +69,7 @@ fn has_definitions(language: Language) -> bool {
             | Language::Make
             | Language::Just
             | Language::Java
+            | Language::Kotlin
             | Language::Sql
     )
 }
