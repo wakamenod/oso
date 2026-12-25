@@ -8,6 +8,8 @@
 //! - The UI thread says whether the process is a session's. Nothing else of it is read before.
 //! - No line of it is answered. What oso says is written on a thread of its own, so that a plugin
 //!   that does not read holds nobody up, and the UI closes the connection by dropping [`Say`].
+//! - Lines go on being read once the UI takes none, as while oso exits: its last word to the plugin, to stop
+//!   its turns, goes on this same connection after that.
 
 use std::collections::VecDeque;
 use std::io::{self, Write as _};
@@ -51,13 +53,6 @@ impl Say {
     }
 
     /// Has `line`, with its end, written; `false` when the connection went or does not read.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "opencode's turns are stopped in ADR 0341's step 6.8"
-        )
-    )]
     pub fn say(&self, line: String) -> bool {
         self.0.try_send(line).is_ok()
     }
@@ -114,12 +109,13 @@ where
             Event::PluginFlood
         };
         let flooded = matches!(event, Event::PluginFlood);
-        let handed = send(Request {
+        // Not taken once the event loop ended, which is before the exit speaks to the plugin.
+        let _ = send(Request {
             connection,
             event,
             reply: None,
         });
-        if flooded || !handed {
+        if flooded {
             break;
         }
     }

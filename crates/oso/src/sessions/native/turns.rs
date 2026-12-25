@@ -5,7 +5,8 @@
 //! tracker (`state`) with its own instant.
 //!
 //! - A turn starts when oso writes a message, which the caller knows; the CLI's replay of it
-//!   says so again, and a request or a compaction says the CLI works.
+//!   says so again, and a request or a compaction says the CLI works. One the agent began itself
+//!   says so where its driver hears of it.
 //! - A turn ends with its `result`: one that says an error is a failed turn's (ADR 0165, "A failed
 //!   turn, as amended"), but an interrupted one or a local command's, such as `/model`, is not. A
 //!   session is `failed` only when its process ends as oso did not ask, which is the caller's to
@@ -25,7 +26,8 @@ pub fn target(event: &Event) -> Option<Target> {
         {
             Some(Target::Working)
         }
-        Event::Status {
+        Event::TurnStarted
+        | Event::Status {
             status: Status::Requesting | Status::Compacting,
             ..
         } => Some(Target::Working),

@@ -1461,6 +1461,10 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     row says they were sent only if they were queued.
   - With `opencode_permissions = "own"` what runs unasked is for opencode's own configuration to say, and the
     footer says so in the alarm colour.
+  - Every other turn that runs in the process (step 6.8), one that opencode started itself or a subagent's, is
+    stopped at oso's exit by the plugin's interrupt, with a fixed wait of 100 ms inside the same second; no cancel
+    of the session's own turn reaches it. Measured, a subagent's command was gone 30 to 40 ms after the interrupt,
+    and up to 220 ms on a Mac held slow, so there the kill may come first.
   - **A command that the agent detached lives on** after a stop, oso's exit and oso's death.
 - A native session's control layer (ADR 0165, step 2c) writes only `initialize`,
   `interrupt`, `get_usage` (part 3a) and `set_permission_mode` (part 3b), and reads of an

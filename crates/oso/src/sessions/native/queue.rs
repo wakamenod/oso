@@ -288,6 +288,12 @@ impl Queue {
         })
     }
 
+    /// Whether the first goes by itself once the session is idle: nothing waits for the person.
+    pub fn goes_by_itself(&self) -> bool {
+        (self.waiting.front())
+            .is_some_and(|first| self.paused.is_none() && self.editing != Some(first.id))
+    }
+
     /// What [`Queue::send`] or [`Queue::idle`] gave was not written: the queue's own goes back
     /// first (`Some`), the person's stays in the composer (`None`), and the queue waits for
     /// the person either way.

@@ -35,6 +35,12 @@ impl App {
             Ok(()) => WORDS_SENT,
             Err(_) => BY_THE_PERSON,
         };
+        if let (Ok(()), Some(watch)) = (
+            queued,
+            (self.hosting.natives.map.get_mut(&key)).and_then(|native| native.opencode.as_mut()),
+        ) {
+            watch.turning.goes_on_with_words();
+        }
         let denied = Answer::Deny(String::new(), row.to_owned(), By::Person);
         self.answer_card(key, denied);
         if let Err(why) = queued {

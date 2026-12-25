@@ -5,8 +5,8 @@
 //!
 //! - How a turn ended is the driver's to say, once, as it reads the line: nothing after it reads a
 //!   backend's words for it but to show them.
-//! - No event says that a turn started: the state is worked out from the person's message and
-//!   [`Status`]. One comes with a driver whose backend reports it (ADR 0341, step 6).
+//! - An event says that a turn started only where the agent began it itself and its driver hears of
+//!   that (opencode). Else the state is worked out from the person's message and [`Status`].
 
 /// The most models whose context window one turn's end gives that are kept (ADR 0165, part 3a).
 pub const MAX_WINDOWS: usize = 16;

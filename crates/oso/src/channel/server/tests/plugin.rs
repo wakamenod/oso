@@ -3,13 +3,16 @@
 //! Must not depend on: `app` or a window; the stand-in answers in their place.
 
 use std::io::{BufRead as _, Read as _, Write as _};
+use std::sync::mpsc;
 use std::time::Duration;
 
+use oso_platform::control::Socket;
 use serde_json::json;
 
 use super::super::plugin::MAX_LINES;
 use super::super::{Event, Say};
 use super::{Client, Running};
+use crate::channel::server::Shared;
 
 const HELLO: &str = r#"{"oso":1,"hook":true,"running":[]}"#;
 fn send(client: &mut Client, line: &str) {
@@ -58,6 +61,29 @@ fn a_plugin_that_is_taken_is_heard_and_spoken_to() {
         "closed"
     );
     assert!(is_gone(&running));
+}
+
+/// oso's exit tells the plugin to stop its turns once the event loop ended, when no line reaches the UI
+/// any more: one that comes then does not close the connection.
+#[test]
+fn a_line_that_the_ui_no_longer_takes_leaves_the_connection_open_for_its_last_word() {
+    let (refused, lines) = mpsc::channel();
+    let running = Running::on(Socket::Session, Shared::sessions(7), move |request, _| {
+        let line = matches!(request.event, Event::PluginLine(_));
+        if line {
+            refused.send(()).unwrap();
+        }
+        !line
+    });
+    let (mut client, say) = taken(&running);
+    for line in ["one", "two"] {
+        send(&mut client, line);
+        (lines.recv_timeout(Duration::from_secs(5))).expect("the line is read");
+    }
+    assert!(say.say("stop\n".to_owned()));
+    let mut word = String::new();
+    client.reader.read_line(&mut word).unwrap();
+    assert_eq!(word, "stop\n");
 }
 
 #[test]

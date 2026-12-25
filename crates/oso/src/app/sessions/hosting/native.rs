@@ -556,7 +556,7 @@ impl App {
         self.keep_in_host_if_turned(key, was_busy);
         // A turn that ended lets the queue's first go, after the event (`send_waiting_queues`).
         for target in targets {
-            self.tell_tracker(key, target);
+            self.tell_turn(key, target);
         }
         for follow in follows {
             self.follow(key, follow);

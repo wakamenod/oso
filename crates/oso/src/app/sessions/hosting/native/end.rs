@@ -29,7 +29,7 @@ use crate::sessions::native::interrupt::Interrupt;
 use crate::sessions::native::remote::Remote;
 use crate::sessions::start::connect::Connect;
 use crate::sessions::state::Exit;
-use crate::sessions::stream::{Failed, cancel_turns};
+use crate::sessions::stream::Failed;
 use crate::sessions::worker::{Job, SessionKey};
 
 impl super::NativeSessions {
@@ -324,8 +324,8 @@ impl App {
 
     /// As oso exits: every native session's process group is killed, as nothing else would
     /// end it, but those a restart carries or lets their hosts keep; and the record keeps none
-    /// given no message. A turn on opencode is cancelled first, which waits at most 1 s (ADR 0341):
-    /// a shell command it runs may live on for seconds otherwise.
+    /// given no message. A turn on opencode is stopped first, which waits at most 1 s
+    /// (`stop_turns_for_exit`).
     pub(in crate::app) fn kill_native_sessions(&mut self) {
         let left_out = self.natives_left_out();
         // As a restart starts, the new instance is to read a record without them. As it exits,
@@ -336,12 +336,7 @@ impl App {
                 true => self.watch.spaces_mut().drop_orchestrators(&left_out),
             }
         }
-        let natives = &self.hosting.natives;
-        let ends = |key| !natives.going.lets_go(key) && !natives.going.detaches(key);
-        cancel_turns(
-            (natives.map.iter())
-                .filter_map(|(key, native)| native.stream.as_ref().filter(|_| ends(*key))),
-        );
+        self.stop_turns_for_exit();
         let mut unspoken = Vec::new();
         for (key, native) in &mut self.hosting.natives.map {
             // One handed over runs on in the new instance, which reads it, as does every one

@@ -142,3 +142,25 @@ fn a_local_commands_result_is_no_end() {
     let line = r#"{"type":"result","subtype":"success","is_error":false,"local_command":"model","session_id":"s"}"#;
     assert_eq!(watch.event(&parse(line.as_bytes())), None);
 }
+
+/// One end for a turn and the one that went on with its work.
+#[test]
+fn two_ends_told_as_one_have_the_last_ones_state_and_both_ones_cost() {
+    let end = |state, millis, cost_usd, to: &str| TurnEnd {
+        state,
+        took: Some(Duration::from_millis(millis)),
+        cost_usd,
+        sent_to: vec![to.to_owned()],
+    };
+    let first = end(State::Failed(Failure::ApiError), 100, Some(0.25), "a");
+    let joined = first
+        .clone()
+        .joined(end(State::TurnEnded, 50, Some(0.5), "b"));
+    assert_eq!(joined.state, State::TurnEnded);
+    assert_eq!(joined.took, Some(Duration::from_millis(150)));
+    assert_eq!(joined.cost_usd, Some(0.75));
+    assert_eq!(joined.sent_to, ["a", "b"]);
+    // What is not known of one is not known of both.
+    let unknown = first.joined(end(State::TurnEnded, 50, None, "b"));
+    assert_eq!(unknown.cost_usd, None);
+}

@@ -6,7 +6,8 @@
 //!
 //! In the directory it is given: the configuration goes to `config.json`; it waits for the file
 //! `plug` before it connects, and closes once `unplug` is there; what oso answers goes to
-//! `plugged`.
+//! `plugged`. Meanwhile it says the lines of `say-1`, `say-2` and so on, each once it is there, and
+//! what oso tells it goes to `told`.
 
 use std::io::{self, BufRead, BufReader, Write};
 use std::path::Path;
@@ -37,7 +38,30 @@ pub fn play(dir: &Path) -> io::Result<()> {
     // A plugin that is taken hears nothing: the wait ends with the timeout. One refused is closed.
     let taken = !matches!(heard.read_line(&mut line), Ok(0));
     std::fs::write(dir.join("plugged"), format!("{taken} {line}"))?;
-    wait_for(&dir.join("unplug"))
+    talk(dir, &mut oso, &mut heard)
+}
+
+/// Says what the flow has it say, and notes what oso does, until it is to go.
+fn talk(dir: &Path, oso: &mut ControlStream, heard: &mut impl BufRead) -> io::Result<()> {
+    oso.set_read_timeout(Some(Duration::from_millis(50)))?;
+    let limit = Instant::now() + LIMIT;
+    let (mut next, mut told) = (1, String::new());
+    while !dir.join("unplug").exists() {
+        if Instant::now() > limit || !dir.exists() {
+            return Err(io::Error::other("no unplug"));
+        }
+        if let Ok(lines) = std::fs::read_to_string(dir.join(format!("say-{next}"))) {
+            oso.write_all(lines.as_bytes())?;
+            next += 1;
+        }
+        match heard.read_line(&mut told) {
+            Ok(0) => return Ok(()),
+            Ok(_) => std::fs::write(dir.join("told"), &told)?,
+            // Nothing for now; half a line stays in `told`.
+            Err(_) => {}
+        }
+    }
+    Ok(())
 }
 
 /// Connects to oso's `socket`, `DIR/PID-session.sock`.

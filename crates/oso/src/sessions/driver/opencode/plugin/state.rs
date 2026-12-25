@@ -240,6 +240,18 @@ impl<C: Copy + PartialEq> Word<C> {
         self.running.contains(session)
     }
 
+    /// The sessions a turn runs in, as far as oso knows, in order.
+    pub fn running(&self) -> Vec<&str> {
+        let mut running: Vec<&str> = self.running.iter().map(String::as_str).collect();
+        running.sort_unstable();
+        running
+    }
+
+    /// Whether a turn runs in any other session than `session`.
+    pub fn others_run(&self, session: &str) -> bool {
+        self.running.iter().any(|running| running != session)
+    }
+
     fn started(&mut self, session: String) -> Option<Change> {
         if self.running.len() >= MAX_SESSIONS || !self.running.insert(session.clone()) {
             return None;

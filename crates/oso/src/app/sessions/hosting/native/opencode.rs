@@ -8,6 +8,10 @@
 //!   then its process group is signalled.
 //! - While the word is only away, as opencode loads the plugin again, its stream takes no message.
 
+mod turning;
+
+pub(super) use turning::holds_ends;
+
 use std::time::Instant;
 
 use super::NativeState;
@@ -45,6 +49,8 @@ pub(super) struct Watch {
     failed: bool,
     /// opencode's own configuration says what it asks.
     own: bool,
+    /// The turns opencode starts itself.
+    pub(super) turning: turning::Turning,
 }
 
 impl Watch {
@@ -57,6 +63,7 @@ impl Watch {
             ended: false,
             failed: false,
             own,
+            turning: turning::Turning::default(),
         }
     }
 
@@ -143,6 +150,7 @@ impl App {
     /// What `events` of native session `key` say of its start, and what opencode asks in them that
     /// no common request says, which would keep its turn waiting without a word.
     pub(super) fn opencode_said(&mut self, key: SessionKey, events: &[Event]) {
+        self.turns_heard(key, events);
         for event in events {
             let own = match event {
                 Event::Ready { ready, .. } => {
@@ -237,10 +245,17 @@ impl App {
             if watch.clock.is_some() && watch.told && stream.takes_messages() {
                 watch.clock = None;
             }
+            self.sync_turns(key, now);
             if standing == Some(Standing::Gone) {
                 self.end_opencode(key, "its plugin of oso's is gone, so nothing would ask you");
                 continue;
             }
+            let native = self.hosting.natives.map.get_mut(&key);
+            let Some((watch, stream)) = native
+                .and_then(|native| Some((native.opencode.as_mut()?, native.stream.as_ref()?)))
+            else {
+                continue;
+            };
             match watch.clock.as_mut().and_then(|clock| clock.due(now)) {
                 None => {}
                 Some(Due::Slow) => {
@@ -282,6 +297,9 @@ impl App {
             }
             if let Some(clock) = &watch.clock {
                 by(clock.next());
+            }
+            if let Some(at) = watch.turning.deadline() {
+                by(at);
             }
             if let Some(at) = (self.hosting.natives.permissions.plugins).changes_at(key, now) {
                 by(at);

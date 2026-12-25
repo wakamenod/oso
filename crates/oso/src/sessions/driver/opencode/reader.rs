@@ -23,7 +23,8 @@
 //!   ended for a refused permission too, which is done, with its denials counted.
 //! - It starts the session itself, as [`Begin`] says: `session/new` once the version is known, and the
 //!   person's first message once the session is open and the plugin's word stands.
-//! - No event says that a turn starts, or that one opencode started itself ends.
+//! - No line says that a turn starts, or that one opencode started itself ends. Its caller hears of
+//!   both from oso's plugin (`turns`), and tells the end by [`Reader::over`].
 
 mod asks;
 mod calls;
@@ -39,6 +40,7 @@ use serde_json::Value;
 
 use super::begin::{Begin, Why};
 use super::lines::{self, ChildEvent, ChildStatus, Whose};
+use super::plugin::lines as plugin;
 use crate::sessions::driver::acp::connection::{
     Asked, Connection, Outcome, Refusal, Request, Said, Sent, Turn,
 };
@@ -133,6 +135,8 @@ pub struct Reader {
     children: HashSet<String>,
     /// The compaction told of last, once it has ended.
     compacted: Option<String>,
+    /// How the open prompt's turn ended, where that is known before its answer.
+    told: Option<How>,
 }
 
 impl Reader {
@@ -160,6 +164,23 @@ impl Reader {
     pub fn cancel(&mut self) -> Vec<String> {
         let session = self.session.as_deref();
         session.map_or_else(Vec::new, |session| self.connection.cancel(session))
+    }
+
+    /// The turn that opencode started itself is over, and `how`: what that gives, `cut` if oso
+    /// interrupted it.
+    pub fn over(&mut self, how: plugin::How, cut: bool) -> Vec<Event> {
+        let refused = self.connection.over();
+        self.ends(ended_so(how, cut), refused)
+    }
+
+    /// The lines that cancel the turn of a prompt that opencode does not answer, though its turn is
+    /// over: it ended as `how` says, whatever the answer to the cancel is.
+    pub fn free(&mut self, how: plugin::How) -> Vec<String> {
+        if !self.prompted() {
+            return Vec::new();
+        }
+        self.told = Some(ended_so(how, self.connection.turn().cancelled));
+        self.cancel()
     }
 
     /// The open request of this name.
@@ -496,6 +517,12 @@ impl Reader {
             },
             Err(Refusal::Unread) => failed(Fault::Error),
         };
+        let how = self.told.take().unwrap_or(how);
+        self.ends(how, turn.refused)
+    }
+
+    /// What a turn's end gives, that ended as `how` says and had `denials` of its calls denied.
+    fn ends(&mut self, how: How, denials: usize) -> Vec<Event> {
         let conversation = self.session.clone().unwrap_or_default();
         let mut events = self.lanes.end(&conversation);
         let model = Some(&self.model).filter(|model| !model.is_empty());
@@ -503,7 +530,7 @@ impl Reader {
             turn: TurnEnded {
                 how,
                 cost_usd: self.cost,
-                denials: turn.refused,
+                denials,
                 conversation,
                 windows: model.cloned().zip(self.window).into_iter().collect(),
                 ..TurnEnded::default()
@@ -511,6 +538,19 @@ impl Reader {
             local: None,
         });
         events
+    }
+}
+
+/// How a turn ended that the plugin says ended as `how`: interrupted only if oso `cut` it.
+fn ended_so(how: plugin::How, cut: bool) -> How {
+    match how {
+        plugin::How::Failed => How::Failed {
+            kind: Fault::Error,
+            why: None,
+        },
+        plugin::How::Interrupted | plugin::How::Unsaid if cut => How::Interrupted,
+        // For a permission refused, as an answer's `cancelled` is.
+        plugin::How::Interrupted | plugin::How::Unsaid | plugin::How::Succeeded => How::Done,
     }
 }
 

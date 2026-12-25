@@ -16,7 +16,7 @@ use super::super::super::spaces::trust_restricted;
 use super::super::super::worktrees::keys;
 use super::{Flow, MESSAGE, in_composer, text};
 
-const CONVERSATION: &str = "ses_0000000000abcdefABCDEF0001";
+pub(super) const CONVERSATION: &str = "ses_0000000000abcdefABCDEF0001";
 
 /// `opencode`: the plugin's process first, whose parent is then the agent, as the script becomes it.
 pub(super) const FAKE: &str = r#"#!/bin/sh

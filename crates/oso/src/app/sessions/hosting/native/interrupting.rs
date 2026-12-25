@@ -90,9 +90,7 @@ impl App {
                 }
             }
             // One not written is written again when its wait ends.
-            Then::Cancel => {
-                let _ = stream.request(0, Request::Interrupt);
-            }
+            Then::Cancel => self.cancel_on_opencode(key),
             Then::Signal => {
                 stream.interrupt();
                 self.native_note_row(

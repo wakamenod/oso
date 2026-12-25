@@ -340,6 +340,7 @@ impl Rows {
             Event::Wrote(text) => self.sent(&text).into_iter().collect(),
             Event::Ready { .. }
             | Event::Background { .. }
+            | Event::TurnStarted
             | Event::Status { .. }
             | Event::Request(_)
             | Event::RequestUnread
