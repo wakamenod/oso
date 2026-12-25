@@ -21,7 +21,7 @@ const KIND: u32 = 0xff;
 /// How far the pane being drawn is dimmed, and the last colour mixed for it.
 #[derive(Default)]
 pub(super) struct Dim {
-    amount: f32,
+    pub(super) amount: f32,
     last: Option<Mixed>,
 }
 

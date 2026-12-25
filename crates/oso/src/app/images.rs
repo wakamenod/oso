@@ -33,5 +33,10 @@ mod viewer;
 pub(super) use files::Found as PictureFound;
 #[cfg(any(unix, windows))]
 pub(super) use host::{Images, NotAsked};
+// For a device's stills (ADR 0357).
+#[cfg(target_os = "macos")]
+pub(super) use host::whole;
 #[cfg(not(any(unix, windows)))]
 pub(super) use none::{Images, NotAsked};
+#[cfg(target_os = "macos")]
+pub(super) use view::{REFIT_AFTER, why as refused_line};

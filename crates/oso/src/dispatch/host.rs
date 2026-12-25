@@ -170,6 +170,8 @@ impl Dispatcher {
             confirmed: true,
             ..Invocation::default()
         };
+        // Nor is it asked about the devices oso turned on: they stay on (ADR 0357).
+        editor.set_devices_turned_on(Vec::new());
         let effects = self
             .execute(editor, id, Args::NONE, invocation, super::Step::MayJoin)
             .0;

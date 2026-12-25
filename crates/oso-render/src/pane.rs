@@ -14,6 +14,7 @@ use oso_core::window::Screen;
 
 use crate::sprite::Icon;
 
+pub use device::{DeviceFrame, DeviceView};
 pub use face::Face;
 pub use lift::Lift;
 pub(crate) use look::Look;
@@ -21,6 +22,7 @@ pub(crate) use panel::{ABOVE, BESIDE};
 pub use panel::{Edge, EdgeChip, FloatFill, InFloat, Inside, Panel};
 pub use rows::PaneRows;
 
+mod device;
 mod face;
 mod highlights;
 mod lift;
@@ -320,6 +322,9 @@ pub enum PaneContent<'a> {
     /// at the pane's edges; what it leaves of the pane shows the background (ADR 0206, B3c;
     /// ADR 0231).
     Image(ImageView<'a>),
+    /// A device's screen in its frame (ADR 0357), placed as its [`DeviceView::frame`] says; the
+    /// rest of the pane shows the background.
+    Device(DeviceView<'a>),
     /// A column of small pictures, one a row from the pane's top, such as the open web pages'
     /// icons (ADR 0206): each as large as fits a row's height and the pane's width, to scale,
     /// centred there. A row with none, or past the list, shows nothing.

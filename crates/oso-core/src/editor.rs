@@ -53,6 +53,7 @@ mod crossing;
 mod cursors;
 mod date_prompt;
 mod definitions;
+mod devices;
 mod diagnostics;
 mod dictation;
 mod directories;
@@ -139,6 +140,7 @@ pub use completion::CompletionStyle;
 pub use copies::RecoveryAction;
 pub use crossing::Crossing;
 pub use cursors::{CursorError, Toward};
+pub use devices::DeviceRequest;
 pub use diagnostics::DiagnosticCells;
 pub use dictation::{
     DictationContext, DictationMark, DictationPlaced, DictationRequest, DictationSpan,
@@ -414,6 +416,8 @@ pub struct Editor {
     hidden_commands: Arc<[&'static str]>,
     /// What commands asked of jejeje, enghi and Flutter.
     tools: tool_requests::ToolRequests,
+    /// What is asked of the devices and noted of them (ADR 0357).
+    devices: devices::Devices,
     /// Shell commands' requests and the buffers they run in (ADR 0261).
     shells: shell_command::Shells,
     /// What browser commands asked of the host (ADR 0206), in order.
@@ -548,6 +552,7 @@ impl Editor {
             git: git::Statuses::default(),
             hidden_commands: Arc::new([]),
             tools: tool_requests::ToolRequests::default(),
+            devices: devices::Devices::default(),
             shells: shell_command::Shells::default(),
             browser_requests: Vec::new(),
             tangle_requests: Vec::new(),

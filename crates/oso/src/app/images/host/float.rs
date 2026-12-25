@@ -165,7 +165,7 @@ impl Images {
         };
         self.float.last = match &shows {
             ImageShows::Picture(picture, shown, ..) => Some((picture.clone(), *shown)),
-            ImageShows::Line(_) => None,
+            _ => None,
         };
         (shows, ask)
     }

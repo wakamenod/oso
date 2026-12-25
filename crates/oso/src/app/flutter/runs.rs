@@ -251,6 +251,8 @@ impl App {
         if result.is_err() {
             self.flutter_failed(log, &said);
         } else {
+            #[cfg(target_os = "macos")]
+            self.devices_changed();
             self.editor.echo(said);
         }
     }

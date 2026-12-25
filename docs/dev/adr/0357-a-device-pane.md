@@ -1,6 +1,6 @@
 # 0357. A device pane: the iOS Simulator in a window
 
-- Status: Accepted (the author, 2026-12-25), nothing built yet
+- Status: Accepted (the author, 2026-12-25), step 1 built
 - Date: 2026-12-25
 
 ## Context
@@ -86,8 +86,9 @@ selection stays in the code (the author chose the other window, 2026-12-25).
   and an older phone gets no home button. oso draws it with its own rounded boxes; no picture or file of Apple's is
   used. It costs the picture of an iPhone 17 about 4% of its size, and about 8% in a narrow window.
 - **The corners rest on `simctl`'s mask.** The still shown is taken with `--mask=black`, so its corners run into the
-  frame. An older phone has no mask, so its corners stay square. oso cuts nothing. The frame's outer corners follow the
-  picture's proportions and are near the real ones, not equal to them.
+  frame. An older phone has no mask, so its corners stay square. oso cuts only the
+  masked corners that would reach past the frame's. The frame's outer corners follow the picture's proportions and are
+  near the real ones, not equal to them.
 - **While the device boots and when it is off,** the frame stays, with an empty dark screen and the words inside it (the
   author, 2026-12-25). The same goes for `failed`; `gone` has text alone, as there is no device. Where the words do not
   fit, there is text alone. Before the first picture the frame has a usual iPhone's or iPad's shape, so an older phone's
@@ -112,7 +113,9 @@ takes none.
 
 **Turning off what oso turned on** (the author, 2026-12-25). Killing the buffer of a device that oso booted asks
 `Shut down iPhone 17? (y or n)`. oso's quit asks once for all it booted. `n` leaves them on. A device that was already
-on is left on, without a question. A restart carries the buffer and whether oso booted its device, and asks nothing.
+on is left on, without a question. One left on when its buffer was killed is in quit's question again. Quit's `n` exits,
+so `commands/session.rs` joins the callers of `ask_with_no` ([ADR 0191](0191-local-tools-and-services.md), E5). A restart carries the
+buffer and whether oso booted its device, and asks nothing.
 
 **`C-g` while a device boots** ends only oso's waiting. The system's simulator service does the boot, and it goes on.
 oso does not shut a half-booted device down by itself. The buffer says `iPhone 17 is still turning on. g looks again.`,

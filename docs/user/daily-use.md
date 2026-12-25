@@ -727,6 +727,34 @@ command = ["/opt/rust-analyzer/bin/rust-analyzer"]
 check.command = "clippy"
 ```
 
+### An iOS simulator beside the code (macOS)
+
+`M-x device-open` shows a simulator in the other window, in a black frame, and the cursor stays in the
+code. It lists the simulators that Xcode has, those that are on first. One that is off is turned on,
+which takes most of a minute the first time; no window of Apple's opens. With one window, the frame is
+split: to the right if it has 80 columns or more, else below.
+
+It is a still picture, about two seconds behind: a new one comes 2 seconds after the last, while a
+window shows the device and oso has the focus, and after `flutter-hot-reload` and `flutter-hot-restart`.
+While the window is selected, its header says the picture's time. You cannot touch the device here
+yet.
+
+| Key | Does | Command |
+|---|---|---|
+| `g` | take a new picture now | `device-refresh` |
+| `s` | save a picture as a new PNG file, without the frame | `device-save-picture` |
+| `k` | shut the device down, after a question | `device-shutdown` |
+| `q` | close the window; the device stays on | `quit-window` |
+
+- While a device turns on, `C-g` stops waiting. The device goes on turning on; `g` looks again.
+- oso asks before it shuts down a device it turned on: when you kill its buffer, and once for all of
+  them when you leave oso, also those you left on before. `n` leaves them on. An exit you told to
+  wait, with `w`, asks nothing and leaves them on. A device that was on already stays on, and
+  nothing is asked. `oso-restart` keeps the buffer and asks nothing.
+- When the device is turned off elsewhere or removed, the picture goes and the window says so, within
+  about ten seconds.
+- Agents cannot see the device or run these commands through oso.
+
 ## Agent sessions
 
 A session is Claude Code run by oso, in a buffer named `*claude: NAME*`. In a project you

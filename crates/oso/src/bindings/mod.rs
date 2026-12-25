@@ -30,6 +30,7 @@ pub use diff::diff_keymaps;
 pub use dired::dired_keymaps;
 pub use help::help_keymap;
 pub use smerge::smerge_keymaps;
+pub(crate) mod device;
 pub(crate) mod flutter;
 pub(crate) mod images;
 mod indent;

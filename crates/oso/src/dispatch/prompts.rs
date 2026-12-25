@@ -322,6 +322,7 @@ impl Dispatcher {
                     given_order: crate::commands::agent_sessions::listed_in_given_order(list)
                         || crate::commands::vcs::listed_in_given_order(list)
                         || crate::commands::flutter::listed_in_given_order(list)
+                        || crate::commands::lists_devices(list)
                         || crate::commands::jejeje::listed_in_given_order(list)
                         || crate::commands::terminal::float::listed_in_given_order(list)
                         || crate::commands::fonts::listed_in_given_order(list)

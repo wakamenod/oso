@@ -107,6 +107,7 @@ pub oso_core::buffer::Mode::CopyView
 pub oso_core::buffer::Mode::Cpp
 pub oso_core::buffer::Mode::Css
 pub oso_core::buffer::Mode::Dart
+pub oso_core::buffer::Mode::Device
 pub oso_core::buffer::Mode::Diff
 pub oso_core::buffer::Mode::Directory
 pub oso_core::buffer::Mode::Dockerfile
@@ -2298,6 +2299,25 @@ impl core::fmt::Display for oso_core::editor::CursorError
 pub fn oso_core::editor::CursorError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::CursorError
 impl core::marker::StructuralPartialEq for oso_core::editor::CursorError
+pub enum oso_core::editor::DeviceRequest
+pub oso_core::editor::DeviceRequest::Choose(alloc::string::String)
+pub oso_core::editor::DeviceRequest::ConfirmShutDown
+pub oso_core::editor::DeviceRequest::Open
+pub oso_core::editor::DeviceRequest::Refresh(oso_core::buffer::BufferId)
+pub oso_core::editor::DeviceRequest::SavePicture
+pub oso_core::editor::DeviceRequest::SavePicture::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::DeviceRequest::SavePicture::path: alloc::string::String
+pub oso_core::editor::DeviceRequest::ShutDown(oso_core::buffer::BufferId)
+pub oso_core::editor::DeviceRequest::ShutDownAtExit
+pub oso_core::editor::DeviceRequest::StopWaiting
+impl core::clone::Clone for oso_core::editor::DeviceRequest
+pub fn oso_core::editor::DeviceRequest::clone(&self) -> oso_core::editor::DeviceRequest
+impl core::cmp::Eq for oso_core::editor::DeviceRequest
+impl core::cmp::PartialEq for oso_core::editor::DeviceRequest
+pub fn oso_core::editor::DeviceRequest::eq(&self, &oso_core::editor::DeviceRequest) -> bool
+impl core::fmt::Debug for oso_core::editor::DeviceRequest
+pub fn oso_core::editor::DeviceRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::DeviceRequest
 pub enum oso_core::editor::DictationMark
 pub oso_core::editor::DictationMark::Fixing
 pub oso_core::editor::DictationMark::Off
@@ -4706,6 +4726,14 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::add_buffer(&mut self, oso_core::buffer::Buffer) -> oso_core::buffer::BufferId
 pub fn oso_core::editor::Editor::buffers_by_recency(&self) -> alloc::vec::Vec<oso_core::buffer::BufferId>
 pub fn oso_core::editor::Editor::restore_buffer_order(&mut self, &[oso_core::buffer::BufferId])
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::add_device(&mut self, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> oso_core::buffer::BufferId
+pub fn oso_core::editor::Editor::device_waits(&self) -> bool
+pub fn oso_core::editor::Editor::devices_turned_on(&self) -> &[alloc::string::String]
+pub fn oso_core::editor::Editor::request_device(&mut self, oso_core::editor::DeviceRequest)
+pub fn oso_core::editor::Editor::set_device_waits(&mut self, bool)
+pub fn oso_core::editor::Editor::set_devices_turned_on(&mut self, alloc::vec::Vec<alloc::string::String>)
+pub fn oso_core::editor::Editor::take_device_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::DeviceRequest>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::add_flutter_log(&mut self, impl core::convert::Into<alloc::string::String>) -> oso_core::buffer::BufferId
 pub fn oso_core::editor::Editor::append_flutter_log(&mut self, oso_core::buffer::BufferId, &str, &[core::ops::range::Range<usize>])

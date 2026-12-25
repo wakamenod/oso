@@ -145,6 +145,7 @@ impl Table {
             | Mode::GitLog
             | Mode::ShellOutput
             | Mode::FlutterLog
+            | Mode::Device
             | Mode::Jejeje
             | Mode::Usage
             | Mode::SideQuestion

@@ -86,6 +86,9 @@ impl App {
         self.sync_jejeje();
         // And of Flutter (ADR 0343).
         self.sync_flutter();
+        // And of the devices (ADR 0357).
+        #[cfg(target_os = "macos")]
+        self.sync_devices();
         // What `diff-goto-source` asked to look for (ADR 0334).
         self.serve_diff_visits();
         // The conflicts smerge-mode asked to find again (ADR 0335).
@@ -182,6 +185,8 @@ impl App {
             UserEvent::DictationLog(text, forgets) => self.show_dictation_log(text, forgets),
             UserEvent::Jejeje(done) => self.jejeje_done(done),
             UserEvent::Flutter(done) => self.flutter_done(done),
+            #[cfg(target_os = "macos")]
+            UserEvent::Device(done) => self.device_told(done),
             UserEvent::Xcode(done) => self.xcode_done(done),
             UserEvent::Shell(event) => self.shell_event(event),
             UserEvent::Enghi(done) => self.enghi_done(done),
@@ -353,6 +358,8 @@ impl App {
         self.review_layout_due();
         self.image_refit_due();
         self.image_frame_due();
+        #[cfg(target_os = "macos")]
+        self.devices_due();
         self.review_watch_due();
         self.review_ask_due();
         self.add_dirs_due(std::time::Instant::now());
@@ -518,6 +525,8 @@ impl App {
             self.review_layout_deadline(),
             self.image_refit_deadline(),
             self.image_frame_deadline(),
+            #[cfg(target_os = "macos")]
+            self.devices_deadline(),
             self.review_watch_deadline(),
             self.review_ask_deadline(),
             self.add_dirs_deadline(),

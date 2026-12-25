@@ -88,6 +88,8 @@ pub use format::agent_restarts::add as add_agent_restarts;
 pub(crate) use format::goal_state;
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
 pub use format::icons;
+#[cfg(target_os = "macos")]
+pub use format::{DeviceEntry, device::add as add_devices};
 pub use format::{ListingEntry, MAX_ITEMS, State, parse};
 #[cfg(test)]
 use format::{MAX_BUFFERS, MAX_FRAME_SIDE, MAX_SELECTIONS};

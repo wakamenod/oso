@@ -53,8 +53,10 @@ pub(super) fn behind_internal<'a>(
 ) -> Option<(BufferId, &'a SelectionSet, Scroll)> {
     // One that may hold secrets is not shown again by a restart: the window comes back on
     // `*scratch*`, and the buffer is handed over unshown.
-    // A directory listing comes back itself (ADR 0134).
-    let internal = editor.shown(window).is_internal() && editor.listing(window.buffer()).is_none();
+    // A directory listing comes back itself (ADR 0134), and so does a device (ADR 0357).
+    let shown = editor.shown(window);
+    let device = shown.mode() == oso_core::buffer::Mode::Device;
+    let internal = shown.is_internal() && !device && editor.listing(window.buffer()).is_none();
     internal
         .then(|| editor.place_behind_internal_of(window.id()))
         .flatten()

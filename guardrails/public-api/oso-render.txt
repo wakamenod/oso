@@ -445,6 +445,7 @@ pub fn oso_render::InFloat::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::f
 impl core::marker::Copy for oso_render::InFloat
 impl core::marker::StructuralPartialEq for oso_render::InFloat
 pub enum oso_render::PaneContent<'a>
+pub oso_render::PaneContent::Device(oso_render::DeviceView<'a>)
 pub oso_render::PaneContent::Divider
 pub oso_render::PaneContent::Edge(oso_render::Face)
 pub oso_render::PaneContent::Grid(oso_render::GridView<'a>)
@@ -562,6 +563,23 @@ impl core::marker::StructuralPartialEq for oso_render::Bands
 pub struct oso_render::Capture
 impl oso_render::Capture
 pub fn oso_render::Capture::wait(self) -> core::result::Result<oso_render::Image, oso_render::CaptureError>
+pub struct oso_render::DeviceFrame
+pub oso_render::DeviceFrame::screen: [u32; 4]
+impl oso_render::DeviceFrame
+pub fn oso_render::DeviceFrame::fitted((u32, u32), (u32, u32)) -> core::option::Option<Self>
+impl core::clone::Clone for oso_render::DeviceFrame
+pub fn oso_render::DeviceFrame::clone(&self) -> oso_render::DeviceFrame
+impl core::cmp::Eq for oso_render::DeviceFrame
+impl core::cmp::PartialEq for oso_render::DeviceFrame
+pub fn oso_render::DeviceFrame::eq(&self, &oso_render::DeviceFrame) -> bool
+impl core::fmt::Debug for oso_render::DeviceFrame
+pub fn oso_render::DeviceFrame::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_render::DeviceFrame
+impl core::marker::StructuralPartialEq for oso_render::DeviceFrame
+pub struct oso_render::DeviceView<'a>
+pub oso_render::DeviceView::frame: oso_render::DeviceFrame
+pub oso_render::DeviceView::image: core::option::Option<&'a oso_render::PaneImage>
+pub oso_render::DeviceView::words: &'a [&'a [oso_render::Span<'a>]]
 pub struct oso_render::Drawable
 impl core::fmt::Debug for oso_render::Drawable
 pub fn oso_render::Drawable::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result

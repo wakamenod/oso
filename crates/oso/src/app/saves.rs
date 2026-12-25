@@ -279,8 +279,13 @@ impl App {
         exit.step(Step::Dictation, || self.leave_dictation());
         // A test under way ends with its group, waiting at most 300 ms (ADR 0191).
         exit.step(Step::Jejeje, || self.leave_jejeje());
-        // Flutter's daemon is asked to end, with no wait (ADR 0343).
-        exit.step(Step::Flutter, || self.leave_flutter());
+        // Flutter's daemon is asked to end, with no wait (ADR 0343). The devices the person agreed
+        // to shut down begin to, and their thread ends, waiting at most 300 ms (ADR 0357).
+        exit.step(Step::Flutter, || {
+            self.leave_flutter();
+            #[cfg(target_os = "macos")]
+            self.leave_devices();
+        });
         // The browser's pages close, at most 1 s, and CEF ends (ADR 0206).
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         self.end_browser(&mut exit);
@@ -343,6 +348,9 @@ impl App {
     /// Takes a leave back: the window returns, with the message that says why.
     fn stay_open(&mut self, event_loop: &Loop<'_>) {
         self.set_wake(event_loop);
+        // The next exit asks about the devices again (ADR 0357).
+        #[cfg(target_os = "macos")]
+        self.devices_stay();
         // The key that confirmed the exit may have held Control. Its release, if it reached
         // the hidden window at all, may be gone, and the system says again when one is held.
         self.modifiers = Held::NONE;

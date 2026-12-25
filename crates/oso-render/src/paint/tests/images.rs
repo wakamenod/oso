@@ -7,7 +7,9 @@
 use std::sync::Arc;
 
 use super::*;
-use crate::pane::{ImageMark, ImageView, PaneImage, PaneRows, Placement, Shown};
+use crate::pane::{
+    DeviceFrame, DeviceView, ImageMark, ImageView, PaneImage, PaneRows, Placement, Shown,
+};
 
 /// Two pixels side by side: red, then blue.
 fn red_then_blue() -> PaneImage {
@@ -55,6 +57,36 @@ fn a_picture_fills_its_panes_width_to_scale_under_what_is_in_front() {
         "below it, the pane's background",
     );
     assert_is(&pixels, (12, 12), PAPER(), "the pane in front");
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_devices_picture_has_the_round_corners_of_its_screen() {
+    let image = PaneImage {
+        pixels: Arc::from(vec![255, 0, 0, 255, 255, 0, 0, 255]),
+        ..red_then_blue()
+    };
+    // Its lower half is past the pane, which is 100 x 100.
+    let frame = DeviceFrame {
+        screen: [6, 6, 88, 180],
+    };
+    let device = Pane {
+        rows: PaneRows::Grid,
+        content: PaneContent::Device(DeviceView {
+            frame,
+            image: Some(&image),
+            words: &[],
+        }),
+        ..pane(0, (0, 0, 5, 10), 0, Some(Face::Text), &[])
+    };
+    let pixels = draw(&[device]);
+    // The pane begins at (8, 8), so the screen at (14, 14).
+    let red = [1.0, 0.0, 0.0, 1.0];
+    assert_is(&pixels, (58, 60), red, "its middle");
+    assert_is(&pixels, (58, 16), red, "its top edge");
+    for corner in [(14, 14), (101, 14)] {
+        assert_is(&pixels, corner, PAPER(), "outside the frame's corner");
+    }
 }
 
 #[test]

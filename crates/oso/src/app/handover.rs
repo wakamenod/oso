@@ -120,6 +120,9 @@ impl App {
         // The page buffers, as their addresses and titles (ADR 0206, B2c).
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         self.carry_pages(&mut state);
+        // The devices' buffers (ADR 0357).
+        #[cfg(target_os = "macos")]
+        self.carry_devices(&mut state);
         // The other sides' browser areas, whose pages are carried now (ADR 0253).
         let away: Vec<(String, oso_core::editor::AreaLayout)> = (self.watch.spaces().away_areas())
             .into_iter()

@@ -61,12 +61,14 @@ use super::view::View;
 mod agents;
 mod float;
 mod frames;
+#[cfg(target_os = "macos")]
+mod given;
 mod opener;
 mod pdfs;
 mod places;
 mod thumbs;
 
-use opener::{Open, SharedViewer, lock};
+use opener::{Open, SharedViewer, What, lock};
 
 /// The bytes of the pictures windows draw in one frame.
 const SHOWN_BUDGET: u64 = 256 << 20;
@@ -105,6 +107,9 @@ pub(in crate::app) struct Images {
     thumbs: thumbs::Thumbs,
     /// The picture viewer's, beside its view (ADR 0325).
     float: float::Viewed,
+    /// A device's stills (ADR 0357).
+    #[cfg(target_os = "macos")]
+    given: given::Given,
 }
 
 fn not_asked_line(not_asked: NotAsked) -> &'static str {
@@ -266,6 +271,9 @@ impl App {
             self.ask_image(slot, path, ask);
         }
         self.note_pdfs();
+        // The windows that show a device (ADR 0357).
+        #[cfg(target_os = "macos")]
+        self.device_draws(grid, out);
     }
 
     /// Sends one view's request to the opener, or stops the view where none can be sent.
@@ -278,7 +286,7 @@ impl App {
         } else {
             let open = Open {
                 slot,
-                path,
+                what: What::Path(path),
                 ask,
                 pdf,
             };
@@ -297,6 +305,8 @@ impl App {
         for (slot, answer) in answers.collect::<Vec<_>>() {
             self.images.answered(slot, answer);
         }
+        #[cfg(target_os = "macos")]
+        self.device_viewed();
         // A size read frees the room to read the next.
         self.probe_thumbs();
         self.frames_shown(Instant::now());
@@ -335,6 +345,12 @@ impl App {
 
     /// A request that never reached the helper.
     pub(in crate::app) fn not_viewed(&mut self, slot: u64, not_asked: NotAsked) {
+        #[cfg(target_os = "macos")]
+        if self.images.given.owns(slot) {
+            self.images.given.not_asked(slot, not_asked);
+            self.device_viewed();
+            return;
+        }
         let line = if self.images.is_pdf_slot(slot) {
             pdfs::pdf_not_asked_line(not_asked)
         } else {
@@ -448,6 +464,11 @@ impl Images {
             self.thumbs.answered(slot, answer, &mut self.cache);
             return;
         }
+        #[cfg(target_os = "macos")]
+        if self.given.owns(slot) {
+            self.given.answered(slot, Ok(answer));
+            return;
+        }
         if self.float.beside.owns(slot) {
             self.float.beside.answered(slot, answer);
             return;
@@ -544,7 +565,7 @@ fn within_budget(out: &mut [ImageDrawn], budget: u64) {
 }
 
 /// A length in device pixels, rounded, as a whole number of them.
-fn whole(length: f32) -> u32 {
+pub(in crate::app) fn whole(length: f32) -> u32 {
     let rounded = length.max(0.0).round();
     if rounded >= 4_294_967_295.0 {
         u32::MAX
@@ -629,7 +650,7 @@ mod tests {
             .iter()
             .map(|drawn| match &drawn.shows {
                 ImageShows::Line(line) => Some(line.as_str()),
-                ImageShows::Picture(..) => None,
+                _ => None,
             })
             .collect();
         assert_eq!(

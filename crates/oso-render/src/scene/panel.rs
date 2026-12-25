@@ -85,6 +85,26 @@ pub(super) fn pill(rect: PixelRect, fill: [f32; 4], pt: f32) -> Option<Rounded> 
     .cut(1.0, 0.0, wide)
 }
 
+/// A device's box `rect` (ADR 0357), its corners of `radius`, filled with `fill`, with a line of
+/// `line` pixels of `outline` just outside it, cut to `clip`.
+pub(super) fn framed(
+    rect: PixelRect,
+    (radius, fill): (f32, [f32; 4]),
+    (outline, line): ([f32; 4], f32),
+    clip: PixelRect,
+) -> Option<Rounded> {
+    Rounded {
+        rect: corners(rect),
+        radii: [radius; 4],
+        fill,
+        outline,
+        shadow: [0.0; 4],
+        params: [line, 0.0, 0.0, 0.0],
+        bounds: [0.0; 4],
+    }
+    .cut(line + 1.0, 0.0, clip)
+}
+
 /// `size` points in whole pixels, at least one.
 pub(super) fn whole(size: f32, pt: f32) -> f32 {
     (size * pt).round().max(1.0)
