@@ -571,8 +571,9 @@ fn a_swift_server_is_told_of_the_files_changed_on_disk() {
     app.send_keys("C-x C-s");
     lsp_log_with(&mut app, "App.swift", "stderr: file 2 ", 3);
 
-    // A new file, made by its first save.
+    // A new file, made by its first save. It takes neither text nor a save until it has loaded.
     app.open_file(&root.join("New.swift"));
+    app.wait_until_ready();
     app.send_keys("z C-x C-s");
     saved_saying(&mut app, "Wrote ");
     let log = lsp_log_with(&mut app, "New.swift", "stderr: file 1 ", 2);

@@ -166,6 +166,7 @@ fn org_and_markdown_show_their_links_pictures_below_their_lines() {
 
     // Markdown's at its own size, a pixel of it a logical pixel; none for an address.
     app.open_file(&markdown);
+    app.wait_until_ready();
     app.send_keys("C-c C-x C-i");
     let own = height_at(RED_SIZE, f64::from(RED_SIZE.0) * scale);
     app.wait_for("red's block at its own size", |state| {
