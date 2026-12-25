@@ -71,6 +71,24 @@ fn a_toast_that_goes_fades_where_it_was_and_still_covers_the_text() {
     assert!(gone.is_empty() && !more && covered(&cells).is_empty());
 }
 
+/// The keys tell fades with what its prefix is for, though the prefix is over (ADR 0301).
+#[test]
+fn the_keys_tell_fades_as_wide_as_it_was() {
+    let (mut editor, mut cells, start) = (editor(), Cells::default(), Instant::now());
+    editor.set_keys_in_progress("C-x-");
+    cells.prefix_words = "Files, buffers, windows".to_owned();
+    frame(&editor, &mut cells, (start, true));
+    let (shown, _) = frame(&editor, &mut cells, (start + ms(500), true));
+    assert_eq!(
+        shown[0].1.columns,
+        "C-x-  Files, buffers, windows".len() + 2
+    );
+    editor.set_keys_in_progress("");
+    cells.prefix_words.clear();
+    let (fading, _) = frame(&editor, &mut cells, (start + ms(1000), true));
+    assert_eq!((fading.len(), fading[0].1), (1, shown[0].1));
+}
+
 #[test]
 fn a_notice_whose_while_is_over_fades_as_at_a_key() {
     let (mut editor, mut cells, start) = (editor(), Cells::default(), Instant::now());

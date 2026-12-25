@@ -129,6 +129,8 @@ pub(super) struct Cells {
     pub(super) start: tiled::Start,
     /// The key list after a prefix key, which the host gives (ADR 0117, step 6).
     pub(super) key_list: Option<std::sync::Arc<crate::dispatch::KeyListShown>>,
+    /// What the pending prefix key is for, which the host gives; empty for none (ADR 0301).
+    pub(super) prefix_words: String,
     /// What the frames keep of the marks of rows below a transcript's view (ADR 0308, as
     /// amended).
     below: tiled::composer::below::Seen,
@@ -239,10 +241,18 @@ pub(super) fn with_frame<R>(
     let keys = key_list::KeyList::of(editor, shown_keys.as_deref(), menu_shown);
     let key_words = keys.as_ref().map(key_list::KeyList::words);
     let key_lines = key_words.as_ref().map(key_list::KeyListWords::lines);
-    let words = echo::words_face(editor, status);
+    let about = echo::about(editor, status, &cells.prefix_words);
+    let words = (
+        echo::words_face(editor, status),
+        echo::about_on_row(editor, status, &about),
+    );
     let toast = toast::Toast::of(editor, status, cells, keys.is_some())
-        .map(|toast| toast.spans(&status.echo));
-    let said_last = (toast.as_ref(), &status.echo[..], keys.is_some());
+        .map(|toast| toast.with_about(&about).spans(&status.echo, &about));
+    let said_last = (
+        toast.as_ref(),
+        (&status.echo[..], &about[..]),
+        keys.is_some(),
+    );
     let fading = (cells.leaving).frame(editor, said_last, &mut cells.motion);
     let fading_lines = toast::leaving::lines(&fading);
     let echo = echo::spans(status, words, toast.is_some(), as_text);
@@ -488,7 +498,7 @@ impl App {
         let flash = self.flash.strength(rendering);
         cells.looks = tiled::Looks::of(&self.configuration, flash, self.terminals.focused);
         cells.looks.done_over = self.done_word.is_over(Instant::now());
-        cells.key_list = self.dispatcher.key_list();
+        cells.take_prefix(&self.dispatcher, &self.editor);
         self.gits.drawn_into(&mut cells.statuses);
         let moves = self.configuration.motion() && !view.still;
         cells.motion.begin_frame(rendering, moves);

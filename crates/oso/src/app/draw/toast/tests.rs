@@ -8,7 +8,7 @@ use oso_core::frame::{CellRect, FrameSize};
 use oso_render::{Face, MarkedLines, PaneContent, PaneId};
 
 use super::{Place, TOAST_PANES, Toast, Width, beside_card, room};
-use crate::app::draw::echo::ECHO;
+use crate::app::draw::echo::{ABOUT, ECHO};
 use crate::app::draw::{Cells, statuses_into, with_panes};
 
 /// An anchor of 20 rows of 80 columns under a header row.
@@ -119,7 +119,7 @@ fn an_anchor_of_one_row_cuts_the_message_to_it() {
     assert_eq!((toast.outer.row, toast.count, toast.cut), (1, 1, true));
     assert!(rows(&toast, text)[0].starts_with("one two three four five"));
     assert!(toast.inner.columns <= 38);
-    let spans = toast.spans(text);
+    let spans = toast.spans(text, "");
     let said: String = spans.lines()[0].iter().map(|span| span.text).collect();
     assert!(said.ends_with('…'), "{said}");
     let none = CellRect { rows: 0, ..ANCHOR };
@@ -186,10 +186,16 @@ fn a_narrow_anchor_gives_it_all_but_a_column() {
 
 /// The toast's text and its panel's edge, and the echo row's text, as a frame draws them.
 fn drawn(editor: &Editor, toasts: bool) -> (Option<(String, Face)>, String) {
+    drawn_after(editor, toasts, "")
+}
+
+/// As [`drawn`], after a prefix key that is for `words`.
+fn drawn_after(editor: &Editor, toasts: bool, words: &str) -> (Option<(String, Face)>, String) {
     let mut statuses = Vec::new();
     statuses_into(editor, &mut statuses);
     let mut cells = Cells::default();
     cells.looks.toasts = toasts;
+    cells.prefix_words = words.to_owned();
     with_panes(editor, &statuses, &mut cells, |panes| {
         let text = |id| {
             let pane = panes.iter().find(|pane| pane.id == id)?;
@@ -292,13 +298,81 @@ fn the_keys_tell_has_its_keys_in_bold() {
         cells.looks.toasts = true;
         let status = &statuses[0].1;
         let toast = Toast::of(editor, status, &cells, false).expect("a toast");
-        toast.clone().spans(&status.echo).rows[0][1].face
+        toast.clone().spans(&status.echo, "").rows[0][1].face
     };
     editor.set_keys_in_progress("C-x-");
     assert_eq!(face(&editor), Face::OrgStrong);
     editor.set_keys_in_progress("");
     editor.error("C-x C-z is undefined");
     assert_eq!(face(&editor), Face::Text);
+}
+
+/// What the prefix is for comes after its keys, whole or not at all, in the toast and on the echo
+/// row; an undo's progress and a message have no such words (ADR 0301).
+#[test]
+fn what_a_prefix_is_for_comes_after_its_keys_where_the_row_holds_it() {
+    let mut editor = editor();
+    let words = "Files, buffers, windows";
+    let said = |editor: &Editor, words: &str| {
+        let toast = drawn_after(editor, true, words).0.map(|(text, _)| text);
+        (
+            toast.unwrap_or_default(),
+            drawn_after(editor, false, words).1,
+        )
+    };
+    let both = |text: &str| (text.to_owned(), text.to_owned());
+    editor.set_keys_in_progress("C-u 5 C-x-");
+    let whole = "C-u 5 C-x-  Files, buffers, windows";
+    assert_eq!(said(&editor, words), both(whole));
+    assert_eq!(said(&editor, ""), both("C-u 5 C-x-"));
+    // Past half the window, up to a column in from each side; the echo row holds all 80.
+    let longer = |cells: usize| "w".repeat(cells - "C-u 5 C-x-  ".len());
+    let fits = longer(76);
+    assert_eq!(said(&editor, &fits), both(&format!("C-u 5 C-x-  {fits}")));
+    let row = longer(77);
+    let alone = "C-u 5 C-x-".to_owned();
+    assert_eq!(
+        said(&editor, &row),
+        (alone.clone(), format!("C-u 5 C-x-  {row}"))
+    );
+    assert_eq!(said(&editor, &longer(81)), (alone.clone(), alone));
+    editor.set_keys_in_progress("");
+    editor.echo_as_tell("Undo: 40%");
+    assert_eq!(said(&editor, words), both("Undo: 40%"));
+    editor.message("Saved a.txt");
+    assert_eq!(said(&editor, words), both("Saved a.txt"));
+}
+
+/// Its panel is as wide as the keys and the words, from the same column, and the words are quiet.
+#[test]
+fn the_keys_tell_grows_to_the_right_for_what_its_prefix_is_for() {
+    let alone = keys_tell("C-x-", None);
+    let toast = alone.clone().with_about("  Files");
+    assert_eq!(
+        toast.outer,
+        CellRect {
+            columns: 13,
+            ..alone.outer
+        }
+    );
+    let spans = toast.spans("C-x-", "  Files");
+    assert_eq!(
+        (spans.rows[0][2].text, spans.rows[0][2].face),
+        ("  Files", ABOUT)
+    );
+    let message = placed("Saved a.txt", 0, None);
+    assert_eq!(message.clone().with_about("  Files"), message);
+    // The most used prefix has its words in half of a small frame, where half of that is less.
+    let split = CellRect {
+        columns: 48,
+        ..ANCHOR
+    };
+    let words = "  Files, buffers, windows";
+    let tell = |anchor| Toast::placed_at(anchor, ("C-x-", 0), None, Place::BottomLeft).unwrap();
+    assert_eq!(tell(split).with_about(words).outer.columns, 31);
+    let least = |columns| CellRect { columns, ..split };
+    assert_eq!(tell(least(33)).with_about(words).outer.columns, 31);
+    assert_eq!(tell(least(32)).with_about(words), tell(least(32)));
 }
 
 #[test]

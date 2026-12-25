@@ -1279,6 +1279,9 @@ would be. `C-u C-x v g` annotates a revision read in a prompt.
   themselves, as amended").
 - The minibuffer no longer lives there, so the line is for messages only, and for
   what is being typed: `C-x-` or `C-u 5-`, in bold, which comes ahead of any message (ADR 0354).
+  After a prefix key's keys comes what it is for, in the quiet colour: `C-x-  Files, buffers, windows`,
+  the key list's title, where the row holds it whole (`app/draw/echo.rs`, ADR 0301). `get-state`'s
+  `echo` has the keys alone.
 - Under `[ui] messages = "toast"` the frame has no echo area, on one grid or as cards, and the
   windows take its row. `Editor::set_toasts` takes the setting and lays the frame out again when
   it changes ([ADR 0301](adr/0301-errors-that-look-like-errors-and-messages-as-toasts.md), B2).
@@ -1303,7 +1306,8 @@ would be. `C-u C-x v g` annotates a revision read in a prompt.
     conversation or its composer, the toast and the search card are on the conversation's text
     above the composer, so neither covers the draft (ADR 0315, as amended).
   - Keys in progress and an undo's progress are the keys tell, a toast at the bottom left, or at
-    the top left while the cursor is on that row. The key list says the keys itself while it
+    the top left while the cursor is on that row. What a prefix key is for comes after its keys, as
+    on the line, where one row holds both. The key list says the keys itself while it
     shows, with no tell.
   - isearch and query-replace read in the search card, one row at the window's bottom, or at its
     top while the primary cursor is on the last row; an input method composes there, and a

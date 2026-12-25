@@ -126,6 +126,17 @@ fn under_toasts_the_selected_pages_message_and_tell_are_a_toasts_chip() {
     editor.set_keys_in_progress("C-x-");
     let tell = dress(&editor).unwrap().tell.clone().unwrap();
     assert_eq!(tell.rows[0][0], ("C-x-".to_owned(), Face::OrgStrong));
+    // What their prefix is for comes after them, in a chip as wide as both (ADR 0301).
+    let mut statuses = Vec::new();
+    statuses_into(&editor, &mut statuses);
+    let cells = Cells {
+        prefix_words: "Files".to_owned(),
+        ..Cells::default()
+    };
+    let tell = page_dress(&editor, (&statuses, &cells)).unwrap().tell;
+    let tell = tell.expect("a chip");
+    assert_eq!(tell.rows[0][1], ("  Files".to_owned(), Face::MenuTitle));
+    assert_eq!(tell.cells.columns, "C-x-  Files".len() + 2);
 }
 
 /// The text of the ask line's chip over the selected page, with blanks where it shows none, and

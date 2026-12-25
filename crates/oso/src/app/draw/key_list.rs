@@ -18,7 +18,7 @@ use oso_render::{
 };
 
 use self::columns::{COLUMN_GAP, Column, Columns, Item};
-use crate::dispatch::{KeyListEntry, KeyListShown};
+use crate::dispatch::{Dispatcher, KeyListEntry, KeyListShown};
 
 /// The base of the key list's panes, a range of its own past the toast's.
 const KEY_LIST_PANES: u32 = 1 << 28;
@@ -73,6 +73,15 @@ pub(super) struct KeyListWords<'a>(Vec<Words<'a>>);
 
 /// The lines of each of the key list's panes but its panel.
 pub(super) type KeyListLines<'a> = Vec<Vec<&'a [Span<'a>]>>;
+
+impl super::Cells {
+    /// Takes what the frame shows of the pending prefix key: its list, and what it is for.
+    pub(super) fn take_prefix(&mut self, dispatcher: &Dispatcher, editor: &Editor) {
+        self.key_list = dispatcher.key_list();
+        self.prefix_words.clear();
+        self.prefix_words.push_str(dispatcher.prefix_words(editor));
+    }
+}
 
 impl<'a> KeyList<'a> {
     /// The list `shown` to draw, if one is and neither a prompt nor a menu, `menu_shown`, shows, the keys

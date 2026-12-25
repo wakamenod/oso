@@ -7,6 +7,7 @@
   plain words, in groups, where a completion's float opens, in
   ["The key list in plain words, as amended"](#the-key-list-in-plain-words-as-amended).
   Amended 2026-12-24 (the author, from pictures): the key list's keys are bold and on no chip, in the
+  same section. Amended 2026-12-25 (the author): the title's words show after the keys in progress too, in the
   same section.
   Amended 2026-12-21 (the author): a menu moves its columns onto new rows before it gives up its
   titles and its padding, and keeps a column a side, in
@@ -940,6 +941,9 @@ What holds now:
   how many keys it has, `3 more keys`, and a menu of the person's own says its title.
 - **Its first row** says the keys typed, the prefix argument before them, and what the prefix is
   for: `C-x  Files, buffers, windows`. The keys tell gives way to it (ADR 0301).
+  Amended 2026-12-25 (the author): the keys in progress say these words too, before the list shows
+  ([ADR 0301](0301-errors-that-look-like-errors-and-messages-as-toasts.md), "The keys tell says what the prefix is for, as
+  amended").
 - **`[key-list.labels]`** gives the words of any key, not only of a prefix: they stand for oso's, and
   a prefix's are its list's title too.
 - **Where (Q27):** where a completion's float opens, on the same anchor

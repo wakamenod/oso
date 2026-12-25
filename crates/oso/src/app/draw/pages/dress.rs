@@ -15,6 +15,7 @@ use oso_core::window::WindowId;
 use oso_render::{Face, Lift};
 
 use super::super::Cells;
+use super::super::echo;
 use super::super::toast::Toast;
 use super::ask::{PageAsk, page_ask};
 
@@ -45,11 +46,12 @@ pub(in crate::app) struct PageTell {
 }
 
 /// The toast over the selected page `status` is about, as a chip, while one shows.
-fn page_tell(editor: &Editor, status: &Status) -> Option<PageTell> {
-    let toast = Toast::on_page(editor, status)?;
+fn page_tell(editor: &Editor, status: &Status, cells: &Cells) -> Option<PageTell> {
+    let about = echo::about(editor, status, &cells.prefix_words);
+    let toast = Toast::on_page(editor, status)?.with_about(&about);
     let text = editor.tiled_regions().text;
     let (outer, error, keys) = (toast.outer(), toast.error(), toast.tell());
-    let spans = toast.spans(&status.echo);
+    let spans = toast.spans(&status.echo, &about);
     Some(PageTell {
         cells: CellRect {
             row: outer.row - text.row,
@@ -80,7 +82,7 @@ pub(in crate::app) fn page_dress(
     let (_, status) = statuses.iter().find(|(id, _)| *id == window.id())?;
     buffer.is_page().then(|| PageDress {
         window: window.id(),
-        tell: page_tell(editor, status),
+        tell: page_tell(editor, status, cells),
         lifts: cells.leaving.chips(),
         ask: page_ask(editor, status, cells),
     })
