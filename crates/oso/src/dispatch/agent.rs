@@ -550,6 +550,7 @@ fn has_own_keys(mode: Mode) -> bool {
         | Mode::Bash
         | Mode::Dart
         | Mode::Python
+        | Mode::Java
         | Mode::Makefile
         | Mode::Dockerfile
         | Mode::Just

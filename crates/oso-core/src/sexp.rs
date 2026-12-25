@@ -68,6 +68,8 @@ pub enum Table {
     Dart,
     /// Python (ADR 0347).
     Python,
+    /// Java (ADR 0356).
+    Java,
     /// Makefiles (ADR 0349).
     Makefile,
     /// Dockerfiles (ADR 0349).
@@ -101,6 +103,7 @@ impl Table {
             Mode::Lua => Self::Lua,
             Mode::Dart => Self::Dart,
             Mode::Python => Self::Python,
+            Mode::Java => Self::Java,
             Mode::Makefile => Self::Makefile,
             Mode::Dockerfile => Self::Dockerfile,
             Mode::Just => Self::Just,

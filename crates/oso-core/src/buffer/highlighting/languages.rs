@@ -12,8 +12,8 @@ use super::super::Mode;
 )]
 pub(super) fn has_highlights(mode: Mode) -> bool {
     // The host highlights a commit's message, with no parser (ADR 0127). Org's is an engine with
-    // no grammar (ADR 0228), and SQL's (ADR 0348); LaTeX (ADR 0138) and Justfiles (ADR 0349)
-    // have none yet.
+    // no grammar (ADR 0228), and SQL's (ADR 0348); LaTeX (ADR 0138), Java (ADR 0356)
+    // and Justfiles (ADR 0349) have none yet.
     match mode {
         Mode::Rust
         | Mode::Markdown
@@ -45,6 +45,7 @@ pub(super) fn has_highlights(mode: Mode) -> bool {
         | Mode::Sql => true,
         Mode::Fundamental
         | Mode::Latex
+        | Mode::Java
         | Mode::CopyList
         | Mode::CopyView
         | Mode::Brief

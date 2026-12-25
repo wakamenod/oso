@@ -52,6 +52,7 @@ pub(in crate::app) fn of_file(path: &str) -> (Icon, Face) {
         Mode::Bash => (Icon::Bash, Face::IconGreen),
         Mode::Dart => (Icon::Dart, Face::IconCyan),
         Mode::Python => (Icon::Python, Face::IconBlue),
+        Mode::Java => (Icon::Java, Face::IconRed),
         Mode::Dockerfile => (Icon::Docker, Face::IconSky),
         Mode::EmacsLisp => (Icon::Emacs, Face::IconMagenta),
         Mode::Lua => (Icon::Lua, Face::IconBlue),
@@ -82,6 +83,7 @@ mod tests {
         assert_eq!(icon("~/work/weather/Cargo.toml"), Icon::Toml);
         assert_eq!(icon("Cargo.lock"), Icon::Toml);
         assert_eq!(icon("Dockerfile"), Icon::Docker);
+        assert_eq!(icon("Forecast.java"), Icon::Java);
         assert_eq!(icon("Chart.SVELTE"), Icon::Svelte);
         // Two buffers of one file name (ADR 0088).
         assert_eq!(icon("mod.rs<forecast>"), Icon::Rust);

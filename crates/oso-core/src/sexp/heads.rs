@@ -6,6 +6,7 @@
 use super::{Kind, Table, lex};
 
 mod build_files;
+mod java;
 
 /// The first bytes of a line read to match a head. A head indented further is not seen.
 pub(super) const HEAD_MAX: usize = 512;
@@ -80,6 +81,7 @@ pub(super) fn head(table: Table, line: Line<'_>, json_indent: Option<usize>) -> 
         Table::C => braces(indent == 0 && c(text, line.last)),
         Table::Ruby => ruby(text).then(|| level(indent)),
         Table::Dart => braces(dart(text, line.last)),
+        Table::Java => braces(java::declares(text, line.last)),
         Table::Python => python(text).then_some(Head {
             indent,
             level: indent,

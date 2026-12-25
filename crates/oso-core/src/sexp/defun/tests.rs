@@ -295,6 +295,32 @@ fn bounds_take_in_darts_annotations_just_above() {
 }
 
 #[test]
+fn bounds_take_in_javas_annotations_just_above() {
+    assert_eq!(
+        bounds(
+            Table::Java,
+            "class A {\n  // One.\n  @Override\n  @B(c = {1})\n  void b() {\n|  }\n}\n"
+        ),
+        "class A {\n[  // One.\n  @Override\n  @B(c = {1})\n  void b() {\n  }\n]}\n"
+    );
+    // One with a declaration on its line is that declaration's.
+    for line in [
+        "@A int c = 1;",
+        "@A void c() {}",
+        "@interface C {}",
+        "@A enum C { D }",
+    ] {
+        assert_eq!(
+            bounds(
+                Table::Java,
+                &format!("class A {{\n  {line}\n  void b() {{\n|  }}\n}}\n")
+            ),
+            format!("class A {{\n  {line}\n[  void b() {{\n  }}\n]}}\n")
+        );
+    }
+}
+
+#[test]
 fn bounds_take_in_swifts_attributes_just_above() {
     assert_eq!(
         bounds(

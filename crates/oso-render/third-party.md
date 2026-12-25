@@ -76,6 +76,7 @@ Tarball `devicon-2.18.0.tgz`, npm integrity
 | `emacs-original` | Emacs Lisp |
 | `go-plain` | Go |
 | `html5-plain` | HTML |
+| `java-plain` | Java |
 | `javascript-plain` | JavaScript |
 | `json-plain` | JSON |
 | `lua-plain` | Lua |

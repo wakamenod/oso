@@ -56,8 +56,8 @@ fn rules(table: Table) -> Rules {
         Table::Latex => (&[], PERCENT, None),
         // Dart's `'''` strings read as an empty string and a string on one line, a raw string's
         // backslash as an escape, and a nested block comment as ending at its first `*/`: the
-        // highlights know better (ADR 0343, step 2).
-        Table::C | Table::Dart => (&[(b'"', true), (b'\'', true)], SLASHES, C_BLOCK),
+        // highlights know better (ADR 0343, step 2). So do Java's `"""` text blocks (ADR 0356).
+        Table::C | Table::Dart | Table::Java => (&[(b'"', true), (b'\'', true)], SLASHES, C_BLOCK),
         Table::Ruby => (&[(b'"', true), (b'\'', true), (b'`', true)], HASH, None),
         // `"""` reads as an empty string and the start of another, so a string over lines is not
         // seen: the highlights know better (ADR 0347, step 3).

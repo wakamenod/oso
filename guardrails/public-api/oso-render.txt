@@ -386,6 +386,7 @@ pub oso_render::Icon::Emacs
 pub oso_render::Icon::Folder
 pub oso_render::Icon::Go
 pub oso_render::Icon::Html
+pub oso_render::Icon::Java
 pub oso_render::Icon::JavaScript
 pub oso_render::Icon::Json
 pub oso_render::Icon::List
