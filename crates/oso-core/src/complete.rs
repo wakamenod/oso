@@ -45,8 +45,9 @@ mod query;
 mod rare;
 mod rows;
 
-/// The most candidate rows a prompt shows, until configuration sets it (ADR 0026).
-pub const ROWS: usize = 18;
+/// The most candidate rows a prompt shows, until configuration sets it (ADR 0026,
+/// and ADR 0076 as amended).
+pub const ROWS: usize = 12;
 
 /// The characters that pick a component's style, at its start or its end, as orderless's
 /// `orderless-affix-dispatch-alist`: `!` not, `,` initialism, `=` literal, `^` literal

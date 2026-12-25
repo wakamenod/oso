@@ -322,7 +322,7 @@ fn matching_5000_candidates_takes_under_a_millisecond_a_key() {
             // A debug build is several times slower; the budget is a release build's.
             assert!(
                 cfg!(debug_assertions) || matched.as_micros() < 1000,
-                "{input}: {} matches in {matched:?}, 18 rows highlighted in {:?}",
+                "{input}: {} matches in {matched:?}, the rows shown highlighted in {:?}",
                 candidates.len(),
                 start.elapsed()
             );

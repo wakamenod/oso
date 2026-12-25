@@ -341,12 +341,13 @@ fn area(rows: usize) -> CellRect {
 /// amended).
 #[test]
 fn a_short_area_takes_a_list_s_room_then_its_keys_row_then_its_candidates() {
-    let full = |rows| completion_rows(area(rows), 18);
-    assert_eq!(full(40), (2 + 9, 18, Ends::Room));
-    assert_eq!(full(22), (2, 18, Ends::Room));
-    assert_eq!(full(21), (2, 18, Ends::Keys));
-    assert_eq!(full(20), (2, 18, Ends::Keys));
-    assert_eq!(full(19), (2, 18, Ends::None));
+    let full = |rows| completion_rows(area(rows), 12);
+    assert_eq!(full(40), (2 + 5, 12, Ends::Room), "a seventh down");
+    assert_eq!(full(17), (2 + 1, 12, Ends::Room), "higher where it must");
+    assert_eq!(full(16), (2, 12, Ends::Room));
+    assert_eq!(full(15), (2, 12, Ends::Keys));
+    assert_eq!(full(14), (2, 12, Ends::Keys));
+    assert_eq!(full(13), (2, 12, Ends::None));
     assert_eq!(full(10), (2, 9, Ends::None));
     assert_eq!(full(1), (2, 0, Ends::None));
 }

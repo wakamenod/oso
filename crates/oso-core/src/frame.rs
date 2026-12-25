@@ -43,16 +43,16 @@ pub use cards::Cards;
 pub(crate) use cells::match_cells_at;
 pub(crate) use cells::match_cells_on_row;
 pub use cells::{cursor_rect, match_cells, other_cursor_cells, region_cells};
-pub use float::ROOM_ROWS;
-#[cfg(test)]
-pub(crate) use float::at_point;
 pub(crate) use float::{Anchor, at_px};
 pub use float::{
     Bound, FloatFamily, FloatPlace, FloatRegions, MIN_LIST_COLUMNS, Percent, float_regions,
+    list_top,
 };
 pub(crate) use float::{
     FLOAT_EDGE, LIST_COLUMNS, PROMPT_COLUMNS, TELL_COLUMNS, buffer_float_regions, float_regions_for,
 };
+#[cfg(test)]
+pub(crate) use float::{ROOM_ROWS, at_point};
 pub(crate) use float::{completion_regions, list_regions};
 pub(crate) use regions::{Hit, Part};
 pub use regions::{WindowLine, WindowRegions};
@@ -615,18 +615,18 @@ mod tests {
 
     #[test]
     fn a_float_takes_three_fifths_of_the_columns_where_completion_starts() {
-        // 28 text rows: a completion's 22 start on row 3.
+        // 28 text rows: a completion starts a seventh down, on row 4.
         let layout = frame(30, 100);
         let regions = float_regions(layout.tiled(), 1);
         // The padding above, the label, the gap, the answer and the padding below.
-        assert_eq!(regions.outer, rect(3, 20, 5, 60));
-        assert_eq!(regions.inner, rect(4, 22, 3, 56));
+        assert_eq!(regions.outer, rect(4, 20, 5, 60));
+        assert_eq!(regions.inner, rect(5, 22, 3, 56));
         assert!(regions.inner != regions.outer && regions.gap && regions.padded_below());
         assert_eq!(
             float_regions(frame(30, 200).tiled(), 1).outer,
-            rect(3, 40, 5, 120)
+            rect(4, 40, 5, 120)
         );
-        assert_eq!(float_regions(layout.tiled(), 3).outer, rect(3, 20, 7, 60));
+        assert_eq!(float_regions(layout.tiled(), 3).outer, rect(4, 20, 7, 60));
     }
 
     #[test]
@@ -648,13 +648,13 @@ mod tests {
 
     #[test]
     fn a_float_hangs_from_the_top_where_a_completion_does() {
-        // 22 text rows: a completion takes them from row 0, and the float is attached.
-        let regions = float_regions(frame(24, 100).tiled(), 1);
+        // 16 text rows: a completion takes them from row 0, and the float is attached.
+        let regions = float_regions(frame(18, 100).tiled(), 1);
         assert_eq!((regions.outer.row, regions.inner.row), (0, 0));
         assert_eq!(regions.outer.rows, regions.inner.rows + 1);
-        // 24: a completion, with its keys' row and the room around them (ADR 0299), starts on
+        // 17: a completion, with its keys' row and the room around them (ADR 0299), starts on
         // row 1, and so does the float, padded above.
-        let regions = float_regions(frame(26, 100).tiled(), 1);
+        let regions = float_regions(frame(19, 100).tiled(), 1);
         assert_eq!((regions.outer.row, regions.inner.row), (1, 2));
     }
 
@@ -703,85 +703,85 @@ mod tests {
     fn a_prompt_takes_forty_four_columns_while_the_frame_keeps_two_at_each_edge() {
         assert_eq!(
             float_regions(frame(30, 64).tiled(), 1).outer,
-            rect(3, 10, 5, 44)
+            rect(4, 10, 5, 44)
         );
         assert_eq!(
             float_regions(frame(30, 30).tiled(), 1).outer,
-            rect(3, 2, 5, 26)
+            rect(4, 2, 5, 26)
         );
         assert_eq!(float_regions(frame(30, 4).tiled(), 1).outer.columns, 4);
     }
 
     #[test]
-    fn a_completion_is_centered_with_its_rows_right_below_the_answer() {
-        // 40 text rows: a row of room, the answer, 18 rows, the keys' row and one more of room
-        // (ADR 0299), centered. 62% of 120 is under a completion's 96.
-        let regions = completion_regions(frame(42, 120).tiled(), (18, 18), false);
-        assert_eq!(regions.outer, rect(9, 12, 22, 96));
-        assert_eq!(regions.inner, rect(10, 13, 1, 94));
-        assert_eq!(regions.candidates, rect(11, 13, 18, 94));
-        let wide = completion_regions(frame(42, 200).tiled(), (18, 18), false);
-        assert_eq!(wide.outer, rect(9, 38, 22, 124));
+    fn a_completion_is_a_seventh_down_with_its_rows_right_below_the_answer() {
+        // 40 text rows: from row 5, a row of room, the answer, 12 rows, the keys' row and one more
+        // of room (ADR 0299). 44% of 120 is under a completion's 72.
+        let of = |columns| completion_regions(frame(42, columns).tiled(), (12, 12), false);
+        let regions = of(120);
+        assert_eq!(regions.outer, rect(5, 24, 16, 72));
+        assert_eq!(regions.inner, rect(6, 25, 1, 70));
+        assert_eq!(regions.candidates, rect(7, 25, 12, 70));
         assert!(!regions.gap && !regions.padded_below() && regions.candidates_padded());
-        // 155 columns, as a larger font gives a window of 1400 points: 62% is 96 already. In
-        // 90, the float takes what the edges leave.
-        let larger = completion_regions(frame(42, 155).tiled(), (18, 18), false);
-        assert_eq!(larger.outer.columns, 96);
-        let small = completion_regions(frame(42, 90).tiled(), (18, 18), false);
-        assert_eq!(small.outer, rect(9, 2, 22, 86));
+        // 44% of 200, and never past 96. In 70, the float takes what the edges leave.
+        assert_eq!(of(200).outer, rect(5, 56, 16, 88));
+        assert_eq!(of(240).outer, rect(5, 72, 16, 96));
+        assert_eq!(of(70).outer, rect(5, 2, 16, 66));
     }
 
     #[test]
     fn a_completion_is_as_tall_as_its_rows_and_its_top_stays() {
-        let of = |wanted| completion_regions(frame(42, 120).tiled(), (18, wanted), false);
-        assert_eq!(of(3).outer, rect(9, 12, 7, 96));
-        assert_eq!(of(3).candidates, rect(11, 13, 3, 94));
+        let of = |wanted| completion_regions(frame(42, 120).tiled(), (12, wanted), false);
+        assert_eq!(of(3).outer, rect(5, 24, 7, 72));
+        assert_eq!(of(3).candidates, rect(7, 25, 3, 70));
         assert_eq!(
             of(0).outer,
-            rect(9, 12, 4, 96),
+            rect(5, 24, 4, 72),
             "the answer, the keys and the room"
         );
-        assert_eq!(of(18), of(40), "never past a full one");
-        // In 19 rows a full list gives up the row of padding for its keys; a shorter one has it.
-        let short = |wanted| completion_regions(frame(21, 120).tiled(), (18, wanted), false);
-        assert!(!short(18).candidates_padded());
-        assert!(short(17).candidates_padded());
-        assert_eq!(short(17).outer.rows, 19);
+        assert_eq!(of(12), of(40), "never past a full one");
+        // In 13 rows a full list gives up the row of padding for its keys; a shorter one has it.
+        let short = |wanted| completion_regions(frame(15, 120).tiled(), (12, wanted), false);
+        assert!(!short(12).candidates_padded());
+        assert!(short(11).candidates_padded());
+        assert_eq!(short(11).outer.rows, 13);
     }
 
     #[test]
     fn a_date_s_list_is_as_tall_as_asked_and_keeps_its_64_columns() {
         let regions = list_regions(frame(42, 100).tiled(), 8);
-        assert_eq!(regions.outer, rect(14, 18, 12, 64));
-        assert_eq!(regions.candidates, rect(16, 19, 8, 62));
+        assert_eq!(regions.outer, rect(5, 18, 12, 64));
+        assert_eq!(regions.candidates, rect(7, 19, 8, 62));
     }
 
     #[test]
     fn a_preview_takes_three_fifths_past_a_dividing_column_or_goes_when_narrow() {
-        let regions = completion_regions(frame(42, 120).tiled(), (18, 18), true);
-        assert_eq!(regions.inner, rect(10, 13, 1, 94));
-        assert_eq!(regions.candidates, rect(11, 13, 18, 37));
-        assert_eq!(regions.preview, rect(11, 51, 18, 56));
+        // A list with a preview is wider than one without: 96 columns at least, and 62%.
+        let of = |columns| completion_regions(frame(42, columns).tiled(), (12, 12), true);
+        let regions = of(120);
+        assert_eq!(regions.inner, rect(6, 13, 1, 94));
+        assert_eq!(regions.candidates, rect(7, 13, 12, 37));
+        assert_eq!(regions.preview, rect(7, 51, 12, 56));
+        assert_eq!(of(200).outer, rect(5, 38, 16, 124));
         // In 54 columns the float takes the 50 the edges leave, and the list would get 19,
         // under its 20.
-        let narrow = completion_regions(frame(42, 54).tiled(), (18, 18), true);
+        let narrow = of(54);
         assert_eq!(narrow.candidates.columns, narrow.inner.columns);
         assert_eq!(narrow.preview.columns, 0);
-        let none = completion_regions(frame(42, 100).tiled(), (18, 18), false);
+        let none = completion_regions(frame(42, 100).tiled(), (12, 12), false);
         assert_eq!(none.preview.columns, 0);
     }
 
     #[test]
     fn a_short_frame_gives_up_a_completions_rows() {
         let shape = |rows: usize| {
-            let regions = completion_regions(frame(rows + 2, 100).tiled(), (18, 18), false);
+            let regions = completion_regions(frame(rows + 2, 100).tiled(), (12, 12), false);
             (regions.outer.rows, regions.candidates.rows)
         };
         // The room goes first, then the keys' row, then the candidates.
-        assert_eq!(shape(22), (22, 18));
-        assert_eq!(shape(21), (20, 18));
-        assert_eq!(shape(20), (20, 18));
-        assert_eq!(shape(19), (19, 18));
+        assert_eq!(shape(16), (16, 12));
+        assert_eq!(shape(15), (14, 12));
+        assert_eq!(shape(14), (14, 12));
+        assert_eq!(shape(13), (13, 12));
         assert_eq!(shape(10), (10, 9));
         assert_eq!(shape(2), (2, 1));
         assert_eq!(shape(1), (1, 0));

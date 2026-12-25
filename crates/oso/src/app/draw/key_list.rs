@@ -9,10 +9,9 @@
 
 mod columns;
 
-use oso_core::complete;
 use oso_core::display_map::text_clusters;
 use oso_core::editor::Editor;
-use oso_core::frame::{CellRect, FloatFamily};
+use oso_core::frame::{CellRect, FloatFamily, list_top};
 use oso_render::{
     Bands, Face, FloatFill, InFloat, Layer, Lift, Pane, PaneContent, PaneId, PaneRows, Panel,
     Rules, Span,
@@ -37,9 +36,6 @@ const PADDING: usize = 3;
 const MARGIN: (usize, usize) = (2, 1);
 /// The fewest columns and rows of entries it shows with.
 const LEAST: (usize, usize) = (20, 3);
-/// The rows a completion's float takes with its list full: the answer's, the candidates',
-/// the keys' and the room around them (ADR 0076, ADR 0299). The list's top is where that one's is, so every list opens in one place.
-const COMPLETION_ROWS: usize = complete::ROWS + 1 + oso_core::frame::ROOM_ROWS;
 
 /// Between a key and what it does, and between the keys typed and the title.
 const GAP: usize = 2;
@@ -112,10 +108,9 @@ impl<'a> KeyList<'a> {
         let title_cells = cells_of(shown.keys()) + GAP + cells_of(shown.title());
         let columns = laid.cells.max(title_cells).max(hint_cells).min(room.0);
         let rows = laid.rows + CHROME;
-        let full = COMPLETION_ROWS.min(anchor.rows);
-        // Higher than a completion's only where it would go past the anchor.
-        let top =
-            (anchor.row + (anchor.rows - full) / 2).min(anchor.row + anchor.rows - MARGIN.1 - rows);
+        // A completion's, so every list opens in one place; higher only where it would go past the
+        // anchor.
+        let top = list_top(anchor).min(anchor.row + anchor.rows - MARGIN.1 - rows);
         let outer = CellRect {
             row: top,
             column: anchor.column + (anchor.columns - columns - 2 * PADDING) / 2,

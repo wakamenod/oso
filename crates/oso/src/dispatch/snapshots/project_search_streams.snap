@@ -18,10 +18,10 @@ step: M-s r, nothing typed
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 1, column 2: 2 x 96
-│ Search oso:                                                                                0/0 │
-:             ^                                                                                  :
-└────────────────────────────────────────────────────────────────────────────────────────────────┘
+float at row 1, column 14: 2 x 72
+│ Search oso:                                                        0/0 │
+:             ^                                                          :
+└────────────────────────────────────────────────────────────────────────┘
 
 step: f n, nothing found yet
 --- main.rs  oso  restricted  1:0  Rust  UTF-8 LF                                                    -
@@ -39,10 +39,10 @@ step: f n, nothing found yet
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 1, column 2: 2 x 96
-│ Search oso: fn                                                                             …/… │
-:               ^                                                                                :
-└────────────────────────────────────────────────────────────────────────────────────────────────┘
+float at row 1, column 14: 2 x 72
+│ Search oso: fn                                                     …/… │
+:               ^                                                        :
+└────────────────────────────────────────────────────────────────────────┘
 
 step: a file's rows, a control boxed
 --- main.rs  oso  restricted  1:0  Rust  UTF-8 LF                                                    -
@@ -60,12 +60,12 @@ step: a file's rows, a control boxed
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 1, column 2: 4 x 96
-│ Search oso: fn                                                                             …/… │
-:               ^                                                                                :
-│>src/main.rs:1: fn main() {                                                                     │
-│ src/main.rs:9: fn run(U+202Ex) {}                                                              │
-└────────────────────────────────────────────────────────────────────────────────────────────────┘
+float at row 1, column 14: 4 x 72
+│ Search oso: fn                                                     …/… │
+:               ^                                                        :
+│>src/main.rs:1: fn main() {                                             │
+│ src/main.rs:9: fn run(U+202Ex) {}                                      │
+└────────────────────────────────────────────────────────────────────────┘
 
 step: C-n, then more: the row moved to stays, a secret row has no text
 --- main.rs  oso  restricted  1:0  Rust  UTF-8 LF                                                    -
@@ -83,14 +83,14 @@ step: C-n, then more: the row moved to stays, a secret row has no text
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 1, column 2: 6 x 96
-│ Search oso: fn                                                                             …/… │
-:               ^                                                                                :
-│ src/main.rs:1: fn main() {                                                                     │
-│>src/main.rs:9: fn run(U+202Ex) {}                                                              │
-│ .env:2                                         may hold secrets                                │
-│ src/lib.rs:40:     xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… │
-└────────────────────────────────────────────────────────────────────────────────────────────────┘
+float at row 1, column 14: 6 x 72
+│ Search oso: fn                                                     …/… │
+:               ^                                                        :
+│ src/main.rs:1: fn main() {                                             │
+│>src/main.rs:9: fn run(U+202Ex) {}                                      │
+│ .env:2                             may hold secrets                    │
+│ src/lib.rs:40:     xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… │
+└────────────────────────────────────────────────────────────────────────┘
 
 step: the search ends at a limit
 --- main.rs  oso  restricted  1:0  Rust  UTF-8 LF                                                    -
@@ -108,11 +108,11 @@ step: the search ends at a limit
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 1, column 2: 6 x 96
-│ Search oso: fn                                                                            2/4+ │
-:               ^                                                                                :
-│ src/main.rs:1: fn main() {                                                                     │
-│>src/main.rs:9: fn run(U+202Ex) {}                                                              │
-│ .env:2                                         may hold secrets                                │
-│ src/lib.rs:40:     xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… │
-└────────────────────────────────────────────────────────────────────────────────────────────────┘
+float at row 1, column 14: 6 x 72
+│ Search oso: fn                                                    2/4+ │
+:               ^                                                        :
+│ src/main.rs:1: fn main() {                                             │
+│>src/main.rs:9: fn run(U+202Ex) {}                                      │
+│ .env:2                             may hold secrets                    │
+│ src/lib.rs:40:     xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… │
+└────────────────────────────────────────────────────────────────────────┘

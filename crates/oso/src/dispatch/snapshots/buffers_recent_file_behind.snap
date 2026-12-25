@@ -28,15 +28,15 @@ keys: C-x b
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 1, column 2: 8 x 96
-│                                                                                                │
-│ Switch to buffer:                                                                          1/4 │
-:                   ^                                                                            :
-│>*Messages*  log                                                                                │
-│ plan.md     no file                                                                            │
-│ todo.md     ~/notes · not open                                                                 │
-│ main.rs     ~/src · not open                                                                   │
-└────────────────────────────────────────────────────────────────────────────────────────────────┘
+float at row 4, column 14: 8 x 72
+│                                                                        │
+│ Switch to buffer:                                                  1/4 │
+:                   ^                                                    :
+│>*Messages*  log                                                        │
+│ plan.md     no file                                                    │
+│ todo.md     ~/notes · not open                                         │
+│ main.rs     ~/src · not open                                           │
+└────────────────────────────────────────────────────────────────────────┘
 
 keys: C-n C-n
 --- plan.md  1:0  Fundamental  UTF-8 LF                                                              -
@@ -64,15 +64,15 @@ keys: C-n C-n
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 1, column 2: 8 x 96
-│                                                                                                │
-│ Switch to buffer:                                                                          3/4 │
-:                   ^                                                                            :
-│ *Messages*  log                                                                                │
-│ plan.md     no file                                                                            │
-│>todo.md     ~/notes · not open                                                                 │
-│ main.rs     ~/src · not open                                                                   │
-└────────────────────────────────────────────────────────────────────────────────────────────────┘
+float at row 4, column 14: 8 x 72
+│                                                                        │
+│ Switch to buffer:                                                  3/4 │
+:                   ^                                                    :
+│ *Messages*  log                                                        │
+│ plan.md     no file                                                    │
+│>todo.md     ~/notes · not open                                         │
+│ main.rs     ~/src · not open                                           │
+└────────────────────────────────────────────────────────────────────────┘
 
 keys: C-M-n
 --- plan.md  1:0  Fundamental  UTF-8 LF                                                              -
@@ -100,15 +100,15 @@ keys: C-M-n
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 1, column 2: 8 x 96
-│                                                                                                │
-│ Switch to buffer:                                                                          3/4 │
-:                   ^                                                                            :
-│ *Messages*  log                                                                                │
-│ plan.md     no file                                                                            │
-│>todo.md     ~/notes · not open                                                                 │
-│ main.rs     ~/src · not open                                                                   │
-└────────────────────────────────────────────────────────────────────────────────────────────────┘
+float at row 4, column 14: 8 x 72
+│                                                                        │
+│ Switch to buffer:                                                  3/4 │
+:                   ^                                                    :
+│ *Messages*  log                                                        │
+│ plan.md     no file                                                    │
+│>todo.md     ~/notes · not open                                         │
+│ main.rs     ~/src · not open                                           │
+└────────────────────────────────────────────────────────────────────────┘
 
 keys: read
 -%% todo.md  not open                                                                                -
@@ -136,15 +136,15 @@ keys: read
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 1, column 2: 8 x 96
-│                                                                                                │
-│ Switch to buffer:                                                                          3/4 │
-:                   ^                                                                            :
-│ *Messages*  log                                                                                │
-│ plan.md     no file                                                                            │
-│>todo.md     ~/notes · not open                                                                 │
-│ main.rs     ~/src · not open                                                                   │
-└────────────────────────────────────────────────────────────────────────────────────────────────┘
+float at row 4, column 14: 8 x 72
+│                                                                        │
+│ Switch to buffer:                                                  3/4 │
+:                   ^                                                    :
+│ *Messages*  log                                                        │
+│ plan.md     no file                                                    │
+│>todo.md     ~/notes · not open                                         │
+│ main.rs     ~/src · not open                                           │
+└────────────────────────────────────────────────────────────────────────┘
 
 keys: C-p
 --- plan.md  1:0  Fundamental  UTF-8 LF                                                              -
@@ -172,12 +172,12 @@ keys: C-p
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 1, column 2: 8 x 96
-│                                                                                                │
-│ Switch to buffer:                                                                          2/4 │
-:                   ^                                                                            :
-│ *Messages*  log                                                                                │
-│>plan.md     no file                                                                            │
-│ todo.md     ~/notes · not open                                                                 │
-│ main.rs     ~/src · not open                                                                   │
-└────────────────────────────────────────────────────────────────────────────────────────────────┘
+float at row 4, column 14: 8 x 72
+│                                                                        │
+│ Switch to buffer:                                                  2/4 │
+:                   ^                                                    :
+│ *Messages*  log                                                        │
+│>plan.md     no file                                                    │
+│ todo.md     ~/notes · not open                                         │
+│ main.rs     ~/src · not open                                           │
+└────────────────────────────────────────────────────────────────────────┘

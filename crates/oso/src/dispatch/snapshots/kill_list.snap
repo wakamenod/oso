@@ -56,13 +56,13 @@ keys: M-y
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 1, column 2: 6 x 96
-│                                                                                                │
-│ Yank from kill ring:                                                                       1/2 │
-:                      ^                                                                         :
-│>econd                                                                                          │
-│ first⤶  2 lines                                                                                │
-└────────────────────────────────────────────────────────────────────────────────────────────────┘
+float at row 4, column 14: 6 x 72
+│                                                                        │
+│ Yank from kill ring:                                               1/2 │
+:                      ^                                                 :
+│>econd                                                                  │
+│ first⤶  2 lines                                                        │
+└────────────────────────────────────────────────────────────────────────┘
 
 keys: C-n
 -** test  1:1  Fundamental  UTF-8 LF                                                                 -
@@ -91,13 +91,13 @@ keys: C-n
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 1, column 2: 6 x 96
-│                                                                                                │
-│ Yank from kill ring:                                                                       2/2 │
-:                      ^                                                                         :
-│ econd                                                                                          │
-│>first⤶  2 lines                                                                                │
-└────────────────────────────────────────────────────────────────────────────────────────────────┘
+float at row 4, column 14: 6 x 72
+│                                                                        │
+│ Yank from kill ring:                                               2/2 │
+:                      ^                                                 :
+│ econd                                                                  │
+│>first⤶  2 lines                                                        │
+└────────────────────────────────────────────────────────────────────────┘
 
 keys: C-g
 =** test  1:1  Fundamental  UTF-8 LF                                                                 =

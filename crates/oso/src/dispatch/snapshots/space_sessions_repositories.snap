@@ -16,14 +16,14 @@ keys: C-c a l
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 1, column 2: 6 x 96
-│ Session in space:                                                                          1/4 │
-:                   ^                                                                            :
-│>rain-parser       weather       done                                                           │
-│ rain-chart        weather-site  done                                                           │
-│ landing-copy      weather-site  needs input (permission)                                       │
-│ fix-the-forecast                idle · orchestrator                                            │
-└────────────────────────────────────────────────────────────────────────────────────────────────┘
+float at row 1, column 14: 6 x 72
+│ Session in space:                                                  1/4 │
+:                   ^                                                    :
+│>rain-parser       weather       done                                   │
+│ rain-chart        weather-site  done                                   │
+│ landing-copy      weather-site  needs input (permission)               │
+│ fix-the-forecast                idle · orchestrator                    │
+└────────────────────────────────────────────────────────────────────────┘
 
 keys: s i t e
 --- test  1:0  Fundamental  UTF-8 LF                                                                 -
@@ -39,14 +39,14 @@ keys: s i t e
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 1, column 2: 4 x 96
-│ Session in space: site                                                                     1/2 │
-:                       ^                                                                        :
-│>rain-chart    weather-site  done                                                               │
-:                       ****                                                                     :
-│ landing-copy  weather-site  needs input (permission)                                           │
-:                       ****                                                                     :
-└────────────────────────────────────────────────────────────────────────────────────────────────┘
+float at row 1, column 14: 4 x 72
+│ Session in space: site                                             1/2 │
+:                       ^                                                :
+│>rain-chart    weather-site  done                                       │
+:                       ****                                             :
+│ landing-copy  weather-site  needs input (permission)                   │
+:                       ****                                             :
+└────────────────────────────────────────────────────────────────────────┘
 
 keys: C-a C-k ! s i t e
 --- test  1:0  Fundamental  UTF-8 LF                                                                 -
@@ -62,9 +62,9 @@ keys: C-a C-k ! s i t e
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 1, column 2: 4 x 96
-│ Session in space: !site                                                                    1/2 │
-:                        ^                                                                       :
-│>rain-parser       weather  done                                                                │
-│ fix-the-forecast           idle · orchestrator                                                 │
-└────────────────────────────────────────────────────────────────────────────────────────────────┘
+float at row 1, column 14: 4 x 72
+│ Session in space: !site                                            1/2 │
+:                        ^                                               :
+│>rain-parser       weather  done                                        │
+│ fix-the-forecast           idle · orchestrator                         │
+└────────────────────────────────────────────────────────────────────────┘

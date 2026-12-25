@@ -2,7 +2,10 @@
 
 - Status: Accepted, amended by 0299, 0315 (centred on the anchor, under the top row's headers),
   0314 (a top-hanging float hangs below the top row's headers) and 0326 (a
-  question's chips); "Where a prompt floats, as amended" (2026-12-07)
+  question's chips); "Where a prompt floats, as amended" (2026-12-07). Amended
+  2026-12-25 (the author): completion's top row is a seventh of the way down
+  ([ADR 0076](0076-completion-and-m-x.md#smaller-and-higher-as-amended)), and prompts open there with it;
+  they hang from the top edge in 16 tiled rows or fewer, not 20
 - Date: 2026-12-06
 
 ## Context

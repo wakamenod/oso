@@ -96,9 +96,9 @@ fn it_floats_at_the_completion_floats_place_with_a_calendar_under_the_answer() {
     assert_eq!(regions.candidates.rows, CALENDAR_ROWS);
     assert_eq!(regions.candidates.row, regions.inner.row + 1);
     assert_eq!(regions.inner.rows, 1, "the answer's row");
-    // 62% of the text area's columns, centred, as a completion's.
+    // 44% of the text area's 120 columns is under its 64; centred, as a completion's.
     let text = editor.frame().tiled();
-    assert_eq!(regions.outer.columns, text.columns * 62 / 100);
+    assert_eq!(regions.outer.columns, 64);
     assert_eq!(
         regions.outer.column - text.column,
         (text.columns - regions.outer.columns) / 2

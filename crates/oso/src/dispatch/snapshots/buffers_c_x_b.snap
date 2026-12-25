@@ -28,13 +28,13 @@ keys: C-x b
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 1, column 2: 6 x 96
-│                                                                                                │
-│ Switch to buffer:                                                                          1/2 │
-:                   ^                                                                            :
-│>*Messages*  log                                                                                │
-│ test        no file                                                                            │
-└────────────────────────────────────────────────────────────────────────────────────────────────┘
+float at row 4, column 14: 6 x 72
+│                                                                        │
+│ Switch to buffer:                                                  1/2 │
+:                   ^                                                    :
+│>*Messages*  log                                                        │
+│ test        no file                                                    │
+└────────────────────────────────────────────────────────────────────────┘
 
 keys: t e
 --- test  1:0  Fundamental  UTF-8 LF                                                                 -
@@ -62,13 +62,13 @@ keys: t e
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 1, column 2: 5 x 96
-│                                                                                                │
-│ Switch to buffer: te                                                                       1/1 │
-:                     ^                                                                          :
-│>test  no file                                                                                  │
-: **                                                                                             :
-└────────────────────────────────────────────────────────────────────────────────────────────────┘
+float at row 4, column 14: 5 x 72
+│                                                                        │
+│ Switch to buffer: te                                               1/1 │
+:                     ^                                                  :
+│>test  no file                                                          │
+: **                                                                     :
+└────────────────────────────────────────────────────────────────────────┘
 
 keys: C-p
 --- test  1:0  Fundamental  UTF-8 LF                                                                 -
@@ -96,13 +96,13 @@ keys: C-p
 │                                                                                                    │
 │                                                                                                    │
 "                                                                                                    "
-float at row 1, column 2: 5 x 96
-│                                                                                                │
-│ Switch to buffer: te                                                                       0/1 │
-:                     ^                                                                          :
-│ test  no file                                                                                  │
-: **                                                                                             :
-└────────────────────────────────────────────────────────────────────────────────────────────────┘
+float at row 4, column 14: 5 x 72
+│                                                                        │
+│ Switch to buffer: te                                               0/1 │
+:                     ^                                                  :
+│ test  no file                                                          │
+: **                                                                     :
+└────────────────────────────────────────────────────────────────────────┘
 
 keys: C-g
 =-- test  1:0  Fundamental  UTF-8 LF                                                                 =

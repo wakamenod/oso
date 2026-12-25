@@ -1,5 +1,5 @@
-//! Where the parts of a prompt that completes go in its float, centered in its anchor
-//! (ADR 0076): the label, the answer and the count on one row, with the candidates' rows right
+//! Where the parts of a prompt that completes go in its float, centred across its
+//! anchor (ADR 0076): the label, the answer and the count on one row, with the candidates' rows right
 //! below it, and a date prompt's, with its calendar's rows there (ADR 0193).
 //!
 //! Must not depend on: `editor`, `command` or `keymap`; it places text in cells.
@@ -26,8 +26,8 @@ fn count_cells(total: usize, cut: bool) -> usize {
 /// answer's row holds the label first, cut with `…` to a third of the row at most, then the answer
 /// with a message at its end, which leaves it at least 8 columns, then the count at the row's end,
 /// kept as wide as the widest count (ADR 0354).
-/// There is no field around the answer. The float has [`ROWS`] candidate rows below, however
-/// many match.
+/// There is no field around the answer. The float has `wanted` rows of candidates below, [`ROWS`] at
+/// most.
 pub(crate) fn completion_layout(
     area: CellRect,
     label: &str,
@@ -49,7 +49,7 @@ pub(crate) fn date_layout(area: CellRect, label: &str, message: Option<&str>) ->
     centred_layout((area, regions), label, message, 0)
 }
 
-/// The parts of a float at the center in `regions` of `anchor`: the label, the answer and a count
+/// The parts of a float in `regions` of `anchor`: the label, the answer and a count
 /// of `count` cells on its first row.
 fn centred_layout(
     (anchor, regions): (CellRect, FloatRegions),
@@ -153,7 +153,7 @@ mod tests {
         assert_eq!(end(layout.message) + 1, layout.count.column);
         assert_eq!(end(layout.input), layout.message.column);
         assert_eq!(layout.field.columns, 0, "no field around the answer");
-        assert_eq!(layout.regions.candidates.rows, 18);
+        assert_eq!(layout.regions.candidates.rows, ROWS);
         assert_eq!(layout.regions.candidates.row, inner.row + 1);
     }
 

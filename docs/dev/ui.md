@@ -221,7 +221,7 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
 ```
 
 - A float that does not fit below that row, such as a long question or a growing review
-  draft, moves up as far as it must. In a frame of 20 text rows or fewer it reaches the top
+  draft, moves up as far as it must. In a frame of 16 text rows or fewer it reaches the top
   row, where it hangs from the window's edge as before: square at the top, with no padding
   row there, its bottom corners rounded.
 
@@ -258,12 +258,13 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
 - **A passphrase** shows one `*` per character, keeps no undo and enters no history.
 - `C-g` does one thing at a time: a pending prefix, then the region, then the innermost
   prompt.
-- **Completion** ([ADR 0076](adr/0076-completion-and-m-x.md)) floats at the **center** of its
-  anchor (ADR 0315): 62% of its width, at least 96 columns, and as tall as the answer's row, the
-  rows it has, up to **18**, a row below for its keys, and two rows for the room around them. Its top is where a float of 18
-  rows has it, so as the matches change only its bottom edge moves. While a list is on its way (a
+- **Completion** ([ADR 0076](adr/0076-completion-and-m-x.md)) floats in the middle of its
+  anchor's columns (ADR 0315): 44% of them, from 72 to 96, or 62% and at least 96 with a preview beside
+  the list. It is as tall as the answer's row, the rows it has, up to **12**, a row below for its keys,
+  and two rows for the room around them. Its top is a seventh of the anchor's rows down, or higher where
+  12 rows need it (`frame::list_top`), so as the matches change only its bottom edge moves. While a list is on its way (a
   listing, a walk, a search, a server's answer, a worker's match) it keeps the rows it had and only
-  grows, and with a preview beside the list it has all 18 while anything matches
+  grows, and with a preview beside the list it has all 12 while anything matches
   (`Editor::list_rows`). The other prompts open with their top on the same row (ADR 0241). The label, the answer, in bold, and a faint count such as `3/57` at the right end share
   the first row, with 6 points of room above and below it, no field around the answer, and a thin
   line under it; the candidates follow below the line, 10 points in from each side (ADR 0299, as
@@ -351,8 +352,8 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
   it, `C-u M-x`), and puts the one run last first, so `M-x RET` runs it again.
 - A short frame gives up the room around the rows first, then the keys' row, then candidate rows.
 - **A float that shows a buffer** ([ADR 0193](adr/0193-a-float-that-shows-a-buffer-and-a-date-prompt.md))
-  has the completion float's looks, centred with a cap and a share of the frame, or at the
-  completion float's centre, 62% wide and at least 64 columns, with rows of its owner's, fixed whatever its text, and a
+  has the completion float's looks, centred with a cap and a share of the frame, or centred
+  at 62% of the width and at least 64 columns (`FloatPlace::CompletionPlace`), with rows of its owner's, fixed whatever its text, and a
   row of padding above its text for its name on the edge, and one below for its keys (ADR 0315). It is
   selected while it shows: its mode's keys, then `q` and `C-g` close it, `C-v` and `SPC`,
   `M-v` and `DEL` scroll it, and any other key, or a press of the mouse, closes it and acts
@@ -365,7 +366,7 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
   with the float. Its keys are the page's, then `C-g`, which hides it, and the web menu on
   `C-c w`, whose `c` hides it too; any other of oso's keys hides it and acts beneath.
 - **enghi's task list** (`C-c n p`, [ADR 0191](adr/0191-local-tools-and-services.md), E3) is
-  such a float, 28 rows at the completion float's place: the last action's result, a tab line
+  such a float, 28 rows at `FloatPlace::CompletionPlace`: the last action's result, a tab line
   with each list's count, 15 rows with `›` on the chosen one (lit as a chosen candidate) and
   `▶` on a task being worked on, then a rule and the keys. Its height is the same whichever
   list shows; a shorter frame shows fewer rows, and a narrower one cuts titles.

@@ -1,5 +1,5 @@
-//! Where a float goes over the frame: a prompt's panel at the top of its anchor and a
-//! completion's list centred in it, both on the window's gutter and text together, so that line
+//! Where a float goes over the frame: a prompt's panel and a completion's list, a seventh of the
+//! way down their anchor, both on the window's gutter and text together, so that line
 //! numbers never move one (ADR 0072, ADR 0075, ADR 0076, ADR 0097); a float at point under
 //! or over the cursor's row, in the window's text area (ADR 0138); and a float that shows a
 //! buffer, at a place its owner gives (ADR 0193). Each is placed in an *anchor*, the rectangle
@@ -8,6 +8,15 @@
 //! Must not depend on: `editor`, `command`, or any GPU or window-system type.
 
 use super::CellRect;
+
+mod list;
+
+#[cfg(test)]
+pub(crate) use list::ROOM_ROWS;
+pub use list::list_top;
+#[cfg(test)]
+use list::{Ends, completion_rows};
+pub(crate) use list::{completion_regions, list_regions};
 
 /// What a float is, for where it goes (ADR 0315): each family is placed in the anchor the
 /// editor gives it. What the person's own command asks is on the editing area, the tiled area less
@@ -21,7 +30,7 @@ pub enum FloatFamily {
     /// with 64 columns.
     List,
     /// What the person's own command reads with completion (ADR 0076), and the key list after a
-    /// prefix. It is placed as a list is, 96 columns wide where the anchor has them.
+    /// prefix. It is placed as a list is, 72 to 96 columns wide where the anchor has them.
     Completion,
     /// What the person's own command shows: a buffer float, a floating terminal.
     View,
@@ -51,10 +60,6 @@ pub(crate) const TELL_COLUMNS: usize = 30;
 /// The fewest columns a list's float takes, a date's or a buffer float's at completion's place,
 /// while its anchor allows (ADR 0315).
 pub(crate) const LIST_COLUMNS: usize = 64;
-
-/// The fewest columns a completion's float takes, while its anchor allows: a command's name, its
-/// key and most of its summary (ADR 0076, as amended).
-pub(crate) const COMPLETION_COLUMNS: usize = 96;
 
 /// The cells a float takes over the frame (ADR 0072, ADR 0075).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -165,129 +170,9 @@ pub(crate) fn float_regions_for(
     answer_regions(area, rows, (extra, low), keys)
 }
 
-/// The share of the frame's columns a completion's float takes, in hundredths.
-const COMPLETION_HUNDREDTHS: usize = 62;
-
-/// Where a float with the answer's row and `rows` rows right below it goes, centered in `area`,
-/// its anchor (ADR 0076, ADR 0097, ADR 0112, ADR 0315), as tall whatever they hold, as a date
-/// prompt's calendar is. It takes 62% of the columns, at least [`LIST_COLUMNS`], and never comes
-/// closer than 2 to an edge, with a column of padding at each side. A small anchor gives up
-/// rows. It is never taller than the anchor.
-pub(crate) fn list_regions(area: CellRect, rows: usize) -> FloatRegions {
-    fitted_regions(area, (rows, rows), LIST_COLUMNS, false)
-}
-
-/// Where a completion's float goes: [`list_regions`] with at least [`COMPLETION_COLUMNS`], and
-/// as tall as what it holds (ADR 0076, as amended). Its top is where a float of `most` rows has
-/// it, so that neither it nor the answer's row ever moves, and it has `wanted` rows of
-/// candidates, up to as many as that float would have.
-pub(crate) fn completion_regions(
-    area: CellRect,
-    (most, wanted): (usize, usize),
-    previews: bool,
-) -> FloatRegions {
-    fitted_regions(area, (most, wanted), COMPLETION_COLUMNS, previews)
-}
-
-fn fitted_regions(
-    text: CellRect,
-    (most, wanted): (usize, usize),
-    least: usize,
-    previews: bool,
-) -> FloatRegions {
-    let columns = float_columns(text.columns, (COMPLETION_HUNDREDTHS, 100), least);
-    let side = usize::from(columns >= 5);
-    let (row, room, ends) = completion_rows(text, most);
-    let shown = wanted.min(room);
-    // A shorter list leaves room for the keys' row where the full one had none.
-    let ends = if ends == Ends::None && shown < room {
-        Ends::Keys
-    } else {
-        ends
-    };
-    let rows = (1 + shown + ends.rows()).min(text.rows);
-    let above = usize::from(ends == Ends::Room);
-    let outer = CellRect {
-        row,
-        column: text.column + (text.columns - columns) / 2,
-        rows,
-        columns,
-    };
-    let inner = CellRect {
-        row: outer.row + above,
-        rows: usize::from(rows > 0),
-        column: outer.column + side,
-        columns: columns - 2 * side,
-    };
-    let mut candidates = CellRect {
-        row: inner.row + 1,
-        rows: shown,
-        ..inner
-    };
-    let mut preview = CellRect {
-        rows: 0,
-        columns: 0,
-        ..candidates
-    };
-    // The list takes 2/5, a column divides, and the preview takes the rest.
-    let list = inner.columns * 2 / 5;
-    if previews && shown > 0 && list >= MIN_LIST_COLUMNS && inner.columns > list + 1 {
-        candidates.columns = list;
-        preview = CellRect {
-            column: inner.column + list + 1,
-            columns: inner.columns - list - 1,
-            ..candidates
-        };
-    }
-    FloatRegions {
-        outer,
-        inner,
-        gap: false,
-        candidates,
-        preview,
-        shift: 0,
-    }
-}
-
-/// The rows a completion's float keeps besides its answer's and its candidates' (ADR 0299, as
-/// amended).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Ends {
-    None,
-    /// Its keys' row alone, below them.
-    Keys,
-    /// Its keys' row, and a row above and one below, which hold the few points of room around what
-    /// it shows.
-    Room,
-}
-
-impl Ends {
-    fn rows(self) -> usize {
-        match self {
-            Self::None => 0,
-            Self::Keys => 1,
-            Self::Room => ROOM_ROWS,
-        }
-    }
-}
-
-/// The rows a completion's float with room takes besides its answer's and its candidates'.
-pub const ROOM_ROWS: usize = 3;
-
-/// The row a completion's float with `candidates` rows below its answer starts on in the tiled
-/// area `text`, the candidates' rows it has, and what it keeps around them (ADR 0315): centered,
-/// the room given up first where the area is short, then the keys' row, then the candidates.
-fn completion_rows(text: CellRect, candidates: usize) -> (usize, usize, Ends) {
-    let shown = candidates.min(text.rows.saturating_sub(1));
-    let ends = match text.rows.saturating_sub(1 + shown) {
-        _ if shown == 0 => Ends::None,
-        0 => Ends::None,
-        1 | 2 => Ends::Keys,
-        _ => Ends::Room,
-    };
-    let rows = (1 + shown + ends.rows()).min(text.rows);
-    (text.row + (text.rows - rows) / 2, shown, ends)
-}
+/// The share of its anchor's columns a list with a preview takes, and a buffer float at
+/// completion's place, in hundredths.
+const WIDE_HUNDREDTHS: usize = 62;
 
 /// A share of a float's anchor, in hundredths: at most 100 (ADR 0193).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -329,8 +214,8 @@ impl Bound {
 pub enum FloatPlace {
     /// Centred on its anchor, with columns and rows of text each a cap and a share.
     Centred { columns: Bound, rows: Bound },
-    /// At a completion's float's centre, 62% of its anchor's columns wide and at least 64
-    /// (ADR 0076), with `rows` rows of text.
+    /// Centred, 62% of its anchor's columns wide and at least 64, with `rows` rows of text: as wide
+    /// as a completion's float was before ADR 0076's "Smaller and higher, as amended".
     CompletionPlace { rows: usize },
     /// Centred across its anchor and at its top, as [`FloatPlace::Centred`] is sized
     /// (ADR 0202).
@@ -360,7 +245,7 @@ pub(crate) fn buffer_float_regions(area: CellRect, place: FloatPlace) -> FloatRe
             ((columns.of(text.columns) + 2).min(room), rows.of(text.rows))
         }
         FloatPlace::CompletionPlace { rows } => (
-            float_columns(text.columns, (COMPLETION_HUNDREDTHS, 100), LIST_COLUMNS),
+            float_columns(text.columns, (WIDE_HUNDREDTHS, 100), LIST_COLUMNS),
             rows.max(1),
         ),
     };
@@ -549,7 +434,7 @@ fn answer_regions(
     let wanted = if low {
         bottom.saturating_sub(height + 1 + BUFFER_FLOAT_EDGE_ROWS)
     } else {
-        completion_rows(text, crate::complete::ROWS).0
+        list_top(text)
     };
     let padded = wanted.min(bottom.saturating_sub(height + extra + 1));
     let (top, first) = if padded > text.row {

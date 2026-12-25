@@ -1,6 +1,6 @@
 # 0088. Switching and killing buffers
 
-- Status: Accepted, amended by 0100, 0112, 0114, 0138, 0148, 0171, 0232, 0233 and 0330
+- Status: Accepted, amended by 0100, 0112, 0114, 0138, 0148, 0171, 0232, 0233, 0330 and 0076 (the float and its preview have 12 rows, 2026-12-25)
 - Date: 2026-11-08
 
 ## Context
