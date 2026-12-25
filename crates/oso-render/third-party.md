@@ -1,10 +1,12 @@
 # Third-party assets in oso-render
 
-oso-render embeds SVG files from three sets, to draw one-cell marks and icons as images:
+oso-render embeds SVG files from four sets, to draw one-cell marks and icons as images:
 [Lucide](https://lucide.dev) for marks
 ([ADR 0231](../../docs/dev/adr/0231-images-and-pdfs.md), step 2), and
 [Devicon](https://devicon.dev) and one shape of [Nerd Fonts](https://www.nerdfonts.com) for
-files' languages ([ADR 0355](../../docs/dev/adr/0355-marks-and-icons.md)). They are files, not
+files' languages ([ADR 0355](../../docs/dev/adr/0355-marks-and-icons.md)), and one icon of
+[Material Design Icons](https://pictogrammers.com/library/mdi/) for an error's mark ([ADR
+0301](../../docs/dev/adr/0301-errors-that-look-like-errors-and-messages-as-toasts.md)). They are files, not
 crates, so `cargo deny` does not see them; this list keeps track of them by hand.
 
 ## How Lucide's are kept
@@ -49,7 +51,6 @@ Tarball `lucide-static-1.88.0.tgz`, npm integrity
 | `square` | MIT (Feather) | `☐` an option not taken where several may be, in an agent's questions float |
 | `square-check` | ISC | `☑` an option taken where several may be, in an agent's questions float |
 | `arrow-down` | MIT (Feather) | `↓` the rows below a transcript's view |
-| `circle-x` | MIT (Feather's `x-circle`) | `✕` a message that says something failed, on the echo row or in a toast |
 
 ## devicon 2.18.0
 
@@ -105,3 +106,15 @@ One shape, from the tag `v3.5.1` (commit `b894ea7803af6aade63d60a4381e006098ec9c
 | Icon | Files |
 |---|---|
 | `toml_nf` | TOML |
+
+## Material Design Icons 7.4.47
+
+Tarball `svg-7.4.47.tgz` of the npm package `@mdi/svg`, npm integrity
+`sha512-WQ2gDll12T9WD34fdRFgQVgO8bag3gavrAgJ0frN4phlwdJARpE6gO1YvLEMJR0KKgoc+/Ea/A0Pp11I00xBvw==`.
+Files are as released, byte for byte. The package's `LICENSE`, unchanged, is `licenses/material-design-icons.txt`.
+
+The author and the version an icon came in are as the package's `meta.json` gives them.
+
+| Icon | Author | Since | Licence | Mark |
+|---|---|---|---|---|
+| `alert-circle-outline` | Google | 1.5.54 | Apache 2.0 | `✕` a message that says something failed, on the echo row or in a toast |

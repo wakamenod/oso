@@ -6965,6 +6965,8 @@ pub fn oso_core::frame::FrameLayout::origin_at(&self, usize, usize) -> [u32; 2]
 pub fn oso_core::frame::FrameLayout::origins(&self) -> impl core::iter::traits::iterator::Iterator<Item = (oso_core::frame::CellRect, [u32; 2])> + '_
 impl oso_core::frame::FrameLayout
 pub fn oso_core::frame::FrameLayout::cell_height(&self) -> u32
+pub fn oso_core::frame::FrameLayout::cell_sizes(&self) -> core::option::Option<([u32; 2], [u32; 2])>
+pub fn oso_core::frame::FrameLayout::points(&self, u32) -> u32
 pub fn oso_core::frame::FrameLayout::regions(&self, oso_core::window::WindowId) -> core::option::Option<&oso_core::frame::WindowRegions>
 pub fn oso_core::frame::FrameLayout::size(&self) -> oso_core::frame::FrameSize
 pub fn oso_core::frame::FrameLayout::tiled(&self) -> oso_core::frame::CellRect
@@ -7022,6 +7024,7 @@ pub fn oso_core::frame::PixelGrid::moved(self, f32) -> Self
 pub fn oso_core::frame::PixelGrid::new(f32, f32) -> Self
 pub fn oso_core::frame::PixelGrid::rect(self, oso_core::frame::CellRect) -> oso_core::frame::PixelRect
 pub fn oso_core::frame::PixelGrid::scaled_cell(self) -> [f32; 2]
+pub fn oso_core::frame::PixelGrid::with_line(self, f32) -> Self
 pub fn oso_core::frame::PixelGrid::with_scaled(self, f32, f32) -> Self
 impl oso_core::frame::PixelGrid
 pub fn oso_core::frame::PixelGrid::with_origin(self, [u32; 2]) -> Self

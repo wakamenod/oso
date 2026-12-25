@@ -59,10 +59,10 @@ use oso_core::syntax::Highlights;
 use oso_platform::text::{ShapedGlyph, TextSystem};
 
 use crate::grid::{Grapheme, PlacedGlyph, Placer};
-use crate::pane::Span;
 use crate::pane::Sprites;
 use crate::sprite::Sprite;
 
+mod lines;
 mod looks;
 mod pieces;
 mod read;
@@ -468,22 +468,6 @@ impl Rows {
         shaped
     }
 
-    /// The shaped columns of `spans` up to `end`, as row `row`, shaping them if
-    /// the cache has none for that text and those marks. `marks` are the row's of a
-    /// [`MarkedLines`](crate::MarkedLines): each its row and the index of a span whose first
-    /// character draws as an image, if it is a mark (ADR 0231).
-    pub(crate) fn line(
-        &mut self,
-        row: usize,
-        (spans, marks): (&[Span<'_>], &[(usize, usize)]),
-        end: usize,
-        system: &mut dyn TextSystem,
-    ) -> &ShapedRow {
-        self.read_line(spans, marks, end);
-        self.put_line_styles();
-        self.keep((row, 0), 0..end, (system, false), (true, None))
-    }
-
     /// Notes the keys this frame draws, before it draws them, so that a row takes the entry of
     /// its place only when no row of this frame has that entry's key. A scroll then keeps the
     /// entries of the rows still on the screen, and shapes only the rows new to it.
@@ -648,7 +632,7 @@ mod store_tests;
 pub(crate) mod tests {
     use super::read::visible_part;
     use super::*;
-    use crate::pane::Face;
+    use crate::pane::{Face, Span};
     use crate::sprite::{CellShape, GlyphRef, Icon};
     use oso_core::buffer::Buffer;
     use oso_core::display_map::{DisplayMap, MAX_CLUSTER_BYTES, TabWidth, text_clusters};

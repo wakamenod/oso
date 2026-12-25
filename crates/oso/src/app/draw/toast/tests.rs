@@ -7,9 +7,12 @@ use oso_core::editor::Editor;
 use oso_core::frame::{CellRect, FrameSize};
 use oso_render::{Face, MarkedLines, PaneContent, PaneId};
 
-use super::{Place, TOAST_PANES, Toast, Width, beside_card, room};
+use super::place::{Place, Room};
+use super::{TOAST_PANES, Toast, Width, beside_card};
 use crate::app::draw::echo::{ABOUT, ECHO};
 use crate::app::draw::{Cells, statuses_into, with_panes};
+
+mod boxed;
 
 /// An anchor of 20 rows of 80 columns under a header row.
 const ANCHOR: CellRect = CellRect {
@@ -146,7 +149,7 @@ fn a_word_that_fits_a_row_is_whole_where_what_is_before_it_fits_the_first() {
         (20..100).flat_map(|columns| [(columns, Width::Half), (columns, Width::Own)])
     {
         let anchor = CellRect { columns, ..ANCHOR };
-        let (cells, _) = room(anchor);
+        let cells = Room::on_grid(anchor).half;
         for before in ["Opened ", "Could not open ", "Opened a window from "] {
             for site in 1..cells {
                 if before.len() > cells {
@@ -156,7 +159,7 @@ fn a_word_that_fits_a_row_is_whole_where_what_is_before_it_fits_the_first() {
                     "{before}{} and more words, past the end of it",
                     "s".repeat(site)
                 );
-                let toast = Toast::placed(anchor, (&text, 0, width), None).unwrap();
+                let toast = Toast::placed(anchor, (&text, 0, width), None, None).unwrap();
                 let whole = "s".repeat(site);
                 assert!(
                     rows(&toast, &text).iter().any(|row| row.contains(&whole)),
@@ -463,7 +466,7 @@ fn a_jumps_line_shows_where_a_message_does() {
     assert_eq!(drawn(&editor, true).1, "", "off the echo row");
 }
 
-/// An error's mark is drawn as Lucide's `circle-x`, in a toast and on the echo row, but with
+/// An error's mark is drawn as a circle with "!", in a toast and on the echo row, but with
 /// `[ui] marks = "text"`; a plain message has none (ADR 0301, A2).
 #[test]
 fn an_errors_mark_is_an_image_unless_marks_are_text() {

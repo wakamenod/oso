@@ -121,7 +121,7 @@ impl App {
             .map(|(_, regions)| regions.text);
         let (columns, rows) = pages
             .chain([self.editor.float_anchor(FloatFamily::Tell)])
-            .map(toast::room)
+            .map(|anchor| toast::room(&self.editor, anchor))
             .fold((usize::MAX, usize::MAX), |least, room| {
                 (least.0.min(room.0), least.1.min(room.1))
             });

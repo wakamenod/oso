@@ -22,7 +22,7 @@ pub(super) fn draw_line_pane<G: GlyphSource>(
     draws: &mut Draws,
     (pane, unscrolled, metrics): (&Pane<'_>, &Layout, CellMetrics),
     lines: Marked<'_, '_>,
-    (rows, system, glyphs): (&mut Rows, &mut dyn TextSystem, &mut G),
+    (rows, system, glyphs): (&mut Rows, (&mut dyn TextSystem, bool), &mut G),
 ) {
     // A window's gutter shows as many rows as its screen (ADR 0246).
     let shown = (pane.rows.screen()).map_or(pane.region.rows, |screen| {
@@ -40,15 +40,15 @@ pub(super) fn draw_line_pane<G: GlyphSource>(
 }
 
 /// Draws rows that are no buffer's, from the region's top row, with the marks `lines` names
-/// drawn as images, each where `screen` places its row of the same index if given, at the base
-/// size (ADR 0246).
+/// drawn as images, each where `screen` places its row of the same index if given, by `system`,
+/// the base one, or the scaled one if so said (ADR 0246, ADR 0301).
 pub(super) fn draw_lines<G: GlyphSource>(
     draws: &mut Draws,
     (lines, marks): Marked<'_, '_>,
     (layout, screen): (&Layout, Option<&Screen>),
     shown: usize,
     rows: &mut Rows,
-    system: &mut dyn TextSystem,
+    (system, scaled): (&mut dyn TextSystem, bool),
     glyphs: &mut G,
 ) {
     rows.begin_lines();
@@ -57,7 +57,7 @@ pub(super) fn draw_lines<G: GlyphSource>(
         // This row's marks.
         let from = marks.partition_point(|&(at, _)| at < row);
         let to = from + marks[from..].partition_point(|&(at, _)| at == row);
-        let shaped = rows.line(row, (spans, &marks[from..to]), end, system);
+        let shaped = rows.line_in(row, (spans, &marks[from..to]), end, (&mut *system, scaled));
         let layout = &layout.on_index(screen, row);
         fill_bands(draws, layout, row, shaped);
         let looks = (None, Covered::NONE, None, None);

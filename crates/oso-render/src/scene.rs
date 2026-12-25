@@ -23,7 +23,6 @@
 use std::ops::Range;
 
 use oso_core::frame::{CellRect, PixelRect};
-use oso_core::window::ViewTop;
 use oso_platform::text::{CellMetrics, TextSystem};
 
 use crate::atlas::AtlasGlyph;
@@ -52,6 +51,7 @@ mod lines;
 mod looks;
 mod marks;
 mod panel;
+mod place;
 mod placing;
 mod recolour;
 mod rules;
@@ -66,6 +66,7 @@ use image_pane::draw_image;
 use labels::{Covered, Keys, Over};
 use lines::{draw_line_pane, draw_lines};
 use marks::Fade;
+use place::{down, in_box, layout_of};
 pub use placing::Origins;
 use placing::{Placing, overlap};
 
@@ -456,12 +457,6 @@ impl Scene {
     }
 }
 
-/// How far below its cells `pane` is drawn, in pixels.
-fn down(pane: &Pane<'_>, metrics: CellMetrics) -> f32 {
-    let cells = (metrics.height, metrics.point());
-    pane.rows.down(pane.region.row, cells)
-}
-
 /// Draws `pane` in the base cells `metrics`, a window's scaled lines in `scaled` (ADR 0246),
 /// with its `rows`, which let go of a buffer's rows to `store` if it shows something else now.
 fn draw_pane<G: GlyphSource>(
@@ -475,10 +470,7 @@ fn draw_pane<G: GlyphSource>(
     if !matches!(pane.content, PaneContent::Text(_)) {
         rows.spill(store);
     }
-    // A float at point off the grid, its panel and content with it (ADR 0246).
-    let unscrolled = Layout::new(metrics, pane.region, ViewTop::default())
-        .at(draws.placing.origin())
-        .moved(down(pane, metrics));
+    let (unscrolled, boxed) = layout_of(pane, (metrics, scaled), draws.placing.origin());
     // A text pane's cursor box is filled last, over its background and boxes, and
     // none of them can take its place.
     let cursor = pane_cursor(pane);
@@ -498,14 +490,15 @@ fn draw_pane<G: GlyphSource>(
                 (systems, glyphs),
             );
         }
-        // What is no buffer's is drawn in the base font (ADR 0246).
+        // What is no buffer's is drawn in the base font (ADR 0246), but in a box of its own
+        // (ADR 0301, as amended).
         PaneContent::Lines(lines) => {
             let lines = (*lines, &[][..]);
             draw_line_pane(
                 draws,
                 (pane, &unscrolled.with_scaled(scaled), metrics),
                 lines,
-                (rows, &mut *systems.base, glyphs),
+                (rows, (systems.of(boxed), boxed), glyphs),
             );
         }
         PaneContent::MarkedLines(marked) => {
@@ -514,7 +507,7 @@ fn draw_pane<G: GlyphSource>(
                 draws,
                 (pane, &unscrolled.with_scaled(scaled), metrics),
                 lines,
-                (rows, &mut *systems.base, glyphs),
+                (rows, (systems.of(boxed), boxed), glyphs),
             );
         }
         PaneContent::Divider
@@ -546,7 +539,7 @@ fn draw_pane<G: GlyphSource>(
                 (&layout, None),
                 pane.region.rows.min(1),
                 rows,
-                &mut *systems.base,
+                (&mut *systems.base, false),
                 glyphs,
             );
             draws.held -= held;
@@ -573,7 +566,12 @@ fn draw_behind(draws: &mut Draws, pane: &Pane<'_>, layout: &Layout, metrics: Cel
 fn draw_panel(draws: &mut Draws, pane: &Pane<'_>, metrics: CellMetrics) {
     if let Some(panel) = &pane.panel {
         let room = MAX_ROUNDED.saturating_sub(draws.rounded.len());
-        let at = (pane.region, down(pane, metrics), draws.placing.origin());
+        let origin = draws.placing.origin();
+        let at = (
+            (pane.region, in_box(pane, metrics, origin)),
+            down(pane, metrics),
+            origin,
+        );
         let boxes = panel::boxes(panel, at, metrics, &draws.theme);
         draws.rounded.extend(boxes.take(room));
     }
@@ -589,6 +587,8 @@ fn held_rects(pane: &Pane<'_>, cursor: Option<CellRect>, hollow: bool) -> usize 
     cursor.map_or(0, |_| if hollow { 4 } else { 1 }) + preedit_lines(pane) + grid
 }
 
+#[cfg(test)]
+mod boxed_tests;
 #[cfg(test)]
 mod placed_tests;
 

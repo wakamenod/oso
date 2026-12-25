@@ -4,7 +4,8 @@
 //!
 //! Must not depend on: the browser, CEF or the window layer; it makes pixels and nothing else.
 //!
-//! - A chip has a cell's width of fill at each end, and its corners are rounded by half a row.
+//! - A chip has a cell's width of fill at each end, or a message's box its own room (ADR 0301, as
+//!   amended), and its corners are rounded by half a row.
 //! - The ask line's chip places each piece of its text at its own cell, so that its cursor's box
 //!   and its composition's underlines are where the input method is told they are (ADR 0323).
 //! - A coverage glyph is blended over the fill in sRGB, as the renderer blends text; a colour
@@ -12,7 +13,7 @@
 
 use std::ops::Range;
 
-use oso_platform::text::{FontStyle, GlyphFormat, TextSystem};
+use oso_platform::text::{CellMetrics, FontStyle, GlyphFormat, TextSystem};
 
 /// A run of a chip's text, in one colour, sRGB bytes, and one style.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,24 +37,42 @@ pub(super) struct Picture {
 /// that costs much memory.
 const MOST_WIDTH: u32 = 4096;
 
+/// How a panel is laid out, in pixels: where its text starts, with as much room at its right, and
+/// its corners' radius.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Look {
+    pub(super) inside: [u32; 2],
+    pub(super) radius: u32,
+}
+
+impl Look {
+    /// On cells of `metrics`: a cell of room at each end, and corners rounded by half a row.
+    pub(super) fn on_cells(metrics: CellMetrics) -> Self {
+        Self {
+            inside: [whole(metrics.width), 0],
+            radius: whole(metrics.height).max(1) / 2,
+        }
+    }
+}
+
 /// A toast's panel over a page (ADR 0323): `size`, its width and height in pixels, of `fill`,
-/// with an edge one pixel wide in `edge` just inside it, its corners rounded by half a row as a
-/// float's are (ADR 0299), and `rows` of runs by `system`, a row each, from a cell in. What does
+/// with an edge one pixel wide in `edge` just inside it, its corners rounded as a float's
+/// are (ADR 0299), and `rows` of runs by `system`, a row each, where `look` says. What does
 /// not fit its width is left out. `None` when it has no room for a cell.
 pub(super) fn paint_panel(
     system: &mut dyn TextSystem,
     rows: &[Vec<Run<'_>>],
     (fill, edge): ([u8; 3], [u8; 3]),
     (width, height): (u32, u32),
+    look: Look,
 ) -> Option<Picture> {
     let metrics = system.metrics();
-    let pad = whole(metrics.width);
+    let ([pad, down], radius) = (look.inside, look.radius);
     let row_height = whole(metrics.height).max(1);
     let (width, height) = (width.min(MOST_WIDTH), height.min(MOST_WIDTH));
     if width <= 2 * pad || height == 0 {
         return None;
     }
-    let radius = row_height / 2;
     let mut picture = Picture {
         width,
         height,
@@ -64,7 +83,7 @@ pub(super) fn paint_panel(
     let room = (width - 2 * pad) as f32 + 0.5;
     let mut glyphs = Vec::new();
     for (index, runs) in rows.iter().enumerate() {
-        let baseline = metrics.ascent + (index as u32 * row_height) as f32;
+        let baseline = metrics.ascent + (down + index as u32 * row_height) as f32;
         let mut pen = 0.0_f32;
         for run in runs.iter().filter(|run| !run.text.is_empty()) {
             system.shape(run.text, run.style, &mut glyphs);
@@ -111,8 +130,8 @@ pub(super) fn paint_line(
     colours: ([u8; 3], [u8; 3]),
     size: (u32, u32),
 ) -> Option<Picture> {
-    let mut picture = paint_panel(system, &[], colours, size)?;
     let metrics = system.metrics();
+    let mut picture = paint_panel(system, &[], colours, size, Look::on_cells(metrics))?;
     let (width, height) = (i64::from(picture.width), i64::from(picture.height));
     let pixel = |column: usize| (column as f32 * metrics.width).round() as i64;
     let pixels = |cells: &Range<usize>| pixel(cells.start)..pixel(cells.end);
@@ -270,11 +289,15 @@ mod tests {
         TextSystem,
     };
 
-    use super::{Line, Run, over, paint_line, paint_panel};
+    use super::{Line, Look, Run, over, paint_line, paint_panel};
 
     /// Cells 8 x 16, ascent 12; each character a glyph 8 wide, a 2 x 2 block of full coverage
     /// at its pen, its top 4 over the baseline, but a space, which draws nothing.
     struct Blocks;
+
+    fn look() -> Look {
+        Look::on_cells(Blocks.metrics())
+    }
 
     impl TextSystem for Blocks {
         fn metrics(&self) -> CellMetrics {
@@ -372,7 +395,7 @@ mod tests {
                 style: FontStyle::Bold,
             }],
         ];
-        let picture = paint_panel(&mut Blocks, &rows, (FILL, EDGE), (80, 32)).unwrap();
+        let picture = paint_panel(&mut Blocks, &rows, (FILL, EDGE), (80, 32), look()).unwrap();
         assert_eq!((picture.width, picture.height, picture.radius), (80, 32, 8));
         // The edge along each side, past the corners' rounding, and the fill inside it.
         for (x, y) in [(40, 0), (40, 31), (0, 16), (79, 16)] {
@@ -385,7 +408,7 @@ mod tests {
         assert_eq!(pixel(&picture, 8, 8), [200, 100, 50, 255]);
         assert_eq!(pixel(&picture, 8, 16 + 8), [200, 100, 50, 255]);
         // No room for a cell at each side: none.
-        assert!(paint_panel(&mut Blocks, &rows, (FILL, EDGE), (16, 32)).is_none());
+        assert!(paint_panel(&mut Blocks, &rows, (FILL, EDGE), (16, 32), look()).is_none());
     }
 
     /// Each piece of an ask line at its own cell, its cursor's box with the text on it in the

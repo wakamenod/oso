@@ -2492,7 +2492,8 @@ picture of it, under the line "Shown in another window.".
 
 Messages such as "Saved" and errors show on the echo row at the bottom of the frame. They can
 show as a toast instead: a small float at the top right of the window you type in, or at its
-bottom right while the cursor is under that spot. While you write to an agent, that is the top
+bottom right while the cursor is under that spot. Its text is a little larger than a buffer's, but
+not in a window too low for that. While you write to an agent, that is the top
 right of the conversation, and a search's line is right above what you write.
 
 ```toml
@@ -2505,7 +2506,7 @@ and two rows are made about as long as each other. A message of oso's that two s
 hold may take up to half the width, as an error's toast always may; a longer message is cut with
 `…`. A diagnostic at the cursor keeps to 40%. `C-h e` shows `*Messages*`, which keeps most of
 them whole, but not those that may quote what you typed, such as an undefined key's. An error's
-toast has its edge and a crossed circle in the error colour, as an error on the echo row has.
+toast has its edge and a circle with "!" in red; on the echo row an error has the same circle.
 Only what went wrong is an error, such as a save that failed: an undefined key or `End of buffer` is a
 message. The next key clears either.
 

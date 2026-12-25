@@ -97,7 +97,7 @@ pub(super) fn whole(size: f32, pt: f32) -> f32 {
 /// while it says where the keys go (ADR 0326).
 pub(super) fn boxes(
     panel: &Panel<'_>,
-    (region, down, origin): (CellRect, f32, Option<[u32; 2]>),
+    ((region, boxed), down, origin): ((CellRect, Option<PixelRect>), f32, Option<[u32; 2]>),
     metrics: CellMetrics,
     theme: &Theme,
 ) -> impl Iterator<Item = Rounded> {
@@ -109,13 +109,10 @@ pub(super) fn boxes(
         .moved(down);
     let pt = metrics.point();
     let clip = to_edge(grid.rect(region), region.row == 0);
-    let attached = panel.cells.row == 0;
+    let attached = panel.cells.row == 0 && boxed.is_none();
     let all = to_edge(grid.rect(panel.cells), attached);
-    let cells = roomy(
-        inset(all, panel.fill, metrics.height),
-        &panel.inside,
-        (&grid, pt),
-    );
+    let cells = inset(all, panel.fill, metrics.height);
+    let cells = boxed.unwrap_or_else(|| roomy(cells, &panel.inside, (&grid, pt)));
     let line = edge_width(panel.edge, pt);
     let fill = edge_room(cells, clip, (attached, line));
     // A composer's box is inside its cells: what they lie over would show cut in half around it.

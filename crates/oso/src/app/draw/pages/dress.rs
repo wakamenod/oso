@@ -37,6 +37,9 @@ pub(in crate::app) struct PageDress {
 pub(in crate::app) struct PageTell {
     /// The cells its panel takes, from the top left of the page's text, which its view covers.
     pub(in crate::app) cells: CellRect,
+    /// Its panel and its text in the scaled font, each its left, top, width and height in pixels
+    /// from the same place, where it is in a box of its own (ADR 0301, as amended).
+    pub(in crate::app) boxed: Option<[[u32; 4]; 2]>,
     /// Its rows, each in its faces.
     pub(in crate::app) rows: Vec<Vec<(String, Face)>>,
     /// It says something failed: its edge is in the error face.
@@ -51,6 +54,15 @@ fn page_tell(editor: &Editor, status: &Status, cells: &Cells) -> Option<PageTell
     let toast = Toast::on_page(editor, status)?.with_about(&about);
     let text = editor.tiled_regions().text;
     let (outer, error, keys) = (toast.outer(), toast.error(), toast.tell());
+    let from_page = editor.frame().cell_sizes().map(|([width, height], _)| {
+        let px = |cells: usize, cell: u32| (cells as u32).saturating_mul(cell);
+        [px(text.column, width), px(text.row, height)]
+    });
+    let boxed = toast.boxed().zip(from_page).map(|(boxed, [left, top])| {
+        [boxed.panel, boxed.text].map(|[x, y, width, height]| {
+            [x.saturating_sub(left), y.saturating_sub(top), width, height]
+        })
+    });
     let spans = toast.spans(&status.echo, &about);
     Some(PageTell {
         cells: CellRect {
@@ -58,6 +70,7 @@ fn page_tell(editor: &Editor, status: &Status, cells: &Cells) -> Option<PageTell
             column: outer.column - text.column,
             ..outer
         },
+        boxed,
         rows: spans.chip_rows(),
         error,
         keys,

@@ -5,7 +5,7 @@
   2026-12-20). Amended by 0353 (the bar beside what waits for the person takes attention's amber)
   and 0354 (three strengths of text);
   amended 2026-12-24 (the author, from pictures): a key in the key list after a prefix is bold, on
-  no chip, in "Keys"
+  no chip, in "Keys"; and 2026-12-25 by 0301 (a message's mark and edge have a fuller red)
 - Date: 2026-12-20
 
 ## Context
@@ -66,9 +66,10 @@ keys, and the marks of a list's or a review's current row.
   on every float's fill and on a list's selected row, so that a key reads in it, and is at least
   0.05 from the error's red, attention's amber and success's green, in a test. With the two common
   kinds of red-green colour blindness simulated, it is 0.11 or more from each.
-- **What failed takes the error's red:** an error in the echo area and its mark, a language
+- **What failed takes the error's red:** a language
   server's error, a failed session, a plan's limit past 90%, and a link in Dired to nothing. A
   failing program in a terminal keeps the terminal's red.
+- **A failed message's mark and edge have a second, fuller red** (ADR 0301, as amended 2026-12-25), as no words are read in it.
 
 ### The selected window's edge
 

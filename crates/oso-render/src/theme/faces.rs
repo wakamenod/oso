@@ -293,8 +293,8 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::DiagnosticError => (Error, BgMain),
         Face::DiagnosticWarning => (Warning, BgMain),
         Face::DiagnosticInfo => (FgInfo, BgMain),
-        // An echo area's error and its mark, in the same red (ADR 0301).
-        Face::EchoError => (Error, BgMain),
+        // A failed message's mark and its toast's edge, in a fuller red than words (ADR 0301).
+        Face::EchoError => (ErrorMark, BgMain),
         // The key list's rows are on a list's surface (ADR 0117, ADR 0299).
         Face::KeyListPrefix | Face::KeyListKey => (Accent, BgFloat),
         Face::KeyListGroup => (FgMain, BgFloat),

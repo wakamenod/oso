@@ -351,7 +351,9 @@ impl RenderState {
     pub fn pixel_grid(&self) -> PixelGrid {
         let metrics = self.text_system.metrics();
         let scaled = self.scaled_system.metrics();
-        PixelGrid::new(metrics.width, metrics.height).with_scaled(scaled.width, scaled.height)
+        PixelGrid::new(metrics.width, metrics.height)
+            .with_scaled(scaled.width, scaled.height)
+            .with_line(metrics.height - metrics.above - metrics.below)
     }
 
     /// The whole cells the surface holds, which the frame is laid out in.
