@@ -41,8 +41,9 @@ HTML in one lexer with a dialect each, through ADR 0115's shared pass. For a lin
 
 1. **Inside a multi-line string** (a template literal, a Go raw string, a quoted attribute) or
    the text of `<pre>` or `<textarea>`: keep. **Inside a block comment** (`/* */`): a line that
-   starts with `*` goes one past the comment's opening column, any other to the line before's
-   indentation, as Rust's rule 1; inside HTML's `<!-- -->`, the line before's.
+   starts with `*` goes one past the comment's opening column, any other as far as the line the
+   comment opens on, and a new one takes the line before's, as Rust's rule 1 (the author, 2026-12-26);
+   inside HTML's `<!-- -->`, a `*` is as any other text.
 2. **A line that starts with a closer** goes to the indentation of its opener's line: `}`, `)`
    or `]` in code; `</` to the line of the element it names (or the innermost, for a name the
    line does not hold whole); a start tag's `>` or `/>` to the tag's line.

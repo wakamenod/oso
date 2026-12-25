@@ -13,6 +13,7 @@ impl<'a, L: Lexer + Clone> Pass<'a, L> {
             reader: Reader::new(self.reader.rope, self.reader.at),
             lexer: self.lexer.clone(),
             indent: None,
+            moved: self.moved,
         }
     }
 }

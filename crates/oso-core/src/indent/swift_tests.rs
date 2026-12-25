@@ -121,7 +121,9 @@ fn literals_hide_the_brackets_in_them() {
 #[test]
 fn a_comments_lines_follow_its_start_and_one_taken_out_of_a_chain_stays_in_it() {
     let text = "/**\n* a\nb\n*/\nf {\n/* x\n* y */\n}";
-    assert_eq!(reindented(swift, text), [0, 1, 1, 1, 0, 4, 5, 0].map(Some));
+    let mut columns = [0, 1, 1, 1, 0, 4, 5, 0].map(Some);
+    columns[2] = None;
+    assert_eq!(reindented(swift, text), columns);
     let text = "Text()\n.a()\n// .b()\n.c()\n// d\nf()";
     assert_eq!(reindented(swift, text), [0, 4, 4, 4, 0, 0].map(Some));
 }

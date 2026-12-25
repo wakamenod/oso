@@ -1650,6 +1650,14 @@ As Emacs's motion by balanced expressions
   to the wait at point (ADR 0138, as amended).
 - macOS may take `C-M-SPC` (Emoji & Symbols) and `C-M-d` (Look Up) before oso sees them.
 
+## Indentation in block comments
+
+In a `/* */` comment, a line that starts with `*` lines up under the comment's start. Any other line
+moves as far as the line the comment opens on, so that a drawing or a list keeps its shape and the comment
+stays by its code. `TAB` on such a line alone leaves it, and `RET` goes where the line before is
+([ADR 0115](adr/0115-indentation.md)). In C and C++, stars and new lines go as cc-mode puts them
+([ADR 0215](adr/0215-indenting-ruby-c-c-plus-plus-and-bash.md)).
+
 ## Indentation in Python
 
 In Python a line's indentation is what it means, so oso offers a place and never moves a line that
@@ -1679,7 +1687,8 @@ By oso's own rules, the same in every dialect ([ADR 0348](adr/0348-sql.md)):
   they hold one level in. In a bracket with more after it, the lines line up with that.
 - `RET` leaves a line that starts with a clause's or a block's word, such as `FROM` or `END`, in its
   place.
-- A line in a string, a block comment or `COPY`'s data keeps its indentation. The code in `$$ … $$`
+- A line in a string or `COPY`'s data keeps its indentation, and every line of a block comment moves with
+  the line it opens on. The code in `$$ … $$`
   is indented as code.
 
 ## Indentation in Java
@@ -1706,8 +1715,7 @@ otherwise ([ADR 0359](adr/0359-kotlin.md)):
 - A property's `get` and `set` go one level in from it, and what an annotation on its own line is of goes to
   the annotation's column.
 - `TAB` on an annotation above a `get` moves it to the property's column, as the `get` is not read yet.
-- A line in a raw string keeps its indentation; a new one takes the line before's. So does a line in a
-  `/* */` comment that does not start with `*`, so that a drawing keeps its shape.
+- A line in a raw string keeps its indentation; a new one takes the line before's.
 
 ## Library classes in Java
 

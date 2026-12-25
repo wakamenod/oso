@@ -9,8 +9,8 @@
 //!   back to that line. At top level a line goes to column 0.
 //! - Inside a multi-line string (a template literal, a raw string, a quoted attribute) or the
 //!   text of `<pre>` or `<textarea>`, a line keeps its indentation. Inside a block comment, a
-//!   line that starts with `*` goes one past the comment's opening column, and any other to the
-//!   indentation of the line before.
+//!   line that starts with `*` goes one past the comment's opening column, and any other as
+//!   far as the line the comment opens on; a new one takes the line before's.
 //! - JavaScript and Go: a line that goes on with the statement of the line before (it ended
 //!   with an operator, or, in JavaScript, this one starts with `.`, `?.`, `?`, `:`, `&&`, `||`,
 //!   `??` or `|`) goes one level past the statement's first line; the continuation does not
@@ -225,6 +225,10 @@ impl<F: Language> Lexer for Nesting<F> {
         self.inside != Inside::Code
     }
 
+    fn is_in_comment(&self) -> bool {
+        matches!(self.inside, Inside::Comment { .. })
+    }
+
     fn line(&mut self, text: &str, indent: usize) {
         let bytes = text.as_bytes();
         let start = bytes
@@ -265,16 +269,13 @@ impl<F: Language> Lexer for Nesting<F> {
         }
     }
 
-    fn answer(&self, head: &Head, _new: bool) -> Option<Answer> {
+    fn answer(&self, head: &Head, new: bool) -> Option<Answer> {
         match self.inside {
             Inside::Code => {}
             Inside::Quoted(_) | Inside::Verbatim => return Some(Answer::Keep),
             Inside::Comment { column, html } => {
-                let column = match head.first() {
-                    Some(b'*') if !html => column.saturating_add(1),
-                    _ => self.last_indent,
-                };
-                return Some(Answer::Column(column));
+                let stars = (!html).then_some(column);
+                return Some(head.in_comment(new, stars, self.last_indent));
             }
         }
         if self.deeper > 0 {

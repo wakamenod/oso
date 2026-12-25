@@ -276,6 +276,10 @@ impl Lexer for Kotlin {
         self.inside != Inside::Code
     }
 
+    fn is_in_comment(&self) -> bool {
+        matches!(self.inside, Inside::Comment { .. })
+    }
+
     fn line(&mut self, text: &str, indent: usize) {
         if text.trim_start_matches([' ', '\t', '\r']).is_empty() {
             return;
@@ -293,12 +297,7 @@ impl Lexer for Kotlin {
             Inside::Raw { .. } if new => return Some(Answer::Column(self.raw_at)),
             Inside::Raw { .. } => return Some(Answer::Keep),
             Inside::Comment { column, .. } => {
-                return Some(match head.first() {
-                    Some(b'*') => Answer::Column(column.saturating_add(1)),
-                    // A drawing or a list keeps the shape it was given.
-                    Some(_) if !new => Answer::Keep,
-                    _ => Answer::Column(self.last_indent),
-                });
+                return Some(head.in_comment(new, Some(column), self.last_indent));
             }
         }
         if self.deeper > 0 {

@@ -20,8 +20,8 @@
 //!   line up with the first. A class's clauses go two levels in, and their lists two more.
 //! - A body with no braces, of `if`, `else`, `for` or `while`, goes one level past its header.
 //! - A line inside a string keeps its indentation. Inside a block comment, a line that starts
-//!   with `*` goes one past the comment's opening column, and any other to the indentation of the
-//!   line before.
+//!   with `*` goes one past the comment's opening column, and any other as far as the line the
+//!   comment opens on; a new one takes the line before's.
 
 mod join;
 mod scan;
@@ -344,6 +344,10 @@ impl Lexer for Dart {
         self.inside != Inside::Code
     }
 
+    fn is_in_comment(&self) -> bool {
+        matches!(self.inside, Inside::Comment { .. })
+    }
+
     fn line(&mut self, text: &str, indent: usize) {
         if text.trim_matches([' ', '\t', '\r']).is_empty() {
             return;
@@ -353,16 +357,12 @@ impl Lexer for Dart {
         self.lex(text.as_bytes(), indent);
     }
 
-    fn answer(&self, head: &Head, _new: bool) -> Option<Answer> {
+    fn answer(&self, head: &Head, new: bool) -> Option<Answer> {
         match self.inside {
             Inside::Code => {}
             Inside::Str(_) => return Some(Answer::Keep),
             Inside::Comment { column, .. } => {
-                let column = match head.first() {
-                    Some(b'*') => column.saturating_add(1),
-                    _ => self.last_indent,
-                };
-                return Some(Answer::Column(column));
+                return Some(head.in_comment(new, Some(column), self.last_indent));
             }
         }
         if self.deeper > 0 {

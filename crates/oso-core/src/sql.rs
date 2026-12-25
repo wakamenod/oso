@@ -204,6 +204,11 @@ impl State {
         self.is_kept() || !self.tag.is_empty() || !self.delimiter.is_empty()
     }
 
+    /// Whether it is inside a `/* */` comment.
+    pub(crate) fn is_in_comment(&self) -> bool {
+        self.inside == Inside::Comment
+    }
+
     /// Whether the next line starts inside a string, a comment or `COPY`'s data, whose text its
     /// blanks belong to.
     pub(crate) fn is_kept(&self) -> bool {

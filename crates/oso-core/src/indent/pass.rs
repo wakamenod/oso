@@ -16,6 +16,7 @@ use crate::rope::{Chunks, Rope};
 use crate::sum_tree::Bias;
 
 mod columns;
+mod comment;
 mod fallback;
 mod head;
 mod more;
@@ -57,6 +58,11 @@ pub(super) trait Lexer: Sized {
     /// Whether the pass is inside a string or a comment, where a line that looks like an
     /// anchor proves nothing.
     fn is_inside(&self) -> bool;
+
+    /// Whether the pass is inside a block comment, whose lines that the rules keep move with it.
+    fn is_in_comment(&self) -> bool {
+        false
+    }
 
     /// Reads one line, or the part of one before a line asked about, without its line
     /// break. `indent` is the line's indentation as the command leaves it.
@@ -281,6 +287,8 @@ pub(super) struct Pass<'a, L> {
     pub(super) lexer: L,
     /// The indentation the command gives the line here, if it answered one.
     indent: Option<usize>,
+    /// How far the command moves the line that the block comment here opens on.
+    moved: isize,
 }
 
 /// Where `line` starts in the text.
@@ -404,7 +412,13 @@ fn answer_at<'a, L: Lexer>(
             if more { Head::blank() } else { head }
         }),
     };
-    let told = head.and_then(|head| p.lexer.answer(&head, new));
+    let told = head.and_then(|head| {
+        let kept = !new && head.first().is_some() && p.moved != 0 && p.lexer.is_in_comment();
+        match p.lexer.answer(&head, new) {
+            Some(Answer::Keep) if kept => Some(comment::moved(rope, settings, &p)),
+            told => told,
+        }
+    });
     // Where the rules cannot tell, the pass goes on all the same.
     let answer = match told.map(deepest) {
         Some(answer) => answer,
@@ -466,6 +480,7 @@ pub(super) fn pass_at<'a, L: Lexer>(
                 reader: Reader::new(rope, anchor),
                 lexer,
                 indent: None,
+                moved: 0,
             }
         }
         (None, carried) => carried?,
@@ -492,10 +507,14 @@ impl<L: Lexer> Pass<'_, L> {
             };
             let text = text.ok()?;
             // A line the command answered is where it puts it: an anchor only at column 0.
+            let stood = measure(text, settings.tab_width()).column;
             let (column, starts) = match answered.take() {
                 Some(column) => (column, text.trim_start_matches([' ', '\t'])),
-                None => (measure(text, settings.tab_width()).column, text),
+                None => (stood, text),
             };
+            if !self.lexer.is_in_comment() {
+                self.moved = column.cast_signed() - stood.cast_signed();
+            }
             if line_start && column == 0 && !self.lexer.is_inside() && L::is_anchor(head_of(starts))
             {
                 self.lexer.reset(settings);

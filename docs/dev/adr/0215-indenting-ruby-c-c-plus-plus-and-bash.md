@@ -255,7 +255,9 @@ named gains `amended by 0215`.
   among a constructor's initializers lines up with the `:`; a `goto`'s label goes with its
   block's `}`; `case 2: {` closes at the `case`; a `/* */` comment's lines go under the line
   before when it started with stars, its first under the `*` of `/*`, text under the text
-  after `/*`, and a closing `*/` after text under the `/`; an ideographic space is a space.
+  after `/*`, and a closing `*/` after text under the `/`; but a line there that does not start with
+  `*` goes as far as the line the comment opens on, as in every mode (ADR 0115; the author,
+  2026-12-26), where cc-mode lines it up, and only a new one goes so; an ideographic space is a space.
   A compound literal's `(T) {` opens a list, not a lambda: a lambda's parameters follow `]`.
   Qt's `signals:` and `private slots:` are access labels too.
 - **Where the rules part from Emacs on purpose:** after a macro's call with no `;`, the
