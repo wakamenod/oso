@@ -47,6 +47,18 @@ impl Session {
         ask: Ask,
         name: Option<Box<str>>,
     ) -> Result<(), String> {
+        self.ask_about(run, ask, name, None)
+    }
+
+    /// [`Session::ask`], about `class`, the URI and text of a library's class, if given, else
+    /// about its document (ADR 0356).
+    pub(super) fn ask_about(
+        &mut self,
+        run: &mut Run,
+        ask: Ask,
+        name: Option<Box<str>>,
+        class: Option<(String, Rope)>,
+    ) -> Result<(), String> {
         if !run.ready || run.stopping.is_some() {
             // A run asked to stop before it was ready is not starting.
             let why = if run.ready || run.stopping.is_some() {
@@ -70,7 +82,11 @@ impl Session {
             self.fail(ask, why.to_owned());
             return Ok(());
         }
-        let Some((uri, text)) = self.documents.as_sent(ask.document, ask.revision) else {
+        let about = match &class {
+            Some((uri, text)) => Some((uri.as_str(), text)),
+            None => self.documents.as_sent(ask.document, ask.revision),
+        };
+        let Some((uri, text)) = about else {
             self.fail(ask, "the server does not have this text yet".to_owned());
             return Ok(());
         };
@@ -124,6 +140,7 @@ impl Session {
             run.pending.remove(&older);
             run.actions.edit_bases.remove(&older);
             run.actions.executing.remove(&older);
+            run.classes.remove(&older);
             self.reporter.log(format!("cancelled request {older}"));
             run.send(&protocol::notification(
                 "$/cancelRequest",
@@ -196,6 +213,7 @@ impl Session {
             .as_millis();
         // A command that answered no longer takes a `workspace/applyEdit` (13b).
         run.actions.executing.remove(&id);
+        let class = run.classes.remove(&id);
         let result = match outcome {
             Outcome::Result(result) => result,
             Outcome::Error { code, message } => {
@@ -211,47 +229,45 @@ impl Session {
                 return;
             }
         };
+        if let Some(place) = class {
+            return self.class_text(run, (id, ask), place, &result, took);
+        }
         match ask.kind {
-            AskKind::Completion => return self.completed(run, (id, ask), result, took),
-            AskKind::Resolve => return self.resolved(run, (id, ask), &result, took),
-            AskKind::Hover => return self.answered_hover(id, ask, &result, took),
-            AskKind::CodeAction => return self.offered_actions(run, (id, ask), result, took),
+            AskKind::Completion => self.completed(run, (id, ask), result, took),
+            AskKind::Resolve => self.resolved(run, (id, ask), &result, took),
+            AskKind::Hover => self.answered_hover(id, ask, &result, took),
+            AskKind::CodeAction => self.offered_actions(run, (id, ask), result, took),
             AskKind::ResolveAction => {
-                return self.resolved_action(run, (id, ask), result, took);
+                self.resolved_action(run, (id, ask), result, took);
             }
-            AskKind::ExecuteCommand => return self.executed(id, ask, took),
-            AskKind::PrepareRename => return self.prepared_rename(run, (id, ask), &result, took),
-            AskKind::Rename => return self.renamed(run, (id, ask), &result, took),
-            AskKind::Format => return self.formatted(run, (id, ask), &result, took),
-            AskKind::Definition | AskKind::References | AskKind::Implementation => {}
+            AskKind::ExecuteCommand => self.executed(id, ask, took),
+            AskKind::PrepareRename => self.prepared_rename(run, (id, ask), &result, took),
+            AskKind::Rename => self.renamed(run, (id, ask), &result, took),
+            AskKind::Format => self.formatted(run, (id, ask), &result, took),
+            AskKind::Definition | AskKind::References | AskKind::Implementation => {
+                self.answered_places(run, (id, ask), result, took);
+            }
         }
-        let (located, left) = protocol::located(&result);
+    }
+
+    /// The places `result` names for `ask`, request `id`, which took `took` ms.
+    fn answered_places(
+        &mut self,
+        run: &mut Run,
+        (id, ask): (i64, Ask),
+        result: serde_json::Value,
+        took: u128,
+    ) {
+        let (locations, unread) = self.places_of(&result, run.encoding);
+        // No file has it, but a library's class: that class's text is the answer (ADR 0356).
+        if locations.is_empty()
+            && ask.kind == AskKind::Definition
+            && self.start.shows_classes
+            && let Some(place) = protocol::class_place(&result)
+        {
+            return self.ask_class_text(run, ask, place);
+        }
         drop(result);
-        let mut locations = Vec::with_capacity(located.len());
-        let mut unread = left;
-        // One look at the documents for the whole answer, not one for each of its places.
-        let sent = self.documents.sent_by_path();
-        for place in located {
-            let Some(path) = uri::to_path(&place.uri).filter(|path| !automounted(path)) else {
-                unread += 1;
-                continue;
-            };
-            let target = match sent.get(path.as_path()).copied() {
-                Some((document, revision, text)) => Target::Open {
-                    document,
-                    revision,
-                    range: position::to_range(text, place.start, place.end, run.encoding),
-                    start: place.start,
-                    encoding: run.encoding,
-                },
-                None => Target::Lines {
-                    start: place.start,
-                    end: place.end,
-                    encoding: run.encoding,
-                },
-            };
-            locations.push(Location { path, target });
-        }
         let count = match locations.len() {
             1 => "1 place".to_owned(),
             count => format!("{count} places"),
@@ -271,6 +287,40 @@ impl Session {
             revision: ask.revision,
             outcome: Ok(Answered::Places(locations)),
         });
+    }
+
+    /// The files' places that `result` names, and how many of its places were left out.
+    fn places_of(
+        &self,
+        result: &serde_json::Value,
+        encoding: position::Encoding,
+    ) -> (Vec<Location>, usize) {
+        let (located, mut unread) = protocol::located(result);
+        let mut locations = Vec::with_capacity(located.len());
+        // One look at the documents for the whole answer, not one for each of its places.
+        let sent = self.documents.sent_by_path();
+        for place in located {
+            let Some(path) = uri::to_path(&place.uri).filter(|path| !automounted(path)) else {
+                unread += 1;
+                continue;
+            };
+            let target = match sent.get(path.as_path()).copied() {
+                Some((document, revision, text)) => Target::Open {
+                    document,
+                    revision,
+                    range: position::to_range(text, place.start, place.end, encoding),
+                    start: place.start,
+                    encoding,
+                },
+                None => Target::Lines {
+                    start: place.start,
+                    end: place.end,
+                    encoding,
+                },
+            };
+            locations.push(Location { path, target });
+        }
+        (locations, unread)
     }
 
     /// The answer to the description `ask`, request `id`, which took `took` ms: its text, which
@@ -405,6 +455,7 @@ impl Session {
     pub(super) fn overdue_ask(&mut self, run: &mut Run, id: i64, ask: Ask) -> Result<(), String> {
         run.actions.edit_bases.remove(&id);
         run.actions.executing.remove(&id);
+        run.classes.remove(&id);
         self.reporter.log(format!(
             "request {id} not answered within {}, cancelled",
             super::shown_wait(self.waits.ask(ask.kind))
@@ -420,6 +471,7 @@ impl Session {
     pub(super) fn fail_asks(&mut self, run: &mut Run) {
         run.actions.edit_bases.clear();
         run.actions.executing.clear();
+        run.classes.clear();
         let waiting: Vec<Ask> = run
             .pending
             .drain()

@@ -39,6 +39,8 @@ pub(super) fn start_of(
         options: entry.options.clone(),
         settings_by_section: entry.settings_by_section,
         trigger_file: visited.map(str::to_owned),
+        // Until oso has a buffer for one (ADR 0356, step 7).
+        shows_classes: false,
     }
 }
 

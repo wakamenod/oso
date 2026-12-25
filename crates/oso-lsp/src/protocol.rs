@@ -8,6 +8,7 @@
 //! session thread sends and receives them.
 
 mod actions;
+mod classes;
 mod completion;
 mod formatting;
 mod hover;
@@ -25,6 +26,7 @@ pub use actions::{
     execute_command_params, resolved_action, take_actions,
 };
 pub(crate) use actions::{applied_edit, offers_import, shown};
+pub(crate) use classes::{class_name, class_place};
 pub use completion::{
     Completing, CompletionList, Extra, Invoked, Offered, completed, completing, completion_params,
     extra_edits, kind_name, plain, resolved, take_items,
@@ -211,6 +213,8 @@ pub struct Initialize<'a> {
     pub under: Option<&'a str>,
     /// The file named beside them then ([`crate::server::Start::trigger_file`]).
     pub trigger_file: Option<&'a str>,
+    /// Said beside them then: oso shows classes of libraries ([`crate::server::Start::shows_classes`]).
+    pub shows_classes: bool,
 }
 
 /// `initialize`'s parameters: oso's process, the root as the one workspace folder, the entry's
@@ -286,7 +290,12 @@ pub fn initialize_params(start: &Initialize<'_>) -> Value {
         let options = match start.under {
             Some(section) => {
                 let files: Vec<&str> = start.trigger_file.into_iter().collect();
-                json!({"settings": {section: options}, "triggerFiles": files})
+                let mut options = json!({"settings": {section: options}, "triggerFiles": files});
+                if start.shows_classes {
+                    options["extendedClientCapabilities"] =
+                        json!({"classFileContentsSupport": true});
+                }
+                options
             }
             None => options.clone(),
         };

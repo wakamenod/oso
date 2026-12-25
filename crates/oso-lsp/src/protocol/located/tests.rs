@@ -111,3 +111,18 @@ fn a_server_finds_implementations_only_if_it_says_so() {
         "definitions are not implementations"
     );
 }
+
+#[test]
+fn places_in_classes_are_left_out_before_the_bound_counts() {
+    let mut many = vec![location("jdt://contents/m/p/A.java?=p", 1); LOCATIONS_MAX];
+    many.push(location("file:///a.java", 3));
+    let link = json!({
+        "targetUri": "jdt://contents/m/p/A.java",
+        "targetRange": location("", 1)["range"],
+    });
+    many.push(link);
+    let (places, left) = located(&Value::Array(many));
+    assert_eq!(places.len(), 1);
+    assert_eq!(places[0].uri, "file:///a.java");
+    assert_eq!(left, LOCATIONS_MAX + 1);
+}

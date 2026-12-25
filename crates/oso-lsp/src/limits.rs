@@ -88,6 +88,12 @@ pub(crate) const RESULT_ID_BYTES_MAX: usize = 1 << 10;
 pub(crate) const PULLS_MAX: usize = 8;
 /// The most locations kept of one answer (step 8).
 pub const LOCATIONS_MAX: usize = 1000;
+
+/// The most classes of libraries a session keeps the URIs of, the latest used (ADR 0356).
+pub const CLASSES_MAX: usize = 64;
+/// The most bytes of a class's text; a larger one is not shown (ADR 0356). The largest source
+/// of JDK 26 has 885 KB.
+pub const CLASS_BYTES_MAX: usize = 1 << 20;
 /// The most edits in a completion's `additionalTextEdits` (step 9).
 pub const ADDITIONAL_EDITS_MAX: usize = 16;
 /// The most bytes of text those edits may insert in all (step 9).

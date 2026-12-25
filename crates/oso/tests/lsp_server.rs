@@ -56,6 +56,7 @@ fn start_of(dir: &std::path::Path, script: &Value) -> Start {
         options: Some(json!({"answer": 42, "inner": {"x": "y"}})),
         settings_by_section: false,
         trigger_file: None,
+        shows_classes: false,
     }
 }
 
@@ -90,11 +91,27 @@ fn started(name: &str, script: &Value, gate: Gate) -> Seen {
     started_with(name, script, gate, Waits::default())
 }
 
+/// [`started`], with the start as `change` leaves it.
+fn started_as(name: &str, script: &Value, gate: Gate, change: impl Fn(&mut Start)) -> Seen {
+    started_by(name, script, gate, (Waits::default(), &change))
+}
+
 fn started_with(name: &str, script: &Value, gate: Gate, waits: Waits) -> Seen {
+    started_by(name, script, gate, (waits, &|_| {}))
+}
+
+fn started_by(
+    name: &str,
+    script: &Value,
+    gate: Gate,
+    (waits, change): (Waits, &dyn Fn(&mut Start)),
+) -> Seen {
     let dir = scratch(name);
     let (wake, woken) = mpsc::channel();
+    let mut start = start_of(&dir, script);
+    change(&mut start);
     let server = Server::start(
-        start_of(&dir, script),
+        start,
         gate,
         Box::new(move || {
             let _ = wake.send(());
@@ -1555,6 +1572,164 @@ fn a_definition_is_asked_at_its_position_and_placed_in_the_open_text() {
         !seen.log.iter().any(|line| line.contains("b.rs")),
         "no path is logged"
     );
+    seen.server.shut_down();
+}
+
+/// The URI of a class, with a path in it, and its text.
+const CLASS: (&str, &str) = (
+    "jdt://contents/m.jar/p/A.java?=/secret%5C/path",
+    "// é\nclass  A {}\n",
+);
+
+/// Its place, or another URI's.
+fn class_place(uri: &str) -> Value {
+    json!({"uri": uri, "range": {
+        "start": {"line": 1, "character": 8}, "end": {"line": 1, "character": 9},
+    }})
+}
+
+/// A server that shows classes and does `rules`, with the document 1 open.
+fn showing_classes(name: &str, rules: Value) -> Seen {
+    let here = oso_lsp::uri::from_path(&scratch(name).join("a.rs")).unwrap();
+    let here_rule = json!({"method": "textDocument/references", "do": [
+        {"reply": [class_place(CLASS.0), class_place(&here)]},
+    ]});
+    let mut rules = rules.as_array().cloned().unwrap();
+    rules.push(here_rule);
+    let mut script = asking(Value::Array(rules));
+    script["log_answers"] = json!(true);
+    let mut seen = started_as(name, &script, open(), |start| start.shows_classes = true);
+    opened(&mut seen, 1, &here, "fn a() {}\n");
+    seen
+}
+
+/// Asks as buffer 77, of which the server has no document, about the class `class`.
+fn ask_inside(seen: &Seen, kind: oso_lsp::server::AskKind, class: u64) {
+    let ask = oso_lsp::server::Ask {
+        serial: 9,
+        document: 77,
+        kind,
+        revision: 1,
+        offset: "// é\ncl".len(),
+        context: oso_lsp::server::AskContext::None,
+    };
+    let text = oso_core::rope::Rope::from(CLASS.1);
+    seen.server.ask_class(ask, class, text);
+}
+
+fn next_answer(seen: &mut Seen) -> oso_lsp::server::Answer {
+    seen.until(LIMIT, |seen| !seen.answers.is_empty());
+    seen.answers.pop().unwrap()
+}
+
+/// Why the next answer is none.
+fn next_failure(seen: &mut Seen) -> String {
+    match next_answer(seen).outcome {
+        Err(oso_lsp::server::AskFailure::Other(why)) => why,
+        other => panic!("{other:?}"),
+    }
+}
+
+/// The class's URI is all that was asked for, and no line of oso's own has it.
+fn only_the_class_was_asked_for(seen: &Seen) {
+    let asked: Vec<_> = (seen.log.iter())
+        .filter(|line| line.contains("classFileContents: "))
+        .collect();
+    let class = format!(r#"{{"uri":"{}"}}"#, CLASS.0);
+    assert!(!asked.is_empty(), "{:?}", seen.log);
+    assert!(asked.iter().all(|line| line.ends_with(&class)), "{asked:?}");
+    let own = |line: &&String| !line.starts_with("stderr: ") && line.contains("secret");
+    assert_eq!(seen.log.iter().find(own), None, "no URI is logged");
+}
+
+/// ADR 0356, step 7: a definition in no file but in a library's class is answered with that
+/// class's text, and the class is asked about by its number.
+#[test]
+fn a_definition_in_a_class_is_answered_with_its_text_and_the_class_is_asked_about() {
+    use oso_lsp::server::{Answered, AskKind};
+    let (class, text) = CLASS;
+    let rules = json!([
+        {"method": "textDocument/definition", "do": [
+            {"reply": [class_place("jdt://other/x"), class_place(class)]},
+        ]},
+        {"method": "java/classFileContents", "do": [{"reply": text.replace('\n', "\r\n")}]},
+    ]);
+    let mut seen = showing_classes("classes", rules);
+    ask(&seen, AskKind::Definition, 3);
+    let first = next_answer(&mut seen);
+    assert_eq!(
+        (first.document, first.kind, first.serial),
+        (1, AskKind::Definition, 3)
+    );
+    let Ok(Answered::Class(first)) = first.outcome else {
+        panic!("a class")
+    };
+    assert_eq!(first.name, "A.java (m.jar)");
+    assert_eq!(first.text, text, "its line ends as a file's");
+    assert_eq!(&first.text[first.offset..], " {}\n");
+
+    ask_inside(&seen, AskKind::Definition, first.number);
+    seen.until(LIMIT, |seen| {
+        seen.logged("asked textDocument/definition 1:2")
+    });
+    let again = next_answer(&mut seen);
+    assert_eq!((again.document, again.serial), (77, 9));
+    assert_eq!(
+        again.outcome,
+        Ok(Answered::Class(first.clone())),
+        "the same number"
+    );
+    ask_inside(&seen, AskKind::Definition, first.number + 1);
+    assert_eq!(
+        next_failure(&mut seen),
+        "it no longer knows this class: go to it again"
+    );
+    ask_inside(&seen, AskKind::Format, first.number);
+    assert_eq!(next_failure(&mut seen), "a library's class is only read");
+    only_the_class_was_asked_for(&seen);
+    seen.server.shut_down();
+}
+
+/// A place in a file is gone to before a class, references leave classes out, no other URI is
+/// asked for, and a class with no text, or too much, is refused.
+#[test]
+fn only_a_class_that_can_be_shown_answers_a_definition() {
+    use oso_lsp::server::{Answered, AskKind};
+    let class = CLASS.0;
+    let here = oso_lsp::uri::from_path(&scratch("no-classes").join("a.rs")).unwrap();
+    let rules = json!([
+        {"method": "textDocument/definition", "nth": 1, "do": [
+            {"reply": [class_place(class), class_place(&here)]},
+        ]},
+        {"method": "textDocument/definition", "nth": 2, "do": [
+            {"reply": class_place("http://a.example/x")},
+        ]},
+        {"method": "textDocument/definition", "do": [{"reply": class_place(class)}]},
+        {"method": "java/classFileContents", "nth": 1, "do": [{"reply": ""}]},
+        {"method": "java/classFileContents", "do": [
+            {"reply": "x".repeat(oso_lsp::limits::CLASS_BYTES_MAX + 1)},
+        ]},
+    ]);
+    let mut seen = showing_classes("no-classes", rules);
+    for (kind, count) in [
+        (AskKind::Definition, 1),
+        (AskKind::References, 1),
+        (AskKind::Definition, 0),
+    ] {
+        ask(&seen, kind, 3);
+        let Ok(Answered::Places(places)) = next_answer(&mut seen).outcome else {
+            panic!("places")
+        };
+        assert_eq!(places.len(), count, "{kind:?}");
+    }
+    for why in [
+        "it has no text of that class",
+        "that class's text is 1025 KB, and oso shows at most 1024 KB",
+    ] {
+        ask(&seen, AskKind::Definition, 3);
+        assert_eq!(next_failure(&mut seen), why);
+    }
+    only_the_class_was_asked_for(&seen);
     seen.server.shut_down();
 }
 

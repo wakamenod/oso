@@ -64,6 +64,9 @@ pub(super) struct Run {
     pub(super) implementing: protocol::Implementing,
     /// The UI was told that a build file changed, since the last command oso ran (ADR 0356).
     pub(super) build_changed: bool,
+    /// The requests for a class's text that wait, by their id: the place in it that a definition
+    /// gave (ADR 0356).
+    pub(super) classes: HashMap<i64, protocol::Located>,
 }
 
 /// What a run keeps of its code actions (step 13): what `initialize` said of them, the last

@@ -145,6 +145,7 @@ fn initialize_claims_only_what_the_steps_use() {
         options: Some(&options),
         under: None,
         trigger_file: Some("file:///w/oso/a.rs"),
+        shows_classes: true,
     });
     assert_eq!(params["rootUri"], "file:///w/oso");
     assert_eq!(
@@ -207,6 +208,7 @@ fn initialize_claims_only_what_the_steps_use() {
         options: None,
         under: Some("java"),
         trigger_file: None,
+        shows_classes: false,
     });
     assert!(params.get("initializationOptions").is_none());
 }
@@ -225,6 +227,7 @@ fn the_first_settings_go_under_their_section_when_asked() {
             options: Some(&options),
             under: Some("java"),
             trigger_file,
+            shows_classes: false,
         });
         assert_eq!(
             params["initializationOptions"],
@@ -469,4 +472,26 @@ fn the_sync_a_server_asks_for_is_read() {
         }
     );
     assert_eq!(sync_of(json!({"change": 9})).change, SyncKind::None);
+}
+
+/// ADR 0356, step 7: jdtls gives places in classes only to a client that says it shows them.
+#[test]
+fn a_client_that_shows_classes_says_so_beside_the_settings() {
+    let options = json!({});
+    let params = initialize_params(&Initialize {
+        root_uri: "file:///w",
+        root_name: "w",
+        options: Some(&options),
+        under: Some("java"),
+        trigger_file: None,
+        shows_classes: true,
+    });
+    assert_eq!(
+        params["initializationOptions"],
+        json!({
+            "settings": {"java": {}},
+            "triggerFiles": [],
+            "extendedClientCapabilities": {"classFileContentsSupport": true},
+        })
+    );
 }
