@@ -8,6 +8,7 @@ use std::time::Instant;
 use serde_json::json;
 
 use super::*;
+use crate::sessions::native::request::questions::tests::asked;
 use crate::sessions::native::request::reading::{READ_AFTER, Row, View};
 
 const HERE: Says = Says {
@@ -441,9 +442,50 @@ fn a_line_names_what_waits_where_the_title_is_out_of_view() {
                 assert_eq!((named.rows, named.keys), (not.rows, not.keys), "{width}");
                 let one = not.rows == 1 && width >= NARROWEST;
                 assert_eq!(not.shown.text.contains('⚠'), !one && width >= NARROWEST);
-                if !one {
+                if !one && width >= NARROWEST {
                     assert_eq!(not.shown, named.shown, "{width}");
                 }
+            }
+        }
+    }
+}
+
+/// Too narrow to take an answer, the line does not say again what the title right above it says: it
+/// shows the key that goes to the request, or nothing without the room, or on a call's line itself. With
+/// the title out of view it says what asks.
+#[test]
+fn too_narrow_the_line_says_the_title_once() {
+    let call = set_up("Bash", 3, 3, 3);
+    let one = |_| asked("Which part?", &["All", "One"], false);
+    let questions = [1, 2].map(|of| {
+        let block = Block::questions(&(0..of).map(one).collect::<Vec<_>>()).unwrap();
+        let reading = Reading::new(&block);
+        (block, reading)
+    });
+    for (its, call) in [
+        (&call, true),
+        (&questions[0], false),
+        (&questions[1], false),
+    ] {
+        for point in POINTS {
+            for width in 0..NARROWEST {
+                let says = |titled| {
+                    let says = Says {
+                        point,
+                        titled,
+                        ..HERE
+                    };
+                    line(&its.0, &its.1, says, width)
+                };
+                let key = width >= 10 && !(call && point == Point::Line);
+                let shown = says(true);
+                assert_eq!(
+                    shown.shown.text,
+                    if key { "  C-c C-j" } else { "" },
+                    "{width}"
+                );
+                assert_eq!((shown.rows, shown.keys), (1, Keys::Narrow), "{width}");
+                assert_eq!(says(false).shown.text, said(&its.0, "", width), "{width}");
             }
         }
     }
