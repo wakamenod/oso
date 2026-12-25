@@ -308,7 +308,7 @@ impl App {
             Gave::Resumed => "; it resumes with it once its turn ends",
             Gave::Nothing => "",
         };
-        self.editor.message(format!("Agent: {said}{then}"));
+        self.say_of_agent(&format!("{said}{then}"), !pending.unasked);
         self.agent_log(&format!("{}: added", pending.tool));
         let native = (self.live_orchestrator(at)).is_some_and(|key| self.hosting.natives.has(key));
         let add_dir = rules::add_dir(trusted, given, gave != Gave::Nothing, native);

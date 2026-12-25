@@ -333,7 +333,7 @@ impl App {
         self.hosting.spaces.agent_made.insert(id.clone(), waits);
         self.read_issue_remote(&id);
         let said = made::new_space_said(&caller_name, &self.space_label(at), &path, unasked);
-        self.editor.message(format!("Agent: {said}"));
+        self.say_of_agent(&said, !unasked);
         self.agent_log(&format!("{tool}: made"));
         self.make_space_directory(at, false, true);
         self.sessions_touched();

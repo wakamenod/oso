@@ -216,6 +216,7 @@ impl App {
             }
             None => said,
         };
+        let asked = !pending.unasked;
         match self.resume_hosted(key, false) {
             Ok(()) => {
                 let tools = &mut self.hosting.tools;
@@ -231,7 +232,7 @@ impl App {
                 }
                 tools.starts.insert(key, pending);
                 if let Some(said) = said {
-                    self.editor.message(format!("Agent: {said}"));
+                    self.say_of_agent(&said, asked);
                 }
             }
             Err(why) => {

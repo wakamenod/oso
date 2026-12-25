@@ -340,6 +340,7 @@ impl App {
         self.take_hidden_snapshots();
         self.handover_due();
         self.sessions_due();
+        self.notice_due();
         self.ask_for_a_frame_if_status_changed();
         self.draw_flash_if_due();
         self.done_word_due();
@@ -499,6 +500,7 @@ impl App {
             self.clipboard_exit_deadline(),
             self.flash.next_wake(),
             self.done_word.next_wake(),
+            self.notice.next_wake(),
             self.jump_timer.next_wake(),
             self.key_list_timer.next_wake(),
             self.diagnostic_at_point_deadline(),

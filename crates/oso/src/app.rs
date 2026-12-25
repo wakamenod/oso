@@ -52,6 +52,7 @@ mod key_list;
 mod loads;
 mod log_gate;
 mod migemo;
+mod notice;
 mod opener;
 mod org;
 mod project_lists;
@@ -254,7 +255,9 @@ pub struct App {
     /// The cursor flash fading after a large jump (ADR 0097).
     flash: flash::Flash,
     /// How long a done word shows under toasts (ADR 0301, as amended).
-    done_word: done_word::DoneWord,
+    done_word: done_word::LineClock,
+    /// How long a notice shows (ADR 0301, as amended).
+    notice: done_word::LineClock,
     /// The terminals, by their buffers, and what they share (ADR 0120).
     terminals: terminals::Host,
     /// The language servers running (ADR 0138).
@@ -411,7 +414,8 @@ impl App {
             agent: agent::Agent::default(),
             starting: starts::Starting::new(),
             flash: flash::Flash::default(),
-            done_word: done_word::DoneWord::default(),
+            done_word: done_word::LineClock::new(done_word::SHOWN),
+            notice: done_word::LineClock::new(notice::SHOWN),
             terminals: terminals::Host::new(),
             servers: servers::Servers::default(),
             described: servers::hover::Described::default(),

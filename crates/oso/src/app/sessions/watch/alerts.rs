@@ -196,7 +196,7 @@ impl App {
             (seen.iter().find(|(k, _)| *k == key)).map(|(_, seen)| *seen)
         });
         if let Some(notice) = notice {
-            self.editor.message(notice.text.clone());
+            self.editor.notice(notice.text.clone());
             oso_platform::notify::attention(notice.kind, "oso", &notice.text);
             #[cfg(feature = "dev")]
             {

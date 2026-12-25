@@ -10,7 +10,8 @@
   B2e built (2026-12-19); docs written (2026-12-19). Amended 2026-12-19 (the author's choice, from
   pictures): the keys tell gives way to the key list, in "B2a: the keys tell". Amended by the
   author, 2026-12-21, from pictures: done words, and a toast's width, in "Done words and a
-  toast's width, as amended"
+  toast's width, as amended". Amended by the author, 2026-12-25: a notice goes after 5 s, in
+  "Notices go by themselves, as amended"
 - Date: 2026-12-13
 
 ## Context
@@ -376,3 +377,39 @@ half the window. What holds now:
   `Editor::echo_at_point` says, keeps to 40%: it is the long line that comes most often, and a
   diagnostic's first line is whole in `M-g d`. The floor of 30 columns stays, so a window of up
   to 61 columns sees no change. The keys tell keeps half.
+
+## Notices go by themselves, as amended
+
+Amended by the author, 2026-12-25. A toast such as `fix-login is done` stood at the top right all
+the time: it stayed until the next key, and the author often only reads. **This changes the
+author's answer of 2026-12-13, "A toast stays until the next key, with no timer", for notices
+only.** For every other message that answer holds. What holds now:
+
+- **A notice** is news from the background that no key of the person's caused. It goes after 5 s,
+  or at the next key, whichever is first.
+- **An error** stays until the next key, as before. So does **the answer to the person's own key**,
+  however late it comes. **Done words** keep their 1.5 s in the header.
+- **What is a notice:**
+  - a session needs input, failed, is ready for review or is done, and the lines that count
+    several;
+  - a request no longer waits for the person, as its `claude` stopped waiting by itself;
+  - what an agent did that asked the person nothing: it archived or renamed a session, started or
+    resumed one without asking, made a space or added a repository without asking, closed a space
+    or will once its turn ends, or set a wake rule. After the person's `y`, the same line answers
+    their key, so it stays.
+- **What stays, though no key is behind it:** a failure, a refusal or a loss; what asks for a key,
+  as an agent's question; an agent's restart; an orchestrator's answer to a request; `Reloaded …`,
+  as nothing else says that the text changed; a language server's own words; and what oso says as
+  it starts, or of its updater and the agent channel.
+- **The call says which it is:** `Editor::notice`, in every other way `Editor::message`. Its doc
+  comment has the rule. In doubt a line is a message, so one nobody thought about stays.
+- **The 5 s count only while the person can see it:** oso's window is in front and not hidden, and
+  no keys in progress show in the line's place. Otherwise the notice waits, and has its whole 5 s
+  once it is back in sight. If oso is in front and the person is away from the desk, it goes.
+- **One that needs the person goes too:** `*Spaces*` keeps showing that the session needs input,
+  and the notice asked the system for attention.
+- **Both settings:** the rule is the same under `"echo"` and `"toast"`.
+- **The line itself goes,** not only its drawing, unlike a done word. So `get-state`'s `echo` and
+  the agent channel say nothing after it, as after a key. `*Messages*` and the log keep the text.
+- **Cost:** one wake and one frame a notice. No timer runs while no notice is in sight.
+- **Public API:** `Editor::notice`, `Editor::notice_said` and `Editor::notice_over`.

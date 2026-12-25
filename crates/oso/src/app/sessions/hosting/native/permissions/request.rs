@@ -388,11 +388,15 @@ impl App {
         self.request_redraw();
     }
 
-    /// Session `key`'s request, `tool`'s, went otherwise than by an answer of the person's.
-    pub(super) fn request_gone(&mut self, key: SessionKey, tool: &str) {
+    /// Session `key`'s request, `tool`'s, went otherwise than by an answer of the person's: a
+    /// notice if its `claude` stopped waiting `by_itself`, and else a message, which stays.
+    pub(super) fn request_gone(&mut self, key: SessionKey, tool: &str, by_itself: bool) {
         let name = (self.hosting.table.get(key)).map_or_else(String::new, |s| s.name.clone());
-        self.editor
-            .message(format!("{tool} no longer waits for you in session {name}"));
+        let said = format!("{tool} no longer waits for you in session {name}");
+        match by_itself {
+            true => self.editor.notice(said),
+            false => self.editor.message(said),
+        }
         self.close_request(key, false);
     }
 

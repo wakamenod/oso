@@ -2479,6 +2479,13 @@ them whole, but not those that may quote what you typed, such as an undefined ke
 toast has its edge and a crossed circle in the error colour, as an error on the echo row has.
 The next key clears it.
 
+News that none of your keys caused goes by itself after five seconds, or at your next key, as a
+toast and on the echo row alike: an agent's session is done, failed, needs input or is ready for
+review, a request no longer waits for you, or an agent did something without asking you, such as
+closing a space. The five seconds count only while oso's window is in front and in sight, so you
+find the news when you come back from another program. `C-h e` keeps it. Errors and the answers to
+your own keys stay until your next key.
+
 Words that only confirm what your key did, such as `Mark set`, `Quit`, `Copied …` or a mode
 turned on, show dim in the window's header instead, left of the position, or in place of the
 project where the row has no blank room. They go after a second and a half, or at your next

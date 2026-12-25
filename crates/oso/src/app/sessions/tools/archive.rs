@@ -292,7 +292,7 @@ impl App {
         let unasked = stopped && pending.unasked;
         let asked = stopped && !pending.unasked;
         let said = rules::archived_said(by, &name, stopped, unasked);
-        self.editor.message(format!("Agent: {said}"));
+        self.say_of_agent(&said, asked);
         self.agent_log("session_archive: archived");
         self.request_redraw();
         let note = unasked.then_some("stopped without asking, as the person's config.toml allows");

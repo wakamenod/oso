@@ -121,7 +121,7 @@ impl App {
     }
 
     /// Since when the person sees oso's window, if they do.
-    pub(in super::super) fn window_seen_since(&self) -> Option<Instant> {
+    pub(in crate::app) fn window_seen_since(&self) -> Option<Instant> {
         self.hosting.natives.permissions.sight.since()
     }
 
