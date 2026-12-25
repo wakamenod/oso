@@ -1,10 +1,11 @@
 //! What a language server starts with, and the gate its thread runs before each start (ADR
 //! 0138, Which servers; ADR 0192): the trust, the program, the programs it runs itself and the
 //! files it takes its flags from, or an Xcode project nothing serves (ADR 0346), with what each
-//! project has been told once, and a worktree's Python environment (ADR 0347).
+//! project has been told once, a worktree's Python environment (ADR 0347), and the directory of a
+//! Java server's data (ADR 0356).
 //!
 //! Must not depend on: the window system or the editor; the gate runs on the server's thread and
-//! looks at files only through `find` and `flutter::near`.
+//! looks at files only through `find`, `flutter::near` and `data`, which alone writes.
 
 use std::collections::HashSet;
 use std::ffi::OsString;
@@ -13,7 +14,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use oso_lsp::server::{Found, Gate, Start};
 
-use super::find;
+use super::{data, find};
 use crate::app::flutter;
 use crate::app::flutter::near::Near;
 use crate::config::LspEntry;
@@ -22,8 +23,13 @@ use crate::git::TrustedRoot;
 /// The variable that names a Python environment.
 const VIRTUAL_ENV: &str = "VIRTUAL_ENV";
 
-/// What the server of `entry` for `root` starts with.
-pub(super) fn start_of(root: &std::path::Path, entry: &LspEntry, number: usize) -> Start {
+/// What the server of `entry` for `root` starts with, started by a visit to the file at `visited`.
+pub(super) fn start_of(
+    root: &Path,
+    entry: &LspEntry,
+    visited: Option<&str>,
+    number: usize,
+) -> Start {
     Start {
         name: entry.name.clone(),
         number,
@@ -31,6 +37,8 @@ pub(super) fn start_of(root: &std::path::Path, entry: &LspEntry, number: usize) 
         inherit: entry.env.clone(),
         section: entry.section.clone(),
         options: entry.options.clone(),
+        settings_by_section: entry.settings_by_section,
+        trigger_file: visited.map(str::to_owned),
     }
 }
 
@@ -56,6 +64,7 @@ pub(super) fn gate(
     let in_sdk = entry.in_sdk.clone();
     // The person's own choice of it stands.
     let main_venv = entry.main_venv && !entry.env.iter().any(|name| name == VIRTUAL_ENV);
+    let keeps_data = entry.keeps_data && !data::named_in(&entry.command);
     let near = near.clone();
     let root = root.to_owned();
     Box::new(move || {
@@ -79,7 +88,7 @@ pub(super) fn gate(
                 }),
             None => find::program(&how, &root, &mut notes),
         };
-        let (executable, args) = found.map_err(|why| {
+        let (executable, mut args) = found.map_err(|why| {
             std::iter::once(why)
                 .chain(notes.iter().cloned())
                 .collect::<Vec<_>>()
@@ -100,7 +109,17 @@ pub(super) fn gate(
         {
             set.push((VIRTUAL_ENV.into(), venv.into()));
         }
+        // Last, so that nothing is made for a server that does not start.
+        let mut lock = None;
+        if keeps_data {
+            let state = oso_platform::privacy::state_dir()
+                .ok_or("no directory for its data: oso has no state directory")?;
+            let taken = data::take(&state, &root)?;
+            args.extend(taken.args);
+            lock = Some(taken.lock);
+        }
         Ok(Found {
+            lock,
             executable,
             args,
             set,

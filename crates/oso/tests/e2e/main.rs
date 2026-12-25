@@ -53,6 +53,8 @@ mod ime;
 mod indent;
 mod inline_images;
 mod isearch;
+#[cfg(unix)]
+mod java;
 mod jejeje;
 mod jump;
 #[cfg(unix)]

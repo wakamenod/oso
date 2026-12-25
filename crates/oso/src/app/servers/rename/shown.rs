@@ -19,7 +19,7 @@ use oso_core::editor::BufferEdit;
 
 use super::super::super::{App, UserEvent};
 use super::super::actions::said_of;
-use super::names::shown_path;
+use super::names::{file_named_after, shown_path};
 use super::preview::{self, Snapshot, shown};
 use super::{PlacedEdits, Renaming, Stage};
 
@@ -231,6 +231,8 @@ impl App {
             shown(&old),
             shown(&new)
         );
+        // Looked for before the edits move the text (ADR 0356).
+        let file = self.file_left_behind(&old, &parts);
         match self.editor.apply_server_edit(parts.0) {
             Ok(applied) => {
                 let edits = if applied.edits == 1 { "edit" } else { "edits" };
@@ -241,8 +243,10 @@ impl App {
                 };
                 // As Eglot leaves them (Q9).
                 let said = format!(
-                    "{} {edits} in {} {buffers}, unsaved; C-x s saves",
-                    applied.edits, applied.buffers
+                    "{} {edits} in {} {buffers}, unsaved; C-x s saves{}",
+                    applied.edits,
+                    applied.buffers,
+                    file.unwrap_or_default()
                 );
                 self.editor
                     .message_unlogged(said_of(&server.1, &said, &title));
@@ -254,6 +258,17 @@ impl App {
             }
         }
         self.request_redraw();
+    }
+
+    /// What is said of the Java file named after the type `old` that `parts` rename, which keeps
+    /// its name, if there is one.
+    fn file_left_behind(&self, old: &str, parts: &PlacedEdits) -> Option<String> {
+        parts.0.iter().find_map(|part| {
+            let buffer = self.editor.buffer(part.buffer)?;
+            let starts = part.edits.iter().map(|(range, _)| range.start);
+            let name = file_named_after(old, buffer.path()?, buffer.text(), starts)?;
+            Some(format!("; the file is still named {}", shown(name)))
+        })
     }
 
     /// Kills the preview, the window that shows it going back to `back`.

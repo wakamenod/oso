@@ -65,6 +65,9 @@ pub struct Entry {
     pub env: Vec<String>,
     /// The section of the settings it asks `workspace/configuration` for.
     pub section: Option<String>,
+    /// Its first settings go under that section too, in `settings` (ADR 0356): only a built-in
+    /// entry has it.
+    pub settings_by_section: bool,
     pub options: Option<Value>,
     /// The programs it runs itself, which oso finds and names in its settings (ADR 0192): only
     /// a built-in entry has them.
@@ -82,6 +85,9 @@ pub struct Entry {
     /// In a worktree with no `.venv` it is given the main repository's, by `VIRTUAL_ENV`
     /// (ADR 0347), unless `env` names that variable. Only a built-in entry has it.
     pub main_venv: bool,
+    /// oso gives it a directory for its data, one for each root, unless `command` names one
+    /// (ADR 0356). Only a built-in entry has it.
+    pub keeps_data: bool,
     /// It stands beside its modes' own server (ADR 0347, step 6): it formats, and both report
     /// and offer code actions. Only a built-in entry has it.
     pub beside: bool,

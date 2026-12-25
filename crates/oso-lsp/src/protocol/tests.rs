@@ -143,6 +143,8 @@ fn initialize_claims_only_what_the_steps_use() {
         root_uri: "file:///w/oso",
         root_name: "oso",
         options: Some(&options),
+        under: None,
+        trigger_file: Some("file:///w/oso/a.rs"),
     });
     assert_eq!(params["rootUri"], "file:///w/oso");
     assert_eq!(
@@ -203,8 +205,32 @@ fn initialize_claims_only_what_the_steps_use() {
         root_uri: "file:///w",
         root_name: "w",
         options: None,
+        under: Some("java"),
+        trigger_file: None,
     });
     assert!(params.get("initializationOptions").is_none());
+}
+
+/// ADR 0356, step 5: jdtls reads its first settings only so.
+#[test]
+fn the_first_settings_go_under_their_section_when_asked() {
+    let options = json!({"project": {"referencedLibraries": []}});
+    for (trigger_file, files) in [
+        (None, json!([])),
+        (Some("file:///w/A.java"), json!(["file:///w/A.java"])),
+    ] {
+        let params = initialize_params(&Initialize {
+            root_uri: "file:///w",
+            root_name: "w",
+            options: Some(&options),
+            under: Some("java"),
+            trigger_file,
+        });
+        assert_eq!(
+            params["initializationOptions"],
+            json!({"settings": {"java": options}, "triggerFiles": files})
+        );
+    }
 }
 
 #[test]

@@ -9,6 +9,7 @@
 
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
+use std::fs::File;
 use std::io;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -222,7 +223,9 @@ impl Session {
         self.reporter.found(found.notes, found.said);
         // A gate that completes the settings does so at each start, so each run has its own.
         self.start.options = found.options.or(self.start.options.take());
-        let run = match self.spawn(&found.executable, &found.args, &found.set) {
+        // Dropped as this returns, once the process has ended.
+        let lock = found.lock;
+        let run = match self.spawn(&found.executable, &found.args, &found.set, lock.as_ref()) {
             Ok(run) => run,
             Err(error) => {
                 self.say(format!("could not start: {error}"));
@@ -282,9 +285,10 @@ impl Session {
         executable: &Executable,
         args: &[OsString],
         set: &[(String, OsString)],
+        lock: Option<&File>,
     ) -> io::Result<Run> {
         let start = &self.start;
-        let mut child = spawn_server(start, executable, args, set)?;
+        let mut child = spawn_server(start, executable, args, set, lock)?;
         let pipes = match (child.stdin.take(), child.stdout.take(), child.stderr.take()) {
             (Some(stdin), Some(stdout), Some(stderr)) => (stdin, stdout, stderr),
             _ => {
@@ -348,6 +352,8 @@ impl Session {
             root_uri: &root_uri,
             root_name: &root_name,
             options: start.options.as_ref(),
+            under: (start.section.as_deref()).filter(|_| start.settings_by_section),
+            trigger_file: start.trigger_file.as_deref(),
         });
         // A queue that is empty takes it.
         let _ = run.request(Asked::Initialize, "initialize", params, INITIALIZE_WAIT);
@@ -525,13 +531,20 @@ impl Session {
 }
 
 /// Starts the server's process at `start`'s root, with its pipes and in a process group of its
-/// own, where Unix has one, with the variables of `set` over those it inherits.
+/// own, where Unix has one, with the variables of `set` over those it inherits, and `lock` as its
+/// descriptor 3.
 fn spawn_server(
     start: &Start,
     executable: &Executable,
     args: &[OsString],
     set: &[(String, OsString)],
+    lock: Option<&File>,
 ) -> io::Result<process::Child> {
+    #[cfg(unix)]
+    let pass_fd = lock.map(|lock| process::PassedFd::new(std::os::fd::AsFd::as_fd(lock)));
+    // Only Unix passes one.
+    #[cfg(not(unix))]
+    let pass_fd = lock.and(None);
     let inherit: Vec<&str> = start.inherit.iter().map(String::as_str).collect();
     let set: Vec<(&str, &OsStr)> = (set.iter())
         .map(|(name, value)| (name.as_str(), value.as_os_str()))
@@ -549,7 +562,7 @@ fn spawn_server(
         own_session: false,
         set: &set,
         terminal: None,
-        pass_fd: None,
+        pass_fd,
         args_logged: true,
     })
 }

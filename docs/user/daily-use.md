@@ -523,7 +523,7 @@ typescript-language-server for a TypeScript before 7 (the project's in `node_mod
 one on `PATH`) or `tsc --lsp` for TypeScript 7 or a project with none (the project's, or the one
 on `PATH`, unless that one is before 7, when typescript-language-server on `PATH` runs instead),
 texlab, sourcekit-lsp, taplo, marksman, ruby-lsp, clangd for C and C++, and bash-language-server
-for shell scripts but zsh's, ty and ruff for Python and the Dart SDK's own server (both below). One that is not installed is said once. ruby-lsp writes `.ruby-lsp/` into the project and
+for shell scripts but zsh's, ty and ruff for Python, the Dart SDK's own server and jdtls for Java (all below). One that is not installed is said once. ruby-lsp writes `.ruby-lsp/` into the project and
 installs its own gems there with Bundler, which can reach rubygems.org. bash-language-server
 runs ShellCheck and shfmt when they are on `PATH`, and oso says once a project which one is not
 installed. clangd reads the project's `compile_commands.json` (CMake writes one with
@@ -615,6 +615,43 @@ each. To have no ruff:
 [lsp.servers.ruff]
 enabled = false
 ```
+
+For a Java file, the server is Eclipse's `jdtls`, the one on `PATH`; oso installs neither it nor a Java, and
+it needs a Java of version 25 or later to run, whatever your project uses. It is not started on Windows.
+Before you trust a Java project, know this:
+
+- **Opening a Java file in a trusted project runs its build.** The server imports the project, which runs
+  its Gradle build scripts and downloads what a Gradle or Maven build asks for. Trust only what you would
+  build yourself. In a restricted project nothing starts.
+- **It takes a gigabyte of memory or more** for each project, and each worktree is one. The server's own
+  heap is 2 GB at most. A Gradle project has a Gradle daemon besides, which ends after 10 idle minutes.
+- **Once a day at most it asks `services.gradle.org`** which versions of Gradle there are, in a project with no
+  Gradle too.
+- **Jars in `lib/` are not used** in a project with no build file: each name from them shows an error, such
+  as `priv cannot be resolved`. The server would send a hash of each jar to a public site to look up its
+  source. If you accept that, this brings them back:
+
+  ```toml
+  [lsp.servers.jdtls.options.project]
+  referencedLibraries = ["lib/**/*.jar"]
+  ```
+
+In a project with no build file, a server started from a new, unsaved file may say that each `package` "does
+not match the expected package". Save the file, then `M-x lsp-restart` puts that right.
+
+For a very large project, give it more memory, here 4 GB at most:
+
+```toml
+[lsp.servers.jdtls]
+command = ["jdtls", "--jvm-arg=-Xms256m", "--jvm-arg=-Xmx4G", "--jvm-arg=-Djava.import.generatesMetadataFilesAtProjectRoot=false"]
+```
+
+Keep the last word: without it the server writes `.project`, `.classpath` and `.settings` into the project.
+`JAVA_HOME` is not passed on; `env = ["JAVA_HOME"]` in the same table passes it. To import nothing, set
+`enabled = false` in `[lsp.servers.jdtls.options.import.gradle]` and in the same table for `maven`: the
+project's files then show errors in their syntax only. The server's own data is in `jdtls/` in oso's state
+directory, and oso removes that of a project that is gone the next time a Java server starts. When you
+rename a class, its file keeps its name, which the echo area says.
 
 For an SQL file, the server is `sql-language-server`, the one on `PATH`, then `~/.local/bin`'s, never
 one from the project. It is the program from

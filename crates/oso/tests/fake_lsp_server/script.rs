@@ -18,7 +18,8 @@
 //!
 //! A rule matches a method, and with `nth` only its nth message, from 1; the first rule that
 //! matches is used. With `"log_answers": true`, each answer the client gives the server's
-//! requests is written to the standard error as a line, `answer: <JSON>`, for a test to read.
+//! requests is written to the standard error as a line, `answer: <JSON>`, for a test to read, and
+//! what `initialize` brings as its options as `options: <JSON>`.
 //! With `"log_documents": true`, it keeps its own copy of each document the client opens,
 //! applying each change with positions in `"encoding"` (`"utf-8"`, or `"utf-16"` unless it says),
 //! and writes `doc <uri> v<version> len=<bytes> hash=<FNV-1a 64, hex>` after each open and
@@ -145,6 +146,10 @@ impl Script {
             return Vec::new();
         };
         let mut kept = self.keep(method, message);
+        if self.log_answers && method == "initialize" {
+            let options = &message["params"]["initializationOptions"];
+            kept.push(Action::Err(format!("options: {options}\n").into_bytes()));
+        }
         if self.log_positions {
             kept.extend(asked(method, message));
         }

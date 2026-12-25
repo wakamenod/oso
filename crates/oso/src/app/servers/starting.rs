@@ -13,6 +13,7 @@ use oso_lsp::server::{Server, State, Waits};
 
 use super::super::flutter::near::Near;
 use super::super::{App, UserEvent};
+use super::documents::uri_to_start_from;
 use super::gate::{gate, start_of};
 use super::{Running, diagnostics, places};
 use crate::config::{LspEntry, StartWhen};
@@ -88,8 +89,9 @@ impl App {
         let number = self.servers.next;
         let waker = self.waker.clone();
         let near = Near::of(&self.editor, id);
+        let visited = self.editor.buffer(id).and_then(uri_to_start_from);
         let started = Server::start(
-            start_of(root, &entry, number),
+            start_of(root, &entry, visited.as_deref(), number),
             gate(&trust, &entry, (root, &near), &self.servers.said),
             Box::new(move || {
                 waker.send(UserEvent::Servers);
@@ -104,6 +106,7 @@ impl App {
                     entry,
                     trust,
                     near,
+                    visited,
                     server,
                     state: State::Starting,
                     stopping: false,
@@ -179,6 +182,7 @@ impl App {
         running.trust.revoke();
         running.trust = trust;
         running.near = Near::of(&self.editor, id);
+        running.visited = self.editor.buffer(id).and_then(uri_to_start_from);
         running.entry = entry;
         self.restart(index);
         // One that never started had no documents: they go to it now, once it is ready.
@@ -191,7 +195,12 @@ impl App {
         let number = self.servers.next;
         let running = &self.servers.running[index];
         running.server.restart(
-            start_of(&running.root, &running.entry, number),
+            start_of(
+                &running.root,
+                &running.entry,
+                running.visited.as_deref(),
+                number,
+            ),
             gate(
                 &running.trust,
                 &running.entry,

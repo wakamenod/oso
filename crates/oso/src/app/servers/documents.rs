@@ -181,15 +181,26 @@ fn may_be_sent(buffer: &Buffer) -> bool {
         && !buffer.is_terminal()
 }
 
+/// The URI of `buffer`'s file, if a server may have it.
+fn uri_to_send(buffer: &Buffer) -> Option<String> {
+    oso_lsp::uri::from_path(buffer.path().filter(|_| may_be_sent(buffer))?)
+}
+
+/// The URI of `buffer`'s file, to be named to a server as the one that starts it: one that a
+/// server may have, and that is on the disk, where the server reads it itself (ADR 0356).
+pub(super) fn uri_to_start_from(buffer: &Buffer) -> Option<String> {
+    let there = (buffer.baseline()).is_some_and(|baseline| baseline.file.is_some());
+    uri_to_send(buffer).filter(|_| there)
+}
+
 /// Whether `buffer` may be opened with `running`'s server: it may be sent, is in the server's
 /// project and mode, and is a file the server follows. Its URI, if so.
 fn fits(id: BufferId, buffer: &Buffer, running: &Running) -> Option<String> {
-    let fits =
-        may_be_sent(buffer) && belongs(id, buffer, running) && follows(buffer, &running.entry);
+    let fits = belongs(id, buffer, running) && follows(buffer, &running.entry);
     if !fits {
         return None;
     }
-    oso_lsp::uri::from_path(buffer.path()?)
+    uri_to_send(buffer)
 }
 
 /// Whether `buffer`, `id`, is the server's to have, by where its file is: in its project, or
@@ -459,3 +470,6 @@ fn no_longer_fits(buffer: &Buffer, belongs: bool) -> bool {
         )
         || !belongs
 }
+
+#[cfg(test)]
+mod tests;

@@ -207,6 +207,10 @@ pub struct Initialize<'a> {
     pub root_name: &'a str,
     /// `initializationOptions`, the entry's settings, if it has any.
     pub options: Option<&'a Value>,
+    /// The section they are sent under, as `{"settings": {<section>: …}}`, else as they are.
+    pub under: Option<&'a str>,
+    /// The file named beside them then ([`crate::server::Start::trigger_file`]).
+    pub trigger_file: Option<&'a str>,
 }
 
 /// `initialize`'s parameters: oso's process, the root as the one workspace folder, the entry's
@@ -279,7 +283,14 @@ pub fn initialize_params(start: &Initialize<'_>) -> Value {
         },
     });
     if let (Some(options), Value::Object(fields)) = (start.options, &mut params) {
-        fields.insert("initializationOptions".into(), options.clone());
+        let options = match start.under {
+            Some(section) => {
+                let files: Vec<&str> = start.trigger_file.into_iter().collect();
+                json!({"settings": {section: options}, "triggerFiles": files})
+            }
+            None => options.clone(),
+        };
+        fields.insert("initializationOptions".into(), options);
     }
     params
 }
