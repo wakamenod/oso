@@ -235,7 +235,7 @@ pub(super) const fn under(depth: usize) -> usize {
 }
 
 /// What a session that needs the person needs, in oso's own word.
-fn need(reason: Reason) -> &'static str {
+pub fn need(reason: Reason) -> &'static str {
     match reason {
         Reason::Permission => "approval",
         Reason::Question => "question",

@@ -117,11 +117,8 @@ fn the_side_list_marks_and_notices_follow_a_sessions_state() {
 
     // A dialog, with the session shown: needs input, with the dialog's question as its recap.
     print(&flow, PERMISSION);
-    // The state is read as the dev state is asked, the modeline's marks when the views are
-    // made after it: both are waited for.
-    let state = app.wait_for("needs input, and the modeline's mark", |state| {
+    let state = app.wait_for("needs input", |state| {
         state_of(state, "proj").is_some_and(|s| s.starts_with("needs input (permission)"))
-            && modeline(state).contains("⚠ 1")
     });
     let recap = sessions(&state)["sessions"][0]["recap"].as_str().unwrap();
     assert!(!recap.is_empty());
@@ -147,7 +144,7 @@ fn the_side_list_marks_and_notices_follow_a_sessions_state() {
         state_of(state, "proj").as_deref() == Some("working")
     });
     // Answered, it stands still.
-    app.wait_for("still", |state| lit(state) == 0);
+    app.wait_for("still, and no sign", at_rest);
     spins(&mut app);
     let asked = |state: &Value| sessions(state)["asked"].as_u64().unwrap_or(0);
     let before = asked(&app.state());
@@ -254,6 +251,8 @@ fn blinks(app: &mut App, notes: &Path) {
     while Instant::now() < until {
         let state = app.state();
         assert_eq!(lit(&state), 0, "{}", sessions(&state)["list"]);
+        // Its own window's header leaves it out.
+        assert!(!modeline(&state).contains('⚠'), "{}", modeline(&state));
         std::thread::sleep(Duration::from_millis(100));
     }
     app.open_file(notes);
@@ -261,9 +260,18 @@ fn blinks(app: &mut App, notes: &Path) {
     app.wait_for("word that it still waits", |state| {
         state["echo"] == "proj needs input · C-c C-j"
     });
+    // Another window's header names it, with the key.
+    app.wait_for("the sign of what waits", |state| {
+        modeline(state).starts_with("⚠ proj approval · C-c C-j")
+    });
     app.wait_for("lit", |state| lit(state) > 0);
     app.wait_for("not lit", |state| lit(state) == 0);
     app.wait_for("lit again", |state| lit(state) > 0);
+}
+
+/// Nothing waits: no row is lit, and no header says who waits.
+fn at_rest(state: &Value) -> bool {
+    lit(state) == 0 && !modeline(state).contains('⚠')
 }
 
 /// The working session's mark spins in the list, a frame every 125 ms (ADR 0131).

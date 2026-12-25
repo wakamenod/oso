@@ -49,7 +49,8 @@ fn the_marks_count_what_waits_on_the_person_archived_ones_aside() {
         entry(9, State::TurnFailed, false),
     ];
     let shown = marks(&entries, false);
-    assert_eq!((shown.needs_input, shown.done, shown.dark), (2, 3, false));
+    assert_eq!((shown.done, shown.dark), (3, false));
+    assert_eq!(super::count(&entries, State::needs_input), 2);
     assert!(marks(&entries, true).dark);
     assert_eq!(marks(&[], false), Default::default());
 }

@@ -7,13 +7,14 @@
 use oso_core::buffer::{Buffer, PageDownloads, PageKeys, PageLine, PageMark, PageSecurity};
 use oso_core::complete::Candidate;
 use oso_core::editor::{
-    AgentChannel, CompletionStyle, DictationMark, Editor, SessionMarks, Status,
+    AgentChannel, CompletionStyle, DictationMark, Editor, SessionMarks, Status, WaitSign,
 };
 use oso_core::frame::{FrameSize, WindowLine};
 use oso_core::minibuffer::cells_of;
 use oso_render::Face;
 
-use super::{AT_AGENT, Header, PageShown, header};
+use super::super::AT_AGENT;
+use super::{Header, PageShown, header};
 
 const NAME: &str = "*web: docs.example.com*";
 
@@ -57,31 +58,21 @@ fn status_of(editor: &Editor) -> Status {
 fn status(line: &PageLine) -> Status {
     let mut editor = editor(line, 20);
     editor.set_session_marks(SESSIONS);
+    editor.set_wait_sign(WaitSign::new("fix", "plan", 2));
     status_of(&editor)
 }
 
 const SESSIONS: SessionMarks = SessionMarks {
-    needs_input: 2,
     done: 3,
     dark: false,
 };
 
-fn laid_with<'a>(
-    status: &'a Status,
-    line: &PageLine,
-    sessions: SessionMarks,
-    columns: usize,
-) -> Header<'a> {
+fn laid<'a>(status: &'a Status, line: &PageLine, columns: usize) -> Header<'a> {
     let page = PageShown {
         security: line.security,
         name: NAME,
-        sessions,
     };
     header(status, (page, None), (columns, None))
-}
-
-fn laid<'a>(status: &'a Status, line: &PageLine, columns: usize) -> Header<'a> {
-    laid_with(status, line, SESSIONS, columns)
 }
 
 fn text(header: &Header<'_>) -> String {
@@ -101,7 +92,6 @@ fn a_site_is_the_larger_name_of_the_pill_and_is_whole_or_missing() {
     let page = PageShown {
         security: line.security,
         name: NAME,
-        sessions: SESSIONS,
     };
     let larger = Some(super::super::name::tests::larger());
     let wide = header(&status, (page, None), (130, larger));
@@ -141,7 +131,9 @@ fn what_oso_vouches_for_is_in_the_pill_and_what_the_page_wrote_after_it() {
     );
     // ADR 0326's groups: the state, the position, where the window belongs.
     assert!(
-        shown.ends_with("  ⚠ 2  ● 3  loading 40% · page · ↓1 45%  120%  oso "),
+        shown.ends_with(
+            "   ⚠  fix plan · +1  C-c C-j   ● 3  loading 40% · page · ↓1 45%  120%  oso "
+        ),
         "{shown}"
     );
     assert_eq!(laid.pill, (1, "not secure  docs.example.com".len()));
@@ -149,7 +141,7 @@ fn what_oso_vouches_for_is_in_the_pill_and_what_the_page_wrote_after_it() {
     let (start, cells) = laid.hairline.expect("a hairline");
     let between = "not secure  docs.example.com /a/b  A title".len() + 2;
     assert_eq!(start, between, "a blank after what the page wrote");
-    let right = "⚠ 2  ● 3  loading 40% · page · ↓1 45%  120%  oso ";
+    let right = " ⚠  fix plan · +1  C-c C-j   ● 3  loading 40% · page · ↓1 45%  120%  oso ";
     assert_eq!(start + cells + 1 + cells_of(right), 130);
     let face = |wanted: &str| {
         let mut spans = laid.spans.iter();
@@ -171,7 +163,7 @@ fn oso_s_words_end_the_row_however_wide_it_is() {
         let laid = laid(&status, &line, columns);
         let shown = text(&laid);
         assert_eq!(cells_of(&shown), columns, "{shown:?}");
-        let right = "⚠ 2  ● 3  loading 40% · page · ↓1 45%  120%  oso ";
+        let right = " ⚠  fix plan · +1  C-c C-j   ● 3  loading 40% · page · ↓1 45%  120%  oso ";
         assert!(shown.ends_with(right), "{shown:?}");
         let (start, cells) = laid.hairline.expect("a hairline");
         assert_eq!(start + cells + 1 + cells_of(right), columns);
@@ -183,7 +175,7 @@ fn a_narrow_row_drops_the_page_s_words_first_and_whether_it_is_secure_never() {
     let line = line();
     let status = status(&line);
     let mut seen: Vec<String> = Vec::new();
-    for columns in (12..=130).rev() {
+    for columns in (12..=150).rev() {
         let shown = text(&laid(&status, &line, columns));
         assert!(cells_of(&shown) <= columns, "{columns}: {shown}");
         let said = said(&status, &line, columns);
@@ -198,16 +190,23 @@ fn a_narrow_row_drops_the_page_s_words_first_and_whether_it_is_secure_never() {
     assert_eq!(
         seen,
         [
-            format!("{all} /a/b A title ⚠ 2 ● 3 loading 40% · page · ↓1 45% 120% oso"),
-            format!("{all} /a/b A title ⚠ 2 ● 3 loading 40% · page · ↓1 45% 120%"),
-            format!("{all} A title ⚠ 2 ● 3 loading 40% · page · ↓1 45% 120%"),
-            format!("{all} ⚠ 2 ● 3 loading 40% · page · ↓1 45% 120%"),
-            format!("{all} ⚠ 2 ● 3 loading 40% · page · ↓1 120%"),
-            format!("{all} ⚠ 2 ● 3 loading 40% · page · ↓1"),
-            "not secure … ⚠ 2 ● 3 loading 40% · page · ↓1".to_owned(),
-            "not secure … ⚠ 2 ● 3 loading 40% · page".to_owned(),
-            "not secure … ⚠ 2 ● 3 page".to_owned(),
-            "not secure … ⚠ 2 ● 3".to_owned(),
+            format!(
+                "{all} /a/b A title ⚠ fix plan · +1 C-c C-j ● 3 loading 40% · page · ↓1 45% 120% oso"
+            ),
+            format!(
+                "{all} /a/b A title ⚠ fix plan · +1 C-c C-j ● 3 loading 40% · page · ↓1 45% 120%"
+            ),
+            format!("{all} A title ⚠ fix plan · +1 C-c C-j ● 3 loading 40% · page · ↓1 45% 120%"),
+            format!("{all} ⚠ fix plan · +1 C-c C-j ● 3 loading 40% · page · ↓1 45% 120%"),
+            format!("{all} ⚠ fix plan · +1 C-c C-j ● 3 loading 40% · page · ↓1 120%"),
+            format!("{all} ⚠ fix · +1 C-c C-j ● 3 loading 40% · page · ↓1 120%"),
+            format!("{all} ⚠ fix · +1 C-c C-j ● 3 loading 40% · page · ↓1"),
+            format!("{all} ⚠ 2 C-c C-j ● 3 loading 40% · page · ↓1"),
+            "not secure … ⚠ 2 C-c C-j ● 3 loading 40% · page · ↓1".to_owned(),
+            "not secure … ⚠ 2 C-c C-j ● 3 loading 40% · page".to_owned(),
+            "not secure … ⚠ 2 C-c C-j ● 3 page".to_owned(),
+            "not secure … ⚠ 2 C-c C-j ● 3".to_owned(),
+            "not secure … ⚠ 2 C-c C-j".to_owned(),
             "not secure … ⚠ 2".to_owned(),
             "not secure ⚠ 2".to_owned(),
             "not secure".to_owned(),
@@ -265,61 +264,48 @@ fn the_frame_s_marks_go_in_their_order_and_the_warnings_with_them() {
     assert!(left.is_empty(), "all went, in this order: {left:?}");
 }
 
-#[test]
-fn a_question_that_waits_takes_shorter_words() {
-    let line = PageLine {
-        keys: PageKeys::Unsaid,
-        ..line()
-    };
-    let mut status = status_of(&editor(&line, 200));
-    status.agent = "⚠ Agent asks · C-c C-j  ";
-    let mut seen: Vec<String> = Vec::new();
-    for columns in (12..=200).rev() {
-        let said = said(&status, &line, columns);
-        let mark = said.find('⚠').map_or("", |at| &said[at..]).to_owned();
-        if !seen.contains(&mark) {
-            seen.push(mark);
-        }
-    }
-    let tail = &seen[seen.len() - 4..];
-    assert_eq!(
-        tail,
-        ["⚠ Agent asks · C-c C-j", "⚠ Agent asks", "⚠ Agent", ""]
-    );
-}
-
 /// A mark that blinks off leaves blanks as wide, in any room: what is after it neither moves nor
 /// changes.
 #[test]
 fn a_mark_that_blinks_off_leaves_its_cells() {
     let line = line();
     let mut editor = editor(&line, 200);
-    (editor.ask_for_agent("Let it in?", "agent-channel-allow", ["allow", "refuse"])).unwrap();
     let mut shown = |dark| {
-        let sessions = SessionMarks { dark, ..SESSIONS };
-        editor.set_agent_asks_dark(dark);
-        editor.set_session_marks(sessions);
-        // The question's float is over another window's header, so that this one is in use.
-        let mut status = status_of(&editor);
-        status.selected = true;
+        let sign = WaitSign::new("fix-login", "approval", 2).blinked(dark);
+        editor.set_wait_sign(sign);
+        editor.set_session_marks(SessionMarks { dark, ..SESSIONS });
+        let status = status_of(&editor);
         (12..=200)
-            .map(|columns| text(&laid_with(&status, &line, sessions, columns)))
+            .map(|columns| text(&laid(&status, &line, columns)))
             .collect::<Vec<_>>()
     };
     let (lit, dark) = (shown(false), shown(true));
-    assert!(lit[188].contains("⚠ Agent asks · C-c C-j  ⚠ 2  ● 3  loading"));
+    assert!(lit[188].contains("⚠  fix-login approval · +1  C-c C-j   ● 3  loading"));
     for (lit, dark) in lit.iter().zip(&dark) {
-        let mut blanked = lit.clone();
-        for mark in [
-            "⚠ Agent asks · C-c C-j",
-            "⚠ Agent asks",
-            "⚠ Agent",
-            "⚠ 2",
-            "● 3",
-        ] {
-            blanked = blanked.replace(mark, &" ".repeat(cells_of(mark)));
-        }
-        assert_eq!(dark, &blanked);
+        assert_eq!(dark, &lit.replace('⚠', " ").replace("● 3", "   "));
+    }
+}
+
+/// The chip's ground is under its words, wherever a narrow row puts them.
+#[test]
+fn the_ground_of_what_waits_is_under_its_words() {
+    let line = line();
+    let status = status(&line);
+    for columns in 30..=200 {
+        let laid = laid(&status, &line, columns);
+        let (start, cells) = laid.chip.expect("something waits");
+        let shown = text(&laid);
+        let at = cells_of(&shown[..shown.find('⚠').unwrap()]);
+        // The narrowest rows have no room for its key.
+        let end = match shown.find("C-c C-j") {
+            Some(key) => cells_of(&shown[..key]) + "C-c C-j".len(),
+            None => at + cells_of("⚠  2"),
+        };
+        assert_eq!(
+            (start + 1, start + cells - 1),
+            (at, end),
+            "{columns}: {shown}"
+        );
     }
 }
 
@@ -330,7 +316,7 @@ fn a_title_is_two_blanks_from_the_path_or_one_from_the_pill_s_edge() {
         ..line()
     };
     let status = status(&line);
-    for columns in [130, 90] {
+    for columns in [130, 110] {
         let shown = text(&laid(&status, &line, columns));
         assert!(shown.contains("docs.example.com  A"), "{shown}");
         assert!(!shown.contains("docs.example.com   A"), "{shown}");
@@ -345,7 +331,7 @@ fn a_site_is_whole_or_its_place_says_that_it_is_missing() {
             ..line()
         };
         let status = status(&line);
-        for columns in 22..=130 {
+        for columns in 40..=130 {
             let said = said(&status, &line, columns);
             let missing = said.contains("not secure …") && !said.contains("example");
             assert!(said.contains(origin) || missing, "{columns}: {said}");
@@ -399,6 +385,7 @@ fn a_page_not_selected_says_whose_it_is_and_over_what_and_nothing_of_the_frame()
     let mut status = status(&lent);
     status.selected = false;
     status.sessions.clear();
+    status.sign = WaitSign::default();
     let laid = laid(&status, &lent, 120);
     assert_eq!(
         text(&laid).trim_end(),

@@ -160,6 +160,8 @@ impl App {
             let asker = self.editor.prompt_source(id).unwrap_or("Agent");
             let said = format!("⚠ {asker} asks you · C-c C-j answers it");
             self.editor.message(said);
+            // The header says it with the echo area, not a turn of the loop later.
+            self.show_waits(Instant::now());
             self.request_redraw();
         }
     }

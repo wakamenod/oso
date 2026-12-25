@@ -81,8 +81,6 @@ pub(super) struct Agent {
     browser_log: Option<BufferId>,
     /// The open marks the person's commands let go, for the host (ADR 0118).
     pub(super) released: Vec<(BufferId, crate::buffer::Starts)>,
-    /// `⚠ Agent asks` blinks off now, as the host says (ADR 0315, as amended).
-    asks_dark: bool,
 }
 
 impl Editor {
@@ -94,12 +92,6 @@ impl Editor {
     /// The host says whether the channel is on and an agent connected.
     pub fn set_agent_channel(&mut self, status: AgentChannel) {
         self.agent.status = status;
-    }
-
-    /// The host says whether `⚠ Agent asks` blinks off now: it is drawn as blanks as wide, so
-    /// nothing after it moves (ADR 0315, as amended), and its text stays.
-    pub fn set_agent_asks_dark(&mut self, dark: bool) {
-        self.agent.asks_dark = dark;
     }
 
     /// A command asks the host to turn the channel on or off.
@@ -292,42 +284,21 @@ impl Editor {
         self.agent.log
     }
 
-    /// What the frame's agent mark says where `frame_segments` show: an agent's question that waits
-    /// for the person first (ADR 0315), else `Agent` while the channel is on; and whether it is a
-    /// waiting question's that blinks off now (ADR 0315, as amended).
-    pub(super) fn agent_mark(
-        &self,
-        frame_segments: bool,
-        channel: super::AgentChannel,
-    ) -> (&'static str, bool) {
-        match () {
-            () if !frame_segments => ("", false),
-            () if !self.waiting_prompts().is_empty() => (AGENT_ASKS, self.agent.asks_dark),
-            () if channel == super::AgentChannel::Off => ("", false),
-            () => (super::status::AGENT, false),
+    /// What the frame's agent mark says where `frame_segments` show: `Agent` while the channel is on.
+    /// A question that waits for the person is [`super::WaitSign`]'s to say.
+    pub(super) fn agent_mark(frame_segments: bool, channel: super::AgentChannel) -> &'static str {
+        if !frame_segments || channel == super::AgentChannel::Off {
+            return "";
         }
+        super::status::AGENT
     }
 }
 
-/// What [`super::Status::agent`] says while an agent's question waits for the person, with the
-/// key that goes to it (ADR 0315).
-pub(crate) const AGENT_ASKS: &str = "⚠ Agent asks · C-c C-j  ";
-
-/// What is drawn for [`AGENT_ASKS`] while it blinks off: as many blanks as it has cells.
-pub(crate) const AGENT_ASKS_DARK: &str = "                        ";
-
 #[cfg(test)]
 mod tests {
-    use super::{AGENT_ASKS, AGENT_ASKS_DARK, AGENT_LOG, AgentChannel, BROWSER_LOG, MAX_AGENT_LOG};
+    use super::{AGENT_LOG, AgentChannel, BROWSER_LOG, MAX_AGENT_LOG};
     use crate::buffer::{Buffer, ChangedBy, Replacement};
     use crate::editor::Editor;
-
-    #[test]
-    fn the_asks_mark_blinks_off_to_blanks_as_wide() {
-        use crate::minibuffer::cells_of;
-        assert_eq!(cells_of(AGENT_ASKS_DARK), cells_of(AGENT_ASKS));
-        assert!(AGENT_ASKS_DARK.chars().all(|c| c == ' '));
-    }
 
     #[test]
     fn a_file_buffer_the_agent_changed_is_marked_as_the_agents_until_forgotten() {

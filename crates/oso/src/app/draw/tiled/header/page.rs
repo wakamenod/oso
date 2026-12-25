@@ -12,15 +12,16 @@
 //! - **A window not selected** keeps its warnings, its pill, its path and its title.
 
 use oso_core::buffer::PageSecurity;
-use oso_core::editor::{Editor, SessionMarks, Status};
+use oso_core::editor::{Editor, Status};
 use oso_core::minibuffer::{cells_of, cut_to};
 use oso_core::window::WindowId;
 use oso_render::{Face, Span};
 
+use super::chip::{Chip, place_frame};
 use super::{
-    AT_AFTER, AT_AGENT, AT_BETWEEN, AT_DONE, AT_LEAD, AT_MARK, AT_MODE, AT_MODE_GAP, AT_NAME,
-    AT_TRAIL, AT_WARNINGS, BLANKS, CUT, GAP, HEADER_SPANS, Header, Larger, Name, SEGMENTS, Segment,
-    UPDATE_AT, UpdateShown, blank, cells_in, frame_marks, place, right_cells, update,
+    AT_AFTER, AT_BETWEEN, AT_LEAD, AT_MARK, AT_MODE, AT_MODE_GAP, AT_NAME, AT_TRAIL, AT_WARNINGS,
+    BLANKS, CUT, GAP, HEADER_SPANS, Header, Larger, Name, SEGMENTS, Segment, UPDATE_AT,
+    UpdateShown, blank, cells_in, frame_marks, place, right_cells, update,
 };
 
 /// The web page a window shows, beside what its status says.
@@ -29,8 +30,6 @@ pub(in crate::app::draw::tiled) struct PageShown<'a> {
     security: PageSecurity,
     /// Its buffer's name.
     name: &'a str,
-    /// The frame's sessions' marks, which tell the two apart while they blink off.
-    sessions: SessionMarks,
 }
 
 impl<'a> PageShown<'a> {
@@ -46,7 +45,6 @@ impl<'a> PageShown<'a> {
                 .page_line()
                 .map_or_else(PageSecurity::default, |line| line.security),
             name: buffer.name(),
-            sessions: editor.session_marks(),
         })
     }
 }
@@ -63,12 +61,6 @@ const ZOOM: usize = 6;
 const SPACE: usize = 10;
 const AFTER: usize = 12;
 
-/// What is left of an agent's question that waits as its mark gives way, lit and dark, as wide.
-const ASKS: [(&str, &str); 2] = [
-    ("⚠ Agent asks  ", "              "),
-    ("⚠ Agent  ", "         "),
-];
-
 /// What gives way, the first to go first (ADR 0328).
 #[derive(Clone, Copy, Debug)]
 enum Step {
@@ -78,7 +70,11 @@ enum Step {
     Path,
     Title,
     Percent,
+    /// What the session that waits waits for.
+    Word,
     Zoom,
+    /// Who waits, whose place the count takes.
+    Who,
     /// An update of oso's, before the site, which matters more.
     Update,
     /// The whole site, which leaves `…`.
@@ -89,41 +85,42 @@ enum Step {
     /// `Def`, while a keyboard macro is recorded.
     Macro,
     Done,
-    /// An agent's question that waits gives way to its shorter words, [`ASKS`].
-    ShorterAsks,
     Warnings,
+    /// The chip's key.
+    Key,
     /// `Agent`, while the channel is on.
     Channel,
     /// `agent`, `lent` or `read`.
     Whose,
     /// The `…` a site left.
     NoSite,
-    NeedsInput,
-    Asks,
+    /// The chip of what waits.
+    Chip,
     Recording,
 }
 
-const ORDER: [Step; 21] = [
+const ORDER: [Step; 22] = [
     Step::Bar,
     Step::Space,
     Step::Path,
     Step::Title,
     Step::Percent,
+    Step::Word,
     Step::Zoom,
     Step::Update,
+    Step::Who,
     Step::Site,
     Step::Downloads,
     Step::Loading,
     Step::Keys,
     Step::Macro,
     Step::Done,
-    Step::ShorterAsks,
     Step::Warnings,
+    Step::Key,
     Step::Channel,
     Step::Whose,
     Step::NoSite,
-    Step::NeedsInput,
-    Step::Asks,
+    Step::Chip,
     Step::Recording,
 ];
 
@@ -139,8 +136,10 @@ struct Row<'a> {
     /// The title with the gap before it, so that a mark it starts with, which joins that blank,
     /// is counted as it is drawn; or nothing.
     title: (&'a str, &'static str),
-    /// The frame's marks: an agent's, a dictation's, and the sessions' that wait and are done.
-    marks: [Span<'a>; 4],
+    /// What waits for the person, or nothing.
+    chip: Chip<'a>,
+    /// The frame's marks: an agent's, a dictation's, and that of the sessions that are done.
+    marks: [Span<'a>; 3],
     segments: [Segment<'a>; SEGMENTS],
     /// How large the site is, the pill's name.
     larger: Option<Larger>,
@@ -206,7 +205,7 @@ impl Row<'_> {
 
     fn right(&self) -> usize {
         let marks: usize = self.marks.iter().map(|span| cells_of(span.text)).sum();
-        marks + right_cells(&self.segments)
+        self.chip.taken() + marks + right_cells(&self.segments)
     }
 
     /// The row's cells, with two blanks at least between its groups, so that what the page wrote
@@ -227,11 +226,6 @@ impl Row<'_> {
 
     fn drop_mark(&mut self, at: usize) {
         self.marks[at].text = "";
-    }
-
-    /// Whether the first of the marks is an agent's question that waits, lit or not.
-    fn asks(&self) -> bool {
-        self.marks[0].face == Face::SessionAlert
     }
 
     /// What is left of `text`, which the row has whole, so that the row is `columns` wide, or
@@ -266,22 +260,20 @@ impl Row<'_> {
             Step::Loading => self.drop_segment(LOADING),
             Step::Keys => self.drop_segment(KEYS),
             Step::Macro => self.drop_segment(AFTER),
-            Step::Done => self.drop_mark(3),
-            Step::ShorterAsks if self.asks() => {
-                let dark = self.marks[0].text.trim().is_empty();
-                for (lit, blanks) in ASKS {
-                    if self.cells() > columns {
-                        self.marks[0].text = if dark { blanks } else { lit };
-                    }
-                }
+            Step::Done => self.drop_mark(2),
+            Step::Word => {
+                self.chip.drop_word();
             }
-            Step::Channel if !self.asks() => self.drop_mark(0),
-            Step::ShorterAsks | Step::Channel => {}
+            Step::Who => {
+                let over = self.cells().saturating_sub(columns);
+                self.chip.cut_name(over);
+            }
+            Step::Key => self.chip.drop_key(),
+            Step::Channel => self.drop_mark(0),
             Step::Warnings => self.warnings = "",
             Step::Whose => self.whose = "",
             Step::NoSite => self.site = "",
-            Step::NeedsInput => self.drop_mark(2),
-            Step::Asks => self.drop_mark(0),
+            Step::Chip => self.chip.drop_all(),
             Step::Recording => self.drop_mark(1),
         }
     }
@@ -336,20 +328,6 @@ fn right_group<'a>(
     segments
 }
 
-/// The frame's marks of `status`, as any header's, but that `sessions` part the two of sessions
-/// where both blink off, so that one gives way in the same room as when it is lit.
-fn marks(status: &Status, sessions: SessionMarks) -> [Span<'_>; 4] {
-    let mut marks = frame_marks(status);
-    if sessions.dark && sessions.needs_input > 0 {
-        // Blanks, so that its bytes are its cells: the mark, a blank, the count and the gap.
-        let cells = 4 + sessions.needs_input.ilog10() as usize + 1;
-        if let Some((waiting, done)) = status.sessions.split_at_checked(cells) {
-            (marks[2].text, marks[3].text) = (waiting, done);
-        }
-    }
-    marks
-}
-
 /// The header of the window of `status`, which shows `page`, with an `update` of oso's, in a row
 /// of `columns` cells, its site as `larger` says.
 pub(super) fn header<'a>(
@@ -377,7 +355,8 @@ pub(super) fn header<'a>(
         site: if site.is_empty() { page.name } else { site },
         path: (path, ""),
         title: (title, ""),
-        marks: marks(status, page.sessions),
+        chip: Chip::of(&status.sign),
+        marks: frame_marks(status),
         segments: right_group(status, tail, update),
         larger,
     };
@@ -450,9 +429,7 @@ fn laid<'a>(
     for (place, text) in spans[AT_AFTER..AT_BETWEEN].iter_mut().zip(wrote) {
         *place = span(text, Face::Prompt);
     }
-    for (at, mark) in (AT_AGENT..=AT_DONE).zip(&row.marks) {
-        spans[at] = super::again(mark);
-    }
+    place_frame(&mut spans, (&row.chip, &row.marks), plain);
     place(&mut spans, &row.segments, plain);
     let left = row.left();
     let between = columns.saturating_sub(left + row.right());
@@ -464,6 +441,7 @@ fn laid<'a>(
         pill_face,
         // The hairline keeps a blank from each group, as any header's.
         hairline: (between >= 3).then(|| (left + 1, between - 2)),
+        chip: row.chip.ground(left + between),
         // A done word over a page shows as a toast (ADR 0301, as amended).
         says_done: false,
     }

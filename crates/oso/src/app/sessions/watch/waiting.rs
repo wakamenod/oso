@@ -67,19 +67,7 @@ impl App {
                 return;
             }
         }
-        let mut waiting: Vec<Wait<To>> = self.waiting_sessions();
-        if !sessions_only {
-            let asks = self.editor.waiting_prompts().iter().filter_map(|prompt| {
-                let &(since, gone_to) = self.watch.waits.asks.get(&prompt.id())?;
-                Some(Wait {
-                    what: To::Ask(prompt.id()),
-                    since,
-                    gone_to,
-                })
-            });
-            waiting.extend(asks);
-        }
-        match waits::next(waiting) {
+        match waits::next(self.waits_to_go_to(sessions_only)) {
             // It waits, and no prompt is open, so it opens.
             Some(To::Ask(id)) => {
                 if self.editor.go_to_waiting_prompt(id).is_ok() {
@@ -108,9 +96,26 @@ impl App {
         self.request_redraw();
     }
 
+    /// All that waits and can be gone to, sessions alone if `sessions_only`.
+    pub(super) fn waits_to_go_to(&mut self, sessions_only: bool) -> Vec<Wait<To>> {
+        let mut waiting: Vec<Wait<To>> = self.waiting_sessions();
+        if !sessions_only {
+            let asks = self.editor.waiting_prompts().iter().filter_map(|prompt| {
+                let &(since, gone_to) = self.watch.waits.asks.get(&prompt.id())?;
+                Some(Wait {
+                    what: To::Ask(prompt.id()),
+                    since,
+                    gone_to,
+                })
+            });
+            waiting.extend(asks);
+        }
+        waiting
+    }
+
     /// The session the tree's selected window is of: its terminal, its conversation, or what is
     /// docked under that.
-    fn session_here(&self) -> Option<SessionKey> {
+    pub(super) fn session_here(&self) -> Option<SessionKey> {
         let window = self.editor.tiled().0;
         let buffer = window.docked().map_or(window.buffer(), |(host, _)| host);
         (self.hosting.table().by_buffer(buffer)).map(|session| session.key)

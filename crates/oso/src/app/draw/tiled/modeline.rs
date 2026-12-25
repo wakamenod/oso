@@ -11,24 +11,21 @@ use oso_render::{Face, MarkedLines, PaneContent, Span};
 
 use super::header::update::{UpdateShown, in_modeline};
 
-/// The face of the frame's agent mark: an agent's question that waits for the person, `⚠ Agent
-/// asks`, in the face of a session that needs them (ADR 0315); else `Agent` bright while one is
-/// connected.
+/// The face of the frame's agent mark: `Agent`, bright while one is connected.
 pub(in crate::app::draw) fn agent_face(status: &Status) -> Face {
     match () {
-        () if status.agent.starts_with('⚠') => Face::SessionAlert,
         () if status.agent_connected => Face::Warning,
         () => Face::Prompt,
     }
 }
 
-/// A modeline's spans: warnings first, so that nothing can push them off the row, after
-/// `Agent` while the agent channel is on, dim, and bright while an agent is connected
+/// A modeline's spans: the sign of what waits for the person first (ADR 0121, ADR 0315, as amended), then
+/// warnings, so that nothing can push them off the row, after `Agent` while the agent channel is on, dim, and bright while an agent is connected
 /// (ADR 0085), then `● REC` in [`Face::Dictation`] while a dictation records and a dim `…`
 /// while it waits for its text (ADR 0175), which only the selected window's says, as it does
 /// the space in front's name
-/// after the project (ADR 0159), then the sessions' marks, `⚠ N` and
-/// `● N` in their states' faces, as `*Spaces*` draws them (ADR 0121, ADR 0131), and the
+/// after the project (ADR 0159), then the mark of the sessions that are done,
+/// `● N` in its state's face, as `*Spaces*` draws it (ADR 0121, ADR 0131), and the
 /// server's counts in their severities' faces (ADR 0138), a native session's usage in its
 /// severity's face (ADR 0165, part 3a, amended), and a web page's site bright and its path
 /// and title dim (ADR 0206, B2c). How far an update of oso's is ends the selected window's
@@ -42,9 +39,6 @@ pub(super) fn modeline_spans<'a>(
     let span = |text, face| Span { text, face };
     let agent = agent_face(status);
     let face = modeline_face(status);
-    let (waiting, done) = status
-        .sessions
-        .split_at(status.sessions.find('●').unwrap_or(status.sessions.len()));
     let [errors, warnings, information] = status
         .count_parts()
         .map(|(text, severity)| (text, super::severity_face(severity).unwrap_or(face)));
@@ -67,10 +61,11 @@ pub(super) fn modeline_spans<'a>(
         Face::Prompt
     };
     [
-        span(status.agent_drawn(), agent),
+        span(status.sign.mark_drawn(), Face::SessionAlert),
+        span(status.sign.text(), Face::SessionAlert),
+        span(status.agent, agent),
         span(status.dictation, dictation),
-        span(waiting, Face::SessionAlert),
-        span(done, Face::SessionDone),
+        span(&status.sessions[..], Face::SessionDone),
         span(&status.warnings[..], Face::Warning),
         span(&status.name[..], face),
         span(&status.project[..], face),
@@ -122,11 +117,11 @@ pub(super) fn flutter_face(status: &Status) -> Face {
 }
 
 /// How many spans a modeline is drawn in.
-pub(super) const MODELINE_SPANS: usize = 27;
+pub(super) const MODELINE_SPANS: usize = 28;
 
 /// The spans of [`modeline_spans`] that begin with a sessions' mark, `⚠` or `●`, or a blank
 /// while the marks blink off: each its row and its index.
-const SESSION_MARKS: &[(usize, usize)] = &[(0, 2), (0, 3)];
+const SESSION_MARKS: &[(usize, usize)] = &[(0, 0), (0, 4)];
 
 /// What a modeline's pane shows: its `lines`, with the sessions' marks drawn as images as
 /// `*Spaces*` draws them, unless `marks_as_text` (ADR 0231).

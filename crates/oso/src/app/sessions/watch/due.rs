@@ -8,7 +8,7 @@ use crate::app::App;
 
 impl App {
     /// When a session's moment comes next: a screen change that waited for the feed's pace,
-    /// a notice, of what waits or of another state, a blink of the marks or of `⚠ Agent asks`, or
+    /// a notice, of what waits or of another state, a blink of the marks or of the sign of what waits, or
     /// the person's look at a session.
     pub(in crate::app) fn sessions_deadline(&self) -> Option<Instant> {
         [
@@ -16,7 +16,7 @@ impl App {
             self.watch.attention.due(),
             self.watch.unanswered.due(),
             self.watch.ringer.due(),
-            self.watch.asks.due(),
+            self.watch.sign_blink.due(),
             self.watch.seen.due(),
             self.sessions_clock_due(),
             self.doing_deadline(),
@@ -42,10 +42,10 @@ impl App {
         if self.watch.seen.due().is_some_and(|due| now >= due) {
             self.session_seen();
         }
-        self.blink_asks(now);
         self.tick_sessions(now);
         self.tell_doing(now);
         self.natives_due(now);
         self.refresh_sessions();
+        self.show_waits(now);
     }
 }

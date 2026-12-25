@@ -1166,9 +1166,15 @@ mod tests {
         assert_eq!(panes[1].1, left.text);
         assert_eq!(panes[1].3, "Box", "the selected window");
         assert_eq!(panes[4].2, Some(Face::Modeline));
-        assert!(panes[4].3.starts_with("Agent  Prompt"), "{}", panes[4].3);
+        assert!(
+            panes[4]
+                .3
+                .starts_with("SessionAlertSessionAlertAgent  Prompt"),
+            "{}",
+            panes[4].3
+        );
         assert_eq!(panes[5].2, Some(Face::ModelineInactive));
-        assert!(panes[5].3.starts_with("Prompt"), "no Agent: {}", panes[5].3);
+        assert!(!panes[5].3.contains("Agent"), "{}", panes[5].3);
         assert!(
             panes[5].3.contains("a.txt  ModelineInactive"),
             "{}",
@@ -1286,16 +1292,17 @@ mod tests {
         assert_eq!(panes[1].1, Some(Face::Modeline));
         assert_eq!(panes[2].1, None, "the echo area has none (ADR 0057)");
         let modeline = &panes[1].2;
-        // `Agent` comes first while the agent channel is on, and is empty here (ADR 0085).
-        assert_eq!(modeline[0], (String::new(), Face::Prompt));
-        // Then dictation's mark, none here (ADR 0175).
-        assert_eq!(modeline[1], (String::new(), Face::Prompt));
-        // Then the sessions' marks, none here (ADR 0121).
-        assert_eq!(modeline[2], (String::new(), Face::SessionAlert));
-        assert_eq!(modeline[3], (String::new(), Face::SessionDone));
-        assert_eq!(modeline[4], ("[bidi controls] ".to_owned(), Face::Warning));
-        assert_eq!(modeline[5], ("-- a.txt  ".to_owned(), Face::Modeline));
-        assert_eq!(modeline[6].1, Face::Modeline);
+        // What waits for the person comes first, its mark and its words: nothing here (ADR 0121).
+        assert_eq!(modeline[0], (String::new(), Face::SessionAlert));
+        assert_eq!(modeline[1], (String::new(), Face::SessionAlert));
+        // Then `Agent` while the agent channel is on (ADR 0085), and dictation's mark (ADR 0175).
+        assert_eq!(modeline[2], (String::new(), Face::Prompt));
+        assert_eq!(modeline[3], (String::new(), Face::Prompt));
+        // Then the mark of the sessions that are done (ADR 0121).
+        assert_eq!(modeline[4], (String::new(), Face::SessionDone));
+        assert_eq!(modeline[5], ("[bidi controls] ".to_owned(), Face::Warning));
+        assert_eq!(modeline[6], ("-- a.txt  ".to_owned(), Face::Modeline));
+        assert_eq!(modeline[7].1, Face::Modeline);
         let echo = &panes[2].2;
         assert_eq!(echo[0], (String::new(), Face::Warning), "not said twice");
         // No error's mark: it is no error (ADR 0301).
@@ -1328,11 +1335,11 @@ mod tests {
         });
         editor.set_dictation_mark(oso_core::editor::DictationMark::Recording);
         assert_eq!(
-            modeline_of(&editor)[1],
+            modeline_of(&editor)[3],
             ("● REC  ".to_owned(), Face::Dictation)
         );
         editor.set_dictation_mark(oso_core::editor::DictationMark::Waiting);
-        assert_eq!(modeline_of(&editor)[1], ("…  ".to_owned(), Face::Prompt));
+        assert_eq!(modeline_of(&editor)[3], ("…  ".to_owned(), Face::Prompt));
     }
 
     #[test]
@@ -1342,8 +1349,8 @@ mod tests {
             rows: 24,
             columns: 80,
         });
+        editor.set_wait_sign(oso_core::editor::WaitSign::new("fix", "plan", 2));
         editor.set_session_marks(oso_core::editor::SessionMarks {
-            needs_input: 2,
             done: 3,
             dark: false,
         });
@@ -1365,8 +1372,10 @@ mod tests {
             },
         );
         // As `*Spaces*` draws their marks (ADR 0131).
-        assert_eq!(modeline[2], ("⚠ 2  ".to_owned(), Face::SessionAlert));
-        assert_eq!(modeline[3], ("● 3  ".to_owned(), Face::SessionDone));
+        assert_eq!(modeline[0], ("⚠ ".to_owned(), Face::SessionAlert));
+        let said = "fix plan · +1 · C-c C-j  ".to_owned();
+        assert_eq!(modeline[1], (said, Face::SessionAlert));
+        assert_eq!(modeline[4], ("● 3  ".to_owned(), Face::SessionDone));
     }
 
     /// The marks drawn as images in the pane `which` finds, each its row and span, with
@@ -1396,17 +1405,17 @@ mod tests {
             rows: 24,
             columns: 80,
         });
+        editor.set_wait_sign(oso_core::editor::WaitSign::new("fix", "plan", 2));
         editor.set_session_marks(oso_core::editor::SessionMarks {
-            needs_input: 2,
             done: 3,
             dark: false,
         });
         let modeline = |pane: &Pane<'_>| pane.background == Some(Face::Modeline);
         let marks = image_marks(&editor, false, modeline).unwrap();
-        assert_eq!(marks, [(0, 2), (0, 3)]);
+        assert_eq!(marks, [(0, 0), (0, 4)]);
         let spans = modeline_of(&editor);
         let named: Vec<_> = marks.iter().map(|&(_, at)| spans[at].0.as_str()).collect();
-        assert_eq!(named, ["⚠ 2  ", "● 3  "]);
+        assert_eq!(named, ["⚠ ", "● 3  "]);
         assert_eq!(image_marks(&editor, true, modeline).unwrap(), []);
     }
 
@@ -1448,21 +1457,11 @@ mod tests {
             rows: 24,
             columns: 80,
         });
-        let first = |editor: &Editor| {
-            with_panes(
-                editor,
-                &statuses(editor),
-                &mut Cells::default(),
-                |panes| match lines_of(&panes[2].content) {
-                    Some(lines) => (lines[0][0].text.to_owned(), lines[0][0].face),
-                    None => panic!("a modeline has lines"),
-                },
-            )
-        };
+        let agent = |editor: &Editor| modeline_of(editor)[2].clone();
         editor.set_agent_channel(AgentChannel::On);
-        assert_eq!(first(&editor), ("Agent  ".to_owned(), Face::Prompt));
+        assert_eq!(agent(&editor), ("Agent  ".to_owned(), Face::Prompt));
         editor.set_agent_channel(AgentChannel::Connected);
-        assert_eq!(first(&editor), ("Agent  ".to_owned(), Face::Warning));
+        assert_eq!(agent(&editor), ("Agent  ".to_owned(), Face::Warning));
     }
 
     #[test]

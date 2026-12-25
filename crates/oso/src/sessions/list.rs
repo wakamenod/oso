@@ -431,6 +431,7 @@ pub use cells::{cut, cut_middle, unmarked};
 use folds::{Extent, Fold, Folds};
 pub use lines::{Group, Line, point_line, same_line};
 pub use marks::{NEW_MARK, mark, mark_face};
+pub use page::need;
 use page::{Edge, Heading, Page, placed};
 pub use tree::{ClosedSpace, Project, SpaceInput, SpaceRows, Tree, Worktree, space_rows};
 

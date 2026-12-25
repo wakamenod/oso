@@ -219,16 +219,6 @@ impl App {
         }
     }
 
-    /// Blinks `⚠ Agent asks` while an agent's question waits and oso is focused (ADR 0315, as
-    /// amended): the editor is told as its phase turns, and the frame follows the status.
-    pub(super) fn blink_asks(&mut self, now: Instant) {
-        let waiting = self.editor.waiting_prompts().len();
-        let asks = &mut self.watch.asks;
-        asks.note(waiting, self.terminals.focused, now);
-        asks.tick(now);
-        self.editor.set_agent_asks_dark(asks.dark(now));
-    }
-
     /// Session `key`'s turn ended: in a trusted project, with a baseline, a review's thread
     /// takes the tree as it is now, and the worker is told whether it differs (ADR 0122).
     pub(super) fn look_for_changes(&mut self, key: SessionKey) {

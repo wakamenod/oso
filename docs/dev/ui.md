@@ -2855,8 +2855,9 @@ a switch made with its command stands until that setting changes in the file
   session shown or started comes up in the frame's windows, and `C-c a s`, `space-switch`,
   `space-new` and the space menu's commands say "Spaces are off; C-c t s turns them on". A
   restart keeps whether spaces are off and the side in front; a quit forgets it.
-- The selected window's modeline counts `⚠ N` sessions that need input and `● N` done or
-  ready for review, their marks drawn as `*Spaces*`' images (ADR 0231). A session's own modeline says its state and age, `needs input
+- The selected window's header has a chip of what waits for the person, `⚠ fix-login approval · +2  C-c C-j`, and `● N` for
+  the sessions done or ready for review, their marks drawn as `*Spaces*`' images (ADR 0231; ADR 0315, "A chip says what
+  waits, as amended"). A session's own modeline says its state and age, `needs input
   (permission) 3m`, before its title. A session counts as seen after 2 s in the selected window
   of a focused oso window: done becomes idle.
 - Sessions of Claude Code run outside oso, from its registry, are listed too, as working or

@@ -3,8 +3,8 @@
 //! told about if it is still so 1 s later; several due within 2 s are told as one; what waits for
 //! the person is told as `unanswered` says, under the toggles here; and a session not shown that
 //! enters needs input or failed blinks the modeline's mark.
-//! An agent's question that waits for the person blinks `⚠ Agent asks` in the same rhythm, again
-//! every [`ASKS_AGAIN`] while it waits, and not while oso is not focused (ADR 0315, as amended).
+//! The sign of what waits blinks in the same rhythm as something comes to wait or the person comes back
+//! to oso, and stands still after it (ADR 0315, as amended).
 //!
 //! Must not depend on: `app`, `dispatch` or `config`; this is pure, driven by the
 //! instants its caller gives, as the tracker is, so its tests need no clock.
@@ -33,8 +33,8 @@ pub const BLINK_PHASE: Duration = Duration::from_millis(300);
 /// How many times a mark blinks: dark then lit, each [`BLINK_PHASE`].
 pub const BLINKS: u32 = 3;
 
-/// How long after a blink of `⚠ Agent asks` starts the next one does, while a question waits.
-pub const ASKS_AGAIN: Duration = Duration::from_secs(5);
+/// How long after a blink of the sign of what waits starts the next one does, while something waits.
+pub const AGAIN: Duration = Duration::from_secs(5);
 
 /// `[sessions.notify]`: which kinds are told about, and how: in oso's words, by the system's own
 /// sign, or both. Each of the two is off without the other.
@@ -148,12 +148,12 @@ impl Blink {
     }
 }
 
-/// The blink of `⚠ Agent asks` (ADR 0315, as amended): a blink as a question comes, or as oso is
-/// focused while one waits, then one every [`ASKS_AGAIN`] while it waits. None while oso is not
-/// focused, so nothing is due then.
+/// The blink of the sign of what waits (ADR 0315): one as something more waits, or as oso is focused
+/// while something does, and again every [`AGAIN`] until nothing does. None while oso is not focused,
+/// so nothing is due then.
 #[derive(Debug, Default)]
-pub struct AsksBlink {
-    /// The questions that waited, and whether oso was focused, as last noted.
+pub struct SignBlink {
+    /// How many waited, and whether oso was focused, as last noted.
     waiting: usize,
     focused: bool,
     blink: Option<Blink>,
@@ -161,8 +161,8 @@ pub struct AsksBlink {
     next: Option<Instant>,
 }
 
-impl AsksBlink {
-    /// At `now`, `waiting` questions wait for the person, and oso is `focused` or not.
+impl SignBlink {
+    /// At `now`, `waiting` things wait for the person, and oso is `focused` or not.
     pub fn note(&mut self, waiting: usize, focused: bool, now: Instant) {
         let came = waiting > self.waiting || (focused && !self.focused);
         self.waiting = waiting;
@@ -177,7 +177,7 @@ impl AsksBlink {
 
     fn start(&mut self, now: Instant) {
         self.blink = Some(Blink::new(now));
-        self.next = Some(now + ASKS_AGAIN);
+        self.next = Some(now + AGAIN);
     }
 
     /// The next instant a phase starts or a blink does. `None` while nothing waits or oso is not

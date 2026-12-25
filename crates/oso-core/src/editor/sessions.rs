@@ -2,7 +2,7 @@
 //! for them: the side window (`side`), the window trees of spaces (`trees`) and the windows
 //! docked under a native session's transcript (`docks`, ADR 0170), how wide its text is
 //! (`text_width`, ADR 0327) and what is done in the float `claude` opens (`pick`, ADR 0333) and
-//! with a pull request (`pull`, ADR 0243).
+//! with a pull request (`pull`, ADR 0243), and the sign of what waits for the person (`sign`).
 //!
 //! Must not depend on: the host's threads or I/O. A command asks; the host takes the request
 //! after the command, does the work on its sessions worker or its worktree jobs, and fills an
@@ -24,6 +24,7 @@ mod pick;
 mod pictures;
 mod pull;
 mod side;
+mod sign;
 mod text_width;
 mod trees;
 
@@ -32,6 +33,7 @@ pub(super) use native::takes_session_flags;
 pub use pick::PickAct;
 pub use pull::PullAct;
 use side::SideWindow;
+pub use sign::WaitSign;
 pub use trees::WindowTree;
 
 /// What the editor keeps for agent sessions.
@@ -43,6 +45,8 @@ pub(super) struct Sessions {
     /// What the docked windows asked and where they went at the last layout (ADR 0170).
     pub(super) docks: docks::Docks,
     marks: SessionMarks,
+    /// What waits for the person, which the selected window's status says.
+    sign: WaitSign,
     /// The most cells a row of a transcript holds, if there is a limit (ADR 0327).
     text_width: Option<usize>,
     /// Whether a transcript's text stands in the middle of its window rather than at its left
@@ -61,26 +65,23 @@ pub(super) struct Sessions {
     awaiting_rows: Option<PromptId>,
 }
 
-/// What the selected window's modeline says of the sessions that need the person (ADR 0121).
+/// What the selected window's modeline says of the sessions whose turn ended (ADR 0121). What waits
+/// for an answer is [`WaitSign`]'s to say.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SessionMarks {
-    /// How many need input: `⚠ N`.
-    pub needs_input: u16,
     /// How many are done or ready for review: `● N`.
     pub done: u16,
-    /// The marks blink off: blanks as wide stand in for them, so nothing after them moves.
+    /// The mark blinks off: blanks as wide stand in for it, so nothing after it moves.
     pub dark: bool,
 }
 
 impl SessionMarks {
-    /// Writes the modeline's segment into `out`, each mark with two blanks after it.
+    /// Writes the modeline's segment into `out`, the mark with two blanks after it.
     pub(super) fn write(self, out: &mut String) {
         use std::fmt::Write as _;
         let start = out.len();
-        for (mark, count) in [('⚠', self.needs_input), ('●', self.done)] {
-            if count > 0 {
-                let _ = write!(out, "{mark} {count}  ");
-            }
+        if self.done > 0 {
+            let _ = write!(out, "● {}  ", self.done);
         }
         if self.dark {
             // Each mark takes one cell, as its digits and blanks do.
@@ -454,13 +455,13 @@ impl Editor {
         self.sessions.requests.push(request);
     }
 
-    /// Sets what the selected window's modeline says of the sessions that need the person.
+    /// Sets what the selected window's modeline says of the sessions whose turn ended.
     /// The host asks for a frame itself.
     pub fn set_session_marks(&mut self, marks: SessionMarks) {
         self.sessions.marks = marks;
     }
 
-    /// What the selected window's modeline says of the sessions that need the person.
+    /// What the selected window's modeline says of the sessions whose turn ended.
     pub fn session_marks(&self) -> SessionMarks {
         self.sessions.marks
     }
@@ -612,19 +613,13 @@ mod tests {
         let other = editor.split_window(Way::Down, false).unwrap();
         assert_eq!(modeline(&editor, first), "");
         let marks = SessionMarks {
-            needs_input: 2,
             done: 13,
             dark: false,
         };
         editor.set_session_marks(marks);
         assert_eq!(editor.session_marks(), marks);
-        assert_eq!(modeline(&editor, first), "⚠ 2  ● 13  ");
-        assert_eq!(modeline(&editor, other), "");
-        editor.set_session_marks(SessionMarks {
-            needs_input: 0,
-            ..marks
-        });
         assert_eq!(modeline(&editor, first), "● 13  ");
+        assert_eq!(modeline(&editor, other), "");
         let mut status = Status::default();
         editor.status_into(first, &mut status);
         assert!(status.modeline().starts_with("● 13  "));
@@ -654,11 +649,10 @@ mod tests {
         editor.set_view_size(crate::window::ViewSize::new(20, 80));
         let id = editor.window().id();
         editor.set_session_marks(SessionMarks {
-            needs_input: 1,
-            done: 0,
+            done: 1,
             dark: true,
         });
-        assert_eq!(modeline(&editor, id), " ".repeat("⚠ 1  ".chars().count()));
+        assert_eq!(modeline(&editor, id), " ".repeat("● 1  ".chars().count()));
     }
 
     #[test]

@@ -38,7 +38,9 @@
   Amended by 0241 (the author, 2026-12-25): a prompt with no list takes 68 columns, not 60% of its anchor, and a
   typed text's answer grows to 3 rows.
   Amended by 0121 (2026-12-25): a question that waits out of sight is told again, by "A wait is told until it is
-  answered, as amended"
+  answered, as amended".
+  Amended 2026-12-25 (the author's choice, from pictures): one chip in the header says who waits, in "A chip says what
+  waits, as amended", below, and blinks as `⚠ Agent asks` did
 - Date: 2026-12-13
 
 ## Context
@@ -574,6 +576,36 @@ What holds now:
 `sessions/waits.rs` holds the order, pure, and `app/sessions/watch/waiting.rs` carries it out. The host
 does it, as only the host knows a session's state: `SessionRequest::GoWaiting`, and
 `Editor::go_to_waiting_prompt` for a question by its name, are the new public API.
+
+## A chip says what waits, as amended
+
+The author, 2026-12-25, from pictures: they often miss that something waits for them. The header said `⚠ 2` for sessions
+and `⚠ Agent asks · C-c C-j` for an agent's question: two signs, and neither said who waits. **One chip takes the place of
+both.** It changes ADR 0121's "The global mark", and "The waiting question's mark blinks" holds for the whole chip.
+
+```
+( ● tide.rs  Rust ) ──────────────  [ ⚠ fix-login approval · +2  C-c C-j ]   ● 3  12:5  oso
+```
+
+- **It says** who waits, for what, how many more do, and the key. The word is `*Spaces*`' (`approval`, `question`, `plan`), and `asks` for
+  an agent's question. It stands left of the frame's marks in the selected window's header, a web page's too, on a request's ground
+  (ADR 0353). In a modeline it is text, first on the row.
+- **Whom it names is whom `C-c C-j` goes to:** the longest waiting that the person has not gone to. A session outside oso
+  counts, and is named only where the key has nowhere to go.
+- **What the selected window's own conversation waits for is left out,** as its card says it. The key still goes to that request first
+  while point is not at it.
+- **It blinks 3 times** as something more waits, and as the person comes back to oso, and again every 5 s until all of it is
+  answered, for sessions as for agents' questions. Dark, it has no ground and no mark, and keeps its words. No timer runs while
+  nothing waits or oso is not focused.
+- **A name is cleaned** (`WaitSign::new`), as one can come from outside oso: controls, bidi controls and invisible characters go.
+- **A narrow header** gives up what the session waits for, then cells of its name, then the name, whose place the count of all
+  that wait takes: `⚠ 3  C-c C-j`. The key goes last, only where the window's own name would be cut to fewer than 8 cells. The mark and
+  the count stay. On a web page the name goes before the site does, and all of it in a very narrow row.
+- **An agent does not read it.** `screenshot` paints headers over, and `screen` and `state` leave it out (ADR 0294), as they left out
+  the marks before.
+
+`Editor::set_wait_sign` and `WaitSign` are the new public API; `set_agent_asks_dark`, `agent_drawn` and `SessionMarks::needs_input` are
+gone, and `SignBlink` takes the place of `AsksBlink`. `app/sessions/watch/sign.rs` says what it shows, and `draw/tiled/header/chip.rs` lays it out.
 
 ## Completion on a narrow window, as amended
 
