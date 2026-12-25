@@ -1043,6 +1043,17 @@ The turns that opencode starts itself show as turns, and an interrupt reaches th
 - **Words sent after a denial go on with its turn:** the end is told once they were answered, too. Not where they
   wait for the person, as after an interrupt: the session is done until the person lets them go.
 
+## As built, step 6.9 (2026-12-25)
+
+- **A picture goes to opencode as its path in the message's words** (the author, 2026-12-25): `image /PATH`, with
+  no `@`, as opencode expands none, and after a word, so that no message starts with `/`. oso says as it is put in
+  that only the path is in the message. The file is oso's own copy, its place, rights and time unchanged (ADR 0142).
+  - One over 20 MiB, measured on the kept file, is refused and its file removed (the author): opencode opens none, and
+    says so only after the person allowed the read.
+  - Measured with 2.6.7: its `read` tool gives the model the picture itself. It asks at each read, as the file is
+    outside the project, and an allow is for that one read, never for the file or its directory. How a provider
+    whose model takes no pictures answers is not known.
+
 ## Changes to accepted ADRs
 
 - **ADR 0165:** "a native session is `claude -p`" becomes "is its driver's process". Q5 holds for

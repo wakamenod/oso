@@ -286,12 +286,13 @@ fn a_call_is_read_in_the_conversation_and_allowed_from_its_line() {
 
     // `y` on the line shows what was not read, and answers nothing.
     go(&mut app);
-    until(&mut app, "its end to be read", |state| read(state) > 10);
+    let state = until(&mut app, "its end to be read", |state| read(state) > 10);
+    // Counted before the key: a frame may show the start, and so read it, by the time the key returns.
+    let before = read(&state);
     answer(&mut app, "y");
     let state = app.state();
     assert!(docked(&state), "{state}");
     says_refusal(&state, "Here is ");
-    let before = read(&state);
     until(&mut app, "its start to be read", |state| {
         read(state) > before
     });
