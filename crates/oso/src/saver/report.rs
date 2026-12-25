@@ -27,10 +27,12 @@ pub fn apply(editor: &mut Editor, report: SaveReport) {
         _ => path_buf,
     };
     let path = path_buf.display();
+    // Text that did not reach the disk, or may not have, is an error (ADR 0301, as amended).
     let message = match outcome {
         Ok(None) => {
             editor.save_unneeded(buffer);
-            SaveRefused::Unmodified.to_string()
+            editor.message(SaveRefused::Unmodified.to_string());
+            return;
         }
         Ok(Some(written)) => {
             match written.moved {
@@ -44,12 +46,16 @@ pub fn apply(editor: &mut Editor, report: SaveReport) {
             });
             // What the disk did not confirm is worth more, so it stays on the echo row.
             match (written.unsynced, lost) {
+                (None, None) => {
+                    editor.message(format!("Wrote {path}"));
+                    return;
+                }
                 (None, Some(lost)) => lost,
-                (unsynced, lost) => {
+                (Some(unsynced), lost) => {
                     if let Some(lost) = lost {
-                        editor.message(lost);
+                        editor.error(lost);
                     }
-                    written_message(unsynced, &path)
+                    unsynced_message(unsynced, &path)
                 }
             }
         }
@@ -81,7 +87,7 @@ pub fn apply(editor: &mut Editor, report: SaveReport) {
             }
         }
     };
-    editor.message(message);
+    editor.error(message);
 }
 
 /// A write to a new place put `content` there as `stamp`: the buffer now visits it, judged as
@@ -160,14 +166,13 @@ fn not_saved(error: SaveError, path: &std::path::Display<'_>) -> String {
     }
 }
 
-/// What a save that wrote the file says of itself.
-fn written_message(unsynced: Option<Unsynced>, path: &std::path::Display<'_>) -> String {
+/// What a save that wrote the file says when the disk did not confirm it.
+fn unsynced_message(unsynced: Unsynced, path: &std::path::Display<'_>) -> String {
     match unsynced {
-        None => format!("Wrote {path}"),
-        Some(Unsynced::File(e)) => format!(
+        Unsynced::File(e) => format!(
             "Wrote the file, but the file system cannot confirm the text reached the disk. A power cut could lose it, and any file it replaced: {e}: {path}"
         ),
-        Some(Unsynced::Directory(e)) => format!(
+        Unsynced::Directory(e) => format!(
             "Wrote the file, but the disk did not confirm the rename. A power cut could bring back what was there: {e}: {path}"
         ),
     }

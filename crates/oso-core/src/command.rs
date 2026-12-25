@@ -438,23 +438,42 @@ impl<'a> Ctx<'a> {
     }
 }
 
-/// A command that failed. The host says its message with [`Editor::message`].
+/// A command that did not do what was asked, and why. Most refuse, as at the end of a buffer: the
+/// host says that with [`Editor::message`]. One where something went wrong is a failure
+/// ([`CommandError::failed`]), said with [`Editor::error`] (ADR 0301, as amended).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CommandError {
     message: Cow<'static, str>,
+    failure: bool,
 }
 
 impl CommandError {
-    /// An error with `message`, such as `"Beginning of buffer"`.
+    /// A refusal with `message`, such as `"Beginning of buffer"`: there is nothing to do, or
+    /// what was typed is not right.
     pub fn new(message: impl Into<Cow<'static, str>>) -> Self {
         Self {
             message: message.into(),
+            failure: false,
+        }
+    }
+
+    /// A failure with `message`: something went wrong that the person must know, as text that did
+    /// not reach the disk.
+    pub fn failed(message: impl Into<Cow<'static, str>>) -> Self {
+        Self {
+            message: message.into(),
+            failure: true,
         }
     }
 
     /// The message.
     pub fn message(&self) -> &str {
         &self.message
+    }
+
+    /// Whether it is a failure, and not a refusal.
+    pub fn is_failure(&self) -> bool {
+        self.failure
     }
 }
 

@@ -483,7 +483,7 @@ impl Editor {
         }
         let refused = went.err();
         if let Some(refused) = refused {
-            self.message(format!("Not saved: {refused}"));
+            self.error(format!("Not saved: {refused}"));
         }
         Some(TrimOutcome {
             buffer: id,
@@ -509,13 +509,13 @@ impl Editor {
             if let Some(buffer) = buffer {
                 buffer.untrack(scan.0);
             }
-            self.message("Whitespace not cleaned: the scan could not start");
+            self.error("Whitespace not cleaned: the scan could not start");
             return;
         }
         if let Some(buffer) = buffer {
             buffer.set_saving(false);
         }
-        self.message("Not saved: the whitespace scan could not start");
+        self.error("Not saved: the whitespace scan could not start");
     }
 
     /// Scans the waiting entry at `index` again, over the text as it is now: what the setting

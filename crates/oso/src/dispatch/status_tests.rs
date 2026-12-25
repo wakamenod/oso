@@ -302,15 +302,20 @@ fn error_shown(editor: &Editor) -> bool {
 }
 
 #[test]
-fn a_failure_and_an_undefined_key_are_drawn_as_errors_until_the_next_key() {
+fn a_refusal_and_an_undefined_key_are_messages_and_a_refused_save_an_error_until_the_next_key() {
     let mut dispatcher = Dispatcher::new();
     let mut editor = editor("ab");
     send(&mut dispatcher, &mut editor, "C-b");
     assert_eq!(echo(&editor), "Beginning of buffer");
-    assert!(error_shown(&editor));
-    send(&mut dispatcher, &mut editor, "C-f");
     assert!(!error_shown(&editor));
     send(&mut dispatcher, &mut editor, "C-x C-z");
+    assert_eq!(echo(&editor), "C-x C-z is undefined");
+    assert!(!error_shown(&editor));
+    // An internal buffer has no file, so its text is not saved.
+    let messages = editor.messages_buffer();
+    editor.show(messages);
+    send(&mut dispatcher, &mut editor, "C-x C-s");
+    assert_eq!(echo(&editor), "Cannot save an internal buffer");
     assert!(error_shown(&editor));
     // Keys in progress show in its place, and are no error.
     send(&mut dispatcher, &mut editor, "C-x");
@@ -326,7 +331,7 @@ fn a_failure_and_an_undefined_key_are_drawn_as_errors_until_the_next_key() {
 #[test]
 fn a_panic_is_drawn_as_an_error_and_a_failure_around_a_secret_too() {
     let mut registry = commands::registry();
-    let command = Command {
+    let panic = Command {
         name: "just-panic",
         doc: "Panic, to test the command boundary.",
         args: ArgSpec::None,
@@ -334,11 +339,21 @@ fn a_panic_is_drawn_as_an_error_and_a_failure_around_a_secret_too() {
         run: panics,
         state: None,
     };
-    registry.register(command).unwrap();
+    let fail = Command {
+        name: "just-fail",
+        doc: "Fail, to test what a failure looks like.",
+        run: |_, _| Err(CommandError::failed("The disk is full")),
+        ..panic
+    };
+    let mut keys = Vec::new();
+    for (command, key) in [(panic, "C-c z"), (fail, "C-c y")] {
+        let sequence: KeySequence = key.parse().unwrap();
+        keys.push((registry.register(command).unwrap(), sequence));
+    }
     let mut global = bindings::global_keymap(&registry);
-    let keys: KeySequence = "C-c z".parse().unwrap();
-    let id = registry.lookup("just-panic").unwrap();
-    global.bind(&keys.0, id).unwrap();
+    for (id, sequence) in keys {
+        global.bind(&sequence.0, id).unwrap();
+    }
     let mut dispatcher = Dispatcher::with(registry, global);
     let mut editor = editor("ab");
     send(&mut dispatcher, &mut editor, "C-c z");
@@ -346,7 +361,7 @@ fn a_panic_is_drawn_as_an_error_and_a_failure_around_a_secret_too() {
     assert!(error_shown(&editor));
     // Around a secret, a failure stays in the echo area alone, still an error.
     let mut editor = on_a_secret("KEY=value\n");
-    send(&mut dispatcher, &mut editor, "C-b");
-    assert_eq!(echo(&editor), "Beginning of buffer");
+    send(&mut dispatcher, &mut editor, "C-c y");
+    assert_eq!(echo(&editor), "The disk is full");
     assert!(error_shown(&editor));
 }

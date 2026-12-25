@@ -103,7 +103,7 @@ fn under_toasts_the_selected_pages_message_and_tell_are_a_toasts_chip() {
     );
     assert_eq!((at.rows, at.columns), (1, "Saved".len() + 2));
 
-    editor.echo_error("C-x C-z is undefined");
+    editor.error("C-x C-z is undefined");
     let tell = dress(&editor).unwrap().tell.clone().unwrap();
     assert!(tell.error);
     assert_eq!(tell.rows[0][0], ("✕ ".to_owned(), Face::EchoError));
@@ -368,7 +368,7 @@ fn under_cards_the_toast_is_on_the_page_s_grid() {
         assert_eq!(regions.text.columns < 26, narrow);
         let origin = regions.origin();
         assert_ne!(origin, editor.frame().windows()[0].1.origin());
-        editor.echo_error("C-o is undefined");
+        editor.error("C-o is undefined");
         let mut statuses = Vec::new();
         statuses_into(&editor, &mut statuses);
         let mut cells = Cells::default();

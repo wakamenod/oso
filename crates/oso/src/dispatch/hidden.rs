@@ -58,7 +58,7 @@ impl Dispatcher {
     /// longer defined says: the user's own, or ones pending as it was hidden.
     pub(super) fn hidden_key(&mut self, editor: &mut Editor) -> Effects {
         log::debug!("a key came to a hidden command");
-        editor.echo_error("That key is undefined");
+        editor.echo("That key is undefined");
         self.note_undefined_and_forget(editor);
         Effects::default()
     }

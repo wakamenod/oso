@@ -261,7 +261,7 @@ fn a_message_shows_as_a_toast_and_leaves_the_echo_row_under_toasts_only() {
 #[test]
 fn an_errors_toast_has_its_mark_and_the_error_edge() {
     let mut editor = editor();
-    editor.echo_error("C-x C-z is undefined");
+    editor.error("C-x C-z is undefined");
     assert_eq!(
         drawn(&editor, true).0,
         Some(("✕  C-x C-z is undefined".to_owned(), Face::EchoError))
@@ -297,7 +297,7 @@ fn the_keys_tell_has_its_keys_in_bold() {
     editor.set_keys_in_progress("C-x-");
     assert_eq!(face(&editor), Face::OrgStrong);
     editor.set_keys_in_progress("");
-    editor.echo_error("C-x C-z is undefined");
+    editor.error("C-x C-z is undefined");
     assert_eq!(face(&editor), Face::Text);
 }
 
@@ -395,7 +395,7 @@ fn a_jumps_line_shows_where_a_message_does() {
 fn an_errors_mark_is_an_image_unless_marks_are_text() {
     let toast = PaneId(TOAST_PANES + 1);
     let mut editor = editor();
-    editor.echo_error("C-x C-z is undefined");
+    editor.error("C-x C-z is undefined");
     assert_eq!(
         image_marks(&editor, (true, false), toast),
         Some(vec![(0, 0)])

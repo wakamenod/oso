@@ -933,6 +933,8 @@ pub fn oso_core::command::Command::fmt(&self, &mut core::fmt::Formatter<'_>) -> 
 impl core::marker::Copy for oso_core::command::Command
 pub struct oso_core::command::CommandError
 impl oso_core::command::CommandError
+pub fn oso_core::command::CommandError::failed(impl core::convert::Into<alloc::borrow::Cow<'static, str>>) -> Self
+pub fn oso_core::command::CommandError::is_failure(&self) -> bool
 pub fn oso_core::command::CommandError::message(&self) -> &str
 pub fn oso_core::command::CommandError::new(impl core::convert::Into<alloc::borrow::Cow<'static, str>>) -> Self
 impl core::clone::Clone for oso_core::command::CommandError
@@ -4921,7 +4923,6 @@ pub fn oso_core::editor::Editor::clear_echo(&mut self)
 pub fn oso_core::editor::Editor::clear_echo_saying(&mut self, &str)
 pub fn oso_core::editor::Editor::echo(&mut self, impl core::convert::Into<alloc::string::String>)
 pub fn oso_core::editor::Editor::echo_as_tell(&mut self, impl core::convert::Into<alloc::string::String>)
-pub fn oso_core::editor::Editor::echo_error(&mut self, impl core::convert::Into<alloc::string::String>)
 pub fn oso_core::editor::Editor::echo_unless_news(&mut self, &str, impl core::convert::Into<alloc::string::String>)
 pub fn oso_core::editor::Editor::echo_withheld(&self) -> bool
 pub fn oso_core::editor::Editor::echo_withheld_text(&mut self, impl core::convert::Into<alloc::string::String>)

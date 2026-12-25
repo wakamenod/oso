@@ -175,7 +175,7 @@ fn write(ctx: &mut Ctx<'_>, path: PathBuf, over: bool) -> Result<(), CommandErro
             ctx.editor.message(SaveRefused::Unmodified.to_string());
             Ok(())
         }
-        Err(refused) => Err(CommandError::new(refused.to_string())),
+        Err(refused) => Err(CommandError::failed(refused.to_string())),
     }
 }
 

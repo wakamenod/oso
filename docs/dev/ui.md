@@ -1255,8 +1255,10 @@ would be. `C-u C-x v g` annotates a revision read in a prompt.
 
 - A single line at the bottom of the frame shows messages such as "Saved"
   and errors, including caught command panics, until the next key.
-- An error is drawn after a `✕` mark in the error face: a command that failed, an unknown
-  command, a caught panic and an undefined key. Its words are in the text's colour, as every message's are. The mark
+- An error is drawn after a `✕` mark in the error face. It says that something went wrong: a save
+  that did not happen or that the disk did not confirm, an operation that gave back an error, a caught
+  panic (`Editor::error`, `CommandError::failed`). A refusal such as "End of buffer", an undefined key
+  and mistyped input are messages. An error's words are in the text's colour, as every message's are. The mark
   is only drawn: the control socket and the agent channel read the line as before
   ([ADR 0301](adr/0301-errors-that-look-like-errors-and-messages-as-toasts.md)).
 - A notice (`Editor::notice`) is news from the background that no key of the person's caused: a

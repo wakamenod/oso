@@ -188,7 +188,7 @@ fn list_registers(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     let shown = show_internal(ctx.editor, &mut kept, (REGISTERS, &text), true, false);
     ctx.editor.keep_registers_buffer(kept);
     if shown.is_none() {
-        return Err(CommandError::new("The registers could not be listed"));
+        return Err(CommandError::failed("The registers could not be listed"));
     }
     ctx.request_redraw();
     Ok(())

@@ -53,7 +53,7 @@ impl Dispatcher {
             self.show_keys_in_progress(editor);
             if session {
                 let keys = display_keys(&[route::C_C, key]).to_string();
-                editor.echo_error(format!("{keys} is undefined (C-c C-c sends C-c)"));
+                editor.echo(format!("{keys} is undefined (C-c C-c sends C-c)"));
                 self.note_undefined();
             } else if self.send_to_program(editor, id, ToProgram::Keys(vec![route::C_C, key])) {
                 self.lossage_sent(key);

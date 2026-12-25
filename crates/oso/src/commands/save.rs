@@ -124,7 +124,7 @@ fn start_save(ctx: &mut Ctx<'_>, over: bool) -> Result<(), CommandError> {
             let question = format!("Save over {name}{cut}? It changed on disk since it was read.");
             super::session::ask(ctx, question, "save-buffer", ["save over", "keep"])
         }
-        Err(refused) => Err(CommandError::new(refused.to_string())),
+        Err(refused) => Err(CommandError::failed(refused.to_string())),
     }
 }
 

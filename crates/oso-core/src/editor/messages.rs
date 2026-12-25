@@ -139,9 +139,10 @@ impl Editor {
         self.say(text.into(), true, Said::Plain);
     }
 
-    /// As [`Editor::message`], for a message that says something failed, such as a command's
-    /// error: the echo area draws it as one (ADR 0301). The control socket and the agent
-    /// channel read it as any message.
+    /// As [`Editor::message`], for a message that says something went wrong, such as a save that
+    /// failed: the echo area draws it as an error (ADR 0301). A refusal, as at the end of a buffer,
+    /// and a mistyped key or input are messages. The control socket and the agent channel read it as
+    /// any message.
     pub fn error(&mut self, text: impl Into<String>) {
         self.say(text.into(), true, Said::Error);
     }
@@ -264,12 +265,6 @@ impl Editor {
     /// such as a page's hint letters: under toasts it shows in the keys tell (ADR 0323, Q4).
     pub fn echo_as_tell(&mut self, text: impl Into<String>) {
         self.echo_alone(text.into(), false, Said::Tell);
-    }
-
-    /// As [`Editor::echo`], for text that says something failed, such as an undefined key:
-    /// the echo area draws it as an error (ADR 0301).
-    pub fn echo_error(&mut self, text: impl Into<String>) {
-        self.echo_alone(text.into(), false, Said::Error);
     }
 
     /// Shows `text` in the echo area alone, as [`Editor::echo`] does, and leaves it out of
@@ -747,16 +742,16 @@ mod tests {
         assert_eq!(shown(&editor), (String::new(), false));
         editor.message("Mark set");
         assert_eq!(shown(&editor), ("Mark set".into(), false));
-        editor.echo_error("C-x C-z is undefined");
-        assert_eq!(shown(&editor), ("C-x C-z is undefined".into(), true));
+        editor.error("No such file");
+        assert_eq!(shown(&editor), ("No such file".into(), true));
         editor.echo("plain");
         assert_eq!(shown(&editor), ("plain".into(), false));
         // Keys in progress show in its place, and are no error; it comes back once they end.
-        editor.echo_error("No mark set");
+        editor.error("Not saved");
         editor.set_keys_in_progress("C-x-");
         assert_eq!(shown(&editor), ("C-x-".into(), false));
         editor.set_keys_in_progress("");
-        assert_eq!(shown(&editor), ("No mark set".into(), true));
+        assert_eq!(shown(&editor), ("Not saved".into(), true));
         // Taken out and put back, it is still one.
         let kept = editor.keep_echo();
         editor.put_back_echo(kept);

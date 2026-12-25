@@ -12,7 +12,8 @@
   author, 2026-12-21, from pictures: done words, and a toast's width, in "Done words and a
   toast's width, as amended". Amended by the author, 2026-12-25: a notice goes after 5 s, in
   "Notices go by themselves, as amended"; and an error's words in the text's colour, in "An error's words are in
-  the text's colour, as amended"
+  the text's colour, as amended"; and only what went wrong is an error, in "Only real failures are errors,
+  as amended"
 - Date: 2026-12-13
 
 ## Context
@@ -427,3 +428,27 @@ the echo row and the toast said the same error in two ways.
 - **Only the mark is in `Face::EchoError`,** and a toast's edge as before. The words are in the text's colour, on the echo row,
   in a toast and over a web page.
 - What makes a line an error, how long it stays and what the socket and the channel say of it stay as they are.
+
+## Only real failures are errors, as amended
+
+Amended on 2026-12-25 (the author, from pictures of toasts, through the orchestrator). A mistyped key and the end of a
+buffer had the error's look, while a save that failed looked like any message.
+
+**This takes back two rules:** part A's, by which every error of the dispatcher is drawn as one (2026-12-13), and in A2
+the regex that does not compile (2026-12-18). What holds now:
+
+- **An error says that something went wrong,** and the person must know: an operation gave back an error, a command
+  panicked, or text is not safely on the disk.
+- **A refusal is a message:** "End of buffer", "No match", "Buffer is read-only". So is an undefined key, an unknown
+  command and mistyped input, such as a regex that does not compile in query-replace.
+- **Saving:** a save that is refused or fails is an error. So is one that wrote the file but lost its quarantine
+  flag, or that the disk did not confirm; its words say that the file was written. "Wrote …" and "(No changes need to be
+  saved)" are messages.
+- **A command says which it is:** `CommandError::new` is a refusal and `CommandError::failed` a failure. Commands
+  mostly refuse, as what can fail runs in the background. So beside saving, only the registers' list that could
+  not be shown and two of trust's answers are failures.
+- **Not done here:** some failures in the background are still plain messages, such as "Dictation could not start".
+- **The other calls of A2 stay errors,** those for a refused edit, prompt or split outside commands too.
+- How an error looks, how long it stays and what the socket and the channel say of it do not change.
+- **Public API:** `CommandError::failed` and `CommandError::is_failure` come; `Editor::echo_error` goes, as nothing
+  that is only echoed is an error now.
