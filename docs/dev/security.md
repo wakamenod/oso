@@ -677,6 +677,29 @@ features beyond the browser (T11).
   when tried, it was not seen to start another program or open a socket. It edits a buffer as any
   server does: by an action the person picked, or by formatting that the person asked for or turned on
   for saves.
+- jdtls ([ADR 0356](adr/0356-java.md)), Java's server, starts for a trusted project alone, as every server
+  does, from `PATH`, never from the project. **Trusting a Java project runs its code:** visiting its first
+  Java file starts the import, which runs its Gradle build scripts, with the Gradle its wrapper names, and
+  lets Gradle and Maven download what the build names.
+  - An agent that can write in a trusted project can write its build files, and the server's next start runs
+    them.
+  - A Gradle daemon goes on for up to 10 idle minutes after oso ends or the project is no longer trusted.
+    oso does not end it: it may serve the person's own `gradle` too.
+  - Once a day at most, when it starts, the server asks `services.gradle.org` for Gradle's versions,
+    whatever the project is. That tells the site that someone at this address runs it.
+  - oso turns off the lookup that would send the hash of each jar in `lib/` to a public site
+    (`referencedLibraries = []`), and its own entry never sends `bundles`, which loads code into the server.
+  - In `[lsp.servers.jdtls.options]`, `import.gradle.enabled` and `import.maven.enabled` turn the imports
+    off, `import.gradle.offline.enabled` and `import.maven.offline.enabled` the downloads,
+    `import.gradle.wrapper.enabled` the wrapper, and `autobuild.enabled` the build after a save.
+
+  It gets the base variables, `GRADLE_USER_HOME`, `GRADLE_HOME` and `XDG_CACHE_HOME`, and is told of files
+  changed on disk, as sourcekit-lsp is. Its data is in `jdtls/` in oso's state directory, one directory for
+  each root, private to the user (`0700`), with an index of the project's code. The server is given the
+  directory's open lock file, which is empty, and no other child of oso is. When a Java server starts, oso
+  removes the directories of projects that are gone: only one whose name has oso's form, that is private and
+  no link, whose `root` file names a path with that hash where nothing is, and which no server uses. The
+  removal follows no link and stays on one file system.
 - sql-language-server ([ADR 0348](adr/0348-sql.md)), SQL's server, starts for a trusted project alone,
   as every server does, from `PATH` or `~/.local/bin`, never from the project, with the base variables
   alone. It reads the project's `.sql` files. By its documentation it reads no settings from the

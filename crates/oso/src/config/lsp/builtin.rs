@@ -50,6 +50,7 @@ pub(super) fn entry(name: &str, modes: &[Mode], command: &[&str]) -> Entry {
         also_in: AlsoIn::Nowhere,
         env: Vec::new(),
         section: Some(name.to_owned()),
+        settings_by_section: false,
         options: None,
         helpers: &[],
         skips: Skips::Nothing,
@@ -57,6 +58,7 @@ pub(super) fn entry(name: &str, modes: &[Mode], command: &[&str]) -> Entry {
         xcode: false,
         watches: false,
         main_venv: false,
+        keeps_data: false,
         beside: false,
     }
 }
@@ -146,7 +148,44 @@ pub(super) fn builtin() -> Vec<Entry> {
         sql_language_server(),
         just_lsp(),
         docker_langserver(),
+        jdtls(),
     ]
+}
+
+/// jdtls for Java (ADR 0356). Its import runs the project's build, so what it starts with and
+/// may fetch is said in security.md.
+fn jdtls() -> Entry {
+    Entry {
+        // The person's Gradle and its caches. Never `JAVA_HOME`: in many shells it names the
+        // project's Java, too old to run the server.
+        env: ["GRADLE_USER_HOME", "GRADLE_HOME", "XDG_CACHE_HOME"]
+            .map(str::to_owned)
+            .to_vec(),
+        section: Some("java".into()),
+        settings_by_section: true,
+        options: Some(json!({
+            // The Gradle daemon it leaves ends after 10 idle minutes, not 3 hours. A JVM
+            // argument would not do it.
+            "import": {"gradle": {"arguments": ["-Dorg.gradle.daemon.idletimeout=600000"]}},
+            // With jars here it would send the hash of each to a public site.
+            "project": {"referencedLibraries": []},
+        })),
+        keeps_data: true,
+        // It takes each save's text with `didSave`, which oso does not send: this instead.
+        watches: true,
+        ..entry(
+            "jdtls",
+            &[Mode::Java],
+            &[
+                "jdtls",
+                // The script's own is 1 GB at first and a quarter of the memory at most.
+                "--jvm-arg=-Xms256m",
+                "--jvm-arg=-Xmx2G",
+                // No `.project`, `.classpath` or `.settings` in the project.
+                "--jvm-arg=-Djava.import.generatesMetadataFilesAtProjectRoot=false",
+            ],
+        )
+    }
 }
 
 /// The Dart SDK's own server (ADR 0343).

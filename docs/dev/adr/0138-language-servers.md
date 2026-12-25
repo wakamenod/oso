@@ -2532,3 +2532,17 @@ table (Which servers) gains a row:
 
 No server is asked for completions in a Dockerfile's `FROM`, typed or by `completion-at-point`, as one may look
 the image up on the network.
+
+## Java's server is `jdtls`, as amended
+
+Amended by [ADR 0356](0356-java.md) (the author, 2026-12-25), its step 5. The table (Which servers) gains a
+row:
+
+| Modes | Server | Found | Settings oso sends |
+|---|---|---|---|
+| Java | `jdtls`, with limits on its memory | `PATH` | the Gradle daemon's idle time, and no lookup of jars |
+
+It is the one server that oso gives directories of its own: oso makes them, locks them with the server and
+removes them once the project is gone. Its first settings go in `initialize` as
+`{"settings": {"java": …}, "triggerFiles": […]}`, with the file whose visit started it. It is told of
+files changed on disk too.

@@ -1,9 +1,12 @@
 //! The names and paths a rename shows (ADR 0138, step 14): the identifier at point, for a
-//! server that checks no place first, and a buffer's path as the preview shows it.
+//! server that checks no place first, a buffer's path as the preview shows it, and the Java file
+//! that keeps a renamed class's old name (ADR 0356).
 //!
 //! Must not depend on: the window system, the servers or the UI thread's state.
 
 use std::path::Path;
+
+use oso_core::rope::Rope;
 
 /// The most bytes of a name, old or new.
 pub(super) const NEW_NAME_MAX: usize = oso_lsp::limits::NEW_NAME_BYTES_MAX;
@@ -48,4 +51,32 @@ pub(super) fn shown_path(path: Option<&Path>, root: &Path, name: &str) -> String
         }
         Err(_) => path.to_string_lossy().into_owned(),
     }
+}
+
+/// The file name of `path`, a Java file, if it is named after the type `old`, which one of
+/// `edits`, by where they start in `text`, renames where it is declared: the compiler wants a
+/// public type in a file of its name, and the server's rename moves none (ADR 0356).
+pub(super) fn file_named_after<'a>(
+    old: &str,
+    path: &'a Path,
+    text: &Rope,
+    mut edits: impl Iterator<Item = usize>,
+) -> Option<&'a str> {
+    let name = path.file_name()?.to_str()?;
+    (name.strip_suffix(".java") == Some(old) && edits.any(|start| declared_at(text, start)))
+        .then_some(name)
+}
+
+/// Whether the word before `start` of `text` is one that declares a Java type, `@interface`'s
+/// among them, with only blanks between. Looks at most 64 bytes back.
+fn declared_at(text: &Rope, start: usize) -> bool {
+    let start = start.min(text.len());
+    let near: Vec<u8> = (text.chunks_in_range(start.saturating_sub(64)..start))
+        .flat_map(|chunk| chunk.as_bytes().iter().copied())
+        .collect();
+    let before = near.trim_ascii_end();
+    let word = before
+        .rsplit(|byte| !(byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'$' | 0x80..)))
+        .next();
+    before.len() < near.len() && matches!(word, Some(b"class" | b"interface" | b"enum" | b"record"))
 }

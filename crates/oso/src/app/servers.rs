@@ -11,6 +11,7 @@ mod actions;
 mod applying;
 mod asks;
 mod complete;
+mod data;
 mod diagnostics;
 mod documents;
 mod find;
@@ -106,6 +107,8 @@ struct Running {
     trust: TrustedRoot,
     /// What its start knows of the buffer that asked for it (ADR 0343).
     near: Near,
+    /// The URI of that buffer's file, if it is on the disk and a server may have it (ADR 0356).
+    visited: Option<String>,
     server: Server,
     state: State,
     /// Asked to stop, so that it is not started again before it has.

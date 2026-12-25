@@ -52,6 +52,8 @@ fn start_of(dir: &std::path::Path, script: &Value) -> Start {
         inherit: Vec::new(),
         section: Some("fake".into()),
         options: Some(json!({"answer": 42, "inner": {"x": "y"}})),
+        settings_by_section: false,
+        trigger_file: None,
     }
 }
 
@@ -117,6 +119,7 @@ fn open() -> Gate {
     // The script is the one `start_of` wrote last into the directory the server runs in.
     Box::new(|| {
         Ok(Found {
+            lock: None,
             executable: fake(),
             args: vec!["script.json".into()],
             set: Vec::new(),
@@ -201,6 +204,54 @@ impl Drop for Seen {
 }
 
 const LIMIT: Duration = Duration::from_secs(20);
+
+/// ADR 0356: the run's lock is the server's too, as its descriptor 3, and oso lets it go only
+/// once the server has ended.
+#[cfg(unix)]
+#[test]
+fn a_run_s_lock_is_given_to_the_server_and_let_go_at_its_end() {
+    let gate: Gate = Box::new(|| {
+        // The gate runs in the test's own directory, the server in its root.
+        let lock = fs::File::create(lock_path()).unwrap();
+        lock.try_lock().map_err(|e| e.to_string())?;
+        let write = "echo held >&3; exec \"$0\" \"$1\"";
+        Ok(Found {
+            lock: Some(lock),
+            executable: Executable::absolute("/bin/sh").unwrap(),
+            args: vec![
+                "-c".into(),
+                write.into(),
+                env!("CARGO_BIN_EXE_fake-lsp-server").into(),
+                "script.json".into(),
+            ],
+            set: Vec::new(),
+            notes: Vec::new(),
+            options: None,
+            said: Vec::new(),
+        })
+    });
+    let free = || fs::File::open(lock_path()).unwrap().try_lock().is_ok();
+    let mut seen = started("lock", &script(json!([]), json!([])), gate);
+    seen.until(LIMIT, |seen| seen.state() == Some(State::Ready));
+    let through = fs::read_to_string(lock_path()).unwrap();
+    assert_eq!(through, "held\n", "written through descriptor 3");
+    assert!(!free());
+    seen.server.shut_down();
+    seen.until(LIMIT, |seen| seen.state() == Some(State::Ended));
+    // Its thread may let go a moment after its last report.
+    let until = Instant::now() + LIMIT;
+    while !free() {
+        assert!(Instant::now() < until, "still locked");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let _ = fs::remove_file(lock_path());
+}
+
+/// The lock file of the test above.
+#[cfg(unix)]
+fn lock_path() -> std::path::PathBuf {
+    std::env::temp_dir().join(format!("oso-lsp-lock-{}", std::process::id()))
+}
 
 #[test]
 fn a_server_starts_answers_and_shuts_down() {
@@ -293,6 +344,7 @@ fn a_crash_starts_it_again_and_three_stop_it() {
 fn the_last_words_of_a_server_that_ends_at_once_are_logged() {
     let gate: Gate = Box::new(|| {
         Ok(Found {
+            lock: None,
             executable: Executable::absolute("/bin/sh").unwrap(),
             args: vec!["-c".into(), "printf 'first\\nlast' >&2; exit 1".into()],
             set: Vec::new(),
@@ -437,6 +489,7 @@ fn a_gate_s_settings_are_the_run_s_and_what_it_says_is_shown() {
         ),
         Box::new(|| {
             Ok(Found {
+                lock: None,
                 executable: fake(),
                 args: vec!["script.json".into()],
                 set: Vec::new(),
@@ -584,6 +637,7 @@ fn a_crash_ends_what_the_server_left_in_its_group() {
         start,
         Box::new(move || {
             Ok(Found {
+                lock: None,
                 executable: Executable::absolute("/bin/sh").unwrap(),
                 args: vec!["-c".into(), shell.clone().into()],
                 set: Vec::new(),
@@ -646,6 +700,7 @@ fn a_run_has_the_variables_its_gate_gives() {
         &script(json!([]), json!([])),
         Box::new(move || {
             Ok(Found {
+                lock: None,
                 executable: Executable::absolute("/bin/sh").unwrap(),
                 args: vec!["-c".into(), shell.clone().into()],
                 set: vec![

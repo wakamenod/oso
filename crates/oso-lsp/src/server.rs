@@ -29,6 +29,7 @@ mod session;
 mod tests;
 
 use std::ffi::OsString;
+use std::fs::File;
 use std::io;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Sender};
@@ -111,6 +112,13 @@ pub struct Start {
     /// Its settings, sent as `initializationOptions` and in answer to
     /// `workspace/configuration`.
     pub options: Option<Value>,
+    /// The first of these wraps them as `{"settings": {<section>: …}}`, as jdtls reads them
+    /// (ADR 0356).
+    pub settings_by_section: bool,
+    /// The URI of the file whose visit starts it, named beside those wrapped settings
+    /// (`triggerFiles`): in a project with no build file jdtls takes the folder of the sources from
+    /// that file's package.
+    pub trigger_file: Option<String>,
 }
 
 /// Whether the server may start now, and the program to start, run on its session thread
@@ -124,6 +132,10 @@ pub type Gate = Box<dyn Fn() -> Result<Found, String> + Send>;
 pub struct Found {
     pub executable: Executable,
     pub args: Vec<OsString>,
+    /// The locked file of what this run alone may use, such as the directory of its data (ADR
+    /// 0356). It stays open here until the run's process has ended, and on Unix the server gets
+    /// it too, as its descriptor 3: one that outlives oso keeps the lock.
+    pub lock: Option<File>,
     /// Variables this run gets with these values, over those of [`Start::inherit`], such as the
     /// environment whose packages it reads (ADR 0347). Their values are not logged.
     pub set: Vec<(String, OsString)>,
