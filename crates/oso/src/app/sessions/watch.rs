@@ -21,6 +21,7 @@ mod requests;
 mod ringing;
 pub(super) mod sending;
 mod shared;
+mod sign;
 mod switching;
 mod unanswered;
 mod view;
@@ -37,7 +38,7 @@ use super::feed::Feed;
 
 use crate::app::App;
 use crate::commands::agent_sessions::SPACES_LIST;
-use crate::sessions::attention::{AsksBlink, Attention};
+use crate::sessions::attention::{Attention, SignBlink};
 use crate::sessions::hosted::{Hosted, Run};
 use crate::sessions::identity::SessionId;
 use crate::sessions::list::{Entry, Key, List};
@@ -67,8 +68,8 @@ pub(in crate::app) struct Watch {
     /// Other programs' sessions, read from Claude Code's registry: listed, never shown.
     externals: Vec<Entry>,
     attention: Attention,
-    /// The blink of `⚠ Agent asks` (ADR 0315, as amended).
-    asks: AsksBlink,
+    /// The blink of the sign of what waits (ADR 0315, as amended).
+    sign_blink: SignBlink,
     waits: waiting::Waits,
     /// What waits for the person, and when they are told of it.
     unanswered: Unanswered<waiting::To>,
@@ -121,13 +122,16 @@ pub(in crate::app) struct Watch {
     /// How many notices were due, told or not, for end-to-end flows: the urgency cannot be seen.
     #[cfg(feature = "dev")]
     asked: u32,
+    /// How many sessions need input as the views were last made, for the timings.
+    #[cfg(feature = "dev")]
+    needs_input: u16,
 }
 
 impl Watch {
-    /// How many sessions the modeline last counted as needing input.
+    /// How many sessions the views last counted as needing input.
     #[cfg(feature = "dev")]
     pub(in crate::app) fn needs_input(&self) -> u16 {
-        self.marks.needs_input
+        self.needs_input
     }
 
     /// Whether `k` hung session `key` up, which its end then answers.
@@ -239,6 +243,10 @@ impl App {
         }
         let entries = self.session_entries(now);
         let marks = marks(&entries, self.watch.attention.dark(now));
+        #[cfg(feature = "dev")]
+        {
+            self.watch.needs_input = count(&entries, State::needs_input);
+        }
         let mut visible = marks != self.watch.marks;
         self.editor.set_front_space(&self.watch.front_label());
         if visible {
@@ -547,19 +555,16 @@ fn unseen_end(state: State) -> bool {
     )
 }
 
-/// The modeline's marks of `entries`: those that need input, and those whose turn's end waits
-/// for a look, archived ones aside.
+/// How many of `entries` are in a `wanted` state, archived ones aside.
+fn count(entries: &[Entry], wanted: fn(State) -> bool) -> u16 {
+    let entries = entries.iter().filter(|entry| !entry.archived);
+    u16::try_from(entries.filter(|entry| wanted(entry.state)).count()).unwrap_or(u16::MAX)
+}
+
+/// The modeline's mark of `entries`: those whose turn's end waits for a look.
 fn marks(entries: &[Entry], dark: bool) -> SessionMarks {
-    let count = |wanted: fn(State) -> bool| {
-        let n = entries
-            .iter()
-            .filter(|entry| !entry.archived && wanted(entry.state))
-            .count();
-        u16::try_from(n).unwrap_or(u16::MAX)
-    };
     SessionMarks {
-        needs_input: count(|state| matches!(state, State::NeedsInput(_))),
-        done: count(unseen_end),
+        done: count(entries, unseen_end),
         dark,
     }
 }

@@ -37,6 +37,8 @@ pub(in crate::app::draw) enum Part {
     Hairline = 13,
     /// Its header's name, in the scaled font (ADR 0300, as amended).
     Name = 14,
+    /// The ground of its header's chip of what waits (ADR 0315, as amended).
+    Chip = 15,
 }
 
 /// The id of a window's pane, from the window's id, so that a window keeps its shaped rows

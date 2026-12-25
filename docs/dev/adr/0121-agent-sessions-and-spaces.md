@@ -17,7 +17,8 @@
   takes no wait, as amended" (2026-12-25); which session `session-next-waiting` shows, by 0315's "One key for
   all that waits, as amended" (2026-12-25); when a session that needs input is told, "A wait is told
   until it is answered, as amended" (2026-12-25); a sound outside oso on macOS, by
-  [0358](0358-a-sound-for-what-waits.md) (2026-12-25)
+  [0358](0358-a-sound-for-what-waits.md) (2026-12-25); the header's `⚠ 2` names who waits, by 0315's "A chip says what
+  waits, as amended" (2026-12-25)
 - Date: 2026-11-12
 
 ## Context

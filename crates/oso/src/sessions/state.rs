@@ -99,6 +99,11 @@ impl State {
         matches!(self, Self::Stopped | Self::Failed)
     }
 
+    /// Whether it waits for the person's answer.
+    pub fn needs_input(self) -> bool {
+        matches!(self, Self::NeedsInput(_))
+    }
+
     /// Whether it asks for the person at once: it waits for an answer, or it or its turn failed.
     pub fn calls(self) -> bool {
         matches!(self, Self::NeedsInput(_) | Self::Failed | Self::TurnFailed)

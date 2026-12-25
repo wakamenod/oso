@@ -4896,7 +4896,6 @@ pub fn oso_core::editor::Editor::for_agent<R>(&mut self, impl core::ops::functio
 pub fn oso_core::editor::Editor::question_fits(&self, &str, [&'static str; 2]) -> bool
 pub fn oso_core::editor::Editor::request_agent_channel(&mut self, bool)
 pub fn oso_core::editor::Editor::runs_for_agent(&self) -> bool
-pub fn oso_core::editor::Editor::set_agent_asks_dark(&mut self, bool)
 pub fn oso_core::editor::Editor::set_agent_channel(&mut self, oso_core::editor::AgentChannel)
 pub fn oso_core::editor::Editor::take_agent_allowed(&mut self) -> bool
 pub fn oso_core::editor::Editor::take_agent_channel_request(&mut self) -> core::option::Option<bool>
@@ -5774,6 +5773,9 @@ pub fn oso_core::editor::Editor::set_native_titles(&mut self, oso_core::buffer::
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::set_org_src_content_indentation(&mut self, usize)
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::set_wait_sign(&mut self, oso_core::editor::WaitSign)
+pub fn oso_core::editor::Editor::wait_sign(&self) -> &oso_core::editor::WaitSign
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::show_in_terminal_float(&mut self, oso_core::buffer::BufferId, oso_core::frame::FloatPlace) -> core::result::Result<(), oso_core::editor::FloatRefused>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::shown(&self, &oso_core::window::Window) -> &oso_core::buffer::Buffer
@@ -6437,7 +6439,6 @@ impl core::marker::StructuralPartialEq for oso_core::editor::SendExcerpt
 pub struct oso_core::editor::SessionMarks
 pub oso_core::editor::SessionMarks::dark: bool
 pub oso_core::editor::SessionMarks::done: u16
-pub oso_core::editor::SessionMarks::needs_input: u16
 impl core::clone::Clone for oso_core::editor::SessionMarks
 pub fn oso_core::editor::SessionMarks::clone(&self) -> oso_core::editor::SessionMarks
 impl core::cmp::Eq for oso_core::editor::SessionMarks
@@ -6528,23 +6529,23 @@ pub oso_core::editor::Status::search: alloc::string::String
 pub oso_core::editor::Status::search_composed: core::option::Option<core::ops::range::Range<usize>>
 pub oso_core::editor::Status::selected: bool
 pub oso_core::editor::Status::sessions: alloc::string::String
+pub oso_core::editor::Status::sign: oso_core::editor::WaitSign
 pub oso_core::editor::Status::space: alloc::string::String
 pub oso_core::editor::Status::state: alloc::string::String
 pub oso_core::editor::Status::waits: alloc::string::String
 pub oso_core::editor::Status::warnings: alloc::string::String
 impl oso_core::editor::Status
-pub fn oso_core::editor::Status::agent_drawn(&self) -> &'static str
+pub fn oso_core::editor::Status::count_parts(&self) -> [(&str, oso_core::diagnostic::Severity); 3]
+pub fn oso_core::editor::Status::name_parts(&self) -> (&str, &str)
+pub fn oso_core::editor::Status::state_parts(&self) -> [(&str, core::option::Option<oso_core::diagnostic::Severity>); 3]
+pub fn oso_core::editor::Status::state_split(&self) -> oso_core::editor::StateSplit<'_>
+impl oso_core::editor::Status
 pub fn oso_core::editor::Status::echo_is_at_point(&self) -> bool
 pub fn oso_core::editor::Status::echo_is_done(&self) -> bool
 pub fn oso_core::editor::Status::echo_is_message(&self) -> bool
 pub fn oso_core::editor::Status::echo_is_tell(&self) -> bool
 pub fn oso_core::editor::Status::echo_warnings(&self) -> &str
 pub fn oso_core::editor::Status::modeline(&self) -> alloc::string::String
-impl oso_core::editor::Status
-pub fn oso_core::editor::Status::count_parts(&self) -> [(&str, oso_core::diagnostic::Severity); 3]
-pub fn oso_core::editor::Status::name_parts(&self) -> (&str, &str)
-pub fn oso_core::editor::Status::state_parts(&self) -> [(&str, core::option::Option<oso_core::diagnostic::Severity>); 3]
-pub fn oso_core::editor::Status::state_split(&self) -> oso_core::editor::StateSplit<'_>
 impl oso_core::editor::Status
 pub fn oso_core::editor::Status::page_parts(&self) -> [(&str, bool); 5]
 impl core::clone::Clone for oso_core::editor::Status
@@ -6616,6 +6617,31 @@ impl core::fmt::Debug for oso_core::editor::VisualAids
 pub fn oso_core::editor::VisualAids::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::VisualAids
 impl core::marker::StructuralPartialEq for oso_core::editor::VisualAids
+pub struct oso_core::editor::WaitSign
+impl oso_core::editor::WaitSign
+pub fn oso_core::editor::WaitSign::blinked(self, bool) -> Self
+pub fn oso_core::editor::WaitSign::count(&self) -> usize
+pub fn oso_core::editor::WaitSign::is_dark(&self) -> bool
+pub fn oso_core::editor::WaitSign::is_empty(&self) -> bool
+pub fn oso_core::editor::WaitSign::key(&self) -> &'static str
+pub fn oso_core::editor::WaitSign::mark(&self) -> &'static str
+pub fn oso_core::editor::WaitSign::mark_drawn(&self) -> &'static str
+pub fn oso_core::editor::WaitSign::more(&self) -> &str
+pub fn oso_core::editor::WaitSign::name(&self) -> &str
+pub fn oso_core::editor::WaitSign::new(&str, &'static str, usize) -> Self
+pub fn oso_core::editor::WaitSign::text(&self) -> &str
+pub fn oso_core::editor::WaitSign::total(&self) -> &str
+pub fn oso_core::editor::WaitSign::word(&self) -> &'static str
+impl core::clone::Clone for oso_core::editor::WaitSign
+pub fn oso_core::editor::WaitSign::clone(&self) -> oso_core::editor::WaitSign
+impl core::cmp::Eq for oso_core::editor::WaitSign
+impl core::cmp::PartialEq for oso_core::editor::WaitSign
+pub fn oso_core::editor::WaitSign::eq(&self, &oso_core::editor::WaitSign) -> bool
+impl core::default::Default for oso_core::editor::WaitSign
+pub fn oso_core::editor::WaitSign::default() -> oso_core::editor::WaitSign
+impl core::fmt::Debug for oso_core::editor::WaitSign
+pub fn oso_core::editor::WaitSign::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::WaitSign
 pub struct oso_core::editor::WalkEnd
 pub oso_core::editor::WalkEnd::cut: bool
 impl core::clone::Clone for oso_core::editor::WalkEnd

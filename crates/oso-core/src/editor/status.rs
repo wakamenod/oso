@@ -25,7 +25,7 @@ use self::name::{marker, push_name};
 pub use self::parts::StateSplit;
 use self::server::push_server;
 use self::state::{StateAt, push_copy_state, push_state};
-use super::Editor;
+use super::{Editor, WaitSign};
 use crate::buffer::Buffer;
 use crate::diagnostic::{Counts, Severity};
 use crate::frame::CellRect;
@@ -88,19 +88,18 @@ pub enum ServerFace {
 /// would differ there.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Status {
-    /// `Agent` while the agent channel is on, first on the row (ADR 0085), or `⚠ Agent asks ·
-    /// C-c C-j` while an agent's question waits for the person (ADR 0315).
+    /// What waits for the person, first on the row (ADR 0121, ADR 0315, as amended): who, for what, how
+    /// many more, and the key that goes there.
+    pub sign: WaitSign,
+    /// `Agent` while the agent channel is on, after [`Self::sign`] (ADR 0085).
     pub agent: &'static str,
     /// An agent is connected, so the host draws [`Self::agent`] bright.
     pub agent_connected: bool,
-    /// [`Self::agent`] is a waiting question's, which blinks off now (ADR 0315, as amended).
-    agent_dark: bool,
     /// `● REC` while a dictation records, then `…` while it waits for its text, and `fix`
     /// while Claude fixes one, with a gap after it, after [`Self::agent`], or nothing (ADR 0175).
     pub dictation: &'static str,
-    /// Agent sessions that need the person, after [`Self::agent`] (ADR 0121): `⚠ 2  ` while
-    /// two need input, then `● 3  ` while three are done or ready for review, or as many
-    /// blanks while their mark blinks off.
+    /// Agent sessions whose turn ended, after [`Self::dictation`] (ADR 0121): `● 3  ` while three are
+    /// done or ready for review, or as many blanks while the mark blinks off.
     pub sessions: String,
     /// What the space in front is called, cut to [`SPACE_CELLS`], with a gap after it, in the
     /// selected window's modeline (ADR 0159), or nothing. The host draws it dim.
@@ -196,20 +195,12 @@ pub struct Status {
 }
 
 impl Status {
-    /// What the host draws for [`Self::agent`]: blanks as wide while a waiting question's mark
-    /// blinks off, so nothing after it moves (ADR 0315, as amended). The text stays whole.
-    pub fn agent_drawn(&self) -> &'static str {
-        if self.agent_dark {
-            super::agent::AGENT_ASKS_DARK
-        } else {
-            self.agent
-        }
-    }
-
     /// The modeline as one string.
     pub fn modeline(&self) -> String {
         format!(
-            "{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
+            "{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
+            self.sign.mark(),
+            self.sign.text(),
             self.agent,
             self.dictation,
             self.sessions,
@@ -445,7 +436,12 @@ impl Editor {
         let agent = self.agent_channel();
         status.selected = id == tiled && self.prompts.is_empty();
         let frame_segments = self.shows_frame_segments(id, tiled);
-        (status.agent, status.agent_dark) = self.agent_mark(frame_segments, agent);
+        if frame_segments {
+            status.sign.clone_from(self.wait_sign());
+        } else {
+            status.sign = WaitSign::default();
+        }
+        status.agent = Self::agent_mark(frame_segments, agent);
         status.agent_connected = frame_segments && agent == super::AgentChannel::Connected;
         status.dictation = match self.dictation_mark() {
             _ if !frame_segments => "",
@@ -480,7 +476,9 @@ impl Editor {
         }
         let marker = marker(buffer);
         // These parts are ASCII, so their bytes are their cells.
-        let others = status.agent.len()
+        let others = text_cells(status.sign.mark())
+            + text_cells(status.sign.text())
+            + status.agent.len()
             + text_cells(status.dictation)
             + text_cells(&status.sessions)
             + status.warnings.len()
@@ -575,7 +573,6 @@ mod tests {
     use crate::buffer::{Mode, Replacement};
     use crate::display_map::text_clusters;
     use crate::editor::AgentChannel;
-    use crate::editor::agent::{AGENT_ASKS, AGENT_ASKS_DARK};
     use crate::editor::messages::CUT;
     use crate::frame::FrameSize;
     use crate::load::Builder;
@@ -1287,27 +1284,17 @@ mod tests {
     }
 
     #[test]
-    fn an_agents_question_that_waits_says_so_first_with_its_key() {
+    fn what_waits_is_said_first_with_its_key_in_the_selected_window() {
         let mut editor = editor("ab");
         editor.set_agent_channel(AgentChannel::Connected);
-        let id = (editor.ask_for_agent("Let it in?", "agent-channel-allow", ["allow", "refuse"]))
-            .unwrap();
-        assert_eq!(status(&editor).agent, AGENT_ASKS);
-        editor.open_waiting_prompt().unwrap();
-        assert_eq!(
-            status(&editor).agent,
-            "Agent  ",
-            "it is open: nothing waits"
-        );
-        editor.quit();
-        assert_eq!(status(&editor).agent, AGENT_ASKS, "C-g put it back to wait");
-        // It blinks off as the host says: drawn as blanks as wide, its text whole; nothing
-        // waiting, it says `Agent`, drawn as it is.
-        editor.set_agent_asks_dark(true);
-        assert_eq!(status(&editor).agent, AGENT_ASKS);
-        assert_eq!(status(&editor).agent_drawn(), AGENT_ASKS_DARK);
-        assert!(editor.withdraw_agent_question(id));
-        assert_eq!(status(&editor).agent_drawn(), "Agent  ");
+        assert!(status(&editor).modeline().starts_with("Agent  "));
+        editor.set_wait_sign(WaitSign::new("fix-login", "approval", 2));
+        let said = "⚠ fix-login approval · +1 · C-c C-j  Agent  ";
+        assert!(status(&editor).modeline().starts_with(said));
+        let other = editor.split_window(crate::frame::Way::Down, false).unwrap();
+        let mut beside = Status::default();
+        editor.status_into(other, &mut beside);
+        assert!(beside.sign.is_empty());
     }
 
     #[test]

@@ -5,7 +5,7 @@
 //!
 //! - **Left:** the warnings, then the pill: the modified mark (`●`, or `%` while read-only,
 //!   drawn as a lock where marks are images), the name and the mode, dimmed.
-//! - **Right:** the frame's marks, then groups two blanks apart, a dot between the parts of one
+//! - **Right:** what waits for the person, as a [`chip`] while the window is selected, the frame's marks, then groups two blanks apart, a dot between the parts of one
 //!   (ADR 0326): the state (the language server and its counts, a terminal's title or a session's
 //!   usage, what waits for the person, a Flutter app, an update of oso's); the position and the region's size while one shows; the
 //!   project and the space; the encoding unless it is `UTF-8 LF`; `Def`; and a review's key for
@@ -16,8 +16,8 @@
 //!   the rest of the row on its baseline (ADR 0300, as amended): [`name`].
 //! - **Between:** a hairline, over the blanks the two groups leave.
 //! - **A narrow row** drops an update's bar, the encoding or a review's key, what waits, the space, the project,
-//!   the note (cut at its end first), the mode, the server's state and the app's, the region's size, the
-//!   position and the update, in that order. The warnings, the pill's name and mark, the counts and the frame's
+//!   the note (cut at its end first), the chip's word, the mode, the server's state and the app's, the region's size, the
+//!   position, the update and the chip's name, in that order. The warnings, the pill's name and mark, the counts and the frame's
 //!   marks stay.
 //! - **A done word** (ADR 0301, as amended) shows dim in the selected window's header under
 //!   toasts, left of the right group, or in place of the project and the space where the blanks
@@ -36,6 +36,7 @@ use oso_core::minibuffer::{cells_of, cut_middle};
 use oso_core::window::WindowId;
 use oso_render::{Bands, Face, Layer, Lift, MarkedLines, Pane, PaneContent, PaneRows, Rules, Span};
 
+use chip::{CHIP_MARK, CHIP_SPANS, Chip, place_frame};
 use name::{Larger, Name, cells_in, held_in, lift_name};
 use note::cut_note;
 use right::right_group;
@@ -45,6 +46,7 @@ use super::Looks;
 use super::ids::{Part, pane_id};
 use super::modeline::{MODELINE_SPANS, modeline_spans};
 
+mod chip;
 pub(super) mod done;
 mod help;
 pub(super) mod name;
@@ -158,6 +160,14 @@ pub(super) fn panes<'a>(
             ..pane(Part::Pill, pill, Layer::TILED, content)
         });
     }
+    if let Some(chip) = header.chip {
+        let ground = cells(chip);
+        let content = PaneContent::Pill(Face::Request);
+        list.push(Pane {
+            rows: larger.map_or(PaneRows::Grid, |(larger, _)| larger.chip(region, chip)),
+            ..pane(Part::Chip, ground, Layer::TILED, content)
+        });
+    }
     if let Some(hairline) = header.hairline.map(cells) {
         let content = PaneContent::Rule {
             ink,
@@ -230,11 +240,14 @@ const AT_TRAIL: usize = 6;
 /// What a web page wrote, after its pill: its path and its title, each with its cut ([`page`]).
 const AT_AFTER: usize = 7;
 const AT_BETWEEN: usize = 11;
-const AT_AGENT: usize = 12;
-const AT_WAITING: usize = 14;
-const AT_DONE: usize = 15;
+/// The chip of what waits, and the gap after it.
+const AT_CHIP: usize = 12;
+const AT_WAITING: usize = AT_CHIP + CHIP_MARK;
+const AT_CHIP_GAP: usize = AT_CHIP + CHIP_SPANS;
+const AT_AGENT: usize = AT_CHIP_GAP + 1;
+const AT_DONE: usize = AT_AGENT + 2;
 /// The right group's segments from here on, each its spans and the gap after them.
-const AT_SEGMENTS: usize = 16;
+const AT_SEGMENTS: usize = AT_DONE + 1;
 const PER_SEGMENT: usize = SEGMENT_SPANS + 1;
 
 /// The spans a segment of the right group takes at most: a note's three parts and its cut.
@@ -265,11 +278,15 @@ const WAITS: u8 = 3;
 const SPACE: u8 = 4;
 const PROJECT: u8 = 5;
 const NOTE: u8 = 6;
-const MODE: u8 = 7;
-const SERVER: u8 = 8;
-const REGION: u8 = 9;
-const POSITION: u8 = 10;
-const UPDATE: u8 = 11;
+/// What the chip's session waits for.
+const WORD: u8 = 7;
+const MODE: u8 = 8;
+const SERVER: u8 = 9;
+const REGION: u8 = 10;
+const POSITION: u8 = 11;
+const UPDATE: u8 = 12;
+/// Who the chip says waits.
+const WHO: u8 = 13;
 
 /// `span` again: a [`Span`] is not `Copy`.
 fn again<'a>(span: &Span<'a>) -> Span<'a> {
@@ -312,6 +329,8 @@ pub(in crate::app::draw) struct Header<'a> {
     pub(super) pill_face: Face,
     /// The hairline's cells from the row's left edge, if there is room for one.
     pub(super) hairline: Option<(usize, usize)>,
+    /// The ground of the chip of what waits, its cells from the row's left edge.
+    pub(super) chip: Option<(usize, usize)>,
     /// It shows the echo line's done word.
     pub(super) says_done: bool,
 }
@@ -349,17 +368,13 @@ pub(super) fn header<'a>(
     (columns, larger): (usize, Option<Larger>),
 ) -> Header<'a> {
     let (help, done, update) = keys;
-    // A window not selected has its name as quiet as the rest of its header (ADR 0326).
-    let (pill_face, name_face, plain) = if status.selected {
-        (Face::Modeline, Face::HeaderName, Face::Text)
-    } else {
-        (Face::Float, Face::Prompt, Face::Prompt)
-    };
+    let (pill_face, name_face, plain) = faces(status.selected);
     let warnings = status.warnings.trim_end();
     let (marker, name) = status.name_parts();
     let mark = mark_of(marker);
     let frame = frame_marks(status);
     let frame_cells: usize = frame.iter().map(|span| cells_of(span.text)).sum();
+    let mut chip = Chip::of(&status.sign);
     let mut segments = right_group(status, (help, update), plain);
     let name = match name {
         "" => name_in_note(status, &mut segments[NOTE_AT], plain),
@@ -373,29 +388,35 @@ pub(super) fn header<'a>(
         (warnings, cells_of(mark) + name_cells + gap + cells_of(mode))
     };
     // Two blanks at least between the groups: the pill's after it, and one more.
-    let width = |segments: &[Segment<'_>], mode: &str, name_cells: usize| {
+    let width = |segments: &[Segment<'_>], chip: &Chip<'_>, mode: &str| {
         let (warnings, pill) = left(mode, name_cells);
-        warnings + 1 + pill + 2 + frame_cells + right_cells(segments)
+        warnings + 1 + pill + 2 + chip.taken() + frame_cells + right_cells(segments)
     };
     // Drop what does not fit, the lowest rank first.
-    for rank in BAR..=UPDATE {
-        if width(&segments, mode, name_cells) <= columns {
+    for rank in BAR..=WHO {
+        if width(&segments, &chip, mode) <= columns {
             break;
         }
         match rank {
             BAR => update::drop_bar(&mut segments[UPDATE_AT]),
             MODE => mode = "",
+            WORD => chip.drop_word(),
+            WHO => chip.cut_name(width(&segments, &chip, mode) - columns),
             NOTE => cut_note(&mut segments, Face::Prompt, |segments| {
-                columns.saturating_sub(width(segments, mode, name_cells))
+                columns.saturating_sub(width(segments, &chip, mode))
             }),
             _ => (segments.iter_mut())
                 .filter(|segment| segment.rank == rank)
                 .for_each(|segment| segment.spans = blank(plain)),
         }
     }
+    chip.make_room(
+        name_cells,
+        width(&segments, &chip, mode).saturating_sub(columns),
+    );
     // Then the name is cut in its middle, its extension kept (ADR 0300), but to a cell or
     // two; the mode has gone by then, so its spans take the cut and the name's end.
-    let over = width(&segments, mode, name_cells).saturating_sub(columns);
+    let over = width(&segments, &chip, mode).saturating_sub(columns);
     let held = held_in(larger, name_cells.saturating_sub(over));
     let cut_name = cut_middle(name, held.max(MIN_NAME_CELLS));
     let (name, end) = cut_name.unwrap_or((name, ""));
@@ -405,7 +426,7 @@ pub(super) fn header<'a>(
     let mut spans: [Span<'_>; HEADER_SPANS] = blank(plain);
     let (warnings_cells, pill_cells) = left(mode, name_cells);
     let left_cells = warnings_cells + 1 + pill_cells + 1;
-    let blanks = columns.saturating_sub(left_cells + frame_cells);
+    let blanks = columns.saturating_sub(left_cells + chip.taken() + frame_cells);
     let room = done::make_room(&mut segments, done::word(status, done), blanks, plain);
     let after = cut_name.map_or(("", mode), |(_, end)| (CUT, end));
     let pill = (mark, name, after);
@@ -415,11 +436,10 @@ pub(super) fn header<'a>(
         let cut = cut_name.is_some();
         (larger, lift_name(&mut spans, column, name_cells, cut))
     });
-    for (at, mark) in (AT_AGENT..=AT_DONE).zip(frame) {
-        spans[at] = mark;
-    }
+    place_frame(&mut spans, (&chip, &frame), plain);
     place(&mut spans, &segments, plain);
     let between = blanks.saturating_sub(right_cells(&segments));
+    let ground = chip.ground(left_cells + between);
     let between = done::fill_between(&mut spans, between, room, plain);
     Header {
         spans,
@@ -428,7 +448,18 @@ pub(super) fn header<'a>(
         pill_face,
         // The hairline keeps a blank from each group.
         hairline: (between >= 3).then(|| (left_cells + 1, between - 2)),
+        chip: ground,
         says_done: room.is_some(),
+    }
+}
+
+/// The faces of a header's pill, its name and the rest. A window not selected has its name as quiet as the rest
+/// (ADR 0326).
+fn faces(selected: bool) -> (Face, Face, Face) {
+    if selected {
+        (Face::Modeline, Face::HeaderName, Face::Text)
+    } else {
+        (Face::Float, Face::Prompt, Face::Prompt)
     }
 }
 
@@ -530,20 +561,18 @@ fn place<'a>(spans: &mut [Span<'a>; HEADER_SPANS], segments: &[Segment<'a>], pla
     }
 }
 
-/// The frame's marks: `Agent`, a dictation's, and the sessions' that need the person or are
-/// done, each with its gap, as the modeline draws them (ADR 0085, ADR 0121, ADR 0175).
-fn frame_marks(status: &Status) -> [Span<'_>; 4] {
+/// The frame's marks: `Agent`, a dictation's, and that of the sessions that are done, each with its
+/// gap, as the modeline draws them (ADR 0085, ADR 0121, ADR 0175).
+fn frame_marks(status: &Status) -> [Span<'_>; 3] {
     let agent = super::modeline::agent_face(status);
     let dictation = if status.dictation.starts_with('●') {
         Face::Dictation
     } else {
         Face::Prompt
     };
-    let sessions = &status.sessions[..];
-    let (waiting, done) = sessions.split_at(sessions.find('●').unwrap_or(sessions.len()));
     [
         Span {
-            text: status.agent_drawn(),
+            text: status.agent,
             face: agent,
         },
         Span {
@@ -551,11 +580,7 @@ fn frame_marks(status: &Status) -> [Span<'_>; 4] {
             face: dictation,
         },
         Span {
-            text: waiting,
-            face: Face::SessionAlert,
-        },
-        Span {
-            text: done,
+            text: &status.sessions,
             face: Face::SessionDone,
         },
     ]

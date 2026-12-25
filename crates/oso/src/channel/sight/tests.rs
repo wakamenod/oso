@@ -6,7 +6,7 @@
 use std::path::PathBuf;
 
 use oso_core::buffer::{Buffer, BufferId, Mode};
-use oso_core::editor::{Editor, ServerFace, Status};
+use oso_core::editor::{Editor, ServerFace, Status, WaitSign};
 
 use super::{Kind, Now, Seen, buffer_seen, held, modeline};
 
@@ -84,7 +84,9 @@ fn the_modeline_gives_only_the_segments_named() {
     let mut status = Status::default();
     status.agent = "Agent  ";
     status.dictation = "● REC  ";
-    status.sessions = "⚠ 2  ".into();
+    status.sessions = "● 2  ".into();
+    // Who waits is another session's name, which the agent did not ask for (ADR 0315, as amended).
+    status.sign = WaitSign::new("fix-login", "approval", 2);
     status.space = "work  ".into();
     status.warnings = "[changed on disk] ".into();
     status.name = "a.rs  ".into();
@@ -108,7 +110,17 @@ fn the_modeline_gives_only_the_segments_named() {
         "[changed on disk] a.rs  oso  restricted  lsp E1  waits: server  3:4  Rust  utf-8 LF"
     );
     // The region's size is get-state's, not the agent's (ADR 0300, Q5).
-    for left_out in ["Agent", "REC", "⚠", "work", "2L 7c", "Page", "typed"] {
+    for left_out in [
+        "Agent",
+        "REC",
+        "● 2",
+        "⚠",
+        "fix-login",
+        "work",
+        "2L 7c",
+        "Page",
+        "typed",
+    ] {
         assert!(!shown.contains(left_out), "{left_out}");
     }
 }

@@ -125,6 +125,14 @@ impl Larger {
         })
     }
 
+    /// Where the ground of the chip goes, over `chip`'s first column and cells: as high as the pill,
+    /// and over its own cells alone, as it has blanks at its ends.
+    pub(super) fn chip(self, region: CellRect, chip: (usize, usize)) -> PaneRows<'static> {
+        let width = self.cell[0] * u32::try_from(chip.1).unwrap_or(0);
+        let size = (width, self.scaled[1] + 2 * self.reach);
+        PaneRows::Boxed(self.boxed((region, chip.0), size, self.up + self.reach))
+    }
+
     /// Where the rest of the row goes: on the name's baseline.
     pub(super) fn row(self) -> PaneRows<'static> {
         PaneRows::OnBaseline(self.up)

@@ -199,6 +199,19 @@ fn the_modelines_and_the_echo_area_are_never_drawn() {
     assert!(plan.copy.intersection(echo).is_none());
 }
 
+/// A window's header names what waits for the person, another session's among it (ADR 0315, as amended).
+#[test]
+fn a_files_header_is_never_drawn() {
+    let mut editor = beside(|editor| editor.add_buffer(Buffer::from_text("b.txt", "b")));
+    editor.set_window_line(WindowLine::Header);
+    let plan = plan(&editor, grid(), SURFACE, None).unwrap();
+    for (_, regions) in editor.frame().windows() {
+        assert_eq!(regions.header.rows, 1);
+        let header = on_surface(regions.header);
+        assert!((plan.shown.iter()).all(|shown| shown.intersection(header).is_none()));
+    }
+}
+
 /// A web page's header says its site and its title, and no more of the window is drawn for it than
 /// before (ADR 0328).
 #[test]

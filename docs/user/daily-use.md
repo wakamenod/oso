@@ -981,8 +981,10 @@ says `q back · TAB fold · ? keys`; otherwise it says `C-c a C-u s to enter`, o
 bound `sessions` or `sessions-select` to. A click on the pane moves you into it at that row; a second click, or `RET`, acts on the row. A
 click on a `▾` or `▸` folds.
 The
-header shows `⚠ N` while sessions need input and `● N` while sessions are done or ready for
-review, or their last turn failed. When a session needs you and you are looking elsewhere, oso says so in the echo area
+header shows `● N` while sessions are done or ready for review, or their last turn failed. While something waits
+for your answer, a chip there says who, for what, how many more do and the key that goes to it: `⚠ fix-login approval ·
++2  C-c C-j`. It blinks three times as something comes to wait and as you come back to oso, and again every 5 seconds until all of
+it is answered. A narrow window's says `⚠ 3  C-c C-j`, and a very narrow one's `⚠ 3`. What the conversation you are in waits for is not in it. When a session needs you and you are looking elsewhere, oso says so in the echo area
 and asks the desktop for your attention. In the pane, a session waiting for your answer (a
 permission, a question, a plan) blinks: its mark, or that of the folded row it is in, until you
 answer or show it.
@@ -1645,8 +1647,8 @@ Claude Code run in a plain `M-x terminal`, or outside oso, is not a session. If 
 `oso mcp` as an MCP server yourself, it reaches oso only after `M-x agent-channel-start`, and
 each connection asks you first.
 
-A question an agent asks you never opens by itself: the header starts with
-`⚠ Agent asks · C-c C-j`, and the echo area says which session asks. `C-c C-j` goes to whatever waits
+A question an agent asks you never opens by itself: the header's chip says who asks,
+`⚠ fix-login asks  C-c C-j`, and so does the echo area. `C-c C-j` goes to whatever waits
 for you, an agent's question or a session that needs input, wherever you are (in a session's
 conversation, that session's own request comes first; a terminal in char mode sends the key to its
 program, and `M-x request-go` serves there). Press it again to go to the next: what you have not gone
@@ -2529,22 +2531,22 @@ window_line = "modeline"  # "header", at the top, by default
 ```
 
 ```
- ● main.rs  Rust ────────────  ⚠ 1  lsp · E2 W5  12:5 · 2L 7c  oso · dev
+ ● main.rs  Rust ────────  ⚠ fix-login approval  C-c C-j   lsp · E2 W5  12:5 · 2L 7c  oso · dev
 ```
 
 - **At the left,** after any warnings, a pill: `●` once the buffer is modified, a lock while it
   is read-only (`%` under `[ui] marks = "text"`), then its name and, dimmed, its mode. The name is
   larger than the rest, unless `[ui] pane_cards = false`.
-- **At the right,** for the window you are in: oso's own marks (`Agent`, `● REC`, the sessions
-  that need you), then the language server and its counts, what a terminal or a session says of
+- **At the right,** for the window you are in: the chip of what waits for your answer, oso's own marks (`Agent`,
+  `● REC`, the sessions that are done), then the language server and its counts, what a terminal or a session says of
   itself, and what waits for you; the line and column, and the size of the region while one shows
   (`2L 7c`, the lines it touches and its characters); the project, `restricted` and the space, the
   name once when the two have the same; the encoding when it is not `UTF-8 LF`; and `Def` while a
   keyboard macro records.
 - **A line** runs between the two.
 - **A narrow window** drops, in this order, the encoding, what waits, the space, the project,
-  a terminal's or a session's words (cut at their end first), the mode, the server's state,
-  the region's size and the position. A long name is then cut in its middle, keeping its
+  a terminal's or a session's words (cut at their end first), what the chip's session waits for, the mode, the
+  server's state, the region's size, the position and the chip's name. A long name is then cut in its middle, keeping its
   extension: `very-lo….rs`. The warnings, the name, the counts and oso's own marks stay.
 - **A window you are not in** keeps its pill, its name dimmed, its warnings and its error and
   warning counts.

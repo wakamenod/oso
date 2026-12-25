@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use oso_platform::notify::Kind;
 
-use super::{ASKS_AGAIN, AsksBlink, Attention, BLINK_PHASE, BLINKS, DELAY, MERGE, Seen, Toggles};
+use super::{AGAIN, Attention, BLINK_PHASE, BLINKS, DELAY, MERGE, Seen, SignBlink, Toggles};
 use crate::sessions::state::{Reason, State};
 
 const FAILED: State = State::Failed;
@@ -179,7 +179,7 @@ fn what_waits_blinks_and_is_not_told_here() {
 
 /// The phases of `blink` from `from`, dark or lit, each [`BLINK_PHASE`] long, ticked as the
 /// loop does at each instant it is due.
-fn phases(blink: &mut AsksBlink, from: Instant, count: u32) -> Vec<bool> {
+fn phases(blink: &mut SignBlink, from: Instant, count: u32) -> Vec<bool> {
     (0..count)
         .map(|phase| {
             let at = from + BLINK_PHASE * phase;
@@ -190,9 +190,9 @@ fn phases(blink: &mut AsksBlink, from: Instant, count: u32) -> Vec<bool> {
 }
 
 #[test]
-fn a_question_that_comes_blinks_the_mark_then_again_while_it_waits() {
+fn what_comes_to_wait_blinks_the_sign_then_again_while_it_waits() {
     let t = Instant::now();
-    let mut b = AsksBlink::default();
+    let mut b = SignBlink::default();
     b.note(0, true, t);
     assert_eq!(b.due(), None, "nothing waits: no timer");
     b.note(1, true, t);
@@ -203,18 +203,20 @@ fn a_question_that_comes_blinks_the_mark_then_again_while_it_waits() {
     assert!(!b.dark(lit));
     assert_eq!(
         b.due(),
-        Some(t + ASKS_AGAIN),
+        Some(t + AGAIN),
         "the next blink, and nothing before it"
     );
     b.note(1, true, t + ms(4000));
-    assert!(!b.dark(t + ms(4000)), "the same question: no new blink");
-    assert_eq!(phases(&mut b, t + ASKS_AGAIN, 2 * BLINKS), blinked, "again");
+    assert!(!b.dark(t + ms(4000)), "the same one: no new blink");
+    assert_eq!(phases(&mut b, t + AGAIN, 2 * BLINKS), blinked, "again");
+    b.note(2, true, t + ms(8000));
+    assert!(b.dark(t + ms(8000)), "one more blinks at once");
 }
 
 #[test]
 fn the_mark_stops_blinking_once_nothing_waits() {
     let t = Instant::now();
-    let mut b = AsksBlink::default();
+    let mut b = SignBlink::default();
     b.note(1, true, t);
     assert!(b.dark(t));
     b.note(0, true, t + ms(100));
@@ -227,7 +229,7 @@ fn the_mark_stops_blinking_once_nothing_waits() {
 #[test]
 fn the_mark_is_held_while_oso_is_not_focused_and_blinks_as_it_is() {
     let t = Instant::now();
-    let mut b = AsksBlink::default();
+    let mut b = SignBlink::default();
     b.note(1, false, t);
     assert!(!b.dark(t));
     assert_eq!(b.due(), None, "no timer while not focused");
