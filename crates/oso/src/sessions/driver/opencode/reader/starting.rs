@@ -92,6 +92,8 @@ impl Reader {
         };
         match next {
             None => (None, None),
+            // The oso before wrote it, or its start was not over.
+            Some(_) if self.silent => (None, None),
             Some(Next::Open) => (self.open(), None),
             Some(Next::Wait) => (None, Some(Start::Waits)),
             Some(Next::Ready(first)) => (

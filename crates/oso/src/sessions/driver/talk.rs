@@ -72,7 +72,17 @@ impl Talk {
 
     /// Reads `line`, one of the agent's without its `\n`: gives `each` what it says, in order, and
     /// returns the lines to write back.
-    pub fn read(&self, line: &[u8], mut each: impl FnMut(Event)) -> Result<Vec<String>, Broken> {
+    pub fn read(&self, line: &[u8], each: impl FnMut(Event)) -> Result<Vec<String>, Broken> {
+        self.read_noting(line, |_| (), each)
+    }
+
+    /// As [`Talk::read`], giving `note` the line of opencode's as it was parsed, before it is taken.
+    pub fn read_noting(
+        &self,
+        line: &[u8],
+        note: impl FnOnce(&acp::Line),
+        mut each: impl FnMut(Event),
+    ) -> Result<Vec<String>, Broken> {
         match self {
             Self::Claude => {
                 each(Lines::Claude.parse(line));
@@ -80,6 +90,7 @@ impl Talk {
             }
             Self::Opencode(reader) => {
                 let line = acp::parse(line);
+                note(&line);
                 let Gave { told, reply } = lock(reader).ok_or(Broken)?.take(line);
                 for told in told {
                     each(match told {

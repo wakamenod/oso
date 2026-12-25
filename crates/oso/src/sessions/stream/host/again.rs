@@ -1,0 +1,98 @@
+//! What a host replays, read for the driver of its session: Claude Code's lines each by themselves
+//! (`replay`), opencode's by a reader made again of all of them (ADR 0341, step 7.4).
+//!
+//! Must not depend on: `app` or the UI thread; the attach thread reads it.
+//!
+//! - An opencode whose start was not over has no reader: its host is let go, and the caller says so.
+
+use std::io;
+use std::sync::{Arc, Mutex};
+
+use oso_platform::control::ControlStream;
+use oso_session_host::wire::{Kind, Line};
+
+use super::opencode::Replayed;
+use super::replay::{self, Before};
+use crate::sessions::driver::event::Event;
+use crate::sessions::driver::opencode::reader::again::{Again, Logged};
+use crate::sessions::driver::opencode::reader::{Reader, Told};
+use crate::sessions::driver::talk::Talk;
+use crate::sessions::driver::{Driver, Lines};
+
+/// A replay, read.
+pub(super) struct Read {
+    /// What goes on reading and writing; `None` for an opencode whose start was not over.
+    pub(super) talk: Option<Talk>,
+    pub(super) before: Before,
+    /// The last line's number.
+    pub(super) last: Option<u64>,
+    /// The last request of oso's that it holds.
+    pub(super) asked: Option<u64>,
+    /// What names the end of each turn in it that has one.
+    pub(super) results: Vec<String>,
+}
+
+impl Read {
+    /// What the host of a session of `driver` replays, whose log has `floor` and `pins`.
+    pub(super) fn of(
+        driver: Driver,
+        connection: &mut ControlStream,
+        (floor, pins): (u64, Vec<u64>),
+    ) -> io::Result<Self> {
+        match driver {
+            Driver::Claude => {
+                let replay = replay::read(Lines::Claude, connection, floor, pins)?;
+                Ok(Self {
+                    talk: Some(Talk::Claude),
+                    last: replay.lines.last().map(|line| line.line.seq),
+                    asked: replay.asked,
+                    results: replay.results(),
+                    before: Before::Claude(replay),
+                })
+            }
+            Driver::Opencode => Ok(Self::opencode(replay::lines(connection)?, floor, pins)),
+        }
+    }
+
+    fn opencode(lines: Vec<Line>, floor: u64, pins: Vec<u64>) -> Self {
+        let last = lines.last().map(|line| line.seq);
+        let logged = lines.iter().filter_map(|line| match line.kind {
+            Kind::Out => Some(Logged::Opencode(line.seq, &line.bytes)),
+            Kind::In => Some(Logged::Oso(line.seq, &line.bytes)),
+            _ => None,
+        });
+        let again = Reader::made_again(logged);
+        let (talk, told, reply) = match again {
+            Some(Again {
+                reader,
+                told,
+                reply,
+            }) => (
+                Some(Talk::Opencode(Arc::new(Mutex::new(reader)))),
+                told,
+                reply,
+            ),
+            None => (None, Vec::new(), Vec::new()),
+        };
+        let results = (told.iter())
+            .filter_map(|(_, told)| match told {
+                Told::Event(Event::TurnEnded { turn, .. }) => turn.uuid.clone(),
+                _ => None,
+            })
+            .collect();
+        Self {
+            talk,
+            before: Before::Opencode(Replayed {
+                lines,
+                told,
+                reply,
+                pins,
+                floor,
+            }),
+            last,
+            // The reader numbers oso's requests itself.
+            asked: None,
+            results,
+        }
+    }
+}

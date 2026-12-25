@@ -95,6 +95,11 @@ impl Begin {
         self.begun && self.word
     }
 
+    /// Whether the session is open, the plugin's word standing or not.
+    pub fn is_open(&self) -> bool {
+        self.step == Step::Open
+    }
+
     /// `initialize` was answered.
     pub fn greeted(&mut self, answer: &Outcome<Agent>) -> Option<Next> {
         if self.step != Step::Greeted {

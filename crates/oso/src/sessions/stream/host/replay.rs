@@ -22,16 +22,42 @@ use oso_platform::control::ControlStream;
 use oso_session_host::limits::QUIET_PEER;
 use oso_session_host::wire::{FromHost, Kind, Line, read_frame};
 
+use super::opencode::Replayed;
 use crate::sessions::driver::event::Event;
 use crate::sessions::driver::{Lines, Wrote};
 
 /// How long the connection is quiet between two frames once the replay is over.
 pub(super) const SETTLE: Duration = Duration::from_millis(250);
 
+/// What is read before the live lines.
+#[derive(Debug)]
+pub(super) enum Before {
+    /// Nothing: this oso started the host.
+    Nothing,
+    Claude(Replay),
+    Opencode(Replayed),
+}
+
+impl Before {
+    pub(super) fn claude(self) -> Option<Replay> {
+        match self {
+            Self::Claude(replay) => Some(replay),
+            Self::Nothing | Self::Opencode(_) => None,
+        }
+    }
+
+    pub(super) fn opencode(self) -> Option<Replayed> {
+        match self {
+            Self::Opencode(replay) => Some(replay),
+            Self::Nothing | Self::Claude(_) => None,
+        }
+    }
+}
+
 /// What a host replayed.
 #[derive(Debug, Default)]
 pub(super) struct Replay {
-    pub(super) lines: Vec<Replayed>,
+    pub(super) lines: Vec<ReadLine>,
     pub(super) settled: Settled,
     /// The lines its log pins, as its hello says.
     pub(super) pins: Vec<u64>,
@@ -53,7 +79,7 @@ impl Replay {
 
 /// A line replayed, with what it says if it is the CLI's.
 #[derive(Debug)]
-pub(super) struct Replayed {
+pub(super) struct ReadLine {
     pub(super) line: Line,
     pub(super) event: Option<Event>,
 }
@@ -88,6 +114,11 @@ pub(super) fn read(
     floor: u64,
     pins: Vec<u64>,
 ) -> io::Result<Replay> {
+    Ok(settle(driver, lines(connection)?, floor, pins))
+}
+
+/// The lines the host replays after its hello, until the connection is quiet between two frames.
+pub(super) fn lines(connection: &mut ControlStream) -> io::Result<Vec<Line>> {
     let mut lines = Vec::new();
     loop {
         connection.set_read_timeout(Some(SETTLE))?;
@@ -107,7 +138,7 @@ pub(super) fn read(
         }
     }
     connection.set_read_timeout(None)?;
-    Ok(settle(driver, lines, floor, pins))
+    Ok(lines)
 }
 
 /// `lines`, the CLI's read by `driver`, with what they say of the requests the oso before dealt with and
@@ -142,7 +173,7 @@ fn settle(driver: Lines, lines: Vec<Line>, floor: u64, pins: Vec<u64>) -> Replay
                 Some(Event::TurnEnded { .. }) => ids.extend(open.drain(..)),
                 _ => {}
             }
-            Replayed { line, event }
+            ReadLine { line, event }
         })
         .collect();
     Replay {
