@@ -122,6 +122,78 @@ fn a_wrong_notify_toggle_keeps_its_default_and_is_said() {
     assert_eq!(loaded.settings.sessions.notify, Default::default());
 }
 
+#[test]
+fn the_sound_is_off_and_takes_a_name_a_volume_and_a_beat() {
+    use std::time::Duration;
+
+    use crate::sessions::ringing::Rules;
+    use crate::sessions::tone::Chosen;
+
+    let f = Fixture::new();
+    let sound = |text: &str| {
+        let loaded = f.parse(text);
+        assert_eq!(messages(&loaded), Vec::<String>::new());
+        loaded.settings.sessions.sound
+    };
+    assert_eq!(sound(""), Rules::default());
+    assert!(!sound("").on(), "shipped off");
+    let set = "[sessions.notify]\nsound = \"calm\"\nvolume = 0.5\nrepeat = 60\nmost = 3\n";
+    let minute = Duration::from_secs(60);
+    assert_eq!(
+        sound(set),
+        Rules {
+            tones: Chosen::named("calm").unwrap(),
+            volume: 500,
+            repeat: Some(minute),
+            most: Some(3),
+        }
+    );
+    let tones = |set: &str| sound(&format!("[sessions.notify]\nsound = {set}\n")).tones;
+    assert_eq!(tones("\"all\""), Chosen::all());
+    assert_eq!(tones("\"none\""), Chosen::default());
+    let two = Chosen::named("pairs").unwrap();
+    let two = two.and(Chosen::named("answer").unwrap());
+    assert_eq!(tones("[\"answer\", \"pairs\"]"), two);
+    let least = sound("[sessions.notify]\nvolume = 1\nrepeat = 0\nmost = 0\n");
+    assert_eq!((least.volume, least.repeat, least.most), (1000, None, None));
+}
+
+#[test]
+fn a_name_in_the_list_that_is_no_sound_is_said_and_the_others_stand() {
+    let f = Fixture::new();
+    let loaded = f.parse("[sessions.notify]\nsound = [\"calm\", \"horn\", 3]\n");
+    let said = messages_of(&loaded);
+    assert!(
+        said.contains("not \"horn\"") && said.contains("not a number"),
+        "{said}"
+    );
+    let calm = crate::sessions::tone::Chosen::named("calm");
+    assert_eq!(Some(loaded.settings.sessions.sound.tones), calm);
+}
+
+#[test]
+fn a_wrong_sound_setting_keeps_its_default_and_is_said() {
+    let f = Fixture::new();
+    for (line, said) in [
+        (
+            "sound = \"/tmp/a.wav\"",
+            "sound takes \"none\", \"all\", a list or one of",
+        ),
+        (
+            "sound = true",
+            "sound takes \"none\", \"all\", a list or one of",
+        ),
+        ("volume = 1.5", "volume takes a number from 0 to 1"),
+        ("volume = nan", "volume takes a number from 0 to 1"),
+        ("repeat = 5", "repeat takes seconds from 30 to 3600"),
+        ("most = -1", "most takes a number from 1 to 1000"),
+    ] {
+        let loaded = f.parse(&format!("[sessions.notify]\n{line}\n"));
+        assert!(messages_of(&loaded).contains(said), "{line}");
+        assert_eq!(loaded.settings.sessions.sound, Default::default(), "{line}");
+    }
+}
+
 fn messages_of(loaded: &super::Loaded) -> String {
     messages(loaded).join("\n")
 }

@@ -175,6 +175,8 @@ impl App {
             UserEvent::PromptHistory(event) => self.prompt_history_event(event),
             UserEvent::CompletionHistory(event) => self.completion_history_event(event),
             UserEvent::TranscriptVisit(done) => self.transcript_visit_done(done),
+            UserEvent::SomebodyThere(there) => self.sound_answered(there),
+            UserEvent::SoundEnded { tried, played } => self.sound_ended(tried, played),
             UserEvent::DiffVisit(done) => self.diff_visit_done(done),
             UserEvent::ConflictScan(done) => self.conflict_scan_done(done),
             #[cfg(not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")))]

@@ -69,6 +69,8 @@ impl App {
         json!({
             "sessions": sessions,
             "spaces": spaces,
+            // How many sounds it would have played (ADR 0358): a dev build plays none.
+            "sounds": self.watch.ringer.played,
             "side": self.editor.side_window().map(|id| id.get()),
             // Whether spaces are on (ADR 0194).
             "spaces_on": !self.watch.spaces.is_off(),

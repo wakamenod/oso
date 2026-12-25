@@ -198,6 +198,47 @@ fn the_side_list_marks_and_notices_follow_a_sessions_state() {
     super::quit(&mut app);
 }
 
+/// The sound for what waits (ADR 0358), which a dev build counts and does not play: none unless the
+/// settings choose one, one for a session that waits also in front of the person, and `C-c a Q`
+/// says that it holds it, and that it does no more.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_sound_is_due_for_a_session_that_waits() {
+    let flow = flow("sessions-sound");
+    let mut app = start(&flow);
+    let sounds = |state: &Value| sessions(state)["sounds"].as_u64().unwrap();
+    let waits = |state: &Value| {
+        state_of(state, "proj").is_some_and(|s| s.starts_with("needs input (permission)"))
+    };
+    print(&flow, PERMISSION);
+    app.wait_for("needs input", waits);
+    std::thread::sleep(Duration::from_secs(2));
+    assert_eq!(sounds(&app.state()), 0, "shipped off");
+
+    // Chosen while it waits, it is due as for a wait that begins, in front of the person too.
+    let config = flow.path("config.toml");
+    let mut text = fs::read_to_string(&config).unwrap();
+    text.push_str("\n[sessions.notify]\nsound = \"all\"\n");
+    fs::write(&config, text).unwrap();
+    app.wait_for("one sound", |state| sounds(state) == 1);
+
+    // Its way out, and back; the clock's own tests say what it holds.
+    let says = |app: &mut App, said: &str| {
+        app.send_keys("C-c a Q");
+        app.wait_for(said, |state| {
+            (state["echo"].as_str()).is_some_and(|echo| echo.starts_with(said))
+        });
+    };
+    says(&mut app, "No sound for 60 min");
+    says(&mut app, "Sounds for what waits are on again");
+    // Quitting asks nothing once the session has ended.
+    flow.exit_with(0);
+    app.wait_for("the session's end", |state| {
+        state_of(state, "proj").as_deref() == Some("stopped")
+    });
+    super::quit(&mut app);
+}
+
 /// The lines the list draws inverse on the blink's lit beat.
 fn lit(state: &Value) -> usize {
     sessions(state)["lit"].as_array().map_or(0, Vec::len)

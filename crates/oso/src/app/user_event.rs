@@ -48,6 +48,10 @@ pub enum UserEvent {
     /// An address written in a native session's reply was opened, or a path written there
     /// looked for (ADR 0198).
     TranscriptVisit(sessions::VisitDone),
+    /// Whether anybody may be at the computer to hear the sound that is due (ADR 0358).
+    SomebodyThere(bool),
+    /// The sound ended, or did not play; `tried` as the person tried it (ADR 0358).
+    SoundEnded { tried: bool, played: bool },
     /// The system's opener started on an address a person asked for, or did not
     /// (`opener::address`): what to say, and whether agents may read it.
     #[cfg(not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")))]

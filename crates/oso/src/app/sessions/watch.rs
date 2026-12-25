@@ -18,6 +18,7 @@ mod pane;
 mod picker;
 mod placing;
 mod requests;
+mod ringing;
 pub(super) mod sending;
 mod shared;
 mod switching;
@@ -71,6 +72,8 @@ pub(in crate::app) struct Watch {
     waits: waiting::Waits,
     /// What waits for the person, and when they are told of it.
     unanswered: Unanswered<waiting::To>,
+    /// The sound for what waits (ADR 0358).
+    pub(in crate::app) ringer: ringing::Ringer,
     list: List,
     spaces: Spaces,
     /// The spaces' pull requests (ADR 0243).

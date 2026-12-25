@@ -1,7 +1,8 @@
 //! What commands ask of the host about agent sessions (ADR 0121), and what the editor keeps
 //! for them: the side window (`side`), the window trees of spaces (`trees`) and the windows
 //! docked under a native session's transcript (`docks`, ADR 0170), how wide its text is
-//! (`text_width`, ADR 0327) and what is done in the float `claude` opens (`pick`, ADR 0333).
+//! (`text_width`, ADR 0327) and what is done in the float `claude` opens (`pick`, ADR 0333) and
+//! with a pull request (`pull`, ADR 0243).
 //!
 //! Must not depend on: the host's threads or I/O. A command asks; the host takes the request
 //! after the command, does the work on its sessions worker or its worktree jobs, and fills an
@@ -21,6 +22,7 @@ mod docks;
 mod native;
 mod pick;
 mod pictures;
+mod pull;
 mod side;
 mod text_width;
 mod trees;
@@ -28,6 +30,7 @@ mod trees;
 pub use native::NativeAction;
 pub(super) use native::takes_session_flags;
 pub use pick::PickAct;
+pub use pull::PullAct;
 use side::SideWindow;
 pub use trees::WindowTree;
 
@@ -183,6 +186,10 @@ pub enum SessionRequest {
     NextWaiting,
     /// Go to the next session or agent's question that waits (`request-go`); `quiet` with none.
     GoWaiting { quiet: bool },
+    /// No sound for what waits, for so many minutes or an hour, or sounds again (`notify-quiet`).
+    Quiet { minutes: Option<u32> },
+    /// Play the sound once (`notify-try`).
+    TrySound,
     /// Show the session done or ready for review longest (`session-next-done`).
     NextDone,
     /// Show the space of this name (`space-switch`).
@@ -334,21 +341,6 @@ pub enum SpaceRequest {
     DeleteClosed(Option<u32>),
     /// Move the worktree `M` asked about to the space of this name (ADR 0275, step 9).
     MoveWorktree(String),
-}
-
-/// What is done with the pull request at point in `*pulls: SPACE*`, or with the one a row of
-/// `*Spaces*` stands for (ADR 0243).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PullAct {
-    /// Open its address in the browser area, else with the system's opener
-    /// (`space-pull-open`).
-    Open,
-    /// Copy its address (`space-pull-copy-link`).
-    CopyLink,
-    /// Show it in `*pr: #N*` in its repository's project (`space-pull-view`).
-    View,
-    /// Forget it, in the space's record (`space-pull-remove`, ADR 0275).
-    Forget,
 }
 
 /// Which session a send goes to (ADR 0121).

@@ -16,7 +16,8 @@
   (2026-12-25); an `Agent:` question the person went to waits for no 500 ms without a key, by 0315's "A going
   takes no wait, as amended" (2026-12-25); which session `session-next-waiting` shows, by 0315's "One key for
   all that waits, as amended" (2026-12-25); when a session that needs input is told, "A wait is told
-  until it is answered, as amended" (2026-12-25)
+  until it is answered, as amended" (2026-12-25); a sound outside oso on macOS, by
+  [0358](0358-a-sound-for-what-waits.md) (2026-12-25)
 - Date: 2026-11-12
 
 ## Context

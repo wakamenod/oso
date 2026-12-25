@@ -58,7 +58,8 @@ privacy shared_map
 # `thread_time` gives a thread's CPU time, for the syntax worker's limits (ADR 0172).
 # `helper_pipe` holds the view helper's pipes on Windows and duplicates a handle into it, for
 # `process` and `shared_map` (ADR 0251).
-file_meta random host thread_time helper_pipe
+# `sound` plays the sound for what waits for the person (ADR 0358).
+file_meta random host thread_time helper_pipe sound
 # `library` loads a library by its path, and `signature` checks that code is signed as this app
 # is, for CEF's framework, and hashes a CEF download (ADR 0206); it also judges a running peer's
 # code by its audit token, for a native session's host and oso (ADR 0312). `image` decodes a

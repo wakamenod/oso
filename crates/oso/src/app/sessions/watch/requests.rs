@@ -78,6 +78,8 @@ impl App {
             },
             SessionRequest::NextWaiting => self.go_to_waiting(true, false),
             SessionRequest::GoWaiting { quiet } => self.go_to_waiting(false, quiet),
+            SessionRequest::Quiet { minutes } => self.quiet_sound(minutes),
+            SessionRequest::TrySound => self.try_sound(),
             SessionRequest::Tidy { days } => {
                 self.sessions_tidy(days.unwrap_or(crate::sessions::tidy::DAYS));
             }
