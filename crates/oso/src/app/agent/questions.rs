@@ -149,7 +149,8 @@ impl App {
     /// After each event: which of the agent's questions is in front; and one that came to wait for the
     /// person is said once in the echo area, with the key that goes to it, never what it asks (ADR
     /// 0315).
-    pub(super) fn note_agent_questions(&mut self) {
+    pub(in crate::app) fn note_agent_questions(&mut self) {
+        self.note_asks();
         self.note_agents_question();
         let newest = self.editor.waiting_prompts().iter().map(|p| p.id()).max();
         if let Some(id) = newest

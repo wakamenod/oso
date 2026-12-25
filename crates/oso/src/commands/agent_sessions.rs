@@ -265,7 +265,7 @@ Each session reads as `*Spaces*` calls it, after its state's mark, with its stat
     },
     Command {
         name: "session-next-waiting",
-        doc: "Show the session that has needed input longest, switching to its space.",
+        doc: "Show the next session that needs input, switching to its space: of those you have not gone to, the longest waiting, then those you left unanswered.\n\n`request-go` goes to agents' questions too.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: session_next_waiting,

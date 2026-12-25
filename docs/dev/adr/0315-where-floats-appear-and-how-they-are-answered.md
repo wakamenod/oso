@@ -33,7 +33,8 @@
   Amended 2026-12-25 (the author, from a picture): what the person's own command asks is centred beside the Spaces pane,
   in "Asks beside the Spaces pane, as amended", below, and so are views, in "Views beside the Spaces pane, as amended".
   Amended 2026-12-25 (the author, 2026-12-25): what the person went to takes their next key, in "A going takes
-  no wait, as amended", below, which every ADR's quiet wait before an answer now follows
+  no wait, as amended", below, which every ADR's quiet wait before an answer now follows.
+  Amended 2026-12-25: `C-c C-j` goes to sessions too, in "One key for all that waits, as amended", below
 - Date: 2026-12-13
 
 ## Context
@@ -537,6 +538,38 @@ What holds now:
 the editor with `Editor::set_agent_asks_dark`, and draws `Status::agent_drawn`: two public-API
 lines approved with this amendment. Unit tests check the phases, the 5 s, the stop, the focus and
 what is drawn. No e2e flow changes.
+
+## One key for all that waits, as amended
+
+Amended on 2026-12-25, after the author said that they often miss that something waits. As first
+decided (step 7), `C-c C-j` went to agents' questions, and to a native session's own request inside
+that session. While another session needed input it said `Nothing waits for you`, and neither it nor
+`session-next-waiting` reached a second one before the first was answered.
+
+What holds now:
+
+- **`C-c C-j` (`request-go`) goes to whatever waits:** a session that needs input, which shows in its
+  space, a native one with point at its request; or an agent's question, which opens.
+- **The order:** in a native session whose own request waits and point is not at it, that request.
+  Then what the person has not gone to, the longest waiting before the rest. Then what they went to and left
+  unanswered, the one gone to longest ago first. So the key pressed again goes through all of it.
+- **A question put off with `C-g` counts as gone to,** so it comes after what was not, where it came
+  back at once before. A session that comes to wait again has not been gone to.
+- **`session-next-waiting` (`C-c a n`)** takes the same order, over sessions alone.
+- **Under an open prompt** only an agent's question is gone to, the first of them: no other buffer is
+  shown under a prompt (ADR 0072).
+- **In a terminal:** in semi-char mode as elsewhere, and silent with nothing waiting; from its copy it
+  goes back to the terminal first; in char mode the key is the program's, and `M-x request-go` serves.
+- **What cannot be gone to is said:** `NAME waits outside oso`, for a session oso does not host, which
+  the modeline's `⚠` counts too; and `This session waits: answer it here`, with nothing else waiting.
+- **A request that came under point by itself, and still waits,** is gone to first: the key ends its wait, as
+  "A going takes no wait" says. Pressed again, it goes on to the next.
+- **What it goes to takes the next key** once a frame showed it, as any place the person goes to. Nothing is
+  gone to by itself.
+
+`sessions/waits.rs` holds the order, pure, and `app/sessions/watch/waiting.rs` carries it out. The host
+does it, as only the host knows a session's state: `SessionRequest::GoWaiting`, and
+`Editor::go_to_waiting_prompt` for a question by its name, are the new public API.
 
 ## Completion on a narrow window, as amended
 

@@ -21,6 +21,7 @@ pub(super) mod sending;
 mod shared;
 mod switching;
 mod view;
+mod waiting;
 
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -64,6 +65,7 @@ pub(in crate::app) struct Watch {
     attention: Attention,
     /// The blink of `⚠ Agent asks` (ADR 0315, as amended).
     asks: AsksBlink,
+    waits: waiting::Waits,
     list: List,
     spaces: Spaces,
     /// The spaces' pull requests (ADR 0243).

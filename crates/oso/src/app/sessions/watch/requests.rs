@@ -76,9 +76,8 @@ impl App {
                 Some(key) => self.show_session(key),
                 None => self.editor.message(format!("No session {name}")),
             },
-            SessionRequest::NextWaiting => {
-                self.show_oldest(|state| matches!(state, State::NeedsInput(_)), "needs input");
-            }
+            SessionRequest::NextWaiting => self.go_to_waiting(true, false),
+            SessionRequest::GoWaiting { quiet } => self.go_to_waiting(false, quiet),
             SessionRequest::Tidy { days } => {
                 self.sessions_tidy(days.unwrap_or(crate::sessions::tidy::DAYS));
             }

@@ -748,7 +748,7 @@ it oso's own tools through `oso mcp`.
 | `s` | `sessions` | Show the `*Spaces*` pane, or hide it; the window you are in keeps the keys. With `C-u` (`C-c a C-u s`), move into the pane, or back from it. |
 | `b` | `session-switch` | Show a session, picked by name: the space in front's first, the one you used last first. A session of a space of several repositories names its repository after its space. |
 | `l` | `space-session-switch` | Show a session of the space in front, picked by name, the one you used last first. In a space of several repositories, each row names its session's repository, and typing part of one keeps its sessions. |
-| `n` | `session-next-waiting` | Show the session that has waited for input longest. |
+| `n` | `session-next-waiting` | Show the next session that waits for input: the longest waiting of those you have not gone to, then those you left. |
 | `d` | `session-next-done` | Show the session that has been done longest. |
 | `f` | `session-follow-message` | Show the session that sent this one its newest message. |
 | `m` | `session-send` | Paste the region, or a note, into a session. |
@@ -1577,9 +1577,11 @@ Claude Code run in a plain `M-x terminal`, or outside oso, is not a session. If 
 each connection asks you first.
 
 A question an agent asks you never opens by itself: the header starts with
-`⚠ Agent asks · C-c C-j`, and the echo area says which session asks. `C-c C-j` opens it, wherever
-you are (in a session's conversation, that session's own request comes first; in a terminal, it
-opens the question in semi-char mode, and in char mode goes to the program). `C-g` puts it off,
+`⚠ Agent asks · C-c C-j`, and the echo area says which session asks. `C-c C-j` goes to whatever waits
+for you, an agent's question or a session that needs input, wherever you are (in a session's
+conversation, that session's own request comes first; a terminal in char mode sends the key to its
+program, and `M-x request-go` serves there). Press it again to go to the next: what you have not gone
+to comes first, the longest waiting before the rest, then what you left unanswered. `C-g` puts a question off,
 and it waits on; `n` refuses it. Of the session tools, it gets the reading ones, and
 `move_to_space`.
 

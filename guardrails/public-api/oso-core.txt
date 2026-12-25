@@ -3915,6 +3915,8 @@ pub oso_core::editor::SessionRequest::ForkConversation::session: alloc::string::
 pub oso_core::editor::SessionRequest::GoToConversation
 pub oso_core::editor::SessionRequest::GoToConversation::message: usize
 pub oso_core::editor::SessionRequest::GoToConversation::session: alloc::string::String
+pub oso_core::editor::SessionRequest::GoWaiting
+pub oso_core::editor::SessionRequest::GoWaiting::quiet: bool
 pub oso_core::editor::SessionRequest::HostAttach
 pub oso_core::editor::SessionRequest::HostStop
 pub oso_core::editor::SessionRequest::Hosts
@@ -5429,6 +5431,11 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::go_to_listed_mark(&mut self, &str) -> core::result::Result<(), oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::open_mark_list(&mut self, &str) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::go_to_waiting_prompt(&mut self, oso_core::minibuffer::PromptId) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
+pub fn oso_core::editor::Editor::open_waiting_prompt(&mut self) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
+pub fn oso_core::editor::Editor::waiting_prompts(&self) -> &[oso_core::minibuffer::Prompt]
+pub fn oso_core::editor::Editor::withdraw_agent_question(&mut self, oso_core::minibuffer::PromptId) -> bool
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::hidden_commands(&self) -> &alloc::sync::Arc<[&'static str]>
 pub fn oso_core::editor::Editor::set_hidden_commands(&mut self, alloc::sync::Arc<[&'static str]>)
 impl oso_core::editor::Editor
@@ -5612,10 +5619,6 @@ pub fn oso_core::editor::Editor::rows_found(&mut self, u64, alloc::vec::Vec<oso_
 pub fn oso_core::editor::Editor::search_highlights(&self, usize, &str, &mut alloc::vec::Vec<core::ops::range::Range<usize>>) -> core::option::Option<usize>
 pub fn oso_core::editor::Editor::take_search_hit(&mut self) -> core::option::Option<oso_core::editor::ProjectSearchHit>
 pub fn oso_core::editor::Editor::take_search_request(&mut self) -> core::option::Option<oso_core::editor::ProjectSearchRequest>
-impl oso_core::editor::Editor
-pub fn oso_core::editor::Editor::open_waiting_prompt(&mut self) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
-pub fn oso_core::editor::Editor::waiting_prompts(&self) -> &[oso_core::minibuffer::Prompt]
-pub fn oso_core::editor::Editor::withdraw_agent_question(&mut self, oso_core::minibuffer::PromptId) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::open_xref_list(&mut self, oso_core::editor::XrefKind, u64, std::path::PathBuf) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::take_xref_hit(&mut self) -> core::option::Option<oso_core::editor::ListedHit>
