@@ -297,7 +297,7 @@ fn sent_stay_apart(rows: &Rows, from: &str) -> bool {
         times[0] + times[1] + usize::from(at == 0 && passed) == 1
     });
     let known = said.iter().all(|said| each.contains(said));
-    let drawn = sending_rows(rows);
+    let drawn = sending_rows(rows, "claude");
     let quiet = drawn.faces.iter().all(|(_, face)| *face == Face::Dim);
     let lines = || drawn.text.lines();
     let marked = |mark: &str| lines().filter(|line| line.starts_with(mark)).count();

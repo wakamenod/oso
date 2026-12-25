@@ -14,7 +14,7 @@ fn replay(text: &str) -> String {
 }
 
 fn sending(rows: &Rows) -> String {
-    sending_rows(rows).text
+    sending_rows(rows, "claude").text
 }
 
 const RESULT: &str = r#"{"type":"result","subtype":"success","duration_ms":900}"#;
@@ -27,7 +27,7 @@ fn a_message_is_being_sent_until_its_replay() {
     // No row of it yet, and what it shows is none of a prompt's.
     assert!(rows.rows().is_empty());
     assert_eq!(sending(&rows), "… Fix\n\n  it\n");
-    let faces = sending_rows(&rows).faces;
+    let faces = sending_rows(&rows, "claude").faces;
     let whole = sending(&rows).len();
     assert_eq!(faces, [(0..whole, Face::Dim)]);
     // What comes meanwhile is above it, and sets it apart.

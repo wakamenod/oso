@@ -201,7 +201,11 @@ fn set_all(editor: &mut Editor, native: &mut Native, scale: Scale) {
         set_row_blocks(editor, native, at);
     }
     if native.sending.any() {
-        set_sending(editor, native, &sending_rows(&native.rows).said);
+        set_sending(
+            editor,
+            native,
+            &sending_rows(&native.rows, native.driver.name()).said,
+        );
     }
 }
 

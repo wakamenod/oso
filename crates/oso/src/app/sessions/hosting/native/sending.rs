@@ -39,7 +39,7 @@ pub(super) fn sync(editor: &mut Editor, native: &mut Native) -> bool {
     }
     native.sending = now;
     let rendered = match shown {
-        true => sending_rows(&native.rows),
+        true => sending_rows(&native.rows, native.driver.name()),
         false => Rendered::default(),
     };
     let runs = rendered.runs();

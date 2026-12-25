@@ -153,6 +153,9 @@ fn a_denials_words_go_as_the_next_message_and_the_request_withdrawn_meanwhile_go
     });
     app.send_keys(&format!("{} RET", keys("use ls")));
     assert_eq!(prompt(&mut app, &flow, 2), "use ls");
+    // The turn is over, and folded under its message (ADR 0200).
+    shows(&mut app, "▸ Worked");
+    app.send_keys("C-u TAB");
     let state = shows(
         &mut app,
         "Denied; your words were sent as the next message.",

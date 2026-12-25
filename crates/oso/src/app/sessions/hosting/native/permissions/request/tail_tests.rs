@@ -157,7 +157,7 @@ proptest! {
             prop_assert_eq!(text.len(), native.placed.end() + native.tail.len());
             let sending = native.part_place(Part::Sending);
             prop_assert_eq!(sending.start, native.placed.end());
-            prop_assert_eq!(&text[sending], sending_rows(&native.rows).text);
+            prop_assert_eq!(&text[sending], sending_rows(&native.rows, native.driver.name()).text);
             let shown = native.part_place(Part::Body);
             let wanted = block.as_ref().map_or("", |block| block.body().text.as_str());
             prop_assert_eq!(&text[shown.clone()], wanted);
