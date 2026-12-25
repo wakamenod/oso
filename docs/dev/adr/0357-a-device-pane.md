@@ -1,6 +1,6 @@
 # 0357. A device pane: the iOS Simulator in a window
 
-- Status: Accepted (the author, 2026-12-25), step 1 built
+- Status: Accepted (the author, 2026-12-25), step 1 built, step 2 not yet
 - Date: 2026-12-25
 
 ## Context
@@ -174,16 +174,91 @@ hold that every call names a UDID, that no still is taken while hidden, that the
 its place is not followed, that a running process's directory is left, and that agents get no text. No test starts a
 real simulator. It is tried once by hand, with the author's leave.
 
-### Steps 2 to 8, in outline
+### Step 2: a live picture
+
+**What the person sees.** The device's window moves as the device does, and the header's right says `live`. The rest
+of step 1 stays: the frame, the keys, the questions, and `s`, which still saves a picture `simctl` takes.
+
+- **Frames come while a window shows the device, also without oso's focus** (the author, 2026-12-25), as a person may
+  watch it while they work elsewhere. A hidden device sends none.
+- **If the live picture cannot start, or stops,** step 1's stills go on by their own rules, the focus among them. The
+  header says `still` with the time again, and the echo area says once why, such as `No live picture: this Xcode's
+  SimulatorKit has no …`. `g` tries the live picture again.
+
+**The helper**
+
+- **`oso-device-helper` is a program of its own,** macOS only, beside oso in the bundle, one for each device a window
+  shows. It alone loads the private frameworks. oso starts it through `oso-platform::process`, by its path beside oso,
+  with the device's UDID and the Xcode's path as arguments, the base variables and no shell.
+- **The Xcode is the one `DEVELOPER_DIR` names, else the one `xcode-select` does** (the author, 2026-12-25), so that
+  the helper and `simctl` speak of the same devices. oso reads the link `xcode-select` keeps, as it does for
+  sourcekit-lsp ([ADR 0346](0346-swift.md)), and runs nothing for it.
+- **It loads CoreSimulator, which the system has in one place, and SimulatorKit from that Xcode,** when it runs and
+  not by linking. It first looks up every class and method it needs and names the first one missing. It takes the
+  display whose size is the device's.
+- **It is signed with the hardened runtime and no entitlement.** So the system lets it load only libraries signed by
+  Apple or by oso's own team. A trial signed ad hoc loaded both frameworks so, and refused a library of another's.
+- **It has no sandbox as tight as the view helper's,** as it must reach CoreSimulator's service. This is the step's
+  main risk. What it is given is small: the UDID, the Xcode's path, the shared memory and its channel.
+- **It ends when its channel closes,** so it does not outlive oso.
+
+**The frames**
+
+- **The sizes are agreed first.** The helper says a frame's width, height and bytes a row. oso refuses a side over
+  4,096 pixels, a row shorter than its pixels and a frame over 64 MiB, before it makes any memory.
+- **oso makes the memory** with `shared_map` ([ADR 0231](0231-images-and-pdfs.md)), which has no name and whose size
+  cannot change, with room for three frames: 38 MB for an iPhone 17, whose frame is 12.8 MB. A device that turns has
+  another size, so the sizes are agreed again, with new memory.
+- **The helper copies each frame at full size** into a place oso gave back, and says which. oso copies it out on the
+  devices' side, not on the UI thread, gives the place back and keeps only the newest. An honest helper so never tears
+  a frame, and a hostile one only gives wrong pixels. Every length is checked at each copy. The GPU scales the frame.
+- **oso draws the newest frame at every second refresh** (the author, 2026-12-25), as it draws a float's motion ([ADR
+  0258](0258-frames-paced-by-the-display.md), "A motion's frames"): 60 a second at 120 Hz, 50 at 100 Hz and 30 at 60
+  Hz. A key's, a terminal's or a worker's frame is drawn when it is now, and takes the newest device frame with it.
+  The outline of this step said "at the next refresh"; ADR 0258 measured that a float's frame at every refresh took
+  keys from 2.4 to 11.0 ms.
+- **oso rounds the corners,** as it does a still's: on an iPhone 17 the frames came square, with the wallpaper to the
+  very corner. A device whose square corners stay within the frame keeps them.
+
+**A still screen and a device that is off.** A still home screen sent no frame in 6 s, so no frame says nothing. The
+helper watches the device's own state and its surface: at a shutdown the surface went within a second, and the state
+said "off" about 3 s later. The header then says `off` or `gone`, as in step 1.
+
+**Limits.** 5 s to the first frame, which took 0.11 to 0.41 s in the trials. Three early ends in a row mean stills
+until `g`.
+
+**What a key may lose** (the author, 2026-12-25): beside a device that moves, **at most 1 ms at p99, and never past 8
+ms.**
+
+- It is measured before the step is accepted: on one Mac, in one sitting, typing beside a device whose list is
+  dragged, against the same window with the device still. The median of 5 runs may be 1 ms higher, and no run may pass
+  8 ms.
+- Today's costs, from ADR 0258: 2.4 ms on a MacBook at 100 Hz, typing into `M-x`, and 4.6 ms on a Mac mini at 60 Hz.
+- What uploading 12.8 MB costs is not known. If the limit is not kept, the frames are halved again first. A surface
+  shared with the GPU, with no copy, needs more `unsafe` and a Mach port between processes, so it comes back to the
+  author.
+
+**Where the code goes**
+
+- `oso-device`, a new library crate: the protocol, its limits and oso's side of it, as `oso-view` is for pictures. It
+  depends on `oso-platform` only.
+- `oso-device-helper`, a new crate that depends on `oso-device` and `oso-platform`. Its one module that calls
+  Objective-C has the step's `unsafe`, each block with its `// SAFETY:` comment.
+- `oso-render`: a texture that is written again in place, in BGRA and with padded rows, as the frames come.
+- `oso`: `app/device/live.rs`, which starts, stops and shows.
+- No new third-party crate is planned. If one is needed after all, the author is asked first.
+
+**Tests.** A fake helper sends good frames, sizes that lie, no frame and half a message, and ends early. Tests hold
+that a hidden device gets no frame, that a refused size makes no memory, that stills come back, and that the helper
+ends with its channel. No test loads a private framework or starts a real simulator.
+
+**Not tried yet,** and tried only with the author's leave: a Developer ID signature, and two devices at once.
+
+### Steps 3 to 8, in outline
 
 Each gets its section here, approved by the author, before its code.
 
 - **The frame in every later step:** a click on it does nothing, and coordinates are always of the screen inside it.
-- **Step 2.** One helper for each open device. It copies each new frame **at full size** into shared memory that oso
-  made, and the GPU scales it. oso keeps only the newest frame and draws it at the next refresh, never before a key's
-  frame ([ADR 0258](0258-frames-paced-by-the-display.md)). A hidden device sends none. Sizes are agreed first and every
-  length is checked. What uploading costs a key's 8 ms is measured before the step is accepted. If its frames come
-  without the mask, oso rounds their corners itself.
 - **Step 3.** Input goes to the simulator's own input service, after a check that it answers. If it stops, the header
   says so; oso does not restart anything in the device to repair it. There are two ways to send input, and both work
   with Device Hub open or closed. The one that can be asked whether it answers is used.
