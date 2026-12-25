@@ -7,6 +7,13 @@ use super::*;
 
 const SECRET: &str = "S3CRET-TEXT\n";
 
+/// Whether the echo area's line is drawn as an error (ADR 0301).
+fn says_an_error(editor: &Editor) -> bool {
+    let mut status = oso_core::editor::Status::default();
+    editor.status_into(editor.tiled().0.id(), &mut status);
+    status.echo_error
+}
+
 #[test]
 fn a_report_says_whether_the_text_is_on_disk() {
     let scratch = Scratch::new("failed");
@@ -101,6 +108,7 @@ fn a_quarantine_flag_that_was_lost_is_said_and_the_save_counts() {
         })),
     };
     let message = applied(&mut editor, report);
+    assert!(says_an_error(&editor), "{message}");
     assert!(message.starts_with("Wrote the file, but"), "{message}");
     assert!(message.contains("quarantine flag"), "{message}");
     assert!(message.contains("no such right"), "{message}");
@@ -132,6 +140,7 @@ fn what_a_list_stops_is_said_by_path_with_the_reason_first_and_quotes_no_text() 
             outcome: Err(error),
         };
         let message = applied(&mut editor, report);
+        assert!(says_an_error(&editor), "{message}");
         assert!(message.starts_with("Not saved:"), "{message}");
         assert!(message.contains(said), "{message}");
         assert!(message.ends_with(&path.display().to_string()), "{message}");
@@ -149,6 +158,7 @@ fn each_outcome_says_so_by_path_and_quotes_no_text() {
     let mut editor = visit(&path);
     let job = job_of(&mut editor, SECRET);
     assert_eq!(applied(&mut editor, run(job)), format!("Wrote {shown}"));
+    assert!(!says_an_error(&editor));
     assert!(!editor.current().1.is_modified());
 
     let mut editor = visit(&path);
@@ -167,6 +177,7 @@ fn each_outcome_says_so_by_path_and_quotes_no_text() {
     let report = SaveReport::not_started(buffer, path.clone(), std::io::Error::other("no threads"));
     let message = applied(&mut editor, report);
     assert_eq!(message, format!("Not saved: no threads: {shown}"));
+    assert!(says_an_error(&editor));
     assert!(editor.current().1.is_modified());
     for message in crate::commands::kept_messages(&editor) {
         assert!(!message.contains(SECRET.trim()), "{message}");

@@ -51,6 +51,7 @@ pub use paste_guard::PasteGuard;
 mod project_wait;
 mod prompts;
 mod reads;
+mod refused;
 #[cfg(any(test, feature = "dev"))]
 mod run_command;
 mod session_help;
@@ -390,12 +391,12 @@ impl Dispatcher {
             }
             Err(ExecuteError::Failed { error, .. }) => {
                 editor.end_undo_group();
-                editor.error(error.message());
+                refused::say_why(editor, error);
             }
             Err(ExecuteError::Panicked { .. }) => editor.end_undo_group_after_panic(),
             Err(error @ ExecuteError::UnknownId(_)) => {
                 editor.end_undo_group();
-                editor.error(error.to_string());
+                editor.message(error.to_string());
             }
         }
         editor.end_command();
@@ -558,7 +559,7 @@ impl Dispatcher {
                     editor.prompt_says(crate::commands::answer_hint(editor));
                 } else {
                     let keys = masked(keys, reads_passphrase(editor));
-                    editor.echo_error(format!("{keys} is undefined"));
+                    editor.echo(format!("{keys} is undefined"));
                 }
                 self.note_undefined_and_forget(editor);
                 return Effects::default();

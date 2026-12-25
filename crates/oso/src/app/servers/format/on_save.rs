@@ -250,7 +250,7 @@ impl App {
             return;
         };
         if let Some(refused) = went.refused {
-            self.editor.message(format!("Not saved: {refused}"));
+            self.editor.error(format!("Not saved: {refused}"));
         } else if let Some(why) = why.or_else(|| went.unapplied.map(str::to_owned)) {
             self.servers.save_formats.unformatted.insert(buffer, why);
         }

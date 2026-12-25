@@ -171,7 +171,11 @@ fn shown_root(ctx: &Ctx<'_>, id: ProjectId) -> String {
 
 /// What a command says when trust did not change.
 fn refusal(ctx: &Ctx<'_>, root: &str, refused: TrustRefused) -> CommandError {
-    CommandError::new(match refused {
+    let failed = matches!(
+        refused,
+        TrustRefused::Unread | TrustRefused::NotRecordable(_)
+    );
+    let message = match refused {
         TrustRefused::NoProject => "Not in a project".to_owned(),
         TrustRefused::Unread => {
             "trusted-projects is not read, so trust cannot change now".to_owned()
@@ -186,7 +190,12 @@ fn refusal(ctx: &Ctx<'_>, root: &str, refused: TrustRefused) -> CommandError {
         }
         // Asked about above.
         TrustRefused::Unconfirmed => format!("{root} was not trusted"),
-    })
+    };
+    if failed {
+        CommandError::failed(message)
+    } else {
+        CommandError::new(message)
+    }
 }
 
 #[cfg(all(test, unix))]

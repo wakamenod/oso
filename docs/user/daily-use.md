@@ -2500,7 +2500,8 @@ hold may take up to half the width, as an error's toast always may; a longer mes
 `…`. A diagnostic at the cursor keeps to 40%. `C-h e` shows `*Messages*`, which keeps most of
 them whole, but not those that may quote what you typed, such as an undefined key's. An error's
 toast has its edge and a crossed circle in the error colour, as an error on the echo row has.
-The next key clears it.
+Only what went wrong is an error, such as a save that failed: an undefined key or `End of buffer` is a
+message. The next key clears either.
 
 News that none of your keys caused goes by itself after five seconds, or at your next key, as a
 toast and on the echo row alike: an agent's session is done, failed, needs input or is ready for
