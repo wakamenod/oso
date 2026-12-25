@@ -17,7 +17,7 @@ use oso_core::frame::{CellRect, FrameSize};
 use oso_core::window::WindowId;
 use oso_render::{Lift, Pane, PaneId, Span};
 
-use super::{ROWS, TOAST_PANES, Toast, ToastSpans, origin, over_page, push};
+use super::{FADING, TOAST_PANES, Toast, ToastSpans, origin, over_page, push};
 use crate::app::draw::on_grid;
 use crate::app::motion::{Group, Motion};
 
@@ -31,7 +31,6 @@ const PANES: [u32; 2] = [TOAST_PANES + 32, TOAST_PANES + 48];
 #[derive(Debug)]
 struct Kept {
     toast: Toast,
-    text: String,
     /// What came after its text, as [`Toast::spans`] takes it.
     about: String,
     /// Where the grid it is on starts, and the frame's size.
@@ -59,30 +58,28 @@ pub(in crate::app::draw) struct Leaving {
 pub(in crate::app::draw) type Fading<'a> = [Option<(ToastSpans<'a>, [u32; 2], Lift)>; 2];
 
 impl Leaving {
-    /// The frame shows `shown`, the toast of `text` and what comes after it, or none, and the key list if `listed`:
+    /// The frame shows `shown`, a toast and what comes after its text, or none, and the key list if `listed`:
     /// keeps it, and gives those that fade in this frame.
     pub(in crate::app::draw) fn frame(
         &mut self,
         editor: &Editor,
-        (shown, (text, about), listed): (Option<&ToastSpans<'_>>, (&str, &str), bool),
+        (shown, about, listed): (Option<&Toast>, &str, bool),
         motion: &mut Motion,
     ) -> Fading<'_> {
         let size = editor.frame().size();
         let on_page = over_page(editor);
-        let shown = shown.map(|spans| &spans.toast);
         self.take_chips(editor, (shown, listed), motion);
         for (index, kept) in self.kept.iter_mut().enumerate() {
             let own = shown.filter(|toast| !toast.on_page && usize::from(toast.tell) == index);
             if let Some(toast) = own {
                 let origin = origin(editor);
                 let same = kept.as_ref().is_some_and(|kept| {
-                    (&kept.toast, &kept.text[..], &kept.about[..]) == (toast, text, about)
+                    (&kept.toast, &kept.about[..]) == (toast, about)
                         && (kept.origin, kept.size) == (origin, size)
                 });
                 if !same {
                     *kept = Some(Kept {
                         toast: toast.clone(),
-                        text: text.to_owned(),
                         about: about.to_owned(),
                         origin,
                         size,
@@ -169,17 +166,11 @@ fn fading<'a>(
         *kept = None;
     }
     let kept = kept.as_ref()?;
-    Some((
-        kept.toast.clone().spans(&kept.text, &kept.about),
-        kept.origin,
-        lift?,
-    ))
+    Some((kept.toast.spans(&kept.about), kept.origin, lift?))
 }
 
 /// The rows of each toast that fades.
-pub(in crate::app::draw) fn lines<'a>(
-    fading: &'a Fading<'a>,
-) -> [Option<[&'a [Span<'a>]; ROWS]>; 2] {
+pub(in crate::app::draw) fn lines<'a>(fading: &'a Fading<'a>) -> [Option<Vec<&'a [Span<'a>]>>; 2] {
     [0, 1].map(|index| fading[index].as_ref().map(|(spans, ..)| spans.lines()))
 }
 
@@ -191,17 +182,17 @@ pub(in crate::app::draw) fn cells(fading: &Fading<'_>) -> impl Iterator<Item = C
 /// Adds the panes of those that fade to `list`, as a toast's are.
 pub(in crate::app::draw) fn panes<'a>(
     fading: &'a Fading<'a>,
-    lines: &'a [Option<[&'a [Span<'a>]; ROWS]>; 2],
+    lines: &'a [Option<Vec<&'a [Span<'a>]>>; 2],
     marks_as_text: bool,
     list: &mut Vec<Pane<'a>>,
 ) {
-    for ((fading, lines), ids) in fading.iter().zip(lines).zip(PANES) {
+    for ((fading, lines), ids) in fading.iter().zip(lines).zip(PANES.into_iter().zip(FADING)) {
         let (Some((spans, origin, lift)), Some(lines)) = (fading, lines) else {
             continue;
         };
         let from = list.len();
         on_grid(list, *origin, |list| {
-            push((PaneId(ids), spans, lines), marks_as_text, list);
+            push(((PaneId(ids.0), ids.1), spans, lines), marks_as_text, list);
         });
         for pane in &mut list[from..] {
             pane.lift = *lift;

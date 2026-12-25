@@ -8,7 +8,8 @@ use oso_core::frame::{CellRect, FrameSize};
 use oso_render::{Face, MarkedLines, PaneContent, PaneId};
 
 use super::place::{Place, Room};
-use super::{TOAST_PANES, Toast, Width, beside_card};
+use super::width::Width;
+use super::{TOAST_PANES, Toast, beside_card};
 use crate::app::draw::echo::{ABOUT, ECHO};
 use crate::app::draw::{Cells, statuses_into, with_panes};
 
@@ -27,10 +28,9 @@ fn placed(text: &str, taken: usize, cursor: Option<CellRect>) -> Toast {
 }
 
 /// Its rows' text.
-fn rows<'a>(toast: &Toast, text: &'a str) -> Vec<&'a str> {
-    toast.rows[..toast.count]
-        .iter()
-        .map(|row| &text[row.clone()])
+fn rows(toast: &Toast) -> Vec<&str> {
+    (toast.rows.iter())
+        .map(|row| &toast.text[row.clone()])
         .collect()
 }
 
@@ -91,7 +91,7 @@ fn a_long_message_wraps_after_a_space_into_half_the_columns() {
     // Half of 80 columns, less a column of padding a side.
     assert!(toast.inner.columns <= 38, "{:?}", toast.inner);
     assert_eq!(
-        rows(&toast, text),
+        rows(&toast),
         [
             "one two three four five six seven ",
             "eight nine ten eleven"
@@ -102,12 +102,12 @@ fn a_long_message_wraps_after_a_space_into_half_the_columns() {
 }
 
 #[test]
-fn past_two_rows_it_is_cut_and_keeps_a_cell_for_the_mark_of_the_cut() {
+fn past_two_rows_the_tell_is_cut_and_keeps_a_cell_for_the_mark_of_the_cut() {
     let text = "word ".repeat(40);
     let toast = placed(&text, 0, None);
-    assert_eq!(toast.count, 2);
+    assert_eq!(toast.rows.len(), 2);
     assert!(toast.cut);
-    let last = rows(&toast, &text)[1];
+    let last = rows(&toast)[1];
     assert!(last.len() < 38, "{last:?}");
     assert!(toast.inner.columns <= 38);
 }
@@ -119,10 +119,10 @@ fn an_anchor_of_one_row_cuts_the_message_to_it() {
     let one = CellRect { rows: 1, ..ANCHOR };
     let text = "one two three four five six seven eight nine ten eleven";
     let toast = Toast::placed_at(one, (text, 2), None, Place::TopRight).unwrap();
-    assert_eq!((toast.outer.row, toast.count, toast.cut), (1, 1, true));
-    assert!(rows(&toast, text)[0].starts_with("one two three four five"));
+    assert_eq!((toast.outer.row, toast.rows.len(), toast.cut), (1, 1, true));
+    assert!(rows(&toast)[0].starts_with("one two three four five"));
     assert!(toast.inner.columns <= 38);
-    let spans = toast.spans(text, "");
+    let spans = toast.spans("");
     let said: String = spans.lines()[0].iter().map(|span| span.text).collect();
     assert!(said.ends_with('…'), "{said}");
     let none = CellRect { rows: 0, ..ANCHOR };
@@ -134,22 +134,22 @@ fn an_errors_mark_takes_cells_on_the_first_row() {
     let text = "x".repeat(36);
     let toast = placed(&text, 2, None);
     // The mark's 2 cells and 36 fill the 38 a row holds; one more wraps.
-    assert_eq!(toast.count, 1);
+    assert_eq!(toast.rows.len(), 1);
     assert_eq!(toast.inner.columns, 38);
     let longer = "x".repeat(37);
-    assert_eq!(placed(&longer, 2, None).count, 2);
+    assert_eq!(placed(&longer, 2, None).rows.len(), 2);
 }
 
 /// What a notice that names a site counts on (`browser::sites`): a word is whole on one of the
 /// two rows, a cell left after it, if it fits a row and what is before it fits the first; as
-/// oso's own words, which take half where two rows of 40% do not hold them, too.
+/// oso's own words, in even rows, too.
 #[test]
 fn a_word_that_fits_a_row_is_whole_where_what_is_before_it_fits_the_first() {
     for (columns, width) in
         (20..100).flat_map(|columns| [(columns, Width::Half), (columns, Width::Own)])
     {
         let anchor = CellRect { columns, ..ANCHOR };
-        let cells = Room::on_grid(anchor).half;
+        let cells = Room::on_grid(anchor, usize::MAX, 2).half;
         for before in ["Opened ", "Could not open ", "Opened a window from "] {
             for site in 1..cells {
                 if before.len() > cells {
@@ -162,7 +162,7 @@ fn a_word_that_fits_a_row_is_whole_where_what_is_before_it_fits_the_first() {
                 let toast = Toast::placed(anchor, (&text, 0, width), None, None).unwrap();
                 let whole = "s".repeat(site);
                 assert!(
-                    rows(&toast, &text).iter().any(|row| row.contains(&whole)),
+                    rows(&toast).iter().any(|row| row.contains(&whole)),
                     "{columns} {width:?} {before}{site}"
                 );
             }
@@ -301,7 +301,7 @@ fn the_keys_tell_has_its_keys_in_bold() {
         cells.looks.toasts = true;
         let status = &statuses[0].1;
         let toast = Toast::of(editor, status, &cells, false).expect("a toast");
-        toast.clone().spans(&status.echo, "").rows[0][1].face
+        toast.spans("").rows[0][1].face
     };
     editor.set_keys_in_progress("C-x-");
     assert_eq!(face(&editor), Face::OrgStrong);
@@ -358,7 +358,7 @@ fn the_keys_tell_grows_to_the_right_for_what_its_prefix_is_for() {
             ..alone.outer
         }
     );
-    let spans = toast.spans("C-x-", "  Files");
+    let spans = toast.spans("  Files");
     assert_eq!(
         (spans.rows[0][2].text, spans.rows[0][2].face),
         ("  Files", ABOUT)

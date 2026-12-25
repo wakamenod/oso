@@ -2585,14 +2585,13 @@ right of the conversation, and a search's line is right above what you write.
 messages = "toast"  # "echo", on the echo row, by default
 ```
 
-A toast takes up to 40% of the window's width and two rows, or one where the window has no more,
-and two rows are made about as long as each other. A message of oso's that two such rows do not
-hold may take up to half the width, as an error's toast always may; a longer message is cut with
-`…`. A diagnostic at the cursor keeps to 40%. `C-h e` shows `*Messages*`, which keeps most of
-them whole, but not those that may quote what you typed, such as an undefined key's. An error's
-toast has its edge and a circle with "!" in red; on the echo row an error has the same circle.
-Only what went wrong is an error, such as a save that failed: an undefined key or `End of buffer` is a
-message. The next key clears either.
+A toast is at most 420 points wide, and at most half of a narrow window, or 40% for a diagnostic at
+the cursor. It takes as many rows as its text needs, and is cut with `…` only where the window has
+no more. A tall one leaves the cursor's row free. A path too long for a row shows as `…/` and its
+last name. `C-h e` shows `*Messages*`, which keeps most of them whole, but not those that may quote
+what you typed, such as an undefined key's. An error's toast has its edge and a circle with "!" in
+red; on the echo row an error has the same circle. Only what went wrong is an error, such as a save
+that failed: an undefined key or `End of buffer` is a message. The next key clears either.
 
 News that none of your keys caused goes by itself after five seconds, or at your next key, as a
 toast and on the echo row alike: an agent's session is done, failed, needs input or is ready for

@@ -186,6 +186,28 @@ fn a_toast_that_comes_mid_fade_goes_on_from_how_faint_the_last_was() {
     assert_eq!(frame(&editor, &mut cells, (still, true)).0[0].2, Lift::NONE);
 }
 
+/// The renderer refuses panes of one layer that overlap, and a toast's panel is drawn in all of
+/// its anchor.
+#[test]
+fn toasts_that_show_and_fade_together_are_in_layers_of_their_own() {
+    let (mut editor, mut cells, start) = (editor(), Cells::default(), Instant::now());
+    editor.set_keys_in_progress("C-x-");
+    frame(&editor, &mut cells, (start, true));
+    editor.set_keys_in_progress("");
+    editor.message("word ".repeat(200));
+    let mut statuses = Vec::new();
+    statuses_into(&editor, &mut statuses);
+    cells.motion.begin_frame(start + ms(500), true);
+    let layers = with_panes(&editor, &statuses, &mut cells, |panes| {
+        (panes.iter().filter(|pane| pane.id.0 >= TOAST_PANES))
+            .filter(|pane| pane.id.0 <= PANES[1] + 1)
+            .map(|pane| pane.layer)
+            .collect::<Vec<_>>()
+    });
+    let apart: std::collections::BTreeSet<_> = layers.iter().collect();
+    assert_eq!((layers.len(), apart.len()), (4, 4), "{layers:?}");
+}
+
 #[test]
 fn a_tell_fades_while_the_message_its_key_gave_opens() {
     let (mut editor, mut cells, start) = (editor(), Cells::default(), Instant::now());
