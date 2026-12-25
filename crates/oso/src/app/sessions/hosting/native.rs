@@ -86,6 +86,7 @@ mod room;
 mod sending;
 mod sent_files;
 mod side;
+mod signs;
 mod slash;
 mod status;
 mod stopped;
@@ -220,6 +221,7 @@ struct Native {
     /// pictures' label lines and thumbnails (ADR 0231, step 8).
     calls: HashMap<usize, Vec<(usize, Range<usize>)>>,
     pictures: pictures::Pictures,
+    signs: signs::Signs,
     /// Its composer, its queue and its history (step 2).
     composing: composer::Composing,
     /// A message was written to it, or its conversation was there already: without one,

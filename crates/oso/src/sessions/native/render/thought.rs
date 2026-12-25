@@ -21,10 +21,6 @@ use crate::sessions::native::doing::took;
 /// The most bytes of a thought read for its first line.
 const LOOKED_AT: usize = 1024;
 
-/// What stands between a thought's mark and its name: as wide as a tool's badge and the space
-/// after it, so that the name stands where a tool's does.
-const NO_BADGE: &str = "  ";
-
 /// The first line of `text` that has words, without the Markdown marks it starts with; `None` if
 /// none has, or, while the thought is `streaming`, until that line has ended.
 pub(in crate::sessions::native) fn first_line(text: &str, streaming: bool) -> Option<&str> {
@@ -85,8 +81,10 @@ pub(super) fn thought_row(
     };
     let start = out.text.len();
     out.put(indent, Some(Face::Dim));
-    out.put(mark, Some(face));
-    out.put(&format!(" {NO_BADGE}"), None);
+    out.mark(mark, face);
+    // The name stands where a tool's does.
+    out.put(" ", None);
+    out.no_icon();
     let first = (first_line(text, streaming)).filter(|_| folded);
     let columns = Columns {
         name: "Thinking".to_owned(),

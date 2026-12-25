@@ -7,7 +7,6 @@ use oso_core::frame::CellRect;
 use oso_render::Face;
 
 use super::WindowCells;
-use crate::app::draw::transcript::ICONS;
 
 /// A window's diagnostics' wavy lines, which do not meet, the most severe first, so that it keeps
 /// its room if a frame runs out of it (ADR 0138).
@@ -92,14 +91,6 @@ fn fills_of(cells: &WindowCells) -> [(Face, &[CellRect]); FILLS] {
         // A request's block, and the bar beside it (ADR 0182, ADR 0353).
         (Face::Request, &cells.transcript.asked[..]),
         (Face::RequestTitle, &cells.transcript.asked_bar[..]),
-        (ICONS[0], &cells.transcript.icons[0][..]),
-        (ICONS[1], &cells.transcript.icons[1][..]),
-        (ICONS[2], &cells.transcript.icons[2][..]),
-        (ICONS[3], &cells.transcript.icons[3][..]),
-        (ICONS[4], &cells.transcript.icons[4][..]),
-        (ICONS[5], &cells.transcript.icons[5][..]),
-        (ICONS[6], &cells.transcript.icons[6][..]),
-        (ICONS[7], &cells.transcript.icons[7][..]),
         // The bar beside a request's line, and its keys (ADR 0180, ADR 0353).
         (Face::RequestTitle, &cells.card.bar[..]),
         (Face::MenuKey, &cells.card.keys[..]),
@@ -125,7 +116,7 @@ fn fills_of(cells: &WindowCells) -> [(Face, &[CellRect]); FILLS] {
 }
 
 /// How many lists of cells a window fills behind its text.
-const FILLS: usize = 59;
+const FILLS: usize = 51;
 
 #[cfg(test)]
 mod tests {

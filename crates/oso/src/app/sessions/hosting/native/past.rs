@@ -32,7 +32,7 @@ use super::note::clock;
 use super::{App, Native, draw};
 use crate::sessions::identity::SessionId;
 use crate::sessions::native::past::{Past, PastAsk, Since};
-use crate::sessions::native::render::{self, Rendered};
+use crate::sessions::native::render::Rendered;
 use crate::sessions::native::rows::{Kind, Row};
 use crate::sessions::start::NativeOrder;
 use crate::sessions::worker::SessionKey;
@@ -380,7 +380,7 @@ pub(super) fn draw_slice(editor: &mut Editor, native: &mut Native, slice: &mut u
 fn render_earlier(native: &mut Native, row: usize) -> (Rendered, usize) {
     let at = &native.rows.rows()[row];
     let width = (native.widths).of_past(at, native.earlier.cells, native.rows.width());
-    let rendered = render::render(at, native.rows.directory(), width);
+    let rendered = native.rendered(at, width);
     native.earlier.cells += rendered.cells;
     (rendered, width)
 }

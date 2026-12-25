@@ -1,12 +1,13 @@
 # Third-party assets in oso-render
 
-oso-render embeds SVG files from four sets, to draw one-cell marks and icons as images:
+oso-render embeds SVG files from five sets, to draw one-cell marks and icons as images:
 [Lucide](https://lucide.dev) for marks
-([ADR 0231](../../docs/dev/adr/0231-images-and-pdfs.md), step 2), and
+([ADR 0231](../../docs/dev/adr/0231-images-and-pdfs.md), step 2),
+two shapes of [Material Design Icons](https://pictogrammers.com/library/mdi/) and one of
+[Octicons](https://primer.style/octicons/) for how something is going and for an error's mark
+([ADR 0301](../../docs/dev/adr/0301-errors-that-look-like-errors-and-messages-as-toasts.md)), and
 [Devicon](https://devicon.dev) and one shape of [Nerd Fonts](https://www.nerdfonts.com) for
-files' languages ([ADR 0355](../../docs/dev/adr/0355-marks-and-icons.md)), and one icon of
-[Material Design Icons](https://pictogrammers.com/library/mdi/) for an error's mark ([ADR
-0301](../../docs/dev/adr/0301-errors-that-look-like-errors-and-messages-as-toasts.md)). They are files, not
+files' languages (both [ADR 0355](../../docs/dev/adr/0355-marks-and-icons.md)). They are files, not
 crates, so `cargo deny` does not see them; this list keeps track of them by hand.
 
 ## How Lucide's are kept
@@ -24,7 +25,7 @@ crates, so `cargo deny` does not see them; this list keeps track of them by hand
 - **What oso does differently from the files:** a mark is drawn as large as its cell's square
   holds its paths, past the blank border of Lucide's 24 grid, and each stroke at least 1.5 device
   pixels wide, about a font mark's weight at small sizes; in larger cells a stroke is Lucide's
-  own. The spinner is `loader-circle` turned 36° a frame.
+  own.
 - **At a bump:** fetch the new `lucide-static` tarball, check its integrity against the npm
   registry's, copy the icons used and the `LICENSE` again, and update the table.
 
@@ -38,19 +39,44 @@ Tarball `lucide-static-1.88.0.tgz`, npm integrity
 | `chevron-down` | MIT (Feather) | `▾` an open fold, `▼` a fold's placeholder |
 | `chevron-right` | MIT (Feather) | `▸` a closed fold |
 | `triangle-alert` | MIT (Feather's `alert-triangle`) | `⚠` needs input |
-| `x` | MIT (Feather) | `✗` failed |
-| `play` | ISC | `▶` working, standing still |
 | `git-pull-request-arrow` | ISC | `◆` ready for review |
 | `bell` | ISC | `●` done: its turn ended, not yet seen |
 | `coffee` | ISC | `○` idle: seen, waiting |
 | `circle-stop` | ISC | `■` stopped |
-| `loader-circle` | ISC | `⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏` the spinner's frames |
 | `lock` | MIT (Feather) | `%` a read-only buffer, in a header's pill |
 | `circle` | MIT (Feather) | `○` an option not taken where one is taken, in an agent's questions float |
 | `disc` | ISC | `●` the option taken where one is taken, in an agent's questions float |
 | `square` | MIT (Feather) | `☐` an option not taken where several may be, in an agent's questions float |
 | `square-check` | ISC | `☑` an option taken where several may be, in an agent's questions float |
 | `arrow-down` | MIT (Feather) | `↓` the rows below a transcript's view |
+
+## Material Design Icons 7.4.47
+
+Tarball `svg-7.4.47.tgz` of the npm package `@mdi/svg`, npm integrity
+`sha512-WQ2gDll12T9WD34fdRFgQVgO8bag3gavrAgJ0frN4phlwdJARpE6gO1YvLEMJR0KKgoc+/Ea/A0Pp11I00xBvw==`.
+Files in `src/sprite/mdi/` are as released, byte for byte. The package's `LICENSE`, unchanged, is
+`licenses/material-design-icons.txt`.
+
+The author and the version an icon came in are as the package's `meta.json` gives them.
+
+| Icon | Author | Since | Licence | Mark |
+|---|---|---|---|---|
+| `alert-circle-outline` | Google | 1.5.54 | Apache 2.0 | `✕` a message that says something failed, on the echo row or in a toast |
+| `close-octagon-outline` | Simran | 1.5.54 | Apache 2.0 | `✗` failed: a session, a call |
+
+## Octicons 19.44.0
+
+Tarball `octicons-19.44.0.tgz` of the npm package `@primer/octicons`, SHA-256
+`ad1d76770de6a9b041a4c7e669669ccac3663b6529ff0a241245c049af5f484f`, npm integrity
+`sha512-QkvD8hhD3/9NW2PazZe1zUAjnsO0HjYriofbShIKwnzZ8s/XOeKn1RsEU9h1zIqxqUx+0rGsVTOBuzxpRgcc9w==`.
+
+- **As released:** `src/sprite/octicons/sync-16.svg` is the package's `build/svg/sync-16.svg`, byte
+  for byte: SHA-256 `3301bbcd87299dd029fe3a3fd4e07fc47caa518b3511f7f4ee01d43a11ed4924`.
+- **Its licence:** MIT, the package's `LICENSE`, unchanged, as `licenses/octicons-MIT.txt`.
+
+| Icon | Marks |
+|---|---|
+| `sync-16` | `▶` and `…` working, standing still; `⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏` the spinner's frames, turned 36° a frame |
 
 ## devicon 2.18.0
 
@@ -106,15 +132,3 @@ One shape, from the tag `v3.5.1` (commit `b894ea7803af6aade63d60a4381e006098ec9c
 | Icon | Files |
 |---|---|
 | `toml_nf` | TOML |
-
-## Material Design Icons 7.4.47
-
-Tarball `svg-7.4.47.tgz` of the npm package `@mdi/svg`, npm integrity
-`sha512-WQ2gDll12T9WD34fdRFgQVgO8bag3gavrAgJ0frN4phlwdJARpE6gO1YvLEMJR0KKgoc+/Ea/A0Pp11I00xBvw==`.
-Files are as released, byte for byte. The package's `LICENSE`, unchanged, is `licenses/material-design-icons.txt`.
-
-The author and the version an icon came in are as the package's `meta.json` gives them.
-
-| Icon | Author | Since | Licence | Mark |
-|---|---|---|---|---|
-| `alert-circle-outline` | Google | 1.5.54 | Apache 2.0 | `✕` a message that says something failed, on the echo row or in a toast |

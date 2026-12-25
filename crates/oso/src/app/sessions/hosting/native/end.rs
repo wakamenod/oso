@@ -269,6 +269,7 @@ impl App {
         // After the sweep: nothing is opened for a session that is gone.
         self.sync_reply_markdown();
         self.sync_todo_strips();
+        self.sync_native_signs();
         self.sync_native_widths();
         // After the widths: the queue's rows are cut to the width they are drawn for.
         self.sync_queue_looks();

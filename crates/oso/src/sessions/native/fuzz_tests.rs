@@ -17,7 +17,9 @@ use std::path::{Path, PathBuf};
 use super::past::Index;
 use super::placed::Placed;
 use super::remote::Remote;
-use super::render::{Face, GUIDE, PictureLine, Rendered, render, sending_rows, tables, tail};
+use super::render::{
+    Face, GUIDE, PictureLine, Rendered, Sign, render, render_with, sending_rows, tables, tail,
+};
 use super::rows::{Changes, Kind, Row, RowChange, Rows};
 use super::turns::target;
 use crate::sessions::driver::claude::wire::{parse, transcript};
@@ -237,6 +239,38 @@ fn only_oso_is_in_its_faces(row: &Row, rendered: &Rendered) -> bool {
     })
 }
 
+/// Whether `row`, drawn with pictures, has its signs on a row of oso's only: a tool's icon over its
+/// own three blanks, right after a line's guides and mark, a file's over three blanks past it, and a
+/// state's at the mark itself.
+fn only_oso_places_signs(row: &Row, directory: &Path, width: usize) -> bool {
+    let rendered = render_with(row, directory, (width, true));
+    let signs = rendered.signs.as_deref().unwrap_or_default();
+    let ordered = signs.is_sorted_by(|(a, _), (b, _)| a < b);
+    ordered
+        && signs.iter().all(|(at, sign)| {
+            let line = (rendered.text[..*at].rfind('\n')).map_or(0, |at| at + 1);
+            let before = rendered.text[line..*at].trim_start_matches(GUIDE);
+            let after = &rendered.text[*at..];
+            let tools = matches!(row.kind, Kind::Tools(_));
+            match sign {
+                Sign::Tool(_) => {
+                    tools
+                        && before.chars().count() == 2
+                        && after.starts_with("   ")
+                        && rendered.faces.iter().any(|(range, face)| {
+                            *range == (*at..at + 3) && matches!(face, Face::Icon(_))
+                        })
+                }
+                Sign::File(_) => tools && before.chars().count() > 5 && after.starts_with("   "),
+                Sign::State => {
+                    (tools || matches!(row.kind, Kind::Thinking { .. }))
+                        && before.is_empty()
+                        && after.starts_with(['…', '✗'])
+                }
+            }
+        })
+}
+
 /// Whether "Hi", sent first, and [`BRIEF`], sent `from` an agent, are each still being sent or
 /// one row of their own, no row is the person's or a brief otherwise, and what is drawn of those
 /// being sent has oso's mark alone in its first two columns and no face of a prompt or a brief.
@@ -370,6 +404,7 @@ proptest! {
         }
         let whole: String = rows.rows().iter().map(|row| render(row, directory, width).text).collect();
         prop_assert_eq!(&buffer, &whole);
+        prop_assert!(rows.rows().iter().all(|row| only_oso_places_signs(row, directory, width)));
         let count = rows.rows().len();
         if count > 0 {
             for (toggle, slot) in &toggles {

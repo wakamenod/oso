@@ -35,6 +35,7 @@ mod queued;
 mod reply;
 mod runs;
 mod sending;
+mod signs;
 mod thought;
 mod tools;
 mod wake;
@@ -45,6 +46,7 @@ pub use queued::{QueueKeys, queue_rows};
 pub(super) use reply::{break_face, reply_lines};
 pub use reply::{tables, tail};
 pub use sending::sending_rows;
+pub use signs::Sign;
 pub(super) use thought::first_line;
 #[cfg(test)]
 pub(super) use tools::{
@@ -83,7 +85,7 @@ pub enum Face {
     Dim,
     /// What Claude thought, its words alone: the row's own line is oso's.
     Thought,
-    /// A tool's badge, by what its tool does, on a chip.
+    /// A tool's badge, or the blanks its icon is drawn over, by what its tool does.
     Icon(Icon),
     /// A tool's name.
     Tool,
@@ -112,7 +114,7 @@ pub enum Face {
     RequestBody,
 }
 
-/// What a tool does, which its badge's colours tell.
+/// What a tool does, which its icon and its colour tell.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Icon {
     Read,
@@ -145,6 +147,8 @@ pub struct Rendered {
     /// The lines of each of the person's messages being sent, which have room around them as the
     /// row they become has.
     pub said: Vec<Range<usize>>,
+    /// What is drawn as a picture, by its byte, in the text's order; `None` where marks are text.
+    pub signs: Option<Vec<(usize, Sign)>>,
     /// A line of it is cut to the width it was drawn for, so that another width draws it again:
     /// an answered question's (ADR 0182).
     pub fitted: bool,
@@ -217,8 +221,14 @@ fn not_the_persons(out: &mut Rendered, row: &Row, width: usize) {
     }
 }
 
-/// `row` as it shows, its paths relative to `directory`, for a window `width` cells wide.
+/// `row` as it shows with its marks as text, its paths relative to `directory`, for a window
+/// `width` cells wide.
 pub fn render(row: &Row, directory: &Path, width: usize) -> Rendered {
+    render_with(row, directory, (width, false))
+}
+
+/// As [`render`], with room for its pictures and what each stands for, if `pictures` (ADR 0355).
+pub fn render_with(row: &Row, directory: &Path, (width, pictures): (usize, bool)) -> Rendered {
     // In a folded turn: its line is the row before's (ADR 0200).
     if row.hidden {
         return Rendered::default();
@@ -226,7 +236,7 @@ pub fn render(row: &Row, directory: &Path, width: usize) -> Rendered {
     if matches!(row.kind, Kind::Reply { .. }) {
         return tail(row, LineStart::default(), width);
     }
-    let mut out = Rendered::default();
+    let mut out = Rendered::drawn_with(pictures);
     if row.gap {
         out.put("\n", None);
     }

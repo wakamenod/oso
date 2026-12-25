@@ -2,8 +2,8 @@
 //! messages and of an agent's brief, in their lines' first cells, the band of the person's, as wide
 //! as the text (ADR 0327), the bands of the lines a change adds and removes, the ground of a
 //! request's block (ADR 0182), the band of a reply's fenced code (ADR 0351), each as wide as the text too ("The text's place, as amended"), the
-//! bar beside that block (ADR 0353), and the chip of a tool's badge. A row has its bar or band by the highlight
-//! its line starts with, a line of code its band by the one its break has, and its chip by a badge's near its line's start, which only
+//! bar beside that block (ADR 0353). A row has its bar or band by the highlight
+//! its line starts with, and a line of code its band by the one its break has, which only
 //! `sessions::native::render` gives, and only there: what Claude's text holds is never looked at.
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
@@ -12,24 +12,10 @@ use oso_core::buffer::{Buffer, Mode};
 use oso_core::editor::Editor;
 use oso_core::frame::CellRect;
 use oso_core::rope::Rope;
-use oso_core::syntax::{Highlight, Highlights, Runs};
+use oso_core::syntax::{Highlight, Highlights};
 use oso_core::window::{Screen, WindowId};
-use oso_render::Face;
 
-use super::chip::chip;
 use crate::sessions::native::render::GUIDE;
-
-/// The faces of the badges, in the order of [`TranscriptFills::icons`].
-pub(super) const ICONS: [Face; 8] = [
-    Face::SessionIconRead,
-    Face::SessionIconWrite,
-    Face::SessionIconShell,
-    Face::SessionIconSearch,
-    Face::SessionIconAgent,
-    Face::SessionIconWeb,
-    Face::SessionIconTask,
-    Face::SessionIconOther,
-];
 
 /// The key of the room above and below the person's words, which their band and its bar are behind
 /// (ADR 0354, step 4), and of the room that no band is behind, a heading's and that of a message being
@@ -37,17 +23,14 @@ pub(super) const ICONS: [Face; 8] = [
 pub(in crate::app) const SAID_ROOM: u64 = 1 << 58;
 pub(in crate::app) const BARE_ROOM: u64 = SAID_ROOM | 1;
 
-/// How far into a line its badge starts, at most, in bytes: past its mark and two guides.
-const BADGE_WITHIN: usize = 24;
+/// How far into a line its code starts, at most, in bytes: past its guides and its indent.
+const CODE_WITHIN: usize = 24;
 
 /// The cells a message's line starts with, its mark's: where its bar stands.
 const BAR: usize = 2;
 
 /// The cells a reply's line starts with, after its guides.
 const INDENT: usize = 2;
-
-/// A chip's cells: the badge's and the space's after it.
-const CHIP: usize = 2;
 
 /// Whether the text of `buffer` has font styles and underlines: a session's transcript (ADR
 /// 0165, "The look: styles"), an Org file, whose strong text and emphasis have them (ADR 0228),
@@ -89,8 +72,6 @@ pub(super) struct TranscriptFills {
     /// rows, which its bar is beside.
     pub(super) asked: Vec<CellRect>,
     pub(super) asked_bar: Vec<CellRect>,
-    /// The badges' chips, of each face of [`ICONS`].
-    pub(super) icons: [Vec<CellRect>; ICONS.len()],
 }
 
 impl TranscriptFills {
@@ -103,9 +84,6 @@ impl TranscriptFills {
         self.removed.clear();
         self.asked.clear();
         self.asked_bar.clear();
-        for rects in &mut self.icons {
-            rects.clear();
-        }
     }
 
     /// The person's band `said` and its `bar`, if that shows, over row `at`, of the block `key`, if
@@ -120,8 +98,7 @@ impl TranscriptFills {
     }
 
     /// Fills in what window `id`, as `screen` shows it, draws behind a native session's rows,
-    /// if it shows some: two seeks a row in view, one more for a row that may be code, and one in
-    /// the display map for a tool's.
+    /// if it shows some: two seeks a row in view, and one more for a row that may be code.
     pub(super) fn fill(&mut self, editor: &Editor, (id, screen): (WindowId, &Screen)) {
         self.clear();
         let buffer = (editor.window_by_id(id))
@@ -142,7 +119,6 @@ impl TranscriptFills {
             columns: text.columns.min(BAR),
             ..text
         });
-        let mut display = None;
         for (index, row) in screen.in_view(text.rows).iter().enumerate() {
             let at = text.row + index;
             // A block's rows below a line hold no text and take no band (ADR 0250), but for the
@@ -155,7 +131,7 @@ impl TranscriptFills {
             let rope = buffer.text();
             let line = rope.offset_to_point(row.start).row;
             let start = rope.line_start(line);
-            let mut runs = highlights.runs(start..highlights.len().min(start + BADGE_WITHIN));
+            let mut runs = highlights.runs(start..highlights.len().min(start + CODE_WITHIN));
             let first = runs.next().and_then(|(_, highlight)| highlight);
             if let Some(column) = code_column((rope, highlights), (line, start), first) {
                 let lead = column.saturating_sub(screen.left()).min(said.columns);
@@ -194,18 +170,6 @@ impl TranscriptFills {
                 Some(Highlight::DiffAdded) => &mut self.added,
                 Some(Highlight::DiffRemoved) => &mut self.removed,
                 Some(Highlight::RequestTitle | Highlight::RequestBody) => &mut self.asked,
-                // A tool's row starts with a mark or a guide, which has one, as other rows do.
-                Some(_) if row.starts_line() => {
-                    let badge = badge(runs).filter(|(_, at)| *at < row.end);
-                    let Some((icon, at_byte)) = badge else {
-                        continue;
-                    };
-                    let display = display.get_or_insert_with(|| buffer.display());
-                    let column = display.offset_to_display_point(at_byte).column;
-                    let columns = column..column + CHIP;
-                    self.icons[icon].extend(chip(text, screen, (index, row), columns));
-                    continue;
-                }
                 _ => continue,
             };
             add(rects, at, CellRect { columns, ..text });
@@ -233,7 +197,7 @@ fn code_column(
     if highlights.at(end) != Some(Highlight::SessionCode) {
         return None;
     }
-    let indent = (highlights.runs(start..end.min(start + BADGE_WITHIN)).next())
+    let indent = (highlights.runs(start..end.min(start + CODE_WITHIN)).next())
         .filter(|(_, highlight)| *highlight == Some(Highlight::SessionQuiet))
         .map_or(start..start, |(bytes, _)| bytes);
     let guides = (rope.chunks_in_range(indent))
@@ -275,16 +239,6 @@ fn wide(editor: &Editor, buffer: &Buffer, columns: usize) -> usize {
     most.map_or(columns, |most| columns.min(most))
 }
 
-/// The badge among `runs`, a line's after its first, up to one with no highlight, such as the
-/// line's break: which of [`ICONS`] it has, and where it starts.
-fn badge(runs: Runs<'_>) -> Option<(usize, usize)> {
-    runs.map_while(|(bytes, highlight)| Some((bytes.start, highlight?)))
-        .find_map(|(at, highlight)| {
-            let face = Face::of_highlight(highlight);
-            Some((ICONS.iter().position(|icon| *icon == face)?, at))
-        })
-}
-
 #[cfg(test)]
 mod tests {
     use oso_core::buffer::{BufferId, Mode};
@@ -294,9 +248,6 @@ mod tests {
 
     const MARK: Option<Highlight> = Some(Highlight::SessionPromptMark);
     const BRIEF: Option<Highlight> = Some(Highlight::SessionBriefMark);
-    const QUIET: Option<Highlight> = Some(Highlight::SessionQuiet);
-    const TOOL: Option<Highlight> = Some(Highlight::SessionTool);
-    const SHELL: Option<Highlight> = Some(Highlight::SessionIconShell);
 
     /// A window of 40 columns that shows a session's buffer.
     struct Setup {
@@ -344,15 +295,6 @@ mod tests {
             let text = self.editor.regions(self.window).unwrap().text;
             (rects.iter())
                 .map(|r| (r.row - text.row, r.rows, text.columns - r.columns))
-                .collect()
-        }
-
-        /// The row, column and columns of each chip of face `face`.
-        fn chips(&self, face: Face) -> Vec<(usize, usize, usize)> {
-            let text = self.editor.regions(self.window).unwrap().text;
-            let icon = ICONS.iter().position(|icon| *icon == face).unwrap();
-            (self.fills.icons[icon].iter())
-                .map(|r| (r.row - text.row, r.column - text.column, r.columns))
                 .collect()
         }
     }
@@ -671,19 +613,6 @@ mod tests {
         assert_eq!(code_bands(&setup), [(0, 1, 2, 0), (1, 1, 4, 0)]);
     }
 
-    /// A break marked as code's does not lead the search for a badge on to the next line.
-    #[test]
-    fn an_empty_line_of_code_takes_no_badge_of_the_row_below() {
-        let mut setup = Setup::new();
-        let code = reply("```\na\n\n", 0);
-        assert_eq!(code.text, "  a\n\n");
-        let mut runs = code.runs();
-        runs.extend([(4, QUIET), (2, SHELL), (4, TOOL)]);
-        setup.put(&format!("{}▸ $ Bash\n", code.text), &runs);
-        assert_eq!(code_bands(&setup), [(0, 2, 2, 0)]);
-        assert_eq!(setup.chips(Face::SessionIconShell), [(2, 2, 2)]);
-    }
-
     /// Rows shorter than a cell, as blocks below lines may be, make a window hold more rows than
     /// its cells: the last ones have what is behind them too.
     #[test]
@@ -773,80 +702,5 @@ mod tests {
                 setup.fills.prompts.is_empty()
             }
         );
-    }
-
-    #[test]
-    fn a_badge_has_a_chip_and_nothing_else_does() {
-        let mut setup = Setup::new();
-        // Claude's and a tool's short lines right before a tool's row, as `render` gives them.
-        let rows = "  Done.\n\n▸ ✎ Edit\n    ok\n▸ $ Bash\n│     ok\n│ ▸ $ Bash\n";
-        let runs = [
-            (2, QUIET),
-            (7, None),
-            (4, QUIET),
-            (4, Some(Highlight::SessionIconWrite)),
-            (4, TOOL),
-            (1, None),
-            (6, QUIET),
-            (1, None),
-            (4, QUIET),
-            (2, SHELL),
-            (4, TOOL),
-            (1, None),
-            (10, QUIET),
-            (1, None),
-            (8, QUIET),
-            (2, SHELL),
-            (4, TOOL),
-        ];
-        setup.put(rows, &runs);
-        assert_eq!(setup.chips(Face::SessionIconWrite), [(2, 2, 2)]);
-        assert_eq!(setup.chips(Face::SessionIconShell), [(4, 2, 2), (6, 4, 2)]);
-        // One that wraps has it on its first row only.
-        setup.editor.set_wraps(setup.id, true);
-        let wraps = format!("▸ $ Bash · {}\n", "x".repeat(60));
-        setup.put(&wraps, &[(4, QUIET), (2, SHELL), (4, TOOL)]);
-        assert!(setup.screen.rows()[0].continues);
-        assert_eq!(setup.chips(Face::SessionIconShell), [(0, 2, 2)]);
-        // It goes left with its row's text.
-        setup.editor.set_wraps(setup.id, false);
-        let wide = format!("{rows}{}\n", "x".repeat(200));
-        setup.put(&wide, &runs);
-        assert!(setup.editor.scroll_view_sideways(setup.window, 3));
-        setup.fill();
-        assert_eq!(setup.chips(Face::SessionIconWrite), [(2, 0, 1)]);
-        assert_eq!(setup.chips(Face::SessionIconShell), [(4, 0, 1), (6, 1, 2)]);
-        // Another buffer draws none, whatever its highlights.
-        let other = (setup.editor).add_internal_buffer("*x*", oso_core::buffer::Mode::Fundamental);
-        setup.editor.set_internal_text(other, "a\n");
-        setup.editor.show(other);
-        setup.fill();
-        let fills = &setup.fills;
-        assert!(fills.prompts.is_empty() && fills.briefs.is_empty());
-        assert!(fills.added.is_empty() && fills.removed.is_empty());
-        assert!(fills.icons.iter().all(Vec::is_empty));
-    }
-
-    /// Every badge has a chip. With no wildcard, so that a new one does not compile until it is
-    /// placed.
-    #[test]
-    fn every_badge_has_a_chip() {
-        use crate::sessions::native::render::{Face as RowFace, Icon};
-        let mut icon = Some(Icon::Read);
-        for chip in ICONS {
-            let at = icon.unwrap();
-            assert_eq!(Face::of_highlight(RowFace::Icon(at).highlight()), chip);
-            icon = match at {
-                Icon::Read => Some(Icon::Write),
-                Icon::Write => Some(Icon::Shell),
-                Icon::Shell => Some(Icon::Search),
-                Icon::Search => Some(Icon::Agent),
-                Icon::Agent => Some(Icon::Web),
-                Icon::Web => Some(Icon::Task),
-                Icon::Task => Some(Icon::Other),
-                Icon::Other => None,
-            };
-        }
-        assert_eq!(icon, None);
     }
 }

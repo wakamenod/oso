@@ -222,7 +222,8 @@ thought said only `▸ Thinking · 12 s`, so what Claude was doing was hidden un
 - **A thought's row stands in the tool rows' columns:** its mark, two blank cells where a tool's badge
   is, `Thinking` in the name's column, its time in the result's, and, folded, the thought's first line
   in the target's: `▸   Thinking  12 s     The column is split by tabs…`. In a window under 60 cells
-  they stand two cells apart, as a tool row's do. The name and time are dim, as before; the words are
+  they stand two cells apart, as a tool row's do. As amended by ADR 0355, a tool's icon and the blank after it
+  take three cells, so a thought has three blanks there too, unless marks are text. The name and time are dim, as before; the words are
   in the face an opened thought's words have (`SessionThinking`), so Claude's words have a column of
   their own and never pass for oso's, in a script with no italic too. Open, the row has no words
   beside it, and the thought is under it as before.

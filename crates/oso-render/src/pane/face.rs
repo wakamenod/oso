@@ -243,7 +243,7 @@ pub enum Face {
     SessionThinking,
     /// The mark of a call or of thinking under way.
     SessionRunning,
-    /// The badge of a tool that reads, and the chip behind it, as the 7 below.
+    /// The icon of a tool that reads, as the 7 below.
     SessionIconRead,
     /// One that changes files.
     SessionIconWrite,

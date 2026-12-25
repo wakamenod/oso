@@ -219,6 +219,7 @@ pub(super) fn with_frame<R>(
     let menu_shown = cells.menu.update(editor, open_menu);
     tiled::fill(editor, (bands, terminals), &mut cells.windows);
     tiled::changes::fill(editor, &cells.statuses, &mut cells.windows);
+    tiled::signs::fill(editor, natives, &mut cells.windows);
     let hosted = (bands, terminals);
     tiled::copy_float::fill(editor, hosted, &mut cells.beneath.copy_float);
     editor.prompt_screen(&mut cells.answer);

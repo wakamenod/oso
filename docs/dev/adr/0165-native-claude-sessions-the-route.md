@@ -2805,6 +2805,10 @@ own, in its three themes; none is ECC's.
   - As amended by [ADR 0354](0354-strength-weight-and-size-of-osos-own-text.md): the name and count are in the text's
     colour. What came of a call is faint, in `SessionFaint`, as a finished turn's line and the composer's footer are.
   - As amended again by ADR 0354 ("A tool's name is pink again"): the name and count are in the pink of before.
+  - As amended by [ADR 0355](0355-marks-and-icons.md) ("The transcript, as built"; the author, 2026-12-25, from
+    pictures): a tool has an icon in place of its badge, in the same colour, and there is no chip behind it. This
+    takes back the chip, which the author approved on 2026-11-24 with part E. With `[ui] marks = "text"` the
+    badges stay, with no chip either.
 - **A reply:** inline code, and a fence's in a language oso does not read, are in `SessionCode`,
   violet (a pale cyan in `dusk`, where no violet reads at 7:1), with no background; what stands for
   a bullet, a list's number, a quote or a rule is in `SessionBullet`.
@@ -2819,12 +2823,14 @@ own, in its three themes; none is ECC's.
   - As amended by ADR 0354: no colour holds a tool's name apart from a reply's. Its class, its badge on a chip and the
     first two columns do.
   - As amended again by ADR 0354 ("A tool's name is pink again"): the colours above hold again, 0.05 and 0.09.
+  - As amended by ADR 0355: its class and the first two columns do, with no chip.
 - **Contrast:** a prompt's words and inline code at 7:1, code on the current line too; the others at
   4.5:1, a badge on its chip. Escapes, whitespace's and wraps' marks are checked on the prompt's
   band.
 - **A chip** is drawn where a badge's class is near the start of a line of a session's buffer, with
   nothing but a row's classes before it on that line, two cells wide, on the line's first row; it
   scrolls sideways with its text. What a text holds is never looked at.
+  - As amended by ADR 0355: no chip is drawn. A tool's colour is 4.5:1 on the text's background and on the current line.
 - **An agent's brief** (the author's OK of 2026-11-24): what an agent's tool started the session
   with was drawn as the person's. It is `@  from session NAME`, then its lines three columns in,
   with no `〉`, in `SessionBrief` on a violet band, its mark and heading in `SessionBriefMark`: 0.09
