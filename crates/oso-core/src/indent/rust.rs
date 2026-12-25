@@ -270,6 +270,8 @@ impl Place<'_> {
 type Continued = Option<(Start, Previous)>;
 
 impl Lexer for Rust {
+    const MORE: &'static [&'static str] = &[",", "+", "-", "*", "/", "%", "&", "|", "="];
+
     fn fresh(settings: Settings) -> Self {
         Self {
             settings,

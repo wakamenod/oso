@@ -55,6 +55,8 @@ pub(super) struct Just {
 }
 
 impl Lexer for Just {
+    const MORE: &'static [&'static str] = &[",", "+"];
+
     fn fresh(settings: Settings) -> Self {
         Self {
             settings,

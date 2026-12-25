@@ -32,6 +32,8 @@ pub(super) struct Toml {
 }
 
 impl Lexer for Toml {
+    const MORE: &'static [&'static str] = super::pass::COMMA;
+
     fn fresh(settings: Settings) -> Self {
         Self {
             settings,

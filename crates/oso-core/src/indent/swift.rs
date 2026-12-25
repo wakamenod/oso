@@ -220,6 +220,8 @@ pub(super) struct Swift {
 }
 
 impl Lexer for Swift {
+    const MORE: &'static [&'static str] = &[",", "+", "-", "*", "%", "=", "&&", "||", "??"];
+
     fn fresh(settings: Settings) -> Self {
         Self {
             settings,

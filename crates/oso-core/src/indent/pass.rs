@@ -17,10 +17,14 @@ use crate::sum_tree::Bias;
 
 mod columns;
 mod fallback;
+mod head;
+mod more;
 mod read_on;
 
 pub(super) use columns::{Columns, width};
 pub(super) use fallback::fallback;
+pub(super) use head::Head;
+pub(super) use more::{COMMA, OPERATORS};
 
 /// What a mode's rules keep while reading forward, and what they answer. Private to this
 /// module's rules: the editor chooses them with a match on the buffer's mode.
@@ -41,6 +45,10 @@ pub(super) trait Lexer: Sized {
     /// Whether any line is an anchor; with none, only the buffer's start is, and no line
     /// looks back for one.
     const HAS_ANCHORS: bool = true;
+
+    /// What, right before a `)` or `]`, asks for one more element or operand, so that a new line
+    /// there goes where that does; empty where the rules tell on their own, or nothing does.
+    const MORE: &'static [&'static str] = &[];
 
     /// Whether a line whose text starts with `line` (at most [`HEAD_BYTES`] of it) is an
     /// anchor.
@@ -90,49 +98,6 @@ const MAX_LEAD: usize = 4096;
 /// The deepest column answered: a deeper line keeps its indentation, so that no command
 /// inserts more than this for one line.
 pub(crate) const MAX_COLUMN: usize = 4096;
-
-/// The start of a line asked about: its first bytes past its spaces and tabs.
-pub(super) struct Head {
-    bytes: [u8; HEAD_BYTES],
-    len: usize,
-    /// Whether the line's text starts at its start, with no spaces or tabs before it.
-    flush: bool,
-}
-
-impl Head {
-    /// The start of a line with nothing on it.
-    pub(super) fn blank() -> Self {
-        Self {
-            bytes: [0; HEAD_BYTES],
-            len: 0,
-            flush: true,
-        }
-    }
-
-    /// Up to [`HEAD_BYTES`] of the line past its spaces and tabs, with no `\r`: empty if it
-    /// is blank.
-    pub(super) fn text(&self) -> &[u8] {
-        &self.bytes[..self.len]
-    }
-
-    /// The line's text, if it is one word with no blank inside it, or more than this holds
-    /// with none: what a heredoc's end could be.
-    pub(super) fn lone_word(&self) -> Option<&[u8]> {
-        let word = self.text().trim_ascii_end();
-        let lone = !word.is_empty() && !word.iter().any(|&byte| matches!(byte, b' ' | b'\t'));
-        lone.then_some(word)
-    }
-
-    /// The first byte past the line's spaces and tabs.
-    pub(super) fn first(&self) -> Option<u8> {
-        self.text().first().copied()
-    }
-
-    /// Whether the line's text starts at column 0, with no spaces or tabs before it.
-    pub(super) fn is_flush(&self) -> bool {
-        self.flush
-    }
-}
 
 /// Whether `text` starts with the word `word`, not with a longer one.
 pub(super) fn starts_with_word(text: &[u8], word: &[u8]) -> bool {
@@ -433,7 +398,11 @@ fn answer_at<'a, L: Lexer>(
     let head = match asked.line {
         // Nothing follows the break on an empty line.
         Line::Empty(_) => Some(Head::blank()),
-        _ => p.reader.head(budget),
+        // `RET` before the `)` typed with its `(`.
+        _ => (p.reader.head(budget)).map(|head| {
+            let more = new && head.closes() && more::is_asked(rope, asked.target, L::MORE);
+            if more { Head::blank() } else { head }
+        }),
     };
     let told = head.and_then(|head| p.lexer.answer(&head, new));
     // Where the rules cannot tell, the pass goes on all the same.

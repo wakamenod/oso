@@ -172,6 +172,15 @@ enum Before {
 }
 
 impl<F: Language> Lexer for Nesting<F> {
+    const MORE: &'static [&'static str] = match F::DIALECT {
+        Dialect::Css => &[",", "+", "-"],
+        Dialect::Json => super::pass::COMMA,
+        Dialect::Go => &[",", "+", "-", "*", "/", "%", "&", "|", "="],
+        Dialect::Script { .. } | Dialect::Html => {
+            &[",", "+", "-", "*", "=", "&&", "||", "??", "=>"]
+        }
+    };
+
     fn fresh(settings: Settings) -> Self {
         Self {
             settings,

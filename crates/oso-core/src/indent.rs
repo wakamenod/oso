@@ -536,6 +536,8 @@ mod java_tests;
 #[cfg(test)]
 mod kotlin_tests;
 #[cfg(test)]
+mod more_tests;
+#[cfg(test)]
 mod swift_tests;
 #[cfg(test)]
 mod tests;

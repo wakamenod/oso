@@ -108,6 +108,8 @@ pub(super) struct Python {
 }
 
 impl Lexer for Python {
+    const MORE: &'static [&'static str] = &[",", "+", "-", "*", "/", "%", "&", "|", "="];
+
     fn fresh(settings: Settings) -> Self {
         Self {
             settings,

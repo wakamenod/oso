@@ -161,3 +161,19 @@ fn each_mode_has_its_default() {
         assert_eq!(editor.mode_indent(mode), Settings::default(), "{mode:?}");
     }
 }
+
+#[test]
+fn ret_before_a_closer_goes_where_the_next_argument_does() {
+    let cases = [
+        (Mode::JavaScript, "f(a,|);", "f(a,\n  |);"),
+        (Mode::JavaScript, "f(a|);", "f(a\n|);"),
+        (Mode::Rust, "    f(a, |);", "    f(a,\n      |);"),
+        (Mode::Go, "f(a +|)", "f(a +\n  |)"),
+        (Mode::Rust, "f(a,|)\ng(b|)", "f(a,\n  |)\ng(b\n|)"),
+    ];
+    for (mode, before, after) in cases {
+        let (mut editor, id) = editor_with(mode, two(), before);
+        ret(&mut editor);
+        assert_eq!(marked(&editor, id), after, "{before}");
+    }
+}

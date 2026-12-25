@@ -202,6 +202,10 @@ replaced.
 - **Between brackets (Q4):** a cursor directly between an opener and its closer (`{|}`, `(|)`,
   `[|]`, with only blanks between) gets an extra line: the closer goes to its own line at the
   opener's line indentation, and the cursor to an indented line between.
+- **Before a `)` or `]` that something is still asked for** (`f(a,|)`, `f(a +|)`): the new line goes where
+  the next argument or operand does, not back to the opener. The text on the line before the break tells:
+  a `,`, or an operator with an operand before it, as each mode lists them. What a mode's operator may also
+  end, such as a regular expression's `/` or a C type's `*`, is left out. A `}` goes back as before.
 - **Electric closers (Q5):** in Rust and TOML, typing `}`, `)` or `]` as the first non-blank of a line
   reindents that line, so the closer lands under its opener's line. Typed only: a yank or `insert`
   does not.
