@@ -34,7 +34,9 @@
   in "Asks beside the Spaces pane, as amended", below, and so are views, in "Views beside the Spaces pane, as amended".
   Amended 2026-12-25 (the author, 2026-12-25): what the person went to takes their next key, in "A going takes
   no wait, as amended", below, which every ADR's quiet wait before an answer now follows.
-  Amended 2026-12-25: `C-c C-j` goes to sessions too, in "One key for all that waits, as amended", below
+  Amended 2026-12-25: `C-c C-j` goes to sessions too, in "One key for all that waits, as amended", below.
+  Amended by 0121 (2026-12-25): a question that waits out of sight is told again, by "A wait is told until it is
+  answered, as amended"
 - Date: 2026-12-13
 
 ## Context

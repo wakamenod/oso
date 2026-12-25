@@ -2653,11 +2653,15 @@ a switch made with its command stands until that setting changes in the file
   system = true             # the system's own sign
   ```
 
-  A session that enters one of these while it is not shown in the selected window of a focused
-  oso window, nor a native one's conversation in any window of it (ADR 0121, Q10), and is still in it 1 s later, gets an echo-area line naming it (`words`), and on
+  A session that becomes done, failed or ready for review while it is not shown in the selected window of a focused
+  oso window, nor a native one's conversation in any window of it (ADR 0121, Q10), and is still so 1 s later, gets an echo-area line naming it (`words`), and on
   Linux and Windows the window's urgency hint (`system`). On macOS nothing outside oso says it: the
   Dock's bounce is gone (ADR 0121, as amended). Several due within 2 s are one line ("3
-  sessions need input"). A notification names the session and its state, never screen text.
+  sessions failed"). A notification names the session and its state, never screen text.
+  What waits for the person, a session that needs input or an agent's question, is told once it was out of their
+  sight for 1 s, and again each time they turn from it unanswered, leave oso or come back: `fix-login
+  needs input · C-c C-j`, or `3 wait for you · C-c C-j` for all that are out of sight
+  (`sessions/unanswered.rs`; ADR 0121, "A wait is told until it is answered, as amended").
 - `*Spaces*` lists every session in a side window at the frame's left, 44 columns wide unless
   `[sessions] pane_width` (24 to 80) says otherwise, and narrower, down to 24, where the frame
   has no room for that beside the tree's narrowest window; below 24 it takes no cells. `<` and

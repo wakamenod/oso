@@ -11,7 +11,7 @@ use oso_platform::notify::Kind;
 use super::{ASKS_AGAIN, AsksBlink, Attention, BLINK_PHASE, BLINKS, DELAY, MERGE, Seen, Toggles};
 use crate::sessions::state::{Reason, State};
 
-const ASK: State = State::NeedsInput(Reason::Permission);
+const FAILED: State = State::Failed;
 
 fn ms(n: u64) -> Duration {
     Duration::from_millis(n)
@@ -31,26 +31,30 @@ fn still(state: State) -> impl Fn(u64) -> Option<Seen> {
 fn a_state_that_holds_for_its_delay_is_told_once() {
     let t = Instant::now();
     let mut a = Attention::new(Toggles::default());
-    a.changed(1, "fix-tests", ASK, false, false, t);
+    a.changed(1, "fix-tests", FAILED, false, false, t);
     assert_eq!(
         a.due(),
         Some(t + BLINK_PHASE),
         "the blink's first phase ends"
     );
-    assert_eq!(a.tick(t + ms(999), still(ASK)), None);
-    let notice = a.tick(t + DELAY, still(ASK)).expect("due");
-    assert_eq!(notice.kind, Kind::NeedsInput);
-    assert_eq!(notice.text, "fix-tests needs input");
-    assert_eq!(a.tick(t + DELAY * 5, still(ASK)), None, "told once");
+    assert_eq!(a.tick(t + ms(999), still(FAILED)), None);
+    let notice = a.tick(t + DELAY, still(FAILED)).expect("due");
+    assert_eq!(notice.kind, Kind::Failed);
+    assert_eq!(notice.text, "fix-tests failed");
+    assert_eq!(a.tick(t + DELAY * 5, still(FAILED)), None, "told once");
 }
 
 #[test]
 fn a_state_that_moved_on_or_was_watched_is_not_told() {
     let t = Instant::now();
     let mut a = Attention::new(Toggles::default());
-    a.changed(1, "a", ASK, false, false, t);
+    a.changed(1, "a", FAILED, false, false, t);
     a.changed(1, "a", State::Working, false, false, t + ms(500));
-    assert_eq!(a.tick(t + DELAY, still(ASK)), None, "changed back in time");
+    assert_eq!(
+        a.tick(t + DELAY, still(FAILED)),
+        None,
+        "changed back in time"
+    );
     a.changed(2, "b", State::Done, true, true, t);
     assert_eq!(a.tick(t + DELAY, still(State::Done)), None, "watched");
     a.changed(3, "c", State::Done, false, false, t);
@@ -84,18 +88,18 @@ fn states_due_within_two_seconds_are_told_as_one() {
     let mut a = Attention::new(Toggles::default());
     // Shown in a window not selected: told, with no blink to wait for.
     for key in 1..=3 {
-        a.changed(key, "x", ASK, true, false, t);
+        a.changed(key, "x", FAILED, true, false, t);
     }
-    a.changed(4, "y", State::Failed, true, false, t);
+    a.changed(4, "y", State::Done, true, false, t);
     let mixed = |key| {
         Some(Seen {
-            state: if key == 4 { State::Failed } else { ASK },
+            state: if key == 4 { State::Done } else { FAILED },
             watched: false,
         })
     };
     let notice = a.tick(t + DELAY, mixed).unwrap();
-    assert_eq!(notice.kind, Kind::NeedsInput, "the most urgent");
-    assert_eq!(notice.text, "3 sessions need input, 1 failed");
+    assert_eq!(notice.kind, Kind::Failed, "the most urgent");
+    assert_eq!(notice.text, "3 sessions failed, 1 is done");
     // One more, due within the merge window: held until it ends.
     a.changed(5, "z", State::Done, false, false, t + ms(500));
     assert_eq!(a.tick(t + ms(1500), still(State::Done)), None);
@@ -117,11 +121,11 @@ fn toggles_choose_the_kinds_told() {
     a.changed(1, "r", State::ReadyForReview, false, false, t);
     assert_eq!(a.tick(t + DELAY, still(State::ReadyForReview)), None);
     a.set_toggles(Toggles {
-        needs_input: false,
+        failed: false,
         ready_for_review: true,
         ..Toggles::default()
     });
-    a.changed(2, "q", ASK, false, false, t);
+    a.changed(2, "q", FAILED, false, false, t);
     a.changed(1, "r", State::ReadyForReview, false, false, t);
     let notice = a.tick(t + DELAY, still(State::ReadyForReview)).unwrap();
     assert_eq!(notice.text, "r is ready for review");
@@ -153,6 +157,24 @@ fn an_unshown_session_that_needs_input_or_failed_blinks_three_times() {
         .collect();
     assert_eq!(phases, expected, "dark, lit, three times, then nothing");
     assert!(!a.dark(t + ms(1)), "it stays lit");
+}
+
+/// What waits for the person is told as `unanswered` says: it blinks here, and no more.
+#[test]
+fn what_waits_blinks_and_is_not_told_here() {
+    let t = Instant::now();
+    let mut a = Attention::new(Toggles::default());
+    let asks = State::NeedsInput(Reason::Permission);
+    a.changed(1, "a", asks, false, false, t);
+    assert!(a.dark(t));
+    assert_eq!(a.tick(t + DELAY * 5, still(asks)), None);
+    // Told there, another state's notice waits its turn, with no timer before it.
+    a.changed(2, "b", State::Done, true, false, t + DELAY * 9);
+    a.hold(t + DELAY * 10);
+    assert_eq!(a.tick(t + DELAY * 10, still(State::Done)), None);
+    assert_eq!(a.due(), Some(t + DELAY * 10 + MERGE));
+    let notice = a.tick(t + DELAY * 10 + MERGE, still(State::Done)).unwrap();
+    assert_eq!(notice.text, "b is done");
 }
 
 /// The phases of `blink` from `from`, dark or lit, each [`BLINK_PHASE`] long, ticked as the
@@ -228,11 +250,11 @@ fn words_and_the_systems_sign_are_each_told_without_the_other() {
             system,
             ..Toggles::default()
         });
-        a.changed(1, "a", ASK, true, false, t);
-        let notice = a.tick(t + DELAY, still(ASK)).expect("due either way");
+        a.changed(1, "a", FAILED, true, false, t);
+        let notice = a.tick(t + DELAY, still(FAILED)).expect("due either way");
         let (said, kind) = a.ways(notice);
-        assert_eq!(said.as_deref(), words.then_some("a needs input"));
-        assert_eq!(kind, system.then_some(Kind::NeedsInput));
+        assert_eq!(said.as_deref(), words.then_some("a failed"));
+        assert_eq!(kind, system.then_some(Kind::Failed));
     }
 }
 

@@ -216,6 +216,10 @@ fn blinks(app: &mut App, notes: &Path) {
         std::thread::sleep(Duration::from_millis(100));
     }
     app.open_file(notes);
+    // It waits on, and they turned from it: the line says so, with the key that goes back.
+    app.wait_for("word that it still waits", |state| {
+        state["echo"] == "proj needs input · C-c C-j"
+    });
     app.wait_for("lit", |state| lit(state) > 0);
     app.wait_for("not lit", |state| lit(state) == 0);
     app.wait_for("lit again", |state| lit(state) > 0);

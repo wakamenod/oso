@@ -15,7 +15,8 @@
   turn, as amended" (2026-12-24); "No bounce, and words apart from the system's sign, as amended"
   (2026-12-25); an `Agent:` question the person went to waits for no 500 ms without a key, by 0315's "A going
   takes no wait, as amended" (2026-12-25); which session `session-next-waiting` shows, by 0315's "One key for
-  all that waits, as amended" (2026-12-25)
+  all that waits, as amended" (2026-12-25); when a session that needs input is told, "A wait is told
+  until it is answered, as amended" (2026-12-25)
 - Date: 2026-11-12
 
 ## Context
@@ -2312,3 +2313,31 @@ back Q9's Dock bounce,** in "Notifications (Q9, Q10, Q11)" and "Step 3, as built
 - **oso typing an Enter after a paste, or into a dialog, for an agent:** ADR 0120 forbids it; it is
   how an agent would answer its own permission prompts.
 - **Remote rule updates,** as herdr's manifests: oso has no network code.
+
+## A wait is told until it is answered, as amended
+
+The author, 2026-12-25: they often miss that something waits for them. By Q10 a session that needs input was
+told once, 1 s after it began to wait, if the person could not see it then. One they saw, left unanswered and
+turned away from was never told again, nor was one told to somebody who was in another app. What holds now,
+for what waits alone; done, failed and ready for review are told as they begin, as before:
+
+- **What is asked is what waits now, and whether the person can see it,** not when it began. It is told in the
+  echo area once it was out of their sight for 1 s.
+- **It is told again on each leaving and each return** (the author, 2026-12-25): as they turn from its
+  conversation with it unanswered, as they leave oso, and as they come back. While it stays out of sight
+  nothing says it again, whatever they do in other buffers.
+- **In sight** is as in Q10: a native session's conversation in any window, a terminal in the selected one, with
+  oso's window in front. A prompt open over a terminal is no leaving.
+- **An agent's question counts too** (ADR 0315). It says itself as it comes, so it is told so only from
+  the next leaving or return. Put off with `C-g`, it is told 1 s later.
+- **The line has the key** (the author, 2026-12-25): `fix-login needs input · C-c C-j`, or `weather asks you ·
+  C-c C-j`, and for more than one `3 wait for you · C-c C-j`, all that are out of sight together. It names
+  sessions, and never what they ask.
+- **Two lines are told 2 s apart at least,** also one of what waits and one of another state.
+- **The system's sign,** on Linux and Windows, is asked for as the person leaves oso with something
+  unanswered and as something comes to wait while they are away, and no longer while they are at oso.
+- `[sessions.notify]` is as it was: `needs_input` turns the line and the sign off, agents' questions with them,
+  `words` the line and `system` the sign.
+
+`sessions/unanswered.rs` holds when, pure, and `app/sessions/watch/unanswered.rs` what is in sight and the
+line. The header's mark and its blink do not change.

@@ -11,6 +11,7 @@ mod alerts;
 #[cfg(feature = "dev")]
 mod dev_state;
 mod doing;
+mod due;
 mod feeding;
 mod images;
 mod pane;
@@ -20,6 +21,7 @@ mod requests;
 pub(super) mod sending;
 mod shared;
 mod switching;
+mod unanswered;
 mod view;
 mod waiting;
 
@@ -40,6 +42,7 @@ use crate::sessions::identity::SessionId;
 use crate::sessions::list::{Entry, Key, List};
 use crate::sessions::spaces::Spaces;
 use crate::sessions::state::{Change, State};
+use crate::sessions::unanswered::Unanswered;
 use crate::sessions::worker::SessionKey;
 use crate::sessions::worker::externals::External;
 pub(in crate::app) use pane::{PullAsker, PullsRead};
@@ -66,6 +69,8 @@ pub(in crate::app) struct Watch {
     /// The blink of `⚠ Agent asks` (ADR 0315, as amended).
     asks: AsksBlink,
     waits: waiting::Waits,
+    /// What waits for the person, and when they are told of it.
+    unanswered: Unanswered<waiting::To>,
     list: List,
     spaces: Spaces,
     /// The spaces' pull requests (ADR 0243).
@@ -129,42 +134,6 @@ impl Watch {
 }
 
 impl App {
-    /// When a session's moment comes next: a screen change that waited for the feed's pace,
-    /// a notice or a blink of the marks or of `⚠ Agent asks`, or the person's look at a session.
-    pub(in crate::app) fn sessions_deadline(&self) -> Option<Instant> {
-        [
-            self.watch.feed.due(),
-            self.watch.attention.due(),
-            self.watch.asks.due(),
-            self.watch.seen.due(),
-            self.sessions_clock_due(),
-            self.doing_deadline(),
-            self.natives_deadline(),
-        ]
-        .into_iter()
-        .flatten()
-        .min()
-    }
-
-    /// Before the event loop waits: does what is due for sessions.
-    pub(in crate::app) fn sessions_due(&mut self) {
-        let now = Instant::now();
-        if self.watch.feed.due().is_some_and(|due| now >= due) {
-            self.feed_sessions();
-        }
-        if self.watch.attention.due().is_some_and(|due| now >= due) {
-            self.tell_attention(now);
-        }
-        if self.watch.seen.due().is_some_and(|due| now >= due) {
-            self.session_seen();
-        }
-        self.blink_asks(now);
-        self.tick_sessions(now);
-        self.tell_doing(now);
-        self.natives_due(now);
-        self.refresh_sessions();
-    }
-
     /// The worker found that session `key` changed state.
     pub(in crate::app) fn session_changed(&mut self, key: SessionKey, change: Change) {
         let known = self.watch.known.remove(&key);

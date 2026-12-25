@@ -20,8 +20,8 @@ use crate::sessions::waits::{self, Wait};
 use crate::sessions::worker::SessionKey;
 
 /// Something that waits, to go to.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum To {
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum To {
     Session(SessionKey),
     Ask(PromptId),
 }
