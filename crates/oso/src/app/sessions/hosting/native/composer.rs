@@ -503,9 +503,9 @@ impl App {
     }
 
     /// The person's `C-c C-k` with no edit to give up, from the composer or the transcript:
-    /// the turn under way is interrupted, and the queue waits for them.
+    /// the turn under way is interrupted, and the queue waits for them; with none, its subagents'.
     fn person_interrupts(&mut self, key: SessionKey) {
-        if self.native_interrupt(key, true) == Interrupted::NoTurn {
+        if self.native_interrupt(key, true) == Interrupted::NoTurn && !self.stop_subagents(key) {
             self.editor.message("No turn runs to interrupt");
         }
     }

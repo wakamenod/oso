@@ -214,3 +214,38 @@ fn osos_exit_stops_a_subagents_turn_too() {
         );
     }
 }
+
+/// With a turn of its own the first `C-c C-k` is that turn's, and the next, with none, the subagent's.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn an_interrupt_with_no_turn_of_its_own_stops_the_subagent() {
+    let (flow, mut app) = answered("opencode-child-interrupt");
+    app.wait_for("the agent's last text", |state| {
+        text(state).contains("I looked once more.")
+    });
+    says(&flow, 1, CHILD, "started");
+    app.wait_for("the subagent's work", |state| tracked(state) == "working");
+    send_long(&mut app, &flow, "take long");
+    app.send_keys("C-c C-o");
+    app.send_keys("C-c C-k");
+    app.wait_for("the turn interrupted", |state| {
+        text(state).contains("✗ interrupted")
+    });
+    assert_eq!(told(&flow), Vec::<Value>::new(), "the subagent goes on");
+
+    app.send_keys("C-c C-k");
+    let state = app.wait_for("the subagent told", |_| !told(&flow).is_empty());
+    assert!(
+        state["echo"].to_string().contains("Stopping the subagents"),
+        "{state}"
+    );
+    says(&flow, 2, CHILD, "interrupted");
+    app.wait_for("the end", |state| tracked(state) != "working");
+    app.send_keys("C-c C-k");
+    app.wait_for("nothing left to interrupt", |state| {
+        state["echo"].to_string().contains("No turn runs")
+    });
+    assert_eq!(told(&flow), [json!({ "interrupt": CHILD })]);
+    assert_eq!(read(&flow, "session/cancel").len(), 1);
+    exit(app);
+}

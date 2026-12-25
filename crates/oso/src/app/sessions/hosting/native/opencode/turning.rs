@@ -5,6 +5,8 @@
 //!
 //! - An interrupt is `session/cancel` for the turn of oso's prompt, and the plugin's for a turn of
 //!   opencode's own, which a cancel does nothing to. Which one is judged each time it is sent.
+//! - Neither reaches a subagent, so with no turn of the session's own the person's interrupt is told to
+//!   each subagent's (step 6.9). opencode may then start a turn about it, which is one of its own.
 //! - The session works as long as any session of its process does, a subagent's too, and its turn's end
 //!   wakes nobody before that. So does the end of a turn whose request was denied with words, until
 //!   those were answered, or wait for the person themselves.
@@ -289,6 +291,25 @@ impl App {
         }
         cancel_turns(ending().map(|(_, stream)| stream));
         std::thread::sleep(own_left(told, Instant::now()));
+    }
+
+    /// The person's interrupt with no turn of native session `key`'s own: has its plugin stop the turns of its
+    /// subagents. Whether any was told. The queue does not wait for them, as nothing of it was under way.
+    pub(in crate::app::sessions::hosting::native) fn stop_subagents(
+        &mut self,
+        key: SessionKey,
+    ) -> bool {
+        let session = self.hosting.table.get(key);
+        let Some(conversation) = session.and_then(|session| session.conversation.as_deref()) else {
+            return false;
+        };
+        let plugins = &self.hosting.natives.permissions.plugins;
+        let told = plugins.interrupt_all(key, Some(conversation));
+        if told {
+            self.editor
+                .message("Stopping the subagents: opencode may go on with a turn about it");
+        }
+        told
     }
 
     /// Cancels native session `key`'s turn on opencode, the way that reaches it. One not written is
