@@ -32,7 +32,7 @@ use oso_core::editor::{Editor, Status};
 use oso_core::frame::{CellRect, WindowRegions};
 use oso_core::minibuffer::{cells_of, cut_middle};
 use oso_core::window::WindowId;
-use oso_render::{Bands, Face, Layer, MarkedLines, Pane, PaneContent, PaneRows, Rules, Span};
+use oso_render::{Bands, Face, Layer, Lift, MarkedLines, Pane, PaneContent, PaneRows, Rules, Span};
 
 use note::cut_note;
 use right::right_group;
@@ -120,6 +120,7 @@ pub(super) fn panes<'a>(
         rows: PaneRows::Grid,
         content,
         dim: 0.0,
+        lift: Lift::NONE,
     };
     let cells = |(column, columns): (usize, usize)| CellRect {
         column: region.column + column,

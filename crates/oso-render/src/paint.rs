@@ -256,7 +256,7 @@ mod tests {
     //! system, so these assert the same on an OS with no text backend.
 
     use super::*;
-    use crate::pane::{Bands, FloatFill, Layer, PaneContent, PaneId, PaneRows, Panel, Span};
+    use crate::pane::{Bands, FloatFill, Layer, Lift, PaneContent, PaneId, PaneRows, Panel, Span};
     use crate::theme::TextGamma;
     use oso_core::frame::CellRect;
     use oso_platform::text::{
@@ -274,6 +274,7 @@ mod tests {
 
     mod images;
     mod inactive;
+    mod lift;
     mod rules;
     mod sized;
     mod translucent;
@@ -519,6 +520,7 @@ mod tests {
             rows: PaneRows::Grid,
             content: PaneContent::Lines(lines),
             dim: 0.0,
+            lift: Lift::NONE,
         }
     }
 

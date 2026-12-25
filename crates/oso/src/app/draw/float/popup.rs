@@ -10,7 +10,7 @@ use oso_core::editor::Editor;
 use oso_core::frame::FloatRegions;
 use oso_core::window::Screen;
 use oso_render::{
-    Bands, Face, FloatFill, Layer, Pane, PaneContent, PaneId, PaneRows, Panel, Rules, Span,
+    Bands, Face, FloatFill, Layer, Lift, Pane, PaneContent, PaneId, PaneRows, Panel, Rules, Span,
 };
 
 use super::row::{Named, annotation_column, candidate_spans, lead_of};
@@ -106,6 +106,7 @@ impl<'a> PopupSpans<'a> {
             rows: shifted,
             content: PaneContent::Lines(&[]),
             dim: 0.0,
+            lift: Lift::NONE,
         });
         list.push(Pane {
             id: ROWS,
@@ -119,6 +120,7 @@ impl<'a> PopupSpans<'a> {
             rows: shifted,
             content: PaneContent::Lines(lines),
             dim: 0.0,
+            lift: Lift::NONE,
         });
     }
 }

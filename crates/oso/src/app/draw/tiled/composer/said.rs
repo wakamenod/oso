@@ -14,7 +14,7 @@ use oso_core::editor::Editor;
 use oso_core::frame::CellRect;
 use oso_core::minibuffer::cells_of;
 use oso_core::window::WindowId;
-use oso_render::{Bands, Face, Pane, PaneContent, PaneRows, Rules, Span};
+use oso_render::{Bands, Face, Lift, Pane, PaneContent, PaneRows, Rules, Span};
 
 use super::{OVER_TEXT, band_of, is_composer};
 use crate::app::draw::tiled::{Part, WindowCells, footer, pane_id};
@@ -177,6 +177,7 @@ pub(super) fn pane<'a>(
             rows: PaneRows::Lowered,
             content: PaneContent::Lines(line),
             dim: 0.0,
+            lift: Lift::NONE,
         });
     }
 }

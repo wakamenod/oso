@@ -14,7 +14,8 @@ use oso_core::display_map::text_clusters;
 use oso_core::editor::Editor;
 use oso_core::frame::{CellRect, FloatFamily};
 use oso_render::{
-    Bands, Face, FloatFill, InFloat, Layer, Pane, PaneContent, PaneId, PaneRows, Panel, Rules, Span,
+    Bands, Face, FloatFill, InFloat, Layer, Lift, Pane, PaneContent, PaneId, PaneRows, Panel,
+    Rules, Span,
 };
 
 use self::columns::{COLUMN_GAP, Column, Columns, Item};
@@ -267,6 +268,7 @@ fn pane<'a>(
         rows,
         content: PaneContent::Lines(lines),
         dim: 0.0,
+        lift: Lift::NONE,
     }
 }
 

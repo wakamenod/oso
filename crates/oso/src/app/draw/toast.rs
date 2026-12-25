@@ -17,8 +17,8 @@ use oso_core::frame::{CellRect, FloatFamily, cursor_rect};
 use oso_core::motion::cursor_cells;
 use oso_core::window::Screen;
 use oso_render::{
-    Bands, Face, FloatFill, Layer, MarkedLines, Pane, PaneContent, PaneId, PaneRows, Panel, Rules,
-    Span,
+    Bands, Face, FloatFill, Layer, Lift, MarkedLines, Pane, PaneContent, PaneId, PaneRows, Panel,
+    Rules, Span,
 };
 
 use super::Cells;
@@ -400,6 +400,7 @@ pub(super) fn panes<'a>(
         rows: PaneRows::Grid,
         content: PaneContent::Lines(&[]),
         dim: 0.0,
+        lift: Lift::NONE,
     });
     list.push(Pane {
         id: PaneId(ids + 1),
@@ -420,6 +421,7 @@ pub(super) fn panes<'a>(
             },
         }),
         dim: 0.0,
+        lift: Lift::NONE,
     });
 }
 

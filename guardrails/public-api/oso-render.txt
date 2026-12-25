@@ -695,6 +695,21 @@ impl core::fmt::Debug for oso_render::Layer
 pub fn oso_render::Layer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_render::Layer
 impl core::marker::StructuralPartialEq for oso_render::Layer
+pub struct oso_render::Lift
+pub oso_render::Lift::down: f32
+pub oso_render::Lift::opacity: f32
+impl oso_render::Lift
+pub const oso_render::Lift::NONE: Self
+impl core::clone::Clone for oso_render::Lift
+pub fn oso_render::Lift::clone(&self) -> oso_render::Lift
+impl core::cmp::PartialEq for oso_render::Lift
+pub fn oso_render::Lift::eq(&self, &oso_render::Lift) -> bool
+impl core::default::Default for oso_render::Lift
+pub fn oso_render::Lift::default() -> Self
+impl core::fmt::Debug for oso_render::Lift
+pub fn oso_render::Lift::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_render::Lift
+impl core::marker::StructuralPartialEq for oso_render::Lift
 pub struct oso_render::MarkedLines<'a>
 pub oso_render::MarkedLines::lines: &'a [&'a [oso_render::Span<'a>]]
 pub oso_render::MarkedLines::marks: &'a [(usize, usize)]
@@ -717,6 +732,7 @@ pub oso_render::Pane::content: oso_render::PaneContent<'a>
 pub oso_render::Pane::dim: f32
 pub oso_render::Pane::id: oso_render::PaneId
 pub oso_render::Pane::layer: oso_render::Layer
+pub oso_render::Pane::lift: oso_render::Lift
 pub oso_render::Pane::origin: core::option::Option<[u32; 2]>
 pub oso_render::Pane::panel: core::option::Option<oso_render::Panel<'a>>
 pub oso_render::Pane::region: oso_core::frame::CellRect

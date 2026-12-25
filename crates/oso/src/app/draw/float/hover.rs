@@ -9,8 +9,8 @@ use oso_core::editor::Editor;
 use oso_core::frame::CellRect;
 use oso_core::window::Screen;
 use oso_render::{
-    Bands, CursorStyle, Face, FloatFill, Layer, Pane, PaneContent, PaneId, PaneRows, Panel, Rules,
-    TextMarks, TextView,
+    Bands, CursorStyle, Face, FloatFill, Layer, Lift, Pane, PaneContent, PaneId, PaneRows, Panel,
+    Rules, TextMarks, TextView,
 };
 
 /// The base of the description's panes, a range of its own past the menus' and the
@@ -59,6 +59,7 @@ pub(in crate::app::draw) fn hover_panes<'a>(
         rows: shifted,
         content: PaneContent::Lines(&[]),
         dim: 0.0,
+        lift: Lift::NONE,
     });
     let view = TextView {
         display: buffer.display(),
@@ -97,5 +98,6 @@ pub(in crate::app::draw) fn hover_panes<'a>(
         rows: shifted,
         content: PaneContent::Text(view),
         dim: 0.0,
+        lift: Lift::NONE,
     });
 }

@@ -20,7 +20,8 @@ struct Instance {
     // The outline's color, drawn outside the box.
     @location(3) outline: vec4<f32>,
     @location(4) shadow: vec4<f32>,
-    // The outline's width, the shadow's offset down and its sigma.
+    // The outline's width, the shadow's offset down and its sigma, and how far the whole box
+    // is faded (ADR 0299).
     @location(5) params: vec4<f32>,
     // The quad, cut to its pane on the CPU: x0, y0, x1, y1.
     @location(6) bounds: vec4<f32>,
@@ -126,5 +127,5 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         back = in.shadow.a * shadow_at(in.point - center - offset, half, sigma, corner);
     }
     let under = vec4<f32>(in.shadow.rgb * back, back) * (1.0 - front.a);
-    return front + under;
+    return (front + under) * (1.0 - in.params.w);
 }

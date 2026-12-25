@@ -18,7 +18,7 @@
 use oso_core::editor::Editor;
 use oso_core::frame::{CellRect, WindowRegions};
 use oso_core::window::WindowId;
-use oso_render::{Bands, Face, Layer, Pane, PaneContent, PaneRows, Rules};
+use oso_render::{Bands, Face, Layer, Lift, Pane, PaneContent, PaneRows, Rules};
 
 use super::Looks;
 use super::ids::{Part, pane_id};
@@ -58,6 +58,7 @@ fn card<'a>(id: WindowId, regions: &WindowRegions, face: Face) -> Option<Pane<'a
         rows: PaneRows::Grid,
         content: PaneContent::Edge(face),
         dim: 0.0,
+        lift: Lift::NONE,
     })
 }
 
@@ -88,6 +89,7 @@ pub(super) fn divider<'a>(id: WindowId, regions: &WindowRegions, list: &mut Vec<
             rows: PaneRows::Grid,
             content: PaneContent::Divider,
             dim: 0.0,
+            lift: Lift::NONE,
         });
     }
 }

@@ -15,6 +15,7 @@ use oso_core::window::Screen;
 use crate::sprite::Sprites;
 
 pub use face::Face;
+pub use lift::Lift;
 pub(crate) use look::Look;
 pub(crate) use panel::{ABOVE, BESIDE};
 pub use panel::{Edge, EdgeChip, FloatFill, InFloat, Inside, Panel};
@@ -22,6 +23,7 @@ pub use rows::PaneRows;
 
 mod face;
 mod highlights;
+mod lift;
 mod look;
 mod panel;
 mod rows;
@@ -551,6 +553,9 @@ pub struct Pane<'a> {
     /// that is not in use (ADR 0298). Each face goes no further than keeps it at its contrast
     /// tier on its background, and an unfocused frame's dim (ADR 0260) adds to it.
     pub dim: f32,
+    /// How faint and how far below its place it is drawn while its float opens or goes
+    /// (ADR 0299).
+    pub lift: Lift,
 }
 
 #[cfg(test)]

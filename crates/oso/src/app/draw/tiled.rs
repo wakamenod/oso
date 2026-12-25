@@ -23,8 +23,8 @@ use oso_core::editor::{
 use oso_core::frame::{CellRect, WindowRegions};
 use oso_core::window::{Screen, WindowId};
 use oso_render::{
-    Bands, CursorStyle, Face, FlashFill, GridRow, GridView, Layer, Pane, PaneContent, PaneRows,
-    Rules, Span, TextMarks, TextView,
+    Bands, CursorStyle, Face, FlashFill, GridRow, GridView, Layer, Lift, Pane, PaneContent,
+    PaneRows, Rules, Span, TextMarks, TextView,
 };
 
 use super::card::CardFills;
@@ -361,6 +361,7 @@ pub(super) fn panes<'a>(editor: &'a Editor, drawn: &Drawn<'a>, list: &mut Vec<Pa
         rows: PaneRows::Grid,
         content,
         dim: 0.0,
+        lift: Lift::NONE,
     };
     let pane =
         |id, region, background, content| layered((id, Layer::TILED), region, background, content);
@@ -447,6 +448,7 @@ fn gutter_panes<'a>(
         rows: PaneRows::Screen(screen),
         content,
         dim: 0.0,
+        lift: Lift::NONE,
     };
     let mut at = 0;
     for ((id, regions), cells) in editor.frame().windows().iter().zip(drawn.cells) {

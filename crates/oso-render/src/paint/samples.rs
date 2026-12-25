@@ -16,8 +16,8 @@ use oso_core::window::{Screen, ViewSize, ViewTop};
 use oso_platform::text::{self, FontRequest};
 
 use crate::pane::{
-    Bands, CursorStyle, Face, FlashFill, FloatFill, Layer, Pane, PaneContent, PaneId, PaneRows,
-    Panel, Span, TextView,
+    Bands, CursorStyle, Face, FlashFill, FloatFill, Layer, Lift, Pane, PaneContent, PaneId,
+    PaneRows, Panel, Span, TextView,
 };
 use crate::theme::{Theme, themes};
 
@@ -118,6 +118,7 @@ fn text_pane<'a>(
             looks: &[],
         }),
         dim: 0.0,
+        lift: Lift::NONE,
     }
 }
 
@@ -140,6 +141,7 @@ fn lines<'a>(id: u32, region: CellRect, layer: Layer, lines: &'a [&'a [Span<'a>]
         rows: PaneRows::Grid,
         content: PaneContent::Lines(lines),
         dim: 0.0,
+        lift: Lift::NONE,
     }
 }
 
@@ -333,6 +335,7 @@ fn question_frame(theme: Theme) -> Option<(u32, u32, Vec<u8>)> {
             rows: PaneRows::Grid,
             content: PaneContent::Lines(&[]),
             dim: 0.0,
+            lift: Lift::NONE,
         },
         lines(4, cells(1, 6, 1, 68), Layer::FLOAT_CONTENT, &label),
         lines(5, cells(2, 6, 1, 68), Layer::FLOAT_CONTENT, &keys),
@@ -489,5 +492,6 @@ fn tiled_pane<'a>(
         rows: PaneRows::Grid,
         content,
         dim: 0.0,
+        lift: Lift::NONE,
     }
 }

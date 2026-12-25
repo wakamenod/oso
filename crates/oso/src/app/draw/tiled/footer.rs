@@ -13,7 +13,7 @@ use oso_core::editor::Editor;
 use oso_core::frame::CellRect;
 use oso_core::minibuffer::cells_of;
 use oso_core::window::{DockSlot, WindowId};
-use oso_render::{Bands, Face, Layer, Pane, PaneContent, PaneRows, Rules, Span};
+use oso_render::{Bands, Face, Layer, Lift, Pane, PaneContent, PaneRows, Rules, Span};
 
 use super::composer::is_composer;
 use super::{Part, pane_id};
@@ -169,6 +169,7 @@ pub(super) fn panes<'a>(rows: &'a [Row<'a>], lines: &'a [Lines<'a>], list: &mut 
             rows: PaneRows::Grid,
             content: PaneContent::Lines(line),
             dim: 0.0,
+            lift: Lift::NONE,
         };
         list.push(its(Part::Footer, 0, beside, &left[..]));
         if cells > 0 {

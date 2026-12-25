@@ -17,8 +17,8 @@ use oso_core::editor::Editor;
 use oso_core::frame::CellRect;
 use oso_core::window::Screen;
 use oso_render::{
-    Bands, CursorStyle, FloatFill, GridCell, Layer, Pane, PaneContent, PaneId, PaneImage, PaneRows,
-    Panel, Rules, Span, Sprites, TextMarks, TextView,
+    Bands, CursorStyle, FloatFill, GridCell, Layer, Lift, Pane, PaneContent, PaneId, PaneImage,
+    PaneRows, Panel, Rules, Span, Sprites, TextMarks, TextView,
 };
 
 use crate::app::draw::LIST_ICON_CELLS;
@@ -141,6 +141,7 @@ fn content_pane(region: CellRect, content: PaneContent<'_>) -> Pane<'_> {
         rows: PaneRows::Grid,
         content,
         dim: 0.0,
+        lift: Lift::NONE,
     }
 }
 
@@ -194,6 +195,7 @@ fn panel_pane<'a>(
         rows: PaneRows::Grid,
         content: PaneContent::Lines(&[]),
         dim: 0.0,
+        lift: Lift::NONE,
     }
 }
 
@@ -227,6 +229,7 @@ fn icon_pane<'a>(
         rows: PaneRows::Grid,
         content: PaneContent::Icons(icons),
         dim: 0.0,
+        lift: Lift::NONE,
     });
 }
 

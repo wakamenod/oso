@@ -11,7 +11,8 @@ use oso_core::editor::Editor;
 use oso_core::frame::CellRect;
 use oso_core::window::WindowId;
 use oso_render::{
-    Bands, Face, ImageView, Layer, Pane, PaneContent, PaneImage, PaneRows, Placement, Rules, Span,
+    Bands, Face, ImageView, Layer, Lift, Pane, PaneContent, PaneImage, PaneRows, Placement, Rules,
+    Span,
 };
 
 use super::tiled::{self, Part, pane_id};
@@ -150,6 +151,7 @@ pub(super) fn show_shots<'a>(editor: &Editor, pages: &'a [PageDrawn], list: &mut
                 rows: PaneRows::Grid,
                 content: PaneContent::Lines(ELSEWHERE),
                 dim: 0.0,
+                lift: Lift::NONE,
             });
         }
     }
@@ -259,7 +261,7 @@ mod tests {
 
     use oso_core::editor::Editor;
     use oso_core::frame::CellRect;
-    use oso_render::{Bands, Layer, Pane, PaneContent, PaneId, PaneImage, PaneRows, Rules};
+    use oso_render::{Bands, Layer, Lift, Pane, PaneContent, PaneId, PaneImage, PaneRows, Rules};
 
     use oso_core::frame::Way;
     use oso_render::{Face, FloatFill, Panel};
@@ -281,6 +283,7 @@ mod tests {
             rows: PaneRows::Grid,
             content: PaneContent::Lines(&[]),
             dim: 0.0,
+            lift: Lift::NONE,
         }
     }
 

@@ -23,19 +23,19 @@ const THEMED: f32 = 1.0;
 const MIDNIGHT_MODE: f32 = 2.0;
 
 /// The foreground and background, linear, `recolour` colours a page in under `theme`, the
-/// mode in the foreground's alpha; nothing for none.
+/// mode in the foreground's alpha and none in the background's; nothing for none.
 pub(super) fn colours(recolour: Option<Recolour>, theme: &Theme) -> ([f32; 4], [f32; 4]) {
     match recolour {
         None => ([0.0; 4], [0.0; 4]),
         Some(Recolour::Midnight) => {
             let [r, g, b] = linear(MIDNIGHT.0);
             let [br, bg, bb] = linear(MIDNIGHT.1);
-            ([r, g, b, MIDNIGHT_MODE], [br, bg, bb, 1.0])
+            ([r, g, b, MIDNIGHT_MODE], [br, bg, bb, 0.0])
         }
         Some(Recolour::Themed) => {
             let [r, g, b, _] = theme.foreground(Face::Text);
-            let back = theme.background(Face::Text);
-            ([r, g, b, THEMED], back)
+            let [br, bg, bb, _] = theme.background(Face::Text);
+            ([r, g, b, THEMED], [br, bg, bb, 0.0])
         }
     }
 }

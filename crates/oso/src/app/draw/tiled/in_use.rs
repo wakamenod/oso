@@ -73,7 +73,7 @@ mod tests {
     use oso_core::frame::{CellRect, FrameSize, Way};
     use oso_core::minibuffer::Kind;
     use oso_core::window::WindowId;
-    use oso_render::{Bands, Layer, Pane, PaneContent, PaneRows, Rules};
+    use oso_render::{Bands, Layer, Lift, Pane, PaneContent, PaneRows, Rules};
 
     use super::super::ids::{Part, pane_id};
     use super::dim_not_in_use;
@@ -109,6 +109,7 @@ mod tests {
             rows: PaneRows::Grid,
             content: PaneContent::Lines(&[]),
             dim: 0.0,
+            lift: Lift::NONE,
         }
     }
 

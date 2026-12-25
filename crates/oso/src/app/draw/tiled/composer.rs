@@ -21,7 +21,7 @@ use oso_core::buffer::{BufferId, Mode};
 use oso_core::editor::Editor;
 use oso_core::frame::CellRect;
 use oso_core::window::{DockSlot, Window, WindowId};
-use oso_render::{Bands, FloatFill, Layer, Pane, PaneContent, PaneRows, Panel, Rules};
+use oso_render::{Bands, FloatFill, Layer, Lift, Pane, PaneContent, PaneRows, Panel, Rules};
 
 use super::{Drawn, Part, pane_id};
 
@@ -175,6 +175,7 @@ pub(super) fn panel_pane<'a>(
         rows: PaneRows::Grid,
         content: PaneContent::Lines(&[]),
         dim: 0.0,
+        lift: Lift::NONE,
     });
     said::pane(drawn.said, id, list);
 }

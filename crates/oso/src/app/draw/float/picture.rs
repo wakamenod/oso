@@ -8,7 +8,7 @@
 
 use oso_core::editor::Editor;
 use oso_core::frame::CellRect;
-use oso_render::{Bands, Face, Layer, Pane, PaneContent, PaneId, PaneRows, Rules, Span};
+use oso_render::{Bands, Face, Layer, Lift, Pane, PaneContent, PaneId, PaneRows, Rules, Span};
 
 use super::buffer::SIDES;
 use crate::app::draw::edges::EdgeKeys;
@@ -95,6 +95,7 @@ pub(in crate::app::draw) fn side_panes<'a>(
             rows: PaneRows::Grid,
             content: PaneContent::Lines(BUTTONS[n]),
             dim: 0.0,
+            lift: Lift::NONE,
         });
     }
 }

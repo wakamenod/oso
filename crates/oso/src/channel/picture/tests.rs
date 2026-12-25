@@ -10,7 +10,7 @@ use oso_core::buffer::{Buffer, BufferId, Mode};
 use oso_core::editor::Editor;
 use oso_core::frame::{CellRect, FrameSize, PixelGrid, Way, WindowLine};
 use oso_core::window::DockSlot;
-use oso_render::{Bands, Image, Layer, Pane, PaneContent, PaneId, PaneRows, Rules};
+use oso_render::{Bands, Image, Layer, Lift, Pane, PaneContent, PaneId, PaneRows, Rules};
 
 use super::{
     MAX_SIDE, NO_WINDOW, NOTHING, PAGE, PAINT, Pace, Rect, TOO_DETAILED, covers, encoded, fitted,
@@ -258,6 +258,7 @@ fn pane(layer: Layer, region: CellRect, rows: PaneRows<'static>) -> Pane<'static
         rows,
         content: PaneContent::Lines(&[]),
         dim: 0.0,
+        lift: Lift::NONE,
     }
 }
 

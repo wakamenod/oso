@@ -14,7 +14,7 @@ use std::ops::Range;
 use oso_core::date::{Date, month_grid};
 use oso_core::frame::CellRect;
 use oso_core::minibuffer::{Kind, Prompt};
-use oso_render::{Bands, Face, Layer, Pane, PaneContent, PaneId, PaneRows, Rules, Span};
+use oso_render::{Bands, Face, Layer, Lift, Pane, PaneContent, PaneId, PaneRows, Rules, Span};
 
 use super::{Lines, Parts, row};
 
@@ -196,6 +196,7 @@ pub(super) fn pane<'a>(parts: &'a Parts<'a>, lines: &'a Lines<'a>, list: &mut Ve
         rows: PaneRows::Grid,
         content: PaneContent::Lines(&lines.calendar),
         dim: 0.0,
+        lift: Lift::NONE,
     });
 }
 

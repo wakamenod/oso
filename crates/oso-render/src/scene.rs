@@ -46,6 +46,7 @@ mod highlight;
 mod image_pane;
 mod inactive;
 mod labels;
+mod lift;
 mod lines;
 mod looks;
 mod marks;
@@ -431,10 +432,12 @@ impl Scene {
             let draws = &mut self.draws;
             draws.placing.enter(pane.origin, pane.region);
             let pictures = draws.begin_dim(pane.dim);
+            let start = draws.start();
             (self.shaping).draw(pane.id, |rows, store| {
                 draw_pane(draws, pane, metrics, (rows, store), systems, glyphs);
             });
             self.draws.dim_pictures(pictures);
+            self.draws.lift(&start, pane.lift, metrics.0.point());
             if let Some(layer) = self.layers.last_mut() {
                 layer.rects.end = self.draws.rects.len() as u32;
                 layer.rounded.end = self.draws.rounded.len() as u32;
@@ -602,7 +605,7 @@ mod translucent_tests;
 mod tests {
     use super::*;
     use crate::pane::{
-        Bands, FlashFill, FloatFill, Layer, Masked, PaneId, PaneRows, Panel, TextView,
+        Bands, FlashFill, FloatFill, Layer, Lift, Masked, PaneId, PaneRows, Panel, TextView,
     };
     use crate::rows::tests::Recorder;
     use oso_core::buffer::{Buffer, BufferId};
@@ -733,6 +736,7 @@ mod tests {
             rows: PaneRows::Grid,
             content,
             dim: 0.0,
+            lift: Lift::NONE,
         }
     }
 

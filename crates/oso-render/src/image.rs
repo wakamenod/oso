@@ -56,7 +56,8 @@ pub(crate) struct ImageInstance {
     /// A PDF page's recolour's foreground, linear, with its mode in the alpha: 0 for none, 1
     /// themed, 2 midnight (ADR 0231, step 5e-2).
     pub(crate) fore: [f32; 4],
-    /// A recolour's background, linear.
+    /// A recolour's background, linear, and in the alpha how far the picture is faded, from 0
+    /// for none (ADR 0299).
     pub(crate) back: [f32; 4],
 }
 
