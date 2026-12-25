@@ -59,7 +59,7 @@ fn in_empty_composer(name: &str) -> (Flow, App) {
 
 /// The request is docked, and point stayed in the composer, which holds `draft`.
 pub(super) fn stays(app: &mut App, what: &str, draft: &str) {
-    app.wait_for(what, |state| slots(state).contains(&"card".to_owned()));
+    app.wait_for(what, |state| slots(state).contains(&"request".to_owned()));
     thread::sleep(LONG);
     let state = app.state();
     assert!(in_composer(&state), "{what}: {state}");
@@ -81,7 +81,7 @@ fn point_stays_in_the_empty_composer_whatever_the_source_and_the_person_goes_to_
     assert!(footer.is_string(), "its row says the model: {before}");
     asks(&flow, &mut app, "ask", Plain);
     stays(&mut app, "a plain source", "");
-    assert_eq!(slots(&app.state()), ["card", "composer"]);
+    assert_eq!(slots(&app.state()), ["request", "composer"]);
     // A source told of meanwhile moves nothing.
     source(&mut app, Japanese);
     source(&mut app, Plain);
@@ -104,9 +104,9 @@ fn point_stays_in_the_empty_composer_whatever_the_source_and_the_person_goes_to_
     assert!(line(&state).contains(" C-c y "), "{state}");
     go(&mut app);
     let state = app.state();
-    assert_eq!(slots(&state), ["card", "composer"], "{state}");
+    assert_eq!(slots(&state), ["request", "composer"], "{state}");
     assert!(!line(&state).contains("C-c "), "{state}");
-    let (float, its) = (&state["composer"]["rect"], place(&state, "card"));
+    let (float, its) = (&state["composer"]["rect"], place(&state, "request"));
     assert_eq!(
         its["row"].as_u64().unwrap() + its["rows"].as_u64().unwrap(),
         float["row"].as_u64().unwrap(),
@@ -141,10 +141,10 @@ fn a_draft_stays_where_it_is_and_an_answer_leads_back_to_it() {
     app.send_keys(&keys("wait, y"));
     asks(&flow, &mut app, "ask", Plain);
     stays(&mut app, "a draft", "wait, y");
-    assert_eq!(slots(&app.state()), ["card", "composer"]);
+    assert_eq!(slots(&app.state()), ["request", "composer"]);
     // Over a draft the line is under it, and an answer leads back to it.
     go(&mut app);
-    assert_eq!(slots(&app.state()), ["card", "composer"]);
+    assert_eq!(slots(&app.state()), ["request", "composer"]);
     until(&mut app, "some of it read", |state| {
         state["request"]["may_ask"] == true
     });
@@ -162,7 +162,7 @@ fn a_draft_stays_where_it_is_and_an_answer_leads_back_to_it() {
     let state = app.wait_for("the transcript", |state| {
         state["buffer"]["name"] == "*claude: proj*"
     });
-    assert_eq!(slots(&state), ["card", "composer"], "{state}");
+    assert_eq!(slots(&state), ["request", "composer"], "{state}");
     thread::sleep(LONG);
     assert_eq!(app.state()["buffer"]["name"], "*claude: proj*");
     // Gone, withdrawn by the CLI.
@@ -182,7 +182,7 @@ fn a_block_taller_than_its_window_shows_its_head_and_then_the_end_again() {
     asks(&flow, &mut app, "ask", Plain);
     // From the transcript's end, where the window follows.
     app.wait_for("the line", |state| {
-        slots(state).contains(&"card".to_owned())
+        slots(state).contains(&"request".to_owned())
     });
     let state = app.state();
     assert_eq!(state["buffer"]["name"], "*claude: proj*", "{state}");

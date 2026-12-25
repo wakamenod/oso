@@ -59,7 +59,7 @@ impl Setup {
         editor.show(transcript);
         let line = editor.add_internal_buffer("*request: s*", Mode::Request);
         editor.set_internal_text(line, " y  allow");
-        editor.set_dock(transcript, DockSlot::Card, Some(line));
+        editor.set_dock(transcript, DockSlot::Request, Some(line));
         let composer = editor.add_internal_buffer("*compose: s*", Mode::Composer);
         editor.set_dock(transcript, DockSlot::Composer, Some(composer));
         let mut its = native(transcript);
@@ -117,7 +117,7 @@ impl Setup {
     }
 
     fn carrier(&self) -> Option<WindowId> {
-        carrier(&self.editor, self.transcript, DockSlot::Card).map(|(id, _)| id)
+        carrier(&self.editor, self.transcript, DockSlot::Request).map(|(id, _)| id)
     }
 
     fn select(&mut self, slot: DockSlot) {
@@ -128,7 +128,7 @@ impl Setup {
 
 #[test]
 fn a_block_in_its_window_is_read_from_its_transcript_and_its_docks() {
-    for slot in [None, Some(DockSlot::Card), Some(DockSlot::Composer)] {
+    for slot in [None, Some(DockSlot::Request), Some(DockSlot::Composer)] {
         let mut setup = Setup::new((30, 80), "ls\npwd");
         if let Some(slot) = slot {
             setup.select(slot);
@@ -373,7 +373,11 @@ fn what_is_under_the_composer_or_its_line_is_not_read() {
         // The line, the draft and the float's edges, over the transcript's last rows.
         assert_eq!(float.rows, draft + 2, "{what}");
         assert_eq!(float.row + float.rows, text.row + text.rows, "{what}");
-        let line = setup.editor.regions(docked(DockSlot::Card)).unwrap().text;
+        let line = setup
+            .editor
+            .regions(docked(DockSlot::Request))
+            .unwrap()
+            .text;
         assert_eq!((line.row + line.rows, line.rows), (float.row, keys));
         let above = line.row - text.row;
 
@@ -440,7 +444,9 @@ fn a_row_under_the_line_alone_is_not_read() {
             (setup.editor).set_internal_text(line, &vec!["keys"; keys].join("\n"));
             let window = setup.carrier().unwrap();
             setup.editor.scroll_view(window, -200);
-            let docked = setup.editor.dock_window(setup.transcript, DockSlot::Card);
+            let docked = setup
+                .editor
+                .dock_window(setup.transcript, DockSlot::Request);
             let top = |id| setup.editor.regions(id).unwrap().text.row;
             let first = top(docked.unwrap()) - top(window);
             let mut screen = Screen::default();
@@ -488,7 +494,7 @@ fn rows_a_picture_above_puts_under_the_composer_are_not_read() {
         setup.editor.scroll_view(window, -200);
 
         // The call's rows that are drawn whole above the float.
-        let (id, regions) = carrier(&setup.editor, setup.transcript, DockSlot::Card).unwrap();
+        let (id, regions) = carrier(&setup.editor, setup.transcript, DockSlot::Request).unwrap();
         let above = super::uncovered(&setup.editor, setup.transcript, regions);
         let mut screen = Screen::default();
         setup.editor.screen_of(id, &mut screen);
@@ -525,7 +531,9 @@ fn a_calls_last_row_is_read_however_its_text_ends() {
         let command = format!("{}{end}", vec!["ls"; 40].join("\n"));
         let mut setup = Setup::new((30, 80), &command);
         let window = setup.carrier().unwrap();
-        let docked = setup.editor.dock_window(setup.transcript, DockSlot::Card);
+        let docked = setup
+            .editor
+            .dock_window(setup.transcript, DockSlot::Request);
         let top = |setup: &Setup, id| setup.editor.regions(id).unwrap().text.row;
         let first = top(&setup, docked.unwrap()) - top(&setup, window);
         // The body's rows the window shows above the line, and the rows there after its last.

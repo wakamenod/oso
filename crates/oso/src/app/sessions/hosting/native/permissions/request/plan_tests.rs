@@ -95,7 +95,7 @@ impl Plans {
 
 #[test]
 fn a_plan_is_read_from_its_line_and_the_composer() {
-    for slot in [DockSlot::Card, DockSlot::Composer] {
+    for slot in [DockSlot::Request, DockSlot::Composer] {
         let mut plan = Plans::new((40, 80), PLAN);
         plan.setup.select(slot);
         assert_eq!(plan.left(), Some(Left::Unread(0)));

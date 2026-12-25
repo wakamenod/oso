@@ -146,7 +146,7 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         // A dictation's text while Claude fixes it (step 2): a fill no other face uses.
         Face::DictationProvisional => (FgMain, BgProvisional),
         // A permission card (ADR 0180), in amber as a warning is, apart from every other dock.
-        Face::Card => (FgMain, BgAsk),
+        Face::Request => (FgMain, BgAsk),
         // A request's (ADR 0353): on the card's background, with no band.
         Face::RequestTitle => (Warning, BgAsk),
         // A native session's rows (ADR 0165): the person's words on a neutral band, and the bar

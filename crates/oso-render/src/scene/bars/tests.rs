@@ -123,7 +123,7 @@ fn text_beside_a_requests_bar_keeps_its_faces() {
     let runs = [Highlight::RequestTitle, Highlight::RequestKey].map(|own| (1, Some(own)));
     highlights.replace(0..2, runs);
     let row = [rect(0, 0, 1, 20)];
-    let fills: [(Face, &[CellRect]); 2] = [(Face::Card, &row), (Face::RequestTitle, &row)];
+    let fills: [(Face, &[CellRect]); 2] = [(Face::Request, &row), (Face::RequestTitle, &row)];
     let mut view = text_view(&buffer);
     view.fills = &fills;
     view.highlights = Some(&highlights);

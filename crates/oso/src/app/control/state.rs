@@ -59,7 +59,7 @@ impl App {
             "watches": self.dictation_watches(),
         });
         state["agent_question"] = self.agent_question_state();
-        state["card"] = json!({
+        state["answering"] = json!({
             "plan_takes_answer": self.plan_takes_answer(),
             "question_takes_answer": (self.plan_question_takes_answer())
                 .or_else(|| self.unread_question_takes_answer())
@@ -68,7 +68,7 @@ impl App {
         self.add_said(&mut state);
         // A call that waits (ADR 0182), and whether a call's questions' float sends (ADR 0310).
         state["request"] = json!(self.request_state());
-        state["card"]["takes_send"] = state["request"]["takes_send"].clone();
+        state["answering"]["takes_send"] = state["request"]["takes_send"].clone();
         // The menu open, as the channel's state names it (ADR 0117).
         state["menu"] = json!(self.dispatcher.menu_name());
         // Each terminal, for end-to-end flows (ADR 0120). The dev socket trusts the same user

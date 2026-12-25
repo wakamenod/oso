@@ -165,7 +165,7 @@ proptest! {
             // The block's faces are its own, as made; no row above has one of them.
             let Some(highlights) = buffer.highlights() else { continue };
             let above = 0..native.part_place(Part::Title).start;
-            let osos = [Highlight::CardKey, Highlight::RequestTitle, Highlight::RequestKey, Highlight::RequestBody];
+            let osos = [Highlight::KeyChip, Highlight::RequestTitle, Highlight::RequestKey, Highlight::RequestBody];
             for (_, highlight) in highlights.runs(above) {
                 prop_assert!(highlight.is_none_or(|highlight| !osos.contains(&highlight)));
             }

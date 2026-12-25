@@ -65,7 +65,7 @@ fn from_the_composer_the_session_commands_name_the_transcript() {
 
 #[test]
 fn from_the_card_and_the_strip_they_name_the_transcript_too() {
-    for slot in [DockSlot::Card, DockSlot::Strip] {
+    for slot in [DockSlot::Request, DockSlot::Strip] {
         let (mut editor, host) = docked_in(slot, true);
         assert_eq!(run(&mut editor, "session-pin", Args::NONE).0, Ok(()));
         assert_eq!(run(&mut editor, "session-resume", Args::NONE).0, Ok(()));
@@ -82,7 +82,7 @@ fn from_the_card_and_the_strip_they_name_the_transcript_too() {
 
 #[test]
 fn a_window_docked_under_a_buffer_that_hosts_no_session_is_refused_as_that_buffer() {
-    let (mut editor, _) = docked_in(DockSlot::Card, false);
+    let (mut editor, _) = docked_in(DockSlot::Request, false);
     for name in [
         "session-pin",
         "session-archive",

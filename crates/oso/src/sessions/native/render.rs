@@ -103,7 +103,7 @@ pub enum Face {
     /// Of a reply, by its Markdown.
     Reply(Style),
     /// The key that answers a request, on its chip: oso's words alone, never Claude's (ADR 0180).
-    CardKey,
+    KeyChip,
     /// A request's title, and what names it or says why a key did not answer (ADR 0353): oso's alone.
     RequestTitle,
     /// A request's other key, and the arrow at the chosen row of its questions: oso's alone.

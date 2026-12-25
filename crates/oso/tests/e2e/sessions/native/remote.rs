@@ -127,7 +127,7 @@ fn idle_of(flow: Flow) -> (Flow, App) {
 
 /// Whether the question is open and takes its answer.
 fn takes_answer(state: &Value) -> bool {
-    state["card"]["question_takes_answer"] == true
+    state["answering"]["question_takes_answer"] == true
 }
 
 /// Connects the session: run 2, which asked.

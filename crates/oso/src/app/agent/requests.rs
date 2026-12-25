@@ -246,7 +246,7 @@ mod tests {
         editor.split_window(Way::Across, true).unwrap();
         assert_ne!(editor.window().id(), first);
         editor.show(host);
-        editor.set_dock(host, DockSlot::Card, Some(line));
+        editor.set_dock(host, DockSlot::Request, Some(line));
         editor.set_dock(host, DockSlot::Composer, Some(composer));
         // Point is above the end.
         let end = editor.buffer(host).unwrap().text().len();

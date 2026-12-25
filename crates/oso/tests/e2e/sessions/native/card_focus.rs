@@ -35,7 +35,7 @@ const A_PAUSE: Duration = Duration::from_millis(1200);
 fn docked_and_paused(app: &mut App, what: &str) -> Value {
     app.wait_for(what, |state| {
         (state["windows"].as_array())
-            .is_some_and(|windows| windows.iter().any(|w| w["docked"]["slot"] == "card"))
+            .is_some_and(|windows| windows.iter().any(|w| w["docked"]["slot"] == "request"))
     });
     std::thread::sleep(A_PAUSE);
     app.state()

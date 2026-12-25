@@ -100,7 +100,7 @@ fn it_is_above_a_requests_line() {
         let (mut editor, window, host, _) = transcript((30, 100));
         let line = editor.add_internal_buffer("*request: s*", Mode::Request);
         editor.set_internal_text(line, &vec!["keys"; rows].join("\n"));
-        editor.set_dock(host, DockSlot::Card, Some(line));
+        editor.set_dock(host, DockSlot::Request, Some(line));
         assert!(shown(&editor, &mut Seen::new()).is_empty(), "it follows");
         editor.scroll_view(window, -10);
         let area = editor.regions(window).unwrap().text;

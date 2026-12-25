@@ -99,11 +99,11 @@ impl Face {
             Highlight::SessionAlert => Self::SessionAlert,
             Highlight::SessionAlertLit => Self::SessionAlertLit,
             // As a menu's key, on its chip (ADR 0117).
-            Highlight::CardKey => Self::MenuKey,
+            Highlight::KeyChip => Self::MenuKey,
             Highlight::RequestTitle => Self::RequestTitle,
             Highlight::RequestKey => Self::Key,
             // A request is on the card's background (ADR 0182).
-            Highlight::RequestBody => Self::Card,
+            Highlight::RequestBody => Self::Request,
             // enghi's chosen row, as a completion's chosen candidate (ADR 0191, E3).
             Highlight::EnghiCurrent => Self::CompletionSelected,
             Highlight::SessionWorking => Self::SessionWorking,

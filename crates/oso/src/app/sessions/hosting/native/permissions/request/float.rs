@@ -353,7 +353,7 @@ impl App {
             return false;
         };
         // The window it is about is the one beneath it, whose anchor it takes.
-        if let Some((window, _)) = carrier(&self.editor, transcript, DockSlot::Card) {
+        if let Some((window, _)) = carrier(&self.editor, transcript, DockSlot::Request) {
             self.editor.select_window(window);
         }
         let Some(buffer) = self.questions_buffer(key) else {

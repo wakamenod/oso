@@ -280,6 +280,7 @@ fn own_text(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
         return Err(CommandError::new("No question asked for your words"));
     };
     let text = text.to_owned();
-    ctx.editor.request_session(SessionRequest::CardText(text));
+    ctx.editor
+        .request_session(SessionRequest::RequestText(text));
     Ok(())
 }

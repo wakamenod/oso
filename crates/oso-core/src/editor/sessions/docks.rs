@@ -1,6 +1,6 @@
 //! Docked windows (ADR 0170): windows the split tree does not hold, laid out inside the tiled
 //! window that shows their host buffer, from the rows it gives up at its bottom, above its
-//! modeline. A native session's buffer hosts its to-do strip, its permission card and its
+//! modeline. A native session's buffer hosts its to-do strip, its request's line and its
 //! composer this way.
 //!
 //! Must not depend on: the host's threads or the window system; plain state over the editor's
@@ -11,10 +11,10 @@
 //! - One window carries a host's docks: the one showing the host that was selected last, else
 //!   the first in the frame's order. None showing it hides them; they keep their state.
 //! - The composer is as many rows as its text wraps to, or its lines while it truncates them, 1
-//!   to [`MAX_COMPOSER`], and the strip at most [`MAX_STRIP`]; the card as many as its text has
-//!   lines, at most [`MAX_CARD`]: its host breaks its rows at its width, and it never wraps
-//!   (ADR 0180). The composer's rows are given first, the card's next. A request's line, in the
-//!   card's slot, gives up none of its rows, as its keys are all shown (ADR 0182).
+//!   to [`MAX_COMPOSER`], and the strip at most [`MAX_STRIP`]; a request's line as many as its text
+//!   has lines, at most [`MAX_REQUEST`]: its host breaks its rows at its width, and it never wraps
+//!   (ADR 0180). The composer's rows are given first, the line's next, which gives up none of its
+//!   rows, as its keys are all shown (ADR 0182).
 //! - The composer floats over its host's text, above the other docks (ADR 0308): it takes none
 //!   of the host's rows. While the host's window follows its transcript's end, the view keeps as
 //!   many blank rows under the last as the float is high, or one for the pill a hidden composer
@@ -36,9 +36,8 @@ use crate::window::{DockSlot, ViewSize, Window, WindowId};
 /// The most rows the composer takes; past them it scrolls: as many as a review's draft takes
 /// (ADR 0122).
 pub(in crate::editor) const MAX_COMPOSER: usize = crate::minibuffer::MAX_DRAFT_ROWS;
-/// The most rows the card takes: a question's or a plan's grows to what it says, as its host
-/// draws it (ADR 0180).
-pub(in crate::editor) const MAX_CARD: usize = 60;
+/// The most rows a request's line takes: as many as its host broke it into (ADR 0180).
+pub(in crate::editor) const MAX_REQUEST: usize = 60;
 /// The most rows the strip takes.
 pub(in crate::editor) const MAX_STRIP: usize = 6;
 /// The blank rows between a following transcript's last row and the float or pill over its
@@ -332,7 +331,7 @@ impl Editor {
             self.frame.floated(self.windows[at].id())
         };
         let rows = |cells: Option<CellRect>| cells.map_or(0, |cells| cells.rows);
-        rows(docked(DockSlot::Composer)) + rows(docked(DockSlot::Card))
+        rows(docked(DockSlot::Composer)) + rows(docked(DockSlot::Request))
     }
 
     /// How many of the rows of the text of tiled window `id` are under its transcript's last row as
@@ -432,7 +431,7 @@ impl Editor {
         let buffer = self.shown(window);
         let (most, least, rank) = match slot {
             DockSlot::Composer => (MAX_COMPOSER, 1, 0),
-            DockSlot::Card => (MAX_CARD, 0, 1),
+            DockSlot::Request => (MAX_REQUEST, 0, 1),
             DockSlot::Strip => (MAX_STRIP, 0, 2),
         };
         let gutter = super::super::gutter::dock_gutter(slot);
@@ -446,7 +445,7 @@ impl Editor {
         let width = columns.saturating_sub(gutter).max(1);
         let rows = match slot {
             // A row a line: its host breaks its rows at its width, and fills them (ADR 0180).
-            DockSlot::Card => buffer.text().line_count().min(most),
+            DockSlot::Request => buffer.text().line_count().min(most),
             // As its window shows them: a person may truncate its lines (ADR 0165).
             DockSlot::Composer if !buffer.wraps() => buffer.text().line_count().min(most),
             _ => wrap_map::rows_at_most(&buffer.display(), width, most),

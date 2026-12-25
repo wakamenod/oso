@@ -92,7 +92,6 @@ pub oso_render::Face::Boxed
 pub oso_render::Face::CalendarDefault
 pub oso_render::Face::CalendarSelected
 pub oso_render::Face::CalendarToday
-pub oso_render::Face::Card
 pub oso_render::Face::CompletionAnnotation
 pub oso_render::Face::CompletionBinding
 pub oso_render::Face::CompletionCount
@@ -236,6 +235,7 @@ pub oso_render::Face::Preedit
 pub oso_render::Face::Prompt
 pub oso_render::Face::Question
 pub oso_render::Face::Region
+pub oso_render::Face::Request
 pub oso_render::Face::RequestTitle
 pub oso_render::Face::ReviewCommentAgent
 pub oso_render::Face::ReviewCommentPerson

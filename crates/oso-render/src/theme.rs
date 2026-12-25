@@ -483,7 +483,7 @@ pub(crate) const SYNTAX_FILLS: [Face; 46] = [
     Face::SessionAlertLit,
     // A request's block's tint (ADR 0182): why it runs and its kept lines keep their quiet
     // colour on it.
-    Face::Card,
+    Face::Request,
     // A request's keys' chips (ADR 0180): only oso's words are on them.
     Face::MenuKey,
     // A native session's prompt and its badges' chips (ADR 0165): the person's words and mark
@@ -720,7 +720,7 @@ pub(crate) mod tests {
         (Face::DiffRemovedCurrent, 4.5),
         (Face::DiffChangedCurrent, 4.5),
         // A permission card's text of Claude's (ADR 0180).
-        (Face::Card, 7.0),
+        (Face::Request, 7.0),
     ];
 
     /// Quiet highlighted text, a heading's `DONE` and tags in Org (ADR 0228), is read where
@@ -736,7 +736,7 @@ pub(crate) mod tests {
         (Face::DiffAddedCurrent, 4.5),
         (Face::DiffRemovedCurrent, 4.5),
         (Face::DiffChangedCurrent, 4.5),
-        (Face::Card, 4.5),
+        (Face::Request, 4.5),
     ];
 
     /// Markdown's and Org's marks (ADR 0351) are read as a label where text is written, and are marks to
@@ -746,7 +746,7 @@ pub(crate) mod tests {
         (SYNTAX_FILLS[0], 4.5),
         (Face::OrgBlock, 4.5),
         (Face::Float, 4.5),
-        (Face::Card, 4.5),
+        (Face::Request, 4.5),
         (Face::DiffAdded, 3.0),
         (Face::DiffRemoved, 3.0),
         (Face::DiffChanged, 3.0),
@@ -785,7 +785,7 @@ pub(crate) mod tests {
         (Face::DiffFileHeader, 4.5),
         (Face::ReviewCommentPerson, 4.5),
         // A request's ground (ADR 0180).
-        (Face::Card, 4.5),
+        (Face::Request, 4.5),
         // An annotation's rows' fills (ADR 0209).
         (Face::GitAge0, 4.5),
         (Face::GitAge1, 4.5),
@@ -833,7 +833,7 @@ pub(crate) mod tests {
         (Face::DiffRefineRemoved, 3.0),
         (Face::DiffFileHeader, 3.0),
         (Face::ReviewCommentPerson, 3.0),
-        (Face::Card, 3.0),
+        (Face::Request, 3.0),
         // An annotation's rows' fills (ADR 0209).
         (Face::GitAge0, 3.0),
         (Face::GitAge1, 3.0),
@@ -927,7 +927,7 @@ pub(crate) mod tests {
             ],
             // On its chip, and a request's on its ground (ADR 0353).
             // The arrow of a questions' float is in it too, on the chosen row (ADR 0353).
-            Face::Key => &[(Face::Key, LABEL), (Face::Card, LABEL), (LIST[1], MARK)],
+            Face::Key => &[(Face::Key, LABEL), (Face::Request, LABEL), (LIST[1], MARK)],
             Face::CompletionAnnotation | Face::CompletionBinding | Face::MenuNote => {
                 &[(LIST[0], LABEL), (LIST[1], LABEL)]
             }
@@ -1003,9 +1003,9 @@ pub(crate) mod tests {
             // A menu's keys on their chips (ADR 0117).
             Face::MenuKey => &[(Face::MenuKey, LABEL)],
             // Claude's text on a request's ground is read as on a float's (ADR 0180).
-            Face::Card => &[(Face::Card, READ)],
+            Face::Request => &[(Face::Request, READ)],
             // On its ground, and on its questions' float (ADR 0353).
-            Face::RequestTitle => &[(Face::Card, READ), (Face::Text, READ)],
+            Face::RequestTitle => &[(Face::Request, READ), (Face::Text, READ)],
             Face::MenuKeyStay => &[(Face::MenuKeyStay, LABEL)],
             Face::MenuKeySwitch => &[(Face::MenuKeySwitch, LABEL)],
             // A review's text on its bands (ADR 0122): the headers share one band, and the
@@ -1013,14 +1013,14 @@ pub(crate) mod tests {
             // A changed line's text keeps its side's colour on the changed band (ADR 0199).
             Face::DiffAdded => &[
                 (Face::DiffAdded, READ),
-                (Face::Card, READ),
+                (Face::Request, READ),
                 (Face::DiffChanged, READ),
                 (Face::DiffAddedCurrent, CURRENT),
                 (Face::DiffChangedCurrent, CURRENT),
             ],
             Face::DiffRemoved => &[
                 (Face::DiffRemoved, READ),
-                (Face::Card, READ),
+                (Face::Request, READ),
                 (Face::DiffChanged, READ),
                 (Face::DiffRemovedCurrent, CURRENT),
                 (Face::DiffChangedCurrent, CURRENT),
@@ -1078,7 +1078,7 @@ pub(crate) mod tests {
                 (Face::SessionPoint, LABEL),
                 (Face::DiffAdded, LABEL),
                 (Face::DiffRemoved, LABEL),
-                (Face::Card, LABEL),
+                (Face::Request, LABEL),
                 (Face::Float, LABEL),
             ],
             // The to-do strip's item under way too, on a float's background (ADR 0165), in the
@@ -1650,7 +1650,7 @@ pub(crate) mod tests {
                 (Face::Modeline, behind_text),
                 (Face::ModelineInactive, behind_text),
                 (Face::Float, behind_text),
-                (Face::Card, behind_text),
+                (Face::Request, behind_text),
                 (Face::Boxed, behind_text),
                 // A question's key's chip and an input field sit on a prompt's panel (ADR 0241).
                 (Face::MenuKey, theme.panel().prompt),
@@ -1848,7 +1848,7 @@ pub(crate) mod tests {
                 Face::Text,
                 Face::Float,
                 Face::CompletionSelected,
-                Face::Card,
+                Face::Request,
             ] {
                 let ratio = contrast(filled, theme.background(under));
                 assert!(ratio >= 3.0, "{name}: on {under:?} {ratio:.2}");
@@ -2001,7 +2001,7 @@ pub(crate) mod tests {
             for face in [Face::HeaderFaint, Face::SessionFaint, Face::CompletionCount] {
                 assert_eq!(theme.foreground(face), faint, "{name}: {face:?}");
             }
-            for behind in [Face::Text, Face::CurrentLine, Face::Float, Face::Card] {
+            for behind in [Face::Text, Face::CurrentLine, Face::Float, Face::Request] {
                 let ratio = contrast(faint, theme.background(behind));
                 assert!(ratio >= 4.5, "{name}: faint on {behind:?} {ratio:.2}");
             }
@@ -2443,7 +2443,7 @@ pub(crate) mod tests {
                 (Face::CurrentLine, 0.05),
                 (Face::Region, 0.05),
                 (Face::OrgBlock, 0.05),
-                (Face::Card, 0.03),
+                (Face::Request, 0.03),
                 (Face::DiffAdded, 0.05),
                 (Face::DiffRemoved, 0.05),
             ];

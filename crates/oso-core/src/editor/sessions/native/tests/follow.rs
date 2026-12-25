@@ -151,11 +151,11 @@ fn a_dock_that_grows_and_shrinks_leaves_the_end_in_view() {
     let composer = composer(&mut editor, id);
     editor.select_window(composer);
     let card = editor.add_buffer(Buffer::from_text("*card*", "a\nb\nc\nd\ne\n"));
-    editor.set_dock(id, DockSlot::Card, Some(card));
+    editor.set_dock(id, DockSlot::Request, Some(card));
     assert!(at_end(&editor, transcript));
     add(&mut editor, id, "more\nrows\n");
     assert!(at_end(&editor, transcript));
-    editor.set_dock(id, DockSlot::Card, None);
+    editor.set_dock(id, DockSlot::Request, None);
     assert!(at_end(&editor, transcript));
 }
 
@@ -553,7 +553,7 @@ fn a_requests_line_takes_the_blank_row_above_the_composers_float() {
         );
         let line = editor.add_internal_buffer("*request: oso*", crate::buffer::Mode::Request);
         editor.set_internal_text(line, &vec!["keys"; rows].join("\n"));
-        editor.set_dock(id, DockSlot::Card, Some(line));
+        editor.set_dock(id, DockSlot::Request, Some(line));
         assert!(at_end(&editor, window));
         let ((last, float), seen) = before;
         assert_eq!(
@@ -561,7 +561,7 @@ fn a_requests_line_takes_the_blank_row_above_the_composers_float() {
             (last - (rows - 1), float),
             "{rows}"
         );
-        let line = editor.dock_window(id, DockSlot::Card).unwrap();
+        let line = editor.dock_window(id, DockSlot::Request).unwrap();
         let above = editor.regions(line).unwrap().text.row;
         assert_eq!((above, editor.rows_seen()), (float - rows, seen - rows));
         assert!(editor.scroll_view(window, -10));
@@ -570,7 +570,7 @@ fn a_requests_line_takes_the_blank_row_above_the_composers_float() {
         assert!(editor.scroll_screen(true).unwrap());
         assert_eq!(top(&editor, window), editor.rows_seen() - 2, "{rows}");
         // Answered, it is as before.
-        editor.set_dock(id, DockSlot::Card, None);
+        editor.set_dock(id, DockSlot::Request, None);
         assert_eq!(editor.rows_seen(), seen);
     }
 }

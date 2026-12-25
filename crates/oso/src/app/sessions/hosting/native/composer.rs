@@ -380,7 +380,7 @@ impl App {
     fn transcript_carrier(&mut self, key: SessionKey, transcript: BufferId) -> Option<WindowId> {
         self.composer(key);
         // As its request's line has its place, that window is the one (ADR 0182).
-        let carried = [DockSlot::Composer, DockSlot::Card]
+        let carried = [DockSlot::Composer, DockSlot::Request]
             .into_iter()
             .find_map(|slot| carrier(&self.editor, transcript, slot))
             .map(|(id, _)| id);
@@ -526,7 +526,7 @@ impl App {
             (self.editor).set_dock_hidden(transcript, DockSlot::Composer, false);
         }
         // A request's line is never out of sight for it (ADR 0182).
-        let line = carrier(&self.editor, transcript, DockSlot::Card).is_some();
+        let line = carrier(&self.editor, transcript, DockSlot::Request).is_some();
         if to_composer && line && carrier(&self.editor, transcript, DockSlot::Composer).is_none() {
             return self.editor.message(HIDDEN);
         }

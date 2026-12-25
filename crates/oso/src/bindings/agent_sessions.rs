@@ -120,9 +120,9 @@ pub const REQUEST: &[(&str, &str)] = &[
     ("M-<", "native-request-first"),
     ("M->", "native-request-last"),
     // A plan's alone (ADR 0353): approved with the mode after it, as the TUI offers, or edited.
-    ("a", "native-card-approve-accept-edits"),
-    ("A", "native-card-approve-auto"),
-    ("e", "native-card-edit-plan"),
+    ("a", "native-plan-approve-accept-edits"),
+    ("A", "native-plan-approve-auto"),
+    ("e", "native-plan-edit"),
     ("i", "native-session-compose"),
     ("C-c C-o", "native-request-leave"),
     ("C-g", "native-request-leave"),
@@ -164,8 +164,8 @@ pub const QUESTIONS: &[(&str, &str)] = &[
 /// as a draft's, `C-c C-c` approves it and `C-c C-k` gives it up.
 pub const PLAN: &[(&str, &str)] = &[
     ("C-c C-c", "native-plan-approve"),
-    ("C-c C-a", "native-card-approve-accept-edits"),
-    ("C-c C-A", "native-card-approve-auto"),
+    ("C-c C-a", "native-plan-approve-accept-edits"),
+    ("C-c C-A", "native-plan-approve-auto"),
     ("C-c C-k", "native-plan-cancel"),
 ];
 

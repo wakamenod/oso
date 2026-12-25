@@ -123,7 +123,7 @@ mod tests {
         (Part::Working, Highlight::SessionWorking),
         (Part::Queue, Highlight::SessionQuiet),
         (Part::Title, Highlight::RequestTitle),
-        (Part::Body, Highlight::CardKey),
+        (Part::Body, Highlight::KeyChip),
     ];
 
     fn runs(text: &str, highlight: Highlight) -> Vec<Run> {

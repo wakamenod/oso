@@ -261,7 +261,7 @@ fn buffer_state(
 pub(crate) fn docked_state(window: &Window) -> Option<Value> {
     let (host, slot) = window.docked()?;
     let slot = match slot {
-        oso_core::window::DockSlot::Card => "card",
+        oso_core::window::DockSlot::Request => "request",
         oso_core::window::DockSlot::Strip => "strip",
         oso_core::window::DockSlot::Composer => "composer",
     };

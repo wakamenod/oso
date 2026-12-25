@@ -564,7 +564,8 @@ the line by itself in no case, and the line always stands above the composer:** 
 - **Public items:** oso-core `Mode::Request` and `NativeAction::{Request, ReadOn(isize), Unread}`, whose
   question's `y` is `Confirmed`. `Mode::Card`, `DockSlot::Card`, `Highlight::{CardTitle, CardKey}` and
   `SessionRequest::CardText`, a call's note too, stand until R4, and so does the code both kinds answer
-  through in `permissions/card`. Commands: `native-request-{allow,deny,note,input,read-on,read-back,first,last,leave}`
+  through in `permissions/card`. (2026-12-25: gone or renamed by ADR 0353's steps 7a and 7b, but for that code,
+  which its step 7c moves.) Commands: `native-request-{allow,deny,note,input,read-on,read-back,first,last,leave}`
   and `native-session-request`.
 - **Measured** (release, one Mac, 10,000 rows; 20, 62 and 100 columns, p98): a block put and its first
   rows wrapped, 60 to 110 µs at 8 lines, 160 to 370 at 200 and 170 at 2000; under 3 ms at the limits; one

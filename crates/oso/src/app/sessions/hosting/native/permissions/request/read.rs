@@ -60,7 +60,7 @@ pub(super) fn view_of(
     (view.window, view.columns) = (None, 0);
     (view.wraps, view.attended, view.across) = (false, false, false);
     let native = natives.map.get(&key)?;
-    let (id, regions) = carrier(editor, native.buffer, DockSlot::Card)?;
+    let (id, regions) = carrier(editor, native.buffer, DockSlot::Request)?;
     view.window = Some(id);
     // The window, or one docked in it, which is laid out in the one window that carries them.
     let (selected, _) = editor.tiled();

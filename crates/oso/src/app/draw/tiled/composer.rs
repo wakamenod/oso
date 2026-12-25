@@ -91,7 +91,7 @@ pub(super) fn float_of(editor: &Editor, id: WindowId) -> Option<CellRect> {
 /// (ADR 0353).
 pub(super) fn is_line_above(editor: &Editor, id: WindowId) -> bool {
     let docked = editor.window_by_id(id).and_then(Window::docked);
-    docked.is_some_and(|(_, slot)| matches!(slot, DockSlot::Card))
+    docked.is_some_and(|(_, slot)| matches!(slot, DockSlot::Request))
         && editor.frame().floated(id).is_some()
 }
 
@@ -99,7 +99,7 @@ pub(super) fn is_line_above(editor: &Editor, id: WindowId) -> bool {
 /// under `host`: its composer's float, or its request's line above that. None where neither does. The
 /// one answer for what is drawn above them and for what of a request was read.
 pub(in crate::app) fn covered_from(editor: &Editor, host: BufferId) -> Option<usize> {
-    [DockSlot::Card, DockSlot::Composer]
+    [DockSlot::Request, DockSlot::Composer]
         .into_iter()
         .filter_map(|slot| editor.frame().floated(editor.dock_window(host, slot)?))
         .map(|cells| cells.row)

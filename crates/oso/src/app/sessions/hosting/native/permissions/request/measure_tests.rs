@@ -32,7 +32,7 @@ fn transcript(columns: usize) -> (Editor, NativeSessions) {
     let rows = row.repeat(10_000);
     editor.replace_native_rows(id, 0..0, &rows, &[(rows.len(), None)]);
     let line = editor.add_internal_buffer("*request: s*", Mode::Request);
-    editor.set_dock(id, DockSlot::Card, Some(line));
+    editor.set_dock(id, DockSlot::Request, Some(line));
     let mut its = native(id);
     its.placed.put(0, 0..0, rows.len());
     its.line = Some(line);
@@ -144,7 +144,7 @@ fn what_a_question_costs_the_ui_thread() {
         let window = editor.window().id();
         let line = natives.map.get(&KEY).unwrap().line.unwrap();
         let line_window = editor
-            .dock_window(natives.map.get(&KEY).unwrap().buffer, DockSlot::Card)
+            .dock_window(natives.map.get(&KEY).unwrap().buffer, DockSlot::Request)
             .unwrap();
         for (what, input) in &asks() {
             let (mut picks, block) = read(Some(input)).unwrap();

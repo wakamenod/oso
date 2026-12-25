@@ -41,7 +41,7 @@ impl Face {
             Self::Reply(Style::Link) => Highlight::SessionLink,
             // The exact address, with nothing drawn through its letters' marks.
             Self::Reply(Style::Target) => Highlight::Link,
-            Self::CardKey => Highlight::CardKey,
+            Self::KeyChip => Highlight::KeyChip,
             Self::RequestTitle => Highlight::RequestTitle,
             Self::RequestKey => Highlight::RequestKey,
             Self::RequestBody => Highlight::RequestBody,

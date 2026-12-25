@@ -22,7 +22,7 @@ fn session() -> (Editor, BufferId, [WindowId; 4]) {
     let mut docks = [
         (DockSlot::Composer, Mode::Composer),
         (DockSlot::Strip, Mode::Fundamental),
-        (DockSlot::Card, Mode::Request),
+        (DockSlot::Request, Mode::Request),
     ]
     .map(|(slot, mode)| {
         let mut buffer = Buffer::from_text("docked", "x");
@@ -54,7 +54,7 @@ fn alone_a_session_is_gone_through_side_by_side() {
         assert_eq!(on(&mut editor, 1), next);
     }
     assert_eq!(on(&mut editor, -1), composer);
-    editor.set_dock(host, DockSlot::Card, None);
+    editor.set_dock(host, DockSlot::Request, None);
     editor.set_dock(host, DockSlot::Strip, None);
     // The two sides.
     for next in [conversation, composer, conversation] {
@@ -153,7 +153,7 @@ fn beside_a_file() -> (Editor, BufferId, [WindowId; 4], WindowId) {
 /// A card answered or a to-do line closed while the person was elsewhere: the side used before it.
 #[test]
 fn a_side_that_went_is_not_come_back_to() {
-    for slot in [DockSlot::Card, DockSlot::Strip] {
+    for slot in [DockSlot::Request, DockSlot::Strip] {
         for (before, used) in [(0, false), (1, true)] {
             let (mut editor, host, windows, file) = beside_a_file();
             if used {
