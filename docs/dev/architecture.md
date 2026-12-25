@@ -1259,8 +1259,8 @@ The UI thread never blocks on I/O or parsing:
   (`editor/sessions/side.rs`); the modeline's `SessionMarks` and the space in front's name
   (`Editor::set_front_space`, ADR 0159); the lists `ArgSpec::Listed`
   completes over (`Editor::set_listed`); the session buffers' modeline notes; and the
-  notices (`sessions/attention.rs`, pure), which ask for attention through
-  `oso_platform::notify` on macOS and the window's urgency elsewhere. Issue spaces
+  notices (`sessions/attention.rs`, pure), which ask for attention by the window's urgency, but
+  not on macOS. Issue spaces
   (`sessions/spaces.rs`, ADR 0136) swap oso-core's opaque `WindowTree` whole; the worker
   keeps them in the `spaces` file beside `sessions` (`sessions/spaces/record.rs`), and the pull
   requests their worktrees' branches opened in `space-pulls-2` (`sessions/spaces/pulls.rs`, fed by

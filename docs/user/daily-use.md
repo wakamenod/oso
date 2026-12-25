@@ -1740,11 +1740,13 @@ wake = "end"                         # which ends wake it: "end", "failure", "al
 ret_sends = true                     # RET sends in a native session's composer, and S-RET breaks the line (off by default)
 host = false                         # start new native sessions with no host (on macOS each starts through a host that outlives a crash, unless false)
 
-[sessions.notify]                    # which states ask for your attention
+[sessions.notify]                    # which states ask for your attention, and how
 needs_input = true
 done = true
 failed = true
 ready_for_review = false
+words = true                         # a line names the session: `fix-login needs input`
+system = true                        # the window's urgency on Linux and Windows; macOS has none
 ```
 
 `steer_worktrees` gives each new session a hook that turns down Claude Code's own worktree
@@ -1771,7 +1773,9 @@ interrupts the turn and sends first. `S-RET` breaks the line, and so does `C-j`,
 that takes an item in a list or ends a search only does that, and so does one that commits an input
 method's conversion on macOS; held down, it sends once. It applies at once when you save the file,
 and the row under the composer's text names the key. Other buffers keep `RET` as it is.
-The `[sessions.notify]` values shown are the defaults.
+The `[sessions.notify]` values shown are the defaults. The first four say which states are told, and
+`words` and `system` how; one turned off keeps the other. On macOS the Dock icon no longer bounces for
+a session.
 
 `mode = "tui"` starts new sessions, forks, adopted ones and new orchestrators as Claude Code's TUI in a terminal,
 as oso did before [native sessions](#native-sessions), the default. A session oso hosts keeps

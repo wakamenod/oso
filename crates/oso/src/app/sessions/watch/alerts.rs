@@ -176,7 +176,7 @@ impl App {
     }
 
     /// What the attention has due at `now`: a notice, said in the echo area and asked of the
-    /// system, and the marks' blink.
+    /// system, each unless `[sessions.notify]` turns it off, and the marks' blink.
     pub(super) fn tell_attention(&mut self, now: Instant) {
         let watched = self.watched_session();
         let states: Vec<(SessionKey, State)> = self
@@ -196,14 +196,16 @@ impl App {
             (seen.iter().find(|(k, _)| *k == key)).map(|(_, seen)| *seen)
         });
         if let Some(notice) = notice {
-            self.editor.notice(notice.text.clone());
-            oso_platform::notify::attention(notice.kind, "oso", &notice.text);
+            let (words, kind) = self.watch.attention.ways(notice);
+            if let Some(words) = words {
+                self.editor.notice(words);
+            }
             #[cfg(feature = "dev")]
             {
                 self.watch.asked += 1;
             }
-            if let Some(view) = &self.view {
-                view.window.request_session_attention(notice.kind);
+            if let (Some(kind), Some(view)) = (kind, &self.view) {
+                view.window.request_session_attention(kind);
             }
         }
         // The blink's phase may have turned.

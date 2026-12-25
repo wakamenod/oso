@@ -12,7 +12,8 @@
   scrolled-back terminal's state, as amended" (2026-11-29); "A page of `session_list`, as
   amended" (2026-12-09); "A start that shows no prompt, as amended" (2026-12-13); "A record's line
   of a driver not known, as amended" (2026-12-24); "States": `turn failed`, by 0165's "A failed
-  turn, as amended" (2026-12-24)
+  turn, as amended" (2026-12-24); "No bounce, and words apart from the system's sign, as amended"
+  (2026-12-25)
 - Date: 2026-11-12
 
 ## Context
@@ -2259,6 +2260,26 @@ and written as before.
 
 `worktree-remove`'s check 4 refuses too when such a session, not archived, is in the worktree, as oso
 cannot tell whether it runs. The refusal names the driver.
+
+## No bounce, and words apart from the system's sign, as amended
+
+The author, 2026-12-25: the Dock icon moved at times, and they did not know what it meant. **This takes
+back Q9's Dock bounce,** in "Notifications (Q9, Q10, Q11)" and "Step 3, as built". What holds now:
+
+- **On macOS no session makes the Dock icon bounce,** in any state. The movement was the same for needs
+  input and failed, and like a done one's, and gave no name. There is no setting to bring it back.
+- **So nothing outside oso says on macOS that a session needs the person,** until the sound the
+  author chose the same day is built, in a step of its own. In oso, the header's mark, its blink,
+  `*Spaces*` and the line are as before.
+- **`[sessions.notify]` says which states are told, and how.** `needs_input`, `done`, `failed` and
+  `ready_for_review` are as before. `words`, on by default, is the line in the echo area, and `system`,
+  on by default, the system's own sign: the urgency hint on Linux and Windows, none on macOS.
+  Before, one switch ruled both, so that turning the bounce off took the words away too.
+- **A state turned off is still told in no way.** A file that turned states off against the bounce
+  alone has to turn them on again.
+- **Not a session's:** an exit that was refused still asks once as the window comes back, by a single
+  bounce, as nothing else says it to a person in another app.
+- `oso_platform::notify` holds the kinds alone; its function `attention` is gone.
 
 ## Consequences
 

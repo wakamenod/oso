@@ -35,13 +35,18 @@ pub const BLINKS: u32 = 3;
 /// How long after a blink of `⚠ Agent asks` starts the next one does, while a question waits.
 pub const ASKS_AGAIN: Duration = Duration::from_secs(5);
 
-/// `[sessions.notify]`: which kinds are told about.
+/// `[sessions.notify]`: which kinds are told about, and how: in oso's words, by the system's own
+/// sign, or both. Each of the two is off without the other.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Toggles {
     pub needs_input: bool,
     pub done: bool,
     pub failed: bool,
     pub ready_for_review: bool,
+    /// A line in the echo area names the session and its state.
+    pub words: bool,
+    /// The system's own sign: the window's urgency on Linux and Windows, none on macOS.
+    pub system: bool,
 }
 
 impl Default for Toggles {
@@ -51,6 +56,8 @@ impl Default for Toggles {
             done: true,
             failed: true,
             ready_for_review: false,
+            words: true,
+            system: true,
         }
     }
 }
@@ -209,6 +216,13 @@ impl Attention {
 
     pub fn set_toggles(&mut self, toggles: Toggles) {
         self.toggles = toggles;
+    }
+
+    /// How `notice` is told, each way unless `[sessions.notify]` turns it off: oso's words, and
+    /// the kind the system's sign is for.
+    pub fn ways(&self, notice: Notice) -> (Option<String>, Option<Kind>) {
+        let Toggles { words, system, .. } = self.toggles;
+        (words.then_some(notice.text), system.then_some(notice.kind))
     }
 
     /// Session `key`, called `name`, entered `state` at `now`; `shown` if it is in a window of

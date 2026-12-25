@@ -91,6 +91,21 @@ fn notify_toggles_default_and_are_set_one_by_one() {
 }
 
 #[test]
+fn the_words_and_the_systems_sign_have_a_switch_each() {
+    let f = Fixture::new();
+    let ways = |text: &str| {
+        let loaded = f.parse(text);
+        assert_eq!(messages(&loaded), Vec::<String>::new());
+        let notify = loaded.settings.sessions.notify;
+        assert!(notify.needs_input, "which states are told is not theirs");
+        (notify.words, notify.system)
+    };
+    assert_eq!(ways(""), (true, true));
+    assert_eq!(ways("[sessions.notify]\nwords = false\n"), (false, true));
+    assert_eq!(ways("[sessions.notify]\nsystem = false\n"), (true, false));
+}
+
+#[test]
 fn a_wrong_notify_toggle_keeps_its_default_and_is_said() {
     let f = Fixture::new();
     let loaded = f.parse("[sessions.notify]\nfailed = \"no\"\nbanner = true\ndone = false\n");
