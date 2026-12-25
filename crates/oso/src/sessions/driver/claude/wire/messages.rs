@@ -56,6 +56,7 @@ pub(super) fn partial(object: &Map<String, Value>) -> Option<Partial> {
             }
         }
         "content_block_stop" => Part::Stop { index: index()? },
+        "message_start" => Part::Message,
         _ => Part::Other,
     };
     Some(Partial {

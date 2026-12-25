@@ -54,6 +54,7 @@ use crate::sessions::driver::event::{Block, BlockKind, MAX_TEXT, Message, Part, 
 mod calls;
 mod changes;
 mod ends;
+mod over;
 mod past;
 mod sent;
 mod turns;
@@ -221,11 +222,13 @@ pub struct Rows {
     ends: Ends,
 }
 
-/// A block that started: its message's id, its index, its row and its place in the row; for
+/// A block that started: its message's id and whose that is, its index, its row and its place in the row; for
 /// a reply, where its last line starts, its gap among the lines before it.
 #[derive(Debug)]
 struct Open {
     message_id: String,
+    /// The call that started the agent whose message it is, if one did.
+    parent: Option<String>,
     index: u64,
     row: usize,
     slot: usize,
@@ -312,7 +315,10 @@ impl Rows {
     /// Folds `event` in, and says which rows changed: once each, in their order.
     pub fn apply(&mut self, event: Event) -> Vec<RowChange> {
         let mut changes = match event {
-            Event::Partial(partial) => self.partial(partial).into_iter().collect(),
+            Event::Partial(partial) => match partial.part {
+                Part::Message => self.message_starts(partial.parent.as_deref()),
+                _ => self.partial(partial).into_iter().collect(),
+            },
             Event::Message(message) => self.assistant(message),
             Event::User { message, .. } => self.user(message),
             Event::Denied(Refused {
@@ -322,7 +328,8 @@ impl Rows {
                 .update_call(&tool_use_id, |tool| tool.state = ToolState::Denied(message))
                 .into_iter()
                 .collect(),
-            Event::Child(child) => self.child(child).into_iter().collect(),
+            Event::Child(child) => self.child(child),
+            Event::Background { tasks: 0 } => self.background_over(),
             Event::Compacted(Compacted {
                 pre_tokens,
                 post_tokens,
@@ -398,13 +405,15 @@ impl Rows {
                         (self.push(kind, depth, true), self.rows.len() - 1, 0)
                     }
                     BlockKind::ToolUse(call) => {
-                        let call = new_call(call, ToolInput::default(), ToolState::Streaming);
+                        let mut call = new_call(call, ToolInput::default(), ToolState::Streaming);
+                        call.parent.clone_from(&partial.parent);
                         self.add_call(call, depth)
                     }
                     BlockKind::Other => return None,
                 };
                 self.open.push(Open {
                     message_id: partial.message_id,
+                    parent: partial.parent,
                     index,
                     row,
                     slot,
@@ -413,7 +422,7 @@ impl Rows {
                 Some(change)
             }
             Part::Delta { index, text } => self.delta(&partial.message_id, index, &text),
-            Part::Stop { .. } | Part::Other => None,
+            Part::Message | Part::Stop { .. } | Part::Other => None,
         }
     }
 
@@ -571,17 +580,6 @@ impl Rows {
 fn ends(open: &Open, text: &str) -> Option<RowChange> {
     let at = shown::again(text, open.mark, false);
     (at.from < text.len()).then_some(RowChange::Grew { row: open.row, at })
-}
-
-/// Ends a row of thinking that streamed; whether it shows otherwise now.
-fn close(kind: &mut Kind) -> bool {
-    match kind {
-        Kind::Thinking { streaming, .. } if *streaming => {
-            *streaming = false;
-            true
-        }
-        _ => false,
-    }
 }
 
 /// Adds `more` to a streamed text, keeping it within [`MAX_TEXT`]; whether all of it fit.

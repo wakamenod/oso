@@ -322,6 +322,9 @@ impl Rows {
                 }
                 tool.result = Some(result);
             }));
+            if (self.call(&id)).is_some_and(|call| call.kind == call::Kind::Agent) {
+                changes.extend(self.agent_over(&id));
+            }
             // A change shows open: the person sees what was changed without a key.
             if let Some(&(row, _)) = self.calls.get(&id).filter(|_| changed) {
                 self.rows[row].folded = false;

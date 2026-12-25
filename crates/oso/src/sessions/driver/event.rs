@@ -158,7 +158,10 @@ pub enum Part {
     Delta { index: u64, text: String },
     /// A block ended.
     Stop { index: u64 },
-    /// Anything else, such as the message's own start or end.
+    /// The message starts. No more comes of an earlier one of the same agent that did not end: it
+    /// broke off.
+    Message,
+    /// Anything else, such as the message's own end.
     Other,
 }
 

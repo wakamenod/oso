@@ -248,6 +248,7 @@ fn system(object: &Map<String, Value>) -> Event {
                 call: Some(string(object, "tool_use_id")).filter(|id| !id.is_empty()),
                 doing: Some(text(object, "description", MAX_NAME * 4).0)
                     .filter(|text| !text.is_empty()),
+                over: string(object, "subtype") == "task_notification",
             })
         }
         _ => other(object),
