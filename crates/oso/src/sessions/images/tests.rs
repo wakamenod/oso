@@ -174,6 +174,7 @@ fn an_image_is_a_new_private_file_in_a_private_directory() {
     let directory = root.join(id(1).as_str());
     assert_eq!(kept.path, directory.join("20261116-024418-359.png"));
     assert_eq!(kept.reference, format!(" @{} ", kept.path.display()));
+    assert_eq!(kept.bytes, std::fs::metadata(&kept.path).unwrap().len());
     assert!(!kept.converted);
     assert_eq!(fs::read(&kept.path).unwrap(), png(b"first").bytes);
     assert_eq!(mode(&kept.path), 0o600);

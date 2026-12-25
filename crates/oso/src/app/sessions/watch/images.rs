@@ -2,7 +2,8 @@
 //! threads, kept in a file by `sessions::images`' keeper thread, and an `@` reference to the file
 //! is pasted into the session through [`App::paste_into_session`], the one delivery path, so that
 //! a session that cannot take a paste refuses it as it refuses a send; a native session's goes
-//! into its composer (ADR 0165, part 2f). It is shown only while the person is still in it. A session's images go when
+//! into its composer (ADR 0165, part 2f), and on opencode it is the path alone, which the echo area says
+//! (ADR 0341, step 6.9). It is shown only while the person is still in it. A session's images go when
 //! it is archived or dropped, and old ones when the sessions are recalled at the start.
 //!
 //! Must not depend on: how a frame is drawn, or key presses.
@@ -18,9 +19,19 @@ use oso_platform::clipboard::{Image, ImageContents, MAX_IMAGE};
 
 use crate::app::sessions::{Outgoing, Shown};
 use crate::app::{App, UserEvent, clipboard};
+use crate::sessions::driver::Driver;
 use crate::sessions::identity::SessionId;
 use crate::sessions::images::{self, Kept};
 use crate::sessions::worker::SessionKey;
+
+/// What the echo area says of an image `name` on opencode, put into another `session`'s composer or the one
+/// shown: the picture itself was not sent, and nothing may seem to say so.
+fn only_its_path(name: &str, session: Option<&String>, hint: &str) -> String {
+    let whose = session.map_or_else(|| "your".to_owned(), |session| format!("{session}'s"));
+    format!(
+        "Only the path of {name} is in {whose} message, not the picture: opencode can open it if it needs to. {hint}"
+    )
+}
 
 impl App {
     /// Whether an image is read for session `key`, whose mention goes into its composer.
@@ -69,10 +80,11 @@ impl App {
         Ok(())
     }
 
-    /// Pastes `reference`, a kept image's, into session `key`. The read and the save took a
+    /// Pastes what names `kept`, an image, into session `key`. The read and the save took a
     /// while: the session is shown only while the person is still in it, so that no key meant
     /// for another buffer lands in it. Whether it was shown.
-    fn paste_kept_image(&mut self, key: SessionKey, reference: &str) -> Result<Shown, String> {
+    fn paste_kept_image(&mut self, key: SessionKey, kept: &Kept) -> Result<Shown, String> {
+        let reference = kept.put_into(self.image_driver(key))?;
         let selected = self.editor.window().buffer();
         let session = self
             .hosting
@@ -84,8 +96,13 @@ impl App {
             true => Shown::Session,
             false => Shown::Nothing,
         };
-        self.paste_into_session(key, Outgoing::Reference(reference), shown)?;
+        self.paste_into_session(key, Outgoing::Reference(&reference), shown)?;
         Ok(shown)
+    }
+
+    /// What session `key` runs on.
+    fn image_driver(&self, key: SessionKey) -> Driver {
+        (self.hosting.table().get(key)).map_or(Driver::Claude, |session| session.driver)
     }
 
     /// The clipboard's threads answered the image read.
@@ -148,7 +165,7 @@ impl App {
         self.watch.sending.reading_image_for = None;
         let said = match kept {
             Err(why) => why,
-            Ok(kept) => match self.paste_kept_image(key, &kept.reference) {
+            Ok(kept) => match self.paste_kept_image(key, &kept) {
                 Ok(shown) => {
                     let name = kept
                         .path
@@ -156,11 +173,16 @@ impl App {
                         .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
                     let png = if kept.converted { ", as PNG" } else { "" };
                     let hint = self.send_hint(key);
+                    let session = (self.hosting.table().get(key))
+                        .map_or_else(String::new, |session| session.name.clone());
                     match shown {
+                        _ if self.image_driver(key) == Driver::Opencode => only_its_path(
+                            &name,
+                            (shown == Shown::Nothing).then_some(&session),
+                            &hint,
+                        ),
                         Shown::Session => format!("Image saved as {name}{png}: {hint}"),
                         Shown::Nothing => {
-                            let session = (self.hosting.table().get(key))
-                                .map_or_else(String::new, |session| session.name.clone());
                             format!("Image saved as {name}{png}, put into {session}: {hint}")
                         }
                     }

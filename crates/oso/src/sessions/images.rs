@@ -12,6 +12,8 @@
 //!   `YYYYMMDD-HHMMSS-mmm`, with `-2` to `-9` after it if that name is taken.
 //! - The image goes by path, never inline: Claude Code reads the file the reference names when
 //!   the prompt is sent, and base64 in the prompt would sit in the conversation's recording.
+//! - opencode expands no `@`, so its message says the path in words, and only that (ADR 0341, step 6.9):
+//!   its agent opens the file if it needs to, once the person allowed it.
 //! - A TIFF is converted to PNG by macOS's `/usr/bin/sips`, in a child process with a time
 //!   limit, so that decoding another app's image never runs in oso's own process, which holds
 //!   every buffer. The other types, and the PNG a TIFF becomes, are never decoded: [`strip`]
@@ -40,6 +42,7 @@ use super::driver::event::images::is_kept_name;
 use super::identity::SessionId;
 
 mod convert;
+mod put;
 mod strip;
 
 /// How long an image is kept at most: files older than this go when oso starts.
@@ -290,6 +293,8 @@ pub struct Kept {
     pub reference: String,
     /// It came as TIFF and was converted to PNG.
     pub converted: bool,
+    /// The file's length.
+    pub bytes: u64,
 }
 
 /// Keeps `image` in session `id`'s directory under `root`, as a new file named by `now` in the
@@ -334,6 +339,7 @@ pub fn save(
             Ok((path, converted)) => {
                 let reference = reference(&path)?;
                 return Ok(Kept {
+                    bytes: fs::metadata(&path).map_or(0, |file| file.len()),
                     path,
                     reference,
                     converted,
