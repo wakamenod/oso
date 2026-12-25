@@ -639,6 +639,10 @@ Before you trust a Java project, know this:
   referencedLibraries = ["lib/**/*.jar"]
   ```
 
+`M-.` on a name from a library, such as `ArrayList`, opens that class read-only, from its source or, where
+there is none, decompiled. `M-,` goes back. `M-.`, `M-?` and `C-c C-d` work in it too, and `M-?` lists where
+your project uses the name, not where libraries do. Agents cannot read these buffers.
+
 In a project with no build file, a server started from a new, unsaved file may say that each `package` "does
 not match the expected package". Save the file, then `M-x lsp-restart` puts that right.
 

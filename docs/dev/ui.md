@@ -1709,6 +1709,25 @@ otherwise ([ADR 0359](adr/0359-kotlin.md)):
 - A line in a raw string keeps its indentation; a new one takes the line before's. So does a line in a
   `/* */` comment that does not start with `*`, so that a drawing keeps its shape.
 
+## Library classes in Java
+
+`M-.` on a name from a Java library opens its class in a read-only buffer named for its file and its
+module or jar, `ArrayList.java (java.base)`, in Java's colours ([ADR 0356](adr/0356-java.md)):
+
+- The text is the library's source, or where it has none, what the server makes of the compiled class,
+  which its first line says. Control and invisible characters show as in a file. Over 1 MiB it is not shown,
+  and the echo area says its size and the bound.
+- `M-,` goes back and `C-M-,` forward again. `M-.` and `C-c C-d` work in the class, and `M-.` goes on to
+  other classes.
+- **`M-?` in a class lists where the project uses the name at point,** never where libraries do. So does `M-?`
+  in a file, and `lsp-find-implementation` lists the project's own.
+- What changes or completes text says that a library's class is only read.
+- The buffer is oso's own, as a review's side is: `C-x b` does not list it, and a restart does not bring it
+  back. A class keeps one buffer, and the 64 gone to last stay.
+- Once its server ended, the text stays, `M-,` is `previous-buffer` as in any buffer with no server, and an
+  ask says that the server is gone. A new jump from a file makes it work again.
+- An agent reads none. Its `M-.` that leads to a class says so and shows nothing.
+
 ## Recipes in a Makefile
 
 `make` takes a line after a rule for shell code only if it starts with a TAB, so oso keeps that TAB

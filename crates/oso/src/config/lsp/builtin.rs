@@ -60,6 +60,7 @@ pub(super) fn entry(name: &str, modes: &[Mode], command: &[&str]) -> Entry {
         main_venv: false,
         keeps_data: false,
         imports_by: None,
+        shows_classes: false,
         beside: false,
     }
 }
@@ -170,10 +171,14 @@ fn jdtls() -> Entry {
             "import": {"gradle": {"arguments": ["-Dorg.gradle.daemon.idletimeout=600000"]}},
             // With jars here it would send the hash of each to a public site.
             "project": {"referencedLibraries": []},
+            // With libraries shown, the references of a common name in them too are tens of
+            // thousands of places.
+            "search": {"scope": "projectOnly"},
         })),
         keeps_data: true,
         // Of its requests the one that reaches builds in subfolders too.
         imports_by: Some("java.project.import"),
+        shows_classes: true,
         // It takes each save's text with `didSave`, which oso does not send: this instead.
         watches: true,
         ..entry(

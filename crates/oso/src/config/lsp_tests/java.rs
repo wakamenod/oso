@@ -32,6 +32,7 @@ fn jdtls_is_path_s_alone_with_its_memory_limited() {
     assert!(java.settings_by_section && java.watches && java.keeps_data);
     assert_eq!(java.imports_by, Some("java.project.import"));
     assert!((lsp.servers.iter()).all(|entry| !entry.settings_by_section || entry.name == "jdtls"));
+    assert!((lsp.servers.iter()).all(|entry| entry.shows_classes == (entry.name == "jdtls")));
 }
 
 /// The lookup of the jars in `lib/` is off, and the Gradle daemon's idle time stays when the
@@ -45,6 +46,7 @@ fn jdtls_s_settings_merge_with_the_person_s() {
         Some(json!({
             "import": {"gradle": {"arguments": [idle]}},
             "project": {"referencedLibraries": []},
+            "search": {"scope": "projectOnly"},
         }))
     );
     let (lsp, said) = parsed(
@@ -57,6 +59,7 @@ fn jdtls_s_settings_merge_with_the_person_s() {
         Some(json!({
             "import": {"gradle": {"arguments": [idle], "enabled": false}},
             "project": {"referencedLibraries": ["lib/**/*.jar"]},
+            "search": {"scope": "projectOnly"},
         }))
     );
 }

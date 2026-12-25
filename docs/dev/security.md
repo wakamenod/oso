@@ -696,6 +696,17 @@ features beyond the browser (T11).
   - In `[lsp.servers.jdtls.options]`, `import.gradle.enabled` and `import.maven.enabled` turn the imports
     off, `import.gradle.offline.enabled` and `import.maven.offline.enabled` the downloads,
     `import.gradle.wrapper.enabled` the wrapper, and `autobuild.enabled` the build after a save.
+  - `M-.` into a library shows the class's text, which the server gives by request. oso opens no file for it.
+    The server names a class with a `jdt:` URI: `oso-lsp` sends one of the form `jdt://contents/…` back to
+    the server that gave it, reads none as a path and drops any other. It holds paths of this computer, so
+    `oso-lsp` puts it in no answer and no log. The server itself may write one in a description, as a link: the
+    person sees its address there, nothing opens it, and no agent gets a description.
+  - That text may be anyone's, as a jar's is: it is at most 1 MiB, drawn as a file's is with control and
+    invisible characters shown, and never run, saved or handed to a server or a restart. Its name is the
+    server's, cut and on one line.
+  - A class's buffer is withheld from agents (the author, 2026-12-25): the channel gives none of its text,
+    rows, picture or name, and an agent's jump that leads to a class shows nothing. The person can still
+    paste a region of it to a session, as from any buffer agents do not read.
 
   It gets the base variables, `GRADLE_USER_HOME`, `GRADLE_HOME` and `XDG_CACHE_HOME`, and is told of files
   changed on disk, as sourcekit-lsp is. Its data is in `jdtls/` in oso's state directory, one directory for

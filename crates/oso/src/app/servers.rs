@@ -10,6 +10,7 @@
 mod actions;
 mod applying;
 mod asks;
+mod classes;
 mod complete;
 mod data;
 mod diagnostics;
@@ -72,6 +73,8 @@ pub(super) struct Servers {
     /// Where a trigger character asked by itself and which, until an empty or failed answer
     /// asks it once more (step 9b).
     trigger_again: Option<(oso_core::editor::AskAt, char)>,
+    /// The classes of libraries shown (ADR 0356).
+    classes: classes::Classes,
     /// The code actions asked for, until each server answered or its time is up (ADR 0347).
     gathering: Option<actions::Gathering>,
     /// The code actions of the list open now, and the picked one while it resolves (step 13).
@@ -111,6 +114,8 @@ struct Running {
     /// The URI of that buffer's file, if it is on the disk and a server may have it (ADR 0356).
     visited: Option<String>,
     server: Server,
+    /// The number its first start had, which tells its session from any other.
+    session: usize,
     state: State,
     /// Asked to stop, so that it is not started again before it has.
     stopping: bool,
@@ -345,7 +350,7 @@ impl App {
                 (buffer.server() != mark).then_some((id, mark))
             })
             .collect();
-        for (id, mark) in marks {
+        for (id, mark) in marks.into_iter().chain(self.class_marks()) {
             if let Some(buffer) = self.editor.buffer_mut(id) {
                 buffer.set_server(mark);
             }

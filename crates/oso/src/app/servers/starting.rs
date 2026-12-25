@@ -108,6 +108,7 @@ impl App {
                     near,
                     visited,
                     server,
+                    session: number,
                     state: State::Starting,
                     stopping: false,
                     start_again: None,
