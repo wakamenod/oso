@@ -17,7 +17,9 @@
 //!   than any run of backticks in it, so that no message can pass as the lines or the ask after
 //!   it, then its lines around as `@region` gives lines, then "Fix this error.".
 //!
-//! A path is relative to the session's directory when it is inside it, and absolute otherwise.
+//! A path is relative to the session's directory when it is inside it, and absolute otherwise: to
+//! opencode `file /PATH` then, as a text that starts with `/` may be a command there, for all its
+//! escape (ADR 0341).
 //! Control, bidirectional and invisible characters in it are written as `\u{…}`, so that a file
 //! name can neither end a line of the form nor read as another. So are they in a server's
 //! message, as the agent channel writes them (`channel::diagnostics::server_text`), but its
@@ -32,6 +34,7 @@ use oso_core::editor::{SendDiagnostic, SendExcerpt, SendPart};
 
 use crate::channel::diagnostics::server_text;
 
+use super::driver::Driver;
 use super::state::{Reason, State};
 
 /// The most a send pastes: 256 KiB (ADR 0121), the commands' own limit.
@@ -43,9 +46,30 @@ pub struct TooLarge {
     pub bytes: usize,
 }
 
-/// The text that pastes `parts` into a session that runs in `directory`: each part in turn,
+/// Where what is sent goes.
+#[derive(Clone, Copy, Debug)]
+pub struct To<'a> {
+    /// The session's directory.
+    pub directory: &'a Path,
+    /// What it runs on.
+    pub driver: Driver,
+}
+
+impl To<'_> {
+    /// `path` as the session is given it.
+    fn shown(self, path: &Path) -> String {
+        let inside = path.strip_prefix(self.directory).unwrap_or(path);
+        let shown = escaped(&inside.to_string_lossy());
+        match self.driver.refuses_composed(&shown) {
+            Some(_) => format!("file {shown}"),
+            None => shown,
+        }
+    }
+}
+
+/// The text that pastes `parts` into a session, as it goes `to` it: each part in turn,
 /// with a blank line between two. Refused past [`MAX_BYTES`].
-pub fn compose(parts: &[SendPart], directory: &Path) -> Result<String, TooLarge> {
+pub fn compose(parts: &[SendPart], to: To<'_>) -> Result<String, TooLarge> {
     let mut out = String::new();
     for part in parts {
         if !out.is_empty() {
@@ -53,7 +77,7 @@ pub fn compose(parts: &[SendPart], directory: &Path) -> Result<String, TooLarge>
         }
         match part {
             SendPart::Note(text) => out.push_str(text),
-            SendPart::Excerpt(excerpt) => push_excerpt(&mut out, excerpt, directory),
+            SendPart::Excerpt(excerpt) => push_excerpt(&mut out, excerpt, to),
             SendPart::Diagnostics(diagnostics) => {
                 for (index, diagnostic) in diagnostics.iter().enumerate() {
                     if index > 0 {
@@ -64,7 +88,7 @@ pub fn compose(parts: &[SendPart], directory: &Path) -> Result<String, TooLarge>
                     let _ = write!(
                         out,
                         "{}:{}: {}: {}",
-                        named(diagnostic, directory),
+                        named(diagnostic, to),
                         diagnostic.line,
                         diagnostic.severity.word(),
                         server_text(&first, false)
@@ -80,12 +104,12 @@ pub fn compose(parts: &[SendPart], directory: &Path) -> Result<String, TooLarge>
                 let _ = writeln!(
                     out,
                     "{}:{}:{}: {}\nThe language server says:\n{fence}\n{message}\n{fence}",
-                    named(diagnostic, directory),
+                    named(diagnostic, to),
                     diagnostic.line,
                     diagnostic.column,
                     diagnostic.severity.word(),
                 );
-                push_excerpt(&mut out, around, directory);
+                push_excerpt(&mut out, around, to);
                 out.push_str("\n\nFix this error.");
             }
         }
@@ -98,8 +122,8 @@ pub fn compose(parts: &[SendPart], directory: &Path) -> Result<String, TooLarge>
 
 /// Pushes `excerpt`: its place, then its text in a fence longer than any run of backticks in
 /// it, if it has its text.
-fn push_excerpt(out: &mut String, excerpt: &SendExcerpt, directory: &Path) {
-    out.push_str(&place(excerpt, directory));
+fn push_excerpt(out: &mut String, excerpt: &SendExcerpt, to: To<'_>) {
+    out.push_str(&place(excerpt, to));
     if let Some(text) = &excerpt.text {
         let fence = fence(text);
         let _ = write!(out, "\n{fence}\n{text}");
@@ -110,32 +134,24 @@ fn push_excerpt(out: &mut String, excerpt: &SendExcerpt, directory: &Path) {
     }
 }
 
-/// The file of `diagnostic`, relative to `directory` when inside it, or its buffer's name.
-fn named(diagnostic: &SendDiagnostic, directory: &Path) -> String {
+/// The file of `diagnostic`, or its buffer's name.
+fn named(diagnostic: &SendDiagnostic, to: To<'_>) -> String {
     match &diagnostic.path {
-        Some(path) => escaped(
-            &path
-                .strip_prefix(directory)
-                .unwrap_or(path)
-                .to_string_lossy(),
-        ),
+        Some(path) => to.shown(path),
         None => format!("buffer {}", escaped(&diagnostic.buffer)),
     }
 }
 
-/// Where `excerpt` is: `path:10-20`, or `path:10` for one line, the path relative to
-/// `directory` when it is inside it. A buffer that visits no file is named as a buffer.
-pub fn place(excerpt: &SendExcerpt, directory: &Path) -> String {
+/// Where `excerpt` is: `path:10-20`, or `path:10` for one line, the path as `to`
+/// shows it. A buffer that visits no file is named as a buffer.
+pub fn place(excerpt: &SendExcerpt, to: To<'_>) -> String {
     let lines = if excerpt.first == excerpt.last {
         excerpt.first.to_string()
     } else {
         format!("{}-{}", excerpt.first, excerpt.last)
     };
     match &excerpt.path {
-        Some(path) => {
-            let shown = path.strip_prefix(directory).unwrap_or(path);
-            format!("{}:{lines}", escaped(&shown.to_string_lossy()))
-        }
+        Some(path) => format!("{}:{lines}", to.shown(path)),
         None => format!("buffer {}, lines {lines}", escaped(&excerpt.buffer)),
     }
 }

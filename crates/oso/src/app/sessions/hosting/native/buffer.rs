@@ -33,6 +33,10 @@ use crate::sessions::worker::SessionKey;
 /// carried over `oso-restart` is taken over (ADR 0281).
 pub(super) const STOPPED_NOTE: &str = "Stopped. Its conversation is kept by Claude Code.";
 
+/// The same of a session on opencode, which oso does not resume before ADR 0341's step 7.
+const STOPPED_ON_OPENCODE: &str =
+    "Stopped. opencode keeps its conversation, which oso cannot show or resume yet.";
+
 /// A new transcript buffer called `buffer`, whose long lines wrap until the person truncates
 /// them there (ADR 0165).
 fn new_transcript(editor: &mut Editor, buffer: String) -> BufferId {
@@ -160,6 +164,7 @@ impl App {
             past: None,
             tui_to_end: None,
             host: self.configuration.session_host(),
+            opencode: None,
         }
     }
 
@@ -167,6 +172,8 @@ impl App {
     /// for the configuration's first look, and its `initialize` is not yet written (ADR 0173).
     pub(in crate::app::sessions::hosting) fn native_control_from_now(&mut self, key: SessionKey) {
         let native = self.hosting.natives.map.get_mut(&key);
+        // opencode has none.
+        let native = native.filter(|native| native.opencode.is_none());
         if let Some(control) = native.and_then(|native| native.control.as_mut()) {
             *control = Control::started(std::time::Instant::now());
         }
@@ -194,8 +201,15 @@ impl App {
             }) => rows.sent_brief(text, from),
             None => None,
         };
+        // One that starts is not in the table yet, and only Claude Code's start (ADR 0341).
+        let driver = self
+            .hosting
+            .table
+            .get(key)
+            .map_or(Driver::Claude, |s| s.driver);
         let native = Native {
-            driver: Driver::Claude,
+            driver,
+            opencode: None,
             buffer,
             rows,
             placed: Placed::default(),
@@ -253,16 +267,24 @@ impl App {
             return;
         };
         let (name, directory) = (session.name.clone(), session.directory.clone());
+        let driver = session.driver;
         let buffer = self.add_native_buffer(key, &name, directory, None);
         self.editor.set_running(buffer, false);
         self.set_native_state(key, NativeState::Stopped);
         if let Some(native) = self.hosting.natives.map.get_mut(&key) {
             // Kept in the record, so it had a conversation.
             native.spoke = true;
-            let change = native.rows.note(STOPPED_NOTE);
+            native.driver = driver;
+            let change = native.rows.note(match driver {
+                Driver::Claude => STOPPED_NOTE,
+                Driver::Opencode => STOPPED_ON_OPENCODE,
+            });
             draw(&mut self.editor, native, [change]);
         }
-        self.native_stopped_unread(key);
+        // Its earlier turns are read from Claude Code's transcripts, which has none of opencode's.
+        if driver == Driver::Claude {
+            self.native_stopped_unread(key);
+        }
         if let Some(session) = self.hosting.table.get_mut(key) {
             session.buffer = Some(buffer);
             session.run = Run::Stopped;

@@ -1436,6 +1436,22 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   in `orchestrator-answers`. `CLAUDE_CODE_ARTIFACT=0` in the person's environment turns the
   tools off, and `"Artifact"` in `permissions.ask` of their own settings has each call of that
   tool ask.
+- A session on opencode ([ADR 0341](adr/0341-agent-drivers-per-session.md), step 6.6) runs only where Claude
+  Code starts natively, at the root of a trusted project, on macOS alone, as nothing was measured elsewhere;
+  what an agent starts stays on Claude Code. The socket it asks through listens before its process starts,
+  or nothing starts.
+  - It takes no message unless its plugin's word stands: at the start, during a reload, and after the plugin
+    is gone. Gone for 10 s, or for good, the session is ended. The word proves the process, not who speaks
+    in it (see the plugin's entry below).
+  - A stop signals only the process oso started for the session, by the stream's own handle, which sends
+    nothing once it was reaped. A turn under way is cancelled first, with at most 1 s for its answer.
+  - At oso's exit each session whose prompt waits for its answer is sent a cancel, and oso waits for the
+    answers, at most 1 s for all together. Then it kills each process group, answered or not. Measured with
+    opencode 2.6.7: a cancel ended the running command in all 13 runs, and was answered within 52 ms. After a
+    kill alone a command ran on for 1.15 to 10.2 s in one probe and for at most 0.12 s in the 41 runs of
+    another; why they differ is not known. With oso's end of the input and the socket closed, as when oso dies,
+    opencode and its command were gone within 0.19 s. A real oso killed outright was not measured.
+  - **A command that the agent detached lives on** after a stop, oso's exit and oso's death.
 - A native session's control layer (ADR 0165, step 2c) writes only `initialize`,
   `interrupt`, `get_usage` (part 3a) and `set_permission_mode` (part 3b), and reads of an
   answer only its id, its success, its error, cut to 256 bytes and logged escaped,
@@ -1536,7 +1552,7 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     2026-12-24): when oso's is lost, and with it the hook, it can say that all stands, and oso cannot tell.
     Trust in the project is the guard. The plugin names the directory it works in, which is shown only
     escaped and cut; each directory that came must stand, at most 32, or the session ends. A command the
-    session runs is one process deeper, and is refused. No session waits for a plugin yet.
+    session runs is one process deeper, and is refused.
   - opencode's own tools for sessions, worktrees and automations do not ask, but for a move to another
     project, and making a worktree runs the repository's `post-checkout` hook. oso turns them off in a session an agent started, also on the
     person's `y`, and in a space's orchestrator; they are on in one the person started (the author,
@@ -2143,7 +2159,7 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   shell's `PATH` as in any terminal the person opens, outside the session's directory and its
   project, unless `[sessions] claude` names it by absolute path. `[sessions] env` cannot pass `PATH` or the loader's variables.
   `opencode` ([ADR 0341](adr/0341-agent-drivers-per-session.md)) is found by the same rules, with
-  `[sessions] opencode`; nothing starts it yet, and only a dev build reads its settings.
+  `[sessions] opencode`; only a dev build reads its settings, which are the person's, never a project's.
   `opencode_permissions = "own"`, which lets opencode's own configuration decide what asks, applies
   from oso's next start only, never from a file a group can change, and an agent's restart
   question names it. Starting,

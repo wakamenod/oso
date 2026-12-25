@@ -36,7 +36,7 @@
 //! - One that tells the process that Remote Control is off closes standard input and gives it
 //!   [`TELL_WAIT`] before `SIGTERM` (ADR 0181).
 //! - A stop closes standard input and sends the group `SIGTERM` at once, and `SIGKILL` after
-//!   [`STOP_WAIT`] if it has not ended. oso's exit kills the group at once.
+//!   [`STOP_WAIT`] if it has not ended (`stop.rs`). oso's exit kills the group at once.
 //! - At `oso-restart`, a stream pauses: what waits for its input is written, and its readers
 //!   stop between lines, saying [`Out::Paused`] after every event before it; the export then
 //!   takes copies of its pipes, or it resumes and nothing was lost (ADR 0281, `pause.rs`). The
@@ -51,15 +51,15 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
 
+use oso_platform::process::Child;
 use oso_platform::process::pty::{Waker, Wakeup, wake_pair};
-use oso_platform::process::{Child, Signal};
 
-use super::driver::Driver;
 use super::driver::claude::wire::remote::{Asked, Enable};
 use super::driver::event::Event;
 use super::driver::event::ask;
 use super::driver::request::Request;
 use super::driver::talk::Talk;
+use super::driver::{Driver, Lines};
 use super::native::asks::Made;
 use super::native::side;
 pub use kept::Kept;
@@ -67,6 +67,7 @@ use pause::Pausing;
 pub use pause::Pipes;
 use process::Process;
 use read::Waiting;
+pub use stop::cancel_turns;
 use write::{Input, Line, Queue};
 
 /// How often a batch of events goes to the UI thread, at most.
@@ -162,7 +163,7 @@ impl Requested {
 
 /// The call's request `line`, one of `driver`'s, asks of process `pid`, read as the reader reads one (ADR 0195), if
 /// it is one: a request carried over `oso-restart` as the CLI wrote it (ADR 0281).
-pub fn asked(driver: Driver, line: &[u8], pid: u32) -> Option<Requested> {
+pub fn asked(driver: Lines, line: &[u8], pid: u32) -> Option<Requested> {
     match read::item(driver.parse(line), pid) {
         read::Item::Asked(requested) => Some(*requested),
         _ => None,
@@ -347,6 +348,39 @@ impl Stream {
         self.made(|| self.talk.message(text))
     }
 
+    /// What the process runs.
+    pub fn driver(&self) -> Driver {
+        match self.talk {
+            Talk::Claude => Driver::Claude,
+            Talk::Opencode(_) => Driver::Opencode,
+        }
+    }
+
+    /// Notes whether the word of the agent's plugin stands (ADR 0341, section 10), and hands the
+    /// first message to the writer if it goes now. That the word went is noted whatever waits;
+    /// that it stands only where the message has a place, so a refusal is to be tried again.
+    pub fn word(&self, stands: bool) -> Result<(), NotSent> {
+        if !stands {
+            self.talk.word(false);
+            return Ok(());
+        }
+        match self.made(|| self.talk.word(true)) {
+            // It went before, or goes with the session's answer.
+            Err(NotSent::Unable) => Ok(()),
+            sent => sent,
+        }
+    }
+
+    /// Whether the agent takes messages, but for a turn under way.
+    pub fn takes_messages(&self) -> bool {
+        self.talk.takes_messages()
+    }
+
+    /// Asks for the session once more, after the agent answered that it is not ready.
+    pub fn again(&self) -> Result<(), NotSent> {
+        self.made(|| self.talk.again())
+    }
+
     /// Hands the control request `request`, with id `id`, to the writer, never waiting:
     /// refused as [`Stream::send`] refuses.
     pub fn request(&self, id: u64, request: Request) -> Result<(), NotSent> {
@@ -394,10 +428,6 @@ impl Stream {
 
     /// Why the stream ended the process itself, if it did. Said before the stream's end is handed
     /// on.
-    #[cfg_attr(
-        not(all(test, unix)),
-        expect(dead_code, reason = "the app says it in ADR 0341's step 6.6")
-    )]
     pub fn failed(&self) -> Option<Failed> {
         self.failed.first()
     }
@@ -480,43 +510,6 @@ impl Stream {
         (!self.reaped.load(Ordering::Acquire)).then(|| self.process.id())
     }
 
-    /// Stops the process at the person's word: its input closes and its group is sent
-    /// `SIGTERM` at once, then `SIGKILL` after [`STOP_WAIT`] if it has not ended, on a thread of
-    /// its own.
-    pub fn stop(&self) {
-        self.close_input();
-        self.process.signal_group(Signal::Terminate);
-        let process = Arc::clone(&self.process);
-        let stopping = named("oso-native-stop", move || {
-            if !process.ended_within(STOP_WAIT) {
-                process.signal_group(Signal::Kill);
-            }
-        });
-        if stopping.is_err() {
-            self.kill();
-        }
-    }
-
-    /// Stops the process as [`Stream::stop`] does, but first gives what waits for its input,
-    /// which closes, [`TELL_WAIT`] to be read and the process to end by itself: that Remote
-    /// Control is off, written to one that is idle (ADR 0181). A later stop does not wait.
-    pub fn stop_told(&self) {
-        self.close_input();
-        let process = Arc::clone(&self.process);
-        let stopping = named("oso-native-stop", move || {
-            // A process reaped or gone meanwhile is sent nothing.
-            for (wait, signal) in [(TELL_WAIT, Signal::Terminate), (STOP_WAIT, Signal::Kill)] {
-                if process.ended_within(wait) {
-                    return;
-                }
-                process.signal_group(signal);
-            }
-        });
-        if stopping.is_err() {
-            self.kill();
-        }
-    }
-
     /// Kills the process's group at once if it is not reaped yet: its end was said with no
     /// reap, as when its reader failed. Whether it was not.
     pub fn kill_unreaped(&self) -> bool {
@@ -548,6 +541,7 @@ mod kept;
 mod pause;
 mod process;
 mod read;
+mod stop;
 mod write;
 
 #[cfg(all(test, unix))]

@@ -1,5 +1,5 @@
 //! What reads and writes the lines of one running process (ADR 0341, step 6.1): for Claude,
-//! which remembers nothing between them, its [`Driver`]; for opencode, the one [`Reader`] that
+//! which remembers nothing between them, its [`Lines`]; for opencode, the one [`Reader`] that
 //! remembers what was asked, shared by the thread that reads and those that send.
 //!
 //! Must not depend on: `app`, `dispatch`, threads or the UI; it writes nothing, but gives the
@@ -17,10 +17,10 @@ mod tests;
 
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use super::Driver;
+use super::Lines;
 use super::acp;
 use super::acp::connection::Sent;
-use super::acp::{handshake, prompt};
+use super::acp::handshake;
 use super::event::Event;
 use super::event::ask::{Reply, With};
 use super::opencode::lines;
@@ -31,10 +31,6 @@ use super::request::Request;
 #[derive(Clone, Debug)]
 pub enum Talk {
     Claude,
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "opencode's sessions start in ADR 0341's step 6.6")
-    )]
     Opencode(Arc<Mutex<Reader>>),
 }
 
@@ -42,10 +38,10 @@ pub enum Talk {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Broken;
 
-impl From<Driver> for Talk {
-    fn from(driver: Driver) -> Self {
+impl From<Lines> for Talk {
+    fn from(driver: Lines) -> Self {
         match driver {
-            Driver::Claude => Self::Claude,
+            Lines::Claude => Self::Claude,
         }
     }
 }
@@ -58,9 +54,9 @@ fn lock(reader: &Mutex<Reader>) -> Option<MutexGuard<'_, Reader>> {
 impl Talk {
     /// The driver, where it remembers nothing: Claude's. Only its lines are kept for the oso that
     /// takes the session over (ADR 0341, step 7), and only it has requests of its own to make.
-    pub fn plain(&self) -> Option<Driver> {
+    pub fn plain(&self) -> Option<Lines> {
         match self {
-            Self::Claude => Some(Driver::Claude),
+            Self::Claude => Some(Lines::Claude),
             Self::Opencode(_) => None,
         }
     }
@@ -78,7 +74,7 @@ impl Talk {
     pub fn read(&self, line: &[u8], mut each: impl FnMut(Event)) -> Result<Vec<String>, Broken> {
         match self {
             Self::Claude => {
-                each(Driver::Claude.parse(line));
+                each(Lines::Claude.parse(line));
                 Ok(Vec::new())
             }
             Self::Opencode(reader) => {
@@ -98,7 +94,7 @@ impl Talk {
     /// The line written first, as the process starts, ending in `\n`.
     pub fn first(&self) -> Option<String> {
         match self {
-            Self::Claude => Some(Driver::Claude.first()),
+            Self::Claude => Some(Lines::Claude.first()),
             Self::Opencode(reader) => {
                 let version = env!("CARGO_PKG_VERSION");
                 let line = |id| handshake::initialize(id, version, Some(&lines::offered()));
@@ -108,16 +104,45 @@ impl Talk {
     }
 
     /// The line of the person's message `text`, ending in `\n`; `None` when the agent can take none
-    /// now, as while opencode has no conversation yet or still answers the last one.
+    /// now, as while opencode starts, its plugin's word does not stand, or it answers the last one.
     pub fn message(&self, text: &str) -> Option<String> {
         match self {
-            Self::Claude => Some(Driver::Claude.message(text)),
-            Self::Opencode(reader) => {
-                let mut reader = lock(reader)?;
-                let session = reader.session()?.to_owned();
-                let line = |id| prompt::prompt(id, &session, text);
-                Some(reader.send(Sent::Prompt, line)?.1)
-            }
+            Self::Claude => Some(Lines::Claude.message(text)),
+            Self::Opencode(reader) => lock(reader)?.message(text),
+        }
+    }
+
+    /// Whether a prompt of oso's to opencode waits for its answer, which ends the turn.
+    pub fn prompted(&self) -> bool {
+        match self {
+            Self::Claude => false,
+            Self::Opencode(reader) => lock(reader).is_some_and(|reader| reader.prompted()),
+        }
+    }
+
+    /// Whether it takes messages at all, whatever turn is under way: opencode does once its session
+    /// is open and its plugin's word stands.
+    pub fn takes_messages(&self) -> bool {
+        match self {
+            Self::Claude => true,
+            Self::Opencode(reader) => lock(reader).is_some_and(|reader| reader.takes_messages()),
+        }
+    }
+
+    /// Notes whether the word of opencode's plugin stands: the line of the first message, if it goes
+    /// now.
+    pub fn word(&self, stands: bool) -> Option<String> {
+        match self {
+            Self::Claude => None,
+            Self::Opencode(reader) => lock(reader)?.word(stands),
+        }
+    }
+
+    /// The line that asks opencode for a session once more, if its last answer was to wait.
+    pub fn again(&self) -> Option<String> {
+        match self {
+            Self::Claude => None,
+            Self::Opencode(reader) => lock(reader)?.again(),
         }
     }
 
@@ -125,7 +150,7 @@ impl Talk {
     /// ending in `\n`; `None` for one the agent does not have.
     pub fn request(&self, id: u64, request: Request) -> Option<String> {
         let reader = match self {
-            Self::Claude => return Some(Driver::Claude.request(id, request)),
+            Self::Claude => return Some(Lines::Claude.request(id, request)),
             Self::Opencode(reader) => reader,
         };
         match request {
@@ -147,7 +172,7 @@ impl Talk {
     /// opencode's request cannot be given as it was asked refuses it.
     pub fn answer(&self, request_id: &str, reply: Reply) -> Option<String> {
         match self {
-            Self::Claude => Some(Driver::Claude.answer(request_id, reply)),
+            Self::Claude => Some(Lines::Claude.answer(request_id, reply)),
             Self::Opencode(reader) => {
                 let mut reader = lock(reader)?;
                 let allowed = match reply {

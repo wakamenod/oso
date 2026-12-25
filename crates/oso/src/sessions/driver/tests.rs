@@ -8,19 +8,22 @@ use super::claude::wire;
 use super::event::Event;
 use super::event::ask::Reply;
 use super::request::Request;
-use super::{Driver, Wrote};
+use super::{Driver, Lines, Wrote};
 
-const CLAUDE: Driver = Driver::Claude;
+const CLAUDE: Lines = Lines::Claude;
 
 /// `line` says what it is, read as the host's log gives it: without its end.
 fn wrote(line: &str) -> Wrote {
     CLAUDE.wrote(line.strip_suffix('\n').unwrap().as_bytes())
 }
 
-/// What a restart's hello says it knows is what [`Driver::of`] knows (ADR 0341, step 4).
+/// What a restart's hello says it takes over is what a state can be read for (ADR 0341, step 4).
 #[test]
-fn the_restart_says_each_driver_this_oso_knows() {
-    let names = Driver::ALL.map(Driver::name);
+fn the_restart_says_each_driver_whose_running_sessions_it_takes_over() {
+    let names: Vec<&str> = (Driver::ALL.into_iter())
+        .filter(|driver| driver.lines().is_some())
+        .map(Driver::name)
+        .collect();
     assert_eq!(names, crate::carry::natives::NATIVE_DRIVERS);
 }
 
@@ -81,7 +84,7 @@ fn a_driver_is_known_by_its_name_alone_and_none_named_is_claudes() {
     assert_eq!(Driver::of(None), Some(Driver::Claude));
     assert_eq!(Driver::of(Some(&json!(null))), Some(Driver::Claude));
     for other in [
-        json!("opencode"),
+        json!("unknown"),
         json!("Claude"),
         json!(""),
         json!(3),
@@ -89,4 +92,67 @@ fn a_driver_is_known_by_its_name_alone_and_none_named_is_claudes() {
     ] {
         assert_eq!(Driver::of(Some(&other)), None, "{other}");
     }
+}
+
+/// No line of opencode's is read back where only a line is given: a host's log, a state.
+#[test]
+fn only_claude_is_read_by_its_lines_alone() {
+    let read: Vec<Driver> = (Driver::ALL.into_iter())
+        .filter(|driver| driver.lines().is_some())
+        .collect();
+    assert_eq!(read, [Driver::Claude]);
+}
+
+/// As measured with opencode 2.6.7: it trims a message as JavaScript does, and then runs one that
+/// starts with `/` and a command's name. Any other character before the `/` keeps it text.
+#[test]
+fn a_text_opencode_would_run_is_known_however_it_is_spaced() {
+    let reads = |text: &str| Driver::Opencode.reads_command(text);
+    let spaced = [
+        " ",
+        "\t",
+        "\n",
+        "\r\n",
+        "\u{a0}",
+        "\u{3000}",
+        "\u{feff}",
+        " \n\u{a0}",
+    ];
+    for before in spaced.into_iter().chain([""]) {
+        assert!(reads(&format!("{before}/init is not it")), "{before:?}");
+    }
+    for text in [
+        "",
+        " ",
+        "/",
+        "/ init",
+        "No: /init",
+        "- /init",
+        "`/init`",
+        "\\/init",
+        "!ls",
+        "#x",
+    ] {
+        assert!(!reads(text), "{text:?}");
+    }
+    for text in ["\u{200b}/init", "see\n/init"] {
+        assert!(!reads(text), "{text:?}");
+    }
+}
+
+/// Claude Code's escape is a space, which opencode takes off again: what goes to opencode is refused.
+#[test]
+fn composed_text_that_opencode_would_run_is_refused() {
+    for text in ["/init", " /init now", "\u{a0}/init"] {
+        let escaped = crate::sessions::send::for_claude(text, None);
+        assert!(Driver::Opencode.reads_command(&escaped), "{text:?}");
+        assert!(
+            Driver::Opencode.refuses_composed(text).is_some(),
+            "{text:?}"
+        );
+        assert_eq!(Driver::Claude.refuses_composed(text), None);
+    }
+    assert!(Driver::Claude.reads_command("!ls"));
+    assert_eq!(Driver::Opencode.refuses_composed("!ls"), None);
+    assert_eq!(Driver::Opencode.refuses_composed("a.rs:3 /init"), None);
 }

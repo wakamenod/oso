@@ -6,9 +6,9 @@
 use serde_json::{Value, json};
 
 use super::*;
-use crate::sessions::driver::acp::handshake::Open;
 use crate::sessions::driver::acp::tests::RECORDED;
 use crate::sessions::driver::event::ask;
+use crate::sessions::driver::opencode::reader::{Own, Start};
 
 const ROOT: &str = "ses_0000000000abcdefABCDEF0001";
 
@@ -30,13 +30,14 @@ fn read(talk: &Talk, line: &[u8]) -> (Vec<Event>, Vec<String>) {
 
 /// A talk whose session is open: the recorded handshake.
 fn open() -> Talk {
-    let (talk, reader) = opencode();
+    let (talk, _) = opencode();
     talk.first().expect("the first line");
-    read(&talk, recorded(0));
-    let line = |id| handshake::open(id, Open::New, "/work");
-    (reader.lock().unwrap().send(Sent::Open, line)).expect("a session asked for");
+    let (_, reply) = read(&talk, recorded(0));
+    assert_eq!(value(&reply[0])["method"], "session/new");
     let (events, _) = read(&talk, recorded(1));
     assert!(matches!(events[0], Event::Ready { .. }), "{events:?}");
+    assert_eq!(talk.message("go"), None, "no word yet");
+    assert_eq!(talk.word(true), None, "no first message");
     talk
 }
 
@@ -55,7 +56,7 @@ fn allow(with: With) -> Reply {
 
 #[test]
 fn claudes_lines_are_its_drivers() {
-    let (driver, talk) = (Driver::Claude, Talk::from(Driver::Claude));
+    let (driver, talk) = (Lines::Claude, Talk::from(Lines::Claude));
     assert_eq!(talk.plain(), Some(driver));
     assert_eq!(talk.first(), Some(driver.first()));
     assert_eq!(talk.message("go\non"), Some(driver.message("go\non")));
@@ -106,6 +107,51 @@ fn opencodes_message_waits_for_a_conversation_and_for_the_last_answer() {
             .any(|event| matches!(event, Event::TurnEnded { .. }))
     );
     assert!(talk.message("more").is_some());
+}
+
+/// The first message goes by itself, and none while the plugin's word does not stand.
+#[test]
+fn a_message_needs_the_plugins_word_at_every_moment() {
+    let reader = Reader::new("/work".to_owned(), None).starting(Some("go".to_owned()));
+    let talk = Talk::Opencode(Arc::new(Mutex::new(reader)));
+    talk.first().expect("the first line");
+    assert_eq!(talk.again(), None, "nothing was refused");
+    read(&talk, recorded(0));
+    read(&talk, recorded(1));
+    let first = value(&talk.word(true).expect("the first message"));
+    assert_eq!(first["method"], "session/prompt");
+    assert_eq!(first["params"]["prompt"][0]["text"], "go");
+    read(&talk, recorded(18));
+    assert_eq!(talk.word(false), None);
+    assert_eq!(talk.message("more"), None, "the plugin is away");
+    assert_eq!(talk.word(true), None);
+    assert!(talk.message("more").is_some());
+}
+
+/// Refused as opencode is not ready, `session/new` goes once more; the word may come first.
+#[test]
+fn a_session_is_asked_for_again_and_its_first_message_goes_with_the_answer() {
+    let reader = Reader::new("/work".to_owned(), None).starting(Some("go".to_owned()));
+    let talk = Talk::Opencode(Arc::new(Mutex::new(reader)));
+    talk.first().expect("the first line");
+    read(&talk, recorded(0));
+    assert_eq!(talk.word(true), None, "no session yet");
+    let refused = json!({ "id": 2, "error": { "code": -32603, "message": "x",
+        "data": { "errorName": "CatalogNotReady" } } });
+    let (events, reply) = read(&talk, refused.to_string().as_bytes());
+    let waits = Event::Opencode(Box::new(Own::Start(Start::Waits)));
+    assert_eq!((events.last(), reply.len()), (Some(&waits), 0));
+    let again = value(&talk.again().expect("once more"));
+    assert_eq!(
+        (&again["method"], &again["id"]),
+        (&json!("session/new"), &json!(3))
+    );
+    let opened = json!({ "id": 3, "result": { "sessionId": ROOT } });
+    let (events, reply) = read(&talk, opened.to_string().as_bytes());
+    assert!(matches!(events[0], Event::Ready { .. }));
+    let ready = Event::Opencode(Box::new(Own::Start(Start::Ready)));
+    assert_eq!(events.last(), Some(&ready));
+    assert_eq!(value(&reply[0])["method"], "session/prompt");
 }
 
 /// The permission request of the recorded lines, its call's updates before it.

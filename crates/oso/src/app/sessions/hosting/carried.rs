@@ -13,6 +13,7 @@ use oso_core::buffer::BufferId;
 use crate::app::App;
 use crate::carry::terminals::{CarriedBridge, SessionState, TerminalState};
 use crate::sessions::bridge::Bound;
+use crate::sessions::driver::Driver;
 use crate::sessions::hosted::{Run, TuiProcess};
 use crate::sessions::identity::{Origin, SessionId};
 use crate::sessions::record::Remembered;
@@ -75,6 +76,8 @@ impl App {
                     pinned: session.pinned,
                     archived: false,
                     native: false,
+                    driver: Driver::Claude,
+                    conversation: None,
                     changed: session.changed,
                     baseline: session.baseline.clone(),
                     space: None,

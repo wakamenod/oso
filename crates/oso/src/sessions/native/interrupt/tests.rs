@@ -5,7 +5,7 @@
 
 use std::time::{Duration, Instant};
 
-use super::{ANSWER_WAIT, END_WAIT, Interrupt, NotBegun, SIGNAL_WAIT, Then};
+use super::{AGAIN_WAIT, ANSWER_WAIT, END_WAIT, Interrupt, NotBegun, SIGNAL_WAIT, Then};
 use crate::sessions::driver::claude::wire::control::INITIALIZE;
 use crate::sessions::native::control::tests::{ok, on, refused};
 use crate::sessions::native::control::{Answered, Control, RECEIPT};
@@ -200,4 +200,32 @@ proptest::proptest! {
             }
         }
     }
+}
+
+#[test]
+fn a_cancel_is_sent_once_more_and_given_up_with_no_signal() {
+    let (mut control, now) = (Control::none(), Instant::now());
+    let mut interrupt = Interrupt::cancelling();
+    assert_eq!(interrupt.begin(&mut control, now), Ok(Then::Cancel));
+    assert_eq!(
+        interrupt.begin(&mut control, now),
+        Err(NotBegun::Already),
+        "one at a time"
+    );
+    assert!(!interrupt.resumes());
+    let again = now + AGAIN_WAIT;
+    assert_eq!(interrupt.deadline(), Some(again));
+    assert_eq!(interrupt.due(&mut control, now), []);
+    assert_eq!(interrupt.due(&mut control, again), [Then::Cancel]);
+    let over = again + END_WAIT;
+    assert_eq!(interrupt.deadline(), Some(over));
+    assert!(matches!(
+        interrupt.due(&mut control, over)[..],
+        [Then::Log(_), Then::GaveUp]
+    ));
+    assert!(!interrupt.interrupting());
+
+    assert_eq!(interrupt.begin(&mut control, now), Ok(Then::Cancel));
+    interrupt.turn_ended();
+    assert_eq!(interrupt.deadline(), None);
 }

@@ -701,7 +701,7 @@ mod tests {
             ],
             foreign: vec![ForeignSession {
                 directory: "/r/.claude/worktrees/w".into(),
-                driver: Some("opencode".into()),
+                driver: Some("unknown".into()),
             }],
             ..Snapshot::default()
         };
@@ -709,7 +709,7 @@ mod tests {
         let held = snapshot.held(&PathBuf::from("/r/.claude/worktrees/w"), (&idle, &shell));
         assert_eq!(held.busy, ["working-shell"]);
         assert_eq!(held.shell, ["settled-shell"]);
-        assert_eq!(held.foreign, [Some("opencode".to_owned())], "ADR 0341");
+        assert_eq!(held.foreign, [Some("unknown".to_owned())], "ADR 0341");
         assert_eq!(
             checks::held_refusal(&held),
             Some(Check::Busy(vec!["working-shell".into()]))

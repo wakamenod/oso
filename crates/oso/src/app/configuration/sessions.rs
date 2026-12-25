@@ -11,6 +11,22 @@ impl super::Configuration {
         self.in_force.sessions.claude.as_deref()
     }
 
+    /// Whether a new native session of the person's runs on opencode, `[sessions] driver`
+    /// (ADR 0341).
+    pub(in crate::app) fn opencode_first(&self) -> bool {
+        self.in_force.sessions.drivers.opencode_first
+    }
+
+    /// `[sessions] opencode` in force.
+    pub(in crate::app) fn session_opencode(&self) -> Option<&std::path::Path> {
+        self.in_force.sessions.drivers.opencode.as_deref()
+    }
+
+    /// Whether opencode's own permissions decide what its sessions ask, as oso's start had it.
+    pub(in crate::app) fn opencode_own_permissions(&self) -> bool {
+        self.launched.opencode_own
+    }
+
     /// `[sessions] host` in force: whether a new native session starts through a host, true
     /// unless the file says `false` (ADR 0312, step 7b).
     pub(in crate::app) fn session_host(&self) -> bool {

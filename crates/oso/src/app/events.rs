@@ -527,6 +527,7 @@ impl App {
             self.held_starts_deadline(),
             self.wakes_deadline(),
             self.start_mark_deadline(),
+            self.opencode_deadline(),
             self.hosting.natives.restart_resumes_deadline(),
             self.dictation_watch_deadline(),
             #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]

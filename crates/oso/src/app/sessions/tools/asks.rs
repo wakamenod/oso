@@ -246,6 +246,7 @@ impl App {
         }
         // The caller's own directory: no git, so a restricted project may host it too.
         let begin = Begin {
+            driver: None,
             name,
             directory: Some(caller.directory.clone()),
             brief,

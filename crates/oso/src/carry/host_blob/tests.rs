@@ -202,11 +202,11 @@ fn a_blob_keeps_within_the_bound() {
 fn a_blobs_driver_is_given_as_it_stands() {
     let given = |blob: serde_json::Value| driver(&serde_json::to_vec(&blob).unwrap());
     assert_eq!(driver(&write(&whole()).unwrap()), None);
-    for named in [json!("opencode"), json!("claude"), json!(null), json!(3)] {
+    for named in [json!("unknown"), json!("claude"), json!(null), json!(3)] {
         let blob = json!({ "v": 9, "session": { "id": "ses", "driver": named.clone() } });
         assert_eq!(given(blob), Some(named));
     }
-    assert_eq!(given(json!({ "v": 1, "driver": "opencode" })), None);
+    assert_eq!(given(json!({ "v": 1, "driver": "unknown" })), None);
     assert_eq!(given(json!({ "v": 0, "session": { "driver": "x" } })), None);
     assert_eq!(given(json!({ "v": 1, "session": "x" })), None);
     assert_eq!(driver(b"blob"), None);

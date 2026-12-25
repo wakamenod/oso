@@ -134,6 +134,10 @@ impl RemoteControl {
 /// Ends `native`'s process, telling claude.ai's side first that Remote Control is off, where it
 /// may be on.
 pub(super) fn stop(native: &mut Native) {
+    // On opencode there is no Remote Control, and its own cancel goes first.
+    if let Some(opencode) = &mut native.opencode {
+        return opencode.stop(native.stream.as_ref());
+    }
     tell_off(native);
     let Some(stream) = &native.stream else {
         return;

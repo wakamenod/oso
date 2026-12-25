@@ -1,0 +1,365 @@
+//! A native session on opencode in the app (ADR 0341, step 6.6): what its start is given, and how
+//! long it takes; its plugin's word, told to its stream; and why oso ends it.
+//!
+//! Must not depend on: how a frame is drawn, or opencode's lines, which `driver::opencode` reads.
+//!
+//! - **It is ended once its plugin's word is gone:** nothing says any more that opencode asks. It
+//!   is stopped as the person's own stop does (`Stream::stop_turn`): its turn is cancelled first,
+//!   then its process group is signalled.
+//! - While the word is only away, as opencode loads the plugin again, its stream takes no message.
+
+use std::time::Instant;
+
+use super::NativeState;
+use crate::app::App;
+use crate::sessions::driver::event::Event;
+use crate::sessions::driver::event::ask::Reply;
+use crate::sessions::driver::opencode::begin::{Clock, Due, SLOW, Why};
+use crate::sessions::driver::opencode::config::{Permissions, Tools};
+use crate::sessions::driver::opencode::plugin::state::Standing;
+use crate::sessions::driver::opencode::reader::{Own, Start};
+use crate::sessions::identity::Origin;
+use crate::sessions::native::control::Control;
+use crate::sessions::native::interrupt::Interrupt;
+use crate::sessions::start::NativeOrder;
+use crate::sessions::start::opencode::Opencode;
+use crate::sessions::state::{Reason, Target};
+use crate::sessions::stream::{Failed, NotSent, Stream};
+use crate::sessions::worker::SessionKey;
+
+/// Of a request that does not say all of what would run, so that oso offers no allow.
+const UNREADABLE: &str = "opencode asked something oso could not read whole, so it cannot be \
+                          allowed here: interrupt the turn to refuse it";
+const DECLINED: &str = "opencode asked you a question, which oso cannot show yet: oso declined it";
+
+/// What the app keeps of a session's process on opencode.
+#[derive(Debug)]
+pub(super) struct Watch {
+    /// Its start's time, until it takes messages.
+    clock: Option<Clock>,
+    /// What its stream was told of the plugin's word.
+    told: bool,
+    /// It is being stopped, so nothing more is said or told of it.
+    ended: bool,
+    /// oso stopped it for a reason its transcript says, which stays to be read.
+    failed: bool,
+}
+
+impl Watch {
+    /// The watch of a process started at `now`.
+    fn new(now: Instant) -> Self {
+        Self {
+            clock: Some(Clock::new(now)),
+            told: false,
+            ended: false,
+            failed: false,
+        }
+    }
+
+    /// Whether oso stopped it.
+    pub(super) fn ended(&self) -> bool {
+        self.ended
+    }
+
+    /// Whether oso stopped it for a reason of its own, not at the person's word.
+    pub(super) fn failed(&self) -> bool {
+        self.failed
+    }
+
+    /// Whether its session is not open yet, and it is not being stopped.
+    pub(super) fn starts(&self) -> bool {
+        self.clock.is_some() && !self.ended
+    }
+
+    /// Whether its stream takes a message now, but for a turn under way: what is sent before that
+    /// is queued, as to a process that starts.
+    pub(super) fn takes_messages(&self) -> bool {
+        self.clock.is_none() && self.told && !self.ended
+    }
+
+    /// Stops its process, `stream`, after its turn is cancelled.
+    pub(super) fn stop(&mut self, stream: Option<&Stream>) {
+        self.ended = true;
+        if let Some(stream) = stream {
+            stream.stop_turn();
+        }
+    }
+}
+
+impl App {
+    /// Has `order`, of the new native session `key`, run on opencode: with opencode's own tools
+    /// only for one the person started, `origin`, with no parent (`has_parent`).
+    pub(in crate::app::sessions::hosting) fn on_opencode(
+        &mut self,
+        key: SessionKey,
+        order: NativeOrder,
+        (origin, has_parent): (Origin, bool),
+    ) -> NativeOrder {
+        let permissions = match self.configuration.opencode_own_permissions() {
+            true => Permissions::Own,
+            false => Permissions::Ask,
+        };
+        // Before the process is started, so that its plugin never comes first.
+        let plugins = &mut self.hosting.natives.permissions.plugins;
+        plugins.wait_for(key, permissions == Permissions::Ask);
+        if let Some(native) = self.hosting.natives.map.get_mut(&key) {
+            native.driver = crate::sessions::driver::Driver::Opencode;
+            native.control = Some(Control::none());
+            native.interrupt = Interrupt::cancelling();
+            native.opencode = Some(Watch::new(Instant::now()));
+        }
+        let opencode = Opencode {
+            program: (self.configuration.session_opencode()).map(std::path::Path::to_path_buf),
+            socket: self.sessions_socket(),
+            permissions,
+            // No space's orchestrator starts on it.
+            tools: Tools::of(origin, has_parent, false),
+        };
+        NativeOrder {
+            opencode: Some(Box::new(opencode)),
+            // No host takes it before step 7.
+            host: false,
+            ..order
+        }
+    }
+
+    /// The native sessions whose process on opencode runs: a restart can neither carry nor resume
+    /// them before ADR 0341's step 7.
+    pub(in crate::app) fn natives_on_opencode(&self) -> impl Iterator<Item = SessionKey> + '_ {
+        (self.hosting.natives.map.iter())
+            .filter(|(_, native)| native.opencode.is_some() && native.stream.is_some())
+            .map(|(key, _)| *key)
+    }
+
+    /// What `events` of native session `key` say of its start, and what opencode asks in them that
+    /// no common request says, which would keep its turn waiting without a word.
+    pub(super) fn opencode_said(&mut self, key: SessionKey, events: &[Event]) {
+        for event in events {
+            let own = match event {
+                Event::Ready { ready, .. } => {
+                    self.opencode_opened(key, &ready.conversation);
+                    continue;
+                }
+                Event::Opencode(own) => own,
+                _ => continue,
+            };
+            let start = match &**own {
+                Own::Start(start) => start,
+                Own::Ask(_) => {
+                    self.native_note_row(key, UNREADABLE);
+                    self.tell_tracker(key, Target::NeedsInput(Reason::Permission));
+                    continue;
+                }
+                Own::Form(name) => {
+                    self.decline_form(key, name);
+                    continue;
+                }
+                Own::Said(_) => continue,
+            };
+            let native = self.hosting.natives.map.get_mut(&key);
+            let Some(watch) = native.and_then(|native| native.opencode.as_mut()) else {
+                return;
+            };
+            match start {
+                Start::Waits => {
+                    if let Some(clock) = &mut watch.clock {
+                        clock.waits(Instant::now());
+                    }
+                }
+                Start::Ready => watch.clock = None,
+                Start::Failed(why) => {
+                    let why = not_started(why);
+                    self.end_opencode(key, &why);
+                }
+            }
+        }
+    }
+
+    /// Native session `key` is open on opencode, as `conversation`: the record keeps it, as opencode
+    /// knows it by no other name.
+    fn opencode_opened(&mut self, key: SessionKey, conversation: &str) {
+        let on_opencode =
+            (self.hosting.natives.map.get(&key)).is_some_and(|native| native.opencode.is_some());
+        if let Some(session) = (self.hosting.table.get_mut(key)).filter(|_| on_opencode) {
+            session.conversation = Some(conversation.to_owned());
+            self.hosting.unsaved = true;
+        }
+    }
+
+    /// Declines the form `name` of native session `key`'s, as oso shows none of opencode's yet.
+    fn decline_form(&mut self, key: SessionKey, name: &str) {
+        let native = self.hosting.natives.map.get(&key);
+        let Some(stream) = native.and_then(|native| native.stream.as_ref()) else {
+            return;
+        };
+        let said = match stream.answer(name, Reply::Deny(String::new())) {
+            Ok(()) => DECLINED,
+            Err(_) => UNREADABLE,
+        };
+        self.native_note_row(key, said);
+    }
+
+    /// After each event: tells each session on opencode whether its plugin's word stands, ends one
+    /// whose word is gone, and does what its start's time brings.
+    pub(super) fn sync_opencode(&mut self) {
+        self.judge_early_plugins();
+        let now = Instant::now();
+        for key in self.hosting.natives.permissions.plugins.keys() {
+            let standing = self.hosting.natives.permissions.plugins.standing(key, now);
+            let Some(native) = self.hosting.natives.map.get_mut(&key) else {
+                self.hosting.natives.permissions.plugins.forget(key);
+                continue;
+            };
+            let (Some(watch), Some(stream)) = (&mut native.opencode, &native.stream) else {
+                continue;
+            };
+            if native.spoke {
+                (self.editor).set_session_ends_at_restart(native.buffer);
+            }
+            if watch.ended {
+                continue;
+            }
+            let stands = standing == Some(Standing::Stands);
+            // One that found no place is told at the next event.
+            if watch.told != stands && stream.word(stands).is_ok() {
+                watch.told = stands;
+            }
+            // The word may be the last its start waited for, which no line of opencode's then says.
+            if watch.clock.is_some() && watch.told && stream.takes_messages() {
+                watch.clock = None;
+            }
+            if standing == Some(Standing::Gone) {
+                self.end_opencode(key, "its plugin of oso's is gone, so nothing would ask you");
+                continue;
+            }
+            match watch.clock.as_mut().and_then(|clock| clock.due(now)) {
+                None => {}
+                Some(Due::Slow) => {
+                    let said = format!("opencode still starts after {} s.", SLOW.as_secs());
+                    self.native_note_row(key, &said);
+                }
+                Some(Due::Again) => {
+                    if stream.again() == Err(NotSent::Full)
+                        && let Some(clock) = &mut watch.clock
+                    {
+                        clock.waits(now);
+                    }
+                }
+                Some(Due::Over) => {
+                    let why = match standing {
+                        Some(Standing::Stands) => "it did not answer in time",
+                        _ => "its plugin of oso's did not come in time, so nothing would ask you",
+                    };
+                    self.end_opencode(key, why);
+                }
+            }
+        }
+    }
+
+    /// When [`App::sync_opencode`] has something to do with no event.
+    pub(in crate::app) fn opencode_deadline(&self) -> Option<Instant> {
+        let now = Instant::now();
+        let mut next = self.hosting.natives.permissions.plugins.held_until();
+        let mut by = |at: Instant| next = Some(next.map_or(at, |next| next.min(at)));
+        for key in self.hosting.natives.permissions.plugins.keys() {
+            let Some(native) = self.hosting.natives.map.get(&key) else {
+                continue;
+            };
+            let Some(watch) = native.opencode.as_ref().filter(|watch| !watch.ended) else {
+                continue;
+            };
+            if native.stream.is_none() {
+                continue;
+            }
+            if let Some(clock) = &watch.clock {
+                by(clock.next());
+            }
+            if let Some(at) = (self.hosting.natives.permissions.plugins).changes_at(key, now) {
+                by(at);
+            }
+        }
+        next
+    }
+
+    /// Ends native session `key`, as `why` says, in its transcript and the echo area.
+    fn end_opencode(&mut self, key: SessionKey, why: &str) {
+        let name = (self.hosting.table.get(key)).map(|session| session.name.clone());
+        let Some(native) = self.hosting.natives.map.get_mut(&key) else {
+            return;
+        };
+        if let Some(watch) = &mut native.opencode {
+            watch.stop(native.stream.as_ref());
+            watch.failed = true;
+        }
+        debug_assert!(native.state != NativeState::Starting || native.stream.is_none());
+        let said = format!("oso ended it: {why}.");
+        self.native_note_row(key, &said);
+        if let Some(name) = name {
+            self.editor.error(format!("Session {name}: {said}"));
+        }
+    }
+}
+
+/// Why its stream ended a session's process itself, for the person.
+pub(super) fn failed(why: Failed) -> &'static str {
+    match why {
+        Failed::NotReading => "oso ended it: opencode does not read what oso answers.",
+        Failed::Broken => "oso ended it: oso lost track of what opencode said.",
+    }
+}
+
+/// Why a start came to nothing, for the person.
+fn not_started(why: &Why) -> String {
+    match why {
+        Why::Version(version) => {
+            let version: String = version
+                .chars()
+                .filter(|c| !c.is_control())
+                .take(32)
+                .collect();
+            format!("oso knows opencode from 2.6 up to 3.0, and this is \"{version}\"")
+        }
+        Why::SignedOut => "opencode is not signed in; run opencode auth login in a terminal".into(),
+        Why::Refused(said) => {
+            let said: String = said.chars().filter(|c| !c.is_control()).take(200).collect();
+            format!("opencode gave no session: {said}")
+        }
+        Why::Unread => "opencode's answer cannot be read".into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Instant;
+
+    use super::{Watch, Why, not_started};
+
+    /// Once its session is open and its plugin's word stands, until the word is away or it stops.
+    #[test]
+    fn messages_wait_until_opencode_can_take_them() {
+        let mut watch = Watch::new(Instant::now());
+        assert!(!watch.takes_messages());
+        watch.told = true;
+        assert!(!watch.takes_messages(), "its session is not open");
+        watch.clock = None;
+        assert!(watch.takes_messages());
+        watch.told = false;
+        assert!(!watch.takes_messages(), "its plugin loads again");
+        watch.told = true;
+        watch.stop(None);
+        assert!(!watch.takes_messages(), "it is being stopped");
+    }
+
+    #[test]
+    fn what_opencode_says_of_a_failed_start_is_cut_and_has_no_control_characters() {
+        assert_eq!(
+            not_started(&Why::Version("3.1.0\u{1b}[2J".into())),
+            "oso knows opencode from 2.6 up to 3.0, and this is \"3.1.0[2J\""
+        );
+        let long = not_started(&Why::Refused("a\n".repeat(900)));
+        assert_eq!(
+            long,
+            format!("opencode gave no session: {}", "a".repeat(200))
+        );
+    }
+}

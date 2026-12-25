@@ -94,8 +94,10 @@ pub enum SessionRequest {
     /// Explain the saved screen in this file with the rules in force (`session-explain-file`).
     ExplainFile(PathBuf),
     /// Start a session (`claude`): in `directory`, else the selected window's project root,
-    /// else the buffer's directory, named `name`, else after its directory.
+    /// else the buffer's directory, named `name`, else after its directory; on the agent program
+    /// `driver` names, else on the one the configuration says (ADR 0341).
     Start {
+        driver: Option<String>,
         name: Option<String>,
         directory: Option<PathBuf>,
     },

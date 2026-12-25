@@ -14,6 +14,10 @@
 //! - Where no signal reaches the CLI alone (Windows, where it would end at once and leave its
 //!   tools running), there is no tier 1: an interrupt the request does not carry is given up,
 //!   and the person told.
+//! - On opencode an interrupt is a cancel, which has no answer but the turn's end (ADR 0341,
+//!   section 10). One sent as opencode loads its plugin again can be lost, so it is sent again
+//!   after [`AGAIN_WAIT`]. With no end [`END_WAIT`] later it is given up: no signal ends the turn
+//!   alone.
 //! - One interrupt at a time: a second while one is under way changes nothing.
 
 use std::time::{Duration, Instant};
@@ -28,6 +32,9 @@ pub const END_WAIT: Duration = Duration::from_secs(5);
 /// How long the process has to end once it was interrupted with a signal.
 pub const SIGNAL_WAIT: Duration = Duration::from_secs(5);
 
+/// How long a turn on opencode has to end before its cancel is sent once more.
+pub const AGAIN_WAIT: Duration = Duration::from_secs(1);
+
 /// What the caller does next.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Then {
@@ -35,6 +42,8 @@ pub enum Then {
     Log(String),
     /// Write the `interrupt` request with this id.
     Request(u64),
+    /// Write opencode's cancel.
+    Cancel,
     /// Interrupt the process with a signal: it is resumed once it ends.
     Signal,
     /// The signal went unheeded: stop the process, which is resumed once it ends.
@@ -57,6 +66,8 @@ pub enum NotBegun {
 pub struct Interrupt {
     /// A signal reaches the CLI alone, and it ends its tools itself.
     signals: bool,
+    /// It takes a cancel, and no request or signal: opencode.
+    cancels: bool,
     state: Option<State>,
 }
 
@@ -70,6 +81,8 @@ enum State {
     Signalled { by: Instant },
     /// It was stopped as well.
     Stopped,
+    /// The cancel was written, and once more if `again`: the turn is to end by then.
+    Cancelled { again: bool, by: Instant },
 }
 
 impl Interrupt {
@@ -77,7 +90,16 @@ impl Interrupt {
     pub fn new(signals: bool) -> Self {
         Self {
             signals,
+            cancels: false,
             state: None,
+        }
+    }
+
+    /// No interrupt under way, of a process that takes a cancel.
+    pub fn cancelling() -> Self {
+        Self {
+            cancels: true,
+            ..Self::new(false)
         }
     }
 
@@ -100,6 +122,13 @@ impl Interrupt {
     pub fn begin(&mut self, control: &mut Control, now: Instant) -> Result<Then, NotBegun> {
         if self.state.is_some() {
             return Err(NotBegun::Already);
+        }
+        if self.cancels {
+            self.state = Some(State::Cancelled {
+                again: false,
+                by: now + AGAIN_WAIT,
+            });
+            return Ok(Then::Cancel);
         }
         if control.has(Request::Interrupt) {
             let id = control.ask(Request::Interrupt);
@@ -148,7 +177,7 @@ impl Interrupt {
     pub fn turn_ended(&mut self) {
         if matches!(
             self.state,
-            Some(State::Asked { .. } | State::Answered { .. })
+            Some(State::Asked { .. } | State::Answered { .. } | State::Cancelled { .. })
         ) {
             self.state = None;
         }
@@ -157,7 +186,10 @@ impl Interrupt {
     /// When something is next due, if anything is.
     pub fn deadline(&self) -> Option<Instant> {
         match self.state? {
-            State::Asked { by, .. } | State::Answered { by } | State::Signalled { by } => Some(by),
+            State::Asked { by, .. }
+            | State::Answered { by }
+            | State::Signalled { by }
+            | State::Cancelled { by, .. } => Some(by),
             State::Stopped => None,
         }
     }
@@ -174,6 +206,19 @@ impl Interrupt {
             Some(State::Signalled { by }) if now >= by => {
                 self.state = Some(State::Stopped);
                 vec![Then::Stop]
+            }
+            Some(State::Cancelled { again, by }) if now >= by => {
+                self.state = (!again).then(|| State::Cancelled {
+                    again: true,
+                    by: now + END_WAIT,
+                });
+                match again {
+                    false => vec![Then::Cancel],
+                    true => vec![
+                        Then::Log("the turn went on after its cancel".to_owned()),
+                        Then::GaveUp,
+                    ],
+                }
             }
             _ => Vec::new(),
         }

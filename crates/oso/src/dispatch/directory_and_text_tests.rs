@@ -4,7 +4,8 @@
 //!
 //! Must not depend on: `app` or winit; these drive a dispatcher with a command of their own.
 
-use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
+use oso_core::command::{ArgSpec, Args, Choice, Command, CommandError, Ctx, Reach};
+use oso_core::complete::Candidate;
 use oso_core::editor::Editor;
 use oso_core::kill::FromClipboard;
 
@@ -13,12 +14,19 @@ use super::motion_tests::send;
 use super::project_tests::list_directories;
 use crate::commands::kept_messages;
 
+const CHOICE: Choice = Choice {
+    list: "say-choices",
+    prompt: "On:",
+    history: "say-choice",
+};
+
 /// Says what it was given.
 fn say(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     let read = ctx.directory_and_text();
     let secret = if ctx.answer_secret() { " secret" } else { "" };
-    ctx.editor
-        .message(format!("ran {read:?} {:?}{secret}", args.prefix()));
+    let chosen = ctx.choice().map(|choice| format!(" on {choice}"));
+    let said = format!("ran {read:?} {:?}{secret}", args.prefix());
+    ctx.editor.message(said + &chosen.unwrap_or_default());
     Ok(())
 }
 
@@ -29,6 +37,7 @@ fn dispatcher() -> Dispatcher {
             name: "say",
             doc: "Say what it was given.",
             args: ArgSpec::DirectoryAndTextOnPrefix {
+                choice: Some(CHOICE),
                 directory: "In directory:",
                 directory_history: "say-directory",
                 prompt: "Name:",
@@ -83,6 +92,28 @@ fn with_c_u_it_reads_a_directory_then_a_name() {
     let directory = format!("/p{}oso/", std::path::MAIN_SEPARATOR);
     let ran = format!("ran {:?} Some(4)", Some((directory.as_str(), "api")));
     assert_eq!(last(&editor), ran);
+}
+
+/// The host's candidates, in its order, are read first, and quitting there runs nothing.
+#[test]
+fn with_candidates_to_choose_from_it_reads_one_first() {
+    let (mut d, mut editor) = (dispatcher(), editor());
+    let rows = ["two", "one"].map(|name| Candidate::new(name, "", ""));
+    editor.set_listed(CHOICE.list, rows.into());
+    send(&mut d, &mut editor, "C-u C-c s C-g");
+    assert!(editor.prompt().is_none());
+    send(&mut d, &mut editor, "C-u C-c s");
+    assert!(editor.prompt().unwrap().label().starts_with("On:"));
+    send(&mut d, &mut editor, "RET");
+    let label = editor.prompt().unwrap().label().to_owned();
+    assert!(label.starts_with("In directory:"), "{label}");
+    list_directories(&mut editor);
+    send(&mut d, &mut editor, "RET");
+    send(&mut d, &mut editor, "a p i RET");
+    assert!(last(&editor).ends_with(" on two"), "{}", last(&editor));
+    // With no prefix nothing is read.
+    send(&mut d, &mut editor, "C-c s");
+    assert_eq!(last(&editor), "ran None None");
 }
 
 #[test]

@@ -25,6 +25,8 @@ pub(super) struct Native {
     background: bool,
     /// The new oso of the last `oso-restart` could not attach its host (ADR 0312).
     unattachable: bool,
+    /// No restart carries it, nor resumes it in the new oso (ADR 0341).
+    ends: bool,
 }
 
 /// What a buffer's modeline says after its mode, as its host sets it.
@@ -77,9 +79,11 @@ impl Buffer {
     pub(crate) fn set_running(&mut self, running: bool) {
         // What was found of its process's host says nothing of another process's.
         self.native.unattachable &= running && self.running;
+        self.native.ends &= running && self.running;
         self.running = running;
         if !running {
-            (self.job, self.turn, self.native.background) = (false, false, false);
+            (self.job, self.turn) = (false, false);
+            self.native.background = false;
         }
     }
 
@@ -119,6 +123,16 @@ impl Buffer {
 
     pub(crate) fn set_unattachable(&mut self, unattachable: bool) {
         self.native.unattachable = unattachable;
+    }
+
+    /// Whether a native session's process ends for good at a restart, as the host last said: never
+    /// once it ended.
+    pub(crate) fn ends_at_restart(&self) -> bool {
+        self.running && self.native.ends
+    }
+
+    pub(crate) fn set_ends_at_restart(&mut self) {
+        self.native.ends = true;
     }
 
     pub(crate) fn set_mode_note(&mut self, note: String) {

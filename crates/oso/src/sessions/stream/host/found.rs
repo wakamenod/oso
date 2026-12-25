@@ -357,7 +357,9 @@ fn taken(attached: Attached, sessions: &HashSet<String>) -> Result<Looked, Taken
         log::info!("session host {pid}: let go: its session is not one this oso has stopped");
         return Err(Taken::Not(Some(hello.session), Why::NotStopped));
     }
-    let Some(driver) = Driver::of(host_blob::driver(&hello.blob).as_ref()) else {
+    // Only one that remembers nothing can be read from where its log starts.
+    let driver = Driver::of(host_blob::driver(&hello.blob).as_ref());
+    let Some(driver) = driver.and_then(Driver::lines) else {
         log::info!("session host {pid}: let go: this oso does not know its session's driver");
         return Err(Taken::Not(Some(hello.session), Why::Driver));
     };

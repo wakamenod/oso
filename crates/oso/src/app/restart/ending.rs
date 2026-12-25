@@ -37,10 +37,14 @@ impl App {
                 "Restarting: the native sessions stop, to resume in the new oso…".to_owned(),
                 self.end_natives_for_restart(None),
             ),
-            false => (
-                self.unattachable_end(),
-                self.end_natives_for_restart(Some(&self.unattachable_natives())),
-            ),
+            false => {
+                let mut ends = self.unattachable_natives();
+                ends.extend(self.natives_on_opencode());
+                (
+                    self.unattachable_end(),
+                    self.end_natives_for_restart(Some(&ends)),
+                )
+            }
         };
         self.restart.ended = ended;
         if self.restart.ended.is_empty() {

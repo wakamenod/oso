@@ -17,7 +17,7 @@
 //!   drop each other's.
 //! - A line that names a driver this oso does not know (ADR 0341, step 4) is no session here:
 //!   it is kept as it stands and written back byte for byte (`foreign`), whatever it holds.
-//!   A session of Claude's names no driver.
+//!   A session of Claude's names no driver, and one of opencode's its conversation too.
 //! - As oso starts, [`stranded`] finds the sessions a worktree removed left behind, in a
 //!   directory gone under a repository's main checkout, for the app to archive (ADR 0121,
 //!   "Removal archives its sessions"); the worker runs it on a thread of its own.
@@ -33,6 +33,8 @@ use oso_platform::file_meta;
 use oso_platform::privacy::{PrivateDir, has_one_name, is_this_users};
 use serde_json::{Map, Value, json};
 
+use super::driver::Driver;
+use super::driver::opencode::lines::is_conversation;
 use super::identity::{Origin, SessionId, clean_name};
 use super::spaces::SpaceId;
 use crate::channel::protocol::sessions::is_model;
@@ -74,6 +76,11 @@ pub struct Remembered {
     pub archived: bool,
     /// A native session (ADR 0165): it comes back, and resumes, as one. Absent: a TUI's.
     pub native: bool,
+    /// What it runs on (ADR 0341): absent for Claude Code.
+    pub driver: Driver,
+    /// Its conversation as its driver names it, once there is one: opencode's alone, as Claude
+    /// Code's is `id`.
+    pub conversation: Option<String>,
     /// When it last changed state, in milliseconds since the epoch.
     pub changed: u64,
     /// Its baseline for a review (ADR 0122): a git tree's id, 40 or 64 lower-case hex digits.
@@ -205,6 +212,19 @@ fn parse_line(line: &[u8]) -> Option<Line> {
     session(object).map(|session| Line::Session(Box::new(session)))
 }
 
+/// The driver a line's `object` names and its `conversation`, if both are ones oso knows.
+fn runs_on(
+    object: &Map<String, Value>,
+    conversation: Option<&str>,
+) -> Option<(Driver, Option<String>)> {
+    match (Driver::of(object.get("driver"))?, conversation) {
+        // Claude Code's is its id, so what else its line says here is not its own.
+        (Driver::Claude, _) => Some((Driver::Claude, None)),
+        (driver, None) => Some((driver, None)),
+        (driver, Some(id)) => is_conversation(id).then(|| (driver, Some(id.to_owned()))),
+    }
+}
+
 /// The session of a line's `object`, if it is whole and valid.
 fn session(object: &Map<String, Value>) -> Option<Remembered> {
     let text = |key: &str| object.get(key).and_then(Value::as_str);
@@ -255,6 +275,7 @@ fn session(object: &Map<String, Value>) -> Option<Remembered> {
         Some(_) => return None,
         None => None,
     };
+    let (driver, conversation) = runs_on(object, optional("conversation")?)?;
     let rule = match optional("wake")? {
         Some(name) => Some(super::wake::Rule::parse(name)?),
         None => None,
@@ -273,6 +294,8 @@ fn session(object: &Map<String, Value>) -> Option<Remembered> {
         pinned: flag("pinned")?,
         archived: flag("archived")?,
         native: flag("native")?,
+        driver,
+        conversation,
         changed: object.get("changed")?.as_u64()?,
         baseline,
         space,
@@ -308,6 +331,12 @@ fn line(session: &Remembered) -> Option<String> {
     object.insert("archived".into(), json!(session.archived));
     if session.native {
         object.insert("native".into(), json!(true));
+    }
+    if session.driver != Driver::Claude {
+        object.insert("driver".into(), json!(session.driver.name()));
+    }
+    if let Some(conversation) = &session.conversation {
+        object.insert("conversation".into(), json!(conversation));
     }
     object.insert("changed".into(), json!(session.changed));
     if let Some(baseline) = &session.baseline {
@@ -521,6 +550,7 @@ mod tests {
     use std::path::PathBuf;
 
     use super::{FILE, Line, MAX_SESSIONS, Remembered, write};
+    use crate::sessions::driver::Driver;
     use crate::sessions::identity::Origin;
     use crate::sessions::identity::SessionId;
 
@@ -568,6 +598,8 @@ mod tests {
     fn session(n: u8) -> Remembered {
         Remembered {
             native: false,
+            driver: Driver::Claude,
+            conversation: None,
             id: id(n),
             name: format!("oso-{n}"),
             directory: PathBuf::from("/work/oso"),
@@ -663,6 +695,41 @@ mod tests {
     }
 
     #[test]
+    fn a_line_of_opencodes_needs_a_conversation_it_could_have_made_or_none() {
+        let read = |driver: &str, conversation: &str| {
+            let line = format!(
+                r#"{{"id":"{}","name":"a","directory":"/w","native":true,"changed":1{driver}{conversation}}}"#,
+                id(1)
+            );
+            let mut sessions = super::parse(line.as_bytes()).sessions;
+            sessions.pop().map(|one| (one.driver, one.conversation))
+        };
+        let (opencode, real) = (r#","driver":"opencode""#, r#","conversation":"ses_0a""#);
+        let theirs = |id: Option<&str>| Some((Driver::Opencode, id.map(str::to_owned)));
+        assert_eq!(read(opencode, real), theirs(Some("ses_0a")));
+        assert_eq!(read(opencode, ""), theirs(None), "it never opened");
+        for bad in [r#""--help""#, r#""ses_""#, r#""ses_a/b""#, "3"] {
+            assert_eq!(read(opencode, &format!(r#","conversation":{bad}"#)), None);
+        }
+        // Claude Code's is its id, whatever else its line says.
+        assert_eq!(read("", real), Some((Driver::Claude, None)));
+    }
+
+    /// The bytes an oso from before the drivers wrote: with no driver named, any oso reads them.
+    #[test]
+    fn a_session_of_claudes_is_written_byte_for_byte_as_before_the_drivers() {
+        let mut native = session(1);
+        native.native = true;
+        native.baseline = Some("a".repeat(40));
+        native.model = Some("claude-opus-5-5[1m]".to_owned());
+        let was = r#"{"archived":false,"baseline":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","changed":1794512815000,"directory":"/work/oso","id":"01010101-0101-4101-8101-010101010101","model":"claude-opus-5-5[1m]","name":"oso-1","native":true,"origin":"person","pinned":false,"root":"/work"}"#;
+        assert_eq!(super::line(&native).as_deref(), Some(was));
+        // One in a terminal.
+        let was = r#"{"archived":false,"changed":1794512815000,"directory":"/work/oso","id":"02020202-0202-4202-8202-020202020202","name":"oso-2","origin":"person","pinned":false,"root":"/work"}"#;
+        assert_eq!(super::line(&session(2)).as_deref(), Some(was));
+    }
+
+    #[test]
     fn what_is_written_is_read_back() {
         let scratch = Scratch::new("round");
         assert!(read(&scratch.oso()).is_empty(), "nothing yet");
@@ -697,7 +764,11 @@ mod tests {
         bare.root = None;
         bare.origin = Origin::Answered;
         bare.baseline = Some("0".repeat(64));
-        let sessions = [full, bare];
+        // One of opencode's, with its conversation; Claude's says neither (ADR 0341).
+        let mut other = session(3);
+        (other.native, other.driver) = (true, Driver::Opencode);
+        other.conversation = Some("ses_0000000000abcdefABCDEF0001".to_owned());
+        let sessions = [full, bare, other];
         write(&scratch.oso(), &sessions, &known(&[1, 2])).unwrap();
         assert_eq!(read(&scratch.oso()), sessions);
         #[cfg(unix)]

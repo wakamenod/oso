@@ -36,6 +36,8 @@ pub struct Channel {
     dir: ControlDir,
     /// The agent channel's socket, or the sessions' (ADR 0165, step 2).
     socket: Socket,
+    /// Where the socket is.
+    path: std::path::PathBuf,
     shared: Arc<server::Shared>,
     /// Taken when the channel stops, by the thread that removes the socket.
     cleanup: Option<CleanupGuard>,
@@ -76,6 +78,7 @@ where
     let dir = ControlDir::open()?;
     let listener = dir.listen(socket)?;
     let cleanup = listener.cleanup_guard();
+    let path = listener.socket_path();
     let shared = Arc::new(shared);
     server::spawn(listener, Arc::clone(&shared), send)?;
     // Probing other instances' sockets may block, so it runs on its own thread.
@@ -86,12 +89,18 @@ where
     Ok(Channel {
         dir,
         socket,
+        path,
         shared,
         cleanup: Some(cleanup),
     })
 }
 
 impl Channel {
+    /// Where its socket is, as a session's process is told it (ADR 0341).
+    pub fn path(&self) -> &std::path::Path {
+        &self.path
+    }
+
     /// Marks the channel as stopping for `oso-restart`, before it is dropped: a request read
     /// but not handed on is answered that it did not run, so that `oso mcp` holds it for the
     /// instance that takes over (ADR 0281).

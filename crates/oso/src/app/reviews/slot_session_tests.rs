@@ -21,6 +21,7 @@ use super::super::laid::{
 use super::super::{carried, enter, restore, show_asked};
 use super::{anywhere, editor, rows, terminal, windows};
 use crate::review::saved::{SavedLayout, SlotShows};
+use crate::sessions::driver::Driver;
 use crate::sessions::hosted::{New, Run, Table};
 use crate::sessions::identity::{Origin, SessionId};
 use crate::sessions::spaces::kept::{self, Kept};
@@ -31,6 +32,7 @@ fn hosting(buffer: BufferId) -> Table {
     let (key, _) = table.reserve(Path::new("/home/me/src/oso"), "oso-2");
     let new = New {
         native: false,
+        driver: Driver::Claude,
         id: SessionId::from_random([7; 16]),
         root: None,
         parent: None,

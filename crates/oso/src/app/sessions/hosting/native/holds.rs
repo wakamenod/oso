@@ -24,6 +24,7 @@ use std::collections::HashSet;
 use oso_core::buffer::BufferId;
 
 use super::Native;
+use super::opencode::Watch;
 use crate::app::App;
 use crate::sessions::native::control::Control;
 use crate::sessions::worker::SessionKey;
@@ -59,7 +60,8 @@ struct Doing {
 
 impl Doing {
     fn of(native: &Native, busy: bool, stopping: bool, switching: bool) -> Self {
-        let starting = native.starting();
+        let opens = native.opencode.as_ref().is_some_and(Watch::starts);
+        let starting = native.starting() || opens;
         Self {
             live: native.stream.is_some() || starting,
             starting,

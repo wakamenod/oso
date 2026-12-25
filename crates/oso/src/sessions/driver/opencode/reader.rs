@@ -20,12 +20,15 @@
 //!   is the reader's own: nothing outside can answer past it.
 //! - A turn was interrupted only where oso sent a cancel. opencode says `cancelled` of one it
 //!   ended for a refused permission too, which is done, with its denials counted.
+//! - It starts the session itself, as [`Begin`] says: `session/new` once the version is known, and the
+//!   person's first message once the session is open and the plugin's word stands.
 //! - No event says that a turn starts, or that one opencode started itself ends.
 
 mod asks;
 mod calls;
 mod lanes;
 mod results;
+mod starting;
 #[cfg(test)]
 mod tests;
 
@@ -33,6 +36,7 @@ use std::collections::HashSet;
 
 use serde_json::Value;
 
+use super::begin::{Begin, Why};
 use super::lines::{self, ChildEvent, ChildStatus, Whose};
 use crate::sessions::driver::acp::connection::{
     Asked, Connection, Outcome, Refusal, Request, Said, Sent, Turn,
@@ -82,9 +86,21 @@ pub enum Own {
     Ask(String),
     /// A form to fill, open: the agent's questions, until step 8 maps them.
     Form(String),
+    /// Where the session's start is, once it changes.
+    Start(Start),
     /// Anything else, as it was read. What the events before it say of the same line is in it
     /// too.
     Said(Box<Said>),
+}
+
+/// Where a session's start is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Start {
+    /// `session/new` is to be sent again in a moment, by [`Reader::again`].
+    Waits,
+    /// It takes messages, and the first one went, if there was one.
+    Ready,
+    Failed(Why),
 }
 
 /// Whose an update is.
@@ -100,6 +116,8 @@ struct Of<'a> {
 pub struct Reader {
     connection: Connection,
     directory: String,
+    /// How it starts, and whether it may be sent a message.
+    begin: Begin,
     /// The conversation, once it is known.
     session: Option<String>,
     version: String,
@@ -130,6 +148,11 @@ impl Reader {
     /// The number and the line of a request that asks for `what`, as [`Connection::send`] says.
     pub fn send(&mut self, what: Sent, line: impl FnOnce(u64) -> String) -> Option<(u64, String)> {
         self.connection.send(what, line)
+    }
+
+    /// Whether a prompt waits for its answer.
+    pub fn prompted(&self) -> bool {
+        self.connection.prompted()
     }
 
     /// The lines that cancel the session's turn, and each open request with it.
@@ -164,6 +187,7 @@ impl Reader {
     }
 
     /// The conversation, once it is known.
+    #[cfg(all(test, unix))]
     pub fn session(&self) -> Option<&str> {
         self.session.as_deref()
     }
@@ -177,9 +201,12 @@ impl Reader {
     /// Takes `line`, one line of the agent's as [`parse`] read it.
     pub fn take(&mut self, line: Line) -> Gave {
         let turn = self.connection.turn();
-        let read = self.connection.take(line);
+        let mut read = self.connection.take(line);
+        let (line, start) = self.starts(&read.said);
+        read.reply.extend(line);
         let (events, own) = self.told(read.said, turn);
         let events = events.into_iter().map(Told::Event);
+        let own = own.into_iter().chain(start.map(Own::Start));
         Gave {
             told: events.chain(own.map(Told::Own)).collect(),
             reply: read.reply,
@@ -272,9 +299,7 @@ impl Reader {
     /// The session is open: `new` is its id, where the answer gives one. One whose id is none of
     /// opencode's is not ready.
     fn opened(&mut self, new: Option<&str>) -> Vec<Event> {
-        let known = self.session.take();
-        let id = new.map(str::to_owned).or(known);
-        self.session = id.filter(|id| lines::is_conversation(id));
+        self.session = self.conversation(new);
         let Some(conversation) = self.session.clone() else {
             return Vec::new();
         };

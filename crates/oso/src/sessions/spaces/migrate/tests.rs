@@ -9,6 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::from_sessions;
+use crate::sessions::driver::Driver;
 use crate::sessions::identity::{Origin, SessionId};
 use crate::sessions::record::Remembered;
 use crate::sessions::spaces::SpaceId;
@@ -57,6 +58,8 @@ impl Drop for Scratch {
 fn session(n: u8, place: &Path) -> Remembered {
     Remembered {
         native: false,
+        driver: Driver::Claude,
+        conversation: None,
         id: SessionId::from_random([n; 16]),
         name: format!("s{n}"),
         directory: place.to_owned(),

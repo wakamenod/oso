@@ -12,6 +12,9 @@
 //! - Nothing goes into a composer that would then hold more than [`MAX_MESSAGE`], measured
 //!   before anything is copied, nor into one a yank turned secret, which sends nothing; a
 //!   stopped session takes no question, as it is resumed first.
+//! - Text that would make a draft for opencode a command is not put in, nor sent as a question, as
+//!   opencode has no escape for one (ADR 0341). The draft is judged as the text goes in: one the person
+//!   edits, or writes, into a command is theirs.
 //! - What goes at a draft's end never joins it, and nothing of Claude's goes after a command,
 //!   as its argument.
 
@@ -23,6 +26,7 @@ use oso_core::window::DockSlot;
 use super::HIDDEN;
 use crate::app::App;
 use crate::app::sessions::Outgoing;
+use crate::sessions::driver::Driver;
 use crate::sessions::native::queue::{MAX_MESSAGE, MAX_QUEUED, Refusal, Run, Sent};
 use crate::sessions::send;
 use crate::sessions::worker::SessionKey;
@@ -44,6 +48,16 @@ pub(super) fn refuses(buffer: &Buffer) -> Result<(), String> {
         return Err("The composer holds secret text, which is not sent: C-x k drops it".to_owned());
     }
     Ok(())
+}
+
+/// Why `text` does not go into a draft of `driver`'s session between `before` and `after`, if it
+/// does not: it would make the draft a command, which the person did not write.
+fn makes_command(driver: Driver, before: &str, text: &str, after: &str) -> Option<&'static str> {
+    let first = before.chars().all(|c| c.is_whitespace() || c == '\u{feff}');
+    if !first || text.trim().is_empty() {
+        return None;
+    }
+    driver.refuses_composed(&format!("{text}{after}"))
 }
 
 /// `text`, escaped, as it goes at the end of `buffer`, a session's composer, or why it does
@@ -121,6 +135,10 @@ impl App {
         let transcript = transcript.ok_or_else(|| "That session is gone".to_owned())?;
         let id = (self.composer(key)).ok_or_else(|| "The session has no composer".to_owned())?;
         let buffer = (self.editor.buffer(id)).ok_or_else(|| "The composer is gone".to_owned())?;
+        let driver = self.hosting.natives.map[&key].driver;
+        if let Some(why) = makes_command(driver, &buffer.text().to_string(), text, "") {
+            return Err(format!("{why}: nothing was put in"));
+        }
         let text = at_end(buffer, text)?;
         put_at_end(&mut self.editor, (transcript, id), &text)
     }
@@ -167,8 +185,15 @@ impl App {
         let cursor = (window.and_then(|id| self.editor.window_by_id(id)))
             .map(|window| window.selections.primary().cursor);
         let at = cursor.map_or(len, |cursor| cursor.min(len));
-        let next = (buffer.text().chunks_in_range(at..len)).find_map(|chunk| chunk.chars().next());
-        let text = text.escaped(next);
+        let after: String = buffer.text().chunks_in_range(at..len).collect();
+        if let Outgoing::Composed(text) = text {
+            let before: String = buffer.text().chunks_in_range(0..at).collect();
+            let driver = self.hosting.natives.map[&key].driver;
+            if let Some(why) = makes_command(driver, &before, text, &after) {
+                return Err(format!("{why}: nothing was put in"));
+            }
+        }
+        let text = text.escaped(after.chars().next());
         if len.saturating_add(text.len()) > MAX_MESSAGE {
             return Err(too_much());
         }
@@ -204,9 +229,12 @@ impl App {
         if text.len() > MAX_MESSAGE {
             return Err(format!("it is over {} KiB", MAX_MESSAGE >> 10));
         }
-        let text = send::for_claude(text, None).into_owned();
         let native = (self.hosting.natives.map.get_mut(&key))
             .ok_or_else(|| "That session is gone".to_owned())?;
+        if let Some(why) = native.driver.refuses_composed(text) {
+            return Err(why.to_owned());
+        }
+        let text = send::for_claude(text, None).into_owned();
         let paused = native.composing.queue.paused().is_some();
         let said = match native.composing.queue.send_confirmed(text, turn) {
             Sent::Now(text) if self.deliver(key, &text) => Ok("sent".to_owned()),
@@ -240,6 +268,23 @@ mod tests {
         let mut buffer = Buffer::from_text("*compose: a*", text);
         buffer.set_mode(Mode::Composer);
         buffer
+    }
+
+    /// Its commands run however much space is before them, so the draft decides, not the text alone.
+    #[test]
+    fn composed_text_makes_no_draft_a_command_on_opencode() {
+        let on = |driver, before, text, after| makes_command(driver, before, text, after).is_some();
+        let opencode = |before, text, after| on(Driver::Opencode, before, text, after);
+        assert!(opencode("", "/init", ""));
+        assert!(opencode(" \n", "/init", " it"));
+        assert!(opencode("", "/", "init"));
+        assert!(!opencode("see", "/init", ""));
+        assert!(!opencode("", "look at /init", ""));
+        // The person's own command, before the text or after it.
+        assert!(!opencode("/init ", "now", ""));
+        assert!(!opencode("", "a.rs:3", "/init"));
+        // Claude Code's is escaped.
+        assert!(!on(Driver::Claude, "", "/init", ""));
     }
 
     #[test]

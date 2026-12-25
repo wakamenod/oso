@@ -390,6 +390,7 @@ mod looks {
                 past: None,
                 tui_to_end: None,
                 host: false,
+                opencode: None,
             }),
             brief: None,
             steer_worktrees: false,

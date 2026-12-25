@@ -7,7 +7,13 @@
 //!
 //! [`Driver`] says which of them a session runs on. A session's stream reads and writes every
 //! line through its [`talk::Talk`], which also holds what a driver remembers between lines, but
-//! for a side question's, which `native::side` makes.
+//! for a side question's, which `native::side` makes. [`Lines`] is a driver that remembers
+//! nothing between them: only its lines are read back from a host's log or a restart's state, so
+//! no other driver's can be given there.
+//!
+//! [`Driver::reads_command`] is the one place that says whether a text would run as a command.
+//! Each way text oso composed goes to a session asks there, of the text as it goes in: what the person
+//! then makes of a draft and sends is theirs.
 
 #[cfg_attr(
     not(test),
@@ -40,6 +46,8 @@ use serde_json::Value;
 pub enum Driver {
     /// Claude Code's `claude -p`.
     Claude,
+    /// opencode's `opencode acp`.
+    Opencode,
 }
 
 /// Which of the processes above a session's bridge is the one oso started (ADR 0341, section 7).
@@ -48,10 +56,6 @@ pub enum Place {
     /// Its parent: the agent starts its MCP servers itself.
     Parent,
     /// Its parent's parent: a server of the agent's own starts them.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "opencode's sessions start in ADR 0341's step 6")
-    )]
     Grandparent,
 }
 
@@ -68,12 +72,13 @@ pub enum Wrote {
 }
 
 impl Driver {
-    const ALL: [Self; 1] = [Self::Claude];
+    const ALL: [Self; 2] = [Self::Claude, Self::Opencode];
 
     /// Its name, as a session's record names it.
     pub fn name(self) -> &'static str {
         match self {
             Self::Claude => "claude",
+            Self::Opencode => "opencode",
         }
     }
 
@@ -82,17 +87,37 @@ impl Driver {
     pub fn of(named: Option<&Value>) -> Option<Self> {
         match named {
             None | Some(Value::Null) => Some(Self::Claude),
-            Some(name) => {
-                let name = name.as_str()?;
-                Self::ALL.into_iter().find(|driver| driver.name() == name)
-            }
+            Some(name) => Self::named(name.as_str()?),
         }
+    }
+
+    /// The driver of this name.
+    pub fn named(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|driver| driver.name() == name)
     }
 
     /// What it can do.
     pub fn features(self) -> &'static Features {
         match self {
             Self::Claude => &features::CLAUDE,
+            Self::Opencode => &features::OPENCODE,
+        }
+    }
+
+    /// Whether its agent may run a command when it is given `text`, not escaped, as a message.
+    pub fn reads_command(self, text: &str) -> bool {
+        match self {
+            Self::Claude => crate::sessions::send::starts_command(text.chars()),
+            Self::Opencode => opencode::lines::reads_command(text),
+        }
+    }
+
+    /// Why `text`, which oso composed, does not go to its agent as a message, if it does not:
+    /// Claude Code takes the escape of `sessions::send` for one, and opencode has none.
+    pub fn refuses_composed(self, text: &str) -> Option<&'static str> {
+        match self {
+            Self::Claude => None,
+            Self::Opencode => (self.reads_command(text)).then_some(opencode::lines::MAY_RUN),
         }
     }
 
@@ -100,9 +125,27 @@ impl Driver {
     pub fn bridge(self) -> Place {
         match self {
             Self::Claude => Place::Parent,
+            Self::Opencode => Place::Grandparent,
         }
     }
 
+    /// What reads and writes its lines, where it remembers nothing between them.
+    pub fn lines(self) -> Option<Lines> {
+        match self {
+            Self::Claude => Some(Lines::Claude),
+            Self::Opencode => None,
+        }
+    }
+}
+
+/// What makes and reads each line of a driver that remembers nothing between them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lines {
+    /// Claude Code's `claude -p`.
+    Claude,
+}
+
+impl Lines {
     /// What `line`, one of the agent's, says.
     pub fn parse(self, line: &[u8]) -> Event {
         match self {
@@ -134,7 +177,7 @@ impl Driver {
         }
     }
 
-    /// Whether `event` is the answer to [`Driver::first`].
+    /// Whether `event` is the answer to [`Lines::first`].
     pub fn answers_first(self, event: &Event) -> bool {
         match (self, event) {
             (Self::Claude, Event::Claude(wire::Own::Answer(answer))) => {

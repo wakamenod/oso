@@ -11,7 +11,8 @@ use oso_core::buffer::BufferId;
 
 use crate::app::App;
 use crate::git::TrustedRoot;
-use crate::sessions::hosted::Run;
+use crate::sessions::driver::Driver;
+use crate::sessions::hosted::{Hosted, Run};
 use crate::sessions::identity::SessionId;
 use crate::sessions::start::connect::Connect;
 use crate::sessions::start::space_gate::ByGate;
@@ -37,6 +38,27 @@ impl How {
         by_claim: true,
         connect: None,
     };
+}
+
+/// Whether `session` may be resumed at all: it does not run, and Claude Code ran it.
+///
+/// # Errors
+///
+/// Why not, for the person.
+fn resumable(session: &Hosted) -> Result<(), String> {
+    if session.runs() {
+        return Err(format!("Session {} runs", session.name));
+    }
+    match session.driver {
+        Driver::Claude => Ok(()),
+        driver => Err(not_resumed(&session.name, driver)),
+    }
+}
+
+/// Why session `name` of `driver`, not Claude Code's, does not resume.
+fn not_resumed(name: &str, driver: Driver) -> String {
+    let driver = driver.features().name;
+    format!("Session {name} runs on {driver}, whose sessions oso does not resume yet")
 }
 
 impl App {
@@ -115,9 +137,8 @@ impl App {
         if self.restart_going() {
             return Err("oso-restart is under way".into());
         }
-        if session.runs() {
-            return Err(format!("Session {} runs", session.name));
-        }
+        // Before anything else: what follows starts Claude Code (ADR 0341).
+        resumable(session)?;
         let Some(buffer) = session
             .buffer
             .filter(|id| self.editor.buffer(*id).is_some())
@@ -237,5 +258,18 @@ impl App {
         let judged = self.native_resume_trust(name, directory, root, by_claim)?;
         let (trusted, trust) = self.native_judged(key, judged);
         Ok((trusted, trust, ByGate::No))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Driver, not_resumed};
+
+    #[test]
+    fn a_session_of_opencodes_says_why_it_does_not_resume() {
+        assert_eq!(
+            not_resumed("fix-tabs", Driver::Opencode),
+            "Session fix-tabs runs on opencode, whose sessions oso does not resume yet"
+        );
     }
 }

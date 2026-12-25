@@ -1,16 +1,19 @@
 //! oso's fake ACP agent, for tests only (ADR 0341, step 5): it speaks the Agent Client Protocol's
 //! JSON-RPC on its standard streams, a message a line, as `opencode acp` does, and does what its
 //! script says, misbehaviour included. It has no model, reaches no network, starts no process and
-//! writes no file. A binary of dev builds only, so it never ships (`just release-safety`). Not
+//! writes no file, but for the plugin's in the flow's directory. A binary of dev builds only, so it never ships (`just release-safety`). Not
 //! `main.rs`, so that cargo does not take its directory for a test.
 //!
 //! Must not depend on: oso's reader of the protocol; its lines are written by the script, so a
 //! test of the reader can check the reader.
 //!
 //! Run as `fake-acp-agent SCRIPT.json acp`, exactly; anything else, or a script it cannot read,
-//! ends it with 64. The end of its input ends it with 0, and a line that is not JSON, or a broken
+//! ends it with 64. `fake-acp-agent plug DIR` plays oso's plugin instead (`plug`), which connects to
+//! the socket oso named and to nothing else. The end of its input ends it with 0, and a line that is not JSON, or a broken
 //! stream, with 2.
 
+#[cfg(unix)]
+mod plug;
 mod script;
 
 use std::io::{self, BufRead, Write};
@@ -24,6 +27,16 @@ fn main() -> ExitCode {
     let [path, command] = &args[..] else {
         return ExitCode::from(64);
     };
+    #[cfg(unix)]
+    if path == "plug" {
+        return match plug::play(command.as_ref()) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(why) => {
+                let _ = writeln!(io::stderr(), "fake-acp-agent: {why}");
+                ExitCode::from(2)
+            }
+        };
+    }
     let script = std::fs::read_to_string(path).map_err(|error| error.to_string());
     let mut script = match script.and_then(|text| Script::parse(&text)) {
         Ok(script) if command == "acp" => script,

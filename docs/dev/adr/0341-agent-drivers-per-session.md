@@ -946,6 +946,54 @@ after 6.2 to 6.5, as 6.6 is the first to need it. No session has opencode's yet.
 - **An allow that opencode cannot be given as it was asked is a refusal,** never an allow of something else.
 - What is kept for `oso-restart` and the session host stay Claude's until step 7.
 
+## As built, step 6.6 (2026-12-25)
+
+A session starts on opencode, takes its first message, ends a turn and is stopped. Only a dev build has
+the setting, and no release starts one before 6.9.
+
+- **No message goes unless the session is open and the plugin's word stands,** at any time and not only at
+  the start. The reader itself holds the first one. What the person sends before is queued, as to a session
+  that starts, and so is what they send while the word is away.
+- **The sessions' socket listens before the process starts.** Without it there is no start, as nothing could
+  ask. A plugin that connects before oso knows its session's process is kept for 2 s and judged then.
+- **Once the word is gone, or the start is over its time,** oso ends the session and its transcript says why.
+  `Stream::failed`'s two reasons are said there too.
+- **A stop** is `Stream::stop_turn`: no message goes from then on; the cancel; the input stays open until the
+  prompt's answer, at most 1 s; then the end as for `claude`. With no prompt open the end comes at once.
+- **oso's own exit cancels a turn first** (the author, 2026-12-25), only on opencode and only where a prompt waits
+  for its answer: a shell command it runs may live on for seconds otherwise. Each such session is sent
+  `session/cancel`, then oso waits for the answers to their prompts, at most 1 s for all together, and then kills
+  each process group as at every exit, answered or not. A session that ended meanwhile is not waited for.
+  Claude's sessions end as before.
+- **It starts on macOS alone.** On Linux and Windows the start is refused with that reason, by the app and
+  once more just before the process, as nothing was measured there.
+- **An interrupt is the cancel** (a part of 6.8, as Claude's way would end the process and resume it). It is
+  sent once more after 1 s and given up 5 s later. No signal follows, as one would end the process.
+- **The end of oso's own turn is the answer to its prompt.** The turns opencode starts are 6.8's.
+- **`C-u` asks what to run on first,** where `[sessions]` names opencode as the driver or gives its program.
+  The one in force is first in the list.
+- **What the person starts by a key runs on the driver in force.** What a session, a space or a worktree
+  starts stays on Claude Code.
+- **It starts natively or not at all,** at the root of a trusted project and outside a space's directory: in a
+  terminal oso would have no rules for it.
+- **The record** has `driver` and `conversation`, written as soon as the session is open. Claude's lines are
+  as before, with neither. A resume of a stopped session on opencode is refused in words, and its transcript
+  says so when a later oso brings it back.
+- **`oso-restart` asks whenever a session given a message runs on opencode,** idle or not, as it ends for good.
+  It waits for its turn, and stays when one that was not asked about runs by then.
+- **oso does not hand opencode a command by itself.** opencode trims a message and then runs one that starts with
+  `/` and a command's or a skill's name, so the space that is Claude Code's escape does nothing there. Text that
+  oso composed and that would make the draft such a message is not put in, nor sent as a question, and oso says
+  why. One function per driver answers this. The draft is judged as the text goes in: what the person then makes
+  of it and sends is theirs, a command too.
+- **A place outside the session's directory** goes to opencode as `file /PATH:LINES`, so that it is no command.
+- **What only Claude's lines can do has a type of its own,** `Lines`, which no opencode is in. So no line of
+  opencode's is kept for a host or taken over running, by the compiler and not by a check.
+- **Until 6.7, every permission request is refused:** oso cannot yet match one to its call. One that does not
+  say all of what would run stays open, and a row says that interrupting the turn refuses it. A form is
+  declined, and a row says so.
+- **Not shown:** the session's title, opencode's slash commands and its options.
+
 ## Changes to accepted ADRs
 
 - **ADR 0165:** "a native session is `claude -p`" becomes "is its driver's process". Q5 holds for

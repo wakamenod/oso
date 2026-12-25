@@ -6,6 +6,8 @@
 //! - A subagent's updates come as `opencode/session/child_update` only when oso offers
 //!   [`offered`] in its handshake. Its permission requests come on the root session, and
 //!   [`whose`] tells whose they are.
+//! - A message that starts with `/` and a command's or a skill's name runs it, however much space is
+//!   before it, as opencode trims a message first. It has no escape for one.
 //! - A retry comes in the `_meta` of a `session_info_update`, or of a prompt's answer.
 
 #[cfg(test)]
@@ -30,6 +32,17 @@ const CHILD: &str = "opencode/child-session";
 const RETRY: &str = "opencode/retry";
 /// The most letters and digits of a conversation's id after its prefix.
 const MAX_CONVERSATION: usize = 64;
+
+/// Why a text that opencode may run is not sent to it.
+pub const MAY_RUN: &str = "opencode may run this as a command, as it begins with /";
+
+/// Whether opencode may run a command when it is given `text` as a message: whether its first word
+/// starts with `/`, as opencode trims it. Which names it has is not looked at, as they change.
+pub fn reads_command(text: &str) -> bool {
+    let space = |c: char| c.is_whitespace() || c == '\u{feff}';
+    let name = text.trim_start_matches(space).strip_prefix('/');
+    name.is_some_and(|name| name.starts_with(|c| !space(c)))
+}
 
 /// A subagent's session.
 #[derive(Clone, Debug, PartialEq, Eq)]

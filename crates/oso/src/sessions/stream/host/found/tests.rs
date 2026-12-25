@@ -237,7 +237,7 @@ fn a_host_of_a_driver_not_known_is_let_go_with_nothing_acked() {
         started_ns: 1,
     };
     for claude in [running, ended] {
-        for driver in [r#""opencode""#, "3"] {
+        for driver in [r#""unknown""#, r#""opencode""#, "3"] {
             let blob = format!(r#"{{"v":1,"session":{{"id":"a","driver":{driver}}}}}"#);
             let (taken, said) = taken_of(&blob, claude);
             let Err(Taken::Not(session, why)) = taken else {

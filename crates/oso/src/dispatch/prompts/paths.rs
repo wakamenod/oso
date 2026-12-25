@@ -22,6 +22,8 @@ pub(super) struct First {
     /// Whether its prompt's buffer may have held secrets, which the command is told with the
     /// second's (ADR 0044).
     pub(super) secret: bool,
+    /// What was chosen before it, where something was (ADR 0341).
+    pub(super) chosen: Option<String>,
 }
 
 /// Whether `spec` is read in a prompt [`Dispatcher::read_listed`] opens: a mark, the list of
@@ -404,21 +406,20 @@ impl Dispatcher {
     }
 
     /// Opens the directory prompt of a `DirectoryAndTextOnPrefix` command `id`, labelled and
-    /// kept as `(label, history)`, whose answer opens `then` (ADR 0121).
+    /// kept as `(label, history)`, whose answer opens `then` (ADR 0121), `chosen` before it.
     pub(super) fn read_directory(
         &mut self,
         editor: &mut Editor,
-        id: CommandId,
-        prefix: Option<Prefix>,
+        (id, prefix): (CommandId, Option<Prefix>),
         (label, history): (&'static str, &'static str),
-        then: TextPrompt,
+        (then, chosen): (TextPrompt, Option<String>),
     ) -> (Effects, Result<(), ExecuteError>) {
         if let Some(refused) = refused_in_a_prompt(editor) {
             return refused;
         }
         if let Some(prompt) = open_path_prompt(editor, label, history, true, None) {
             self.reading.push(Reading {
-                then: Then::DirectoryThenText(then),
+                then: Then::DirectoryThenText(then, chosen),
                 ..Reading::run(id, prefix, prompt)
             });
         }
@@ -448,24 +449,20 @@ impl Dispatcher {
         redraw()
     }
 
-    /// Takes the directory read for `reading`, which a secret was yanked into if `secret`, and
-    /// opens its text prompt, which runs the command with both.
+    /// Takes `first`, the directory read for `reading`, and opens its text prompt, which runs the command with both.
     pub(super) fn open_text_after(
         &mut self,
         editor: &mut Editor,
         reading: &Reading,
         then: TextPrompt,
-        (directory, secret): (String, bool),
+        first: First,
     ) -> Effects {
         let kind = oso_core::minibuffer::Kind::Text {
             history: Some(then.history),
         };
         match editor.open_prompt(then.prompt, kind) {
             Ok(prompt) => self.reading.push(Reading {
-                then: Then::TextAfter(First {
-                    text: directory,
-                    secret,
-                }),
+                then: Then::TextAfter(first),
                 ..Reading::run(reading.id, reading.prefix, prompt)
             }),
             Err(error) => editor.prompt_says(error.to_string()),
@@ -549,7 +546,9 @@ impl ProjectPrompt {
 }
 
 /// What a command does when it would open a prompt from inside one: it says so.
-fn refused_in_a_prompt(editor: &mut Editor) -> Option<(Effects, Result<(), ExecuteError>)> {
+pub(super) fn refused_in_a_prompt(
+    editor: &mut Editor,
+) -> Option<(Effects, Result<(), ExecuteError>)> {
     editor.prompt().is_some().then(|| {
         editor.prompt_says("Not in the minibuffer");
         (redraw(), Ok(()))
@@ -557,7 +556,7 @@ fn refused_in_a_prompt(editor: &mut Editor) -> Option<(Effects, Result<(), Execu
 }
 
 /// The effects of opening a prompt: a frame.
-fn redraw() -> Effects {
+pub(super) fn redraw() -> Effects {
     Effects {
         redraw: true,
         ..Effects::default()

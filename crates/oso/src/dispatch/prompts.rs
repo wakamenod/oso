@@ -21,6 +21,7 @@ use paths::First;
 
 mod buffer;
 mod char;
+mod choice;
 mod kill;
 mod line;
 mod mark;
@@ -64,7 +65,10 @@ enum Then {
     OpenMenu,
     /// The directory a `DirectoryAndTextOnPrefix` command read first, or the session a
     /// `ListedAndNoteUnlessRegion` command read; its text prompt follows (ADR 0121).
-    DirectoryThenText(TextPrompt),
+    DirectoryThenText(TextPrompt, Option<String>),
+    /// The choice a `DirectoryAndTextOnPrefix` command reads first; its directory's prompt, with
+    /// this label and history, follows (ADR 0341).
+    ChoiceThenDirectory((&'static str, &'static str), TextPrompt),
     /// The text a `DirectoryAndTextOnPrefix` or `ListedAndNoteUnlessRegion` command reads
     /// after this first answer.
     TextAfter(First),
@@ -124,6 +128,7 @@ impl Reading {
             then: Then::BaseAfter(First {
                 text: branch,
                 secret,
+                chosen: None,
             }),
             ..Self::run(self.id, self.prefix, prompt)
         }
@@ -186,19 +191,15 @@ impl Dispatcher {
                 },
             ),
             Some(ArgSpec::DirectoryAndTextOnPrefix {
+                choice,
                 directory,
                 directory_history,
                 prompt,
                 history,
             }) if args.raw().is_some() => {
                 let then = TextPrompt { prompt, history };
-                return self.read_directory(
-                    editor,
-                    id,
-                    args.raw(),
-                    (directory, directory_history),
-                    then,
-                );
+                let directory = (directory, directory_history);
+                return self.read_choice(editor, (id, args.raw()), choice, directory, then);
             }
             Some(ArgSpec::ListedAndNoteUnlessRegion {
                 list,
@@ -392,8 +393,18 @@ impl Dispatcher {
             }
             Then::Replace(stage) => self.replace_answered(editor, reading, stage, (text, secret)),
             Then::Directory(project) => self.directory_answered(editor, reading, *project, text),
-            Then::DirectoryThenText(then) => {
-                self.open_text_after(editor, reading, *then, (text.to_owned(), secret))
+            Then::ChoiceThenDirectory(directory, then) => {
+                let (command, chosen) = ((reading.id, reading.prefix), Some(text.to_owned()));
+                self.read_directory(editor, command, *directory, (*then, chosen))
+                    .0
+            }
+            Then::DirectoryThenText(then, chosen) => {
+                let first = First {
+                    text: text.to_owned(),
+                    secret,
+                    chosen: chosen.clone(),
+                };
+                self.open_text_after(editor, reading, *then, first)
             }
             Then::BranchThenBase(base) => {
                 self.open_base_after(editor, reading, base, (text.to_owned(), secret))
@@ -402,6 +413,7 @@ impl Dispatcher {
                 let invocation = Invocation {
                     answer: Some(&first.text),
                     second: Some(text),
+                    choice: first.chosen.as_deref(),
                     answer_secret: secret || first.secret,
                     ..Invocation::default()
                 };

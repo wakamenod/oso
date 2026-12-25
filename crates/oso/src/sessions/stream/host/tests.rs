@@ -15,7 +15,7 @@ use oso_session_host::wire::{
 };
 
 use super::{ClaudeStart, Connected, Input, connect};
-use crate::sessions::driver::Driver;
+use crate::sessions::driver::Lines;
 use crate::sessions::driver::event::Event;
 use crate::sessions::stream::{Out, Stream};
 
@@ -79,7 +79,7 @@ fn played(first: Option<&str>) -> Played {
         claude_started: std::time::UNIX_EPOCH,
     };
     let stream = Stream::through(
-        Driver::Claude,
+        Lines::Claude,
         connected,
         first,
         Box::new(move |out| into.lock().unwrap().push(out)),
@@ -246,7 +246,7 @@ fn attached(lines: &[(u64, Kind, &str)], floor: u64) -> Played {
     for (seq, kind, bytes) in lines {
         line(&mut host, *seq, *kind, bytes);
     }
-    let replay = super::replay::read(Driver::Claude, &mut ours, floor, Vec::new()).unwrap();
+    let replay = super::replay::read(Lines::Claude, &mut ours, floor, Vec::new()).unwrap();
     let process = Arc::new(Mutex::new(stand_in()));
     let outs = Arc::new(Mutex::new(Vec::new()));
     let into = Arc::clone(&outs);
@@ -258,7 +258,7 @@ fn attached(lines: &[(u64, Kind, &str)], floor: u64) -> Played {
         claude_started: std::time::UNIX_EPOCH,
     };
     let deliver = Box::new(move |out| into.lock().unwrap().push(out));
-    let stream = Stream::start_through(Driver::Claude, connected, Some(replay), deliver).unwrap();
+    let stream = Stream::start_through(Lines::Claude, connected, Some(replay), deliver).unwrap();
     Played {
         stream,
         host,
@@ -511,7 +511,7 @@ fn a_built_host_runs_claude() {
     let outs = Arc::new(Mutex::new(Vec::new()));
     let into = Arc::clone(&outs);
     let stream = Stream::through(
-        Driver::Claude,
+        Lines::Claude,
         connected,
         None,
         Box::new(move |out| into.lock().unwrap().push(out)),

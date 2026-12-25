@@ -35,11 +35,13 @@ fn events(gave: &Gave) -> Vec<Event> {
     gave.told.iter().filter_map(event).collect()
 }
 
-/// What no event of `gave` says: at most one, after them.
+/// What no event of `gave` says: at most one, after them, but for where the start is.
 fn rest(gave: &Gave) -> Option<&Own> {
     let own = |told: &Told| matches!(told, Told::Own(_));
+    let start = |told: &&Told| matches!(told, Told::Own(Own::Start(_)));
+    let starts = gave.told.iter().filter(start).count();
     let first = gave.told.iter().position(own)?;
-    assert_eq!(first + 1, gave.told.len());
+    assert_eq!(first + 1 + starts, gave.told.len());
     match &gave.told[first] {
         Told::Own(own) => Some(own),
         Told::Event(_) => None,
@@ -148,11 +150,17 @@ fn result_of(gave: &Gave) -> ToolResult {
 #[test]
 fn a_recorded_session_gives_its_events_in_order() {
     let mut reader = Reader::new("/work".to_owned(), None);
-    for what in [Sent::Initialize, Sent::Open, Sent::Prompt] {
-        reader.send(what, |_| String::new());
-    }
-    let gave: Vec<Gave> = (RECORDED.lines())
-        .map(|line| reader.read(line.as_bytes()))
+    reader.send(Sent::Initialize, |_| String::new());
+    reader.word(true);
+    // The reader asks for the session itself; the person's message goes once it is open.
+    let gave: Vec<Gave> = (RECORDED.lines().enumerate())
+        .map(|(at, line)| {
+            let gave = reader.read(line.as_bytes());
+            assert_eq!(gave.reply.is_empty(), at != 0, "line {at}");
+            // Once: the recording has one turn.
+            assert!(at != 1 || reader.message("write it").is_some());
+            gave
+        })
         .collect();
     let events: Vec<Event> = gave.iter().flat_map(events).collect();
     let expected = [

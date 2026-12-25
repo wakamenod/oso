@@ -23,7 +23,7 @@ use oso_session_host::limits::QUIET_PEER;
 use oso_session_host::wire::{FromHost, Kind, Line, read_frame};
 
 use crate::sessions::driver::event::Event;
-use crate::sessions::driver::{Driver, Wrote};
+use crate::sessions::driver::{Lines, Wrote};
 
 /// How long the connection is quiet between two frames once the replay is over.
 pub(super) const SETTLE: Duration = Duration::from_millis(250);
@@ -83,7 +83,7 @@ impl Settled {
 /// Reads what the host replays after its hello, whose floor is `floor` and pins `pins`, until
 /// the connection is quiet between two frames.
 pub(super) fn read(
-    driver: Driver,
+    driver: Lines,
     connection: &mut ControlStream,
     floor: u64,
     pins: Vec<u64>,
@@ -112,7 +112,7 @@ pub(super) fn read(
 
 /// `lines`, the CLI's read by `driver`, with what they say of the requests the oso before dealt with and
 /// wrote.
-fn settle(driver: Driver, lines: Vec<Line>, floor: u64, pins: Vec<u64>) -> Replay {
+fn settle(driver: Lines, lines: Vec<Line>, floor: u64, pins: Vec<u64>) -> Replay {
     let mut open: Vec<String> = Vec::new();
     let mut ids = HashSet::new();
     let mut asked = None;

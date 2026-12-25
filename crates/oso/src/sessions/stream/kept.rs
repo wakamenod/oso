@@ -18,7 +18,7 @@ use std::collections::VecDeque;
 use oso_session_host::limits::MAX_PINS;
 
 use crate::carry::native_carried::MAX_ASKS;
-use crate::sessions::driver::Driver;
+use crate::sessions::driver::Lines;
 use crate::sessions::driver::event::Block;
 use crate::sessions::driver::event::Event;
 use crate::sessions::driver::event::ask::Request;
@@ -93,7 +93,7 @@ impl Kept {
 
     /// Notes `line`, which `driver` reads as `event`, line `seq` of a host's log on a stream through
     /// one.
-    pub(super) fn note(&mut self, driver: Driver, line: &[u8], event: &Event, seq: Option<u64>) {
+    pub(super) fn note(&mut self, driver: Lines, line: &[u8], event: &Event, seq: Option<u64>) {
         let text = || String::from_utf8(line.to_vec()).ok();
         match event {
             Event::Ready { .. } => {
@@ -149,12 +149,12 @@ impl Kept {
 #[cfg(test)]
 mod tests {
     use super::Kept;
-    use crate::sessions::driver::Driver;
+    use crate::sessions::driver::Lines;
     use crate::sessions::driver::claude::wire::parse;
 
     fn note(kept: &mut Kept, line: &str) {
         kept.note(
-            Driver::Claude,
+            Lines::Claude,
             line.as_bytes(),
             &parse(line.as_bytes()),
             None,
@@ -199,7 +199,7 @@ mod tests {
         let mut kept = Kept::default();
         let at = |kept: &mut Kept, line: &str, seq: u64| {
             kept.note(
-                Driver::Claude,
+                Lines::Claude,
                 line.as_bytes(),
                 &parse(line.as_bytes()),
                 Some(seq),
@@ -257,7 +257,7 @@ mod tests {
             let mut before = kept.pins();
             for (seq, line) in (1..).zip(lines.lines()) {
                 kept.note(
-                    Driver::Claude,
+                    Lines::Claude,
                     line.as_bytes(),
                     &parse(line.as_bytes()),
                     Some(seq),

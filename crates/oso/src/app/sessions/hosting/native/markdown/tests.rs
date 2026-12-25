@@ -70,11 +70,11 @@ struct Setup {
 
 const SESSION: u64 = 7;
 
-/// A running native session over `buffer` with no rows yet; `suggesting`'s and the
-/// placeholder's tests take it too.
+/// A running native session over `buffer` with no rows yet, for other files' tests too.
 pub(in crate::app::sessions::hosting::native) fn native(buffer: BufferId) -> Native {
     Native {
         driver: Driver::Claude,
+        opencode: None,
         tail: crate::sessions::native::tail::Tail::default(),
         sending: crate::app::sessions::hosting::native::sending::Drawn::default(),
         buffer,

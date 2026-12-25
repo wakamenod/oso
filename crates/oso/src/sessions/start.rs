@@ -40,17 +40,20 @@ use oso_platform::process::Executable;
 use oso_platform::process::pty::Size;
 use oso_term::{Palette, Terminal};
 
-use super::command::{self, Line, SESSION_VARIABLE, Start};
+use super::command::SESSION_VARIABLE;
+use super::driver::Driver;
 use super::identity::{self, SessionId};
-use super::launch::{self, Launch};
-use super::settings::{self, RemoteControl};
+use super::launch::Launch;
+use super::settings::RemoteControl;
 use super::stream::{self, Stream};
 
 mod baseline;
 pub mod connect;
 mod extra;
 pub mod gone;
+mod line;
 mod live;
+pub mod opencode;
 mod runs;
 pub mod space_gate;
 pub mod trust;
@@ -169,6 +172,14 @@ impl Runs {
         matches!(self, Self::Native(_))
     }
 
+    /// What a session of opencode's needs, if it is one.
+    fn opencode(&self) -> Option<&opencode::Opencode> {
+        match self {
+            Self::Terminal(_) => None,
+            Self::Native(order) => order.opencode.as_deref(),
+        }
+    }
+
     /// What its `--settings` says of Remote Control.
     fn remote_control(&self) -> RemoteControl {
         match self {
@@ -218,6 +229,8 @@ pub struct NativeOrder {
     /// `[sessions] host`: whether it starts through a host of its own (ADR 0312).
     #[cfg_attr(not(unix), expect(dead_code, reason = "hosts run on Unix only"))]
     pub host: bool,
+    /// What it needs to run on opencode (ADR 0341); `None` for Claude Code.
+    pub opencode: Option<Box<opencode::Opencode>>,
 }
 
 /// The terminal a session runs in, as the app gives it.
@@ -281,6 +294,16 @@ pub struct Ready {
 pub enum Started {
     Terminal(Terminal),
     Native(Stream),
+}
+
+impl Started {
+    /// What runs in it: a terminal's is Claude Code's own interface.
+    pub fn driver(&self) -> Driver {
+        match self {
+            Self::Terminal(_) => Driver::Claude,
+            Self::Native(stream) => stream.driver(),
+        }
+    }
 }
 
 /// What the thread found.
@@ -361,8 +384,8 @@ fn prepare(mut order: Order, send: &(dyn Fn(Report) + Sync)) {
     find_project(&mut order);
     // Under the trust just judged, before the line it changes.
     let remote = connect::settle(&mut order, gate.as_ref());
-    let launch = match launch_of(&order, &id, &found.executable, &extra, gate.is_some()) {
-        Ok(launch) => launch,
+    let (launch, own) = match launched(&order, &id, &found.executable, &extra, gate.is_some()) {
+        Ok(made) => made,
         Err(why) => return refuse(why),
     };
     // The baseline before `claude` runs, so that the review shows what the session changed.
@@ -382,7 +405,7 @@ fn prepare(mut order: Order, send: &(dyn Fn(Report) + Sync)) {
     if let Err(why) = still_gated(&runs, gate.as_ref(), claim, trusted.as_ref()) {
         return refuse(why);
     }
-    let set = set(&found.path, &id);
+    let set = set(&found.path, &id).into_iter().chain(own).collect();
     let (buffer, started) =
         match start_runs(runs, &launch, &directory, project.as_deref(), set, brief) {
             Ok(started) => started,
@@ -409,6 +432,25 @@ fn prepare(mut order: Order, send: &(dyn Fn(Report) + Sync)) {
     }
     if resumed {
         look_again(token, &id, send);
+    }
+}
+
+/// The program that starts `order`'s session, `id`, in `shell`, and the variables it needs beside a
+/// session's own: opencode's, or Claude Code's with what a space adds, `extra`, `gated` by it or not.
+///
+/// # Errors
+///
+/// Why it does not start.
+fn launched(
+    order: &Order,
+    id: &SessionId,
+    shell: &Executable,
+    extra: &Extra,
+    gated: bool,
+) -> Result<(Launch, Vec<(String, OsString)>), String> {
+    match order.runs.opencode() {
+        Some(opencode) => opencode::launch_of(order, opencode, id, shell),
+        None => line::launch_of(order, id, shell, extra, gated).map(|launch| (launch, Vec::new())),
     }
 }
 
@@ -505,87 +547,6 @@ fn root_kept(order: &Order) -> Result<(), String> {
     Ok(())
 }
 
-/// The permission mode, model and effort a session's line passes: a native session's own, or
-/// what a native session held for the TUI it is handed to (ADR 0165, part 4d), which is a
-/// resume; none for any other terminal's start. With no model chosen so, the session's `own`,
-/// which a tool started it with (ADR 0121, "A start's model, as amended").
-fn chosen_flags<'a>(
-    kind: &Kind,
-    runs: &'a Runs,
-    own: Option<&'a str>,
-) -> (
-    Option<crate::channel::protocol::mode::PermissionMode>,
-    Option<&'a str>,
-    Option<&'a str>,
-) {
-    match runs {
-        Runs::Native(native) => (
-            native.permission_mode,
-            native.model.as_deref().or(own),
-            native.effort,
-        ),
-        Runs::Terminal(TerminalOrder {
-            handed: Some(handed),
-            ..
-        }) if matches!(kind, Kind::Resume(_)) => (
-            handed.permission_mode,
-            handed.model.as_deref().or(own),
-            handed.effort,
-        ),
-        Runs::Terminal(_) => (None, own, None),
-    }
-}
-
-/// The program and arguments that start the session `id` as `order` says, in `shell`: a
-/// native one in a space's directory, `gated`, with the person's own settings alone
-/// (ADR 0176). Every native one, and no terminal's, has Remote Control turned off (ADR 0165), but
-/// one it connects (ADR 0181).
-fn launch_of(
-    order: &Order,
-    id: &SessionId,
-    shell: &Executable,
-    extra: &Extra,
-    gated: bool,
-) -> Result<Launch, String> {
-    let claude = launch::configured(order.claude.as_deref())?;
-    let oso = std::env::current_exe()
-        .map_err(|e| format!("The session did not start: oso cannot find itself: {e}"))?;
-    let start = match &order.kind {
-        Kind::New => Start::New { id },
-        Kind::Resume(_) => Start::Resume { id },
-        Kind::Fork(from) => Start::Fork { from, id },
-    };
-    let settings = settings::settings(
-        &oso,
-        &settings::Parts {
-            steer_worktrees: order.steer_worktrees,
-            remote_control: order.runs.remote_control(),
-            thought_summaries: order.runs.native(),
-        },
-    )
-    .map_err(|e| format!("The session did not start: {e}"))?;
-    let (permission_mode, model, effort) =
-        chosen_flags(&order.kind, &order.runs, order.model.as_deref());
-    let line = Line {
-        start,
-        name: &order.name,
-        oso: &oso,
-        oso_pid: std::process::id(),
-        system_prompt: extra.system_prompt.as_deref(),
-        brief: order.brief.as_deref(),
-        settings: settings.as_deref(),
-        add_dirs: &extra.add_dirs,
-        native: order.runs.native(),
-        user_settings_only: gated && order.runs.native(),
-        permission_mode,
-        model,
-        effort,
-    };
-    let args = command::arguments(&line).map_err(|e| format!("The session did not start: {e}"))?;
-    launch::launch(shell, claude.as_ref(), args, order.project.as_deref())
-        .map_err(|e| format!("The session did not start: {e}"))
-}
-
 #[cfg(test)]
 mod line_tests;
 
@@ -595,7 +556,7 @@ mod tests {
     #[cfg(unix)]
     use std::time::Duration;
 
-    use super::launch::inherit;
+    use super::super::launch::inherit;
     use super::{SESSION_VARIABLE, set};
     use crate::sessions::identity::SessionId;
 
@@ -668,7 +629,8 @@ mod tests {
     /// as a resume; any other terminal's start passes none of them.
     #[test]
     fn only_the_tui_a_native_session_is_handed_to_takes_what_it_held() {
-        use super::{Chosen, Kind, Runs, chosen_flags};
+        use super::line::chosen_flags;
+        use super::{Chosen, Kind, Runs};
         use crate::channel::protocol::mode::PermissionMode;
         let mut editor = oso_core::editor::Editor::default();
         let buffer = editor.add_terminal_buffer("*claude: test*");

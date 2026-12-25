@@ -218,6 +218,18 @@ impl<C: Copy + PartialEq> Word<C> {
         }
     }
 
+    /// When [`Word::standing`] may say something else with nothing heard, after `now`.
+    pub fn changes_at(&self, now: Instant) -> Option<Instant> {
+        let away = self
+            .places
+            .iter()
+            .filter_map(|place| place.empty.map(|at| at + AWAY));
+        let twice = (self.places.iter())
+            .filter(|place| place.open.len() > 1)
+            .map(|place| place.came + OVERLAP);
+        away.chain(twice).filter(|at| !self.gone && *at > now).min()
+    }
+
     /// The connection an interrupt goes to: the newest that is open.
     pub fn connection(&self) -> Option<C> {
         self.open.last().copied()

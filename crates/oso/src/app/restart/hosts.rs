@@ -106,6 +106,12 @@ impl App {
     /// Why the restart stays, if a session it would end, as the new oso cannot attach its host,
     /// has background work that no question named.
     pub(super) fn unattachable_work_unasked(&self) -> Option<String> {
+        // One on opencode ends whatever it does (ADR 0341).
+        let ending = self.editor.sessions_ending_at_restart();
+        let unasked = super::wait::unagreed(&self.restart.agreed, ending);
+        if !unasked.is_empty() {
+            return Some(cannot_end(&names(&self.editor, &unasked), unasked.len()));
+        }
         let ends = self.ends_buffers();
         let work = (self.editor.background_sessions()).filter(|id| ends.contains(id));
         let unasked = super::wait::unagreed(&self.restart.agreed, work);
@@ -114,9 +120,10 @@ impl App {
     }
 
     /// Whether the next restart carries native session `key` running: not one whose host the
-    /// new oso cannot attach.
+    /// new oso cannot attach, nor one on opencode (ADR 0341).
     pub(in crate::app) fn restart_carries(&self, key: SessionKey) -> bool {
-        self.restart_carries_next() && !self.cannot_be_attached(key)
+        let on_opencode = self.natives_on_opencode().any(|on| on == key);
+        self.restart_carries_next() && !self.cannot_be_attached(key) && !on_opencode
     }
 
     /// Whether native session `key` runs through a host this restart's first start could not
@@ -233,6 +240,12 @@ fn untold(looks: &[(u32, Look)]) -> Option<&'static str> {
 fn cannot_end_work(named: &str, count: usize) -> String {
     let (it, its) = (of(count, "it", "them"), of(count, "its", "their"));
     format!("the new oso cannot attach {named}, and ending {it} would end {its} background work")
+}
+
+/// Why the restart stays for sessions on opencode that no question named.
+fn cannot_end(named: &str, count: usize) -> String {
+    let (runs, it) = (of(count, "runs", "run"), of(count, "it", "them"));
+    format!("{named} {runs} on opencode now, and the restart would end {it}")
 }
 
 /// Why the restart stays after its second start; `named` is empty if each has ended since.

@@ -178,3 +178,24 @@ fn a_session_the_new_oso_cannot_attach_is_listed_until_its_process_ends_or_it_ca
     editor.set_running(first, true);
     assert_eq!(listed(&editor), []);
 }
+
+/// What ends at a restart is a running native session's alone, and is forgotten with its process.
+#[test]
+fn a_session_ends_at_a_restart_until_its_process_has() {
+    let mut editor = Editor::default();
+    let native = editor.add_native_session_buffer("*claude: a*");
+    let shell = editor.add_terminal_buffer("*terminal*");
+    let ending = |editor: &Editor| editor.sessions_ending_at_restart().collect::<Vec<_>>();
+    // Noted while nothing runs, it says nothing of the process that starts.
+    editor.set_session_ends_at_restart(native);
+    editor.set_running(native, true);
+    editor.set_running(shell, true);
+    assert_eq!(ending(&editor), []);
+    for id in [native, shell] {
+        editor.set_session_ends_at_restart(id);
+    }
+    assert_eq!(ending(&editor), [native]);
+    editor.set_running(native, false);
+    editor.set_running(native, true);
+    assert_eq!(ending(&editor), [], "another process is another matter");
+}

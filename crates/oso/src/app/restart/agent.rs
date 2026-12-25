@@ -59,13 +59,20 @@ impl App {
     }
 
     /// What the restart would end that `oso-restart` asks about: the native sessions with
-    /// background work, which agreeing to it agrees to end, and, named with git's runs and shell
+    /// background work and those on opencode, which agreeing to it agrees to end, and, named with git's runs and shell
     /// commands, what the question says of them (ADR 0127, Q7; ADR 0165, part 4b; ADR 0261).
     /// A build that carries the sessions running ends only that of a session whose host the new
     /// oso's last look could not attach (ADR 0281; ADR 0312).
     pub(in crate::app) fn restart_would_end(&self) -> (Vec<BufferId>, Option<String>) {
         let runs: Vec<BufferId> = self.editor.git_runs().collect();
-        let background = crate::commands::restart::background_ended(&self.editor);
+        let agreed = crate::commands::restart::asked_to_end(&self.editor);
+        // Neither carried nor resumed yet (ADR 0341).
+        let (ending, background): (Vec<BufferId>, Vec<BufferId>) = (agreed.iter().copied())
+            .partition(|id| {
+                self.editor
+                    .sessions_ending_at_restart()
+                    .any(|ends| ends == *id)
+            });
         let names = |ids: &[BufferId]| crate::commands::session::names(&self.editor, ids);
         // A shell command ends too: its pipe has no screen to carry (ADR 0261).
         let shells: Vec<BufferId> = self.editor.shell_runs().collect();
@@ -81,10 +88,13 @@ impl App {
         if !apps.is_empty() {
             said.push(format!("Flutter apps in {}", names(&apps)));
         }
+        if !ending.is_empty() {
+            said.push(format!("the sessions on opencode in {}", names(&ending)));
+        }
         if !background.is_empty() {
             said.push(format!("background work in {}", names(&background)));
         }
-        (background, (!said.is_empty()).then(|| said.join(", and ")))
+        (agreed, (!said.is_empty()).then(|| said.join(", and ")))
     }
 
     /// What a restart would wait for now, named, if anything: the native sessions in a turn,
