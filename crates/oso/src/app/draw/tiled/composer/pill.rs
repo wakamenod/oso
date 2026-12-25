@@ -21,7 +21,7 @@ use oso_core::frame::CellRect;
 use oso_core::minibuffer::{cells_of, cut_to};
 use oso_core::window::DockSlot;
 use oso_render::{
-    Bands, Face, FloatFill, Layer, Pane, PaneContent, PaneId, PaneRows, Panel, Rules, Span,
+    Bands, Face, FloatFill, Layer, Lift, Pane, PaneContent, PaneId, PaneRows, Panel, Rules, Span,
 };
 
 use super::is_composer;
@@ -258,6 +258,7 @@ pub(in crate::app::draw) fn panes<'a>(
             rows: PaneRows::Grid,
             content: PaneContent::Lines(&[]),
             dim: 0.0,
+            lift: Lift::NONE,
         });
         let inner = CellRect {
             column: pill.cells.column + 1,
@@ -276,6 +277,7 @@ pub(in crate::app::draw) fn panes<'a>(
             rows: PaneRows::Grid,
             content: PaneContent::Lines(line),
             dim: 0.0,
+            lift: Lift::NONE,
         });
     }
 }

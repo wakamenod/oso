@@ -19,8 +19,8 @@ use oso_core::frame::{CellRect, FloatRegions};
 use oso_core::minibuffer::{self, Kind, PromptLayout};
 use oso_core::window::Screen;
 use oso_render::{
-    Bands, Face, FloatFill, Layer, MarkedLines, Pane, PaneContent, PaneId, PaneRows, Panel, Rules,
-    Span,
+    Bands, Face, FloatFill, Layer, Lift, MarkedLines, Pane, PaneContent, PaneId, PaneRows, Panel,
+    Rules, Span,
 };
 
 pub(super) use inside::ask_panel;
@@ -421,6 +421,7 @@ pub(super) fn panes<'a>(
         rows: PaneRows::Grid,
         content: PaneContent::Lines(&[]),
         dim: 0.0,
+        lift: Lift::NONE,
     }));
     if layout.label_cells.rows > 0 && layout.label_cells.columns > 0 {
         list.push(content(
@@ -465,6 +466,7 @@ fn content_pane<'a>(
         rows: PaneRows::Grid,
         content,
         dim: 0.0,
+        lift: Lift::NONE,
     }
 }
 
@@ -497,18 +499,10 @@ fn content_bands(layout: &PromptLayout, region: CellRect) -> Bands {
 fn list_panes<'a>(parts: &'a Parts<'a>, lines: &'a Lines<'a>, list: &mut Vec<Pane<'a>>) {
     let layout = &parts.layout;
     let regions = layout.regions;
+    let content = PaneContent::Lines(&lines.count);
     let count = Pane {
-        id: PaneId(8),
-        region: count_cells(parts),
-        layer: Layer::FLOAT_CONTENT,
-        origin: None,
-        background: None,
-        panel: None,
         bands: Bands::NONE,
-        rules: Rules::NONE,
-        rows: PaneRows::Grid,
-        content: PaneContent::Lines(&lines.count),
-        dim: 0.0,
+        ..content_pane(layout, 8, count_cells(parts), content)
     };
     if parts.list.is_some() && layout.count.columns > 0 {
         list.push(count);
@@ -533,6 +527,7 @@ fn list_panes<'a>(parts: &'a Parts<'a>, lines: &'a Lines<'a>, list: &mut Vec<Pan
                 marks: lines.marks,
             }),
             dim: 0.0,
+            lift: Lift::NONE,
         });
     }
 }

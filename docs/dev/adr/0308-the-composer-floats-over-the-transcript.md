@@ -1,7 +1,8 @@
 # 0308. The composer floats over the transcript, with a send mark, key hints and a draft pill
 
 - Status: Accepted (the author, 2026-12-13, through the orchestrator): Q1 (b), reversing ADR
-  0170's choice of a dock over a float; Q2 to Q5 (a); Q6 (b); Q7 to Q10 (a). The public-API
+  0170's choice of a dock over a float; Q2 to Q5 (a); Q6 (b); Q7 to Q10 (a), of which Q10 was
+  reversed: the composer does not move (the author, 2026-12-24, ADR 0299). The public-API
   signature is approved when the implementing PR reaches it. PRs 1 to 3 as built (2026-12-15),
   below. "The draft is not carried" amended by ADR 0165's "Drafts across `oso-restart`, as
   amended" (2026-12-15), below. Q9's rows amended by "A row between the end and the float, as
@@ -71,7 +72,8 @@ Through the space's orchestrator:
   rows under it.
 - **Q8 (a):** the host's text width, less a cell on each side.
 - **Q9 (a):** while following, blank rows under the last row keep the newest row above the float.
-- **Q10 (a):** the float rises when it comes back after hiding.
+- **Q10 (a):** the float rises when it comes back after hiding. Reversed before it was built:
+  it does not move (the author, 2026-12-24; ADR 0299, "Motion, as amended").
 - **The public-API gate:** the exact signature (the composer's rect in `FrameLayout` and the
   docked-window API) goes to the author through the orchestrator when the implementing PR reaches
   it, and is approved then.
@@ -106,8 +108,8 @@ Through the space's orchestrator:
 - **Input and the mouse:** a click in the float selects the composer, and a click in the
   transcript selects the transcript. The wheel scrolls the window under the pointer: the
   composer over the float, the transcript elsewhere.
-- **Motion** (Q10): the float rises as ADR 0299 has it when it comes back after `C-u C-c C-o`,
-  or after a short host gave it up. It does not move when the session's buffer is shown in a
+- **Motion** (Q10; reversed on 2026-12-24, so the float never moves): the float rises as ADR
+  0299 has it when it comes back after `C-u C-c C-o`, or after a short host gave it up. It does not move when the session's buffer is shown in a
   window, as it is then part of that window.
 - **Its edges carry words:** ADR 0304's state words on the top edge at the left, like a legend,
   and ADR 0305's key hints on the bottom edge at the right. The edge is in the mode's colour,

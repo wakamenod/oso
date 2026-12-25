@@ -10,7 +10,7 @@ use oso_core::display_map::{Preedit, text_clusters};
 use oso_core::editor::{Editor, Status};
 use oso_core::frame::{CellRect, FloatFamily};
 use oso_render::{
-    Bands, Face, FloatFill, GridCursor, GridCursorShape, GridView, Layer, MarkedLines, Pane,
+    Bands, Face, FloatFill, GridCursor, GridCursorShape, GridView, Layer, Lift, MarkedLines, Pane,
     PaneContent, PaneId, PaneRows, Panel, Rules, Span,
 };
 
@@ -179,6 +179,7 @@ fn line_panes<'a>(
         rows: PaneRows::Grid,
         content,
         dim: 0.0,
+        lift: Lift::NONE,
     };
     let Some(preedit) = preedit else {
         list.push(pane(first, at, first_part(&lines[..1], marks_as_text)));
@@ -261,6 +262,7 @@ fn card_panel(line: CellRect, origin: Option<[u32; 2]>, list: &mut Vec<Pane<'_>>
         rows: PaneRows::Grid,
         content: PaneContent::Lines(&[]),
         dim: 0.0,
+        lift: Lift::NONE,
     });
 }
 

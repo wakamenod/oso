@@ -15,7 +15,7 @@
 use oso_core::editor::Editor;
 use oso_core::frame::CellRect;
 use oso_core::window::{DockSlot, WindowId};
-use oso_render::{Bands, Face, Pane, PaneContent, PaneRows, Rules, Span};
+use oso_render::{Bands, Face, Lift, Pane, PaneContent, PaneRows, Rules, Span};
 
 use super::{TEXT, covered_from};
 use crate::app::draw::tiled::{Part, pane_id};
@@ -134,6 +134,7 @@ pub(in crate::app::draw) fn panes<'a>(
         rows: PaneRows::Grid,
         content: PaneContent::Lines(line),
         dim: 0.0,
+        lift: Lift::NONE,
     }));
 }
 

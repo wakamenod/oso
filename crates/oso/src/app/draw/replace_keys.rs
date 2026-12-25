@@ -7,7 +7,7 @@
 use oso_core::editor::{Editor, Status};
 use oso_core::frame::{CellRect, FloatFamily};
 use oso_core::minibuffer::cells_of;
-use oso_render::{Bands, Face, Layer, Pane, PaneContent, PaneId, PaneRows, Rules, Span};
+use oso_render::{Bands, Face, Layer, Lift, Pane, PaneContent, PaneId, PaneRows, Rules, Span};
 
 use super::edges::EdgeKeys;
 
@@ -93,6 +93,7 @@ impl<'a> ReplaceKeys<'a> {
             rows: PaneRows::Grid,
             content: PaneContent::Lines(lines),
             dim: 0.0,
+            lift: Lift::NONE,
         });
     }
 }

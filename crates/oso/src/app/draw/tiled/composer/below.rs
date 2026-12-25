@@ -22,8 +22,8 @@ use oso_core::editor::Editor;
 use oso_core::frame::CellRect;
 use oso_core::window::{DockSlot, WindowId};
 use oso_render::{
-    Bands, Face, FloatFill, Layer, MarkedLines, Pane, PaneContent, PaneId, PaneRows, Panel, Rules,
-    Span,
+    Bands, Face, FloatFill, Layer, Lift, MarkedLines, Pane, PaneContent, PaneId, PaneRows, Panel,
+    Rules, Span,
 };
 
 use super::covered_from;
@@ -224,6 +224,7 @@ pub(in crate::app::draw) fn panes<'a>(
             rows: PaneRows::Grid,
             content: PaneContent::Lines(&[]),
             dim: 0.0,
+            lift: Lift::NONE,
         });
         let inner = CellRect {
             column: mark.cells.column + 1,
@@ -245,6 +246,7 @@ pub(in crate::app::draw) fn panes<'a>(
                 marks: if as_text { &[] } else { ARROW_AT },
             }),
             dim: 0.0,
+            lift: Lift::NONE,
         });
     }
 }

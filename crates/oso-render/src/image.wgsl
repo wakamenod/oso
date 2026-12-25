@@ -32,7 +32,7 @@ struct Instance {
     @location(4) ink: vec4<f32>,
     // A recolour's foreground, linear, with its mode in the alpha: 0 none, 1 themed, 2 midnight.
     @location(5) fore: vec4<f32>,
-    // A recolour's background, linear.
+    // A recolour's background, linear, and how far the picture is faded in its alpha (ADR 0299).
     @location(6) back: vec4<f32>,
 }
 
@@ -127,7 +127,8 @@ fn recolour(straight: vec3<f32>, fore: vec4<f32>, back: vec3<f32>) -> vec3<f32> 
 
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    let color = textureSample(picture, picture_sampler, in.uv);
+    // Premultiplied, so a faded picture is its colour and its alpha alike lowered.
+    let color = textureSample(picture, picture_sampler, in.uv) * (1.0 - in.back.a);
     if (in.ink.a > 0.0) {
         // Lightness near the eye's, from the straight colour's luminance in linear light.
         let straight = color.rgb / max(color.a, 0.0001);

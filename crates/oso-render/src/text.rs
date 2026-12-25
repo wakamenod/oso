@@ -57,7 +57,8 @@ pub(crate) struct GlyphInstance {
     uv: [f32; 2],
     pub(crate) color: [f32; 4],
     /// 0 for coverage, 1 for colour; a colour glyph's dim in a window not in use (ADR 0298) in
-    /// the bits above the 8th, in 255ths.
+    /// the bits above the 8th, in 255ths, and how far any glyph of a float that opens is faded
+    /// (ADR 0299) above the 16th, which only a colour glyph's shader reads.
     pub(crate) kind: u32,
     /// The glyph's face's background in linear RGB, which text gamma corrects against
     /// (ADR 0089) and dimmed text is mixed toward (ADR 0260). A fill under the glyph, such as
@@ -73,6 +74,11 @@ impl GlyphInstance {
             paper: [paper[0], paper[1], paper[2]],
             ..self
         }
+    }
+
+    /// Moves it `down` pixels.
+    pub(crate) fn move_down(&mut self, down: f32) {
+        self.position[1] += down;
     }
 
     /// What stays of the quad inside `rect`, or `None` if nothing does.

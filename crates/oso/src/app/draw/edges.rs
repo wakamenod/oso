@@ -16,7 +16,7 @@ use oso_core::editor::Editor;
 use oso_core::frame::{CellRect, FloatFamily, FloatRegions};
 use oso_core::minibuffer::{Kind, PromptId, PromptLayout, cells_of};
 use oso_render::{
-    Bands, Edge, EdgeChip, Face, Layer, Pane, PaneContent, PaneId, PaneRows, Rules, Span,
+    Bands, Edge, EdgeChip, Face, Layer, Lift, Pane, PaneContent, PaneId, PaneRows, Rules, Span,
 };
 
 use super::beneath::Asked;
@@ -540,19 +540,8 @@ impl<'a> Edges<'a> {
     /// Adds a pane for each chip's words to `list`, centred on its edge.
     pub(super) fn panes(&'a self, lines: &'a EdgeLines<'a>, list: &mut Vec<Pane<'a>>) {
         for (index, chip) in self.chips[..self.count].iter().enumerate() {
-            list.push(Pane {
-                id: PaneId(EDGE_PANES + index as u32),
-                region: chip.cells,
-                layer: Layer::FLOAT_CONTENT,
-                origin: None,
-                background: None,
-                panel: None,
-                bands: Bands::NONE,
-                rules: Rules::NONE,
-                rows: PaneRows::OnEdge(chip.edge),
-                content: PaneContent::Lines(&lines.rows[index]),
-                dim: 0.0,
-            });
+            let (id, rows) = (index as u32, PaneRows::OnEdge(chip.edge));
+            list.push(words_pane(id, chip.cells, rows, &lines.rows[index]));
         }
         let rows = [
             (2, self.first, PaneRows::Grid, &lines.first),
@@ -563,25 +552,36 @@ impl<'a> Edges<'a> {
             let Some(region) = cells else {
                 continue;
             };
-            list.push(Pane {
-                id: PaneId(EDGE_PANES + id),
-                region,
-                layer: Layer::FLOAT_CONTENT,
-                origin: None,
-                background: None,
-                panel: None,
-                bands: Bands::NONE,
-                rules: Rules::NONE,
-                rows: placed,
-                content: PaneContent::Lines(line),
-                dim: 0.0,
-            });
+            list.push(words_pane(id, region, placed, line));
         }
     }
 }
 
 /// The first id of an edge's panes.
 const EDGE_PANES: u32 = 1 << 26;
+
+/// The pane of an edge's words, `lines`, numbered `id` among them, at `region`.
+fn words_pane<'a>(
+    id: u32,
+    region: CellRect,
+    rows: PaneRows<'a>,
+    lines: &'a [&'a [Span<'a>]],
+) -> Pane<'a> {
+    Pane {
+        id: PaneId(EDGE_PANES + id),
+        region,
+        layer: Layer::FLOAT_CONTENT,
+        origin: None,
+        background: None,
+        panel: None,
+        bands: Bands::NONE,
+        rules: Rules::NONE,
+        rows,
+        content: PaneContent::Lines(lines),
+        dim: 0.0,
+        lift: Lift::NONE,
+    }
+}
 
 /// The cells of `spans`.
 fn cells(spans: &[Span<'_>]) -> usize {

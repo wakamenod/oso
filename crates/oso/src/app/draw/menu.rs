@@ -19,7 +19,7 @@ use oso_core::frame::{CellRect, FloatFamily};
 use oso_core::menu::{self, Definition, HeadAction, Layout, Open, Stay};
 use oso_core::minibuffer::cells_of;
 use oso_render::{
-    Bands, Face, FloatFill, Layer, Pane, PaneContent, PaneId, PaneRows, Panel, Rules, Span,
+    Bands, Face, FloatFill, Layer, Lift, Pane, PaneContent, PaneId, PaneRows, Panel, Rules, Span,
 };
 
 use super::reuse;
@@ -472,6 +472,7 @@ pub(super) fn panes<'a>(
         rows: PaneRows::Grid,
         content: PaneContent::Lines(rows),
         dim: 0.0,
+        lift: Lift::NONE,
     };
     // A completion's panel, at the center of its anchor (ADR 0117 step 2, ADR 0315), its
     // shadow cut to it.
@@ -502,6 +503,7 @@ pub(super) fn panes<'a>(
         rows: PaneRows::Grid,
         content: PaneContent::Lines(&[]),
         dim: 0.0,
+        lift: Lift::NONE,
     });
     if layout.title.columns > 0 {
         list.push(content(TITLE, layout.title, &lines.title));

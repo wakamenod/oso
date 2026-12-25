@@ -1,6 +1,6 @@
 # 0299. One float style for every float, with a short motion on open
 
-- Status: Accepted (the author, 2026-12-13, through the orchestrator), amended by 0308 (the composer takes the float's frame), 0310 (the questions float) and 0326 (a float's edge while it has the keys). Amended 2026-12-24 (the author, from pictures): room around what a float shows, in ["The room inside a float, as amended"](#the-room-inside-a-float-as-amended)
+- Status: Accepted (the author, 2026-12-13, through the orchestrator), amended by 0308 (the composer takes the float's frame), 0310 (the questions float) and 0326 (a float's edge while it has the keys). Amended 2026-12-24 (the author, from pictures): room around what a float shows, in ["The room inside a float, as amended"](#the-room-inside-a-float-as-amended). Its motion was amended before it was built (the author, 2026-12-24: "Motion, as amended")
 - Date: 2026-12-13
 
 ## Context
@@ -86,6 +86,8 @@ the rows kept hold the room at every size and line height.
 
 ### Motion
 
+As decided on 2026-12-13. "Motion, as amended" below replaces what differs.
+
 - **On open:** 100 ms, ease-out cubic. Opacity goes from 0 to 1 and the float rises 4 pt into
   place (a `PixelGrid::moved` offset, ADR 0246).
 - **On close: none.** The float is gone in the next frame, and its input with it. A fade-out
@@ -150,6 +152,63 @@ the rows kept hold the room at every size and line height.
 5. `[ui] motion`, plus the macOS setting.
 6. Completion's size stays out of this ADR.
 
+## Motion, as amended (the author, 2026-12-24)
+
+The motion was built only after ADR 0258 (frames paced by the display), ADR 0301 (toasts) and
+ADR 0323 (chips over a page), so the author decided it again.
+
+- **On open:** 120 ms, ease-out cubic. Opacity goes from 0 to 1 and the float rises 4 pt into
+  place, for floats and toasts alike. The first frame is drawn as if 8 ms had passed, about 19%
+  there, so that the key's own frame shows something.
+- **A key pressed during the motion does not end it.** The key takes effect in the next frame,
+  and the float goes on from where it was. A motion that a key ended would jump on each fast
+  `M-x`. Input still never waits.
+- **On close:** floats still vanish at once. Only a toast fades, for 90 ms, and it is then only
+  a picture: it takes no click and no key.
+- **What opens with motion**, by the clock each shares:
+  - The floats that take the keys: prompts and questions, `M-x` and completion with their
+    preview, the date prompt, menus, buffer floats, the picture viewer, the questions float
+    and the floating terminal.
+  - The floats at point: the completion popup and hover.
+  - Each alone: the key list, the search card, a message's toast, and the keys tell, which has
+    the toast's motion both ways.
+- **What never moves:** the composer, its pill and the mark of rows below (this replaces ADR
+  0308's Q10), a header's notes and done words, a prompt or a search on the echo row or on a
+  page's ask line, and a page's hints.
+- **A float that takes another's place shows at once:** one whose clock's last float is still
+  in the last frame, or was less than 200 ms ago. So a menu's next page, a prompt after a
+  prompt and a popup that comes back between two letters do not flash.
+- **Its cells are its own from the first frame,** for clicks, the input method and the pages it
+  covers. Only the pixels move. A float that changes size or place while it opens does so at
+  once, and its motion goes on. One that hangs from the frame's top edge stays joined to it.
+- **Over a live page,** the whole float is held at opacity 0 until the page's snapshot is
+  ready, for 150 ms at most (ADR 0206, B3c), and then opens. Chips over a page (ADR 0323) move
+  by their views' opacity and place, and are not painted again.
+- **Frames:** there is no deadline. Each frame of the motion that is presented asks for the
+  next, which ADR 0258's gate draws at every second refresh ("A motion's frames, as amended").
+  Counting the last, which shows the float in its place, an opening takes 7 frames at 100 Hz
+  (measured; once in ten openings 8), and by calculation 8 at 120 Hz and 5 at 60 Hz. A frame
+  that is not presented, as in a hidden window, ends the motion, so nothing spins.
+- **Why every second refresh:** with a frame at every refresh, typing into `M-x` as it opened
+  took 11.0 ms at p99, over its budget of 8 ms; at every second refresh it took 2.4 ms, as with
+  no motion. The author chose this from the numbers, not by eye, and knew that it may look
+  stepped at 60 Hz. Ending the motion at the first key was measured too: it took 7.1 ms, and
+  9.7 ms in the worst of 5 runs. So a key still does not end it.
+- **The look** is approved as built (the author, 2026-12-25, from a film).
+- **60 Hz is neither measured nor seen.** By calculation, a float there shows at 19, 72, 95 and
+  99.9% of its opacity, then in place. If that looks stepped, a frame at every refresh at 60 Hz
+  alone is an option. Its typing would have to be measured first, on such a display.
+- **The rounded box is faded whole,** its shadow with its fill. Faded apart, the shadow would
+  show through the half-there fill and darken it.
+- **Off:** `[ui] motion = false`, which applies at once, also to a float that is opening; and
+  macOS's "Reduce motion", read at start and each time the window gains the focus, with no
+  observer. The call is a safe one of `objc2-app-kit`, so it needs no `unsafe`, only two more
+  of that crate's features.
+- **Captures** show floats in their places, and no toast that is fading.
+
+It is built in these pull requests: the perf scenario; the renderer's opacity and offset for
+each pane, with this amendment; the floats; the toasts; the chips over a page.
+
 ## Changes to accepted ADRs
 
 - **ADR 0075:** the panel's look holds for every float, not for prompts only. Its sizes stay.
@@ -160,6 +219,7 @@ the rows kept hold the room at every size and line height.
 - **ADR 0202:96:** the floating terminal now has the shadow it says it has. Until this lands,
   an erratum bullet there says the code draws none.
 - **ADR 0241:** unchanged but for the motion. Its fill is the prompt role's fill.
+- **ADR 0308, Q10:** the composer does not move (the author, 2026-12-24).
 
 ## REVIEW.md gates
 
@@ -184,8 +244,8 @@ the rows kept hold the room at every size and line height.
   radius, edge and shadow, the fill of its role, and the rounded band. The `translucent_tests`
   pattern shows they stay opaque over a translucent frame.
 - **Theme tests:** `FloatEdge` keeps 1.6:1 on every fill and 3:1 on the text's background.
-- **Motion as a pure function:** opacity and offset at t = 0, 50, 100 ms. A key ends the
-  motion. With motion off, a float's first frame is its last. The deadline count is at most 12.
+- **Motion as a pure function** (as amended): opacity and offset at t = 0, 60 and 120 ms. With
+  motion off, a float's first frame is its last.
 - **On the Mac mini, with your OK:** `verify-in-app` screenshots of each float at 1x and 2x,
   read by me; `perf-remote` with the new scenario before and after PR 4; the e2e flows for
   prompts, completion, menus and the floating terminal.
@@ -195,7 +255,7 @@ the rows kept hold the room at every size and line height.
 - oso's floats read as one family, and floating terminals get the shadow ADR 0202 promised.
 - Completion loses its strong 5 pt frame. On near-black the edge and shadow must carry the
   float, and that is a taste call to make from screenshots.
-- Motion adds up to 12 frames per open. Typing never waits for them, and the system setting
+- Motion adds up to 8 frames per open. Typing never waits for them, and the system setting
   and `[ui] motion` turn them off.
 - Floats over a page still sit on its snapshot. ADR 0206's option B would let the shadow fall
   on the live page, and it is not proposed here.
