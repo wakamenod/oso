@@ -33,9 +33,8 @@ use crate::sessions::worker::SessionKey;
 /// carried over `oso-restart` is taken over (ADR 0281).
 pub(super) const STOPPED_NOTE: &str = "Stopped. Its conversation is kept by Claude Code.";
 
-/// The same of a session on opencode, which oso does not resume before ADR 0341's step 7.
-const STOPPED_ON_OPENCODE: &str =
-    "Stopped. opencode keeps its conversation, which oso cannot show or resume yet.";
+/// The same of a session on opencode, whose earlier turns oso does not load before ADR 0341's step 7.2.
+const STOPPED_ON_OPENCODE: &str = "Stopped. opencode keeps its conversation, which session-resume goes on with; oso cannot show it yet.";
 
 /// A new transcript buffer called `buffer`, whose long lines wrap until the person truncates
 /// them there (ADR 0165).
@@ -250,6 +249,7 @@ impl App {
             resuming_for: super::resumed::ResumeFor::default(),
             not_resumed: None,
             may_have_gone_on: false,
+            cut: super::opencode::Cut::default(),
             stopped_past: super::stopped::StoppedPast::None,
             earlier: Default::default(),
             side: Default::default(),

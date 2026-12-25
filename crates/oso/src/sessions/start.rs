@@ -354,7 +354,7 @@ fn prepare(mut order: Order, send: &(dyn Fn(Report) + Sync)) {
     if let Some(report) = gone::held_for_tui(&order).or_else(|| held_back(&order)) {
         return send(report);
     }
-    let resumed = matches!(order.kind, Kind::Resume(_));
+    let resumed = matches!(order.kind, Kind::Resume(_)) && order.runs.opencode().is_none();
     let id = match &order.kind {
         Kind::Resume(id) => id.clone(),
         Kind::New | Kind::Fork(_) => match identity::random_bytes() {
@@ -449,7 +449,7 @@ fn launched(
     gated: bool,
 ) -> Result<(Launch, Vec<(String, OsString)>), String> {
     match order.runs.opencode() {
-        Some(opencode) => opencode::launch_of(order, opencode, id, shell),
+        Some(opencode) => opencode::launch_of(order, opencode, id, shell, gated),
         None => line::launch_of(order, id, shell, extra, gated).map(|launch| (launch, Vec::new())),
     }
 }

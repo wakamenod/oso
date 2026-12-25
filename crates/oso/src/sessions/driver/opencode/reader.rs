@@ -21,7 +21,8 @@
 //!   nothing outside can answer past it.
 //! - A turn was interrupted only where oso sent a cancel. opencode says `cancelled` of one it
 //!   ended for a refused permission too, which is done, with its denials counted.
-//! - It starts the session itself, as [`Begin`] says: `session/new` once the version is known, and the
+//! - It starts the session itself, as [`Begin`] says: `session/new` once the version is known, or
+//!   `session/resume` for a conversation there is already, which sends nothing of its turns again; and the
 //!   person's first message once the session is open and the plugin's word stands.
 //! - No line says that a turn starts, or that one opencode started itself ends. Its caller hears of
 //!   both from oso's plugin (`turns`), and tells the end by [`Reader::over`].
@@ -337,13 +338,13 @@ impl Reader {
             && self.session.as_ref() == Some(&asked.ask.session)
     }
 
-    /// The session is open: `new` is its id, where the answer gives one. One whose id is none of
-    /// opencode's is not ready.
+    /// The session is open: `new` is its id, where the answer gives one. With an id that it cannot be, by
+    /// [`Self::conversation`], it is not ready, and keeps the one it has.
     fn opened(&mut self, new: Option<&str>) -> Vec<Event> {
-        self.session = self.conversation(new);
-        let Some(conversation) = self.session.clone() else {
+        let Some(conversation) = self.conversation(new) else {
             return Vec::new();
         };
+        self.session = Some(conversation.clone());
         vec![Event::Ready {
             ready: Ready {
                 conversation,

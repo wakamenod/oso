@@ -187,7 +187,7 @@ impl App {
         let at = directory.to_path_buf();
         let order = self.native_start_buffer(key, name, at, shown, brief, from.as_deref());
         match self.wants_opencode(begin) {
-            true => self.on_opencode(key, order, (begin.origin, begin.parent.is_some())),
+            true => self.on_opencode(key, order, (begin.origin, begin.parent.is_some()), None),
             false => order,
         }
     }

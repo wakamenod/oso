@@ -62,6 +62,7 @@ impl App {
         let in_table = self.hosting.table.get(key).is_some();
         let held = self.native_resume_held(key);
         let for_dir = self.stopped_for_dir(key);
+        self.note_cut(key);
         let Some(native) = self.hosting.natives.map.get_mut(&key) else {
             return;
         };

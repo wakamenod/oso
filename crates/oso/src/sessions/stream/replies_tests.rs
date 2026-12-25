@@ -29,6 +29,9 @@ use crate::sessions::driver::talk::Talk;
 
 const WAIT: Duration = Duration::from_secs(10);
 
+/// A wait for a cancel's answers that only a test which waits for nothing ends before, on any machine.
+const LONG: Duration = Duration::from_secs(120);
+
 fn opencode() -> (Talk, Arc<Mutex<Reader>>) {
     let reader = Arc::new(Mutex::new(Reader::new("/work".to_owned(), None)));
     (Talk::Opencode(Arc::clone(&reader)), reader)
@@ -498,8 +501,8 @@ fn an_exit_cancels_the_turns_and_goes_on_once_they_are_answered() {
     let answer = r#"echo '{"jsonrpc":"2.0","id":3,"result":{"stopReason":"cancelled"}}'"#;
     let (one, two) = (prompted(answer), prompted(answer));
     let began = Instant::now();
-    super::stop::cancel_turns([&one.0, &two.0]);
-    assert!(began.elapsed() < super::stop::CANCEL_WAIT);
+    super::stop::cancel_turns_within([&one.0, &two.0], LONG);
+    assert!(began.elapsed() < LONG);
     for (stream, got) in [one, two] {
         assert!(!stream.talk.prompted(), "it was answered");
         assert_eq!(stream.send("more"), Err(NotSent::Unable));
@@ -510,13 +513,14 @@ fn an_exit_cancels_the_turns_and_goes_on_once_they_are_answered() {
 /// With no answer the exit goes on after one wait, however many turns there are.
 #[test]
 fn an_exit_waits_once_for_turns_that_are_not_answered() {
-    let (one, two) = (prompted(":"), prompted(":"));
+    // As many as leave a slow machine room between one wait and one for each.
+    let turns: [_; 6] = std::array::from_fn(|_| prompted(":"));
     let began = Instant::now();
-    super::stop::cancel_turns([&one.0, &two.0]);
+    super::stop::cancel_turns(turns.iter().map(|(stream, _)| stream));
     let waited = began.elapsed();
     let wait = super::stop::CANCEL_WAIT;
-    assert!(waited >= wait && waited < wait * 2, "{waited:?}");
-    for (stream, got) in [one, two] {
+    assert!(waited >= wait && waited < wait * 6, "{waited:?}");
+    for (stream, got) in turns {
         only_cancelled_until_killed(&stream, &got);
     }
 }
@@ -528,8 +532,8 @@ fn an_exit_leaves_what_has_no_turn_on_opencode_alone() {
     let (claude, claudes, _told) = adopted(Talk::Claude);
     claude.send("go").unwrap();
     let began = Instant::now();
-    super::stop::cancel_turns([&idle, &claude]);
-    assert!(began.elapsed() < super::stop::CANCEL_WAIT);
+    super::stop::cancel_turns_within([&idle, &claude], LONG);
+    assert!(began.elapsed() < LONG);
     idle.close_input();
     claude.close_input();
     assert_eq!(to_the_end(idles.reads), b"");

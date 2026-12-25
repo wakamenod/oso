@@ -8,8 +8,10 @@
 //!   then its process group is signalled.
 //! - While the word is only away, as opencode loads the plugin again, its stream takes no message.
 
+mod resuming;
 mod turning;
 
+pub(super) use resuming::Cut;
 pub(super) use turning::holds_ends;
 
 use std::time::Instant;
@@ -103,13 +105,14 @@ impl Watch {
 }
 
 impl App {
-    /// Has `order`, of the new native session `key`, run on opencode: with opencode's own tools
-    /// only for one the person started, `origin`, with no parent (`has_parent`).
+    /// Has `order`, of native session `key`, run on opencode, new or in the `conversation` it has: with
+    /// opencode's own tools only for one the person started, `origin`, with no parent (`has_parent`).
     pub(in crate::app::sessions::hosting) fn on_opencode(
         &mut self,
         key: SessionKey,
         order: NativeOrder,
         (origin, has_parent): (Origin, bool),
+        conversation: Option<String>,
     ) -> NativeOrder {
         let permissions = match self.configuration.opencode_own_permissions() {
             true => Permissions::Own,
@@ -130,17 +133,18 @@ impl App {
             permissions,
             // No space's orchestrator starts on it.
             tools: Tools::of(origin, has_parent, false),
+            conversation,
         };
         NativeOrder {
             opencode: Some(Box::new(opencode)),
-            // No host takes it before step 7.
+            // No host takes it before step 7.4.
             host: false,
             ..order
         }
     }
 
     /// The native sessions whose process on opencode runs: a restart can neither carry nor resume
-    /// them before ADR 0341's step 7.
+    /// them before ADR 0341's step 7.3.
     pub(in crate::app) fn natives_on_opencode(&self) -> impl Iterator<Item = SessionKey> + '_ {
         (self.hosting.natives.map.iter())
             .filter(|(_, native)| native.opencode.is_some() && native.stream.is_some())
@@ -335,6 +339,11 @@ pub(super) fn failed(why: Failed) -> &'static str {
     }
 }
 
+/// What opencode `said`, cut and with no control characters.
+fn short(said: &str) -> String {
+    said.chars().filter(|c| !c.is_control()).take(200).collect()
+}
+
 /// Why a start came to nothing, for the person.
 fn not_started(why: &Why) -> String {
     match why {
@@ -347,10 +356,11 @@ fn not_started(why: &Why) -> String {
             format!("oso knows opencode from 2.6 up to 3.0, and this is \"{version}\"")
         }
         Why::SignedOut => "opencode is not signed in; run opencode auth login in a terminal".into(),
-        Why::Refused(said) => {
-            let said: String = said.chars().filter(|c| !c.is_control()).take(200).collect();
-            format!("opencode gave no session: {said}")
-        }
+        Why::Elsewhere(directory) => format!(
+            "it works in {} now, and oso resumes it only in the directory it started in",
+            short(directory)
+        ),
+        Why::Refused(said) => format!("opencode gave no session: {}", short(said)),
         Why::Unread => "opencode's answer cannot be read".into(),
     }
 }
@@ -382,6 +392,10 @@ mod tests {
         assert_eq!(
             not_started(&Why::Version("3.1.0\u{1b}[2J".into())),
             "oso knows opencode from 2.6 up to 3.0, and this is \"3.1.0[2J\""
+        );
+        assert_eq!(
+            not_started(&Why::Elsewhere("/w/o\u{1b}ther".into())),
+            "it works in /w/other now, and oso resumes it only in the directory it started in"
         );
         let long = not_started(&Why::Refused("a\n".repeat(900)));
         assert_eq!(
