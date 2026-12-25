@@ -311,7 +311,11 @@ fn sprite_bitmap(
 ) -> Option<GlyphBitmap> {
     let width = metrics.width * cells.max(1) as f32;
     let clear = if cells > 1 { 0.4 * metrics.width } else { 0.0 };
-    let side = (width - clear).min(metrics.height).floor();
+    let mut side = (width - clear).min(metrics.height).floor();
+    // An icon's grid is of an even number of units, so an even side keeps its middle sharp.
+    if sprite.keeps_grid() {
+        side = (side / 2.0).floor() * 2.0;
+    }
     if side < 1.0 {
         return None;
     }

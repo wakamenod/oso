@@ -1,6 +1,6 @@
 # 0231. Images and PDFs
 
-- Status: Accepted (the author, 2026-12-06); step 2 as built (2026-12-06), and for the session switches and modelines (2026-12-07); step 3 as built, in part (2026-12-06); step 4 as built, in part (2026-12-06); step 5 as built (2026-12-06, done 2026-12-07); step 6 as built, in part (2026-12-07); step 7 as built (2026-12-07); step 8 as built (2026-12-07); amended by 0245, 0251, 0200 (a folded turn's pictures, 2026-12-13), 0318, 0325 (several pictures as a grid) and 0330 (marks for kinds)
+- Status: Accepted (the author, 2026-12-06); step 2 as built (2026-12-06), and for the session switches and modelines (2026-12-07); step 3 as built, in part (2026-12-06); step 4 as built, in part (2026-12-06); step 5 as built (2026-12-06, done 2026-12-07); step 6 as built, in part (2026-12-07); step 7 as built (2026-12-07); step 8 as built (2026-12-07); amended by 0245, 0251, 0200 (a folded turn's pictures, 2026-12-13), 0318, 0325 (several pictures as a grid), 0330 (marks for kinds), and 0355 (the session states' marks, and icons for kinds)
 - Date: 2026-12-06
 
 ## Context

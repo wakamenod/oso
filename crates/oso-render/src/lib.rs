@@ -30,7 +30,7 @@ pub use pane::{
     Panel, Placement, RowPicture, RowTile, Rules, Shown, Span, TextMarks, TextView,
 };
 pub use scene::Origins;
-pub use sprite::{Sprite, Sprites};
+pub use sprite::{Icon, Sprite, Sprites};
 pub use surface::{Acquired, Drawable};
 use text::TextSystems;
 use theme::{Theme, themes};

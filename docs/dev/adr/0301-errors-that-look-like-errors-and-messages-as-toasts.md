@@ -4,8 +4,8 @@
   selected page, messages go to the echo row; step B2 waits for live-page floats), 0313 (the
   same for a page, until floats draw over it) and 0314 (the same, as a page's window has no
   header row); amended by 0323 (under "toast", a selected page's tells and one-row asks are
-  chips over the live page, and B2 goes ahead) and 0328 (a page's window has a header row; its
-  messages stay chips). B1 built (2026-12-14, ADR 0315 step 8a); A2
+  chips over the live page, and B2 goes ahead), 0328 (a page's window has a header row; its
+  messages stay chips) and 0355 (an error's mark). B1 built (2026-12-14, ADR 0315 step 8a); A2
   built (2026-12-18); B2a built (2026-12-18); B2b built (2026-12-19);
   B2e built (2026-12-19); docs written (2026-12-19). Amended 2026-12-19 (the author's choice, from
   pictures): the keys tell gives way to the key list, in "B2a: the keys tell". Amended by the

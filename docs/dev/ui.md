@@ -633,9 +633,10 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
   its open project on, or from `~/`. One with no file says what it is, as `terminal · weather` or
   `web page · not secure`. `&` matches the mode and the whole path, which the row then shows. A
   narrow row cuts the place, then the name, each in its middle, and a page's site never.
-- What is not a plain file has a mark before its name, drawn as an image in the annotation's
-  colour: a listing, a web page, a terminal, a session, or a list or log of oso's. With
-  `[ui] marks = "text"` there is none, and no room kept for one.
+- Every row has an icon before its name, drawn as an image in a colour of its own
+  ([ADR 0355](adr/0355-marks-and-icons.md)): the file's language by its name, as its mode is found, or
+  a listing, a web page, a terminal, a session, or a list or log of oso's. A file of no language told
+  apart has a quiet document. With `[ui] marks = "text"` there is none, and no room kept for one.
 - The list takes the float's width, and the window behind the float shows the selected buffer
   where `RET` would leave it, as consult-buffer does, until `RET` or `C-g`; nothing of that window
   changes before `RET` ([ADR 0232](adr/0232-c-x-b-previews-in-the-window-behind.md)). A buffer

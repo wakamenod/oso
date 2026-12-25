@@ -1,0 +1,233 @@
+//! The icons that say what a thing is (ADR 0355): a file's language, a directory, a web page, a
+//! terminal, a session, a list. Each has an SVG and a character that stands for it in a row.
+//!
+//! Must not depend on: how a mark is drawn or placed; it knows files' bytes and characters.
+//!
+//! - oso's own shapes are in `oso/`. The languages' are Devicon's and the TOML one Nerd Fonts', as
+//!   released (`devicon/`, `nerd-fonts/`, `third-party.md`).
+//! - An icon's character is of Unicode's private use, so it reads as nothing: a view places it only
+//!   where the image is drawn, and never where marks are text.
+
+/// What an icon says a thing is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Icon {
+    /// A directory.
+    Folder,
+    /// A web page.
+    WebPage,
+    /// A terminal.
+    Terminal,
+    /// A session.
+    Session,
+    /// A list or a log of oso's.
+    List,
+    /// A file of no kind told apart here.
+    Document,
+    /// A file that says how something is built or run.
+    Settings,
+    /// A shell script.
+    Bash,
+    /// C.
+    C,
+    /// C++.
+    Cpp,
+    /// CSS.
+    Css,
+    /// Dart.
+    Dart,
+    /// A Dockerfile.
+    Docker,
+    /// Emacs Lisp.
+    Emacs,
+    /// Go.
+    Go,
+    /// HTML.
+    Html,
+    /// JavaScript.
+    JavaScript,
+    /// JSON.
+    Json,
+    /// Lua.
+    Lua,
+    /// Markdown.
+    Markdown,
+    /// Python.
+    Python,
+    /// TypeScript or JavaScript with elements in it.
+    React,
+    /// Ruby.
+    Ruby,
+    /// Rust.
+    Rust,
+    /// Svelte.
+    Svelte,
+    /// Swift.
+    Swift,
+    /// TOML.
+    Toml,
+    /// TypeScript.
+    TypeScript,
+    /// YAML.
+    Yaml,
+}
+
+/// Each icon with its character and its SVG, in the order of [`Icon`].
+pub(super) const ICONS: [(Icon, &str, &[u8]); 29] = [
+    (Icon::Folder, "\u{E000}", include_bytes!("oso/folder.svg")),
+    (Icon::WebPage, "\u{E001}", include_bytes!("oso/web.svg")),
+    (
+        Icon::Terminal,
+        "\u{E002}",
+        include_bytes!("oso/terminal.svg"),
+    ),
+    (Icon::Session, "\u{E003}", include_bytes!("oso/session.svg")),
+    (Icon::List, "\u{E004}", include_bytes!("oso/list.svg")),
+    (
+        Icon::Document,
+        "\u{E005}",
+        include_bytes!("oso/document.svg"),
+    ),
+    (
+        Icon::Settings,
+        "\u{E006}",
+        include_bytes!("oso/settings.svg"),
+    ),
+    (
+        Icon::Bash,
+        "\u{E007}",
+        include_bytes!("devicon/bash-plain.svg"),
+    ),
+    (
+        Icon::C,
+        "\u{E008}",
+        include_bytes!("devicon/c-original.svg"),
+    ),
+    (
+        Icon::Cpp,
+        "\u{E009}",
+        include_bytes!("devicon/cplusplus-plain.svg"),
+    ),
+    (
+        Icon::Css,
+        "\u{E00A}",
+        include_bytes!("devicon/css3-plain.svg"),
+    ),
+    (
+        Icon::Dart,
+        "\u{E00B}",
+        include_bytes!("devicon/dart-plain.svg"),
+    ),
+    (
+        Icon::Docker,
+        "\u{E00C}",
+        include_bytes!("devicon/docker-plain.svg"),
+    ),
+    (
+        Icon::Emacs,
+        "\u{E00D}",
+        include_bytes!("devicon/emacs-original.svg"),
+    ),
+    (Icon::Go, "\u{E00E}", include_bytes!("devicon/go-plain.svg")),
+    (
+        Icon::Html,
+        "\u{E00F}",
+        include_bytes!("devicon/html5-plain.svg"),
+    ),
+    (
+        Icon::JavaScript,
+        "\u{E010}",
+        include_bytes!("devicon/javascript-plain.svg"),
+    ),
+    (
+        Icon::Json,
+        "\u{E011}",
+        include_bytes!("devicon/json-plain.svg"),
+    ),
+    (
+        Icon::Lua,
+        "\u{E012}",
+        include_bytes!("devicon/lua-plain.svg"),
+    ),
+    (
+        Icon::Markdown,
+        "\u{E013}",
+        include_bytes!("devicon/markdown-original.svg"),
+    ),
+    (
+        Icon::Python,
+        "\u{E014}",
+        include_bytes!("devicon/python-plain.svg"),
+    ),
+    (
+        Icon::React,
+        "\u{E015}",
+        include_bytes!("devicon/react-original.svg"),
+    ),
+    (
+        Icon::Ruby,
+        "\u{E016}",
+        include_bytes!("devicon/ruby-plain.svg"),
+    ),
+    (
+        Icon::Rust,
+        "\u{E017}",
+        include_bytes!("devicon/rust-original.svg"),
+    ),
+    (
+        Icon::Svelte,
+        "\u{E018}",
+        include_bytes!("devicon/svelte-plain.svg"),
+    ),
+    (
+        Icon::Swift,
+        "\u{E019}",
+        include_bytes!("devicon/swift-plain.svg"),
+    ),
+    (
+        Icon::Toml,
+        "\u{E01A}",
+        include_bytes!("nerd-fonts/toml_nf.svg"),
+    ),
+    (
+        Icon::TypeScript,
+        "\u{E01B}",
+        include_bytes!("devicon/typescript-plain.svg"),
+    ),
+    (
+        Icon::Yaml,
+        "\u{E01C}",
+        include_bytes!("devicon/yaml-plain.svg"),
+    ),
+];
+
+impl Icon {
+    /// The character that stands for it in a row, one cell wide.
+    pub fn text(self) -> &'static str {
+        ICONS[self as usize].1
+    }
+
+    /// The icon `c` stands for, if it is one's.
+    pub(super) fn of(c: char) -> Option<Self> {
+        let at = u32::from(c).checked_sub(0xE000)?;
+        ICONS.get(usize::try_from(at).ok()?).map(|icon| icon.0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_icon_is_at_its_own_place_and_found_by_its_character() {
+        for (at, (icon, text, _)) in ICONS.iter().enumerate() {
+            assert_eq!(*icon as usize, at, "{icon:?}");
+            assert_eq!(icon.text(), *text);
+            let mut characters = text.chars();
+            assert_eq!(characters.next().and_then(Icon::of), Some(*icon));
+            assert_eq!(characters.next(), None);
+        }
+        assert_eq!(Icon::of('a'), None);
+        let past = char::from_u32(0xE000 + ICONS.len() as u32).unwrap();
+        assert_eq!(Icon::of(past), None);
+    }
+}

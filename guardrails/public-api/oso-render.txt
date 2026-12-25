@@ -177,6 +177,14 @@ pub oso_render::Face::GitTag
 pub oso_render::Face::GitUncommitted
 pub oso_render::Face::HeaderFaint
 pub oso_render::Face::HeaderName
+pub oso_render::Face::IconBlue
+pub oso_render::Face::IconCyan
+pub oso_render::Face::IconGreen
+pub oso_render::Face::IconMagenta
+pub oso_render::Face::IconOrange
+pub oso_render::Face::IconRed
+pub oso_render::Face::IconSky
+pub oso_render::Face::IconYellow
 pub oso_render::Face::JejejeAc
 pub oso_render::Face::JejejeDetail
 pub oso_render::Face::JejejeRe
@@ -365,6 +373,49 @@ impl core::fmt::Debug for oso_render::GridCursorShape
 pub fn oso_render::GridCursorShape::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_render::GridCursorShape
 impl core::marker::StructuralPartialEq for oso_render::GridCursorShape
+pub enum oso_render::Icon
+pub oso_render::Icon::Bash
+pub oso_render::Icon::C
+pub oso_render::Icon::Cpp
+pub oso_render::Icon::Css
+pub oso_render::Icon::Dart
+pub oso_render::Icon::Docker
+pub oso_render::Icon::Document
+pub oso_render::Icon::Emacs
+pub oso_render::Icon::Folder
+pub oso_render::Icon::Go
+pub oso_render::Icon::Html
+pub oso_render::Icon::JavaScript
+pub oso_render::Icon::Json
+pub oso_render::Icon::List
+pub oso_render::Icon::Lua
+pub oso_render::Icon::Markdown
+pub oso_render::Icon::Python
+pub oso_render::Icon::React
+pub oso_render::Icon::Ruby
+pub oso_render::Icon::Rust
+pub oso_render::Icon::Session
+pub oso_render::Icon::Settings
+pub oso_render::Icon::Svelte
+pub oso_render::Icon::Swift
+pub oso_render::Icon::Terminal
+pub oso_render::Icon::Toml
+pub oso_render::Icon::TypeScript
+pub oso_render::Icon::WebPage
+pub oso_render::Icon::Yaml
+impl oso_render::Icon
+pub fn oso_render::Icon::text(self) -> &'static str
+impl core::clone::Clone for oso_render::Icon
+pub fn oso_render::Icon::clone(&self) -> oso_render::Icon
+impl core::cmp::Eq for oso_render::Icon
+impl core::cmp::PartialEq for oso_render::Icon
+pub fn oso_render::Icon::eq(&self, &oso_render::Icon) -> bool
+impl core::fmt::Debug for oso_render::Icon
+pub fn oso_render::Icon::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for oso_render::Icon
+pub fn oso_render::Icon::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for oso_render::Icon
+impl core::marker::StructuralPartialEq for oso_render::Icon
 pub enum oso_render::InFloat
 pub oso_render::InFloat::Answers
 pub oso_render::InFloat::Keys
@@ -447,26 +498,22 @@ pub enum oso_render::Sprite
 pub oso_render::Sprite::Alert
 pub oso_render::Sprite::Below
 pub oso_render::Sprite::Checked
-pub oso_render::Sprite::Directory
 pub oso_render::Sprite::Done
 pub oso_render::Sprite::Error
 pub oso_render::Sprite::Failed
 pub oso_render::Sprite::FoldClosed
 pub oso_render::Sprite::FoldOpen
+pub oso_render::Sprite::Icon(oso_render::Icon)
 pub oso_render::Sprite::Idle
-pub oso_render::Sprite::List
 pub oso_render::Sprite::Lock
 pub oso_render::Sprite::Picked
 pub oso_render::Sprite::Placeholder
 pub oso_render::Sprite::Pointer
 pub oso_render::Sprite::Review
-pub oso_render::Sprite::Session
 pub oso_render::Sprite::Spinner(u8)
 pub oso_render::Sprite::Stopped
-pub oso_render::Sprite::Terminal
 pub oso_render::Sprite::Unchecked
 pub oso_render::Sprite::Unpicked
-pub oso_render::Sprite::WebPage
 pub oso_render::Sprite::Working
 impl oso_render::Sprite
 pub fn oso_render::Sprite::of(char) -> core::option::Option<Self>
