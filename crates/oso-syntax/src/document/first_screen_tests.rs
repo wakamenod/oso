@@ -209,6 +209,30 @@ fn a_screen_inside_fenced_code_opened_above_is_coloured_as_code() {
     );
 }
 
+/// A piece ends before a large fence it meets, so the screen takes more than one: all of it is
+/// coloured, to its last line, not only the text above the fence.
+#[test]
+fn a_screen_that_ends_in_a_large_fence_is_coloured_to_its_end() {
+    let line = "fn f() {}\n";
+    let text = format!(
+        "# A heading\n\nSome *text*.\n\n```rust\n{}```\n\n{}",
+        line.repeat(1000),
+        repeated(MARKDOWN, 256 << 10)
+    );
+    let shown = screen(&text, 0);
+    assert!(text[shown.clone()].ends_with(line), "it ends in the fence");
+    let early = first_screen(Language::Markdown, &text, shown.clone());
+    let last = shown.end - line.len();
+    for (start, highlight) in [(0, Highlight::Markup), (last, Highlight::Keyword)] {
+        assert!(
+            early
+                .iter()
+                .any(|(range, h)| range.start == start && *h == highlight),
+            "{highlight:?} at {start} in {early:?}"
+        );
+    }
+}
+
 #[test]
 fn a_screen_inside_fenced_code_is_never_coloured_as_markdown() {
     // Fenced code past the fence's cap, which stays plain, of lines that would be headings;

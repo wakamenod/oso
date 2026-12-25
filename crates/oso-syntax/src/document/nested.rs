@@ -1,6 +1,8 @@
 //! Text another grammar parses inside a host's text: Markdown's inline text and fenced code
 //! (ADR 0111), HTML's `<script>` and `<style>` elements (ADR 0157), the shell
-//! commands of Dockerfiles, Makefiles and Justfiles (ADR 0349), and Org's src blocks (ADR 0228). A piece widens to the whole of each such text it meets; each text is parsed on its own
+//! commands of Dockerfiles, Makefiles and Justfiles (ADR 0349), and Org's src blocks (ADR 0228). A
+//! piece widens to the whole of such text it meets, to one large block of code at most in
+//! Markdown, HTML and Org; each text is parsed on its own
 //! with its grammar and highlighted over the host's captures; and the blocks of code another
 //! grammar painted are kept, so that one that no longer holds such code is highlighted again.
 //!
@@ -25,6 +27,7 @@ use tree_sitter::{Node, ParseOptions, ParseState, Parser, Tree};
 
 use super::highlight::{Piece, lines, run};
 use super::shell::{just, recipe};
+use super::slow::Slow;
 use super::{Document, embedded, inline, shell, until};
 use crate::edit::point;
 use crate::language::Language;
@@ -65,13 +68,14 @@ pub(super) enum Found<'tree> {
 
 /// `piece` widened to the whole of each node of `host`'s tree it meets whose text another
 /// grammar parses, with those texts; or how the piece went if the query to find them did not
-/// run to its end. Such nodes never overlap one another, as one inside code found is that code's,
+/// run to its end. Those `slow` lists are left plain, and noted there as met. A Markdown or HTML piece takes in one block past its own bytes at most
+/// ([`one_past`]). Such nodes never overlap one another, as one inside code found is that code's,
 /// so the ones the widened piece meets are those.
 pub(super) fn widen<'tree>(
     text: &Rope,
     queries: &Queries,
     tree: &'tree Tree,
-    (host, piece): (Host, Range<usize>),
+    (host, piece, slow): (Host, Range<usize>, &mut Slow),
     deadline: Instant,
 ) -> Result<(Range<usize>, Nested<'tree>), Piece> {
     let Some(injections) = queries.get(Kind::Injections(host)) else {
@@ -91,7 +95,7 @@ pub(super) fn widen<'tree>(
         &injections.query,
         tree,
         text,
-        piece,
+        piece.clone(),
         deadline,
         |node, _, _| {
             let (start, end) = (node.start_byte(), node.end_byte());
@@ -100,6 +104,10 @@ pub(super) fn widen<'tree>(
                 return;
             }
             match rule(text, node) {
+                Found::Code(..) if slow.holds(start) => {
+                    slow.met.push(start..end);
+                    return;
+                }
                 Found::Code(ranges, language) => {
                     nested.code.push((ranges, language));
                     nested.blocks.push(node.byte_range());
@@ -129,59 +137,110 @@ pub(super) fn widen<'tree>(
     );
     match outcome {
         Some(outcome) => Err(outcome),
-        None => Ok((widened, nested)),
+        None => {
+            if matches!(host, Host::Markdown | Host::Html) {
+                one_past(&piece, &mut widened, &mut nested, slow);
+            }
+            Ok((widened, nested))
+        }
+    }
+}
+
+/// Holds `widened`, `piece` widened to `nested`, to one block of code past the piece's own
+/// bytes, as an Org piece is: a block the piece starts in, or that starts with it and runs past
+/// its end, is the piece alone; at one that starts later and runs past its end, the piece ends.
+/// So blocks within a piece shrink with it when they are slow, and no two large ones add up.
+fn one_past(
+    piece: &Range<usize>,
+    widened: &mut Range<usize>,
+    nested: &mut Nested,
+    slow: &mut Slow,
+) {
+    // A block that ends where the piece starts is none of it, and would not get it on.
+    let past = |block: &Range<usize>| {
+        block.end > piece.start && (block.start < piece.start || block.end > piece.end)
+    };
+    let Some(at) = nested.blocks.iter().position(past) else {
+        return;
+    };
+    let block = nested.blocks[at].clone();
+    if block.start <= piece.start {
+        nested.code = nested.code.drain(at..=at).collect();
+        nested.blocks = vec![block.clone()];
+        nested.inlines.clear();
+        slow.met.clear();
+        *widened = block;
+    } else {
+        nested.code.truncate(at);
+        nested.blocks.truncate(at);
+        nested.inlines.retain(|node| node.end_byte() <= block.start);
+        slow.met.retain(|met| met.end <= block.start);
+        widened.end = block.start;
     }
 }
 
 impl Document {
     /// Adds the captures of the nested texts `texts`, each with its grammar, which `widen` or
-    /// Org's table found, cut to `piece`, to `captures` as of `layer`. `None` when every one
-    /// ran to its end, or how the piece went if one did not.
+    /// Org's table found, cut to `piece`, to `captures` as of `layer`; `blocks` are the whole
+    /// blocks of those that are code. `None` when every one ran to its end, or how the piece
+    /// went if one did not.
     pub(super) fn highlight_nested(
         &mut self,
         queries: &Queries,
-        texts: Vec<NestedText>,
-        (piece, layer): (Range<usize>, u8),
+        (texts, blocks): (Vec<NestedText>, &[Range<usize>]),
+        at: (Range<usize>, u8),
         deadline: Instant,
         captures: &mut Vec<Capture>,
     ) -> Option<Piece> {
-        for (ranges, language) in texts {
-            if language == Language::Sql {
-                super::sql::nested(&self.text, &ranges, (&piece, layer), captures);
-                continue;
+        for (index, text) in texts.into_iter().enumerate() {
+            let started = Instant::now();
+            let outcome = self.highlight_text(queries, text, &at, deadline, captures);
+            if let Some(block) = blocks.get(index) {
+                self.slow.ran(block, started);
             }
-            // Code whose grammar's query did not compile stays plain, as code of a language
-            // oso does not parse does (ADR 0147). The hosts' own are compiled before any piece.
-            let Some(prepared) = queries.get(Kind::Highlights(language)) else {
-                continue;
-            };
-            let (Some(first), Some(last)) = (ranges.first(), ranges.last()) else {
-                continue;
-            };
-            let range = first.start_byte.max(piece.start)..last.end_byte.min(piece.end);
-            let Some(nested) = self.parse_nested(language, &ranges, deadline) else {
-                if Instant::now() >= deadline {
-                    return Some(Piece::Stopped);
-                }
-                continue;
-            };
-            let found = |node: Node, pattern, index: u32| {
-                let class = prepared.classes.get(index as usize).copied().flatten();
-                if class.is_some() || prepared.plain == Some(index) {
-                    captures.push(Capture {
-                        range: node.byte_range(),
-                        layer,
-                        pattern,
-                        class,
-                    });
-                }
-            };
-            if let Some(outcome) = run(&prepared.query, &nested, &self.text, range, deadline, found)
-            {
-                return Some(outcome);
+            if outcome.is_some() {
+                return outcome;
             }
         }
         None
+    }
+
+    /// Adds the captures of one nested text, as [`Self::highlight_nested`] does.
+    fn highlight_text(
+        &mut self,
+        queries: &Queries,
+        (ranges, language): NestedText,
+        (piece, layer): &(Range<usize>, u8),
+        deadline: Instant,
+        captures: &mut Vec<Capture>,
+    ) -> Option<Piece> {
+        let layer = *layer;
+        if language == Language::Sql {
+            super::sql::nested(&self.text, &ranges, (piece, layer), captures);
+            return None;
+        }
+        // Code whose grammar's query did not compile stays plain, as code of a language
+        // oso does not parse does (ADR 0147). The hosts' own are compiled before any piece.
+        let prepared = queries.get(Kind::Highlights(language))?;
+        let (Some(first), Some(last)) = (ranges.first(), ranges.last()) else {
+            return None;
+        };
+        let range = first.start_byte.max(piece.start)..last.end_byte.min(piece.end);
+        let Some(nested) = self.parse_nested(language, &ranges, deadline) else {
+            return (Instant::now() >= deadline).then_some(Piece::Stopped);
+        };
+        let found = |node: Node, pattern, index: u32| {
+            let class = prepared.classes.get(index as usize).copied().flatten();
+            if class.is_some() || prepared.plain == Some(index) {
+                captures.push(Capture {
+                    range: node.byte_range(),
+                    layer,
+                    pattern,
+                    class,
+                });
+            }
+        };
+        run(&prepared.query, &nested, &self.text, range, deadline, found)
     }
 
     /// Parses one nested text, in `ranges`, with `language` until `deadline`; `None` if it did

@@ -1262,7 +1262,8 @@ beside steps 3 and 4.
 - An Org src block of up to 32 KiB (step 4) costs the worker up to about 8 ms, under half a
   slice on the machine measured; a machine slow enough to make that outlast half a slice stops
   the document's highlighting as too slow (ADR 0111), as it would a Markdown fence's at 16 KiB
-  on a slower one still.
+  on a slower one still. Since 2026-12-26 (ADR 0111, "Amendment (2026-12-26)") that block alone stays plain; the
+  half-slice rule and the 32 KiB cap do not change.
 - Concealed link targets are a spoofing surface (T3): with point on a link the echo area shows
   its target, and the whole link shows on point's line; invisible and bidi characters stay
   boxed inside concealed text.

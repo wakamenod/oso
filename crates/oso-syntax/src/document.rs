@@ -137,6 +137,8 @@ pub struct Document {
     /// elements or Org's src blocks, mapped through edits since; blocks that follow each other
     /// stay apart.
     code_blocks: Pending,
+    /// Those of them too slow for a slice, which stay plain.
+    slow: slow::Slow,
     /// How many bytes a piece of highlighting may take; less after a piece outlasted a slice.
     max_piece: usize,
     /// What it tried to colour from small trees before its first parse was done (ADR 0278).
@@ -178,6 +180,7 @@ impl Document {
             pending: Pending::default(),
             nested: Vec::new(),
             code_blocks: Pending::apart(),
+            slow: slow::Slow::default(),
             max_piece: highlight::PIECE,
             first_screen: first_screen::Tried::default(),
         }
@@ -220,6 +223,7 @@ impl Document {
         if self.highlights.len() == after.len() {
             self.pending.map(splices);
             self.code_blocks.map(splices);
+            self.slow.edit(splices);
             self.pending
                 .add(highlight::edited(after, splices, self.max_piece));
         } else {
@@ -227,6 +231,7 @@ impl Document {
             self.defuns = Defuns::new();
             self.pending.all(after.len());
             self.code_blocks.clear();
+            self.slow.clear();
             // Splices that do not map say nothing of which lines changed.
             self.lines_checked = false;
         }
@@ -496,6 +501,7 @@ impl Document {
         self.parser.reset();
         self.nested.clear();
         self.code_blocks.clear();
+        self.slow.clear();
         self.highlights = Highlights::new(self.highlights.len());
         self.defuns = Defuns::new();
         self.stages = Defuns::new();
@@ -554,6 +560,7 @@ mod long_line;
 mod nested;
 mod org;
 mod shell;
+mod slow;
 mod sql;
 
 pub use highlight::Highlighted;

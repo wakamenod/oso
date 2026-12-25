@@ -170,8 +170,9 @@ Each passage stays in its ADR as written; what holds now follows it. The status 
   0.4 s of it to parse: about twice oso's own Rust for the same size, of which 12 MB still passes.
 - **What a person sees of it:** 8 KiB of `+;` in a Kotlin file stops its highlighting after 5 s, or 1 s when it
   is pasted, with "Highlighting stopped in A.kt: it took too long". The file stays plain, typing stays free, no
-  edit tries again, and other buffers keep their colours. In a Markdown fence it stops the whole document's
-  highlighting at once, as Java's does.
+  edit tries again, and other buffers keep their colours. In a Markdown fence it stopped the whole document's
+  highlighting at once, as Java's did; since 2026-12-26 that fence alone stays plain (ADR 0111, "Amendment
+  (2026-12-26)").
 - **A string is one whole to the query, less the code in it.** The grammar hides the quotes, so a capture
   `@plain` leaves a part of a wider one plain: `${…}` and what follows a `$`.
 - **The outline has the properties of a file and of a class,** so the motion by defuns stops at them too in a

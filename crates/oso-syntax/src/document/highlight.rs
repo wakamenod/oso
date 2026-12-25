@@ -11,10 +11,10 @@
 //!   can change such text's highlights past its line.
 //! - A query that passes its match limit leaves its piece plain. One stopped by the slice's
 //!   end stays to do, unless it had most of a slice: then pieces halve, back up to [`PIECE`]
-//!   after a few fit in a row. The document fails as too slow, as after a slow parse, if a
-//!   piece of [`MIN_PIECE`] bytes, or a piece widened past the limit, still does not
-//!   fit; if a piece runs far past its slice; or if highlighting takes [`HIGHLIGHT_LIMIT`] in
-//!   all before it is done. Each counts the worker's time, not the wall clock's (ADR 0172): a
+//!   after a few fit in a row. A piece of [`MIN_PIECE`] bytes, or one widened past the
+//!   limit, that still does not fit, or that runs far past its slice, is too slow: its block
+//!   of code stays plain ([`super::slow`]), or with none the document fails, as after a slow
+//!   parse; and it fails if highlighting takes [`HIGHLIGHT_LIMIT`] in all before it is done. Each counts the worker's time, not the wall clock's (ADR 0172): a
 //!   piece the slice stopped that ran less than half a slice of it was held back, and is done
 //!   again in the next slice, though pieces still shrink by the wall clock.
 //! - A document's queries are compiled at its first call, one after another while what is left
@@ -198,9 +198,16 @@ impl Document {
             // system gives the thread. It fails only if it also ran most of the slice.
             let had_a_slice = left >= budget / 2;
             let ran_a_slice = had_a_slice && took >= budget / 2;
-            if judged && took > left + overrun {
-                self.fail(Failure::TooSlow);
-                return Highlighted::Failed(Failure::TooSlow);
+            // A piece widened past the limit, to a block of code, would not shrink with it.
+            let shrinks =
+                had_a_slice && self.max_piece > MIN_PIECE && piece.len() <= self.max_piece;
+            let stuck = matches!(outcome, Piece::Stopped) && ran_a_slice && !shrinks;
+            // Too slow for any slice: its block of code stays plain, or the document stops.
+            if judged && (stuck || took > left + overrun) {
+                if let Some(failed) = self.too_slow(took) {
+                    return failed;
+                }
+                continue;
             }
             match outcome {
                 Piece::Done(runs, blocks, defuns) => {
@@ -211,6 +218,7 @@ impl Document {
                     self.changes += 1;
                     self.pending.remove(piece.clone());
                     self.repainted(&piece, &blocks);
+                    self.slow.painted(&piece);
                     self.fits += 1;
                     if self.fits >= FITS_TO_GROW {
                         self.max_piece = (self.max_piece * 2).min(PIECE);
@@ -218,20 +226,9 @@ impl Document {
                     }
                 }
                 Piece::Limit => self.leave_plain(piece),
-                // A piece widened past the limit, to a fence, an element or a block, would not
-                // shrink with it.
-                Piece::Stopped
-                    if had_a_slice
-                        && self.max_piece > MIN_PIECE
-                        && piece.len() <= self.max_piece =>
-                {
+                Piece::Stopped if shrinks => {
                     self.max_piece /= 2;
                     self.fits = 0;
-                }
-                // Too slow for any slice: the document stops, as after a slow parse.
-                Piece::Stopped if ran_a_slice && judged => {
-                    self.fail(Failure::TooSlow);
-                    return Highlighted::Failed(Failure::TooSlow);
                 }
                 Piece::Stopped => return Highlighted::Paused,
                 // Gone on from above.
@@ -357,13 +354,14 @@ impl Document {
 
     /// Runs the queries over `piece` until `deadline`, and says what range they ran over: in
     /// Markdown, `piece` widened to whole inline nodes and fences, in HTML to whole `<script>`
-    /// and `<style>` elements, and in Org to whole src blocks.
+    /// and `<style>` elements, and in Org to whole src blocks, one large block at most.
     pub(super) fn highlight_piece(
         &mut self,
         queries: &mut Queries,
         piece: Range<usize>,
         deadline: Instant,
     ) -> (Range<usize>, Piece) {
+        self.slow.begin();
         if self.org.is_some() {
             return self.highlight_org(queries, piece, deadline);
         }
@@ -390,7 +388,10 @@ impl Document {
         deadline: Instant,
     ) -> (Range<usize>, Piece) {
         let found = match Host::of(self.language) {
-            Some(host) => widen(&self.text, queries, tree, (host, piece.clone()), deadline),
+            Some(host) => {
+                let at = (host, piece.clone(), &mut self.slow);
+                widen(&self.text, queries, tree, at, deadline)
+            }
             None => Ok((piece.clone(), Nested::default())),
         };
         let (piece, nested) = match found {
@@ -460,8 +461,8 @@ impl Document {
             .inlines
             .iter()
             .map(|&node| (own_ranges(node), Language::MarkdownInline));
-        let layers = [(1, inlines.collect()), (2, nested.code)];
-        for (layer, texts) in layers {
+        let code = (nested.code, &nested.blocks[..]);
+        for (layer, texts) in [(1, (inlines.collect(), &[][..])), (2, code)] {
             let at = (piece.clone(), layer);
             if let Some(outcome) =
                 self.highlight_nested(queries, texts, at, deadline, &mut captures)
