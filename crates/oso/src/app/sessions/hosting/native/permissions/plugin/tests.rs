@@ -177,13 +177,27 @@ fn no_plugins_word_outlives_the_socket() {
 }
 
 #[test]
-fn a_line_that_is_none_closes_the_connection() {
+fn a_line_that_is_none_closes_the_connection_and_coming_back_does_not_help() {
     let mut plugins = waiting();
     let (_, told) = come(&mut plugins, 1, &peer(900, 100), HELLO);
     assert_eq!(plugins.said(connection(1), r#"{"type":"new","x":1}"#), None);
     assert!(is_open(&told), "a later kind is passed over");
     assert_eq!(plugins.said(connection(1), "not a line"), None);
     assert!(!is_open(&told));
+    plugins.gone(connection(1), Instant::now());
+    let (taken, _) = come(&mut plugins, 2, &peer(900, 100), HELLO);
+    assert_eq!(taken, Err(NotTaken::Gone(KEY)));
+}
+
+#[test]
+fn a_plugin_that_sent_too_many_lines_does_not_begin_anew() {
+    let mut plugins = waiting();
+    come(&mut plugins, 1, &peer(900, 100), HELLO).0.unwrap();
+    assert_eq!(plugins.flooded(connection(9)), None, "of no session");
+    assert_eq!(plugins.flooded(connection(1)), Some(KEY));
+    plugins.gone(connection(1), Instant::now());
+    let (taken, _) = come(&mut plugins, 2, &peer(900, 100), HELLO);
+    assert_eq!(taken, Err(NotTaken::Gone(KEY)));
 }
 
 #[test]

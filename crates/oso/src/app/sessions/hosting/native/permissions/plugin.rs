@@ -8,6 +8,8 @@
 //!   not taken and not heard meanwhile, and judged as any other once a process is known.
 //! - The first process proved is the session's plugin's as long as its process runs. It may connect
 //!   again, as opencode loads the plugin again; another process is refused, and the person is told.
+//! - When oso closes a connection for what came on it, the word ends: the plugin connects again when
+//!   it loses one, and must not begin anew so.
 //! - What a plugin says gives no permission: a project's own plugin runs in the same process.
 
 use std::time::{Duration, Instant, SystemTime};
@@ -158,16 +160,25 @@ impl Plugins {
         taken.map(|changes| (plugin.key, changes))
     }
 
-    /// What `line` of `connection` changed. One that is no line of the plugin's closes it.
+    /// What `line` of `connection` changed. One that is no line of the plugin's closes it, and the
+    /// word ends with it: oso's plugin would connect again.
     fn said(&mut self, connection: Connection, line: &str) -> Option<(SessionKey, Change)> {
         let plugin = self.of(connection)?;
         match lines::line(line) {
             Some(line) => (plugin.word.line(connection, line)).map(|change| (plugin.key, change)),
             None => {
                 plugin.open.retain(|&(open, _)| open != connection);
+                plugin.word.end();
                 None
             }
         }
+    }
+
+    /// `connection` sent too many lines, and closes: its session's word ends with it. The session.
+    fn flooded(&mut self, connection: Connection) -> Option<SessionKey> {
+        let plugin = self.of(connection)?;
+        plugin.word.end();
+        Some(plugin.key)
     }
 
     /// The sessions that wait for a plugin or have one.
@@ -413,7 +424,7 @@ impl App {
     /// A plugin sent too many lines, and its connection closes: the person is told.
     pub(super) fn plugin_flooded(&mut self, connection: Connection) {
         let plugins = &mut self.hosting.natives.permissions.plugins;
-        let Some(key) = plugins.of(connection).map(|plugin| plugin.key) else {
+        let Some(key) = plugins.flooded(connection) else {
             return;
         };
         if let Some(session) = self.hosting.table.get(key) {

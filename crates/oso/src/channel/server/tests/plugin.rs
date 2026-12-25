@@ -13,6 +13,7 @@ use super::super::plugin::MAX_LINES;
 use super::super::{Event, Say};
 use super::{Client, Running};
 use crate::channel::server::Shared;
+use crate::channel::wire::MAX_LINE;
 
 const HELLO: &str = r#"{"oso":1,"hook":true,"running":[]}"#;
 fn send(client: &mut Client, line: &str) {
@@ -138,6 +139,18 @@ fn a_flood_of_lines_ends_the_connection() {
         assert!(matches!(running.next().event, Event::PluginLine(_)));
     }
     assert!(matches!(running.next().event, Event::PluginFlood));
+    assert!(is_gone(&running));
+}
+
+/// The UI is told, as the plugin would connect again after a mere close.
+#[test]
+fn a_line_too_long_is_told_as_none_of_the_plugins_and_ends_the_connection() {
+    let running = Running::sessions();
+    let (mut client, _say) = taken(&running);
+    // The end of it may find the connection closed.
+    let _ = writeln!(client.stream, "{}", "x".repeat(MAX_LINE + 2));
+    let event = running.next().event;
+    assert!(matches!(&event, Event::PluginLine(line) if line.is_empty()));
     assert!(is_gone(&running));
 }
 

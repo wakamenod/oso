@@ -81,6 +81,36 @@ fn a_reload_stands_in_either_order_of_the_close_and_the_first_line() {
     assert_eq!(word.standing(now), Standing::Away);
 }
 
+/// The plugin connects again by itself, and may be back before its old connection is seen to close.
+#[test]
+fn away_counts_from_the_last_connection_lost() {
+    let (mut word, now) = stands(&["ses_a"]);
+    let back = now + Duration::from_secs(1);
+    assert_eq!(word.hello(2, hello(&["ses_a"]), back), Ok(vec![]));
+    assert_eq!(word.connection(), Some(2), "the newer");
+    word.closed(1, back);
+    let lost = now + AWAY;
+    assert_eq!(word.standing(lost), Standing::Stands);
+    word.closed(2, lost);
+    let last = lost + AWAY - Duration::from_millis(1);
+    assert_eq!(word.standing(last), Standing::Away);
+    assert_eq!(word.standing(lost + AWAY), Standing::Gone);
+}
+
+/// On each connection the plugin says again where its sessions are and which wait.
+#[test]
+fn what_is_said_again_on_a_new_connection_is_told_once() {
+    let moved = || Line::Moved("ses_a".to_owned(), "/b".to_owned());
+    let asked = || Line::Asked("ses_a".to_owned());
+    let (mut word, now) = stands(&["ses_a"]);
+    assert!(word.line(1, moved()).is_some());
+    assert!(word.line(1, asked()).is_some());
+    word.closed(1, now);
+    assert_eq!(word.hello(2, hello(&["ses_a"]), now), Ok(vec![]));
+    assert_eq!(word.line(2, moved()), None);
+    assert_eq!(word.line(2, asked()), None);
+}
+
 #[test]
 fn a_plugin_without_its_hook_is_taken_only_where_none_is_needed() {
     let now = Instant::now();
