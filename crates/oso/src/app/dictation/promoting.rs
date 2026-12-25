@@ -454,9 +454,19 @@ mod tests {
         std::fs::write(directory.join(record::FILE), "{}").unwrap();
         std::fs::write(directory.join(record::LOG), "").unwrap();
         drop(held_lock);
-        promote(&directory, &nobody, 0, &mut passes, &Shared::default(), 0);
-        let left = read_list(&directory, 100).unwrap();
-        assert_eq!(left.entries[0].state, State::Forgetting);
+        // A child another test starts by a fork may hold a copy of the lock's descriptor, and the
+        // lock with it, until it runs its program: a pass is made until one gets the lock, as
+        // later dictations' would be.
+        let free = Instant::now() + Duration::from_secs(60);
+        loop {
+            promote(&directory, &nobody, 0, &mut passes, &Shared::default(), 0);
+            let left = read_list(&directory, 100).unwrap();
+            if left.entries[0].state == State::Forgetting {
+                break;
+            }
+            assert!(Instant::now() < free, "the lock is free once dropped");
+            std::thread::sleep(Duration::from_millis(10));
+        }
         assert!(!directory.join(record::FILE).exists());
         assert!(!directory.join(record::LOG).exists());
         assert!(!directory.join(list::DUE).exists());
