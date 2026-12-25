@@ -665,6 +665,8 @@ mod opencode_requests;
 #[cfg(target_os = "macos")]
 mod opencode_resume;
 #[cfg(target_os = "macos")]
+mod opencode_taken;
+#[cfg(target_os = "macos")]
 mod opencode_turns;
 #[cfg(target_os = "macos")]
 mod opencode_worktree;

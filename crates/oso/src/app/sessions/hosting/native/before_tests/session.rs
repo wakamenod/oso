@@ -321,7 +321,7 @@ impl Before {
         });
         let side = (native.side.waiting().is_some() || native.side.exchanges().len() > 0)
             .then(|| side::drawn::draw(&native.side, now, WIDTH).text);
-        let sending = sending_rows(&native.rows);
+        let sending = sending_rows(&native.rows, native.driver.name());
         vec![
             ("busy", native.composing.busy.to_string()),
             ("commands", commands.join(" ")),

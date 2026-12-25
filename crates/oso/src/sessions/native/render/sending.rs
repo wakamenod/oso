@@ -12,13 +12,13 @@ use crate::sessions::native::rows::{Rows, Sending};
 /// In its turn, and once that ended: the two columns `〉` takes, so that nothing moves as
 /// the bar comes (ADR 0327).
 const MARKS: (&str, &str) = ("… ", "✗ ");
-/// What is said under one whose turn ended.
-const NOT_CONFIRMED: &str = "  claude did not say it took this";
+/// What is said under one whose turn ended, after the program's name.
+const NOT_CONFIRMED: &str = " did not say it took this";
 /// And of one the person sent.
 const BRINGS_BACK: &str = ": M-p in the composer brings it back";
 
-/// The messages of `rows` being sent; nothing while none is.
-pub fn sending_rows(rows: &Rows) -> Rendered {
+/// The messages of `rows` being sent to `program`; nothing while none is.
+pub fn sending_rows(rows: &Rows, program: &str) -> Rendered {
     let mut out = Rendered::default();
     let mut line = 0;
     for (at, sent) in rows.sending().enumerate() {
@@ -48,7 +48,10 @@ pub fn sending_rows(rows: &Rows) -> Rendered {
         }
         if ended {
             let back = if sent.persons { BRINGS_BACK } else { "" };
-            out.put(&format!("{NOT_CONFIRMED}{back}\n"), Some(Face::Dim));
+            out.put(
+                &format!("  {program}{NOT_CONFIRMED}{back}\n"),
+                Some(Face::Dim),
+            );
         }
         join(&mut out.faces, from_here);
         let first = line;

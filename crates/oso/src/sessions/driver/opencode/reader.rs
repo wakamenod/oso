@@ -34,6 +34,7 @@ mod lanes;
 pub mod loading;
 mod results;
 mod starting;
+mod taken;
 #[cfg(test)]
 mod tests;
 
@@ -62,6 +63,7 @@ use crate::sessions::driver::event::{Event, ask};
 use calls::Calls;
 use lanes::{Kind, Lanes};
 use loading::{Loaded, Loading};
+use taken::Taken;
 
 /// JSON-RPC's code, as ACP has it, for a request that was cancelled.
 const CANCELLED: i64 = -32800;
@@ -137,6 +139,7 @@ pub struct Reader {
     cost: Option<f64>,
     lanes: Lanes,
     calls: Calls,
+    taken: Taken,
     /// The subagents that run.
     children: HashSet<String>,
     /// The compaction told of last, once it has ended.
@@ -268,12 +271,14 @@ impl Reader {
             }
             Said::TurnEnded(outcome) => self.turn_ended(outcome, turn),
             Said::Update(notice) if self.session.as_deref() == Some(&notice.session) => {
-                match self.update(&notice.update) {
-                    Some(events) if notice.meta.is_none() || of_a_call(&notice.update) => {
-                        return (events, None);
-                    }
-                    events => events.unwrap_or_default(),
+                let mut events = self.reacts(&notice.update);
+                let update = self.update(&notice.update);
+                let whole = update.is_some();
+                events.extend(update.into_iter().flatten());
+                if whole && (notice.meta.is_none() || of_a_call(&notice.update)) {
+                    return (events, None);
                 }
+                events
             }
             Said::Asked(id) => return self.asked(id),
             // Whichever it was, an event's or an `Own`'s.
@@ -319,7 +324,8 @@ impl Reader {
             status: Some(tools::Status::Running),
             ..asked.ask.call
         };
-        let mut events = self.call(&call).unwrap_or_default();
+        let mut events = self.reacts_with(&call);
+        events.extend(self.call(&call).into_iter().flatten());
         // One that ran before it asked has a row already, which shows what it was given then.
         let session = match lines::whose(call.meta.as_ref()) {
             Whose::Child(child) => {
@@ -528,8 +534,11 @@ impl Reader {
             },
             Err(Refusal::Unread) => failed(Fault::Error),
         };
-        let how = self.told.take().unwrap_or(how);
-        self.ends(how, turn.refused)
+        let told = self.told.take();
+        // One that the plugin says is over had its turn, whatever its answer is.
+        let mut events = self.answered(outcome.is_err() && told.is_none());
+        events.extend(self.ends(told.unwrap_or(how), turn.refused));
+        events
     }
 
     /// What a turn's end gives, that ended as `how` says and had `denials` of its calls denied.

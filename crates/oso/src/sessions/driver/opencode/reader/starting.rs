@@ -36,7 +36,9 @@ impl Reader {
     fn prompt(&mut self, text: &str) -> Option<String> {
         let session = self.session.as_deref()?;
         let line = |id| prompt::prompt(id, session, text);
-        Some(self.connection.send(Sent::Prompt, line)?.1)
+        let (_, line) = self.connection.send(Sent::Prompt, line)?;
+        self.taken.sent(text);
+        Some(line)
     }
 
     /// Notes whether the plugin's word stands: the line of the first message, if it goes now.

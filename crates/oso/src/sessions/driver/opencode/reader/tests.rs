@@ -1,6 +1,6 @@
 //! Tests of the common events that opencode's lines give (ADR 0341): over the recorded lines,
 //! and over a few made ones. `asks` has what waits for the person, and how a refusal ends a turn;
-//! `turns` the ends the plugin tells; `resuming` a conversation there is already; `order` whatever lines come in whatever order.
+//! `turns` the ends the plugin tells; `taken` when a message is taken; `resuming` a conversation there is already; `order` whatever lines come in whatever order.
 //!
 //! Must not depend on: `app`, threads or a process; these tests drive the pure part only.
 
@@ -8,6 +8,7 @@ mod asks;
 mod loading;
 mod order;
 mod resuming;
+mod taken;
 mod turns;
 
 use serde_json::json;
@@ -168,6 +169,8 @@ fn a_recorded_session_gives_its_events_in_order() {
     let events: Vec<Event> = gave.iter().flat_map(events).collect();
     let expected = [
         "ready stand/m 2.6.7",
+        // The one here has the line of a load too, which is no live turn's.
+        "person write it",
         "person write it",
         "text",
         "+Writing ⟨it⟩.\n",

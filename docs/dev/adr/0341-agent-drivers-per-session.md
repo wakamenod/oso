@@ -266,7 +266,7 @@ Named for what the rows and the state need, not for either wire:
 | `TurnStarted`, `TurnEnded` (how, tokens, cost) | stream, `result` | oso's `session/prompt` and its answer |
 | `Text`, `Thinking` (message, whole or a part) | partials, `assistant` | `agent_message_chunk`, `agent_thought_chunk` |
 | `ToolStarted`, `ToolChanged`, `ToolEnded` | `tool_use`, `tool_result` | `tool_call`, `tool_call_update` |
-| `PersonMessage` (from where) | the replayed `user` line | oso's own send; `user_message_chunk` in a replay |
+| `PersonMessage` (from where) | the replayed `user` line | oso's own send, once its turn reacts or is answered without an error; `user_message_chunk` in a load |
 | `Asked`, `AskWithdrawn` | `can_use_tool`, its cancel | `session/request_permission`, its cancel |
 | `Question`, `PlanReady` | by tool name | `elicitation/create`; none |
 | `Child` (subagent: running, ended) | `Task`, `Background` | `opencode/session/child_update` |
