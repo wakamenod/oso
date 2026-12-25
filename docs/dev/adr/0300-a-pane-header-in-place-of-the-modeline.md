@@ -5,7 +5,8 @@
   not selected and a terminal show; floats under the headers), 0140 (the spaces pane's pill,
   2026-12-19), 0326 (the right group's order, and an inactive name's colour), 0328 (a page's
   window has a header row, and no chip says its state), 0354 (a bold name, and the right group's
-  strengths) and 0355 (icons in the header)
+  strengths) and 0355 (icons in the header); "A roomier header with a larger name, as amended"
+  (2026-12-25)
 - Date: 2026-12-13
 
 ## Context
@@ -213,6 +214,27 @@ anyone who prefers it. A change applies at once, and the layout is redone as on 
   orchestrator). The selected page's status chip, drawn over the page's top right, says the
   whole page line and the frame's marks, and the space after them, as the header would (ADR
   0313, "The selected page's chip, as amended"). The warnings stay on the echo row.
+
+## A roomier header with a larger name, as amended
+
+Amended on 2026-12-25 (the author, from pictures of the running app, through the orchestrator). A window's name was as
+large as its text, in a pill as high as its row, so which file a window shows did not stand out. This takes back "the
+whole row high", and that the header costs nothing but the modeline's row moved.
+
+- **The name is 1.2 times as large,** in the scaled font that headings have (ADR 0246), bold in the selected window as
+  before. The rest of the row keeps its size, on the name's baseline.
+- **The header has room over its row,** in a card of two rows or more: the height of the font's own line, and what a row
+  of the scaled font has over a cell. At 13 points that is 18.5 points, so a header is 34 points high and its pill 27.5.
+- **The header's cells stay one row.** The room is pixels of the card, as its padding is, so no row's number moves in
+  `get-state`, a snapshot or a click. A click in the room is on the header's row.
+- **The cost:** each window shows one or two rows of text less. A long name is cut a little earlier, and a narrow row
+  drops its other parts earlier. A split is refused a little earlier too.
+- **A web page's site** is the name in its pill, and as large. Whether the page is secure keeps its size. A site is still
+  whole or `…` (ADR 0313).
+- **Without cards,** and in a window of one row, the header is as it was: windows without cards share one grid of cells,
+  with no pixels between them.
+- **Public API:** `FrameLayout::header_room` and `FrameLayout::card_under_header` in `oso-core`; `PaneRows::OnBaseline` in
+  `oso-render`. The name, its pill and the card's edge are in `PaneRows::Boxed`, as a message's toast is (ADR 0301).
 
 ## Verification without window runs on the MacBook
 

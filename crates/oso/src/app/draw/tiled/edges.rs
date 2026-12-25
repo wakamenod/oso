@@ -37,25 +37,31 @@ pub(in crate::app::draw) fn push_edges(editor: &Editor, looks: Looks, list: &mut
     let in_use = editor.tiled().0;
     let focused = |id| many && looks.focused && is_in_use(editor, in_use, id);
     for (id, regions) in undocked().filter(|(id, _)| focused(*id)) {
-        list.extend(card(*id, regions, Face::PaneEdgeFocused));
+        list.extend(card(editor, (*id, regions), Face::PaneEdgeFocused));
     }
     for (id, regions) in undocked().filter(|(id, _)| !focused(*id)) {
-        list.extend(card(*id, regions, Face::PaneEdge));
+        list.extend(card(editor, (*id, regions), Face::PaneEdge));
     }
 }
 
 /// The edge of window `id`'s card in `face`, if the window has any cells.
-fn card<'a>(id: WindowId, regions: &WindowRegions, face: Face) -> Option<Pane<'a>> {
+fn card<'a>(
+    editor: &Editor,
+    (id, regions): (WindowId, &WindowRegions),
+    face: Face,
+) -> Option<Pane<'a>> {
+    let cells = outer(regions)?;
+    let rows = (editor.frame().card_under_header(regions)).map_or(PaneRows::Grid, PaneRows::Boxed);
     Some(Pane {
         id: pane_id(id, Part::Edge),
-        region: outer(regions)?,
+        region: cells,
         layer: Layer::EDGE,
         origin: None,
         background: None,
         panel: None,
         bands: Bands::NONE,
         rules: Rules::NONE,
-        rows: PaneRows::Grid,
+        rows,
         content: PaneContent::Edge(face),
         dim: 0.0,
         lift: Lift::NONE,

@@ -93,3 +93,46 @@ fn a_boxed_pane_has_its_panel_on_the_box_and_its_lines_in_the_scaled_cells() {
     let (moved, _) = built([36.0, 52.0]);
     assert_eq!(moved[0], [a[0] + 3.0, a[1] + 5.0], "to the pixel");
 }
+
+#[test]
+fn a_header_s_row_is_on_its_larger_name_s_baseline_and_its_pill_is_the_box() {
+    let line = [Span {
+        text: "a",
+        face: Face::Text,
+    }];
+    let lines: [&[Span<'_>]; 1] = [&line];
+    let at = |y: f32, height: f32| {
+        PaneRows::Boxed(PixelRect {
+            x: 0.0,
+            y,
+            width: 40.0,
+            height,
+        })
+    };
+    let drawn = |rows: PaneRows<'_>, content| {
+        let mut header = pane(0, rect(2, 0, 1, 12), 0, content);
+        header.rows = rows;
+        let mut scene = Scene::new(LIMITS, theme());
+        let systems = &mut TextSystems {
+            base: &mut Recorder::default(),
+            scaled: &mut Large::default(),
+        };
+        scene.build(&[header], systems, &mut FakeAtlas::default());
+        let glyph = scene.quads().first().map(|quad| quad.position()[1]);
+        (glyph, scene.rounded().first().map(|pill| pill.rect))
+    };
+    let glyph = |rows| drawn(rows, PaneContent::Lines(&lines)).0.unwrap();
+    let on_grid = glyph(PaneRows::Grid);
+    // The row's top is 40 px down the grid; the name's row is 25 px above that.
+    let name = glyph(at(15.0, 40.0));
+    let row = glyph(PaneRows::OnBaseline(25));
+    let ascents = 32.0 - Recorder::default().metrics().ascent;
+    assert_eq!(row - on_grid, ascents - 25.0);
+    assert_eq!(
+        row, name,
+        "a glyph of either font is as far above its baseline"
+    );
+    let (_, pill) = drawn(at(10.0, 50.0), PaneContent::Pill(Face::Modeline));
+    let [_, top, _, height] = pill.unwrap();
+    assert_eq!((top, height), (18.0, 50.0));
+}

@@ -2515,7 +2515,8 @@ window_line = "modeline"  # "header", at the top, by default
 ```
 
 - **At the left,** after any warnings, a pill: `●` once the buffer is modified, a lock while it
-  is read-only (`%` under `[ui] marks = "text"`), then its name and, dimmed, its mode.
+  is read-only (`%` under `[ui] marks = "text"`), then its name and, dimmed, its mode. The name is
+  larger than the rest, unless `[ui] pane_cards = false`.
 - **At the right,** for the window you are in: oso's own marks (`Agent`, `● REC`, the sessions
   that need you), then the language server and its counts, what a terminal or a session says of
   itself, and what waits for you; the line and column, and the size of the region while one shows

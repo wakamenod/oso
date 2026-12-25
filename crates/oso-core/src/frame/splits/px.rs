@@ -11,11 +11,13 @@ use super::cells::{distribute, window_regions};
 use super::{Node, Splits, Way};
 use crate::window::WindowId;
 
-/// What a layout in pixels reads: the cards' gap and padding, and a cell's width and height.
+/// What a layout in pixels reads: the cards' gap and padding, a cell's width and height, and the
+/// pixels a header has over its row (ADR 0300, as amended).
 #[derive(Clone, Copy)]
 pub(in crate::frame) struct Px {
     pub(in crate::frame) cards: Cards,
     pub(in crate::frame) cell: [u32; 2],
+    pub(in crate::frame) header: u32,
 }
 
 impl Px {
@@ -25,6 +27,16 @@ impl Px {
             Way::Across => self.cell[0],
             Way::Down => self.cell[1],
         }
+    }
+
+    /// The pixels a window keeps along `way` besides cells: its padding at either end, and down,
+    /// what its header has over its row.
+    fn window(self, way: Way) -> u32 {
+        let header = match way {
+            Way::Across => 0,
+            Way::Down => self.header,
+        };
+        2 * self.cards.inside(way) + header
     }
 }
 
@@ -48,25 +60,25 @@ impl Splits {
         self.root.lay_out_px(place, (keep, px), gutter, out);
     }
 
-    /// The pixels the tree's cards keep along `way` besides cells: their paddings and the gaps
-    /// between them.
-    pub(in crate::frame) fn chrome(&self, way: Way, cards: Cards) -> u32 {
-        self.root.chrome(way, cards)
+    /// The pixels the tree's cards keep along `way` besides cells: their paddings, what their
+    /// headers have over a row, and the gaps between them.
+    pub(in crate::frame) fn chrome(&self, way: Way, px: Px) -> u32 {
+        self.root.chrome(way, px)
     }
 }
 
 impl Node {
-    /// The pixels it keeps along `way` besides cells: a window's padding on either side; a
+    /// The pixels it keeps along `way` besides cells: a window's own, [`Px::window`]; a
     /// run along `way`, its children's and a gap between each two; a run across it, its
     /// children's most.
-    fn chrome(&self, way: Way, cards: Cards) -> u32 {
+    fn chrome(&self, way: Way, px: Px) -> u32 {
         match self {
-            Self::Window(_) => 2 * cards.inside(way),
+            Self::Window(_) => px.window(way),
             Self::Run(run) => {
-                let each = run.children.iter().map(|c| c.node.chrome(way, cards));
+                let each = run.children.iter().map(|c| c.node.chrome(way, px));
                 if run.way == way {
                     let gaps = u32::try_from(run.children.len().saturating_sub(1)).unwrap_or(0);
-                    each.sum::<u32>() + gaps * cards.gap
+                    each.sum::<u32>() + gaps * px.cards.gap
                 } else {
                     each.max().unwrap_or(0)
                 }
@@ -93,7 +105,7 @@ impl Node {
         let mut cell = 0;
         for (child, cells) in run.children.iter().zip(cells) {
             let along = if cells > 0 {
-                px_of(cells, px.cell(run.way)) + child.node.chrome(run.way, px.cards)
+                px_of(cells, px.cell(run.way)) + child.node.chrome(run.way, px)
             } else {
                 0
             };
@@ -134,7 +146,7 @@ fn run_cells(run: &super::Run, (area, cap): (PxBox, usize), keep: WindowId, px: 
     let chrome: Vec<u32> = run
         .children
         .iter()
-        .map(|c| c.node.chrome(way, px.cards))
+        .map(|c| c.node.chrome(way, px))
         .collect();
     let share = |shown: &[bool]| {
         let count = u32::try_from(shown.iter().filter(|&&s| s).count()).unwrap_or(0);
@@ -186,7 +198,8 @@ struct Place {
 
 /// A window's regions as a card in `area`: its padding inside, the whole cells that fit there
 /// from the logical cell `at`, no more than `cap` down and across, and its origin, where the
-/// frame's cell `(0, 0)` would be on its grid. No divider: a gap parts it from the next.
+/// frame's cell `(0, 0)` would be on its grid. Its header has `px.header` over its row; a window of
+/// one row has no header, and starts at its padding. No divider: a gap parts it from the next.
 pub(in crate::frame) fn window_in(
     (area, cap): (PxBox, [usize; 2]),
     at: [usize; 2],
@@ -196,17 +209,22 @@ pub(in crate::frame) fn window_in(
     let Cards { padding, sides, .. } = px.cards;
     let cells =
         |len: u32, pad: u32, cell: u32| (len.saturating_sub(2 * pad) / cell.max(1)) as usize;
+    let under = area.h.saturating_sub(px.header);
+    let (rows, header) = match cells(under, padding, px.cell[1]).min(cap[0]) {
+        0 | 1 if px.header > 0 => (cells(area.h, padding, px.cell[1]).min(cap[0]).min(1), 0),
+        rows => (rows, px.header),
+    };
     let rect = CellRect {
         row: at[0],
         column: at[1],
-        rows: cells(area.h, padding, px.cell[1]).min(cap[0]),
+        rows,
         columns: cells(area.w, sides, px.cell[0]).min(cap[1]),
     };
     let regions = window_regions(rect, false, gutter);
     WindowRegions {
         origin: [
             (area.x + sides).saturating_sub(px_of(at[1], px.cell[0])),
-            (area.y + padding).saturating_sub(px_of(at[0], px.cell[1])),
+            (area.y + padding + header).saturating_sub(px_of(at[0], px.cell[1])),
         ],
         ..regions
     }

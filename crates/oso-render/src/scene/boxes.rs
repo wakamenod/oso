@@ -39,19 +39,24 @@ pub(super) fn draw_divider(draws: &mut Draws, layout: &Layout, region: CellRect)
 pub(super) fn draw_edge(
     draws: &mut Draws,
     (layout, metrics): (&Layout, CellMetrics),
-    region: CellRect,
+    pane: &Pane<'_>,
     face: Face,
 ) {
     let room = draws.rounded.len() < MAX_ROUNDED;
     // Under cards the edge is the padding outside the cells (ADR 0298).
     let [across, pad] = draws.placing.padding();
-    if let Some(rect) = layout.frame_cells(region).filter(|_| room) {
-        let rect = PixelRect {
-            x: rect.x - across,
-            y: rect.y - pad,
-            width: rect.width + 2.0 * across,
-            height: rect.height + 2.0 * pad,
-        };
+    let around = |rect: PixelRect| PixelRect {
+        x: rect.x - across,
+        y: rect.y - pad,
+        width: rect.width + 2.0 * across,
+        height: rect.height + 2.0 * pad,
+    };
+    let rect = match pane.rows.boxed() {
+        // The card itself, whose header is higher than its row (ADR 0300, as amended).
+        Some(_) => Some(layout.bounds()),
+        None => layout.frame_cells(pane.region).map(around),
+    };
+    if let Some(rect) = rect.filter(|_| room) {
         let (colour, pt) = (draws.theme.foreground(face), metrics.point());
         // No wider than the padding: without a gap it reaches into the next card's, and no
         // further (ADR 0326).
@@ -61,15 +66,19 @@ pub(super) fn draw_edge(
     }
 }
 
-/// Draws a header's pill over `region`'s cells (ADR 0300), in `face`'s background.
+/// Draws a header's pill over `pane`'s cells, or its box (ADR 0300), in `face`'s background.
 pub(super) fn draw_pill(
     draws: &mut Draws,
     (layout, metrics): (&Layout, CellMetrics),
-    region: CellRect,
+    pane: &Pane<'_>,
     face: Face,
 ) {
     let room = draws.rounded.len() < MAX_ROUNDED;
-    if let Some(rect) = layout.frame_cells(region).filter(|_| room) {
+    let rect = match pane.rows.boxed() {
+        Some(_) => Some(layout.bounds()),
+        None => layout.frame_cells(pane.region),
+    };
+    if let Some(rect) = rect.filter(|_| room) {
         let fill = draws.theme.background(face);
         draws
             .rounded
@@ -258,8 +267,8 @@ pub(super) fn draw_shapes(
 ) {
     match pane.content {
         PaneContent::Divider => draw_divider(draws, layout, pane.region),
-        PaneContent::Edge(face) => draw_edge(draws, (layout, metrics), pane.region, face),
-        PaneContent::Pill(face) => draw_pill(draws, (layout, metrics), pane.region, face),
+        PaneContent::Edge(face) => draw_edge(draws, (layout, metrics), pane, face),
+        PaneContent::Pill(face) => draw_pill(draws, (layout, metrics), pane, face),
         PaneContent::Signs(signs) => {
             draw_signs(draws, signs, (layout, pane.rows.screen()), pane.region);
         }

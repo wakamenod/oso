@@ -80,7 +80,7 @@ mod tests {
         let mut rows = [StatusRow::Header(header(
             status,
             (None, false, None),
-            columns,
+            (columns, None),
         ))];
         let says = light(&mut rows, lit);
         let spans = rows[0].spans();

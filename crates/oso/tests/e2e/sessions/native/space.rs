@@ -208,7 +208,7 @@ fn an_orchestrator_switches_to_the_tui_and_back_in_its_spaces_directory() {
     assert_eq!(flag(&tui, "resume"), Some(ORCHESTRATOR), "{tui:?}");
     app.wait_for("the TUI idle", |state| {
         state["buffer"]["name"] == "*claude: fix-login*"
-            && screen(state).contains("Claude Code")
+            && screen(state).contains("auto mode on")
             && tracked(state, "fix-login") == Some("idle")
     });
 
@@ -473,7 +473,7 @@ fn with_mode_tui_a_new_orchestrator_starts_in_a_terminal() {
         !line.iter().any(|arg| arg == "-p" || arg == USER_ONLY),
         "{line:?}"
     );
-    app.wait_for("the TUI", |state| screen(state).contains("Claude Code"));
+    app.wait_for("the TUI", |state| screen(state).contains("auto mode on"));
     let _ = app.exchange("exit", None);
     app.wait_for_exit();
 }

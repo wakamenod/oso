@@ -34,7 +34,7 @@ fn text(spans: &[Span<'_>]) -> String {
 }
 
 fn laid<'a>(status: &'a Status, update: &'a UpdateShown, columns: usize) -> Header<'a> {
-    header(status, (None, false, Some(update)), columns)
+    header(status, (None, false, Some(update)), (columns, None))
 }
 
 #[test]
@@ -143,7 +143,7 @@ fn a_web_pages_header_says_it_and_drops_it_before_the_site() {
     let window = editor.window().id();
     let shown = |columns| {
         let shows = PageShown::in_window(&editor, window).unwrap();
-        text(&page::header(&status, (shows, Some(&update)), columns).spans)
+        text(&page::header(&status, (shows, Some(&update)), (columns, None)).spans)
     };
     let wide = shown(120);
     assert!(

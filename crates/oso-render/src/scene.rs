@@ -478,7 +478,7 @@ fn draw_pane<G: GlyphSource>(
     let hollow = matches!(&pane.content, PaneContent::Text(view) if view.cursor_style == CursorStyle::Hollow);
     let held = held_rects(pane, cursor, hollow);
     draws.held += held;
-    draw_behind(draws, pane, &unscrolled, metrics);
+    draw_behind(draws, pane, &unscrolled, (metrics, scaled));
     match &pane.content {
         PaneContent::Text(view) => {
             // A window's rows and its gutter's know a scaled line's cells (ADR 0246).
@@ -555,24 +555,29 @@ fn draw_pane<G: GlyphSource>(
 
 /// Draws what is behind `pane`'s content, in its unscrolled `layout`: its background, its panel and
 /// its rules, but a view's, which its fills are drawn around.
-fn draw_behind(draws: &mut Draws, pane: &Pane<'_>, layout: &Layout, metrics: CellMetrics) {
+fn draw_behind(
+    draws: &mut Draws,
+    pane: &Pane<'_>,
+    layout: &Layout,
+    (metrics, scaled): (CellMetrics, CellMetrics),
+) {
     if let Some(face) = pane.background {
         draws.fill_unless_clear(layout.frame_cells(pane.region), face, pane.layer);
     }
-    draw_panel(draws, pane, metrics);
+    draw_panel(draws, pane, (metrics, scaled));
     if !matches!(&pane.content, PaneContent::Text(_)) {
         draw_rules(draws, pane, layout, metrics);
     }
 }
 
 /// Adds the rounded boxes of `pane`'s panel, if it has one, as many as there is room for.
-fn draw_panel(draws: &mut Draws, pane: &Pane<'_>, metrics: CellMetrics) {
+fn draw_panel(draws: &mut Draws, pane: &Pane<'_>, (metrics, scaled): (CellMetrics, CellMetrics)) {
     if let Some(panel) = &pane.panel {
         let room = MAX_ROUNDED.saturating_sub(draws.rounded.len());
         let origin = draws.placing.origin();
         let at = (
             (pane.region, in_box(pane, metrics, origin)),
-            down(pane, metrics),
+            down(pane, (metrics, scaled)),
             origin,
         );
         let boxes = panel::boxes(panel, at, metrics, &draws.theme);

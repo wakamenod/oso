@@ -59,6 +59,7 @@ pub(in crate::app) use modeline::{statuses_into, tiled_status};
 pub(super) use behind::Behind;
 use composer::{layers_of, panel_pane};
 pub(super) use header::done::{may_show as header_may_say_done, says_done};
+use header::name::Larger;
 pub(in crate::app) use header::server::Start;
 pub(super) use header::server::light as light_start;
 pub(in crate::app) use header::update::UpdateShown;
@@ -230,12 +231,9 @@ pub(super) fn spans_of<'a>(
     let mut modelines: Vec<StatusRow<'a>> = super::reuse(std::mem::take(&mut room.modelines));
     modelines.extend(windows.iter().enumerate().map(|(index, (id, regions))| {
         let status = status_of(statuses, (index, *id), empty);
-        StatusRow::of(
-            status,
-            keys,
-            PageShown::in_window(editor, *id),
-            &header::over_text(editor, *id, regions),
-        )
+        let larger = Larger::of(editor, regions);
+        let row = (&header::over_text(editor, *id, regions), larger);
+        StatusRow::of(status, keys, PageShown::in_window(editor, *id), row)
     }));
     let mut numbers: Vec<[Span<'a>; 2]> = super::reuse(std::mem::take(&mut room.numbers));
     for window in cells {
@@ -263,10 +261,10 @@ pub(super) fn rows_of<'a>(
     modelines: &'a [StatusRow<'a>],
     numbers: &'a [[Span<'a>; 2]],
     room: &mut Room,
-) -> (Vec<[&'a [Span<'a>]; 1]>, Vec<&'a [Span<'a>]>) {
-    let mut modeline_rows: Vec<[&'a [Span<'a>]; 1]> =
+) -> (Vec<[&'a [Span<'a>]; 2]>, Vec<&'a [Span<'a>]>) {
+    let mut modeline_rows: Vec<[&'a [Span<'a>]; 2]> =
         super::reuse(std::mem::take(&mut room.modeline_rows));
-    modeline_rows.extend(modelines.iter().map(|row| [row.spans()]));
+    modeline_rows.extend(modelines.iter().map(|row| [row.spans(), row.name()]));
     let mut gutters: Vec<&'a [Span<'a>]> = super::reuse(std::mem::take(&mut room.gutters));
     gutters.extend(numbers.iter().map(|row| numbers::spans(row)));
     (modeline_rows, gutters)
@@ -275,7 +273,7 @@ pub(super) fn rows_of<'a>(
 /// Gives back the rows a frame took of `room`, before the spans they are over.
 pub(super) fn give_back_rows(
     room: &mut Room,
-    (modeline_rows, gutters): (Vec<[&[Span<'_>]; 1]>, Vec<&[Span<'_>]>),
+    (modeline_rows, gutters): (Vec<[&[Span<'_>]; 2]>, Vec<&[Span<'_>]>),
 ) {
     room.modeline_rows = super::reuse(modeline_rows);
     room.gutters = super::reuse(gutters);
@@ -319,7 +317,7 @@ pub(super) struct Drawn<'a> {
     pub(super) behind: &'a [Behind<'a>],
     /// Every window's jump labels, one window's after another's in the tree's order.
     pub(super) labels: &'a [(CellRect, Span<'a>)],
-    pub(super) modelines: &'a [[&'a [Span<'a>]; 1]],
+    pub(super) modelines: &'a [[&'a [Span<'a>]; 2]],
     /// Every window's status row, which says where a header's pill and hairline go.
     pub(super) status_rows: &'a [StatusRow<'a>],
     pub(super) gutters: &'a [&'a [Span<'a>]],
@@ -415,6 +413,7 @@ pub(super) fn panes<'a>(editor: &'a Editor, drawn: &Drawn<'a>, list: &mut Vec<Pa
             continue;
         }
         let face = modeline_face(status_of(drawn.statuses, (index, *id), &empty));
+        let modeline = modeline.get(..1).unwrap_or_default();
         let content = modeline_content(modeline, drawn.looks.marks_as_text);
         list.push(pane(
             pane_id(*id, Part::Modeline),

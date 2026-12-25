@@ -19,8 +19,8 @@ use oso_render::{Face, Span};
 
 use super::{
     AT_AFTER, AT_AGENT, AT_BETWEEN, AT_DONE, AT_LEAD, AT_MARK, AT_MODE, AT_MODE_GAP, AT_NAME,
-    AT_TRAIL, AT_WARNINGS, BLANKS, CUT, GAP, HEADER_SPANS, Header, SEGMENTS, Segment, UPDATE_AT,
-    UpdateShown, blank, frame_marks, place, right_cells, update,
+    AT_TRAIL, AT_WARNINGS, BLANKS, CUT, GAP, HEADER_SPANS, Header, Larger, Name, SEGMENTS, Segment,
+    UPDATE_AT, UpdateShown, blank, cells_in, frame_marks, place, right_cells, update,
 };
 
 /// The web page a window shows, beside what its status says.
@@ -142,6 +142,8 @@ struct Row<'a> {
     /// The frame's marks: an agent's, a dictation's, and the sessions' that wait and are done.
     marks: [Span<'a>; 4],
     segments: [Segment<'a>; SEGMENTS],
+    /// How large the site is, the pill's name.
+    larger: Option<Larger>,
 }
 
 impl Row<'_> {
@@ -162,12 +164,22 @@ impl Row<'_> {
         }
     }
 
-    fn pill(&self) -> usize {
+    /// The cells of the pill before the site.
+    fn before_site(&self) -> usize {
         let (security, cut) = self.security;
-        [self.whose, security, cut, self.joint(), self.site]
+        [self.whose, security, cut, self.joint()]
             .map(cells_of)
             .iter()
             .sum()
+    }
+
+    /// The row's cells the site takes.
+    fn site_cells(&self) -> usize {
+        cells_in(self.larger, cells_of(self.site))
+    }
+
+    fn pill(&self) -> usize {
+        self.before_site() + self.site_cells()
     }
 
     /// The cells of what the page wrote.
@@ -176,10 +188,20 @@ impl Row<'_> {
         wrote.map(cells_of).iter().sum()
     }
 
-    /// The cells of what is before the blanks between the two groups: the pill with the blank
+    /// What is after the pill: a blank, and one more before a path where the site is larger, as
+    /// the pill then reaches over most of the first.
+    fn trail(&self) -> &'static str {
+        if self.larger.is_some() && !self.path.0.is_empty() {
+            "  "
+        } else {
+            " "
+        }
+    }
+
+    /// The cells of what is before the blanks between the two groups: the pill with what is
     /// after it, and what the page wrote.
     fn left(&self) -> usize {
-        self.lead() + self.pill() + 1 + self.wrote()
+        self.lead() + self.pill() + self.trail().len() + self.wrote()
     }
 
     fn right(&self) -> usize {
@@ -328,11 +350,12 @@ fn marks(status: &Status, sessions: SessionMarks) -> [Span<'_>; 4] {
     marks
 }
 
-/// The header of the window of `status`, which shows `page`, with an `update` of oso's, in a row of `columns` cells.
+/// The header of the window of `status`, which shows `page`, with an `update` of oso's, in a row
+/// of `columns` cells, its site as `larger` says.
 pub(super) fn header<'a>(
     status: &'a Status,
     (page, update): (PageShown<'a>, Option<&'a UpdateShown>),
-    columns: usize,
+    (columns, larger): (usize, Option<Larger>),
 ) -> Header<'a> {
     let [words, site, path, title, tail] = status.page_parts().map(|(text, _)| text);
     let mut whose = "";
@@ -356,6 +379,7 @@ pub(super) fn header<'a>(
         title: (title, ""),
         marks: marks(status, page.sessions),
         segments: right_group(status, tail, update),
+        larger,
     };
     if path.is_empty() {
         row.close_up();
@@ -405,7 +429,23 @@ fn laid<'a>(
     };
     spans[AT_MODE_GAP] = span(joint, super::regular(name_face));
     spans[AT_MODE] = span(row.site, name_face);
-    spans[AT_TRAIL] = span(" ", plain);
+    let name = row.larger.map(|larger| {
+        let blanks = &BLANKS[..row.site_cells().min(BLANKS.len())];
+        spans[AT_MODE] = span(blanks, super::regular(name_face));
+        let mut name = blank(name_face);
+        name[0].text = row.site;
+        let (column, cells) = (row.lead() + row.before_site(), cells_of(row.site));
+        let spans = name;
+        (
+            larger,
+            Name {
+                spans,
+                column,
+                cells,
+            },
+        )
+    });
+    spans[AT_TRAIL] = span(row.trail(), plain);
     let wrote = [row.path.0, row.path.1, row.title.0, row.title.1];
     for (place, text) in spans[AT_AFTER..AT_BETWEEN].iter_mut().zip(wrote) {
         *place = span(text, Face::Prompt);
@@ -419,6 +459,7 @@ fn laid<'a>(
     spans[AT_BETWEEN] = span(&BLANKS[..between.min(BLANKS.len())], plain);
     Header {
         spans,
+        name,
         pill: (row.lead(), row.pill()),
         pill_face,
         // The hairline keeps a blank from each group, as any header's.

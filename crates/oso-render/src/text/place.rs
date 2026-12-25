@@ -208,6 +208,11 @@ impl Layout {
         }
     }
 
+    /// What it is cut to: its cells, or its box.
+    pub(crate) fn bounds(&self) -> PixelRect {
+        self.clip
+    }
+
     /// The same layout with its cells `down` pixels below the grid's, above if negative, its clip
     /// with them: a float at point off the grid (ADR 0246).
     pub(crate) fn moved(self, down: f32) -> Self {

@@ -5,7 +5,8 @@
   over a selected page is a chip over it, and ADR 0301's B2 no longer waits), 0326 (the right
   group's order), 0328 (a web page's window has a header row), 0354 (a bold name, and the right group's strengths)
   and 0355 (icons in the header); "A done word, as amended"
-  (2026-12-21); "An update's progress, as amended" (2026-12-23)
+  (2026-12-21); "An update's progress, as amended" (2026-12-23); 0300, as amended on 2026-12-25 (the header is higher
+  than its row, and its name larger)
 - Date: 2026-12-13
 
 ## Context

@@ -12,8 +12,8 @@ use oso_render::{Face, Span};
 
 use super::super::Looks;
 use super::{
-    AT_BETWEEN, BLANKS, GAP, GROUPS, HEADER_SPANS, PageShown, SEGMENTS, Segment, UpdateShown,
-    blank, has_header, header, over_text, right_cells,
+    AT_BETWEEN, BLANKS, GAP, GROUPS, HEADER_SPANS, Larger, PageShown, SEGMENTS, Segment,
+    UpdateShown, blank, has_header, header, over_text, right_cells,
 };
 
 /// What a done word is drawn in: dim, as the mode is.
@@ -127,5 +127,10 @@ pub(in crate::app::draw) fn says_done(
     let columns = over_text(editor, id, regions).header.columns;
     has_header(regions)
         && PageShown::in_window(editor, id).is_none()
-        && header(status, (help, true, update), columns).says_done
+        && header(
+            status,
+            (help, true, update),
+            (columns, Larger::of(editor, regions)),
+        )
+        .says_done
 }
