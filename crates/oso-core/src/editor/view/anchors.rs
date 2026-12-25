@@ -1,6 +1,6 @@
 //! The rectangles the floats are placed in (ADR 0315): the selected window while it has room for
-//! one, the editing area, the one a completion's float gets on a window too narrow for it
-//! (ADR 0076, as amended), and the part of the editing area a picture's gets (ADR 0325).
+//! one, the editing area, and the part of it beside the side window, which an ask's (ADR 0315, as
+//! amended) and a picture's (ADR 0325) get.
 //!
 //! Must not depend on: the host; only the frame's layout is read.
 
@@ -14,10 +14,21 @@ use crate::window::WindowId;
 const ASK_ROWS: usize = 5;
 
 impl Editor {
-    /// The anchor of what the person's own command asks, whichever window is selected: the editing
-    /// area, while it has `least` columns and [`FLOAT_EDGE`] a side, and otherwise the tiled area,
-    /// over the browser area's pages.
+    /// The anchor of what the person's own command asks, whichever window is selected: the windows
+    /// of the editing area beside the side window while it shows, while they have `least` columns
+    /// and [`FLOAT_EDGE`] a side, and otherwise [`Self::area_anchor`].
     pub(super) fn ask_anchor(&self, least: usize) -> CellRect {
+        let editing = self.editing_area();
+        let side = (self.side_window()).and_then(|side| self.frame.regions(side));
+        let beside = (side.filter(|side| side.has_cells()))
+            .and_then(|_| self.beside_side_window(editing))
+            .filter(|beside| beside.columns >= least + 2 * FLOAT_EDGE);
+        beside.unwrap_or_else(|| self.area_anchor(least))
+    }
+
+    /// The editing area, while it has `least` columns and [`FLOAT_EDGE`] a side, and otherwise the
+    /// tiled area, over the browser area's pages.
+    fn area_anchor(&self, least: usize) -> CellRect {
         let editing = self.editing_area();
         if editing.columns >= least + 2 * FLOAT_EDGE {
             editing
@@ -27,7 +38,7 @@ impl Editor {
     }
 
     /// A request's anchor: the selected tiled window's [`Self::whole_body`], the window it is
-    /// about, while it has room for a prompt's float, or an ask's anchor.
+    /// about, while it has room for a prompt's float, or [`Self::area_anchor`].
     pub(super) fn request_anchor(&self) -> CellRect {
         self.with_room(self.whole_body(), PROMPT_COLUMNS)
     }
@@ -51,12 +62,12 @@ impl Editor {
     }
 
     /// `window` while it has `least` columns, [`FLOAT_EDGE`] a side and [`ASK_ROWS`] rows, or
-    /// an ask's anchor.
+    /// [`Self::area_anchor`].
     fn with_room(&self, window: CellRect, least: usize) -> CellRect {
         if window.columns >= least + 2 * FLOAT_EDGE && window.rows >= ASK_ROWS {
             window
         } else {
-            self.ask_anchor(least)
+            self.area_anchor(least)
         }
     }
 
@@ -95,31 +106,39 @@ impl Editor {
         }
     }
 
-    /// A picture's anchor (ADR 0325): the editing area from the leftmost window beside the side
-    /// window to the end of the rightmost, so that a float as large as a picture leaves the side
-    /// window free, and from its start where that has fewer than [`PROMPT_COLUMNS`]. From a
-    /// window's own column and to one's, as under cards the float is on the first one's grid, and
-    /// the gaps take columns of the area from its end (ADR 0298).
+    /// A picture's anchor (ADR 0325): the editing area beside the side window, so that a float as
+    /// large as a picture leaves that free, and from the area's start where that has fewer than
+    /// [`PROMPT_COLUMNS`].
     pub(super) fn picture_anchor(&self) -> CellRect {
         let editing = self.editing_area();
+        let Some(beside) = self.beside_side_window(editing) else {
+            return editing;
+        };
+        if beside.columns >= PROMPT_COLUMNS {
+            return beside;
+        }
+        CellRect {
+            columns: (beside.column + beside.columns).saturating_sub(editing.column),
+            ..editing
+        }
+    }
+
+    /// The part of `editing`, the editing area, from the leftmost window beside the side window to
+    /// the end of the rightmost. From a window's own column and to one's, as under cards a float is
+    /// on the first one's grid, and the gaps take columns of the area from its end (ADR 0298).
+    fn beside_side_window(&self, editing: CellRect) -> Option<CellRect> {
         let (side, end) = (self.side_window(), editing.column + editing.columns);
-        let beside = (self.frame.windows().iter())
+        let (first, end) = (self.frame.windows().iter())
             .filter(|(id, regions)| Some(*id) != side && regions.has_cells())
             .map(|(_, regions)| regions.outer())
             .filter(|window| window.column < end)
             .map(|window| (window.column, (window.column + window.columns).min(end)))
-            .reduce(|one, other| (one.0.min(other.0), one.1.max(other.1)));
-        let Some((first, end)) = beside else {
-            return editing;
-        };
-        let column = match first + PROMPT_COLUMNS <= end {
-            true => first.max(editing.column),
-            false => editing.column,
-        };
-        CellRect {
+            .reduce(|one, other| (one.0.min(other.0), one.1.max(other.1)))?;
+        let column = first.max(editing.column);
+        Some(CellRect {
             column,
             columns: end.saturating_sub(column),
             ..editing
-        }
+        })
     }
 }

@@ -150,10 +150,13 @@ fn an_ask_goes_on_the_editing_area_whichever_window_is_selected() {
         editor.set_area_shown(shown);
         let area = editor.float_anchor(FloatFamily::View);
         assert_eq!(area.column, 0);
-        for window in [side, left, right, below] {
-            editor.select_window(window);
-            for family in ASKS {
-                assert_eq!(editor.float_anchor(family), area, "{family:?}, {window:?}");
+        for family in ASKS {
+            editor.select_window(left);
+            let place = editor.float_anchor(family);
+            assert_eq!(place.column + place.columns, area.columns, "{family:?}");
+            for window in [side, right, below] {
+                editor.select_window(window);
+                assert_eq!(editor.float_anchor(family), place, "{family:?}, {window:?}");
             }
         }
     }
@@ -162,7 +165,8 @@ fn an_ask_goes_on_the_editing_area_whichever_window_is_selected() {
     editor.select_window(page);
     for family in ASKS {
         let anchor = editor.float_anchor(family);
-        assert_eq!(anchor.columns, outer(&editor, page).column, "{family:?}");
+        let end = anchor.column + anchor.columns;
+        assert_eq!(end, outer(&editor, page).column, "{family:?}");
     }
 }
 
@@ -386,4 +390,65 @@ fn a_card_stays_above_a_composer_that_leaves_few_rows() {
     let anchor = editor.float_anchor(FloatFamily::Card);
     assert!((1..5).contains(&anchor.rows), "{anchor:?}");
     assert_eq!(anchor.row + anchor.rows, float.row);
+}
+
+/// `editor`'s side window, `columns` wide.
+fn side(editor: &mut Editor, columns: usize) -> WindowId {
+    let spaces = editor.add_internal_buffer("*Spaces*", Mode::Fundamental);
+    editor.show_side_window(spaces, columns);
+    editor.side_window().expect("it shows")
+}
+
+/// What is asked is centred beside the side window, in one place from every window, a split, a
+/// composer and the side window itself, and off the browser area (ADR 0315, as amended).
+#[test]
+fn an_ask_is_centred_beside_the_side_window() {
+    let mut editor = editor(260);
+    let left = editor.window().id();
+    let before = ASKS.map(|family| editor.float_anchor(family));
+    let spaces = side(&mut editor, 40);
+    let check = |editor: &mut Editor, last: WindowId, windows: &[WindowId]| {
+        let (first, last) = (outer(editor, left), outer(editor, last));
+        assert!(first.column > 0);
+        let all = CellRect {
+            column: first.column,
+            columns: last.column + last.columns - first.column,
+            ..editor.frame().tiled()
+        };
+        for &window in windows {
+            editor.select_window(window);
+            for family in ASKS {
+                assert_eq!(editor.float_anchor(family), all, "{family:?}");
+            }
+        }
+    };
+    check(&mut editor, left, &[left, spaces]);
+    editor.select_window(left);
+    let right = editor.split_window(Way::Across, false).unwrap();
+    check(&mut editor, right, &[left, right, spaces]);
+    let composer = composing(&mut editor, right, "a\nb");
+    check(&mut editor, right, &[left, right, composer, spaces]);
+    editor.select_window(left);
+    let page = placed(&mut editor);
+    check(&mut editor, right, &[left, right, spaces, page]);
+    let ask = editor.float_anchor(FloatFamily::Ask);
+    assert!(ask.column + ask.columns <= outer(&editor, page).column);
+    // A view stays on all of the editing area.
+    assert_eq!(editor.float_anchor(FloatFamily::View).column, 0);
+    editor.set_area_shown(false);
+    editor.hide_side_window();
+    assert_eq!(ASKS.map(|family| editor.float_anchor(family)), before);
+}
+
+/// Where what is left beside it is too narrow, an ask takes the editing area, then the tiled one.
+#[test]
+fn a_side_window_that_leaves_too_little_gives_the_editing_area() {
+    let mut editor = editor(100);
+    side(&mut editor, 40);
+    let tiled = editor.frame().tiled();
+    let prompt = editor.float_anchor(FloatFamily::Ask);
+    assert!(prompt.column >= 40 && prompt.columns >= 52, "{prompt:?}");
+    for family in [FloatFamily::List, FloatFamily::Completion] {
+        assert_eq!(editor.float_anchor(family), tiled, "{family:?}");
+    }
 }
