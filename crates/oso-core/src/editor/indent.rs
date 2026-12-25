@@ -104,6 +104,7 @@ type Rules = fn(&Rope, Settings, &[Line], &mut Budget) -> Vec<Answer>;
 /// The rules `TAB`, `indent-region` and a typed closer reindent a buffer's lines by, in a
 /// buffer of the person's: Rust's and TOML's, those of ADR 0164's languages of brackets and
 /// tags, Ruby's, C's, C++'s and Bash's (ADR 0215), Dart's (ADR 0343), Swift's (ADR 0346),
+/// Java's (ADR 0356),
 /// SQL's (ADR 0348), Dockerfiles' and Justfiles' (ADR 0349), and Python's, which move only lines that go on with a statement (ADR 0347). Markdown's, YAML's and
 /// Python's `TAB` cycle through their stops instead, and Fundamental mode keeps the tab stops.
 fn reindenting(buffer: &Buffer) -> Option<Rules> {
@@ -124,6 +125,7 @@ fn reindenting(buffer: &Buffer) -> Option<Rules> {
             | Mode::Bash
             | Mode::Dart
             | Mode::Swift
+            | Mode::Java
             | Mode::Python
             | Mode::Sql
             | Mode::Dockerfile
@@ -404,6 +406,8 @@ mod c_tests;
 mod dart_tests;
 #[cfg(test)]
 mod dockerfile_tests;
+#[cfg(test)]
+mod java_tests;
 #[cfg(test)]
 mod languages_tests;
 #[cfg(test)]

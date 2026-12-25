@@ -1677,6 +1677,19 @@ By oso's own rules, the same in every dialect ([ADR 0348](adr/0348-sql.md)):
 - A line in a string, a block comment or `COPY`'s data keeps its indentation. The code in `$$ … $$`
   is indented as code.
 
+## Indentation in Java
+
+As the language server's formatter writes at its default settings, four spaces a level unless
+EditorConfig or `[modes.java]` says otherwise ([ADR 0356](adr/0356-java.md)):
+
+- A block's lines go one level in, a `case` one from its `switch` and its lines one more, and a body
+  with no braces one from its `if`, `else` or loop.
+- What goes on with a statement goes two levels in, once however often it goes on, and so does what
+  `(`, `[` or an array's `{` holds. Arguments are not lined up under the first one: `TAB` on a line
+  lined up by hand moves it.
+- A `case` typed after another's lines stays where it is until `TAB`.
+- A line in a text block keeps its indentation; a new one takes the line before's.
+
 ## Recipes in a Makefile
 
 `make` takes a line after a rule for shell code only if it starts with a TAB, so oso keeps that TAB

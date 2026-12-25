@@ -1619,7 +1619,8 @@ read. See [ADR 0019](adr/0019-configuration.md).
   ([ADR 0217](adr/0217-ruby-s-end-on-ret.md)). Dart has a lexer and rules of its own, as
   `dart format` writes: a statement that goes on is laid out by how tightly its operators bind
   ([ADR 0343](adr/0343-dart-and-flutter.md)). So has Swift, as `swift-format` writes at four
-  spaces, a chain's line after a closer going under it ([ADR 0346](adr/0346-swift.md)). Python's
+  spaces, a chain's line after a closer going under it ([ADR 0346](adr/0346-swift.md)), and Java, as its
+  language server's formatter writes ([ADR 0356](adr/0356-java.md)). Python's
   never move a line that starts a statement: they answer the levels it could have, which `TAB`
   cycles through and `DEL` goes back through ([ADR 0347](adr/0347-python.md)). A Makefile's
   recipe lines keep the TAB they start with, whatever the setting says: `indent` tells which lines

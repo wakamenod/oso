@@ -10,15 +10,16 @@
 //! outside any string or comment, at most [`LINE_LOOKBACK`] back from the line; the lines of one
 //! command share one pass, in order, and at most [`COMMAND_READ`] across all of them. Past
 //! either, a new line takes the indentation of the nearest non-blank line before it (in the
-//! languages of brackets and tags, and in Ruby, C, C++, Bash, Dart, Swift, Python and SQL, a level more
-//! after an opener and one less before a closer, ADR 0164, ADR 0215, ADR 0343, ADR 0346, ADR 0347
-//! and ADR 0348), and an existing line keeps its own.
+//! languages of brackets and tags, and in Ruby, C, C++, Bash, Dart, Swift, Python, SQL and Java, a level more
+//! after an opener and one less before a closer, ADR 0164, ADR 0215, ADR 0343, ADR 0346, ADR 0347,
+//! ADR 0348 and ADR 0356), and an existing line keeps its own.
 
 mod bash;
 mod c;
 mod dart;
 mod dockerfile;
 mod fundamental;
+mod java;
 mod just;
 mod makefile;
 mod markdown;
@@ -319,6 +320,13 @@ pub fn dart(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget
     pass::answers::<dart::Dart>(rope, settings, lines, budget)
 }
 
+/// The answers of Java's rules for `lines`, as [`rust`] (ADR 0356), as the language server's
+/// formatter writes: a block's contents one level past its statement, what goes on two, a `case`
+/// one level in from its `switch`, and a line in a text block kept.
+pub fn java(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget) -> Vec<Answer> {
+    pass::answers::<java::Java>(rope, settings, lines, budget)
+}
+
 /// The answers of Swift's rules for `lines`, as [`rust`] (ADR 0346): a bracket's contents one
 /// level past its line, a statement that goes on one, a chain's line under the closer or the
 /// chain's line before it, `case` at its `switch`'s column, and a line inside a string kept.
@@ -515,6 +523,8 @@ pub(crate) fn indentation<'a>(
     pass::lead(pieces, tab_width)
 }
 
+#[cfg(test)]
+mod java_tests;
 #[cfg(test)]
 mod swift_tests;
 #[cfg(test)]
