@@ -665,6 +665,8 @@ mod opencode_images;
 mod opencode_requests;
 #[cfg(target_os = "macos")]
 mod opencode_turns;
+#[cfg(target_os = "macos")]
+mod opencode_worktree;
 mod past;
 mod peer;
 mod picture_grid;

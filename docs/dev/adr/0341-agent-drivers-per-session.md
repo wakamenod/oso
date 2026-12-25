@@ -1053,6 +1053,10 @@ The turns that opencode starts itself show as turns, and an interrupt reaches th
   - Measured with 2.6.7: its `read` tool gives the model the picture itself. It asks at each read, as the file is
     outside the project, and an allow is for that one read, never for the file or its directory. How a provider
     whose model takes no pictures answers is not known.
+- **A worktree the person makes by a key runs on the driver in force** (the author, 2026-12-25). One made from a
+  session stays on Claude Code until step 9, and `*Brief*` says so: its brief has it report back with `SendMessage`,
+  which opencode has not before then. That is a limit, not a choice for good. One that an agent makes stays there too. The driver is chosen as the brief is sent, and
+  what would keep its session from starting is said then, before the worktree is made.
 
 ## Changes to accepted ADRs
 

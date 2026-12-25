@@ -7,7 +7,7 @@
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
@@ -102,7 +102,12 @@ fn modeline(state: &Value) -> &str {
 
 /// The messages the agent read of `method`.
 pub(super) fn read(flow: &Flow, method: &str) -> Vec<Value> {
-    let read = fs::read_to_string(flow.scratch.path().join("read")).unwrap_or_default();
+    read_in(flow.scratch.path(), method)
+}
+
+/// [`read`], of the agent whose files are in `dir`.
+pub(super) fn read_in(dir: &Path, method: &str) -> Vec<Value> {
+    let read = fs::read_to_string(dir.join("read")).unwrap_or_default();
     (read.lines())
         .filter_map(|line| serde_json::from_str(line.strip_prefix("read: ")?).ok())
         .filter(|message: &Value| message["method"] == method)

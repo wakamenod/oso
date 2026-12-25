@@ -14,6 +14,7 @@ use super::{BRIEF, Brief};
 use crate::app::sessions::withheld_draft;
 use crate::commands::worktrees::SECRET_BRIEF;
 use crate::git::{TrustedRoot, printable};
+use crate::sessions::driver::Driver;
 use crate::sessions::worktree::brief::MAX_BRIEF;
 use crate::sessions::worktree::create::{Created, Handover, Order, Step};
 use crate::sessions::worktree::slug;
@@ -82,6 +83,13 @@ impl App {
         let id = withheld_draft(&mut self.editor, BRIEF, Mode::Brief, text);
         self.editor.show(id);
         let shown = printable(&branch, 80);
+        let on = match self.worktree_driver(parent.is_some()) {
+            Ok(Driver::Opencode) => " on opencode",
+            Ok(Driver::Claude) if self.configuration.opencode_first() => {
+                " on Claude Code, as it reports back to this one"
+            }
+            _ => "",
+        };
         self.hosting.worktrees.briefs.insert(
             id,
             Brief {
@@ -90,18 +98,19 @@ impl App {
                 base,
                 from,
                 parent,
+                driver: None,
                 place,
                 buffer: id,
             },
         );
         self.editor.message(format!(
-            "Write the brief for {shown}{detached}: C-c C-c makes the worktree and starts its session, C-c C-k drops it"
+            "Write the brief for {shown}{detached}: C-c C-c makes the worktree and starts its session{on}, C-c C-k drops it"
         ));
     }
 
     /// `brief-send`: makes the worktree, then starts its session with the brief.
     pub(super) fn send_brief(&mut self, buffer: BufferId) {
-        let Some(brief) = self.hosting.worktrees.briefs.get(&buffer).cloned() else {
+        let Some(mut brief) = self.hosting.worktrees.briefs.get(&buffer).cloned() else {
             return self
                 .editor
                 .message("This brief belongs to no worktree session");
@@ -135,6 +144,10 @@ impl App {
             Ok(trust) => trust,
             Err(why) => return self.editor.message(why),
         };
+        match self.worktree_driver(brief.parent.is_some()) {
+            Ok(driver) => brief.driver = Some(driver),
+            Err(why) => return self.editor.message(why),
+        }
         let token = self.worktree_token();
         let order = Order {
             branch: brief.branch.clone(),
@@ -217,7 +230,7 @@ impl App {
         // session then joins the same.
         self.hold_made_worktree(brief.parent.as_ref(), &created.path, &created.main);
         let begin = Begin {
-            driver: None,
+            driver: brief.driver,
             origin: crate::sessions::identity::Origin::Person,
             name: None,
             directory: Some(created.path),
