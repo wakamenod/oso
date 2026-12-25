@@ -31,7 +31,9 @@
   which replaces two amendments of 2026-12-19 for these floats. Amended by 0353 (2026-12-24): the
   questions' float has its title and keys inside it.
   Amended 2026-12-25 (the author, from a picture): what the person's own command asks is centred beside the Spaces pane,
-  in "Asks beside the Spaces pane, as amended", below, and so are views, in "Views beside the Spaces pane, as amended"
+  in "Asks beside the Spaces pane, as amended", below, and so are views, in "Views beside the Spaces pane, as amended".
+  Amended 2026-12-25 (the author, 2026-12-25): what the person went to takes their next key, in "A going takes
+  no wait, as amended", below, which every ADR's quiet wait before an answer now follows
 - Date: 2026-12-13
 
 ## Context
@@ -716,6 +718,55 @@ and "Asks beside the Spaces pane, as amended" say of views.
 - **With the pane closed** nothing changes.
 
 No public API changes.
+
+## A going takes no wait, as amended
+
+Amended on 2026-12-25 (the author, 2026-12-25). An agent's question and a request took no key until 500 ms had
+passed with none, counted from the person's own `C-c C-j` too: a `y` right after it did nothing. The wait
+was there for a key meant for something else. Since a request takes no keys by itself (question 5), going to
+it says whom the next key is for.
+
+What holds now, wherever an ADR says that such an answer waits 500 ms or for a quiet moment:
+
+- **A place the person went to takes their next key,** as soon as a frame that was presented showed it whole. This
+  holds for an agent's question, a call's and a plan's line, a questions' float and a plan's edit, and for
+  `C-c C-j`, `C-x o`, a click, and the key that opens the edit. Neither the going nor the keys typed before it
+  start a wait.
+- **Before that frame a key is refused,** never held until later: `Not drawn yet: press it again`. An agent's question
+  had no such check, as the wait stood in for it. It has one now. One too long for its float still shows cut, and is
+  answered so (ADR 0220, ADR 0221).
+- **The wait of 500 ms stays for what the person did not go to:**
+  - a request or a question that takes the place of one just answered, so that the second press of a double `y`
+    answers nothing;
+  - a request that shows again as a prompt over it closes, for 1.5 s more if an agent opened that prompt;
+  - what changed after they had seen it: a plan drawn anew or in rows of another width, or a line that its window
+    showed only a part of;
+  - whatever is in front as oso's window comes in front or in sight again.
+- **Going to it ends that wait too:** `C-c C-j` does so also where point is there already.
+- **It counts from what came or changed alone,** no longer from the key before.
+- **A change of picks starts no wait.** `RET` or `C-c C-c` right after the digit that picked sends (ADR 0310). A digit
+  picks as soon as a frame showed the float.
+- **Reading takes no time** (ADR 0182, "Reading"). A row is read with the first presented frame that shows it whole,
+  under that section's other conditions, and so is each page scrolled to. The author takes back the 500 ms a view had to
+  stay unmoved.
+
+**What did not change:** answers come from the keyboard only, never from an agent, a macro, a held key's repeat, a
+composition or a dictated text, with oso's window in front and the line shown whole, and each is bound to the
+request it was given to. `y` allows only what was read. These keep their waits: a chord that answers from the composer,
+where the person writes (ADR 0308); the questions asked before an answer, as `Allow unread?` and a plan's; Remote
+Control's question; and a page's dialogs.
+
+**What it gives up,** which the author was told and chose:
+
+- Going to a request and typing on answers it, if the first letter is one of its keys. So does a letter typed after a
+  click or `C-x o` that reached the line by mistake.
+- `SPC SPC SPC y` allows a long call that nobody can have read in that time. That it was read now says only that it was
+  shown.
+- A digit and `RET` send a wrong pick before it can be noticed.
+
+Considered and not chosen: a view that a going brings is read at once, but a page scrolled to only after 500 ms, which
+keeps `SPC SPC SPC y` from allowing; and holding a key pressed before the first frame until that frame shows, which would
+answer something the person had not seen.
 
 ## Open questions
 

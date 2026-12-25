@@ -130,6 +130,11 @@ impl Requests {
         self.waiting.iter().find(|waiting| waiting.key == key)
     }
 
+    /// When session `key`'s request's block came, or was last drawn anew.
+    pub(super) fn came(&self, key: SessionKey) -> Option<Instant> {
+        self.of(key).map(|waiting| waiting.came)
+    }
+
     /// Session `key`'s questions' float, if it shows a call's questions.
     fn floated(&mut self, key: SessionKey) -> Option<&mut float::Floated> {
         self.waiting(key)?.floated.as_mut()
@@ -217,12 +222,8 @@ impl App {
         self.request_redraw();
     }
 
-    /// Before the loop waits at `now`: what is in view of a call is read, if that is due, and each line
-    /// is lit, if its wait is over.
-    pub(in crate::app::sessions::hosting::native) fn requests_due(&mut self, now: Instant) {
-        if self.request_read_deadline().is_some_and(|due| due <= now) {
-            return self.sync_requests();
-        }
+    /// Before the loop waits: each line is lit, if its wait is over.
+    pub(in crate::app::sessions::hosting::native) fn requests_due(&mut self) {
         for at in 0..self.hosting.natives.permissions.requests.waiting.len() {
             let waiting = self.hosting.natives.permissions.requests.waiting.get(at);
             if let Some(key) = waiting.map(|waiting| waiting.key) {
@@ -268,7 +269,7 @@ impl App {
             self.fit_rooms_above();
             self.show_heads(key);
             if !drawn_now {
-                self.look_at_request(key, Instant::now());
+                self.look_at_request(key);
             }
             self.draw_line(key);
         }

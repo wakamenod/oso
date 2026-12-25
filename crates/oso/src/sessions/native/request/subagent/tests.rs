@@ -3,8 +3,6 @@
 //!
 //! Must not depend on: the app; the tests give what the call and the task say.
 
-use std::time::Duration;
-
 use proptest::prelude::*;
 use serde_json::json;
 
@@ -15,7 +13,6 @@ use crate::sessions::native::request::fuzz_tests::{call, text_of};
 use crate::sessions::native::request::reading::{Reading, Row, View};
 use crate::sessions::native::request::tests::{block, later};
 use oso_core::minibuffer::cells_of;
-use std::time::Instant;
 
 /// A subagent with `task`.
 fn with(task: &str) -> Subagent {
@@ -76,7 +73,6 @@ fn a_task_is_read_before_y() {
         cells: end - start,
         under: None,
     };
-    let mut now = Instant::now();
     let mut read = |rows: Vec<Row>| {
         let view = View {
             window: None,
@@ -86,9 +82,7 @@ fn a_task_is_read_before_y() {
             attended: true,
             rows,
         };
-        reading.look(&view, true, now);
-        now += Duration::from_secs(1);
-        reading.look(&view, false, now);
+        reading.look(&view, true);
         (reading.lines(), reading.allows())
     };
     let command = || row(task, text.len(), 1);

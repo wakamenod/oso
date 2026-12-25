@@ -19,12 +19,16 @@ use crate::sessions::worker::SessionKey;
 /// What a call's line says of an answer whose wait is not over.
 pub(super) const TOO_SOON: &str = "Too soon: press it again";
 
+/// What it says of an answer to what no frame showed yet.
+pub(super) const NOT_DRAWN: &str = "Not drawn yet: press it again";
+
 impl Refusal {
     /// The same in few words, for a call's line.
     pub(super) fn shortly(self) -> &'static str {
         match self {
             Self::Macro => "A macro does not answer",
-            Self::NotCurrent | Self::Wait | Self::Changed | Self::Soon => TOO_SOON,
+            Self::NotCurrent | Self::Wait => TOO_SOON,
+            Self::NotDrawn => NOT_DRAWN,
             Self::Cut => "The window is too small",
             Self::Dictation => "Wait for the dictation",
         }

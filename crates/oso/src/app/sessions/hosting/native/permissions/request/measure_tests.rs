@@ -114,10 +114,9 @@ fn what_a_block_costs_the_ui_thread() {
             );
             let mut reading = Request::new(block.clone()).reading;
             let mut view = View::default();
-            let now = Instant::now();
             let look = times(|| {
                 view_of(&editor, &natives, (KEY, true), (&mut screen, &mut view));
-                reading.look(&view, true, now);
+                reading.look(&view, true);
             });
             eprintln!("  a look {look}");
             let rows = view.rows.len();

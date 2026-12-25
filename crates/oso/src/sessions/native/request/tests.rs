@@ -340,7 +340,6 @@ fn questions_are_allowed_by_no_y() {
     use super::reading::{Row, View};
     let input = json!({"questions": [{"question": "Which?", "options": [{"label": "A"}]}]});
     let (_, asked) = questions::read(Some(&input)).unwrap();
-    let now = Instant::now();
     let looked = |block: Block| {
         let mut request = Request::new(block);
         let view = View {
@@ -357,9 +356,7 @@ fn questions_are_allowed_by_no_y() {
                 under: None,
             }],
         };
-        request.reading.look(&view, true, now);
-        let later = now + Duration::from_secs(1);
-        request.reading.look(&view, false, later);
+        request.reading.look(&view, true);
         (request.allows_call(), request.may_ask_unread())
     };
     assert_eq!(looked(asked), (false, false), "no y answers a question");

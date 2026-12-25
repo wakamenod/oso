@@ -258,7 +258,7 @@ impl App {
         }
         match asked.revision {
             Some(_) => self.approve_edit(key, asked.approval, true),
-            None => self.approve_waiting_plan(key, asked.approval, None),
+            None => self.approve_waiting_plan(key, asked.approval, true),
         }
     }
 

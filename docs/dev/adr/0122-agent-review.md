@@ -1,7 +1,8 @@
 # 0122. Agent review
 
 - Status: Accepted, amended by 0121, 0127, 0160, 0163, 0167, 0184, 0199, 0201, 0241, 0284 and 0321;
-  "Pasted messages are escaped, as amended" (2026-11-22)
+  "Pasted messages are escaped, as amended" (2026-11-22); when its question takes an answer, by 0315's
+  "A going takes no wait, as amended" (2026-12-25)
 - Widths changed by [ADR 0199](0199-the-reviews-diff-aligned-and-marked.md): two panes go side by
   side from 104 columns and unified or stacked below 96, not 160 and 150; a review's gutter shows
   the files' line numbers, paired lines take `diff.changed` and filler rows a shade.

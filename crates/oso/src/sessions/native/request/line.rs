@@ -63,7 +63,7 @@ pub enum Point {
 pub enum Keys {
     /// Going to the line, as point is not there.
     Go,
-    /// All of it was read, or will be once it was in view long enough: `y` allows.
+    /// All of it was read, or will be by the next frame: `y` allows.
     Allow,
     /// All of it was read, and its end is out of view: `SPC` goes on to it.
     ToEnd,

@@ -94,6 +94,9 @@ pub(super) fn go(app: &mut App) {
 /// What the line says of a key pressed before its wait was over.
 const TOO_SOON: &str = "Too soon: press it again";
 
+/// What it says of one pressed before a frame showed it.
+const NOT_DRAWN: &str = "Not drawn yet: press it again";
+
 /// Checks that the line says why the last key did not answer, which starts with `starts`, and that the
 /// echo area does not.
 fn says_refusal(state: &Value, starts: &str) {
@@ -116,7 +119,9 @@ pub(super) fn answer(app: &mut App, key: &str) {
             state["request"]["takes_answer"] == true
         });
         app.send_keys(key);
-        if app.state()["request"]["refused"] != TOO_SOON {
+        let state = app.state();
+        if ![TOO_SOON, NOT_DRAWN].contains(&state["request"]["refused"].as_str().unwrap_or("none"))
+        {
             return;
         }
     }
@@ -415,8 +420,8 @@ fn the_composers_chords_answer_a_call_and_leave_the_draft() {
     let _ = app.exchange("exit", None);
 }
 
-/// What `M-v` and `C-v` in the composer bring into view of a call is read as what any scroll does, half a
-/// second a view, and `C-c y` then allows it (ADR 0182, "Reading"; ADR 0308).
+/// What `M-v` and `C-v` in the composer bring into view of a call is read as what any scroll does, by the
+/// frame that shows it, and `C-c y` then allows it (ADR 0182, "Reading"; ADR 0308).
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_call_is_read_by_scrolling_from_the_composer() {

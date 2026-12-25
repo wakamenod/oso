@@ -15,7 +15,7 @@
 //!   the fields the stream's reading of a call leaves out (a description, an edit's strings, a
 //!   question's text). A call, questions and a plan are asked in their session's conversation, by a
 //!   block and the line (ADR 0182, ADR 0353, `request`); all are withheld from agents, and answered
-//!   only from the window after a quiet moment.
+//!   only from the window, once a frame showed it (ADR 0315, "A going takes no wait").
 //! - A call's block, a question's and a plan's are made on the stream's reader thread, as a change
 //!   is compared for a call and questions over their bounds are denied unasked.
 //! - Each session shows one request at a time; while one waits,
@@ -41,6 +41,7 @@ mod worded;
 
 pub(in crate::app) use card::RequestWaits;
 pub(super) use card::Writing;
+use oso_core::buffer::BufferId;
 use oso_platform::control::Peer;
 use serde_json::Value;
 use stdio::Gone;
@@ -90,6 +91,8 @@ pub(in crate::app) struct Permissions {
     sight: sight::Sight,
     /// Where an answer to a request may come from now, and since when.
     current: Option<card::Current>,
+    /// The tiled buffer selected as that was last looked at, and when: point moved if it is another.
+    selected: Option<(BufferId, Instant)>,
     /// Whether a prompt an agent opened is open, and when the last one closed.
     agents_prompt: bool,
     agents_prompt_closed: Option<Instant>,

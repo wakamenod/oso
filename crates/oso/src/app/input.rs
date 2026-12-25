@@ -210,7 +210,7 @@ impl App {
 
     /// Handles text from one key press that types several characters.
     fn handle_text(&mut self, event_loop: &Loop<'_>, text: &str) {
-        self.person_typed("text");
+        self.person_typed();
         self.key_after_composition();
         if self.install_question_drops(false) {
             return;

@@ -15,6 +15,7 @@ mod gate;
 mod plan;
 mod read;
 
+pub(super) use focus::Early;
 pub(in crate::app) use front::RequestWaits;
 pub(super) use plan::Plans;
 
@@ -91,7 +92,15 @@ enum Mark {
 pub(in crate::app::sessions::hosting::native) struct Current {
     pub(super) key: SessionKey,
     pub(super) place: BufferId,
+    /// Since when an answer from the composer waits: point coming there, or what it is of changing.
     pub(super) since: Instant,
+    /// Since when an answer from anywhere else waits, if it does: not once the person went there, but
+    /// since what they had seen there changed, or since point came there by itself (ADR 0315).
+    pub(super) waits: Option<Instant>,
+    /// When a frame first showed it to the person since they went there, and when one last showed it
+    /// whole.
+    pub(super) seen: Option<Instant>,
+    pub(super) drawn: Option<Instant>,
     /// The line's, or the float's, window showed all of it when this was last looked at.
     pub(super) whole: bool,
 }
@@ -113,7 +122,7 @@ impl App {
         for &(key, target) in &shown {
             self.tell_tracker(key, target);
             self.show_request(key);
-            // A new one in the place in front: its wait starts again.
+            // A new one in the place in front, which the person had seen another in: it waits.
             self.wait_on_card_again(key);
         }
         self.point_kept_for_none();

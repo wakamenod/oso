@@ -8,8 +8,7 @@ use std::time::Instant;
 
 use oso_core::buffer::BufferId;
 
-use super::Current;
-use super::plan::answered_in_time;
+use super::{Current, Early};
 use crate::app::App;
 use crate::sessions::worker::SessionKey;
 
@@ -21,14 +20,15 @@ impl App {
         let Some(refusal) = self.edit_refusal(key, buffer, now) else {
             return true;
         };
-        // Point came to it with this key: the wait starts now.
+        // Point came to it with this key.
         if refusal == Refusal::NotCurrent {
             self.note_current_card();
         }
         log::debug!("native sessions: a plan's edit took no approval: {refusal:?}");
         self.editor.message(match refusal {
             Refusal::Macro => "A macro does not approve a plan",
-            _ => "Wait a moment, then approve the plan",
+            Refusal::NotDrawn => "Not drawn yet: press it again",
+            Refusal::NotCurrent | Refusal::Wait => "Wait a moment, then approve the plan",
         });
         false
     }
@@ -37,7 +37,9 @@ impl App {
         if self.editor.macro_replaying() {
             return Some(Refusal::Macro);
         }
-        edit_refusal(self.hosting.natives.permissions.current, key, buffer, now)
+        let current = self.hosting.natives.permissions.current;
+        let turns_on = current.map_or((None, None), |current| self.wait_turns_on(current));
+        edit_refusal(current, key, buffer, (turns_on, now))
     }
 
     /// Whether the plan's edit selected, if one is, takes an approval now: what its keys check.
@@ -51,18 +53,21 @@ impl App {
 }
 
 /// Why session `key`'s plan's edit in `buffer` takes no approval at `now`, the time of the
-/// approval's key, if it takes none: the wait is since the edit became the selected buffer, as a
-/// line's, but not since the key before, as the person writes the edit and then approves it.
+/// approval's key, if it takes none: a line's rule, its wait turning on what `turns_on` says. The person
+/// opened the edit, so it waits only once oso's window came in front again, or what was over it closed.
 fn edit_refusal(
     current: Option<Current>,
     key: SessionKey,
     buffer: BufferId,
-    now: Instant,
+    (turns_on, now): ((Option<Instant>, Option<Instant>), Instant),
 ) -> Option<Refusal> {
     let Some(current) = current.filter(|at| at.key == key && at.place == buffer) else {
         return Some(Refusal::NotCurrent);
     };
-    (!answered_in_time(current.since, None, now)).then_some(Refusal::Wait)
+    current.early(turns_on, now).map(|early| match early {
+        Early::Wait => Refusal::Wait,
+        Early::NotDrawn => Refusal::NotDrawn,
+    })
 }
 
 /// Why a plan's edit takes no approval yet.
@@ -72,8 +77,10 @@ enum Refusal {
     Macro,
     /// The edit is not the selected buffer point came to.
     NotCurrent,
-    /// Its quiet moment has not passed since point came to it.
+    /// Its quiet moment has not passed since it came in front again.
     Wait,
+    /// No frame showed it before the key.
+    NotDrawn,
 }
 
 #[cfg(test)]
@@ -83,41 +90,37 @@ mod tests {
     use oso_core::buffer::Buffer;
 
     use super::{Current, Refusal, edit_refusal};
-    use crate::app::agent::QUIET;
 
+    const NONE: (Option<Instant>, Option<Instant>) = (None, None);
+
+    /// The person opened the edit: its approval's keys take it as soon as a frame showed it, and wait only
+    /// once oso's window came in front again, or what lay over it closed (ADR 0315).
     #[test]
-    fn an_edit_is_approved_only_after_a_quiet_moment_since_it_came_in_front() {
+    fn an_edit_is_approved_as_soon_as_a_frame_showed_it() {
         let mut editor = oso_core::editor::Editor::default();
         let edit = editor.add_buffer(Buffer::from_text("*plan: s*", ""));
         let other = editor.add_buffer(Buffer::from_text("*plan: t*", ""));
-        let since = Instant::now();
-        let current = |place| {
-            Some(Current {
-                key: 7,
-                place,
-                since,
-                whole: false,
-            })
-        };
-        let late = since + QUIET;
-        assert_eq!(edit_refusal(current(edit), 7, edit, late), None);
-        let soon = since + Duration::from_millis(80);
-        assert_eq!(
-            edit_refusal(current(edit), 7, edit, soon),
-            Some(Refusal::Wait)
-        );
+        let start = Instant::now();
+        let at = |ms: u64| start + Duration::from_millis(ms);
+        let opened = |place| Current::new((7, place), false, true, start);
+        let refusal = |current, key, ms| edit_refusal(current, key, edit, (NONE, at(ms)));
+        let mut current = opened(edit);
+        assert_eq!(refusal(Some(current), 7, 900), Some(Refusal::NotDrawn));
+        current.shown(true, at(10));
+        assert_eq!(refusal(Some(current), 7, 9), Some(Refusal::NotDrawn));
+        assert_eq!(refusal(Some(current), 7, 11), None);
         // Another buffer, or another session's, came in front.
-        for (at, key) in [(None, 7), (current(other), 7), (current(edit), 8)] {
-            assert_eq!(edit_refusal(at, key, edit, late), Some(Refusal::NotCurrent));
+        for (now, key) in [(None, 7), (Some(opened(other)), 7), (Some(current), 8)] {
+            assert_eq!(refusal(now, key, 900), Some(Refusal::NotCurrent));
         }
-        // An agent's prompt that closed lately put the moment off.
-        let after = Current {
-            since: since + Duration::from_millis(1500),
-            ..current(edit).unwrap()
-        };
-        assert_eq!(
-            edit_refusal(Some(after), 7, edit, late),
-            Some(Refusal::Wait)
-        );
+        // It came in front again by itself, lately after an agent's prompt closed.
+        let mut again = Current::new((7, edit), false, false, start);
+        again.shown(true, at(10));
+        assert_eq!(refusal(Some(again), 7, 499), Some(Refusal::Wait));
+        assert_eq!(refusal(Some(again), 7, 500), None);
+        let closed = (None, Some(start));
+        let late = |ms| edit_refusal(Some(again), 7, edit, (closed, at(ms)));
+        assert_eq!(late(1999), Some(Refusal::Wait));
+        assert_eq!(late(2000), None);
     }
 }

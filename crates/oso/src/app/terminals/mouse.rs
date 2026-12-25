@@ -108,13 +108,13 @@ impl App {
         if let MouseAction::Press(button) = mouse.action
             && self.over_shown_float(mouse.at)
         {
-            self.person_typed("mouse");
+            self.person_typed();
             self.key_after_composition();
             self.float_pressed(button, mouse.at, mouse.held);
             return true;
         }
         if !matches!(mouse.action, MouseAction::Moved) {
-            self.person_typed("mouse");
+            self.person_typed();
             if let MouseAction::Press(button) = mouse.action {
                 self.key_after_composition();
                 // The completion popup and the description at point take a press over them;

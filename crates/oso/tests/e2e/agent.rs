@@ -1,5 +1,5 @@
 //! The agent channel in the running app (ADR 0085): off until the person turns it on, a
-//! connection let in only by the person's `y` after a quiet moment, commands refused by
+//! connection let in only by the person's `y`, commands refused by
 //! their reach, nothing run while a buffer that may hold secrets is shown, kills kept from
 //! the clipboard, a question the agent caused answered only by the person, a file it opened
 //! still its own after a restart, and the channel closed by the person's command. The dev socket's keys stand in for the person's.
@@ -18,14 +18,6 @@ use serde_json::{Value, json};
 use super::handover::hand_over;
 use super::harness::{App, FAKE_SECRET, Scratch};
 
-/// How long the app takes no answer to the agent's question after a key, and a moment more.
-const QUIET: Duration = Duration::from_millis(700);
-
-/// How long the app takes no answer to the agent's question once it opened: the app's
-/// `app::agent::QUIET`. A key within it, from when the question could first have opened, is
-/// refused.
-const APP_QUIET: Duration = Duration::from_millis(500);
-
 /// How long the channel waits after the person's last key, and a moment more.
 const AFTER_TYPING: Duration = Duration::from_millis(1200);
 
@@ -38,7 +30,7 @@ pub(super) struct Agent {
 
 impl Agent {
     /// Connects once the channel listens.
-    fn connect(app: &App) -> Self {
+    pub(super) fn connect(app: &App) -> Self {
         let started = Instant::now();
         loop {
             // In the runtime directory the flow gave the instance, if it gave one.
@@ -111,27 +103,20 @@ impl Agent {
     }
 }
 
-/// Answers the agent's question with `key` once a quiet moment has passed since `asked`, when
-/// the reply that opened it or a refused key came. A refusal says how long after that it
-/// came, with the app's log rows of what restarted its wait, which name only a kind and a
-/// time, with `RUST_LOG=oso=debug`.
-fn answer_after_quiet(app: &mut App, key: &str, asked: Instant) {
-    thread::sleep(QUIET);
-    if let Err(e) = app.try_call("send-keys", Some(json!({ "keys": key }))) {
-        let after = asked.elapsed().as_millis();
-        let log = app.stop_and_read_log();
-        let restarts: Vec<&str> = log
-            .lines()
-            .filter(|row| row.contains("agent question:"))
-            .collect();
-        panic!("{e}: {after} ms after; restarts: {restarts:#?}");
+/// Answers the agent's question the person just went to with `key`, at once: it takes their next key.
+/// Only one that comes before a frame showed the question is refused, and pressed again.
+pub(super) fn press_at_once(app: &mut App, key: &str) {
+    let started = Instant::now();
+    while let Err(why) = app.try_call("send-keys", Some(json!({ "keys": key }))) {
+        assert!(why.contains("it was not drawn"), "{why}");
+        assert!(started.elapsed() < Duration::from_secs(20), "{why}");
+        thread::sleep(Duration::from_millis(5));
     }
 }
 
 /// Waits until an agent's question waits for the person, which opens nothing by itself and says so
-/// first in the modeline, and goes to it with `C-c C-j` (ADR 0315). Returns when it opened, which
-/// its quiet wait is measured from, and its label.
-pub(super) fn go_to_question(app: &mut App) -> (Instant, String) {
+/// first in the modeline, and goes to it with `C-c C-j` (ADR 0315). Returns its label.
+pub(super) fn go_to_question(app: &mut App) -> String {
     let state = app.wait_for("the question to wait", |state| {
         state["agent_question"]["waits"]
             .as_u64()
@@ -140,19 +125,15 @@ pub(super) fn go_to_question(app: &mut App) -> (Instant, String) {
     assert_eq!(state["prompts"], json!([]), "nothing opened by itself");
     let modeline = state["modeline"].as_str().unwrap_or_default();
     assert!(modeline.starts_with("⚠ Agent asks · C-c C-j"), "{modeline}");
-    let opened = Instant::now();
     app.send_keys("C-c C-j");
     let state = app.wait_for("the question", |state| {
         state["prompts"].as_array().is_some_and(|p| !p.is_empty())
     });
-    let label = state["prompts"][0]["prompt"].as_str().unwrap().to_owned();
-    (opened, label)
+    state["prompts"][0]["prompt"].as_str().unwrap().to_owned()
 }
 
-/// Turns the channel on as the person would, connects, and lets the agent in with `y` after a
-/// quiet moment, checking on the way that a hasty `y` does not answer. The question waits for the
-/// person, who goes to it with `C-c C-j`: a `y` answered within [`APP_QUIET`] of that must be
-/// refused, and one later may be taken, on a slow runner, which then lets the agent in.
+/// Turns the channel on as the person would, connects, and lets the agent in. The question waits
+/// for the person, who goes to it with `C-c C-j`: their next key, a `y`, answers it, with no wait.
 pub(super) fn let_in(app: &mut App) -> Agent {
     app.run_command("agent-channel-start", None).unwrap();
     let state = app.wait_for("the channel", |state| {
@@ -166,28 +147,13 @@ pub(super) fn let_in(app: &mut App) -> Agent {
         let result = agent.call("version", None);
         (agent, result)
     });
-    let (called, label) = go_to_question(app);
-    // At once, before anything else: the question is as young as this flow can make it.
-    let hasty = app.try_call("send-keys", Some(json!({ "keys": "y" })));
-    let answered_within = called.elapsed();
+    let label = go_to_question(app);
     assert!(
         label.starts_with("Agent: let a process that reports itself as"),
         "{label}"
     );
     assert!(!label.contains("oso mcp"), "the test is not oso: {label}");
-    match hasty {
-        Err(why) => {
-            assert!(why.contains("takes no answer yet"), "{why}");
-            answer_after_quiet(app, "y", Instant::now());
-        }
-        // Too slow to tell: the question may have been past its quiet time, and `y` let the
-        // agent in.
-        Ok(_) => assert!(
-            answered_within >= APP_QUIET,
-            "a `y` {} ms after the person went to the question was taken",
-            answered_within.as_millis()
-        ),
-    }
+    press_at_once(app, "y");
     let (agent, result) = version.join().unwrap();
     assert_eq!(result.unwrap()["protocol"], 2);
     thread::sleep(AFTER_TYPING);
@@ -362,7 +328,7 @@ fn a_question_the_agent_caused_waits_for_the_person() {
 
     // The person goes to it; `C-g` puts it off, and it waits on, refusing nothing.
     agent.run("save-buffer", None, "change").unwrap();
-    let (_, label) = go_to_question(&mut app);
+    let label = go_to_question(&mut app);
     assert!(label.starts_with("Agent: Save over"), "{label}");
     app.send_keys("C-g");
     let state = app.wait_for("the question put off", |state| {
@@ -376,8 +342,8 @@ fn a_question_the_agent_caused_waits_for_the_person() {
         state["echo"]
     );
     // Back to it, `n` refuses: it closes, and nothing is saved.
-    let (asked, _) = go_to_question(&mut app);
-    answer_after_quiet(&mut app, "n", asked);
+    go_to_question(&mut app);
+    press_at_once(&mut app, "n");
     app.wait_for("the question answered", |state| {
         state["prompts"] == json!([]) && state["agent_question"]["waits"] == 0
     });
@@ -471,8 +437,8 @@ fn an_agent_opens_reads_and_edits_and_saves_its_own_files_only_with_a_yes() {
         b"first\nsecond\nthird\n",
         "not yet"
     );
-    let (asked, _) = go_to_question(&mut app);
-    answer_after_quiet(&mut app, "y", asked);
+    go_to_question(&mut app);
+    press_at_once(&mut app, "y");
     app.wait_for("the save", |state| state["buffer"]["modified"] == false);
     assert_eq!(
         std::fs::read(&other).unwrap(),
@@ -595,14 +561,13 @@ fn oso_mcp_drives_the_editor_once_the_person_lets_it_in() {
     let requests = scratch.write("requests.jsonl", requests.as_bytes());
     let mut bridge = app.mcp(&requests);
 
-    // The first tool call asks the person, who goes to it and lets it in after a quiet moment.
-    let (_, label) = go_to_question(&mut app);
+    // The first tool call asks the person, who goes to it and lets it in.
+    let label = go_to_question(&mut app);
     assert!(
         label.contains("through oso mcp"),
         "the bridge runs this program: {label}"
     );
-    thread::sleep(QUIET);
-    app.send_keys("y");
+    press_at_once(&mut app, "y");
 
     let mut output = String::new();
     bridge
@@ -694,8 +659,7 @@ fn a_question_that_follows_the_persons_yes_closes_when_the_agent_goes() {
             "{asked}"
         );
         go_to_question(&mut app);
-        thread::sleep(QUIET);
-        app.send_keys("y");
+        press_at_once(&mut app, "y");
         // What the person's yes asks opens at once, as they are there (ADR 0315).
         let state = app.state();
         if let Some(label) = state["prompts"][0]["prompt"].as_str() {
@@ -769,8 +733,7 @@ fn the_files_an_agent_opened_still_ask_before_its_saves_after_a_restart() {
     );
     assert_eq!(std::fs::read(&carried).unwrap(), b"one\n", "not yet");
     go_to_question(&mut new);
-    thread::sleep(QUIET);
-    new.send_keys("y");
+    press_at_once(&mut new, "y");
     new.wait_for("the save", |state| state["buffer"]["modified"] == false);
     assert_eq!(std::fs::read(&carried).unwrap(), b"new one\n");
 }

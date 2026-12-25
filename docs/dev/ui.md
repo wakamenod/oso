@@ -2514,11 +2514,12 @@ a switch made with its command stands until that setting changes in the file
   transcript and the composer), a click, or `C-x o` where the session is the only window or point was there last, never by itself (ADR 0315): what the person
   types meanwhile is theirs, and a letter in the composer is text.
   A block taller than its window shows its head
-  first. `y` allows once all of it was read, half a second each view; before that it shows what was
+  first. `y` allows once all of it was read, each view by the frame that shows it; before that it shows what was
   not. `C-u y` asks `Allow Edit in proj unread: 168 of its 202 rows are not read? (y or n)`. `n` and
   `C-c C-k` deny, `N` with a note, `RET` shows the input as JSON in `*result: NAME*`; `SPC`, `DEL`,
   `C-v`, `M-v` and the wheel scroll the transcript, `M-<` and `M->` go to the block's ends, `i` to
-  the composer, `C-c C-o` and `C-g` to the transcript. A key answers only after a quiet moment.
+  the composer, `C-c C-o` and `C-g` to the transcript. What you went to takes your
+  next key; what came there by itself, or changed, waits half a second (ADR 0315).
   An `AskUserQuestion` is asked in the conversation too, in one row (ADR 0182,
   R2b; ADR 0310; ADR 0308, "A request in the row"): `⚠ Claude asks 2 questions`
   (`⚠ Claude asks` for one), amber and bold on the ground, `1 of 2` at the right. The line says
@@ -2545,11 +2546,10 @@ a switch made with its command stands until that setting changes in the file
   in a prompt, `M-p` walking the answers given before, and the words stand in for a single-choice
   question's pick, or follow a multi one's picks, which stay; on `Send` it sends. A digit 1 to 9
   takes the option it numbers of the question at the
-  mark, as `RET` on it would, but not in the float's first half second. None of the three takes what was scrolled
+  mark, as `RET` on it would, once the float is drawn. None of the three takes what was scrolled
   out of view: the first press brings it back, and the next takes it. `C-c C-c` sends every
   answer in the call's one reply once each question has one and was read, its rows all in the
-  float's view while oso's window was in front, under the quiet wait since the float showed and
-  since the picks last changed; otherwise it says why and moves the mark to the question that
+  float's view while oso's window was in front, at once after a pick too; otherwise it says why and moves the mark to the question that
   lacks. In a call of one single-choice question a pick sends at once, under the same gate.
   `C-c C-k` declines, `C-v` and `M-v` scroll the float, and `q`, `C-g` and `C-c C-o` hide it, the
   picks kept, until `C-c C-j`.
@@ -2571,7 +2571,7 @@ a switch made with its command stands until that setting changes in the file
   in `*plan: NAME*`, in the session's window in place of the transcript, Markdown, withheld
   from agents, where `C-c C-c` approves the plan as edited, `C-c C-a` with accept edits and
   `C-c C-A` with auto, and `C-c C-k` gives the edit up, back to the plan, which waits. The
-  approvals there wait half a second from when the edit came in front; an edit that differs
+  approvals there take a key once the edit is drawn; an edit that differs
   from Claude's plan asks first, `(+2 −1 lines)`, and an unchanged one only for auto, or
   where the plan was not all read.
   While an edit that differs waits, the line's approvals say to use `C-c C-c` there. A plan

@@ -3,7 +3,7 @@
 //!
 //! Must not depend on: the app; the tests lay out an editor's windows.
 
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use oso_core::buffer::{Buffer, BufferId, Mode};
 use oso_core::display_map::Block as Picture;
@@ -18,7 +18,7 @@ use crate::app::draw::over::Over;
 use crate::app::sessions::hosting::native::carrier::carrier;
 use crate::app::sessions::hosting::native::markdown::tests::native;
 use crate::app::sessions::hosting::native::{NativeSessions, put_tail};
-use crate::sessions::native::request::reading::{READ_AFTER, Reading};
+use crate::sessions::native::request::reading::Reading;
 use crate::sessions::native::request::{Block, Request};
 use crate::sessions::native::tail::Part;
 use crate::sessions::worker::SessionKey;
@@ -103,14 +103,10 @@ impl Setup {
         view
     }
 
-    /// The frame under way is presented, and half a second goes by with nothing more.
+    /// The frame under way is presented.
     fn seen(&mut self) {
         let view = self.view(true);
-        self.reading.look(&view, true, self.now);
-        self.now += READ_AFTER;
-        let view = self.view(true);
-        self.reading.look(&view, false, self.now);
-        self.now += Duration::from_millis(1);
+        self.reading.look(&view, true);
     }
 
     /// Where each line of the block's body starts, in its bytes.
@@ -341,15 +337,14 @@ fn a_frame_not_presented_whole_reads_nothing() {
     let mut setup = Setup::new((30, 80), "ls");
     for _ in 0..10 {
         let view = setup.view(true);
-        setup.reading.look(&view, false, setup.now);
-        setup.now += READ_AFTER;
+        setup.reading.look(&view, false);
     }
     assert!(!setup.reading.allows() && !setup.reading.may_ask());
     setup.seen();
     assert!(setup.reading.allows());
-    // Nothing open over it, but then: the wait starts again, and `y` finds no frame.
+    // Nothing open over it, but then: it is another view, and `y` finds no frame.
     let view = setup.view(false);
-    setup.reading.look(&view, true, setup.now);
+    setup.reading.look(&view, true);
     assert!(!setup.reading.allows());
 }
 

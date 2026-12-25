@@ -1,6 +1,6 @@
 # 0151. Moving a session into a space at its request
 
-- Status: Accepted, amended by 0159, 0177 and 0182
+- Status: Accepted, amended by 0159, 0177 and 0182, and by 0315 (when its question takes an answer, 2026-12-25)
 - Date: 2026-11-17
 
 ## Context

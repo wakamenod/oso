@@ -8,7 +8,8 @@ use std::time::Instant;
 
 use oso_render::Redraw;
 
-use super::{App, View, statuses_into};
+use super::tiled::tiled_status;
+use super::{App, View, echo, statuses_into};
 
 impl View {
     /// Tells the window if a frame was presented since `before` frames were: the next waits
@@ -38,6 +39,17 @@ impl View {
 }
 
 impl App {
+    /// The frame was drawn, and `presented` whole or not: what of it waits for the person was shown to
+    /// them, so that a key may answer it.
+    pub(super) fn what_waits_was_drawn(&mut self, presented: bool) {
+        self.frame_of_requests_drawn(presented);
+        if presented {
+            let status = tiled_status(&self.editor, &self.statuses);
+            let hidden = status.is_some_and(|status| echo::prompt_hidden(&self.editor, status));
+            self.agents_question_drawn(hidden);
+        }
+    }
+
     /// Asks for a frame if the modeline or the echo area would read differently from
     /// the last frame drawn or asked for. Comparing the text means no caller has anything
     /// to get wrong, and a load's progress asks only when its number changes. What was

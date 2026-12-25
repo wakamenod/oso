@@ -49,7 +49,7 @@ use crate::channel::{self, Connection, Event, Reply};
 use crate::dispatch::Given;
 use crate::sessions::bridge::Starts;
 
-/// How long a question the channel caused takes no answer after the last key.
+/// How long what came in front of the person by itself, or changed there, takes no answer.
 pub const QUIET: Duration = Duration::from_millis(500);
 
 /// How often a row that can come many times a second is logged, at most.
@@ -101,9 +101,12 @@ pub(super) struct Agent {
     /// The channel's run: one more each time it starts, so that nothing of a stopped run
     /// passes for the current one.
     run: u64,
-    /// When a key last came while a question the channel caused was innermost, or when it
-    /// opened.
-    quiet_since: Option<Instant>,
+    /// When the agent's question in front came there, if by itself: none of one the person went to.
+    came_at: Option<Instant>,
+    /// The agent's question the last frame presented showed.
+    drawn: Option<PromptId>,
+    /// The agent's questions that waited as the last event ended: only the person opens one.
+    waited: Vec<PromptId>,
     /// The agent's question innermost as the last event ended, and the newest that waited, told.
     innermost: Option<PromptId>,
     told: Option<PromptId>,

@@ -1,9 +1,9 @@
 //! The session tools that ask (ADR 0121, step 6): `start_worktree_session` and
 //! `session_start`. A job looks first, so that the question names what will happen and a call
 //! that cannot happen is refused before anyone is asked. The question is put once the person is
-//! free, waits until they go to it (ADR 0315), and takes its answer from the window only, after a
-//! quiet moment, as every question an agent causes does. On the person's `y` the worktree is made and the session starts, as the
-//! person's act; on `n` the same call from the same session is refused for a minute.
+//! free, waits until they go to it (ADR 0315), and takes its answer from the window only,
+//! as every question an agent causes does. On the person's `y` the worktree is made and the session
+//! starts, as the person's act; on `n` the same call from the same session is refused for a minute.
 //! When the person's configuration lets the caller start sessions without asking, no question
 //! opens and `starting` runs the plan at once (ADR 0135). `session_resume`'s plan is asked and
 //! carried out the same way (ADR 0153), and so is `space_add_repo`'s (ADR 0161). An archive's

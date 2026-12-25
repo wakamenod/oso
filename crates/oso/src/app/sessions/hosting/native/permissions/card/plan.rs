@@ -34,7 +34,6 @@ use oso_core::editor::{Approval, NativeAction};
 use super::{Answer, Mark};
 use crate::app::App;
 use crate::app::agent::QUIET;
-use crate::app::sessions::hosting::native::permissions::request::gate::Pressed;
 use crate::app::sessions::withheld_draft;
 use crate::channel::protocol::mode::PermissionMode;
 use crate::channel::protocol::permission;
@@ -127,22 +126,12 @@ impl App {
     /// `y`, `a` or `A` on session `key`'s plan's line: the plan approved as Claude wrote it,
     /// once all of it was read, unless an edit of it that differs waits; with auto, once `y`
     /// answered the question.
-    pub(in super::super) fn approve_plan(
-        &mut self,
-        key: SessionKey,
-        approval: Approval,
-        pressed: Pressed,
-    ) {
-        self.approve_waiting_plan(key, approval, Some(pressed));
+    pub(in super::super) fn approve_plan(&mut self, key: SessionKey, approval: Approval) {
+        self.approve_waiting_plan(key, approval, false);
     }
 
-    /// As [`Self::approve_plan`], or, with no key `pressed`, as `y` confirmed.
-    fn approve_waiting_plan(
-        &mut self,
-        key: SessionKey,
-        approval: Approval,
-        pressed: Option<Pressed>,
-    ) {
+    /// As [`Self::approve_plan`], or, `confirmed`, as `y` to the question before it has it.
+    fn approve_waiting_plan(&mut self, key: SessionKey, approval: Approval, confirmed: bool) {
         if self.plan_edited(key) {
             let name = self.plan_name(key);
             return self.editor.message(format!(
@@ -150,8 +139,8 @@ impl App {
                  C-c C-c there approves it, C-c C-k gives it up"
             ));
         }
-        if let Some(pressed) = pressed {
-            if !self.plan_was_read(key, pressed) {
+        if !confirmed {
+            if !self.plan_was_read(key) {
                 return;
             }
             if ask::asks(false, false, approval) {
@@ -211,7 +200,7 @@ impl App {
             return self.editor.message("The session's window is not shown");
         }
         self.editor.show(buffer);
-        self.note_current_card();
+        self.went_to_request();
         self.editor.message(EDITING);
         self.request_redraw();
     }

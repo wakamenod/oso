@@ -134,7 +134,6 @@ impl App {
                                 self.editor.withhold_prompt_label_from_agents(id);
                             }
                         }
-                        self.note_agent_question_opened();
                         self.request_redraw();
                     }
                     Err(e) => {

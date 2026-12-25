@@ -2048,10 +2048,11 @@ pale ground with an amber bar at its left: an amber title (`⚠ Bash asks to run
 tabs and full-width spaces marked. When a subagent asks, the title says so, and the row under it says the task it was given. The row right above the composer shows the keys that answer, and what
 asks too once its title is out of view, and you stay where you are, so that what you type stays
 yours: `C-c C-j` goes there (a click does too, and `C-x o` while no other window is open). A long one shows its first rows. There `y`
-allows it once, but only once all of it was on screen, half a second each page: `SPC` goes on, and `y`
+allows it once, but only once all of it was on screen: `SPC` goes on, and `y`
 before that shows what is left. `C-u y` allows it unread, after a question that says how much that is. `n` denies it, `N` denies it with a note Claude is told, `RET`
-shows its input, and `C-c C-o` leaves it waiting. The line takes keys once you have typed none for half a
-second, so that what you were typing never answers it; its keys are dim until then. A key it did not take
+shows its input, and `C-c C-o` leaves it waiting. Once you went to the line, it takes your
+next key. When the next request takes the place of one you answered, its keys are dim for half a second, so that a key pressed
+twice does not answer it; `C-c C-j` ends that wait. A key it did not take
 is said at the right of that row, as `Too soon: press it again`, until your next key.
 
 From the composer, you can answer such a request without leaving your draft: `C-c y` allows it, `C-c d`
@@ -2088,7 +2089,7 @@ A plan comes at the end of the conversation in the same way, under `⚠ Claude a
 where you are: `C-c C-j` goes to its keys. It is drawn as Claude's replies are, with every word and the address of
 every link; `RET` shows it as Claude wrote it, and `RET` again as before. On its keys' row `y` approves it, `a`
 approves it and lets Claude edit files without asking, and `A` does so in auto mode, after a question. All three take
-it only once all of it was on screen, half a second each page, and before that show what is left; `SPC` goes on and
+it only once all of it was on screen, and before that show what is left; `SPC` goes on and
 `DEL` back. `C-u y` approves it unread, after a question that says how much that is. `e` opens it to edit before you
 approve it, `n` keeps Claude planning and `N` does so with a note. Anything else Claude Code sends with the plan, as
 the path of its file, is listed under it and is read with it. When its rows change, as with the window's width, the keys

@@ -18,7 +18,8 @@
   `C-v` and `C-M-v` scroll from the composer, by "Between the composer and the conversation, as amended"
   (2026-12-19), below. "A request in the row, as amended" amended by 0353 (2026-12-24): the line is the row
   above the float, and the footer stays in it, and in place on 2026-12-25: a questions' title no longer
-  says its key.
+  says its key. What the composer's chords allow is read without a wait, by 0315's "A going takes no wait, as
+  amended" (2026-12-25); their own quiet wait stays.
 - Date: 2026-12-13
 
 ## Context

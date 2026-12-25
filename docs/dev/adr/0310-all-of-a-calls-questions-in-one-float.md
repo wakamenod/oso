@@ -8,7 +8,8 @@
   as amended" (2026-12-15). The transcript's block by ADR 0308's "A request in the row, as
   amended" (2026-12-19): its title alone. "Read" holds for a request's other fields
   (2026-12-24). Amended by 0353 (2026-12-24): the float's title and keys are its first and last rows,
-  and its look.
+  and its look. "The gate" amended by 0315's "A going takes no wait, as amended" (2026-12-25): no 500 ms from the
+  float showing, from point coming there, from the key before or from a change of picks.
 - Date: 2026-12-13
 
 ## Context

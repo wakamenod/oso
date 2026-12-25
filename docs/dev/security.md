@@ -1590,23 +1590,29 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     before `y` as every row is (ADR 0353). Its tabs and the spaces ADR 0097 names are marked, whatever the
     setting. `y`
     allows only once every row of it was read: shown whole, none of it under the composer's float or under
-    the line, which lies over the transcript right above that float (ADR 0353), wrapped, in presented frames, for 500 ms
-    with the view unmoved, in the window that carries the line, while it or its docks are selected, oso's
+    the line, which lies over the transcript right above that float (ADR 0353), wrapped, in a frame that was
+    presented, in the window that carries the line, while it or its docks are selected, oso's
     window is in front and in sight, and nothing is open over it nor drawn over its text: no prompt, menu,
     float or key list, and no mark of the rows below, draft's pill, message or search card. What was covered
-    waits the whole 500 ms again. Its last row is in view at the key, and counts whether or not the call's
+    is read by a frame that shows it uncovered. No time is asked for (ADR 0315, "A going takes no wait"): that a call
+    was read says that it was shown, not for how long, so `SPC SPC SPC y` allows a long call that nobody can have
+    read. Its last row is in view at the key, and counts whether or not the call's
     text ends in a line break. Why a key did not answer shows in the line, over no row of the call.
     What is not shown, or was not read, is allowed by `C-u y` alone, after a question bound to the call,
-    which closes as oso loses the front. The wait is 500 ms since the line was selected, the call
-    shown, oso came in front and the key before, to a chord's or an argument's first key, longer after a
-    prompt an agent opened. No letter in the composer answers it. `C-c y`, `C-c d` and `C-c D` there do
+    which closes as oso loses the front. A line
+    the person went to takes their next key, once a presented frame showed all of it; before that a key is refused.
+    So going there and typing on answers, if the first letter is `y` or `n`: nothing but the going itself keeps a key
+    meant for elsewhere from answering. A wait of 500 ms, to a chord's or an argument's first key, is kept for what
+    they did not go to: a call that took an answered one's place, one that shows again as a prompt closed over it (1.5 s
+    more after one an agent opened), one that changed after they had seen it, and oso's window coming in front. Going to
+    it, by `C-c C-j` too where point is there, ends that wait. No letter in the composer answers it. `C-c y`, `C-c d` and `C-c D` there do
     (ADR 0308, "An approval answered from the composer"), under the same checks, with the composer as the
-    selected place, and also not within 500 ms of a composition or a dictated text, nor during one;
+    selected place, and there always 500 ms since point came there, the call was shown, oso came in front and the key
+    before, and also not within 500 ms of a composition or a dictated text, nor during one;
     none allows a call not all read, and none comes from a macro, a held key's repeat, input held back or
     an agent. They answer no question. Point goes to the line only as the
     person goes there (`C-c C-j`, `C-x o`, a click; ADR 0315), never by itself, so that no key meant
-    for the composer or the transcript answers it. The line then takes no key before 500 ms since a
-    frame that shows point there was presented. An `ExitPlanMode` whose plan cannot be read is denied unasked, and said.
+    for the composer or the transcript answers it. An `ExitPlanMode` whose plan cannot be read is denied unasked, and said.
   - **A space's orchestrator** ([ADR 0186](adr/0186-a-spaces-orchestrator-answers-its-workers-tool-calls.md))
     is listed, by `session_list`, `session_state` and `space_status`, the request each native
     worker of its own space shows now: oso's id for it, its tool, its input up to 8 KiB of JSON,
@@ -1655,13 +1661,14 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     `also`, as the answers give it back too, and is read with its question; Claude's own `answers`
     never go back, nor its `annotations`, the notes on them, which would read as the person's.
     Picks are free: `RET`, `SPC` and a digit take or toggle an option and send nothing, though a
-    digit picks nothing in the float's first 500 ms. The send is the one gated act, and so is
+    digit picks nothing before a presented frame showed the float. The send is the one gated act, and so is
     declining: `C-c C-c`, or `RET` on `Send`, sends every answer in the call's one reply only once
     each question has one and was read, all its rows in the float's view, under nothing open or drawn
-    over them, while oso's window was in front, 500 ms since point came to the float, since it showed, since the block came, since
-    oso came in front, since the picks last changed, since a composition was committed and since a
-    dictated text settled, never while a dictation or its fix is under way, nor since the key
-    before. In a call of one single-choice question, which has no Send, a pick sends, and is
+    over them, while oso's window was in front, and a presented frame showed the float. As for a line, it waits 500 ms only
+    for a float that came or changed by itself and for oso's window coming in front, and going to it ends that wait; it
+    also waits 500 ms since a composition was committed and since a dictated text settled, and takes nothing while a
+    dictation or its fix is under way. A change of picks starts no wait, so `RET` right after a digit sends a wrong pick
+    before it can be noticed (ADR 0315, "A going takes no wait"). In a call of one single-choice question, which has no Send, a pick sends, and is
     gated so: one refused picks nothing. An own answer is read in a prompt from `Other…`, and
     stands in for a single-choice question's pick, or follows a multi one's picks, until the
     send. Only a request that waited behind one the person answered keeps point at its line,
@@ -1689,9 +1696,9 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     nothing that was not shown, and a table is read only once all its rows were. There is one text for all windows
     on the session, for the narrowest, and only the window that carries the line reads it. Its keys are `Person` and
     pass a call's gate above, from its line and, for `C-c y`, `C-c d` and `C-c D` alone, from the composer: the
-    500 ms, the key before, oso in front, no macro, held key, composition or dictation, and a line shown whole. A
-    plan drawn anew, or in rows of another width, starts the 500 ms again, so that no key answers a text the person
-    had not seen so, and nor does the `y` of a question open before its approval. `a`, `A`, `e` and `C-u y` are
+    waits, oso in front, no macro, held key, composition or dictation, and a line shown whole. A
+    plan drawn anew, or in rows of another width, under the hands of a person who had seen it, waits 500 ms,
+    so that no key answers a text they had not seen so, and nor does the `y` of a question open before its approval. `a`, `A`, `e` and `C-u y` are
     the line's alone, and no letter in the composer answers. Whatever goes wrong, the bridge denies: a call runs
     only on the person's `y` or answers, an `allow`
     gives the CLI back the input it sent, and only an `AskUserQuestion`'s takes answers, the
@@ -1701,8 +1708,8 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     only two the protocol and the bridge carry: an answer naming any other mode, or a plan
     that is not a string within 64 KiB, denies, and only an `ExitPlanMode`'s `allow` takes
     either, so no other call's answer sets a mode. `auto` lets the CLI's classifier run what it
-    judges safe unasked; it is the person's `A` (or `C-c C-A` in the edit), after the plan's
-    quiet wait, as any key of its line, and then `y` to a question, as `A` begins many a typed
+    judges safe unasked; it is the person's `A` (or `C-c C-A` in the edit), under the
+    checks of any key of its line, and then `y` to a question, as `A` begins many a typed
     sentence. The question is kept for the call it asked about, and its `y` approves only that
     call while it still waits, its edit checked again, and only after a quiet moment
     since the question opened, or oso's window came in front again, and since the key before
@@ -1710,7 +1717,7 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     without closing; a question closed otherwise is dropped.
     An edit of the plan, `*plan: NAME*`, is the person's draft: withheld from agents, which may
     not change it (`Mode::Plan`, kept as a composer's mode is), approved only by the person's
-    keys there, after the same quiet wait as its line, since the edit became the selected buffer,
+    keys there, once a presented frame showed the edit, 500 ms after oso's window came in front,
     never from a macro, and only for the call it was made for. One that differs from Claude's
     plan asks y or n first, saying how many lines differ; that question is as auto's, and its `y`
     approves only the edit as it was when asked. No agent command
@@ -1817,9 +1824,10 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     `get-state` withholds, and never has keys in progress, prompt input, the kill ring or the
     clipboard.
   - A question it opens starts with `Agent:`, is answered by the person, and takes no answer
-    until 500 ms pass with no key. It opens only as the person goes to it (`C-c C-j`, ADR 0315),
-    and the 500 ms count from then; till then it waits off the prompts, which the modeline says,
-    and no key reaches it. `C-g` puts it back to wait and refuses nothing; `n` refuses. What the
+    until a presented frame showed it. It opens only as the person goes to it (`C-c C-j`, ADR 0315),
+    and then takes their next key, so going to it and typing on answers it if the first letter is `y` or `n`; till then
+    it waits off the prompts, which the modeline says, and no key reaches it. One that comes in front by itself, as
+    their `y` opens the next, takes no answer for 500 ms. `C-g` puts it back to wait and refuses nothing; `n` refuses. What the
     person's own `y` runs asks at once, as the person is there. Its kills never reach the OS clipboard, and its text enters
     no prompt history.
   - A picture of the window ([ADR 0259](adr/0259-a-picture-of-osos-window-for-agents.md))
@@ -2306,10 +2314,10 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     accepted, not yet built; until it is, the questions rule above holds): `C-c C-j` alone opens
     it, a buffer withheld from agents that `screen` names but does not show. Picks, by `RET`,
     `SPC` or a digit, send nothing and are not gated. One send carries every answer, under the
-    questions' whole gate, 500 ms since the float opened and since the last pick. In a call of one
+    questions' whole gate (above). In a call of one
     single-choice question the pick is the send, and that key is itself gated: a pick within the
-    gate, a macro's or a held key's repeat picks and sends nothing. A digit picks nothing in the
-    float's first 500 ms.
+    gate, a macro's or a held key's repeat picks and sends nothing. A digit picks nothing before
+    a presented frame showed the float.
   - A native session's prompt suggestion is Claude's text, which a file Claude read can
     steer: `C-c C-s` or `M-n` puts it into the composer escaped as composed text, unsent, so a
     suggested `/command` or `@PATH` runs only if the person takes the escape out; after a draft

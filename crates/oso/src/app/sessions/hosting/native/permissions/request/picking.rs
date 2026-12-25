@@ -6,7 +6,8 @@
 //!
 //! Must not depend on: key presses or how a frame is drawn; the commands ask, and this carries out.
 //!
-//! - Picks are free, but a digit picks nothing in the float's first quiet wait, or from a macro.
+//! - Picks are free, but a digit picks nothing before a frame showed the float, or from a macro. One
+//!   that changes the picks is no wait for the send after it (the author, 2026-12-25).
 //!   The send is the one gated act, and where a pick sends, in a call of one single-choice
 //!   question, the pick is: one refused there picks nothing (`gate`).
 //! - `RET`, `SPC` and a digit take nothing that is out of the float's view: they bring it back into
@@ -15,8 +16,6 @@
 //! - The transcript shows the rows of the option at the mark, as the mark moves.
 //! - `Other`'s words are read in a prompt of their own, whose history `M-p` walks; one a yank made
 //!   secret is refused, and so are words over [`MAX_OWN`] bytes.
-
-use std::time::Instant;
 
 use oso_core::buffer::BufferId;
 use oso_core::editor::NativeAction;
@@ -96,7 +95,7 @@ impl App {
                 }
             }
             NativeAction::Transcript => self.hide_questions(key),
-            NativeAction::ReadOn(pages) => self.scroll_questions(key, pages),
+            NativeAction::ReadOn(pages) => self.scroll_questions(pages),
             _ => {}
         }
         self.request_redraw();
@@ -144,10 +143,10 @@ impl App {
         self.draw_questions(key);
     }
 
-    /// The picks of session `key` changed: the float is written again, and the send waits.
+    /// The picks of session `key` changed: the float is written again.
     fn picks_changed(&mut self, key: SessionKey) {
         if let Some(floated) = self.hosting.natives.permissions.requests.floated(key) {
-            floated.changed(Instant::now());
+            floated.write_again();
         }
         self.draw_questions(key);
     }
@@ -172,7 +171,7 @@ impl App {
     }
 
     /// A digit, `number` from 1, in session `key`'s float: that option of the question at the mark,
-    /// as `RET` on it. Nothing in the float's first quiet wait, nor from a macro. One out of view comes
+    /// as `RET` on it. Nothing before a frame showed the float, nor from a macro. One out of view comes
     /// into view, the mark on it, and is not picked.
     fn pick_number(&mut self, key: SessionKey, buffer: BufferId, number: usize) {
         let Some(mut trial) = self.picks(key).cloned() else {

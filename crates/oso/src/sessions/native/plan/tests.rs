@@ -3,10 +3,9 @@
 //! Must not depend on: the app or the clock; the tests give what is in view, and the times.
 
 use std::ops::Range;
-use std::time::Instant;
 
 use super::*;
-use crate::sessions::native::request::reading::{READ_AFTER, Row};
+use crate::sessions::native::request::reading::Row;
 
 const WIDE: Look = Look {
     width: 100,
@@ -29,7 +28,7 @@ fn text(plan: &str, look: Look) -> String {
     Plan::new(asked(plan), look).text().text.clone()
 }
 
-/// The lines of `plan`'s text that hold one of `lines` were on screen for long enough.
+/// The lines of `plan`'s text that hold one of `lines` were on screen in a frame.
 fn read(plan: &mut Plan, lines: &[&str]) {
     let mut start = 0;
     let mut rows = Vec::new();
@@ -53,10 +52,8 @@ fn read(plan: &mut Plan, lines: &[&str]) {
         rows,
         ..View::default()
     };
-    let now = Instant::now();
-    plan.look(&View::default(), true, now);
-    plan.look(&view, true, now);
-    plan.look(&view, true, now + READ_AFTER);
+    plan.look(&View::default(), true);
+    plan.look(&view, true);
 }
 
 /// The lines of `plan`'s text not read whole.
@@ -221,9 +218,7 @@ fn a_target_on_a_row_not_shown_is_not_read() {
         rows: vec![row],
         ..View::default()
     };
-    let now = Instant::now();
-    plan.look(&view, true, now);
-    plan.look(&view, true, now + READ_AFTER);
+    plan.look(&view, true);
     let read = plan.drawn.bytes_of(plan.reading().ranges());
     assert_eq!(
         read,
@@ -269,10 +264,9 @@ fn no_plan_is_read_before_it_was_looked_at() {
                 rows: vec![row],
                 ..View::default()
             };
-            let now = Instant::now();
-            plan.look(&view, true, now);
-            assert!(!plan.reading().allows(), "after one frame");
-            plan.look(&view, true, now + READ_AFTER);
+            plan.look(&view, false);
+            assert!(!plan.reading().allows(), "before a frame");
+            plan.look(&view, true);
             assert!(plan.reading().allows());
         }
     }

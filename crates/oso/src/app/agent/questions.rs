@@ -1,8 +1,12 @@
 //! The questions the agent channel caused, on the UI thread (ADR 0085): which connection each
-//! is, and the questions the person's `y` to one of them opens; keys that must not answer one
-//! until a quiet moment; and closing those whose connection went.
+//! is, and the questions the person's `y` to one of them opens; keys that must not answer one yet; and
+//! closing those whose connection went.
 //!
-//! Must not depend on: sockets or threads, or winit; this only watches the prompts and keys.
+//! Must not depend on: sockets or threads, or winit; this only watches the prompts, frames and keys.
+//!
+//! - One the person went to takes their next key, once a frame showed it (ADR 0315, "A going takes no
+//!   wait"). One that came in front by itself, as the person's `y` opens the next or as a prompt over
+//!   it closes, takes none for [`QUIET`].
 
 use std::time::{Duration, Instant};
 
@@ -13,26 +17,35 @@ use super::super::App;
 use super::QUIET;
 use crate::channel::{Connection, Reply};
 
-/// Whether `key` must not reach a question the agent caused, `since` the last key or its
-/// opening: it takes none until [`QUIET`] has passed. `C-g` always goes through.
-fn holds(since: Option<Duration>, key: KeyPress) -> bool {
-    key != oso_core::keymap::CANCEL && !quiet(since)
+/// Why a question the agent caused takes no answer from a key yet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Held {
+    /// It came in front by itself less than [`QUIET`] ago.
+    Wait,
+    /// No frame showed it yet.
+    NotDrawn,
 }
 
-/// Whether [`QUIET`] has passed `since` the last key or the question's opening, if either.
-fn quiet(since: Option<Duration>) -> bool {
-    since.is_none_or(|since| since >= QUIET)
+impl Held {
+    /// What the question says of it.
+    fn message(self) -> &'static str {
+        match self {
+            Self::Wait => "Agent: wait a moment, then answer",
+            Self::NotDrawn => "Not drawn yet: press it again",
+        }
+    }
 }
 
-/// Logs in a dev build that `by` restarted the wait of a question the agent caused, `since`
-/// it last started, so that an e2e flow's refused answer can be traced to it. Only the kind.
-#[cfg(feature = "dev")]
-fn log_restart(by: &str, since: Option<Duration>) {
-    let since = since.map_or_else(
-        || "none".to_owned(),
-        |since| format!("{} ms", since.as_millis()),
-    );
-    log::debug!("agent question: the quiet wait restarted by {by}, {since} after the last start");
+/// Why `key` must not reach a question the agent caused, if it must not: one that came by itself
+/// `since`, if it did, and that a frame showed, if `drawn`. `C-g` always goes through.
+fn holds(since: Option<Duration>, drawn: bool, key: KeyPress) -> Option<Held> {
+    if key == oso_core::keymap::CANCEL {
+        return None;
+    }
+    if since.is_some_and(|since| since < QUIET) {
+        return Some(Held::Wait);
+    }
+    (!drawn).then_some(Held::NotDrawn)
 }
 
 /// When the person typed in the window.
@@ -76,7 +89,6 @@ impl App {
         let name = (self.hosting.table().by_connection(connection)).map(|s| s.name.clone());
         for (id, _) in &opened {
             self.agent.caused.push((*id, connection));
-            self.agent.quiet_since = Some(Instant::now());
             if let Some(name) = &name {
                 self.editor.name_prompt_agent(*id, name);
             }
@@ -108,17 +120,37 @@ impl App {
             .any(|prompt| prompt.id() == id)
     }
 
-    /// After each event: an agent's question that the person just went to takes no answer until
-    /// a quiet moment from then; and one that came to wait for them is said once in the echo area,
-    /// with the key that goes to it, never what it asks (ADR 0315).
-    pub(super) fn note_agent_questions(&mut self) {
-        let innermost = (self.editor.prompt())
-            .filter(|prompt| prompt.from_agent())
-            .map(|prompt| prompt.id());
-        if innermost.is_some() && innermost != self.agent.innermost {
-            self.agent.quiet_since = Some(Instant::now());
+    /// The agent's question in front, if one is.
+    fn agents_question(&self) -> Option<PromptId> {
+        let prompt = self.editor.prompt()?;
+        prompt.from_agent().then(|| prompt.id())
+    }
+
+    /// Notes which of the agent's questions is in front, and whether the person went to it: only they
+    /// open one that waited. One that came by itself takes no answer until a quiet moment from now.
+    fn note_agents_question(&mut self) {
+        let innermost = self.agents_question();
+        if innermost != self.agent.innermost {
+            let gone_to = innermost.is_some_and(|id| self.agent.waited.contains(&id));
+            self.agent.came_at = (!gone_to).then(Instant::now);
+            self.agent.innermost = innermost;
         }
-        self.agent.innermost = innermost;
+        self.agent.waited.clear();
+        let waiting = self.editor.waiting_prompts().iter().map(|p| p.id());
+        self.agent.waited.extend(waiting);
+    }
+
+    /// A frame was presented: it showed the agent's question in front, unless what the row says took
+    /// its place, `hidden`.
+    pub(in crate::app) fn agents_question_drawn(&mut self, hidden: bool) {
+        self.agent.drawn = self.agents_question().filter(|_| !hidden);
+    }
+
+    /// After each event: which of the agent's questions is in front; and one that came to wait for the
+    /// person is said once in the echo area, with the key that goes to it, never what it asks (ADR
+    /// 0315).
+    pub(super) fn note_agent_questions(&mut self) {
+        self.note_agents_question();
         let newest = self.editor.waiting_prompts().iter().map(|p| p.id()).max();
         if let Some(id) = newest
             && self.agent.told.is_none_or(|told| id > told)
@@ -131,45 +163,46 @@ impl App {
         }
     }
 
-    /// Whether `key` from the window must not reach a question the channel caused yet:
-    /// it takes no answer until [`QUIET`] has passed with no key, and every key starts that
-    /// wait again. `C-g` always goes through.
-    pub(in crate::app) fn note_key_for_agent(&mut self, key: KeyPress) -> bool {
-        // A native session's request is answered only after a quiet moment (ADR 0165).
-        let goes_on = self.dispatcher.keys_in_progress();
-        self.agent.typed.key(Instant::now(), goes_on);
-        if !self
-            .editor
-            .prompt()
-            .is_some_and(|prompt| prompt.from_agent())
-        {
-            return false;
-        }
-        let since = self.agent.quiet_since.map(|at| at.elapsed());
-        #[cfg(feature = "dev")]
-        log_restart("a key", since);
-        self.agent.quiet_since = Some(Instant::now());
-        if !holds(since, key) {
-            return false;
-        }
-        self.editor.prompt_says("Agent: wait a moment, then answer");
-        self.request_redraw();
-        true
+    /// Why `key` must not answer the agent's question in front now, if it must not.
+    fn agents_question_holds(&self, key: KeyPress) -> Option<Held> {
+        let id = self.agents_question()?;
+        let drawn = self.agent.drawn == Some(id);
+        holds(self.agent.came_at.map(|at| at.elapsed()), drawn, key)
     }
 
-    /// Whether the innermost question the agent caused, if one is open, takes an answer now:
-    /// its quiet moment has passed since the last key or start. For end-to-end flows, which
-    /// wait for it before they answer instead of sleeping a while.
+    /// The person pressed `key`: why it must not reach the agent's question in front, if it must not,
+    /// which the question says.
+    fn key_held(&mut self, key: KeyPress) -> Option<Held> {
+        // A native session's request is judged by when its key came (ADR 0165).
+        let goes_on = self.dispatcher.keys_in_progress();
+        self.agent.typed.key(Instant::now(), goes_on);
+        // It may have come in front since the last event ended.
+        self.note_agents_question();
+        let held = self.agents_question_holds(key)?;
+        log::debug!("agent question: a key was held: {held:?}");
+        self.editor.prompt_says(held.message());
+        self.request_redraw();
+        Some(held)
+    }
+
+    /// Whether `key` from the window must not reach a question the channel caused yet: one that came
+    /// by itself just now, or that no frame showed; it says so. `C-g` always goes through.
+    pub(in crate::app) fn note_key_for_agent(&mut self, key: KeyPress) -> bool {
+        self.key_held(key).is_some()
+    }
+
+    /// Whether the innermost question the agent caused, if one is open, takes a `y` now. For
+    /// end-to-end flows, which wait for it before they answer.
     #[cfg(feature = "dev")]
     pub(in crate::app) fn agent_question_takes_answer(&self) -> Option<bool> {
-        self.editor.prompt().filter(|prompt| prompt.from_agent())?;
-        Some(quiet(self.agent.quiet_since.map(|at| at.elapsed())))
+        self.agents_question()?;
+        let yes = KeyPress::plain(oso_core::key::Key::Char('y'));
+        Some(self.agents_question_holds(yes).is_none())
     }
 
     /// Why keys from the dev socket, which stand in for the person's, must not reach a
-    /// question the agent caused, if they must not: they come one at a time, so that each one
-    /// restarts its wait, and each one waits as a key from the window does. Each is the
-    /// person's key for a native session's card too.
+    /// question the agent caused, if they must not: they come one at a time, and each one is held
+    /// as a key from the window is. Each is the person's key for a native session's card too.
     #[cfg(feature = "dev")]
     pub(in crate::app) fn agent_holds_keys(&mut self, keys: &[KeyPress]) -> Option<&'static str> {
         let agents = self
@@ -179,10 +212,10 @@ impl App {
         if agents && keys.len() > 1 {
             return Some("send keys one at a time to a question the agent caused");
         }
-        let held = keys
-            .first()
-            .is_some_and(|&key| self.note_key_for_agent(key));
-        held.then_some("a question the agent caused takes no answer yet")
+        Some(match keys.first().and_then(|&key| self.key_held(key))? {
+            Held::Wait => "a question the agent caused takes no answer yet: it came by itself",
+            Held::NotDrawn => "a question the agent caused takes no answer yet: it was not drawn",
+        })
     }
 
     /// When the person last typed in the window, if they did.
@@ -200,31 +233,17 @@ impl App {
         self.agent.typed
     }
 
-    /// Text or a composition came from the window: the person is typing, and a question
-    /// the channel caused waits longer. `by` names what came, never its text: `"text"`, or
-    /// the input method's report by its kind, which a dev build logs.
-    pub(in crate::app) fn person_typed(&mut self, by: &'static str) {
+    /// Text, a composition or a press of the mouse's button came from the window: the person is
+    /// there.
+    pub(in crate::app) fn person_typed(&mut self) {
         self.agent.typed.last = Some(Instant::now());
-        if self
-            .editor
-            .prompt()
-            .is_some_and(|prompt| prompt.from_agent())
-        {
-            #[cfg(feature = "dev")]
-            log_restart(by, self.agent.quiet_since.map(|at| at.elapsed()));
-            #[cfg(not(feature = "dev"))]
-            let _ = by;
-            self.agent.quiet_since = Some(Instant::now());
-        }
     }
 
     /// The question `id`, which `connection`'s request opened outside a command, as a browser's
-    /// start (ADR 0206, B6a): that connection's, closed when it goes, and taking no answer until
-    /// a quiet moment.
+    /// start (ADR 0206, B6a): that connection's, closed when it goes.
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     pub(in crate::app) fn note_agent_question(&mut self, id: PromptId, connection: Connection) {
         self.agent.caused.push((id, connection));
-        self.agent.quiet_since = Some(Instant::now());
     }
 
     /// Forgets the questions the agent caused that have closed, and takes on those that the
@@ -323,7 +342,7 @@ impl App {
 
 #[cfg(test)]
 mod tests {
-    use super::{QUIET, Typed, holds};
+    use super::{Held, QUIET, Typed, holds};
     use oso_core::key::{Key, KeyPress};
     use oso_core::keymap::CANCEL;
     use std::time::{Duration, Instant};
@@ -346,13 +365,22 @@ mod tests {
         assert_eq!((typed.first, typed.before_first), (at(950), at(900)));
     }
 
+    /// The person went to it: it takes their next key once a frame showed it. One that came by itself
+    /// waits.
     #[test]
-    fn a_question_takes_no_key_until_a_quiet_moment_but_c_g() {
-        let y = KeyPress::plain(Key::Char('y'));
-        assert!(holds(Some(Duration::from_millis(100)), y));
-        assert!(holds(Some(QUIET - Duration::from_millis(1)), y));
-        assert!(!holds(Some(QUIET), y));
-        assert!(!holds(None, y));
-        assert!(!holds(Some(Duration::ZERO), CANCEL));
+    fn a_question_takes_the_next_key_once_it_was_drawn() {
+        let ms = |ms| Some(Duration::from_millis(ms));
+        let quiet = u64::try_from(QUIET.as_millis()).unwrap();
+        for key in ['y', 'w', 'n', '?'] {
+            let key = KeyPress::plain(Key::Char(key));
+            assert_eq!(holds(None, true, key), None);
+            assert_eq!(holds(None, false, key), Some(Held::NotDrawn));
+            assert_eq!(holds(ms(0), true, key), Some(Held::Wait));
+            assert_eq!(holds(ms(quiet - 1), true, key), Some(Held::Wait));
+            assert_eq!(holds(ms(quiet), true, key), None);
+        }
+        for drawn in [false, true] {
+            assert_eq!(holds(ms(0), drawn, CANCEL), None);
+        }
     }
 }

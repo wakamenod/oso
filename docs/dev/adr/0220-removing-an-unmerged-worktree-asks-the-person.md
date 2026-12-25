@@ -1,6 +1,6 @@
 # 0220. Removing an unmerged worktree asks the person
 
-- Status: Accepted, amended by 0221, 0222, 0248, 0275, 0315 and 0331 (the question opens when the person goes to it; `C-g` leaves it waiting)
+- Status: Accepted, amended by 0221, 0222, 0248, 0275, 0315 and 0331 (the question opens when the person goes to it; `C-g` leaves it waiting; once gone to, it takes the next key, 2026-12-25)
 - Date: 2026-12-03
 
 ## Context

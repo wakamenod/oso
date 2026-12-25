@@ -22,8 +22,6 @@ mod others_tests;
 #[cfg(test)]
 mod tests;
 
-use std::time::Instant;
-
 pub use self::approving::Approving;
 use self::drawn::Drawn;
 use super::render::Rendered;
@@ -134,7 +132,7 @@ impl Plan {
     }
 
     /// As [`Reading::look`], at its text as drawn.
-    pub fn look(&mut self, view: &View, presented: bool, now: Instant) -> bool {
-        self.reading.look(view, presented, now)
+    pub fn look(&mut self, view: &View, presented: bool) -> bool {
+        self.reading.look(view, presented)
     }
 }

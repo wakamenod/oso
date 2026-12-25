@@ -5,13 +5,13 @@
 
 mod ungiven;
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use serde_json::json;
 
 use super::*;
 use crate::sessions::native::request::questions::tests::asked;
-use crate::sessions::native::request::reading::{READ_AFTER, Row, View};
+use crate::sessions::native::request::reading::{Row, View};
 
 const HERE: Says = Says {
     point: Point::Line,
@@ -33,7 +33,7 @@ const POINTS: [Point; 3] = [Point::Line, Point::Composer, Point::Elsewhere];
 /// while its first `shown` are in view.
 fn set_up(tool: &str, lines: usize, read: usize, shown: usize) -> (Block, Reading) {
     let input = json!({"command": vec!["a"; lines].join("\n")});
-    let later = Instant::now() + READ_AFTER * 100;
+    let later = Instant::now() + Duration::from_secs(60);
     let block = Block::call(tool, Some(&input), later);
     let mut reading = Reading::new(&block);
     let text = &block.body().text;
@@ -57,12 +57,11 @@ fn set_up(tool: &str, lines: usize, read: usize, shown: usize) -> (Block, Readin
             })
             .collect(),
     };
-    let now = Instant::now();
     if read > 0 {
-        reading.look(&view(read), true, now);
-        reading.look(&view(read), true, now + READ_AFTER);
+        reading.look(&view(read), true);
     }
-    reading.look(&view(shown), true, now + READ_AFTER);
+    // What was not read is in view, and no frame showed it yet.
+    reading.look(&view(shown), read >= shown);
     (block, reading)
 }
 
@@ -190,7 +189,7 @@ fn what_a_line_shows_is_what_a_key_does_now() {
         cells: 3,
         under: None,
     }];
-    away.1.look(&unattended, false, Instant::now());
+    away.1.look(&unattended, false);
     assert_eq!(shown(&away, waits).0, Keys::Allow);
     assert_eq!(shown(&away, waits).1, "");
     // Read, and its end out of view: `y` is not shown.
@@ -201,7 +200,7 @@ fn what_a_line_shows_is_what_a_key_does_now() {
     let some = set_up("Bash", 30, 10, 10);
     assert_eq!(shown(&some, HERE).0, Keys::ReadOn);
     assert_eq!(shown(&some, HERE).1, "[SPC] n N C-u y");
-    // Nothing of it was in view for long enough to ask about.
+    // No frame showed any of it, to ask about.
     let unseen = set_up("Bash", 30, 0, 10);
     assert_eq!(shown(&unseen, HERE).1, "[SPC] n N");
     // What is not shown is allowed only unread.
