@@ -99,7 +99,7 @@ fn no_float_opens_by_itself_and_point_goes_to_the_next_requests_line() {
     flow.scratch.write("ask2", b"");
     stays(&mut app, "a plain source", "");
     let state = app.state();
-    assert_eq!(slots(&state), ["card", "composer"], "{state}");
+    assert_eq!(slots(&state), ["request", "composer"], "{state}");
     assert_eq!(question(&state)["float"], false, "{state}");
     // A source told of meanwhile moves nothing; a digit in the composer is text, and picks nothing.
     source(&mut app, Japanese);

@@ -19,7 +19,7 @@ use super::chip::chip;
 pub(super) fn dock_face(editor: &Editor, id: WindowId) -> Option<Face> {
     let (_, slot) = editor.window_by_id(id)?.docked()?;
     match slot {
-        DockSlot::Card => Some(Face::Card),
+        DockSlot::Request => Some(Face::Request),
         DockSlot::Strip | DockSlot::Composer => Some(Face::Float),
     }
 }
@@ -68,7 +68,7 @@ impl CardFills {
             let line = buffer.text().offset_to_point(row.start).row;
             let (start, end) = (buffer.text().line_start(line), buffer.text().line_end(line));
             for (bytes, highlight) in highlights.runs(start..end) {
-                if highlight != Some(Highlight::CardKey) {
+                if highlight != Some(Highlight::KeyChip) {
                     continue;
                 }
                 let column = |offset| display.offset_to_display_point(offset).column;
@@ -115,8 +115,8 @@ mod tests {
                 highlights.replace(range.clone(), [(range.len(), Some(face.highlight()))]);
             }
             let _ = editor.set_internal_highlights(id, highlights);
-            editor.set_dock(host, DockSlot::Card, Some(id));
-            let window = editor.dock_window(host, DockSlot::Card).unwrap();
+            editor.set_dock(host, DockSlot::Request, Some(id));
+            let window = editor.dock_window(host, DockSlot::Request).unwrap();
             let text = editor.regions(window).unwrap().text;
             let mut screen = Screen::default();
             editor.screen_of(window, &mut screen);
@@ -124,7 +124,7 @@ mod tests {
             fills.fill(&editor, (window, &screen), &mut band);
             assert!(band.is_empty(), "no current line's band");
             assert_eq!(fills.bar, [text]);
-            assert_eq!(dock_face(&editor, window), Some(Face::Card));
+            assert_eq!(dock_face(&editor, window), Some(Face::Request));
             (line.rows, text.rows, fills.keys.len())
         };
         let mut most = 0;

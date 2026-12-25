@@ -145,7 +145,10 @@ fn remote_refused(app: &mut App, why: &str) {
             .as_str()
             .is_some_and(|echo| echo.starts_with(why))
     });
-    assert!(state["card"]["question_takes_answer"].is_null(), "{state}");
+    assert!(
+        state["answering"]["question_takes_answer"].is_null(),
+        "{state}"
+    );
 }
 
 #[test]
@@ -161,7 +164,7 @@ fn an_orchestrator_resumes_and_forks_natively_in_its_spaces_directory() {
     // It may be connected to claude.ai, as any session (ADR 0189): the person is asked.
     app.run_command("native-remote-control", None).unwrap();
     app.wait_for("the question", |state| {
-        state["card"]["question_takes_answer"] == true
+        state["answering"]["question_takes_answer"] == true
     });
     app.send_keys("n");
 

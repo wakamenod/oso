@@ -71,8 +71,8 @@ use oso_core::editor::{PickAct, SessionRequest};
 /// The commands that answer a native session's request: its plan's, its plan's edit's, its call's
 /// line's, and the question's before one of them.
 pub const ANSWERS: &[&str] = &[
-    "native-card-approve-accept-edits",
-    "native-card-approve-auto",
+    "native-plan-approve-accept-edits",
+    "native-plan-approve-auto",
     "native-plan-approve",
     PLAN_CONFIRMED,
     "native-request-allow",

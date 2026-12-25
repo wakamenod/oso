@@ -27,12 +27,12 @@ use crate::window::{Screen, Window, WindowId};
 /// What a docked window's gutter shows on its text's first row: the composer's mark.
 const COMPOSER_MARK: &str = "› ";
 
-/// A docked window's gutter in `slot` (ADR 0170): the composer's mark, and none for the card
-/// or the strip. The gutter's one owner, which the docks' layout asks.
+/// A docked window's gutter in `slot` (ADR 0170): the composer's mark, and none for a
+/// request's line or the strip. The gutter's one owner, which the docks' layout asks.
 pub(in crate::editor) fn dock_gutter(slot: crate::window::DockSlot) -> usize {
     match slot {
         crate::window::DockSlot::Composer => COMPOSER_MARK.chars().count(),
-        crate::window::DockSlot::Card | crate::window::DockSlot::Strip => 0,
+        crate::window::DockSlot::Request | crate::window::DockSlot::Strip => 0,
     }
 }
 

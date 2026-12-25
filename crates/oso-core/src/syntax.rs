@@ -109,7 +109,7 @@ pub enum Highlight {
     SessionAlertLit,
     /// The key that answers a native session's request, drawn on a chip: only the host gives it; no
     /// parser does.
-    CardKey,
+    KeyChip,
     /// A request's title, and what names it in its keys' row (ADR 0353): oso's words alone; no
     /// parser gives this or the next.
     RequestTitle,

@@ -19,12 +19,12 @@ use super::native::at_point;
 /// The command a question's `y` runs to approve a plan (part 3d).
 pub const PLAN_CONFIRMED: &str = "native-plan-confirmed";
 /// The command whose prompt reads a denial's note.
-pub const CARD_NOTE: &str = "native-card-note-text";
+pub const CARD_NOTE: &str = "native-request-note-text";
 
 /// The commands of a native session's plan.
 pub const COMMANDS: &[Command] = &[
     Command {
-        name: "native-card-approve-accept-edits",
+        name: "native-plan-approve-accept-edits",
         doc: "Approve the plan a native session's request shows, or as edited in *plan: NAME*, and let the session's edits run unasked after it (accept edits): `a` on its line, `C-c C-a` in the edit, after `y` to a question if it differs from Claude's plan.",
         args: ArgSpec::None,
         reach: Reach::Person,
@@ -32,7 +32,7 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
-        name: "native-card-approve-auto",
+        name: "native-plan-approve-auto",
         doc: "Approve the plan a native session's request shows, or as edited in *plan: NAME*, and leave the session in auto mode after it, whose classifier lets what it judges safe run unasked, after `y` to a question: `A` on its line, `C-c C-A` in the edit.",
         args: ArgSpec::None,
         reach: Reach::Person,
@@ -40,7 +40,7 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
-        name: "native-card-edit-plan",
+        name: "native-plan-edit",
         doc: "Edit the plan a native session's request shows, in *plan: NAME*, in place of the session's transcript: C-c C-c there approves the edit, C-c C-k gives it up.",
         args: ArgSpec::None,
         reach: Reach::Person,
@@ -76,7 +76,7 @@ pub const COMMANDS: &[Command] = &[
         doc: "Give the request the host asked about the note read in its prompt, and deny its call with it.",
         args: ArgSpec::Text {
             prompt: "Deny with a note: ",
-            history: "native-card-note",
+            history: "native-request-note",
         },
         reach: Reach::Person,
         run: text,
@@ -124,6 +124,7 @@ fn text(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
         Some(text) if !text.is_empty() => text.to_owned(),
         _ => return Err(CommandError::new("Nothing written")),
     };
-    ctx.editor.request_session(SessionRequest::CardText(text));
+    ctx.editor
+        .request_session(SessionRequest::RequestText(text));
     Ok(())
 }

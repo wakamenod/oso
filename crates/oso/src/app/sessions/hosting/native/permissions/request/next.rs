@@ -26,8 +26,8 @@ impl App {
         let Some(native) = self.hosting.natives.map.get(&key) else {
             return false;
         };
-        let shown = carrier(&self.editor, native.buffer, DockSlot::Card);
-        let line = shown.and(self.editor.dock_window(native.buffer, DockSlot::Card));
+        let shown = carrier(&self.editor, native.buffer, DockSlot::Request);
+        let line = shown.and(self.editor.dock_window(native.buffer, DockSlot::Request));
         let Some(line) = line else {
             return false;
         };

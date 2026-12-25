@@ -207,7 +207,7 @@ pub enum SessionRequest {
     },
     /// The text the person wrote for the request the host asked about last: a denial's note (ADR
     /// 0165, step 2e-2).
-    CardText(String),
+    RequestText(String),
     /// Give the session whose rename the host asked about last this name (`session-rename-to`,
     /// the answer to `session-rename`'s prompt, ADR 0155).
     RenameTo(String),

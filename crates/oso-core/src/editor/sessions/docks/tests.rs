@@ -137,13 +137,13 @@ fn the_strip_and_the_card_stack_above_the_composer() {
     let card = editor.add_buffer(Buffer::from_text("*card*", "a\nb\nc"));
     let strip = editor.add_buffer(Buffer::from_text("*strip*", "todo"));
     editor.set_dock(host, DockSlot::Strip, Some(strip));
-    editor.set_dock(host, DockSlot::Card, Some(card));
+    editor.set_dock(host, DockSlot::Request, Some(card));
     let at = |slot| {
         let id = editor.dock_window(host, slot).unwrap();
         editor.regions(id).unwrap().text
     };
     let (card, strip, composer) = (
-        at(DockSlot::Card),
+        at(DockSlot::Request),
         at(DockSlot::Strip),
         at(DockSlot::Composer),
     );
@@ -156,8 +156,8 @@ fn a_requests_line_shows_all_its_rows_or_hides_with_every_dock() {
     let (mut editor, host, _) = docked(20, "a\nb\nc\nd\ne\nf");
     let line = editor.add_internal_buffer("*request: s*", Mode::Request);
     editor.set_internal_text(line, "y n N\nRET i\nBash");
-    editor.set_dock(host, DockSlot::Card, Some(line));
-    let window = editor.dock_window(host, DockSlot::Card).unwrap();
+    editor.set_dock(host, DockSlot::Request, Some(line));
+    let window = editor.dock_window(host, DockSlot::Request).unwrap();
     let composer = editor.dock_window(host, DockSlot::Composer).unwrap();
     assert_eq!(rows(&editor, window), 3);
     for height in (4..20).rev() {
@@ -182,8 +182,8 @@ fn a_requests_line_takes_a_row_a_line_however_wide() {
     let line = editor.add_internal_buffer("*request: s*", Mode::Request);
     let wide = "─".repeat(400);
     editor.set_internal_text(line, &format!("{wide}\n{wide}\n{wide}"));
-    editor.set_dock(host, DockSlot::Card, Some(line));
-    let window = editor.dock_window(host, DockSlot::Card).unwrap();
+    editor.set_dock(host, DockSlot::Request, Some(line));
+    let window = editor.dock_window(host, DockSlot::Request).unwrap();
     assert_eq!(rows(&editor, window), 3);
 }
 
@@ -239,9 +239,9 @@ fn a_docks_buffer_changes_only_by_set_dock() {
     // An internal buffer taken out takes its dock with it.
     editor.show(host);
     let card = editor.add_internal_buffer("*card*", crate::buffer::Mode::Fundamental);
-    editor.set_dock(host, DockSlot::Card, Some(card));
+    editor.set_dock(host, DockSlot::Request, Some(card));
     drop(editor.remove_internal_buffer(card));
-    assert_eq!(editor.dock_window(host, DockSlot::Card), None);
+    assert_eq!(editor.dock_window(host, DockSlot::Request), None);
     // Nor is a host docked under itself, or a buffer twice.
     editor.set_dock(host, DockSlot::Strip, Some(host));
     editor.set_dock(host, DockSlot::Strip, Some(input));
@@ -312,7 +312,7 @@ fn down_from_a_sessions_last_dock_goes_to_the_window_under_it_and_up_comes_back(
 fn a_dock_on_a_buffer_that_may_hold_secrets_counts_as_shown() {
     let (mut editor, host, _) = docked(30, "");
     let secret = editor.add_buffer(crate::editor::test_buffers::secret_buffer());
-    editor.set_dock(host, DockSlot::Card, Some(secret));
+    editor.set_dock(host, DockSlot::Request, Some(secret));
     assert!(editor.shows_secret());
 }
 

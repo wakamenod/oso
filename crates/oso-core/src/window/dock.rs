@@ -11,15 +11,15 @@ use crate::buffer::BufferId;
 pub enum DockSlot {
     /// The to-do strip.
     Strip,
-    /// A permission card.
-    Card,
+    /// The line of a request that waits for the person (ADR 0182).
+    Request,
     /// The composer.
     Composer,
 }
 
 impl DockSlot {
     /// Every slot, top to bottom.
-    pub(crate) const ALL: [Self; 3] = [Self::Strip, Self::Card, Self::Composer];
+    pub(crate) const ALL: [Self; 3] = [Self::Strip, Self::Request, Self::Composer];
 }
 
 impl Window {

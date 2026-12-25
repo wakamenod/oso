@@ -742,7 +742,7 @@ mod tests {
         "native-session-visit-pick",
         // A native session's composer, queue and denial's note: the person's message and
         // answers (ADR 0165, step 2).
-        "native-card-note-text",
+        "native-request-note-text",
         // A call's line (ADR 0182).
         "native-request-allow",
         "native-request-deny",
@@ -765,9 +765,9 @@ mod tests {
         "native-request-previous-question",
         "native-request-take",
         // A plan's approvals with a mode, and its edit (part 3d).
-        "native-card-approve-accept-edits",
-        "native-card-approve-auto",
-        "native-card-edit-plan",
+        "native-plan-approve-accept-edits",
+        "native-plan-approve-auto",
+        "native-plan-edit",
         "native-plan-approve",
         "native-plan-cancel",
         "native-plan-confirmed",

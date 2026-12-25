@@ -153,7 +153,7 @@ fn in_the_lines_place_it_names_no_key() {
     let (mut editor, host) = session(24, 100);
     let line = editor.add_internal_buffer("*request: s*".to_owned(), Mode::Request);
     editor.set_internal_text(line, "y  allow");
-    editor.set_dock(host, DockSlot::Card, Some(line));
+    editor.set_dock(host, DockSlot::Request, Some(line));
     let window = editor.window().id();
     let with = said(&shown(&editor, window, (host, auto())));
     assert!(with.contains(&faint(" (S-TAB to cycle)")), "above a draft");

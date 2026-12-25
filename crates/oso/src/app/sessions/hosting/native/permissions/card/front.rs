@@ -172,9 +172,9 @@ mod tests {
         natives.map.insert(KEY + 1, native(other));
         natives.permissions.plans = editing(KEY, plan);
         editor.show(transcript);
-        editor.set_dock(transcript, DockSlot::Card, Some(line));
+        editor.set_dock(transcript, DockSlot::Request, Some(line));
         editor.set_dock(transcript, DockSlot::Strip, Some(strip));
-        let docked = [DockSlot::Card, DockSlot::Strip]
+        let docked = [DockSlot::Request, DockSlot::Strip]
             .map(|slot| editor.dock_window(transcript, slot).unwrap());
         let host = editor.window().id();
 

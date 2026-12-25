@@ -124,7 +124,7 @@ impl App {
             SessionRequest::SwitchMode(buffer) => self.switch_session_mode(buffer),
             SessionRequest::RenameTo(name) => self.session_rename_answered(&name),
             SessionRequest::VisitPick(picked) => self.visit_picked(&picked),
-            SessionRequest::CardText(text) => self.card_written(&text),
+            SessionRequest::RequestText(text) => self.card_written(&text),
             SessionRequest::Usage => self.usage_show(),
             SessionRequest::UsageRefresh => self.usage_refresh(),
             SessionRequest::UsageBreakdown => self.usage_toggle_breakdown(),

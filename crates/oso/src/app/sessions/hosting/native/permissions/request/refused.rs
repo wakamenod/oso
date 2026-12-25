@@ -85,7 +85,7 @@ impl App {
 /// than a cell, and a picture one row and many cells.
 pub(super) fn title_shows(editor: &Editor, native: &Native) -> bool {
     let shown = || {
-        let (id, regions) = carrier(editor, native.buffer, DockSlot::Card)?;
+        let (id, regions) = carrier(editor, native.buffer, DockSlot::Request)?;
         let window = editor.window_by_id(id)?;
         let display = editor.buffer(native.buffer)?.display();
         let title = window.row_of(&display, super::head::first(native));

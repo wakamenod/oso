@@ -107,7 +107,7 @@ mod tests {
     #[test]
     fn every_command_of_a_request_is_placed() {
         const NO_ANSWER: [&str; 13] = [
-            "native-card-edit-plan",
+            "native-plan-edit",
             "native-plan-cancel",
             "native-request-input",
             "native-request-read-on",

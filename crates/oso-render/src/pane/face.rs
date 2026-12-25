@@ -181,10 +181,10 @@ pub enum Face {
     /// The fill behind a dictation's text while Claude fixes it (ADR 0175, step 2): a faint
     /// tint of its own, behind the text, which keeps its colour.
     DictationProvisional,
-    /// A native session's permission card (ADR 0180): the background of its own it is drawn
-    /// on, apart from the text's and a float's.
-    Card,
-    /// A request's title on [`Face::Card`], and the bar at its card's left (ADR 0353), in
+    /// The ground of what waits for the person in a native session (ADR 0180, ADR 0353), apart
+    /// from the text's and a float's.
+    Request,
+    /// A request's title on [`Face::Request`], and the bar at its card's left (ADR 0353), in
     /// attention's amber.
     RequestTitle,
     /// A waiting session's mark and name on the lit beat of its blink (ADR 0140, as amended):

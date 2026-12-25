@@ -1,7 +1,7 @@
 # 0353. One form for what waits for the person
 
 - Status: Accepted (the author, 2026-12-24, through the orchestrator), with the answers below. Steps 1 to
-  6 of "Order" are built (steps 1 and 2 on 2026-12-24, steps 3 to 6 on 2026-12-25).
+  7b of "Order" are built (steps 1 and 2 on 2026-12-24, steps 3 to 7b on 2026-12-25).
   "What does not change" amended by 0315's "A going takes no wait, as amended" (2026-12-25): the 500 ms of reading
   and the quiet waits after a going.
 - Date: 2026-12-24
@@ -174,7 +174,8 @@ Each step leaves main usable. Each is a pull request with its own approvals.
 6. The plan as a block, with its keys on the keys' row.
 7. The old card's code and names go, in three (the author, 2026-12-25): 7a, what nothing reaches any more, with
    its commands' names, which get no aliases; 7b, what stays is named after the request, the plan or the answer; 7c,
-   its modules move.
+   its modules move. 7b's names, beside those ADR 0182 lists: `KeyChip` for the key on a chip, as `RequestKey` is a key
+   without one; `request` for the line's slot in the state agents read, and `answering` in the dev state.
 
 Steps 1, 2a and 6 touch the trust model: their gate's tests are shown failing first, `security.md` changes with them,
 and the author approves each. Steps 7a and 7b change the public API of oso-core and

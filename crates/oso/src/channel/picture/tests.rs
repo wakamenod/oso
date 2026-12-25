@@ -118,7 +118,7 @@ fn a_requests_line_over_text_the_agent_may_read_is_painted_over() {
     let host = editor.window().buffer();
     for (slot, mode) in [
         (DockSlot::Composer, Mode::Composer),
-        (DockSlot::Card, Mode::Request),
+        (DockSlot::Request, Mode::Request),
     ] {
         let mut buffer = Buffer::from_text("*docked: s*", "theirs");
         buffer.set_mode(mode);
@@ -126,7 +126,7 @@ fn a_requests_line_over_text_the_agent_may_read_is_painted_over() {
         let id = editor.add_buffer(buffer);
         editor.set_dock(host, slot, Some(id));
     }
-    let line = editor.dock_window(host, DockSlot::Card).unwrap();
+    let line = editor.dock_window(host, DockSlot::Request).unwrap();
     let cells = editor.regions(line).unwrap().text;
     assert_eq!(editor.frame().floated(line), Some(cells), "over its host");
     let plan = plan(&editor, grid(), SURFACE, None).unwrap();

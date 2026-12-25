@@ -83,7 +83,7 @@ fn closed_with_its_row(app: &mut App) {
     let state = app.wait_for("the questions closed", |state| {
         state["request"].is_null()
             && !(state["windows"].as_array())
-                .is_some_and(|windows| windows.iter().any(|w| w["docked"]["slot"] == "card"))
+                .is_some_and(|windows| windows.iter().any(|w| w["docked"]["slot"] == "request"))
     });
     assert_eq!(
         state["prompts"][0]["text"], "half",

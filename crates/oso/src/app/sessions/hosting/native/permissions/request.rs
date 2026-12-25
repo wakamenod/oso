@@ -210,7 +210,7 @@ impl App {
         self.draw_line(key);
         let line = self.line_buffer(key);
         if let (Some(line), Some(native)) = (line, self.hosting.natives.map.get(&key)) {
-            (self.editor).set_dock(native.buffer, DockSlot::Card, Some(line));
+            (self.editor).set_dock(native.buffer, DockSlot::Request, Some(line));
         }
         // Its width is known once it is docked.
         self.draw_line(key);
@@ -378,7 +378,7 @@ impl App {
         }
         head::to_end(&mut self.editor, transcript, &heads);
         let was_in = line.is_some_and(|line| self.editor.tiled().0.buffer() == line);
-        self.editor.set_dock(transcript, DockSlot::Card, None);
+        self.editor.set_dock(transcript, DockSlot::Request, None);
         if let Some(line) = line {
             self.editor.set_internal_text(line, "");
         }

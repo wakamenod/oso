@@ -88,7 +88,7 @@ fn lit(line: &Line) -> String {
     let said = faces.filter_map(|(range, face)| {
         let text = &line.shown.text[range.clone()];
         match face {
-            Face::CardKey => Some(format!("[{}]", text.trim())),
+            Face::KeyChip => Some(format!("[{}]", text.trim())),
             Face::RequestKey if keys.contains(&text) => Some(text.to_owned()),
             _ => None,
         }
@@ -279,7 +279,7 @@ fn a_line_fits_any_width_and_leaves_no_key_out() {
                         face,
                         Face::RequestTitle
                             | Face::RequestBody
-                            | Face::CardKey
+                            | Face::KeyChip
                             | Face::RequestKey
                             | Face::Dim
                     ));

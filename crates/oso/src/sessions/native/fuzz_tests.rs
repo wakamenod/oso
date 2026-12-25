@@ -230,7 +230,7 @@ fn only_oso_is_in_its_faces(row: &Row, rendered: &Rendered) -> bool {
         Face::Prompt
         | Face::Target
         | Face::Working
-        | Face::CardKey
+        | Face::KeyChip
         | Face::RequestTitle
         | Face::RequestKey
         | Face::RequestBody => false,

@@ -26,7 +26,7 @@ fn at_its_keys(state: &Value) {
         let window = windows.iter().find(|window| found(window));
         number(&window.expect("the window")["area"]["row"])
     };
-    let line = row(&|window| window["docked"]["slot"] == "card");
+    let line = row(&|window| window["docked"]["slot"] == "request");
     let host =
         row(&|window| window["docked"].is_null() && window["buffer"] == state["buffer"]["id"]);
     assert_eq!(bottom, (line - host) * height(last), "{state}");

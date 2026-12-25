@@ -17,10 +17,10 @@ use super::super::super::worktrees::keys;
 use super::cards::{CARDS_FAKE, ask};
 use super::{Flow, MESSAGE, in_composer, sent, text};
 
-/// Whether a card or a request's line is docked in a window.
+/// Whether a request's line is docked in a window.
 fn docked(state: &Value) -> bool {
     (state["windows"].as_array())
-        .is_some_and(|windows| windows.iter().any(|w| w["docked"]["slot"] == "card"))
+        .is_some_and(|windows| windows.iter().any(|w| w["docked"]["slot"] == "request"))
 }
 
 /// Whether point is on the session's request's line.
@@ -142,7 +142,7 @@ pub(super) fn allow(app: &mut App) {
 /// Sends `key` to the open question once it takes an answer.
 fn answer_question(app: &mut App, key: &str) {
     app.wait_for("the question to take an answer", |state| {
-        state["card"]["question_takes_answer"] == true
+        state["answering"]["question_takes_answer"] == true
     });
     app.send_keys(key);
 }

@@ -285,7 +285,7 @@ impl App {
         let Some((width, rows)) = waiting.and_then(super::Waiting::written) else {
             return false;
         };
-        let Some(id) = self.editor.dock_window(native.buffer, DockSlot::Card) else {
+        let Some(id) = self.editor.dock_window(native.buffer, DockSlot::Request) else {
             return false;
         };
         let (Some(window), Some(regions)) = (self.editor.window_by_id(id), self.editor.regions(id))
@@ -306,7 +306,7 @@ impl App {
     /// room, never turn on whether it shows.
     pub(super) fn line_width(&self, key: SessionKey) -> Option<usize> {
         let native = self.hosting.natives.map.get(&key)?;
-        let (_, regions) = carrier(&self.editor, native.buffer, DockSlot::Card)?;
+        let (_, regions) = carrier(&self.editor, native.buffer, DockSlot::Request)?;
         Some(over_text(regions, self.editor.session_text_width()))
     }
 
@@ -470,7 +470,7 @@ mod tests {
         let input = editor.add_internal_buffer("*compose: s*".to_owned(), Mode::Composer);
         editor.set_dock(host, DockSlot::Composer, Some(input));
         let line = editor.add_internal_buffer("*request: s*".to_owned(), Mode::Request);
-        editor.set_dock(host, DockSlot::Card, Some(line));
+        editor.set_dock(host, DockSlot::Request, Some(line));
         for (most, centred) in [None, Some(40), Some(100)]
             .into_iter()
             .flat_map(|most| [(most, false), (most, true)])
@@ -480,7 +480,7 @@ mod tests {
             for columns in [30, 41, 42, 45, 100, 101, 102, 240] {
                 editor.set_frame_size(FrameSize { rows: 30, columns });
                 let composer = editor.dock_window(host, DockSlot::Composer).unwrap();
-                let line = editor.dock_window(host, DockSlot::Card).unwrap();
+                let line = editor.dock_window(host, DockSlot::Request).unwrap();
                 let its = editor.regions(line).unwrap().text;
                 let carrier = editor.regions(editor.window().id()).unwrap();
                 let wide = over_text(carrier, most);

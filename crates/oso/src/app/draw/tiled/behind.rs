@@ -90,7 +90,7 @@ fn fills_of(cells: &WindowCells) -> [(Face, &[CellRect]); FILLS] {
         (Face::DiffAdded, &cells.transcript.added[..]),
         (Face::DiffRemoved, &cells.transcript.removed[..]),
         // A request's block, and the bar beside it (ADR 0182, ADR 0353).
-        (Face::Card, &cells.transcript.asked[..]),
+        (Face::Request, &cells.transcript.asked[..]),
         (Face::RequestTitle, &cells.transcript.asked_bar[..]),
         (ICONS[0], &cells.transcript.icons[0][..]),
         (ICONS[1], &cells.transcript.icons[1][..]),

@@ -347,7 +347,7 @@ fn narrow(shown: &mut Rendered, block: &Block, says: Says, width: usize) {
     if goes && BEFORE + cells_of(key) + AFTER <= width {
         shown.put(&" ".repeat(BEFORE), Some(Face::RequestBody));
         // With no cell beside it on its chip: one at a line's end would be marked as a space there.
-        shown.put(key, Some(Face::CardKey));
+        shown.put(key, Some(Face::KeyChip));
     }
 }
 
@@ -476,7 +476,7 @@ fn said_key(key: Key, (main, lit): (bool, bool), short: bool, width: usize) -> P
     let (key, does, shortly) = key.words();
     let (on, words) = match (lit, main) {
         (false, _) => (Face::Dim, Face::Dim),
-        (true, true) => (Face::CardKey, Face::RequestBody),
+        (true, true) => (Face::KeyChip, Face::RequestBody),
         (true, false) => (Face::RequestKey, Face::Dim),
     };
     // The main one keeps its chip's cells while dim, so that nothing moves as it lights up.

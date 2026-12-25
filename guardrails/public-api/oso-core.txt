@@ -3904,7 +3904,6 @@ pub oso_core::editor::SessionRequest::Adopt(alloc::string::String)
 pub oso_core::editor::SessionRequest::AgentRestarts(bool)
 pub oso_core::editor::SessionRequest::AgentStarts(bool)
 pub oso_core::editor::SessionRequest::CancelBrief(oso_core::buffer::BufferId)
-pub oso_core::editor::SessionRequest::CardText(alloc::string::String)
 pub oso_core::editor::SessionRequest::ClearPromptHistory
 pub oso_core::editor::SessionRequest::CycleFolds
 pub oso_core::editor::SessionRequest::Explain(oso_core::buffer::BufferId)
@@ -3935,6 +3934,7 @@ pub oso_core::editor::SessionRequest::ReadConversation::session: alloc::string::
 pub oso_core::editor::SessionRequest::Refresh
 pub oso_core::editor::SessionRequest::Regroup
 pub oso_core::editor::SessionRequest::RenameTo(alloc::string::String)
+pub oso_core::editor::SessionRequest::RequestText(alloc::string::String)
 pub oso_core::editor::SessionRequest::Resume(oso_core::buffer::BufferId)
 pub oso_core::editor::SessionRequest::Row
 pub oso_core::editor::SessionRequest::Row::action: oso_core::editor::RowAction
@@ -9754,7 +9754,6 @@ impl core::marker::Copy for oso_core::syntax::DefunKind
 impl core::marker::StructuralPartialEq for oso_core::syntax::DefunKind
 pub enum oso_core::syntax::Highlight
 pub oso_core::syntax::Highlight::Bullet
-pub oso_core::syntax::Highlight::CardKey
 pub oso_core::syntax::Highlight::Checkbox
 pub oso_core::syntax::Highlight::Code
 pub oso_core::syntax::Highlight::Comment
@@ -9828,6 +9827,7 @@ pub oso_core::syntax::Highlight::JejejeRe
 pub oso_core::syntax::Highlight::JejejeSkip
 pub oso_core::syntax::Highlight::JejejeTle
 pub oso_core::syntax::Highlight::JejejeWa
+pub oso_core::syntax::Highlight::KeyChip
 pub oso_core::syntax::Highlight::Keyword
 pub oso_core::syntax::Highlight::Link
 pub oso_core::syntax::Highlight::Macro
@@ -10023,8 +10023,8 @@ pub fn oso_core::syntax::compose(&[oso_core::syntax::Splice], &[oso_core::syntax
 pub fn oso_core::syntax::is_upright(char) -> bool
 pub mod oso_core::window
 pub enum oso_core::window::DockSlot
-pub oso_core::window::DockSlot::Card
 pub oso_core::window::DockSlot::Composer
+pub oso_core::window::DockSlot::Request
 pub oso_core::window::DockSlot::Strip
 impl core::clone::Clone for oso_core::window::DockSlot
 pub fn oso_core::window::DockSlot::clone(&self) -> oso_core::window::DockSlot

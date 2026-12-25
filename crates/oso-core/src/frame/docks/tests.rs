@@ -92,7 +92,7 @@ fn docks_take_rows_from_the_hosts_bottom_above_its_modeline() {
 
 #[test]
 fn a_short_host_keeps_its_least_and_the_composer_its_rows_first() {
-    // 2 rows for the host, then 8: the composer's 3, the card's 5, and none for the strip.
+    // 2 rows for the host, then 8: the composer's 3, the request's 5, and none for the strip.
     let mut frame = host(10);
     assert!(frame.dock(HOST, &asks(1, 6, 3), false));
     assert_eq!(frame.regions(HOST).unwrap().text.rows, HOST_LEAST);

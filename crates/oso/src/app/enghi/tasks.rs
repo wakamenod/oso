@@ -539,7 +539,7 @@ fn highlight(look: Look) -> Highlight {
         Look::Quiet => Highlight::SessionQuiet,
         Look::Strong => Highlight::SessionStrong,
         Look::Heading => Highlight::SessionHeading,
-        Look::Key => Highlight::CardKey,
+        Look::Key => Highlight::KeyChip,
         Look::Alert => Highlight::SessionAlert,
         Look::Working => Highlight::SessionWorking,
     }

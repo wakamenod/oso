@@ -543,7 +543,7 @@ fn a_native_sessions_calls_are_asked_of_the_person_with_the_agent_channel_off() 
     assert!(
         !app.state()["windows"]
             .as_array()
-            .is_some_and(|windows| windows.iter().any(|w| w["docked"]["slot"] == "card")),
+            .is_some_and(|windows| windows.iter().any(|w| w["docked"]["slot"] == "request")),
         "no line is docked once answered"
     );
 

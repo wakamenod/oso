@@ -302,11 +302,11 @@ fn docked_refusal(editor: &Editor, reach: Reach) -> Option<&'static str> {
         Mode::Plan => return Some(PLAN_REFUSED),
         // A question's answer input is the person's to write, and its choices theirs to read; a
         // call's questions' float theirs to pick in and send (ADR 0310).
-        Mode::Answer | Mode::Questions => return Some(CARD_REFUSED),
+        Mode::Answer | Mode::Questions => return Some(REQUEST_REFUSED),
         _ => {}
     }
     match editor.tiled().0.docked()? {
-        (_, oso_core::window::DockSlot::Card) => Some(CARD_REFUSED),
+        (_, oso_core::window::DockSlot::Request) => Some(REQUEST_REFUSED),
         _ if reach == Reach::Change => Some(DOCK_REFUSED),
         _ => None,
     }
@@ -323,7 +323,7 @@ const PLAN_REFUSED: &str =
     "a native session's plan is being edited: it is the person's to write and approve";
 
 /// What an agent is told while a native session's request's line is selected.
-const CARD_REFUSED: &str =
+const REQUEST_REFUSED: &str =
     "a native session's request is selected: it is the person's to read and answer";
 
 /// Why the agent may not delete the side window.
@@ -630,8 +630,8 @@ mod tests {
         editor.show(host);
         let line = editor.add_internal_buffer("*request: s*", Mode::Request);
         editor.set_internal_text(line, " y  allow   n  deny");
-        editor.set_dock(host, DockSlot::Card, Some(line));
-        let window = editor.dock_window(host, DockSlot::Card).unwrap();
+        editor.set_dock(host, DockSlot::Request, Some(line));
+        let window = editor.dock_window(host, DockSlot::Request).unwrap();
         editor.select_window(window);
         // Not even a look, as a scroll could hide the keys.
         for (name, given, reach) in [

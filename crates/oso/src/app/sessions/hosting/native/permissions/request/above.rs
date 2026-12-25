@@ -52,7 +52,7 @@ fn fitted(editor: &Editor, native: &Native) -> Option<(usize, u32, Option<Window
     }
     let display = editor.buffer(native.buffer)?.display();
     let line = display.offset_to_display_point(title.start).row;
-    let Some((id, regions)) = carrier(editor, native.buffer, DockSlot::Card) else {
+    let Some((id, regions)) = carrier(editor, native.buffer, DockSlot::Request) else {
         return Some((line, 0, None));
     };
     let pill = hidden_draft(editor, native.buffer).map_or(0, |_| PILL_ROWS);

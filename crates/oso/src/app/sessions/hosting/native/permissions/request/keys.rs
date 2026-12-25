@@ -147,7 +147,7 @@ pub(super) enum At {
 /// line and the composer's float leave in view, less the two that `C-v` keeps, so that no row is passed
 /// over and the one under the mark of the rows below shows again.
 pub(super) fn page_of(editor: &Editor, transcript: BufferId) -> Option<(WindowId, usize)> {
-    let (id, regions) = carrier(editor, transcript, DockSlot::Card)?;
+    let (id, regions) = carrier(editor, transcript, DockSlot::Request)?;
     let rows = uncovered(editor, transcript, regions);
     let size = editor.window_by_id(id)?.size();
     Some((id, screen_lines(ViewSize { rows, ..size })))
@@ -356,7 +356,7 @@ impl App {
     /// block.
     fn place_in_block(&self, key: SessionKey, at: At) -> Option<(WindowId, usize)> {
         let native = self.hosting.natives.map.get(&key)?;
-        let (id, _) = carrier(&self.editor, native.buffer, DockSlot::Card)?;
+        let (id, _) = carrier(&self.editor, native.buffer, DockSlot::Request)?;
         let offset = match at {
             // Past the row between it and what is above.
             At::Title | At::Body(0) => super::head::first(native),

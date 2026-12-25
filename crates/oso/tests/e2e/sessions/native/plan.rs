@@ -80,7 +80,7 @@ fn asked(app: &mut App, what: &str, says: &str) {
 /// Sends `key` in the plan's edit once it takes an approval.
 fn approve_after_quiet(app: &mut App, key: &str) {
     app.wait_for("the edit to take an approval", |state| {
-        state["card"]["plan_takes_answer"] == true
+        state["answering"]["plan_takes_answer"] == true
     });
     app.send_keys(key);
 }
@@ -88,7 +88,7 @@ fn approve_after_quiet(app: &mut App, key: &str) {
 /// Answers the question open `y` once it takes it.
 fn yes_after_quiet(app: &mut App) {
     app.wait_for("the question to take its y", |state| {
-        state["card"]["question_takes_answer"] == true
+        state["answering"]["question_takes_answer"] == true
     });
     app.send_keys("y");
 }

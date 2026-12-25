@@ -171,7 +171,7 @@ fn the_strip_and_another_dock_are_carved_under_the_composers_float() {
     let (mut editor, host) = session(24, 80);
     let other = dock(
         &mut editor,
-        (host, DockSlot::Card),
+        (host, DockSlot::Request),
         Mode::Fundamental,
         "y  approve",
     );
@@ -217,7 +217,7 @@ fn a_requests_line_is_drawn_right_above_the_composers_float() {
         let footer = editor.frame().footer(tree);
         assert_eq!(composer::covered_from(&editor, host), Some(float.row));
         let text = vec!["y  allow"; rows].join("\n");
-        let line = dock(&mut editor, (host, DockSlot::Card), Mode::Request, &text);
+        let line = dock(&mut editor, (host, DockSlot::Request), Mode::Request, &text);
         assert!(composer::is_line_above(&editor, line));
         assert_eq!(editor.frame().floated(composer), Some(float), "as it was");
         assert!(footer.is_some() && editor.frame().footer(tree) == footer);
@@ -226,7 +226,13 @@ fn a_requests_line_is_drawn_right_above_the_composers_float() {
         assert_eq!(composer::covered_from(&editor, host), Some(its.row));
         assert_eq!(
             drawn(&editor, line)[0],
-            (pane_id(line, Part::Text), its, TEXT, Some(Face::Card), None)
+            (
+                pane_id(line, Part::Text),
+                its,
+                TEXT,
+                Some(Face::Request),
+                None
+            )
         );
         assert_eq!(edge_of(&editor, composer), Some(Face::PaneEdge));
         for (window, edge) in [(line, Face::PaneEdge), (composer, Face::PaneEdgeFocused)] {
@@ -351,7 +357,7 @@ fn no_panes_of_a_layer_overlap_as_a_sessions_buffers_go() {
     }
     let others = [
         None,
-        Some((DockSlot::Card, Mode::Request)),
+        Some((DockSlot::Request, Mode::Request)),
         Some((DockSlot::Strip, Mode::Fundamental)),
     ];
     for rows in [4, 6, 8, 10, 14, 24, 40] {
