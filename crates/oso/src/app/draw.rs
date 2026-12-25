@@ -31,7 +31,6 @@ use crate::text;
 mod around;
 mod beneath;
 mod capture;
-mod card;
 mod chip;
 #[cfg(feature = "dev")]
 mod dev;
@@ -50,6 +49,7 @@ use origins::on_grid;
 mod pages;
 mod presented;
 mod replace_keys;
+mod request;
 mod spaces;
 mod theme;
 mod thumbs;

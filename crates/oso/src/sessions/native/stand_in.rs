@@ -145,7 +145,7 @@ pub enum PersonOnly {
     /// Only its kind is listed, and it names no place, or no command, to judge.
     Unsaid,
     /// It is questions or a plan, by its tool, whatever form it shows in.
-    Card,
+    Asks,
     /// Claude Code marks it as needing the person (`requires_user_interaction`, ADR 0195).
     Marked,
     /// Its input is not listed whole.
@@ -167,7 +167,7 @@ impl PersonOnly {
             Self::Unsaid => {
                 "only this tool's kind is listed in orchestrator-answers, and the call names no path"
             }
-            Self::Card => "questions and plans are the person's",
+            Self::Asks => "questions and plans are the person's",
             Self::Marked => "Claude Code marks this request as needing the person",
             Self::NotShown => "its input is not listed whole",
             Self::Secret => "it names a file that may hold secrets",
@@ -185,7 +185,7 @@ pub enum Held {
     /// The rules judge it.
     Rules,
     /// Questions or a plan, which stay the person's.
-    Card,
+    Asks,
     /// A call Claude Code marks as needing the person.
     Marked,
 }
@@ -207,14 +207,14 @@ pub struct Judged<'a> {
 ///
 /// # Errors
 ///
-/// Why only the person may allow it, the first of: [`PersonOnly::Card`],
+/// Why only the person may allow it, the first of: [`PersonOnly::Asks`],
 /// [`PersonOnly::Marked`], [`PersonOnly::NotShown`], [`PersonOnly::Secret`],
 /// [`PersonOnly::Off`], [`PersonOnly::Tool`], [`PersonOnly::Unsaid`],
 /// [`PersonOnly::Outside`] and [`PersonOnly::Denied`].
 pub fn eligible(request: Judged<'_>, directory: &Path, rules: &Rules) -> Result<(), PersonOnly> {
     let (tool, held) = (request.call.tool_name.as_str(), request.held);
-    if held == Held::Card || !is_call(tool) {
-        return Err(PersonOnly::Card);
+    if held == Held::Asks || !is_call(tool) {
+        return Err(PersonOnly::Asks);
     }
     if held == Held::Marked {
         return Err(PersonOnly::Marked);
@@ -266,7 +266,7 @@ pub fn listing(
 ) -> Value {
     let verdict = eligible(request, directory, rules);
     let (whole, cut) = listed(request.call.input.as_ref(), MAX_LISTED);
-    let withheld = matches!(verdict, Err(PersonOnly::Card | PersonOnly::Secret));
+    let withheld = matches!(verdict, Err(PersonOnly::Asks | PersonOnly::Secret));
     json!({
         "id": id.to_string(),
         "tool": request.call.tool_name,
@@ -283,7 +283,7 @@ pub fn listing(
 pub fn shows_summary(verdict: Result<(), PersonOnly>) -> bool {
     !matches!(
         verdict,
-        Err(PersonOnly::Card | PersonOnly::Secret | PersonOnly::NotShown)
+        Err(PersonOnly::Asks | PersonOnly::Secret | PersonOnly::NotShown)
     )
 }
 

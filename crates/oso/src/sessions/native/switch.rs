@@ -66,7 +66,7 @@ pub struct NativeAt {
     /// A turn is under way, as its stream says.
     pub turn: bool,
     /// It asks the person about a call, questions or a plan, or a plan being edited.
-    pub card: bool,
+    pub asks: bool,
     /// It is being interrupted (step 2c).
     pub interrupting: bool,
     /// Its permission mode is being changed (part 3b).
@@ -88,7 +88,7 @@ pub enum Refusal {
     Already,
     Starting,
     Turn,
-    Card,
+    Asks,
     Interrupting,
     ModeChanging,
     Queued(usize),
@@ -110,7 +110,7 @@ impl Refusal {
             Self::Already => format!("Session {name} is switching already"),
             Self::Starting => format!("Session {name} is starting: it switches once it runs"),
             Self::Turn => format!("Session {name} has a turn under way: it switches once idle"),
-            Self::Card => format!("Session {name} asks you something: answer it first"),
+            Self::Asks => format!("Session {name} asks you something: answer it first"),
             Self::Interrupting => {
                 format!("Session {name} is being interrupted: it switches once idle")
             }
@@ -201,8 +201,8 @@ impl Switches {
             Some(Refusal::Interrupting)
         } else if at.mode_changing {
             Some(Refusal::ModeChanging)
-        } else if at.card {
-            Some(Refusal::Card)
+        } else if at.asks {
+            Some(Refusal::Asks)
         } else if at.turn && at.runs {
             Some(Refusal::Turn)
         } else if at.queued > 0 {
@@ -408,7 +408,7 @@ mod tests {
         let cases = [
             (idle_but(|at| at.starting = true), Refusal::Starting),
             (idle_but(|at| at.turn = true), Refusal::Turn),
-            (idle_but(|at| at.card = true), Refusal::Card),
+            (idle_but(|at| at.asks = true), Refusal::Asks),
             (idle_but(|at| at.interrupting = true), Refusal::Interrupting),
             (
                 idle_but(|at| at.mode_changing = true),
@@ -420,8 +420,8 @@ mod tests {
             (idle_but(|at| at.held = true), Refusal::Held),
             // A request waits on a stopped session's stand-in too: it is answered first.
             (
-                idle_but(|at| (at.runs, at.card) = (false, true)),
-                Refusal::Card,
+                idle_but(|at| (at.runs, at.asks) = (false, true)),
+                Refusal::Asks,
             ),
             // Queued messages would be lost to the TUI, stopped or not.
             (
@@ -442,7 +442,7 @@ mod tests {
             Refusal::Already,
             Refusal::Starting,
             Refusal::Turn,
-            Refusal::Card,
+            Refusal::Asks,
             Refusal::Interrupting,
             Refusal::ModeChanging,
             Refusal::Queued(1),

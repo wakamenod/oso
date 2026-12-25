@@ -15,7 +15,6 @@
 //!   since when, and its line.
 //! - `doing`: what the session does now, in the words of the row above its composer (ADR 0327)
 //!   and in the one its row of `*Spaces*` says (ADR 0306).
-//! - `card`: a permission card's text and an `AskUserQuestion`'s answers (step 2e-2).
 //! - `plan`: a plan's text drawn whole, and what of it was read (ADR 0353).
 //! - `request`: a request's block, the line of its keys and what of it was read (ADR 0182); a
 //!   change in it is compared until the time the caller gives.

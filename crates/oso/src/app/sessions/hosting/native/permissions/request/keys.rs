@@ -21,7 +21,7 @@ use super::refused::{NOT_DRAWN, TOO_SOON};
 use crate::app::App;
 use crate::app::sessions::hosting::native::carrier::carrier;
 use crate::app::sessions::hosting::native::permissions::DENIED;
-use crate::app::sessions::hosting::native::permissions::card::{
+use crate::app::sessions::hosting::native::permissions::answer::{
     Answer, BY_THE_PERSON, By, Early, Writing,
 };
 use crate::sessions::native::asks::{Ask, Form};
@@ -225,9 +225,9 @@ impl App {
             Does::Approve(after) => self.approve_plan(key, after),
             Does::ApproveUnread => self.approve_unread_plan(key),
             Does::EditPlan => self.edit_plan(key),
-            Does::Deny => self.answer_card(key, deny(DENIED)),
-            Does::KeepPlanning => self.answer_card(key, deny(KEEP_PLANNING)),
-            Does::Note => self.write_for_card(Writing::Note(key)),
+            Does::Deny => self.answer_request(key, deny(DENIED)),
+            Does::KeepPlanning => self.answer_request(key, deny(KEEP_PLANNING)),
+            Does::Note => self.write_for_request(Writing::Note(key)),
             Does::Nothing(_) => {}
         }
     }
@@ -245,7 +245,7 @@ impl App {
             return self.refuse(key, "It can only be denied", ONLY_DENIED);
         }
         if request.allows_call() {
-            return self.answer_card(key, Answer::Allow(By::Person));
+            return self.answer_request(key, Answer::Allow(By::Person));
         }
         let left = request.reading.left();
         self.show_left(key, left, Words::CALL);

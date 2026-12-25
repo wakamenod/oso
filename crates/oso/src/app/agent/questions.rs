@@ -203,7 +203,7 @@ impl App {
 
     /// Why keys from the dev socket, which stand in for the person's, must not reach a
     /// question the agent caused, if they must not: they come one at a time, and each one is held
-    /// as a key from the window is. Each is the person's key for a native session's card too.
+    /// as a key from the window is. Each is the person's key for a native session's request too.
     #[cfg(feature = "dev")]
     pub(in crate::app) fn agent_holds_keys(&mut self, keys: &[KeyPress]) -> Option<&'static str> {
         let agents = self

@@ -6,7 +6,7 @@
 //! Must not depend on: winit, the GPU or `bindings`; the dispatcher writes the keys
 //! `session-help` says, as only it holds the keymaps.
 //!
-//! From a window docked under a native session's transcript, its composer, card or strip, the
+//! From a window docked under a native session's transcript, its composer, request's line or strip, the
 //! session in front is the transcript's, as if the command ran there ([`here`], ADR 0170).
 //!
 //! Pinning and archiving change which sessions ask for the person: `Person`, as their rows'
@@ -85,7 +85,7 @@ pub fn agents_menu(editor: &Editor, open: &Open) -> Notes {
 }
 
 /// The buffer whose session is in front: the selected window's, or, in a window docked under
-/// another buffer, as a native session's composer, card and strip are, that host's (ADR 0170,
+/// another buffer, as a native session's composer, request's line and strip are, that host's (ADR 0170,
 /// "Session commands from a docked window"), or, from a terminal's copy, its terminal
 /// (ADR 0268). A docked buffer shows nowhere else.
 pub(super) fn here(editor: &Editor) -> (BufferId, &Buffer) {

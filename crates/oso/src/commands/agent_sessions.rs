@@ -15,7 +15,6 @@
 //! `session-switch` and `session-explain` are `Look`: the first completes over a list the agent
 //! channel cannot answer, and the second shows only a buffer withheld from agents.
 
-mod card;
 mod composer;
 mod delete;
 mod finish;
@@ -24,6 +23,7 @@ mod list;
 mod mode;
 mod native;
 mod pick;
+mod plan;
 mod pulls;
 mod request;
 mod search;
@@ -31,7 +31,6 @@ mod send;
 mod spaces;
 mod wake;
 
-pub use card::{CARD_NOTE, COMMANDS as CARD_COMMANDS, PLAN_CONFIRMED};
 pub use composer::{
     COMMANDS as COMPOSER_COMMANDS, EFFORT_LIST, MODEL_LIST, SLASH_LIST, composer_argument,
 };
@@ -46,6 +45,7 @@ pub use list::{FOLDS, NO_MARK, ROW_MARKS, SESSION_RENAME_TO, row_mark};
 pub use mode::{ARCHIVE_LABEL, COMMANDS as MODE_COMMANDS, PIN_LABEL, SESSION_HELP, agents_menu};
 pub use native::{COMMANDS as NATIVE_COMMANDS, REMOTE_CONFIRMED, VISIT_PICK};
 pub use pick::{COMMANDS as PICK_COMMANDS, KEYS as PICK_KEYS, PICK};
+pub use plan::{COMMANDS as PLAN_COMMANDS, PLAN_CONFIRMED, REQUEST_NOTE};
 pub(crate) use pulls::prompt_label as pull_prompt_label;
 pub use pulls::{COMMANDS as PULL_COMMANDS, KEYS as PULL_KEYS, PULL_REPOSITORIES};
 pub use request::{COMMANDS as REQUEST_COMMANDS, OWN_TEXT};
@@ -89,7 +89,7 @@ pub const ANSWERS: &[&str] = &[
 ];
 
 /// The commands that take what was written for such an answer in its prompt.
-pub const WRITTEN: &[&str] = &[CARD_NOTE, OWN_TEXT];
+pub const WRITTEN: &[&str] = &[REQUEST_NOTE, OWN_TEXT];
 
 /// The list `session-switch` completes over: each session's buffer name.
 pub const SESSIONS_LIST: &str = "sessions";

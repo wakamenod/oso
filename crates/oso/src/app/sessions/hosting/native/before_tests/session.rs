@@ -241,7 +241,7 @@ impl Before {
             .map(|call| says_the_same(call, asked.sent));
         let _ = writeln!(self.out, "its call says the same: {waits:?}");
         let held = match (is_call(tool), asked.person_only) {
-            (false, _) => Held::Card,
+            (false, _) => Held::Asks,
             (true, true) => Held::Marked,
             (true, false) => Held::Rules,
         };

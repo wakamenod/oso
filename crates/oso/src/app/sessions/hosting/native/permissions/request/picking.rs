@@ -23,7 +23,7 @@ use oso_core::minibuffer::Kind;
 
 use super::gate::Gives;
 use crate::app::App;
-use crate::app::sessions::hosting::native::permissions::card::{
+use crate::app::sessions::hosting::native::permissions::answer::{
     Answer, BY_THE_PERSON, By, Writing,
 };
 use crate::channel::protocol::permission;
@@ -91,7 +91,7 @@ impl App {
                 if self.question_admits(key, buffer, Gives::Send).is_some() {
                     let denied =
                         Answer::Deny(DECLINED.to_owned(), BY_THE_PERSON.to_owned(), By::Person);
-                    self.answer_card(key, denied);
+                    self.answer_request(key, denied);
                 }
             }
             NativeAction::Transcript => self.hide_questions(key),
@@ -224,7 +224,7 @@ impl App {
         let Some(answers) = picks.answered() else {
             return;
         };
-        self.answer_card(key, Answer::Answers(answers));
+        self.answer_request(key, Answer::Answers(answers));
     }
 
     /// `C-c C-c`, or `RET` on `Send`: every answer goes in the call's one reply, once each question
@@ -252,7 +252,7 @@ impl App {
         let Some(answers) = self.picks(key).and_then(Picks::answered) else {
             return;
         };
-        self.answer_card(key, Answer::Answers(answers));
+        self.answer_request(key, Answer::Answers(answers));
     }
 
     /// Whether each of session `key`'s questions was read in the float; else it shows the first

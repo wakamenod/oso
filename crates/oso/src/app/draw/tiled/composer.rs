@@ -9,7 +9,7 @@
 //!   strip, a line with no float and any other buffer docked in the composer's place are carved rows
 //!   of their host.
 //! - Its session's request's line lies over the host's text right above the float while one waits
-//!   (ADR 0353), on a card's face, as nothing of the host's may show through it.
+//!   (ADR 0353), on a request's face, as nothing of the host's may show through it.
 //! - Its layers are under every other float's and over its host's panes and its card's edge: it is
 //!   part of its host's window, on its host's grid (ADR 0298), and a prompt, a view or a toast goes
 //!   over it.

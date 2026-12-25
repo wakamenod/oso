@@ -14,7 +14,7 @@
 //!   the cursor stays at the end as rows come, and the view goes with it. Any other window stays
 //!   where the person is in it. A window that never showed the buffer starts at its end, one
 //!   that left it at its end comes back there, and scrolling down to the last row goes there.
-//! - [`NativeAction`] is what a key of it, its composer, card or request asks the host.
+//! - [`NativeAction`] is what a key of it, its composer or request asks the host.
 
 use std::ops::Range;
 
@@ -426,7 +426,7 @@ pub enum NativeAction {
     /// From a plan's line, approve the plan as Claude wrote it; from `*plan: NAME*`, as the
     /// person edited it. The session's permission mode then is the approval's.
     Approve(Approval),
-    /// `y` to the question a native session's plan card or `*plan: NAME*` asked before
+    /// `y` to the question a native session's plan's line or `*plan: NAME*` asked before
     /// an approval (ADR 0165 part 3d), or a request's line before a call not all read runs (ADR
     /// 0182): the host answers the call it asked about, if that call still waits.
     Confirmed,

@@ -2,7 +2,7 @@
 //! as written where the person asked for that or nothing is highlighted, and drawn anew as that changes.
 //!
 //! Must not depend on: key presses or how a frame is drawn; the line's keys ask, and this carries out.
-//! What approves it is `card::plan`'s.
+//! What approves it is `answer::plan`'s.
 //!
 //! - It is one text for every window on the session, drawn for the narrowest of them, as a reply's tables
 //!   are (`widths`): so going from one window to the other changes nothing of it.

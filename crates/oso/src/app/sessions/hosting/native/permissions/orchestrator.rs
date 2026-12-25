@@ -10,7 +10,7 @@ use std::time::Instant;
 
 use serde_json::Value;
 
-use super::card;
+use super::answer::{Answer, By};
 use crate::app::App;
 use crate::sessions::driver::event::ask::Acts;
 use crate::sessions::driver::event::call::Kind;
@@ -111,14 +111,14 @@ impl App {
             return false;
         }
         let answer = match verdict {
-            Verdict::Allow => card::Answer::Allow(card::By::Stand(name.to_owned())),
-            Verdict::Deny => card::Answer::Deny(
+            Verdict::Allow => Answer::Allow(By::Stand(name.to_owned())),
+            Verdict::Deny => Answer::Deny(
                 answer::denial(name, reason),
                 answer::denied_row(name),
-                card::By::Stand(name.to_owned()),
+                By::Stand(name.to_owned()),
             ),
         };
-        self.answer_card(key, answer);
+        self.answer_request(key, answer);
         true
     }
 }
@@ -139,7 +139,7 @@ fn judged(ask: &Ask) -> Judged<'_> {
 /// again, by themselves.
 fn held(ask: &Ask) -> Held {
     match (ask.kind, ask.person_only) {
-        (Kind::Question | Kind::Plan, _) => Held::Card,
+        (Kind::Question | Kind::Plan, _) => Held::Asks,
         (_, true) => Held::Marked,
         (_, false) => Held::Rules,
     }

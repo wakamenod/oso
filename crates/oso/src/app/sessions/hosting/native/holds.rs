@@ -214,7 +214,7 @@ mod tests {
     ];
 
     #[test]
-    fn a_restart_that_ends_sessions_waits_for_their_turns_and_cards() {
+    fn a_restart_that_ends_sessions_waits_for_their_turns_and_requests() {
         assert!(!LIVE.holds(false), "an idle session holds nothing");
         for doing in EITHER.into_iter().chain(TURN) {
             assert!(doing.holds(false), "{doing:?}");
@@ -228,7 +228,7 @@ mod tests {
     }
 
     #[test]
-    fn a_restart_that_carries_sessions_waits_for_no_turn_or_card() {
+    fn a_restart_that_carries_sessions_waits_for_no_turn_or_request() {
         assert!(!LIVE.holds(true), "an idle session holds nothing");
         for doing in EITHER.into_iter().chain(ASKING) {
             assert!(doing.holds(true), "{doing:?}");

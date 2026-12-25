@@ -120,7 +120,7 @@ impl App {
     /// After each event: where an answer to a request may come from now, if anywhere, and since
     /// when: the place coming to be one, a prompt over it closing, its line's window coming to
     /// show all of it, or an agent's prompt closing, longer.
-    pub(in crate::app::sessions::hosting::native) fn note_current_card(&mut self) {
+    pub(in crate::app::sessions::hosting::native) fn note_current_request(&mut self) {
         self.note_agents_prompt();
         // Point went there with the person's key or press, and not from under what closed over it.
         let now = Instant::now();
@@ -151,7 +151,7 @@ impl App {
     /// The person went to a request, by a key that goes there alone: what is in front takes their next
     /// key, whatever it waited for (ADR 0315, "A going takes no wait").
     pub(in super::super) fn went_to_request(&mut self) {
-        self.note_current_card();
+        self.note_current_request();
         if let Some(current) = &mut self.hosting.natives.permissions.current {
             current.went();
         }
@@ -160,7 +160,7 @@ impl App {
 
     /// Point came to a request by itself, or stayed as another took its place: it waits.
     pub(in super::super) fn came_to_request(&mut self) {
-        self.note_current_card();
+        self.note_current_request();
         if let Some(current) = &mut self.hosting.natives.permissions.current {
             current.waits = Some(Instant::now());
         }
@@ -209,7 +209,7 @@ impl App {
 
     /// What session `key`'s request shows is new to the person: if it is the one in front, and they had
     /// seen what was there, it waits.
-    pub(in super::super) fn wait_on_card_again(&mut self, key: SessionKey) {
+    pub(in super::super) fn wait_on_request_again(&mut self, key: SessionKey) {
         if let Some(current) = &mut self.hosting.natives.permissions.current
             && current.key == key
         {
@@ -231,7 +231,7 @@ impl App {
         let sight = &mut self.hosting.natives.permissions.sight;
         sight.front(front, Instant::now());
         match front {
-            true => self.card_seen_again(),
+            true => self.request_seen_again(),
             false => self.out_of_sight(),
         }
     }
@@ -242,7 +242,7 @@ impl App {
         sight.hidden(hidden, Instant::now());
         match hidden {
             true => self.out_of_sight(),
-            false => self.card_seen_again(),
+            false => self.request_seen_again(),
         }
     }
 
@@ -261,7 +261,7 @@ impl App {
 
     /// oso's window came in front, or in sight, again: the request in front, or a question before an
     /// answer, waits again, as the person may see it only now.
-    fn card_seen_again(&mut self) {
+    fn request_seen_again(&mut self) {
         self.unread_question_waits_again();
         self.remote_question_waits_again();
         let plans = &mut self.hosting.natives.permissions.plans;
@@ -419,7 +419,7 @@ mod tests {
     }
 
     #[test]
-    fn a_card_waits_longer_after_a_prompt_an_agent_opened_closed() {
+    fn a_place_waits_longer_after_a_prompt_an_agent_opened_closed() {
         let now = Instant::now();
         assert_eq!(waits_from(now, None), now);
         assert_eq!(waits_from(now, Some(now)), now + AFTER_AGENT);

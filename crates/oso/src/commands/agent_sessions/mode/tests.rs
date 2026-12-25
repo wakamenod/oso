@@ -1,5 +1,5 @@
 //! Tests of the commands on the session in front from a window docked under its transcript, as
-//! its composer, card and strip are (ADR 0170, "Session commands from a docked window"): they
+//! its composer, request's line and strip are (ADR 0170, "Session commands from a docked window"): they
 //! act on the transcript's session, as if pressed in the transcript.
 //!
 //! Must not depend on: the host; the requests are only looked at.
@@ -64,7 +64,7 @@ fn from_the_composer_the_session_commands_name_the_transcript() {
 }
 
 #[test]
-fn from_the_card_and_the_strip_they_name_the_transcript_too() {
+fn from_a_requests_line_and_the_strip_they_name_the_transcript_too() {
     for slot in [DockSlot::Request, DockSlot::Strip] {
         let (mut editor, host) = docked_in(slot, true);
         assert_eq!(run(&mut editor, "session-pin", Args::NONE).0, Ok(()));

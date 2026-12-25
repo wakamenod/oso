@@ -242,7 +242,7 @@ impl App {
         if requests.waiting.is_empty() {
             return;
         }
-        self.note_current_card();
+        self.note_current_request();
         for at in 0..self.hosting.natives.permissions.requests.waiting.len() {
             let Some(waiting) = self.hosting.natives.permissions.requests.waiting.get(at) else {
                 break;

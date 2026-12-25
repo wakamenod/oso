@@ -1,4 +1,4 @@
-//! An `ExitPlanMode`'s plan and the other fields beside it, which its card shows, read from the input
+//! An `ExitPlanMode`'s plan and the other fields beside it, which its block shows, read from the input
 //! the request carries (ADR 0165, step 2e-2).
 //!
 //! Must not depend on: `rows`, `render` or the UI; plain functions over a parsed value.
@@ -34,7 +34,7 @@ fn others(input: &Value) -> Vec<Part> {
     let mut room = MAX_INPUT;
     let mut others = holding(input, &["plan"], &mut room);
     for other in &mut others {
-        // The card draws a tab as a space, and a line's last carriage return not at all.
+        // The block draws a tab as a space, and a line's last carriage return not at all.
         if let Part::Field(_, shown) = other
             && let Shown::Text(text) = shown
             && text.contains(|c: char| c.is_control() && c != '\n')

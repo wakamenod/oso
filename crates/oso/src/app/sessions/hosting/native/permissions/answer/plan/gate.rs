@@ -8,7 +8,7 @@ use std::time::Instant;
 
 use oso_core::buffer::BufferId;
 
-use super::{Current, Early};
+use super::super::{Current, Early};
 use crate::app::App;
 use crate::sessions::worker::SessionKey;
 
@@ -22,7 +22,7 @@ impl App {
         };
         // Point came to it with this key.
         if refusal == Refusal::NotCurrent {
-            self.note_current_card();
+            self.note_current_request();
         }
         log::debug!("native sessions: a plan's edit took no approval: {refusal:?}");
         self.editor.message(match refusal {

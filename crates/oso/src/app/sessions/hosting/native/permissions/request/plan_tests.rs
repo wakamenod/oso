@@ -11,7 +11,7 @@ use oso_core::window::{DockSlot, Scroll};
 use super::{KEY, Setup};
 use crate::app::agent::QUIET;
 use crate::app::draw::over::Over;
-use crate::app::sessions::hosting::native::permissions::card::{Current, Early};
+use crate::app::sessions::hosting::native::permissions::answer::{Current, Early};
 use crate::app::sessions::hosting::native::permissions::request::keys::page_of;
 use crate::app::sessions::hosting::native::permissions::request::plan::{lay, lay_shown};
 use crate::app::sessions::hosting::native::permissions::request::{Waiting, head, put_block};

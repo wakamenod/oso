@@ -109,11 +109,11 @@ fn every_reason_stays_the_persons() {
         eligible("Write", Some(&read), Held::Rules, &dir, &rules(&["Read"])),
         Err(PersonOnly::Tool)
     );
-    // Card: a question or a plan, even of a listed tool.
+    // Asks: a question or a plan, even of a listed tool.
     let plan = rules(&["ExitPlanMode", "AskUserQuestion"]);
     assert_eq!(
-        eligible("ExitPlanMode", Some(&json!({})), Held::Card, &dir, &plan),
-        Err(PersonOnly::Card)
+        eligible("ExitPlanMode", Some(&json!({})), Held::Asks, &dir, &plan),
+        Err(PersonOnly::Asks)
     );
     // NotShown: no input, or one over MAX_LISTED.
     assert_eq!(
@@ -137,7 +137,7 @@ fn every_reason_stays_the_persons() {
         PersonOnly::Off,
         PersonOnly::Tool,
         PersonOnly::Unsaid,
-        PersonOnly::Card,
+        PersonOnly::Asks,
         PersonOnly::Marked,
         PersonOnly::NotShown,
         PersonOnly::Secret,
@@ -394,7 +394,7 @@ fn a_request_is_listed_with_its_input_and_whether_it_is_answerable() {
 }
 
 #[test]
-fn a_secret_or_a_cards_input_is_listed_as_null() {
+fn a_secrets_or_a_questions_input_is_listed_as_null() {
     let rules = Rules::new(&["Read".to_owned(), "Bash".to_owned()], &[]).unwrap();
     for (tool, input) in [
         ("Read", json!({ "file_path": "/w/.env" })),
@@ -409,9 +409,9 @@ fn a_secret_or_a_cards_input_is_listed_as_null() {
         }
     }
     let plan = json!({ "plan": "the plan" });
-    let listed = listing("ExitPlanMode", Some(&plan), Held::Card, &rules);
+    let listed = listing("ExitPlanMode", Some(&plan), Held::Asks, &rules);
     assert_eq!(listed["input"], Value::Null);
-    assert_eq!(listed["person_only"], PersonOnly::Card.says());
+    assert_eq!(listed["person_only"], PersonOnly::Asks.says());
 }
 
 #[test]
@@ -537,7 +537,7 @@ fn a_reply_summarizes_only_what_the_listing_could_show() {
     }
     // Neither a plan's, a secret's, nor an input not listed whole, which may name one past
     // its first 8 KiB.
-    for withheld in [PersonOnly::Card, PersonOnly::Secret, PersonOnly::NotShown] {
+    for withheld in [PersonOnly::Asks, PersonOnly::Secret, PersonOnly::NotShown] {
         assert!(!shows_summary(Err(withheld)), "{withheld:?}");
     }
 }
@@ -554,7 +554,7 @@ fn questions_and_plans_are_the_persons_by_their_tool() {
     ] {
         assert_eq!(
             eligible(tool, Some(input), Held::Rules, &directory(), &everything),
-            Err(PersonOnly::Card),
+            Err(PersonOnly::Asks),
             "{tool}"
         );
     }
