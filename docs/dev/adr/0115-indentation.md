@@ -131,7 +131,9 @@ raw strings with any number of `#`, char literals against lifetimes (`'a'` again
 brackets `{ ( [`. For a line L it finds the innermost bracket still open at L's start:
 
 1. Inside a string or raw string: keep. Inside a block comment: the comment's opening column plus
-   one when L starts with `*`, else the previous line's indentation.
+   one when L starts with `*`; any other line moves as many columns as the line the comment opens on
+   does in the same command, never past column 0, so that a drawing or a list keeps its shape and the
+   comment stays by its code (the author, 2026-12-26); a new one takes the previous line's.
 2. L starts with the closer of the innermost open bracket (`}`, `)`, `]`, also `} else {` and
    `) -> T {`): the indentation of the line that holds that opener.
 3. Otherwise, inside an open bracket: the indentation of the opener's line plus `indent_size`

@@ -532,6 +532,8 @@ pub(crate) fn indentation<'a>(
 }
 
 #[cfg(test)]
+mod comment_tests;
+#[cfg(test)]
 mod java_tests;
 #[cfg(test)]
 mod kotlin_tests;

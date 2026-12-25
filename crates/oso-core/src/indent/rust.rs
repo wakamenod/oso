@@ -311,6 +311,10 @@ impl Lexer for Rust {
         self.inside != Inside::Code
     }
 
+    fn is_in_comment(&self) -> bool {
+        matches!(self.inside, Inside::Comment { .. })
+    }
+
     fn line(&mut self, text: &str, indent: usize) {
         if !text.trim_matches([' ', '\t', '\r']).is_empty() {
             self.last_indent = indent;
@@ -337,16 +341,12 @@ impl Lexer for Rust {
         self.end_line(&tokens, indent, continued, depth, bar);
     }
 
-    fn answer(&self, head: &Head, _new: bool) -> Option<Answer> {
+    fn answer(&self, head: &Head, new: bool) -> Option<Answer> {
         match self.inside {
             Inside::Code => {}
             Inside::Str | Inside::Raw(_) => return Some(Answer::Keep),
             Inside::Comment { column, .. } => {
-                let column = match head.first() {
-                    Some(b'*') => column.saturating_add(1),
-                    _ => self.last_indent,
-                };
-                return Some(Answer::Column(column));
+                return Some(head.in_comment(new, Some(column), self.last_indent));
             }
         }
         if self.deeper > 0 {

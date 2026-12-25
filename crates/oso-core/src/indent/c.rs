@@ -19,8 +19,9 @@
 //!   up with the first; a declaration's next line goes with it; a constructor's or class's
 //!   lines after `:` line up with the first after it, and a line that starts with `,` with
 //!   the `:`.
-//! - A line inside a `/* */` comment lines up as cc-mode lines it up: stars under stars, text
-//!   under the text after `/*`. A comment line already at column 0 stays there.
+//! - A line inside a `/* */` comment that starts with `*` or is new lines up as cc-mode
+//!   lines it up: stars under stars, text under the text after `/*`. Any other there goes as
+//!   far as the line the comment opens on, where cc-mode lines it up. A comment line already at column 0 stays there.
 //! - A preprocessor line goes to column 0. A line inside a string, a raw string, or a
 //!   preprocessor line or `//` comment that `\` goes on with, keeps its indentation.
 
@@ -342,6 +343,10 @@ impl<const CPP: bool> Lexer for C<CPP> {
         self.inside != Inside::Code
     }
 
+    fn is_in_comment(&self) -> bool {
+        matches!(self.inside, Inside::Comment { .. })
+    }
+
     fn line(&mut self, text: &str, indent: usize) {
         self.lex(text, indent);
     }
@@ -350,6 +355,10 @@ impl<const CPP: bool> Lexer for C<CPP> {
         let text = head.text();
         match self.inside {
             Inside::Code => {}
+            // As every mode's ([`Head::in_comment`]).
+            Inside::Comment { .. } if !new && !matches!(head.first(), None | Some(b'*')) => {
+                return Some(Answer::Keep);
+            }
             Inside::Comment {
                 slash,
                 text: after,

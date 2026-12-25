@@ -20,7 +20,7 @@
 //!   the others go with the statements around them, and add no level.
 //! - A line inside a string keeps its indentation; a new one takes the line before's. Inside a
 //!   block comment, a line that starts with `*` goes one past the comment's opening column, and
-//!   any other to the indentation of the line before.
+//!   any other as far as the line the comment opens on; a new one takes the line before's.
 
 mod scan;
 
@@ -277,6 +277,10 @@ impl Lexer for Swift {
         self.inside != Inside::Code
     }
 
+    fn is_in_comment(&self) -> bool {
+        matches!(self.inside, Inside::Comment { .. })
+    }
+
     fn line(&mut self, text: &str, indent: usize) {
         let head = text.trim_start_matches([' ', '\t', '\r']).as_bytes();
         let Some(&first) = head.first() else {
@@ -301,11 +305,7 @@ impl Lexer for Swift {
             }
             Inside::Str(_) | Inside::Regex(_) => return Some(Answer::Keep),
             Inside::Comment { column, .. } => {
-                let column = match head.first() {
-                    Some(b'*') => column.saturating_add(1),
-                    _ => self.last_indent,
-                };
-                return Some(Answer::Column(column));
+                return Some(head.in_comment(new, Some(column), self.last_indent));
             }
         }
         if self.deeper > 0 {

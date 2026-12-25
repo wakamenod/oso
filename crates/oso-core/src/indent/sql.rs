@@ -123,6 +123,10 @@ impl Lexer for Sql {
         self.state.is_inside()
     }
 
+    fn is_in_comment(&self) -> bool {
+        self.state.is_in_comment()
+    }
+
     fn after_line_before(settings: Settings, line: &[u8], column: usize, head: &[u8]) -> usize {
         let size = settings.indent_size();
         let mut column = column;

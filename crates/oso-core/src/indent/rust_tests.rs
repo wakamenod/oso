@@ -148,15 +148,7 @@ fn block_comments_nest_and_their_lines_follow_the_opener() {
     let text = "fn f() {\n    /* a /* b */\n     * c\n  d */\n    x();\n}\n";
     assert_eq!(
         reindented(rust, text),
-        [
-            Some(0),
-            Some(4),
-            Some(5),
-            Some(5),
-            Some(4),
-            Some(0),
-            Some(0)
-        ]
+        [Some(0), Some(4), Some(5), None, Some(4), Some(0), Some(0)]
     );
     // A line comment holds no brackets.
     fixed("fn f() {\n    // {\n    x();\n}\n");

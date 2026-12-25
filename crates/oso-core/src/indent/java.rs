@@ -18,7 +18,7 @@
 //! - What an annotation is on goes with it, and a statement with its label.
 //! - A line in a text block keeps its indentation; a new one takes the line before's. Inside a
 //!   block comment, a line that starts with `*` goes one past the comment's opening column, and
-//!   any other keeps its indentation; a new one takes the line before's.
+//!   any other as far as the line the comment opens on; a new one takes the line before's.
 
 mod scan;
 
@@ -283,6 +283,10 @@ impl Lexer for Java {
         self.inside != Inside::Code
     }
 
+    fn is_in_comment(&self) -> bool {
+        matches!(self.inside, Inside::Comment { .. })
+    }
+
     fn line(&mut self, text: &str, indent: usize) {
         if text.trim_start_matches([' ', '\t', '\r']).is_empty() {
             return;
@@ -302,12 +306,7 @@ impl Lexer for Java {
             Inside::Text { .. } if new => return Some(Answer::Column(self.text_at)),
             Inside::Text { .. } => return Some(Answer::Keep),
             Inside::Comment { column } => {
-                return Some(match head.first() {
-                    Some(b'*') => Answer::Column(column.saturating_add(1)),
-                    // A drawing or a list keeps the shape it was given.
-                    Some(_) if !new => Answer::Keep,
-                    _ => Answer::Column(self.last_indent),
-                });
+                return Some(head.in_comment(new, Some(column), self.last_indent));
             }
         }
         if self.deeper > 0 {
