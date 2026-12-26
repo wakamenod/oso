@@ -227,7 +227,8 @@ impl Defined {
             | Language::Yaml
             | Language::Org
             | Language::Diff
-            | Language::Sql => None,
+            | Language::Sql
+            | Language::Xml => None,
         }
     }
 }
@@ -288,7 +289,8 @@ impl Host {
             | Language::Kotlin
             | Language::Org
             | Language::Diff
-            | Language::Sql => None,
+            | Language::Sql
+            | Language::Xml => None,
         }
     }
 }
@@ -443,7 +445,9 @@ fn slot(kind: Kind) -> Option<usize> {
         Kind::Definitions(Defined::Java) => 47,
         Kind::Highlights(Language::Kotlin) => 48,
         Kind::Definitions(Defined::Kotlin) => 49,
-        Kind::Highlights(Language::Org | Language::Diff | Language::Sql) => return None,
+        Kind::Highlights(Language::Org | Language::Diff | Language::Sql | Language::Xml) => {
+            return None;
+        }
     })
 }
 
@@ -500,7 +504,9 @@ fn source(kind: Kind) -> Option<(tree_sitter::Language, &'static str)> {
         Kind::Definitions(Defined::Java) => (Language::Java, JAVA_DEFINITIONS),
         Kind::Highlights(Language::Kotlin) => (Language::Kotlin, KOTLIN),
         Kind::Definitions(Defined::Kotlin) => (Language::Kotlin, KOTLIN_DEFINITIONS),
-        Kind::Highlights(Language::Org | Language::Diff | Language::Sql) => return None,
+        Kind::Highlights(Language::Org | Language::Diff | Language::Sql | Language::Xml) => {
+            return None;
+        }
     };
     Some((language.grammar()?, text))
 }

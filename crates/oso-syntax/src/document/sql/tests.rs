@@ -217,6 +217,27 @@ fn a_pass_goes_on_from_slice_to_slice() {
     assert_eq!(runs(&document), runs(&fresh));
 }
 
+/// A deletion that starts at a point changes the lines after it, though not the state at it.
+#[test]
+fn a_deletion_that_starts_at_a_point_is_read_past() {
+    let text = schema(600);
+    let points = highlighted(Language::Sql, &text);
+    let points = points.lines.as_ref().unwrap().points();
+    assert!(points.len() > 8);
+    for pair in points.windows(2) {
+        let mut document = highlighted(Language::Sql, &text);
+        // From the point to past the end of the statement it is in, and a blank at the point
+        // before it, from which one pass reads up to the deletion.
+        let end = pair[1] + text[pair[1]..].find(");").unwrap() + 2;
+        edit(&mut document, pair[1], end - pair[1], "");
+        edit(&mut document, pair[0], 0, " ");
+        settle(&mut document);
+        let fresh = highlighted(Language::Sql, &document.text.to_string());
+        assert_eq!(runs(&document), runs(&fresh));
+        assert_eq!(definitions(&document), definitions(&fresh));
+    }
+}
+
 /// What edits put in: what opens and closes things, and what ends a statement.
 fn pieces() -> impl Strategy<Value = String> {
     let piece = prop::sample::select(vec![

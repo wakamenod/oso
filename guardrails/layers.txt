@@ -44,7 +44,7 @@ load selection diagnostic
 # `org` reads Org's syntax line by line, for highlighting, folding and tangle (ADR 0228),
 # `diff` a unified diff's, for highlighting, moves and visits (ADR 0334), and `conflict` the
 # conflicts git writes into a file, for smerge-mode (ADR 0335).
-display_map syntax org diff conflict sql
+display_map syntax org diff conflict sql xml
 # `date` holds date arithmetic and a date prompt's input (ADR 0193).
 complete date decode editorconfig key project review rope secret
 # `migemo` turns a romaji string into a pattern (ADR 0116), for `search`, `complete` and `project`.

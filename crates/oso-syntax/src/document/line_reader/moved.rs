@@ -3,10 +3,11 @@
 //!
 //! Must not depend on: the text, or a language's reader but for what [`Definition`] says.
 
+use std::ops::Range;
+
 use oso_core::syntax::Splice;
 
 use super::Definition;
-use crate::pending::Mapper;
 
 /// Moves line starts and the ends of ranges through a batch of edits, one pass for them all.
 pub(super) struct Moved<'a> {
@@ -61,17 +62,56 @@ impl<'a> Moved<'a> {
     }
 }
 
-/// Moves definitions, ascending, through a batch of edits.
+/// Moves definitions, in any order, through a batch of edits.
 pub(super) fn map_definitions<'a, D: Definition + 'a>(
     definitions: impl Iterator<Item = &'a mut D>,
     splices: &[Splice],
 ) {
-    let of = || Mapper::new(splices);
-    let (mut starts, mut ends, mut names, mut name_ends) = (of(), of(), of(), of());
+    let (Some(first), Some(last)) = (splices.first(), splices.last()) else {
+        return;
+    };
+    let last_end = last.start + last.old_len;
+    let mut delta = 0;
+    let deltas: Vec<isize> = std::iter::once(0)
+        .chain(splices.iter().map(|splice| {
+            delta += splice.new_len as isize - splice.old_len as isize;
+            delta
+        }))
+        .collect();
+    let map = |range: &Range<usize>| {
+        let start = follow(splices, &deltas, range.start, true);
+        start..follow(splices, &deltas, range.end, false).max(start)
+    };
+    let shift = |range: &Range<usize>| {
+        range.start.saturating_add_signed(delta)..range.end.saturating_add_signed(delta)
+    };
     for definition in definitions {
-        let start = starts.start(definition.range().start);
-        *definition.range_mut() = start..ends.end(definition.range().end).max(start);
-        let name = names.start(definition.name().start);
-        *definition.name_mut() = name..name_ends.end(definition.name().end).max(name);
+        // Most are before all the edits, or after them. A name lies in its definition.
+        let range = definition.range();
+        if range.end < first.start {
+            continue;
+        }
+        if range.start > last_end {
+            *definition.range_mut() = shift(definition.range());
+            *definition.name_mut() = shift(definition.name());
+            continue;
+        }
+        *definition.range_mut() = map(definition.range());
+        *definition.name_mut() = map(definition.name());
+    }
+}
+
+/// Where a range's start or end at `offset` is after `splices`, whose change in all before each is in
+/// `deltas`: past an edit that holds a start, and before one that holds an end.
+fn follow(splices: &[Splice], deltas: &[isize], offset: usize, is_start: bool) -> usize {
+    // Text put in at a range's start or end is the edit's own, not the range's.
+    let at = splices.partition_point(|splice| {
+        (is_start || splice.start < offset) && splice.start + splice.old_len <= offset
+    });
+    let shifted = |offset: usize| offset.saturating_add_signed(deltas[at]);
+    match splices.get(at).filter(|splice| splice.start < offset) {
+        Some(splice) if is_start => shifted(splice.start) + splice.new_len,
+        Some(splice) => shifted(splice.start),
+        None => shifted(offset),
     }
 }

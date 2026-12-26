@@ -162,7 +162,7 @@ fn languages() -> Vec<Language> {
     Language::ALL
         .into_iter()
         .filter(|language| *language != Language::MarkdownInline)
-        .chain([Language::Org, Language::Sql])
+        .chain([Language::Org, Language::Sql, Language::Xml])
         .collect()
 }
 

@@ -72,11 +72,14 @@ pub enum Language {
     /// SQL, in any dialect (ADR 0348): read by `oso_core::sql`'s reader, with no tree-sitter
     /// grammar.
     Sql,
+    /// XML, in any vocabulary (ADR 0362): read by `oso_core::xml`'s reader, with no tree-sitter
+    /// grammar.
+    Xml,
 }
 
 impl Language {
     /// Every language with a tree-sitter grammar, once each: all but [`Self::Org`],
-    /// [`Self::Diff`] and [`Self::Sql`].
+    /// [`Self::Diff`], [`Self::Sql`] and [`Self::Xml`].
     pub(crate) const ALL: [Self; 26] = [
         Self::Rust,
         Self::Markdown,
@@ -145,10 +148,10 @@ impl Language {
             Mode::Org => Some(Self::Org),
             Mode::Diff => Some(Self::Diff),
             Mode::Sql => Some(Self::Sql),
+            Mode::Xml => Some(Self::Xml),
             // LaTeX (ADR 0138) has no grammar yet.
             Mode::Fundamental
             | Mode::Latex
-            | Mode::Xml
             | Mode::Vue
             | Mode::CopyList
             | Mode::CopyView
@@ -238,11 +241,12 @@ impl Language {
             Self::Org => "org",
             Self::Diff => "diff",
             Self::Sql => "sql",
+            Self::Xml => "xml",
         }
     }
 
     /// The compiled-in grammar; none for Org, which `oso_core::org` reads, for a diff, which
-    /// `oso_core::diff` reads, nor for SQL, which `oso_core::sql` reads.
+    /// `oso_core::diff` reads, nor for SQL and XML, which `oso_core::sql` and `oso_core::xml` read.
     pub(crate) fn grammar(self) -> Option<tree_sitter::Language> {
         Some(match self {
             Self::Rust => tree_sitter_rust::LANGUAGE.into(),
@@ -271,7 +275,7 @@ impl Language {
             Self::Just => codebook_tree_sitter_just::LANGUAGE.into(),
             Self::Java => tree_sitter_java::LANGUAGE.into(),
             Self::Kotlin => tree_sitter_kotlin_codanna::LANGUAGE.into(),
-            Self::Org | Self::Diff | Self::Sql => return None,
+            Self::Org | Self::Diff | Self::Sql | Self::Xml => return None,
         })
     }
 
@@ -341,7 +345,6 @@ mod tests {
         assert_eq!(Language::of(Mode::Python), Some(Language::Python));
         for mode in [
             Mode::Latex,
-            Mode::Xml,
             Mode::Vue,
             Mode::Fundamental,
             Mode::CopyList,

@@ -341,7 +341,7 @@ fn an_embedded_query_is_compiled_at_its_first_element() {
 fn fences_of_html_css_json_and_yaml() {
     let text = "```html\n<p a=\"b\">x</p><script>let c = 1;</script>\n```\n\n\
                 ```CSS\na { color: red }\n```\n\n```jsonc\n{\"k\": true}\n```\n\n\
-                ```yml\nkey: 1\n```\n\n```xml\n<a b=\"c\"/>\n```\n";
+                ```yml\nkey: 1\n```\n\n```nothing\n<a b=\"c\"/>\n```\n";
     let runs = runs(&highlighted(Language::Markdown, text));
     assert_runs(
         &runs,
@@ -355,7 +355,7 @@ fn fences_of_html_css_json_and_yaml() {
             ("1", Constant),
         ],
     );
-    // Code embedded in a fence's code is not parsed again, and `xml` names no grammar: both
+    // Code embedded in a fence's code is not parsed again, and `nothing` names no language: both
     // stay as the fence's text is, plain inside its delimiters.
     assert_plain(&runs, "let");
     assert_plain(&runs, "\"c\"");

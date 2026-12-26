@@ -9883,6 +9883,7 @@ pub fn oso_core::rope::TextSummary::add_summary(&mut self, &Self)
 pub mod oso_core::syntax
 pub enum oso_core::syntax::DefunKind
 pub oso_core::syntax::DefunKind::Constant
+pub oso_core::syntax::DefunKind::Element
 pub oso_core::syntax::DefunKind::Function
 pub oso_core::syntax::DefunKind::Implementation
 pub oso_core::syntax::DefunKind::Index
@@ -10448,3 +10449,95 @@ pub mod oso_core::word
 pub fn oso_core::word::backward_word(&oso_core::display_map::DisplaySnapshot, usize, &mut oso_core::motion::WalkBudget) -> usize
 pub fn oso_core::word::forward_word(&oso_core::display_map::DisplaySnapshot, usize, &mut oso_core::motion::WalkBudget) -> usize
 pub fn oso_core::word::move_words(&oso_core::display_map::DisplaySnapshot, usize, isize, &mut oso_core::motion::WalkBudget) -> usize
+pub mod oso_core::xml
+pub enum oso_core::xml::Names
+pub oso_core::xml::Names::Id
+pub oso_core::xml::Names::Key
+pub oso_core::xml::Names::Name
+pub oso_core::xml::Names::Not
+impl core::clone::Clone for oso_core::xml::Names
+pub fn oso_core::xml::Names::clone(&self) -> oso_core::xml::Names
+impl core::cmp::Eq for oso_core::xml::Names
+impl core::cmp::Ord for oso_core::xml::Names
+pub fn oso_core::xml::Names::cmp(&self, &oso_core::xml::Names) -> core::cmp::Ordering
+impl core::cmp::PartialEq for oso_core::xml::Names
+pub fn oso_core::xml::Names::eq(&self, &oso_core::xml::Names) -> bool
+impl core::cmp::PartialOrd for oso_core::xml::Names
+pub fn oso_core::xml::Names::partial_cmp(&self, &oso_core::xml::Names) -> core::option::Option<core::cmp::Ordering>
+impl core::default::Default for oso_core::xml::Names
+pub fn oso_core::xml::Names::default() -> oso_core::xml::Names
+impl core::fmt::Debug for oso_core::xml::Names
+pub fn oso_core::xml::Names::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::xml::Names
+impl core::marker::StructuralPartialEq for oso_core::xml::Names
+pub enum oso_core::xml::Token
+pub oso_core::xml::Token::AttributeName(oso_core::xml::Names)
+pub oso_core::xml::Token::Cdata
+pub oso_core::xml::Token::CdataMark
+pub oso_core::xml::Token::Close
+pub oso_core::xml::Token::Closed(u32)
+pub oso_core::xml::Token::Comment
+pub oso_core::xml::Token::Declaration
+pub oso_core::xml::Token::ElementName
+pub oso_core::xml::Token::Emptied
+pub oso_core::xml::Token::Entity
+pub oso_core::xml::Token::Equals
+pub oso_core::xml::Token::InstructionMark
+pub oso_core::xml::Token::KeyName
+pub oso_core::xml::Token::Open
+pub oso_core::xml::Token::Opened(u32)
+pub oso_core::xml::Token::Punctuation
+pub oso_core::xml::Token::Quoted
+pub oso_core::xml::Token::Text
+pub oso_core::xml::Token::Value
+impl core::clone::Clone for oso_core::xml::Token
+pub fn oso_core::xml::Token::clone(&self) -> oso_core::xml::Token
+impl core::cmp::Eq for oso_core::xml::Token
+impl core::cmp::PartialEq for oso_core::xml::Token
+pub fn oso_core::xml::Token::eq(&self, &oso_core::xml::Token) -> bool
+impl core::fmt::Debug for oso_core::xml::Token
+pub fn oso_core::xml::Token::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::xml::Token
+impl core::marker::StructuralPartialEq for oso_core::xml::Token
+pub struct oso_core::xml::Definition
+pub oso_core::xml::Definition::kind: oso_core::xml::Kind
+pub oso_core::xml::Definition::name: core::ops::range::Range<usize>
+pub oso_core::xml::Definition::range: core::ops::range::Range<usize>
+impl oso_core::xml::Definition
+pub fn oso_core::xml::Definition::listed(self) -> core::option::Option<Self>
+impl core::clone::Clone for oso_core::xml::Definition
+pub fn oso_core::xml::Definition::clone(&self) -> oso_core::xml::Definition
+impl core::cmp::Eq for oso_core::xml::Definition
+impl core::cmp::PartialEq for oso_core::xml::Definition
+pub fn oso_core::xml::Definition::eq(&self, &oso_core::xml::Definition) -> bool
+impl core::fmt::Debug for oso_core::xml::Definition
+pub fn oso_core::xml::Definition::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::xml::Definition
+pub struct oso_core::xml::Kind
+impl core::clone::Clone for oso_core::xml::Kind
+pub fn oso_core::xml::Kind::clone(&self) -> oso_core::xml::Kind
+impl core::cmp::Eq for oso_core::xml::Kind
+impl core::cmp::PartialEq for oso_core::xml::Kind
+pub fn oso_core::xml::Kind::eq(&self, &oso_core::xml::Kind) -> bool
+impl core::default::Default for oso_core::xml::Kind
+pub fn oso_core::xml::Kind::default() -> oso_core::xml::Kind
+impl core::fmt::Debug for oso_core::xml::Kind
+pub fn oso_core::xml::Kind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::xml::Kind
+impl core::marker::StructuralPartialEq for oso_core::xml::Kind
+pub struct oso_core::xml::State
+impl oso_core::xml::State
+pub fn oso_core::xml::State::read(&mut self, &str, impl core::ops::function::FnMut(core::ops::range::Range<usize>, oso_core::xml::Token))
+impl oso_core::xml::State
+pub fn oso_core::xml::State::read_definitions(&mut self, (usize, &str), &mut alloc::vec::Vec<oso_core::xml::Definition>, impl core::ops::function::FnMut(oso_core::xml::Definition))
+impl core::clone::Clone for oso_core::xml::State
+pub fn oso_core::xml::State::clone(&self) -> oso_core::xml::State
+impl core::cmp::Eq for oso_core::xml::State
+impl core::cmp::PartialEq for oso_core::xml::State
+pub fn oso_core::xml::State::eq(&self, &oso_core::xml::State) -> bool
+impl core::default::Default for oso_core::xml::State
+pub fn oso_core::xml::State::default() -> oso_core::xml::State
+impl core::fmt::Debug for oso_core::xml::State
+pub fn oso_core::xml::State::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::xml::State
+impl core::marker::StructuralPartialEq for oso_core::xml::State

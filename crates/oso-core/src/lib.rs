@@ -46,3 +46,4 @@ pub mod syntax;
 mod undo;
 pub mod window;
 pub mod word;
+pub mod xml;

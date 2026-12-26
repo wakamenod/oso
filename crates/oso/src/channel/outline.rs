@@ -71,6 +71,7 @@ fn has_definitions(language: Language) -> bool {
             | Language::Java
             | Language::Kotlin
             | Language::Sql
+            | Language::Xml
     )
 }
 
