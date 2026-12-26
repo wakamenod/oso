@@ -160,6 +160,7 @@ pub oso_core::buffer::Mode::ReviewCommits
 pub oso_core::buffer::Mode::ReviewFiles
 pub oso_core::buffer::Mode::ReviewMessage
 pub oso_core::buffer::Mode::Ruby
+pub oso_core::buffer::Mode::Run
 pub oso_core::buffer::Mode::Rust
 pub oso_core::buffer::Mode::SessionHosts
 pub oso_core::buffer::Mode::SessionMove
@@ -3870,6 +3871,49 @@ impl core::fmt::Debug for oso_core::editor::RowState
 pub fn oso_core::editor::RowState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::RowState
 impl core::marker::StructuralPartialEq for oso_core::editor::RowState
+pub enum oso_core::editor::RunRequest
+pub oso_core::editor::RunRequest::Again
+pub oso_core::editor::RunRequest::Again::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::RunRequest::Again::edit: bool
+pub oso_core::editor::RunRequest::Compile
+pub oso_core::editor::RunRequest::Compile::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::RunRequest::Compile::command: alloc::string::String
+pub oso_core::editor::RunRequest::Compile::here: bool
+pub oso_core::editor::RunRequest::Compile::secret: bool
+pub oso_core::editor::RunRequest::First
+pub oso_core::editor::RunRequest::First::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::RunRequest::Kill
+pub oso_core::editor::RunRequest::Kill::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::RunRequest::Replace
+pub oso_core::editor::RunRequest::Show
+pub oso_core::editor::RunRequest::Show::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::RunRequest::Step
+pub oso_core::editor::RunRequest::Step::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::RunRequest::Step::count: isize
+pub oso_core::editor::RunRequest::Visit
+pub oso_core::editor::RunRequest::Visit::place: usize
+pub oso_core::editor::RunRequest::Visit::run: oso_core::buffer::BufferId
+impl core::clone::Clone for oso_core::editor::RunRequest
+pub fn oso_core::editor::RunRequest::clone(&self) -> oso_core::editor::RunRequest
+impl core::cmp::Eq for oso_core::editor::RunRequest
+impl core::cmp::PartialEq for oso_core::editor::RunRequest
+pub fn oso_core::editor::RunRequest::eq(&self, &oso_core::editor::RunRequest) -> bool
+impl core::fmt::Debug for oso_core::editor::RunRequest
+pub fn oso_core::editor::RunRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::RunRequest
+pub enum oso_core::editor::RunSeverity
+pub oso_core::editor::RunSeverity::Error
+pub oso_core::editor::RunSeverity::Note
+pub oso_core::editor::RunSeverity::Warning
+impl core::clone::Clone for oso_core::editor::RunSeverity
+pub fn oso_core::editor::RunSeverity::clone(&self) -> oso_core::editor::RunSeverity
+impl core::cmp::Eq for oso_core::editor::RunSeverity
+impl core::cmp::PartialEq for oso_core::editor::RunSeverity
+pub fn oso_core::editor::RunSeverity::eq(&self, &oso_core::editor::RunSeverity) -> bool
+impl core::fmt::Debug for oso_core::editor::RunSeverity
+pub fn oso_core::editor::RunSeverity::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::RunSeverity
+impl core::marker::StructuralPartialEq for oso_core::editor::RunSeverity
 pub enum oso_core::editor::SaveRefused
 pub oso_core::editor::SaveRefused::AlreadySaving
 pub oso_core::editor::SaveRefused::ChangedOnDisk
@@ -5038,6 +5082,22 @@ pub fn oso_core::editor::Editor::open_page_float(&mut self, oso_core::buffer::Bu
 pub fn oso_core::editor::Editor::open_request_float(&mut self, oso_core::buffer::BufferId, oso_core::frame::FloatPlace) -> core::result::Result<(), oso_core::editor::FloatRefused>
 pub fn oso_core::editor::Editor::open_terminal_float(&mut self, oso_core::buffer::BufferId, oso_core::frame::FloatPlace) -> core::result::Result<(), oso_core::editor::FloatRefused>
 pub fn oso_core::editor::Editor::scroll_buffer_float(&mut self, isize) -> bool
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::append_run_text(&mut self, oso_core::buffer::BufferId, oso_core::editor::RunText)
+pub fn oso_core::editor::Editor::begin_run(&mut self, &std::path::Path, &std::path::Path, &str, bool) -> oso_core::buffer::BufferId
+pub fn oso_core::editor::Editor::go_to_run_place(&mut self, oso_core::buffer::BufferId, usize)
+pub fn oso_core::editor::Editor::is_project_root(&self, &std::path::Path) -> bool
+pub fn oso_core::editor::Editor::leave_run_window(&mut self)
+pub fn oso_core::editor::Editor::request_run(&mut self, oso_core::editor::RunRequest)
+pub fn oso_core::editor::Editor::run_at(&self, oso_core::buffer::BufferId) -> core::option::Option<usize>
+pub fn oso_core::editor::Editor::run_buffer(&self, &std::path::Path) -> core::option::Option<oso_core::buffer::BufferId>
+pub fn oso_core::editor::Editor::run_command(&self, &std::path::Path) -> core::option::Option<(&std::path::Path, &str, bool)>
+pub fn oso_core::editor::Editor::run_for(&self, oso_core::buffer::BufferId) -> core::option::Option<oso_core::buffer::BufferId>
+pub fn oso_core::editor::Editor::run_place_at(&self, oso_core::buffer::BufferId, usize) -> core::option::Option<usize>
+pub fn oso_core::editor::Editor::run_place_near(&self, oso_core::buffer::BufferId, usize, bool) -> core::option::Option<usize>
+pub fn oso_core::editor::Editor::run_places(&self, oso_core::buffer::BufferId) -> &[oso_core::editor::RunPlace]
+pub fn oso_core::editor::Editor::run_root(&self, oso_core::buffer::BufferId) -> std::path::PathBuf
+pub fn oso_core::editor::Editor::take_run_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::RunRequest>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::apply_edits(&mut self, oso_core::buffer::BufferId, &[oso_core::buffer::Replacement<'_>]) -> core::result::Result<(), oso_core::buffer::EditError>
 impl oso_core::editor::Editor
@@ -6486,6 +6546,34 @@ impl core::fmt::Debug for oso_core::editor::RowMark
 pub fn oso_core::editor::RowMark::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::RowMark
 impl core::marker::StructuralPartialEq for oso_core::editor::RowMark
+pub struct oso_core::editor::RunPlace
+pub oso_core::editor::RunPlace::column: core::option::Option<usize>
+pub oso_core::editor::RunPlace::line: usize
+pub oso_core::editor::RunPlace::path: alloc::string::String
+pub oso_core::editor::RunPlace::range: core::option::Option<core::ops::range::Range<usize>>
+pub oso_core::editor::RunPlace::severity: oso_core::editor::RunSeverity
+impl core::clone::Clone for oso_core::editor::RunPlace
+pub fn oso_core::editor::RunPlace::clone(&self) -> oso_core::editor::RunPlace
+impl core::cmp::Eq for oso_core::editor::RunPlace
+impl core::cmp::PartialEq for oso_core::editor::RunPlace
+pub fn oso_core::editor::RunPlace::eq(&self, &oso_core::editor::RunPlace) -> bool
+impl core::fmt::Debug for oso_core::editor::RunPlace
+pub fn oso_core::editor::RunPlace::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::RunPlace
+pub struct oso_core::editor::RunText
+pub oso_core::editor::RunText::places: alloc::vec::Vec<oso_core::editor::RunPlace>
+pub oso_core::editor::RunText::text: alloc::string::String
+pub oso_core::editor::RunText::words: alloc::vec::Vec<oso_core::editor::RunWords>
+impl core::clone::Clone for oso_core::editor::RunText
+pub fn oso_core::editor::RunText::clone(&self) -> oso_core::editor::RunText
+impl core::cmp::Eq for oso_core::editor::RunText
+impl core::cmp::PartialEq for oso_core::editor::RunText
+pub fn oso_core::editor::RunText::eq(&self, &oso_core::editor::RunText) -> bool
+impl core::default::Default for oso_core::editor::RunText
+pub fn oso_core::editor::RunText::default() -> oso_core::editor::RunText
+impl core::fmt::Debug for oso_core::editor::RunText
+pub fn oso_core::editor::RunText::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::RunText
 pub struct oso_core::editor::SaveJob
 pub oso_core::editor::SaveJob::baseline: core::option::Option<oso_core::buffer::Baseline>
 pub oso_core::editor::SaveJob::bom: bool
@@ -6835,6 +6923,7 @@ pub fn oso_core::editor::completion_label_kept(&str) -> bool
 pub fn oso_core::editor::completion_mode_kept(&str) -> bool
 pub fn oso_core::editor::row_text(&str) -> alloc::string::String
 pub type oso_core::editor::LineMoves<'a> = &'a dyn core::ops::function::Fn(&[u8], oso_core::review::Side, u32) -> core::option::Option<u32>
+pub type oso_core::editor::RunWords = (core::ops::range::Range<usize>, oso_core::editor::RunSeverity)
 pub mod oso_core::editorconfig
 pub enum oso_core::editorconfig::IndentSize
 pub oso_core::editorconfig::IndentSize::Columns(u8)
@@ -10070,6 +10159,7 @@ pub oso_core::syntax::Highlight::Property
 pub oso_core::syntax::Highlight::RequestBody
 pub oso_core::syntax::Highlight::RequestKey
 pub oso_core::syntax::Highlight::RequestTitle
+pub oso_core::syntax::Highlight::RunPlace
 pub oso_core::syntax::Highlight::Sent
 pub oso_core::syntax::Highlight::SessionAlert
 pub oso_core::syntax::Highlight::SessionAlertLit

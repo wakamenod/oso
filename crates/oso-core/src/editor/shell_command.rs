@@ -10,6 +10,8 @@
 //!   whole lines as output is added at its end.
 //! - While a command runs in one, `C-x k` asks before it goes, `C-x C-c` names it, and the
 //!   host ends the command once the buffer is gone.
+//! - A run's buffer (ADR 0361, `runs`) is one of these buffers too: what is here of a command that
+//!   runs holds for a run.
 //! - A `C-u M-!`'s places are the buffer's cursors, kept as tracked ranges that follow the
 //!   edits made while the command runs, and given its output in one undo step.
 
@@ -236,9 +238,9 @@ impl Editor {
     }
 }
 
-/// Whether `buffer` is a shell command's output buffer.
+/// Whether `buffer` is a shell command's output buffer, a run's too (ADR 0361).
 pub(super) fn is_shell_output(buffer: &Buffer) -> bool {
-    buffer.is_internal() && buffer.mode() == Mode::ShellOutput
+    buffer.is_internal() && matches!(buffer.mode(), Mode::ShellOutput | Mode::Run)
 }
 
 #[cfg(test)]

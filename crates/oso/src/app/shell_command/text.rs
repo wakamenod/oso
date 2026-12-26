@@ -104,8 +104,22 @@ pub(super) fn exit_said(end: &End) -> String {
     }
 }
 
+/// Why a handover refuses while commands run in the buffers `commands` names, and runs of
+/// `compile` (ADR 0361) in those `runs` names, each with the keys that stop it. Either may be
+/// empty.
+pub(in crate::app) fn holds_handover(commands: &str, runs: &str) -> String {
+    let command = format!("a shell command runs in {commands}; C-c C-c or C-x k there stops it");
+    let run = format!("a run goes on in {runs}; C-c C-k or C-x k there stops it");
+    let what = match (commands.is_empty(), runs.is_empty()) {
+        (_, true) => command,
+        (true, false) => run,
+        (false, false) => format!("{command}, and {run}"),
+    };
+    format!("cannot hand over: {what}")
+}
+
 /// The line an `*Async Shell Command*` ends with, in Emacs's words.
-pub(super) fn async_end_line(end: &End) -> String {
+pub(in crate::app) fn async_end_line(end: &End) -> String {
     match end {
         End::Code(0) => "Process finished\n".to_owned(),
         End::Code(code) => format!("Process exited abnormally with code {code}\n"),
@@ -117,7 +131,7 @@ pub(super) fn async_end_line(end: &End) -> String {
 
 /// What the echo area says as an `M-&` ends: `COMMAND: finished.`, the command cut to
 /// [`MAX_COMMAND_SAID`] characters.
-pub(super) fn async_end_said(command: &str, end: &End) -> String {
+pub(in crate::app) fn async_end_said(command: &str, end: &End) -> String {
     let command = command.trim();
     let mut said: String = command.chars().take(MAX_COMMAND_SAID).collect();
     if said.len() < command.len() {

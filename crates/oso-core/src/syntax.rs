@@ -343,6 +343,8 @@ pub enum Highlight {
         /// The looks of the spans that hold it.
         around: OrgLooks,
     },
+    /// A place in a file that a run's output names (ADR 0361), drawn underlined.
+    RunPlace,
 }
 
 /// Where Unicode has Chinese, Japanese and Korean letters and their marks, which fonts have no

@@ -196,6 +196,9 @@ const COMMANDS: &[Group] = &[
             ("project-find-file", "file in project…"),
             ("project-search", "search project…"),
             ("project-switch-project", "switch project…"),
+            ("compile", "run a command…"),
+            ("next-error", "next error"),
+            ("kill-compilation", "stop the run"),
         ],
     ),
     (
@@ -415,6 +418,7 @@ const MENUS: &[(&str, &str, &str)] = &[
     ("web", "web", OTHER),
     ("jejeje", "jejeje", OTHER),
     ("flutter", "flutter", OTHER),
+    ("run", "run and errors", "Files"),
 ];
 
 /// The title of the list of the prefix on `keys`, in Emacs notation.

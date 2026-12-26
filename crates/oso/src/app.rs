@@ -66,6 +66,7 @@ mod recent_files;
 mod reloads;
 mod restart;
 mod reviews;
+mod runs;
 mod saves;
 mod searches;
 mod servers;
@@ -183,6 +184,8 @@ pub struct App {
     conflict_scans: conflicts::ConflictScans,
     /// The shell commands `M-!` and `M-&` run (ADR 0261).
     shells: shell_command::Shells,
+    /// The runs of `compile` (ADR 0361): a question's, and the looks for places.
+    runs: runs::Runs,
     /// enghi's thread (ADR 0191).
     enghi: enghi::Enghi,
     /// Org's tangle: its thread, its question and the files that tangle unasked (ADR 0228).
@@ -397,6 +400,7 @@ impl App {
             diff_visits: diff_visits::DiffVisits::default(),
             conflict_scans: conflicts::ConflictScans::default(),
             shells: shell_command::Shells::default(),
+            runs: runs::Runs::default(),
             enghi: enghi::Enghi::default(),
             searcher: searches::Searcher::default(),
             migemo_reader: migemo::MigemoReader::default(),

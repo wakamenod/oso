@@ -36,7 +36,8 @@ const INDENT: usize = 2;
 /// 0165, "The look: styles"), an Org file, whose strong text and emphasis have them (ADR 0228),
 /// a Markdown file (ADR 0351), what shows either's text, as a review and a plan, `*Spaces*`, whose
 /// front space's name is bold (ADR 0140, "A calm pane, as amended"), git's lists, whose titles are
-/// (ADR 0354), and a request's line, which may say its title (ADR 0353).
+/// (ADR 0354), a request's line, which may say its title (ADR 0353), and a run, whose places are
+/// underlined (ADR 0361).
 pub(super) fn styled(buffer: &Buffer) -> bool {
     buffer.is_native_session()
         || matches!(
@@ -53,6 +54,7 @@ pub(super) fn styled(buffer: &Buffer) -> bool {
                 | Mode::GitIssue
                 | Mode::GitIssueList
                 | Mode::Request
+                | Mode::Run
         )
 }
 

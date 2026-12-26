@@ -135,6 +135,7 @@ pub(super) fn quotes(mode: Mode) -> Option<Quotes> {
         | Mode::GitIssue
         | Mode::GitLog
         | Mode::ShellOutput
+        | Mode::Run
         | Mode::FlutterLog
         | Mode::Device
         | Mode::Previews

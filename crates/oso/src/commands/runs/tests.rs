@@ -1,0 +1,158 @@
+//! Tests of the commands of runs (ADR 0361): what they ask of the host, and the moves in a run's
+//! buffer.
+//!
+//! Must not depend on: the host's threads or processes; the requests are only looked at.
+
+use std::path::Path;
+
+#[cfg(unix)]
+use oso_core::command::{Invocation, Prefix};
+use oso_core::editor::{RunPlace, RunSeverity, RunText};
+
+use super::*;
+use crate::commands::tests::{cursor, editor, run};
+
+#[cfg(unix)]
+fn compiled(editor: &mut Editor, answer: &str, args: Args) -> Vec<RunRequest> {
+    let registry = crate::commands::registry();
+    let id = registry.lookup(COMPILE).unwrap();
+    let invocation = Invocation {
+        answer: Some(answer),
+        ..Invocation::default()
+    };
+    (registry.execute(id, &mut Ctx::invoked(editor, invocation), args)).unwrap();
+    editor.take_run_requests()
+}
+
+#[cfg(unix)]
+#[test]
+fn compile_asks_for_the_person_s_words_whole_and_a_prefix_says_where() {
+    let mut editor = editor("text");
+    let buffer = editor.window().buffer();
+    let asked = |here| {
+        [RunRequest::Compile {
+            buffer,
+            command: "just ci && echo 'a b' &".into(),
+            here,
+            secret: false,
+        }]
+    };
+    let words = "just ci && echo 'a b' &";
+    let prefix = Args::with_prefix(Some(Prefix::Universal(4)));
+    assert_eq!(compiled(&mut editor, words, Args::NONE), asked(false));
+    assert_eq!(compiled(&mut editor, words, prefix), asked(true));
+    assert_eq!(compiled(&mut editor, "  ", Args::NONE), []);
+}
+
+#[test]
+fn the_other_commands_ask_the_host() {
+    let mut editor = editor("text");
+    let buffer = editor.window().buffer();
+    for (name, args, request) in [
+        (
+            "recompile",
+            Args::NONE,
+            RunRequest::Again {
+                buffer,
+                edit: false,
+            },
+        ),
+        (
+            "recompile",
+            Args::numeric(4),
+            RunRequest::Again { buffer, edit: true },
+        ),
+        ("kill-compilation", Args::NONE, RunRequest::Kill { buffer }),
+        ("run-show", Args::NONE, RunRequest::Show { buffer }),
+        (
+            "next-error",
+            Args::NONE,
+            RunRequest::Step { buffer, count: 1 },
+        ),
+        (
+            "next-error",
+            Args::numeric(-2),
+            RunRequest::Step { buffer, count: -2 },
+        ),
+        (
+            "previous-error",
+            Args::numeric(3),
+            RunRequest::Step { buffer, count: -3 },
+        ),
+        (
+            "previous-error",
+            Args::numeric(isize::MIN),
+            RunRequest::Step {
+                buffer,
+                count: isize::MAX,
+            },
+        ),
+        ("first-error", Args::NONE, RunRequest::First { buffer }),
+        (REPLACE, Args::NONE, RunRequest::Replace),
+    ] {
+        assert_eq!(run(&mut editor, name, args).0, Ok(()), "{name}");
+        assert_eq!(editor.take_run_requests(), [request], "{name}");
+    }
+}
+
+#[test]
+fn the_prompt_names_the_root_and_offers_the_last_command_but_no_secret_one() {
+    let mut editor = editor("text");
+    let buffer = editor.window().buffer();
+    editor.set_buffer_directory(buffer, "/work/shop".into());
+    assert_eq!(
+        prompt_label(&editor, COMPILE, false).as_deref(),
+        Some("Run in /work/shop: ")
+    );
+    assert_eq!(prompt_label(&editor, "recompile", false), None);
+    assert_eq!(prompt_default(&editor, COMPILE), None);
+    let root = Path::new("/work/shop");
+    editor.begin_run(root, root, "just ci", false);
+    assert_eq!(prompt_default(&editor, COMPILE).as_deref(), Some("just ci"));
+    editor.begin_run(root, root, "TOKEN=x just ci", true);
+    assert_eq!(prompt_default(&editor, COMPILE), None);
+}
+
+#[test]
+fn a_run_s_lines_are_gone_by_and_opened() {
+    let mut editor = editor("text");
+    for name in ["compile-goto-error", "compilation-next-error"] {
+        let said = Err("Not in a run's output".to_owned());
+        assert_eq!(run(&mut editor, name, Args::NONE).0, said);
+    }
+    let root = Path::new("/w");
+    let id = editor.begin_run(root, root, "make", false);
+    let text = "$ make\na.c:1: error\nok\n";
+    editor.append_run_text(
+        id,
+        RunText {
+            text: text.into(),
+            places: vec![RunPlace {
+                range: Some(7..12),
+                severity: RunSeverity::Error,
+                path: "a.c".into(),
+                line: 1,
+                column: None,
+            }],
+            words: Vec::new(),
+        },
+    );
+    editor.show(id);
+    editor.current_mut().0.selections = SelectionSet::new(0);
+    let said = Err("This line names no place in a file".to_owned());
+    assert_eq!(run(&mut editor, "compile-goto-error", Args::NONE).0, said);
+    let (went, effects) = run(&mut editor, "compilation-next-error", Args::NONE);
+    assert_eq!((went, effects.redraw), (Ok(()), true));
+    assert_eq!(cursor(&editor), 7);
+    let (went, effects) = run(&mut editor, "compilation-next-error", Args::NONE);
+    assert_eq!(
+        (went, effects.redraw),
+        (Err("No later place".into()), false)
+    );
+    assert_eq!(run(&mut editor, "compile-goto-error", Args::NONE).0, Ok(()));
+    let visit = RunRequest::Visit { run: id, place: 0 };
+    assert_eq!(editor.take_run_requests(), [visit]);
+    editor.current_mut().0.selections = SelectionSet::new(text.len());
+    let (went, _) = run(&mut editor, "compilation-previous-error", Args::NONE);
+    assert_eq!((went, cursor(&editor)), (Ok(()), 7));
+}

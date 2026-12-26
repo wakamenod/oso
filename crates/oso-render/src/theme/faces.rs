@@ -167,6 +167,7 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::SessionStrongCode => (FgInlineCode, BgMain),
         Face::SessionEmphasis => (FgReplyEmphasis, BgMain),
         Face::SessionLink => (SynLink, BgMain),
+        Face::RunPlace => (FgInfo, BgMain),
         // Org's text (ADR 0228): oso's palettes in Org's shapes. Each heading level in a hue of
         // its own, the first in the text's colour; its marks and bullets as faint as Markdown's,
         // and its code as a reply's (ADR 0351); a heading's DONE and tags quiet, in a prompt's

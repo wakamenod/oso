@@ -16,6 +16,8 @@ use super::Face;
 pub(crate) struct Look {
     pub(crate) style: FontStyle,
     pub(crate) underlined: bool,
+    /// Whether that line is a run's place's, in its own colour (ADR 0361).
+    pub(crate) place: bool,
     /// A line through it, as Org's `+struck+` (ADR 0228).
     pub(crate) struck: bool,
 }
@@ -45,6 +47,7 @@ impl Look {
                 (false, false) => own.style,
             },
             underlined: own.underlined || around.underline,
+            place: own.place,
             struck: own.struck || around.strike,
         }
     }
@@ -77,7 +80,11 @@ impl Look {
         };
         Self {
             style,
-            underlined: matches!(face, Face::SessionLink | Face::OrgUnderline),
+            underlined: matches!(
+                face,
+                Face::SessionLink | Face::OrgUnderline | Face::RunPlace
+            ),
+            place: face == Face::RunPlace,
             struck: face == Face::OrgStrike,
         }
     }

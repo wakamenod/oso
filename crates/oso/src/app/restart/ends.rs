@@ -14,9 +14,10 @@
 //! - Only the person's `y` agrees. An agent's restart, one for a browser update and `oso dev`'s
 //!   handoff have nothing agreed to, so any command or app refuses them.
 
-use oso_core::buffer::BufferId;
+use oso_core::buffer::{BufferId, Mode};
 
 use super::super::App;
+use super::super::shell_command::text::holds_handover;
 
 /// Shell commands and Flutter apps, by their numbers.
 #[derive(Debug, Default)]
@@ -39,12 +40,14 @@ impl App {
     /// pipes, with no screen to carry, and would end with this instance (ADR 0261, ADR 0343).
     pub(in crate::app) fn refuse_running(&self, agreed: &Ends) -> Result<(), String> {
         let names = |ids: &[_]| crate::commands::session::names(&self.editor, ids);
-        let commands = others(&agreed.commands, self.shell_commands_running());
-        if !commands.is_empty() {
-            return Err(format!(
-                "cannot hand over: a shell command runs in {}; C-c C-c or C-x k there stops it",
-                names(&commands)
-            ));
+        let running = others(&agreed.commands, self.shell_commands_running());
+        if !running.is_empty() {
+            // A run is stopped by a key of its own (ADR 0361).
+            let is_run = |id: &BufferId| {
+                (self.editor.buffer(*id)).is_some_and(|buffer| buffer.mode() == Mode::Run)
+            };
+            let (runs, commands): (Vec<_>, Vec<_>) = running.into_iter().partition(is_run);
+            return Err(holds_handover(&names(&commands), &names(&runs)));
         }
         let apps = others(&agreed.apps, self.flutter_apps_running());
         if !apps.is_empty() {

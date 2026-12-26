@@ -20,7 +20,7 @@ mod vcs;
 mod web;
 
 /// The keys bound to built-in menus in the default global keymap, as `(keys, menu)`: the
-/// toggles (ADR 0117, Q25), the Agents menu (ADR 0143), jejeje's, bound only once `je` is
+/// toggles (ADR 0117, Q25), the Agents menu (ADR 0143), runs' (ADR 0361), jejeje's, bound only once `je` is
 /// found (ADR 0191), and Flutter's, bound only once a package is visited (ADR 0343); the rest are
 /// reached from another menu, with `M-x open-menu` or a key in `config.toml`. The review menu is the agents menu's
 /// `V`, and opens from `review-layout`, its `v`, with `C-u`, or while no review was left or
@@ -30,6 +30,7 @@ pub const MENU_KEYS: &[(&str, &str)] = &[
     ("C-c a", "agents"),
     ("C-c j", "jejeje"),
     ("C-c f", "flutter"),
+    ("C-c c", "run"),
 ];
 
 /// One head of a built-in menu: its keys, command (or switch's or menu's name), label, whether
@@ -406,7 +407,7 @@ const AGENTS: BuiltInMenu = BuiltInMenu {
 };
 
 /// The built-in menus, in the order their ids are given.
-const BUILT_IN: [&BuiltInMenu; 22] = [
+const BUILT_IN: [&BuiltInMenu; 23] = [
     &TOGGLES,
     &WINDOWS,
     &JUMPS,
@@ -429,6 +430,7 @@ const BUILT_IN: [&BuiltInMenu; 22] = [
     &tools::JEJEJE,
     &vcs::GRAPH_FILTER,
     &tools::FLUTTER,
+    &tools::RUN,
 ];
 
 /// The built-in menus of a build with the browser (ADR 0253, ADR 0313), after the others, so

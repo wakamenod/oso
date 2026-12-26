@@ -1,0 +1,174 @@
+//! Runs of a project's builds and tests in the running app (ADR 0361): `C-x p c` runs a command
+//! at the project's root, `` C-x ` `` goes to its errors' lines, and another command asks before
+//! it stops one that goes on, as `oso-restart` does.
+//!
+//! Must not depend on: the app's internals, or logic a lower layer can test. The rules that read
+//! places, the thread and the files' look have their own tests.
+
+use std::time::{Duration, Instant};
+
+use serde_json::Value;
+
+use super::harness::{App, Scratch};
+use super::typing;
+
+/// What a compiler wrote of the project: a warning, an error whose file is not there, and two
+/// errors, as rustc and a C compiler name them.
+const OUTPUT: &[u8] = b"warning: unused\n  --> src/a.rs:1:1\n\
+error: lost\n  --> /no/such/gone.rs:1:1\n\
+error[E0308]: mismatched types\n  --> src/a.rs:3:5\n\
+src/b.c:2:3: error: expected ';'\n";
+
+fn project(scratch: &Scratch) -> std::path::PathBuf {
+    let file = scratch.write("shop/src/a.rs", b"one\ntwo\n    three\nfour\n");
+    scratch.write("shop/src/b.c", b"int a;\nint b\n");
+    scratch.write("shop/out.txt", OUTPUT);
+    std::fs::create_dir(scratch.path().join("shop/.git")).unwrap();
+    file
+}
+
+fn asks(state: &Value) -> bool {
+    (state["prompts"].as_array()).is_some_and(|all| !all.is_empty())
+}
+
+/// Runs `keys` by `C-x p c`, once the prompt is open.
+fn compile(app: &mut App, keys: &str) {
+    app.send_keys("C-x p c");
+    app.wait_for("the prompt", asks);
+    app.send_keys(keys);
+    app.send_keys("RET");
+}
+
+fn at(app: &mut App, name: &str, row: u64, column: u64) {
+    app.wait_for("the error's place", |state| {
+        state["buffer"]["name"] == name
+            && state["cursor"]["row"] == row
+            && state["cursor"]["column"] == column
+    });
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_command_runs_at_the_root_and_its_errors_are_gone_to() {
+    let scratch = Scratch::new("runs-errors");
+    let file = project(&scratch);
+    let mut app = App::start(Some(&file), scratch.path());
+    app.wait_until_ready();
+    compile(
+        &mut app,
+        &format!("{} SPC {}", typing("cat"), typing("out.txt")),
+    );
+    app.wait_for("the run's window", |state| {
+        state["windows"]
+            .as_array()
+            .is_some_and(|all| all.len() == 2)
+    });
+    // Past the warning, and past the error whose file is not there. Asked again until the
+    // output came: the first error is the same however often.
+    let started = Instant::now();
+    while app.call("get-state", None)["cursor"]["row"] != 2 {
+        assert!(started.elapsed() < Duration::from_secs(10), "no error");
+        app.send_keys("C-c c 1");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    at(&mut app, "a.rs", 2, 4);
+    app.send_keys("C-x `");
+    at(&mut app, "b.c", 1, 2);
+    app.send_keys("C-c c p");
+    at(&mut app, "a.rs", 2, 4);
+    app.send_keys("C-c c 1");
+    at(&mut app, "a.rs", 2, 4);
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn another_command_asks_before_it_stops_the_one_that_runs() {
+    let scratch = Scratch::new("runs-replace");
+    let file = project(&scratch);
+    let mut app = App::start(Some(&file), scratch.path());
+    app.wait_until_ready();
+    compile(&mut app, &format!("{} SPC 1 0 0 0", typing("sleep")));
+    app.wait_for("the run's window", |state| {
+        state["windows"]
+            .as_array()
+            .is_some_and(|all| all.len() == 2)
+    });
+    // oso takes keys meanwhile.
+    app.send_keys("C-e");
+    app.wait_for("point at the end", |state| state["cursor"]["column"] == 3);
+    let touch = format!("{} SPC {}", typing("touch"), typing("made.txt"));
+    compile(&mut app, &touch);
+    app.wait_for("the question", |state| {
+        state["prompts"][0]["kind"] == "question"
+    });
+    app.send_keys("y");
+    let made = scratch.path().join("shop/made.txt");
+    let started = Instant::now();
+    while !made.is_file() {
+        assert!(started.elapsed().as_secs() < 15, "it ran at the root");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    // With nothing running, nothing is stopped.
+    app.wait_for("no prompt", |state| !asks(state));
+    app.send_keys("C-c c k");
+    app.wait_for("nothing to stop", |state| {
+        state["echo"] == "No run goes on here"
+    });
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_restart_asks_while_a_run_goes_on_and_ends_it() {
+    let scratch = Scratch::new("runs-restart");
+    let file = project(&scratch);
+    let mut old = App::start(Some(&file), scratch.path());
+    old.wait_until_ready();
+    // It writes a byte each second for as long as it lives.
+    let beat = scratch.path().join("shop/beat");
+    let command = typing("while :;do echo>>beat;sleep 1;done").replace("   ", " SPC ");
+    compile(&mut old, &command);
+    let size = || std::fs::metadata(&beat).map_or(0, |file| file.len());
+    let started = Instant::now();
+    while size() < 2 {
+        assert!(started.elapsed() < Duration::from_secs(15), "it runs");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+
+    // `n` stays, and the run goes on.
+    old.send_keys("M-x");
+    old.wait_for("the prompt", asks);
+    old.send_keys(&typing("oso-restart"));
+    old.send_keys("RET");
+    let state = old.wait_for("the question", |state| {
+        state["prompts"][0]["kind"] == "question"
+    });
+    let label = state["prompts"][0]["prompt"].as_str().unwrap_or_default();
+    assert!(label.contains("*run: shop*"), "{state}");
+    old.send_keys("n");
+    old.wait_for("no prompt", |state| !asks(state));
+    let was = size();
+    std::thread::sleep(Duration::from_secs(3));
+    assert!(size() > was, "the run goes on");
+
+    // `y` restarts, and the run ends with the oso that started it.
+    let before = old.instances_beside();
+    old.send_keys("M-x");
+    old.wait_for("the prompt", asks);
+    old.send_keys(&typing("oso-restart"));
+    old.send_keys("RET");
+    old.wait_for("the question", |state| {
+        state["prompts"][0]["kind"] == "question"
+    });
+    old.send_keys("y");
+    let mut new = App::started_by_a_restart_of(&old, &before);
+    assert!(old.wait_for_exit().success(), "the instance going exits");
+    new.wait_until_ready();
+    let was = size();
+    std::thread::sleep(Duration::from_secs(3));
+    assert_eq!(size(), was, "the run ended");
+    // Its output is not brought back.
+    new.send_keys("C-c c k");
+    new.wait_for("nothing to stop", |state| {
+        state["echo"] == "No run goes on here"
+    });
+}

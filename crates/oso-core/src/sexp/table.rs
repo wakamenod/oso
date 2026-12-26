@@ -127,6 +127,7 @@ impl Table {
             | Mode::GitCommit
             | Mode::GitLog
             | Mode::ShellOutput
+            | Mode::Run
             | Mode::FlutterLog
             | Mode::Device
             | Mode::Previews

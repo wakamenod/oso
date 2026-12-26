@@ -19,6 +19,7 @@ use crate::scene::tests::{FakeAtlas, LIMITS, build, build_in, pane, rect, text_v
 
 mod background;
 mod blocks;
+mod places;
 mod scaled;
 mod sprites;
 

@@ -129,6 +129,7 @@ impl Face {
             Highlight::SessionStrongCode => Self::SessionStrongCode,
             Highlight::SessionEmphasis => Self::SessionEmphasis,
             Highlight::SessionLink => Self::SessionLink,
+            Highlight::RunPlace => Self::RunPlace,
             Highlight::SessionThinking => Self::SessionThinking,
             Highlight::SessionRunning => Self::SessionRunning,
             Highlight::SessionIconRead => Self::SessionIconRead,

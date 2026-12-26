@@ -31,6 +31,8 @@ pub(super) struct RowLooks {
     pub(super) styles: Vec<(u32, FontStyle)>,
     /// Underlined cells: their first column, from the row's base, and how many.
     underlines: Vec<(usize, usize)>,
+    /// Those of a run's places (ADR 0361), whose line is in their own colour.
+    places: Vec<(usize, usize)>,
     /// Struck cells, as the underlined.
     strikes: Vec<(usize, usize)>,
 }
@@ -43,12 +45,14 @@ impl RowLooks {
             + self.changes.capacity() * size_of::<(usize, Look)>()
             + self.styles.capacity() * size_of::<(u32, FontStyle)>()
             + (self.underlines.capacity() + self.strikes.capacity()) * size_of::<(usize, usize)>()
+            + self.places.capacity() * size_of::<(usize, usize)>()
     }
 
     pub(super) fn clear(&mut self) {
         self.changes.clear();
         self.styles.clear();
         self.underlines.clear();
+        self.places.clear();
         self.strikes.clear();
     }
 }
@@ -62,6 +66,11 @@ impl ShapedRow {
     /// Its underlined cells, from its base.
     pub(crate) fn underlines(&self) -> &[(usize, usize)] {
         self.looks.as_ref().map_or(&[], |looks| &looks.underlines)
+    }
+
+    /// Its underlined cells of a run's places, from its base.
+    pub(crate) fn places(&self) -> &[(usize, usize)] {
+        self.looks.as_ref().map_or(&[], |looks| &looks.places)
     }
 
     /// Its struck cells, from its base.
@@ -79,6 +88,7 @@ impl ShapedRow {
             kept.changes.clone_from(&looks.changes);
             kept.styles.clone_from(&looks.styles);
             kept.underlines.clone_from(&looks.underlines);
+            kept.places.clone_from(&looks.places);
             kept.strikes.clone_from(&looks.strikes);
         }
     }
@@ -106,7 +116,12 @@ impl Rows {
             let lined = grapheme.face != Face::WrapMark && grapheme.face != Face::FoldPlaceholder;
             let cells = grapheme.cells as usize;
             if look.underlined && lined {
-                push_line(&mut self.looks.underlines, grapheme.column, cells);
+                let lines = if look.place {
+                    &mut self.looks.places
+                } else {
+                    &mut self.looks.underlines
+                };
+                push_line(lines, grapheme.column, cells);
             }
             if look.struck && lined {
                 push_line(&mut self.looks.strikes, grapheme.column, cells);

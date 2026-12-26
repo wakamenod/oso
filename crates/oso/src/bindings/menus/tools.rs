@@ -1,9 +1,35 @@
-//! The menus of the tools that oso drives once it finds them: jejeje's (ADR 0191) and Flutter's
-//! (ADR 0343). Until then they are hidden.
+//! The menu of runs of a project's builds and tests (ADR 0361), and those of the tools that oso
+//! drives once it finds them: jejeje's (ADR 0191) and Flutter's (ADR 0343), hidden until then.
 //!
 //! Must not depend on: `dispatch`, `app` or winit; menus are data.
 
 use super::{BuiltInMenu, exit};
+
+/// Runs (ADR 0361), on `C-c c`: running a command, and going to its errors.
+pub(super) const RUN: BuiltInMenu = BuiltInMenu {
+    name: "run",
+    title: "Run",
+    groups: &[
+        (
+            "Run",
+            &[
+                exit("c", "compile", "command\u{2026}"),
+                exit("r", "recompile", "again"),
+                exit("k", "kill-compilation", "stop"),
+                exit("v", "run-show", "show"),
+            ],
+        ),
+        (
+            "Errors",
+            &[
+                exit("n", "next-error", "next"),
+                exit("p", "previous-error", "previous"),
+                exit("1", "first-error", "first"),
+            ],
+        ),
+    ],
+    describe: None,
+};
 
 /// jejeje's (ADR 0191), on `C-c j` once `je` is found: preparing a contest, the test, the
 /// contest's info, the problem's page, filling its submit page, the template and the version.

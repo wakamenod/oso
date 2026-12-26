@@ -79,6 +79,7 @@ mod key_time;
 mod kill;
 mod listings;
 mod macros;
+mod marked;
 mod marks;
 mod messages;
 mod messages_done;
@@ -103,6 +104,7 @@ mod registers;
 mod reload;
 mod replace;
 mod reviews;
+mod runs;
 mod save;
 mod screen;
 mod search_card;
@@ -174,6 +176,7 @@ pub use org_visibility::{
 pub use pairs::NoPair;
 pub use peek::Peek;
 pub use registers::RegisterError;
+pub use runs::{RunPlace, RunRequest, RunSeverity, RunText, RunWords};
 pub use shell_command::{MAX_ASYNC_OUTPUT, PlacesLost, ShellCommandRequest, ShellPlaces};
 pub use tangle::TangleRequest;
 // A project's search and a search of conversations (ADR 0114, ADR 0145).
@@ -426,6 +429,8 @@ pub struct Editor {
     previews: previews::Previews,
     /// Shell commands' requests and the buffers they run in (ADR 0261).
     shells: shell_command::Shells,
+    /// The runs of commands and the places they wrote (ADR 0361).
+    runs: runs::Runs,
     /// What browser commands asked of the host (ADR 0206), in order.
     browser_requests: Vec<BrowserRequest>,
     /// What `org-babel-tangle` and `org-tangle-forget` asked of the host (ADR 0228), in order.
@@ -562,6 +567,7 @@ impl Editor {
             devices: devices::Devices::default(),
             previews: previews::Previews::default(),
             shells: shell_command::Shells::default(),
+            runs: runs::Runs::default(),
             browser_requests: Vec::new(),
             tangle_requests: Vec::new(),
             views: images::Views::default(),

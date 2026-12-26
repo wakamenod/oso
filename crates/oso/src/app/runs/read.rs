@@ -1,0 +1,254 @@
+//! The places in files that a run's output names, and its errors' and warnings' words (ADR 0361):
+//! the general rule, for any command.
+//!
+//! Must not depend on: the editor, the file system or threads; these are rules over text.
+//!
+//! - **A place** is `PATH:LINE` or `PATH:LINE:COLUMN`. The path has no blank, bracket or quote,
+//!   and has a letter and a `.` or a `/`, or is a build file's name: a time, an address or a
+//!   count is none. A path with blanks is read where it is alone: after rustc's `-->` and `:::`, or
+//!   absolute, at the start of a line, with a colon after the numbers.
+//! - **How bad it is** the line says: `PATH:LINE: warning: …`, or for rustc's `-->` the last line
+//!   that began with `error`, `warning`, `note` or `help`. A place no word is told of is an error's.
+//! - Of a line, only its first [`MAX_LINE`] bytes are read. At most [`MAX_FOUND`] of each kind are
+//!   given of one run, so a run that names places without end costs no more.
+
+use std::ops::Range;
+use std::sync::Arc;
+
+use oso_core::editor::{RunPlace, RunSeverity, RunText};
+use regex::Regex;
+
+/// The most bytes read of a line.
+const MAX_LINE: usize = 4 * 1024;
+/// The most errors' places, other places, and words given of a run: as many as the editor keeps.
+const MAX_FOUND: usize = 1000;
+/// Files that a build names with no `.` in them.
+const BUILD_FILES: [&str; 5] = [
+    "Makefile",
+    "makefile",
+    "GNUmakefile",
+    "Justfile",
+    "justfile",
+];
+
+/// The patterns, made once for a run on its thread; the tests build each.
+#[derive(Debug)]
+struct Patterns {
+    /// A place anywhere in a line.
+    place: Option<Regex>,
+    /// A place that is all of its line, after rustc's arrow.
+    arrow: Option<Regex>,
+    /// An absolute one that its line begins with.
+    absolute: Option<Regex>,
+    /// What a line that says how bad things are begins with, as rustc, cargo and `just` write it.
+    head: Option<Regex>,
+    /// What follows a place that says how bad it is.
+    after: Option<Regex>,
+}
+
+impl Patterns {
+    fn new() -> Self {
+        let pattern = |pattern: &str| Regex::new(pattern).ok();
+        Self {
+            place: pattern(r#"([^\s:()\[\]{}<>"'`,;=|]+):([0-9]{1,7})\b(?::([0-9]{1,7})\b)?"#),
+            arrow: pattern(r"^\s*(-->|:::)\s+(\S.*?):([0-9]{1,7})(?::([0-9]{1,7}))?\s*$"),
+            absolute: pattern(r"^(/[^:]*):([0-9]{1,7})(?::([0-9]{1,7}))?:"),
+            head: pattern(r"^(error|warning|note|help)(?:\[[^\]]*\])?:"),
+            after: pattern(r"^[:,]?\s*(?i:(?:fatal )?(error)|(warning)|(note|info|help))\b"),
+        }
+    }
+}
+
+/// Reads a run's output as it comes, whole lines at a time.
+#[derive(Debug)]
+pub(in crate::app) struct Reader {
+    patterns: Arc<Patterns>,
+    /// How bad what the last line that said so is.
+    last: RunSeverity,
+    errors: usize,
+    others: usize,
+    words: usize,
+}
+
+impl Default for Reader {
+    fn default() -> Self {
+        Self {
+            patterns: Arc::new(Patterns::new()),
+            last: RunSeverity::Error,
+            errors: 0,
+            others: 0,
+            words: 0,
+        }
+    }
+}
+
+impl Reader {
+    /// Adds `text`, whole lines, to `out`, with what they name.
+    pub(in crate::app) fn read(&mut self, text: &str, out: &mut RunText) {
+        let mut start = out.text.len();
+        out.text.push_str(text);
+        for whole in text.split_inclusive('\n') {
+            let line = whole.trim_end_matches('\n');
+            let line = &line[..line.floor_char_boundary(MAX_LINE.min(line.len()))];
+            self.line(line, start, out);
+            start += whole.len();
+        }
+    }
+
+    fn line(&mut self, line: &str, start: usize, out: &mut RunText) {
+        if let Some(head) = self
+            .patterns
+            .head
+            .as_ref()
+            .and_then(|head| head.captures(line))
+            && let Some(word) = head.get(1)
+        {
+            self.last = severity(word.as_str());
+            self.word(word.range(), self.last, start, out);
+        } else if let Some(at) = line.find("FAILED") {
+            self.word(at..at + "FAILED".len(), RunSeverity::Error, start, out);
+        }
+        // Most lines name none.
+        if !line.contains(':') {
+            return;
+        }
+        if let Some(arrow) = self
+            .patterns
+            .arrow
+            .as_ref()
+            .and_then(|arrow| arrow.captures(line))
+        {
+            let bad = if &arrow[1] == "-->" {
+                self.last
+            } else {
+                RunSeverity::Note
+            };
+            self.place(&arrow, 2, bad, start, out);
+            return;
+        }
+        let patterns = Arc::clone(&self.patterns);
+        let mut from = 0;
+        if let Some(absolute) = self
+            .patterns
+            .absolute
+            .as_ref()
+            .and_then(|of| of.captures(line))
+        {
+            from = self.found(line, &absolute, start, out);
+        }
+        let Some(place) = patterns.place.as_ref() else {
+            return;
+        };
+        for found in place.captures_iter(&line[from..]) {
+            if names_a_file(&found[1]) {
+                self.found(&line[from..], &found, start + from, out);
+            }
+        }
+    }
+
+    /// Adds the place `found` in `line`, as bad as what follows it says; where it ends.
+    fn found(
+        &mut self,
+        line: &str,
+        found: &regex::Captures<'_>,
+        start: usize,
+        out: &mut RunText,
+    ) -> usize {
+        let end = found.get(3).or(found.get(2)).map_or(0, |last| last.end());
+        let after = self
+            .patterns
+            .after
+            .as_ref()
+            .and_then(|after| after.captures(&line[end..]));
+        let word = after.and_then(|after| after.iter().skip(1).flatten().next());
+        let bad = word.map_or(RunSeverity::Error, |word| severity(word.as_str()));
+        self.place(found, 1, bad, start, out);
+        if let Some(word) = word {
+            self.word(end + word.start()..end + word.end(), bad, start, out);
+        }
+        end
+    }
+
+    /// Adds the place whose path, line and column are `found`'s groups from `first`.
+    fn place(
+        &mut self,
+        found: &regex::Captures<'_>,
+        first: usize,
+        severity: RunSeverity,
+        start: usize,
+        out: &mut RunText,
+    ) {
+        let number = |at: usize| {
+            (found.get(at))
+                .and_then(|of| of.as_str().parse().ok())
+                .filter(|of: &usize| *of > 0)
+        };
+        let (Some(path), Some(line)) = (found.get(first), number(first + 1)) else {
+            return;
+        };
+        let count = match severity {
+            RunSeverity::Error => &mut self.errors,
+            RunSeverity::Warning | RunSeverity::Note => &mut self.others,
+        };
+        if *count >= MAX_FOUND {
+            return;
+        }
+        *count += 1;
+        let end = (found.get(first + 2).or(found.get(first + 1))).map_or(path.end(), |of| of.end());
+        out.places.push(RunPlace {
+            range: Some(start + path.start()..start + end),
+            severity,
+            path: path.as_str().to_owned(),
+            line,
+            column: number(first + 2),
+        });
+    }
+
+    fn word(&mut self, at: Range<usize>, bad: RunSeverity, start: usize, out: &mut RunText) {
+        if self.words < MAX_FOUND && bad != RunSeverity::Note {
+            self.words += 1;
+            out.words.push((start + at.start..start + at.end, bad));
+        }
+    }
+}
+
+fn severity(word: &str) -> RunSeverity {
+    match word.to_ascii_lowercase().as_str() {
+        "error" => RunSeverity::Error,
+        "warning" => RunSeverity::Warning,
+        _ => RunSeverity::Note,
+    }
+}
+
+/// Whether `path`, what a number follows, may be a file: not a time, a count, a word or an
+/// address, whose `//` follows the scheme's colon.
+fn names_a_file(path: &str) -> bool {
+    !path.starts_with("//")
+        && path.contains(char::is_alphabetic)
+        && (path.contains(['.', '/']) || BUILD_FILES.contains(&path))
+}
+
+/// Takes what lies before `at`, a line's start, out of `text`, with its places.
+pub(in crate::app) fn split_front(text: &mut RunText, at: usize) -> RunText {
+    let rest = text.text.split_off(at);
+    let places = text
+        .places
+        .partition_point(|place| (place.range.as_ref()).is_some_and(|range| range.start < at));
+    let words = text.words.partition_point(|(range, _)| range.start < at);
+    let mut later = RunText {
+        text: rest,
+        places: text.places.split_off(places),
+        words: text.words.split_off(words),
+    };
+    for place in &mut later.places {
+        place.range = place.range.take().map(|r| r.start - at..r.end - at);
+    }
+    for (range, _) in &mut later.words {
+        *range = range.start - at..range.end - at;
+    }
+    std::mem::replace(text, later)
+}
+
+#[cfg(test)]
+#[path = "read_tests.rs"]
+mod tests;

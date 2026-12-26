@@ -781,6 +781,23 @@ features beyond the browser (T11).
   A recipe marked `[confirm]` does not run: that is `just`'s own refusal when its input is closed, seen with
   1.52.0. Untrusting the project ends a recipe that runs, as `C-x k` in its buffer does; what the recipe did
   before stays. The log has the number of arguments alone, and what the recipe wrote is withheld from agents.
+- **A run of a project's build or tests** ([ADR 0361](adr/0361-running-builds-and-tests.md)) is a command the person typed,
+  so it runs in any project, trusted or not, as `M-!`, `M-&` and a terminal do: by the person's shell, with an `M-&`'s
+  environment, no input and no terminal. `compile`, `recompile` and every other command of it are `Person`, and nothing
+  runs by itself: not when a file or project opens, nor on a save. The log has the number of arguments alone.
+
+  **The build runs the project's code with the person's rights,** outside any limit an agent works under. An agent that may
+  edit but not run commands can write a test that the person's key then runs, as it can write what a language server of a
+  trusted project runs. The person decides by looking at the change first.
+
+  What a run wrote is outside text. It is cleaned as an `M-&`'s, kept in memory alone, to 8 MiB and 2,000 places, and
+  withheld from agents, as a command may print a token; so are the echo area's words of it. A path it names is looked at
+  only when the person asks to go there, off the UI thread, and never one on another computer or a device. `next-error` opens
+  only a regular file under the root, links followed. `RET` in the run's buffer opens one elsewhere too, as `C-x C-f`
+  would, and says so; a file whose name may hold secrets opens as such.
+
+  A run goes on until it ends, its buffer is killed, the person stops it, or oso ends or restarts, which name it first. A
+  program that made a session of its own is not reached, as with `M-&`.
 - docker-langserver ([ADR 0349](adr/0349-makefile-dockerfile-and-justfile.md)), Dockerfiles' server, starts
   for a trusted project alone, as every server does, from `PATH`, never from the project, with the base
   variables alone. When 0.15.0 was tried, it started no process.

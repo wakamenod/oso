@@ -1,0 +1,243 @@
+//! Running a project's builds and tests, and going to their errors (ADR 0361): `compile` runs a
+//! command read in a prompt at the project's root, `recompile` runs it again, and `next-error`
+//! goes to the places in files that it named. They only ask, but for the moves in the run's
+//! buffer: the host runs the command as an `M-&`'s, and finds the files on a thread.
+//!
+//! Must not depend on: processes, the file system or `bindings`; a command asks the host through
+//! the editor.
+//!
+//! - Each is `Person`: the agent channel never runs one, nor reads what one wrote.
+//! - The command is the person's string, whole, as `M-!`'s is.
+
+use oso_core::buffer::{BufferId, Mode};
+use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
+use oso_core::editor::{Editor, RunRequest};
+use oso_core::selection::SelectionSet;
+
+use super::shell_command::{PLACE_CELLS, read};
+
+/// The command that reads what to run, whose prompt the host opens for `C-u recompile`.
+pub(crate) const COMPILE: &str = "compile";
+/// What `y` to another command's question runs.
+pub(crate) const REPLACE: &str = "compile-stop-running";
+
+pub const COMMANDS: &[Command] = &[
+    Command {
+        name: COMPILE,
+        doc: "Run a command read in a prompt, such as `just ci`, at the root of this buffer's project, and find the places in files that it names.\n\nIt runs as `$SHELL -c COMMAND` in the background, with no standard input, and its output goes to `*run: NAME*`, shown beside. An empty answer runs the command that ran here last, and `M-p` brings back earlier ones. `next-error` goes to its errors one by one, `recompile` runs it again, and `kill-compilation` stops it. It takes files as they are on disk: save first.\n\nOne run goes on for a project, a worktree having its own, and at most 4 in all. The same command again stops the one before first; another asks. In a session's buffer it runs in the session's directory. Agents never read what it wrote.\n\nWith a prefix argument, such as `C-u`, it runs in this buffer's own directory.",
+        args: ArgSpec::Text {
+            prompt: "Run: ",
+            history: "compile",
+        },
+        reach: Reach::Person,
+        run: compile,
+        state: None,
+    },
+    Command {
+        name: REPLACE,
+        doc: "Stop the run that goes on for this project, and run the command that waits.\n\nWhat `y` to `compile`'s question runs.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: replace,
+        state: None,
+    },
+    Command {
+        name: "recompile",
+        doc: "Run again the last command that `compile` ran for this buffer's project, where it ran.\n\nIf it still runs, it is stopped first. With none yet, it asks for one. With a prefix argument, such as `C-u`, edit the command first.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: recompile,
+        state: None,
+    },
+    Command {
+        name: "kill-compilation",
+        doc: "Stop the run that goes on for this buffer's project.\n\nIts process group gets `SIGTERM`, and `SIGKILL` 5 seconds later, or at once when you ask again.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: kill,
+        state: None,
+    },
+    Command {
+        name: "run-show",
+        doc: "Show in another window what the last run of this buffer's project wrote.\n\nIt keeps its last 8 MiB, never on disk. There `n` and `p` go by the lines that name a place in a file, `RET` opens it, `g` runs again, `C-c C-k` stops the run, and `q` closes the window, and the run goes on.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: show,
+        state: None,
+    },
+    Command {
+        name: "next-error",
+        doc: "Go to the next error of the last run of this buffer's project, in its file.\n\nWarnings and notes are passed over, and so is an error whose file is not in the project. In a buffer of a project with no run, it goes by the run started last. The run's buffer, where it shows, follows. `xref-go-back` goes back. With a numeric argument, go that many errors on, or back if it is negative.",
+        args: ArgSpec::Count,
+        reach: Reach::Person,
+        run: next_error,
+        state: None,
+    },
+    Command {
+        name: "previous-error",
+        doc: "Go to the previous error of the last run of this buffer's project, in its file.\n\nWith a numeric argument, go that many errors back.",
+        args: ArgSpec::Count,
+        reach: Reach::Person,
+        run: previous_error,
+        state: None,
+    },
+    Command {
+        name: "first-error",
+        doc: "Go to the first error of the last run of this buffer's project, in its file.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: first_error,
+        state: None,
+    },
+    Command {
+        name: "compile-goto-error",
+        doc: "Open the file that this line of a run's output names, at its line.\n\nIt takes the place at the cursor, else the line's first. The file opens in another window if there is one, and `next-error` goes on from here. One outside the project opens too, and the echo area says so.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: goto_error,
+        state: None,
+    },
+    Command {
+        name: "compilation-next-error",
+        doc: "Go to the next line of this run's output that names a place in a file, a warning's too.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: next_line,
+        state: None,
+    },
+    Command {
+        name: "compilation-previous-error",
+        doc: "Go to the previous line of this run's output that names a place in a file, a warning's too.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: previous_line,
+        state: None,
+    },
+];
+
+/// The label of `compile`'s prompt, which names where the command runs: the root, or with
+/// `prefix` the buffer's own directory.
+pub(crate) fn prompt_label(editor: &Editor, name: &str, prefix: bool) -> Option<String> {
+    if name != COMPILE {
+        return None;
+    }
+    let buffer = editor.tiled().0.buffer();
+    let directory = if prefix {
+        editor.process_directory(buffer)
+    } else {
+        editor.run_root(buffer)
+    };
+    let shown = super::shown_place(&directory, editor.home(), PLACE_CELLS);
+    Some(format!("Run in {shown}: "))
+}
+
+/// What an empty answer to `compile` runs: the root's last command, unless a secret was yanked
+/// into it.
+pub(crate) fn prompt_default(editor: &Editor, name: &str) -> Option<String> {
+    if name != COMPILE {
+        return None;
+    }
+    let root = editor.run_root(editor.tiled().0.buffer());
+    let (_, command, secret) = editor.run_command(&root)?;
+    (!secret).then(|| command.to_owned())
+}
+
+fn compile(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    let Some(command) = read(ctx)? else {
+        return Ok(());
+    };
+    let request = RunRequest::Compile {
+        buffer: ctx.editor.tiled().0.buffer(),
+        command,
+        here: args.raw().is_some(),
+        secret: ctx.answer_secret(),
+    };
+    ctx.editor.request_run(request);
+    Ok(())
+}
+
+fn replace(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ctx.editor.request_run(RunRequest::Replace);
+    Ok(())
+}
+
+fn recompile(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    let edit = args.raw().is_some();
+    ask(ctx, |buffer| RunRequest::Again { buffer, edit })
+}
+
+fn kill(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ask(ctx, |buffer| RunRequest::Kill { buffer })
+}
+
+fn show(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ask(ctx, |buffer| RunRequest::Show { buffer })
+}
+
+fn next_error(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    let count = args.count();
+    ask(ctx, |buffer| RunRequest::Step { buffer, count })
+}
+
+fn previous_error(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    let count = args.count().saturating_neg();
+    ask(ctx, |buffer| RunRequest::Step { buffer, count })
+}
+
+fn first_error(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ask(ctx, |buffer| RunRequest::First { buffer })
+}
+
+/// Asks the host for what `request` makes of the selected window's buffer.
+fn ask(
+    ctx: &mut Ctx<'_>,
+    request: impl FnOnce(BufferId) -> RunRequest,
+) -> Result<(), CommandError> {
+    super::not_in_prompt(ctx)?;
+    let buffer = ctx.editor.window().buffer();
+    ctx.editor.request_run(request(buffer));
+    Ok(())
+}
+
+/// The run's buffer in the selected window, and the cursor's offset.
+fn run_here(ctx: &Ctx<'_>) -> Result<(BufferId, usize), CommandError> {
+    super::not_in_prompt(ctx)?;
+    let (window, buffer) = ctx.editor.current();
+    if buffer.mode() != Mode::Run {
+        return Err(CommandError::new("Not in a run's output"));
+    }
+    Ok((window.buffer(), window.selections.primary().cursor))
+}
+
+fn goto_error(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let (run, cursor) = run_here(ctx)?;
+    let place = (ctx.editor.run_place_at(run, cursor))
+        .ok_or(CommandError::new("This line names no place in a file"))?;
+    ctx.editor.request_run(RunRequest::Visit { run, place });
+    Ok(())
+}
+
+fn next_line(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    go_by_lines(ctx, true)
+}
+
+fn previous_line(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    go_by_lines(ctx, false)
+}
+
+fn go_by_lines(ctx: &mut Ctx<'_>, forward: bool) -> Result<(), CommandError> {
+    let (run, cursor) = run_here(ctx)?;
+    let to =
+        (ctx.editor.run_place_near(run, cursor, forward)).ok_or(CommandError::new(if forward {
+            "No later place"
+        } else {
+            "No earlier place"
+        }))?;
+    ctx.editor.current_mut().0.selections = SelectionSet::new(to);
+    ctx.request_redraw();
+    Ok(())
+}
+
+#[cfg(test)]
+#[path = "runs/tests.rs"]
+mod tests;

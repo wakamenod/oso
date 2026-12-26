@@ -59,6 +59,7 @@ mod registers;
 mod rename;
 mod replace;
 mod review;
+pub(crate) mod runs;
 mod save;
 mod scroll;
 mod session;
@@ -119,6 +120,7 @@ const TABLES: &[&[(&str, &str)]] = &[
     recovery::BINDINGS,
     registers::BINDINGS,
     replace::BINDINGS,
+    runs::BINDINGS,
     save::BINDINGS,
     scroll::BINDINGS,
     session::BINDINGS,

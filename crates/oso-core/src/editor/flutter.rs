@@ -17,7 +17,7 @@ use std::path::Path;
 
 use super::Editor;
 use crate::buffer::{Buffer, BufferId, Mode};
-use crate::syntax::{Highlight, Highlights, Splice};
+use crate::syntax::Highlight;
 
 /// The most bytes a run's log keeps: its last ones, in whole lines (ADR 0343).
 const MAX_FLUTTER_LOG: usize = 8 * 1024 * 1024;
@@ -102,40 +102,12 @@ impl Editor {
     /// face, taking out the oldest lines past 8 MiB. Cursors at the end stay at the end. Nothing
     /// happens to another buffer.
     pub fn append_flutter_log(&mut self, id: BufferId, text: &str, errors: &[Range<usize>]) {
-        let Some(buffer) = self.buffer_mut(id).filter(|buffer| is_flutter_log(buffer)) else {
-            return;
-        };
-        let old = buffer.text().len();
-        let mut highlights = (buffer.take_generated_highlights())
-            .filter(|highlights| highlights.len() == old)
-            .unwrap_or_else(|| Highlights::new(old));
-        self.append_keeping_last(id, text, MAX_FLUTTER_LOG);
-        let Some(buffer) = self.buffer_mut(id) else {
-            return;
-        };
-        let new = buffer.text().len();
-        // A text past the whole was cut at its start, so what was before it is gone.
-        let taken = (old + text.len()).saturating_sub(new);
-        let from = new.saturating_sub(text.len());
-        let cut = taken.saturating_sub(old);
-        highlights.splice(&[Splice {
-            start: 0,
-            old_len: taken.min(old),
-            new_len: 0,
-        }]);
-        let end = highlights.len();
-        highlights.splice(&[Splice {
-            start: end,
-            old_len: 0,
-            new_len: new - from,
-        }]);
-        highlights.replace(from..new, [(new - from, None)]);
-        for error in errors {
-            let start = from + error.start.saturating_sub(cut);
-            let end = from + error.end.saturating_sub(cut);
-            highlights.replace(start..end, [(end - start, Some(Highlight::SessionFailed))]);
+        if self.buffer(id).is_some_and(is_flutter_log) {
+            let marks: Vec<_> = (errors.iter())
+                .map(|error| (error.clone(), Highlight::SessionFailed))
+                .collect();
+            self.append_marked(id, text, MAX_FLUTTER_LOG, &marks);
         }
-        let _ = buffer.set_generated_highlights(highlights);
     }
 
     /// Notes how the Flutter app of the project at `root` does, or that none runs, for the

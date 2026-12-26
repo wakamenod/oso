@@ -367,6 +367,11 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   The chosen one's picture is a block below the rows, fitted before a frame as an inline image is
   (`previews/shown.rs`) and decoded by the view helper. `previews/picture.rs` keeps the old picture until the new one is
   decoded, and `previews/answer.rs` reads what `android` answers. Nothing starts `android` yet.
+- **Runs of builds and tests** (`app/runs.rs`, [ADR 0361](adr/0361-running-builds-and-tests.md)) are `M-&`'s commands with a
+  reader: `shell_command/run.rs` starts, reads and stops each on `oso-shell`, and gives its text to `runs/read.rs`, whose
+  rules find the places it names. The editor (`oso-core`'s `editor/runs.rs`) keeps each root's last run, its places and
+  its buffer; `runs/places.rs` finds a place's file on `oso-run-place`, only when it is asked for. The commands
+  (`commands/runs.rs`) ask the host through the editor's `RunRequest`.
 - **Flutter** (`app/flutter.rs`, [ADR 0343](adr/0343-dart-and-flutter.md)) finds the SDK
   (`flutter/find.rs`, with `near.rs` for the file's package and a worktree's main repository) and
   chooses a package's device. `flutter/tool.rs` is the one place that starts the SDK's `flutter`, and

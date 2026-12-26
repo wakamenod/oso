@@ -87,6 +87,7 @@ impl Mode {
             | Self::GitCommit
             | Self::GitLog
             | Self::ShellOutput
+            | Self::Run
             | Self::FlutterLog
             | Self::Device
             | Self::Previews
@@ -207,6 +208,7 @@ impl Mode {
             | Self::GitIssue
             | Self::GitLog
             | Self::ShellOutput
+            | Self::Run
             | Self::FlutterLog
             | Self::Device
             | Self::Previews

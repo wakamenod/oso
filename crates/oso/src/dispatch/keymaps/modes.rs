@@ -64,6 +64,8 @@ pub(super) struct Modes {
     jejeje: Keymap,
     /// A shell command's output buffer's own keys, above the global ones (ADR 0261).
     shell_output: Keymap,
+    /// A run's buffer's own keys, above the global ones (ADR 0361).
+    run: Keymap,
     /// A Flutter run's log's own keys, above the global ones (ADR 0343).
     flutter_log: Keymap,
     /// A device's own keys, above the global ones (ADR 0357).
@@ -158,6 +160,7 @@ impl Modes {
             git_log: bindings::git_log_keymap(registry),
             // `t` runs the test again (ADR 0191). Empty for a registry without its command.
             jejeje: Keymap::from_table(registry, bindings::jejeje::KEYS).unwrap_or_default(),
+            run: Keymap::from_table(registry, bindings::runs::RUN).unwrap_or_default(),
             flutter_log: Keymap::from_table(registry, bindings::flutter::LOG).unwrap_or_default(),
             // Empty for a registry without its commands: they are there on macOS only.
             device: Keymap::from_table(registry, bindings::device::KEYS).unwrap_or_default(),
@@ -199,7 +202,7 @@ impl Modes {
         clippy::too_many_lines,
         reason = "one line for each keymap, so that none is left out"
     )]
-    pub(super) fn all(&self) -> [&Keymap; 59] {
+    pub(super) fn all(&self) -> [&Keymap; 60] {
         let Self {
             copy: [list, copy],
             markdown: [markdown, code_block],
@@ -221,6 +224,7 @@ impl Modes {
             git_log,
             jejeje,
             shell_output,
+            run,
             flutter_log,
             device,
             previews,
@@ -280,6 +284,7 @@ impl Modes {
             git_log,
             jejeje,
             shell_output,
+            run,
             flutter_log,
             device,
             previews,
@@ -384,6 +389,7 @@ impl Modes {
             Mode::GitCommit => Some(&self.git_commit),
             Mode::GitLog => Some(&self.git_log),
             Mode::ShellOutput => Some(&self.shell_output),
+            Mode::Run => Some(&self.run),
             Mode::FlutterLog => Some(&self.flutter_log),
             Mode::Device => Some(&self.device),
             Mode::Previews => Some(&self.previews),

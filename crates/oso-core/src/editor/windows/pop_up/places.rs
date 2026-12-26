@@ -21,7 +21,7 @@ pub(in crate::editor::windows) const SPLIT_WIDTH_THRESHOLD: usize = 160;
 impl Editor {
     /// Whether the list may go in, or be split off, the window `id`: one with cells, in the tree,
     /// in no pair, neither the side window nor docked (ADR 0121, ADR 0122, ADR 0170).
-    pub(in crate::editor::windows) fn pop_up_takes(&self, id: WindowId) -> bool {
+    pub(in crate::editor) fn pop_up_takes(&self, id: WindowId) -> bool {
         self.splits.contains(id)
             && Some(id) != self.side_window()
             && !self.is_docked(id)

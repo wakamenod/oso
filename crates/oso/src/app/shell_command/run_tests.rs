@@ -24,6 +24,7 @@ fn start(command: &str, streamed: bool) -> Start {
             ..shell::Settings::default()
         },
         streamed,
+        read: false,
     }
 }
 
@@ -48,8 +49,8 @@ fn ran(start: &Start, control: Option<(Duration, Control)>) -> (String, End, usi
             {
                 ShellEvent::Output { run, text: piece } => {
                     assert_eq!(run, 7);
-                    assert!(piece.len() <= MAX_PIECE);
-                    text.push_str(&piece);
+                    assert!(piece.text.len() <= MAX_PIECE);
+                    text.push_str(&piece.text);
                     pieces += 1;
                     shared
                         .in_flight
@@ -62,7 +63,7 @@ fn ran(start: &Start, control: Option<(Duration, Control)>) -> (String, End, usi
                     text: rest,
                 } => {
                     assert_eq!(run, 7);
-                    text.push_str(&rest);
+                    text.push_str(&rest.text);
                     break (text, end, pieces, ticks);
                 }
             }

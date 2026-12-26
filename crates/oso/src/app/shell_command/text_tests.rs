@@ -3,7 +3,8 @@
 //! Must not depend on: the editor, threads or processes.
 
 use super::{
-    Decoder, End, MAX_LINE, async_end_line, async_end_said, exit_said, no_output, one_line,
+    Decoder, End, MAX_LINE, async_end_line, async_end_said, exit_said, holds_handover, no_output,
+    one_line,
 };
 
 #[test]
@@ -84,5 +85,23 @@ fn what_m_and_says_as_it_ends() {
     assert_eq!(
         said,
         format!("{}…: exited abnormally with code 1.", "y".repeat(60))
+    );
+}
+
+#[test]
+fn a_handover_s_refusal_names_the_keys_that_stop_each_kind() {
+    assert_eq!(
+        holds_handover("*Async Shell Command*", ""),
+        "cannot hand over: a shell command runs in *Async Shell Command*; C-c C-c or C-x k there \
+         stops it"
+    );
+    assert_eq!(
+        holds_handover("", "*run: shop*"),
+        "cannot hand over: a run goes on in *run: shop*; C-c C-k or C-x k there stops it"
+    );
+    assert_eq!(
+        holds_handover("*A*", "*run: b*"),
+        "cannot hand over: a shell command runs in *A*; C-c C-c or C-x k there stops it, and a run \
+         goes on in *run: b*; C-c C-k or C-x k there stops it"
     );
 }
