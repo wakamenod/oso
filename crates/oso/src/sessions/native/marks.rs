@@ -34,9 +34,20 @@ pub const MAX_SPANS: usize = 64;
 pub struct Marker {
     spans: Vec<(Range<usize>, Opens)>,
     marks: Vec<(Range<usize>, Style)>,
+    /// Only addresses are marked.
+    addresses: bool,
 }
 
 impl Marker {
+    /// One that marks no path: for a text no path opens in, as a server's description, where
+    /// `java.base` is no file (ADR 0138).
+    pub fn addresses() -> Self {
+        Self {
+            addresses: true,
+            ..Self::default()
+        }
+    }
+
     /// The stretches of `line`, a reply's drawn line whose `pieces` follow its first `mark`
     /// bytes, that are marked, in order, each within a piece, and the style each is marked in:
     /// a path a link's words', an address a target's.
@@ -53,7 +64,11 @@ impl Marker {
             return &self.marks;
         }
         self.spans.clear();
-        spans(line, |range, opens| self.spans.push((range, opens)));
+        spans(line, |range, opens| {
+            if !self.addresses || opens == Opens::Address {
+                self.spans.push((range, opens));
+            }
+        });
         let mut spans = self.spans.iter().peekable();
         let mut at = mark;
         for piece in pieces {

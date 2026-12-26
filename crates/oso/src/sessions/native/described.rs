@@ -1,7 +1,8 @@
 //! A language server's Markdown description (ADR 0138, Hover), drawn as a reply of a native
 //! session's conversation is, by the same code: its marks hidden, its fences' code in their
 //! languages' colours. Here only what a float wants otherwise is done: no indent, as there is
-//! no row's mark before it, and a rule in a table's dim colour (ADR 0138, as amended).
+//! no row's mark before it, a rule in a table's dim colour, and no mark on a word shaped like a
+//! path, as nothing opens here (ADR 0138, as amended).
 //!
 //! Must not depend on: the editor, the syntax threads or the theme; the host shows the text,
 //! has the Markdown parsed and puts the runs in the buffer.
@@ -11,7 +12,8 @@ use std::path::Path;
 
 use oso_core::syntax::{Highlight, Highlights};
 
-use super::markdown::{plain, project};
+use super::markdown::{plain_marked, project_marked};
+use super::marks::Marker;
 use super::render::render;
 use super::rows::{Kind, Row};
 
@@ -49,14 +51,14 @@ impl Description {
 
     /// Its text as drawn, and the runs over it before its Markdown is parsed.
     pub fn drawn(&self) -> (String, Vec<Run>) {
-        self.outdented(&plain(&self.row, CELLS).unwrap_or_default())
+        self.outdented(&plain_marked(&self.row, CELLS, Marker::addresses()).unwrap_or_default())
     }
 
     /// The lines of its text as drawn that are a fence's code, which the band is behind (ADR 0351).
     /// Its last line has no break to say so ([`Rendered::runs`](super::render::Rendered::runs)), and
     /// a description is often one block of code.
     pub fn code(&self) -> Vec<Range<usize>> {
-        let runs = plain(&self.row, CELLS).unwrap_or_default();
+        let runs = plain_marked(&self.row, CELLS, Marker::addresses()).unwrap_or_default();
         let reply = render(&self.row, Path::new(""), CELLS).text;
         let mut highlights = Highlights::new(reply.len());
         highlights.replace(0..reply.len(), runs);
@@ -80,7 +82,7 @@ impl Description {
     /// The runs over its text as drawn with `highlights`, its Markdown's; `None` when they are
     /// not this text's, or too many ([`project`]).
     pub fn highlighted(&self, highlights: &Highlights) -> Option<Vec<Run>> {
-        let runs = project(&self.row, highlights, CELLS)?;
+        let runs = project_marked(&self.row, highlights, CELLS, Marker::addresses())?;
         Some(self.outdented(&runs).1)
     }
 
@@ -175,6 +177,30 @@ mod tests {
         assert_eq!(of("Panics"), Some(Highlight::SessionHeading));
         assert_eq!(of("it"), Some(Highlight::PlainEmphasis));
         assert_eq!(of("here"), Some(Highlight::SessionCode));
+    }
+
+    #[test]
+    fn a_word_shaped_like_a_path_is_text_and_a_link_is_a_link() {
+        let markdown = "In java.base, src/a/b.rs:3 and `util.rs`; \
+            see [the docs](https://a.b/c) or https://d.e/f.\n";
+        let description = Description::new(markdown);
+        let highlighted = description.highlighted(&Highlights::new(markdown.len()));
+        let (text, runs) = description.drawn();
+        for runs in [runs, highlighted.unwrap()] {
+            let marked: Vec<_> = (parts(&text, &runs).into_iter())
+                .filter(|(_, highlight)| highlight.is_some())
+                .collect();
+            assert_eq!(
+                marked,
+                [
+                    ("util.rs", Some(Highlight::SessionCode)),
+                    ("the docs", Some(Highlight::SessionLink)),
+                    ("https://a.b/c", Some(Highlight::Link)),
+                    ("https://d.e/f", Some(Highlight::Link)),
+                ],
+                "{text}"
+            );
+        }
     }
 
     /// The text of the lines that have the band.

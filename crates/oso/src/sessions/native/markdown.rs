@@ -57,11 +57,21 @@ type Run = (usize, Option<Highlight>);
 /// when `row` is not one [`highlightable`] gives, when `highlights` do not cover its text, or
 /// past [`MAX_RUNS`].
 pub fn project(row: &Row, highlights: &Highlights, width: usize) -> Option<Vec<Run>> {
+    project_marked(row, highlights, width, Marker::default())
+}
+
+/// [`project`], with what `marker` marks.
+pub fn project_marked(
+    row: &Row,
+    highlights: &Highlights,
+    width: usize,
+    marker: Marker,
+) -> Option<Vec<Run>> {
     let text = highlightable(row)?;
     if highlights.len() != text.len() {
         return None;
     }
-    let runs = lay(row, text, false, width, Some(highlights), MAX_RUNS);
+    let runs = lay(row, text, false, width, Some(highlights), MAX_RUNS, marker);
     (runs.len() <= MAX_RUNS).then_some(runs)
 }
 
@@ -69,6 +79,11 @@ pub fn project(row: &Row, highlights: &Highlights, width: usize) -> Option<Vec<R
 /// `width` cells wide, with no text rendered: what a reply's faces are laid again with once highlighting is back on; `None` for
 /// a row that is no reply, or one cut as it came.
 pub fn plain(row: &Row, width: usize) -> Option<Vec<Run>> {
+    plain_marked(row, width, Marker::default())
+}
+
+/// [`plain`], with what `marker` marks.
+pub fn plain_marked(row: &Row, width: usize, marker: Marker) -> Option<Vec<Run>> {
     if row.hidden {
         return None;
     }
@@ -77,13 +92,13 @@ pub fn plain(row: &Row, width: usize) -> Option<Vec<Run>> {
             text,
             streaming,
             cut: false,
-        } => Some(lay(row, text, *streaming, width, None, usize::MAX)),
+        } => Some(lay(row, text, *streaming, width, None, usize::MAX, marker)),
         _ => None,
     }
 }
 
 /// Each line of `text`, reply `row`'s, as `render` draws it: its mark, its pieces, then its
-/// break; about `most` runs, then no more.
+/// break, with what `marker` marks; about `most` runs, then no more.
 fn lay(
     row: &Row,
     text: &str,
@@ -91,6 +106,7 @@ fn lay(
     width: usize,
     highlights: Option<&Highlights>,
     most: usize,
+    mut marker: Marker,
 ) -> Vec<Run> {
     let mark_run = Some(Face::Dim.highlight());
     let mut runs: Vec<Run> = Vec::new();
@@ -98,7 +114,7 @@ fn lay(
         runs.push((1, None));
     }
     let mut code = None;
-    let (mut marker, mut line) = (Marker::default(), String::new());
+    let mut line = String::new();
     let at = LineStart::default();
     reply_lines(row, text, at, streams, width, |mark, pieces, _| {
         // Marks and breaks count too: many short lines are as many runs.

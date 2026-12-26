@@ -505,6 +505,9 @@ Every bound lives in `oso-lsp`'s `limits`:
     So its buffer holds the text as drawn, and the syntax host no longer gives that buffer a job
     (step 10): the answer is parsed as a reply is. `Editor::show_hover` takes the drawn text, and
     no longer whether it is Markdown.
+  - As amended (the author, 2026-12-26), which changes one point of the amendment of 2026-12-20 above: a
+    word that is only shaped like a path, such as `java.base` or `util.rs`, has no mark in a description,
+    where a reply's has (ADR 0207), as nothing opens there. Links and web addresses keep their look.
 - Nothing opens by itself on idle. The echo area at point belongs to diagnostics (Q14).
 
 ### Keys in buffers a server follows (Q15, Q17, Q20, Q23)
