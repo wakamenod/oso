@@ -13,23 +13,23 @@ use crate::sessions::driver::opencode::reader::{Own, Reader, Told};
 
 /// A host's log: whose each line is.
 #[derive(Default)]
-struct Log(Vec<(bool, String)>);
+pub(super) struct Log(Vec<(bool, String)>);
 
 impl Log {
     /// The oso before wrote `line`.
-    fn oso(&mut self, line: impl Into<String>) {
+    pub(super) fn oso(&mut self, line: impl Into<String>) {
         self.0.push((true, line.into()));
     }
 
     /// opencode wrote `line`, which `reader` reads, and writes what it answers by itself.
-    fn opencode(&mut self, reader: &mut Reader, line: &Value) {
+    pub(super) fn opencode(&mut self, reader: &mut Reader, line: &Value) {
         self.0.push((false, line.to_string()));
         for reply in give(reader, line).reply {
             self.oso(reply);
         }
     }
 
-    fn again(&self) -> Result<Again, NotOver> {
+    pub(super) fn again(&self) -> Result<Again, NotOver> {
         let lines = (1..).zip(&self.0).map(|(seq, (oso, line))| match oso {
             true => Logged::Oso(seq, line.as_bytes()),
             false => Logged::Opencode(seq, line.as_bytes()),
@@ -39,7 +39,7 @@ impl Log {
 }
 
 /// A session open and ready, with its log.
-fn open() -> (Reader, Log) {
+pub(super) fn open() -> (Reader, Log) {
     let (mut reader, mut log) = (reader(), Log::default());
     let (id, line) = reader
         .send(Sent::Initialize, |id| handshake::initialize(id, "1", None))

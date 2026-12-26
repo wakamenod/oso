@@ -57,6 +57,7 @@ use oso_platform::process::pty::{Waker, Wakeup, wake_pair};
 use super::driver::claude::wire::remote::{Asked, Enable};
 use super::driver::event::Event;
 use super::driver::event::ask;
+use super::driver::event::options::Of;
 use super::driver::opencode::plugin::lines::How;
 use super::driver::request::Request;
 use super::driver::talk::Talk;
@@ -393,6 +394,16 @@ impl Stream {
     /// Cancels the turn of a prompt with no answer, which its plugin says ended as `how`.
     pub fn free(&self, how: How) -> Result<(), NotSent> {
         self.made(|| self.talk.free(how))
+    }
+
+    /// Hands the line that sets `of` to `value` to the writer, never waiting (ADR 0341, step 8.1).
+    pub fn set(&self, of: Of, value: &str) -> Result<(), NotSent> {
+        self.made(|| self.talk.set(of, value))
+    }
+
+    /// Whether a set waits for its answer.
+    pub fn setting(&self) -> bool {
+        self.talk.setting()
     }
 
     /// Asks for the session once more, after the agent answered that it is not ready.

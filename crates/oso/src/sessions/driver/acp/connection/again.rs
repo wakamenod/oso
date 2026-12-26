@@ -44,9 +44,9 @@ impl Connection {
         }
     }
 
-    /// Whether nothing of oso's waits for an answer but its prompt.
+    /// Whether nothing of oso's waits for an answer but its prompt and a set of an option.
     pub fn settled(&self) -> bool {
-        self.sent.values().all(|sent| *sent == Sent::Prompt)
+        (self.sent.values()).all(|sent| matches!(sent, Sent::Prompt | Sent::Set))
     }
 }
 

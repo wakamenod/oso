@@ -8,7 +8,9 @@
 //!   opencode sends no more of them.
 //! - The newest are kept, within [`MAX_BYTES`] of their text and [`MAX_EVENTS`], held as they come; what is
 //!   cut starts at a message of the person's, where there is one. Pictures have [`MAX_PICTURES`] of
-//!   their own, past which the oldest lose their bytes and keep their place.
+//!   their own, past which the oldest lose their bytes and keep their place. What calls work on is not
+//!   counted: each was cut as it was read, and there are at most [`MAX_EVENTS`].
+//! - **What the session can be set to, and its commands, are of now:** they are given as they come.
 //! - `Debug` gives counts only: what a conversation says is never logged.
 
 use std::collections::VecDeque;
@@ -78,10 +80,13 @@ impl Reader {
         }
         if !matches!(read.said, Said::Opened(_)) {
             let (events, _) = self.told(read.said, turn);
+            let (of_now, of_turns) = (events.into_iter())
+                .partition::<Vec<_>, _>(|e| matches!(e, Event::Options(_) | Event::Commands(_)));
             if let Some(loading) = &mut self.loading {
-                events.into_iter().for_each(|event| loading.keep(event));
+                of_turns.into_iter().for_each(|event| loading.keep(event));
             }
-            let told = start.into_iter().collect();
+            // What the session can be set to is no part of its turns, and is said once.
+            let told = of_now.into_iter().map(Told::Event).chain(start).collect();
             return Gave { told, reply };
         }
         let session = self.session.clone().unwrap_or_default();

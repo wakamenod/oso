@@ -23,6 +23,7 @@ use super::acp::connection::Sent;
 use super::acp::handshake;
 use super::event::Event;
 use super::event::ask::{Reply, With};
+use super::event::options::Of;
 use super::opencode::lines;
 use super::opencode::plugin::lines::How;
 use super::opencode::reader::{Gave, Reader, Told};
@@ -198,6 +199,23 @@ impl Talk {
             | Request::SetPermissionMode(_)
             | Request::RemoteControl
             | Request::SideQuestion => None,
+        }
+    }
+
+    /// The line that sets `of` to `value`, one that opencode listed; `None` for another, or while the last
+    /// set waits. Claude Code is set by the messages `/model` and `/effort`.
+    pub fn set(&self, of: Of, value: &str) -> Option<String> {
+        match self {
+            Self::Claude => None,
+            Self::Opencode(reader) => lock(reader)?.set(of, value),
+        }
+    }
+
+    /// Whether a set waits for its answer.
+    pub fn setting(&self) -> bool {
+        match self {
+            Self::Claude => false,
+            Self::Opencode(reader) => lock(reader).is_some_and(|reader| reader.setting()),
         }
     }
 

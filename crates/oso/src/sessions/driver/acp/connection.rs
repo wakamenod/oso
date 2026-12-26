@@ -227,6 +227,11 @@ impl Connection {
         self.sent.values().any(|sent| *sent == Sent::Prompt)
     }
 
+    /// Whether a set of an option waits for its answer.
+    pub fn setting(&self) -> bool {
+        self.sent.values().any(|sent| *sent == Sent::Set)
+    }
+
     /// The turn as it is now. The answer to the prompt ends it, so what it was then is to be
     /// asked before that line is read.
     pub fn turn(&self) -> Turn {

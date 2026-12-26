@@ -17,6 +17,7 @@ use oso_core::window::WindowId;
 use super::Composing;
 use crate::app::App;
 use crate::app::sessions::hosting::native::put_tail;
+use crate::sessions::driver::Driver;
 use crate::sessions::native::queue::{Move, Sent};
 use crate::sessions::native::render::{Face, queue_rows};
 use crate::sessions::native::tail::Part;
@@ -189,7 +190,8 @@ impl App {
                 continue;
             };
             // Refused, it goes back first and the queue waits: the person drops it.
-            if native.commands.refused(&text).is_some() {
+            let on_claude = native.driver == Driver::Claude;
+            if on_claude && native.commands.refused(&text).is_some() {
                 native.composing.queue.failed(Some(text));
                 super::queue_log::not_written(key, true, "was refused as a /clear");
                 self.editor.message(

@@ -27,12 +27,14 @@
 //!   open and the plugin's word stands.
 //! - No line says that a turn starts, or that one opencode started itself ends. Its caller hears of
 //!   both from oso's plugin (`turns`), and tells the end by [`Reader::over`].
+//! - What the session can be set to, and the slash commands it lists, are `options`'.
 
 pub mod again;
 mod asks;
 mod calls;
 pub(super) mod lanes;
 pub mod loading;
+mod options;
 mod results;
 mod starting;
 mod taken;
@@ -49,9 +51,7 @@ use super::plugin::lines as plugin;
 use crate::sessions::driver::acp::connection::{
     Asked, Connection, Outcome, Refusal, Request, Said, Sent, Turn,
 };
-use crate::sessions::driver::acp::fields::List;
 use crate::sessions::driver::acp::form::Given;
-use crate::sessions::driver::acp::options::{About, ConfigOption, Setting};
 #[cfg(test)]
 use crate::sessions::driver::acp::parse;
 use crate::sessions::driver::acp::prompt::{Ended, Stop};
@@ -150,6 +150,8 @@ pub struct Reader {
     compacted: Option<String>,
     /// How the open prompt's turn ended, where that is known before its answer.
     told: Option<How>,
+    /// What it can be set to, and its slash commands.
+    kept: options::Kept,
     /// Its earlier turns, from its start until the load of them is answered; none where none are asked for.
     loading: Option<Loading>,
     /// It sends nothing by itself, as `again` reads what was written before.
@@ -266,14 +268,15 @@ impl Reader {
             }
             Said::Opened(outcome) => match outcome {
                 Ok(opened) => {
-                    self.options(opened.options.as_ref());
-                    self.opened(opened.session.as_deref())
+                    let options = self.options(opened.options.as_ref());
+                    let mut events = self.opened(opened.session.as_deref());
+                    events.extend(options);
+                    events
                 }
                 Err(_) => Vec::new(),
             },
             Said::Set(outcome) => {
-                self.options(outcome.as_ref().ok());
-                Vec::new()
+                return (self.was_set(outcome), None);
             }
             Said::TurnEnded(outcome) => self.turn_ended(outcome, turn),
             Said::Update(notice) if self.session.as_deref() == Some(&notice.session) => {
@@ -378,21 +381,6 @@ impl Reader {
         }]
     }
 
-    /// Notes the model that `options` say is in use.
-    fn options(&mut self, options: Option<&List<ConfigOption>>) {
-        let options = options.into_iter().flat_map(|options| &options.read);
-        for option in options {
-            if let (About::Model, Setting::Choice { now, .. }) = (&option.about, &option.setting) {
-                let now = now.clone().unwrap_or_default();
-                if now != self.model {
-                    // The window was the model's before.
-                    self.window = None;
-                    self.model = now;
-                }
-            }
-        }
-    }
-
     /// What `update`, of the session itself, gives; `None` for one that no common event says.
     fn update(&mut self, update: &Update) -> Option<Vec<Event>> {
         let session = self.session.clone()?;
@@ -407,10 +395,8 @@ impl Reader {
                 events.extend(self.compaction(compaction));
                 Some(events)
             }
-            Update::Options(options) => {
-                self.options(Some(options));
-                None
-            }
+            Update::Options(options) => Some(self.options(Some(options)).into_iter().collect()),
+            Update::Commands(commands) => Some(self.commands(commands).into_iter().collect()),
             Update::Usage { size, cost, .. } => {
                 self.window = Some(*size);
                 let dollars = cost.as_ref().filter(|cost| cost.currency == "USD");

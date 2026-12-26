@@ -11,6 +11,7 @@
 #[cfg(unix)]
 pub(super) mod earlier;
 mod resuming;
+mod setting;
 #[cfg(unix)]
 mod taking;
 mod turning;
@@ -31,6 +32,7 @@ use crate::sessions::driver::opencode::reader::{Own, Start};
 use crate::sessions::identity::Origin;
 use crate::sessions::native::control::Control;
 use crate::sessions::native::interrupt::Interrupt;
+use crate::sessions::native::options::Offered;
 use crate::sessions::start::NativeOrder;
 use crate::sessions::start::opencode::Opencode;
 use crate::sessions::state::{Reason, Target};
@@ -63,6 +65,8 @@ pub(super) struct Watch {
     pub(super) first: Option<String>,
     /// The number of the oso whose socket's name its plugin knows, if it is not this one.
     pub(super) name: Option<u32>,
+    /// What it can be set to, and its slash commands.
+    pub(super) offered: Offered,
     /// Its process was taken over from its host, its session open already.
     taken_over: bool,
     /// Its earlier turns, until they are in its rows.
@@ -84,6 +88,7 @@ impl Watch {
             turning: turning::Turning::default(),
             first: None,
             name: None,
+            offered: Offered::default(),
             taken_over: false,
             #[cfg(unix)]
             above: None,
@@ -160,6 +165,8 @@ impl App {
         // Before the process is started, so that its plugin never comes first.
         let plugins = &mut self.hosting.natives.permissions.plugins;
         plugins.wait_for(key, permissions == Permissions::Ask);
+        // Its lists count their changes from the start again.
+        self.hosting.natives.slash_listed = None;
         if let Some(native) = self.hosting.natives.map.get_mut(&key) {
             native.driver = crate::sessions::driver::Driver::Opencode;
             native.control = Some(Control::none());
@@ -214,6 +221,7 @@ impl App {
     /// no common request says, which would keep its turn waiting without a word.
     pub(super) fn opencode_said(&mut self, key: SessionKey, events: &[Event]) {
         self.turns_heard(key, events);
+        self.options_heard(key, events);
         #[cfg(unix)]
         self.earlier_heard(key, events);
         for event in events {

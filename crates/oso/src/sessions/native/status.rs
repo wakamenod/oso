@@ -96,6 +96,8 @@ pub struct StatusLine {
     /// The model `system/init` named last, and the one that answered last.
     init_model: Option<String>,
     answered: Option<String>,
+    /// The model in force, where the backend says each change of it.
+    set: Option<String>,
     /// The tokens the last main-thread answer read.
     context: Option<u64>,
     /// Each model's context window, as the last `result`s gave them.
@@ -141,6 +143,14 @@ impl StatusLine {
     pub fn event(&mut self, event: &Event) -> bool {
         match event {
             Event::Ready { ready, .. } => noted(&mut self.init_model, &ready.model, Kind::Id),
+            Event::Options(options) => {
+                let now = options
+                    .model
+                    .as_ref()
+                    .and_then(|model| model.now.as_deref());
+                // The effort beside it may have changed alone.
+                noted(&mut self.set, now.unwrap_or_default(), Kind::Id) || now.is_some()
+            }
             Event::Message(answer) if answer.parent.is_none() => {
                 let Some(usage) = &answer.usage else {
                     return false;
@@ -215,9 +225,11 @@ impl StatusLine {
         }
     }
 
-    /// The model shown: the one that answered last, else `system/init`'s.
+    /// The model shown: the one in force where the backend says it, the one that answered last, else
+    /// `system/init`'s.
     pub fn model(&self) -> Option<&str> {
-        self.answered.as_deref().or(self.init_model.as_deref())
+        let set = self.set.as_deref().or(self.answered.as_deref());
+        set.or(self.init_model.as_deref())
     }
 
     /// The whole note and the one beside the footer, which says the model and the mode itself, after

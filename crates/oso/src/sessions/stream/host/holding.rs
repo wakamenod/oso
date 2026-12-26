@@ -4,8 +4,9 @@
 //! Must not depend on: `app`, threads or the connection; a value the reader owns.
 //!
 //! - Pinned: `initialize` and the last request that opened the session, each with its answer; the last
-//!   options; the last prompt, its cancel and its answer; each request of opencode's that waits; and that a
-//!   subagent runs, for at most [`MAX_CHILDREN`]. Together they are fewer than the host pins.
+//!   options, with the set they answer if it was one; a set that waits; the last list of commands; the last
+//!   prompt, its cancel and its answer; each request of opencode's that waits; and that a subagent runs, for at
+//!   most [`MAX_CHILDREN`]. Together they are fewer than the host pins.
 //! - The log's floor is at the last prompt. That alone does not keep the prompt: a turn that fills the log
 //!   loses its first lines, as a gap. Its answer is held with it, as a prompt whose answer a gap took would
 //!   seem to wait for good.
@@ -22,7 +23,10 @@ use crate::sessions::driver::opencode::lines::{
 const MAX_CHILDREN: usize = 16;
 
 /// The most lines held at once.
-const MAX_HELD: usize = 8 + MAX_OPEN + MAX_CHILDREN;
+///
+/// Two of the greeting, two of the opening, two of the options, the set that waits, the commands, and three of the
+/// prompt.
+const MAX_HELD: usize = 11 + MAX_OPEN + MAX_CHILDREN;
 
 // A new line is pinned before an old one is let go, and the host refuses a pin too many.
 const _: () = assert!(MAX_HELD < oso_session_host::limits::MAX_PINS);
@@ -54,7 +58,11 @@ impl Asked {
 pub(super) struct Holding {
     greeting: Asked,
     opening: Asked,
-    options: Option<u64>,
+    /// The last options, and the set they answer: an answer without its request says nothing.
+    options: [Option<u64>; 2],
+    /// The set that waits. One does at a time.
+    set: Asked,
+    commands: Option<u64>,
     asks: Vec<(Id, u64)>,
     children: Vec<(String, u64)>,
     prompt: Asked,
@@ -73,10 +81,23 @@ impl Holding {
             Line::Withdrawn(id) => self.asks.retain(|(open, _)| open != id),
             Line::Answer {
                 id: Some(Id::Number(number)),
-                ..
-            } => self.answered(u64::try_from(*number).ok(), seq),
+                outcome,
+            } => {
+                let number = u64::try_from(*number).ok();
+                if self.set.waits() && Some(self.set.number) == number {
+                    let set = std::mem::take(&mut self.set);
+                    // One refused leaves the options before it.
+                    if outcome.is_ok() {
+                        self.options = [set.line, Some(seq)];
+                    }
+                }
+                self.answered(number, seq);
+            }
             Line::Update(notice) if matches!(notice.update, Update::Options(_)) => {
-                self.options = Some(seq);
+                self.options = [None, Some(seq)];
+            }
+            Line::Update(notice) if matches!(notice.update, Update::Commands(_)) => {
+                self.commands = Some(seq);
             }
             Line::Other { method, params } if method == CHILD_UPDATE => {
                 if let Some(child) = child_update(params)
@@ -103,7 +124,8 @@ impl Holding {
                     self.cancel = None;
                     self.floor = seq;
                 }
-                Sent::Open | Sent::Set | Sent::Other => {}
+                Sent::Set => self.set = Asked::at(number, seq),
+                Sent::Open | Sent::Other => {}
             },
             Written::Answer { id, .. } => self.asks.retain(|(open, _)| *open != id),
             Written::Cancel(_) => {
@@ -139,7 +161,8 @@ impl Holding {
         let mut pins: Vec<u64> = [&self.greeting, &self.opening, &self.prompt]
             .into_iter()
             .flat_map(|asked| [asked.line, asked.answer])
-            .chain([self.options, self.cancel])
+            .chain(self.options)
+            .chain([self.set.line, self.commands, self.cancel])
             .flatten()
             .chain(self.asks.iter().map(|(_, seq)| *seq))
             .chain(self.children.iter().map(|(_, seq)| *seq))

@@ -351,6 +351,9 @@ impl Rows {
             | Event::Background { .. }
             | Event::TurnStarted
             | Event::Status { .. }
+            | Event::Options(_)
+            | Event::WasSet { .. }
+            | Event::Commands(_)
             | Event::Request(_)
             | Event::RequestUnread
             | Event::Cancel(_)

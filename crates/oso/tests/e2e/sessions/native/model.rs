@@ -81,7 +81,7 @@ fn prompt(state: &Value) -> Option<(String, Value)> {
 
 /// Opens the commands' prompt with a `/` in the empty composer, once the session listed them,
 /// chooses `command` there, and waits for its argument's prompt, `asked`: its rows.
-fn argument_prompt(app: &mut App, command: &str, asked: &str) -> Value {
+pub(super) fn argument_prompt(app: &mut App, command: &str, asked: &str) -> Value {
     let deadline = Instant::now() + Duration::from_secs(20);
     loop {
         app.send_keys("/");

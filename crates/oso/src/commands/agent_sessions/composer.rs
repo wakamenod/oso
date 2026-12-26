@@ -77,7 +77,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "native-composer-model",
-        doc: "Complete over the models the native session's claude lists, and put `/model` with the one chosen first in its composer, ready to send.\n\nThe argument of a `/model` the composer begins with is replaced; with a prefix argument, no word is, and the model goes right after `/model`. Choosing `/model` in `native-composer-command` asks too, so, as does `C-c /` on a `/model` the composer begins with. The model is noted once claude says it set it, and each later claude of the session starts with it.",
+        doc: "Complete over the models the native session's agent lists, and put `/model` with the one chosen first in its composer, ready to send.\n\nThe argument of a `/model` the composer begins with is replaced; with a prefix argument, no word is, and the model goes right after `/model`. Choosing `/model` in `native-composer-command` asks too, so, as does `C-c /` on a `/model` the composer begins with. A session on Claude Code is sent it as a message: the model is noted once claude says it set it, and each later claude of the session starts with it. One on opencode is set to it at once, from its next request on, and keeps it.",
         args: ArgSpec::Listed {
             list: MODEL_LIST,
             prompt: "Model:",
@@ -89,7 +89,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "native-composer-effort",
-        doc: "Complete over the effort levels of the native session's model, and put `/effort` with the one chosen first in its composer, ready to send.\n\nThe levels are those claude lists for the model chosen with `/model`, else for the model shown, else the five `--effort` takes. The argument of an `/effort` the composer begins with is replaced; with a prefix argument, no word is, and the level goes right after `/effort`, so, as choosing `/effort` in `native-composer-command` asks. The level is noted, and shown after the model in the modeline, once claude says it set it; each later claude of the session starts with it.",
+        doc: "Complete over the effort levels of the native session's model, and put `/effort` with the one chosen first in its composer, ready to send.\n\nThe levels are those claude lists for the model chosen with `/model`, else for the model shown, else the five `--effort` takes; on opencode, those of the model in force, which may have none. The argument of an `/effort` the composer begins with is replaced; with a prefix argument, no word is, and the level goes right after `/effort`, so, as choosing `/effort` in `native-composer-command` asks. The level is noted, and shown after the model in the modeline, once the agent says it set it; each later claude of the session starts with it, and one on opencode keeps it.",
         args: ArgSpec::Listed {
             list: EFFORT_LIST,
             prompt: "Effort:",

@@ -1,12 +1,14 @@
 //! Tests of the common events that opencode's lines give (ADR 0341): over the recorded lines,
 //! and over a few made ones. `asks` has what waits for the person, and how a refusal ends a turn;
-//! `turns` the ends the plugin tells; `taken` when a message is taken; `resuming` a conversation there is already; `order` whatever lines come in whatever order.
+//! `turns` the ends the plugin tells; `taken` when a message is taken; `resuming` a conversation there is already;
+//! `options` what it can be set to; `order` whatever lines come in whatever order.
 //!
 //! Must not depend on: `app`, threads or a process; these tests drive the pure part only.
 
 mod again;
 mod asks;
 mod loading;
+mod options;
 mod order;
 mod resuming;
 mod taken;
@@ -130,6 +132,8 @@ fn short(events: &[Event]) -> Vec<String> {
         Event::Compacted(_) => "compacted".to_owned(),
         Event::TurnEnded { turn, .. } => format!("ended {:?}", turn.how),
         Event::Background { tasks } => format!("{tasks} run"),
+        Event::Options(_) => "options".to_owned(),
+        Event::Commands(commands) => format!("{} commands", commands.len()),
         Event::Request(request) => format!("asks {}", request.id()),
         Event::Cancel(id) => format!("asks no more {}", id.as_deref().unwrap_or_default()),
         _ => "?".to_owned(),
@@ -170,6 +174,8 @@ fn a_recorded_session_gives_its_events_in_order() {
     let events: Vec<Event> = gave.iter().flat_map(events).collect();
     let expected = [
         "ready stand/m 2.6.7",
+        "options",
+        "2 commands",
         // The one here has the line of a load too, which is no live turn's.
         "person write it",
         "person write it",
