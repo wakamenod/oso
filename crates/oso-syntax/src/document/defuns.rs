@@ -182,7 +182,8 @@ fn name_in(node: Node) -> Range<usize> {
 
 /// Where `node` ends: a Makefile's rule or `define` with the last thing in it, and not the line
 /// break and the blank lines after that, which are in its node, nor the conditionals after a recipe
-/// that are no part of it.
+/// that are no part of it. A Swift macro with its closure, where the grammar hangs that on a call
+/// around the macro.
 fn end_of(node: Node) -> usize {
     let mut cursor = node.walk();
     match node.kind() {
@@ -191,6 +192,14 @@ fn end_of(node: Node) -> usize {
         "recipe" => {
             while cursor.goto_last_child() {}
             return cursor.node().end_byte();
+        }
+        // Swift's, that ends the file with no line break after it.
+        "macro_invocation" => {
+            let closure = node.next_sibling().filter(|next| {
+                let first = next.child(0).map(|child| child.kind());
+                next.kind() == "call_suffix" && first == Some("lambda_literal")
+            });
+            return closure.unwrap_or(node).end_byte();
         }
         _ => return node.end_byte(),
     }

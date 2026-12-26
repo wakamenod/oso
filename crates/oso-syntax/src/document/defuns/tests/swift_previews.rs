@@ -40,6 +40,35 @@ fn swift_previews() {
     );
 }
 
+/// The last of a file with no line break at its end holds its closure too, which the grammar then
+/// hangs on a call around the macro.
+#[test]
+fn a_swift_preview_that_ends_the_file_is_whole() {
+    let before = "struct A {}\n\n";
+    for preview in [
+        "#Preview(\"Card\") { Card() }",
+        "#Preview(\"Card\", traits: .portrait) {\n    Card()\n}",
+        "#Preview(\"Card\") {}",
+        "#Preview(\"Card\")",
+    ] {
+        for after in ["", " ", " // end", "\n", "\n\nstruct B {}\n"] {
+            let document = highlighted(Language::Swift, &format!("{before}{preview}{after}"));
+            let found: Vec<_> = (document.defuns().iter())
+                .filter(|defun| defun.kind == Preview)
+                .map(|defun| defun.range.clone())
+                .collect();
+            let whole = before.len()..before.len() + preview.len();
+            assert_eq!(found, [whole], "{preview:?} {after:?}");
+        }
+    }
+    // Another call's closure is no part of the macro before it.
+    let names = named(&highlighted(
+        Language::Swift,
+        "#Preview(\"a\")\nfoo { C() }",
+    ));
+    assert_eq!(names, of(&[(Preview, "a")]));
+}
+
 /// While a preview is typed, the definitions around it stay at each length of it, with its open
 /// brackets and quote closed, as oso types them in pairs (ADR 0218). Left open, a bracket hides
 /// what comes after it from the grammar, in any Swift code, and so does a lone `#`.
