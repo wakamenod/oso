@@ -321,6 +321,17 @@ fn bounds_take_in_javas_annotations_just_above() {
 }
 
 #[test]
+fn bounds_take_in_phps_attributes_just_above() {
+    assert_eq!(
+        bounds(
+            Table::Php,
+            "<?php\nclass A\n{\n  /** One. */\n  #[B(1)]\n  public function b(): int\n  {\n|  }\n}\n"
+        ),
+        "<?php\nclass A\n{\n[  /** One. */\n  #[B(1)]\n  public function b(): int\n  {\n  }\n]}\n"
+    );
+}
+
+#[test]
 fn bounds_take_in_kotlins_annotations_just_above() {
     assert_eq!(
         bounds(

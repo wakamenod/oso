@@ -463,3 +463,44 @@ fn a_vue_components_parts_comment_with_their_own_markers() {
     editor.comment_kill(1).unwrap();
     assert_eq!(text(&editor, id), "<script>\nlet a\n</script>\n");
 }
+
+/// ADR 0366: a line of HTML around PHP takes HTML's markers, and one that starts in PHP takes PHP's.
+#[test]
+fn a_php_files_html_comments_with_its_own_markers() {
+    let all = "<p|></p>\n<?php\nf|();\n?>\n<b|/>\n";
+    let (mut editor, id) = shown_in(Mode::Php, all, false);
+    editor.comment_line(1, LIMIT).unwrap();
+    assert_eq!(
+        text(&editor, id),
+        "<!-- <p></p> -->\n<?php\n// f();\n?>\n<!-- <b/> -->\n"
+    );
+    let commented = "<!-- <p|></p> -->\n<?php\n// f|();\n?>\n<!-- <b|/> -->\n";
+    let (mut editor, id) = shown_in(Mode::Php, commented, false);
+    editor.comment_line(1, LIMIT).unwrap();
+    assert_eq!(text(&editor, id), all.replace('|', ""));
+}
+
+/// One after the code is in what the line ends in, so that it is a comment there.
+#[test]
+fn a_comment_after_php_is_php_s_and_one_after_its_end_is_html_s() {
+    for (before, after) in [
+        ("<?php|", "<?php // |"),
+        ("<?php f();| ?>", "<?php f(); ?> <!-- | -->"),
+        ("<?php\nf|();", "<?php\nf(); // |"),
+        ("<?php\nf|(); ?>", "<?php\nf(); ?> <!-- | -->"),
+        // The one that is there is gone to.
+        ("<?php f|(); // a", "<?php f(); // |a"),
+        ("<a href=\"//b\">|<?php", "<a href=\"//b\"><?php // |"),
+    ] {
+        let (mut editor, id) = shown_in(Mode::Php, before, false);
+        editor.comment_dwim(LIMIT).unwrap();
+        assert_eq!(marked(&editor, id), after, "{before}");
+    }
+    let (mut editor, id) = shown_in(Mode::Php, "<?php f|(); // a", false);
+    editor.comment_kill(1).unwrap();
+    assert_eq!(text(&editor, id), "<?php f();");
+    // The `?>` is the page's, and stays.
+    let (mut editor, id) = shown_in(Mode::Php, "<?php\nf|(); // a ?>", false);
+    editor.comment_kill(1).unwrap();
+    assert_eq!(text(&editor, id), "<?php\nf(); // a ?>");
+}

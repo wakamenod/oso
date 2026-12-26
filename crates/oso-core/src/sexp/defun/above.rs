@@ -70,7 +70,7 @@ impl ByLines<'_> {
         Ok(start)
     }
 
-    /// Whether a line goes with the head below it: a comment alone, in Rust an attribute, in
+    /// Whether a line goes with the head below it: a comment alone, in Rust or PHP an attribute, in
     /// Python a decorator, or in Dart, Java or Kotlin an annotation or in Swift an attribute with
     /// no declaration after it.
     pub(super) fn is_above(
@@ -86,6 +86,10 @@ impl ByLines<'_> {
         }
         if table == Table::Rust && text[blanks..].starts_with(b"#[") {
             return Ok(true);
+        }
+        // One with a declaration on its line is a head, and is not asked about here.
+        if table == Table::Php && text[blanks..].starts_with(b"#[") {
+            return Ok(!matches!(line.last, Some(b';' | b'{' | b'}' | b',')));
         }
         if matches!(table, Table::Dart | Table::Java) && text[blanks..].starts_with(b"@") {
             return Ok(!matches!(line.last, Some(b';' | b'{' | b'}' | b',')));

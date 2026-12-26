@@ -66,6 +66,13 @@ fn rules(table: Table) -> Rules {
             SLASHES,
             C_BLOCK,
         ),
+        // A `#` starts a comment as well: `lex` sees to it. A heredoc is code: the
+        // highlights will know better (ADR 0366).
+        Table::Php => (
+            &[(b'"', true), (b'\'', true), (b'`', true)],
+            SLASHES,
+            C_BLOCK,
+        ),
         Table::Ruby => (&[(b'"', true), (b'\'', true), (b'`', true)], HASH, None),
         // `"""` reads as an empty string and the start of another, so a string over lines is not
         // seen: the highlights know better (ADR 0347, step 3).
@@ -142,14 +149,22 @@ pub(super) fn lex(table: Table, line: &[u8], base: usize, out: &mut Vec<(Range<u
             (at, code) = (end, end);
             continue;
         }
-        if let Some(marker) = rules.line_comment
-            && rest.starts_with(marker)
-            && comment_starts(table, line, at)
+        // In PHP `#` does as well, but in `#[`, an attribute.
+        let hash = table == Table::Php && rest[0] == b'#' && rest.get(1) != Some(&b'[');
+        if hash
+            || rules
+                .line_comment
+                .is_some_and(|marker| rest.starts_with(marker) && comment_starts(table, line, at))
         {
+            // PHP ends in one too, at its `?>`.
+            let end = (table == Table::Php)
+                .then(|| find(rest, b"?>"))
+                .flatten()
+                .map_or(text_end, |found| at + found);
             push(code..at, Kind::Code);
-            push(at..text_end, Kind::Comment);
-            code = text_end;
-            break;
+            push(at..end, Kind::Comment);
+            (at, code) = (end, end);
+            continue;
         }
         if let Some(&(quote, escapes)) = rules.quotes.iter().find(|(quote, _)| rest[0] == *quote)
             && (table != Table::Lisp || literal_in_lisp(line, at))
@@ -348,6 +363,30 @@ mod tests {
                 (") ", Code),
                 ("# (", Comment)
             ]
+        );
+    }
+
+    #[test]
+    fn phps_quotes_and_comments_of_a_line() {
+        use Kind::{Code, Comment, Str};
+        assert_eq!(
+            runs(Table::Php, "#[A('#')] f('a\\'', \"$b)\"); /* ( */ g # ("),
+            [
+                ("#[A(", Code),
+                ("'#'", Str),
+                (")] f(", Code),
+                ("'a\\''", Str),
+                (", ", Code),
+                ("\"$b)\"", Str),
+                ("); ", Code),
+                ("/* ( */", Comment),
+                (" g ", Code),
+                ("# (", Comment)
+            ]
+        );
+        assert_eq!(
+            runs(Table::Php, "f(); // it's ( ?><b>"),
+            [("f(); ", Code), ("// it's ( ", Comment), ("?><b>", Code)]
         );
     }
 

@@ -279,6 +279,7 @@ fn modes_with_a_grammar_can_be_highlighted_unless_secret() {
         (Mode::Html, true),
         (Mode::Xml, true),
         (Mode::Vue, false),
+        (Mode::Php, false),
         (Mode::Css, true),
         (Mode::Json, true),
         (Mode::Yaml, true),

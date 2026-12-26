@@ -115,7 +115,8 @@ fn markers_of(buffer: &Buffer) -> Result<Markers, CommentError> {
         | Mode::Swift
         | Mode::Dart
         | Mode::Java
-        | Mode::Kotlin => ("//", ""),
+        | Mode::Kotlin
+        | Mode::Php => ("//", ""),
         Mode::Ruby
         | Mode::Bash
         | Mode::Toml
@@ -320,7 +321,8 @@ impl Editor {
         let kills: Vec<Range<usize>> = (leads.iter())
             .filter(|lead| !lead.blank && !lead.long)
             .filter_map(|lead| {
-                let (markers, syntax) = reading(buffer, &display, markers, lead.start, &mut parts)?;
+                let (markers, syntax) =
+                    reading(buffer, &display, markers, lead.text_end, &mut parts)?;
                 let at = find_comment(rope, &syntax, lead, markers, unread, &mut budget)?;
                 let end = comment_end(rope, lead, at, markers);
                 Some(at - blanks_before(rope, at, lead.start)..end)
@@ -510,7 +512,9 @@ fn dwim_edits(
         if lead.long {
             continue;
         }
-        let (markers, syntax) = reading(buffer, &display, markers, lead.start, &mut parts)
+        // A comment after the code goes by what the line ends in: PHP after `<?php`, and HTML after
+        // `?>` (ADR 0366). A component's parts are whole lines.
+        let (markers, syntax) = reading(buffer, &display, markers, lead.text_end, &mut parts)
             .ok_or(CommentError::TooLarge)?;
         let indented = lead.start + lead.bytes;
         let (range, mut text) = if lead.blank {

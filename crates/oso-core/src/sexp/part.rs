@@ -1,11 +1,13 @@
-//! Which part of a Vue component a place is in (ADR 0367): the template, a script or a style, each
-//! read with its own language's table.
+//! Which part of a file of several languages a place is in, each read with its own language's table: a
+//! Vue component's template, script or style (ADR 0367), or PHP and the HTML around it (`php`).
 //!
 //! Must not depend on: `editor`, `window` or `command`; it reads a display snapshot backward.
 //!
-//! A part starts and ends at a tag at a line's start, as components are written: the nearest such tag
+//! In a component a part starts and ends at a tag at a line's start, as components are written: the nearest such tag
 //! before a place says what the place is in. A line that starts with one is the template's, as all is
 //! that no script or style holds. A tag of the parts that is indented is the template's own.
+
+mod php;
 
 use super::{ScanError, Syntax, Table, charge};
 use crate::display_map::{DisplaySnapshot, TabPoint};
@@ -110,11 +112,11 @@ fn tag_before(
     Ok(edge.map(|table| (0, table)))
 }
 
-/// What a command at many places has read of a component's parts, so that places asked in order
+/// What a command at many places has read of a file's parts, so that places asked in order
 /// read the text once between them, within a budget apart from what the expressions there take.
 #[derive(Debug)]
 pub(crate) struct Parts {
-    /// A line's start up to which the text was read, and the nearest tag before it.
+    /// Up to where the text was read, in a component a line's start, and the nearest tag before it.
     read: Option<(usize, Option<(usize, Table)>)>,
     budget: WalkBudget,
 }
@@ -133,8 +135,8 @@ impl Parts {
         self.budget.is_spent()
     }
 
-    /// The table of the part that holds `offset`.
-    fn table(&mut self, display: &DisplaySnapshot, offset: usize) -> Result<Table, ScanError> {
+    /// The table of the part of a component that holds `offset`.
+    fn vue(&mut self, display: &DisplaySnapshot, offset: usize) -> Result<Table, ScanError> {
         let budget = &mut self.budget;
         let row = display.buffer_point(offset).row;
         // Past the last row it is the buffer's end.
@@ -154,7 +156,8 @@ impl Parts {
 
 impl<'a> Syntax<'a> {
     /// The same text, read with the table of the part that holds `offset`: in a Vue component the
-    /// template's, a script's or a style's (ADR 0367), and in any other text its own.
+    /// template's, a script's or a style's (ADR 0367), in PHP its own or HTML's (ADR 0366), and in any
+    /// other text its own.
     ///
     /// # Errors
     ///
@@ -179,10 +182,11 @@ impl<'a> Syntax<'a> {
         offset: usize,
         parts: &mut Parts,
     ) -> Result<Syntax<'a>, ScanError> {
-        if self.table != Table::Vue {
-            return Ok(*self);
-        }
-        let table = parts.table(self.display, offset)?;
+        let table = match self.table {
+            Table::Vue => parts.vue(self.display, offset)?,
+            Table::Php => parts.php(self.display, offset)?,
+            _ => return Ok(*self),
+        };
         Ok(Self { table, ..*self })
     }
 

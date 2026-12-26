@@ -105,6 +105,11 @@ const XML_EXTENSIONS: [&str; 40] = [
     "ditamap",
 ];
 
+/// The extensions of PHP's files (ADR 0366). Not `inc`, which others use too.
+const PHP_EXTENSIONS: [&str; 9] = [
+    "php", "phtml", "phps", "php3", "php4", "php5", "php6", "php7", "php8",
+];
+
 /// The files that are Makefiles by their whole name (ADR 0349).
 const MAKEFILE_NAMES: [&str; 6] = [
     "Makefile",
@@ -204,6 +209,8 @@ impl Mode {
             Some(Self::Xml)
         } else if any(&["vue"]) {
             Some(Self::Vue)
+        } else if any(&PHP_EXTENSIONS) {
+            Some(Self::Php)
         } else {
             None
         }

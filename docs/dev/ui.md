@@ -1634,8 +1634,8 @@ As Emacs's motion by balanced expressions
 ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-and-sentences.md)):
 
 - `C-M-f` and `C-M-b` (`C-M-<right>`, `C-M-<left>`) move over a sexp: a string, a bracket group
-  (`()`, `[]`, `{}`, and a tag in HTML, XML and a Vue template) with what it holds, or a run of letters, digits and `_`
-  (and `$` in JavaScript, `-` in CSS, HTML, XML and YAML, `-`, `$` and `.` in Bash, Makefiles, Dockerfiles
+  (`()`, `[]`, `{}`, and a tag in HTML, XML, a Vue template and the HTML around PHP) with what it holds, or a run of letters, digits and `_`
+  (and `$` in JavaScript and PHP, `-` in CSS, HTML, XML and YAML, `-`, `$` and `.` in Bash, Makefiles, Dockerfiles
   and Justfiles, and most punctuation in Emacs Lisp, so that
   `use-package` and `string=` are one sexp). `C-M-n` and `C-M-p` move over bracket
   groups only. `C-M-u` (`C-M-<up>`) goes back up out of a group, `M-x up-list` forward out of
@@ -1809,9 +1809,9 @@ As Emacs's `newcomment.el` ([ADR 0224](adr/0224-comment-commands.md)):
   shown, its lines, and point stays. `M-x comment-region` and `M-x uncomment-region` always
   comment or uncomment.
 - The markers are the mode's: `//` (Rust, Go, JavaScript, TypeScript, TSX, C, C++, Swift,
-  Dart, Java, Kotlin), `#` (Ruby, Bash, Python, TOML, YAML, Makefile, Dockerfile, Just), `%` (LaTeX), `;;` (Emacs Lisp), `--` (Lua, SQL), or around each line `/* */` (CSS)
+  Dart, Java, Kotlin, PHP), `#` (Ruby, Bash, Python, TOML, YAML, Makefile, Dockerfile, Just), `%` (LaTeX), `;;` (Emacs Lisp), `--` (Lua, SQL), or around each line `/* */` (CSS)
   and `<!-- -->` (HTML, XML, Markdown). In a Vue file each line takes those of its part, a script's, a style's or the template's, and a region its
-  first line's ([ADR 0367](adr/0367-vue.md)). They go at the region's least indentation with one space after; uncommenting takes
+  first line's ([ADR 0367](adr/0367-vue.md)). So does the HTML around PHP ([ADR 0366](adr/0366-php.md)). They go at the region's least indentation with one space after; uncommenting takes
   the marker and one space. JSON, Fundamental mode and the text buffers have none: "No comment
   syntax is defined in this mode".
 - Each cursor changes its own lines, and regions that overlap are decided together; it is all
@@ -1824,8 +1824,8 @@ As Emacs's `electric-pair-mode`, on by default
 
 - `(`, `[` and `{` bring their closer, the cursor between, but not before a letter, digit or
   `_`, nor after `\`. `"` pairs in every mode that pairs but LaTeX; `'` only in TOML, CSS,
-  HTML, XML, Vue, YAML, C, C++, Go, Java, Kotlin, JavaScript, TypeScript, Ruby, Bash, Lua, Dart, Python, Makefile, Dockerfile, Just and SQL, never after a
-  letter or in a comment; `` ` `` in Markdown, Go, JavaScript, TypeScript, Ruby, Bash, Makefile, Dockerfile and Just, in a Vue file's scripts, and in a commit's,
+  HTML, XML, Vue, PHP, YAML, C, C++, Go, Java, Kotlin, JavaScript, TypeScript, Ruby, Bash, Lua, Dart, Python, Makefile, Dockerfile, Just and SQL, never after a
+  letter or in a comment; `` ` `` in Markdown, Go, JavaScript, TypeScript, Ruby, Bash, Makefile, Dockerfile and Just, in a Vue file's scripts, in PHP but not the HTML around it, and in a commit's,
   a pull request's and a review's message, a session's composer and a brief. No quote pairs
   inside a string, next to the same quote, or before a letter.
 - `RET` before the `)` or `]` an opener brought goes where the next argument does, if a `,` or an operator
@@ -2252,7 +2252,7 @@ highlights. A buffer's language is its major mode, from the file's name
 on a visit and on `C-x C-w`, and set by hand with `rust-mode`, `markdown-mode`, `toml-mode`,
 `go-mode`, `typescript-mode`, `tsx-mode`, `javascript-mode`, `html-mode`, `css-mode`,
 `json-mode`, `yaml-mode`, `c-mode`, `cpp-mode`, `ruby-mode`, `bash-mode`, `dart-mode`, `python-mode`, `makefile-mode`,
-`dockerfile-mode`, `just-mode`, `java-mode`, `kotlin-mode`, `xml-mode`, `vue-mode`, `latex-mode`,
+`dockerfile-mode`, `just-mode`, `java-mode`, `kotlin-mode`, `xml-mode`, `vue-mode`, `php-mode`, `latex-mode`,
 `swift-mode` and `fundamental-mode` (`M-x`, no keys),
 which refuse an internal buffer. Go, TypeScript, TSX and JavaScript are highlighted too (ADR
 0147), and HTML, CSS, JSON and YAML (ADR 0157): an HTML page's `<script>` is JavaScript, or
@@ -2269,7 +2269,8 @@ common macros and definers at a list's head are keywords, `:keywords`, `nil`, `t
 characters constants, and a definition's name a function's or a variable's; an unclosed long
 string or comment in Lua runs to the end, as Lua reads it. They have no mode command. LaTeX
 has no highlighting yet: it is there for its language server (ADR 0138). Nor has Vue (`.vue`, [ADR 0367](adr/0367-vue.md)): its keys
-follow the part the cursor is in, which starts and ends at a `<script`, `<style` or `<template` tag at a line's start. XML
+follow the part the cursor is in, which starts and ends at a `<script`, `<style` or `<template` tag at a line's start. Nor has PHP (`.php`, `.phtml`, `.phps`, `.php3` to
+`.php8`, and a script whose `#!` line runs `php`; [ADR 0366](adr/0366-php.md)): its keys tell PHP from the HTML around it by the nearest `<?` or `?>` before the cursor. XML
 ([ADR 0362](adr/0362-xml.md)) is highlighted, and in fences tagged `xml`, `svg`, `plist`, `xsd`, `xsl` or `xslt`: `.xml`, `.plist`, `.storyboard`, `.csproj` and the like have its mode, a file whose name
 gives none and that starts with `<?xml`, and an SVG's text once `C-c C-c` shows it. The CSS and JavaScript in it are not. Kotlin (`.kt`, `.kts`) is highlighted too,
 and in fences tagged `kotlin`, `kt` or `kts` ([ADR 0359](adr/0359-kotlin.md)): a string's text is a string and the

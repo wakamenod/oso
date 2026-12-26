@@ -118,6 +118,7 @@ impl Offer {
             | Mode::Html
             | Mode::Xml
             | Mode::Vue
+            | Mode::Php
             | Mode::Css
             | Mode::Json
             | Mode::Yaml
