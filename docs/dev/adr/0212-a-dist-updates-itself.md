@@ -1,6 +1,6 @@
 # 0212. A dist updates itself
 
-- Status: Accepted (the author, 2026-12-02), amended by 0270, 0271 and 0320; steps 1, 2 and 3 built
+- Status: Accepted (the author, 2026-12-02), amended by 0270, 0271, 0320 and 0355 (an update's mark is the two arrows); steps 1, 2 and 3 built
 - Date: 2026-12-02
 
 ## Context

@@ -114,7 +114,11 @@ impl App {
     pub(in crate::app) fn update_shown(&self) -> Option<UpdateShown> {
         let asks = &self.browser.updates.as_ref()?.asked;
         let staging = self.browser.install.staging.as_ref();
-        shown(asks, staging, self.browser.update_mark.mark())
+        let shown = shown(asks, staging, self.browser.update_mark.mark());
+        if self.configuration.marks_as_images() {
+            return shown.map(UpdateShown::with_image);
+        }
+        shown
     }
 
     /// Before a frame: turns the mark, in step with `*Spaces*`', and returns what the header
