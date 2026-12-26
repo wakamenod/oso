@@ -1,6 +1,6 @@
 # 0244. Org concealment: markup hidden in the fold layer
 
-- Status: Accepted
+- Status: Accepted, amended by 0369 (no InlayMap)
 - Date: 2026-12-07
 
 ## Context

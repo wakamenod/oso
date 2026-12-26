@@ -1,7 +1,7 @@
 # 0035. SumTree, rope chunks and the cell grid
 
-- Status: Accepted, amended by 0097, 0099, 0100, 0277 and 0345 (enclosed numbers and letters
-  take two cells)
+- Status: Accepted, amended by 0097, 0099, 0100, 0277, 0345 (enclosed numbers and letters
+  take two cells) and 0369 (no InlayMap)
 - Date: 2026-11-03
 
 ## Context

@@ -531,7 +531,7 @@ impl Buffer {
         &self.text
     }
 
-    /// A snapshot of the display model, at the buffer's revision. O(1).
+    /// A snapshot of the display model at the buffer's revision, with no hints (ADR 0369). O(1).
     pub fn display(&self) -> DisplaySnapshot {
         self.display.snapshot().at_revision(self.revision)
     }

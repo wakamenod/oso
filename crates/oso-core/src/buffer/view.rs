@@ -17,6 +17,12 @@ impl Buffer {
         self.wraps
     }
 
+    /// The display model with its inlay hints, for what draws, wraps, scrolls or takes a click
+    /// (ADR 0369). [`Buffer::display`] has none, and is what everything else reads. O(1).
+    pub fn drawn(&self) -> DisplaySnapshot {
+        self.display.drawn().at_revision(self.revision)
+    }
+
     /// Whether its windows keep rows that follow its edits' splices: while it wraps, or while
     /// it has rows of their own height, blocks (ADR 0250) or scaled lines (ADR 0246), which
     /// its windows keep in rows that do not wrap.

@@ -17,10 +17,10 @@ record is [ADR 0006](adr/0006-display-model.md).
 
 ```
 Buffer (rope, file content)
-  ↓ InlayMap    insert text for display only (inlay hints); not built
   ↓ TabMap      expand tabs to cell columns
   ↓ FoldMap     hide ranges and show a placeholder (" ▼") on a joined display line, and
-                conceal ranges inside a line, shown as nothing (Org's markup, ADR 0244)
+                conceal ranges inside a line, shown as nothing (Org's markup, ADR 0244);
+                inlay hints show text that is in no buffer, in the drawn view alone (ADR 0369)
   ↓ WrapMap     soft wrap at the window width (off by default)
   ↓ BlockMap    insert blocks between rows, each a row of its height in pixels (ADR 0250)
 Display rows
@@ -104,7 +104,7 @@ M1-4 built only what the viewer needs (`oso_core::display_map`):
   Clipping no others is sound because **a display cluster depends only on the text of
   its rope chunk and where that chunk starts**: the rope rebuilds the chunks around an
   edit out to grapheme boundaries, and the clusters of every other chunk stay as they
-  were. FoldMap and InlayMap must keep this, or say what an edit changed beyond its
+  were. The FoldMap must keep this, or say what an edit changed beyond its
   chunks.
 - **FoldMap** ([ADR 0229](adr/0229-folding.md)): a buffer's folds, in its `DisplayMap`, a
   `SumTree` of gaps and the outermost folds, each holding the folds inside it, kept in step with
@@ -135,11 +135,16 @@ M1-4 built only what the viewer needs (`oso_core::display_map`):
   the lines shown as typed for the cursors. A change counts in the snapshot's
   `conceal_revision`, for which a renderer reads its rows again and shapes only those whose
   text to show changed.
-- An InlayMap, for text that is no buffer's such as inlay hints, will go below the TabMap; its
-  items then mirror InlayMap chunks, and a display point then differs from a TabMap point. The
-  WrapMap goes above the FoldMap, in the window, since its rows depend on the window's width
+- **Inlay hints** ([ADR 0369](adr/0369-inlay-hints.md)): text shown at an offset that is not in
+  the buffer, in its `DisplayMap` beside the folds, a `SumTree` of hints by anchor. The fold layer
+  reads one as a run that hides nothing, shown as `CellKind::Hint` clusters. A buffer has two
+  views: `Buffer::display()` has no hints, and motion, search, copying and all that reads text use
+  it; `Buffer::drawn()` has them, for what draws, wraps, scrolls or takes a click. A line has the
+  same number in both. An edit moves the hints after it and drops those in the text it replaced.
+  Nothing sets hints or reads the drawn view yet. There is no InlayMap below the TabMap.
+- The WrapMap goes above the FoldMap, in the window, since its rows depend on the window's width
   ([ADR 0100](adr/0100-soft-wrap.md)). The blocks are the buffer's, their rows each window's
-  ([ADR 0250](adr/0250-the-blockmap.md), below). Concealment needs no InlayMap (ADR 0244).
+  ([ADR 0250](adr/0250-the-blockmap.md), below).
 - **Blocks** ([ADR 0250](adr/0250-the-blockmap.md)): a row below a buffer line that holds no
   text, as a picture's room, its height in physical pixels ([ADR 0246](adr/0246-variable-row-heights.md),
   PR 5). They are the buffer's, in its `DisplayMap`, a `SumTree` of blocks

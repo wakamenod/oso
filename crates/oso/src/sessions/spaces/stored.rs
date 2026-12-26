@@ -377,11 +377,12 @@ fn clean_display_once(raw: &str) -> String {
             CellKind::Text | CellKind::Tab | CellKind::LineBreak | CellKind::Control(_) => {
                 gap = true;
             }
-            // `Clusters` gives no placeholder or glyph: only a display line's do.
+            // `Clusters` gives no placeholder, hint or glyph: only a display line's do.
             CellKind::Invisible(_)
             | CellKind::PastLimit(_)
             | CellKind::InvalidByte(_)
             | CellKind::Placeholder
+            | CellKind::Hint
             | CellKind::Glyph { .. } => {}
         }
     }

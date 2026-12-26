@@ -177,7 +177,7 @@ Command registry: commands are plain functions over host-owned state
 oso-core state: buffers (rope), per-window selection sets, decoration layers
    │
    ▼
-Display model: buffer → folds → inlays → tabs → wraps → blocks → display rows
+Display model: buffer → tabs → folds and inlay hints → wraps → blocks → display rows
    │
    ▼
 oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu

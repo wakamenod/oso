@@ -1,7 +1,7 @@
 //! Tests that a snapshot with folds and conceals gives the points, offsets, widths and clusters
 //! of display lines that a plain model gives: one that walks the text a character at a time,
 //! putting each run of hidden text's placeholder in its place (ADR 0229, 1), a conceal's being
-//! empty (ADR 0244).
+//! empty (ADR 0244), and each hint that no run hides (ADR 0369).
 //!
 //! Must not depend on: the editor or a window.
 
@@ -13,13 +13,13 @@ use crate::display_map::{Bias, CellKind, DisplayMap, DisplayPoint, DisplaySnapsh
 use crate::rope::Rope;
 
 /// One cluster of a display line as the model draws it: the offsets it stands for, its
-/// column, its cells, and whether it is a placeholder's.
+/// column, its cells, and its kind if it is a placeholder's or a hint's.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Cell {
     offsets: Range<usize>,
     column: usize,
     cells: usize,
-    placeholder: bool,
+    placeholder: Option<CellKind>,
 }
 
 /// What the model draws: each display line's cells, and each line's end offset and width.
@@ -33,9 +33,30 @@ struct Model {
     points: Vec<Option<DisplayPoint>>,
 }
 
+/// A run as the model puts it in: what it hides, what it shows and as which kind.
+type Shown = (Range<usize>, String, CellKind);
+
+/// [`hidden_runs`], and a hint at the start of each cluster that has some and that no run hides,
+/// before a run that starts there: the first one that shows.
+fn runs(snapshot: &DisplaySnapshot, len: usize) -> Vec<Shown> {
+    let mut runs: Vec<Shown> = hidden_runs(snapshot, len)
+        .into_iter()
+        .map(|(range, placeholder)| (range, placeholder, CellKind::Placeholder))
+        .collect();
+    let mut hints: Vec<Shown> = Vec::new();
+    for (at, text, _, _) in snapshot.hints.from(0).filter(|(.., shown)| *shown) {
+        if !runs.iter().any(|(run, ..)| run.start < at && at < run.end) {
+            hints.push((at..at, text.to_string(), CellKind::Hint));
+        }
+    }
+    runs.extend(hints);
+    runs.sort_by_key(|(range, ..)| (range.start, range.end));
+    runs
+}
+
 /// The runs of hidden text: the outermost folds, those that touch joined, with the first
 /// one's placeholder; and what of each conceal no fold hides, with an empty one.
-fn runs(snapshot: &DisplaySnapshot, len: usize) -> Vec<(Range<usize>, String)> {
+fn hidden_runs(snapshot: &DisplaySnapshot, len: usize) -> Vec<(Range<usize>, String)> {
     let mut runs: Vec<(Range<usize>, String)> = Vec::new();
     for fold in snapshot.folds_in(0..len) {
         match runs.last_mut() {
@@ -64,7 +85,7 @@ fn runs(snapshot: &DisplaySnapshot, len: usize) -> Vec<(Range<usize>, String)> {
     runs
 }
 
-fn model(text: &str, runs: &[(Range<usize>, String)], tab_width: TabWidth) -> Model {
+fn model(text: &str, runs: &[Shown], tab_width: TabWidth) -> Model {
     let mut model = Model {
         lines: vec![Vec::new()],
         starts: vec![0],
@@ -74,8 +95,9 @@ fn model(text: &str, runs: &[(Range<usize>, String)], tab_width: TabWidth) -> Mo
     let (mut line, mut column) = (0, 0);
     let mut offset = 0;
     let mut runs = runs.iter().peekable();
-    while offset < text.len() {
-        if let Some((range, placeholder)) = runs.next_if(|(range, _)| range.start == offset) {
+    loop {
+        if let Some((range, placeholder, kind)) = runs.next_if(|(range, ..)| range.start == offset)
+        {
             for at in range.clone() {
                 model.points[at] = Some(DisplayPoint::new(line, column));
             }
@@ -85,14 +107,16 @@ fn model(text: &str, runs: &[(Range<usize>, String)], tab_width: TabWidth) -> Mo
                     offsets: range.clone(),
                     column,
                     cells,
-                    placeholder: true,
+                    placeholder: Some(*kind),
                 });
                 column += cells;
             }
             offset = range.end;
             continue;
         }
-        let c = text[offset..].chars().next().unwrap();
+        let Some(c) = text[offset..].chars().next() else {
+            break;
+        };
         model.points[offset] = Some(DisplayPoint::new(line, column));
         let end = offset + c.len_utf8();
         if c == '\n' {
@@ -111,7 +135,7 @@ fn model(text: &str, runs: &[(Range<usize>, String)], tab_width: TabWidth) -> Mo
                 offsets: offset..end,
                 column,
                 cells,
-                placeholder: false,
+                placeholder: None,
             });
             column += cells;
         }
@@ -137,7 +161,9 @@ impl Model {
         for cell in cells {
             match units.last_mut() {
                 Some(last)
-                    if cell.placeholder && last.placeholder && last.offsets == cell.offsets =>
+                    if cell.placeholder.is_some()
+                        && last.placeholder == cell.placeholder
+                        && last.offsets == cell.offsets =>
                 {
                     last.cells += cell.cells;
                 }
@@ -174,24 +200,26 @@ fn folded(text: &str, folds: &[(Range<usize>, &str)]) -> DisplaySnapshot {
 /// end (ADR 0229, 7).
 fn drawn(
     snapshot: &DisplaySnapshot,
-    runs: &[(Range<usize>, String)],
+    runs: &[Shown],
     cells: &[Cell],
     from: DisplayPoint,
 ) -> Result<Vec<Cell>, TestCaseError> {
     let mut drawn = Vec::new();
     for cluster in snapshot.clusters(from) {
-        let placeholder = cluster.kind == CellKind::Placeholder;
-        let offsets = if placeholder {
+        let placeholder =
+            matches!(cluster.kind, CellKind::Placeholder | CellKind::Hint).then_some(cluster.kind);
+        let offsets = if placeholder.is_some() {
             // A run with an empty placeholder, a conceal's among them, draws nothing.
-            let on_run = |(range, placeholder): &&(Range<usize>, String)| {
-                !placeholder.is_empty()
+            let on_run = |(range, placeholder, kind): &&Shown| {
+                *kind == cluster.kind
+                    && !placeholder.is_empty()
                     && range.start <= cluster.offset
                     && cluster.offset <= range.end
             };
             let range = runs.iter().find(on_run).unwrap().0.clone();
             let first = cells
                 .iter()
-                .find(|cell| cell.placeholder && cell.offsets == range)
+                .find(|cell| cell.placeholder == placeholder && cell.offsets == range)
                 .unwrap()
                 .column;
             let at = if cluster.column == first {
@@ -215,7 +243,7 @@ fn drawn(
 }
 
 /// Checks `snapshot` over `text` against the model.
-fn check(text: &str, snapshot: &DisplaySnapshot) -> Result<(), TestCaseError> {
+pub(super) fn check(text: &str, snapshot: &DisplaySnapshot) -> Result<(), TestCaseError> {
     let runs = runs(snapshot, text.len());
     let model = model(text, &runs, snapshot.tab_width());
     prop_assert_eq!(snapshot.row_count(), model.lines.len());

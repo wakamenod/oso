@@ -9,10 +9,10 @@
 //!
 //! ```text
 //! Buffer (Rope)
-//!   → InlayMap             (not yet: input coordinates are buffer offsets)
 //!   → TabMap               tabs and cluster widths on the cell grid
 //!   → FoldMap              hidden ranges, shown as a placeholder (ADR 0229), and conceals,
-//!                          shown as nothing (ADR 0244)
+//!                          shown as nothing (ADR 0244); and inlay hints, which hide nothing
+//!                          (ADR 0369), in the drawn view alone
 //!   → WrapMap              a window's view rows (ADR 0100), and the row of each block below
 //!                          a line (ADR 0250), which the buffer's BlockMap holds
 //! DisplayPoint
@@ -21,11 +21,10 @@
 //! Beside them, [`LinePrefixes`](line_prefixes) says how far in each line's rows are drawn:
 //! Org's virtual indentation (ADR 0237). It maps no coordinates.
 //!
-//! Each missing layer slots in where the diagram shows it, as its own
-//! [`SumTree`](crate::sum_tree::SumTree) that follows the edits of the layer below:
+//! Each layer is its own [`SumTree`](crate::sum_tree::SumTree) that follows the edits:
 //!
-//! - InlayMap goes below the TabMap. The TabMap's items then mirror InlayMap chunks
-//!   instead of rope chunks, and its input coordinate becomes an inlay offset.
+//! - No layer goes below the TabMap: text that is not in the buffer is a run beside the folds,
+//!   which [`DisplayMap::drawn`] has and [`DisplayMap::snapshot`] does not (ADR 0369).
 //! - The FoldMap changes no column: a [`DisplayPoint`] is a logical line and a cell
 //!   column whether or not the line is folded. It changes which spans of the buffer
 //!   are view rows, which windows read (ADR 0229).
@@ -47,6 +46,7 @@ mod fold_map;
 mod folded;
 mod glyphs;
 mod hiding;
+mod hint_map;
 mod image_watch;
 mod line_prefixes;
 mod markdown_headings;
@@ -71,6 +71,8 @@ use conceal_map::{ConcealMap, ConcealWatch};
 pub(crate) use fold_map::EditKind;
 use fold_map::FoldMap;
 pub use fold_map::{Fold, MAX_PLACEHOLDER_BYTES};
+use hint_map::HintMap;
+pub use hint_map::{Hint, MAX_HINT_BYTES, MAX_LINE_HINTS};
 use line_prefixes::LinePrefixes;
 pub(crate) use line_prefixes::PrefixRule;
 pub(crate) use markdown_headings::FenceState;
@@ -131,6 +133,10 @@ pub struct DisplayMap {
     conceals: ConcealMap,
     /// How many times the conceals changed (ADR 0244).
     conceal_revision: u64,
+    /// Text shown that is not in the buffer (ADR 0369), in the drawn view alone.
+    hints: HintMap,
+    /// How many times the hints changed (ADR 0369).
+    hint_revision: u64,
     /// What changed since the conceals were found, in no snapshot.
     conceal_watch: ConcealWatch,
     /// What changed since the inline images' links were read (ADR 0246, PR 8), in no snapshot.
@@ -156,6 +162,8 @@ impl DisplayMap {
             titles: Titles::default(),
             conceals: ConcealMap::new(buffer.len()),
             conceal_revision: 0,
+            hints: HintMap::default(),
+            hint_revision: 0,
             conceal_watch: ConcealWatch::default(),
             image_watch: None,
             blocks: BlockMap::default(),
@@ -197,6 +205,7 @@ impl DisplayMap {
         self.follow_opened(&replaced, inserted, kind);
         self.conceals
             .edit(replaced.clone(), inserted, self.tab_map.summary().bytes);
+        self.hints.edit(replaced.clone(), inserted);
         self.conceal_watch.edit(&replaced, inserted);
         if let Some(watch) = &mut self.image_watch {
             watch.edit(&replaced, inserted);
@@ -236,7 +245,8 @@ impl DisplayMap {
         self.tab_map = TabMap::with_invalid(buffer, &invalid, tab_width);
     }
 
-    /// An immutable snapshot. O(1); it can be sent to another thread.
+    /// An immutable snapshot of the text as it shows, with no hints ([`DisplayMap::drawn`] has
+    /// them, ADR 0369). O(1); it can be sent to another thread.
     pub fn snapshot(&self) -> DisplaySnapshot {
         DisplaySnapshot {
             tab_map: self.tab_map.clone(),
@@ -248,6 +258,8 @@ impl DisplayMap {
             titles: self.titles.clone(),
             conceals: self.conceals.clone(),
             conceal_revision: self.conceal_revision,
+            hints: HintMap::default(),
+            hint_revision: 0,
             blocks: self.blocks.clone(),
             block_revision: self.block_revision,
         }
@@ -282,6 +294,9 @@ pub struct DisplaySnapshot {
     titles: Titles,
     conceals: ConcealMap,
     conceal_revision: u64,
+    /// None, but in the drawn view (ADR 0369).
+    hints: HintMap,
+    hint_revision: u64,
     blocks: BlockMap,
     block_revision: u64,
 }
