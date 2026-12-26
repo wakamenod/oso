@@ -1,0 +1,268 @@
+//! The mode a file's name gives it, as Emacs's `auto-mode-alist` does: the names and extensions
+//! of each language's files (ADR 0111). Nothing is read from the file.
+//!
+//! Must not depend on: `window`, `editor` or `command`, or the file system.
+
+use std::path::Path;
+
+use super::{ImageFormat, Mode, sql};
+
+/// The names of Ruby files with no extension, as Bundler, Rake, CocoaPods and the like name
+/// them (ADR 0192). Compared exactly.
+const RUBY_NAMES: [&str; 12] = [
+    "Gemfile",
+    "Rakefile",
+    "Guardfile",
+    "Podfile",
+    "Brewfile",
+    "Vagrantfile",
+    "Capfile",
+    "Fastfile",
+    "Dangerfile",
+    "Steepfile",
+    ".irbrc",
+    ".pryrc",
+];
+
+/// The names of the shells' own files, Bash's and zsh's (ADR 0192). Compared exactly.
+const SHELL_NAMES: [&str; 12] = [
+    ".bashrc",
+    ".bash_profile",
+    ".bash_login",
+    ".bash_logout",
+    ".bash_aliases",
+    ".profile",
+    ".envrc",
+    ".zshrc",
+    ".zshenv",
+    ".zprofile",
+    ".zlogin",
+    ".zlogout",
+];
+
+/// The extensions of C++ files, `.h` among them (ADR 0192): C++'s grammar reads a C header
+/// well, and C's would read a C++ header wrongly.
+const CPP_EXTENSIONS: [&str; 14] = [
+    "cpp", "cc", "cxx", "c++", "hpp", "hh", "hxx", "h++", "h", "inl", "ipp", "tpp", "cppm", "ixx",
+];
+
+/// The extensions of Ruby files (ADR 0192).
+const RUBY_EXTENSIONS: [&str; 7] = [
+    "rb", "rake", "gemspec", "ru", "podspec", "jbuilder", "builder",
+];
+
+/// The extensions of shell scripts, zsh's among them (ADR 0192).
+const SHELL_EXTENSIONS: [&str; 4] = ["sh", "bash", "command", "zsh"];
+
+/// The extensions of Python's files: sources, stubs, and scripts with no console (ADR 0347).
+const PYTHON_EXTENSIONS: [&str; 3] = ["py", "pyi", "pyw"];
+
+/// The extensions of files that hold XML (ADR 0362), many with no `<?xml` line that would say so. An SVG is a
+/// picture first.
+const XML_EXTENSIONS: [&str; 40] = [
+    "xml",
+    "xsd",
+    "xsl",
+    "xslt",
+    "wsdl",
+    "rng",
+    "xhtml",
+    "xht",
+    "pom",
+    "iml",
+    "fxml",
+    "tld",
+    // Apple's.
+    "plist",
+    "stringsdict",
+    "entitlements",
+    "storyboard",
+    "xib",
+    "xcscheme",
+    "xcworkspacedata",
+    // .NET's.
+    "csproj",
+    "vbproj",
+    "fsproj",
+    "vcxproj",
+    "props",
+    "targets",
+    "nuspec",
+    "resx",
+    "xaml",
+    "axaml",
+    "slnx",
+    // Feeds, places, translations and documents.
+    "rss",
+    "atom",
+    "opml",
+    "gpx",
+    "kml",
+    "xliff",
+    "xlf",
+    "rdf",
+    "dita",
+    "ditamap",
+];
+
+/// The files that are Makefiles by their whole name (ADR 0349).
+const MAKEFILE_NAMES: [&str; 6] = [
+    "Makefile",
+    "makefile",
+    "GNUmakefile",
+    "Makefile.am",
+    "Makefile.in",
+    "Makefile.inc",
+];
+
+/// The files that are Dockerfiles by their whole name, or by its start before a dot (ADR 0349).
+const DOCKERFILE_NAMES: [&str; 2] = ["Dockerfile", "Containerfile"];
+
+/// The files that are Justfiles by their whole name, in any case (ADR 0349).
+const JUST_NAMES: [&str; 2] = ["justfile", ".justfile"];
+
+impl Mode {
+    /// The mode a file's name gives it, as Emacs's `auto-mode-alist` does: only the name decides,
+    /// never what the file holds (ADR 0111). Extensions are compared ignoring ASCII case. Which
+    /// mode a file's buffer should have is [`crate::buffer::Buffer::file_mode`], which also reads
+    /// a shebang where the name gives Fundamental (ADR 0192).
+    pub fn for_path(path: &Path) -> Self {
+        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+            return Self::Fundamental;
+        };
+        if let Some(mode) = Self::of_whole_name(name) {
+            return mode;
+        }
+        let Some(extension) = Path::new(name).extension().and_then(|e| e.to_str()) else {
+            return Self::Fundamental;
+        };
+        let is = |known: &str| extension.eq_ignore_ascii_case(known);
+        let any = |known: &[&str]| known.iter().any(|known| is(known));
+        if is("rs") {
+            Self::Rust
+        } else if is("md") || is("markdown") {
+            Self::Markdown
+        } else if is("toml") {
+            Self::Toml
+        } else if is("go") {
+            Self::Go
+        } else if is("ts") || is("mts") || is("cts") {
+            Self::TypeScript
+        } else if is("tsx") {
+            Self::Tsx
+        } else if is("js") || is("mjs") || is("cjs") || is("jsx") {
+            Self::JavaScript
+        } else if let Some(mode) = Self::of_markup_extension(extension) {
+            mode
+        } else if is("css") {
+            Self::Css
+        } else if is("json") || is("jsonc") {
+            Self::Json
+        } else if is("yaml") || is("yml") {
+            Self::Yaml
+        } else if is("tex") || is("sty") || is("cls") || is("ltx") {
+            Self::Latex
+        } else if is("swift") || is("swiftinterface") {
+            Self::Swift
+        } else if is("org") {
+            Self::Org
+        } else if is("diff") || is("patch") || is("rej") {
+            Self::Diff
+        } else if is("c") {
+            Self::C
+        } else if any(&CPP_EXTENSIONS) {
+            Self::Cpp
+        } else if is("dart") {
+            Self::Dart
+        } else if is("java") {
+            Self::Java
+        } else if is("kt") || is("kts") {
+            Self::Kotlin
+        } else if let Some(mode) = Self::of_script_extension(extension) {
+            mode
+        } else if let Some(format) = ImageFormat::of_extension(extension) {
+            Self::Image(format)
+        } else if is("pdf") {
+            Self::Pdf
+        } else if Self::is_dockerfile_for(name) && !is("dockerignore") {
+            Self::Dockerfile
+        } else {
+            Self::Fundamental
+        }
+    }
+
+    /// The mode of a file of tags by its extension.
+    fn of_markup_extension(extension: &str) -> Option<Self> {
+        let any = |known: &[&str]| {
+            known
+                .iter()
+                .any(|known| extension.eq_ignore_ascii_case(known))
+        };
+        if any(&["html", "htm"]) {
+            Some(Self::Html)
+        } else if any(&XML_EXTENSIONS) {
+            Some(Self::Xml)
+        } else {
+            None
+        }
+    }
+
+    /// The mode of a script by its extension, in a language that is run from its source.
+    fn of_script_extension(extension: &str) -> Option<Self> {
+        let any = |known: &[&str]| {
+            known
+                .iter()
+                .any(|known| extension.eq_ignore_ascii_case(known))
+        };
+        if any(&RUBY_EXTENSIONS) {
+            Some(Self::Ruby)
+        } else if any(&SHELL_EXTENSIONS) {
+            Some(Self::Bash)
+        } else if any(&PYTHON_EXTENSIONS) {
+            Some(Self::Python)
+        } else if any(&["mk", "mak"]) {
+            Some(Self::Makefile)
+        } else if any(&["dockerfile", "containerfile"]) {
+            Some(Self::Dockerfile)
+        } else if any(&["just"]) {
+            Some(Self::Just)
+        } else if any(&sql::EXTENSIONS) {
+            Some(Self::Sql)
+        } else if any(&["el"]) {
+            Some(Self::EmacsLisp)
+        } else if any(&["lua"]) {
+            Some(Self::Lua)
+        } else {
+            None
+        }
+    }
+
+    /// Whether `name` is a Dockerfile's with an ending of the project's own, as `Dockerfile.dev`
+    /// (ADR 0349): an ending that oso knows comes first, as in `Dockerfile.md`.
+    fn is_dockerfile_for(name: &str) -> bool {
+        name.split_once('.')
+            .is_some_and(|(start, _)| DOCKERFILE_NAMES.contains(&start))
+    }
+
+    /// The mode of a file known by its whole name, compared exactly but for a Justfile's.
+    fn of_whole_name(name: &str) -> Option<Self> {
+        if name == "Cargo.lock" {
+            Some(Self::Toml)
+        } else if RUBY_NAMES.contains(&name) {
+            Some(Self::Ruby)
+        } else if SHELL_NAMES.contains(&name) {
+            Some(Self::Bash)
+        } else if MAKEFILE_NAMES.contains(&name) {
+            Some(Self::Makefile)
+        } else if DOCKERFILE_NAMES.contains(&name) {
+            Some(Self::Dockerfile)
+        } else if JUST_NAMES
+            .iter()
+            .any(|just| name.eq_ignore_ascii_case(just))
+        {
+            Some(Self::Just)
+        } else {
+            None
+        }
+    }
+}

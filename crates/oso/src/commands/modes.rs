@@ -1,6 +1,6 @@
 //! Commands that set a buffer's major mode, which names its language, and turn highlighting on
 //! and off for every buffer (ADR 0111). Of the modes of ADR 0138, Go, TypeScript, TSX and
-//! JavaScript have a grammar (ADR 0147); LaTeX has none yet. HTML, CSS, JSON and YAML
+//! JavaScript have a grammar (ADR 0147); LaTeX and XML (ADR 0362) have none yet. HTML, CSS, JSON and YAML
 //! have theirs (ADR 0157), and C, C++, Ruby and Bash (ADR 0192), Dart (ADR 0343), Swift (ADR
 //! 0346), Python (ADR 0347), Java (ADR 0356), Kotlin (ADR 0359), and Dockerfiles, Makefiles and Justfiles (ADR 0349).
 //!
@@ -83,6 +83,14 @@ pub const COMMANDS: &[Command] = &[
         args: ArgSpec::None,
         reach: Reach::Look,
         run: html_mode,
+        state: None,
+    },
+    Command {
+        name: "xml-mode",
+        doc: "Set the current buffer's major mode to XML.\n\nIt has no highlighting yet.\n\nA file whose name gives no mode is visited in it when it starts with an XML declaration, `<?xml`, unless it may hold secrets.",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: xml_mode,
         state: None,
     },
     Command {
@@ -281,6 +289,10 @@ fn javascript_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn html_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     set_mode(ctx, Mode::Html)
+}
+
+fn xml_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    set_mode(ctx, Mode::Xml)
 }
 
 fn css_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

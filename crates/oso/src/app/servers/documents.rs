@@ -80,6 +80,7 @@ fn language_id(mode: Mode, path: &std::path::Path) -> &'static str {
         Mode::Json if is("jsonc") => "jsonc",
         Mode::Json => "json",
         Mode::Html => "html",
+        Mode::Xml => "xml",
         Mode::Css => "css",
         Mode::Yaml => "yaml",
         Mode::Rust => "rust",

@@ -221,7 +221,7 @@ pub const COMMANDS: &[Command] = &[
     },
     view(
         "image-toggle-display",
-        "Show the picture's file as text, in Fundamental mode, or a picture's file shown so as the picture again.\n\nAn SVG's text may then be edited; once saved, it shows as a picture again.",
+        "Show the picture's file as text, an SVG's in XML mode and another's in Fundamental mode, or a picture's file shown so as the picture again.\n\nAn SVG's text may then be edited; once saved, it shows as a picture again.",
         toggle_display,
     ),
     view(

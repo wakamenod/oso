@@ -416,6 +416,7 @@ pub oso_render::Icon::Unstaged
 pub oso_render::Icon::Untracked
 pub oso_render::Icon::WebPage
 pub oso_render::Icon::Write
+pub oso_render::Icon::Xml
 pub oso_render::Icon::Yaml
 impl oso_render::Icon
 pub fn oso_render::Icon::text(self) -> &'static str

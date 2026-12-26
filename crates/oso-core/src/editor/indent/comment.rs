@@ -128,7 +128,7 @@ fn markers_of(buffer: &Buffer) -> Result<Markers, CommentError> {
         Mode::EmacsLisp => (";;", ""),
         Mode::Lua | Mode::Sql => ("--", ""),
         Mode::Css => ("/*", "*/"),
-        Mode::Html | Mode::Markdown => ("<!--", "-->"),
+        Mode::Html | Mode::Xml | Mode::Markdown => ("<!--", "-->"),
         _ => return Err(CommentError::NoSyntax),
     };
     Ok(Markers { start, end })

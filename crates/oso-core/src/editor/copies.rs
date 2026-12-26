@@ -245,6 +245,7 @@ impl Editor {
             | Mode::Tsx
             | Mode::JavaScript
             | Mode::Html
+            | Mode::Xml
             | Mode::Css
             | Mode::Json
             | Mode::Yaml

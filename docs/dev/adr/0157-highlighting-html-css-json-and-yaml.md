@@ -1,7 +1,7 @@
 # 0157. Highlighting HTML, CSS, JSON and YAML
 
 - Status: Accepted, amended by 0164, 0192, 0349 (Makefile, Dockerfile and Justfile hold shell code)
-  and 0111's amendment of 2026-12-26 (a slow element)
+  and 0111's amendment of 2026-12-26 (a slow element), 0362 (`.xhtml` has XML mode)
 - Date: 2026-11-18
 
 ## Context
@@ -64,9 +64,9 @@ request, and Q10 as option B.
 - **`Language` gains `Html`, `Css`, `Json` and `Yaml`, and `Mode` the modes of the same names,**
   by the file's name only: `.html` and `.htm` are HTML, `.css` CSS, `.json` and `.jsonc` JSON,
   `.yaml` and `.yml` YAML, ignoring ASCII case. `.vue`, `.svelte`, `.scss` and `.less` stay
-  Fundamental: their languages are not these grammars'. Nor does `.xhtml`: such a file is XML,
+  Fundamental: their languages are not these grammars'. Nor is `.xhtml` HTML: such a file is XML,
   with its declaration, namespaces and CDATA, while an `xhtml` fence (below) holds a snippet of
-  markup, which HTML's grammar reads well enough. `html-mode`, `css-mode`,
+  markup, which HTML's grammar reads well enough. Since ADR 0362 the file has XML mode. `html-mode`, `css-mode`,
   `json-mode` and `yaml-mode` set them by hand, as the other mode commands do.
 - **No language server comes with them.** The configuration can name the modes (`html`, `css`,
   `json`, `yaml`), and a server set for one is told the protocol's language name (`html`,

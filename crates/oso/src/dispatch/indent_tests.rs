@@ -157,6 +157,7 @@ fn a_mode_command_gives_the_buffer_its_modes_indentation() {
         Mode::Tsx,
         Mode::JavaScript,
         Mode::Html,
+        Mode::Xml,
         Mode::Css,
         Mode::Json,
         Mode::Yaml,

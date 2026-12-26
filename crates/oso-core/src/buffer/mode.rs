@@ -4,81 +4,14 @@
 //!
 //! Must not depend on: `window`, `editor` or `command`.
 
-use std::path::Path;
-
 mod image;
 mod indenting;
 mod interpreter;
+mod names;
 mod sql;
 pub use image::ImageFormat;
 pub(crate) use interpreter::{FIRST_LINE_MAX, first_line, interpreter, mode_of_interpreter};
 pub use sql::{SqlDialect, SqlDialects};
-
-/// The names of Ruby files with no extension, as Bundler, Rake, CocoaPods and the like name
-/// them (ADR 0192). Compared exactly.
-const RUBY_NAMES: [&str; 12] = [
-    "Gemfile",
-    "Rakefile",
-    "Guardfile",
-    "Podfile",
-    "Brewfile",
-    "Vagrantfile",
-    "Capfile",
-    "Fastfile",
-    "Dangerfile",
-    "Steepfile",
-    ".irbrc",
-    ".pryrc",
-];
-
-/// The names of the shells' own files, Bash's and zsh's (ADR 0192). Compared exactly.
-const SHELL_NAMES: [&str; 12] = [
-    ".bashrc",
-    ".bash_profile",
-    ".bash_login",
-    ".bash_logout",
-    ".bash_aliases",
-    ".profile",
-    ".envrc",
-    ".zshrc",
-    ".zshenv",
-    ".zprofile",
-    ".zlogin",
-    ".zlogout",
-];
-
-/// The extensions of C++ files, `.h` among them (ADR 0192): C++'s grammar reads a C header
-/// well, and C's would read a C++ header wrongly.
-const CPP_EXTENSIONS: [&str; 14] = [
-    "cpp", "cc", "cxx", "c++", "hpp", "hh", "hxx", "h++", "h", "inl", "ipp", "tpp", "cppm", "ixx",
-];
-
-/// The extensions of Ruby files (ADR 0192).
-const RUBY_EXTENSIONS: [&str; 7] = [
-    "rb", "rake", "gemspec", "ru", "podspec", "jbuilder", "builder",
-];
-
-/// The extensions of shell scripts, zsh's among them (ADR 0192).
-const SHELL_EXTENSIONS: [&str; 4] = ["sh", "bash", "command", "zsh"];
-
-/// The extensions of Python's files: sources, stubs, and scripts with no console (ADR 0347).
-const PYTHON_EXTENSIONS: [&str; 3] = ["py", "pyi", "pyw"];
-
-/// The files that are Makefiles by their whole name (ADR 0349).
-const MAKEFILE_NAMES: [&str; 6] = [
-    "Makefile",
-    "makefile",
-    "GNUmakefile",
-    "Makefile.am",
-    "Makefile.in",
-    "Makefile.inc",
-];
-
-/// The files that are Dockerfiles by their whole name, or by its start before a dot (ADR 0349).
-const DOCKERFILE_NAMES: [&str; 2] = ["Dockerfile", "Containerfile"];
-
-/// The files that are Justfiles by their whole name, in any case (ADR 0349).
-const JUST_NAMES: [&str; 2] = ["justfile", ".justfile"];
 
 /// Which keys a buffer takes, what its modeline calls it, and which language it holds.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -108,6 +41,8 @@ pub enum Mode {
     JavaScript,
     /// HTML, its `<script>` and `<style>` highlighted as the code they hold (ADR 0157).
     Html,
+    /// XML in any vocabulary (ADR 0362), and an SVG's text once `C-c C-c` shows it.
+    Xml,
     /// CSS (ADR 0157).
     Css,
     /// JSON, comments allowed (ADR 0157).
@@ -307,134 +242,6 @@ pub(crate) enum Reveal {
 }
 
 impl Mode {
-    /// The mode a file's name gives it, as Emacs's `auto-mode-alist` does: only the name decides,
-    /// never what the file holds (ADR 0111). Extensions are compared ignoring ASCII case. Which
-    /// mode a file's buffer should have is [`crate::buffer::Buffer::file_mode`], which also reads
-    /// a shebang where the name gives Fundamental (ADR 0192).
-    pub fn for_path(path: &Path) -> Self {
-        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
-            return Self::Fundamental;
-        };
-        if let Some(mode) = Self::of_whole_name(name) {
-            return mode;
-        }
-        let Some(extension) = Path::new(name).extension().and_then(|e| e.to_str()) else {
-            return Self::Fundamental;
-        };
-        let is = |known: &str| extension.eq_ignore_ascii_case(known);
-        let any = |known: &[&str]| known.iter().any(|known| is(known));
-        if is("rs") {
-            Self::Rust
-        } else if is("md") || is("markdown") {
-            Self::Markdown
-        } else if is("toml") {
-            Self::Toml
-        } else if is("go") {
-            Self::Go
-        } else if is("ts") || is("mts") || is("cts") {
-            Self::TypeScript
-        } else if is("tsx") {
-            Self::Tsx
-        } else if is("js") || is("mjs") || is("cjs") || is("jsx") {
-            Self::JavaScript
-        } else if is("html") || is("htm") {
-            Self::Html
-        } else if is("css") {
-            Self::Css
-        } else if is("json") || is("jsonc") {
-            Self::Json
-        } else if is("yaml") || is("yml") {
-            Self::Yaml
-        } else if is("tex") || is("sty") || is("cls") || is("ltx") {
-            Self::Latex
-        } else if is("swift") || is("swiftinterface") {
-            Self::Swift
-        } else if is("org") {
-            Self::Org
-        } else if is("diff") || is("patch") || is("rej") {
-            Self::Diff
-        } else if is("c") {
-            Self::C
-        } else if any(&CPP_EXTENSIONS) {
-            Self::Cpp
-        } else if is("dart") {
-            Self::Dart
-        } else if is("java") {
-            Self::Java
-        } else if is("kt") || is("kts") {
-            Self::Kotlin
-        } else if let Some(mode) = Self::of_script_extension(extension) {
-            mode
-        } else if let Some(format) = ImageFormat::of_extension(extension) {
-            Self::Image(format)
-        } else if is("pdf") {
-            Self::Pdf
-        } else if Self::is_dockerfile_for(name) && !is("dockerignore") {
-            Self::Dockerfile
-        } else {
-            Self::Fundamental
-        }
-    }
-
-    /// The mode of a script by its extension, in a language that is run from its source.
-    fn of_script_extension(extension: &str) -> Option<Self> {
-        let any = |known: &[&str]| {
-            known
-                .iter()
-                .any(|known| extension.eq_ignore_ascii_case(known))
-        };
-        if any(&RUBY_EXTENSIONS) {
-            Some(Self::Ruby)
-        } else if any(&SHELL_EXTENSIONS) {
-            Some(Self::Bash)
-        } else if any(&PYTHON_EXTENSIONS) {
-            Some(Self::Python)
-        } else if any(&["mk", "mak"]) {
-            Some(Self::Makefile)
-        } else if any(&["dockerfile", "containerfile"]) {
-            Some(Self::Dockerfile)
-        } else if any(&["just"]) {
-            Some(Self::Just)
-        } else if any(&sql::EXTENSIONS) {
-            Some(Self::Sql)
-        } else if any(&["el"]) {
-            Some(Self::EmacsLisp)
-        } else if any(&["lua"]) {
-            Some(Self::Lua)
-        } else {
-            None
-        }
-    }
-
-    /// Whether `name` is a Dockerfile's with an ending of the project's own, as `Dockerfile.dev`
-    /// (ADR 0349): an ending that oso knows comes first, as in `Dockerfile.md`.
-    fn is_dockerfile_for(name: &str) -> bool {
-        name.split_once('.')
-            .is_some_and(|(start, _)| DOCKERFILE_NAMES.contains(&start))
-    }
-
-    /// The mode of a file known by its whole name, compared exactly but for a Justfile's.
-    fn of_whole_name(name: &str) -> Option<Self> {
-        if name == "Cargo.lock" {
-            Some(Self::Toml)
-        } else if RUBY_NAMES.contains(&name) {
-            Some(Self::Ruby)
-        } else if SHELL_NAMES.contains(&name) {
-            Some(Self::Bash)
-        } else if MAKEFILE_NAMES.contains(&name) {
-            Some(Self::Makefile)
-        } else if DOCKERFILE_NAMES.contains(&name) {
-            Some(Self::Dockerfile)
-        } else if JUST_NAMES
-            .iter()
-            .any(|just| name.eq_ignore_ascii_case(just))
-        {
-            Some(Self::Just)
-        } else {
-            None
-        }
-    }
-
     /// What the modeline calls it.
     #[expect(
         clippy::too_many_lines,
@@ -454,6 +261,7 @@ impl Mode {
             Self::Tsx => "TSX",
             Self::JavaScript => "JavaScript",
             Self::Html => "HTML",
+            Self::Xml => "XML",
             Self::Css => "CSS",
             Self::Json => "JSON",
             Self::Yaml => "YAML",
@@ -577,7 +385,6 @@ mod tests {
             ("/p/tsconfig.jsonc", Mode::Json),
             ("/p/ci.yml", Mode::Yaml),
             ("/p/compose.yaml", Mode::Yaml),
-            ("/p/page.xhtml", Mode::Fundamental),
             ("/p/a.scss", Mode::Fundamental),
             ("/p/go", Mode::Fundamental),
         ] {
@@ -712,6 +519,31 @@ mod tests {
             Mode::Java.default_indent(),
             crate::indent::Settings::new(4, crate::indent::Style::Spaces, 8).unwrap()
         );
+    }
+
+    #[test]
+    fn xml_files_have_their_mode_and_an_svg_is_a_picture() {
+        let mode = |path: &str| Mode::for_path(Path::new(path));
+        for (path, expected) in [
+            ("/p/AndroidManifest.xml", Mode::Xml),
+            ("/p/POM.XML", Mode::Xml),
+            ("/p/Info.plist", Mode::Xml),
+            ("/p/Main.storyboard", Mode::Xml),
+            ("/p/App.csproj", Mode::Xml),
+            ("/p/page.xhtml", Mode::Xml),
+            ("/p/logo.svg", Mode::Image(ImageFormat::Svg)),
+            ("/p/index.html", Mode::Html),
+            // Qt's translations have the extension of TypeScript.
+            ("/p/app_ja.ts", Mode::TypeScript),
+            ("/p/a.dtd", Mode::Fundamental),
+            ("/p/web.config", Mode::Fundamental),
+            ("/p/a.xml.orig", Mode::Fundamental),
+            ("/p/xml", Mode::Fundamental),
+        ] {
+            assert_eq!(mode(path), expected, "{path}");
+        }
+        assert_eq!(Mode::Xml.name(), "XML");
+        assert_eq!(Mode::Xml.default_indent(), Mode::Html.default_indent());
     }
 
     #[test]

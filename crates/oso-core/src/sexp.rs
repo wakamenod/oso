@@ -48,6 +48,7 @@ pub enum Table {
     Script,
     Css,
     Json,
+    /// HTML, and XML (ADR 0362).
     Html,
     Markdown,
     Toml,
@@ -95,7 +96,8 @@ impl Table {
             Mode::TypeScript | Mode::Tsx | Mode::JavaScript => Self::Script,
             Mode::Css => Self::Css,
             Mode::Json => Self::Json,
-            Mode::Html => Self::Html,
+            // XML's tags read as HTML's (ADR 0362).
+            Mode::Html | Mode::Xml => Self::Html,
             // A plan is Markdown (ADR 0165, part 3d).
             Mode::Markdown | Mode::Plan => Self::Markdown,
             Mode::Toml => Self::Toml,
