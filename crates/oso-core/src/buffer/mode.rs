@@ -69,6 +69,8 @@ pub enum Mode {
     Java,
     /// Kotlin source and scripts (ADR 0359).
     Kotlin,
+    /// Groovy source, a Gradle build file or a Jenkinsfile (ADR 0363).
+    Groovy,
     /// A Makefile, whose recipe lines keep the TAB they start with (ADR 0349).
     Makefile,
     /// A Dockerfile or a Containerfile (ADR 0349).
@@ -286,6 +288,7 @@ impl Mode {
             Self::Python => "Python",
             Self::Java => "Java",
             Self::Kotlin => "Kotlin",
+            Self::Groovy => "Groovy",
             Self::Makefile => "Makefile",
             Self::Dockerfile => "Dockerfile",
             Self::Just => "Just",
@@ -591,7 +594,7 @@ mod tests {
             ("/p/MAIN.KT", Mode::Kotlin),
             ("/p/build.gradle.kts", Mode::Kotlin),
             ("/p/a.main.kts", Mode::Kotlin),
-            ("/p/build.gradle", Mode::Fundamental),
+            ("/p/build.gradle", Mode::Groovy),
             ("/p/a.ktx", Mode::Fundamental),
             ("/p/Main.kt.orig", Mode::Fundamental),
             ("/p/kt", Mode::Fundamental),
@@ -604,6 +607,31 @@ mod tests {
             Mode::Kotlin.default_indent(),
             crate::indent::Settings::new(4, crate::indent::Style::Spaces, 8).unwrap()
         );
+    }
+
+    #[test]
+    fn groovy_files_build_files_and_jenkinsfiles_have_their_mode() {
+        let mode = |path: &str| Mode::for_path(Path::new(path));
+        for (path, expected) in [
+            ("/p/build.gradle", Mode::Groovy),
+            ("/p/SETTINGS.GRADLE", Mode::Groovy),
+            ("/p/src/A.groovy", Mode::Groovy),
+            ("/p/a.gvy", Mode::Groovy),
+            ("/p/a.gy", Mode::Groovy),
+            ("/p/a.gsh", Mode::Groovy),
+            ("/p/Jenkinsfile", Mode::Groovy),
+            ("/p/Jenkinsfile.release", Mode::Groovy),
+            ("/p/release.jenkinsfile", Mode::Groovy),
+            // An ending oso knows comes first.
+            ("/p/Jenkinsfile.md", Mode::Markdown),
+            ("/p/jenkinsfile", Mode::Fundamental),
+            ("/p/gradle.properties", Mode::Fundamental),
+            ("/p/.gradle", Mode::Fundamental),
+        ] {
+            assert_eq!(mode(path), expected, "{path}");
+        }
+        assert_eq!(Mode::Groovy.name(), "Groovy");
+        assert_eq!(Mode::Groovy.default_indent(), Mode::Java.default_indent());
     }
 
     #[test]

@@ -110,6 +110,12 @@ const PHP_EXTENSIONS: [&str; 9] = [
     "php", "phtml", "phps", "php3", "php4", "php5", "php6", "php7", "php8",
 ];
 
+/// The extensions of Groovy's files, Gradle's build files and Jenkinsfiles among them (ADR 0363).
+const GROOVY_EXTENSIONS: [&str; 6] = ["gradle", "groovy", "gvy", "gy", "gsh", "jenkinsfile"];
+
+/// The file that is a Jenkinsfile by its whole name, or by its start before a dot (ADR 0363).
+const JENKINSFILE_NAME: &str = "Jenkinsfile";
+
 /// The files that are Makefiles by their whole name (ADR 0349).
 const MAKEFILE_NAMES: [&str; 6] = [
     "Makefile",
@@ -189,8 +195,8 @@ impl Mode {
             Self::Image(format)
         } else if is("pdf") {
             Self::Pdf
-        } else if Self::is_dockerfile_for(name) && !is("dockerignore") {
-            Self::Dockerfile
+        } else if let Some(mode) = Self::of_name_before_dot(name, extension) {
+            mode
         } else {
             Self::Fundamental
         }
@@ -229,6 +235,8 @@ impl Mode {
             Some(Self::Bash)
         } else if any(&PYTHON_EXTENSIONS) {
             Some(Self::Python)
+        } else if any(&GROOVY_EXTENSIONS) {
+            Some(Self::Groovy)
         } else if any(&["mk", "mak"]) {
             Some(Self::Makefile)
         } else if any(&["dockerfile", "containerfile"]) {
@@ -246,11 +254,18 @@ impl Mode {
         }
     }
 
-    /// Whether `name` is a Dockerfile's with an ending of the project's own, as `Dockerfile.dev`
-    /// (ADR 0349): an ending that oso knows comes first, as in `Dockerfile.md`.
-    fn is_dockerfile_for(name: &str) -> bool {
-        name.split_once('.')
-            .is_some_and(|(start, _)| DOCKERFILE_NAMES.contains(&start))
+    /// The mode of a file named by its start before a dot, with an ending of the project's own, as
+    /// `Dockerfile.dev` (ADR 0349) or `Jenkinsfile.release` (ADR 0363): an ending that oso knows comes
+    /// first, as in `Dockerfile.md`.
+    fn of_name_before_dot(name: &str, extension: &str) -> Option<Self> {
+        let (start, _) = name.split_once('.')?;
+        if DOCKERFILE_NAMES.contains(&start) && !extension.eq_ignore_ascii_case("dockerignore") {
+            Some(Self::Dockerfile)
+        } else if start == JENKINSFILE_NAME {
+            Some(Self::Groovy)
+        } else {
+            None
+        }
     }
 
     /// The mode of a file known by its whole name, compared exactly but for a Justfile's.
@@ -265,6 +280,8 @@ impl Mode {
             Some(Self::Makefile)
         } else if DOCKERFILE_NAMES.contains(&name) {
             Some(Self::Dockerfile)
+        } else if name == JENKINSFILE_NAME {
+            Some(Self::Groovy)
         } else if JUST_NAMES
             .iter()
             .any(|just| name.eq_ignore_ascii_case(just))

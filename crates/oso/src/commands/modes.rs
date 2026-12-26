@@ -2,7 +2,7 @@
 //! and off for every buffer (ADR 0111). Of the modes of ADR 0138, Go, TypeScript, TSX and
 //! JavaScript have a grammar (ADR 0147); LaTeX, Vue (ADR 0367) and PHP (ADR 0366) have none yet; XML has a reader of its own (ADR 0362). HTML, CSS, JSON and YAML
 //! have theirs (ADR 0157), and C, C++, Ruby and Bash (ADR 0192), Dart (ADR 0343), Swift (ADR
-//! 0346), Python (ADR 0347), Java (ADR 0356), Kotlin (ADR 0359), and Dockerfiles, Makefiles and Justfiles (ADR 0349).
+//! 0346), Python (ADR 0347), Java (ADR 0356), Kotlin (ADR 0359), Groovy (ADR 0363), and Dockerfiles, Makefiles and Justfiles (ADR 0349).
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the
 //! host-owned state and does not know its keys.
@@ -198,6 +198,14 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "groovy-mode",
+        doc: "Set the current buffer's major mode to Groovy, that of Gradle's `build.gradle` and of a `Jenkinsfile` too.\n\nThe comment, pair, expression and defun commands know the language. Its text is not highlighted yet.\n\nA file whose name has no extension and gives no mode is visited in it when its first line runs `groovy`, unless it may hold secrets.",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: groovy_mode,
+        state: None,
+    },
+    Command {
         name: "makefile-mode",
         doc: "Set the current buffer's major mode to Makefile.\n\nIts text is highlighted as a Makefile, and the shell commands in it as Bash. Setting it again in a buffer whose highlighting stopped tries again.\n\nA recipe line keeps the TAB it must start with: `RET` after a rule starts one, `TAB` puts back a missing one, and `tab-to-tab-stop` inserts a TAB.\n\nA file whose name has no extension and gives no mode is visited in it when its first line runs `make`, as `#!/usr/bin/make -f` does, unless it may hold secrets.",
         args: ArgSpec::None,
@@ -361,6 +369,10 @@ fn java_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn kotlin_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     set_mode(ctx, Mode::Kotlin)
+}
+
+fn groovy_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    set_mode(ctx, Mode::Groovy)
 }
 
 fn makefile_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

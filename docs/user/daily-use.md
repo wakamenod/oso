@@ -809,6 +809,18 @@ you trust.
   the app prints, nor in a file of values with another name.
 - Not on Windows yet.
 
+For Groovy, `build.gradle` among it, oso has no server built in: those tried missed errors or showed false ones.
+If you have one, name it in `config.toml`; it starts in a project you trust. Read first what it does there, as
+some run the project's build:
+
+```toml
+[lsp.servers.my-groovy]
+modes = ["groovy"]
+command = ["/opt/groovy-lsp/bin/groovy-lsp"]
+```
+
+A `build.gradle.kts` is Kotlin, and `kotlin-lsp` serves it (above).
+
 A server can be changed in `config.toml`:
 
 ```toml

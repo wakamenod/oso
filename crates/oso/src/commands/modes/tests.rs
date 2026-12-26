@@ -35,6 +35,7 @@ fn each_mode_command_sets_the_current_buffers_mode_and_says_so() {
         ("python-mode", Mode::Python),
         ("java-mode", Mode::Java),
         ("kotlin-mode", Mode::Kotlin),
+        ("groovy-mode", Mode::Groovy),
         ("makefile-mode", Mode::Makefile),
         ("dockerfile-mode", Mode::Dockerfile),
         ("just-mode", Mode::Just),

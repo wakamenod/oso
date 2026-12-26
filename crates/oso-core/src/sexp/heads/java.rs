@@ -57,7 +57,7 @@ fn name_byte(b: u8) -> bool {
 
 /// `text`, from an annotation's name, past it, the brackets after it and the blanks there; none
 /// if it has no name or its brackets go on past the line.
-fn after_annotation(text: &[u8]) -> Option<&[u8]> {
+pub(super) fn after_annotation(text: &[u8]) -> Option<&[u8]> {
     let name = text
         .iter()
         .take_while(|&&b| name_byte(b) || b == b'.')

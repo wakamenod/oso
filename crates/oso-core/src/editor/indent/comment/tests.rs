@@ -96,6 +96,7 @@ fn each_mode_comments_with_its_markers() {
         (Mode::Dart, "// a\n"),
         (Mode::Java, "// a\n"),
         (Mode::Kotlin, "// a\n"),
+        (Mode::Groovy, "// a\n"),
         (Mode::Ruby, "# a\n"),
         (Mode::Python, "# a\n"),
         (Mode::Makefile, "# a\n"),
