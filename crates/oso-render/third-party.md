@@ -3,7 +3,7 @@
 oso-render embeds SVG files from five sets, to draw one-cell marks and icons as images:
 [Lucide](https://lucide.dev) for marks
 ([ADR 0231](../../docs/dev/adr/0231-images-and-pdfs.md), step 2),
-two shapes of [Material Design Icons](https://pictogrammers.com/library/mdi/) and one of
+five shapes of [Material Design Icons](https://pictogrammers.com/library/mdi/) and two of
 [Octicons](https://primer.style/octicons/) for how something is going and for an error's mark
 ([ADR 0301](../../docs/dev/adr/0301-errors-that-look-like-errors-and-messages-as-toasts.md)), and
 [Devicon](https://devicon.dev) and one shape of [Nerd Fonts](https://www.nerdfonts.com) for
@@ -39,10 +39,6 @@ Tarball `lucide-static-1.88.0.tgz`, npm integrity
 | `chevron-down` | MIT (Feather) | `▾` an open fold, `▼` a fold's placeholder |
 | `chevron-right` | MIT (Feather) | `▸` a closed fold |
 | `triangle-alert` | MIT (Feather's `alert-triangle`) | `⚠` needs input |
-| `git-pull-request-arrow` | ISC | `◆` ready for review |
-| `bell` | ISC | `●` done: its turn ended, not yet seen |
-| `coffee` | ISC | `○` idle: seen, waiting |
-| `circle-stop` | ISC | `■` stopped |
 | `lock` | MIT (Feather) | `%` a read-only buffer, in a header's pill |
 | `circle` | MIT (Feather) | `○` an option not taken where one is taken, in an agent's questions float |
 | `disc` | ISC | `●` the option taken where one is taken, in an agent's questions float |
@@ -63,6 +59,9 @@ The author and the version an icon came in are as the package's `meta.json` give
 |---|---|---|---|---|
 | `alert-circle-outline` | Google | 1.5.54 | Apache 2.0 | `✕` a message that says something failed, on the echo row or in a toast |
 | `close-octagon-outline` | Simran | 1.5.54 | Apache 2.0 | `✗` failed: a session, a call |
+| `bell-outline` | Google | 1.5.54 | Apache 2.0 | `●` done: its turn ended, not yet seen |
+| `coffee-outline` | Google | 1.8.36 | Apache 2.0 | `○` idle: seen, waiting |
+| `stop-circle-outline` | Simran | 1.6.50 | Apache 2.0 | `■` stopped |
 
 ## Octicons 19.44.0
 
@@ -70,12 +69,14 @@ Tarball `octicons-19.44.0.tgz` of the npm package `@primer/octicons`, SHA-256
 `ad1d76770de6a9b041a4c7e669669ccac3663b6529ff0a241245c049af5f484f`, npm integrity
 `sha512-QkvD8hhD3/9NW2PazZe1zUAjnsO0HjYriofbShIKwnzZ8s/XOeKn1RsEU9h1zIqxqUx+0rGsVTOBuzxpRgcc9w==`.
 
-- **As released:** `src/sprite/octicons/sync-16.svg` is the package's `build/svg/sync-16.svg`, byte
-  for byte: SHA-256 `3301bbcd87299dd029fe3a3fd4e07fc47caa518b3511f7f4ee01d43a11ed4924`.
+- **As released:** each file in `src/sprite/octicons/` is the package's file of that name in `build/svg/`, byte
+  for byte. SHA-256 of `sync-16.svg`: `3301bbcd87299dd029fe3a3fd4e07fc47caa518b3511f7f4ee01d43a11ed4924`; of
+  `git-pull-request-16.svg`: `d9363b57e81ae8444a934b20453169239af3a4836bb603f28f0997aecd61bdda`.
 - **Its licence:** MIT, the package's `LICENSE`, unchanged, as `licenses/octicons-MIT.txt`.
 
 | Icon | Marks |
 |---|---|
+| `git-pull-request-16` | `◆` ready for review |
 | `sync-16` | `▶` and `…` working, standing still; `⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏` the spinner's frames, turned 36° a frame |
 
 ## devicon 2.18.0

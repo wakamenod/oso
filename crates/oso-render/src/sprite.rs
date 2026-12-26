@@ -96,10 +96,10 @@ const SOURCES: [&[u8]; 18] = [
     include_bytes!("sprite/lucide/triangle-alert.svg"),
     include_bytes!("sprite/mdi/close-octagon-outline.svg"),
     include_bytes!("sprite/octicons/sync-16.svg"),
-    include_bytes!("sprite/lucide/git-pull-request-arrow.svg"),
-    include_bytes!("sprite/lucide/bell.svg"),
-    include_bytes!("sprite/lucide/coffee.svg"),
-    include_bytes!("sprite/lucide/circle-stop.svg"),
+    include_bytes!("sprite/octicons/git-pull-request-16.svg"),
+    include_bytes!("sprite/mdi/bell-outline.svg"),
+    include_bytes!("sprite/mdi/coffee-outline.svg"),
+    include_bytes!("sprite/mdi/stop-circle-outline.svg"),
     include_bytes!("sprite/octicons/sync-16.svg"),
     include_bytes!("sprite/lucide/lock.svg"),
     include_bytes!("sprite/lucide/circle.svg"),
@@ -197,11 +197,14 @@ impl Sprite {
         )
     }
 
-    /// Whether its SVG's own grid fills the square, blank border and all, so that icons, and the
-    /// mark of what failed beside them, keep their sizes beside one another (ADR 0355). Any other
-    /// mark is drawn as large as its paths allow.
+    /// Whether its SVG's own grid fills the square, blank border and all, so that icons and the
+    /// states' marks keep their sizes beside one another (ADR 0355). Any other mark is drawn as
+    /// large as its paths allow, the triangle of what needs the person among them.
     pub(crate) fn keeps_grid(self) -> bool {
-        matches!(self, Self::Icon(_) | Self::Failed)
+        matches!(
+            self,
+            Self::Icon(_) | Self::Failed | Self::Review | Self::Done | Self::Idle | Self::Stopped
+        )
     }
 
     /// How far its SVG is turned, clockwise, in degrees, if it is one that turns: what works, which
@@ -624,8 +627,8 @@ mod tests {
         }
     }
 
-    /// What works and what failed are about as large as each other and as a tool's icon, which stands
-    /// beside them, and what works is as large while it turns.
+    /// The states' marks are about as large as each other and as a tool's icon, which stands beside
+    /// some of them, and what works is as large while it turns. The triangle is larger than any.
     #[test]
     fn the_marks_beside_a_tools_icon_are_of_its_size() {
         let mut painter = Painter::default();
@@ -636,9 +639,21 @@ mod tests {
             (0..32).rfind(|&x| inked(x)).unwrap() + 1 - first
         };
         let tool = wide(Sprite::Icon(Icon::Terminal));
-        for state in [Sprite::Working, Sprite::Failed] {
-            let state = wide(state);
-            assert!((tool - 9..=tool).contains(&state), "{state} beside {tool}");
+        let triangle = wide(Sprite::Alert);
+        for state in [
+            Sprite::Working,
+            Sprite::Failed,
+            Sprite::Review,
+            Sprite::Done,
+            Sprite::Idle,
+            Sprite::Stopped,
+        ] {
+            let side = wide(state);
+            assert!(
+                (tool - 9..=tool).contains(&side),
+                "{state:?}: {side} beside {tool}"
+            );
+            assert!(side < triangle, "{state:?}: {side} beside {triangle}");
         }
         assert_eq!(wide(Sprite::Working), wide(Sprite::Spinner(0)));
     }

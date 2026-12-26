@@ -93,8 +93,10 @@ owner's trademark, and oso uses it only to name the language.
 
 - **An icon is drawn on its own grid.** Its blank border is kept, so that icons keep their sizes beside one another, and
   its square has an even number of pixels. Marks from the older set are still drawn as large as their paths allow.
-  The octagon is drawn on its own grid too, and the two arrows are of one size, still or turning, so that neither presses
-  on the icon beside it.
+  A state's mark is drawn on its own grid too, and the two arrows are of one size, still or turning, so that none
+  presses on the icon beside it. The bell, the cup, the pull request and the circled square are from the same sets as the
+  octagon and the arrows, and as large (the author, 2026-12-26). The triangle alone fills its square, so that what needs
+  the person is the largest.
 - **An icon has a character of Unicode's private use** that stands for it in a row. In a list it is only drawn, never
   read.
 - **In Git status and in the transcript an icon is drawn over blanks.** The text holds three blanks, and oso's code names the first of them
@@ -176,7 +178,7 @@ What each says of these points holds no more:
 
 - **[ADR 0231](0231-images-and-pdfs.md), "Step 2, as built":** Lucide's icons for the states, and `play` for a working
   session that stands still. The bell, the cup, the pull request and the
-  circled square stay as pictures, from other sets. "A mark fills its cell's square" does not hold for icons.
+  circled square stay as pictures, from Material Design Icons and Octicons. "A mark fills its cell's square" does not hold for icons.
 - **[ADR 0300](0300-a-pane-header-in-place-of-the-modeline.md), "No icon font" and question 7:** the header gets icons.
   There is still no icon font.
 - **[ADR 0314](0314-what-the-pane-header-shows-beyond-0300.md), "No icons":** the same.
