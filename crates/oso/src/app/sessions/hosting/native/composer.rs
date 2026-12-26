@@ -235,6 +235,7 @@ impl App {
             | NativeAction::Pick(_)
             | NativeAction::ReadOn(_)
             | NativeAction::Unread
+            | NativeAction::ReadEarlier
             | NativeAction::Todo
             | NativeAction::Pictures
             | NativeAction::Picture(_)

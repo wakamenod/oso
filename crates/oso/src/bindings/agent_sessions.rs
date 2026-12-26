@@ -42,6 +42,8 @@ pub const NATIVE: &[(&str, &str)] = &[
     ("TAB", "native-session-toggle"),
     // An address or a file written in a reply, else the call's whole result (ADR 0198).
     ("RET", "native-session-visit"),
+    // The messages before the first one shown, where they could not be read (ADR 0341, step 7.4).
+    ("g", "native-session-read-earlier"),
     ("w", "native-session-copy-markdown"),
     ("n", "native-session-next-prompt"),
     ("p", "native-session-previous-prompt"),

@@ -31,7 +31,7 @@
 pub mod again;
 mod asks;
 mod calls;
-mod lanes;
+pub(super) mod lanes;
 pub mod loading;
 mod results;
 mod starting;
@@ -100,6 +100,9 @@ pub enum Own {
     Start(Start),
     /// The conversation's earlier turns, before anything of the session itself.
     Loaded(Box<Loaded>),
+    /// A host's log was handed on whole: what comes after is new. The reader itself never says it.
+    #[cfg(unix)]
+    Replayed,
     /// Anything else, as it was read. What the events before it say of the same line is in it
     /// too.
     Said(Box<Said>),

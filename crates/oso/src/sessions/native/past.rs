@@ -349,14 +349,7 @@ impl Past {
             return None;
         }
         if self.by_opencode {
-            let said =
-                "Its earlier turns, as opencode sent them, with no times and no steps of subagents";
-            return Some(match (self.cut, self.prompts_left_out) {
-                (false, _) => format!("{said}."),
-                (true, 0) => format!("{said}; turns before them are not shown."),
-                (true, 1) => format!("{said}; 1 turn before them is not shown."),
-                (true, count) => format!("{said}; {count} turns before them are not shown."),
-            });
+            return Some(sent_before(self.cut, self.prompts_left_out));
         }
         let said = match self.since {
             Since::Start => format!("Its earlier turns, {RECORDS}"),
@@ -415,6 +408,17 @@ impl Past {
             false => format!("Its earlier turns are not shown: {why}."),
         });
         notes
+    }
+}
+
+/// The note before the turns that opencode sent: what they are, and what is left out before them.
+pub fn sent_before(cut: bool, prompts_left_out: usize) -> String {
+    let said = "Its earlier turns, as opencode sent them, with no times and no steps of subagents";
+    match (cut, prompts_left_out) {
+        (false, _) => format!("{said}."),
+        (true, 0) => format!("{said}; turns before them are not shown."),
+        (true, 1) => format!("{said}; 1 turn before them is not shown."),
+        (true, count) => format!("{said}; {count} turns before them are not shown."),
     }
 }
 

@@ -20,7 +20,7 @@ use super::holding::Holding;
 use super::{Hosted, crashed};
 use crate::sessions::driver::acp::parse;
 use crate::sessions::driver::event::Event;
-use crate::sessions::driver::opencode::reader::Told;
+use crate::sessions::driver::opencode::reader::{Own, Told};
 use crate::sessions::driver::talk::Talk;
 use crate::sessions::stream::process::Process;
 use crate::sessions::stream::read::{Item, item};
@@ -133,6 +133,7 @@ impl Reader<'_> {
             }
             self.seen(line.seq)?;
         }
+        self.hand(Event::Opencode(Box::new(Own::Replayed)))?;
         self.hold();
         self.write(replay.reply)
     }

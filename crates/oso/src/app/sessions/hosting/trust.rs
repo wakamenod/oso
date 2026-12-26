@@ -154,13 +154,7 @@ impl App {
             under_way
         });
         let gone: Vec<SessionKey> = (self.hosting.native_trusts.iter())
-            .filter(|(_, kept)| {
-                let root = kept.root();
-                let record = self.trust_record();
-                let open =
-                    (self.open_root_trust(root)).or_else(|| self.open_same_root(root, record));
-                !kept.still_trusted(open, record)
-            })
+            .filter(|(_, kept)| !self.trust_stands(kept))
             .map(|(key, _)| *key)
             .collect();
         for key in gone {
@@ -168,6 +162,16 @@ impl App {
                 kept.revoke();
             }
         }
+    }
+
+    /// Whether the trust `kept` of a start stands, by an open buffer of its project or the record.
+    pub(in crate::app::sessions::hosting) fn trust_stands(
+        &self,
+        kept: &crate::sessions::start::trust::Kept,
+    ) -> bool {
+        let (root, record) = (kept.root(), self.trust_record());
+        let open = (self.open_root_trust(root)).or_else(|| self.open_same_root(root, record));
+        kept.still_trusted(open, record)
     }
 
     /// The record of trusted projects as the editor holds it: unread until its thread reported

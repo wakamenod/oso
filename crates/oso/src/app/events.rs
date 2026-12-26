@@ -245,6 +245,8 @@ impl App {
             UserEvent::NativeSession(key, out) => self.native_reported(key, out),
             UserEvent::NativeAdopted(key, stream) => self.native_adopted(key, *stream),
             #[cfg(unix)]
+            UserEvent::EarlierRead(key, number, read) => self.earlier_read(key, number, *read),
+            #[cfg(unix)]
             UserEvent::HostsFound(found, names, restarted) => {
                 self.names_taken(names);
                 self.hosts_found(*found, restarted);

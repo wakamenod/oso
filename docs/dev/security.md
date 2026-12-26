@@ -1900,6 +1900,13 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     - A resume looks at the hosts first, and is refused if one runs the session or does not say what it runs, unless
       Claude Code runs under it. The look signals nothing.
     - Until the plugin is back, opencode's calls that must be asked wait, and oso sends nothing.
+    - Its earlier turns are read by a second opencode, which oso starts for this alone and ends with the reading, after
+      30 s at the latest (its group: `SIGTERM`, then `SIGKILL`). It is started only in a project trusted as for a resume, looked at
+      before each start, and only from the file that the proven process at work runs, when `--version`, run
+      with no shell and an output of at most 4 KiB, names the version at work. The path reaches the login shell as an
+      argument, never in its text. It gets no plugin, MCP server or model, and none of the person's or the project's opencode
+      configuration; it is told to look for no update and no list of models. It is sent `initialize` and `session/load`
+      alone, and what it asks is refused. Its text is held within a load's limits, and decides nothing.
     - The host's memory holds the brief a session is started with until opencode has it, as it already holds what the person
       sent in its log. Neither is written to a file or a log. It is never sent by itself.
   - Two dev hooks, in no release build (`just release-safety`): `OSO_DEV_HOST_ORPHAN_MS` asks

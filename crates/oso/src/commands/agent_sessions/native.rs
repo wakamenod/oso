@@ -108,6 +108,14 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "native-session-read-earlier",
+        doc: "Read the messages before the first one that this native session's buffer shows again, where a row says that they could not be read.\n\nA session on opencode that kept running while oso was not shows only what its host kept. oso starts a second `opencode acp` of the same version for a moment, which reads the rest.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: read_earlier,
+        state: None,
+    },
+    Command {
         name: "native-session-todo",
         doc: "Open the to-do strip of the native session whose transcript or composer this is to its rows, at most six, or fold it back to one line.\n\nThe strip shows while the session's to-do list has an item: Claude Code's task tools, which its settings turn on (`CLAUDE_CODE_ENABLE_TODO_TOOLS`).",
         args: ArgSpec::None,
@@ -225,6 +233,10 @@ fn previous_tool(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
 
 fn cycle_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     at_point(ctx, NativeAction::CycleMode)
+}
+
+fn read_earlier(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    at_point(ctx, NativeAction::ReadEarlier)
 }
 
 fn todo(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

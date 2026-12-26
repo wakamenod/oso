@@ -24,6 +24,9 @@
 //! - A transcript that is missing or does not read leaves the session starting as it would
 //!   have, and one note says why.
 
+#[cfg(unix)]
+pub(super) mod above;
+
 use std::ops::Range;
 
 use oso_core::editor::Editor;
@@ -247,6 +250,8 @@ const ROW_COST: usize = 256;
 pub(super) struct Earlier {
     /// Runs of rows that wait, the oldest first; the last one's newest rows are drawn next.
     waiting: Vec<Range<usize>>,
+    /// The rows among them put in above live ones, whose slices leave every place on the text it is on.
+    above: Range<usize>,
     /// What the tables of its earlier turns took to draw, about in cells, as `widths` bounds.
     cells: usize,
 }
@@ -435,7 +440,11 @@ fn put_rendered(
             false => native.markdown.drawn(*at),
         }
     }
-    editor.replace_native_rows(native.buffer, range, &text, &runs);
+    let above = later && (drawn.first()).is_some_and(|(at, ..)| native.earlier.above.contains(at));
+    match above {
+        true => editor.put_native_rows_above(native.buffer, range, &text, &runs),
+        false => editor.replace_native_rows(native.buffer, range, &text, &runs),
+    }
     lengths
 }
 

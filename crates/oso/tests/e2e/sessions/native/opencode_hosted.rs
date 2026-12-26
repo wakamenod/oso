@@ -30,13 +30,13 @@ const BRANCH: &str = "first-work";
 
 /// How the oso before goes.
 #[derive(Clone, Copy)]
-enum Goes {
+pub(super) enum Goes {
     Crash,
     Restart,
 }
 
 /// A reply `id` of the agent's.
-fn said(id: &str, words: &str) -> Value {
+pub(super) fn said(id: &str, words: &str) -> Value {
     let content = json!({ "type": "text", "text": words });
     update(&json!({
         "sessionUpdate": "agent_message_chunk", "messageId": id, "content": content,
@@ -87,7 +87,7 @@ fn another_with(flow: &Flow, env: &[(&str, &OsStr)]) -> App {
 
 /// The oso after `old`, which `goes` so, the session shown. After a restart the old one comes first: it is dropped
 /// last, as its log ends only with the new one, which has it too.
-fn next(flow: &Flow, old: App, goes: Goes) -> (Option<App>, App) {
+pub(super) fn next(flow: &Flow, old: App, goes: Goes) -> (Option<App>, App) {
     let (old, mut new) = after(flow, old, goes);
     show(&mut new);
     (old, new)
@@ -112,7 +112,7 @@ fn after(flow: &Flow, mut old: App, goes: Goes) -> (Option<App>, App) {
 }
 
 /// Ends `app`, which a restart may have started.
-fn exits(mut app: App) {
+pub(super) fn exits(mut app: App) {
     let pid = app.pid();
     let _ = app.exchange("exit", None);
     assert!(gone_within(pid, Duration::from_secs(30)), "{pid} runs on");

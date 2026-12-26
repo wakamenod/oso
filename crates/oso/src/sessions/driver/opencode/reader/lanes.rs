@@ -23,6 +23,9 @@ use crate::sessions::driver::event::{
 /// The most sessions with a block open at once: past it, the one opened longest ago ends.
 pub const MAX_LANES: usize = 64;
 
+/// What the id of a message starts with that the reader made up, as opencode gave none.
+pub const MADE_UP: char = '\u{1}';
+
 /// What a block is of.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Kind {
@@ -92,7 +95,7 @@ impl Lanes {
                     parent: of.parent.map(str::to_owned),
                     named: chunk.message.clone(),
                     message: (chunk.message.clone())
-                        .unwrap_or_else(|| format!("\u{1}{}", self.next)),
+                        .unwrap_or_else(|| format!("{MADE_UP}{}", self.next)),
                     kind,
                     index: self.next,
                     text: String::new(),

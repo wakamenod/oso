@@ -306,6 +306,41 @@ pub fn look(judged: Judged) -> Result<TrustedRoot, String> {
     }
 }
 
+/// A root judged on a thread of its own, which is looked at again before each process that starts there with no
+/// order (ADR 0341, step 7.4).
+#[derive(Debug)]
+#[cfg(unix)]
+pub struct Stands {
+    root: TrustedRoot,
+    claim: Option<Admitted>,
+}
+
+#[cfg(unix)]
+impl Stands {
+    /// The root that `judged` trusts now.
+    ///
+    /// # Errors
+    ///
+    /// Why none, for a person.
+    pub fn of(judged: Judged) -> Result<Self, String> {
+        let claimed = match &judged {
+            Judged::Claimed(claimed) => Some(claimed.clone()),
+            _ => None,
+        };
+        let root = look(judged)?;
+        let identity = root.identity();
+        let claim = claimed.map(|claimed| Admitted { claimed, identity });
+        Ok(Self { root, claim })
+    }
+
+    /// Whether it is trusted still, as a start looks at it just before it spawns.
+    pub fn now(&self) -> bool {
+        !self.root.revoked()
+            && !self.root.replaced()
+            && (self.claim.as_ref()).is_none_or(|claim| claim.again().is_ok())
+    }
+}
+
 /// Whether `order` waits for the record of trusted projects on the UI thread.
 pub fn waits(order: &Order) -> bool {
     matches!(&order.runs, Runs::Native(native) if matches!(native.trust, ByRecord::Unread))

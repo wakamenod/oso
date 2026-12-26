@@ -544,6 +544,7 @@ pub struct oso_platform::process::Carried
 impl oso_platform::process::Carried
 pub fn oso_platform::process::Carried::id(&self) -> u32
 pub fn oso_platform::process::Carried::new(u32, std::time::SystemTime) -> Self
+pub fn oso_platform::process::Carried::program(&self) -> std::io::error::Result<std::path::PathBuf>
 pub fn oso_platform::process::Carried::runs(&self) -> std::io::error::Result<bool>
 pub fn oso_platform::process::Carried::signal(&self, oso_platform::process::Signal) -> std::io::error::Result<()>
 pub fn oso_platform::process::Carried::signal_group(&self, oso_platform::process::Signal) -> std::io::error::Result<()>

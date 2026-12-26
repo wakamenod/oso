@@ -67,6 +67,9 @@ pub(in crate::app) struct Attaching {
     /// The opencodes that were told to end (ADR 0341, step 7.4): nothing else may work in the conversation of
     /// one that still runs.
     ending: HashMap<SessionKey, Carried>,
+    /// The readings of what those on opencode said before their logs (ADR 0341).
+    #[cfg(unix)]
+    pub(super) readings: super::opencode::earlier::Readings,
 }
 
 impl Attaching {

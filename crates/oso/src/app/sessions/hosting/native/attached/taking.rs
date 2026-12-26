@@ -229,13 +229,16 @@ impl App {
         if let Some(native) = self.hosting.natives.map.get_mut(&key) {
             native.told = Told::taken_over(told, waits);
         }
+        let on_opencode = found.stream.driver() == Driver::Opencode;
+        // Before the note, which stands where what it says here begins.
+        let free = on_opencode.then(|| self.keep_rows_above(key)).flatten();
         let Some(past) = self.taking_over(key, &entry, &note, [None, None], Vec::new()) else {
             found.stream.kill();
             return None;
         };
-        let on_opencode = found.stream.driver() == Driver::Opencode;
         if on_opencode {
             self.taken_over_on_opencode(key, &blob);
+            self.earlier_to_read(key, free);
             self.offer_first(key, blob.first, found.prompted);
         }
         let attaching = &mut self.hosting.natives.resuming.attaching;

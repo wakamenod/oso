@@ -102,6 +102,8 @@ pub(super) enum Selected {
     /// at the end of the text stays there, and any other follows as a marker. What a person set
     /// there stays.
     Tail,
+    /// Rows came in above a native session's (ADR 0341): every place stays on the text after them.
+    Above,
 }
 
 /// Moves every cursor where a cursor can be: to the start of the display cluster
@@ -184,13 +186,14 @@ impl Editor {
                 continue;
             }
             let mut set = window.selections.clone();
-            let logged = matches!(selected, Selected::Logged | Selected::Tail);
+            let logged = !matches!(selected, Selected::Edited);
             if !logged {
                 set.set_mark_active(MarkActive::Inactive);
             }
             let edited = match selected {
                 Selected::Edited | Selected::Logged => index == self.selected,
                 Selected::Tail => self.at_native_end(index),
+                Selected::Above => true,
             };
             let bias = if edited { Bias::Right } else { Bias::Left };
             let mut ends = Vec::new();

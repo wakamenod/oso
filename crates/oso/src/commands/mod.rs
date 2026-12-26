@@ -838,6 +838,8 @@ mod tests {
         "native-session-previous-tool",
         "native-session-result",
         "native-session-toggle",
+        // Starts a second opencode for a moment (ADR 0341, step 7.4).
+        "native-session-read-earlier",
         "native-session-todo",
         "native-session-toggle-images",
         // Shows the pictures a buffer's links name, which may start the view helper
