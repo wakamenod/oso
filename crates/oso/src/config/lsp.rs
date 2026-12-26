@@ -23,7 +23,7 @@ mod builtin;
 mod parts;
 
 use builtin::{builtin, entry};
-pub use parts::{AlsoIn, InProject, InSdk, Keeps, WhenThere};
+pub use parts::{AlsoIn, InProject, InSdk, Keeps, Needs, WhenThere};
 
 /// The most entries `[lsp.servers]` takes.
 pub(super) const MAX_SERVERS: usize = 64;
@@ -98,6 +98,9 @@ pub struct Entry {
     /// It stands beside its modes' own server (ADR 0347, step 6): it formats, and both report
     /// and offer code actions. Only a built-in entry has it.
     pub beside: bool,
+    /// A language of its modes that only one of the servers it may be reads, and the program that
+    /// server runs for it (ADR 0367). Only a built-in entry has it.
+    pub needs: Option<Needs>,
 }
 
 impl Entry {
@@ -500,6 +503,8 @@ fn apply(mut entries: Vec<Entry>, changes: Vec<Change>, found: &mut Found) -> Ve
         };
         if let Some(modes) = change.modes {
             entry.modes = modes;
+            // Whoever names the modes says that the server reads them.
+            entry.needs = None;
         }
         if let Some(command) = change.command {
             entry.command = command;

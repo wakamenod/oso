@@ -77,7 +77,9 @@ impl Session {
             return Ok(());
         }
         // Nor one that does not format (ADR 0192, step 5), or find implementations (ADR 0316).
-        let refused = Self::format_refused(run, &ask).or_else(|| implementation_refused(run, &ask));
+        let refused = self
+            .format_refused(run, &ask)
+            .or_else(|| implementation_refused(run, &ask));
         if let Some(why) = refused {
             self.fail(ask, why.to_owned());
             return Ok(());

@@ -57,3 +57,15 @@ pub enum Keeps {
     /// kotlin-lsp's, one for a root, with a word on its first import (ADR 0359).
     KotlinLsp,
 }
+
+/// A language only one of the servers an entry may be reads (ADR 0367).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Needs {
+    pub of: oso_lsp::server::Needs,
+    /// The program that server runs for the language, found on `PATH` as the server finds it.
+    pub program: &'static str,
+    /// What the person is told without it.
+    pub without: &'static str,
+    /// What the person is told without it where the server is itself a script that it runs.
+    pub server_without: &'static str,
+}

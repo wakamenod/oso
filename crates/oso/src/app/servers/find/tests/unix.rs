@@ -375,3 +375,17 @@ fn a_project_s_own_ty_comes_before_path_s_and_must_stay_inside() {
     assert!(passed[2].contains("it leads outside"), "{passed:?}");
     fs::remove_dir_all(root).unwrap();
 }
+
+/// ADR 0367: an npm package's program is a script, wherever the link to it is; a native one is not.
+#[test]
+fn a_program_of_an_npm_package_is_told_through_its_link() {
+    let dir = project("npms");
+    let script = dir.join("lib/node_modules/typescript/bin/tsc");
+    program_at(&script, 0o755);
+    program_at(&dir.join("bin/native"), 0o755);
+    symlink(&script, dir.join("bin/tsc")).unwrap();
+    assert!(is_npms(&dir.join("bin/tsc")));
+    assert!(!is_npms(&dir.join("bin/native")));
+    assert!(!is_npms(&dir.join("bin/none")));
+    let _ = fs::remove_dir_all(&dir);
+}

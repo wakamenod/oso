@@ -37,6 +37,7 @@ mod files;
 mod format;
 mod importing;
 mod incoming;
+mod language;
 mod pulls;
 mod rename;
 mod run;
@@ -121,6 +122,8 @@ pub(in crate::server) struct Session {
     diagnosed: super::diagnosed::Store,
     /// The classes of libraries its answers led to (ADR 0356).
     classes: classes::Classes,
+    /// Which language this run leaves out, and whether that was said.
+    left_out: language::LeftOut,
 }
 
 impl Session {
@@ -147,6 +150,7 @@ impl Session {
             apply_serial: 0,
             diagnosed: super::diagnosed::Store::default(),
             classes: classes::Classes::default(),
+            left_out: language::LeftOut::default(),
         }
     }
 
@@ -236,6 +240,7 @@ impl Session {
             }
         };
         self.reporter.found(found.notes, found.said);
+        self.left_out = language::LeftOut::lacking(found.lacks);
         // A gate that completes the settings does so at each start, so each run has its own.
         self.start.options = found.options.or(self.start.options.take());
         // Dropped as this returns, once the process has ended.

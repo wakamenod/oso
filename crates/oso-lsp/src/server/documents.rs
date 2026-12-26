@@ -89,15 +89,16 @@ impl Out {
     }
 }
 
-/// The documents, by the caller's id, and the paths opened since the session last asked.
+/// The documents, by the caller's id, the paths opened since the session last asked, and the
+/// language the run's server does not read.
 #[derive(Debug, Default)]
-pub(super) struct Documents(BTreeMap<u64, Kept>, Vec<PathBuf>);
+pub(super) struct Documents(BTreeMap<u64, Kept>, Vec<PathBuf>, Option<&'static str>);
 
 impl Documents {
     /// A new document. `live` says whether the server is ready to be told: its open then waits
     /// for room.
     pub(super) fn open(&mut self, document: Document, live: bool) -> Out {
-        let closed = why_not(&document.text);
+        let closed = self.why_not(&document.language_id, &document.text);
         let given = VecDeque::from([Given {
             revision: document.revision,
             text: document.text.clone(),
@@ -128,6 +129,39 @@ impl Documents {
             send: Vec::new(),
             state: Some(closed),
         }
+    }
+
+    /// Why a document in `language` with `text` may not be sent, if it may not.
+    fn why_not(&self, language: &str, text: &Rope) -> Option<Closed> {
+        if self.2 == Some(language) {
+            return Some(Closed::Language);
+        }
+        why_not(text)
+    }
+
+    /// The run's server reads every language but `language`, before any document is open with it.
+    /// Returns the documents this keeps from it, or no longer does.
+    pub(super) fn leave(&mut self, language: Option<&'static str>) -> Vec<(u64, Option<Closed>)> {
+        self.2 = language;
+        let mut changed = Vec::new();
+        for (id, kept) in &mut self.0 {
+            let left = language == Some(kept.language_id.as_str());
+            if left == (kept.closed == Some(Closed::Language)) {
+                continue;
+            }
+            kept.closed = if left {
+                Some(Closed::Language)
+            } else {
+                why_not(&kept.text)
+            };
+            changed.push((*id, kept.closed));
+        }
+        changed
+    }
+
+    /// Whether document `id` is in `language`.
+    pub(super) fn is_in(&self, id: u64, language: &str) -> bool {
+        (self.0.get(&id)).is_some_and(|kept| kept.language_id == language)
     }
 
     /// A batch of edits to document `id`: `before` the text as last given, `after` the text now,
@@ -229,11 +263,12 @@ impl Documents {
     /// waits; if it was kept from the server for a reason that no longer holds, its open waits
     /// again (step 4's Q2). `live` as for [`Self::open`].
     pub(super) fn save(&mut self, id: u64, live: bool) -> Out {
+        let left = self.2;
         let Some(kept) = self.0.get_mut(&id) else {
             return Out::default();
         };
         if kept.closed.is_some() {
-            if why_not(&kept.text).is_some() {
+            if left == Some(kept.language_id.as_str()) || why_not(&kept.text).is_some() {
                 return Out::default();
             }
             kept.closed = None;

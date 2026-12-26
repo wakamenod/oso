@@ -8,7 +8,7 @@ use oso_lsp::protocol::ClassText;
 use oso_lsp::server::Import;
 use serde_json::json;
 
-use super::{AlsoIn, Entry, Helper, InProject, InSdk, Keeps, Skips, WhenThere};
+use super::{AlsoIn, Entry, Helper, InProject, InSdk, Keeps, Needs, Skips, WhenThere};
 
 /// What ruby-lsp takes from oso's environment: the person's Ruby and gems, as chruby, rbenv,
 /// asdf and mise set them (ADR 0192). Never `BUNDLE_GEMFILE`: with it, ruby-lsp would not
@@ -64,8 +64,24 @@ pub(super) fn entry(name: &str, modes: &[Mode], command: &[&str]) -> Entry {
         imports_by: None,
         shows_classes: None,
         beside: false,
+        needs: None,
     }
 }
+
+/// Vue's components (ADR 0367): TypeScript reads one from 7.1 on, through a program the project's
+/// `tsconfig.json` names, which runs in Node.
+const VUE: Needs = Needs {
+    of: oso_lsp::server::Needs {
+        language: "vue",
+        server: "typescript",
+        from: (7, 1),
+        says: "Vue files get no server: they need TypeScript 7.1 or later in the project",
+        formats: false,
+    },
+    program: "node",
+    without: "Vue files get no server: node is not installed (looked on PATH)",
+    server_without: "node is not installed (looked on PATH), and TypeScript's server runs in it",
+};
 
 /// oso's own table (ADR 0138, Q2).
 pub(super) fn builtin() -> Vec<Entry> {
@@ -128,9 +144,13 @@ pub(super) fn builtin() -> Vec<Entry> {
                 args: &["--lsp", "--stdio"],
             }],
             section: None,
+            // Without it no component is read. It lets a trusted project's `tsconfig.json` name a
+            // program that runs (ADR 0367, Q1). typescript-language-server ignores it.
+            options: Some(json!({"runExternalCode": true})),
+            needs: Some(VUE),
             ..entry(
                 "typescript",
-                &[Mode::TypeScript, Mode::Tsx, Mode::JavaScript],
+                &[Mode::TypeScript, Mode::Tsx, Mode::JavaScript, Mode::Vue],
                 &["tsc", "--lsp", "--stdio"],
             )
         },

@@ -22,9 +22,20 @@ use super::run::Run;
 const CHANGED: &str = "the buffer changed while formatting";
 
 impl Session {
-    /// Why `ask` fails at once, without a request: a format of a server that does not format.
-    pub(super) fn format_refused(run: &Run, ask: &Ask) -> Option<&'static str> {
-        (ask.kind == AskKind::Format && !run.formatting.offers).then_some("it does not format")
+    /// Why `ask` fails at once, without a request: a format of a server that does not format, or
+    /// not the document's language.
+    pub(super) fn format_refused(&self, run: &Run, ask: &Ask) -> Option<&'static str> {
+        if ask.kind != AskKind::Format {
+            return None;
+        }
+        if !run.formatting.offers {
+            return Some("it does not format");
+        }
+        (self.start.needs)
+            .is_some_and(|needs| {
+                !needs.formats && self.documents.is_in(ask.document, needs.language)
+            })
+            .then_some("it does not format this language")
     }
 
     /// What `result`, the format `ask` asked, request `id`, gave: its edits placed in the text

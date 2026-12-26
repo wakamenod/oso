@@ -493,3 +493,30 @@ fn a_batch_before_the_server_is_ready_is_judged_too() {
     documents.open_all();
     assert!(waiting(&mut documents).is_empty(), "and nothing opens");
 }
+
+/// ADR 0367: a run's server that does not read a language gets none of its documents, whenever they
+/// were opened; the next run's, which does, gets them.
+#[test]
+fn a_language_the_server_does_not_read_is_kept_from_it() {
+    let vue = |id| Document {
+        language_id: "vue".into(),
+        ..document(id, "a")
+    };
+    let mut documents = Documents::default();
+    documents.open(vue(1), false);
+    documents.open(document(2, "a"), false);
+    assert_eq!(documents.leave(Some("vue")), [(1, Some(Closed::Language))]);
+    assert_eq!(documents.leave(Some("vue")), []);
+    documents.open_all();
+    assert_eq!(waiting(&mut documents).len(), 1);
+    assert_eq!(
+        documents.open(vue(3), true).state,
+        Some(Some(Closed::Language))
+    );
+    assert_eq!(documents.save(3, true), Out::default());
+    assert!(waiting(&mut documents).is_empty());
+    documents.forget_sent();
+    assert_eq!(documents.leave(None), [(1, None), (3, None)]);
+    documents.open_all();
+    assert_eq!(waiting(&mut documents).len(), 3);
+}

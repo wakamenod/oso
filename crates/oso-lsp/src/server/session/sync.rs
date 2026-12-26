@@ -168,6 +168,10 @@ impl Session {
                     super::super::Closed::TooLarge => {
                         format!("it is larger than {} MiB", DOCUMENT_BYTES_MAX >> 20)
                     }
+                    super::super::Closed::Language => {
+                        self.say_left_out();
+                        "this server does not read its language".to_owned()
+                    }
                 };
                 self.reporter.log(format!("a document is not sent: {why}"));
             }

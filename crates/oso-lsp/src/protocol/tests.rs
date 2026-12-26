@@ -120,11 +120,14 @@ fn bodies_are_json_rpc() {
         sent,
         json!({"jsonrpc": "2.0", "id": 7, "method": "initialize", "params": {}})
     );
-    let sent: Value = serde_json::from_slice(&notification("exit", Value::Null)).unwrap();
+    // Without parameters there is no such member: a server may refuse `null`.
+    let sent: Value = serde_json::from_slice(&request(8, "shutdown", Value::Null)).unwrap();
     assert_eq!(
         sent,
-        json!({"jsonrpc": "2.0", "method": "exit", "params": null})
+        json!({"jsonrpc": "2.0", "id": 8, "method": "shutdown"})
     );
+    let sent: Value = serde_json::from_slice(&notification("exit", Value::Null)).unwrap();
+    assert_eq!(sent, json!({"jsonrpc": "2.0", "method": "exit"}));
     let sent: Value =
         serde_json::from_slice(&answer(&RequestId::Text("a".into()), Ok(json!(1)))).unwrap();
     assert_eq!(sent, json!({"jsonrpc": "2.0", "id": "a", "result": 1}));
@@ -494,4 +497,21 @@ fn a_client_that_shows_classes_says_so_beside_the_settings() {
             "extendedClientCapabilities": {"classFileContentsSupport": true},
         })
     );
+}
+
+#[test]
+fn a_servers_version_is_its_first_two_numbers() {
+    let version = |text: Value| server_version(&json!({"serverInfo": {"version": text}}));
+    assert_eq!(version(json!("7.1.2")), Some((7, 1)));
+    assert_eq!(version(json!("7.1.0-dev.20261201")), Some((7, 1)));
+    for other in [
+        json!("7"),
+        json!("v7.1"),
+        json!(""),
+        json!(7.1),
+        json!(null),
+    ] {
+        assert_eq!(version(other.clone()), None, "{other}");
+    }
+    assert_eq!(server_version(&json!({"capabilities": {}})), None);
 }

@@ -128,6 +128,25 @@ pub struct Start {
     pub shows_classes: Option<ClassText>,
     /// How it imports the project's build when asked ([`Server::import_again`]).
     pub imports_by: Option<Import>,
+    /// The language that only some of the servers it may be read.
+    pub needs: Option<Needs>,
+}
+
+/// A language whose documents go only to the server of this name, from a version on (ADR 0367): the
+/// program a [`Gate`] finds may be another server, or an older one. Any other gets none of them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Needs {
+    /// The language, as [`Document::language_id`] names it.
+    pub language: &'static str,
+    /// The name the server gives itself.
+    pub server: &'static str,
+    /// The first major and minor version that reads it.
+    pub from: (u32, u32),
+    /// What the person is told where the server is another, once a run.
+    pub says: &'static str,
+    /// It formats the language: TypeScript's answers a component with no edits, however it is
+    /// written, which would read as "already formatted".
+    pub formats: bool,
 }
 
 /// How a server imports its project's build when oso asks. oso holds each as a constant and takes
@@ -181,6 +200,9 @@ pub struct Found {
     /// The project was never imported: a server that imports by [`Import::Reload`] does so once it
     /// is ready.
     pub first_import: Option<FirstImport>,
+    /// Why this run cannot read the language of [`Start::needs`] whatever its server is, for a
+    /// person, such as that a program it runs for it is not installed.
+    pub lacks: Option<String>,
 }
 
 /// Wakes the UI thread, which then calls [`Server::take_report`].
@@ -243,6 +265,8 @@ pub enum Closed {
     LoneCarriageReturn,
     /// It is larger than `limits::DOCUMENT_BYTES_MAX`.
     TooLarge,
+    /// This run's server does not read its language ([`Start::needs`]).
+    Language,
 }
 
 /// Where a server is in its life, for the modeline.

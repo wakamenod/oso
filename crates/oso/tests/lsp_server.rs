@@ -58,6 +58,7 @@ fn start_of(dir: &std::path::Path, script: &Value) -> Start {
         trigger_file: None,
         shows_classes: None,
         imports_by: None,
+        needs: None,
     }
 }
 
@@ -148,6 +149,7 @@ fn open() -> Gate {
             options: None,
             said: Vec::new(),
             first_import: None,
+            lacks: None,
         })
     })
 }
@@ -252,6 +254,7 @@ fn a_run_s_lock_is_given_to_the_server_and_let_go_at_its_end() {
             options: None,
             said: Vec::new(),
             first_import: None,
+            lacks: None,
         })
     });
     let free = || fs::File::open(lock_path()).unwrap().try_lock().is_ok();
@@ -379,6 +382,7 @@ fn the_last_words_of_a_server_that_ends_at_once_are_logged() {
             options: None,
             said: Vec::new(),
             first_import: None,
+            lacks: None,
         })
     });
     let mut seen = started_with("last-words", &script(json!([]), json!([])), gate, SHORT);
@@ -525,6 +529,7 @@ fn a_gate_s_settings_are_the_run_s_and_what_it_says_is_shown() {
                 options: Some(json!({"answer": 7, "inner": {"x": "found"}})),
                 said: vec!["shellcheck is not installed: no lint".into()],
                 first_import: None,
+                lacks: None,
             })
         }),
     );
@@ -674,6 +679,7 @@ fn a_crash_ends_what_the_server_left_in_its_group() {
                 options: None,
                 said: Vec::new(),
                 first_import: None,
+                lacks: None,
             })
         }),
         Box::new(move || {
@@ -743,6 +749,7 @@ fn a_run_has_the_variables_its_gate_gives() {
                 options: None,
                 said: Vec::new(),
                 first_import: None,
+                lacks: None,
             })
         }),
     );
@@ -1224,6 +1231,86 @@ fn a_lone_carriage_return_closes_the_document() {
     );
     assert!(seen.logged("a document is not sent: it holds a carriage return that ends no line"));
     seen.server.shut_down();
+}
+
+/// A fake that names itself `name`, `version`, a gate that says it `lacks` something, and an open of
+/// one document in `vue` and one in `typescript` (ADR 0367).
+fn with_a_component(test: &str, info: Value, lacks: Option<&'static str>) -> Seen {
+    use oso_core::rope::Rope;
+    use oso_lsp::server::{Document, Needs};
+    let mut script = syncing("utf-8");
+    script["rules"][0]["do"][0]["reply"]["serverInfo"] = info;
+    let gate: Gate = Box::new(move || {
+        let mut found = open()()?;
+        found.lacks = lacks.map(str::to_owned);
+        Ok(found)
+    });
+    let mut seen = started_as(test, &script, gate, |start| {
+        start.needs = Some(Needs {
+            language: "vue",
+            server: "typescript",
+            from: (7, 1),
+            says: "it needs 7.1",
+            formats: false,
+        });
+    });
+    for (id, language) in [(1, "vue"), (2, "typescript")] {
+        seen.server.open(Document {
+            id,
+            uri: format!("file:///w/p/{language}"),
+            language_id: language.into(),
+            text: Rope::from("a"),
+            revision: 0,
+        });
+    }
+    seen.until(LIMIT, |seen| {
+        seen.logged("language typescript file:///w/p/typescript")
+    });
+    seen
+}
+
+#[test]
+fn a_component_goes_only_to_a_server_that_reads_it() {
+    use oso_lsp::server::Closed;
+    let left = |seen: &Seen| {
+        seen.documents
+            .iter()
+            .rev()
+            .find(|(id, _)| *id == 1)
+            .unwrap()
+            .1
+    };
+    let typescript = |version: &str| json!({"name": "typescript", "version": version});
+    let mut seen = with_a_component("vue-read", typescript("7.1.2"), None);
+    seen.until(LIMIT, |seen| seen.logged("language vue file:///w/p/vue"));
+    assert_eq!(left(&seen), None);
+    assert!(seen.shown.is_empty(), "{:?}", seen.shown);
+    seen.server.shut_down();
+    for (test, info, lacks, says) in [
+        ("vue-old", typescript("7.0.2"), None, "it needs 7.1"),
+        (
+            "vue-other",
+            json!({"name": "another", "version": "9.0"}),
+            None,
+            "it needs 7.1",
+        ),
+        ("vue-unnamed", json!({}), None, "it needs 7.1"),
+        ("vue-lacks", typescript("7.1.2"), Some("no node"), "no node"),
+    ] {
+        let mut seen = with_a_component(test, info, lacks);
+        seen.until(LIMIT, |seen| !seen.shown.is_empty());
+        assert_eq!(left(&seen), Some(Closed::Language), "{test}");
+        assert!(
+            !seen.logged("language vue file:///w/p/vue"),
+            "{test}: {:?}",
+            seen.log
+        );
+        // A save asks for nothing and says nothing again.
+        seen.server.save(1);
+        seen.server.shut_down();
+        seen.until(LIMIT, |seen| seen.state() == Some(State::Ended));
+        assert_eq!(seen.shown, [(Severity::Info, says.to_owned())], "{test}");
+    }
 }
 
 #[test]
