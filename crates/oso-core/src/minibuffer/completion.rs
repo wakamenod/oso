@@ -95,8 +95,8 @@ fn centred_layout(
         field: rect(0, 0),
         field_room: rect(0, 0),
         message: rect(start + left - message_columns, message_columns),
-        keys: [rect(0, 0); 3],
-        verbs: [rect(0, 0); 3],
+        keys: [rect(0, 0); super::MOST_KEYS],
+        verbs: [rect(0, 0); super::MOST_KEYS],
         count: rect(inner.columns - count, count),
     }
 }

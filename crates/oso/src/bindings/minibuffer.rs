@@ -41,6 +41,17 @@ pub const QUESTION: &[(&str, &str)] = &[
     ("?", "agent-question-details"),
 ];
 
+/// The keys of a question that has keys of its own, in place of the global keymap: every key
+/// one of them has, as `C-x s`'s. A key the open question does not have says which it has.
+pub const KEYED: &[(&str, &str)] = &[
+    ("y", "answer-key"),
+    ("n", "answer-key"),
+    ("!", "answer-key"),
+    (".", "answer-key"),
+    ("q", "answer-key"),
+    ("C-g", "keyboard-quit"),
+];
+
 /// Keys only a dev build has, for the end-to-end flows.
 #[cfg(feature = "dev")]
 pub const DEV: &[(&str, &str)] = &[

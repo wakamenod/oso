@@ -23,6 +23,7 @@ impl fmt::Debug for Outcome {
         match self {
             Self::Answered { prompt, .. } => write!(f, "Answered {{ prompt: {prompt:?}, .. }}"),
             Self::Run(command) => write!(f, "Run({command:?})"),
+            Self::RunKey(command, key) => write!(f, "RunKey({command:?}, {key:?})"),
         }
     }
 }

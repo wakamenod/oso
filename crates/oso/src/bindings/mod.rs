@@ -162,9 +162,10 @@ pub fn global_keymap(registry: &Registry) -> Keymap {
 /// The keymaps of a prompt that reads an answer, above the global one, of a question, in
 /// place of it (ADR 0072), of a prompt that completes, with the first one's keys
 /// (ADR 0076), of a review comment's draft, above the global one (ADR 0122), and of a date
-/// prompt, with the first one's keys (ADR 0193). Empty for a registry without their commands,
+/// prompt, with the first one's keys (ADR 0193), and of a question with keys of its own, in
+/// place of the global one. Empty for a registry without their commands,
 /// as in tests that bring their own.
-pub fn prompt_keymaps(registry: &Registry) -> [Keymap; 5] {
+pub fn prompt_keymaps(registry: &Registry) -> [Keymap; 6] {
     let keymap = |table: &[(&str, &str)]| Keymap::from_table(registry, table).unwrap_or_default();
     let one_line = |table: &[(&str, &str)]| one_line_keymap(registry, table);
     let completing = [minibuffer::MINIBUFFER, complete::COMPLETION].concat();
@@ -175,6 +176,7 @@ pub fn prompt_keymaps(registry: &Registry) -> [Keymap; 5] {
         one_line(&completing),
         keymap(minibuffer::DRAFT),
         one_line(&date),
+        keymap(minibuffer::KEYED),
     ]
 }
 
@@ -890,11 +892,12 @@ mod tests {
     fn the_prompt_keymaps_bind_all_their_rows() {
         // A clash would leave a keymap empty, and `RET` in `M-x` to the global keymap.
         let registry = commands::registry();
-        let [minibuffer, question, completing, draft, date] = prompt_keymaps(&registry);
+        let [minibuffer, question, completing, draft, date, keyed] = prompt_keymaps(&registry);
         // The one-line prompts also leave their undefined keys so.
         let undefined = minibuffer::UNDEFINED.len();
         assert_eq!(minibuffer.len(), minibuffer::MINIBUFFER.len() + undefined);
         assert_eq!(question.len(), minibuffer::QUESTION.len());
+        assert_eq!(keyed.len(), minibuffer::KEYED.len());
         let both = minibuffer::MINIBUFFER.len() + complete::COMPLETION.len() + undefined;
         assert_eq!(completing.len(), both);
         let dated = minibuffer::MINIBUFFER.len() + calendar::DATE.len() + undefined;

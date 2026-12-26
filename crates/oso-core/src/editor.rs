@@ -333,6 +333,8 @@ pub struct Editor {
     passphrase_command: bool,
     /// The buffer a question about saving over its changed file was asked of: `y` saves it.
     save_over_asked: Option<BufferId>,
+    /// The run of `C-x s` under way, if any.
+    saving_some: Option<save::SavingSome>,
     /// The kill ring, and whether the command before killed (ADR 0074).
     kills: kill::Kills,
     /// The global mark ring (ADR 0190).
@@ -507,6 +509,7 @@ impl Editor {
             next_prompt: 0,
             passphrase_command: false,
             save_over_asked: None,
+            saving_some: None,
             kills: kill::Kills::default(),
             global_marks: GlobalMarks::default(),
             code_blocks: code_block::CodeBlocks::default(),

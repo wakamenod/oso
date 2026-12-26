@@ -297,8 +297,9 @@ item notes when it must be settled.
   ([ADR 0085](adr/0085-agent-channel-and-oso-mcp.md)).
 - The rule that a channel save of a buffer the agent opened asks the person lives in
   `save-buffer`, the only writer the channel reaches. Move it into `Editor::start_save`, as a
-  `SaveRefused` the person's `y` gets past, once the channel reaches a second writer, such as a
-  `save-some-buffers` ([ADR 0085](adr/0085-agent-channel-and-oso-mcp.md)).
+  `SaveRefused` the person's `y` gets past, once the channel reaches a second writer.
+  `save-some-buffers` is not one: its reach is `Person`
+  ([ADR 0085](adr/0085-agent-channel-and-oso-mcp.md)).
 
 ## M3
 

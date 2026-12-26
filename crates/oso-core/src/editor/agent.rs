@@ -28,9 +28,7 @@ pub(super) fn prompt_label(
     from_agent: bool,
     depth: usize,
 ) -> String {
-    if let Kind::Question { third, .. } = kind {
-        label.push_str(minibuffer::question_end(third.is_some()));
-    }
+    label.push_str(&minibuffer::question_end(kind));
     if from_agent {
         label.insert_str(0, AGENT_LABEL);
     }

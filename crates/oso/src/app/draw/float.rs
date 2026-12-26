@@ -69,7 +69,7 @@ pub(super) struct Parts<'a> {
     /// it matches (ADR 0114); for a server's code actions, all of a disabled one's (ADR 0138).
     search_rows: Option<Vec<(usize, Vec<Range<usize>>)>>,
     /// A question's key chips, ` y ` and ` n `, and ` w ` for a third answer (empty without).
-    chips: [(CellRect, Face); 3],
+    chips: [(CellRect, Face); minibuffer::MOST_KEYS],
     /// A date prompt's calendar (ADR 0193).
     calendar: Option<Calendar>,
     /// With no preview beside the list, as `C-x b`'s, which previews behind the float
@@ -238,31 +238,23 @@ impl<'a> Parts<'a> {
 
     /// A question's keys and their verbs, each at the column `minibuffer::layout` gives it,
     /// from the first key's: spaces up to it, then what it shows. Empty for a prompt.
-    fn keys(&self) -> [Span<'a>; 18] {
+    fn keys(&self) -> [Span<'a>; KEY_SPANS] {
         let mut spans = std::array::from_fn(|_| Span {
             text: "",
             face: Face::Float,
         });
-        let Kind::Question { verbs, third, .. } = self.kind else {
-            return spans;
-        };
-        let [y, n, w] = self.layout.keys;
-        let [yes, no, other] = self.layout.verbs;
-        let mut at = y.column;
         // A key the question does not have takes no cells, and is skipped.
-        let parts = [
-            (y, ["", minibuffer::KEYS[0]], Face::MenuKey),
-            (yes, [" ", verbs[0]], Face::Prompt),
-            (n, ["", minibuffer::KEYS[1]], Face::MenuKey),
-            (no, [" ", verbs[1]], Face::Prompt),
-            (w, ["", minibuffer::KEYS[2]], Face::MenuKey),
-            (
-                other,
-                [" ", third.map_or("", |third| third.verb)],
-                Face::Prompt,
-            ),
-        ];
-        for (index, (cells, texts, face)) in parts.into_iter().enumerate() {
+        let mut at = self.layout.keys[0].column;
+        let placed = self.layout.keys.iter().zip(&self.layout.verbs);
+        let parts = placed
+            .zip(self.kind.keys())
+            .flat_map(|((key, verb), (chip, does))| {
+                [
+                    (*key, ["", chip], Face::MenuKey),
+                    (*verb, [" ", does], Face::Prompt),
+                ]
+            });
+        for (index, (cells, texts, face)) in parts.enumerate() {
             if cells.columns == 0 {
                 continue;
             }
@@ -285,6 +277,9 @@ impl<'a> Parts<'a> {
     }
 }
 
+/// The spans of a question's keys: the gap before each key and each verb, and its two parts.
+const KEY_SPANS: usize = 6 * minibuffer::MOST_KEYS;
+
 fn blank<'a>() -> Span<'a> {
     Span {
         text: "",
@@ -297,7 +292,7 @@ pub(super) struct Spans<'a> {
     label: Vec<[Span<'a>; 2]>,
     message: [Span<'a>; 4],
     default: [Span<'a>; 4],
-    keys: [Span<'a>; 18],
+    keys: [Span<'a>; KEY_SPANS],
     candidates: Vec<Vec<Span<'a>>>,
     /// The candidates' marks drawn as images: each its row and span (ADR 0231).
     marks: Vec<(usize, usize)>,

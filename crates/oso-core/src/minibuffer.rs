@@ -39,12 +39,16 @@ pub(crate) mod cut;
 mod draft;
 pub(crate) mod echo_row;
 mod history;
+mod keys;
 mod picked;
 mod read;
 mod redacted;
 
 pub(crate) use draft::{MAX_DRAFT_ROWS, growing_layout, label_columns, most_rows, rows_taken};
 pub(crate) use history::Histories;
+pub(crate) use keys::question_end;
+pub use keys::{KeyAnswer, MOST_KEYS};
+use keys::{keys_at, keys_cells};
 
 /// The most prompts open at once. One more is refused.
 pub const MAX_DEPTH: usize = 8;
@@ -111,6 +115,12 @@ pub enum Kind {
         third: Option<Third>,
         no: Option<&'static str>,
     },
+    /// A question with keys of its own, at most [`MOST_KEYS`]: each of `answers` runs `command`,
+    /// confirmed, which is told the key. No key is a default, and `C-g` runs nothing.
+    Keyed {
+        command: &'static str,
+        answers: &'static [KeyAnswer],
+    },
     /// A review comment's draft (ADR 0122): any text, over several rows that wrap, in no
     /// history. `RET` breaks a line; its own key keeps it.
     Draft,
@@ -135,13 +145,17 @@ impl Kind {
         match self {
             Self::Number { history } | Self::Text { history } => history,
             Self::Complete { history } => Some(history),
-            Self::Passphrase | Self::Question { .. } | Self::Draft | Self::Date { .. } => None,
+            Self::Passphrase
+            | Self::Question { .. }
+            | Self::Keyed { .. }
+            | Self::Draft
+            | Self::Date { .. } => None,
         }
     }
 
-    /// Whether `y` and `n` answer it, and nothing is typed.
+    /// Whether keys answer it, `y` and `n` or its own, and nothing is typed.
     pub fn is_question(self) -> bool {
-        matches!(self, Self::Question { .. })
+        matches!(self, Self::Question { .. } | Self::Keyed { .. })
     }
 }
 
@@ -325,6 +339,8 @@ pub enum Outcome {
     },
     /// A question was answered: run the command named.
     Run(&'static str),
+    /// A question with keys of its own was answered: run the command named, telling it the key.
+    RunKey(&'static str, char),
 }
 
 /// Where the parts of a prompt go inside its float (ADR 0075).
@@ -352,12 +368,12 @@ pub struct PromptLayout {
     /// Where a message goes: at the end of the answer's row, or at the start of a question's
     /// keys. Empty with none.
     pub message: CellRect,
-    /// A question's keys, `y`, `n` and `w` if it has a third answer, on chips of [`KEYS`]'s
-    /// cells, at the end of its last row, which the label never takes. Cut only at the edge of
+    /// A question's keys, `y`, `n` and `w` if it has a third answer, or its own, on chips of
+    /// [`KEYS`]'s cells, at the end of its last row, which the label never takes. Cut only at the edge of
     /// a float narrower than them. A key the question does not have is empty.
-    pub keys: [CellRect; 3],
+    pub keys: [CellRect; MOST_KEYS],
     /// Each key's verb after it, a cell on: empty where the row is too narrow for them.
-    pub verbs: [CellRect; 3],
+    pub verbs: [CellRect; MOST_KEYS],
     /// A list's count, such as `3/57`, at the end of the answer's row. Empty with no list
     /// (ADR 0076).
     pub count: CellRect,
@@ -366,43 +382,13 @@ pub struct PromptLayout {
 /// The cells of a row the label may take where it shares the row with the answer: all of
 /// it less the keys for a question, and what leaves room for an answer otherwise.
 fn label_width(kind: Kind, inner_columns: usize) -> usize {
-    if let Kind::Question { third, .. } = kind {
-        inner_columns.saturating_sub(keys_cells(None, third.is_some()) + 1)
+    if kind.is_question() {
+        inner_columns.saturating_sub(keys_cells(&kind.keys(), false) + 1)
     } else {
         inner_columns
             .saturating_sub(INPUT_COLUMNS)
             .max(inner_columns / 2)
     }
-}
-
-/// The cells a question's keys take, with `verbs` after them or none, and a third answer's
-/// or not.
-fn keys_cells(verbs: Option<[&str; 3]>, third: bool) -> usize {
-    // Where the last key or its verb ends, from column 0.
-    let [keys, verbs] = keys_at(0, verbs, third);
-    keys.iter()
-        .chain(&verbs)
-        .map(|(column, cells)| column + cells)
-        .max()
-        .unwrap_or(0)
-}
-
-/// The columns and widths of a question's keys from column `at`, and of `verbs` after them,
-/// or none: `y` and `n`, and `w` if it has a `third` answer, else a third of no cells.
-fn keys_at(at: usize, verbs: Option<[&str; 3]>, third: bool) -> [[(usize, usize); 3]; 2] {
-    let [y, n, w] = KEYS.map(cells_of);
-    let [yes, no, other] = verbs.map_or([0; 3], |verbs| verbs.map(|verb| cells_of(verb) + 1));
-    let gap = if verbs.is_some() { KEY_GAP } else { 1 };
-    let second = at + y + yes + gap;
-    let (last, w, other) = if third {
-        (second + n + no + gap, w, other)
-    } else {
-        (second + n + no, 0, 0)
-    };
-    [
-        [(at, y), (second, n), (last, w)],
-        [(at + y, yes), (second + n, no), (last + w, other)],
-    ]
 }
 
 /// A prompt's label cut into rows, and the float that holds them.
@@ -481,12 +467,7 @@ pub fn layout(area: CellRect, label: &str, kind: Kind, message: Option<&str>) ->
 
 /// What of `label` its rows show: a question's without the keys that end it, on chips.
 fn label_body(label: &str, kind: Kind) -> &str {
-    let Kind::Question { third, .. } = kind else {
-        return label;
-    };
-    label
-        .strip_suffix(question_end(third.is_some()))
-        .unwrap_or(label)
+    label.strip_suffix(&*question_end(kind)).unwrap_or(label)
 }
 
 /// [`layout`] for an answer that will take `extra` rows more than one, as a review draft's does
@@ -533,16 +514,14 @@ pub(crate) fn layout_for(
     };
     let message_cells =
         |room: usize| message.map_or(0, |message| (cells_of(message) + 3).min(room));
-    if let Kind::Question { verbs, third, .. } = kind {
-        let [yes, no] = verbs;
-        let verbs = [yes, no, third.map_or("", |third| third.verb)];
-        let third = third.is_some();
+    if kind.is_question() {
+        let shown = kind.keys();
         // The verbs go before the keys do, and the keys stay whole while the row holds them.
-        let verbs = Some(verbs).filter(|verbs| !one_row && keys_cells(Some(*verbs), third) <= left);
+        let verbs = !one_row && keys_cells(&shown, true) <= left;
         let [keys, verbs] = keys_at(
-            start.max(inner.columns.saturating_sub(keys_cells(verbs, third))),
+            start.max(inner.columns.saturating_sub(keys_cells(&shown, verbs))),
+            &shown,
             verbs,
-            third,
         );
         let message_columns = message_cells(keys[0].0.saturating_sub(start + 1));
         return PromptLayout {
@@ -575,8 +554,8 @@ pub(crate) fn layout_for(
             regions.field_room()
         },
         message: rect(inner.columns - message_columns, message_columns),
-        keys: [rect(0, 0); 3],
-        verbs: [rect(0, 0); 3],
+        keys: [rect(0, 0); MOST_KEYS],
+        verbs: [rect(0, 0); MOST_KEYS],
         count: rect(0, 0),
     }
 }
@@ -586,11 +565,6 @@ pub const QUESTION_END: &str = " (y or n)";
 
 /// What ends the label of a question with a third answer.
 pub(crate) const QUESTION_END_THIRD: &str = " (y, n or w)";
-
-/// What ends a question's label, with a third answer or not.
-pub(crate) fn question_end(third: bool) -> &'static str {
-    [QUESTION_END, QUESTION_END_THIRD][usize::from(third)]
-}
 
 #[cfg(test)]
 mod tests {
@@ -755,8 +729,8 @@ mod tests {
         let layout = layout(frame(40).tiled(), "Exit? (y or n)", QUESTION, None);
         let inner = layout.regions.inner;
         let end = inner.column + inner.columns;
-        let [y, n, _] = layout.keys;
-        let [yes, no, _] = layout.verbs;
+        let [y, n, ..] = layout.keys;
+        let [yes, no, ..] = layout.verbs;
         assert_eq!(y.row, inner.row + 2);
         assert_eq!(
             (y.columns, yes.columns, n.columns, no.columns),
@@ -784,8 +758,8 @@ mod tests {
         let label = format!("Exit?{QUESTION_END_THIRD}");
         let layout = layout(frame(40).tiled(), &label, third, None);
         let inner = layout.regions.inner;
-        let [y, n, w] = layout.keys;
-        let [_, no, wait] = layout.verbs;
+        let [y, n, w, ..] = layout.keys;
+        let [_, no, wait, ..] = layout.verbs;
         assert_eq!(layout.label[0], 0..5, "the keys stand for `(y, n or w)`");
         assert_eq!((y.row, n.row, w.row), (y.row, y.row, y.row));
         assert_eq!(w.column, no.column + no.columns + KEY_GAP);
@@ -803,8 +777,8 @@ mod tests {
             0,
         );
         let narrow = super::layout(small.tiled(), &label, third, None);
-        assert_eq!(narrow.verbs.map(|verb| verb.columns), [0; 3]);
-        assert_eq!(narrow.keys.map(|key| key.columns), [3; 3]);
+        assert_eq!(narrow.verbs.map(|verb| verb.columns), [0; MOST_KEYS]);
+        assert_eq!(narrow.keys.map(|key| key.columns), [3, 3, 3, 0, 0]);
     }
 
     #[test]
@@ -824,8 +798,8 @@ mod tests {
                 for rect in all {
                     assert!(rect.column + rect.columns <= end, "{rows}x{columns}");
                 }
-                let [y, n, _] = layout.keys;
-                if inner.rows > 0 && inner.columns >= keys_cells(None, false) {
+                let [y, n, ..] = layout.keys;
+                if inner.rows > 0 && inner.columns >= keys_cells(&QUESTION.keys(), false) {
                     assert_eq!((y.columns, n.columns), (3, 3), "{rows}x{columns}");
                     let label = layout.label_cells;
                     if label.row + label.rows > y.row {
@@ -854,9 +828,9 @@ mod tests {
                     let frame = frame_layout(FrameSize { rows, columns }, 0);
                     let layout = layout(frame.tiled(), &label, QUESTION, Some("Answer y or n"));
                     let inner = layout.regions.inner;
-                    let [y, n, _] = layout.keys;
+                    let [y, n, ..] = layout.keys;
                     let at = format!("{rows}x{columns} {name:?}");
-                    if inner.rows > 0 && inner.columns >= keys_cells(None, false) {
+                    if inner.rows > 0 && inner.columns >= keys_cells(&QUESTION.keys(), false) {
                         assert_eq!((y.columns, n.columns), (3, 3), "{at}");
                     }
                     for other in [layout.label_cells, layout.message] {
@@ -917,7 +891,7 @@ mod tests {
             0,
         );
         let layout = layout(frame.tiled(), "\u{202e}", QUESTION, None);
-        let [y, n, _] = layout.keys;
+        let [y, n, ..] = layout.keys;
         assert_eq!((y.columns, n.columns), (3, 3));
         assert!(layout.label_cells.column + layout.label_cells.columns < y.column);
     }

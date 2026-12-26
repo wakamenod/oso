@@ -3,7 +3,9 @@
 //! as the author extended it on 2026-12-06, wdired's two, as Emacs's `y-or-n-p` (ADR 0134,
 //! "Editing names"): a file at a new name, whose `n` leaves that row, and `C-x C-q`'s save,
 //! whose `n` gives the names back; and the question at an exit about the devices oso turned on,
-//! whose `n` leaves them on and exits (ADR 0357).
+//! whose `n` leaves them on and exits (ADR 0357). A question with keys of its own (ADR 0072,
+//! "Questions with keys of their own, as amended") runs its command on every key, `n` too, so
+//! `ask_keyed` has one caller as well: `C-x s`.
 //!
 //! Must not depend on: the file system or the other checks; it sees only tokens.
 //!
@@ -36,6 +38,44 @@ pub const CALLERS: [&str; 5] = [
     "crates/oso/src/app/sessions/spaces/duplicate.rs",
     "crates/oso/src/commands/session.rs",
 ];
+
+/// Where [`KEYED_ASKER`] is defined, and its one caller. Another needs the author's word and an
+/// ADR.
+pub const KEYED: [&str; 2] = [
+    "crates/oso-core/src/editor/prompts/keyed.rs",
+    "crates/oso/src/commands/save_some.rs",
+];
+
+/// The way of asking a question with keys of its own.
+pub const KEYED_ASKER: &str = "ask_keyed";
+
+/// What is wrong with `files`: [`KEYED_ASKER`] named outside [`KEYED`], or in one of them other
+/// than once.
+pub fn keyed_problems(files: &[(String, String)]) -> Vec<String> {
+    let mut problems = Vec::new();
+    let mut named = [0; KEYED.len()];
+    let found = parallel::map(files, |(_, src)| names(&tokenize(src), KEYED_ASKER));
+    for ((at, _), lines) in files.iter().zip(found) {
+        if let Some(which) = KEYED.iter().position(|file| at == file) {
+            named[which] += lines.len();
+            continue;
+        }
+        for line in lines {
+            problems.push(format!(
+                "{at}:{line}: only {} may call {KEYED_ASKER}, whose every key runs a command (ADR 0072)",
+                KEYED[1]
+            ));
+        }
+    }
+    for (file, named) in KEYED.iter().zip(named) {
+        if named != 1 {
+            problems.push(format!(
+                "{file} must name {KEYED_ASKER} once, not {named} times"
+            ));
+        }
+    }
+    problems
+}
 
 /// What is wrong with `files`, given as paths and sources: `ask_with_no` named outside its
 /// callers, or named in one other than once, which would also mean the walk missed it.
@@ -130,12 +170,33 @@ fn fields(body: &[Token]) -> Vec<usize> {
 
 #[cfg(test)]
 mod tests {
-    use super::problems;
+    use super::{keyed_problems, problems};
 
     fn files(list: &[(&str, &str)]) -> Vec<(String, String)> {
         list.iter()
             .map(|(at, src)| ((*at).to_owned(), (*src).to_owned()))
             .collect()
+    }
+
+    #[test]
+    fn one_command_asks_a_question_with_keys_of_its_own() {
+        let ask = "fn ask() { editor.ask_keyed(q, NAME, ANSWERS).ok(); }";
+        let mut list = vec![
+            (
+                "crates/oso-core/src/editor/prompts/keyed.rs",
+                "pub fn ask_keyed() {}",
+            ),
+            ("crates/oso/src/commands/save_some.rs", ask),
+        ];
+        assert_eq!(keyed_problems(&files(&list)), Vec::<String>::new());
+        list.push(("crates/oso/src/commands/restart.rs", ask));
+        let found = keyed_problems(&files(&list));
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(
+            found[0].starts_with("crates/oso/src/commands/restart.rs:1:"),
+            "{found:?}"
+        );
+        assert_eq!(keyed_problems(&files(&list[..1])).len(), 1);
     }
 
     const TASK_LIST: &str =

@@ -193,7 +193,9 @@ impl Editor {
             .find(|prompt| prompt.buffer() == window.buffer());
         match prompt.map(crate::minibuffer::Prompt::kind) {
             Some(Kind::Passphrase) => return Err("Dictation never types a passphrase"),
-            Some(Kind::Question { .. }) => return Err("Dictation does not answer a question"),
+            Some(Kind::Question { .. } | Kind::Keyed { .. }) => {
+                return Err("Dictation does not answer a question");
+            }
             _ => {}
         }
         if buffer.is_terminal() {

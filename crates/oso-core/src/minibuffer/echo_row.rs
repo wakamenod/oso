@@ -9,8 +9,8 @@
 use std::ops::Range;
 
 use super::{
-    INPUT_COLUMNS, Kind, MIN_INPUT_COLUMNS, PromptLayout, cells_of, cut_to, keys_at, keys_cells,
-    label_body, label_width, rows_of,
+    INPUT_COLUMNS, Kind, MIN_INPUT_COLUMNS, MOST_KEYS, PromptLayout, cells_of, cut_to, keys_at,
+    keys_cells, label_body, label_width, rows_of,
 };
 use crate::frame::{CellRect, FloatRegions, PROMPT_COLUMNS};
 
@@ -48,7 +48,7 @@ pub(crate) fn on_line(
     kind: Kind,
     message: Option<&str>,
 ) -> Option<PromptLayout> {
-    let question = matches!(kind, Kind::Question { .. });
+    let question = kind.is_question();
     if line.columns >= PROMPT_COLUMNS || question {
         let label = whole_label(line.columns, label, kind)?;
         return Some(placed(line, label, kind, message));
@@ -150,19 +150,17 @@ fn placed(echo: CellRect, label: Label, kind: Kind, message: Option<&str>) -> Pr
         field: none,
         field_room: none,
         message: none,
-        keys: [none; 3],
-        verbs: [none; 3],
+        keys: [none; MOST_KEYS],
+        verbs: [none; MOST_KEYS],
         count: none,
     };
-    if let Kind::Question { verbs, third, .. } = kind {
-        let [yes, no] = verbs;
-        let verbs = [yes, no, third.map_or("", |third| third.verb)];
-        let third = third.is_some();
-        let verbs = Some(verbs).filter(|verbs| keys_cells(Some(*verbs), third) < left);
+    if kind.is_question() {
+        let shown = kind.keys();
+        let verbs = keys_cells(&shown, true) < left;
         let [keys, verbs] = keys_at(
-            start.max(row.columns.saturating_sub(keys_cells(verbs, third))),
+            start.max(row.columns.saturating_sub(keys_cells(&shown, verbs))),
+            &shown,
             verbs,
-            third,
         );
         let message_columns = message_cells(keys[0].0.saturating_sub(start + 1));
         layout.message = rect(start, message_columns);
@@ -302,8 +300,8 @@ mod tests {
         let label = (placed.label.len(), placed.label.first());
         assert_eq!(label, (1, Some(&(0..14))), "the keys' words are on chips");
         assert_eq!(placed.input.columns, 0);
-        let [y, n, w] = placed.keys;
-        let [yes, no, _] = placed.verbs;
+        let [y, n, w, ..] = placed.keys;
+        let [yes, no, ..] = placed.verbs;
         assert!(y.columns > 0 && n.columns > 0 && w.columns == 0);
         assert!(yes.columns > 0 && no.columns > 0);
         assert_eq!(no.column + no.columns, 100, "they end the row");

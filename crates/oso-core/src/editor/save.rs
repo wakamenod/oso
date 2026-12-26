@@ -14,6 +14,7 @@
 //! changed on disk asks the same way before a save goes over it.
 
 mod format;
+mod some;
 
 use std::fmt;
 use std::ops::Range;
@@ -27,6 +28,8 @@ use crate::rope::Rope;
 
 pub(super) use format::FormatSaves;
 pub use format::FormattedSave;
+pub(super) use some::SavingSome;
+pub use some::{SaveSomeAnswer, SaveSomeAsk};
 
 /// What a save cleans, `[save] trim-whitespace` (ADR 0113).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -284,7 +287,8 @@ impl Editor {
         } else {
             None
         };
-        if found.is_some() && (!over || asked != Some(id)) {
+        // A save of a buffer by its id has its caller answer for the agreement.
+        if found.is_some() && (!over || (asking && asked != Some(id))) {
             if asking {
                 self.save_over_asked = Some(id);
             }
@@ -426,6 +430,7 @@ impl Editor {
     /// exit refused while it ran then no longer speaks for what is at risk: an undo
     /// can make a buffer that looked unmodified differ from the disk only now.
     pub fn save_finished(&mut self, id: BufferId, content: ContentId, stamp: FileStamp) {
+        self.save_some_ended(id, true);
         let Some(buffer) = self.buffer_mut(id) else {
             return;
         };
@@ -442,6 +447,7 @@ impl Editor {
 
     /// A save of `id` found nothing to write: its file was there all along.
     pub fn save_unneeded(&mut self, id: BufferId) {
+        self.save_some_ended(id, false);
         if let Some(buffer) = self.buffer_mut(id) {
             buffer.set_saving(false);
             buffer.save_ended_edits(true);
@@ -460,6 +466,7 @@ impl Editor {
             buffer.forget_save_over();
         }
         self.reset_exit_guard();
+        self.save_some_ended(id, false);
     }
 
     /// A save of `id` found its file changed, or now somewhere else. The modeline warns
