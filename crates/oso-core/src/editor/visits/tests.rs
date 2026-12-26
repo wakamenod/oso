@@ -49,6 +49,55 @@ fn a_visit_at_a_place_waits_for_its_file_to_show() {
 }
 
 #[test]
+fn a_file_shown_in_another_window_goes_to_its_place_though_the_selection_came_back() {
+    let mut editor = Editor::with_buffer(Buffer::from_text("list", "x"));
+    editor.set_view_size(crate::window::ViewSize::new(40, 80));
+    let here = editor.window().id();
+    let other = (editor.split_window(crate::frame::Way::Down, true)).unwrap();
+    editor.request_visit_at(PathBuf::from("/w/oso/a.rs"), 1 << 20, 2, 1);
+    let id = editor.add_buffer(Buffer::visiting(PathBuf::from("/w/oso/a.rs")));
+    editor.show(id);
+    editor.select_window(here);
+    let text = crate::load::decode_all(b"ab\ncd\n", Default::default());
+    editor.buffer_mut(id).unwrap().apply_load(text);
+    editor.loaded(id);
+    let cursor = |window| {
+        let window = editor.window_by_id(window).unwrap();
+        window.selections.primary().cursor
+    };
+    assert_eq!((cursor(other), cursor(here)), (4, 0));
+    assert_eq!(editor.window().id(), here);
+}
+
+#[test]
+fn a_visit_whose_window_shows_another_buffer_lands_in_the_selected_one_or_nowhere() {
+    for selected_shows_it in [true, false] {
+        let mut editor = Editor::with_buffer(Buffer::from_text("other", "x"));
+        editor.set_view_size(crate::window::ViewSize::new(40, 80));
+        let plain = editor.window().buffer();
+        let asked = editor.window().id();
+        let selected = (editor.split_window(crate::frame::Way::Down, false)).unwrap();
+        editor.request_visit_at(PathBuf::from("/w/oso/a.rs"), 1 << 20, 2, 1);
+        let mut buffer = Buffer::visiting(PathBuf::from("/w/oso/a.rs"));
+        buffer.apply_load(crate::load::decode_all(b"ab\ncd\n", Default::default()));
+        let id = editor.add_buffer(buffer);
+        editor.show(id);
+        editor.show(plain);
+        editor.select_window(selected);
+        if selected_shows_it {
+            editor.show(id);
+        }
+        editor.loaded(id);
+        let cursor = |window| {
+            let window = editor.window_by_id(window).unwrap();
+            window.selections.primary().cursor
+        };
+        let landed = if selected_shows_it { 4 } else { 0 };
+        assert_eq!((cursor(asked), cursor(selected)), (0, landed));
+    }
+}
+
+#[test]
 fn a_column_is_read_as_its_source_counts_it() {
     // `é` is two bytes, one UTF-16 unit; `😀` four bytes, two units.
     let text = crate::rope::Rope::from("x\né😀z\n");
