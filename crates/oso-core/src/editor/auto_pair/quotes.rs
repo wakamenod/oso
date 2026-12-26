@@ -79,7 +79,7 @@ pub(super) fn quotes(mode: Mode) -> Option<Quotes> {
         Mode::Rust | Mode::Swift | Mode::Json => Some(prose),
         Mode::Toml | Mode::Css | Mode::Html | Mode::Xml | Mode::Yaml => Some(code),
         Mode::C | Mode::Cpp | Mode::Lua | Mode::Dart | Mode::Java => Some(code),
-        Mode::Kotlin | Mode::Python | Mode::Sql => Some(code),
+        Mode::Kotlin | Mode::Groovy | Mode::Python | Mode::Sql => Some(code),
         Mode::Go
         | Mode::JavaScript
         | Mode::TypeScript

@@ -7,11 +7,13 @@ use super::{Kind, Table, lex};
 
 mod brackets;
 mod build_files;
+mod groovy;
 mod java;
 mod kotlin;
 mod php;
 
 use brackets::after_brackets;
+pub(super) use groovy::stands_above as groovy_stands_above;
 pub(super) use kotlin::stands_above as kotlin_stands_above;
 
 /// The first bytes of a line read to match a head. A head indented further is not seen.
@@ -89,6 +91,7 @@ pub(super) fn head(table: Table, line: Line<'_>, json_indent: Option<usize>) -> 
         Table::Dart => braces(dart(text, line.last)),
         Table::Java => braces(java::declares(text, line.last)),
         Table::Kotlin => braces(kotlin::declares(text)),
+        Table::Groovy => braces(groovy::declares(text, indent)),
         Table::Php => braces(php::declares(text)),
         Table::Python => python(text).then_some(Head {
             indent,

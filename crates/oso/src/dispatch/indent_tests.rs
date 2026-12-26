@@ -171,6 +171,7 @@ fn a_mode_command_gives_the_buffer_its_modes_indentation() {
         Mode::Python,
         Mode::Java,
         Mode::Kotlin,
+        Mode::Groovy,
         Mode::Makefile,
         Mode::Dockerfile,
         Mode::Just,

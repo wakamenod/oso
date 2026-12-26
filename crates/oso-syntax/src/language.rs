@@ -154,6 +154,7 @@ impl Language {
             | Mode::Latex
             | Mode::Vue
             | Mode::Php
+            | Mode::Groovy
             | Mode::CopyList
             | Mode::CopyView
             | Mode::Brief
@@ -349,6 +350,7 @@ mod tests {
             Mode::Latex,
             Mode::Vue,
             Mode::Php,
+            Mode::Groovy,
             Mode::Fundamental,
             Mode::CopyList,
             Mode::CopyView,

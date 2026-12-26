@@ -134,6 +134,7 @@ impl Offer {
             | Mode::Python
             | Mode::Java
             | Mode::Kotlin
+            | Mode::Groovy
             | Mode::Makefile
             | Mode::Dockerfile
             | Mode::Just

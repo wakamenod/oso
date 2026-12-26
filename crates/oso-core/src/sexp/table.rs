@@ -41,6 +41,8 @@ pub enum Table {
     Java,
     /// Kotlin (ADR 0359).
     Kotlin,
+    /// Groovy (ADR 0363).
+    Groovy,
     /// Makefiles (ADR 0349).
     Makefile,
     /// Dockerfiles (ADR 0349).
@@ -85,6 +87,7 @@ impl Table {
             Mode::Python => Self::Python,
             Mode::Java => Self::Java,
             Mode::Kotlin => Self::Kotlin,
+            Mode::Groovy => Self::Groovy,
             Mode::Makefile => Self::Makefile,
             Mode::Dockerfile => Self::Dockerfile,
             Mode::Just => Self::Just,

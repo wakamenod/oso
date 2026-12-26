@@ -389,9 +389,9 @@ item notes when it must be settled.
   Bash ([ADR 0192](adr/0192-c-c-plus-plus-ruby-and-bash.md)), Emacs Lisp and Lua
   ([ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md)), Dart
   ([ADR 0343](adr/0343-dart-and-flutter.md)), Swift ([ADR 0346](adr/0346-swift.md)), Python
-  ([ADR 0347](adr/0347-python.md)), Java ([ADR 0356](adr/0356-java.md)), Kotlin ([ADR 0359](adr/0359-kotlin.md)), and Dockerfiles, Makefiles and Justfiles
+  ([ADR 0347](adr/0347-python.md)), Java ([ADR 0356](adr/0356-java.md)), Kotlin ([ADR 0359](adr/0359-kotlin.md)), XML ([ADR 0362](adr/0362-xml.md)), and Dockerfiles, Makefiles and Justfiles
   ([ADR 0349](adr/0349-makefile-dockerfile-and-justfile.md)): LaTeX has a mode and no grammar, and
-  keeps the line before's indentation. So do XML, Vue and PHP until their next steps ([ADR 0362](adr/0362-xml.md), [ADR 0367](adr/0367-vue.md), [ADR 0366](adr/0366-php.md)).
+  keeps the line before's indentation. So do Vue, PHP and Groovy until their next steps ([ADR 0367](adr/0367-vue.md), [ADR 0366](adr/0366-php.md), [ADR 0363](adr/0363-groovy.md)).
 - Indentation rules for Emacs Lisp and Lua (ADR 0228, step 8): both keep the line before's
   indentation for now, two spaces a level. Lisp's would follow Emacs's `lisp-indent-function`
   and the forms' `indent` declarations.

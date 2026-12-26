@@ -101,6 +101,7 @@ fn language_id(mode: Mode, path: &std::path::Path) -> &'static str {
         Mode::Python => "python",
         Mode::Java => "java",
         Mode::Kotlin => "kotlin",
+        Mode::Groovy => "groovy",
         Mode::Makefile => "makefile",
         Mode::Dockerfile => "dockerfile",
         Mode::Just => "just",

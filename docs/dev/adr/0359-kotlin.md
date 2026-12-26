@@ -56,7 +56,7 @@ things do not fit oso's rules as they are:
 
 - **`Mode::Kotlin`,** `Kotlin` in the modeline, `kotlin` in the configuration and the protocol, for `.kt` and
   `.kts`, `build.gradle.kts` among them. `kotlin-mode` sets it by hand (reach `Look`). There is no new key.
-  A `.gradle` file is Groovy and stays Fundamental.
+  A `.gradle` file is Groovy, and has Groovy mode since [ADR 0363](0363-groovy.md).
 - **Motion:** `sexp::Table::Kotlin`: `"`, `'` and `"""` strings, `//` and `/* */` comments. Defun heads by
   line where no tree is: types, objects, functions, constructors and `init`, with a body in braces, after
   `=`, or with none. `C-M-h` takes in the annotations above.
