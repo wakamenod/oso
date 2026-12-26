@@ -293,12 +293,15 @@ fn a_server_starts_answers_and_shuts_down() {
         ),
         open(),
     );
+    // The messages and the standard error are read apart: either may come first.
     seen.until(LIMIT, |seen| {
-        seen.state() == Some(State::Ready) && seen.logged("stderr: another")
+        seen.state() == Some(State::Ready)
+            && seen.logged("log: hello")
+            && !seen.shown.is_empty()
+            && seen.logged("stderr: another")
     });
     assert!(seen.logged("initialized as fake in"), "{:?}", seen.log);
     assert!(seen.logged("positions in UTF-8"));
-    assert!(seen.logged("log: hello"));
     assert!(seen.logged("stderr: a line"));
     seen.until(LIMIT, |seen| seen.logged(r#""error""#));
     let answers: Vec<Value> = seen
@@ -687,8 +690,9 @@ fn a_crash_ends_what_the_server_left_in_its_group() {
         builds_changed: 0,
         dir,
     };
+    // What it said last may be read after its end is logged.
     seen.until(LIMIT, |seen| {
-        seen.logged("crashed: ") && seen.logged("ended: ")
+        seen.logged("crashed: ") && seen.logged("ended: ") && seen.logged("stderr: left ")
     });
     let left: u32 = seen
         .log
@@ -1631,12 +1635,13 @@ fn next_failure(seen: &mut Seen) -> String {
 }
 
 /// The class's URI is all that was asked for, and no line of oso's own has it.
-fn only_the_class_was_asked_for(seen: &Seen) {
+fn only_the_class_was_asked_for(seen: &mut Seen) {
+    // The server's standard error comes in its own time, after the answers too.
+    seen.until(LIMIT, |seen| seen.logged("classFileContents: "));
     let asked: Vec<_> = (seen.log.iter())
         .filter(|line| line.contains("classFileContents: "))
         .collect();
     let class = format!(r#"{{"uri":"{}"}}"#, CLASS.0);
-    assert!(!asked.is_empty(), "{:?}", seen.log);
     assert!(asked.iter().all(|line| line.ends_with(&class)), "{asked:?}");
     let own = |line: &&String| !line.starts_with("stderr: ") && line.contains("secret");
     assert_eq!(seen.log.iter().find(own), None, "no URI is logged");
@@ -1686,7 +1691,7 @@ fn a_definition_in_a_class_is_answered_with_its_text_and_the_class_is_asked_abou
     );
     ask_inside(&seen, AskKind::Format, first.number);
     assert_eq!(next_failure(&mut seen), "a library's class is only read");
-    only_the_class_was_asked_for(&seen);
+    only_the_class_was_asked_for(&mut seen);
     seen.server.shut_down();
 }
 
@@ -1729,7 +1734,7 @@ fn only_a_class_that_can_be_shown_answers_a_definition() {
         ask(&seen, AskKind::Definition, 3);
         assert_eq!(next_failure(&mut seen), why);
     }
-    only_the_class_was_asked_for(&seen);
+    only_the_class_was_asked_for(&mut seen);
     seen.server.shut_down();
 }
 
@@ -2936,7 +2941,10 @@ fn diagnostics_are_pulled_after_an_open_a_rest_and_a_save_with_the_last_result_s
     );
     let mut seen = started("pull", &script, open());
     opened(&mut seen, 1, &uri, "abc\n");
-    seen.until(LIMIT, |seen| last_set(seen, 1).is_some());
+    // The pulls are logged from the server's standard error, which may come after the report.
+    seen.until(LIMIT, |seen| {
+        last_set(seen, 1).is_some() && !pulls_logged(seen).is_empty()
+    });
     assert_eq!(last_set(&seen, 1), Some((7, vec![(0..1, Severity::Error)])));
     assert_eq!(pulls_logged(&seen), ["a.rb id=2 previous=null"]);
 
@@ -2955,6 +2963,7 @@ fn diagnostics_are_pulled_after_an_open_a_rest_and_a_save_with_the_last_result_s
     });
     seen.until(LIMIT, |seen| {
         last_set(seen, 1).is_some_and(|(revision, _)| revision == 8)
+            && pulls_logged(seen).len() >= 2
     });
     assert_eq!(last_set(&seen, 1), Some((8, vec![(0..1, Severity::Error)])));
     assert_eq!(pulls_logged(&seen)[1..], ["a.rb id=3 previous=\"r1\""]);
@@ -2962,7 +2971,7 @@ fn diagnostics_are_pulled_after_an_open_a_rest_and_a_save_with_the_last_result_s
     // A save asks again: an empty full report empties the set.
     seen.server.save(1);
     seen.until(LIMIT, |seen| {
-        last_set(seen, 1).is_some_and(|(_, set)| set.is_empty())
+        last_set(seen, 1).is_some_and(|(_, set)| set.is_empty()) && pulls_logged(seen).len() >= 3
     });
     assert_eq!(pulls_logged(&seen)[2..], ["a.rb id=4 previous=\"r2\""]);
     seen.server.shut_down();
@@ -3190,7 +3199,7 @@ fn pulled_diagnostics_go_with_code_actions_and_an_unasked_unchanged_is_not_read(
         revision: 8,
     });
     seen.until(LIMIT, |seen| {
-        seen.logged("answered with diagnostics that do not read")
+        seen.logged("answered with diagnostics that do not read") && pulls_logged(seen).len() >= 2
     });
     assert_eq!(pulls_logged(&seen)[1], "a.rb id=4 previous=null");
     code_actions(&seen, 2, 8);
