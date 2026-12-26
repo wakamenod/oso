@@ -117,7 +117,7 @@ impl App {
         };
         let checked = match started {
             true => Err("a session started while the native sessions ended".to_owned()),
-            false => self.check_handover(true, true).map(drop),
+            false => (self.check_handover_ending(true, true, &self.restart.ends)).map(drop),
         };
         match checked {
             Ok(()) => self.start_the_restart(ending.start),

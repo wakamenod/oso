@@ -182,7 +182,7 @@ impl App {
                         self.editor.message(format!(
                             "{prefix}: {named} is checked in oso.app.new; restarting to install it"
                         ));
-                        self.begin_restart();
+                        self.begin_restart_unasked();
                     }
                     Err(why) => {
                         let at = step.map_or_else(String::new, |s| format!(" while {s}"));
@@ -197,7 +197,7 @@ impl App {
                 self.editor.message(format!(
                     "{prefix}: {named} will not be installed again; restarting to roll back from it"
                 ));
-                self.begin_restart();
+                self.begin_restart_unasked();
             }
             Event::RolledBack(Err(why)) => {
                 self.editor

@@ -13,6 +13,7 @@ use oso_core::buffer::BufferId;
 use serde_json::{Value, json};
 
 use super::App;
+use super::restart::Ends;
 use crate::carry::{self, pieces};
 use crate::carry::{Op, Passed, Reply};
 
@@ -256,6 +257,11 @@ impl App {
                 if self.restart_going() && self.native_runs_or_starts() {
                     return Err("a session started during the restart".into());
                 }
+                // So would a shell command or an app that started since, unasked. `oso dev`'s
+                // handoff looked at its start.
+                if self.restart_going() {
+                    self.refuse_running(&self.restart.ends)?;
+                }
                 self.natives_may_exit()?;
                 self.exit_with_terminals()
             } else {
@@ -275,6 +281,17 @@ impl App {
     /// `check-handover`: with `terminals`, whether the running terminals can go too, which
     /// only the parent may ask; without, a running terminal holds the restart.
     pub(super) fn check_handover(&self, terminals: bool, parent: bool) -> Reply {
+        self.check_handover_ending(terminals, parent, &Ends::default())
+    }
+
+    /// [`App::check_handover`], for a restart that may end the shell commands and Flutter apps in
+    /// `agreed`.
+    pub(super) fn check_handover_ending(
+        &self,
+        terminals: bool,
+        parent: bool,
+        agreed: &Ends,
+    ) -> Reply {
         if terminals && !parent {
             return Err(super::terminals::carry::NOT_PARENT.into());
         }
@@ -284,23 +301,7 @@ impl App {
             );
         }
         self.refuse_unsent_queues()?;
-        // A pipe has no screen to carry: a shell command would end with this instance
-        // (ADR 0261).
-        let shells = self.shell_commands_running();
-        if !shells.is_empty() {
-            let names = crate::commands::session::names(&self.editor, &shells);
-            return Err(format!(
-                "cannot hand over: a shell command runs in {names}; C-c C-c or C-x k there stops it"
-            ));
-        }
-        // A Flutter app is on pipes too (ADR 0343).
-        let apps: Vec<BufferId> = self.editor.flutter_runs().collect();
-        if !apps.is_empty() {
-            let names = crate::commands::session::names(&self.editor, &apps);
-            return Err(format!(
-                "cannot hand over: a Flutter app runs in {names}; M-x flutter-quit or C-x k there ends it"
-            ));
-        }
+        self.refuse_running(agreed)?;
         let answer = carry::check(&self.editor, terminals)?;
         if terminals {
             let running: Vec<BufferId> = self.editor.running_terminals().collect();

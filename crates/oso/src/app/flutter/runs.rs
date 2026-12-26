@@ -341,6 +341,15 @@ impl App {
             run.handle.end(until);
         }
     }
+
+    /// The apps that run, by their numbers, with the log of each, but one whose log was killed,
+    /// which ends: what a restart refuses for, or was agreed to end.
+    pub(in crate::app) fn flutter_apps_running(&self) -> Vec<(u64, BufferId)> {
+        (self.flutter.runs.runs.iter())
+            .filter(|run| self.editor.flutter_runs().any(|log| log == run.log))
+            .map(|run| (run.number, run.log))
+            .collect()
+    }
 }
 
 /// Whether a log may go in `window` in place of what it shows: one that shows a log, or help.

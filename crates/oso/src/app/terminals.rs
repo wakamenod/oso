@@ -119,6 +119,7 @@ impl App {
         for request in self.editor.take_terminal_requests() {
             match request {
                 TerminalRequest::Open { new } => self.open_terminal(new),
+                TerminalRequest::RestartAsks => self.restart_asks(),
                 TerminalRequest::Restart => self.restart_asked_for(),
                 TerminalRequest::Float(ask) => self.float_asked(ask),
                 TerminalRequest::CopyMode { at } => self.copy_asked(at),

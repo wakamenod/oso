@@ -7,7 +7,7 @@
 
 use oso_core::buffer::BufferId;
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
-use oso_core::editor::Editor;
+use oso_core::editor::{Editor, TerminalRequest};
 
 /// The restart's command.
 pub const COMMANDS: &[Command] = &[Command {
@@ -24,10 +24,11 @@ fn restart(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     if !ctx.confirmed()
         && let Some(question) = question(ctx.editor, carries())
     {
-        return super::session::ask(ctx, question, "oso-restart", ["restart", "stay"]);
+        super::session::ask(ctx, question, "oso-restart", ["restart", "stay"])?;
+        ctx.editor.request_terminal(TerminalRequest::RestartAsks);
+        return Ok(());
     }
-    ctx.editor
-        .request_terminal(oso_core::editor::TerminalRequest::Restart);
+    ctx.editor.request_terminal(TerminalRequest::Restart);
     ctx.request_redraw();
     Ok(())
 }
@@ -90,7 +91,7 @@ fn question(editor: &Editor, carries: bool) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{ended, question};
+    use super::{TerminalRequest, ended, question};
     use crate::commands::tests::{editor, run};
     use oso_core::command::Args;
 
@@ -112,7 +113,11 @@ mod tests {
         editor.set_git_running(log, true);
         let (result, _) = run(&mut editor, "oso-restart", Args::NONE);
         assert_eq!(result, Ok(()));
-        assert!(editor.take_terminal_requests().is_empty());
+        // The host is told that it asks, and not yet to restart.
+        assert_eq!(
+            editor.take_terminal_requests(),
+            [TerminalRequest::RestartAsks]
+        );
         assert_eq!(
             editor.prompt().expect("a question").label(),
             "git runs in *git log: p*; restart anyway? (y or n)"
@@ -199,9 +204,6 @@ mod tests {
         let mut editor = editor("text");
         let (result, _) = run(&mut editor, "oso-restart", Args::NONE);
         assert_eq!(result, Ok(()));
-        assert_eq!(
-            editor.take_terminal_requests(),
-            [oso_core::editor::TerminalRequest::Restart]
-        );
+        assert_eq!(editor.take_terminal_requests(), [TerminalRequest::Restart]);
     }
 }

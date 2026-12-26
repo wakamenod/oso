@@ -11,12 +11,14 @@
 mod agent;
 mod channel;
 mod ending;
+mod ends;
 mod hosts;
 mod lingers;
 mod wait;
 
 pub(super) use agent::AgentRestart;
 pub use agent::Looked;
+pub(super) use ends::Ends;
 
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
 use std::time::Instant;
@@ -79,6 +81,11 @@ pub(super) struct Restart {
     /// question named: work in another, once it waited, stops it (part 4b, amended
     /// 2026-11-29). Until the restart is over, its second start included.
     agreed: Vec<BufferId>,
+    /// The shell commands and Flutter apps `oso-restart`'s question named as it opened.
+    named: Ends,
+    /// Those the person's `y` agreed to end, until the restart is over; empty for any other
+    /// restart.
+    pub(super) ends: Ends,
     /// What the new oso's looks at the sessions' hosts found (ADR 0312).
     hosts: hosts::HostLooks,
     /// The restart's thread waits for CEF to end before it swaps a build in: by when the pages
@@ -251,7 +258,8 @@ impl App {
         let refused = if self.restart_going() {
             Err("a restart is under way".to_owned())
         } else {
-            self.check_handover(true, true).map(drop)
+            self.check_handover_ending(true, true, &self.restart.ends)
+                .map(drop)
         };
         let Some(start) = self.restart.start.clone().filter(|_| refused.is_ok()) else {
             let why = refused

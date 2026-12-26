@@ -21,6 +21,7 @@ use oso_core::buffer::BufferId;
 use super::super::App;
 use super::super::idle_quit::IdleClock;
 use super::super::shell::Loop;
+use super::Ends;
 use crate::sessions::hosted::Run;
 
 impl App {
@@ -86,15 +87,27 @@ impl App {
     pub(in crate::app) fn restart_asked_afresh(&mut self) {
         self.restart.skewed = false;
         self.restart.hosts = super::hosts::HostLooks::default();
+        self.restart.ends = Ends::default();
     }
 
     /// `oso-restart` ran, its question answered: the background work it would end now is what
     /// the person agreed to end (part 4b, amended 2026-11-29).
     pub(in crate::app) fn restart_asked_for(&mut self) {
         self.restart_asked_afresh();
+        self.restart.ends = std::mem::take(&mut self.restart.named);
         self.restart.agreed = crate::commands::restart::background_ended(&self.editor);
         // The person's own restart replaces an agent's that waits (ADR 0230).
         self.agent_restart_dropped();
+        self.begin_restart();
+    }
+
+    /// A browser update's restart, or its rollback's: no question named what it would end, so
+    /// any shell command or Flutter app refuses it. One under way goes on as it was agreed to.
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    pub(in crate::app) fn begin_restart_unasked(&mut self) {
+        if !self.restart_going() {
+            self.restart.ends = Ends::default();
+        }
         self.begin_restart();
     }
 
@@ -128,6 +141,7 @@ impl App {
             if !waits && !self.restart_holds() {
                 self.agent_restart_dropped();
                 self.restart.hosts = super::hosts::HostLooks::default();
+                self.restart.ends = Ends::default();
                 self.resume_ended_of_no_restart();
             }
             return;

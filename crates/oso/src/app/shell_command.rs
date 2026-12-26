@@ -491,9 +491,12 @@ impl App {
         }
     }
 
-    /// The output buffers a command runs in, for `check-handover`'s refusal.
-    pub(super) fn shell_commands_running(&self) -> Vec<BufferId> {
-        self.shells.runs.iter().map(|run| run.buffer).collect()
+    /// The commands that run, by their numbers, with the output buffer of each: what a restart
+    /// refuses for, or was agreed to end.
+    pub(super) fn shell_commands_running(&self) -> Vec<(u64, BufferId)> {
+        (self.shells.runs.iter())
+            .map(|run| (run.id, run.buffer))
+            .collect()
     }
 }
 

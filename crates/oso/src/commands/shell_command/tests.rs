@@ -210,7 +210,10 @@ fn a_restart_names_the_commands_that_end_with_it() {
     editor.set_shell_running(output, true);
     let (result, _) = run(&mut editor, "oso-restart", Args::NONE);
     assert_eq!(result, Ok(()));
-    assert!(editor.take_terminal_requests().is_empty());
+    assert_eq!(
+        editor.take_terminal_requests(),
+        [oso_core::editor::TerminalRequest::RestartAsks]
+    );
     assert_eq!(
         editor.prompt().expect("a question").label(),
         "a shell command runs in *Async Shell Command*; restart anyway? (y or n)"
