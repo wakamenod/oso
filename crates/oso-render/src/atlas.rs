@@ -583,14 +583,18 @@ mod tests {
         };
         let mut painter = Painter::default();
         // One cell: as wide as the cell, centred down the row.
-        let one = sprite_bitmap(&mut painter, metrics, Sprite::Done, 1).unwrap();
+        let one = sprite_bitmap(&mut painter, metrics, Sprite::Alert, 1).unwrap();
         assert_eq!((one.width, one.height, one.left), (8, 8, 0));
         // Its top is 4.5 px below the row's, so 8.5 px above the baseline.
         assert_eq!(one.top, 9);
         assert!(valid(&one, 64));
         // Two cells: 1.6 of them, centred across and down.
-        let two = sprite_bitmap(&mut painter, metrics, Sprite::Done, 2).unwrap();
+        let two = sprite_bitmap(&mut painter, metrics, Sprite::Alert, 2).unwrap();
         assert_eq!((two.width, two.left, two.top), (13, 2, 11));
+        // On a grid of its own, as a state's mark but the triangle is, an even number of pixels, so
+        // that its lines keep one weight (ADR 0355).
+        let on_grid = sprite_bitmap(&mut painter, metrics, Sprite::Done, 2).unwrap();
+        assert_eq!((on_grid.width, on_grid.height), (12, 12));
         // An error's is nine tenths of the row's height where its cells are as wide (ADR 0301).
         let error = sprite_bitmap(&mut painter, metrics, Sprite::Error, 2).unwrap();
         assert_eq!((error.width, error.height), (15, 15));
@@ -602,7 +606,7 @@ mod tests {
             width: 0.5,
             ..metrics
         };
-        assert!(sprite_bitmap(&mut painter, none, Sprite::Done, 1).is_none());
+        assert!(sprite_bitmap(&mut painter, none, Sprite::Alert, 1).is_none());
     }
 
     /// A box character's shape covers its row from top to bottom, at the size of the cell however
