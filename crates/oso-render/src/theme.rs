@@ -925,9 +925,17 @@ pub(crate) mod tests {
                 &[(LIST[0], LABEL), (LIST[1], LABEL)]
             }
             // An icon is a shape to know, with letters in some (ADR 0355): in a list, on its selected
-            // row, and in a buffer.
+            // row, in a buffer, and on a header's pill, where the selected window's has an orange of
+            // its own.
+            Face::IconOrange => &[
+                (LIST[0], LABEL),
+                (LIST[1], LABEL),
+                (Face::Text, LABEL),
+                (Face::CurrentLine, LABEL),
+                (Face::Float, LABEL),
+            ],
+            Face::HeaderIconOrange => &[(Face::Modeline, LABEL)],
             Face::IconRed
-            | Face::IconOrange
             | Face::IconYellow
             | Face::IconGreen
             | Face::IconCyan
@@ -938,6 +946,8 @@ pub(crate) mod tests {
                 (LIST[1], LABEL),
                 (Face::Text, LABEL),
                 (Face::CurrentLine, LABEL),
+                (Face::Float, LABEL),
+                (Face::Modeline, LABEL),
             ],
             // Faint, so never on a selected row (ADR 0354).
             Face::CompletionPrompt | Face::CompletionCount => &[(Face::Float, LABEL)],

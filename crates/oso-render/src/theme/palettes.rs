@@ -59,6 +59,9 @@ pub(super) enum Name {
     /// An idle session's mark (ADR 0131, as amended): a muted brown, redder than the warning's
     /// amber and greyer than an escape's orange.
     FgIdle,
+    /// An orange icon on the selected window's pill (ADR 0355): that brown, lighter in the dark theme,
+    /// where it is too faint on the pill's fill.
+    HeaderOrange,
     Shadow,
     /// Whitespace's marks: dim, to notice rather than read.
     FgWhitespace,
@@ -242,6 +245,7 @@ pub(super) fn dark(name: Name) -> Color {
         FgInfo => rgb(0x6cc4ff),
         FgReview => rgb(0xc08cec),
         FgIdle => rgb(0xcc9278),
+        HeaderOrange => rgb(0xd9a48c),
         Teal => rgb(0x5ad6ae),
         FgWhitespace => rgb(0x9aa0b8),
         BgTrailing => rgb(0x3a1b22),
@@ -346,7 +350,7 @@ pub(super) fn light(name: Name) -> Color {
         Slate => rgb(0x46507a),
         FgInfo => rgb(0x004c99),
         FgReview => rgb(0x6243b0),
-        FgIdle => rgb(0x70403a),
+        FgIdle | HeaderOrange => rgb(0x70403a),
         Teal => rgb(0x006b52),
         FgWhitespace => rgb(0x5f6577),
         BgTrailing => rgb(0xf5d6d6),
@@ -454,7 +458,7 @@ pub(super) fn dusk(name: Name) -> Color {
         Slate => rgb(0xb0badf),
         FgInfo => rgb(0xa8dcff),
         FgReview => rgb(0xd4bdfd),
-        FgIdle => rgb(0xe3c0b4),
+        FgIdle | HeaderOrange => rgb(0xe3c0b4),
         Teal => rgb(0x5fd7af),
         FgWhitespace => rgb(0xa3a7bd),
         BgTrailing => rgb(0x5d3a46),

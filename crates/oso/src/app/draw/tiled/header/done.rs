@@ -12,8 +12,8 @@ use oso_render::{Face, Span};
 
 use super::super::Looks;
 use super::{
-    AT_BETWEEN, BLANKS, GAP, GROUPS, HEADER_SPANS, Larger, PageShown, SEGMENTS, Segment,
-    UpdateShown, blank, has_header, header, over_text, right_cells,
+    AT_BETWEEN, BLANKS, GAP, GROUPS, HEADER_SPANS, PageShown, SEGMENTS, Segment, UpdateShown,
+    blank, has_header, header, icon, right_cells,
 };
 
 /// What a done word is drawn in: dim, as the mode is.
@@ -120,17 +120,18 @@ pub(in crate::app::draw) fn says_done(
     }
     let id = editor.tiled().0.id();
     let windows = editor.frame().windows();
-    let Some((_, regions)) = windows.iter().find(|(window, _)| *window == id) else {
+    let Some(window) = windows.iter().find(|(window, _)| *window == id) else {
         return false;
     };
     // As wide as it is drawn: a centred transcript's is over its text (ADR 0327, as amended).
-    let columns = over_text(editor, id, regions).header.columns;
-    has_header(regions)
+    let place = icon::Place::of(editor, window, !looks.marks_as_text);
+    let columns = place.regions.header.columns;
+    has_header(&place.regions)
         && PageShown::in_window(editor, id).is_none()
         && header(
             status,
             (help, true, update),
-            (columns, Larger::of(editor, regions)),
+            (columns, place.larger, place.icon),
         )
         .says_done
 }

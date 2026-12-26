@@ -12,6 +12,7 @@
 //!   its keys.
 //! - **Strengths (ADR 0354):** the selected window's name is bold; at the right the state is quiet,
 //!   and the position and where the window belongs are faint. Warnings keep their colours.
+//! - **An icon** before the name says what the window shows (ADR 0355): [`icon`].
 //! - **The name** is in the scaled font under cards, in the room the header has over its row, and
 //!   the rest of the row on its baseline (ADR 0300, as amended): [`name`].
 //! - **Between:** a hairline, over the blanks the two groups leave.
@@ -49,6 +50,7 @@ use super::modeline::{MODELINE_SPANS, modeline_spans};
 mod chip;
 pub(super) mod done;
 mod help;
+pub(super) mod icon;
 pub(super) mod name;
 mod note;
 mod right;
@@ -72,19 +74,19 @@ pub(in crate::app::draw) enum StatusRow<'a> {
 }
 
 impl<'a> StatusRow<'a> {
-    /// `status`' row in a window's `regions`, with what a header has besides, `keys`; `page` is the web page the window shows,
-    /// if it shows one, and `larger` says how large its name is.
+    /// `status`' row in its window's `place`, with what a header has besides, `keys`; `page` is the
+    /// web page the window shows, if it shows one.
     pub(super) fn of(
         status: &'a Status,
         keys: HeaderKeys<'a>,
         page: Option<PageShown<'a>>,
-        (regions, larger): (&WindowRegions, Option<Larger>),
+        place: &icon::Place,
     ) -> Self {
-        if has_header(regions) {
-            let row = (regions.header.columns, larger);
+        if has_header(&place.regions) {
+            let (columns, larger) = (place.regions.header.columns, place.larger);
             Self::Header(match page {
-                Some(page) => page::header(status, (page, keys.2), row),
-                None => header(status, keys, row),
+                Some(page) => page::header(status, (page, keys.2), (columns, larger, place.icon)),
+                None => header(status, keys, (columns, larger, place.icon)),
             })
         } else {
             Self::Modeline(modeline_spans(status, keys.2))
@@ -178,33 +180,29 @@ pub(super) fn panes<'a>(
     }
     let marks = if looks.marks_as_text {
         &[][..]
-    } else if header.spans[AT_MARK].text.starts_with('%') {
-        LOCKED_HEADER_MARKS
     } else {
-        HEADER_MARKS
+        let locked = header.spans[AT_MARK].text.starts_with('%');
+        icon::marks(locked, !header.spans[AT_ICON].text.is_empty())
     };
     let (row, name_line) = lines.split_at(lines.len().min(1));
     let content = PaneContent::MarkedLines(MarkedLines { lines: row, marks });
     list.push(pane(Part::Modeline, region, OVER_TILED, content));
     if let Some((larger, name)) = larger {
         let taken = cells((name.column, cells_in(Some(*larger), name.cells)));
+        let marks = name.marks();
+        let content = PaneContent::MarkedLines(MarkedLines {
+            lines: name_line,
+            marks,
+        });
         list.push(Pane {
             rows: larger.name(region, name),
-            ..pane(Part::Name, taken, NAME, PaneContent::Lines(name_line))
+            ..pane(Part::Name, taken, NAME, content)
         });
     }
 }
 
 /// How many spans a header is drawn in: each in its place, empty where it says nothing.
 pub(super) const HEADER_SPANS: usize = AT_SEGMENTS + SEGMENTS * PER_SEGMENT;
-
-/// The spans of [`Header::spans`] that begin with a sessions' mark, as the modeline's do: each
-/// its row and its index.
-const HEADER_MARKS: &[(usize, usize)] = &[(0, AT_WAITING), (0, AT_DONE)];
-
-/// As [`HEADER_MARKS`], and the pill's mark, whose `%` draws as a lock, while the buffer is
-/// read-only. A modified buffer's `●` stays text: as a mark it is a session's done.
-const LOCKED_HEADER_MARKS: &[(usize, usize)] = &[(0, AT_MARK), (0, AT_WAITING), (0, AT_DONE)];
 
 /// Blanks to fill the row between the groups with, cut to the cells they take: more than a row
 /// can have, as the widest surface a GPU draws is 32,768 pixels and a cell is wider than one.
@@ -233,15 +231,18 @@ const DEFAULT_ENCODING: &str = "UTF-8 LF";
 const AT_WARNINGS: usize = 0;
 const AT_LEAD: usize = 1;
 const AT_MARK: usize = 2;
-const AT_NAME: usize = 3;
-const AT_MODE_GAP: usize = 4;
-const AT_MODE: usize = 5;
-const AT_TRAIL: usize = 6;
+/// The icon and the blanks after it ([`icon`]).
+const AT_ICON: usize = 3;
+const AT_ICON_GAP: usize = 4;
+const AT_NAME: usize = 5;
+const AT_MODE_GAP: usize = 6;
+const AT_MODE: usize = 7;
+const AT_TRAIL: usize = 8;
 /// What a web page wrote, after its pill: its path and its title, each with its cut ([`page`]).
-const AT_AFTER: usize = 7;
-const AT_BETWEEN: usize = 11;
+const AT_AFTER: usize = 9;
+const AT_BETWEEN: usize = 13;
 /// The chip of what waits, and the gap after it.
-const AT_CHIP: usize = 12;
+const AT_CHIP: usize = 14;
 const AT_WAITING: usize = AT_CHIP + CHIP_MARK;
 const AT_CHIP_GAP: usize = AT_CHIP + CHIP_SPANS;
 const AT_AGENT: usize = AT_CHIP_GAP + 1;
@@ -359,13 +360,13 @@ fn has_header(regions: &WindowRegions) -> bool {
     regions.header.rows > 0 && regions.header.row < regions.text.row
 }
 
-/// `status`'s header in a row of `columns` cells, its name as `larger` says, with `help`, the key that lists a review's
-/// keys, while it is selected, and the echo line's done word if `done` lets it show and the row
-/// has room for it.
+/// `status`'s header in a row of `columns` cells, its name as `larger` says and after its `icon`,
+/// with `help`, the key that lists a review's keys, while it is selected, and the echo line's done
+/// word if `done` lets it show and the row has room for it.
 pub(super) fn header<'a>(
     status: &'a Status,
     keys: HeaderKeys<'a>,
-    (columns, larger): (usize, Option<Larger>),
+    (columns, larger, icon): (usize, Option<Larger>, Option<icon::Shown>),
 ) -> Header<'a> {
     let (help, done, update) = keys;
     let (pill_face, name_face, plain) = faces(status.selected);
@@ -381,7 +382,8 @@ pub(super) fn header<'a>(
         name => name,
     };
     let mut mode = status.state_split().mode;
-    let mut name_cells = cells_in(larger, cells_of(name));
+    let icon_cells = icon.map_or(0, |_| icon::CELLS);
+    let mut name_cells = cells_in(larger, icon_cells + cells_of(name));
     let left = |mode: &str, name_cells: usize| {
         let warnings = cells_of(warnings) + usize::from(!warnings.is_empty());
         let gap = if mode.is_empty() { 0 } else { GAP.len() };
@@ -410,18 +412,16 @@ pub(super) fn header<'a>(
                 .for_each(|segment| segment.spans = blank(plain)),
         }
     }
-    chip.make_room(
-        name_cells,
-        width(&segments, &chip, mode).saturating_sub(columns),
-    );
-    // Then the name is cut in its middle, its extension kept (ADR 0300), but to a cell or
-    // two; the mode has gone by then, so its spans take the cut and the name's end.
     let over = width(&segments, &chip, mode).saturating_sub(columns);
-    let held = held_in(larger, name_cells.saturating_sub(over));
+    chip.make_room(name_cells - cells_in(larger, icon_cells), over);
+    // Then the name is cut in its middle, its icon and extension kept (ADR 0300, ADR 0355), but to
+    // a cell or two; the mode has gone by then, so its spans take the cut and the name's end.
+    let over = width(&segments, &chip, mode).saturating_sub(columns);
+    let held = held_in(larger, name_cells.saturating_sub(over)).saturating_sub(icon_cells);
     let cut_name = cut_middle(name, held.max(MIN_NAME_CELLS));
     let (name, end) = cut_name.unwrap_or((name, ""));
     if cut_name.is_some() {
-        name_cells = cells_in(larger, cells_of(name) + 1 + cells_of(end));
+        name_cells = cells_in(larger, icon_cells + cells_of(name) + 1 + cells_of(end));
     }
     let mut spans: [Span<'_>; HEADER_SPANS] = blank(plain);
     let (warnings_cells, pill_cells) = left(mode, name_cells);
@@ -431,6 +431,7 @@ pub(super) fn header<'a>(
     let after = cut_name.map_or(("", mode), |(_, end)| (CUT, end));
     let pill = (mark, name, after);
     place_left(&mut spans, (warnings, pill), (name_face, plain));
+    icon::put(&mut spans, icon, (status.selected, regular(name_face)));
     let name = larger.map(|larger| {
         let column = warnings_cells + 1 + cells_of(mark);
         let cut = cut_name.is_some();

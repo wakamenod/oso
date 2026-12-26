@@ -27,7 +27,7 @@ mod buffers;
 pub use crate::terminal::route::ToProgram as TerminalSend;
 pub use agent::{Unshowable, unshowable};
 pub use args::Given;
-pub(crate) use buffers::size;
+pub(crate) use buffers::{picked_kind, size};
 mod clipboard;
 mod describe;
 mod extended;

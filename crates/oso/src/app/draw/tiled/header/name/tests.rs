@@ -59,10 +59,10 @@ fn a_name_takes_the_cells_its_larger_letters_cover_and_blanks_hold_them() {
     let editor = editor("main.txt", 1600);
     let (regions, status) = (regions(&editor), status_of(&editor));
     let larger = Larger::of(&editor, &regions).unwrap();
-    let laid = header(&status, (None, false, None), (90, Some(larger)));
+    let laid = header(&status, (None, false, None), (90, Some(larger), None));
     let (_, name) = laid.name.as_ref().unwrap();
     assert_eq!(
-        (name.spans[0].text, name.column, name.cells),
+        (name.spans[TEXT].text, name.column, name.cells),
         ("main.txt", 1, 8)
     );
     // 8 cells of 19 pixels are 152: ten of 16.
@@ -77,7 +77,7 @@ fn a_name_too_long_is_cut_in_the_larger_font_and_the_row_stays_as_wide() {
     let editor = editor(long, 1600);
     let (regions, status) = (regions(&editor), status_of(&editor));
     let larger = Larger::of(&editor, &regions).unwrap();
-    let laid = header(&status, (None, false, None), (30, Some(larger)));
+    let laid = header(&status, (None, false, None), (30, Some(larger), None));
     let (_, name) = laid.name.as_ref().unwrap();
     let text: String = name.spans.iter().map(|span| span.text).collect();
     assert!(text.contains('…') && text.ends_with(".txt"), "{text:?}");
@@ -93,7 +93,7 @@ fn the_pill_is_around_the_name_inside_the_header_s_room() {
     let regions = regions(&editor);
     let larger = Larger::of(&editor, &regions).unwrap();
     let status = status_of(&editor);
-    let laid = header(&status, (None, false, None), (90, Some(larger)));
+    let laid = header(&status, (None, false, None), (90, Some(larger), None));
     let (_, name) = laid.name.as_ref().unwrap();
     let pill = boxed(larger.pill(regions.header, laid.pill, name));
     let name = boxed(larger.name(regions.header, name));
@@ -112,7 +112,7 @@ fn a_pill_that_ends_with_the_name_has_as_much_room_after_it_as_before_it() {
     let larger = Larger::of(&editor, &regions).unwrap();
     let status = status_of(&editor);
     let room = |columns| {
-        let laid = header(&status, (None, false, None), (columns, Some(larger)));
+        let laid = header(&status, (None, false, None), (columns, Some(larger), None));
         let (_, name) = laid.name.as_ref().unwrap();
         let pill = boxed(larger.pill(regions.header, laid.pill, name));
         let ends = name.column + larger.row_cells(name.cells) == laid.pill.0 + laid.pill.1;

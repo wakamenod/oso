@@ -114,7 +114,7 @@ top rows take clicks as any other row does
   `WindowLine::default()` stays the modeline, so a test lays windows out as before unless it
   asks for headers, as the text-grid snapshots do.
 - A window that shows a page has a header as any other, selected or not, so a page is never laid
-  out again at a selection (ADR 0328). `app/draw/tiled/header/page.rs` fits it: the security and
+  out again at a selection (ADR 0328). `app/draw/tiled/header/page.rs` fits it: a globe, the security and
   the site in the pill, the path and the title after it, and at the right the frame's marks, how
   far it has loaded, where the keys go, the downloads, an update of oso's, the zoom and the space. On a narrow page the
   parts give way whole, but for the path and the title, which are cut first; whether the page is
@@ -1389,6 +1389,9 @@ plan.txt        2 days ago  exit      420 B  not open         /home/me/notes/pla
     (`FrameLayout::header_room`), pixels of the card in which a click is on the row. The row, the pill and the name
     are placed in it by `app/draw/tiled/header/name.rs` (ADR 0300, "A roomier header with a larger name, as amended").
     Without cards the name is one of the row's words, as in a modeline.
+  - The icon of what the window shows is before the name and as large, from `app/draw/icons.rs`, as in the lists
+    (`app/draw/tiled/header/icon.rs`, ADR 0355). It counts with the name's cells, so a narrow row cuts the name and keeps
+    it. A web page's is before whether the page is secure, and goes before the site does.
   - At the right, the frame's marks, then groups two blanks apart, ` · ` between the parts of one
     (ADR 0326): the state (the server's and its counts, a terminal's or a session's note, what
     waits, how far an update of oso's is); the position and the region's size; where the window belongs (the project,

@@ -151,14 +151,15 @@ fn row(editor: &Editor, places: &Places<'_>, id: BufferId, buffer: &Buffer) -> C
 
 /// What the mark of `buffer`'s row says it is: none for one that visits a file or is of the
 /// person's with none.
-fn picked_kind(buffer: &Buffer) -> PickedKind {
+pub(crate) fn picked_kind(buffer: &Buffer) -> PickedKind {
     match buffer.mode() {
         _ if buffer.path().is_some() => PickedKind::File,
-        Mode::NativeSession => PickedKind::Session,
+        Mode::NativeSession | Mode::Sessions => PickedKind::Session,
         Mode::Terminal if buffer.hosts_session() => PickedKind::Session,
         Mode::Terminal => PickedKind::Terminal,
         Mode::Directory => PickedKind::Directory,
         Mode::Page => PickedKind::Page,
+        Mode::GitStatus => PickedKind::Changes,
         _ if buffer.is_internal() => PickedKind::List,
         _ => PickedKind::File,
     }

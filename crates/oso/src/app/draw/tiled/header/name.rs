@@ -11,7 +11,10 @@ use oso_core::frame::{CellRect, PixelRect, WindowRegions};
 use oso_core::minibuffer::cells_of;
 use oso_render::{PaneRows, Span};
 
-use super::{AT_MODE, AT_MODE_GAP, AT_NAME, BLANKS, HEADER_SPANS, again, blank, regular};
+use super::{
+    AT_ICON, AT_ICON_GAP, AT_MODE, AT_MODE_GAP, AT_NAME, BLANKS, HEADER_SPANS, again, blank,
+    regular,
+};
 
 /// How far the name's row is above the header's, and the pill past it above and below, in
 /// hundredths of the font's own line; and the pill's reach at its sides, in points.
@@ -19,12 +22,27 @@ const UP: u32 = 65;
 const REACH: u32 = 29;
 const BESIDE: u32 = 2;
 
-/// A name in the scaled font: its text before its cut, the cut and the text after, its first
-/// column from the row's left edge, and how many of the scaled font's cells it takes.
+/// A name in the scaled font: its icon and the blanks after it, its text before its cut, the cut and
+/// the text after, its first column from the row's left edge, and how many of the scaled font's cells
+/// it takes.
 pub(in crate::app::draw::tiled) struct Name<'a> {
-    pub(super) spans: [Span<'a>; 3],
+    pub(super) spans: [Span<'a>; 5],
     pub(super) column: usize,
     pub(super) cells: usize,
+}
+
+/// Where a [`Name`]'s text is among its spans, after its icon and the blanks.
+pub(super) const TEXT: usize = 2;
+
+impl Name<'_> {
+    /// The spans of its line that begin with an image: its icon.
+    pub(super) fn marks(&self) -> &'static [(usize, usize)] {
+        if self.spans[0].text.is_empty() {
+            &[]
+        } else {
+            &[(0, 0)]
+        }
+    }
 }
 
 /// What the name of a header with room over its row is measured by, in physical pixels.
@@ -149,8 +167,8 @@ pub(super) fn held_in(larger: Option<Larger>, cells: usize) -> usize {
     larger.map_or(cells, |larger| larger.held(cells))
 }
 
-/// Takes the name out of its places in `spans`, its cut and its end with it where it is `cut`, and
-/// leaves `taken` blanks: it goes over them in the scaled font, from the row's `column`.
+/// Takes the name out of its places in `spans`, with its icon, and its cut and its end where it is
+/// `cut`, and leaves `taken` blanks: it goes over them in the scaled font, from the row's `column`.
 pub(super) fn lift_name<'a>(
     spans: &mut [Span<'a>; HEADER_SPANS],
     column: usize,
@@ -163,13 +181,17 @@ pub(super) fn lift_name<'a>(
         face: regular(face),
     };
     let mut name = blank(face);
-    name[0] = Span { text, face };
+    name[TEXT] = Span { text, face };
     spans[AT_NAME] = blanks;
+    let mut take = |to: usize, at: usize| {
+        name[to] = again(&spans[at]);
+        spans[at].text = "";
+    };
+    take(0, AT_ICON);
+    take(1, AT_ICON_GAP);
     if cut {
-        for (place, at) in name[1..].iter_mut().zip([AT_MODE_GAP, AT_MODE]) {
-            *place = again(&spans[at]);
-            spans[at].text = "";
-        }
+        take(TEXT + 1, AT_MODE_GAP);
+        take(TEXT + 2, AT_MODE);
     }
     let cells = name.iter().map(|span| cells_of(span.text)).sum();
     Name {

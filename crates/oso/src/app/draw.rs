@@ -269,6 +269,7 @@ pub(super) fn with_frame<R>(
     let stated = (
         statuses,
         (cells.edge_keys.help(), done, cells.update.as_ref()),
+        !cells.looks.marks_as_text,
     );
     let mut spans = tiled::spans_of(editor, windows, stated, &cells.windows, &empty, &mut room);
     cells.start.says = tiled::light_start(&mut spans.0, cells.start.lit);

@@ -131,8 +131,8 @@ impl Editor {
         true
     }
 
-    /// The name of the file whose lines the tiled window `id` draws, for its modeline.
-    pub(in crate::editor) fn excerpt_name(&self, id: WindowId) -> Option<&str> {
+    /// The name of the file whose lines the tiled window `id` draws, for its status row.
+    pub fn excerpt_name(&self, id: WindowId) -> Option<&str> {
         let (stand_in, _) = self.excerpt_stand_in()?;
         (stand_in.window.id() == id)
             .then(|| self.keyed_name())

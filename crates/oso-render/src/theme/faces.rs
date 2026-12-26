@@ -305,6 +305,7 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         // its text, and an orange and a sky blue that it has for a session's states.
         Face::IconRed => (Terminal(9), BgMain),
         Face::IconOrange => (FgIdle, BgMain),
+        Face::HeaderIconOrange => (HeaderOrange, BgMain),
         Face::IconYellow => (Terminal(11), BgMain),
         Face::IconGreen => (Terminal(10), BgMain),
         Face::IconCyan => (Terminal(14), BgMain),
