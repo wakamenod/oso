@@ -25,6 +25,7 @@
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
+use super::resumed::ResumeFor;
 use super::{interrupting, note::NativeState};
 use crate::app::App;
 use crate::carry::native_carried::NativeCarried;
@@ -230,7 +231,7 @@ impl App {
         self.editor
             .message(format!("claude: {name}: {why}: resumed"));
         self.hosting.natives.resuming.asked.push(key);
-        self.resume_native_carried(key, resume);
+        self.resume_native_carried(key, resume, ResumeFor::Restarted(resume.mode));
         self.composer_ended(key);
     }
 
@@ -306,8 +307,7 @@ impl App {
             native.rows.turn_goes_on(entry.turn.running);
             // It is not stopped: its process runs on here. How to resume it is said too, if
             // its earlier turns were read as a stopped one's before it was taken over.
-            let hidden = [super::buffer::STOPPED_NOTE, super::stopped::HOW_TO_RESUME]
-                .map(|note| native.rows.hide_note(note));
+            let hidden = super::buffer::OF_A_STOPPED_ONE.map(|note| native.rows.hide_note(note));
             super::draw(&mut self.editor, native, hidden.into_iter().flatten());
         }
         let id = (self.hosting.table.get(key)).map(|session| session.id.clone());

@@ -51,6 +51,8 @@ pub(in crate::app) struct Resuming {
     gone: bool,
     /// Those resumed, until each has reported (`resumed`).
     pub(super) asked: Vec<SessionKey>,
+    /// Those of `asked` whose opencode this oso ended itself, after a restart or a crash.
+    pub(super) replaced: Vec<SessionKey>,
     /// Since when each has reported, while what they left stopped waits to be said.
     pub(super) reported: Option<Instant>,
     /// The windows that show a transcript again, until the record is read (part 4c-2).
@@ -58,7 +60,7 @@ pub(in crate::app) struct Resuming {
     /// The sessions the state carries running, and their pipes (ADR 0281).
     pub(super) adopting: super::adopt::Adopting,
     /// The sessions taken over from their hosts (ADR 0312, step 4b).
-    pub(super) attaching: super::attached::Attaching,
+    pub(in crate::app::sessions::hosting) attaching: super::attached::Attaching,
     /// The drafts of their composers, until they are put back ("Drafts across `oso-restart`").
     pub(super) drafts: super::drafts::Coming,
 }
@@ -91,6 +93,13 @@ impl Resuming {
         self.attaching.awaits(key)
             || self.adopting.takes(key)
             || id.is_some_and(|id| self.restarts(id))
+    }
+
+    /// Whether the look for hosts holds back a resume of session `key` on opencode. Not one that oso itself resumes,
+    /// after a restart or as it ended its opencode, until all of those have reported: its start asks the hosts
+    /// before anything runs. The person's `session-resume` waits for the look in any case.
+    pub(super) fn holds_back(&self, key: SessionKey) -> bool {
+        self.attaching.awaits(key) && !self.asked.contains(&key)
     }
 }
 
@@ -346,7 +355,7 @@ impl App {
                 continue;
             };
             self.hosting.natives.resuming.asked.push(key);
-            self.resume_native_carried(key, &resume);
+            self.resume_native_carried(key, &resume, ResumeFor::Restarted(resume.mode));
         }
         // Then those the instance before left to their hosts (ADR 0312, step 5).
         self.attach_hosts_left();
@@ -354,15 +363,20 @@ impl App {
         self.hold_unawaited();
     }
 
-    /// Resumes native session `key` as `resume` says; its transcript says so once it runs. The mode,
+    /// Resumes native session `key` as `resume` says, for `what`; its transcript says so once it runs. The mode,
     /// model and effort carried are the session's whether it resumes or not, as they were
     /// before the restart, and its next resume starts with them: a refusal names the mode.
-    pub(super) fn resume_native_carried(&mut self, key: SessionKey, resume: &NativeResume) {
+    pub(super) fn resume_native_carried(
+        &mut self,
+        key: SessionKey,
+        resume: &NativeResume,
+        what: ResumeFor,
+    ) {
         if let Some(native) = self.hosting.natives.map.get_mut(&key) {
             native.mode = ModeState::restarted(resume.mode);
             native.choice = Choice::restarted(resume.model.as_deref(), resume.effort.as_deref());
         }
-        self.native_resumes_for(key, ResumeFor::Restarted(resume.mode));
+        self.native_resumes_for(key, what);
         let connect = self.remote_again(key, resume.remote.as_ref());
         let connects = connect.is_some();
         let how = How {

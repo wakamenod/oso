@@ -7,6 +7,7 @@
 //!
 //! - A restart's resume says "Resumed after oso-restart." once its process started, not as it
 //!   was ordered: the start thread may still refuse it.
+//! - One whose opencode this oso ended itself, as it could not go on, has words of its own: it may follow a crash.
 //! - That line waits until the agent channel, which the resumes ask for, has said that it is on,
 //!   as that would take its place in the echo area at once: [`CHANNEL_TIME`] at most.
 //! - A refusal's reason is the start thread's or the judge's; it names no path a repository
@@ -38,6 +39,10 @@ pub(super) enum ResumeFor {
     Ordered,
     /// The resume of a session the instance before ran, in the mode carried, if any.
     Restarted(Option<PermissionMode>),
+    /// The resume of a session whose opencode this oso found in its host and ended, as it could not go on, after a
+    /// restart or a crash.
+    #[cfg_attr(not(unix), expect(dead_code, reason = "no host runs there"))]
+    Replaced,
     /// The resume of a session ended for a restart that stayed here.
     Stayed,
 }
@@ -49,6 +54,9 @@ impl ResumeFor {
             ResumeFor::Asked => None,
             ResumeFor::Ordered => Some("Resumed."),
             ResumeFor::Restarted(_) => Some("Resumed after oso-restart."),
+            ResumeFor::Replaced => {
+                Some("Resumed in a new opencode: the one before could not be taken over.")
+            }
             ResumeFor::Stayed => Some("oso-restart stayed here: resumed."),
         }
     }
@@ -56,7 +64,9 @@ impl ResumeFor {
     /// The row of a resume refused as `why` says.
     fn refused(self, why: &str) -> String {
         match self {
-            ResumeFor::Asked | ResumeFor::Ordered => format!("It did not resume: {why}"),
+            ResumeFor::Asked | ResumeFor::Ordered | ResumeFor::Replaced => {
+                format!("It did not resume: {why}")
+            }
             ResumeFor::Restarted(None) => format!("It did not resume after oso-restart: {why}"),
             ResumeFor::Restarted(Some(mode)) => format!(
                 "It did not resume after oso-restart: {why}. Its next resume starts in {}.",
@@ -113,6 +123,14 @@ const SHORT: [(&str, &str); 8] = [
     ),
 ];
 
+/// `why` session `name` did not resume, without the words that say so: a row has its own.
+fn reason<'a>(why: &'a str, name: &str) -> &'a str {
+    let why = why.strip_prefix(NOT_STARTED).unwrap_or(why);
+    (why.strip_prefix("Session "))
+        .and_then(|rest| rest.strip_prefix(name)?.strip_prefix(" does not resume: "))
+        .unwrap_or(why)
+}
+
 /// What the row of `*Spaces*` of session `name` says of a resume refused as `why`: in short
 /// words that a recap's length does not cut, or else its first clause.
 fn list_row(why: &str, name: &str) -> String {
@@ -136,21 +154,22 @@ fn list_row(why: &str, name: &str) -> String {
     }
 }
 
-/// What the echo area says of the sessions `left` stopped of those a restart resumes: `None`
-/// for none.
-fn left_stopped(left: &[String]) -> Option<String> {
+/// What the echo area says of the sessions `left` stopped of those a restart resumes, or of others with
+/// them if not `restarted`: `None` for none.
+fn left_stopped(left: &[String], restarted: bool) -> Option<String> {
     let named = left.iter().take(NAMED).cloned().collect::<Vec<_>>();
     let mut names = named.join(", ");
     if left.len() > NAMED {
         names.push_str(&format!(" and {} more", left.len() - NAMED));
     }
+    let by = if restarted { "oso-restart left " } else { "" };
     match left.len() {
         0 => None,
         1 => Some(format!(
-            "oso-restart left 1 session stopped: {names}; its transcript says why"
+            "{by}1 session stopped: {names}; its transcript says why"
         )),
         n => Some(format!(
-            "oso-restart left {n} sessions stopped: {names}; each transcript says why"
+            "{by}{n} sessions stopped: {names}; each transcript says why"
         )),
     }
 }
@@ -224,9 +243,9 @@ impl App {
         let Some(native) = self.hosting.natives.map.get_mut(&key) else {
             return;
         };
-        let why = why.strip_prefix(NOT_STARTED).unwrap_or(why);
-        let row = std::mem::take(&mut native.resuming_for).refused(why);
         let name = self.hosting.table.get(key).map_or("", |s| s.name.as_str());
+        let why = reason(why, name);
+        let row = std::mem::take(&mut native.resuming_for).refused(why);
         native.not_resumed = Some(list_row(why, name));
         // Stopped now, it may be resumed elsewhere (part 5b).
         native.may_have_gone_on = true;
@@ -254,13 +273,17 @@ impl App {
         let Some(asked) = resuming.over(starts, channel_comes, Instant::now()) else {
             return;
         };
-        let left: Vec<String> = (asked.iter())
+        let replaced = std::mem::take(&mut resuming.replaced);
+        let stopped: Vec<SessionKey> = (asked.into_iter())
             .filter(|key| {
                 (hosting.natives.map.get(key)).is_some_and(|native| native.not_resumed.is_some())
             })
+            .collect();
+        let restarted = !stopped.iter().any(|key| replaced.contains(key));
+        let left: Vec<String> = (stopped.iter())
             .filter_map(|key| Some(printable(&hosting.table.get(*key)?.name)))
             .collect();
-        if let Some(said) = left_stopped(&left) {
+        if let Some(said) = left_stopped(&left, restarted) {
             self.editor.message(said);
             self.request_redraw();
         }
@@ -284,7 +307,7 @@ mod tests {
     use super::super::resume::not_trusted;
     use super::{
         CHANNEL_TIME, Duration, Instant, ResumeFor, Resuming, SessionKey, left_stopped, list_row,
-        runs_elsewhere,
+        reason, runs_elsewhere,
     };
     use crate::channel::protocol::mode::PermissionMode;
     use crate::sessions::start::trust::{NOT_ONE, NOT_RECORDED, NotTrusted, UNLISTED};
@@ -303,6 +326,17 @@ mod tests {
             ResumeFor::Stayed.resumed(),
             Some("oso-restart stayed here: resumed.")
         );
+        #[cfg(unix)]
+        {
+            assert_eq!(
+                ResumeFor::Replaced.resumed(),
+                Some("Resumed in a new opencode: the one before could not be taken over.")
+            );
+            assert_eq!(
+                ResumeFor::Replaced.refused(why),
+                format!("It did not resume: {why}")
+            );
+        }
         for asked in [ResumeFor::Asked, ResumeFor::Ordered] {
             assert_eq!(asked.refused(why), format!("It did not resume: {why}"));
         }
@@ -362,6 +396,26 @@ mod tests {
         assert_eq!(below, "not resumed: it runs below its project's root");
     }
 
+    /// Each reason of a session on opencode, which the echo area says in a whole sentence.
+    #[test]
+    fn a_refusals_rows_say_once_that_it_did_not_resume() {
+        for why in [
+            "its host still runs it (session-hosts lists it)",
+            "a host that does not say what it runs (process 4294967) may run it",
+            "opencode never opened it, so there is nothing to go on with",
+        ] {
+            let said = format!("Session wa does not resume: {why}");
+            assert_eq!(reason(&said, "wa"), why);
+            assert_eq!(
+                list_row(reason(&said, "wa"), "wa"),
+                format!("not resumed: {why}")
+            );
+            // Another session's is left as it is.
+            assert_eq!(reason(&said, "w"), said);
+        }
+        assert_eq!(reason(&format!("{NOT_STARTED}{NOT_ONE}"), "wa"), NOT_ONE);
+    }
+
     /// A restart's resumes of two sessions, and their keys.
     fn resuming() -> (Resuming, Vec<SessionKey>) {
         let asked = vec![1, 2];
@@ -410,18 +464,27 @@ mod tests {
     #[test]
     fn what_a_restart_left_stopped_is_said_in_one_line() {
         let names = |n: usize| (0..n).map(|i| format!("s{i}")).collect::<Vec<_>>();
-        assert_eq!(left_stopped(&names(0)), None);
+        assert_eq!(left_stopped(&names(0), true), None);
         assert_eq!(
-            left_stopped(&names(1)).unwrap(),
+            left_stopped(&names(1), true).unwrap(),
             "oso-restart left 1 session stopped: s0; its transcript says why"
         );
         assert_eq!(
-            left_stopped(&names(3)).unwrap(),
+            left_stopped(&names(3), true).unwrap(),
             "oso-restart left 3 sessions stopped: s0, s1, s2; each transcript says why"
         );
         assert_eq!(
-            left_stopped(&names(5)).unwrap(),
+            left_stopped(&names(5), true).unwrap(),
             "oso-restart left 5 sessions stopped: s0, s1, s2 and 2 more; each transcript says why"
+        );
+        // One that the look for hosts ended may have followed a crash.
+        assert_eq!(
+            left_stopped(&names(1), false).unwrap(),
+            "1 session stopped: s0; its transcript says why"
+        );
+        assert_eq!(
+            left_stopped(&names(3), false).unwrap(),
+            "3 sessions stopped: s0, s1, s2; each transcript says why"
         );
     }
 }

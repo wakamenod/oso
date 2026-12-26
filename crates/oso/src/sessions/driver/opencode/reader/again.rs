@@ -38,10 +38,22 @@ pub struct Again {
     pub reply: Vec<String>,
 }
 
+/// Why there is no reader after some lines: its start was not over, or came to nothing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NotOver {
+    /// Whether the lines show that opencode never opened a conversation: a new one was asked for or was to be, and
+    /// no answer said that it is there, or that it will not be. Not so where that cannot be told. The lines of a
+    /// resume that ended before it asked look the same: who knows its conversation knows better.
+    pub never_opened: bool,
+}
+
 impl Reader {
-    /// The reader after `lines`, which name its conversation and directory; `None` if its start was not
-    /// over, or came to nothing.
-    pub fn made_again<'a>(lines: impl IntoIterator<Item = Logged<'a>>) -> Option<Again> {
+    /// The reader after `lines`, which name its conversation and directory.
+    ///
+    /// # Errors
+    ///
+    /// Its start was not over, or came to nothing.
+    pub fn made_again<'a>(lines: impl IntoIterator<Item = Logged<'a>>) -> Result<Again, NotOver> {
         let mut reader = Self {
             silent: true,
             ..Self::default()
@@ -82,11 +94,15 @@ impl Reader {
         }
         reader.silent = false;
         if !(reader.begin.is_open() && reader.connection.settled()) {
-            return None;
+            return Err(NotOver {
+                never_opened: reader.begin.waits_to_open()
+                    && reader.session.is_none()
+                    && !reader.prompted(),
+            });
         }
         told.retain(|(_, told)| reader.still(told));
         let reply = reply.into_iter().map(|(_, line)| line).collect();
-        Some(Again {
+        Ok(Again {
             reader,
             told,
             reply,

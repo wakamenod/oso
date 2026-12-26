@@ -116,9 +116,9 @@ impl App {
     }
 
     /// Whether the next restart carries native session `key` running: not one whose host the
-    /// new oso cannot attach, nor one on opencode (ADR 0341).
+    /// new oso cannot attach, nor one on opencode with no host (ADR 0341).
     pub(in crate::app) fn restart_carries(&self, key: SessionKey) -> bool {
-        let on_opencode = self.natives_on_opencode().any(|on| on == key);
+        let on_opencode = self.opencodes_with_no_host().any(|on| on == key);
         self.restart_carries_next() && !self.cannot_be_attached(key) && !on_opencode
     }
 
@@ -149,9 +149,9 @@ impl App {
     }
 
     /// What the echo area says while `ended`, which the restart ends, end: by name where one is on
-    /// opencode, whose sessions no new oso takes over running (ADR 0341).
+    /// opencode with no host, which no new oso takes over running (ADR 0341).
     pub(super) fn ending_said(&self, ended: &[SessionKey]) -> String {
-        if !(self.natives_on_opencode()).any(|key| ended.contains(&key)) {
+        if !(self.opencodes_with_no_host()).any(|key| ended.contains(&key)) {
             return self.unattachable_end();
         }
         let ends = self.buffers_of(ended.iter().copied());

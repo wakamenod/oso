@@ -537,8 +537,8 @@ So oso loads **a small plugin of its own** (Q11):
   - Measured with opencode 2.6.7 (2026-12-26): it came back after gaps of 1 s, 3 s and 10 minutes, after a reload with
     no oso there, and with two directories. A request that waited over the 10 minutes ran nothing, and once when
     answered.
-  - Until the rest of step 7.4 the process ends with its oso, so no other oso takes it over. *This said on 2026-12-25
-    that the plugin does not connect again.*
+  - Since step 7.4 another oso takes the process over from its host, and the plugin connects to that one. *This said on
+    2026-12-25 that the plugin does not connect again.*
 - **Its text is gated:** it is shown to the author, with its SHA-256, before it is committed.
 
 There is no exception to ADR 0010: a Unix socket is what the bridge uses today.
@@ -1141,12 +1141,12 @@ sends its earlier turns again. Where it holds some, it stays `session/resume`, s
 - **A restart that starts twice** (ADR 0312, "The hosts looked at before a restart, as amended") keeps what its first
   start ended, for the new oso, or for this one if the restart is cancelled between the two.
 - **None is carried running.** One given its first message while the others end keeps the restart here.
-- **A crash of oso still ends them,** until step 7.4.
+- **A crash of oso still ends them,** until step 7.4. *Since then this section holds only for a session with no host.*
 
 ## As built, step 7.4, taking over (2026-12-26)
 
-An oso takes over a session on opencode whose host runs on, as it takes over one of Claude Code's (ADR 0312). No
-session starts in a host yet, so nobody reaches this until the step that switches it on.
+An oso takes over a session on opencode whose host runs on, as it takes over one of Claude Code's (ADR 0312), after a
+crash and after `oso-restart`. "A session starts in its host" below says which have one.
 
 - **The reader is made again from the host's log.** No line is sent to opencode for it.
 - **The new oso listens at the name of the one before,** `PID-session.sock`, as the plugin knows only that path. It
@@ -1161,13 +1161,50 @@ session starts in a host yet, so nobody reaches this until the step that switche
   opencode started itself has no line in the log: it is told by the oso that is there when the plugin says it.
 - **An opencode that was still starting is ended,** and the session resumes. If opencode never opened it, there is
   nothing to resume, and its row says so.
+  "Stopped. opencode never opened its conversation." then stands where "opencode keeps its conversation" does, only if the
+  host's log shows it: no answer to `session/new` came but "not ready yet", and the record names no conversation.
 - **No second process for one conversation.** An opencode that is told to end is waited for, all of them together for
   at most 6 s. The other sessions are taken over first and do not wait. If one still runs then, its session stays
   stopped and a row says so. `session-resume` is refused as long as that process runs.
-- **The first message is in the host's memory until it goes.** It is never in a file, a log or a report, and goes with the
+- **The first message is in the host's memory until it goes:** the brief a session is started with, not what is typed
+  into the composer meanwhile. That waits in oso's own queue, as in a session on Claude Code: a crash loses it, and
+  `oso-restart` is refused while the queue holds one. The first message is never in a file, a log or a report, and goes with the
   host. The next oso reads the log first: a message that is in it went, and is not offered. Otherwise it waits first in the
   queue, and only the person sends it. One with no room in the host's 64 KiB is not kept, and a row says so.
 - **Turns from before the process started** are not shown yet.
+
+### A session starts in its host
+
+- **Each session on opencode starts through a host** where Claude Code's do: on macOS, unless `[sessions] host = false`.
+- **If the host fails,** a new session starts without one, as Claude Code's does. A resume does not start: what the host
+  started may still run in that conversation. The row says so, and the person resumes it again.
+- **`oso-restart` leaves a hosted one running,** its turn and its open requests too, and names it no more among those that
+  end. It still waits while one starts, so the brief goes first. One with no host ends and resumes as in step 7.3.
+- **Where oso ends an opencode that it cannot take over,** the resume's row says "Resumed in a new opencode: the one before
+  could not be taken over.", after a crash and after a restart alike.
+
+### A resume looks at the hosts first
+
+Claude Code's registry refuses a resume of a conversation that runs elsewhere; opencode has no such registry. So a
+resume on opencode asks the hosts, on its start thread:
+
+- **A host that says it runs the session** holds the resume back, whichever oso has that host, while
+  the process it names runs: it may say so for a moment after that process ended.
+- **A host that takes the connection but does not say what it runs** may run it. If a live `claude` of the registry runs
+  under it, it is passed over. Any other is asked again for 2 s, and then the resume is refused, with its process ID.
+- **While oso itself looks for the hosts it left,** `session-resume` waits, and goes on once the look has ended. A
+  resume that oso makes itself, after a restart or where it ended an opencode, does not wait for it: its start asks the
+  hosts as above.
+
+What remains:
+
+- A socket that takes no connection is passed over, as another process may have a gone host's ID; the log names the
+  process. A live host that takes no connection would be missed.
+- One silent host that does not run Claude Code holds back every resume on opencode until it ends. oso does not stop a
+  host that it could not prove, so the person may have to.
+
+Not taken: the host's process ID and start in the `sessions` file. It would settle both, for a new field that every write
+of the file must keep right.
 
 ## Changes to accepted ADRs
 

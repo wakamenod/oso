@@ -305,3 +305,20 @@ fn an_opencode_told_to_end_holds_its_session_until_it_has_gone() {
     assert!(attaching.still_ends(1));
     assert!(!attaching.still_ends(2));
 }
+
+/// What the person resumes during the look comes once it ends, but not yet one taken over.
+#[cfg(unix)]
+#[test]
+fn a_resume_during_the_look_waits_for_its_end() {
+    let mut attaching = super::Attaching::default();
+    attaching.looks_for([1, 2]);
+    attaching.wants(1);
+    attaching.wants(2);
+    assert!(attaching.wanted().is_empty());
+    attaching.attached.insert(2);
+    attaching.looked();
+    assert_eq!(attaching.wanted(), [1]);
+    // Let through: it runs now, which the caller sees.
+    assert!(attaching.awaited(2));
+    assert_eq!(attaching.wanted(), [2]);
+}

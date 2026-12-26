@@ -159,7 +159,7 @@ pub(in crate::app) struct NativeSessions {
     /// The replies highlighted as Markdown that wait or are open (part 2g).
     replies: markdown::Replies,
     /// In a new instance: the sessions the restart's state resumes (part 4c).
-    resuming: restarting::Resuming,
+    pub(in crate::app::sessions::hosting) resuming: restarting::Resuming,
     /// The transcripts set aside while their sessions run in the TUI (part 4d).
     aside: HashMap<SessionKey, Native>,
     /// The sessions switching between the modes, and where each switch is (part 4d).

@@ -117,6 +117,15 @@ impl Copied {
         app
     }
 
+    /// What `start` starts, it starts with no host: the file is not there meanwhile.
+    pub(super) fn with_no_host(&self, start: impl FnOnce()) {
+        let host = self.oso.with_file_name("oso-session-host");
+        let aside = self.oso.with_file_name("aside-host");
+        fs::rename(&host, &aside).unwrap();
+        start();
+        fs::rename(&aside, &host).unwrap();
+    }
+
     /// Puts another file in the place of the host's, as an install does, once a host runs.
     pub(super) fn replace_the_host(&self) {
         // A session whose host was too slow to start has none: oso runs it itself.

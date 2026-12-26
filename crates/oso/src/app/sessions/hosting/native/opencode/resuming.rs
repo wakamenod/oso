@@ -60,7 +60,11 @@ impl App {
         if !self.hosting.natives.has(session.key) {
             return not("oso has no transcript of it");
         }
-        if (self.hosting.natives.resuming.attaching).still_ends(session.key) {
+        let resuming = &self.hosting.natives.resuming;
+        if resuming.holds_back(session.key) {
+            return not("oso still looks for its host");
+        }
+        if resuming.attaching.still_ends(session.key) {
             return not("its opencode has not ended yet");
         }
         if session.conversation.is_none() {

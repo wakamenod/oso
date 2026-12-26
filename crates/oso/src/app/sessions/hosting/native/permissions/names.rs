@@ -37,13 +37,12 @@ const AGAIN: Duration = Duration::from_millis(50);
 #[cfg(unix)]
 const CLOSES: Duration = Duration::from_millis(500);
 
-/// One name asked for: the number in it, its listener's run, and the listener or why there is none.
+/// One name asked for: the number in it, and its listener with its run, or why there is none.
 #[cfg(unix)]
 #[derive(Debug)]
 pub(crate) struct Asked {
     pid: u32,
-    run: u64,
-    got: Result<Channel, String>,
+    got: Result<(u64, Channel), String>,
 }
 
 /// The names this oso has.
@@ -70,6 +69,29 @@ impl Known {
     fn names(&self) -> MutexGuard<'_, HashSet<u32>> {
         self.names.lock().unwrap_or_else(PoisonError::into_inner)
     }
+
+    /// Has `get` listen at each of `needed` that is not listened at yet, one look at a time: what came of
+    /// each. Another look waits meanwhile, and then finds the names this one got.
+    #[cfg(unix)]
+    fn take<T, E>(
+        &self,
+        needed: HashSet<u32>,
+        mut get: impl FnMut(u32) -> Result<T, E>,
+    ) -> Vec<(u32, Result<T, E>)> {
+        let _taking = self.taking.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut asked = Vec::new();
+        for pid in needed {
+            if self.names().contains(&pid) {
+                continue;
+            }
+            let got = get(pid);
+            if got.is_ok() {
+                self.names().insert(pid);
+            }
+            asked.push((pid, got));
+        }
+        asked
+    }
 }
 
 impl Names {
@@ -94,37 +116,23 @@ impl Taker {
     /// Takes the names that the sessions of `found` on opencode need, each once.
     /// One whose name cannot be taken has nobody to ask, so it is told to end.
     pub(in crate::app) fn take(mut self, found: &mut Hosts) -> Vec<Asked> {
-        let known = Arc::clone(&self.known);
-        let _taking = (known.taking.lock()).unwrap_or_else(PoisonError::into_inner);
-        let now = Instant::now();
-        let (gone, free) = (now + self.patience, now + self.patience.max(CLOSES));
         let needed = (found.looked.iter()).filter_map(|looked| match looked {
             Looked::Found(found) => name_of(found),
             Looked::Ended { .. } | Looked::Unfinished(_) => None,
         });
-        let needed: HashSet<u32> = needed.collect();
-        let mut asked = Vec::new();
-        for pid in needed {
-            if pid == std::process::id() || known.names().contains(&pid) {
-                continue;
-            }
+        let needed = needed.filter(|pid| *pid != std::process::id()).collect();
+        let known = Arc::clone(&self.known);
+        // From when it is this look's turn.
+        let mut since = None;
+        let asked = known.take(needed, |pid| {
+            let since = *since.get_or_insert_with(Instant::now);
             self.run += 1;
             let run = self.run;
-            let got = loop {
-                let waker = self.waker.clone();
-                let send = move |request| waker.send(UserEvent::SessionSocket(request));
-                match channel::start_sessions_of(pid, run, send) {
-                    Err(e) if e.kind() == ErrorKind::AddrInUse && Instant::now() < gone => {}
-                    Err(e) if e.kind() == ErrorKind::AlreadyExists && Instant::now() < free => {}
-                    got => break got.map_err(|e| e.to_string()),
-                }
-                std::thread::sleep(AGAIN);
-            };
-            if got.is_ok() {
-                known.names().insert(pid);
-            }
-            asked.push(Asked { pid, run, got });
-        }
+            self.at_name(pid, run, since).map(|channel| (run, channel))
+        });
+        let asked: Vec<Asked> = (asked.into_iter())
+            .map(|(pid, got)| Asked { pid, got })
+            .collect();
         let refused = |pid| {
             asked
                 .iter()
@@ -135,6 +143,21 @@ impl Taker {
             Driver::Opencode => name_of(found).is_some_and(|pid| !refused(pid)),
         });
         asked
+    }
+
+    /// The listener `run` at the name with `pid` in it, asked for again until `since` is too long ago.
+    fn at_name(&self, pid: u32, run: u64, since: Instant) -> Result<Channel, String> {
+        let (gone, free) = (since + self.patience, since + self.patience.max(CLOSES));
+        loop {
+            let waker = self.waker.clone();
+            let send = move |request| waker.send(UserEvent::SessionSocket(request));
+            match channel::start_sessions_of(pid, run, send) {
+                Err(e) if e.kind() == ErrorKind::AddrInUse && Instant::now() < gone => {}
+                Err(e) if e.kind() == ErrorKind::AlreadyExists && Instant::now() < free => {}
+                got => return got.map_err(|e| e.to_string()),
+            }
+            std::thread::sleep(AGAIN);
+        }
     }
 }
 
@@ -167,9 +190,9 @@ impl App {
     pub(in crate::app) fn names_taken(&mut self, asked: Vec<Asked>) {
         let names = &mut self.hosting.natives.permissions.names;
         names.looks = names.looks.saturating_sub(1);
-        for Asked { pid, run, got } in asked {
+        for Asked { pid, got } in asked {
             match got {
-                Ok(channel) => names.held.push((pid, run, channel)),
+                Ok((run, channel)) => names.held.push((pid, run, channel)),
                 Err(e) => log::warn!("the sessions' socket of oso {pid} is not taken: {e}"),
             }
         }
@@ -200,5 +223,62 @@ impl App {
         let native = self.hosting.natives.map.get(&key);
         let name = native.and_then(|native| native.opencode.as_ref()?.name);
         name.unwrap_or_else(std::process::id)
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use std::collections::HashSet;
+    use std::sync::TryLockError;
+    use std::sync::mpsc::channel;
+
+    use super::Known;
+
+    type Got = Result<(), &'static str>;
+
+    #[test]
+    fn a_look_that_comes_while_another_takes_a_name_does_not_ask_for_it_again() {
+        let known = Known::default();
+        let (starts, started) = channel();
+        std::thread::scope(|scope| {
+            let mut second = None;
+            let first = known.take(HashSet::from([7]), |pid| -> Got {
+                let starts = starts.clone();
+                let known = &known;
+                second = Some(scope.spawn(move || {
+                    starts.send(()).unwrap();
+                    known.take(HashSet::from([7, 8]), |pid| -> Got {
+                        assert_eq!(pid, 8, "asked for twice");
+                        Ok(())
+                    })
+                }));
+                started.recv().unwrap();
+                // The second has to wait for this one, wherever it is by now.
+                assert!(matches!(
+                    known.taking.try_lock(),
+                    Err(TryLockError::WouldBlock)
+                ));
+                assert!(!known.names().contains(&pid));
+                Ok(())
+            });
+            assert_eq!(first, [(7, Ok(()))]);
+            assert_eq!(second.unwrap().join().unwrap(), [(8, Ok(()))]);
+        });
+        assert_eq!(*known.names(), HashSet::from([7, 8]));
+    }
+
+    #[test]
+    fn a_name_that_was_not_got_is_asked_for_by_the_next_look() {
+        let known = Known::default();
+        let refused = known.take(HashSet::from([7]), |_| -> Got { Err("in use") });
+        assert_eq!(refused, [(7, Err("in use"))]);
+        assert!(known.names().is_empty());
+        let got = known.take(HashSet::from([7]), |_| -> Got { Ok(()) });
+        assert_eq!(got, [(7, Ok(()))]);
+        // Listened at now.
+        assert_eq!(
+            known.take(HashSet::from([7]), |_| -> Got { Err("asked") }),
+            []
+        );
     }
 }

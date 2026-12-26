@@ -12,6 +12,8 @@ use std::time::Instant;
 
 use oso_platform::process::Carried;
 
+use super::super::buffer::STOPPED_ON_OPENCODE;
+use super::super::resumed::ResumeFor;
 use super::{Cut, Watch};
 use crate::app::App;
 use crate::carry::host_blob::{self, First, HostBlob};
@@ -26,6 +28,10 @@ const NOT_KEPT: &str = "Your first message was not kept: write it again.";
 
 /// Of a session whose opencode did not end in time, so that a second one would work beside it.
 const NOT_ENDED: &str = "Not resumed: its opencode has not ended yet. session-resume resumes it.";
+
+/// The note of a stopped session whose host's log shows that opencode never opened its conversation, in the place of
+/// the one that says that opencode keeps it.
+const NEVER_OPENED: &str = "Stopped. opencode never opened its conversation.";
 
 impl App {
     /// Has native session `key`, whose process is taken over, be on opencode as `blob` says. Before its
@@ -87,6 +93,18 @@ impl App {
         self.request_redraw();
     }
 
+    /// Has stopped native session `key` say that its conversation was never opened, unless the record knows one.
+    fn say_never_opened(&mut self, key: SessionKey) {
+        if (self.hosting.table.get(key)).is_none_or(|session| session.conversation.is_some()) {
+            return;
+        }
+        if let Some(native) = self.hosting.natives.map.get_mut(&key) {
+            let hidden = native.rows.hide_note(STOPPED_ON_OPENCODE);
+            super::super::draw(&mut self.editor, native, hidden);
+        }
+        self.native_note_row(key, NEVER_OPENED);
+    }
+
     /// The session resumes, as one that a restart ended does, unless its opencode still runs; what was sent it
     /// waits for the person.
     fn host_unfinished(&mut self, unfinished: Unfinished) {
@@ -94,6 +112,7 @@ impl App {
             session,
             blob,
             prompted,
+            never_opened,
             ..
         } = unfinished;
         let Some(key) = self.stopped_native(&session) else {
@@ -111,13 +130,17 @@ impl App {
                 subagents: false,
             };
         }
+        if never_opened {
+            self.say_never_opened(key);
+        }
         self.offer_first(key, blob.first, prompted);
         if (self.hosting.natives.resuming.attaching).still_ends(key) {
             log::warn!("session hosts: an opencode that was told to end still runs");
             self.native_note_row(key, NOT_ENDED);
         } else {
             self.hosting.natives.resuming.asked.push(key);
-            self.resume_native_carried(key, &resume);
+            self.hosting.natives.resuming.replaced.push(key);
+            self.resume_native_carried(key, &resume, ResumeFor::Replaced);
         }
         self.composer_ended(key);
     }

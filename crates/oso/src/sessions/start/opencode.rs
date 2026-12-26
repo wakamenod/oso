@@ -7,7 +7,9 @@
 //!   installed or updated by oso.
 //! - **It does not start unless oso can be asked:** the sessions' socket listens first, which this
 //!   thread waits for, so that the UI thread never does.
-//! - It starts through no session host and has no Remote Control: ADR 0341's step 7 has the first.
+//! - **It starts through its session host** where the order says so (ADR 0341, step 7.4). If the host fails, a new
+//!   session starts without one; a resume does not, as what the host started may still run in its conversation.
+//! - It has no Remote Control.
 //! - **A resume** (step 7.1) opens the conversation there is already, by a load where its earlier turns are
 //!   to be shown (step 7.2), writes it nothing, and starts under what gates it now. Claude Code's registry of
 //!   live sessions knows none of opencode's, so it is not asked.
@@ -22,6 +24,8 @@ use std::time::Duration;
 use oso_core::buffer::BufferId;
 use oso_platform::process::{self, Executable, Sink, Source, Spawn};
 
+#[cfg(unix)]
+use super::runs::{start_blob, through_host};
 use super::{Kind, NativeOrder, Order, Started};
 use crate::sessions::driver::opencode::config::{self, ARGUMENTS, Parts, Permissions, SET, Tools};
 use crate::sessions::driver::opencode::plugin;
@@ -153,6 +157,41 @@ pub(super) fn start(
     let set: Vec<(&str, &OsStr)> = (set.iter())
         .map(|(name, value)| (name.as_str(), value.as_os_str()))
         .collect();
+    // The first message goes through the reader, not as the stream's own.
+    #[cfg(unix)]
+    let resumes = (given.opencode.as_ref()).is_some_and(|opencode| opencode.conversation.is_some());
+    let earlier = (given.opencode.as_ref()).is_some_and(|opencode| opencode.earlier);
+    let conversation = (given.opencode.as_ref()).and_then(|opencode| opencode.conversation.clone());
+    #[cfg(unix)]
+    let hosted = {
+        let blob = start_blob(&set, &given, brief.as_deref());
+        through_host(
+            launch,
+            (directory, project),
+            (&inherit, &set),
+            &blob,
+            given.host,
+        )
+    };
+    let reader = Reader::new(told.to_owned(), conversation)
+        .with_earlier(earlier)
+        .starting(brief);
+    let talk = Talk::Opencode(Arc::new(Mutex::new(reader)));
+    #[cfg(unix)]
+    match hosted {
+        Ok(Some(connected)) => {
+            let stream = Stream::through(talk, connected, None, given.out)?;
+            return Ok((given.buffer, Started::Native(stream)));
+        }
+        Ok(None) => {}
+        // What the host started may still run, in the same conversation.
+        Err(e) if resumes => {
+            return Err(std::io::Error::other(format!(
+                "its host did not start it ({e}). Resume it again"
+            )));
+        }
+        Err(e) => log::warn!("the session's host did not start it, so oso does: {e}"),
+    }
     let child = process::spawn(&Spawn {
         executable: &launch.program,
         args: &launch.args,
@@ -170,18 +209,7 @@ pub(super) fn start(
         // The project's path is among them: none of them reaches the log.
         args_logged: false,
     })?;
-    // The first message goes through the reader, not as the stream's own.
-    let earlier = (given.opencode.as_ref()).is_some_and(|opencode| opencode.earlier);
-    let conversation = given.opencode.and_then(|opencode| opencode.conversation);
-    let reader = Reader::new(told.to_owned(), conversation)
-        .with_earlier(earlier)
-        .starting(brief);
-    let stream = Stream::run(
-        Talk::Opencode(Arc::new(Mutex::new(reader))),
-        child,
-        None,
-        given.out,
-    )?;
+    let stream = Stream::run(talk, child, None, given.out)?;
     Ok((given.buffer, Started::Native(stream)))
 }
 

@@ -170,8 +170,6 @@ impl App {
         };
         NativeOrder {
             opencode: Some(Box::new(opencode)),
-            // No host takes it before step 7.4.
-            host: false,
             ..order
         }
     }
@@ -188,11 +186,14 @@ impl App {
         }
     }
 
-    /// The native sessions whose process on opencode runs: a restart ends them, for the new oso to
-    /// resume, as it cannot carry them (ADR 0341, step 7.3).
-    pub(in crate::app) fn natives_on_opencode(&self) -> impl Iterator<Item = SessionKey> + '_ {
+    /// The native sessions whose process on opencode runs with no host: a restart ends them, for the new oso to
+    /// resume, as it cannot carry their pipes (ADR 0341, step 7.3). One in a host is left to it, as Claude Code's.
+    pub(in crate::app) fn opencodes_with_no_host(&self) -> impl Iterator<Item = SessionKey> + '_ {
         (self.hosting.natives.map.iter())
-            .filter(|(_, native)| native.opencode.is_some() && native.stream.is_some())
+            .filter(|(_, native)| {
+                native.opencode.is_some()
+                    && (native.stream.as_ref()).is_some_and(|stream| !stream.hosted())
+            })
             .map(|(key, _)| *key)
     }
 

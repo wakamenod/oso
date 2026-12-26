@@ -60,6 +60,13 @@ impl App {
             return;
         };
         let key = session.key;
+        let attaching = &mut self.hosting.natives.resuming.attaching;
+        if session.driver == Driver::Opencode && !session.runs() && attaching.awaits(key) {
+            attaching.wants(key);
+            let name = &session.name;
+            let said = format!("Session {name} resumes once oso has looked for its host");
+            return self.editor.message(said);
+        }
         let how = How {
             by_claim,
             ..How::default()

@@ -14,7 +14,7 @@ use super::request::{allow, answer, go, request, until};
 use super::{Flow, text};
 
 /// The agent asks about the call `id`, `call` with it, and does what `then` says.
-fn asks(id: &str, call: &Value, then: &Value) -> Value {
+pub(super) fn asks(id: &str, call: &Value, then: &Value) -> Value {
     let mut call = call.clone();
     call["toolCallId"] = json!(id);
     json!({ "request": { "method": "session/request_permission", "params": {
@@ -24,7 +24,7 @@ fn asks(id: &str, call: &Value, then: &Value) -> Value {
         ] }, "then": then } })
 }
 
-fn shell(command: &str) -> Value {
+pub(super) fn shell(command: &str) -> Value {
     json!({ "name": "shell", "kind": "execute", "title": command,
         "rawInput": { "command": command } })
 }
@@ -34,7 +34,7 @@ fn came(id: &str, status: &str) -> Value {
     update(&json!({ "sessionUpdate": "tool_call_update", "toolCallId": id, "status": status }))
 }
 
-fn chose(option: &str) -> Value {
+pub(super) fn chose(option: &str) -> Value {
     json!({ "result": { "outcome": { "outcome": "selected", "optionId": option } } })
 }
 
@@ -66,7 +66,7 @@ fn prompt(app: &mut App, flow: &Flow, count: usize) -> String {
 }
 
 /// The answers the agent read, in order.
-fn answers(flow: &Flow) -> Vec<Value> {
+pub(super) fn answers(flow: &Flow) -> Vec<Value> {
     let read = std::fs::read_to_string(flow.scratch.path().join("read")).unwrap_or_default();
     (read.lines())
         .filter_map(|line| serde_json::from_str::<Value>(line.strip_prefix("read: ")?).ok())

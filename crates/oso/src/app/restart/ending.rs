@@ -30,14 +30,14 @@ const ENDING_TIME: Duration = Duration::from_secs(10);
 impl App {
     /// Starts the restart's thread, the native sessions it ends ending first, for the new
     /// instance to resume them (ADR 0165, part 4c): every one that runs under the old way, else
-    /// those whose host the new oso cannot attach and those on opencode. The export pauses the others, and the new
+    /// those whose host the new oso cannot attach and those on opencode with no host. The export pauses the others, and the new
     /// instance takes them over running (ADR 0281).
     pub(super) fn end_natives_then_start(&mut self, start: carry::going::Start) {
         let ended = match self.restart.old_way {
             true => self.end_natives_for_restart(None),
             false => {
                 let mut ends = self.unattachable_natives();
-                ends.extend(self.natives_on_opencode());
+                ends.extend(self.opencodes_with_no_host());
                 self.end_natives_for_restart(Some(&ends))
             }
         };
@@ -109,7 +109,7 @@ impl App {
             false => {
                 let ended = &self.restart.ended;
                 // One on opencode that was given its first message meanwhile cannot be carried.
-                let on_opencode: Vec<SessionKey> = self.natives_on_opencode().collect();
+                let on_opencode: Vec<SessionKey> = self.opencodes_with_no_host().collect();
                 self.native_of_runs_or_starts(|key| {
                     on_opencode.contains(&key) || ended.iter().any(|(ended, _)| *ended == key)
                 })
