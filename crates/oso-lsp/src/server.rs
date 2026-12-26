@@ -89,8 +89,8 @@ enum Event {
     Rename(Ask, Box<str>),
     /// Stop waiting for the ask of this kind about this document (step 14).
     Cancel(u64, AskKind),
-    /// A command of the server's to run, by its name (ADR 0356).
-    RunCommand(&'static str),
+    /// Import the project again, as [`Start::imports_by`] says (ADR 0356).
+    ImportAgain,
     /// The UI's answer to the server's `workspace/applyEdit` of this token (13b).
     AnswerApplyEdit(u64, Result<(), String>),
     Frame(u64, Frame),
@@ -126,6 +126,30 @@ pub struct Start {
     /// The first of these says that oso shows classes of libraries, as jdtls asks (ADR 0356): a
     /// definition in one is then answered with its text ([`Answered::Class`]).
     pub shows_classes: bool,
+    /// How it imports the project's build when asked ([`Server::import_again`]).
+    pub imports_by: Option<Import>,
+}
+
+/// How a server imports its project's build when oso asks. oso holds each as a constant and takes
+/// none from a server.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Import {
+    /// By its command of this name, with no arguments, if it declared it: jdtls (ADR 0356).
+    Command(&'static str),
+    /// By kotlin-lsp's own request (ADR 0359). At all other times its import is off, which it
+    /// would else do at each start and after each change of a build file.
+    Reload,
+}
+
+/// Marks that a project's build is imported by itself, which happens once. It runs on the session
+/// thread, just before the server is asked; `Err` says why it cannot be marked, for a person, and
+/// then nothing is imported.
+pub struct FirstImport(pub Box<dyn FnOnce() -> Result<(), String> + Send>);
+
+impl std::fmt::Debug for FirstImport {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("FirstImport")
+    }
 }
 
 /// Whether the server may start now, and the program to start, run on its session thread
@@ -154,6 +178,9 @@ pub struct Found {
     /// Lines for `*LSP*` that also reach the person, as a server's message does but never held
     /// back by its interval, such as that a program the server runs itself is not installed.
     pub said: Vec<String>,
+    /// The project was never imported: a server that imports by [`Import::Reload`] does so once it
+    /// is ready.
+    pub first_import: Option<FirstImport>,
 }
 
 /// Wakes the UI thread, which then calls [`Server::take_report`].
@@ -271,7 +298,8 @@ pub struct Report {
     /// [`Server::answer_apply_edit`] (step 13b).
     pub apply_edits: Vec<ApplyEdit>,
     /// The server said that a build file changed, and offers to import the project again (ADR
-    /// 0356): once a run, and once more after each [`Server::run_command`].
+    /// 0356), or oso saw one change for a server that says nothing (ADR 0359): once a run, and once
+    /// more after each [`Server::import_again`].
     pub build_changed: bool,
 }
 
@@ -445,12 +473,10 @@ impl Server {
         let _ = self.events.send(Event::Cancel(document, kind));
     }
 
-    /// Asks the server to run its command `name`, with no arguments, if it declared one of that
-    /// name (ADR 0356). The caller passes a name it holds as a constant, never one a server
-    /// sent. Its answer is dropped; a failure is a message for the person, and an edit it asks
-    /// for is refused.
-    pub fn run_command(&self, name: &'static str) {
-        let _ = self.events.send(Event::RunCommand(name));
+    /// Asks the server to import the project's build again, as [`Start::imports_by`] says (ADR
+    /// 0356). A failure is a message for the person, and an edit it asks for is refused.
+    pub fn import_again(&self) {
+        let _ = self.events.send(Event::ImportAgain);
     }
 
     /// Answers the server's `workspace/applyEdit` of `token` (step 13b): `applied: true`, or

@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 use std::{env, fs};
 
 use oso_lsp::protocol::Severity;
-use oso_lsp::server::{Found, Gate, Report, Server, Start, State, Waits};
+use oso_lsp::server::{FirstImport, Found, Gate, Import, Report, Server, Start, State, Waits};
 use oso_platform::process::Executable;
 use serde_json::{Value, json};
 
@@ -57,6 +57,7 @@ fn start_of(dir: &std::path::Path, script: &Value) -> Start {
         settings_by_section: false,
         trigger_file: None,
         shows_classes: false,
+        imports_by: None,
     }
 }
 
@@ -146,6 +147,7 @@ fn open() -> Gate {
             notes: Vec::new(),
             options: None,
             said: Vec::new(),
+            first_import: None,
         })
     })
 }
@@ -249,6 +251,7 @@ fn a_run_s_lock_is_given_to_the_server_and_let_go_at_its_end() {
             notes: Vec::new(),
             options: None,
             said: Vec::new(),
+            first_import: None,
         })
     });
     let free = || fs::File::open(lock_path()).unwrap().try_lock().is_ok();
@@ -375,6 +378,7 @@ fn the_last_words_of_a_server_that_ends_at_once_are_logged() {
             notes: Vec::new(),
             options: None,
             said: Vec::new(),
+            first_import: None,
         })
     });
     let mut seen = started_with("last-words", &script(json!([]), json!([])), gate, SHORT);
@@ -520,6 +524,7 @@ fn a_gate_s_settings_are_the_run_s_and_what_it_says_is_shown() {
                 notes: vec!["a note".into()],
                 options: Some(json!({"answer": 7, "inner": {"x": "found"}})),
                 said: vec!["shellcheck is not installed: no lint".into()],
+                first_import: None,
             })
         }),
     );
@@ -668,6 +673,7 @@ fn a_crash_ends_what_the_server_left_in_its_group() {
                 notes: Vec::new(),
                 options: None,
                 said: Vec::new(),
+                first_import: None,
             })
         }),
         Box::new(move || {
@@ -736,6 +742,7 @@ fn a_run_has_the_variables_its_gate_gives() {
                 notes: Vec::new(),
                 options: None,
                 said: Vec::new(),
+                first_import: None,
             })
         }),
     );
@@ -787,7 +794,7 @@ fn a_named_command_runs_if_declared_and_a_changed_build_is_told_once_until_then(
     let changed = || offer("java.projectConfiguration.status");
     let script = json!({"log_answers": true, "rules": [
         {"method": "initialize", "do": [{"reply": {"capabilities": {
-            "executeCommandProvider": {"commands": ["fake.import", "fake.fails"]},
+            "executeCommandProvider": {"commands": ["fake.import"]},
         }}}]},
         {"method": "initialized", "do": [offer("fake.other"), changed(), changed()]},
         {"method": "workspace/executeCommand", "nth": 1, "do": [
@@ -796,7 +803,23 @@ fn a_named_command_runs_if_declared_and_a_changed_build_is_told_once_until_then(
         {"method": "workspace/executeCommand", "do": [{"error": {"code": -1, "message": "no\u{202e}"}}]},
         {"method": "shutdown", "do": [{"reply": null}]},
     ]});
-    let mut seen = started("named-command", &script, open());
+    let importing = |name: &str, command| {
+        started_as(name, &script, open(), |start| {
+            start.imports_by = Some(Import::Command(command));
+        })
+    };
+    let mut seen = importing("undeclared-command", "fake.undeclared");
+    seen.until(LIMIT, |seen| seen.states.last() == Some(&State::Ready));
+    seen.server.import_again();
+    seen.until(LIMIT, |seen| !seen.shown.is_empty());
+    assert_eq!(
+        seen.shown[0].1,
+        "this version has no command fake.undeclared"
+    );
+    assert!(!seen.logged("executeCommand: "), "nothing was sent");
+    seen.server.shut_down();
+
+    let mut seen = importing("named-command", "fake.import");
     let told = |seen: &Seen| {
         let part = "told language/actionableNotification";
         seen.log.iter().filter(|line| line.contains(part)).count()
@@ -805,22 +828,180 @@ fn a_named_command_runs_if_declared_and_a_changed_build_is_told_once_until_then(
     assert_eq!(seen.builds_changed, 1);
     assert!(seen.shown.is_empty(), "{:?}", seen.shown);
 
-    seen.server.run_command("fake.undeclared");
+    seen.server.import_again();
+    seen.until(LIMIT, |seen| told(seen) == 5 && seen.logged("stderr: said"));
+    assert!(seen.logged(r#"executeCommand: {"arguments":[],"command":"fake.import"}"#));
+    assert_eq!((seen.builds_changed, seen.shown.len()), (2, 0));
+
+    seen.server.import_again();
+    seen.until(LIMIT, |seen| !seen.shown.is_empty());
+    assert_eq!(seen.shown[0].1, "fake.import failed: no\\u{202e} (-1)");
+    seen.server.shut_down();
+}
+
+/// [`open`], for a project never imported: `marked` is given at the mark, and is its outcome.
+fn never_imported(marked: impl Fn() -> Result<(), String> + Send + Clone + 'static) -> Gate {
+    let gate = open();
+    Box::new(move || {
+        let mut found = gate()?;
+        found.first_import = Some(FirstImport(Box::new(marked.clone())));
+        Ok(found)
+    })
+}
+
+/// A script of kotlin-lsp's import: each `intellij/reloadWorkspace` does as `reloads` says, in
+/// turn, then answers.
+fn reloading(reloads: &[Value]) -> Value {
+    let mut rules: Vec<Value> = (reloads.iter().enumerate())
+        .map(|(at, does)| json!({"method": "intellij/reloadWorkspace", "nth": at + 1, "do": does}))
+        .collect();
+    rules.push(json!({"method": "intellij/reloadWorkspace", "do": [{"reply": null}]}));
+    let mut script = script(json!([]), Value::Array(rules));
+    script["log_documents"] = json!(true);
+    script
+}
+
+/// The imports the fake server was asked for: whether each had the import on.
+fn reloads(seen: &Seen) -> Vec<bool> {
+    (seen.log.iter())
+        .filter(|line| line.contains("intellij/reloadWorkspace: "))
+        .map(|line| !line.contains("buildTools"))
+        .collect()
+}
+
+fn by_reload(start: &mut Start) {
+    start.imports_by = Some(Import::Reload);
+}
+
+/// ADR 0359: a project never imported is marked, imported once, and the import turned off again;
+/// a saved build file is said and imports nothing; the person's command imports again.
+#[test]
+fn a_project_is_imported_once_by_itself_then_only_when_asked() {
+    use oso_lsp::server::{FileChange, FileChangeKind};
+    let (mark, marked) = mpsc::channel();
+    let gate = never_imported(move || mark.send(()).map_err(|e| e.to_string()));
+    let log = |kind: u8, message: &str| json!({"notify": {"method": "intellij/importLog", "params": {"type": kind, "message": message}}});
+    let first = json!([log(3, "Importing"), log(3, ""), {"reply": null}]);
+    let mut seen = started_as("reload", &reloading(&[first]), gate, by_reload);
+    seen.until(LIMIT, |seen| reloads(seen).len() == 2);
+    assert_eq!(reloads(&seen), [true, false]);
+    assert_eq!(marked.try_iter().count(), 1);
+    let options = (seen.log.iter()).find(|line| line.contains("initialize: "));
+    let root = oso_lsp::uri::from_path(&seen.dir).unwrap();
+    let off = format!(r#""buildTools":{{"{root}":"","{root}/":""}}"#);
+    let options = options.unwrap();
+    assert!(
+        options.contains(&off) && options.contains(r#""answer":42"#),
+        "{options}"
+    );
+    assert!(seen.logged("import: Importing"));
+
+    let change = |name: &str| FileChange {
+        path: seen.dir.join(name),
+        kind: FileChangeKind::Changed,
+    };
+    let (source, build) = (change("Main.kt"), change("build.gradle.kts"));
+    seen.server.files_changed(vec![source]);
+    seen.server.files_changed(vec![build.clone()]);
+    seen.server.files_changed(vec![build]);
+    seen.until(LIMIT, |seen| files_told(seen).len() == 3);
+    assert_eq!((seen.builds_changed, reloads(&seen).len()), (1, 2));
+
+    seen.server.import_again();
+    seen.until(LIMIT, |seen| reloads(seen).len() == 4);
+    assert_eq!(reloads(&seen), [true, false, true, false]);
+    assert!(seen.shown.is_empty(), "{:?}", seen.shown);
+    seen.server.shut_down();
+}
+
+/// ADR 0359: with no mark nothing is imported by itself, and one that cannot be made says so.
+#[test]
+fn a_project_imported_before_or_that_cannot_be_marked_is_not_imported() {
+    let mut seen = started_as("reload-marked", &reloading(&[]), open(), by_reload);
+    seen.until(LIMIT, |seen| seen.logged("initialized"));
+    seen.server.import_again();
+    seen.until(LIMIT, |seen| reloads(seen).len() == 2);
+    assert_eq!(reloads(&seen), [true, false], "only what was asked");
+    seen.server.shut_down();
+
+    let gate = never_imported(|| Err("no room".into()));
+    let mut seen = started_as("reload-no-mark", &reloading(&[]), gate, by_reload);
     seen.until(LIMIT, |seen| !seen.shown.is_empty());
     assert_eq!(
         seen.shown[0].1,
-        "this version has no command fake.undeclared"
+        "the project was not imported: no room; M-x kotlin-reload-project imports the project again"
     );
-    assert!(!seen.logged("executeCommand: "), "nothing was sent");
+    assert!(reloads(&seen).is_empty());
+    seen.server.shut_down();
+}
 
-    seen.server.run_command("fake.import");
-    seen.until(LIMIT, |seen| told(seen) == 5 && seen.logged("stderr: said"));
-    assert!(seen.logged(r#"executeCommand: {"arguments":[],"command":"fake.import"}"#));
-    assert_eq!((seen.builds_changed, seen.shown.len()), (2, 1));
+/// ADR 0359: an import that fails is said, by the server's answer or by what it told before, and
+/// the import is off after it; a second ask while one runs asks nothing.
+#[test]
+fn a_failed_import_is_said_and_one_that_runs_is_not_doubled() {
+    let state = json!({"notify": {"method": "intellij/workspaceImportState", "params": {
+        "phase": "FINISHED", "folders": [
+            {"folderUri": "file:///a/", "status": "SUCCESS"},
+            {"folderUri": "file:///b/", "status": "FAILED", "message": "Gradle sync failed"},
+        ],
+    }}});
+    let off = json!([{"reply": null}]);
+    let failed = json!([{"sleep_ms": 300}, state, {"reply": null}]);
+    let refused = json!([{"error": {"code": -1, "message": "no\u{202e}"}}]);
+    let script = reloading(&[failed, off, refused]);
+    let mut seen = started_as("reload-fails", &script, open(), by_reload);
+    seen.until(LIMIT, |seen| seen.logged("initialized"));
+    seen.server.import_again();
+    seen.server.import_again();
+    seen.until(LIMIT, |seen| reloads(seen).len() == 2);
+    seen.server.import_again();
+    seen.until(LIMIT, |seen| reloads(seen).len() == 4);
+    let said: Vec<_> = seen.shown.iter().map(|(_, text)| text.as_str()).collect();
+    let again = "; M-x kotlin-reload-project imports the project again";
+    assert_eq!(
+        said,
+        [
+            "the project is being imported already".to_owned(),
+            format!("the import failed: Gradle sync failed{again}"),
+            format!("the import failed: no\\u{{202e}} (-1){again}"),
+        ]
+    );
+    assert_eq!(reloads(&seen), [true, false, true, false]);
+    seen.server.shut_down();
+}
 
-    seen.server.run_command("fake.fails");
-    seen.until(LIMIT, |seen| seen.shown.len() == 2);
-    assert_eq!(seen.shown[1].1, "fake.fails failed: no\\u{202e} (-1)");
+/// ADR 0359: a server that crashes as it imports starts again and does not import by itself, so
+/// that no build runs in a loop; the person is told.
+#[test]
+fn a_crash_while_importing_is_said_and_not_repeated() {
+    let marks = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let inner = open();
+    let gate: Gate = Box::new(move || {
+        let mut found = inner()?;
+        let marks = std::sync::Arc::clone(&marks);
+        if !marks.load(std::sync::atomic::Ordering::SeqCst) {
+            found.first_import = Some(FirstImport(Box::new(move || {
+                marks.store(true, std::sync::atomic::Ordering::SeqCst);
+                Ok(())
+            })));
+        }
+        Ok(found)
+    });
+    let script = reloading(&[json!([{"exit": 3}])]);
+    let mut seen = started_as("reload-crash", &script, gate, by_reload);
+    seen.until(LIMIT, |seen| {
+        seen.log
+            .iter()
+            .filter(|line| line.contains("initialized"))
+            .count()
+            == 2
+    });
+    assert!(
+        (seen.shown.iter()).any(|(_, said)| said.starts_with("the import did not end; ")),
+        "{:?}",
+        seen.shown
+    );
+    assert_eq!(reloads(&seen), [true]);
     seen.server.shut_down();
 }
 

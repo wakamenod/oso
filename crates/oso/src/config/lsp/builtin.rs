@@ -4,6 +4,7 @@
 //! Must not depend on: `app`, `dispatch` or the file system, as `[lsp]`'s parsing.
 
 use oso_core::buffer::Mode;
+use oso_lsp::server::Import;
 use serde_json::json;
 
 use super::{AlsoIn, Entry, Helper, InProject, InSdk, Skips, WhenThere};
@@ -177,7 +178,7 @@ fn jdtls() -> Entry {
         })),
         keeps_data: true,
         // Of its requests the one that reaches builds in subfolders too.
-        imports_by: Some("java.project.import"),
+        imports_by: Some(Import::Command("java.project.import")),
         shows_classes: true,
         // It takes each save's text with `didSave`, which oso does not send: this instead.
         watches: true,

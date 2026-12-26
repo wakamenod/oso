@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 
 use crate::protocol::{self, Outcome};
 
+use super::super::Import;
 use super::run::Run;
 use super::{Asked, Session};
 
@@ -15,13 +16,23 @@ use super::{Asked, Session};
 pub(super) const NOT_READY: &str = "not ready: nothing was asked";
 
 impl Session {
-    /// Asks `run`'s server to run its command `name`, if it declared it. `Err` says why it stops
-    /// the server.
-    pub(super) fn run_command(&mut self, run: &mut Run, name: &'static str) -> Result<(), String> {
+    /// Asks `run`'s server to import the project again, the way its start names. `Err` says why
+    /// it stops the server.
+    pub(super) fn import_again(&mut self, run: &mut Run) -> Result<(), String> {
         if !run.ready || run.stopping.is_some() {
             self.say(NOT_READY.to_owned());
             return Ok(());
         }
+        match self.start.imports_by {
+            Some(Import::Command(name)) => self.run_command(run, name),
+            Some(Import::Reload) => self.reload(run),
+            None => Ok(()),
+        }
+    }
+
+    /// Asks `run`'s server, which is ready, to run its command `name`, if it declared it. `Err`
+    /// says why it stops the server.
+    fn run_command(&mut self, run: &mut Run, name: &'static str) -> Result<(), String> {
         if !run.actions.acting.commands.iter().any(|own| own == name) {
             self.say(format!("this version has no command {name}"));
             return Ok(());

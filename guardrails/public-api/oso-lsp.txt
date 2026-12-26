@@ -713,6 +713,18 @@ impl core::fmt::Debug for oso_lsp::server::FileChangeKind
 pub fn oso_lsp::server::FileChangeKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_lsp::server::FileChangeKind
 impl core::marker::StructuralPartialEq for oso_lsp::server::FileChangeKind
+pub enum oso_lsp::server::Import
+pub oso_lsp::server::Import::Command(&'static str)
+pub oso_lsp::server::Import::Reload
+impl core::clone::Clone for oso_lsp::server::Import
+pub fn oso_lsp::server::Import::clone(&self) -> oso_lsp::server::Import
+impl core::cmp::Eq for oso_lsp::server::Import
+impl core::cmp::PartialEq for oso_lsp::server::Import
+pub fn oso_lsp::server::Import::eq(&self, &oso_lsp::server::Import) -> bool
+impl core::fmt::Debug for oso_lsp::server::Import
+pub fn oso_lsp::server::Import::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_lsp::server::Import
+impl core::marker::StructuralPartialEq for oso_lsp::server::Import
 pub enum oso_lsp::server::Prepared
 pub oso_lsp::server::Prepared::At
 pub oso_lsp::server::Prepared::At::end: usize
@@ -917,9 +929,13 @@ pub fn oso_lsp::server::FileChange::eq(&self, &oso_lsp::server::FileChange) -> b
 impl core::fmt::Debug for oso_lsp::server::FileChange
 pub fn oso_lsp::server::FileChange::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_lsp::server::FileChange
+pub struct oso_lsp::server::FirstImport(pub alloc::boxed::Box<(dyn core::ops::function::FnOnce() -> core::result::Result<(), alloc::string::String> + core::marker::Send)>)
+impl core::fmt::Debug for oso_lsp::server::FirstImport
+pub fn oso_lsp::server::FirstImport::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_lsp::server::Found
 pub oso_lsp::server::Found::args: alloc::vec::Vec<std::ffi::os_str::OsString>
 pub oso_lsp::server::Found::executable: oso_platform::process::Executable
+pub oso_lsp::server::Found::first_import: core::option::Option<oso_lsp::server::FirstImport>
 pub oso_lsp::server::Found::lock: core::option::Option<std::fs::File>
 pub oso_lsp::server::Found::notes: alloc::vec::Vec<alloc::string::String>
 pub oso_lsp::server::Found::options: core::option::Option<serde_json::value::Value>
@@ -990,11 +1006,11 @@ pub fn oso_lsp::server::Server::cancel(&self, u64, oso_lsp::server::AskKind)
 pub fn oso_lsp::server::Server::change(&self, oso_lsp::server::Change)
 pub fn oso_lsp::server::Server::close(&self, u64)
 pub fn oso_lsp::server::Server::files_changed(&self, alloc::vec::Vec<oso_lsp::server::FileChange>)
+pub fn oso_lsp::server::Server::import_again(&self)
 pub fn oso_lsp::server::Server::open(&self, oso_lsp::server::Document)
 pub fn oso_lsp::server::Server::quit(&self)
 pub fn oso_lsp::server::Server::rename(&self, oso_lsp::server::Ask, alloc::boxed::Box<str>)
 pub fn oso_lsp::server::Server::restart(&self, oso_lsp::server::Start, oso_lsp::server::Gate)
-pub fn oso_lsp::server::Server::run_command(&self, &'static str)
 pub fn oso_lsp::server::Server::save(&self, u64)
 pub fn oso_lsp::server::Server::shut_down(&self)
 pub fn oso_lsp::server::Server::start(oso_lsp::server::Start, oso_lsp::server::Gate, oso_lsp::server::Wake, oso_lsp::server::Waits) -> std::io::error::Result<oso_lsp::server::Server>
@@ -1028,6 +1044,7 @@ impl core::fmt::Debug for oso_lsp::server::Shown
 pub fn oso_lsp::server::Shown::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_lsp::server::Shown
 pub struct oso_lsp::server::Start
+pub oso_lsp::server::Start::imports_by: core::option::Option<oso_lsp::server::Import>
 pub oso_lsp::server::Start::inherit: alloc::vec::Vec<alloc::string::String>
 pub oso_lsp::server::Start::name: alloc::string::String
 pub oso_lsp::server::Start::number: usize
