@@ -17,6 +17,8 @@ oso-view = { workspace = true, optional = true }
 oso-platform = { workspace = true, optional = true }
 # PNG, JPEG, GIF, WebP and BMP, in Rust, only here: oso links no decoder (ADR 0231).
 image = { workspace = true, optional = true }
+# A PNG's, JPEG's or WebP's colour profile (ADR 0231), which `image` gives as bytes alone.
+moxcms = { workspace = true, optional = true }
 # SVG, with no text, fonts or raster images (ADR 0231, step 3b).
 resvg = { workspace = true, optional = true }
 
@@ -30,6 +32,7 @@ helper = [
     "dep:oso-platform",
     "oso-platform/view-decoders",
     "dep:image",
+    "dep:moxcms",
     "dep:resvg",
 ]
 

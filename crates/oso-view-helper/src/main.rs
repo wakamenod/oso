@@ -29,6 +29,8 @@ mod pdf;
 #[cfg(any(unix, windows))]
 mod picture;
 #[cfg(any(unix, windows))]
+mod profile;
+#[cfg(any(unix, windows))]
 mod raster;
 #[cfg(any(unix, windows))]
 mod serve;

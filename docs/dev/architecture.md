@@ -130,7 +130,8 @@ calls CEF through function pointers that `oso_platform::library` finds with `dls
 `oso_platform::signature` has checked the framework; it has no `extern` block and links
 nothing. `oso-view` depends on `oso-platform` only; the tip crate and `oso-view-helper` use it
 ([ADR 0231](adr/0231-images-and-pdfs.md)). `oso-view-helper` holds every image decoder (`image`,
-`resvg`, and ImageIO through `oso-platform`'s `view-decoders` feature, which only it turns on).
+`moxcms` for a colour profile, `resvg`, and ImageIO through `oso-platform`'s `view-decoders`
+feature, which only it turns on).
 `oso-device` depends on `oso-platform` only, and `oso-device-helper` uses it
 ([ADR 0357](adr/0357-a-device-pane.md)); the tip crate does not yet. The helper's `simulator.rs` calls
 Objective-C itself, the one place outside `oso-platform` that does: it holds a private framework's

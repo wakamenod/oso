@@ -434,7 +434,8 @@ features beyond the browser (T11).
   in a less privileged AppContainer with no capability, in a job, with mitigations, and the
   helper checks each of them before it reads a byte. The file is duplicated into it read-only,
   and the shared memory only to read and write, for the pixels. Where no sandbox can be had, no
-  helper starts and no picture is decoded.
+  helper starts and no picture is decoded. A still picture's ICC colour profile, below 4 MiB, is read there too, by
+  `moxcms`, whose own memory `image`'s limit does not count; oso's watch on the helper's memory and time holds for it.
 - **The view helper on Windows, from source.** Windows has no install yet. oso looks for
   `oso-view-helper.exe` beside its own `oso.exe` (a `\\?\C:\` path loses its prefix; a share's,
   `\\?\UNC\`, is refused, and then no helper starts). Build it in a cargo invocation of its own,

@@ -277,6 +277,16 @@ pub(crate) mod in_its_sandbox {
         assert_eq!(child.wait().unwrap().code(), Some(5));
     }
 
+    /// `picture` as a PNG with a colour profile: reading that must need nothing the sandbox refuses.
+    fn with_a_profile(picture: &image::DynamicImage) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        let mut encoder = image::codecs::png::PngEncoder::new(&mut bytes);
+        let p3 = moxcms::ColorProfile::new_display_p3().encode().unwrap();
+        image::ImageEncoder::set_icc_profile(&mut encoder, p3).unwrap();
+        picture.write_with_encoder(encoder).unwrap();
+        bytes
+    }
+
     /// Every format it reads, and crafted files, answered inside the sandbox: what each decoder
     /// does there is allowed, or the helper would have ended (ADR 0251).
     #[test]
@@ -297,6 +307,7 @@ pub(crate) mod in_its_sandbox {
   <image href="/etc/hosts" width="5" height="4"/>
 </svg>"##;
         let files = [
+            with_a_profile(&rgb),
             encoded(DynamicImage::ImageRgba8(rgba.clone()), ImageFormat::Png),
             encoded(rgb.clone(), ImageFormat::Jpeg),
             encoded(DynamicImage::ImageRgba8(rgba.clone()), ImageFormat::Gif),

@@ -52,6 +52,8 @@ tiny-skia = { version = "0.12", default-features = false, features = ["std", "si
 # no text, no system fonts and no raster images; it turns on tiny-skia's PNG code, which only
 # the helper calls.
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
+# A picture's colour profile (ADR 0231), in oso-view-helper only. `image` brings this version too.
+moxcms = { version = "0.8.1", default-features = false, features = ["lut"] }
 resvg = { version = "0.50", default-features = false }
 # Grapheme clusters (UAX #29) and East Asian Width (UAX #11) for the display
 # model's cell grid (ADR 0005, ADR 0035). Same Unicode version in both.

@@ -18,8 +18,8 @@ and speaks `oso-view`'s protocol with it.
   pixel is decoded; then one frame is drawn at the size that fits, as straight RGBA, at the
   start of the mapping.
 - The decoders: `raster` (PNG, JPEG, GIF, WebP and BMP through `image`, within its memory
-  limit), `vector` (SVG through `resvg`, resolving no image it names: no file and no other
-  format), and `system` (HEIC, HEIF and TIFF through ImageIO, macOS only, whose bindings are
+  limit, with `profile` turning a still's colours into sRGB by its ICC profile), `vector` (SVG
+  through `resvg`, resolving no image it names: no file and no other format), and `system` (HEIC, HEIF and TIFF through ImageIO, macOS only, whose bindings are
   `oso_platform::image_io`, with oso-platform's `view-decoders` feature, which only this crate
   turns on).
 - Tests: `decode/tests.rs` answers requests in-process with crafted files (a tiny file that
