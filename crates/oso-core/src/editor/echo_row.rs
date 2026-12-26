@@ -50,7 +50,11 @@ impl Editor {
     ) -> Option<PromptLayout> {
         let one_row = matches!(
             prompt.kind,
-            Kind::Text { .. } | Kind::Number { .. } | Kind::Passphrase | Kind::Question { .. }
+            Kind::Text { .. }
+                | Kind::Number { .. }
+                | Kind::Passphrase
+                | Kind::Question { .. }
+                | Kind::Keyed { .. }
         ) && prompt.candidates().is_none()
             && !prompt.low;
         let own = !prompt.from_agent() && self.prompt_source(prompt.id).is_none();

@@ -429,6 +429,7 @@ impl Editor {
         let id = self.trims.waiting[index].buffer;
         let Some(buffer) = self.buffer(id) else {
             self.trims.waiting.swap_remove(index);
+            self.save_some_dropped(id);
             return None;
         };
         if self.crossing_buffer() == Some(id) {
@@ -484,6 +485,7 @@ impl Editor {
         let refused = went.err();
         if let Some(refused) = refused {
             self.error(format!("Not saved: {refused}"));
+            self.save_some_dropped(id);
         }
         Some(TrimOutcome {
             buffer: id,
@@ -516,6 +518,7 @@ impl Editor {
             buffer.set_saving(false);
         }
         self.error("Not saved: the whitespace scan could not start");
+        self.save_some_dropped(waiting.buffer);
     }
 
     /// Scans the waiting entry at `index` again, over the text as it is now: what the setting

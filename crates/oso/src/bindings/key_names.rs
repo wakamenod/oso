@@ -186,6 +186,7 @@ const COMMANDS: &[Group] = &[
             ("find-file", "open file…"),
             ("recentf-open", "recent file…"),
             ("save-buffer", "save"),
+            ("save-some-buffers", "save files…"),
             ("write-file", "save as…"),
             ("dired", "directory…"),
             ("dired-jump", "this directory"),

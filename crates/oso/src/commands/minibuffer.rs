@@ -61,6 +61,14 @@ pub const COMMANDS: &[Command] = &[
         run: answer_third,
         state: None,
     },
+    Command {
+        name: "answer-key",
+        doc: "Answer a question that has keys of its own, with the key pressed.\n\nThe question names each of its keys and what it does, as those of `save-some-buffers` do.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: answer_key,
+        state: None,
+    },
 ];
 
 fn exit_minibuffer(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
@@ -100,13 +108,22 @@ fn answer_no(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 }
 
 /// What a key that answers nothing says of the open question: its keys (ADR 0133).
-pub(crate) fn answer_hint(editor: &oso_core::editor::Editor) -> &'static str {
-    let third = editor.prompt().map(oso_core::minibuffer::Prompt::kind);
-    if let Some(oso_core::minibuffer::Kind::Question { third: Some(_), .. }) = third {
-        "Answer y, n or w"
-    } else {
-        "Answer y or n"
+pub(crate) fn answer_hint(editor: &oso_core::editor::Editor) -> String {
+    let kind = editor.prompt().map(oso_core::minibuffer::Prompt::kind);
+    match kind.filter(|kind| kind.is_question()) {
+        Some(kind) => format!("Answer {}", kind.keys_said()),
+        None => "Answer y or n".to_owned(),
     }
+}
+
+/// Answers a question with keys of its own with the key pressed.
+fn answer_key(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let answered = (ctx.key_char()).is_some_and(|key| ctx.editor.answer_question_key(key).is_ok());
+    if !answered {
+        return Err(CommandError::new(answer_hint(ctx.editor)));
+    }
+    ctx.request_redraw();
+    Ok(())
 }
 
 fn answer_third(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

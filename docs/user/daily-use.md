@@ -442,6 +442,24 @@ and type on. In a Markdown file, two or more spaces after text stay, as they are
 there. One `C-z` after a save puts back what the cleanup deleted. `M-x delete-trailing-whitespace`
 cleans the buffer, or the region, once, whatever the setting.
 
+`C-x s` goes through every file with unsaved edits and asks about each, such as
+`Save src/app.rs? (1 of 3)`:
+
+| Key | Does |
+|---|---|
+| `y` | Saves it, and asks about the next |
+| `n` | Leaves it, and asks about the next |
+| `!` | Saves it and all that are left |
+| `.` | Saves it, and asks no more |
+| `q` / `C-g` | Stops; what was saved stays saved |
+
+`C-u C-x s` saves them all without asking, as `!` does. If a save found that a file changed on
+disk, both leave it for a question of its own, `Save over src/app.rs?`, so nothing goes over
+another program's changes unseen. In the end the echo area says what happened, such as `Saved 2
+files, 1 left unsaved`. `C-x s` cleans whitespace and adds the final newline as `C-x C-s` does, but
+it does not reindent and does not have a language server format the file, which the settings below
+do for `C-x C-s` only. A buffer with no file, such as `*scratch*`, is not asked about.
+
 A save can also reindent, by the same rules as `TAB` and `C-M-\`:
 
 ```toml

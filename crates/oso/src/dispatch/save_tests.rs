@@ -554,6 +554,7 @@ fn a_file_changed_again_after_the_question_is_kept_and_asked_about_again() {
 }
 
 mod leaving;
+mod some;
 
 #[test]
 fn revert_asks_before_it_discards_edits() {

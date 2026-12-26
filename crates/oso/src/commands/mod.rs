@@ -88,6 +88,7 @@ pub(crate) mod replace;
 pub(crate) mod restart;
 pub(crate) mod review;
 mod save;
+mod save_some;
 mod scroll;
 pub(crate) mod session;
 mod sexp;
@@ -240,6 +241,7 @@ const TABLES: &[&[Command]] = &[
     review::SEND_COMMANDS,
     review::START_COMMANDS,
     save::COMMANDS,
+    save_some::COMMANDS,
     scroll::COMMANDS,
     session::COMMANDS,
     shell_command::COMMANDS,
@@ -539,6 +541,7 @@ mod tests {
         "view-lossage",
         // Answering a prompt, choosing what it answers, and running a command by name
         // (ADR 0076).
+        "answer-key",
         "answer-no",
         "answer-third",
         "answer-yes",
@@ -808,6 +811,8 @@ mod tests {
         // Exiting, and leaving what the person is doing.
         "keyboard-quit",
         "save-buffers-kill-terminal",
+        // Its questions, one a file, are the person's to answer.
+        "save-some-buffers",
         "quit-when-idle",
         // A hosted session's saved screen, which an agent must not read (ADR 0121).
         "session-explain-file",

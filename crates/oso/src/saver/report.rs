@@ -12,6 +12,14 @@ use super::{SaveError, SaveReport, Unsynced, elsewhere};
 
 /// Takes a report in: updates the buffer, and says how it went. Never quotes text.
 pub fn apply(editor: &mut Editor, report: SaveReport) {
+    let buffer = report.buffer;
+    let wrong = say(editor, report).then_some(buffer);
+    // The last save of a `C-x s` says how it went as a whole, after its own message.
+    editor.save_some_say(wrong);
+}
+
+/// Takes the report in, and says what it is. Returns whether that is an error.
+fn say(editor: &mut Editor, report: SaveReport) -> bool {
     let SaveReport {
         buffer,
         path: path_buf,
@@ -32,7 +40,7 @@ pub fn apply(editor: &mut Editor, report: SaveReport) {
         Ok(None) => {
             editor.save_unneeded(buffer);
             editor.message(SaveRefused::Unmodified.to_string());
-            return;
+            return false;
         }
         Ok(Some(written)) => {
             match written.moved {
@@ -48,7 +56,7 @@ pub fn apply(editor: &mut Editor, report: SaveReport) {
             match (written.unsynced, lost) {
                 (None, None) => {
                     editor.message(format!("Wrote {path}"));
-                    return;
+                    return false;
                 }
                 (None, Some(lost)) => lost,
                 (Some(unsynced), lost) => {
@@ -88,6 +96,7 @@ pub fn apply(editor: &mut Editor, report: SaveReport) {
         }
     };
     editor.error(message);
+    true
 }
 
 /// A write to a new place put `content` there as `stamp`: the buffer now visits it, judged as

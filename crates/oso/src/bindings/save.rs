@@ -3,4 +3,8 @@
 //! Must not depend on: `dispatch`, `app` or winit; bindings are data.
 
 /// Key sequences and the commands they run.
-pub const BINDINGS: &[(&str, &str)] = &[("C-x C-s", "save-buffer"), ("C-x x g", "revert-buffer")];
+pub const BINDINGS: &[(&str, &str)] = &[
+    ("C-x C-s", "save-buffer"),
+    ("C-x s", "save-some-buffers"),
+    ("C-x x g", "revert-buffer"),
+];

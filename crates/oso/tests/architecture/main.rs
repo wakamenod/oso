@@ -163,6 +163,7 @@ fn only_enghi_s_task_list_and_wdired_ask_a_question_whose_n_runs_a_command() {
     let workspace = Workspace::current();
     let files = workspace.rust_sources();
     assert_none(&questions::problems(&files));
+    assert_none(&questions::keyed_problems(&files));
 }
 
 #[test]

@@ -172,7 +172,7 @@ fn owner(editor: &Editor) -> (Owner, &'static [Says]) {
     if let Some(prompt) = editor.prompt() {
         let says = match prompt.kind() {
             Kind::Question { .. } if prompt.from_agent() => AGENT_QUESTION,
-            Kind::Question { .. } => QUESTION,
+            Kind::Question { .. } | Kind::Keyed { .. } => QUESTION,
             Kind::Draft => DRAFT,
             Kind::Date { .. } => DATE,
             Kind::Complete { history } if history == crate::commands::agent_sessions::PICK => PICK,

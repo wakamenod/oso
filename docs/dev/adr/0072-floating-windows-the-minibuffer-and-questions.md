@@ -1,6 +1,6 @@
 # 0072. Floating windows, the minibuffer and questions
 
-- Status: Accepted, amended by 0085, 0076, 0090, 0091, 0112, 0113, 0116, 0158, 0191, 0206 (B7b, and B4e: a page's questions), 0207, 0233, 0315 (places a float in its anchor; requests take no keys by themselves) and 0241 (2026-12-25: a prompt with no list is 68 columns wide, and a typed text's answer grows to 3 rows)
+- Status: Accepted, amended by 0085, 0076, 0090, 0091, 0112, 0113, 0116, 0158, 0191, 0206 (B7b, and B4e: a page's questions), 0207, 0233, 0315 (places a float in its anchor; requests take no keys by themselves) and 0241 (2026-12-25: a prompt with no list is 68 columns wide, and a typed text's answer grows to 3 rows); "Questions with keys of their own, as amended" (2026-12-27)
 - Date: 2026-11-08
 
 ## Context
@@ -437,3 +437,33 @@ These ADRs stay as they are; this one changes the following:
   text while answering.
 - **One layer for a float, with the border as a pane around the content:** the content panes would overlap
   the chrome, which one layer forbids.
+
+## Questions with keys of their own, as amended
+
+Amended on 2026-12-27. A question had `y`, `n` and at most `w` (ADR 0133). `C-x s`
+(`save-some-buffers`), which the rename's message, ADRs 0138, 0228 and 0343 and the user guide
+already named, needs more. The author chose its form, words and keys on 2026-12-26, over one
+question for all the files.
+
+- **A question may have keys of its own (`Kind::Keyed`),** at most five, each on a chip with what it
+  does. Every key runs the question's one command, confirmed, and tells it the key, so `n` or `q` may
+  act too. None is a default: `SPC`, `DEL` and `RET` answer nothing, and another key says which keys
+  there are. `C-g` runs nothing. The architecture test names the one caller; another needs the
+  author's word, as for `ask_with_no` (ADR 0191).
+- **`C-x s` asks `Save src/app.rs? (1 of 3)` for each modified buffer that visits a file:** `y` save,
+  `n` skip, `!` save all left, `.` save it and stop (`save, stop` on the row), `q` stop. Each save
+  starts at once. The place is the file's from its project's root, its last 40 cells.
+- **A file a save found changed on disk** is asked about as `Save over src/app.rs? It changed on disk
+  since it was read. (2 of 3)`. The answer goes over the file as it was found then; found changed
+  again, it is asked about again. `!` and `C-u C-x s`, which saves all without asking, leave such a
+  file to its question.
+- **At the end** the echo area says `Saved 2 files, 1 left unsaved`, once the saves have ended. `C-g`
+  ends it as `q` does, and a later save says nothing of it. After an error it says that `*Messages*`
+  says more. With nothing to save: `(No files need saving)`.
+- **It does not reindent, as it does not format (ADR 0343):** both are `C-x C-s`'s, in the buffer in
+  view. Whitespace cleanup and the final newline are every save's.
+- **Reach `Person`,** so the channel's rule about buffers an agent opened stays in `save-buffer`.
+- **What the keys do shows in a window of about 72 columns or more;** a narrower one shows the keys
+  alone, as for every question. The row holds 64 cells at most, so `.` says `save, stop`: a longer
+  word there would leave all five without theirs.
+- There is no key to look at the file first, for now.

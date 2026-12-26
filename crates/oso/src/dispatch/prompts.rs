@@ -461,32 +461,8 @@ impl Dispatcher {
                     self.forget_closed(editor);
                     waiting.map(|reading| self.answered(editor, &reading, &text, (secret, around)))
                 }
-                Some(Outcome::Run(name)) => {
-                    // What the person's `y` to the agent's question runs is the agent's, so
-                    // that a prompt it opens says so too (ADR 0085).
-                    let agents = editor.take_agents_answer();
-                    self.ran_for_agent |= agents;
-                    self.forget_closed(editor);
-                    let Some(id) = self.registry.lookup(name) else {
-                        // A bug: a question named a command that does not exist.
-                        log::error!("a question's answer names no command: {name}");
-                        editor.message(format!("No command named {name}"));
-                        break;
-                    };
-                    let invocation = Invocation {
-                        confirmed: true,
-                        ..Invocation::default()
-                    };
-                    let mut run = |editor: &mut Editor| {
-                        self.execute(editor, id, Args::NONE, invocation, Step::MayJoin)
-                            .0
-                    };
-                    Some(if agents {
-                        editor.for_agent(|editor| run(editor))
-                    } else {
-                        run(editor)
-                    })
-                }
+                Some(Outcome::Run(name)) => self.run_answered(editor, name, None),
+                Some(Outcome::RunKey(name, key)) => self.run_answered(editor, name, Some(key)),
                 None => {
                     self.forget_closed(editor);
                     None
@@ -505,6 +481,41 @@ impl Dispatcher {
             log::error!("a prompt's outcome was left past {MOST_FOLLOW_UPS} commands: {left:?}");
         }
         effects
+    }
+
+    /// Runs the command `name` a question's answer names, confirmed, telling it the `key` of a
+    /// question with keys of its own.
+    fn run_answered(
+        &mut self,
+        editor: &mut Editor,
+        name: &'static str,
+        key: Option<char>,
+    ) -> Option<Effects> {
+        // What the person's `y` to the agent's question runs is the agent's, so that a prompt it
+        // opens says so too (ADR 0085).
+        let agents = editor.take_agents_answer();
+        self.ran_for_agent |= agents;
+        self.forget_closed(editor);
+        let Some(id) = self.registry.lookup(name) else {
+            // A bug: a question named a command that does not exist.
+            log::error!("a question's answer names no command: {name}");
+            editor.message(format!("No command named {name}"));
+            return None;
+        };
+        let invocation = Invocation {
+            confirmed: true,
+            key_char: key,
+            ..Invocation::default()
+        };
+        let mut run = |editor: &mut Editor| {
+            self.execute(editor, id, Args::NONE, invocation, Step::MayJoin)
+                .0
+        };
+        Some(if agents {
+            editor.for_agent(|editor| run(editor))
+        } else {
+            run(editor)
+        })
     }
 
     /// Runs `save-buffers-kill-terminal` for the window's close button, as `C-x C-c` does,

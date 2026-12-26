@@ -300,6 +300,16 @@ fn a_save_tangles_an_approved_file_and_a_change_on_disk_asks_again() {
     type_and_save(&mut app, "5", "Tangled 1 block to 1 file");
     assert_eq!(fs::read_to_string(&target).unwrap(), "key = 945\n");
 
+    // `C-x s`'s save is the person's too, and its question does not stop the tangle.
+    app.send_keys("M-< C-n C-e 6 C-x s");
+    let state = app.wait_for("the question", |state| question(state).starts_with("Save "));
+    assert!(question(&state).contains("saved.org? (1 of 1)"), "{state}");
+    app.send_keys("y");
+    app.wait_for("the tangle", |state| {
+        echo(state) == "Tangled 1 block to 1 file"
+    });
+    assert_eq!(fs::read_to_string(&target).unwrap(), "key = 9456\n");
+
     // A file with no target saves as any other, and says nothing more.
     app.open_file(&notes);
     app.wait_for("the notes", |state| {

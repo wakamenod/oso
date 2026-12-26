@@ -19,6 +19,7 @@ use crate::window::Window;
 
 mod default;
 mod growing;
+mod keyed;
 mod third;
 mod waiting;
 pub(super) use waiting::Waiting;
@@ -510,6 +511,7 @@ impl Editor {
         // now (ADR 0116).
         self.project_search_look_again();
         self.completion_look_again();
+        self.save_some_closed(prompt.id);
         Some(prompt)
     }
 

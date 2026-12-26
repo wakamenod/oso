@@ -3887,6 +3887,21 @@ impl core::fmt::Display for oso_core::editor::SaveRefused
 pub fn oso_core::editor::SaveRefused::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::SaveRefused
 impl core::marker::StructuralPartialEq for oso_core::editor::SaveRefused
+pub enum oso_core::editor::SaveSomeAnswer
+pub oso_core::editor::SaveSomeAnswer::Last
+pub oso_core::editor::SaveSomeAnswer::Rest
+pub oso_core::editor::SaveSomeAnswer::Save
+pub oso_core::editor::SaveSomeAnswer::Skip
+pub oso_core::editor::SaveSomeAnswer::Stop
+impl core::clone::Clone for oso_core::editor::SaveSomeAnswer
+pub fn oso_core::editor::SaveSomeAnswer::clone(&self) -> oso_core::editor::SaveSomeAnswer
+impl core::cmp::Eq for oso_core::editor::SaveSomeAnswer
+impl core::cmp::PartialEq for oso_core::editor::SaveSomeAnswer
+pub fn oso_core::editor::SaveSomeAnswer::eq(&self, &oso_core::editor::SaveSomeAnswer) -> bool
+impl core::fmt::Debug for oso_core::editor::SaveSomeAnswer
+pub fn oso_core::editor::SaveSomeAnswer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::SaveSomeAnswer
+impl core::marker::StructuralPartialEq for oso_core::editor::SaveSomeAnswer
 pub enum oso_core::editor::ScopeKind
 pub oso_core::editor::ScopeKind::Branch
 pub oso_core::editor::ScopeKind::Commit
@@ -5003,6 +5018,9 @@ pub fn oso_core::editor::Editor::take_prompt_outcome(&mut self) -> core::option:
 pub fn oso_core::editor::Editor::tiled(&self) -> (&oso_core::window::Window, &oso_core::buffer::Buffer)
 pub fn oso_core::editor::Editor::walk_history(&mut self, bool) -> core::result::Result<(), oso_core::minibuffer::PromptError>
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::answer_question_key(&mut self, char) -> core::result::Result<(), oso_core::minibuffer::PromptError>
+pub fn oso_core::editor::Editor::ask_keyed(&mut self, impl core::convert::Into<alloc::string::String>, &'static str, &'static [oso_core::minibuffer::KeyAnswer]) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::answer_question_third(&mut self) -> core::result::Result<(), oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::ask_with_no(&mut self, impl core::convert::Into<alloc::string::String>, &'static str, &'static str) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::ask_with_third(&mut self, impl core::convert::Into<alloc::string::String>, &'static str, [&'static str; 2], oso_core::minibuffer::Third) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
@@ -5823,6 +5841,14 @@ pub fn oso_core::editor::Editor::set_review_target(&mut self, core::option::Opti
 pub fn oso_core::editor::Editor::set_scope_count(&mut self, oso_core::project::ProjectId, u64, oso_core::editor::ScopeKind, oso_core::editor::Count) -> bool
 pub fn oso_core::editor::Editor::start_scope_counts(&mut self, oso_core::project::ProjectId, &[oso_core::editor::ScopeKind]) -> u64
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::save_some_answer(&mut self, oso_core::editor::SaveSomeAnswer)
+pub fn oso_core::editor::Editor::save_some_asked(&mut self, oso_core::minibuffer::PromptId)
+pub fn oso_core::editor::Editor::save_some_begin(&mut self) -> usize
+pub fn oso_core::editor::Editor::save_some_next(&mut self) -> core::option::Option<oso_core::editor::SaveSomeAsk>
+pub fn oso_core::editor::Editor::save_some_rest(&mut self)
+pub fn oso_core::editor::Editor::save_some_say(&mut self, core::option::Option<oso_core::buffer::BufferId>) -> bool
+pub fn oso_core::editor::Editor::saves_some(&self) -> bool
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::scroll_view_sideways(&mut self, oso_core::window::WindowId, isize) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::search_card(&self) -> core::option::Option<oso_core::frame::CellRect>
@@ -6465,6 +6491,20 @@ pub oso_core::editor::SaveJob::elsewhere: core::option::Option<oso_core::editor:
 pub oso_core::editor::SaveJob::only_if_gone: bool
 pub oso_core::editor::SaveJob::path: std::path::PathBuf
 pub oso_core::editor::SaveJob::text: oso_core::rope::Rope
+pub struct oso_core::editor::SaveSomeAsk
+pub oso_core::editor::SaveSomeAsk::at: usize
+pub oso_core::editor::SaveSomeAsk::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::SaveSomeAsk::of: usize
+pub oso_core::editor::SaveSomeAsk::over: bool
+impl core::clone::Clone for oso_core::editor::SaveSomeAsk
+pub fn oso_core::editor::SaveSomeAsk::clone(&self) -> oso_core::editor::SaveSomeAsk
+impl core::cmp::Eq for oso_core::editor::SaveSomeAsk
+impl core::cmp::PartialEq for oso_core::editor::SaveSomeAsk
+pub fn oso_core::editor::SaveSomeAsk::eq(&self, &oso_core::editor::SaveSomeAsk) -> bool
+impl core::fmt::Debug for oso_core::editor::SaveSomeAsk
+pub fn oso_core::editor::SaveSomeAsk::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::SaveSomeAsk
+impl core::marker::StructuralPartialEq for oso_core::editor::SaveSomeAsk
 pub struct oso_core::editor::ScopeMenu
 impl oso_core::editor::ScopeMenu
 pub fn oso_core::editor::ScopeMenu::base(&self) -> core::option::Option<&str>
@@ -8166,6 +8206,9 @@ pub oso_core::minibuffer::Kind::Date
 pub oso_core::minibuffer::Kind::Date::default: oso_core::date::Date
 pub oso_core::minibuffer::Kind::Date::today: oso_core::date::Date
 pub oso_core::minibuffer::Kind::Draft
+pub oso_core::minibuffer::Kind::Keyed
+pub oso_core::minibuffer::Kind::Keyed::answers: &'static [oso_core::minibuffer::KeyAnswer]
+pub oso_core::minibuffer::Kind::Keyed::command: &'static str
 pub oso_core::minibuffer::Kind::Number
 pub oso_core::minibuffer::Kind::Number::history: core::option::Option<&'static str>
 pub oso_core::minibuffer::Kind::Passphrase
@@ -8179,6 +8222,9 @@ pub oso_core::minibuffer::Kind::Text::history: core::option::Option<&'static str
 impl oso_core::minibuffer::Kind
 pub fn oso_core::minibuffer::Kind::history(self) -> core::option::Option<&'static str>
 pub fn oso_core::minibuffer::Kind::is_question(self) -> bool
+impl oso_core::minibuffer::Kind
+pub fn oso_core::minibuffer::Kind::keys(self) -> [(&'static str, &'static str); 5]
+pub fn oso_core::minibuffer::Kind::keys_said(self) -> alloc::borrow::Cow<'static, str>
 impl core::clone::Clone for oso_core::minibuffer::Kind
 pub fn oso_core::minibuffer::Kind::clone(&self) -> oso_core::minibuffer::Kind
 impl core::cmp::Eq for oso_core::minibuffer::Kind
@@ -8195,6 +8241,7 @@ pub oso_core::minibuffer::Outcome::Answered::prompt: oso_core::minibuffer::Promp
 pub oso_core::minibuffer::Outcome::Answered::secret: bool
 pub oso_core::minibuffer::Outcome::Answered::text: alloc::string::String
 pub oso_core::minibuffer::Outcome::Run(&'static str)
+pub oso_core::minibuffer::Outcome::RunKey(&'static str, char)
 impl core::fmt::Debug for oso_core::minibuffer::Outcome
 pub fn oso_core::minibuffer::Outcome::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum oso_core::minibuffer::PromptError
@@ -8255,6 +8302,19 @@ impl core::fmt::Debug for oso_core::minibuffer::CandidateRow
 pub fn oso_core::minibuffer::CandidateRow::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::minibuffer::CandidateRow
 impl core::marker::StructuralPartialEq for oso_core::minibuffer::CandidateRow
+pub struct oso_core::minibuffer::KeyAnswer
+pub oso_core::minibuffer::KeyAnswer::chip: &'static str
+pub oso_core::minibuffer::KeyAnswer::key: char
+pub oso_core::minibuffer::KeyAnswer::verb: &'static str
+impl core::clone::Clone for oso_core::minibuffer::KeyAnswer
+pub fn oso_core::minibuffer::KeyAnswer::clone(&self) -> oso_core::minibuffer::KeyAnswer
+impl core::cmp::Eq for oso_core::minibuffer::KeyAnswer
+impl core::cmp::PartialEq for oso_core::minibuffer::KeyAnswer
+pub fn oso_core::minibuffer::KeyAnswer::eq(&self, &oso_core::minibuffer::KeyAnswer) -> bool
+impl core::fmt::Debug for oso_core::minibuffer::KeyAnswer
+pub fn oso_core::minibuffer::KeyAnswer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::minibuffer::KeyAnswer
+impl core::marker::StructuralPartialEq for oso_core::minibuffer::KeyAnswer
 pub struct oso_core::minibuffer::PickedRows
 impl oso_core::minibuffer::PickedRows
 pub fn oso_core::minibuffer::PickedRows::of(&oso_core::complete::Candidates, usize, usize) -> core::option::Option<Self>
@@ -8313,13 +8373,13 @@ pub oso_core::minibuffer::PromptLayout::count: oso_core::frame::CellRect
 pub oso_core::minibuffer::PromptLayout::field: oso_core::frame::CellRect
 pub oso_core::minibuffer::PromptLayout::field_room: oso_core::frame::CellRect
 pub oso_core::minibuffer::PromptLayout::input: oso_core::frame::CellRect
-pub oso_core::minibuffer::PromptLayout::keys: [oso_core::frame::CellRect; 3]
+pub oso_core::minibuffer::PromptLayout::keys: [oso_core::frame::CellRect; 5]
 pub oso_core::minibuffer::PromptLayout::label: alloc::vec::Vec<core::ops::range::Range<usize>>
 pub oso_core::minibuffer::PromptLayout::label_cells: oso_core::frame::CellRect
 pub oso_core::minibuffer::PromptLayout::label_cut: bool
 pub oso_core::minibuffer::PromptLayout::message: oso_core::frame::CellRect
 pub oso_core::minibuffer::PromptLayout::regions: oso_core::frame::FloatRegions
-pub oso_core::minibuffer::PromptLayout::verbs: [oso_core::frame::CellRect; 3]
+pub oso_core::minibuffer::PromptLayout::verbs: [oso_core::frame::CellRect; 5]
 impl core::clone::Clone for oso_core::minibuffer::PromptLayout
 pub fn oso_core::minibuffer::PromptLayout::clone(&self) -> oso_core::minibuffer::PromptLayout
 impl core::cmp::Eq for oso_core::minibuffer::PromptLayout
@@ -8347,6 +8407,7 @@ pub const oso_core::minibuffer::KEY_GAP: usize
 pub const oso_core::minibuffer::MAX_DEPTH: usize
 pub const oso_core::minibuffer::MAX_ENTRY_BYTES: usize
 pub const oso_core::minibuffer::MAX_LABEL_ROWS: usize
+pub const oso_core::minibuffer::MOST_KEYS: usize
 pub const oso_core::minibuffer::QUESTION_END: &str
 pub const oso_core::minibuffer::VERBS: [&str; 2]
 pub fn oso_core::minibuffer::annotation_column<'a>(impl core::iter::traits::collect::IntoIterator<Item = (&'a str, &'a str)>, usize) -> usize

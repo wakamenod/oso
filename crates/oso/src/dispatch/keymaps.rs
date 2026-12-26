@@ -18,7 +18,7 @@ use oso_core::editor::Editor;
 use oso_core::frame::FloatFamily;
 use oso_core::key::KeyPress;
 use oso_core::keymap::{Binding, CANCEL, Keymap, Layers, is_cancel};
-use oso_core::minibuffer::{Kind, PromptId};
+use oso_core::minibuffer::{Kind, Prompt, PromptId};
 
 use crate::bindings;
 
@@ -46,6 +46,8 @@ pub(super) struct Keymaps {
     pub(super) minibuffer: Keymap,
     /// The keys of a question, in place of the global ones.
     pub(super) question: Keymap,
+    /// The keys of a question with keys of its own, in place of the global ones.
+    keyed: Keymap,
     /// The keys of a prompt that completes, with the minibuffer's, above the global ones
     /// (ADR 0076).
     pub(super) completing: Keymap,
@@ -127,7 +129,8 @@ impl Keymaps {
     /// and no user keys.
     pub(super) fn new(registry: &Registry, global: Keymap) -> Self {
         let [digits, minus, begun] = bindings::prefix_keymaps(registry);
-        let [minibuffer, question, completing, draft, date] = bindings::prompt_keymaps(registry);
+        let [minibuffer, question, completing, draft, date, keyed] =
+            bindings::prompt_keymaps(registry);
         let modes = Modes::new(registry);
         let (popup, [popup_commands, popup_own]) = bindings::popup_keymap(registry);
         let [lsp, version] = bindings::lsp_keymaps(registry);
@@ -141,6 +144,7 @@ impl Keymaps {
                 .collect(),
             minibuffer,
             question,
+            keyed,
             completing,
             draft,
             date,
@@ -187,6 +191,7 @@ impl Keymaps {
             zooms: _,
             minibuffer,
             question,
+            keyed,
             completing,
             draft,
             date,
@@ -228,6 +233,7 @@ impl Keymaps {
             begun,
             minibuffer,
             question,
+            keyed,
             completing,
             draft,
             date,
@@ -343,11 +349,10 @@ impl Keymaps {
         prefix: Option<Prefix>,
         editor: &Editor,
     ) -> Layers<'a> {
-        if editor
-            .prompt()
-            .is_some_and(|prompt| prompt.kind().is_question())
-        {
-            return Layers::global(&self.question);
+        match editor.prompt().map(Prompt::kind) {
+            Some(Kind::Question { .. }) => return Layers::global(&self.question),
+            Some(Kind::Keyed { .. }) => return Layers::global(&self.keyed),
+            _ => {}
         }
         if editor.jump().is_some() {
             return Layers::global(&self.jump);

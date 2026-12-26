@@ -331,7 +331,7 @@ pub const fn kind(kind: Kind) -> &'static str {
         Kind::Text { .. } => "text",
         Kind::Passphrase => "passphrase",
         Kind::Complete { .. } => "complete",
-        Kind::Question { .. } => "question",
+        Kind::Question { .. } | Kind::Keyed { .. } => "question",
         Kind::Draft => "draft",
         Kind::Date { .. } => "date",
     }

@@ -23,6 +23,7 @@ pub(crate) fn most_rows(kind: Kind) -> usize {
         | Kind::Passphrase
         | Kind::Complete { .. }
         | Kind::Question { .. }
+        | Kind::Keyed { .. }
         | Kind::Date { .. } => 1,
     }
 }
