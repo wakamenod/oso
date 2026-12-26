@@ -699,8 +699,8 @@ features beyond the browser (T11).
   - `M-.` into a library shows the class's text, which the server gives by request. oso opens no file for it.
     The server names a class with a `jdt:` URI: `oso-lsp` sends one of the form `jdt://contents/…` back to
     the server that gave it, reads none as a path and drops any other. It holds paths of this computer, so
-    `oso-lsp` puts it in no answer and no log. The server itself may write one in a description, as a link: the
-    person sees its address there, nothing opens it, and no agent gets a description.
+    `oso-lsp` puts it in no answer and no log. The server itself writes one in a description, as a link:
+    `oso-lsp` keeps the link's words and drops the address, and no agent gets a description.
   - That text may be anyone's, as a jar's is: it is at most 1 MiB, drawn as a file's is with control and
     invisible characters shown, and never run, saved or handed to a server or a restart. Its name is the
     server's, cut and on one line.

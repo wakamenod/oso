@@ -140,3 +140,19 @@ proptest::proptest! {
         proptest::prop_assert!(!body.contains(&"`".repeat(fence)), "{:?}", fenced.text);
     }
 }
+
+#[test]
+fn a_link_to_a_library_s_class_shows_no_address() {
+    let value = "Source: [Java 26](jdt://contents/java.base/A.class?=p/%5C/opt)";
+    let markdown = json!({"contents": {"kind": "markdown", "value": value}});
+    assert_eq!(text(&markdown), Some(("Source: Java 26".to_owned(), true)));
+    let marked = json!({"contents": ["a", value]});
+    assert_eq!(text(&marked).unwrap().0, "a\n\n---\n\nSource: Java 26");
+    // Plain text has no links.
+    let plain = json!({"contents": {"kind": "plaintext", "value": value}});
+    assert_eq!(text(&plain), Some((value.to_owned(), false)));
+    // One the bound cuts shows no part of its address.
+    let long = format!("[A](jdt://{}", "a".repeat(HOVER_BYTES_MAX));
+    let long = json!({"contents": {"kind": "markdown", "value": long}});
+    assert_eq!(text(&long).unwrap().0, "A\u{2026}");
+}

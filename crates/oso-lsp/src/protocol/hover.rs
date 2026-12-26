@@ -10,12 +10,15 @@
 //!   lines, as Eglot joins them. A fence is longer than any run of backticks in its value, so
 //!   no value ends it early, and a language name keeps only the characters one is spelled
 //!   with.
+//! - A Markdown link to a library's class, whose `jdt:` address opens nothing and holds paths of
+//!   this computer, is its words alone (ADR 0356).
 //! - `\r\n` reads as `\n`. Past the bound the text is cut at a character, with `…`. An answer
 //!   of `null`, or one whose text is only blanks, describes nothing.
 //! - `Debug` gives the text's size only: a server may quote what it read.
 
 use serde_json::Value;
 
+use super::classes::without_class_links;
 use crate::json::array;
 use crate::limits::{HOVER_BYTES_MAX, HOVER_LANGUAGE_BYTES_MAX, HOVER_PIECES_MAX};
 
@@ -64,7 +67,7 @@ pub fn hover(result: &Value) -> Option<Hover> {
             true
         }
     };
-    let text = text.done();
+    let text = text.done(markdown);
     (!text.trim().is_empty()).then_some(Hover { text, markdown })
 }
 
@@ -129,9 +132,13 @@ impl Text {
         }
     }
 
-    /// The text, `\r\n` as `\n`, with `…` if it was cut.
-    fn done(self) -> String {
+    /// The text, `\r\n` as `\n` and links to classes as their words in Markdown, with `…` if it
+    /// was cut.
+    fn done(self, markdown: bool) -> String {
         let mut text = self.text.replace("\r\n", "\n");
+        if markdown {
+            text = without_class_links(text);
+        }
         if self.cut {
             text.push('…');
         }
