@@ -234,6 +234,7 @@ impl Dispatcher {
                     self.send_to_program(editor, selected, ToProgram::PasteLines);
                 }
                 TerminalRequest::Open { .. }
+                | TerminalRequest::RestartAsks
                 | TerminalRequest::Restart
                 | TerminalRequest::Float(_)
                 | TerminalRequest::CopyMode { .. }

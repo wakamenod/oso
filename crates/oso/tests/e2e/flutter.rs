@@ -467,6 +467,25 @@ fn c_x_c_c_names_the_app_that_runs_and_ends_it() {
     assert_eq!(flow.asked().matches("app.stop").count(), 1, "it was asked");
 }
 
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_restart_names_the_app_that_runs_and_ends_it() {
+    let flow = Flow::new("flutter-restart");
+    let mut old = flow.start();
+    run_on_macos(&mut old);
+    let before = old.instances_beside();
+    old.send_keys(&format!("M-x {} RET", typing("oso-restart")));
+    old.wait_for("the question", |state| {
+        label(state) == "a Flutter app runs in *flutter: app*; restart anyway? (y or n)"
+    });
+    old.send_keys("y");
+    let mut new = App::started_by_a_restart_of(&old, &before);
+    assert!(old.wait_for_exit().success(), "the instance going exits");
+    new.wait_until_ready();
+    wait_until_the_app_is_gone(&flow);
+    assert_eq!(flow.asked().matches("app.stop").count(), 1, "it was asked");
+}
+
 fn windows(state: &Value) -> usize {
     state["windows"].as_array().map_or(0, Vec::len)
 }

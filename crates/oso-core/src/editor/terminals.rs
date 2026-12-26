@@ -27,6 +27,9 @@ pub enum TerminalRequest {
     QuoteNext,
     /// Switch the selected terminal between semi-char and char mode (`C-c M-d` and `M-RET`).
     ToggleCharMode,
+    /// `oso-restart`'s question opened: its `y` agrees to end what runs now, and nothing that
+    /// starts later.
+    RestartAsks,
     /// `oso-restart`: move this instance, its terminals and sessions with it, to the binary
     /// installed in its place (ADR 0133).
     Restart,
