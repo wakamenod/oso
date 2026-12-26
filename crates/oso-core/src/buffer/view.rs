@@ -7,7 +7,7 @@
 use std::ops::Range;
 
 use super::Buffer;
-use crate::display_map::DisplaySnapshot;
+use crate::display_map::{DisplaySnapshot, EditKind};
 use crate::syntax::{Highlights, Splice};
 
 impl Buffer {
@@ -71,7 +71,7 @@ impl Buffer {
     /// by its text, the buffer left as it is: copies of its own, which share all they do not
     /// change, so O(log n) an edit plus the bytes it puts in. The ranges are in order and do
     /// not overlap. New text takes the highlight of the byte before it, as an edit's does until
-    /// the worker reports, and nothing is parsed.
+    /// the worker reports, and nothing is parsed. With its hints, as [`Buffer::drawn`].
     pub(crate) fn spliced_display(
         &self,
         edits: &[(Range<usize>, &str)],
@@ -81,7 +81,13 @@ impl Buffer {
         // From the last, so that each range is still where it was.
         for (range, inserted) in edits.iter().rev() {
             let edit = text.replace(range.clone(), inserted);
-            display.sync(&text, &edit);
+            display.sync_replaced(
+                &text,
+                &edit,
+                range.clone(),
+                inserted.len(),
+                EditKind::Spliced,
+            );
         }
         let highlights = self.highlights().cloned().map(|mut highlights| {
             let splices: Vec<Splice> = (edits.iter())
@@ -94,7 +100,7 @@ impl Buffer {
             highlights.splice(&splices);
             highlights
         });
-        (display.snapshot(), highlights)
+        (display.drawn(), highlights)
     }
 }
 

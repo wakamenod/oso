@@ -41,7 +41,7 @@ fn tiled_at(editor: &mut Editor, id: BufferId, line: usize) -> (WindowRegions, S
     settle(editor);
     let index = editor.selected;
     let buffer = editor.buffer(id).unwrap();
-    let display = buffer.display();
+    let display = buffer.drawn();
     let offset = buffer.text().line_start(line - 1);
     let window = &mut editor.windows[index];
     let row = window.row_of(&display, offset);

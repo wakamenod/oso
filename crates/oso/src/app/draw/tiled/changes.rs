@@ -70,7 +70,7 @@ fn bars(editor: &Editor, id: WindowId, built: &Built, cells: &mut WindowCells) {
         return;
     };
     let area = regions.text;
-    let (display, text) = (buffer.display(), buffer.text());
+    let (display, text) = (buffer.drawn(), buffer.text());
     let WindowCells { screen, status, .. } = cells;
     let mut last = None;
     for row in screen.in_view(area.rows) {

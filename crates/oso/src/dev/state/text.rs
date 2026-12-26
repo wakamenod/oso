@@ -29,9 +29,9 @@ pub fn get_text(editor: &Editor, start_row: usize, rows: usize) -> Result<TextJo
     Ok(TextJob {
         buffer: window.buffer().get(),
         text: buffer.text().clone(),
-        display: buffer.display(),
+        display: buffer.drawn(),
         // O(1), so that the rows are read off the UI thread too.
-        wrap: window.wrap_of(&buffer.display()).cloned(),
+        wrap: window.wrap_of(&buffer.drawn()).cloned(),
         start_row,
         rows,
     })

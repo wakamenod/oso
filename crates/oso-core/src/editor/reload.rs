@@ -253,7 +253,7 @@ impl Editor {
             display: Some(buffer.display()),
             snapshot: None,
         };
-        let display = snapshot.display.snapshot();
+        let display = snapshot.display.drawn();
         let moved = self.reloaded_selections(id, &old, &snapshot.text, &display, change);
         let staged = buffer.stage_reload(&snapshot, change);
         if staged.is_none() && buffer.is_modified() {

@@ -2,7 +2,8 @@
 //! basic kinsoku, one space hanging into the mark's column, and a cluster that does not fit
 //! moved to the next row whole. An indented row holds its indent fewer, and no row breaks before
 //! the column the next one stands at (ADR 0165). A terminal's copy's row breaks where its next
-//! cluster does not fit, as a terminal's does (ADR 0268).
+//! cluster does not fit, as a terminal's does (ADR 0268). A hint keeps to the text after it: no
+//! row breaks inside it or just after it, but where the two do not fit in a row (ADR 0369).
 //!
 //! Must not depend on: the tree of rows, windows or the renderer. It sees clusters of one
 //! logical line, from a row's start, and says where each row ends.
@@ -32,6 +33,8 @@ pub(super) struct Cluster {
     /// Whether it is a fold's placeholder's (ADR 0229): it breaks as text does, but its space
     /// never hangs.
     placeholder: bool,
+    /// Whether it is an inlay hint's (ADR 0369), whose space never hangs either.
+    hint: bool,
 }
 
 /// The classes the rules tell apart.
@@ -65,6 +68,7 @@ impl Cluster {
             first,
             tab: cluster.kind == crate::display_map::CellKind::Tab,
             placeholder: cluster.kind == crate::display_map::CellKind::Placeholder,
+            hint: cluster.kind == crate::display_map::CellKind::Hint,
         }
     }
 }
@@ -106,6 +110,13 @@ fn ends_badly(last: &Cluster, next: &Cluster) -> bool {
 
 /// Whether a row may break between `last` and `next`, leaving kinsoku aside.
 fn may_break(last: &Cluster, next: &Cluster) -> bool {
+    if last.hint {
+        return false;
+    }
+    if next.hint {
+        // By what is before it alone, as its own characters are not the text's.
+        return matches!(last.class, Class::Space | Class::Cjk);
+    }
     match (last.class, next.class) {
         (Class::NoBreak, _) | (_, Class::NoBreak) | (_, Class::Space) => false,
         (Class::Space, _) | (Class::Cjk, _) | (_, Class::Cjk) => true,
@@ -129,9 +140,9 @@ pub(super) struct RowEnd {
     pub(super) next_column: usize,
     /// Whether the row holds a tab.
     pub(super) tabs: bool,
-    /// Whether the next row starts on a fold's placeholder's cluster, perhaps inside it,
-    /// where its column is not its offset's (ADR 0229).
-    pub(super) on_placeholder: bool,
+    /// Whether the next row starts on a fold's placeholder's cluster, perhaps inside it, or on
+    /// a hint's, where its column is not its offset's (ADR 0229, ADR 0369).
+    pub(super) before_offset: bool,
 }
 
 /// The rows of one logical line from a row's start, the mark's column aside. Fed one cluster at a time, it holds at most a row and a cluster of them.
@@ -181,7 +192,7 @@ impl<'a, I: Iterator<Item = Cluster>> Rows<'a, I> {
                 continues: true,
                 next_column: next.column,
                 tabs,
-                on_placeholder: next.placeholder,
+                before_offset: next.placeholder || next.hint,
             },
             None => self.after_pending(tabs),
         }
@@ -192,15 +203,15 @@ impl<'a, I: Iterator<Item = Cluster>> Rows<'a, I> {
     fn after_pending(&mut self, tabs: bool) -> RowEnd {
         match self.clusters.next() {
             Some(next) => {
-                let (end, next_column, on_placeholder) =
-                    (next.offset, next.column, next.placeholder);
+                let (end, next_column) = (next.offset, next.column);
+                let before_offset = next.placeholder || next.hint;
                 self.pending.push_back(next);
                 RowEnd {
                     end,
                     continues: true,
                     next_column,
                     tabs,
-                    on_placeholder,
+                    before_offset,
                 }
             }
             None => {
@@ -210,7 +221,7 @@ impl<'a, I: Iterator<Item = Cluster>> Rows<'a, I> {
                     continues: false,
                     next_column: 0,
                     tabs,
-                    on_placeholder: false,
+                    before_offset: false,
                 }
             }
         }
@@ -237,7 +248,7 @@ impl<'a, I: Iterator<Item = Cluster>> Rows<'a, I> {
         // Emacs.
         if overflow > 0
             && over.class == Class::Space
-            && !over.placeholder
+            && !(over.placeholder || over.hint)
             && over.column - start == room
             && breaks_after
         {
@@ -253,7 +264,11 @@ impl<'a, I: Iterator<Item = Cluster>> Rows<'a, I> {
         let greedy = (1..=overflow)
             .rev()
             .find(|&kept| may_break(kept))
-            .unwrap_or(overflow);
+            .unwrap_or_else(|| {
+                // Before a hint rather than inside it or after it, unless the row starts on it.
+                let whole = (1..=overflow).rev().find(|&kept| !at(kept - 1).hint);
+                whole.unwrap_or(overflow)
+            });
         if keeps_kinsoku(at(greedy - 1), at(greedy)) {
             return greedy;
         }
@@ -282,7 +297,7 @@ impl<I: Iterator<Item = Cluster>> Iterator for Rows<'_, I> {
                         continues: false,
                         next_column: 0,
                         tabs: false,
-                        on_placeholder: false,
+                        before_offset: false,
                     });
                 }
             }
@@ -303,7 +318,7 @@ impl<I: Iterator<Item = Cluster>> Iterator for Rows<'_, I> {
                             continues: false,
                             next_column: 0,
                             tabs,
-                            on_placeholder: false,
+                            before_offset: false,
                         });
                     }
                 }

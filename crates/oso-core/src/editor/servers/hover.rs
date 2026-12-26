@@ -201,7 +201,7 @@ impl Editor {
         let Some(buffer) = self.buffer(shown.buffer) else {
             return false;
         };
-        let display = buffer.display();
+        let display = buffer.drawn();
         let wrap = self.hover_wrap(buffer.revision(), self.hover_columns(&shown));
         let count = Rows::new(&display, wrap).count();
         let last = count.saturating_sub(regions.inner.rows);
@@ -232,7 +232,7 @@ impl Editor {
     pub fn hover_layout(&self) -> Option<FloatRegions> {
         let shown = self.hover()?;
         let buffer = self.buffer(shown.buffer)?;
-        let display = buffer.display();
+        let display = buffer.drawn();
         let columns = self.hover_columns(shown);
         let rows = Rows::new(&display, self.hover_wrap(buffer.revision(), columns))
             .count()
@@ -252,7 +252,7 @@ impl Editor {
             out.clear();
             return;
         };
-        let display = buffer.display();
+        let display = buffer.drawn();
         let rows = Rows::new(
             &display,
             self.hover_wrap(buffer.revision(), self.hover_columns(shown)),
@@ -306,7 +306,7 @@ impl Editor {
         let Some(buffer) = self.buffer(shown.buffer) else {
             return;
         };
-        let (display, revision) = (buffer.display(), buffer.revision());
+        let (display, revision) = (buffer.drawn(), buffer.revision());
         let columns = self.hover_columns(&shown);
         let kept = self.servers.hover.wrap.take();
         let (_, _, mut wrap) = kept
@@ -331,7 +331,7 @@ impl Editor {
     /// the text area's top (ADR 0246), and the cursor's cell column.
     fn cursor_anchor(&self) -> Option<Anchor> {
         let (window, buffer) = self.current();
-        let display = buffer.display();
+        let display = buffer.drawn();
         let point = window.cursor_point(&display);
         let heights = self.row_heights();
         let place = window.cursor_px((&display, heights), None)?;
@@ -354,7 +354,7 @@ const MEASURED_LINES: usize = 256;
 /// [`COLUMNS_MAX`]: a seek a line, for at most [`MEASURED_LINES`], as a text of thousands of
 /// short lines would otherwise take a frame's time. A longer text is taken as the widest.
 fn widest_line(buffer: &Buffer) -> usize {
-    let (text, display) = (buffer.text(), buffer.display());
+    let (text, display) = (buffer.text(), buffer.drawn());
     if text.line_count() > MEASURED_LINES {
         return COLUMNS_MAX;
     }

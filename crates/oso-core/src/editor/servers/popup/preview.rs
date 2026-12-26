@@ -94,7 +94,7 @@ impl Editor {
         if from > cursor || to > cursor || insert.contains('\n') {
             return None;
         }
-        let display = buffer.display();
+        let display = buffer.drawn();
         let start = display.offset_to_display_point(from);
         let end = display.offset_to_display_point(cursor);
         if start.row != end.row {

@@ -86,7 +86,8 @@ struct Row {
     len: u32,
     /// The cells of a fold's placeholder it starts with before its offset's column: a row
     /// that starts inside a placeholder starts at the fold's end, where the placeholder's
-    /// clusters after its first are, but on the cell where it broke (ADR 0229, 7). No rewrap
+    /// clusters after its first are, but on the cell where it broke (ADR 0229, 7). Those of a
+    /// hint it starts on, too, as a hint's cells are before its anchor's (ADR 0369). No rewrap
     /// starts at such a row, as its column is not its offset's, nor joins old rows there.
     back: u8,
     /// [`CONTINUES`], [`TABS`] and [`SCALED`].
@@ -510,6 +511,14 @@ impl WrapSnapshot {
         }
     }
 
+    /// The point view row `row` starts at: its offset's, or before it in a placeholder or at a
+    /// hint (ADR 0369). One conversion more than [`WrapSnapshot::row_span`].
+    pub(crate) fn start_point(&self, display: &DisplaySnapshot, row: usize) -> DisplayPoint {
+        let point = display.offset_to_display_point(self.row_span(display, row).0);
+        let back = usize::from(self.back_of(row));
+        DisplayPoint::new(point.row, point.column.saturating_sub(back))
+    }
+
     /// `row`, or the row before it while it starts inside a fold's placeholder, where its
     /// column is not its offset's: the first row a rewrap may start at (ADR 0229, 7). The
     /// line's first row never does, so this ends.
@@ -573,6 +582,8 @@ mod conceal_tests;
 mod fold_tests;
 #[cfg(test)]
 mod height_tests;
+#[cfg(test)]
+mod hint_tests;
 #[cfg(test)]
 mod markdown_tests;
 #[cfg(test)]

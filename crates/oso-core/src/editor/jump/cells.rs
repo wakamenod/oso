@@ -59,7 +59,7 @@ impl Editor {
         let Some((_, buffer, regions)) = self.window_in_tree(id) else {
             return;
         };
-        let display = buffer.display();
+        let display = buffer.drawn();
         let area = regions.text;
         let here = |window: WindowId| window == id;
         match jump.stage {

@@ -508,7 +508,7 @@ fn text<'a>(
     if buffer.is_terminal() {
         return grid(editor, (window, selected), &drawn.terminals);
     }
-    let display = buffer.display();
+    let display = buffer.drawn();
     let cursor = window.cursor_point(&display);
     let screen = &cells.screen;
     // The flash is the window's own, not the stand-in's (ADR 0232).

@@ -98,7 +98,7 @@ impl Editor {
         }
         // A blank unchanged line of a status's hunk is the space git writes before every one.
         let status = self.git_status_of(window.buffer()).is_some();
-        let display = buffer.display();
+        let display = buffer.drawn();
         let text = regions.text;
         let selections = window.selections.as_slice();
         let mut left = FRAME_CHARS;
@@ -155,7 +155,7 @@ impl Editor {
         if buffer.drawn_as_terminal() || buffer.mode() == Mode::Composer {
             return None;
         }
-        let line = window.cursor_point(&buffer.display()).row;
+        let line = window.cursor_point(&buffer.drawn()).row;
         line_band(line, regions.text, screen)
     }
 }
@@ -195,7 +195,7 @@ impl Editor {
     /// The tiled window's view as the cursor flash compares it.
     pub fn view_sample(&self) -> ViewSample {
         let (window, buffer) = self.tiled();
-        let display = buffer.display();
+        let display = buffer.drawn();
         ViewSample {
             buffer: window.buffer(),
             window: window.id(),
@@ -227,7 +227,7 @@ impl Editor {
     pub fn flash_cells(&self, id: WindowId, screen: &Screen) -> Option<CellRect> {
         let (window, buffer, regions) = self.selected_in_tree(id)?;
         let text = regions.text;
-        let point = window.cursor_point(&buffer.display());
+        let point = window.cursor_point(&buffer.drawn());
         let row = screen
             .row_of(point)
             .filter(|&row| row < screen.in_view(text.rows).len())?;

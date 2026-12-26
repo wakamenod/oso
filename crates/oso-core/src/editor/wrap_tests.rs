@@ -28,7 +28,7 @@ pub(super) fn settle(editor: &mut Editor) {
 /// Each view row's start and whether it continues, as the selected window has them.
 pub(super) fn rows(editor: &Editor) -> Vec<(usize, bool)> {
     let (window, buffer) = editor.current();
-    let display = buffer.display();
+    let display = buffer.drawn();
     let wrap = window.wrap().expect("wrapped");
     shape(wrap, &display)
 }
@@ -45,7 +45,7 @@ fn shape(wrap: &WrapSnapshot, display: &crate::display_map::DisplaySnapshot) -> 
 /// The rows of a wrap from scratch of the selected window's buffer at its width.
 pub(super) fn fresh(editor: &Editor) -> Vec<(usize, bool)> {
     let (window, buffer) = editor.current();
-    let display = buffer.display();
+    let display = buffer.drawn();
     shape(
         &WrapSnapshot::new(&display, window.size().columns),
         &display,
@@ -79,7 +79,7 @@ fn turning_wrapping_off_drops_the_wrap_and_its_jobs_report() {
     assert_eq!(jobs.len(), 1);
     assert!(editor.set_wraps(id, false));
     assert!(editor.window().wrap().is_none());
-    assert_eq!(editor.window().row_count(&editor.current().1.display()), 1);
+    assert_eq!(editor.window().row_count(&editor.current().1.drawn()), 1);
     for job in jobs {
         assert!(job.run().is_none(), "its map is gone, so it stops");
     }
@@ -249,7 +249,7 @@ fn a_wrap_behind_a_load_of_text_as_long_is_not_read_until_it_is_brought_along() 
         crate::load::decode_all(other.as_bytes(), crate::display_map::TabWidth::default());
     editor.buffer_mut(id).unwrap().apply_load(snapshot);
     let (window, buffer) = editor.current();
-    let display = buffer.display();
+    let display = buffer.drawn();
     assert!(
         window.wrap_of(&display).is_none(),
         "its breaks are of the old text"

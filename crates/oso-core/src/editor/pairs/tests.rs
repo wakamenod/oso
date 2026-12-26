@@ -49,7 +49,7 @@ pub(super) fn window(editor: &Editor, id: WindowId) -> &crate::window::Window {
 /// The window's top line and its primary cursor's line and display column.
 pub(super) fn place(editor: &Editor, id: WindowId) -> (usize, usize, usize) {
     let window = window(editor, id);
-    let display = editor.shown(window).display();
+    let display = editor.shown(window).drawn();
     let top = display.offset_to_display_point(window.scroll().start).row;
     let cursor = window.cursor_point(&display);
     (top, cursor.row, cursor.column)
@@ -343,7 +343,7 @@ fn a_wrapped_window_of_a_pair_keeps_its_cursor_in_view() {
     assert!(editor.set_wraps(wrapped, true));
     go(&mut editor, 120 * LINE);
     let window = window(&editor, second);
-    let display = editor.shown(window).display();
+    let display = editor.shown(window).drawn();
     let (top, row) = (window.top_row(&display), window.cursor_row(&display));
     assert!(
         (top..top + window.size().rows).contains(&row),

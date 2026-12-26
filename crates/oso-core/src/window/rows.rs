@@ -12,12 +12,14 @@ use crate::display_map::wrap_map::{AtY, RowHeights, WrapMap, WrapSnapshot};
 use crate::motion;
 
 /// The rows of `wrap`, which follows its buffer at `revision`, if they are of `display`'s text:
-/// of the same revision, whose length a stale wrap of a text as long would also have.
+/// of the same revision, whose length a stale wrap of a text as long would also have. `display` is
+/// the drawn view, which the rows are made from (ADR 0369).
 pub(crate) fn follows<'a>(
     wrap: &'a WrapMap,
     revision: u64,
     display: &DisplaySnapshot,
 ) -> Option<&'a WrapSnapshot> {
+    debug_assert!(display.is_drawn(), "rows are read with the drawn view");
     let wrap = wrap.snapshot();
     (revision == display.revision() && wrap.len() == display.len()).then_some(wrap)
 }
@@ -68,6 +70,17 @@ impl<'a> Rows<'a> {
             },
             None => motion::line_start(self.display, row),
         }
+    }
+
+    /// `row` as the top of a view whose top was row `was`. Going up, a row that a hint wider than
+    /// the window fills holds no text, so its start is a later row's (ADR 0369): the first row
+    /// above whose own start it is.
+    pub(crate) fn top_from(&self, row: usize, was: usize) -> usize {
+        let mut top = row;
+        while top > 0 && top < was && self.row_of(self.start(top)) >= was {
+            top -= 1;
+        }
+        top
     }
 
     /// Whether any row is a block's (ADR 0250). O(1).

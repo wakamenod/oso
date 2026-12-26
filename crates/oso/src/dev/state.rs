@@ -84,7 +84,7 @@ pub fn get_state(editor: &Editor, pending: &[KeyPress], surface_size: Option<(u3
     let (window, buffer) = editor.tiled();
     let shows_secret = editor.shows_secret();
     let keys_shown = !shows_secret && !editor.keys_withheld();
-    let display = buffer.display();
+    let display = buffer.drawn();
     let size = window.size();
     let text = (!buffer.is_secret()).then(|| visible_text(editor, buffer.text(), &display));
     let mut state = json!({
@@ -354,7 +354,7 @@ fn window_state(
     });
     state["docked"] = crate::channel::state::docked_state(window).unwrap_or_default();
     if !shown.is_secret() {
-        let display = shown.display();
+        let display = shown.drawn();
         let selections = &window.selections;
         state["scroll"] = scroll_state(window, &display);
         state["primary"] = json!(selections.primary_index());

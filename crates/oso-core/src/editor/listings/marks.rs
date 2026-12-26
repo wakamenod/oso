@@ -93,7 +93,7 @@ impl Editor {
             .buffer_mut(id)
             .and_then(Buffer::take_generated_highlights);
         if let Some(staged) = staged {
-            let views = self.moved_views(id, &staged.display(), staged.steps(), staged.rewrap());
+            let views = self.moved_views(id, &staged.drawn(), staged.steps(), staged.rewrap());
             if let Some(buffer) = self.buffer_mut(id) {
                 buffer.commit_internal(staged);
             }

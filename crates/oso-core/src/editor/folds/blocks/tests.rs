@@ -32,7 +32,7 @@ fn block(line: usize, height: u32) -> Block {
 /// them.
 fn rows(editor: &Editor) -> (usize, usize, usize) {
     let (window, buffer) = editor.current();
-    let display = buffer.display();
+    let display = buffer.drawn();
     (
         window.top_row(&display),
         window.cursor_row(&display),
@@ -42,7 +42,7 @@ fn rows(editor: &Editor) -> (usize, usize, usize) {
 
 /// Moves the primary cursor `n` lines, as `C-n` does, and the view after it.
 fn next_line(editor: &mut Editor, n: isize) {
-    let display = editor.current().1.display();
+    let display = editor.current().1.drawn();
     let window = editor.current_mut().0;
     let _ = window.selections.update(|selection| {
         let _ = motion::move_lines(&display, selection, n, [1, 1]);
@@ -89,7 +89,7 @@ fn a_wrapped_window_counts_a_blocks_row_after_its_lines_last() {
     // The cursor on `short` is past the long line's rows and the block's.
     at(&mut editor, text.find("short").unwrap());
     let (window, buffer) = editor.current();
-    let display = buffer.display();
+    let display = buffer.drawn();
     let wrapped_rows = window.wrap().unwrap().row_count() - 2;
     assert_eq!(window.cursor_row(&display), wrapped_rows + 1);
 }
@@ -127,7 +127,7 @@ fn the_top_never_rests_in_a_block() {
         let id = editor.window().id();
         editor.scroll_view(id, delta);
         let (window, buffer) = editor.current();
-        let display = buffer.display();
+        let display = buffer.drawn();
         let top = window.top_row(&display);
         let rows = window.rows(&display);
         assert_eq!(rows.text_row(top, false), top, "after {delta}");
@@ -175,7 +175,7 @@ fn recenter_and_follow_keep_the_cursor_in_view_near_a_block() {
             let (top, cursor, _) = rows(&editor);
             assert!(top <= cursor && cursor < top + 5, "line {line} {target:?}");
             let (window, buffer) = editor.current();
-            let display = buffer.display();
+            let display = buffer.drawn();
             assert_eq!(window.rows(&display).text_row(top, false), top);
         }
     }

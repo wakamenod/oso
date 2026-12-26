@@ -31,7 +31,7 @@ pub(super) fn preview_row(
     let mut marks = vec![' '; preview.columns];
     let shown = match editor.preview() {
         Some(Preview::Buffer { id, cursor, .. }) => {
-            editor.buffer(id).map(|buffer| (buffer.display(), cursor))
+            editor.buffer(id).map(|buffer| (buffer.drawn(), cursor))
         }
         Some(Preview::Excerpt { cursor, .. }) => editor
             .preview_excerpt_display()

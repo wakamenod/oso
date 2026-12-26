@@ -307,7 +307,7 @@ impl Window {
             return Some((row - top, origin, lead));
         };
         let Some(preedit) = preedit else {
-            let point = display.offset_to_display_point(rows.start(row));
+            let point = wrap.start_point(display, text_row(wrap, row));
             let (origin, lead) = origin_lead(point.column, 0, indent_at(wrap, display, point));
             return Some((row - top, origin, lead));
         };

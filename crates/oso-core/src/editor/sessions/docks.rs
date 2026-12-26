@@ -273,7 +273,7 @@ impl Editor {
             }
             let room = self.end_room(index);
             let (window, buffer) = self.window_mut(index);
-            let display = buffer.display();
+            let display = buffer.drawn();
             // A view of rows of other heights follows by pixels, as it was.
             if window.rows(&display).has_tall_rows() {
                 continue;
@@ -448,7 +448,7 @@ impl Editor {
             DockSlot::Request => buffer.text().line_count().min(most),
             // As its window shows them: a person may truncate its lines (ADR 0165).
             DockSlot::Composer if !buffer.wraps() => buffer.text().line_count().min(most),
-            _ => wrap_map::rows_at_most(&buffer.display(), width, most),
+            _ => wrap_map::rows_at_most(&buffer.drawn(), width, most),
         };
         let rows = rows.max(least);
         // Its keys are all shown, or no dock is (ADR 0182).

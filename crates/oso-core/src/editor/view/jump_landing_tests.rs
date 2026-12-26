@@ -29,7 +29,7 @@ fn jump_to_line(editor: &mut Editor, line: usize, fresh: bool) -> bool {
 
 fn cursor_row(editor: &Editor) -> usize {
     let (window, buffer) = editor.current();
-    window.cursor_row(&buffer.display())
+    window.cursor_row(&buffer.drawn())
 }
 
 #[test]

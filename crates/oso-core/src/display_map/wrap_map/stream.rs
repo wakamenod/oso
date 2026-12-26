@@ -26,7 +26,8 @@ pub(super) struct RowStream<'a> {
     /// tab.
     pub(super) whole: Option<(usize, bool)>,
     /// Where the next row starts, and its cell column on its line, which is `back` cells
-    /// before its offset's where it starts inside a fold's placeholder (ADR 0229, 7).
+    /// before its offset's where it starts inside a fold's placeholder (ADR 0229, 7) or on a hint
+    /// (ADR 0369).
     at: usize,
     column: usize,
     back: u8,
@@ -98,9 +99,10 @@ impl<'a> RowStream<'a> {
         if len > width + 2 {
             return None;
         }
-        // A fold's placeholder stands for bytes it does not count (ADR 0229), and a conceal
-        // shows none of its own (ADR 0244).
+        // A fold's placeholder stands for bytes it does not count (ADR 0229), a conceal shows
+        // none of its own (ADR 0244), and a hint has none (ADR 0369).
         if self.display.folds_in(start..end).next().is_some()
+            || self.display.hints_meet(start..end + 1)
             || self.display.conceals_meet(start..end)
         {
             return None;
@@ -180,7 +182,7 @@ impl Iterator for RowStream<'_> {
                 continues,
                 next_column,
                 tabs,
-                on_placeholder,
+                before_offset,
             }) = rows.next()
             else {
                 if self.line + 1 >= self.display.row_count() {
@@ -195,8 +197,8 @@ impl Iterator for RowStream<'_> {
             let row =
                 Row::new(end - self.at, (continues, tabs), self.back, below).at_scale(self.scaled);
             // A row that starts inside a placeholder starts at the fold's end, before the
-            // column of that end (ADR 0229, 7).
-            self.back = if continues && on_placeholder {
+            // column of that end (ADR 0229, 7), as one on a hint does before its anchor's.
+            self.back = if continues && before_offset {
                 let column = self.display.offset_to_display_point(end).column;
                 u8::try_from(column.saturating_sub(next_column)).unwrap_or(u8::MAX)
             } else {

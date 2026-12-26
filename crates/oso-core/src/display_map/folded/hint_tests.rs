@@ -54,21 +54,21 @@ fn an_offset_is_after_the_hint_there_and_a_column_on_the_hint_is_that_offset() {
 }
 
 #[test]
-fn hints_at_a_lines_ends_the_buffers_ends_and_in_an_empty_buffer() {
+fn a_hint_at_a_lines_end_shows_and_one_at_its_start_does_not() {
     let text = "a\n\nb";
     let mut map = DisplayMap::new(&Rope::from(text), TabWidth::default());
     let hints = [0, 1, 2, 3, 4].map(|at| hint(at, "<>"));
     map.set_hints(0..3, &hints);
     let drawn = map.drawn();
-    assert_eq!(row(&drawn, 0), "<>a<>");
-    assert_eq!(row(&drawn, 1), "<>");
-    assert_eq!(row(&drawn, 2), "<>b<>");
-    assert_eq!(drawn.max_point(), DisplayPoint::new(2, 5));
+    assert_eq!(row(&drawn, 0), "a<>");
+    assert_eq!(row(&drawn, 1), "");
+    assert_eq!(row(&drawn, 2), "b<>");
+    assert_eq!(drawn.max_point(), DisplayPoint::new(2, 3));
     check(text, &drawn).unwrap();
 
     let mut empty = DisplayMap::new(&Rope::from(""), TabWidth::default());
     empty.set_hints(0..1, &[hint(0, "x")]);
-    assert_eq!(row(&empty.drawn(), 0), "x");
+    assert_eq!(row(&empty.drawn(), 0), "");
     check("", &empty.drawn()).unwrap();
 }
 

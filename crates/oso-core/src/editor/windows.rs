@@ -443,7 +443,7 @@ impl Editor {
         let id = self.tiled_id();
         let text = self.regions(id).ok_or(NoWindow(side))?.text;
         let (window, buffer) = self.tiled();
-        let display = buffer.display();
+        let display = buffer.drawn();
         let column = window.cursor_point(&display).column;
         // The cursor's cell, or the text area's first while it is out of view.
         let (row, column) = window

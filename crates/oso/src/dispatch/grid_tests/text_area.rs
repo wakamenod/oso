@@ -77,7 +77,7 @@ pub(super) fn draw_text_area(
         let Some((window, buffer, _)) = editor.drawn_window(id) else {
             return;
         };
-        let display = buffer.display();
+        let display = buffer.drawn();
         let point = window.cursor_point(&display);
         (display, point)
     };

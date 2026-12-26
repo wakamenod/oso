@@ -107,6 +107,16 @@ impl Buffer {
         self.display.set_blocks(lines, blocks)
     }
 
+    /// Shows `hints` on buffer lines `lines` instead of theirs (ADR 0369); see
+    /// `DisplayMap::set_hints`. Whether they changed.
+    pub(crate) fn set_hints(
+        &mut self,
+        lines: Range<usize>,
+        hints: &[crate::display_map::Hint],
+    ) -> bool {
+        self.display.set_hints(lines, hints)
+    }
+
     /// Watches its edits for a mode that conceals its markup, or no longer (ADR 0244); see
     /// `DisplayMap::watch_conceals`.
     pub(crate) fn watch_conceals(&mut self, on: bool) {

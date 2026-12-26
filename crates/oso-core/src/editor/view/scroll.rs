@@ -57,7 +57,7 @@ impl Editor {
     fn wheel_view(&mut self, index: usize, rows: isize, cursors_stay: bool) -> bool {
         let heights = self.row_heights();
         let (window, buffer) = self.window_mut(index);
-        let display = buffer.display();
+        let display = buffer.drawn();
         let before = (window.scroll(), window.vscroll());
         // The rows the wheel reaches, wrapped first if provisional (ADR 0103).
         realize_lines(window, &display, rows);
@@ -170,7 +170,7 @@ impl Editor {
         // Cursors it leaves go to the rows above the composer's float (ADR 0308, as amended).
         let moved = self.above_float(index, |editor| {
             let (window, buffer) = editor.window_mut(index);
-            let display = buffer.display();
+            let display = buffer.drawn();
             realize_lines(window, &display, lines);
             let (top, row_count) = (window.top_row(&display), window.row_count(&display));
             let count = lines.unsigned_abs();
@@ -202,7 +202,7 @@ impl Editor {
         // Cursors it leaves go to the rows above the composer's float (ADR 0308, as amended).
         let moved = self.above_float(index, |editor| {
             let (window, buffer) = editor.window_mut(index);
-            let display = buffer.display();
+            let display = buffer.drawn();
             realize_lines(window, &display, lines);
             let at = window.top_px(&display, heights);
             let next = step(&window.px_rows(&display, heights), at)?;
@@ -220,7 +220,7 @@ impl Editor {
     /// scaled line's among them, so that it scrolls by pixels (ADR 0246).
     pub(in crate::editor) fn has_tall_rows(&self, index: usize) -> bool {
         let window = &self.windows[index];
-        window.rows(&self.shown(window).display()).has_tall_rows()
+        window.rows(&self.shown(window).drawn()).has_tall_rows()
     }
 
     /// Scrolls the selected window so that its primary cursor's view row is where `target`
@@ -263,7 +263,7 @@ impl Editor {
     fn recenter_at(&mut self, index: usize, target: Recenter) -> bool {
         let heights = self.row_heights();
         let (window, buffer) = self.window_mut(index);
-        let display = buffer.display();
+        let display = buffer.drawn();
         let cursor = window.selections.primary().cursor;
         window.realize(&display, cursor, window.size().rows);
         let row = window.cursor_row(&display);

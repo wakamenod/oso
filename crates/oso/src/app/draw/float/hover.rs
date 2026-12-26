@@ -62,7 +62,7 @@ pub(in crate::app::draw) fn hover_panes<'a>(
         lift: Lift::NONE,
     });
     let view = TextView {
-        display: buffer.display(),
+        display: buffer.drawn(),
         buffer: shown.buffer(),
         revision: buffer.revision(),
         screen,

@@ -11,7 +11,7 @@ use crate::rope::Rope;
 #[test]
 fn rows_with_no_wrap_are_their_index_times_the_base() {
     let rope = Rope::from("a\nb\nc");
-    let display = DisplayMap::new(&rope, TabWidth::new(4)).snapshot();
+    let display = DisplayMap::new(&rope, TabWidth::new(4)).drawn();
     let rows = Rows::new(&display, None);
     let heights = RowHeights::new(18);
     assert_eq!(rows.px_count(heights), 3 * 18);
@@ -35,7 +35,7 @@ fn rows_with_blocks_read_the_wraps_index() {
         key: 0,
     };
     map.set_blocks(0..3, &[block]);
-    let display = map.snapshot();
+    let display = map.drawn();
     let wrap = WrapMap::unwrapped(&display);
     let rows = Rows::new(&display, Some((&wrap, display.revision())));
     let heights = RowHeights::new(10);
@@ -60,7 +60,7 @@ fn rows_of_text_past_a_row_count_the_blocks_between() {
         key: 0,
     };
     // No blocks: as many rows, at most the count.
-    let display = map.snapshot();
+    let display = map.drawn();
     let wrap = WrapMap::unwrapped(&display);
     let rows = Rows::new(&display, Some((&wrap, display.revision())));
     assert_eq!(
@@ -69,7 +69,7 @@ fn rows_of_text_past_a_row_count_the_blocks_between() {
     );
     // y: 0 `a`, 1 its block, 2 `b`, 3 `c`, 4 its block, 5 `d`.
     map.set_blocks(0..4, &[block(0), block(2)]);
-    let display = map.snapshot();
+    let display = map.drawn();
     let wrap = WrapMap::unwrapped(&display);
     let rows = Rows::new(&display, Some((&wrap, display.revision())));
     assert_eq!(rows.past_text_rows(0, 1), 2, "`a` and its block");

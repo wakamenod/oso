@@ -5,7 +5,7 @@
 
 use std::ops::Range;
 
-use crate::buffer::{Buffer, BufferId};
+use crate::buffer::BufferId;
 use crate::editor::Editor;
 
 impl Editor {
@@ -22,7 +22,7 @@ impl Editor {
         let Some(buffer) = self.buffer(id).filter(|buffer| buffer.is_native_session()) else {
             return false;
         };
-        let before = Buffer::display(buffer);
+        let before = buffer.drawn();
         let following = self.following_rows(id);
         let Some(range) =
             (self.buffer_mut(id)).and_then(|buffer| buffer.set_titles_in(lines, titles))

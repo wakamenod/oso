@@ -151,7 +151,7 @@ impl Editor {
             return;
         }
         buffer.watch_conceals(hiding.any());
-        let before = buffer.display();
+        let before = buffer.drawn();
         let lines = buffer.text().line_count();
         let shown = self.cursor_lines(id);
         let hidden = self.found(id, 0..lines, hiding, &shown);

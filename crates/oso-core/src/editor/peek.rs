@@ -80,7 +80,7 @@ impl Editor {
         let regions = peek_regions(columns, rows, self.gutter_columns(&window));
         window.set_size(regions.text.view_size());
         wrap_as(&mut window, shown, &self.frame);
-        let display = shown.display();
+        let display = shown.drawn();
         let text = shown.text();
         let line = line
             .saturating_sub(1)

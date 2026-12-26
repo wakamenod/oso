@@ -190,7 +190,7 @@ impl Editor {
     fn fill_below_last_row(&mut self, index: usize, added: usize) -> bool {
         let heights = self.row_heights();
         let (window, buffer) = self.window_mut(index);
-        let display = buffer.display();
+        let display = buffer.drawn();
         if window.rows(&display).has_tall_rows() {
             let at = window.top_px(&display, heights);
             let next = window.px_rows(&display, heights).pull_back(at, added);
@@ -217,7 +217,7 @@ impl Editor {
     /// The view row at the top of the selected window.
     pub fn top_row(&self) -> usize {
         let (window, buffer) = self.current();
-        window.top_row(&buffer.display())
+        window.top_row(&buffer.drawn())
     }
 
     /// The frame's regions.
@@ -321,7 +321,7 @@ impl Editor {
         frame::region_cells(
             regions.text,
             screen,
-            &buffer.display(),
+            &buffer.drawn(),
             &window.selections,
             out,
         );
@@ -338,7 +338,7 @@ impl Editor {
         frame::other_cursor_cells(
             regions.text,
             screen,
-            &buffer.display(),
+            &buffer.drawn(),
             &window.selections,
             out,
         );
@@ -357,7 +357,7 @@ impl Editor {
         if !window.selections.mark_active().is_active() {
             return;
         }
-        let display = self.shown(window).display();
+        let display = self.shown(window).drawn();
         frame::region_cells(layout.input, screen, &display, &window.selections, out);
     }
 
@@ -437,7 +437,7 @@ impl Editor {
         let heights = self.row_heights();
         let answer = index == self.selected && !self.prompts.is_empty();
         let (window, buffer) = self.window_mut(index);
-        let display = buffer.display();
+        let display = buffer.drawn();
         let before = (window.scroll(), window.vscroll());
         // The rows above the float, as the window's for this.
         let size = window.size();
@@ -481,7 +481,7 @@ impl Editor {
         self.fit_gutter();
         self.sync_wrap(index);
         let (window, buffer) = self.window_mut(index);
-        let display = buffer.display();
+        let display = buffer.drawn();
         window.restore_positions(selections, scroll, &display);
         self.follow_window(index);
     }

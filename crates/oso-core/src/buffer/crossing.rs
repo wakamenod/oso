@@ -80,6 +80,11 @@ impl StagedCrossing {
         self.display.snapshot()
     }
 
+    /// [`Buffer::drawn`], for the windows' views.
+    pub(crate) fn drawn(&self) -> DisplaySnapshot {
+        self.display.drawn()
+    }
+
     /// What the windows' wraps follow, once all of it has applied.
     pub(crate) fn rewrap(&self) -> &Rewrap {
         &self.rewrap

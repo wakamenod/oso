@@ -50,6 +50,11 @@ impl StagedEdit {
         self.display.snapshot()
     }
 
+    /// [`Buffer::drawn`], for the windows' views.
+    pub(crate) fn drawn(&self) -> DisplaySnapshot {
+        self.display.drawn()
+    }
+
     /// What cursors follow, batch by batch.
     pub(crate) fn steps(&self) -> &[Vec<OffsetEdit>] {
         slice::from_ref(&self.edits)

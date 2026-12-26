@@ -187,7 +187,7 @@ impl Editor {
                 let Some(held) = self.buffer(id) else {
                     return ListedPreview::Nothing;
                 };
-                (held.display(), held.text(), cursor, Some(id), 0)
+                (held.drawn(), held.text(), cursor, Some(id), 0)
             }
             Some(Preview::Excerpt { cursor, .. }) => {
                 let (Some((text, display, _)), Some(excerpt)) =

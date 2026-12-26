@@ -104,7 +104,7 @@ fn answer<'a>(
         });
     }
     let (window, buffer) = editor.current();
-    let display = buffer.display();
+    let display = buffer.drawn();
     let cursor = window.cursor_point(&display);
     PaneContent::Text(TextView {
         display,

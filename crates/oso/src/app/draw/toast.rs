@@ -461,7 +461,7 @@ fn cursor_cell(editor: &Editor, (tiled, float): (Option<&Screen>, &Screen)) -> O
         None => (editor.tiled_regions().text, tiled?),
     };
     let (window, buffer) = editor.current();
-    let display = buffer.display();
+    let display = buffer.drawn();
     let point = window.cursor_point(&display);
     cursor_rect(text, screen, point, cursor_cells(&display, point))
 }

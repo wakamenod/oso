@@ -87,7 +87,7 @@ pub(super) fn title_shows(editor: &Editor, native: &Native) -> bool {
     let shown = || {
         let (id, regions) = carrier(editor, native.buffer, DockSlot::Request)?;
         let window = editor.window_by_id(id)?;
-        let display = editor.buffer(native.buffer)?.display();
+        let display = editor.buffer(native.buffer)?.drawn();
         let title = window.row_of(&display, super::head::first(native));
         let top = window.top_row(&display);
         let rows = uncovered(editor, native.buffer, regions);

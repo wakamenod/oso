@@ -98,7 +98,8 @@ impl DisplaySnapshot {
 
     /// The first hint that shows at or after `at`, or after the cluster at `at` if `past_hint`,
     /// on buffer line `line`. A hint an edit left inside a cluster shows at its start, the first
-    /// of several there. O(log h + log n), plus the hints the line keeps and does not show.
+    /// of several there; one at the line's start does not show. O(log h + log n), plus the hints the
+    /// line keeps and does not show.
     fn hint_run_after(&self, at: usize, line: usize, past_hint: bool) -> Option<Run<'_>> {
         if self.hints.count() == 0 || (past_hint && at >= self.len()) {
             return None;
@@ -109,9 +110,10 @@ impl DisplaySnapshot {
         };
         self.hints
             .from(from)
-            .take_while(|(anchor, ..)| self.tab_map.to_tab_point(*anchor).row == line)
-            .find(|(.., shown)| *shown)
-            .map(|(anchor, text, cells, _)| {
+            .map(|hint| (self.tab_map.to_tab_point(hint.0), hint))
+            .take_while(|(point, _)| point.row == line)
+            .find(|(point, (.., shown))| *shown && point.column > 0)
+            .map(|(_, (anchor, text, cells, _))| {
                 let start = self.tab_map.cluster_at(anchor).0;
                 Run {
                     range: start..start,
@@ -268,8 +270,8 @@ impl DisplaySnapshot {
 
     /// [`DisplaySnapshot::offset_to_display_point`] with folds: an offset a fold hides gives
     /// the point of its run's start, and the run's end the point after its placeholder; an
-    /// offset with a hint gives the point after the hint.
-    pub(super) fn folded_point(&self, offset: usize) -> DisplayPoint {
+    /// offset with a hint gives the point after the hint, or before it if `before_hint`.
+    pub(super) fn folded_point(&self, offset: usize, before_hint: bool) -> DisplayPoint {
         let offset = offset.min(self.len());
         let line = self.folded_line_of(offset);
         let mut segment = self.first_segment(line);
@@ -278,7 +280,8 @@ impl DisplaySnapshot {
                 let at = self.tab_map.cluster_at(offset).0.min(segment.end);
                 return DisplayPoint::new(line, self.column_in(&segment, at));
             };
-            if offset < run.range.end {
+            let at_hint = before_hint && run.kind == CellKind::Hint && offset == run.range.start;
+            if offset < run.range.end || at_hint {
                 return DisplayPoint::new(line, self.column_in(&segment, run.range.start));
             }
             match self.next_segment(&segment) {

@@ -58,7 +58,7 @@ impl Editor {
         if slot != DockSlot::Composer || buffer.mode() != Mode::Composer {
             return None;
         }
-        let whole = window.row_count(&buffer.display()) <= window.size().rows;
+        let whole = window.row_count(&buffer.drawn()) <= window.size().rows;
         whole.then(|| self.dock_host(window.id())).flatten()
     }
 

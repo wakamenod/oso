@@ -162,7 +162,7 @@ impl Floated {
             .map(|(_, wide, before)| *wide == width && before.rows == written.rows);
         let window = editor.window();
         let shown = editor.shown(window);
-        let top = window.top_row(&shown.display());
+        let top = window.top_row(&shown.drawn());
         let cursor = window.selections.primary().cursor;
         let row = shown.text().offset_to_point(cursor).row;
         let row = match written.row_of(picks.spot()) {
@@ -191,7 +191,7 @@ impl Floated {
             return false;
         };
         let window = editor.window();
-        let top = window.top_row(&editor.shown(window).display());
+        let top = window.top_row(&editor.shown(window).drawn());
         !(top..top + layout.inner.rows).contains(&row)
     }
 
@@ -256,7 +256,7 @@ fn leave_blank(editor: &mut Editor, drawn: &Float) -> bool {
     let shown = editor.shown(window);
     let cursor = window.selections.primary().cursor;
     let row = shown.text().offset_to_point(cursor).row;
-    let top = window.top_row(&shown.display());
+    let top = window.top_row(&shown.drawn());
     let Some(to) = drawn.off_blank(row, &(top..top + rows)) else {
         return false;
     };
@@ -454,7 +454,7 @@ impl App {
             return false;
         };
         let window = self.editor.window();
-        let top = window.top_row(&self.editor.shown(window).display());
+        let top = window.top_row(&self.editor.shown(window).drawn());
         let count = (self.hosting.natives.permissions.asks.shown(key))
             .and_then(|ask| Some(ask.asking()?.picks().asked().len()))
             .unwrap_or(0);

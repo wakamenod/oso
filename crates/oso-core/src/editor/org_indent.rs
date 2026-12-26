@@ -58,7 +58,7 @@ impl Editor {
         let Some(before) = self
             .buffer(id)
             .filter(|buffer| buffer.prefix_rule() != rule)
-            .map(Buffer::display)
+            .map(Buffer::drawn)
         else {
             return;
         };
@@ -72,7 +72,7 @@ impl Editor {
     /// (ADR 0246), and brings its windows along: the lines whose scale changed wrap again at
     /// their width.
     pub(crate) fn set_scaled_lines(&mut self, id: BufferId, headings: Option<Headings>) {
-        let Some(before) = self.buffer(id).map(Buffer::display) else {
+        let Some(before) = self.buffer(id).map(Buffer::drawn) else {
             return;
         };
         if self

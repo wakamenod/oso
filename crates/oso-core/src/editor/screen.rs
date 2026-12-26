@@ -42,7 +42,7 @@ impl Editor {
     /// [`Editor::reaches`] for the window at `index`.
     pub(in crate::editor) fn reaches_at(&self, index: usize, row: usize) -> bool {
         let window = &self.windows[index];
-        let display = self.shown(window).display();
+        let display = self.shown(window).drawn();
         let (top, shown) = window.shown_rows(&display, self.row_heights());
         top.saturating_add(shown) > row
     }
@@ -51,7 +51,7 @@ impl Editor {
     /// are (ADR 0246). None for a window it does not have. O(1).
     pub fn rows_px(&self, id: WindowId) -> Option<usize> {
         let window = self.window_by_id(id)?;
-        let display = self.shown(window).display();
+        let display = self.shown(window).drawn();
         Some(window.rows(&display).px_count(self.row_heights()))
     }
 
@@ -62,7 +62,7 @@ impl Editor {
         (self.windows.iter())
             .find(|window| window.id() == id)
             .map_or(0, |window| {
-                window.rows_past(&self.shown(window).display(), self.row_heights(), rows)
+                window.rows_past(&self.shown(window).drawn(), self.row_heights(), rows)
             })
     }
 
@@ -87,14 +87,14 @@ impl Editor {
         let preedit = (self.inline_preedit())
             .or_else(|| self.completion_preview())
             .filter(|_| selected);
-        window.screen_into((&buffer.display(), preedit), self.row_heights(), out);
+        window.screen_into((&buffer.drawn(), preedit), self.row_heights(), out);
     }
 
     /// The rows a frame shows of `window`, a tiled window or a peek (ADR 0263), as its buffer's
     /// text lays them out, with no preedit, into `out`; none if it shows no buffer oso holds.
     pub fn window_screen_into(&self, window: &Window, out: &mut Screen) {
         match self.buffer(window.buffer()) {
-            Some(buffer) => window.screen_into((&buffer.display(), None), self.row_heights(), out),
+            Some(buffer) => window.screen_into((&buffer.drawn(), None), self.row_heights(), out),
             None => out.clear(),
         }
     }
@@ -127,21 +127,21 @@ impl Editor {
         out.clear();
         for window in &self.windows {
             if let Some((window, buffer, _)) = self.window_in_tree(window.id()) {
-                out.push((window.buffer(), window.shown_bytes(&buffer.display())));
+                out.push((window.buffer(), window.shown_bytes(&buffer.drawn())));
             }
         }
         // What `C-x b` shows behind its float, so that it is coloured too (ADR 0232).
         if let Some((window, buffer, _)) =
             (self.preview_behind()).and_then(|(id, _)| self.drawn_window(id))
         {
-            out.push((window.buffer(), window.shown_bytes(&buffer.display())));
+            out.push((window.buffer(), window.shown_bytes(&buffer.drawn())));
         }
         // A float that shows a buffer, its rows in view, while it shows (ADR 0193).
         if self.buffer_float_layout().is_some() {
             let window = &self.windows[self.selected];
             out.push((
                 window.buffer(),
-                window.shown_bytes(&self.shown(window).display()),
+                window.shown_bytes(&self.shown(window).drawn()),
             ));
         }
         // A server's description at point, whole, as at most 64 KiB (ADR 0138).
@@ -157,7 +157,7 @@ impl Editor {
     /// a composition.
     pub fn text_screen(&self, out: &mut Screen) {
         let (window, buffer) = self.tiled();
-        window.screen_into((&buffer.display(), None), self.row_heights(), out);
+        window.screen_into((&buffer.drawn(), None), self.row_heights(), out);
     }
 
     /// The rows a frame shows of the innermost prompt's answer, its window's, with the preedit
@@ -169,7 +169,7 @@ impl Editor {
             return;
         }
         let window = &self.windows[self.selected];
-        let display = self.shown(window).display();
+        let display = self.shown(window).drawn();
         window.screen_into((&display, self.preedit.as_ref()), self.row_heights(), out);
     }
 
@@ -261,7 +261,7 @@ impl Editor {
                     out.clear();
                     return;
                 };
-                let display = buffer.display();
+                let display = buffer.drawn();
                 let revision = buffer.revision();
                 let wrap = self.preview_wrap_of(id, revision, region.columns);
                 let left = if wrap.is_none() && self.previewing().is_some() {

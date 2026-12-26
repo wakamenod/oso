@@ -141,7 +141,8 @@ M1-4 built only what the viewer needs (`oso_core::display_map`):
   views: `Buffer::display()` has no hints, and motion, search, copying and all that reads text use
   it; `Buffer::drawn()` has them, for what draws, wraps, scrolls or takes a click. A line has the
   same number in both. An edit moves the hints after it and drops those in the text it replaced.
-  Nothing sets hints or reads the drawn view yet. There is no InlayMap below the TabMap.
+  What a window's rows are read with must be the drawn view, which a debug build checks. Nothing
+  sets hints yet. There is no InlayMap below the TabMap.
 - The WrapMap goes above the FoldMap, in the window, since its rows depend on the window's width
   ([ADR 0100](adr/0100-soft-wrap.md)). The blocks are the buffer's, their rows each window's
   ([ADR 0250](adr/0250-the-blockmap.md), below).

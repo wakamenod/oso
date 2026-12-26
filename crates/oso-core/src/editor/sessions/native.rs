@@ -130,7 +130,7 @@ impl Editor {
             Selected::Above => Bias::Right,
             _ => Bias::Left,
         };
-        let views = self.moved_views_to(id, &staged.display(), staged.rewrap(), |window| {
+        let views = self.moved_views_to(id, &staged.drawn(), staged.rewrap(), |window| {
             (staged.steps().iter()).fold(window.scroll().start, |top, edits| {
                 follow_offset(top, edits, bias)
             })
@@ -205,7 +205,7 @@ impl Editor {
     /// Whether the last row of the window at `index` is in its view.
     fn end_in_view(&self, index: usize) -> bool {
         let window = &self.windows[index];
-        let display = self.shown(window).display();
+        let display = self.shown(window).drawn();
         let last = window.row_count(&display).saturating_sub(1);
         self.reaches_at(index, last)
     }

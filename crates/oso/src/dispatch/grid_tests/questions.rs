@@ -41,7 +41,7 @@ pub(super) fn draw_buffer_float(editor: &Editor, lines: &mut Vec<String>) {
     ));
     let mut screen = Screen::default();
     editor.buffer_float_screen(&mut screen);
-    let display = buffer.display();
+    let display = buffer.drawn();
     let window = editor.window();
     let cursor = display.offset_to_display_point(window.selections.primary().cursor);
     let style = Style {

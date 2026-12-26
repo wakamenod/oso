@@ -221,7 +221,7 @@ fn text_rows(
     screen: &mut Screen,
     out: &mut Out,
 ) {
-    let display = buffer.display();
+    let display = buffer.drawn();
     let primary = window.selections.primary();
     let point = |offset| {
         let point = display.buffer_point(offset);

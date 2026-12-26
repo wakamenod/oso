@@ -224,7 +224,7 @@ impl Editor {
         let regions = self.regions_for(&window, under);
         window.set_size(regions.text.view_size());
         let shown = self.buffer(buffer)?;
-        let display = shown.display();
+        let display = shown.drawn();
         let revision = shown.revision();
         wrap_as(&mut window, shown, &self.frame);
         if let Some(Place {
@@ -281,7 +281,7 @@ impl Editor {
 /// Wraps `window`'s rows of `shown` as a window that shows it would, at its width: also a
 /// peek's (ADR 0263).
 pub(super) fn wrap_as(window: &mut Window, shown: &Buffer, frame: &FrameLayout) {
-    wrap_as_display(window, (shown, &shown.display()), frame);
+    wrap_as_display(window, (shown, &shown.drawn()), frame);
 }
 
 /// Wraps `window`'s rows of `display`, `shown`'s text or one made from it, as a window that

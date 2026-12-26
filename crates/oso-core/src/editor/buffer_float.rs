@@ -404,11 +404,7 @@ impl Editor {
             return;
         }
         let window = &self.windows[self.selected];
-        window.screen_into(
-            (&self.shown(window).display(), None),
-            self.row_heights(),
-            out,
-        );
+        window.screen_into((&self.shown(window).drawn(), None), self.row_heights(), out);
     }
 
     /// Adds `text` at the end of the internal buffer `id`, with `runs` laid over it as lengths
@@ -454,7 +450,7 @@ impl Editor {
             Some(wrap) => wrap.give_budget(budget),
             None => self.wrap_pool = budget,
         }
-        let views = self.moved_views(id, &staged.display(), staged.steps(), staged.rewrap());
+        let views = self.moved_views(id, &staged.drawn(), staged.steps(), staged.rewrap());
         // Nothing past this point can panic part way.
         if let Some(buffer) = self.buffer_mut(id) {
             let mut highlights = (buffer.take_generated_highlights())

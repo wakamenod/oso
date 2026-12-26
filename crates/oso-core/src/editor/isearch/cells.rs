@@ -102,7 +102,7 @@ impl Editor {
         if window.buffer() != buffer {
             return;
         }
-        let display = shown.display();
+        let display = shown.drawn();
         let (text, invalid) = (shown.text(), shown.invalid_bytes());
         let area = regions.text;
         let reach = query.reach();
