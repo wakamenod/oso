@@ -351,11 +351,10 @@ struct StandIn {
 #[cfg(unix)]
 impl StandIn {
     fn new(test: &str, ahead: usize) -> Self {
-        use std::os::unix::fs::PermissionsExt;
         let dir = std::env::temp_dir().join(format!("oso-loopback-{test}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let script = format!(
+        let text = format!(
             "#!/bin/sh\n\
              cd \"$(dirname \"$0\")\" || exit 1\n\
              printf '%s\\n' \"$@\" > args\n\
@@ -364,8 +363,7 @@ impl StandIn {
              printf ' %s\\n200' \"$(wc -c < config | tr -d ' ')\"\n"
         );
         let path = dir.join("curl");
-        std::fs::write(&path, script).unwrap();
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o700)).unwrap();
+        script::write(&path, &text);
         Self { dir }
     }
 
@@ -506,11 +504,11 @@ fn a_configuration_over_its_cap_is_refused_before_curl_starts() {
     assert!(!stand_in.dir.join("args").exists(), "curl never started");
 }
 
-/// A stand-in for curl that runs `script` and nothing else.
+/// A stand-in for curl that runs `body` and nothing else.
 #[cfg(unix)]
-fn stand_in_running(test: &str, script: &str) -> StandIn {
+fn stand_in_running(test: &str, body: &str) -> StandIn {
     let stand_in = StandIn::new(test, 0);
-    std::fs::write(stand_in.dir.join("curl"), format!("#!/bin/sh\n{script}\n")).unwrap();
+    script::write(&stand_in.dir.join("curl"), &format!("#!/bin/sh\n{body}\n"));
     stand_in
 }
 

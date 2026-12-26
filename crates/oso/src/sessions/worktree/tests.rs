@@ -156,8 +156,7 @@ impl Scratch {
             let print = "while IFS= read -r l; do printf '%s\\n' \"$l\"; done < \"$0.json\"\n\
                 printf '%s' \"$l\"";
             let text = format!("#!/bin/sh\n{print}\nexit \"${{0##*-}}\"\n");
-            fs::write(&script, text).unwrap();
-            fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+            crate::loopback::script::write(&script, &text);
         }
         let n = fs::read_dir(&self.dir).unwrap().count();
         let named = self.dir.join(format!("gh-{n}-{status}"));
@@ -245,8 +244,7 @@ fn the_repositorys_hooks_do_not_run() {
     let s = Scratch::new("hooks");
     let ran = s.dir.join("hook-ran");
     let hook = s.root.join(".git/hooks/post-checkout");
-    fs::write(&hook, format!("#!/bin/sh\ntouch '{}'\n", ran.display())).unwrap();
-    fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
+    crate::loopback::script::write(&hook, &format!("#!/bin/sh\ntouch '{}'\n", ran.display()));
     s.create("hooked").unwrap();
     assert!(!ran.exists(), "a repository's hook ran");
 }

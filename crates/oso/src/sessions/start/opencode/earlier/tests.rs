@@ -44,8 +44,7 @@ fn scratch(name: &str, version: &str, acp: &str) -> (Scratch, PathBuf, Ask) {
         "#!/bin/sh\n[ \"$1\" = first ] && exit 0\ncd '{at}' || exit 1\necho \"$$ $*\" >> started\n\
          case $1 in --version) {version};; acp) env > env; {acp};; esac\n"
     );
-    fs::write(&program, script).unwrap();
-    fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+    crate::loopback::script::write(&program, &script);
     first_start(&program);
     let ask = Ask {
         process: Carried::new(std::process::id(), SystemTime::UNIX_EPOCH),

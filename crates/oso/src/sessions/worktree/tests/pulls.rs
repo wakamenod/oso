@@ -6,7 +6,6 @@
 //! Must not depend on: `app`, `dispatch` or winit; these run `gh` as a job does.
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
@@ -89,8 +88,7 @@ printf '%s' '{"number":7,"isDraft":false,"reviewDecision":"APPROVED","statusChec
 *) exit 1 ;;
 esac
 "#;
-    fs::write(&script, text).unwrap();
-    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    crate::loopback::script::write(&script, text);
     Gh::at(Executable::absolute(script).unwrap())
 }
 

@@ -216,10 +216,8 @@ fn a_file_with_another_name_is_withheld_until_it_has_one() {
 /// filter must.
 #[cfg(unix)]
 fn marking_script(path: &std::path::Path, mark: &std::path::Path) {
-    use std::os::unix::fs::PermissionsExt;
     let text = format!("#!/bin/sh\necho ran >> '{}'\ncat\n", mark.display());
-    std::fs::write(path, text).unwrap();
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    crate::loopback::script::write(path, &text);
 }
 
 #[cfg(unix)]

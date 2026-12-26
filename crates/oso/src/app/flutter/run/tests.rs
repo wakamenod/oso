@@ -5,7 +5,6 @@
 //! Must not depend on: a real SDK, or the editor.
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 
 use oso_platform::process;
@@ -59,8 +58,7 @@ impl Scratch {
         fs::create_dir_all(dir.join("proj/packages/app")).unwrap();
         fs::create_dir_all(dir.join("sdk/bin")).unwrap();
         let program = dir.join("sdk/bin/flutter");
-        fs::write(&program, format!("{HEAD}{script}")).unwrap();
-        fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+        crate::loopback::script::write(&program, &format!("{HEAD}{script}"));
         let trust = TrustedRoot::for_tests(dir.join("proj"));
         let (tell, told) = mpsc::channel();
         let handle = start(
@@ -97,7 +95,13 @@ impl Scratch {
     }
 
     fn until_started(&self) {
-        while !matches!(self.next(), Ran::Started) {}
+        loop {
+            match self.next() {
+                Ran::Started => return,
+                Ran::Ended(ended) => panic!("it ended before it started: {ended:?}"),
+                _ => {}
+            }
+        }
     }
 
     /// The text until the end, and the end.
@@ -115,7 +119,14 @@ impl Scratch {
     /// The file `name` that a script writes beside itself, once it has a whole line.
     fn noted(&self, name: &str) -> String {
         let path = self.dir.join("sdk/bin").join(name);
-        wait_until(|| fs::read_to_string(&path).is_ok_and(|text| text.ends_with('\n')));
+        let whole = || fs::read_to_string(&path).is_ok_and(|text| text.ends_with('\n'));
+        wait_until(|| whole() || self.handle.shared.slot().over);
+        // What it wrote, it wrote before its end, which waits here unless the test took it.
+        assert!(
+            whole(),
+            "no {name}, and it ended: {:?}",
+            self.told.iter().last()
+        );
         fs::read_to_string(path).unwrap()
     }
 }
@@ -375,7 +386,8 @@ fn an_app_that_writes_faster_than_it_is_shown_waits_and_loses_nothing() {
     let script =
         format!("i=0\nexec awk 'BEGIN {{ for (i = 0; i < {lines}; i++) print \"line \" i }}'\n");
     let run = Scratch::new("fast", &script, NEVER);
-    wait_until(|| run.handle.shared.in_flight.load(Ordering::SeqCst) >= IN_FLIGHT);
+    let shared = &run.handle.shared;
+    wait_until(|| shared.in_flight.load(Ordering::SeqCst) >= IN_FLIGHT || shared.slot().over);
     let (text, ended) = run.end();
     assert_eq!(ended, Ended::Done);
     assert_eq!(text.lines().count(), lines);

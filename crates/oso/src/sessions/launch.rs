@@ -238,12 +238,10 @@ mod tests {
     /// A fake `claude` that writes each argument it got, NUL after each, to `$OUT`.
     fn fake_claude(dir: &Path) -> Executable {
         let path = dir.join("claude");
-        std::fs::write(
+        crate::loopback::script::write(
             &path,
             "#!/bin/sh\nfor a; do printf '%s\\0' \"$a\"; done > \"$OUT\"\n",
-        )
-        .unwrap();
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        );
         Executable::absolute(path).unwrap()
     }
 
@@ -482,7 +480,7 @@ mod tests {
     fn opencode_is_found_outside_the_project_and_named_when_it_is_not() {
         let elsewhere = Scratch::new("opencode-elsewhere");
         let real = elsewhere.0.join("opencode");
-        std::fs::copy(fake_claude(&elsewhere.0).path(), &real).unwrap();
+        std::fs::rename(fake_claude(&elsewhere.0).path(), &real).unwrap();
         let project = Scratch::new("opencode-project");
         let bin = project.0.join("bin");
         std::fs::create_dir_all(&bin).unwrap();

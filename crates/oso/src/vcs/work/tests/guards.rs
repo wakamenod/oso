@@ -31,13 +31,11 @@ fn index_file(repo: &Repo, path: &str) -> Vec<u8> {
 /// as a textconv driver does.
 #[cfg(unix)]
 fn marking_script(path: &Path, marker: &Path) {
-    use std::os::unix::fs::PermissionsExt;
     let script = format!(
         "#!/bin/sh\ntouch '{}'\n[ -f \"$1\" ] && cat \"$1\"\nexit 0\n",
         marker.display()
     );
-    std::fs::write(path, script).unwrap();
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    crate::loopback::script::write(path, &script);
 }
 
 #[cfg(unix)]

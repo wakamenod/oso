@@ -2,11 +2,10 @@
 //! once while any test holds them. macOS checks a new executable at its first start, which a
 //! loaded machine can take seconds over; a link to one that already ran costs nothing.
 //!
-//! Must not depend on: anything but the file system; a script names no test's directory, and
-//! finds its own files beside the link it runs as, `${0%/*}`.
+//! Must not depend on: anything but the file system and what writes a script; a script names no
+//! test's directory, and finds its own files beside the link it runs as, `${0%/*}`.
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
@@ -48,8 +47,7 @@ impl StandIns {
         match fs::read_to_string(&script) {
             Ok(was) => assert_eq!(was, text, "two scripts named {name}"),
             Err(_) => {
-                fs::write(&script, text).unwrap();
-                fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+                crate::loopback::script::write(&script, text);
             }
         }
         fs::hard_link(&script, to).unwrap();

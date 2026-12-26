@@ -6,7 +6,6 @@
 //! Must not depend on: `app`, `dispatch`, winit or a real `gh`; these run git as a job does.
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 
@@ -277,8 +276,7 @@ case "$*" in 'pr list '*headRefOid*) printf '%s' '[{{"number":7,"title":"Side","
 esac
 "#
     );
-    fs::write(&script, text).unwrap();
-    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    crate::loopback::script::write(&script, &text);
     let gh = Gh::at(Executable::absolute(script).unwrap());
     let asked = ReadAsked {
         held: vec![w.clone()],
@@ -313,8 +311,7 @@ fn read_past_the_newest(
         "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$0.asked\"\ncase \"$*\" in\n'pr list '*'--author @me'*) {mine} ;;\n'pr list '*) printf '%s' '[{}]' ;;\n*) exit 1 ;;\nesac\n",
         others.join(",")
     );
-    fs::write(&script, text).unwrap();
-    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    crate::loopback::script::write(&script, &text);
     let gh = Gh::at(Executable::absolute(&script).unwrap());
     let asked = ReadAsked {
         held: lacking.clone(),

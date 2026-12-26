@@ -535,5 +535,7 @@ impl Transport for Curl {
     }
 }
 
+#[cfg(all(test, unix))]
+pub(crate) mod script;
 #[cfg(test)]
 mod tests;
