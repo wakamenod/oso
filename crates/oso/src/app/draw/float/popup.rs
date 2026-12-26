@@ -36,7 +36,8 @@ impl<'a> PopupSpans<'a> {
         let regions = editor.completion_popup_regions(screen)?;
         let text = regions.inner;
         let named = popup.rows().map(|(_, row)| (row.text(), row.binding()));
-        let lead = lead_of(popup.rows().take(text.rows).map(|(_, row)| row));
+        // Its marks, if any, are text.
+        let lead = lead_of(popup.rows().take(text.rows).map(|(_, row)| row), true);
         let column = annotation_column(named, text.columns, lead);
         let mut selected = None;
         let mut highlights: Vec<Range<usize>> = Vec::new();

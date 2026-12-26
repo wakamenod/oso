@@ -65,6 +65,8 @@ The author chose four places, a pull request each, and sees each before the next
   is a file. The icon says the file's language there.
 - **An icon costs the rows shown, not the list.** A row keeps its kind in two bytes that it has already, and its icon is
   found from its name as it is drawn, so that `C-x p f` can list 100,000 files.
+- **A session's mark in `C-c a b` and `C-c a l` has two blanks after it,** as an icon has. With one, as ADR 0136 had it,
+  the picture touched the name.
 - **With `[ui] marks = "text"` there is no icon and no room for one,** as ADR 0330 says. The words say the kind, and a
   file's name says its language.
 
@@ -188,6 +190,8 @@ What each says of these points holds no more:
   globe is in the pill, and goes between the zoom and the site.
 - **[ADR 0330](0330-rows-that-pick-a-file-or-a-buffer.md), "Marks":** "a plain file has none", the annotation's face, the
   five icons of Lucide, "the headers keep no icons", and that the lists of `C-x C-r` and `C-x p f` have no mark.
+- **[ADR 0136](0136-issue-spaces.md), "Session switches, as amended":** the mark is three cells before the texts where it
+  is a picture, not two.
 - **[ADR 0127](0127-source-control-and-github.md), "Step 1a: the status buffer":** a row is no longer only its letter, its
   path and its counts, two blanks apart. Icons, the column and the bar are added, as "Git status, as built" says.
 - **[ADR 0165](0165-native-claude-sessions-the-route.md), "The rows' colours, as built":** the badge's characters, where

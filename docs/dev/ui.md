@@ -2839,7 +2839,7 @@ a switch made with its command stands until that setting changes in the file
     fold's mark it folds. Presses wait while a prompt or a key sequence holds input, as
     everywhere.
 - `C-c a b` (`session-switch`) completes over sessions as `*Spaces*`' tree calls them, each after
-  its state's mark in its face, drawn as the image `*Spaces*` draws (ADR 0231); their state, space, name and recap are searched too, so `&needs`
+  its state's mark in its face, drawn as the image `*Spaces*` draws, with two blanks after it (ADR 0231, ADR 0355); their state, space, name and recap are searched too, so `&needs`
   finds those that need input (ADR 0136, "Session switches, as amended"). `C-c a l`
   (`space-session-switch`) completes over the space in front's alone. Where a space has two or
   more repositories, `C-c a l` names each session's in a dim column after its name, which typing

@@ -44,16 +44,20 @@ fn push_spaces(spans: &mut Vec<Span<'_>>, mut n: usize) {
     }
 }
 
-/// The cells a candidate's mark takes before its text: the mark and a space (ADR 0136).
+/// The cells a candidate's mark takes before its text as text: the mark and a space (ADR 0136).
 const MARK_CELLS: usize = 2;
 
 /// The cells the rows of `candidates` take before their texts: a mark's, where one has a mark,
-/// so that every text starts in one column.
-pub(super) fn lead_of<'c>(mut candidates: impl Iterator<Item = &'c Candidate>) -> usize {
-    if candidates.any(|candidate| candidate.mark().is_some()) {
-        MARK_CELLS
-    } else {
-        0
+/// so that every text starts in one column. A mark drawn as an image is wider than its cell, so it
+/// has an icon's room unless `marks_as_text` (ADR 0355).
+pub(super) fn lead_of<'c>(
+    mut candidates: impl Iterator<Item = &'c Candidate>,
+    marks_as_text: bool,
+) -> usize {
+    match candidates.any(|candidate| candidate.mark().is_some()) {
+        true if marks_as_text => MARK_CELLS,
+        true => KIND_CELLS,
+        false => 0,
     }
 }
 
@@ -427,7 +431,8 @@ impl Parts<'_> {
         let named = candidates
             .shown(shown.rows)
             .map(|(_, candidate)| (candidate.text(), candidate.binding()));
-        let lead = lead_of(candidates.shown(shown.rows).map(|(_, candidate)| candidate));
+        let shown_now = candidates.shown(shown.rows).map(|(_, candidate)| candidate);
+        let lead = lead_of(shown_now, marks_as_text);
         let column = annotation_column(named, shown.columns, lead);
         // A column of asides, where a row shown has one (ADR 0332).
         let asides = (candidates.shown(shown.rows))
@@ -570,7 +575,7 @@ mod tests {
         let marked = Candidate::new("Fix the pane", "", "working · pane").with_mark('▶');
         let plain = Candidate::new("oso-2", "", "idle");
         let rows = [&marked, &plain];
-        let lead = lead_of(rows.into_iter());
+        let lead = lead_of(rows.into_iter(), true);
         assert_eq!(lead, 2);
         let named = rows.iter().map(|row| (row.text(), row.binding()));
         // `Fix the pane` is 12 cells, 2 more before the annotation, after the mark's 2.
@@ -589,6 +594,21 @@ mod tests {
         let row = drawn(&plain, 60, column, lead);
         assert!(row.starts_with("  oso-2         idle"), "{row:?}");
         assert_eq!(cells_of(&row[..row.find("idle").unwrap()]), column);
+    }
+
+    /// An image is wider than its cell: with one blank after it, it touches the name.
+    #[test]
+    fn a_mark_drawn_as_an_image_has_two_blanks_after_it() {
+        let marked = Candidate::new("Fix the pane", "", "working · pane").with_mark('▶');
+        let plain = Candidate::new("oso-2", "", "idle");
+        let rows = [&marked, &plain];
+        let lead = lead_of(rows.into_iter(), false);
+        let named = rows.iter().map(|row| (row.text(), row.binding()));
+        let column = annotation_column(named, 60, lead);
+        let row = drawn(&marked, 60, column, lead);
+        assert!(row.starts_with("▶  Fix the pane  working"), "{row:?}");
+        let row = drawn(&plain, 60, column, lead);
+        assert!(row.starts_with("   oso-2         idle"), "{row:?}");
     }
 
     #[test]
@@ -724,7 +744,9 @@ mod tests {
     #[test]
     fn a_list_with_no_mark_takes_no_lead_and_a_row_too_narrow_for_one_shows_none() {
         let plain = Candidate::new("save-buffer", "C-x C-s", "Save");
-        assert_eq!(lead_of([&plain].into_iter()), 0);
+        for as_text in [true, false] {
+            assert_eq!(lead_of([&plain].into_iter(), as_text), 0);
+        }
         assert!(drawn(&plain, 60, 23, 0).starts_with("save-buffer"));
         let marked = Candidate::new("a", "", "").with_mark('⚠');
         assert_eq!(drawn(&marked, 2, 0, 2), "a");
