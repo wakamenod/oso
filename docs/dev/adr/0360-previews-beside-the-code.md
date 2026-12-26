@@ -1,6 +1,6 @@
 # 0360. Previews beside the code: SwiftUI and Compose
 
-- Status: Accepted (the author, 2026-12-25); amended the same day, after the trials: oso draws SwiftUI itself
+- Status: Accepted (the author, 2026-12-25); amended the same day, after the trials: oso draws SwiftUI itself; amended after two real projects (the author, 2026-12-26)
 - Date: 2026-12-25
 
 ## Context
@@ -69,7 +69,9 @@ All are `Person`.
 - **While a new picture is drawn, the old one is fainter,** at 40% of its strength, and marked `old` (A). It gets
   fainter only once drawing has lasted 300 ms, so that a quick one does not blink.
 - **After a failed build** the first error takes the picture's place. The old picture is not shown beside it as if it
-  were new.
+  were new. A SwiftUI picture made from the edited file alone is the exception: see "After an edit".
+- **A small view is cut to its own size** (the author, 2026-12-26). A key shows the whole screen, and the same key goes
+  back.
 - **The chosen preview does not change while its row is missing for a moment,** as while a bracket is open. It gives way
   once the file is saved without it.
 
@@ -83,19 +85,21 @@ own doc says so too. **The picture half comes with step 5,** the first that draw
 
 ### Drawing
 
-**SwiftUI has two ways, by what the project builds for.** Both use the project's own build and give the compiler a
+**A SwiftUI preview is drawn on the Mac** (the author, 2026-12-26). It is drawn in a simulator only when the person asks for
+the iPhone's look, or when the app does not build for the Mac. Both use the project's own build and give the compiler a
 changed copy of the one file, so the file itself stays as it is:
 
-- **For the Mac:** a process with no window draws the view and ends.
-- **For iOS:** a small host app of oso's shows the view in a simulator, and oso takes the picture there.
+- **On the Mac:** a process with no window draws the view and ends.
+- **In a simulator:** the app's copy shows the view, and oso takes the picture there.
 
-Both drew a sample app on 2026-12-25; neither has been tried on a real project. "SwiftUI's drawing" below says what each
-starts and writes.
+Both drew all 29 previews of a real sample app on 2026-12-26. Two of them, a shop, show only that they wait for the App
+Store. "SwiftUI's drawing" below says what each starts and writes.
 
 - **In a trusted project only,** checked at the command and before each start. Drawing builds and runs the project's
   code. The first `preview-open` in a project says so.
 - **Opening a file draws nothing.** A hidden window draws nothing.
-- One drawing at a time; a save meanwhile makes one more afterwards. `C-g` ends it. After three failures in a row,
+- One drawing at a time; a save meanwhile makes one more afterwards. The build that checks a picture ("After an edit")
+  is no drawing: a save ends it. `C-g` ends it. After three failures in a row,
   none until `g`.
 - Processes start through `oso-platform::process`, off the UI thread, with no shell. `android` always gets
   `--no-metrics`.
@@ -105,8 +109,8 @@ starts and writes.
 
 ### SwiftUI's drawing (steps 6 and 7)
 
-Tried on 2026-12-25 on a sample app with images, a colour, a font, texts in two languages and a local package.
-The author accepted this section on 2026-12-25. It is built only after a real project was tried.
+Tried on 2026-12-25 on a sample app with images, a colour, a font, texts in two languages and a local package, and on
+2026-12-26 on a real one with 29 previews. The author accepted this section on 2026-12-25 and its changes on 2026-12-26.
 
 **How it works**
 
@@ -118,7 +122,7 @@ The author accepted this section on 2026-12-25. It is built only after a real pr
    PNG and ends.
 4. For iOS the copy gets a bundle ID of its own and is started in a simulator.
 
-**What was measured** (low priority, on a busy machine)
+**What was measured** on the small sample (low priority, on a busy machine)
 
 | | Mac | iOS |
 |---|---|---|
@@ -128,19 +132,39 @@ The author accepted this section on 2026-12-25. It is built only after a real pr
 | Build done to picture | about 0.25 s | about 1 s |
 | Start of a new simulator | – | 21.9 s |
 
-- Calling the compiler and the linker directly took 1.9 to 2.2 s from edit to picture. It gains nothing, so
-  `xcodebuild` stays.
+- **On the real app,** one preview took about 1.7 s and 150 to 300 MB on the Mac. In a simulator it took about 4 s, after
+  38 s to start the simulator and install the app.
 - **A compile error names the person's own file, line and column.** The same one can come up to three times. oso shows
   the first.
 - **A crash in a preview** ends the drawing program alone. Its last lines are shown.
 
+**After an edit** (the author, 2026-12-26)
+
+1. oso calls the compiler for the edited file and then the linker, with the commands of the last whole build. The picture
+   shows at once, marked `being checked`.
+2. `xcodebuild` runs behind it. If its picture differs, it takes the first one's place. If it fails, the picture goes to
+   40% of its strength and the error shows with its file and line.
+
+A file can compile alone while the whole app no longer builds, so the second build is never left out. The first drawing in
+a project waits for `xcodebuild`. If the edited file itself does not compile, its error takes the picture's place.
+
+From an edit to its picture on the real app, six times each, in turn, the median and the range:
+
+| File | `xcodebuild` | The compiler called directly |
+|---|---|---|
+| Of the app | 3.2 s (3.0 to 3.3) | 1.4 s (1.4 to 1.4) |
+| Of a package | 8.5 s (6.7 to 15.3) | 2.0 s (1.5 to 2.4) |
+
+In the changed copies the `#Preview` blocks are empty, so that the compiler does not expand their macros again.
+
 **What is not known**
 
+- **An edit that changes what other files use,** and a new file, when the compiler is called directly.
 - **A project that does not set `ENABLE_DEBUG_DYLIB`,** which puts the app's code in a library the drawing program can
   load. The sample sets it. Whether oso can give it to `xcodebuild` for a project without it was not tried.
 - **A project with its own `OTHER_SWIFT_FLAGS`:** the overlay is passed there, with `$(inherited)`.
-- **A real project:** its size, its build time, outside packages, several targets, Objective-C, a preview in a package.
-- **Memory,** for the build and for the simulator.
+- **A project with outside packages or Objective-C.** The real app had neither.
+- **Memory,** for the build and for the simulator. **From an edit to its picture** in the simulator.
 - **Whether every process of a build stays in `xcodebuild`'s process group.**
 
 **The picture**
@@ -150,7 +174,8 @@ The author accepted this section on 2026-12-25. It is built only after a real pr
   writes the file. Tried afterwards on the trial's pictures: two colours then had the same numbers as in the
   simulator's own screenshot.
 - **It is drawn at the scale of the display that shows it.** On the Mac this needs a window object that says the scale
-  and is never shown. `ImageRenderer` cannot draw a text field.
+  and is never shown. `CARenderer` draws its layers into a texture. Two other ways lose things: `ImageRenderer` cannot
+  draw a text field, and `cacheDisplay` loses sidebars, tab bars and the colours made by `colorMultiply`.
 - **It is in the project's development language,** unless the preview sets a locale. So it is the same on every Mac.
 
 **When the person is asked**
@@ -191,6 +216,20 @@ The author accepted this section on 2026-12-25. It is built only after a real pr
 - `M-x preview-delete-simulator` (`Person`) deletes it, after a question.
 - **One trace stays outside:** the runtime's "last used" time, which all device sets share.
 
+### Compose's drawing (step 5)
+
+Tried on 2026-12-26 on a real sample project: 14 of its 15 previews were drawn. The 15th asks for a ViewModel that only
+the running app can make. This section gets the rest, what step 5 starts and writes, before step 5 lands.
+
+- **Each preview is judged by its own `issues` in the program's answer,** never by the exit code. One that fails makes the
+  whole run fail and leaves a picture of 1 × 1 pixel, which oso does not show.
+- **The picture's path comes from the answer,** as a preview's own name can be part of the file's name.
+- **The programs that wait for the next drawing** (Gradle, Kotlin's compiler and the renderer) hold about 3.7 GB. oso ends
+  them 5 minutes after the last preview is hidden (the author, 2026-12-26), and at its exit. The next drawing then takes
+  about 27 s instead of 7.
+- **They belong to a Gradle of oso's own,** and oso ends only what it can prove it started (the author, 2026-12-26). If
+  that cannot be done, the project's own Gradle is used and what waits is left alone.
+
 Before step 6 or 7 lands, `security.md` gets what that step starts, writes and signals.
 
 ### Steps
@@ -201,9 +240,9 @@ Before step 6 or 7 lands, `security.md` gets what that step starts, writes and s
 | 2 | The finder for Swift | |
 | 3 | The window | 2 |
 | 4 | The finder for Kotlin | step 3 of ADR 0359 |
-| 5 | Compose pictures | 3 and 4; a section here |
-| 6 | SwiftUI pictures, for the Mac | 3, a real project tried |
-| 7 | SwiftUI pictures, for iOS | 6 |
+| 5 | Compose pictures | 3 and 4; the rest of its section here |
+| 6 | SwiftUI pictures, on the Mac | 3 |
+| 7 | SwiftUI pictures, in a simulator | 6 |
 | 8 | Dark mode, text size and device | 5 to 7 |
 
 Step 5 and steps 6 and 7 do not wait for each other.
@@ -221,7 +260,7 @@ Step 5 and steps 6 and 7 do not wait for each other.
   project's build, images and fonts right by itself.
 - A SwiftUI picture may differ from the one in Xcode.
 - A picture is as late as the build: seconds, not at each key.
-- Build daemons may go on after oso ends, as for Java ([ADR 0356](0356-java.md)).
+- If oso crashes, Compose's waiting programs may go on, as Java's build daemons do ([ADR 0356](0356-java.md)).
 
 ## Alternatives considered
 
