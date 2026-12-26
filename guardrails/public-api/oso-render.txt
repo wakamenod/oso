@@ -743,6 +743,7 @@ pub oso_render::Inside::bar: core::option::Option<oso_render::Face>
 pub oso_render::Inside::first: core::option::Option<usize>
 pub oso_render::Inside::keys: core::option::Option<(usize, oso_render::InFloat)>
 pub oso_render::Inside::line: core::option::Option<usize>
+pub oso_render::Inside::selected_bar: bool
 pub oso_render::Inside::sides: usize
 impl oso_render::Inside
 pub const oso_render::Inside::NONE: Self

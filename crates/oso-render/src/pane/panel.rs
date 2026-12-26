@@ -58,6 +58,9 @@ pub struct Inside {
     /// The bar down its left edge, inside it, in this face's foreground: a float of what waits for
     /// the person has one, in attention's (ADR 0353).
     pub bar: Option<Face>,
+    /// Whether its selected row has a bar at its left, in [`Face::SessionPointBar`] as the row at
+    /// point in *Spaces* has: a list's has one, a date's day has none (ADR 0076).
+    pub selected_bar: bool,
 }
 
 impl Inside {
@@ -68,6 +71,7 @@ impl Inside {
         line: None,
         keys: None,
         bar: None,
+        selected_bar: false,
     };
 }
 

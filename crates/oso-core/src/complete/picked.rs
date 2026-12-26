@@ -58,6 +58,8 @@ enum Shape {
     /// Its text, its binding and its annotation.
     #[default]
     Plain,
+    /// The same, its annotation a description of it.
+    Described,
     /// Its text is a path: the file's name, then the whole place before it.
     Path,
     /// Its text is a name, and its annotation the fact.
@@ -217,6 +219,19 @@ impl Candidate {
         }
     }
 
+    /// The same, its annotation a description, as a command's summary is, and not a fact to
+    /// choose it by: a row says it only while it is selected or an `&` is typed (ADR 0076).
+    #[must_use]
+    pub fn described(mut self) -> Self {
+        self.drawn.shape = Shape::Described;
+        self
+    }
+
+    /// Whether its annotation is a description, as [`Candidate::described`] says.
+    pub fn is_described(&self) -> bool {
+        self.drawn.shape == Shape::Described
+    }
+
     /// The same, in a list whose rows may have a mark before their names, which says `kind`.
     #[must_use]
     pub fn of_kind(mut self, kind: PickedKind) -> Self {
@@ -245,7 +260,7 @@ impl Candidate {
             (Some(picked), _) => Some(picked.says()),
             (None, Shape::Path) => Some(plain(Beside::Place(0))),
             (None, Shape::Named) => Some(plain(Beside::Said(&self.annotation))),
-            (None, Shape::Plain) => None,
+            (None, Shape::Plain | Shape::Described) => None,
         }
     }
 
@@ -255,7 +270,7 @@ impl Candidate {
         let picked = self.picks().cloned().or(match self.drawn.shape {
             Shape::Path => Some(Picked::place(0)),
             Shape::Named => Some(Picked::fact(self.annotation.clone())),
-            Shape::Plain => None,
+            Shape::Plain | Shape::Described => None,
         });
         let Some(picked) = picked else {
             let said = Self::new(self.text(), self.binding(), word);

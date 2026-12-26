@@ -6,7 +6,8 @@
   and 0354 (three strengths of text);
   amended 2026-12-24 (the author, from pictures): a key in the key list after a prefix is bold, on
   no chip, in "Keys"; and 2026-12-25 by 0301 (a message's mark and edge have a fuller red) and by 0117 (a menu's keys
-  are bold on no chip, whatever they do, and its titles are bold, so a quiet chip is no more)
+  are bold on no chip, whatever they do, and its titles are bold, so a quiet chip is no more);
+  and 2026-12-26 by 0076 (a list's keys are in the accent on its selected row only, and faint on the others)
 - Date: 2026-12-20
 
 ## Context

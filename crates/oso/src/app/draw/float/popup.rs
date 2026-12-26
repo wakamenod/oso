@@ -13,7 +13,7 @@ use oso_render::{
     Bands, Face, FloatFill, Layer, Lift, Pane, PaneContent, PaneId, PaneRows, Panel, Rules, Span,
 };
 
-use super::row::{Named, annotation_column, candidate_spans, lead_of};
+use super::row::{Found, Named, annotation_column, candidate_spans, lead_of};
 
 /// The popup's panes' ids, apart from the windows', the floats' and the menus' (`1 << 21`),
 /// as the menus' are: its panel's and its rows'.
@@ -47,11 +47,15 @@ impl<'a> PopupSpans<'a> {
                     selected = Some(index);
                 }
                 popup.highlights(row, &mut highlights);
+                let found = Found {
+                    text: &highlights,
+                    ..Found::default()
+                };
                 candidate_spans(
                     row,
-                    (0, &highlights),
+                    found,
                     (text.columns, column, lead),
-                    (Named::of(chosen), false),
+                    (Named::of(chosen, false), false),
                     None,
                 )
             })
@@ -100,7 +104,10 @@ impl<'a> PopupSpans<'a> {
                 fill: FloatFill::Surface,
                 edge: Face::FloatEdge,
                 chips: &[],
-                inside: oso_render::Inside::NONE,
+                inside: oso_render::Inside {
+                    selected_bar: true,
+                    ..oso_render::Inside::NONE
+                },
             }),
             bands: Bands::NONE,
             rules: Rules::NONE,

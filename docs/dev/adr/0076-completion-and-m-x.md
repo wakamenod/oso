@@ -4,7 +4,9 @@
   Amended 2026-12-19 (the author's choice, from pictures): the float is as tall as its rows and at
   least 96 columns wide, in ["The float's height and width, as amended"](#the-floats-height-and-width-as-amended).
   Amended 2026-12-25 (the author, from pictures): the float is narrower, has up to 12 rows and opens
-  higher, in ["Smaller and higher, as amended"](#smaller-and-higher-as-amended)
+  higher, in ["Smaller and higher, as amended"](#smaller-and-higher-as-amended).
+  Amended 2026-12-26 (the author, from pictures): only the selected row says a command's summary, and it has a bar at
+  its left, in ["A quieter list, as amended"](#a-quieter-list-as-amended)
 - Date: 2026-11-08
 
 ## Context
@@ -454,6 +456,43 @@ What holds now:
 - **The date prompt** is 44% wide too, and keeps its 64 columns at least.
 - **A buffer float at completion's place** keeps its size and its place: centred, 62%, at least 64
   columns. It is read, not picked from.
+
+## A quieter list, as amended
+
+Amended on 2026-12-26 (the author, from pictures of the running app; proposed by the agent that built it, through
+the orchestrator). It takes back that each row says its command's summary (2026-11-08), and that a key in
+a list is in the accent on every row (2026-12-20, [ADR 0326](0326-colours-by-role-and-the-selected-windows-edge.md)).
+The selected row's blue band stays, and gains a bar.
+
+What holds now:
+
+- **A command's summary is on the selected row only.** Twelve summaries read as a block of text, and one
+  is read at a time. A menu's title in the list of menus is one too.
+- **While an `&` word is typed, every row says its summary,** with what matched in it lit, as the rows
+  would otherwise not show why they are there.
+- **Whatever else a row says is a fact to choose by,** such as a stash's subject, a page's title or a
+  session's state, and stays on every row. A candidate says itself that its annotation is a description.
+- **A key and a fact are faint on a row that is not selected,** and as before on the selected row:
+  faint text is under its floor on that band
+  ([ADR 0354](0354-strength-weight-and-size-of-osos-own-text.md)). So the count is not faint while what is
+  typed is what is selected, as the band is behind it then.
+- **The selected row has a bar at its left,** 3 points wide, in the accent, as the row at point in *Spaces* has
+  ([ADR 0140](0140-a-spaces-pane-with-sections-and-guides.md)). The band goes 3 points further left for it, so
+  that the bar is not on the row's text and no column moves.
+- **The bar is on lists and on the code completion popup only.** A menu's default head, an agent's
+  questions, the date prompt's day and the list of a file's previews (ADR 0360) keep the plain band.
+
+The band alone is weak in lightness, and the bar is what is seen at once:
+
+| Against the float's fill | `dark` | `light` | `dusk` |
+|---|---|---|---|
+| the band | 1.4:1 | 1.2:1 | 1.3:1 |
+| the bar | 7.0:1 | 5.5:1 | 5.3:1 |
+| a faint key or fact | 5.5:1 | 4.7:1 | 4.6:1 |
+
+Refused, from pictures: a grey band with no bar, which was hard to see (the author, 2026-12-26). It has less hue than
+the blue, so it is 26 to 42% nearer the float's fill as a colour. Not chosen: a softer blue with the bar, a
+lighter grey with the bar, the blue with no bar, every summary faint, and keys in the accent on every row.
 
 ## Alternatives considered
 

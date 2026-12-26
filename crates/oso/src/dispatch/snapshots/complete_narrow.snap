@@ -21,19 +21,19 @@ float at row 1, column 2: 10 x 40
 :        ^                               :
 │>kill-buffer  C-x k  Kill a buffer, re… │
 :      ***                               :
-│ next-buffer  M-/   Go the other way f… │
+│ next-buffer  M-/                       │
 :      ***                               :
-│ save-buffer  C-x C-s  Save the buffer… │
+│ save-buffer  C-x C-s                   │
 :      ***                               :
-│ end-of-buffer  M->  Move point to the… │
+│ end-of-buffer  M->                     │
 :        ***                             :
-│ revert-buffer  C-x x g  Read the buff… │
+│ revert-buffer  C-x x g                 │
 :        ***                             :
-│ previous-buffer  M-,  Show the buffer… │
+│ previous-buffer  M-,                   │
 :          ***                           :
-│ switch-to-buffer  C-x b  Show a buffe… │
+│ switch-to-buffer  C-x b                │
 :           ***                          :
-│ mark-whole-buffer  C-x h  Put one cur… │
+│ mark-whole-buffer  C-x h               │
 :            ***                         :
-│ kill-buffer-anyway  Kill the buffer a… │
+│ kill-buffer-anyway                     │
 :      ***                               :

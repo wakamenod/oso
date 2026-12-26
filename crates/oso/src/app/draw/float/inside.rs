@@ -19,6 +19,7 @@ pub(super) fn of_parts(editor: &Editor, parts: &Parts<'_>, chipped: bool) -> Ins
     }
     let regions = &parts.layout.regions;
     let mut inside = of_prompt(regions, parts.list.is_some() || parts.calendar.is_some());
+    inside.selected_bar = parts.list.is_some();
     if chipped {
         // A source's chip is on the top edge of its cells (ADR 0315).
         inside.first = None;
@@ -54,7 +55,7 @@ pub(in crate::app::draw) fn of_prompt(regions: &FloatRegions, list: bool) -> Ins
         keys: (regions.keys_row())
             .filter(|_| roomy(regions))
             .map(|row| (row, InFloat::Keys)),
-        bar: None,
+        ..Inside::NONE
     }
 }
 
