@@ -1,5 +1,6 @@
 //! Every mode's rules and its answer past the budget, for the tests that run them all (ADR
-//! 0115, ADR 0164, ADR 0215, ADR 0343, ADR 0346, ADR 0347, ADR 0348, ADR 0349, ADR 0356, ADR 0359).
+//! 0115, ADR 0164, ADR 0215, ADR 0343, ADR 0346, ADR 0347, ADR 0348, ADR 0349, ADR 0356, ADR 0359,
+//! ADR 0362).
 //!
 //! Must not depend on: `buffer` or `editor`; the tests run on ropes alone.
 
@@ -9,12 +10,12 @@ use super::tests::Rules;
 use super::{
     Answer, Budget, Line, Settings, bash, c, cpp, css, dart, dockerfile, fundamental, go, html,
     java, javascript, json, just, kotlin, markdown, python, ruby, rust, sql, swift, toml,
-    typescript, yaml,
+    typescript, xml, yaml,
 };
 use crate::rope::Rope;
 
 /// Every mode's rules, once each, YAML's last.
-pub(super) const ALL_RULES: [Rules; 23] = [
+pub(super) const ALL_RULES: [Rules; 24] = [
     rust,
     ruby,
     c,
@@ -34,6 +35,7 @@ pub(super) const ALL_RULES: [Rules; 23] = [
     css,
     json,
     html,
+    xml,
     javascript,
     typescript,
     go,
@@ -43,7 +45,7 @@ pub(super) const ALL_RULES: [Rules; 23] = [
 /// The answer past the budget of the rules of [`ALL_RULES`], in the same order. YAML's
 /// is Fundamental's: a new line copies the nearest non-blank line's indentation.
 pub(super) type Fallback = fn(&Rope, Settings, Line, &mut Budget) -> Answer;
-pub(super) const FALLBACKS: [Fallback; 23] = [
+pub(super) const FALLBACKS: [Fallback; 24] = [
     fallback::<super::rust::Rust>,
     fallback::<super::ruby::Ruby>,
     fallback::<super::c::C<false>>,
@@ -63,6 +65,7 @@ pub(super) const FALLBACKS: [Fallback; 23] = [
     fallback::<Nesting<Css>>,
     fallback::<Nesting<Json>>,
     fallback::<Nesting<Html>>,
+    fallback::<super::xml::Xml>,
     fallback::<Nesting<JavaScript>>,
     fallback::<Nesting<TypeScript>>,
     fallback::<Nesting<Go>>,

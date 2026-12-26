@@ -1700,6 +1700,17 @@ By oso's own rules, the same in every dialect ([ADR 0348](adr/0348-sql.md)):
   the line it opens on. The code in `$$ … $$`
   is indented as code.
 
+## Indentation in XML
+
+As in HTML, two spaces a level unless EditorConfig or `[modes.xml]` says otherwise, but for this ([ADR 0362](adr/0362-xml.md)):
+
+- An attribute's line lines up with the first attribute if that is on the tag's first line, and goes
+  one level past the tag's line otherwise. A `>` or `/>` that starts a line goes back to the tag's.
+- A line of text keeps its indentation, and so does every line in an element with
+  `xml:space="preserve"`, in a CDATA section, an instruction or a value; a comment's lines move with the line
+  it opens on. A new line in a text goes one level in.
+- What a property list's `<plist>` holds goes at its own column.
+
 ## Indentation in Java
 
 As the language server's formatter writes at its default settings, four spaces a level unless

@@ -10,9 +10,9 @@
 //! outside any string or comment, at most [`LINE_LOOKBACK`] back from the line; the lines of one
 //! command share one pass, in order, and at most [`COMMAND_READ`] across all of them. Past
 //! either, a new line takes the indentation of the nearest non-blank line before it (in the
-//! languages of brackets and tags, and in Ruby, C, C++, Bash, Dart, Swift, Python, SQL, Java and Kotlin, a level more
+//! languages of brackets and tags, and in Ruby, C, C++, Bash, Dart, Swift, Python, SQL, Java, Kotlin and XML, a level more
 //! after an opener and one less before a closer, ADR 0164, ADR 0215, ADR 0343, ADR 0346, ADR 0347,
-//! ADR 0348, ADR 0356 and ADR 0359), and an existing line keeps its own.
+//! ADR 0348, ADR 0356, ADR 0359 and ADR 0362), and an existing line keeps its own.
 
 mod bash;
 mod c;
@@ -35,6 +35,7 @@ mod rust;
 mod sql;
 mod swift;
 mod toml;
+mod xml;
 mod yaml;
 
 use std::ops::Range;
@@ -254,6 +255,12 @@ pub fn json(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget
 /// [`javascript`]'s rules and a `<style>`'s by [`css`]'s, one level in from their tag's line.
 pub fn html(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget) -> Vec<Answer> {
     pass::answers::<nesting::Nesting<nesting::Html>>(rope, settings, lines, budget)
+}
+
+/// The answers of XML's rules for `lines`, as [`html`] (ADR 0362): an attribute's line lined up with
+/// the first one on its tag's line, and a line of text kept, as its blanks may be data.
+pub fn xml(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget) -> Vec<Answer> {
+    pass::answers::<xml::Xml>(rope, settings, lines, budget)
 }
 
 /// The answers of JavaScript's rules for `lines`, JSX among it, as [`rust`] (ADR 0164): by
@@ -483,6 +490,8 @@ mod ruby_tests;
 mod rust_tests;
 #[cfg(test)]
 mod sql_tests;
+#[cfg(test)]
+mod xml_tests;
 pub(crate) use bash::starts_with_closing_word as bash_starts_with_closing_word;
 pub(crate) use just::Place as JustPlace;
 pub(crate) use makefile::{

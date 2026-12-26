@@ -104,7 +104,7 @@ type Rules = fn(&Rope, Settings, &[Line], &mut Budget) -> Vec<Answer>;
 /// The rules `TAB`, `indent-region` and a typed closer reindent a buffer's lines by, in a
 /// buffer of the person's: Rust's and TOML's, those of ADR 0164's languages of brackets and
 /// tags, Ruby's, C's, C++'s and Bash's (ADR 0215), Dart's (ADR 0343), Swift's (ADR 0346),
-/// Java's (ADR 0356), Kotlin's (ADR 0359),
+/// Java's (ADR 0356), Kotlin's (ADR 0359), XML's (ADR 0362),
 /// SQL's (ADR 0348), Dockerfiles' and Justfiles' (ADR 0349), and Python's, which move only lines that go on with a statement (ADR 0347). Markdown's, YAML's and
 /// Python's `TAB` cycle through their stops instead, and Fundamental mode keeps the tab stops.
 fn reindenting(buffer: &Buffer) -> Option<Rules> {
@@ -115,6 +115,7 @@ fn reindenting(buffer: &Buffer) -> Option<Rules> {
             | Mode::Css
             | Mode::Json
             | Mode::Html
+            | Mode::Xml
             | Mode::JavaScript
             | Mode::TypeScript
             | Mode::Tsx
@@ -157,10 +158,10 @@ fn closing_words(mode: Mode) -> Option<fn(&[u8]) -> bool> {
     }
 }
 
-/// Whether a buffer in `mode` has elements whose end tag a typed `</` reindents: HTML, and
+/// Whether a buffer in `mode` has elements whose end tag a typed `</` reindents: HTML, XML, and
 /// JavaScript's and TSX's JSX.
 fn has_tags(mode: Mode) -> bool {
-    matches!(mode, Mode::Html | Mode::JavaScript | Mode::Tsx)
+    matches!(mode, Mode::Html | Mode::Xml | Mode::JavaScript | Mode::Tsx)
 }
 
 impl Editor {
@@ -248,7 +249,7 @@ impl Editor {
     /// After a typed `}`, `)` or `]` (electric closers, ADR 0115): with
     /// `electric-indent-mode` on, in a mode [`reindenting`] names, reindents each cursor's line
     /// whose first non-blank is the closer just before the cursor, so the closer lands under its
-    /// opener's line; in HTML and JSX, the `/` of a `</` that starts the line too, so an end tag
+    /// opener's line; in HTML, XML and JSX, the `/` of a `</` that starts the line too, so an end tag
     /// lands under its element's line (ADR 0164). The typing command calls it, so the change
     /// undoes with the typing.
     pub fn indent_typed_closers(&mut self) -> Result<(), EditError> {
@@ -423,3 +424,5 @@ mod sql_tests;
 mod swift_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod xml_tests;
