@@ -52,7 +52,7 @@ pub use edits::{OpenEdit, ServerEdit, UnsentEdit};
 
 use crate::framing::{Frame, FrameError};
 use crate::position::Encoding;
-use crate::protocol::{Published, Severity};
+use crate::protocol::{ClassText, Published, Severity};
 use outbox::Outbox;
 use session::Session;
 
@@ -123,9 +123,9 @@ pub struct Start {
     /// (`triggerFiles`): in a project with no build file jdtls takes the folder of the sources from
     /// that file's package.
     pub trigger_file: Option<String>,
-    /// The first of these says that oso shows classes of libraries, as jdtls asks (ADR 0356): a
-    /// definition in one is then answered with its text ([`Answered::Class`]).
-    pub shows_classes: bool,
+    /// How it names the classes of libraries and gives their text: a definition in one is then
+    /// answered with it ([`Answered::Class`]). jdtls is told so in those wrapped settings (ADR 0356).
+    pub shows_classes: Option<ClassText>,
     /// How it imports the project's build when asked ([`Server::import_again`]).
     pub imports_by: Option<Import>,
 }

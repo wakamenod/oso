@@ -92,8 +92,9 @@ pub struct Entry {
     pub keeps_data: Option<Keeps>,
     /// How it imports the project again (ADR 0356): only a built-in entry has it.
     pub imports_by: Option<oso_lsp::server::Import>,
-    /// Its definitions in a library's class are shown (ADR 0356): only a built-in entry has it.
-    pub shows_classes: bool,
+    /// How its definitions in a library's class are shown, if they are (ADR 0356, ADR 0359): only a
+    /// built-in entry has it.
+    pub shows_classes: Option<oso_lsp::protocol::ClassText>,
     /// It stands beside its modes' own server (ADR 0347, step 6): it formats, and both report
     /// and offer code actions. Only a built-in entry has it.
     pub beside: bool,

@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 use oso_platform::process::{Child, Executable, Signal};
 
 use crate::limits::{INITIALIZE_WAIT, LIVENESS_INTERVAL};
-use crate::protocol::{self, Initialize, Severity};
+use crate::protocol::{self, ClassText, Initialize, Severity};
 use crate::uri;
 
 use super::outbox::Reporter;
@@ -362,6 +362,7 @@ impl Session {
             build_changed: false,
             importing: importing::Importing::default(),
             classes: HashMap::new(),
+            classes_open: Vec::new(),
         };
         let root_uri = uri::from_path(&start.root).unwrap_or_default();
         let root_name = start
@@ -378,7 +379,7 @@ impl Session {
             options: off.as_ref().or(start.options.as_ref()),
             under: (start.section.as_deref()).filter(|_| start.settings_by_section),
             trigger_file: start.trigger_file.as_deref(),
-            shows_classes: start.shows_classes,
+            shows_classes: start.shows_classes == Some(ClassText::Contents),
         });
         // A queue that is empty takes it.
         let _ = run.request(Asked::Initialize, "initialize", params, INITIALIZE_WAIT);
@@ -458,7 +459,8 @@ impl Session {
                 return Some(End::Crashed(full));
             }
         }
-        if let Err(full) = self.pulls_tick(run, now) {
+        let sent = (self.pulls_tick(run, now)).and_then(|()| Self::close_classes(run));
+        if let Err(full) = sent {
             return Some(End::Crashed(full));
         }
         if let Some((asked, _)) = run.overdue(now) {

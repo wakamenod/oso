@@ -69,6 +69,9 @@ pub(super) struct Run {
     /// The requests for a class's text that wait, by their id: the place in it that a definition
     /// gave (ADR 0356).
     pub(super) classes: HashMap<i64, protocol::Located>,
+    /// The classes open to the server while asks about them wait: the asks' document, and the
+    /// class's URI (ADR 0359).
+    pub(super) classes_open: Vec<(u64, String)>,
 }
 
 /// What a run keeps of its code actions (step 13): what `initialize` said of them, the last

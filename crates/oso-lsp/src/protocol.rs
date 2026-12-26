@@ -26,7 +26,8 @@ pub use actions::{
     execute_command_params, resolved_action, take_actions,
 };
 pub(crate) use actions::{applied_edit, offers_import, shown};
-pub(crate) use classes::{class_name, class_place};
+pub use classes::ClassText;
+pub(crate) use classes::class_name;
 pub use completion::{
     Completing, CompletionList, Extra, Invoked, Offered, completed, completing, completion_params,
     extra_edits, kind_name, plain, resolved, take_items,
