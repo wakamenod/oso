@@ -117,7 +117,7 @@ pub(super) fn recent_candidates(editor: &Editor) -> Arc<[Candidate]> {
             let open = visited.contains(path.as_path());
             let picked = recent_place(editor, &places, path);
             let picked = picked.with_word_giving_way(if open { OPEN } else { "" });
-            Candidate::picked(editor.recent_file_row(path), "", picked)
+            Candidate::picked(editor.recent_file_row(path), "", picked).of_kind(PickedKind::File)
         })
         .collect()
 }
