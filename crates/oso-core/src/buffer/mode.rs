@@ -43,6 +43,8 @@ pub enum Mode {
     Html,
     /// XML in any vocabulary (ADR 0362), and an SVG's text once `C-c C-c` shows it.
     Xml,
+    /// A Vue single-file component (ADR 0367): a template, scripts and styles, each read as its own language.
+    Vue,
     /// CSS (ADR 0157).
     Css,
     /// JSON, comments allowed (ADR 0157).
@@ -262,6 +264,7 @@ impl Mode {
             Self::JavaScript => "JavaScript",
             Self::Html => "HTML",
             Self::Xml => "XML",
+            Self::Vue => "Vue",
             Self::Css => "CSS",
             Self::Json => "JSON",
             Self::Yaml => "YAML",
@@ -531,6 +534,9 @@ mod tests {
             ("/p/Main.storyboard", Mode::Xml),
             ("/p/App.csproj", Mode::Xml),
             ("/p/page.xhtml", Mode::Xml),
+            ("/p/App.vue", Mode::Vue),
+            ("/p/OLD.VUE", Mode::Vue),
+            ("/p/App.vue.ts", Mode::TypeScript),
             ("/p/logo.svg", Mode::Image(ImageFormat::Svg)),
             ("/p/index.html", Mode::Html),
             // Qt's translations have the extension of TypeScript.
@@ -544,6 +550,8 @@ mod tests {
         }
         assert_eq!(Mode::Xml.name(), "XML");
         assert_eq!(Mode::Xml.default_indent(), Mode::Html.default_indent());
+        assert_eq!(Mode::Vue.name(), "Vue");
+        assert_eq!(Mode::Vue.default_indent(), Mode::Html.default_indent());
     }
 
     #[test]

@@ -130,6 +130,10 @@ fn quotes_pair_as_each_mode_quotes() {
         (Mode::Xml, "<a |>", "'", "<a '|'>"),
         (Mode::Xml, "<a |>", "\"", "<a \"|\">"),
         (Mode::Xml, "|", "`", "`|"),
+        (Mode::Vue, "<a |>", "\"", "<a \"|\">"),
+        (Mode::Vue, "<template>\n|", "`", "<template>\n`|"),
+        (Mode::Vue, "<style>\n|", "`", "<style>\n`|"),
+        (Mode::Vue, "<script>\n|", "`", "<script>\n`|`"),
         (Mode::Python, "|", "'", "'|'"),
         (Mode::Python, "|", "\"", "\"|\""),
         (Mode::Python, "|", "`", "`|"),
@@ -519,4 +523,19 @@ fn ret_between_the_brackets_typed_opens_a_line() {
     assert_eq!(editor.newline("\n", 1, true, 16 << 20), Ok(true));
     editor.end_undo_group();
     assert_eq!(marked(&editor, id), "fn f() {\n    |\n}");
+}
+
+/// ADR 0367: finding the part of each of many cursors in one long script takes next to nothing from
+/// the key's budget: as many pair as in a file of JavaScript.
+#[test]
+fn a_quote_at_many_cursors_in_a_long_vue_script_pairs_as_in_javascript() {
+    let line = format!("{}(|)\n", "f".repeat(200));
+    let paired = |mode, before: &str, lines: usize| {
+        let (mut editor, id) = editor_in(mode, &format!("{before}{}", line.repeat(lines)));
+        assert!(typed(&mut editor, '`'));
+        let text = editor.buffer(id).unwrap().text().to_string();
+        text.matches("(``)").count()
+    };
+    assert_eq!(paired(Mode::JavaScript, "", 900), 900);
+    assert_eq!(paired(Mode::Vue, "<script>\n", 900), 900);
 }

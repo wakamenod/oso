@@ -149,6 +149,7 @@ impl Language {
             Mode::Fundamental
             | Mode::Latex
             | Mode::Xml
+            | Mode::Vue
             | Mode::CopyList
             | Mode::CopyView
             | Mode::Brief
@@ -341,6 +342,7 @@ mod tests {
         for mode in [
             Mode::Latex,
             Mode::Xml,
+            Mode::Vue,
             Mode::Fundamental,
             Mode::CopyList,
             Mode::CopyView,

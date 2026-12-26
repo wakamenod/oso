@@ -114,6 +114,7 @@ pub(super) fn around(
     offset: usize,
     budget: &mut WalkBudget,
 ) -> Result<Option<(Range<usize>, Kind)>, ScanError> {
+    let syntax = &syntax.at(offset, budget)?;
     charge(budget, SEEK_COST)?;
     if let Some(highlights) = syntax.highlights {
         return Ok(highlights
@@ -195,6 +196,7 @@ impl<'a, 'b> Ahead<'a, 'b> {
         from: usize,
         budget: &'b mut WalkBudget,
     ) -> Result<Self, ScanError> {
+        let syntax = &syntax.at(from, budget)?;
         let display = syntax.display;
         let (limit, confined, runs) = match around(syntax, from, budget)? {
             Some((range, _)) => (range.end, true, RunsAhead::Plain),
@@ -424,6 +426,7 @@ impl<'a, 'b> Behind<'a, 'b> {
         from: usize,
         budget: &'b mut WalkBudget,
     ) -> Result<Self, ScanError> {
+        let syntax = &syntax.at(from, budget)?;
         let display = syntax.display;
         let (limit, confined, runs) = match around(syntax, from, budget)? {
             Some((range, _)) => (range.start, true, RunsBehind::Plain),

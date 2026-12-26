@@ -1,0 +1,196 @@
+//! Which part of a Vue component a place is in (ADR 0367): the template, a script or a style, each
+//! read with its own language's table.
+//!
+//! Must not depend on: `editor`, `window` or `command`; it reads a display snapshot backward.
+//!
+//! A part starts and ends at a tag at a line's start, as components are written: the nearest such tag
+//! before a place says what the place is in. A line that starts with one is the template's, as all is
+//! that no script or style holds. A tag of the parts that is indented is the template's own.
+
+use super::{ScanError, Syntax, Table, charge};
+use crate::display_map::{DisplaySnapshot, TabPoint};
+use crate::motion::WalkBudget;
+use crate::sum_tree::Bias;
+
+/// The furthest back the start of a part is looked for.
+const LOOKBACK: usize = 2 << 20;
+
+/// How many bytes looked at cost as one read as expressions, at about 10 ns: a piece with no `<` is
+/// passed with one search, at under 0.1 ns a byte, so that many cursors in one long script each find
+/// their part.
+const SHARE: usize = 64;
+
+/// The bytes after a `<` that tell a part's tag: `/template` and what ends the name.
+const NAME_MAX: usize = 10;
+
+/// What a line that starts with `<` and then `name` starts, or ends if it is `/`, if it is a tag of
+/// the parts.
+fn table_after(name: &[u8]) -> Option<Table> {
+    let (closes, name) = match name.strip_prefix(b"/") {
+        Some(name) => (true, name),
+        None => (false, name),
+    };
+    let parts: [(&[u8], Table); 3] = [
+        (b"script", Table::Script),
+        (b"style", Table::Css),
+        (b"template", Table::Html),
+    ];
+    let (_, table) = parts.into_iter().find(|(tag, _)| {
+        name.strip_prefix(*tag).is_some_and(|rest| {
+            rest.first()
+                .is_none_or(|b| b.is_ascii_whitespace() || matches!(b, b'>' | b'/'))
+        })
+    })?;
+    Some(if closes { Table::Html } else { table })
+}
+
+/// The nearest tag of the parts at a line's start before `end`, with the table its part is read by:
+/// `None` if there is none after `floor`, a line's start.
+fn tag_before(
+    display: &DisplaySnapshot,
+    end: usize,
+    floor: usize,
+    budget: &mut WalkBudget,
+) -> Result<Option<(usize, Table)>, ScanError> {
+    // The first bytes of what follows the piece at hand.
+    let mut next: Vec<u8> = Vec::with_capacity(2 * NAME_MAX);
+    // The tag at the start of the piece after this one, if a line starts there.
+    let mut edge = None;
+    let mut at = end;
+    for piece in display.text_before(end) {
+        let bytes = piece.as_bytes();
+        if bytes.is_empty() {
+            continue;
+        }
+        if let Some(table) = edge.take()
+            && bytes.last() == Some(&b'\n')
+        {
+            return Ok(Some((at, table)));
+        }
+        if at <= floor {
+            return Ok(None);
+        }
+        if end - at > LOOKBACK {
+            // The command stops there, whatever it had left to read.
+            charge(budget, usize::MAX)?;
+        }
+        charge(budget, bytes.len().div_ceil(SHARE))?;
+        at -= bytes.len();
+        let mut upto = if bytes.contains(&b'<') {
+            bytes.len()
+        } else {
+            0
+        };
+        while let Some(found) = bytes[..upto].iter().rposition(|&b| b == b'<') {
+            upto = found;
+            let starts_line = found.checked_sub(1).map(|before| bytes[before] == b'\n');
+            if starts_line == Some(false) {
+                continue;
+            }
+            let mut name = [0; NAME_MAX];
+            let mut len = 0;
+            for &b in bytes[found + 1..].iter().chain(&next).take(NAME_MAX) {
+                name[len] = b;
+                len += 1;
+            }
+            let Some(table) = table_after(&name[..len]) else {
+                continue;
+            };
+            if starts_line.is_none() {
+                edge = Some(table);
+                break;
+            }
+            return Ok(Some((at + found, table)));
+        }
+        let mut start: Vec<u8> = bytes[..bytes.len().min(NAME_MAX)].to_vec();
+        start.extend(next.iter().take(NAME_MAX - start.len()));
+        next = start;
+    }
+    // The text starts with it.
+    Ok(edge.map(|table| (0, table)))
+}
+
+/// What a command at many places has read of a component's parts, so that places asked in order
+/// read the text once between them, within a budget apart from what the expressions there take.
+#[derive(Debug)]
+pub(crate) struct Parts {
+    /// A line's start up to which the text was read, and the nearest tag before it.
+    read: Option<(usize, Option<(usize, Table)>)>,
+    budget: WalkBudget,
+}
+
+impl Parts {
+    /// For one command.
+    pub(crate) fn new() -> Self {
+        Self {
+            read: None,
+            budget: WalkBudget::new(),
+        }
+    }
+
+    /// Whether a part was too far to find, so that what followed from it is not known.
+    pub(crate) fn is_spent(&self) -> bool {
+        self.budget.is_spent()
+    }
+
+    /// The table of the part that holds `offset`.
+    fn table(&mut self, display: &DisplaySnapshot, offset: usize) -> Result<Table, ScanError> {
+        let budget = &mut self.budget;
+        let row = display.buffer_point(offset).row;
+        // Past the last row it is the buffer's end.
+        let start_of = |row| display.buffer_point_to_offset(TabPoint::new(row, 0), Bias::Left);
+        let (line, end) = (start_of(row), start_of(row + 1));
+        let tag = match self.read {
+            Some((upto, tag)) if upto <= end => tag_before(display, end, upto, budget)?.or(tag),
+            _ => tag_before(display, end, 0, budget)?,
+        };
+        self.read = Some((end, tag));
+        Ok(match tag {
+            Some((at, table)) if at < line => table,
+            _ => Table::Html,
+        })
+    }
+}
+
+impl<'a> Syntax<'a> {
+    /// The same text, read with the table of the part that holds `offset`: in a Vue component the
+    /// template's, a script's or a style's (ADR 0367), and in any other text its own.
+    ///
+    /// # Errors
+    ///
+    /// [`ScanError::TooFar`] if the part starts further back than is read, or past `budget`.
+    pub(crate) fn at(
+        &self,
+        offset: usize,
+        budget: &mut WalkBudget,
+    ) -> Result<Syntax<'a>, ScanError> {
+        let mut parts = Parts {
+            read: None,
+            budget: *budget,
+        };
+        let read = self.at_with(offset, &mut parts);
+        *budget = parts.budget;
+        read
+    }
+
+    /// [`Syntax::at`], for a command at many places, which keeps `parts` between them.
+    pub(crate) fn at_with(
+        &self,
+        offset: usize,
+        parts: &mut Parts,
+    ) -> Result<Syntax<'a>, ScanError> {
+        if self.table != Table::Vue {
+            return Ok(*self);
+        }
+        let table = parts.table(self.display, offset)?;
+        Ok(Self { table, ..*self })
+    }
+
+    /// The table the text is read with.
+    pub(crate) fn table(&self) -> Table {
+        self.table
+    }
+}
+
+#[cfg(test)]
+mod tests;

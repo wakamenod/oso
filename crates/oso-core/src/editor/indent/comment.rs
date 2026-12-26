@@ -31,11 +31,13 @@ use crate::kill::Direction;
 use crate::motion::WalkBudget;
 use crate::rope::Rope;
 use crate::selection::Selection;
-use crate::sexp::{Syntax, Table};
+use crate::sexp::Parts;
 
 mod line;
+mod part;
 
-use line::{column_offset, comment_end, commented, find_comment, uncommented};
+use line::{column_offset, comment_end, commented, find_comment, lines_from, uncommented};
+use part::reading;
 
 /// What `comment-region` and its kin do to the lines of a region.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -128,7 +130,8 @@ fn markers_of(buffer: &Buffer) -> Result<Markers, CommentError> {
         Mode::EmacsLisp => (";;", ""),
         Mode::Lua | Mode::Sql => ("--", ""),
         Mode::Css => ("/*", "*/"),
-        Mode::Html | Mode::Xml | Mode::Markdown => ("<!--", "-->"),
+        // A Vue component's script and style have their own (ADR 0367): `part::reading`.
+        Mode::Html | Mode::Xml | Mode::Vue | Mode::Markdown => ("<!--", "-->"),
         _ => return Err(CommentError::NoSyntax),
     };
     Ok(Markers { start, end })
@@ -311,19 +314,20 @@ impl Editor {
             leads_of(rope, run, buffer.tab_width(), &mut leads);
         }
         let display = buffer.display();
-        let syntax = Syntax::new(&display, buffer.highlights(), Table::of(buffer.mode()));
         let unread = buffer.mode() == Mode::Markdown;
         let mut budget = WalkBudget::for_cursors(leads.len());
+        let mut parts = Parts::new();
         let kills: Vec<Range<usize>> = (leads.iter())
             .filter(|lead| !lead.blank && !lead.long)
             .filter_map(|lead| {
+                let (markers, syntax) = reading(buffer, &display, markers, lead.start, &mut parts)?;
                 let at = find_comment(rope, &syntax, lead, markers, unread, &mut budget)?;
                 let end = comment_end(rope, lead, at, markers);
                 Some(at - blanks_before(rope, at, lead.start)..end)
             })
             .collect();
         // Past the budget a line's comment may have gone unseen: nothing is killed.
-        if budget.is_spent() || kills.len() > MAX_CHANGED_LINES {
+        if budget.is_spent() || parts.is_spent() || kills.len() > MAX_CHANGED_LINES {
             return Err(CommentError::TooLarge);
         }
         if kills.is_empty() {
@@ -355,7 +359,13 @@ impl Editor {
         let tab_width = buffer.tab_width();
         let mut planned = Planned::new(limit);
         let mut leads = Vec::new();
+        let display = buffer.display();
+        let mut parts = Parts::new();
         for run in runs {
+            // A region is commented as its first line is.
+            let start = rope.line_start(run.start);
+            let (markers, _) = reading(buffer, &display, markers, start, &mut parts)
+                .ok_or(CommentError::TooLarge)?;
             leads.clear();
             leads_of(rope, run, tab_width, &mut leads);
             region_edits(rope, tab_width, markers, &leads, act, &mut planned)?;
@@ -405,23 +415,6 @@ impl Editor {
             }
             Ok::<(), ()>(())
         });
-    }
-}
-
-/// The rows `count` lines from `row` take, of rows up to `last`, and the row the cursor goes to
-/// after them: past `last` for the end of the text.
-fn lines_from(row: usize, count: isize, last: usize) -> (Range<usize>, Option<usize>) {
-    let n = count.unsigned_abs();
-    match count {
-        0 => (row..row, None),
-        1.. => {
-            let end = row.saturating_add(n).min(last + 1);
-            (row..end, Some(row.saturating_add(n)))
-        }
-        _ => {
-            let start = (row + 1).saturating_sub(n);
-            (start..row + 1, Some(start.saturating_sub(1)))
-        }
     }
 }
 
@@ -509,14 +502,16 @@ fn dwim_edits(
     }
     let columns = blank_columns(buffer, &leads);
     let display = buffer.display();
-    let syntax = Syntax::new(&display, buffer.highlights(), Table::of(buffer.mode()));
     let unread = buffer.mode() == Mode::Markdown;
     let mut budget = WalkBudget::for_cursors(leads.len());
+    let mut parts = Parts::new();
     let settings = buffer.indent_settings();
     for (lead, column) in leads.iter().zip(columns) {
         if lead.long {
             continue;
         }
+        let (markers, syntax) = reading(buffer, &display, markers, lead.start, &mut parts)
+            .ok_or(CommentError::TooLarge)?;
         let indented = lead.start + lead.bytes;
         let (range, mut text) = if lead.blank {
             match column {

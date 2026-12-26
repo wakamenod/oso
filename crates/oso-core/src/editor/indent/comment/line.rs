@@ -13,6 +13,23 @@ use crate::motion::WalkBudget;
 use crate::rope::Rope;
 use crate::sexp::{self, Literal, Syntax};
 
+/// The rows `count` lines from `row` take, of rows up to `last`, and the row the cursor goes to
+/// after them: past `last` for the end of the text.
+pub(super) fn lines_from(row: usize, count: isize, last: usize) -> (Range<usize>, Option<usize>) {
+    let n = count.unsigned_abs();
+    match count {
+        0 => (row..row, None),
+        1.. => {
+            let end = row.saturating_add(n).min(last + 1);
+            (row..end, Some(row.saturating_add(n)))
+        }
+        _ => {
+            let start = (row + 1).saturating_sub(n);
+            (start..row + 1, Some(start.saturating_sub(1)))
+        }
+    }
+}
+
 /// Whether `rope` holds `text` at `at`.
 fn holds(rope: &Rope, at: usize, text: &str) -> bool {
     (text.bytes().enumerate()).all(|(index, byte)| rope.byte_at(at + index) == Some(byte))

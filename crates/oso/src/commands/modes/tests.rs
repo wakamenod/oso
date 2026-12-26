@@ -22,6 +22,7 @@ fn each_mode_command_sets_the_current_buffers_mode_and_says_so() {
         ("javascript-mode", Mode::JavaScript),
         ("html-mode", Mode::Html),
         ("xml-mode", Mode::Xml),
+        ("vue-mode", Mode::Vue),
         ("css-mode", Mode::Css),
         ("json-mode", Mode::Json),
         ("yaml-mode", Mode::Yaml),

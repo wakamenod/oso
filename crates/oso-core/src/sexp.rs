@@ -22,12 +22,14 @@ mod defun;
 mod heads;
 mod lex;
 mod lines;
+mod part;
 mod read;
 
 use std::ops::Range;
 
 pub(crate) use defun::defun_heads;
 pub use defun::{beginning_of_defun, defun_bounds, end_of_defun};
+pub(crate) use part::Parts;
 use read::{Ahead, Behind, Read, Token};
 
 use crate::buffer::Mode;
@@ -81,6 +83,8 @@ pub enum Table {
     Just,
     /// SQL (ADR 0348).
     Sql,
+    /// A Vue component (ADR 0367): the table of the part read, which [`Syntax::at`] finds.
+    Vue,
 }
 
 impl Table {
@@ -117,6 +121,7 @@ impl Table {
             Mode::Dockerfile => Self::Dockerfile,
             Mode::Just => Self::Just,
             Mode::Sql => Self::Sql,
+            Mode::Vue => Self::Vue,
             Mode::Fundamental
             | Mode::Org
             | Mode::Diff
@@ -481,6 +486,7 @@ pub(crate) fn literal_at(
     offset: usize,
     budget: &mut WalkBudget,
 ) -> Option<Literal> {
+    let syntax = &syntax.at(offset, budget).ok()?;
     let kind = |found: Result<Option<(Range<usize>, Kind)>, ScanError>| match found {
         Ok(Some((range, Kind::Str))) => Some((range, Literal::Str)),
         Ok(Some((range, Kind::Comment))) => Some((range, Literal::Comment)),
