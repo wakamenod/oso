@@ -1730,6 +1730,7 @@ module or jar, `ArrayList.java (java.base)`, in Java's colours ([ADR 0356](adr/0
 - **`M-?` in a class lists where the project uses the name at point,** never where libraries do. So does `M-?`
   in a file, and `lsp-find-implementation` lists the project's own.
 - What changes or completes text says that a library's class is only read.
+- A description, in a class or a file, names where a class is from by words, with no `jdt:` address.
 - The buffer is oso's own, as a review's side is: `C-x b` does not list it, and a restart does not bring it
   back. A class keeps one buffer, and the 64 gone to last stay.
 - Once its server ended, the text stays, `M-,` is `previous-buffer` as in any buffer with no server, and an
