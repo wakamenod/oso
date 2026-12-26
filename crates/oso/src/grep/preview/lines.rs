@@ -64,6 +64,28 @@ pub(crate) fn read_lines(
     scan(file, lines, (part, budget), live).map(|found| RowLines::Read(found, identity))
 }
 
+/// A file's device and inode, where the system has them.
+type Identity = Option<(u64, u64)>;
+
+/// The whole file at `path` from `root`, reached as [`read_lines`] reaches it, with its device
+/// and inode where the system has them: `None` for one it would not read, for one past `limit`
+/// bytes, and once `live` says the read is stale.
+pub(crate) fn read_whole(
+    (root, leads): (&Path, Option<&[PathBuf]>),
+    path: &Path,
+    home: Option<&Path>,
+    limit: u64,
+    live: &dyn Fn() -> bool,
+) -> Option<(Vec<u8>, Identity)> {
+    if !live() || may_hold_secrets(root, leads, path) || walk::holds_home(root, home) {
+        return None;
+    }
+    let (file, identity) = open((root, leads), path, home, live)?;
+    let mut bytes = Vec::new();
+    file.take(limit + 1).read_to_end(&mut bytes).ok()?;
+    (bytes.len() as u64 <= limit).then_some((bytes, identity))
+}
+
 /// Finds `lines` in `file` from its start, a part at a time: each part's line breaks are
 /// counted once, and only the part a wanted line starts in is walked to it.
 fn scan(

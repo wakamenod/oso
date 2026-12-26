@@ -1055,6 +1055,10 @@ The UI thread never blocks on I/O or parsing:
   snapshot the UI thread takes; `oso-xrefs` reads each file's lines as `oso-preview` reaches the
   file (`grep/preview/lines.rs`), and the rows come back as `UserEvent::DiagnosticsListed` and
   `UserEvent::XrefsListed` ([ADR 0138](adr/0138-language-servers.md), steps 6b and 8b).
+- `M-.` goes on from an interface's method to its implementation (`app/servers/onward.rs`,
+  [ADR 0365](adr/0365-find-definition-goes-on-to-the-implementation.md)): each look at the places a server
+  answered runs on a thread of its own, `oso-onward`, from a snapshot the UI thread takes. It reads each file as
+  `oso-xrefs` does, parses it (`oso_syntax::Document::declares_only`), and comes back as `UserEvent::Looked`.
 - Directories for `C-x C-f` are listed on worker threads (`crates/oso/src/lister.rs`),
   one per directory and at most 4, and their names come back as a snapshot with the
   input's generation, which the prompt takes only if it is still the newest

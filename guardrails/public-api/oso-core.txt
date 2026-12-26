@@ -3935,6 +3935,7 @@ pub oso_core::editor::ServerRequest::CodeActions::start: usize
 pub oso_core::editor::ServerRequest::Complete(oso_core::editor::AskAt)
 pub oso_core::editor::ServerRequest::ConfirmCodeAction
 pub oso_core::editor::ServerRequest::Definition(oso_core::editor::AskAt)
+pub oso_core::editor::ServerRequest::DefinitionAlone(oso_core::editor::AskAt)
 pub oso_core::editor::ServerRequest::Describe(oso_core::editor::AskAt)
 pub oso_core::editor::ServerRequest::Format(oso_core::buffer::BufferId)
 pub oso_core::editor::ServerRequest::FormatForSave(oso_core::buffer::BufferId)

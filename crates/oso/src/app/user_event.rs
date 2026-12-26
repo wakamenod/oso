@@ -134,6 +134,8 @@ pub enum UserEvent {
     DiagnosticsListed(oso_core::editor::DiagnosticRows),
     /// The rows of a list of a server's places were built (ADR 0138, step 8b).
     XrefsListed(u64, oso_core::editor::XrefRows),
+    /// What each place `M-.` was answered with is, by the look's number (ADR 0365).
+    Looked(u64, Option<Vec<servers::Found>>),
     /// A rename's preview of this generation, or why not, and its edits back (ADR 0138, step 14).
     RenamePreviewed(u64, Result<String, &'static str>, servers::PlacedEdits),
     /// The record of trusted projects was read, or written and read back (ADR 0114).

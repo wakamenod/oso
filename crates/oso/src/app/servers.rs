@@ -20,6 +20,7 @@ mod format;
 mod gate;
 pub(in crate::app) mod hover;
 mod importing;
+mod onward;
 mod places;
 mod recipes;
 mod rename;
@@ -27,6 +28,7 @@ mod start_mark;
 mod starting;
 pub(in crate::app) mod watched;
 
+pub(crate) use onward::look::Found;
 pub(crate) use rename::PlacedEdits;
 mod xrefs;
 
@@ -68,6 +70,8 @@ pub(super) struct Servers {
     listing: std::sync::Arc<std::sync::atomic::AtomicU64>,
     /// The list of a server's places, built or shown (step 8b).
     xrefs: xrefs::Lists,
+    /// The `M-.` that may go on to an implementation (ADR 0365).
+    onward: onward::Onward,
     /// Where the person's typing asks for completions once it has rested, and when (step 9b).
     typing_rest: Option<(oso_core::editor::AskAt, std::time::Instant)>,
     /// Where a trigger character asked by itself and which, until an empty or failed answer
@@ -141,6 +145,11 @@ impl Running {
         format!("{} {}", self.entry.name, project.unwrap_or_default())
     }
 
+    /// Its root as a URI reads back, which the places of its answers are spelled from.
+    fn root_read_back(&self) -> PathBuf {
+        read_back(&self.root).unwrap_or_else(|| self.root.clone())
+    }
+
     /// The buffer of the document `document` open with it.
     fn buffer_of(&self, document: u64) -> Option<BufferId> {
         (self.documents.keys().copied()).find(|id| id.get() == document)
@@ -175,6 +184,9 @@ impl App {
                 ServerRequest::Restart(id) => self.lsp_start(id, true),
                 ServerRequest::ShutDown(id) => self.lsp_shutdown(id),
                 ServerRequest::Definition(at) => {
+                    self.find_definition(at, agent);
+                }
+                ServerRequest::DefinitionAlone(at) => {
                     self.lsp_ask(at, oso_lsp::server::AskKind::Definition, agent);
                 }
                 ServerRequest::References(at) => {

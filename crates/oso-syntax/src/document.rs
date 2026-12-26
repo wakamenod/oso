@@ -549,6 +549,7 @@ pub(super) fn reader<'text>(
 }
 
 mod clock;
+mod declared;
 mod defuns;
 mod diff;
 mod embedded;

@@ -130,7 +130,7 @@ impl App {
     }
 
     /// Goes to `place` for the person; whether it went.
-    fn person_jump(&mut self, index: usize, place: &Location) -> bool {
+    pub(super) fn person_jump(&mut self, index: usize, place: &Location) -> bool {
         if let Some((buffer, offset)) = self.open_place(index, place) {
             self.editor.xref_to_place(buffer, offset);
             return true;

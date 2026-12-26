@@ -66,16 +66,16 @@ impl Spot {
 
 /// The home directory as the environment spells it, shown as `~`, and its real place, under
 /// which nothing is read, found on the build's thread.
-pub(super) struct Home {
-    pub(super) spelled: Option<PathBuf>,
-    pub(super) real: Option<PathBuf>,
+pub(in crate::app::servers) struct Home {
+    pub(in crate::app::servers) spelled: Option<PathBuf>,
+    pub(in crate::app::servers) real: Option<PathBuf>,
 }
 
 /// An open buffer that withholds its text: its path, as a URI reads back, and its file's device
 /// and inode.
-pub(super) struct Withheld {
-    pub(super) path: Option<PathBuf>,
-    pub(super) identity: Option<(u64, u64)>,
+pub(in crate::app::servers) struct Withheld {
+    pub(in crate::app::servers) path: Option<PathBuf>,
+    pub(in crate::app::servers) identity: Option<(u64, u64)>,
 }
 
 /// What the rows are built from.
@@ -245,7 +245,10 @@ fn read_files<'a>(
 /// The root a file is read from and its path from there: the server's root for a file under
 /// it, else its own directory, as the editor's preview of the row reaches it
 /// (`oso_core`'s `Editor::xref_wanted`); the two must agree.
-fn reached_from<'a>(path: &'a Path, root: &'a Path) -> Option<(&'a Path, &'a Path)> {
+pub(in crate::app::servers) fn reached_from<'a>(
+    path: &'a Path,
+    root: &'a Path,
+) -> Option<(&'a Path, &'a Path)> {
     match path.strip_prefix(root) {
         Ok(relative) if relative.file_name().is_some() => Some((root, relative)),
         _ => Some((path.parent()?, Path::new(path.file_name()?))),

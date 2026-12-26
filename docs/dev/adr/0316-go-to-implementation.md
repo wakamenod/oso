@@ -1,6 +1,6 @@
 # 0316. Go to implementation through the language server
 
-- Status: Accepted (the author, 2026-12-14, through the orchestrator): no key, `M-x` only; a
+- Status: Accepted, amended by 0365 (`M-.` goes on to the implementation) (the author, 2026-12-14, through the orchestrator): no key, `M-x` only; a
   new ADR amending ADR 0138; no end-to-end flow
 - Date: 2026-12-14
 

@@ -15,7 +15,7 @@
 //! - At most [`READING_MAX`] builds read files at once; a build past them gives rows with no
 //!   text of a file no buffer holds, as one stuck on a file system that hangs never ends.
 
-mod rows;
+pub(super) mod rows;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -118,7 +118,7 @@ impl App {
         let Some(running) = self.servers.running.get(index) else {
             return;
         };
-        let root = super::read_back(&running.root).unwrap_or_else(|| running.root.clone());
+        let root = running.root_read_back();
         let server = (running.root.clone(), running.entry.name.clone());
         let generation = asker.serial();
         let reading = Arc::clone(&self.servers.xrefs.reading);
@@ -211,14 +211,6 @@ impl App {
                 }
             })
             .collect();
-        let withheld = (self.editor.buffers())
-            .filter(|(_, held)| held.is_secret() || held.verdict().is_withheld())
-            .filter_map(|(_, held)| {
-                let path = held.path().and_then(super::read_back);
-                let identity = held.baseline().and_then(|baseline| baseline.file?.identity);
-                (path.is_some() || identity.is_some()).then_some(rows::Withheld { path, identity })
-            })
-            .collect();
         rows::Snapshot {
             generation,
             root,
@@ -228,10 +220,22 @@ impl App {
             },
             spots,
             texts,
-            withheld,
+            withheld: self.withheld_files(),
             read_max: rows::READ_MAX,
             cut: places.len() >= oso_lsp::limits::LOCATIONS_MAX,
         }
+    }
+
+    /// The files of the open buffers that withhold their text, which are never read.
+    pub(super) fn withheld_files(&self) -> Vec<rows::Withheld> {
+        (self.editor.buffers())
+            .filter(|(_, held)| held.is_secret() || held.verdict().is_withheld())
+            .filter_map(|(_, held)| {
+                let path = held.path().and_then(super::read_back);
+                let identity = held.baseline().and_then(|baseline| baseline.file?.identity);
+                (path.is_some() || identity.is_some()).then_some(rows::Withheld { path, identity })
+            })
+            .collect()
     }
 
     /// The rows of a list of places came: the list opens with them, or takes them if it opened

@@ -137,7 +137,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "lsp-find-definition",
-        doc: "Go to the definition of what is at point, as the language server finds it, as Eglot's `xref-find-definitions`.\n\nThe server is asked about the primary cursor; one cursor is left at the definition. Several are listed as `consult-xref` lists them, each row `path:line: text` with a preview of its place, and `RET` goes to the one picked; the agent's goes to the first and says how many there are. The place left is kept in the window's history, which `lsp-go-back` goes back through, and on the mark ring. A file outside any project that it leads to joins the server, until its buffer is killed.",
+        doc: "Go to the definition of what is at point, as the language server finds it, as Eglot's `xref-find-definitions`, or from an interface's method with no body on to its implementation.\n\nOne implementation is gone to; several are listed, then the method itself, then those in test and generated files, which do not count. With a prefix argument, or for the agent, it goes to the definition alone, and so it does for an interface declared outside the project, or if the implementations take more than 2 seconds.\n\nThe server is asked about the primary cursor; one cursor is left at the definition. Several are listed as `consult-xref` lists them, each row `path:line: text` with a preview of its place, and `RET` goes to the one picked; the agent's goes to the first and says how many there are. The place left is kept in the window's history, which `lsp-go-back` goes back through, and on the mark ring. A file outside any project that it leads to joins the server, until its buffer is killed.",
         args: ArgSpec::None,
         reach: Reach::Look,
         run: find_definition,
@@ -266,13 +266,17 @@ fn diagnostics(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     Ok(())
 }
 
-fn find_definition(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+fn find_definition(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     super::not_in_prompt(ctx)?;
     let buffer = ctx.editor.current().1;
     super::refuse_withheld(buffer, super::NO_SERVER)?;
     // The host says whether a server follows it.
     let at = ctx.editor.ask_at();
-    ctx.editor.request_server(ServerRequest::Definition(at));
+    ctx.editor.request_server(if args.prefix().is_some() {
+        ServerRequest::DefinitionAlone(at)
+    } else {
+        ServerRequest::Definition(at)
+    });
     Ok(())
 }
 

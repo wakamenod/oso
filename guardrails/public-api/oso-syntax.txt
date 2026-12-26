@@ -57,6 +57,9 @@ pub oso_syntax::Language::Tsx
 pub oso_syntax::Language::TypeScript
 pub oso_syntax::Language::Yaml
 impl oso_syntax::Language
+pub fn oso_syntax::Language::has_interfaces(self) -> bool
+pub fn oso_syntax::Language::may_declare_only(self, &str) -> bool
+impl oso_syntax::Language
 pub fn oso_syntax::Language::name(self) -> &'static str
 pub fn oso_syntax::Language::of(oso_core::buffer::mode::Mode) -> core::option::Option<Self>
 impl core::clone::Clone for oso_syntax::Language
@@ -108,6 +111,9 @@ pub struct oso_syntax::Checkout<Key>
 impl<Key> oso_syntax::Checkout<Key>
 pub fn oso_syntax::Checkout<Key>::run(&mut self, &mut oso_syntax::Queries, fn() -> core::option::Option<core::time::Duration>) -> oso_syntax::Highlighted
 pub struct oso_syntax::Document
+impl oso_syntax::Document
+pub fn oso_syntax::Document::declares_only(&self, usize) -> bool
+pub fn oso_syntax::Document::in_test_module(&self, usize) -> bool
 impl oso_syntax::Document
 pub fn oso_syntax::Document::defuns(&self) -> &oso_core::syntax::defuns::Defuns
 pub fn oso_syntax::Document::highlight(&mut self, &mut oso_syntax::Queries, &[core::ops::range::Range<usize>], core::time::Duration, fn() -> core::option::Option<core::time::Duration>) -> oso_syntax::Highlighted
