@@ -23,7 +23,7 @@ mod popup;
 mod server_edit;
 mod xref_list;
 
-use crate::buffer::{Buffer, BufferId};
+use crate::buffer::{Buffer, BufferId, Mode};
 use crate::diagnostic::Diagnostic;
 
 /// Where on a line a server's place is: the host turns the server's encoding into one.
@@ -138,9 +138,9 @@ pub enum ServerRequest {
     CancelFormat,
     /// What `swift-bind-xcode` and its prompts ask (ADR 0346, step 6).
     Xcode(XcodeRequest),
-    /// `java-reload-project`: the server of this buffer's project that imports a build imports it
-    /// again (ADR 0356).
-    ImportAgain(BufferId),
+    /// `java-reload-project` and `kotlin-reload-project`: the server of this buffer's project for
+    /// this mode imports the build again (ADR 0356, ADR 0359).
+    ImportAgain(BufferId, Mode),
 }
 
 /// What binding an Xcode project asks of the host (ADR 0346, step 6).

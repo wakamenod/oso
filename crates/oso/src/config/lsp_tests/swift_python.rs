@@ -37,7 +37,14 @@ fn sourcekit_lsp_takes_a_trusted_project_s_settings() {
     assert_eq!(swift.options, Some(json!({"bypassWorkspaceTrust": true})));
     assert!(swift.xcode && swift.watches);
     let others = lsp.servers.iter().filter(|entry| entry.name != swift.name);
-    let watching = ["ty", "ruff", "sql-language-server", "just-lsp", "jdtls"];
+    let watching = [
+        "ty",
+        "ruff",
+        "sql-language-server",
+        "just-lsp",
+        "jdtls",
+        "kotlin-lsp",
+    ];
     for entry in others {
         assert!(!entry.xcode, "{}", entry.name);
         let watches = watching.contains(&entry.name.as_str());

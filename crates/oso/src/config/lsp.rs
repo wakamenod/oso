@@ -20,8 +20,10 @@ use super::settings::switch;
 use super::{table, type_name, unknown};
 
 mod builtin;
+mod parts;
 
 use builtin::{builtin, entry};
+pub use parts::{AlsoIn, InProject, InSdk, Keeps, WhenThere};
 
 /// The most entries `[lsp.servers]` takes.
 pub(super) const MAX_SERVERS: usize = 64;
@@ -85,9 +87,9 @@ pub struct Entry {
     /// In a worktree with no `.venv` it is given the main repository's, by `VIRTUAL_ENV`
     /// (ADR 0347), unless `env` names that variable. Only a built-in entry has it.
     pub main_venv: bool,
-    /// oso gives it a directory for its data, one for each root, unless `command` names one
-    /// (ADR 0356). Only a built-in entry has it.
-    pub keeps_data: bool,
+    /// oso gives it a directory for its data, one for each root, kept so (ADR 0356). Only a
+    /// built-in entry has it.
+    pub keeps_data: Option<Keeps>,
     /// How it imports the project again (ADR 0356): only a built-in entry has it.
     pub imports_by: Option<oso_lsp::server::Import>,
     /// Its definitions in a library's class are shown (ADR 0356): only a built-in entry has it.
@@ -165,52 +167,6 @@ impl Skips {
             }
         }
     }
-}
-
-/// A program in the project's directory `dir`, such as `node_modules/.bin`, run with `args`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct InProject {
-    pub dir: &'static str,
-    pub program: &'static str,
-    pub args: &'static [&'static str],
-}
-
-/// A program of a Flutter or Dart SDK.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct InSdk {
-    /// `[flutter] sdk`, as written, which decides alone when given.
-    pub sdk: Option<String>,
-}
-
-/// While anything is at `file`'s name under the root, `program` is run with `args`: the
-/// project's in `node_modules/.bin`, else the one on `PATH`, once `file` passes the checks a
-/// program inside the project does; and nothing else of the entry, even when neither is found
-/// (ADR 0138, as amended 2026-12-22). Likewise, when the entry's command, as found, is
-/// `<package>/bin/<name>` once links are followed and `<package>/<in_package>` is there,
-/// `program` on `PATH` runs in its place, or none.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WhenThere {
-    pub file: &'static str,
-    pub program: &'static str,
-    pub args: &'static [&'static str],
-    /// What `file` there means, for a person.
-    pub means: &'static str,
-    /// The file that tells the command's package, as `file` tells the project's.
-    pub in_package: &'static str,
-    /// What `in_package` there means, for a person, before the command's path.
-    pub means_in_package: &'static str,
-}
-
-/// Where a program is looked for after `PATH`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AlsoIn {
-    Nowhere,
-    /// `$CARGO_HOME/bin`, else `~/.cargo/bin`.
-    CargoBin,
-    /// `$GOBIN`, else the first `$GOPATH` entry's `bin`, else `~/go/bin`.
-    GoBin,
-    /// `~/.local/bin`, where `uv tool install` puts programs (ADR 0347).
-    LocalBin,
 }
 
 /// `[lsp]`, with the table it leads to.

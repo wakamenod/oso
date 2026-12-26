@@ -60,6 +60,7 @@ mod java;
 pub(crate) mod jejeje;
 mod jump;
 mod kill;
+mod kotlin;
 mod lines;
 mod lsp;
 mod macros;
@@ -196,6 +197,7 @@ const TABLES: &[&[Command]] = &[
     java::COMMANDS,
     jump::COMMANDS,
     kill::COMMANDS,
+    kotlin::COMMANDS,
     lines::COMMANDS,
     lsp::COMMANDS,
     swift::COMMANDS,
@@ -1236,8 +1238,9 @@ mod tests {
         "lsp-run-recipe",
         "lsp-shutdown",
         "lsp-start",
-        // It runs the project's build (ADR 0356).
+        // They run the project's build (ADR 0356, ADR 0359).
         "java-reload-project",
+        "kotlin-reload-project",
         // They run a program of others that writes a file in the project (ADR 0346).
         "swift-bind-xcode",
         "swift-bind-xcode-again",

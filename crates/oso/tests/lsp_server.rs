@@ -935,6 +935,28 @@ fn a_project_imported_before_or_that_cannot_be_marked_is_not_imported() {
     seen.server.shut_down();
 }
 
+/// ADR 0359: a server stopped before it was ready does not count as one that imported.
+#[test]
+fn a_server_stopped_before_it_is_ready_marks_no_import() {
+    let (mark, marked) = mpsc::channel();
+    let gate = never_imported(move || mark.send(()).map_err(|e| e.to_string()));
+    let mut script = reloading(&[]);
+    let slow = json!([{"sleep_ms": 500}, {"reply": {"capabilities": {}}}]);
+    let rules = script["rules"].as_array_mut().unwrap();
+    rules.insert(0, json!({"method": "initialize", "do": slow}));
+    let mut seen = started_as("reload-stopped", &script, gate, by_reload);
+    seen.until(LIMIT, |seen| seen.logged("started "));
+    seen.server.shut_down();
+    seen.until(LIMIT, |seen| seen.states.last() == Some(&State::Ended));
+    assert!(
+        seen.logged("initialized"),
+        "its answer came: {:?}",
+        seen.log
+    );
+    assert_eq!(marked.try_iter().count(), 0);
+    assert!(!seen.logged("asked to import"), "{:?}", seen.log);
+}
+
 /// ADR 0359: an import that fails is said, by the server's answer or by what it told before, and
 /// the import is off after it; a second ask while one runs asks nothing.
 #[test]
@@ -989,12 +1011,10 @@ fn a_crash_while_importing_is_said_and_not_repeated() {
     });
     let script = reloading(&[json!([{"exit": 3}])]);
     let mut seen = started_as("reload-crash", &script, gate, by_reload);
+    // The first server's standard error may be read after its end.
     seen.until(LIMIT, |seen| {
-        seen.log
-            .iter()
-            .filter(|line| line.contains("initialized"))
-            .count()
-            == 2
+        let starts = seen.log.iter().filter(|line| line.contains("initialized"));
+        starts.count() == 2 && !reloads(seen).is_empty()
     });
     assert!(
         (seen.shown.iter()).any(|(_, said)| said.starts_with("the import did not end; ")),

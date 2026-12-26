@@ -1,6 +1,6 @@
 # 0138. Language servers
 
-- Status: Accepted, amended by 0147, 0157, 0164, 0190, 0192, 0233, 0236, 0238, 0260, 0269, 0295, 0299, 0316, 0326 (the error's red), 0335 (smerge-mode's keys above the `lsp` layer's; faded text on the headers' band), 0343 (Dart's server, from an SDK that a link in the project names), 0346 (Swift's server: its settings, files changed on disk, and binding an Xcode project), 0347 (Python's server, from the project's `.venv` first, and a second one beside it), 0348 (SQL's server, and no built-in entry that connects to a database), 0349 (servers for Justfiles and Dockerfiles, a command oso asks about and runs itself, and places where completion is not asked for), 0350 (one more tool for agents, `outline`, which needs no server), 0351 (how a description's Markdown looks) and 0356 (Java's server: directories that oso makes and removes for it, and `jdt:` URIs); "A trigger character asks again, as amended" (2026-12-13); "A jump that wraps says the line, as amended" (2026-12-21); "A TypeScript before 7 never runs `tsc --lsp`, as amended" (2026-12-22); "An answer of `diagnostics` has at most 40 KiB of entries, as amended" (2026-12-24)
+- Status: Accepted, amended by 0147, 0157, 0164, 0190, 0192, 0233, 0236, 0238, 0260, 0269, 0295, 0299, 0316, 0326 (the error's red), 0335 (smerge-mode's keys above the `lsp` layer's; faded text on the headers' band), 0343 (Dart's server, from an SDK that a link in the project names), 0346 (Swift's server: its settings, files changed on disk, and binding an Xcode project), 0347 (Python's server, from the project's `.venv` first, and a second one beside it), 0348 (SQL's server, and no built-in entry that connects to a database), 0349 (servers for Justfiles and Dockerfiles, a command oso asks about and runs itself, and places where completion is not asked for), 0350 (one more tool for agents, `outline`, which needs no server), 0351 (how a description's Markdown looks), 0356 (Java's server: directories that oso makes and removes for it, and `jdt:` URIs) and 0359 (Kotlin's server: one directory for a project, and an import that oso asks for); "A trigger character asks again, as amended" (2026-12-13); "A jump that wraps says the line, as amended" (2026-12-21); "A TypeScript before 7 never runs `tsc --lsp`, as amended" (2026-12-22); "An answer of `diagnostics` has at most 40 KiB of entries, as amended" (2026-12-24)
 - Date: 2026-11-15
 
 ## Context
@@ -2549,3 +2549,15 @@ It is the one server that oso gives directories of its own: oso makes them, lock
 removes them once the project is gone. Its first settings go in `initialize` as
 `{"settings": {"java": …}, "triggerFiles": […]}`, with the file whose visit started it. It is told of
 files changed on disk too.
+
+## Kotlin's server is `kotlin-lsp`, as amended
+
+Amended by [ADR 0359](0359-kotlin.md) (the author, 2026-12-26), its step 5b. The table (Which servers) gains a
+row:
+
+| Modes | Server | Found | Settings oso sends |
+|---|---|---|---|
+| Kotlin | `kotlin-lsp --stdio --data-sharing=none` | `PATH` | no build tool, but while an import runs that oso asked for |
+
+oso gives it a directory of its own, as Java's, but one for a project. A start may wait for that directory up to
+15 s, on the server's thread. The first import of a project is oso's, and marked in that directory.

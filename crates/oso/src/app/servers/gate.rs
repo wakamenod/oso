@@ -2,7 +2,7 @@
 //! 0138, Which servers; ADR 0192): the trust, the program, the programs it runs itself and the
 //! files it takes its flags from, or an Xcode project nothing serves (ADR 0346), with what each
 //! project has been told once, a worktree's Python environment (ADR 0347), and the directory of a
-//! Java server's data (ADR 0356).
+//! Java or Kotlin server's data (ADR 0356, ADR 0359).
 //!
 //! Must not depend on: the window system or the editor; the gate runs on the server's thread and
 //! looks at files only through `find`, `flutter::near` and `data`, which alone writes.
@@ -66,7 +66,7 @@ pub(super) fn gate(
     let in_sdk = entry.in_sdk.clone();
     // The person's own choice of it stands.
     let main_venv = entry.main_venv && !entry.env.iter().any(|name| name == VIRTUAL_ENV);
-    let keeps_data = entry.keeps_data && !data::named_in(&entry.command);
+    let wanted = (entry.keeps_data).and_then(|keeps| data::Wanted::of(keeps, &entry.command));
     let near = near.clone();
     let root = root.to_owned();
     Box::new(move || {
@@ -112,13 +112,14 @@ pub(super) fn gate(
             set.push((VIRTUAL_ENV.into(), venv.into()));
         }
         // Last, so that nothing is made for a server that does not start.
-        let mut lock = None;
-        if keeps_data {
+        let (mut lock, mut first_import) = (None, None);
+        if let Some(wanted) = wanted {
             let state = oso_platform::privacy::state_dir()
                 .ok_or("no directory for its data: oso has no state directory")?;
-            let taken = data::take(&state, &root)?;
+            let taken = data::take(&state, &root, wanted, &|| trust.revoked())?;
             args.extend(taken.args);
             lock = Some(taken.lock);
+            first_import = taken.first_import;
         }
         Ok(Found {
             lock,
@@ -128,7 +129,7 @@ pub(super) fn gate(
             notes,
             options,
             said: missing,
-            first_import: None,
+            first_import,
         })
     })
 }

@@ -61,6 +61,7 @@ mod jump;
 mod just;
 mod key_list;
 mod kill;
+mod kotlin;
 mod lines;
 mod lsp;
 mod macros;

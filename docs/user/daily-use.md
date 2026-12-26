@@ -523,7 +523,7 @@ typescript-language-server for a TypeScript before 7 (the project's in `node_mod
 one on `PATH`) or `tsc --lsp` for TypeScript 7 or a project with none (the project's, or the one
 on `PATH`, unless that one is before 7, when typescript-language-server on `PATH` runs instead),
 texlab, sourcekit-lsp, taplo, marksman, ruby-lsp, clangd for C and C++, and bash-language-server
-for shell scripts but zsh's, ty and ruff for Python, the Dart SDK's own server and jdtls for Java (all below). One that is not installed is said once. ruby-lsp writes `.ruby-lsp/` into the project and
+for shell scripts but zsh's, ty and ruff for Python, the Dart SDK's own server, jdtls for Java and kotlin-lsp for Kotlin (all below). One that is not installed is said once. ruby-lsp writes `.ruby-lsp/` into the project and
 installs its own gems there with Bundler, which can reach rubygems.org. bash-language-server
 runs ShellCheck and shfmt when they are on `PATH`, and oso says once a project which one is not
 installed. clangd reads the project's `compile_commands.json` (CMake writes one with
@@ -659,6 +659,30 @@ Keep the last word: without it the server writes `.project`, `.classpath` and `.
 project's files then show errors in their syntax only. The server's own data is in `jdtls/` in oso's state
 directory, and oso removes that of a project that is gone the next time a Java server starts. When you
 rename a class, its file keeps its name, which the echo area says.
+
+For a Kotlin file, the server is JetBrains' `kotlin-lsp`, the one on `PATH`; oso does not install it.
+`brew install --cask kotlin-lsp` does. It is about 370 MB to download and is in Alpha. It runs on a
+Java of its own, but the builds took the one installed on the system when oso was tried with it.
+Before you trust a Kotlin project, know this:
+
+- **Opening the first Kotlin file in a trusted project runs its build, once.** The server imports the project,
+  which runs its Gradle or Maven build and downloads what that asks for. Trust only what you would build
+  yourself. In a restricted project nothing starts.
+- **Later only `M-x kotlin-reload-project` runs it,** each time you use it. Use it after you save a build file,
+  from that file or any other of the project. A save or a new start imports nothing: after a save the echo area
+  names the command, once until you use it or the server starts again. If the first import fails, as with no
+  network, use it too. `*LSP*` shows what the build wrote.
+- **It takes 1 to 2.5 GB of memory** for each project, and each worktree is one. A Gradle project has a Gradle
+  daemon besides, of about 1 GB, which can stay for 3 hours after its last build.
+- **One oso at a time** has the server for a project. A second one says so in `*LSP*`, and keeps the colours and
+  the indentation.
+- **Its index** is in your cache folder, 130 to 185 MB for each small project, and stays there when the project
+  is gone.
+- **Renaming a class or function that Java code uses** is refused, and formatting always indents by 4.
+
+`JAVA_HOME` is not passed on; `env = ["JAVA_HOME"]` in `[lsp.servers.kotlin-lsp]` passes it, for a build that
+needs an older Java. Builds of the server are reported to stop working some weeks after their release: `*LSP*`
+then shows what it says as it ends, and `brew upgrade` gets a new one. oso was tried with it on macOS.
 
 For an SQL file, the server is `sql-language-server`, the one on `PATH`, then `~/.local/bin`'s, never
 one from the project. It is the program from

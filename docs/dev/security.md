@@ -715,6 +715,28 @@ features beyond the browser (T11).
   removes the directories of projects that are gone: only one whose name has oso's form, that is private and
   no link, whose `root` file names a path with that hash where nothing is, and which no server uses. The
   removal follows no link and stays on one file system.
+- kotlin-lsp ([ADR 0359](adr/0359-kotlin.md)), Kotlin's server, starts for a trusted project alone, as every
+  server does, from `PATH`, never from the project. **Trusting a Kotlin project runs its build once:** at the
+  server's first start there it imports the project, which runs its Gradle build scripts, with the Gradle its
+  wrapper names, or its Maven build, and lets them download what they name.
+  - oso marks the project before it asks for that import, and never asks for a second by itself: not after an
+    import that failed, a crash, or a restart. At every start the server is told to use no build tool, so a
+    build file saved since runs nothing. oso then names `kotlin-reload-project`, which imports again
+    (`Reach::Person`, so no agent runs it).
+  - For as long as an import runs, and until oso has turned it off again, a build file saved runs the build
+    once more.
+  - An agent that can write in a trusted project can write its build files, and the first import, or the
+    person's next `kotlin-reload-project`, runs them.
+  - A Gradle daemon can go on after oso ends or the project is no longer trusted, by Gradle's default for up to
+    3 idle hours. oso does not end it: it may serve the person's own `gradle` too.
+  - The server is partly closed source. oso starts it with `--data-sharing=none`. When tried, its one request
+    that no build made was to jetbrains.com.
+
+  It gets the base variables, `GRADLE_USER_HOME`, `GRADLE_HOME` and `XDG_CACHE_HOME`, and is told of files
+  changed on disk. Its directory is in `kotlin-lsp/` in oso's state directory, made, locked, given and removed as
+  jdtls's, but one for a root: a second server waits up to 15 s for it, unless it is
+  stopped or the project's trust is taken back meanwhile. The server keeps its index, which holds
+  the project's names, in the user's cache directory, wherever oso points it; oso does not remove that.
 - sql-language-server ([ADR 0348](adr/0348-sql.md)), SQL's server, starts for a trusted project alone,
   as every server does, from `PATH` or `~/.local/bin`, never from the project, with the base variables
   alone. It reads the project's `.sql` files. By its documentation it reads no settings from the

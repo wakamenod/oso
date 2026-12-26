@@ -7,7 +7,7 @@ use oso_core::buffer::Mode;
 use oso_lsp::server::Import;
 use serde_json::json;
 
-use super::{AlsoIn, Entry, Helper, InProject, InSdk, Skips, WhenThere};
+use super::{AlsoIn, Entry, Helper, InProject, InSdk, Keeps, Skips, WhenThere};
 
 /// What ruby-lsp takes from oso's environment: the person's Ruby and gems, as chruby, rbenv,
 /// asdf and mise set them (ADR 0192). Never `BUNDLE_GEMFILE`: with it, ruby-lsp would not
@@ -59,7 +59,7 @@ pub(super) fn entry(name: &str, modes: &[Mode], command: &[&str]) -> Entry {
         xcode: false,
         watches: false,
         main_venv: false,
-        keeps_data: false,
+        keeps_data: None,
         imports_by: None,
         shows_classes: false,
         beside: false,
@@ -152,6 +152,7 @@ pub(super) fn builtin() -> Vec<Entry> {
         just_lsp(),
         docker_langserver(),
         jdtls(),
+        kotlin_lsp(),
     ]
 }
 
@@ -176,7 +177,7 @@ fn jdtls() -> Entry {
             // thousands of places.
             "search": {"scope": "projectOnly"},
         })),
-        keeps_data: true,
+        keeps_data: Some(Keeps::Jdtls),
         // Of its requests the one that reaches builds in subfolders too.
         imports_by: Some(Import::Command("java.project.import")),
         shows_classes: true,
@@ -193,6 +194,26 @@ fn jdtls() -> Entry {
                 // No `.project`, `.classpath` or `.settings` in the project.
                 "--jvm-arg=-Djava.import.generatesMetadataFilesAtProjectRoot=false",
             ],
+        )
+    }
+}
+
+/// kotlin-lsp for Kotlin (ADR 0359). Its import runs the project's build, so what it starts with and
+/// may fetch is said in security.md.
+fn kotlin_lsp() -> Entry {
+    Entry {
+        // As jdtls's. `JAVA_HOME` would choose the Java of the builds alone, as the server has its
+        // own and finds one for them, and is left to the person.
+        env: ["GRADLE_USER_HOME", "GRADLE_HOME", "XDG_CACHE_HOME"]
+            .map(str::to_owned)
+            .to_vec(),
+        keeps_data: Some(Keeps::KotlinLsp),
+        imports_by: Some(Import::Reload),
+        watches: true,
+        ..entry(
+            "kotlin-lsp",
+            &[Mode::Kotlin],
+            &["kotlin-lsp", "--stdio", "--data-sharing=none"],
         )
     }
 }
