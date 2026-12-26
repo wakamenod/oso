@@ -107,7 +107,7 @@ pub struct Connected {
 }
 
 /// The time `ns` nanoseconds after the epoch, as a host says when `claude` started.
-fn since_epoch(ns: u64) -> SystemTime {
+pub fn since_epoch(ns: u64) -> SystemTime {
     std::time::UNIX_EPOCH + Duration::from_nanos(ns)
 }
 

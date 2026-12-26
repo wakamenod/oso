@@ -39,6 +39,7 @@ impl App {
         let looked = self.to_attach();
         (self.hosting.natives.resuming.attaching).looks_for(looked.into_iter().map(|(key, _)| key));
         self.hold_unawaited();
+        self.resume_wanted();
         if !self.restarted_into() {
             self.look_for_hosts(false);
         }
@@ -106,6 +107,21 @@ impl App {
     fn looked_for_hosts(&mut self) {
         self.hosting.natives.resuming.attaching.looked();
         self.hold_unawaited();
+        self.resume_wanted();
+    }
+
+    /// Resumes what the person resumed while its host was looked for (ADR 0341, step 7.4), unless it runs by
+    /// now, or resumes once its opencode has gone (`hosts_unfinished`).
+    fn resume_wanted(&mut self) {
+        for key in self.hosting.natives.resuming.attaching.wanted() {
+            let runs = (self.hosting.table.get(key)).is_none_or(|session| session.runs());
+            if runs || self.hosting.natives.resuming.attaching.still_ends(key) {
+                continue;
+            }
+            if let Err(why) = self.resume_hosted(key, false) {
+                self.editor.message(why);
+            }
+        }
     }
 
     /// The hosts attached, after a restart if `restarted`: each session taken over, or told

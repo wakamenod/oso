@@ -54,6 +54,8 @@ pub(in crate::app) struct Attaching {
     /// the look ends without it: a send to one is queued as to a process starting, not held
     /// for the person ("A send while a session is being attached, as amended").
     looking: HashSet<SessionKey>,
+    /// Those the person resumed meanwhile, on opencode: resumed once the look ends without them.
+    wanted: HashSet<SessionKey>,
     /// The record was read, which says whose hosts are looked for: until then, as a restart's
     /// carried composer may be sent to first, each session with no process may be.
     read: bool,
@@ -104,6 +106,21 @@ impl Attaching {
     /// be, as the record is not read yet. Not where no host may be attached.
     pub(in crate::app) fn awaits(&self, key: SessionKey) -> bool {
         self.looking.contains(&key) || (!self.read && may_attach())
+    }
+
+    /// The person resumes session `key`, which is awaited.
+    pub(in crate::app::sessions::hosting) fn wants(&mut self, key: SessionKey) {
+        self.wanted.insert(key);
+    }
+
+    /// Those the person resumed that are awaited no more.
+    #[cfg(unix)]
+    pub(super) fn wanted(&mut self) -> Vec<SessionKey> {
+        let all = std::mem::take(&mut self.wanted);
+        let (awaited, ready): (HashSet<_>, HashSet<_>) =
+            all.into_iter().partition(|key| self.awaits(*key));
+        self.wanted = awaited;
+        ready.into_iter().collect()
     }
 
     /// The record was read: the sessions `looked` are those whose hosts are looked for.

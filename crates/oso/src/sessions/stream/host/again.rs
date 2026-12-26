@@ -15,7 +15,7 @@ use super::opencode::Replayed;
 use super::replay::{self, Before};
 use crate::sessions::driver::acp::written::{Written, written};
 use crate::sessions::driver::event::Event;
-use crate::sessions::driver::opencode::reader::again::{Again, Logged};
+use crate::sessions::driver::opencode::reader::again::{Again, Logged, NotOver};
 use crate::sessions::driver::opencode::reader::{Reader, Told};
 use crate::sessions::driver::talk::Talk;
 use crate::sessions::driver::{Driver, Lines};
@@ -31,6 +31,8 @@ pub(super) struct Read {
     pub(super) asked: Option<u64>,
     /// Whether it holds a message of the person's that went to opencode.
     pub(super) prompted: bool,
+    /// Whether it shows that opencode never opened a conversation.
+    pub(super) never_opened: bool,
     /// What names the end of each turn in it that has one.
     pub(super) results: Vec<String>,
 }
@@ -51,6 +53,7 @@ impl Read {
                     asked: replay.asked,
                     results: replay.results(),
                     prompted: false,
+                    never_opened: false,
                     before: Before::Claude(replay),
                 })
             }
@@ -66,8 +69,9 @@ impl Read {
             _ => None,
         });
         let again = Reader::made_again(logged);
+        let never_opened = matches!(again, Err(NotOver { never_opened: true }));
         let (talk, told, reply) = match again {
-            Some(Again {
+            Ok(Again {
                 reader,
                 told,
                 reply,
@@ -76,7 +80,7 @@ impl Read {
                 told,
                 reply,
             ),
-            None => (None, Vec::new(), Vec::new()),
+            Err(_) => (None, Vec::new(), Vec::new()),
         };
         let results = (told.iter())
             .filter_map(|(_, told)| match told {
@@ -91,6 +95,7 @@ impl Read {
         Self {
             talk,
             prompted,
+            never_opened,
             before: Before::Opencode(Replayed {
                 lines,
                 told,

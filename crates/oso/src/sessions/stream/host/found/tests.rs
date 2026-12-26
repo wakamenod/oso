@@ -304,6 +304,7 @@ fn an_opencode_that_was_still_starting_is_ended_and_said() {
     assert_eq!(unfinished.session, "a");
     assert_eq!(unfinished.blob, blob);
     assert!(!unfinished.prompted);
+    assert!(unfinished.never_opened);
     assert_eq!(unfinished.pid, std::process::id());
     // Its host was told to end; else this waits for its whole minute.
     let began = std::time::Instant::now();
@@ -322,6 +323,7 @@ fn those_told_to_end_are_waited_for_once() {
         started,
         blob: Vec::new(),
         prompted: false,
+        never_opened: false,
     };
     // This process as one started at another time has gone.
     let gone = ending(std::time::UNIX_EPOCH);

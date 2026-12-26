@@ -8,7 +8,7 @@ use super::{ROOT, chunk, give, own, reader};
 use crate::sessions::driver::acp::connection::Sent;
 use crate::sessions::driver::acp::handshake;
 use crate::sessions::driver::event::Event;
-use crate::sessions::driver::opencode::reader::again::{Again, Logged};
+use crate::sessions::driver::opencode::reader::again::{Again, Logged, NotOver};
 use crate::sessions::driver::opencode::reader::{Own, Reader, Told};
 
 /// A host's log: whose each line is.
@@ -29,7 +29,7 @@ impl Log {
         }
     }
 
-    fn again(&self) -> Option<Again> {
+    fn again(&self) -> Result<Again, NotOver> {
         let lines = (1..).zip(&self.0).map(|(seq, (oso, line))| match oso {
             true => Logged::Oso(seq, line.as_bytes()),
             false => Logged::Opencode(seq, line.as_bytes()),
@@ -183,15 +183,52 @@ fn what_no_one_answered_is_answered_once() {
     assert_eq!(serde_json::from_str::<Value>(&reply[0]).unwrap()["id"], 6);
 }
 
-/// A start that was not over is not taken over.
-#[test]
-fn a_start_that_was_not_over_gives_no_reader() {
+/// The log of a start up to its request for a conversation, a new one if `new`, which has no answer.
+fn asked_for(new: bool) -> (Log, Value) {
     let (_, mut log) = open();
     log.0.pop();
-    assert!(log.again().is_none(), "the session is not open");
+    let (_, line) = log.0.pop().unwrap();
+    let mut asked: Value = serde_json::from_str(&line).unwrap();
+    if new {
+        asked["method"] = json!("session/new");
+        asked["params"].as_object_mut().unwrap().remove("sessionId");
+    }
+    log.oso(asked.to_string());
+    (log, asked["id"].clone())
+}
+
+fn never_opened(log: &Log) -> bool {
+    log.again().unwrap_err().never_opened
+}
+
+/// A start that was not over is not taken over, and its log shows whether opencode opened a conversation.
+#[test]
+fn a_start_that_was_not_over_gives_no_reader() {
+    let (mut log, id) = asked_for(true);
+    assert!(never_opened(&log), "asked for, with no answer");
+    // Not known: refused for good, or an answer that names no session oso can use.
+    for answer in [
+        json!({ "id": id, "error": { "code": -32603, "message": "no" } }),
+        json!({ "id": id, "result": {} }),
+    ] {
+        log.0.push((false, answer.to_string()));
+        assert!(!never_opened(&log), "{answer}");
+        log.0.pop();
+    }
+    // Refused for now: it is asked for again.
+    let later = json!({ "id": id, "error": { "code": -32603, "message": "no",
+        "data": { "errorName": "CatalogNotReady" } } });
+    log.0.push((false, later.to_string()));
+    assert!(never_opened(&log));
     log.0.truncate(1);
-    assert!(log.again().is_none());
-    assert!(Log::default().again().is_none());
+    assert!(never_opened(&log), "not asked for yet");
+    assert!(never_opened(&Log::default()));
+}
+
+/// The conversation of a resume is there, whatever this process did with it.
+#[test]
+fn a_resume_that_was_not_over_is_of_an_opened_conversation() {
+    assert!(!never_opened(&asked_for(false).0));
 }
 
 /// A session that was loaded: its earlier turns are not told again.

@@ -31,11 +31,18 @@ use crate::sessions::worker::SessionKey;
 
 /// The note a native session brought back with no process shows; hidden once a process
 /// carried over `oso-restart` is taken over (ADR 0281).
-pub(super) const STOPPED_NOTE: &str = "Stopped. Its conversation is kept by Claude Code.";
+const STOPPED_NOTE: &str = "Stopped. Its conversation is kept by Claude Code.";
 
 /// The same of a session on opencode, which its resume has opencode send again (ADR 0341, step 7.2).
-const STOPPED_ON_OPENCODE: &str =
+pub(super) const STOPPED_ON_OPENCODE: &str =
     "Stopped. opencode keeps its conversation, which session-resume shows and goes on with.";
+
+/// The notes that are not true of one whose process is taken over.
+pub(super) const OF_A_STOPPED_ONE: [&str; 3] = [
+    STOPPED_NOTE,
+    STOPPED_ON_OPENCODE,
+    super::stopped::HOW_TO_RESUME,
+];
 
 /// A new transcript buffer called `buffer`, whose long lines wrap until the person truncates
 /// them there (ADR 0165).

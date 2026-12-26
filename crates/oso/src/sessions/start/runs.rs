@@ -99,16 +99,21 @@ fn start_native(
         .map(|(name, value)| (name.as_str(), value.as_os_str()))
         .collect();
     #[cfg(unix)]
-    let blob = start_blob(&set, &given);
+    let blob = start_blob(&set, &given, None);
     let mut out = given.out;
     #[cfg(unix)]
-    let mut out = match through_host(
+    let hosted = through_host(
         launch,
         (directory, project),
         (&inherit, &set),
         &blob,
         given.host,
-    ) {
+    );
+    #[cfg(unix)]
+    let mut out = match hosted
+        .inspect_err(|e| log::warn!("the session's host did not start it, so oso does: {e}"))
+        .unwrap_or_default()
+    {
         Some(connected) => {
             if let Some(ask) = &given.past {
                 out(Out::Past(Box::new(past::read(ask, directory))));
@@ -144,11 +149,18 @@ fn start_native(
 }
 
 /// What a session's host keeps for the next oso from its start (ADR 0312, step 4a): this oso,
-/// and the session as it starts. The app says the rest once it runs.
+/// and the session as it starts, with what it runs on; for one on opencode, `first`, its first message, too. The app
+/// says the rest once it runs.
 #[cfg(unix)]
-fn start_blob(set: &[(&str, &std::ffi::OsStr)], given: &NativeOrder) -> Vec<u8> {
-    use crate::carry::host_blob::{self, HostBlob};
+pub(super) fn start_blob(
+    set: &[(&str, &std::ffi::OsStr)],
+    given: &NativeOrder,
+    first: Option<&str>,
+) -> Vec<u8> {
+    use crate::carry::host_blob::{self, First, HostBlob};
     use crate::carry::natives::NativeResume;
+    use crate::sessions::driver::Driver;
+    use crate::sessions::driver::opencode::config::Permissions;
     let id = (set.iter())
         .find(|(name, _)| *name == super::super::command::SESSION_VARIABLE)
         .and_then(|(_, id)| id.to_str());
@@ -160,28 +172,36 @@ fn start_blob(set: &[(&str, &std::ffi::OsStr)], given: &NativeOrder) -> Vec<u8> 
             model: given.model.clone(),
             effort: given.effort.map(str::to_owned),
             remote: None,
-            driver: None,
+            driver: (given.opencode.is_some()).then(|| Driver::Opencode.name().into()),
         }),
+        own_permissions: (given.opencode.as_ref())
+            .is_some_and(|opencode| opencode.permissions == Permissions::Own),
+        first: first.map(|first| First::Kept(first.to_owned())),
         ..HostBlob::default()
     })
     .unwrap_or_default()
 }
 
 /// The host that started `claude`, while `on`, `[sessions] host`, or the dev switch says to
-/// start sessions through their hosts (ADR 0312, step 3b, step 7a); `None` if none did, and oso
-/// starts it.
+/// start sessions through their hosts (ADR 0312, step 3b, step 7a); `None` if none is to.
+///
+/// # Errors
+///
+/// Why the host did not start it. What it started meanwhile was told to end, and may still run.
 #[cfg(unix)]
-fn through_host(
+pub(super) fn through_host(
     launch: &Launch,
     (directory, project): (&Path, Option<&Path>),
     (inherit, set): (&[&str], &[(&str, &std::ffi::OsStr)]),
     blob: &[u8],
     on: bool,
-) -> Option<super::super::stream::host::Connected> {
+) -> std::io::Result<Option<super::super::stream::host::Connected>> {
     use super::super::command::SESSION_VARIABLE;
     use super::super::stream::host;
-    let host = host::wanted(on)?;
-    let state_dir = oso_platform::privacy::state_dir()?;
+    let (Some(host), Some(state_dir)) = (host::wanted(on), oso_platform::privacy::state_dir())
+    else {
+        return Ok(None);
+    };
     let session = (set.iter()).find(|(name, _)| *name == SESSION_VARIABLE);
     let claude = host::ClaudeStart {
         program: &launch.program,
@@ -194,9 +214,7 @@ fn through_host(
         state_dir: &state_dir,
         blob,
     };
-    host::connect(&host, &claude)
-        .inspect_err(|e| log::warn!("the session's host did not start it, so oso does: {e}"))
-        .ok()
+    host::connect(&host, &claude).map(Some)
 }
 
 #[cfg(test)]
@@ -204,6 +222,14 @@ mod tests {
     use std::ffi::OsString;
 
     use super::{ARTIFACT_VARIABLE, with_artifacts};
+    #[cfg(unix)]
+    use {
+        super::super::connect::Leave,
+        super::super::opencode::{Listening, Opencode},
+        super::super::{NativeOrder, Runs, line_tests, tests},
+        crate::sessions::driver::opencode::config::{Permissions, Tools},
+        crate::sessions::identity::Origin,
+    };
 
     /// What `claude` gets for [`ARTIFACT_VARIABLE`] while oso's own environment has `own`.
     fn given(own: Option<&str>) -> Vec<OsString> {
@@ -226,7 +252,7 @@ mod tests {
 
     /// What `sh`, started in `claude`'s place as `runs` says, finds in [`ARTIFACT_VARIABLE`].
     #[cfg(unix)]
-    fn found_by_the_child(name: &str, runs: super::Runs) -> String {
+    fn found_by_the_child(name: &str, runs: Runs) -> String {
         use std::time::{Duration, Instant};
 
         use oso_platform::process::Executable;
@@ -253,32 +279,58 @@ mod tests {
         text
     }
 
-    /// The variable reaches the process of a native session on Claude Code, and no terminal's or opencode's.
+    /// A native start on opencode, whose socket is not looked at: its line was made before.
     #[cfg(unix)]
-    #[test]
-    fn only_a_native_sessions_process_on_claude_code_is_given_the_variable() {
-        use super::super::connect::Leave;
-        use super::super::opencode::{Listening, Opencode};
-        use super::super::{Runs, line_tests, tests};
-        use crate::sessions::driver::opencode::config::{Permissions, Tools};
-        use crate::sessions::identity::Origin;
-
-        // As oso's own environment has it, if the tests run with it.
-        let own = std::env::var(ARTIFACT_VARIABLE).unwrap_or_else(|_| "1".to_owned());
-        let native = line_tests::native_with(Leave::Blocked);
-        assert_eq!(found_by_the_child("native", native), own);
+    fn on_opencode(permissions: Permissions) -> NativeOrder {
         let Runs::Native(mut given) = line_tests::native_with(Leave::Blocked) else {
             panic!("a native start");
         };
         given.opencode = Some(Box::new(Opencode {
             program: None,
-            // The start of the process does not look at it: its line was made before.
             socket: Listening(std::sync::mpsc::channel().1),
-            permissions: Permissions::Ask,
+            permissions,
             tools: Tools::of(Origin::Person, false, false),
             conversation: None,
             earlier: false,
         }));
+        given
+    }
+
+    /// An oso that finds the host before the app said anything knows what runs there, and offers the first message.
+    #[cfg(unix)]
+    #[test]
+    fn a_host_is_told_at_its_start_what_it_runs() {
+        use crate::carry::host_blob::{First, driver, read};
+        use crate::sessions::driver::Driver;
+        let id = "0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b";
+        let set = [(
+            crate::sessions::command::SESSION_VARIABLE,
+            std::ffi::OsStr::new(id),
+        )];
+        for (permissions, own) in [(Permissions::Ask, false), (Permissions::Own, true)] {
+            let bytes = super::start_blob(&set, &on_opencode(permissions), Some("hello"));
+            assert_eq!(Driver::of(driver(&bytes).as_ref()), Some(Driver::Opencode));
+            let blob = read(&bytes);
+            assert_eq!(blob.resume.map(|resume| resume.id).as_deref(), Some(id));
+            assert_eq!(blob.oso, Some(std::process::id()));
+            assert_eq!(blob.own_permissions, own);
+            assert_eq!(blob.first, Some(First::Kept("hello".to_owned())));
+        }
+        let Runs::Native(claude) = line_tests::native_with(Leave::Blocked) else {
+            panic!("a native start");
+        };
+        assert_eq!(driver(&super::start_blob(&set, &claude, None)), None);
+    }
+
+    /// The variable reaches the process of a native session on Claude Code, and no terminal's or opencode's.
+    #[cfg(unix)]
+    #[test]
+    fn only_a_native_sessions_process_on_claude_code_is_given_the_variable() {
+        // As oso's own environment has it, if the tests run with it.
+        let own = std::env::var(ARTIFACT_VARIABLE).unwrap_or_else(|_| "1".to_owned());
+        let native = line_tests::native_with(Leave::Blocked);
+        assert_eq!(found_by_the_child("native", native), own);
+        let given = on_opencode(Permissions::Ask);
         assert_eq!(found_by_the_child("opencode", Runs::Native(given)), "unset");
         let mut editor = oso_core::editor::Editor::default();
         let buffer = editor.add_terminal_buffer("*claude: test*");

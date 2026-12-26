@@ -659,6 +659,8 @@ mod not_started;
 #[cfg(target_os = "macos")]
 mod opencode;
 #[cfg(target_os = "macos")]
+mod opencode_hosted;
+#[cfg(target_os = "macos")]
 mod opencode_images;
 #[cfg(target_os = "macos")]
 mod opencode_requests;

@@ -7,7 +7,9 @@
 //! In the directory it is given: the configuration goes to `config.json`; it waits for the file
 //! `plug` before it connects, and closes once `unplug` is there; what oso answers goes to
 //! `plugged`. Meanwhile it says the lines of `say-1`, `say-2` and so on, each once it is there, and
-//! what oso tells it goes to `told`.
+//! what oso tells it goes to `told`. While the file `again` is there, a connection that closed is made again,
+//! to the same path, as the real plugin's is, until its opencode has gone. Each time it says first that the
+//! conversations of the file `running`, a JSON list, are at work.
 
 use std::io::{self, BufRead, BufReader, Write};
 use std::path::Path;
@@ -27,10 +29,28 @@ pub fn play(dir: &Path) -> io::Result<()> {
     let config: serde_json::Value = serde_json::from_str(&config)?;
     let options = &config["plugins"][0]["options"];
     wait_for(&dir.join("plug"))?;
-    let mut oso = connect(options["socket"].as_str().unwrap_or_default())?;
+    let socket = options["socket"].as_str().unwrap_or_default();
+    let (opencode, mut next) = (std::os::unix::process::parent_id(), 1);
+    let limit = Instant::now() + LIMIT;
+    let mut played = once(dir, socket, &options["hook"], &mut next);
+    while dir.join("again").exists() && !dir.join("unplug").exists() && Instant::now() < limit {
+        std::thread::sleep(Duration::from_millis(100));
+        if std::os::unix::process::parent_id() != opencode {
+            return Ok(());
+        }
+        played = once(dir, socket, &options["hook"], &mut next);
+    }
+    played
+}
+
+/// One connection, to its end.
+fn once(dir: &Path, socket: &str, hook: &serde_json::Value, next: &mut usize) -> io::Result<()> {
+    let mut oso = connect(socket)?;
     let here = std::env::current_dir()?;
+    let running = std::fs::read_to_string(dir.join("running")).unwrap_or_else(|_| "[]".to_owned());
+    let running: serde_json::Value = serde_json::from_str(&running)?;
     let hello =
-        serde_json::json!({ "oso": 1, "hook": options["hook"], "directory": here, "running": [] });
+        serde_json::json!({ "oso": 1, "hook": hook, "directory": here, "running": running });
     writeln!(oso, "{hello}")?;
     let mut heard = BufReader::new(oso.try_clone()?);
     oso.set_read_timeout(Some(Duration::from_millis(500)))?;
@@ -38,21 +58,26 @@ pub fn play(dir: &Path) -> io::Result<()> {
     // A plugin that is taken hears nothing: the wait ends with the timeout. One refused is closed.
     let taken = !matches!(heard.read_line(&mut line), Ok(0));
     std::fs::write(dir.join("plugged"), format!("{taken} {line}"))?;
-    talk(dir, &mut oso, &mut heard)
+    talk(dir, &mut oso, &mut heard, next)
 }
 
 /// Says what the flow has it say, and notes what oso does, until it is to go.
-fn talk(dir: &Path, oso: &mut ControlStream, heard: &mut impl BufRead) -> io::Result<()> {
+fn talk(
+    dir: &Path,
+    oso: &mut ControlStream,
+    heard: &mut impl BufRead,
+    next: &mut usize,
+) -> io::Result<()> {
     oso.set_read_timeout(Some(Duration::from_millis(50)))?;
     let limit = Instant::now() + LIMIT;
-    let (mut next, mut told) = (1, String::new());
+    let mut told = String::new();
     while !dir.join("unplug").exists() {
         if Instant::now() > limit || !dir.exists() {
             return Err(io::Error::other("no unplug"));
         }
         if let Ok(lines) = std::fs::read_to_string(dir.join(format!("say-{next}"))) {
             oso.write_all(lines.as_bytes())?;
-            next += 1;
+            *next += 1;
         }
         match heard.read_line(&mut told) {
             Ok(0) => return Ok(()),

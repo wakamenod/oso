@@ -98,6 +98,8 @@ pub struct Unfinished {
     pub blob: Vec<u8>,
     /// Whether a message went to it.
     pub prompted: bool,
+    /// Whether its host's log shows that it never opened a conversation.
+    pub never_opened: bool,
 }
 
 /// How long the opencodes that were told to end are waited for, all together: longer than a host's grace
@@ -140,6 +142,7 @@ impl Hosts {
                     started: found.claude_started,
                     blob: std::mem::take(&mut found.blob),
                     prompted: found.prompted,
+                    never_opened: false,
                 });
             }
         }
@@ -472,6 +475,7 @@ fn taken(attached: Attached, sessions: &HashSet<String>) -> Result<Looked, Taken
             started: claude_started,
             blob: hello.blob,
             prompted: replay.prompted,
+            never_opened: replay.never_opened,
         }));
     };
     (connection.set_write_timeout(Some(HOST_WRITE))).map_err(|_| not(&hello.session))?;

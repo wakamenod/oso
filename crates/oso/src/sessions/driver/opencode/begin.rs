@@ -100,6 +100,11 @@ impl Begin {
         self.step == Step::Open
     }
 
+    /// Whether opencode has not said yet that it opened the session, nor why it does not.
+    pub fn waits_to_open(&self) -> bool {
+        matches!(self.step, Step::Greeted | Step::Asked | Step::Waits)
+    }
+
     /// `initialize` was answered.
     pub fn greeted(&mut self, answer: &Outcome<Agent>) -> Option<Next> {
         if self.step != Step::Greeted {

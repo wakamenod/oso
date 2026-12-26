@@ -1,4 +1,4 @@
-//! `oso-restart` with a session on opencode (ADR 0341, step 7.3): it waits for its turns, ends its process,
+//! `oso-restart` with a session on opencode that has no host (ADR 0341, step 7.3): it waits for its turns, ends its process,
 //! and the new oso resumes it, with the fake ACP agent and its plugin in their place.
 //!
 //! Must not depend on: the app's internals; this drives real instances over their sockets.
@@ -21,7 +21,7 @@ use super::opencode_turns::{CHILD, says};
 use super::{Flow, MESSAGE, git_init, in_composer, text, tracked};
 
 /// `opencode`, which notes in `two` each process before it that still runs as it starts.
-const WATCHED: &str = r#"#!/bin/sh
+pub(super) const WATCHED: &str = r#"#!/bin/sh
 dir='DIR'
 for pid in $(cat "$dir/pids" 2>/dev/null); do
   kill -0 "$pid" 2>/dev/null && echo "$pid" >> "$dir/two"
@@ -32,7 +32,7 @@ RUN
 "#;
 
 /// Ends as it is told to.
-const ENDS: &str = r#"exec 'AGENT' "$dir/script.json" "$@" 2> "$dir/read""#;
+pub(super) const ENDS: &str = r#"exec 'AGENT' "$dir/script.json" "$@" 2> "$dir/read""#;
 
 /// Ends only once it is killed.
 const STAYS: &str = r#"trap '' TERM
@@ -40,7 +40,7 @@ const STAYS: &str = r#"trap '' TERM
 sleep 60"#;
 
 /// [`script`], and it resumes and loads.
-fn resumable() -> Value {
+pub(super) fn resumable() -> Value {
     let mut script = script();
     let rules = script["rules"].as_array_mut().unwrap();
     rules.push(json!({ "method": "session/resume", "do": [{ "reply": {} }] }));
@@ -50,7 +50,12 @@ fn resumable() -> Value {
 
 /// A session whose first message was answered, on an opencode that `runs` so.
 fn answered(test: &str, runs: &str) -> (Flow, App) {
-    let (flow, mut app) = begun_with(test, &resumable(), &WATCHED.replace("RUN", runs), "");
+    let (flow, mut app) = begun_with(
+        test,
+        &resumable(),
+        &WATCHED.replace("RUN", runs),
+        "host = false\n",
+    );
     flow.scratch.write("plug", b"");
     app.send_keys(&keys(MESSAGE));
     app.send_keys("C-c C-c");
@@ -82,7 +87,7 @@ fn stays_at(test: &str, runs: &str, fail: &str) -> (Flow, App) {
 }
 
 /// Puts the opencode that `runs` so and its script in `flow`'s scratch: what `[sessions]` says of it.
-fn set_up(flow: &Flow, runs: &str) -> String {
+pub(super) fn set_up(flow: &Flow, runs: &str) -> String {
     let dir = flow.scratch.path().display().to_string();
     let fake = (WATCHED.replace("RUN", runs).replace("DIR", &dir))
         .replace("AGENT", env!("CARGO_BIN_EXE_fake-acp-agent"));
@@ -95,12 +100,12 @@ fn set_up(flow: &Flow, runs: &str) -> String {
 }
 
 /// Shows the session's transcript.
-fn show(app: &mut App) {
+pub(super) fn show(app: &mut App) {
     app.send_keys(&format!("C-x b {} RET", keys("*claude: proj*")));
 }
 
 /// The transcript on one line, once `words` are in it.
-fn shows(app: &mut App, words: &str) -> String {
+pub(super) fn shows(app: &mut App, words: &str) -> String {
     line(&app.wait_for(words, |state| line(state).contains(words)))
 }
 
@@ -110,13 +115,13 @@ fn restart(app: &mut App) {
 }
 
 /// That no process of the session's ran beside another.
-fn never_two(flow: &Flow, processes: usize) {
+pub(super) fn never_two(flow: &Flow, processes: usize) {
     let of = |name: &str| fs::read_to_string(flow.scratch.path().join(name)).unwrap_or_default();
     assert_eq!(of("two"), "");
     assert_eq!(of("pids").lines().count(), processes);
 }
 
-fn exit(mut app: App) {
+pub(super) fn exit(mut app: App) {
     let _ = app.exchange("exit", None);
     app.wait_for_exit();
 }
@@ -241,7 +246,8 @@ fn a_session_on_opencode_that_does_not_end_keeps_the_restart_here() {
 }
 
 /// What the first start of a restart ended is not lost when the new oso cannot attach another session's host:
-/// it resumes here once the wait for the second is cancelled, and else in the new oso.
+/// it resumes here once the wait for the second is cancelled, and else in the new oso. The one on opencode has no
+/// host, or it would be the second start's to end too.
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_session_on_opencode_ended_by_the_first_of_two_starts_resumes_all_the_same() {
@@ -256,30 +262,34 @@ fn a_session_on_opencode_ended_by_the_first_of_two_starts_resumes_all_the_same()
     fs::write(other.join("notes.md"), "notes\n").unwrap();
 
     let mut old = copied.start();
+    copied.with_no_host(|| {
+        old.open_file(&flow.project.join("notes.md"));
+        trust_restricted(&mut old, "proj");
+        for answer in [
+            "C-u M-x c l a u d e RET",
+            "o p e n c o d e RET",
+            "RET",
+            "RET",
+        ] {
+            old.send_keys(answer);
+        }
+        old.wait_for("the composer", in_composer);
+        old.send_keys(&keys(MESSAGE));
+        old.send_keys("C-c C-c");
+        old.send_keys("C-c C-o");
+        shows(&mut old, "There is one file.");
+    });
     copied.session(&mut old, (&other, "other"), 1, "hold");
     copied.id(&other, 1, "hold");
-    old.open_file(&flow.project.join("notes.md"));
-    trust_restricted(&mut old, "proj");
-    for answer in [
-        "C-u M-x c l a u d e RET",
-        "o p e n c o d e RET",
-        "RET",
-        "RET",
-    ] {
-        old.send_keys(answer);
-    }
-    old.wait_for("the composer", in_composer);
-    old.send_keys(&keys(MESSAGE));
-    old.send_keys("C-c C-c");
-    old.send_keys("C-c C-o");
-    shows(&mut old, "There is one file.");
     copied.replace_the_host();
 
     restart(&mut old);
     echo_says(&mut old, WAITS);
     show(&mut old);
-    old.send_keys("C-g");
-    shows(&mut old, "oso-restart stayed here: resumed.");
+    copied.with_no_host(|| {
+        old.send_keys("C-g");
+        shows(&mut old, "oso-restart stayed here: resumed.");
+    });
     never_two(flow, 2);
 
     restart(&mut old);

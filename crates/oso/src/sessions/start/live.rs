@@ -5,7 +5,11 @@
 //!
 //! Must not depend on: `app` or the UI thread; it runs on the session's start thread.
 
+#[cfg(unix)]
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
+#[cfg(unix)]
+use std::time::{Duration, Instant};
 
 use oso_platform::process;
 
@@ -24,8 +28,13 @@ pub(super) fn held_back(order: &Order) -> Option<Report> {
         });
     }
     match &order.kind {
-        // The registry is Claude Code's: it neither knows nor could say no of one on opencode.
-        Kind::Resume(_) if order.runs.opencode().is_some() => None,
+        // The registry is Claude Code's: it knows none on opencode, whose hosts are asked instead.
+        Kind::Resume(id) if order.runs.opencode().is_some() => {
+            hosted(id).map(|why| Report::Refused {
+                token,
+                why: format!("Session {} does not resume: {why}", order.name),
+            })
+        }
         Kind::Resume(id) => live(id).map(|(pid, directory)| Report::Live {
             token,
             pid,
@@ -35,6 +44,122 @@ pub(super) fn held_back(order: &Order) -> Option<Report> {
             (order.check_shared && runs_in(&order.directory)).then_some(Report::Shared { token })
         }
     }
+}
+
+/// How long hosts that do not say what they run are asked again, and how often.
+#[cfg(unix)]
+const SAYS_WITHIN: Duration = Duration::from_secs(2);
+#[cfg(unix)]
+const ASKS_AGAIN: Duration = Duration::from_millis(100);
+
+/// What holds a resume on opencode back.
+#[cfg(unix)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Held {
+    /// A host says that it runs the session.
+    Runs,
+    /// The host with this process ID does not say what it runs.
+    MayRun(u32),
+    /// The hosts could not be listed.
+    Unlisted,
+}
+
+#[cfg(unix)]
+impl Held {
+    fn says(self) -> String {
+        match self {
+            Self::Runs => "its host still runs it (session-hosts lists it)".to_owned(),
+            // The person may have to end it: oso stops none that is not proven.
+            Self::MayRun(pid) => {
+                format!("a host that does not say what it runs (process {pid}) may run it")
+            }
+            Self::Unlisted => "oso could not look for its host".to_owned(),
+        }
+    }
+}
+
+/// Why session `id` on opencode is not resumed: a host runs it, whichever oso has that host, or may run it (ADR
+/// 0341, step 7.4). A host that does not say is asked again for a while, as one that is ending says nothing
+/// either.
+#[cfg(unix)]
+fn hosted(id: &SessionId) -> Option<String> {
+    use super::super::hosts::{Unseen, look_all};
+    use super::super::stream::host;
+    // With no host beside oso's executable, none can be told from another process.
+    let program = host::present()?;
+    let until = Instant::now() + SAYS_WITHIN;
+    loop {
+        let (held, seen) = match look_all(host::versions(), program.path()) {
+            Ok(seen) => {
+                let entries = registry::directory().map(|dir| registry::read(&dir));
+                let held = hosted_among(&seen, id, |host| {
+                    runs_claude(host, entries.as_deref().unwrap_or_default())
+                });
+                (held, seen)
+            }
+            // No private directory: no host was started.
+            Err(e) if e.kind() == ErrorKind::NotFound => (None, Vec::new()),
+            Err(_) => (Some(Held::Unlisted), Vec::new()),
+        };
+        if matches!(held, None | Some(Held::Runs)) || Instant::now() >= until {
+            // Should one be a live host after all, this explains a second process.
+            for passed in (seen.iter()).filter(|seen| matches!(seen.what, Err(Unseen::Unreachable)))
+            {
+                log::warn!(
+                    "session hosts: a resume on opencode passed over the socket of process {}, which runs but \
+                     takes no connection",
+                    passed.pid
+                );
+            }
+            return held.map(Held::says);
+        }
+        std::thread::sleep(ASKS_AGAIN);
+    }
+}
+
+#[cfg(not(unix))]
+fn hosted(_id: &SessionId) -> Option<String> {
+    None
+}
+
+/// Whether a live `claude` of the registry's `entries` runs under process `host`: then it runs no opencode.
+#[cfg(unix)]
+fn runs_claude(host: u32, entries: &[registry::Entry]) -> bool {
+    (entries.iter())
+        .filter(|entry| registry::liveness(entry, process::start_time) == registry::Live::Yes)
+        .any(|entry| oso_platform::control::descends(entry.pid, host))
+}
+
+/// [`hosted`], among the hosts `seen`. One that took no connection is passed over: most likely another process
+/// has a gone host's number.
+#[cfg(unix)]
+fn hosted_among(
+    seen: &[super::super::hosts::Seen],
+    id: &SessionId,
+    runs_claude: impl Fn(u32) -> bool,
+) -> Option<Held> {
+    use super::super::hosts::Unseen;
+    use super::super::stream::host::since_epoch;
+    use oso_session_host::wire::Claude;
+    // A host may say so for a moment after its process ended, until it reaps it: that process no longer counts.
+    let runs = (seen.iter())
+        .filter_map(|seen| seen.what.as_ref().ok())
+        .filter(|host| host.session == id.as_str())
+        .any(|host| match host.claude {
+            Claude::Running { pid, started_ns } => {
+                process::Carried::new(pid, since_epoch(started_ns))
+                    .runs()
+                    .unwrap_or(true)
+            }
+            Claude::Ended(_) => false,
+        });
+    if runs {
+        return Some(Held::Runs);
+    }
+    (seen.iter())
+        .filter(|seen| (seen.what.as_ref()).is_err_and(|why| *why != Unseen::Unreachable))
+        .find(|seen| !runs_claude(seen.pid))
+        .map(|seen| Held::MayRun(seen.pid))
 }
 
 /// A live process of the session `id`, by the registry: its pid and directory. With no pid,
@@ -83,7 +208,7 @@ pub(super) fn live_count(id: &SessionId) -> usize {
 // Hosted sessions run on Unix only (ADR 0120).
 #[cfg(all(test, unix))]
 mod tests {
-    use super::live_in;
+    use super::{Held, hosted_among, live_in};
     use crate::sessions::identity::SessionId;
 
     /// A scratch directory, removed when dropped.
@@ -92,6 +217,64 @@ mod tests {
     impl Drop for Scratch {
         fn drop(&mut self) {
             let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    /// Whoever has the host, and only while its process runs; and one that does not say may run it.
+    #[test]
+    fn a_session_on_opencode_is_held_by_its_host() {
+        use crate::sessions::hosts::{Seen, Unseen};
+        use oso_session_host::wire::{Claude, End, Looked, StateDir};
+        let id = SessionId::from_random([7; 16]);
+        let other = SessionId::from_random([8; 16]);
+        // This process, as a host would say it.
+        let pid = std::process::id();
+        let started = oso_platform::process::start_time(pid).unwrap().unwrap();
+        let started = started.duration_since(std::time::UNIX_EPOCH).unwrap();
+        let running = Claude::Running {
+            pid,
+            started_ns: u64::try_from(started.as_nanos()).unwrap(),
+        };
+        let host = |session: &SessionId, claude, owner| Seen {
+            pid: 40,
+            started: None,
+            what: Ok(Looked {
+                versions: (1, 2),
+                session: session.as_str().to_owned(),
+                state_dir: StateDir {
+                    device: 1,
+                    inode: 2,
+                },
+                oso: Vec::new(),
+                claude,
+                owner,
+                orphaned_ms: 0,
+            }),
+        };
+        let unseen = |why| Seen {
+            pid: 42,
+            started: None,
+            what: Err(why),
+        };
+        let among = |seen: &[Seen], claude: bool| hosted_among(seen, &id, |_| claude);
+        for owner in [None, Some(5)] {
+            let seen = [unseen(Unseen::Silent), host(&id, running, owner)];
+            assert_eq!(among(&seen, false), Some(Held::Runs));
+        }
+        let gone = unseen(Unseen::Unreachable);
+        assert_eq!(among(&[gone, host(&other, running, None)], false), None);
+        let ended = host(&id, Claude::Ended(End::Code(0)), None);
+        assert_eq!(among(&[ended], false), None);
+        // Its process ended, and the host has not reaped it yet.
+        let stale = Claude::Running { pid, started_ns: 1 };
+        assert_eq!(among(&[host(&id, stale, None)], false), None);
+        // The person learns which process to look at.
+        let said = Held::MayRun(42).says();
+        assert!(said.contains("(process 42)"), "{said}");
+        // Unless Claude Code runs under it.
+        for why in [Unseen::Silent, Unseen::Unverified, Unseen::Replaced] {
+            assert_eq!(among(&[unseen(why)], false), Some(Held::MayRun(42)));
+            assert_eq!(among(&[unseen(why)], true), None);
         }
     }
 
