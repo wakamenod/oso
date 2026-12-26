@@ -5,9 +5,10 @@
 //!
 //! - A message the transcript marks as the person's is a prompt, or the brief an agent's tool
 //!   started the session with, the first one only; a message from another session its own row
-//!   that starts a turn, also one queued while a turn ran (ADR 0200); any other is what its
-//!   replay would show: a command's output a note, a wrapped one nothing. One from claude.ai is
-//!   a note that says so (ADR 0181).
+//!   that starts a turn, also one queued while a turn ran (ADR 0200). One of the person's that a
+//!   turn read as it ran is a prompt that starts a part of it, never a brief (ADR 0303). Any
+//!   other is what its replay would show: a command's output a note, a wrapped one nothing. One
+//!   from claude.ai is a note that says so (ADR 0181).
 //! - Replies, thinking and tool calls are rows as they are live, folded and grouped by the
 //!   same rules. A call whose result the transcript does not hold is unfinished.
 //! - No turn has a result row: the transcript keeps none. A turn's line says when its newest line
@@ -73,17 +74,20 @@ impl Rows {
             let written = at.get(index).copied().flatten();
             if matches!(
                 said,
-                Said::Prompt { .. } | Said::Remote { .. } | Said::Peer { .. }
+                Said::Prompt { .. }
+                    | Said::Steered { .. }
+                    | Said::Remote { .. }
+                    | Said::Peer { .. }
             ) {
                 let from = std::mem::replace(&mut self.turn_from, self.rows.len());
                 let took = took(started, newest);
                 for change in self.fold_turn(from, self.rows.len(), (took, seconds(newest))) {
                     changes.add(change);
                 }
-                // A message from another session says when it was sent, which may be before
-                // the turn it came into ended: its part starts once the line before was written.
+                // A message that came into a turn says when it was sent, which may be before the
+                // line above it was written: its part starts once that was.
                 started = match said {
-                    Said::Peer { .. } => written.max(newest),
+                    Said::Peer { .. } | Said::Steered { .. } => written.max(newest),
                     _ => written,
                 };
             }
@@ -99,6 +103,11 @@ impl Rows {
                         changed.push(self.push(Kind::Pictures(images), 0, false));
                     }
                     changed
+                }
+                Said::Steered { text, uuid } => {
+                    first = false;
+                    self.keep(uuid, true);
+                    self.past_prompt(text, &mut first).into_iter().collect()
                 }
                 // Never the person's here nor a brief (ADR 0181), and the first message if it
                 // is: no later one is a brief then.

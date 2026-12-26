@@ -14,6 +14,7 @@ use crate::sessions::native::rows::{Kind, RowChange, Rows, ToolState};
 mod loaded;
 mod peer;
 mod remote;
+mod steered;
 
 const RECORDED: &str = include_str!("../fixtures/2.1.330/transcript.jsonl");
 

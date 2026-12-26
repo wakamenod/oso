@@ -396,3 +396,82 @@ fn a_directory_is_read_only_of_a_line_of_the_conversation() {
     let long = user_line(&format!(r#""cwd":"/{}","#, "a".repeat(5000)), r#""Hi""#);
     assert_eq!(cwd(long.as_bytes()), None);
 }
+
+/// A message of the person's that a turn read as it ran, as CLI 2.1.358 writes it.
+const STEERED: &str = r#"{"type":"queued_command","prompt":"Also this\nand \"that\"","source_uuid":"00000000-0000-4000-8000-000000000090","delivery_id":"00000000-0000-4000-8000-000000000091","commandMode":"prompt","rowSource":"local","timestamp":"2026-12-26T13:30:48.945Z","hostsOwnTurn":true}"#;
+
+#[test]
+fn one_of_the_persons_that_a_turn_read_is_theirs_and_found_by_its_replays_id() {
+    let line = attachment_line(STEERED);
+    let head = head(line.as_bytes()).unwrap().unwrap();
+    assert_eq!(head.shows, Shows::Steered);
+    assert_eq!(
+        head.alias.as_deref(),
+        Some("00000000-0000-4000-8000-000000000090")
+    );
+    assert!(!head.shows.starts_turn());
+    let steered = Said::Steered {
+        text: "Also this\nand \"that\"".into(),
+        uuid: Some(uuid(2)),
+    };
+    assert_eq!(said(line.as_bytes(), Shows::Steered), Ok(Some(steered)));
+}
+
+/// Its three marks each as the CLI writes them, or it shows nothing, as before.
+#[test]
+fn a_queued_line_that_is_not_marked_just_so_is_not_the_persons() {
+    let row = r#""rowSource":"local","#;
+    let mode = r#""commandMode":"prompt","#;
+    let origin = |value: &str| (row.to_owned(), format!("{row}\"origin\":{value},"));
+    let near = [
+        (row.to_owned(), String::new()),
+        (row.to_owned(), r#""rowSource":"remote","#.to_owned()),
+        (row.to_owned(), r#""rowSource":"Local","#.to_owned()),
+        (row.to_owned(), r#""rowSource":null,"#.to_owned()),
+        (row.to_owned(), r#""rowSource":["local"],"#.to_owned()),
+        (mode.to_owned(), String::new()),
+        (mode.to_owned(), r#""commandMode":"bash","#.to_owned()),
+        // What a task in the background says of itself.
+        (
+            mode.to_owned(),
+            r#""commandMode":"task-notification","#.to_owned(),
+        ),
+        origin("null"),
+        origin(r#"{"kind":"human"}"#),
+        origin(r#"{"kind":"task-notification"}"#),
+        origin(r#"{"kind":"channel"}"#),
+        origin(r#""local""#),
+        ("queued_command".to_owned(), "queued_note".to_owned()),
+    ];
+    for (from, to) in near {
+        let other = STEERED.replacen(&from, &to, 1);
+        assert_ne!(other, STEERED);
+        let line = attachment_line(&other);
+        assert_eq!(shows(&line), Some(Shows::Nothing), "{other}");
+        // Read again as one, nothing of it is decoded.
+        assert_eq!(said(line.as_bytes(), Shows::Steered), Ok(None), "{other}");
+    }
+    // Another session's stays its own, whatever its row's source.
+    let (from, to) = origin(r#"{"kind":"peer","name":"p","body":"Mid."}"#);
+    let peer = attachment_line(&STEERED.replacen(&from, &to, 1));
+    assert_eq!(shows(&peer), Some(Shows::Peer));
+    assert_eq!(said(peer.as_bytes(), Shows::Steered), Ok(None));
+}
+
+#[test]
+fn one_of_the_persons_whose_text_does_not_read_shows_nothing() {
+    let text = r#""prompt":"Also this\nand \"that\"","#;
+    for other in [
+        "",
+        r#""prompt":null,"#,
+        r#""prompt":[{"type":"text","text":"x"}],"#,
+    ] {
+        let line = attachment_line(&STEERED.replacen(text, other, 1));
+        assert_eq!(shows(&line), Some(Shows::Steered), "{other}");
+        assert_eq!(said(line.as_bytes(), Shows::Steered), Ok(None), "{other}");
+    }
+    // On a line of another type, the attachment's marks say nothing.
+    let user = user_line(&format!(r#""attachment":{STEERED},"#), r#""Hi""#);
+    assert_eq!(shows(&user), Some(Shows::Message));
+    assert_eq!(said(user.as_bytes(), Shows::Steered), Ok(None));
+}
