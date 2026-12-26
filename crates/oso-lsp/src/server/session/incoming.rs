@@ -121,6 +121,7 @@ impl Session {
                 run.formatting = protocol::formatting(&result);
                 run.implementing = protocol::implementing(&result);
                 self.reporter.completing(completing);
+                self.judge_language(&result);
                 self.open_documents(run)?;
                 self.send_changed(run)?;
                 let name = protocol::server_name(&result)

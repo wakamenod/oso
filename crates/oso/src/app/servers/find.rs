@@ -392,6 +392,13 @@ pub(super) fn on_path(name: &str, root: &Path) -> Option<PathBuf> {
     Some(found.path().to_owned())
 }
 
+/// Whether the program at `path`, its links followed, is an npm package's, which is a script that
+/// Node runs: without `node` on `PATH` it ends at once, and would read as a crash.
+pub(super) fn is_npms(path: &Path) -> bool {
+    fs::canonicalize(path)
+        .is_ok_and(|real| (real.components()).any(|part| part.as_os_str() == "node_modules"))
+}
+
 /// What a start says when none of `files`, under `root`, is a file, as their metadata says
 /// through links: the server then guesses its compile flags (ADR 0192, Q7).
 pub(super) fn no_flags(files: &[&str], root: &Path) -> Option<String> {

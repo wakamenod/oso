@@ -17,7 +17,7 @@ use oso_lsp::server::{Found, Gate, Start};
 use super::{data, find};
 use crate::app::flutter;
 use crate::app::flutter::near::Near;
-use crate::config::LspEntry;
+use crate::config::{LspEntry, Needs};
 use crate::git::TrustedRoot;
 
 /// The variable that names a Python environment.
@@ -41,6 +41,7 @@ pub(super) fn start_of(
         trigger_file: visited.map(str::to_owned),
         shows_classes: entry.shows_classes,
         imports_by: entry.imports_by,
+        needs: entry.needs.map(|needs| needs.of),
     }
 }
 
@@ -64,6 +65,7 @@ pub(super) fn gate(
         xcode: entry.xcode,
     };
     let in_sdk = entry.in_sdk.clone();
+    let needs = entry.needs;
     // The person's own choice of it stands.
     let main_venv = entry.main_venv && !entry.env.iter().any(|name| name == VIRTUAL_ENV);
     let wanted = (entry.keeps_data).and_then(|keeps| data::Wanted::of(keeps, &entry.command));
@@ -96,6 +98,7 @@ pub(super) fn gate(
                 .collect::<Vec<_>>()
                 .join("; ")
         })?;
+        let lacks = lacking(needs, executable.path(), &root)?;
         let (options, mut missing) =
             find::helpers(helpers, options.as_ref(), |name| find::on_path(name, &root));
         missing.extend(find::no_flags(flags_from, &root));
@@ -130,8 +133,21 @@ pub(super) fn gate(
             options,
             said: missing,
             first_import,
+            lacks,
         })
     })
+}
+
+/// What the server at `program` goes without where the program `needs` names is not installed, for
+/// the person. `Err` where the server is itself a script which that program runs (ADR 0367).
+fn lacking(needs: Option<Needs>, program: &Path, root: &Path) -> Result<Option<String>, String> {
+    let Some(needs) = needs.filter(|needs| find::on_path(needs.program, root).is_none()) else {
+        return Ok(None);
+    };
+    if find::is_npms(program) {
+        return Err(needs.server_without.to_owned());
+    }
+    Ok(Some(needs.without.to_owned()))
 }
 
 /// The lines each project has been told, shared by the gates of every server, so that a line

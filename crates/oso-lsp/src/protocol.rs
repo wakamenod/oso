@@ -176,12 +176,24 @@ fn string_within(value: &Value, max: usize) -> Option<String> {
 
 /// A request's body.
 pub fn request(id: i64, method: &str, params: Value) -> Vec<u8> {
-    body(json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}))
+    let mut message = json!({"jsonrpc": "2.0", "id": id, "method": method});
+    put_params(&mut message, params);
+    body(message)
+}
+
+/// Puts `params` in `message`, or no such member for `Null`: JSON-RPC takes a list or a table there
+/// and nothing else, and TypeScript 7.1's server refuses a `shutdown` that has `null` (ADR 0367).
+fn put_params(message: &mut Value, params: Value) {
+    if !params.is_null() {
+        message["params"] = params;
+    }
 }
 
 /// A notification's body.
 pub fn notification(method: &str, params: Value) -> Vec<u8> {
-    body(json!({"jsonrpc": "2.0", "method": method, "params": params}))
+    let mut message = json!({"jsonrpc": "2.0", "method": method});
+    put_params(&mut message, params);
+    body(message)
 }
 
 /// The body of an answer to the server's request `id`.
@@ -376,6 +388,13 @@ pub fn sync(result: &Value) -> Sync {
 pub fn server_name(result: &Value) -> Option<&str> {
     let info = result.get("serverInfo")?;
     string(info.get("name")?, SHOWN_BYTES_MAX)
+}
+
+/// The major and minor version the server gives itself, if it reads as one.
+pub fn server_version(result: &Value) -> Option<(u32, u32)> {
+    let version = string(result.get("serverInfo")?.get("version")?, SHOWN_BYTES_MAX)?;
+    let mut parts = version.split('.');
+    Some((parts.next()?.parse().ok()?, parts.next()?.parse().ok()?))
 }
 
 /// What oso answers the server's request `method`: `workspace/configuration` from `options`,

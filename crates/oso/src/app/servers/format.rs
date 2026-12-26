@@ -254,7 +254,9 @@ impl App {
 /// Why `name` did not format, from its failure.
 fn failure(name: &str, why: &AskFailure) -> String {
     match why {
-        AskFailure::Other(why) if why == "it does not format" => format!("{name} does not format"),
+        AskFailure::Other(why) if why.starts_with("it does not format") => {
+            why.replacen("it", name, 1)
+        }
         why => super::places::failed(name, AskKind::Format, why),
     }
 }

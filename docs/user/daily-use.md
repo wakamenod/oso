@@ -521,7 +521,7 @@ In a trusted project, visiting a file starts its language server for the project
 installed: rust-analyzer (found on `PATH` or in `~/.cargo/bin`), gopls (or in `~/go/bin`),
 typescript-language-server for a TypeScript before 7 (the project's in `node_modules`, or the
 one on `PATH`) or `tsc --lsp` for TypeScript 7 or a project with none (the project's, or the one
-on `PATH`, unless that one is before 7, when typescript-language-server on `PATH` runs instead),
+on `PATH`, unless that one is before 7, when typescript-language-server on `PATH` runs instead; Vue files are below),
 texlab, sourcekit-lsp, taplo, marksman, ruby-lsp, clangd for C and C++, and bash-language-server
 for shell scripts but zsh's, ty and ruff for Python, the Dart SDK's own server, jdtls for Java and kotlin-lsp for Kotlin (all below). One that is not installed is said once. ruby-lsp writes `.ruby-lsp/` into the project and
 installs its own gems there with Bundler, which can reach rubygems.org. bash-language-server
@@ -831,6 +831,27 @@ yet.
 - When the device is turned off elsewhere or removed, the picture goes and the window says so, within
   about ten seconds.
 - Agents cannot see the device or run these commands through oso.
+
+Vue files (`.vue`) are read by TypeScript's own server, from TypeScript 7.1 on. The project needs the package
+`@vue/content-mapper`, named in its `tsconfig.json`:
+
+```json
+"contentMappers": [{ "package": "@vue/content-mapper", "extensions": [".vue"] }]
+```
+
+The package's program runs in Node, so `node` must be on `PATH`. If TypeScript is older or `node` is missing, oso
+says so once and the file gets no server. If the package is not named there, the file opens but the server says nothing
+about it. The server does not format Vue files. A rename changes the script, the template and the other components that
+use the name, but misses a template's short forms, `<Child :count />` and `{{ { count } }}`; the server marks those as
+errors at once.
+
+In a trusted project, `tsconfig.json` can name a program that runs, even when you open only a TypeScript file. This
+turns it off, and the server's help in Vue files with it:
+
+```toml
+[lsp.servers.typescript]
+options = { runExternalCode = false }
+```
 
 ## Agent sessions
 

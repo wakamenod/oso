@@ -13,6 +13,7 @@ mod just;
 mod kotlin;
 mod sql;
 mod swift_python;
+mod vue;
 
 use super::lsp::{Lsp, StartWhen};
 use super::tests::{Fixture, messages};
@@ -68,7 +69,7 @@ fn the_built_in_table_needs_no_configuration() {
 fn typescript_s_entry_picks_by_tsserver_js() {
     let (lsp, said) = parsed("");
     assert!(said.is_empty());
-    for mode in [Mode::TypeScript, Mode::Tsx, Mode::JavaScript] {
+    for mode in [Mode::TypeScript, Mode::Tsx, Mode::JavaScript, Mode::Vue] {
         let typescript = lsp.for_mode(mode).unwrap();
         assert_eq!(typescript.name, "typescript");
         assert_eq!(typescript.command, ["tsc", "--lsp", "--stdio"]);

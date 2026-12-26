@@ -876,6 +876,12 @@ features beyond the browser (T11).
   server ends. What it sends is bounded as ADR 0138's table says, and `*LSP*` keeps its last
   1 MiB in memory only: method names, ids, sizes and timings, and the server's standard
   error, which may quote code it read, so it never reaches a log line or the disk.
+- TypeScript's server is told that it may run the programs a project's `tsconfig.json` names as content
+  mappers ([ADR 0367](adr/0367-vue.md)), as it reads a `.vue` file by no other way. The package
+  must be inside the project, but its program may be any command, and it runs with the person's
+  rights. Opening a `.ts` file is enough, if the project holds a file with an extension that
+  package names, `.vue` or another. So trusting a project covers this as it does a `build.rs`.
+  `options = { runExternalCode = false }` under `[lsp.servers.typescript]` turns it off.
 - A server edits a buffer only by an action the person picked from `C-c C-r`'s list (ADR 0138,
   step 13): its edit is read whole within its bounds, applies only to open buffers still at the
   text the server had as its request went out, never to one that may hold secrets, and names no

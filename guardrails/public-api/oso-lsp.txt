@@ -593,6 +593,7 @@ pub fn oso_lsp::protocol::request(i64, &str, serde_json::value::Value) -> alloc:
 pub fn oso_lsp::protocol::resolved(&serde_json::value::Value) -> alloc::vec::Vec<oso_lsp::protocol::Extra>
 pub fn oso_lsp::protocol::resolved_action(&serde_json::value::Value) -> core::option::Option<oso_lsp::protocol::OfferedAction>
 pub fn oso_lsp::protocol::server_name(&serde_json::value::Value) -> core::option::Option<&str>
+pub fn oso_lsp::protocol::server_version(&serde_json::value::Value) -> core::option::Option<(u32, u32)>
 pub fn oso_lsp::protocol::sync(&serde_json::value::Value) -> oso_lsp::protocol::Sync
 pub fn oso_lsp::protocol::take_actions(serde_json::value::Value, &[usize]) -> alloc::vec::Vec<serde_json::value::Value>
 pub fn oso_lsp::protocol::take_items(serde_json::value::Value, &[usize]) -> alloc::vec::Vec<serde_json::value::Value>
@@ -683,6 +684,7 @@ pub fn oso_lsp::server::AskKind::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for oso_lsp::server::AskKind
 impl core::marker::StructuralPartialEq for oso_lsp::server::AskKind
 pub enum oso_lsp::server::Closed
+pub oso_lsp::server::Closed::Language
 pub oso_lsp::server::Closed::LoneCarriageReturn
 pub oso_lsp::server::Closed::TooLarge
 impl core::clone::Clone for oso_lsp::server::Closed
@@ -949,6 +951,7 @@ pub struct oso_lsp::server::Found
 pub oso_lsp::server::Found::args: alloc::vec::Vec<std::ffi::os_str::OsString>
 pub oso_lsp::server::Found::executable: oso_platform::process::Executable
 pub oso_lsp::server::Found::first_import: core::option::Option<oso_lsp::server::FirstImport>
+pub oso_lsp::server::Found::lacks: core::option::Option<alloc::string::String>
 pub oso_lsp::server::Found::lock: core::option::Option<std::fs::File>
 pub oso_lsp::server::Found::notes: alloc::vec::Vec<alloc::string::String>
 pub oso_lsp::server::Found::options: core::option::Option<serde_json::value::Value>
@@ -967,6 +970,21 @@ pub fn oso_lsp::server::Location::eq(&self, &oso_lsp::server::Location) -> bool
 impl core::fmt::Debug for oso_lsp::server::Location
 pub fn oso_lsp::server::Location::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_lsp::server::Location
+pub struct oso_lsp::server::Needs
+pub oso_lsp::server::Needs::formats: bool
+pub oso_lsp::server::Needs::from: (u32, u32)
+pub oso_lsp::server::Needs::language: &'static str
+pub oso_lsp::server::Needs::says: &'static str
+pub oso_lsp::server::Needs::server: &'static str
+impl core::clone::Clone for oso_lsp::server::Needs
+pub fn oso_lsp::server::Needs::clone(&self) -> oso_lsp::server::Needs
+impl core::cmp::Eq for oso_lsp::server::Needs
+impl core::cmp::PartialEq for oso_lsp::server::Needs
+pub fn oso_lsp::server::Needs::eq(&self, &oso_lsp::server::Needs) -> bool
+impl core::fmt::Debug for oso_lsp::server::Needs
+pub fn oso_lsp::server::Needs::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_lsp::server::Needs
+impl core::marker::StructuralPartialEq for oso_lsp::server::Needs
 pub struct oso_lsp::server::OpenEdit
 pub oso_lsp::server::OpenEdit::document: u64
 pub oso_lsp::server::OpenEdit::edits: alloc::vec::Vec<(core::ops::range::Range<usize>, alloc::string::String)>
@@ -1060,6 +1078,7 @@ pub struct oso_lsp::server::Start
 pub oso_lsp::server::Start::imports_by: core::option::Option<oso_lsp::server::Import>
 pub oso_lsp::server::Start::inherit: alloc::vec::Vec<alloc::string::String>
 pub oso_lsp::server::Start::name: alloc::string::String
+pub oso_lsp::server::Start::needs: core::option::Option<oso_lsp::server::Needs>
 pub oso_lsp::server::Start::number: usize
 pub oso_lsp::server::Start::options: core::option::Option<serde_json::value::Value>
 pub oso_lsp::server::Start::root: std::path::PathBuf
