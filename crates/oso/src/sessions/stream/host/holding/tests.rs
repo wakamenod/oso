@@ -133,6 +133,55 @@ fn a_running_subagent_is_held() {
     assert_eq!(log.holding.pins(), [1, 2, 3, 4, other]);
 }
 
+fn set(id: u64) -> String {
+    let params = r#"{"sessionId":"s","configId":"model","value":"m"}"#;
+    format!(r#"{{"id":{id},"method":"session/set_config_option","params":{params}}}"#)
+}
+
+fn update(kind: &str, list: &str) -> String {
+    let update = format!(r#"{{"sessionUpdate":"{kind}","{list}":[]}}"#);
+    format!(r#"{{"method":"session/update","params":{{"sessionId":"s","update":{update}}}}}"#)
+}
+
+/// A set is held until its answer, and then with it, as the last options; one refused is let go.
+#[test]
+fn a_set_is_held_with_its_answer() {
+    let mut log = open();
+    let said = log.opencode(&update("config_option_update", "configOptions"));
+    let commands = log.opencode(&update("available_commands_update", "availableCommands"));
+    let first = log.oso(&set(3));
+    assert_eq!(log.holding.pins(), [1, 2, 3, 4, said, commands, first]);
+    let answered = log.opencode(&answer(3));
+    let held = [1, 2, 3, 4, commands, first, answered];
+    assert_eq!(log.holding.pins(), held);
+    log.oso(&set(4));
+    log.opencode(r#"{"id":4,"error":{"code":-32602,"message":"no"}}"#);
+    assert_eq!(log.holding.pins(), held);
+    let said = log.opencode(&update("config_option_update", "configOptions"));
+    assert_eq!(log.holding.pins(), [1, 2, 3, 4, commands, said]);
+}
+
+/// Every kind of line held at once: a step that adds one is to change this number, with the host's limit in
+/// sight.
+#[test]
+fn the_most_held_is_59_of_the_hosts_64() {
+    let mut log = open();
+    log.opencode(&update("available_commands_update", "availableCommands"));
+    log.oso(&set(3));
+    log.opencode(&answer(3));
+    log.oso(&set(4));
+    log.oso(&prompt(5));
+    for id in 0..200 {
+        log.opencode(&ask(id));
+        log.opencode(&child(&format!("c{id}"), "running"));
+    }
+    log.oso(r#"{"method":"session/cancel","params":{"sessionId":"s"}}"#);
+    log.opencode(&answer(5));
+    assert_eq!(log.holding.pins().len(), 59);
+    assert_eq!(super::MAX_HELD, 59);
+    assert_eq!(oso_session_host::limits::MAX_PINS, 64);
+}
+
 /// However many ask and run, the host can pin them all.
 #[test]
 fn never_more_than_the_host_pins() {

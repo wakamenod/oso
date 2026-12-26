@@ -1588,6 +1588,12 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     nothing by itself. Another process on the same conversation is not noticed, by oso or by opencode.
   - The earlier turns that a load brings (step 7.2) are opencode's text, shown as such and held within limits while they
     come. They decide nothing: no state, trust or answer comes of them, and a request among them is refused.
+  - Its models, levels and slash commands (step 8.1) come from opencode, a provider or the project. Their names and
+    descriptions are escaped and cut before they are shown, one that is not a single plain word is not offered, and only
+    an exact value from the list is sent back. `/model` and `/effort` are set by the person from the composer alone.
+  - **Completion makes a project's command easier to send.** Its file can hold a shell block that opencode runs with no
+    request when the person sends the command (section 5 of the ADR). oso cannot see which commands hold one, so it marks
+    none. They are listed only for a session in a project the person trusted, and only the person sends one.
   - **A command that the agent detached lives on** after a stop, oso's exit and oso's death.
 - A native session's control layer (ADR 0165, step 2c) writes only `initialize`,
   `interrupt`, `get_usage` (part 3a) and `set_permission_mode` (part 3b), and reads of an

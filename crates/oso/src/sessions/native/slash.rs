@@ -22,7 +22,7 @@
 use crate::sessions::driver::claude::wire::slash::SlashCommand;
 
 /// `/clear`'s names, refused before the CLI lists its own.
-const CLEARS: [&str; 3] = ["clear", "reset", "new"];
+pub const CLEARS: [&str; 3] = ["clear", "reset", "new"];
 
 /// The commands only a terminal's TUI runs, as measured, until `system/init` lists its own.
 const TERMINAL_ONLY: [&str; 4] = ["doctor", "color", "focus", "reload-plugins"];

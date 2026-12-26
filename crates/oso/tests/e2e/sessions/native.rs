@@ -665,6 +665,8 @@ mod opencode_hosted;
 #[cfg(target_os = "macos")]
 mod opencode_images;
 #[cfg(target_os = "macos")]
+mod opencode_options;
+#[cfg(target_os = "macos")]
 mod opencode_requests;
 #[cfg(target_os = "macos")]
 mod opencode_restart;

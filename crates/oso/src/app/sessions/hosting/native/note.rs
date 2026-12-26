@@ -122,7 +122,11 @@ impl App {
             .filter(|part| !part.is_empty())
             .collect::<Vec<_>>()
             .join(SEPARATOR);
-        let effort = native.choice.effort();
+        let of_opencode = native
+            .opencode
+            .as_ref()
+            .and_then(|watch| watch.offered.effort());
+        let effort = native.choice.effort().or(of_opencode);
         // Once: in the mark, unless that leaves it out, as it does going off.
         let in_mark = native.remote.mark().is_some_and(|alone| alone != mark);
         let mode = native.mode.in_force();

@@ -1231,6 +1231,27 @@ What remains:
 Not taken: the host's process ID and start in the `sessions` file. It would settle both, for a new field that every write
 of the file must keep right.
 
+## As built, step 8.1 (2026-12-27)
+
+The model, the effort and the slash commands of a session on opencode. Measured first with opencode 2.6.7 in a sandbox
+and a stand-in for the model: a set is answered at once, also during a turn, and holds from the next request to the
+model on, inside the running turn too. Not measured: a real provider's list, and Linux.
+
+- **`/model X` and `/effort X` are oso's own there.** They are caught in the composer before the queue, as `/btw` is, sent
+  as `session/set_config_option`, and never become a message. Only a value opencode listed is sent. A first message
+  given with the start does not pass the composer: one that begins so goes to the model as words.
+- **What is shown is what opencode said last.** The footer changes with its answer or its own update, never with the
+  request. An effort of `default`, the model's own, is not named there. A model that lacks the level in force falls back
+  to `default`, and oso says so.
+- **One set at a time,** and none while the session starts or does not run: the text then stays in the composer, with the
+  reason. opencode keeps the choice over a resume; oso keeps no copy.
+- **Completion** lists oso's two commands and opencode's own, in the order every such list has, with no mark for what a
+  project's command may run.
+- **`/clear`, `/new` and `/reset`** go only where opencode lists them. It gives an unlisted command to the model as plain
+  words, and who types one of these means a new conversation. Any other unlisted `/word` is sent as it is.
+- **Over a crash or `oso-restart`** the host holds three more lines: the set that waits, the last answered one beside its
+  answer, and the commands. That makes 59 at most, of the 64 a host can hold.
+
 ## Changes to accepted ADRs
 
 - **ADR 0165:** "a native session is `claude -p`" becomes "is its driver's process". Q5 holds for

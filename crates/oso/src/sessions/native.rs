@@ -68,6 +68,7 @@ pub mod links;
 pub mod markdown;
 pub mod marks;
 pub mod mode;
+pub mod options;
 pub mod past;
 pub mod placed;
 pub mod plan;

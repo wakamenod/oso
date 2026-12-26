@@ -295,9 +295,8 @@ impl App {
             return;
         }
         // `/clear` would leave the conversation oso follows (step 2d, Q2 (a)).
-        let refused = (self.hosting.natives.map.get(&key)).and_then(|n| n.commands.refused(&text));
-        if let Some(why) = refused {
-            return self.editor.message(why);
+        if self.slash_refused(key, &text) || self.set_from_composer(key, &text) {
+            return;
         }
         let (Some(turn), Some(native)) = (self.turn(key), self.hosting.natives.map.get_mut(&key))
         else {
@@ -405,17 +404,16 @@ impl App {
     }
 
     fn write_message(&mut self, key: SessionKey, text: &str, wake: Option<&str>) -> bool {
+        // Every message passes here: one queued before the list named an alias too.
+        if self.slash_refused(key, text) {
+            return false;
+        }
         let Some(native) = self.hosting.natives.map.get_mut(&key) else {
             return false;
         };
         let Some(stream) = &native.stream else {
             return false;
         };
-        // Every message passes here: one queued before the list named an alias too.
-        if let Some(why) = native.commands.refused(text) {
-            self.editor.message(why);
-            return false;
-        }
         match stream.send(text) {
             Ok(()) => {
                 let starts = !native.composing.busy;

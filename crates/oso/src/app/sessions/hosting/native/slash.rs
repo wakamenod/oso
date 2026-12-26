@@ -16,6 +16,8 @@
 //!   again when the session or its list changed, the levels' also when the model they are of
 //!   did; which model that is is looked for after each event, over at most 64, with no
 //!   allocation.
+//! - A session on opencode says its commands, models and levels in events of its own, and all three lists are
+//!   made again when one of them changed (`sessions::native::options`; ADR 0341, step 8.1).
 
 use std::sync::Arc;
 
@@ -25,10 +27,13 @@ use oso_core::complete::Candidate;
 use super::Native;
 use crate::app::App;
 use crate::commands::agent_sessions::{EFFORT_LIST, MODEL_LIST, SLASH_LIST};
+use crate::sessions::driver::Driver;
 use crate::sessions::driver::claude::wire::slash::SlashCommand;
 use crate::sessions::driver::claude::wire::status_line::Model;
 use crate::sessions::driver::event::Event;
+use crate::sessions::driver::event::options::Of;
 use crate::sessions::native::choice::{EFFORTS, effort_source};
+use crate::sessions::native::options::Offered;
 use crate::sessions::native::rows::RowChange;
 use crate::sessions::native::side;
 use crate::sessions::worker::SessionKey;
@@ -138,6 +143,28 @@ impl App {
         let Some(native) = self.hosting.natives.map.get_mut(&key) else {
             return;
         };
+        if native.driver == Driver::Opencode {
+            let none = Offered::default();
+            let offered = (native.opencode.as_ref()).map_or(&none, |watch| &watch.offered);
+            let now = Listed {
+                key,
+                commands: offered.version(),
+                models: offered.version(),
+                efforts: None,
+            };
+            if self.hosting.natives.slash_listed.replace(now) != Some(now) {
+                let rows = |(text, said): (&str, String)| Candidate::new(text, "", said);
+                let lists = [
+                    (SLASH_LIST, offered.commands().map(rows).collect()),
+                    (MODEL_LIST, offered.values(Of::Model).map(rows).collect()),
+                    (EFFORT_LIST, offered.values(Of::Effort).map(rows).collect()),
+                ];
+                for (list, items) in lists {
+                    self.editor.set_listed(list, items);
+                }
+            }
+            return;
+        }
         let (models, listed) = native.status.line.models();
         let chosen = native.choice.model();
         let efforts = effort_source(models, chosen, native.status.line.model());

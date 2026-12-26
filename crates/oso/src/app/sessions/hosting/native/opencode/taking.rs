@@ -43,6 +43,7 @@ impl App {
     ) {
         let plugins = &mut self.hosting.natives.permissions.plugins;
         plugins.wait_for(key, !blob.own_permissions);
+        self.hosting.natives.slash_listed = None;
         if let Some(native) = self.hosting.natives.map.get_mut(&key) {
             native.driver = Driver::Opencode;
             native.control = Some(Control::none());

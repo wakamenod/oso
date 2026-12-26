@@ -13,7 +13,7 @@
 //! - A driver whose backend numbers no blocks numbers them itself, as its reader may keep state.
 //! - `call` holds what a tool call and its result say, `ask` what the person is asked, `images` the
 //!   pictures messages bring, `incoming` what the agent was given, `turn` how a turn goes and ends, `session` that a
-//!   session is ready and what an agent it started does.
+//!   session is ready and what an agent it started does, `options` what it can be set to.
 //! - A message holds its [`Usage`], as one line is one event; a driver whose backend says it in a
 //!   line of its own gives it in an event of its own.
 
@@ -21,12 +21,14 @@ pub mod ask;
 pub mod call;
 pub mod images;
 pub mod incoming;
+pub mod options;
 pub mod session;
 pub mod turn;
 
 use super::claude::wire::{Init, LocalCommand, Own, remote};
 use call::{Called, Refused, ToolInput};
 use incoming::Incoming;
+use options::{Command, Options};
 use session::{Child, Ready};
 use turn::{Compacted, Status, TurnEnded};
 
@@ -52,6 +54,13 @@ pub enum Event {
     Compacted(Compacted),
     /// A tool call was refused before it ran.
     Denied(Refused),
+    /// All the session can be set to while it runs, and what is in force (ADR 0341, step 8.1).
+    Options(Box<Options>),
+    /// oso's own change of one is over, after the [`Event::Options`] it gave: why the backend refused it, if
+    /// it did, in its words, which may be none.
+    WasSet { refused: Option<String> },
+    /// All the slash commands the backend lists, where it says them so.
+    Commands(Vec<Command>),
     /// What an agent or a task that a tool call started does.
     Child(Child),
     /// How many tasks run in the background now, such as a shell, an agent or a `Monitor` a tool
