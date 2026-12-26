@@ -71,6 +71,9 @@ pub enum CellKind {
     /// `fold-placeholder` face. Its text is the placeholder's, not the buffer's: the
     /// placeholder stands for the hidden text from its offset to the next cluster's.
     Placeholder,
+    /// A character of an inlay hint (ADR 0369): text that is not in the buffer and hides none
+    /// of it. Its text is the hint's, and its offset that of the text the hint shows before.
+    Hint,
     /// A character drawn as text in place of the buffer's in the same cells, as Org's stars and
     /// bullets are (ADR 0240). Its text is the glyph's; it takes the face of the text at
     /// `faced_at`, its own offset or, for a heading's level bullet, its title's. Only
@@ -117,28 +120,6 @@ pub fn classify(cluster: &str) -> (CellKind, usize) {
         }
     }
     (CellKind::Text, text_cells(cluster))
-}
-
-/// Whether `c` is one of the controls that make text read in another order than it
-/// runs (Trojan Source, CVE-2021-42574). The marks LRM, RLM and ALM are left out: they
-/// can only tip a neutral character, and right-to-left prose has them everywhere.
-/// All of these are boxed too, as [`is_invisible`] says.
-#[cfg(test)]
-pub(crate) fn is_bidi_control(c: char) -> bool {
-    matches!(u32::from(c), 0x202a..=0x202e | 0x2066..=0x2069)
-}
-
-/// Whether `text` holds a bidi control, by the three bytes each is in UTF-8, with no need
-/// to decode anything else. Many chunks have no byte 0xE2 at all, and those cost one search.
-pub(crate) fn holds_bidi_control(text: &str) -> bool {
-    let bytes = text.as_bytes();
-    bytes.contains(&0xe2)
-        && bytes.windows(3).any(|window| {
-            matches!(
-                window,
-                [0xe2, 0x80, 0xaa..=0xae] | [0xe2, 0x81, 0xa6..=0xa9]
-            )
-        })
 }
 
 /// Whether `c` is drawn as a boxed code point: a bidi control, a
@@ -226,6 +207,10 @@ fn stands_alone(c: char) -> bool {
     )
 }
 
+mod bidi;
+pub(crate) use bidi::holds_bidi_control;
+#[cfg(test)]
+pub(crate) use bidi::is_bidi_control;
 mod first;
 pub(crate) use first::first_display_cluster;
 mod width;
@@ -265,9 +250,12 @@ impl CellKind {
             Self::Control(c) | Self::Invisible(c) => escape(c),
             Self::PastLimit(c) => Some(Escape::code_point(c)),
             Self::InvalidByte(byte) => Some(Escape::byte(byte)),
-            Self::Text | Self::Tab | Self::LineBreak | Self::Placeholder | Self::Glyph { .. } => {
-                None
-            }
+            Self::Text
+            | Self::Tab
+            | Self::LineBreak
+            | Self::Placeholder
+            | Self::Hint
+            | Self::Glyph { .. } => None,
         }
     }
 }

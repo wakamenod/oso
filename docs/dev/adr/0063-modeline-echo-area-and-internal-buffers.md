@@ -1,6 +1,6 @@
 # 0063. The modeline, the echo area and internal buffers
 
-- Status: Accepted, amended by 0088, 0112, 0300 and 0301
+- Status: Accepted, amended by 0088, 0112, 0300, 0301 and 0369 (the bidi count stays where it is)
 - Date: 2026-11-06
 
 ## Context

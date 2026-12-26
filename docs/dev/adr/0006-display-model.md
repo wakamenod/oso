@@ -1,6 +1,6 @@
 # 0006. Layered display model and decorations
 
-- Status: Accepted
+- Status: Accepted, amended by 0369 (no InlayMap)
 - Date: 2026-11-03
 
 ## Context

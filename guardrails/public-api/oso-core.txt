@@ -522,6 +522,7 @@ pub fn oso_core::buffer::Buffer::naming(&self) -> u32
 pub fn oso_core::buffer::Buffer::picture_as_text(&self) -> core::option::Option<oso_core::buffer::ImageFormat>
 pub fn oso_core::buffer::Buffer::project(&self) -> core::option::Option<oso_core::project::ProjectId>
 impl oso_core::buffer::Buffer
+pub fn oso_core::buffer::Buffer::drawn(&self) -> oso_core::display_map::DisplaySnapshot
 pub fn oso_core::buffer::Buffer::goal_column(&self) -> core::option::Option<usize>
 pub fn oso_core::buffer::Buffer::set_goal_column(&mut self, core::option::Option<usize>)
 pub fn oso_core::buffer::Buffer::wraps(&self) -> bool
@@ -1545,6 +1546,7 @@ pub enum oso_core::display_map::cell::CellKind
 pub oso_core::display_map::cell::CellKind::Control(char)
 pub oso_core::display_map::cell::CellKind::Glyph
 pub oso_core::display_map::cell::CellKind::Glyph::faced_at: usize
+pub oso_core::display_map::cell::CellKind::Hint
 pub oso_core::display_map::cell::CellKind::InvalidByte(u8)
 pub oso_core::display_map::cell::CellKind::Invisible(char)
 pub oso_core::display_map::cell::CellKind::LineBreak
@@ -1745,6 +1747,7 @@ pub enum oso_core::display_map::CellKind
 pub oso_core::display_map::CellKind::Control(char)
 pub oso_core::display_map::CellKind::Glyph
 pub oso_core::display_map::CellKind::Glyph::faced_at: usize
+pub oso_core::display_map::CellKind::Hint
 pub oso_core::display_map::CellKind::InvalidByte(u8)
 pub oso_core::display_map::CellKind::Invisible(char)
 pub oso_core::display_map::CellKind::LineBreak
@@ -1834,6 +1837,10 @@ impl<'a> core::marker::Copy for oso_core::display_map::DisplayCluster<'a>
 impl<'a> core::marker::StructuralPartialEq for oso_core::display_map::DisplayCluster<'a>
 pub struct oso_core::display_map::DisplayMap
 impl oso_core::display_map::DisplayMap
+pub fn oso_core::display_map::DisplayMap::drawn(&self) -> oso_core::display_map::DisplaySnapshot
+pub fn oso_core::display_map::DisplayMap::set_hints(&mut self, core::ops::range::Range<usize>, &[oso_core::display_map::Hint]) -> bool
+pub fn oso_core::display_map::DisplayMap::show_hints(&mut self, core::ops::range::Range<usize>, bool) -> bool
+impl oso_core::display_map::DisplayMap
 pub fn oso_core::display_map::DisplayMap::fold(&mut self, core::ops::range::Range<usize>, &str) -> bool
 pub fn oso_core::display_map::DisplayMap::refold(&mut self, core::ops::range::Range<usize>, &dyn core::ops::function::Fn(&core::ops::range::Range<usize>) -> bool, &[core::ops::range::Range<usize>], &str) -> bool
 pub fn oso_core::display_map::DisplayMap::unfold(&mut self, core::ops::range::Range<usize>) -> bool
@@ -1897,6 +1904,8 @@ pub fn oso_core::display_map::DisplaySnapshot::is_folded(&self, usize) -> bool
 impl oso_core::display_map::DisplaySnapshot
 pub fn oso_core::display_map::DisplaySnapshot::has_scaled_lines(&self) -> bool
 pub fn oso_core::display_map::DisplaySnapshot::line_scaled(&self, usize) -> bool
+impl oso_core::display_map::DisplaySnapshot
+pub fn oso_core::display_map::DisplaySnapshot::hint_revision(&self) -> u64
 impl core::clone::Clone for oso_core::display_map::DisplaySnapshot
 pub fn oso_core::display_map::DisplaySnapshot::clone(&self) -> oso_core::display_map::DisplaySnapshot
 pub struct oso_core::display_map::Escape
@@ -1922,6 +1931,17 @@ impl<'a> core::cmp::Eq for oso_core::display_map::Fold<'a>
 impl<'a> core::cmp::PartialEq for oso_core::display_map::Fold<'a>
 pub fn oso_core::display_map::Fold<'a>::eq(&self, &oso_core::display_map::Fold<'a>) -> bool
 impl<'a> core::marker::StructuralPartialEq for oso_core::display_map::Fold<'a>
+pub struct oso_core::display_map::Hint
+pub oso_core::display_map::Hint::offset: usize
+pub oso_core::display_map::Hint::text: alloc::string::String
+impl core::clone::Clone for oso_core::display_map::Hint
+pub fn oso_core::display_map::Hint::clone(&self) -> oso_core::display_map::Hint
+impl core::cmp::Eq for oso_core::display_map::Hint
+impl core::cmp::PartialEq for oso_core::display_map::Hint
+pub fn oso_core::display_map::Hint::eq(&self, &oso_core::display_map::Hint) -> bool
+impl core::fmt::Debug for oso_core::display_map::Hint
+pub fn oso_core::display_map::Hint::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::display_map::Hint
 pub struct oso_core::display_map::LineClusters<'a>(_)
 impl<'a> core::iter::traits::iterator::Iterator for oso_core::display_map::LineClusters<'a>
 pub type oso_core::display_map::LineClusters<'a>::Item = oso_core::display_map::DisplayCluster<'a>
@@ -2007,6 +2027,8 @@ impl core::marker::Copy for oso_core::display_map::cell::TabWidth
 impl core::marker::StructuralPartialEq for oso_core::display_map::cell::TabWidth
 pub const oso_core::display_map::MAX_BLOCK_HEIGHT: u32
 pub const oso_core::display_map::MAX_CLUSTER_BYTES: usize
+pub const oso_core::display_map::MAX_HINT_BYTES: usize
+pub const oso_core::display_map::MAX_LINE_HINTS: usize
 pub const oso_core::display_map::MAX_PLACEHOLDER_BYTES: usize
 pub fn oso_core::display_map::escape(char) -> core::option::Option<oso_core::display_map::cell::Escape>
 pub fn oso_core::display_map::row_clusters<'a>(&'a oso_core::display_map::DisplaySnapshot, oso_core::display_map::DisplayPoint, core::option::Option<(usize, &'a oso_core::display_map::Preedit)>, bool, impl core::ops::function::FnMut(oso_core::display_map::DisplayCluster<'a>, bool) -> core::ops::control_flow::ControlFlow<()>)

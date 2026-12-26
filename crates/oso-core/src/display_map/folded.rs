@@ -2,14 +2,15 @@
 //! [`DisplaySnapshot`]'s points, columns and clusters are once folds hide text. A display line
 //! is a buffer line with each run of hidden text that starts on it, and the rest of the line
 //! the run ends on, joined to it; the run shows as its placeholder's cells. A conceal is a run
-//! inside a line with no placeholder: it shows nothing and joins no line. The pieces of buffer
-//! lines between runs are read from the [`TabMap`](super::TabMap), each from the column the
-//! pieces before it give, so that a tab after a placeholder or a conceal goes to the next stop
-//! of the display column, as in Emacs.
+//! inside a line with no placeholder: it shows nothing and joins no line. An inlay hint (ADR
+//! 0369) is a run that hides nothing and shows its text, in the drawn view alone. The pieces of
+//! buffer lines between runs are read from the [`TabMap`](super::TabMap), each from the column the
+//! pieces before it give, so that a tab after a run goes to the next stop of the display column,
+//! as in Emacs.
 //!
 //! Must not depend on: `selection`, `buffer`, `window` or other editor state.
 //!
-//! Without folds and conceals, none of this runs: the snapshot reads the TabMap as before.
+//! Without folds, conceals and hints, none of this runs: the snapshot reads the TabMap as before.
 //! Conceals are not folds to the rest: `hidden_run`, `folds_in` and `is_folded` see none.
 
 use std::ops::Range;
@@ -19,12 +20,15 @@ use super::{CellKind, Clusters, DisplayCluster, DisplayPoint, DisplaySnapshot};
 use crate::sum_tree::Bias;
 
 /// A run of hidden text, folds that touch joined, as it shows: its ends on clusters' starts,
-/// its first fold's placeholder and the placeholder's cells.
+/// its first fold's placeholder and the placeholder's cells. Or an inlay hint, whose range is
+/// empty and whose placeholder is its text (ADR 0369).
 #[derive(Clone, Debug)]
 struct Run<'a> {
     range: Range<usize>,
     placeholder: &'a str,
     cells: usize,
+    /// What its cells are: a fold's placeholder's or a hint's.
+    kind: CellKind,
 }
 
 /// A stretch of a display line that shows: from `start`, a cluster's start at display column
@@ -49,10 +53,10 @@ fn cells_of(placeholder: &str) -> usize {
 }
 
 impl DisplaySnapshot {
-    /// Whether any fold or conceal hides text, so that display lines are not read from the
-    /// TabMap alone.
+    /// Whether any fold or conceal hides text, or a hint adds some, so that display lines are not
+    /// read from the TabMap alone.
     pub(super) fn has_hidden(&self) -> bool {
-        self.folds.count() > 0 || self.conceals.count() > 0
+        self.folds.count() > 0 || self.conceals.count() > 0 || self.hints.count() > 0
     }
 
     /// The display line `offset` is on, with folds. Conceals join no lines.
@@ -80,10 +84,48 @@ impl DisplaySnapshot {
         self.folds.line_start(line, &self.tab_map)
     }
 
+    /// The first run at or after `at`, a cluster's start that shows, that starts on `at`'s
+    /// buffer line `line`: hidden text's, or a hint's, which goes before hidden text that starts
+    /// where it is. With `past_hint`, the hint at `at` is done, as its run ends where it starts.
+    fn run_after(&self, at: usize, line: usize, past_hint: bool) -> Option<Run<'_>> {
+        let hidden = self.hidden_run_after(at, line);
+        let hint = self.hint_run_after(at, line, past_hint);
+        match (hidden, hint) {
+            (Some(hidden), Some(hint)) if hidden.range.start < hint.range.start => Some(hidden),
+            (hidden, hint) => hint.or(hidden),
+        }
+    }
+
+    /// The first hint that shows at or after `at`, or after the cluster at `at` if `past_hint`,
+    /// on buffer line `line`. A hint an edit left inside a cluster shows at its start, the first
+    /// of several there. O(log h + log n), plus the hints the line keeps and does not show.
+    fn hint_run_after(&self, at: usize, line: usize, past_hint: bool) -> Option<Run<'_>> {
+        if self.hints.count() == 0 || (past_hint && at >= self.len()) {
+            return None;
+        }
+        let from = match past_hint {
+            true => self.tab_map.cluster_at(at + 1).1,
+            false => at,
+        };
+        self.hints
+            .from(from)
+            .take_while(|(anchor, ..)| self.tab_map.to_tab_point(*anchor).row == line)
+            .find(|(.., shown)| *shown)
+            .map(|(anchor, text, cells, _)| {
+                let start = self.tab_map.cluster_at(anchor).0;
+                Run {
+                    range: start..start,
+                    placeholder: text,
+                    cells,
+                    kind: CellKind::Hint,
+                }
+            })
+    }
+
     /// The first run of hidden text at or after `at`, a cluster's start that shows, that
     /// starts on `at`'s buffer line `line`: a fold's, or a conceal's, which ends where a fold
     /// starts. A conceal that holds `at`, after a fold that ended inside it, runs from `at`.
-    fn run_after(&self, at: usize, line: usize) -> Option<Run<'_>> {
+    fn hidden_run_after(&self, at: usize, line: usize) -> Option<Run<'_>> {
         let fold = self.fold_run_after(at, line);
         let conceal = self
             .conceals
@@ -95,6 +137,7 @@ impl DisplaySnapshot {
             range,
             placeholder: "",
             cells: 0,
+            kind: CellKind::Placeholder,
         };
         match (fold, conceal) {
             (Some(fold), Some(conceal)) if conceal.start < fold.range.start => {
@@ -116,6 +159,7 @@ impl DisplaySnapshot {
             range,
             placeholder,
             cells: cells_of(placeholder),
+            kind: CellKind::Placeholder,
         })
     }
 
@@ -140,8 +184,17 @@ impl DisplaySnapshot {
     /// The segment that starts at `start`, a cluster's start that shows, at display column
     /// `column`.
     fn segment(&self, start: usize, column: usize) -> Segment<'_> {
+        self.segment_from(start, column, false)
+    }
+
+    /// The segment after `run`, which ends at display column `column`.
+    fn segment_after(&self, run: &Run<'_>, column: usize) -> Segment<'_> {
+        self.segment_from(run.range.end, column, run.kind == CellKind::Hint)
+    }
+
+    fn segment_from(&self, start: usize, column: usize, past_hint: bool) -> Segment<'_> {
         let point = self.tab_map.to_tab_point(start);
-        let run = self.run_after(start, point.row);
+        let run = self.run_after(start, point.row, past_hint);
         let end = run.as_ref().map_or_else(
             || {
                 self.tab_map
@@ -168,7 +221,7 @@ impl DisplaySnapshot {
     fn next_segment<'a>(&'a self, segment: &Segment<'a>) -> Option<Segment<'a>> {
         let run = segment.run.as_ref()?;
         let column = self.column_in(segment, run.range.start) + run.cells;
-        Some(self.segment(run.range.end, column))
+        Some(self.segment_after(run, column))
     }
 
     /// The display column of `offset`, a cluster's start in `segment` or its end.
@@ -214,7 +267,8 @@ impl DisplaySnapshot {
     }
 
     /// [`DisplaySnapshot::offset_to_display_point`] with folds: an offset a fold hides gives
-    /// the point of its run's start, and the run's end the point after its placeholder.
+    /// the point of its run's start, and the run's end the point after its placeholder; an
+    /// offset with a hint gives the point after the hint.
     pub(super) fn folded_point(&self, offset: usize) -> DisplayPoint {
         let offset = offset.min(self.len());
         let line = self.folded_line_of(offset);
@@ -263,7 +317,7 @@ impl DisplaySnapshot {
                     Bias::Right => run.range.end,
                 };
             }
-            segment = self.segment(run.range.end, column + run.cells);
+            segment = self.segment_after(&run, column + run.cells);
         }
     }
 
@@ -291,7 +345,7 @@ impl DisplaySnapshot {
                     from_column: start.column,
                 };
             }
-            segment = self.segment(run.range.end, column + run.cells);
+            segment = self.segment_after(&run, column + run.cells);
         }
     }
 }
@@ -391,7 +445,7 @@ impl<'a> Iterator for FoldedClusters<'a> {
                     column: *at,
                     cells,
                     text,
-                    kind: CellKind::Placeholder,
+                    kind: run.kind,
                     whitespace: false,
                 };
                 *at += cells;
@@ -402,7 +456,7 @@ impl<'a> Iterator for FoldedClusters<'a> {
             }
             // The text after the run.
             let (column, end) = (*at, run.range.end);
-            let segment = self.snapshot.segment(end, column);
+            let segment = self.snapshot.segment_after(run, column);
             self.text = Some(self.snapshot.clusters_at(end, column));
             self.until = segment.end;
             self.run = segment.run.clone().map(|run| {
@@ -415,5 +469,7 @@ impl<'a> Iterator for FoldedClusters<'a> {
     }
 }
 
+#[cfg(test)]
+mod hint_tests;
 #[cfg(test)]
 mod tests;
