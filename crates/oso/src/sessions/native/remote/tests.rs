@@ -199,7 +199,7 @@ fn no_answer_but_the_one_to_its_random_id_gives_an_address() {
     for guess in 0..64 {
         let answer = control::Answer {
             id: Some(guess),
-            ..forged.clone()
+            ..(*forged).clone()
         };
         assert_eq!(control.answered(&answer), Answered::Other);
         remote.answered(guess, None, forged.remote.clone().map(|e| *e));

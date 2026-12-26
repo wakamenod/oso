@@ -586,6 +586,7 @@ mod tests {
                 item: 3,
             }],
             sent: vec![4],
+            steers: Vec::new(),
             background: 0,
             rest: Some(5),
         };

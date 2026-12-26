@@ -1,5 +1,5 @@
 //! A native session's composer and queue, as keys (ADR 0165, step 2; ADR 0170's composer
-//! dock): `C-c C-c` sends, or queues while a turn runs, `C-u C-c C-c` sends at once, ahead of
+//! dock): `C-c C-c` sends, while a turn runs into it or in the queue (ADR 0303), `C-u C-u C-c C-c` queues, `C-u C-c C-c` sends at once, ahead of
 //! the queue, interrupting the turn, `C-c C-k` cancels a queued message's edit or else
 //! interrupts the turn, as the transcript's `C-c C-k` does (step 2c), `M-p`/`M-n` walk the messages sent, `C-c C-o` goes back to
 //! the transcript and `i` there to the composer, `C-c C-s` in either puts the session's prompt suggestion at the composer's end
@@ -18,7 +18,7 @@
 //! agents, and the host sends it or moves it after the command.
 
 use oso_core::buffer::{BufferId, Mode, Replacement};
-use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
+use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Prefix, Reach};
 use oso_core::editor::{Editor, NativeAction};
 use oso_core::sum_tree::Bias;
 
@@ -101,7 +101,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "native-composer-send",
-        doc: "Send the composer's text to its native session, or queue it while a turn runs.\n\nWhile a queued message is edited in the composer, put it back in its place. With a prefix argument, interrupt the turn under way and send it first, ahead of the queue, once that turn ends; with no turn to interrupt, send it as without one.",
+        doc: "Send the composer's text to its native session: while a turn runs, into it, where the session takes a message so, and else in the queue.\n\nClaude reads a message sent into a turn after its current tool calls. While a queued message is edited in the composer, put it back in its place. With C-u C-u, queue the text for the turn's end. With another prefix argument, interrupt the turn under way and send it first, ahead of the queue, once that turn ends; with no turn to interrupt, send it as without one.",
         args: ArgSpec::Count,
         reach: Reach::Person,
         run: send,
@@ -224,10 +224,11 @@ pub const COMMANDS: &[Command] = &[
 ];
 
 fn send(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
-    let action = if args.raw().is_some() {
-        NativeAction::SendNow
-    } else {
-        NativeAction::Send
+    // `C-u C-u` alone queues (ADR 0303): every other argument stops the turn, as before.
+    let action = match args.raw() {
+        None => NativeAction::Send,
+        Some(Prefix::Universal(16)) => NativeAction::SendQueued,
+        Some(_) => NativeAction::SendNow,
     };
     ask(ctx, action)
 }

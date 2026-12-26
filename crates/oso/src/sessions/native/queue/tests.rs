@@ -3,7 +3,9 @@
 //!
 //! Must not depend on: the app; the tests say where the session is.
 
-use super::{Held, MAX_MESSAGE, MAX_QUEUED, Move, Pause, Queue, Refusal, Run, Sent, Turn};
+use super::{
+    Held, MAX_MESSAGE, MAX_QUEUED, Move, NotSteered, Pause, Queue, Refusal, Run, Sent, Turn,
+};
 use crate::sessions::native::render::{QueueKeys, queue_rows};
 
 const IDLE: Turn = Turn {
@@ -479,4 +481,79 @@ fn a_message_offered_again_waits_for_the_person() {
             Sent::Next("first".to_owned())
         );
     }
+}
+
+/// The person's message goes into the turn under way (ADR 0303), and only then.
+#[test]
+fn a_steer_goes_into_the_turn_under_way_and_is_a_send_with_none() {
+    let mut queue = Queue::default();
+    let steered = Sent::Steered("a".into());
+    assert_eq!(queue.steer("a".into(), BUSY, Ok(())), steered);
+    assert!(queue.is_empty());
+    assert_eq!(queue.steer("b".into(), IDLE, Ok(())), Sent::Now("b".into()));
+    for turn in [STARTING, STOPPED] {
+        let mut queue = Queue::default();
+        assert_eq!(queue.steers(turn, Ok(())), Err(NotSteered::NoTurn));
+        assert_eq!(queue.steer("c".into(), turn, Ok(())), Sent::Queued(1));
+    }
+}
+
+/// It never passes the person's messages that wait, and queues where the session cannot take it.
+#[test]
+fn a_steer_queues_behind_what_waits_and_where_it_is_not_taken() {
+    let mut queue = Queue::default();
+    queued(&mut queue, "first");
+    assert_eq!(queue.steers(BUSY, Ok(())), Err(NotSteered::Behind));
+    assert_eq!(queue.steer("second".into(), BUSY, Ok(())), Sent::Queued(2));
+    assert_eq!(texts(&queue), ["first", "second"]);
+    for why in [NotSteered::Command, NotSteered::Unread, NotSteered::Unable] {
+        let mut queue = Queue::default();
+        assert_eq!(queue.steers(BUSY, Err(why)), Err(why));
+        assert_eq!(queue.steer("x".into(), BUSY, Err(why)), Sent::Queued(1));
+    }
+}
+
+#[test]
+fn a_steer_puts_an_edit_back_and_is_refused_as_a_send_is() {
+    let mut queue = Queue::default();
+    let id = queued(&mut queue, "first");
+    queue.edit(id);
+    assert_eq!(queue.steers(BUSY, Ok(())), Err(NotSteered::Editing));
+    assert_eq!(queue.steer("again".into(), BUSY, Ok(())), Sent::PutBack);
+    assert_eq!(texts(&queue), ["again"]);
+    let mut queue = Queue::default();
+    let long = "x".repeat(MAX_MESSAGE + 1);
+    for (text, why) in [(" \n", Refusal::Empty), (&long, Refusal::TooLong)] {
+        let sent = queue.steer(text.into(), BUSY, Ok(()));
+        assert_eq!(sent, Sent::Refused(why));
+    }
+}
+
+/// As any send does, it ends a pause that a failed send left on an empty queue.
+#[test]
+fn a_steer_ends_the_pause_of_an_empty_queue() {
+    let mut queue = Queue::default();
+    queue.failed(None);
+    assert_eq!(queue.paused(), Some(Pause::Held));
+    let _ = queue.steer("a".into(), BUSY, Ok(()));
+    assert_eq!(queue.paused(), None);
+}
+
+/// A send now after steers not read is written at once, ahead of what is queued, as they are; where it
+/// cannot be, or with nothing to interrupt, it is any send now.
+#[test]
+fn a_send_now_after_steers_is_written_after_them() {
+    let mut queue = Queue::default();
+    queued(&mut queue, "waits");
+    queue.interrupted();
+    let sent = queue.steer_now("now".into(), BUSY, Ok(()));
+    assert_eq!(sent, Sent::Interrupts("now".into()));
+    assert_eq!((texts(&queue), queue.paused()), (vec!["waits"], None));
+    let unable = Err(NotSteered::Command);
+    let sent = queue.steer_now("/compact".into(), BUSY, unable);
+    assert_eq!((sent, texts(&queue)[0]), (Sent::Ahead(2), "/compact"));
+    let sent = Queue::default().steer_now("now".into(), IDLE, Ok(()));
+    assert_eq!(sent, Sent::Now("now".into()));
+    let sent = Queue::default().steer_now(" ".into(), BUSY, Ok(()));
+    assert_eq!(sent, Sent::Refused(Refusal::Empty));
 }

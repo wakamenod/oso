@@ -125,6 +125,15 @@ impl Talk {
         }
     }
 
+    /// The line of the person's message `text`, with id `id`, for the turn under way, ending in
+    /// `\n`; `None` when the agent takes none then.
+    pub fn steer(&self, text: &str, id: &str) -> Option<String> {
+        match self {
+            Self::Claude => Some(Lines::Claude.steer(text, id)),
+            Self::Opencode(_) => None,
+        }
+    }
+
     /// Whether a prompt of oso's to opencode waits for its answer, which ends the turn.
     pub fn prompted(&self) -> bool {
         match self {
@@ -196,6 +205,7 @@ impl Talk {
             }
             Request::GetUsage
             | Request::UsageReport { .. }
+            | Request::InterruptAndDrop
             | Request::SetPermissionMode(_)
             | Request::RemoteControl
             | Request::SideQuestion => None,

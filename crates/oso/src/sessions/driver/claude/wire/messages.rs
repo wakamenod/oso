@@ -335,8 +335,27 @@ pub(super) fn turn_ended(object: &Map<String, Value>) -> TurnEnded {
             .and_then(Value::as_array)
             .map_or(0, Vec::len),
         conversation: string(object, "session_id"),
+        took: took(object),
         windows: windows(object.get("modelUsage")),
     }
+}
+
+/// The most ids of messages read of one line.
+const MAX_TOOK: usize = 64;
+
+/// The ids of the messages a turn's line says it took.
+pub(super) fn took(object: &Map<String, Value>) -> Box<[String]> {
+    ids(object, "user_message_uuids")
+}
+
+/// The ids of messages that `object` lists as `name`, but any too long to be one of oso's.
+pub(super) fn ids(object: &Map<String, Value>, name: &str) -> Box<[String]> {
+    let ids = object.get(name).and_then(Value::as_array);
+    (ids.into_iter().flatten().take(MAX_TOOK))
+        .filter_map(Value::as_str)
+        .filter(|id| id.len() <= super::transcript::MAX_ID)
+        .map(str::to_owned)
+        .collect()
 }
 
 fn is_error(object: &Map<String, Value>) -> bool {

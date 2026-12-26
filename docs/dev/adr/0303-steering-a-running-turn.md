@@ -2,6 +2,8 @@
 
 - Status: Accepted (the author, 2026-12-13, through the orchestrator): each answer as
   recommended; the author confirmed the three keys by name. Step 1 measured (2026-12-13). Amended by 0305 (the composer says beforehand which kind `C-c C-c` will be).
+  Step 2 is built for Claude Code, and changes sections 1, 2 and 5 where "Step 2, as built" says so
+  (three answers of the author, 2026-12-27).
 - Date: 2026-12-13
 
 ## Context
@@ -111,7 +113,7 @@ Through the space's orchestrator, each the recommended (a):
   until the *next* turn's end, and is `✗` only then (Q5).
 - **Taking it back:** once written it is the CLI's; oso cannot take it back. Until the CLI read it,
   an interrupt with `cancel_queued` (the CLI's `interrupt_cancel_queued_v1` capability) would drop
-  it; that is left for later.
+  it; that is left for later. Built since: see "Step 2, as built", "A stop".
 - **The modeline** says `steered` until the replay, as it says `interrupting`.
 
 ### 3. TUI sessions
@@ -205,6 +207,84 @@ What it settles for this decision:
 - `"now"` is a same-process interrupt whose cut turn reads `success`; a later use of it must
   judge the turn by `terminal_reason`, not `subtype` (left for later, as "Alternatives
   considered" says).
+
+## Step 2, as built (2026-12-27)
+
+Measured again on CLI 2.1.358, with a local server in the model's place.
+
+### The author's answers (the author, 2026-12-27)
+
+1. **`C-c C-k` with a steered message not read yet** stops the turn, and the message goes back to the
+   composer.
+2. **`C-u C-c C-c` with a steered message not read yet:** both reach Claude at once, in the order
+   written.
+3. **`↳`** marks it in both places: the message in the transcript, and the composer while its send key
+   steers.
+
+### An id in place of the text
+
+Each steered message carries a `uuid` that oso makes, and oso knows what became of it by that id
+alone, never by its text. This replaces "oso matches a replay by the text it wrote" in step 1's
+findings, for a steered message; others are still matched by text. The reasons:
+
+- Two messages not read at a turn's end come back as one text under the second's id: the first is
+  replayed alone, then `A` and `B` joined with a line break. By text, the second never comes.
+- The same words sent twice cannot be told apart by text.
+- An interrupt names what it dropped by id, and gives no text.
+- The CLI's transcript keeps the id too (a `queued_command`'s `source_uuid`), so a resumed or carried
+  session shows the message once.
+
+What says that a message was read: its replay, or its id in `user_message_uuids`, which this CLI gives
+on `system/init`, `assistant` and `result` (step 1 saw none on 2.1.346).
+
+### When it steers
+
+- **The CLI:** 2.1.358 or later, the version measured, compared as three numbers, and only one whose
+  capabilities name `interrupt_cancel_queued_v1`. Any other queues, and the echo area says so once a
+  session.
+- **At most 8 messages not read yet.** The next is queued, and the echo area says why.
+- **A picture** cannot be steered yet: the composer writes text alone.
+- **On opencode** a message is queued, as before; steering there is a step of its own.
+
+### After a turn that left one unread
+
+The CLI starts the next turn with it (8 ms at most, measured). Until that turn starts the session counts
+as busy, so that nothing queued goes ahead of it and nobody is told that the session is idle. If no
+turn starts within 5 s, the message reads `✗` and the session is idle. oso sends nothing again by
+itself: the CLI may have read it.
+
+### A stop
+
+- **The person's stop drops what was not read:** `C-c C-k` writes the interrupt with
+  `"cancel_queued": true` while a steered message waits. The answer lists the ids dropped. It comes
+  before the interrupted turn's `result`, and no turn starts.
+- **Where the messages go:** into the composer, in the order written, one after another on lines of
+  their own, if it is empty and nothing is edited in it. A composer that holds text keeps it as it is:
+  each message then stands at the transcript's end after `✗`, `stopped before claude read it`, and `M-p`
+  in the composer brings it back. Neither text is lost, and the two are never joined.
+- **One that Claude read first** is not in the list, and stays a sent message.
+- **What others sent** and the CLI holds unread, such as a peer's message, is dropped too: the request
+  has no way to name whose. oso shows no word of that.
+- **An older CLI, or no answer:** only a CLI with the capability steers, so there is always a request to
+  drop with. If the request goes unanswered, oso falls back to the signal (ADR 0165, part 2c), and the
+  process ends with what it held: the newest message goes to a free composer, as any does whose process
+  ended.
+
+### A send now after a steered message
+
+`C-u C-c C-c` interrupts without `cancel_queued`, and writes its message at once as a steered one. The CLI
+starts the next turn with the earlier messages, and reads this one after them. It is not held for the
+turn's end, as it would then go after the whole turn the earlier ones start. A slash command is held so
+all the same, and so is a ninth message; the echo area says that it goes once Claude has answered the
+earlier ones.
+
+### A restart
+
+Section 5 holds. The restart's state also carries, for each message not read, its id and whether its
+turn ended (`steers`, left out when there is none, so its version is unchanged). An older oso ignores
+the field, and matches the message by text as any other. One that a stop dropped is not carried: the
+composer or `M-p` has it. A session's host (ADR 0312) keeps its log from such a message on until it is
+read or dropped, so an oso that attaches it after a crash knows it too.
 
 ## Verification without window runs
 

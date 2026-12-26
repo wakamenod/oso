@@ -3172,6 +3172,7 @@ pub oso_core::editor::NativeAction::RemoteControl
 pub oso_core::editor::NativeAction::Request
 pub oso_core::editor::NativeAction::Send
 pub oso_core::editor::NativeAction::SendNow
+pub oso_core::editor::NativeAction::SendQueued
 pub oso_core::editor::NativeAction::SideQuestionAsk
 pub oso_core::editor::NativeAction::SideQuestionCancel
 pub oso_core::editor::NativeAction::SideQuestionClear

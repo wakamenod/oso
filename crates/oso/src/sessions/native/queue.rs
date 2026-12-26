@@ -8,6 +8,9 @@
 //!
 //! - oso writes to the session only while it is idle: a send while a turn runs, oso's or one it
 //!   did not start, is queued, and so is one while the process starts or has ended.
+//! - But for the person's steer (ADR 0303): [`Queue::steer`] gives their text to write into the
+//!   turn under way. It is a send instead where [`Queue::steers`] says why, so that a message
+//!   never passes those that wait.
 //! - At most [`MAX_QUEUED`] wait, and no message is longer than [`MAX_MESSAGE`] bytes or empty,
 //!   an edit put back too. A refused send changes nothing.
 //! - One goes at a time, the first, once the session is idle, and never one the person edits:
@@ -20,7 +23,8 @@
 //!   or, once it runs again, sends nothing, which sends the next once the session is idle.
 //! - An interrupt pauses it the same way (step 2c). A send now (`C-u C-c C-c`) while a turn
 //!   runs goes first, ahead of the queue, once the interrupted turn ends; the queue then goes
-//!   on, as after any send (the author's Q1 (a)). With no turn to interrupt, it is a send.
+//!   on, as after any send (the author's Q1 (a)). With no turn to interrupt, it is a send. After
+//!   steers not read yet it is written at once ([`Queue::steer_now`]), so that the order stays.
 
 use std::collections::VecDeque;
 
@@ -84,6 +88,8 @@ pub struct Turn {
 pub enum Sent {
     /// Write the person's text to the session now; it stays in the composer until it went.
     Now(String),
+    /// Write the person's text into the turn under way; it stays in the composer until it went.
+    Steered(String),
     /// Write the queue's first now, the person having sent nothing.
     Next(String),
     /// Queued, this many waiting now.
@@ -92,6 +98,9 @@ pub enum Sent {
     PutBack,
     /// The paused queue goes on, once the turn under way ends.
     Resumed,
+    /// Interrupt the turn under way, then write the person's text, which the agent reads after the
+    /// messages it has not read yet.
+    Interrupts(String),
     /// Put first, to go once the turn under way ends: interrupt it. This many wait now.
     Ahead(usize),
     /// Nothing changes.
@@ -106,6 +115,23 @@ pub enum Refusal {
     Full,
     /// A queued message is edited in the composer: it is put back first.
     Editing,
+}
+
+/// Why a message does not go into the turn under way, but is sent as [`Queue::send`] has it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NotSteered {
+    /// No turn runs that could take it.
+    NoTurn,
+    /// A queued message is edited in the composer.
+    Editing,
+    /// The person's messages wait, and it keeps their order.
+    Behind,
+    /// It is a slash command, which runs between turns.
+    Command,
+    /// As many as may be sent and not read yet are.
+    Unread,
+    /// The agent takes messages only between turns, or is not known to take them in one.
+    Unable,
 }
 
 /// Why the queue's first does not go now, for the log (no message's text is in it).
@@ -184,6 +210,33 @@ impl Queue {
         self.fresh(text, turn, true)
     }
 
+    /// The person sends `text` into the turn under way, if it [`Queue::steers`], else as
+    /// [`Queue::send`]. `able` says whether the session takes this text so.
+    pub fn steer(&mut self, text: String, turn: Turn, able: Result<(), NotSteered>) -> Sent {
+        let refused = text.len() > MAX_MESSAGE || text.trim().is_empty();
+        if refused || self.steers(turn, able).is_err() {
+            return self.send(text, turn);
+        }
+        // A send goes on with a paused queue, which is empty here.
+        self.paused = None;
+        Sent::Steered(text)
+    }
+
+    /// Whether a message goes into the turn under way as `turn` has the session, or why not;
+    /// `able` as in [`Queue::steer`].
+    pub fn steers(&self, turn: Turn, able: Result<(), NotSteered>) -> Result<(), NotSteered> {
+        if self.editing.is_some() {
+            return Err(NotSteered::Editing);
+        }
+        if !turn.busy || turn.run != Run::Running {
+            return Err(NotSteered::NoTurn);
+        }
+        if !self.waiting.is_empty() {
+            return Err(NotSteered::Behind);
+        }
+        able
+    }
+
     /// A message the person confirmed elsewhere, as a review's question in oso's prompt
     /// (ADR 0163; ADR 0165, part 2f): as [`Queue::send`] sends a new one, but that a message
     /// edited in the composer stays as it is, and a paused queue stays paused, as only the
@@ -230,6 +283,19 @@ impl Queue {
             return self.send(text, turn);
         }
         self.ahead(text)
+    }
+
+    /// As [`Queue::send_now`], with messages sent into the turn that the agent has not read: it starts
+    /// the next turn with those once this one is interrupted, so `text` is written after them, not
+    /// held for that turn's end. `able` as in [`Queue::steer`].
+    pub fn steer_now(&mut self, text: String, turn: Turn, able: Result<(), NotSteered>) -> Sent {
+        let refused = text.len() > MAX_MESSAGE || text.trim().is_empty();
+        let runs = turn.busy && turn.run == Run::Running;
+        if refused || !runs || able.is_err() || self.editing.is_some() {
+            return self.send_now(text, turn);
+        }
+        self.paused = None;
+        Sent::Interrupts(text)
     }
 
     /// Puts `text` first, to go once the session is idle, the queue going on after it, whatever the

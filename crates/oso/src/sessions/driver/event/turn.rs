@@ -79,6 +79,8 @@ pub struct TurnEnded {
     pub denials: usize,
     /// The id of the conversation it ended in, which may be another than it started in.
     pub conversation: String,
+    /// The ids of the messages of oso's it answered, where its backend says them (ADR 0303).
+    pub took: Box<[String]>,
     /// Each model's context window, in tokens, at most [`MAX_WINDOWS`].
     pub windows: Vec<(String, u64)>,
 }

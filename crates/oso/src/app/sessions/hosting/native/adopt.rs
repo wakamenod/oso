@@ -256,7 +256,7 @@ impl App {
         let Some(past) = self.taking_over(key, &entry, CARRIED, [init, control], asks) else {
             return;
         };
-        self.carried_lines(key, todo.as_deref(), &sent);
+        self.carried_lines(key, todo.as_deref(), &sent, &entry.steers);
         self.hosting
             .natives
             .resuming
@@ -402,25 +402,6 @@ impl App {
         }
         self.remote_changed(key);
         self.native_note_changed(key);
-    }
-
-    /// Its to-do strip, from the CLI's own lines of its last to-do call, and the texts sent it
-    /// that it has not replayed.
-    fn carried_lines(&mut self, key: SessionKey, todo: Option<&str>, sent: &[String]) {
-        let Some(native) = self.hosting.natives.map.get_mut(&key) else {
-            return;
-        };
-        let mut todo_changed = false;
-        for line in todo.into_iter().flat_map(str::lines) {
-            todo_changed |= native.todo.list.apply(&LINES.parse(line.as_bytes()));
-        }
-        let changes: Vec<_> = (sent.iter())
-            .filter_map(|text| native.rows.sent(text))
-            .collect();
-        super::draw(&mut self.editor, native, changes);
-        if todo_changed {
-            self.draw_todo(key);
-        }
     }
 
     /// Native session `key`'s stream was taken over, or why not.
@@ -596,5 +577,6 @@ fn adopt(
     Err("a running claude is not taken over on this system".into())
 }
 
+mod lines;
 #[cfg(test)]
 mod tests;

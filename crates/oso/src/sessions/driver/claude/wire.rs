@@ -64,7 +64,7 @@ pub enum Own {
     /// `rate_limit_event`.
     RateLimit(RateLimit),
     /// `control_response`: the CLI's answer to a request oso wrote (step 2c).
-    Answer(control::Answer),
+    Answer(Box<control::Answer>),
     /// `system/control_request_progress`: where oso's request `id`, a side question, is
     /// (ADR 0239).
     Progress { id: u64, progress: side::Progress },
@@ -113,10 +113,25 @@ pub struct RateLimit {
 
 /// The line that sends `text` as the person's message, ending in `\n`.
 pub fn user_message(text: &str) -> String {
-    let message = serde_json::json!({
+    message_line(text, None)
+}
+
+/// As [`user_message`], for the turn under way: the CLI gives it to the model after the current
+/// tool calls, or if the turn ends before, starts the next one with it (ADR 0303). It says what it
+/// did with it by `id`: several it read at once come back as one text.
+pub fn steering_message(text: &str, id: &str) -> String {
+    message_line(text, Some(id))
+}
+
+fn message_line(text: &str, steers: Option<&str>) -> String {
+    let mut message = serde_json::json!({
         "type": "user",
         "message": { "role": "user", "content": text },
     });
+    if let Some(id) = steers {
+        message["priority"] = "next".into();
+        message["uuid"] = id.into();
+    }
     let mut line = message.to_string();
     line.push('\n');
     line
@@ -142,6 +157,20 @@ pub fn wrote(line: &[u8]) -> Wrote {
     }
 }
 
+/// The text and the id of `line`, one oso wrote, if it is a [`steering_message`].
+#[cfg_attr(not(unix), allow(dead_code, reason = "hosts run on Unix only"))]
+pub fn steered(line: &[u8]) -> Option<(String, String)> {
+    let line = serde_json::from_slice::<Value>(line).ok()?;
+    let text = |value: &Value| value.as_str().map(str::to_owned);
+    if line.get("type")? != "user" || line.get("priority")? != "next" {
+        return None;
+    }
+    Some((
+        text(line.get("message")?.get("content")?)?,
+        text(line.get("uuid")?)?,
+    ))
+}
+
 /// What `line`, one line of the stream without its `\n`, says.
 pub fn parse(line: &[u8]) -> Event {
     let Ok(Value::Object(object)) = serde_json::from_slice::<Value>(line) else {
@@ -164,8 +193,10 @@ pub fn parse(line: &[u8]) -> Event {
             local: local_command(&object),
         },
         "rate_limit_event" => Event::Claude(Own::RateLimit(rate_limit(&object))),
-        "control_response" => control::answer(&object)
-            .map_or_else(|| other(&object), |own| Event::Claude(Own::Answer(own))),
+        "control_response" => control::answer(&object).map_or_else(
+            || other(&object),
+            |own| Event::Claude(Own::Answer(Box::new(own))),
+        ),
         "control_request" => permission::request(object).map_or(Event::RequestUnread, |request| {
             Event::Request(Box::new(request))
         }),
@@ -197,6 +228,7 @@ fn system(object: &Map<String, Value>) -> Event {
                 directory: text(object, "cwd", MAX_TEXT).0,
                 model: whole(object, "model"),
                 version: string(object, "claude_code_version"),
+                took: messages::took(object),
             },
             init: Init {
                 permission_mode: whole(object, "permissionMode"),

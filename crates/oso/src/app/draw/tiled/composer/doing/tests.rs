@@ -48,6 +48,7 @@ fn running() -> Doing {
     Doing::Running {
         seconds: 92,
         what: Some("Bash".to_owned()),
+        steered: false,
     }
 }
 

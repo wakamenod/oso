@@ -362,6 +362,7 @@ fn add_native_carried(state: &mut Value) {
             item: first + 3,
         }],
         sent: vec![first + 4],
+        steers: Vec::new(),
         background: 1,
         rest: Some(first + 5),
     };

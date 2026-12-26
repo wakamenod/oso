@@ -42,6 +42,8 @@ pub enum Then {
     Log(String),
     /// Write the `interrupt` request with this id.
     Request(u64),
+    /// Write it so that it drops the messages the CLI holds unread (ADR 0303).
+    Drop(u64),
     /// Write opencode's cancel.
     Cancel,
     /// Interrupt the process with a signal: it is resumed once it ends.

@@ -184,6 +184,7 @@ fn doing(native: &Native, waits: bool, run: Run, now: Instant) -> Option<Doing> 
         return Some(Doing::Running {
             seconds: ran(native, now).as_secs(),
             what: what_runs(native.rows.under_way()),
+            steered: native.rows.steer_waits(),
         });
     }
     (native.rows.newest_end()).map(|ended| Doing::Ended(End::of(ended)))

@@ -9,7 +9,8 @@ use serde_json::{Value, json};
 use super::super::natives::NativeResume;
 use super::super::terminals::CarriedBridge;
 use super::{
-    CarriedAsk, MAX_ASKS, MAX_NATIVE_CARRIED, MAX_SENT, MAX_SENT_TEXT, NativeCarried, Turn, entry,
+    CarriedAsk, CarriedSteer, MAX_ASKS, MAX_NATIVE_CARRIED, MAX_SENT, MAX_SENT_TEXT, NativeCarried,
+    Turn, entry,
 };
 use crate::channel::protocol::mode::PermissionMode;
 
@@ -53,6 +54,11 @@ fn carried(id: &str, first: usize) -> NativeCarried {
             item: first + 3,
         }],
         sent: vec![first + 4],
+        steers: vec![CarriedSteer {
+            sent: 0,
+            id: "s1".into(),
+            next: true,
+        }],
         background: 2,
         rest: Some(first + 5),
     }
@@ -152,4 +158,34 @@ fn an_ask_without_its_id_leaves_its_session_out() {
     let mut bad = entry(&carried(SESSION, 0)).unwrap();
     bad["asks"][0]["request_id"] = json!("");
     assert_eq!(read_one(bad), Ok(0));
+}
+
+/// A message sent into a turn comes back as one (ADR 0303); with none the field is left out, as an
+/// older build wrote it. One that is no text sent, one of two alike or one with no id leaves its
+/// session out, which resumes.
+#[test]
+fn a_message_sent_into_a_turn_comes_back_as_one() {
+    let mut plain = carried(SESSION, 0);
+    plain.steers.clear();
+    let entry_of = |carried: &NativeCarried| entry(carried).unwrap();
+    assert!(entry_of(&plain).get("steers").is_none());
+    assert_eq!(read(&state(vec![entry_of(&plain)], 6, 2)).unwrap(), [plain]);
+    let good = entry_of(&carried(SESSION, 0));
+    assert_eq!(
+        read(&state(vec![good.clone()], 6, 2)).unwrap()[0].steers,
+        carried(SESSION, 0).steers
+    );
+    let steer = |sent: u64, id: &str| json!({ "sent": sent, "id": id, "next": false });
+    for bad in [
+        json!([steer(1, "s1")]),
+        json!([steer(0, "s1"), steer(0, "s2")]),
+        json!([steer(0, "")]),
+        json!([steer(0, &"x".repeat(65))]),
+        json!([{ "sent": 0, "id": "s1" }]),
+        json!("s1"),
+    ] {
+        let mut entry = good.clone();
+        entry["steers"] = bad.clone();
+        assert_eq!(read(&state(vec![entry], 6, 2)).unwrap(), [], "{bad}");
+    }
 }

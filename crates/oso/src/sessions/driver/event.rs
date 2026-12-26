@@ -99,10 +99,23 @@ pub enum Event {
     /// A message oso wrote to the agent, as the host's log gives it back to the oso that attached
     /// it (ADR 0312, step 4b): never a line of the agent's.
     Wrote(String),
+    /// As [`Event::Wrote`], one sent into the turn under way, with the id oso gave it (ADR 0303).
+    #[cfg_attr(not(unix), allow(dead_code, reason = "hosts run on Unix only"))]
+    Steered { text: String, id: String },
     /// A line of a known shape that shows nothing, named by its type and subtype.
     Other(String),
     /// A line that cannot be read: its length.
     Unreadable { bytes: usize },
+}
+
+impl Event {
+    /// The ids of the messages sent into a turn that this says were dropped unread (ADR 0303).
+    pub fn dropped(&self) -> &[String] {
+        match self {
+            Self::Claude(Own::Answer(answer)) if answer.error.is_none() => &answer.dropped,
+            _ => &[],
+        }
+    }
 }
 
 /// A message of the agent's, whole.

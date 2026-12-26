@@ -5,7 +5,7 @@
   ADR 0308's "One row under its text, as amended" (2026-12-19): the words are in a row inside the
   float, the edge says who has the keys, and the placeholder names none. "Alternatives considered":
   `RET` sends with a setting, by ADR 0340. The words while a turn runs by "What stops a turn, as
-  amended" (2026-12-24), below.
+  amended" (2026-12-24), below. The steering rows by "The words once steering is built" (2026-12-27).
 - Date: 2026-12-13
 
 ## Context
@@ -111,6 +111,20 @@ What holds now, while a turn runs:
   its heading says that an empty `C-c C-c` sends the next.
 - **`queue full` and `secret`** are said as before, with text or none.
 - **Narrow,** the parts drop as before. The second is 5 cells longer, so it goes 5 columns sooner.
+
+### The words once steering is built
+
+Written on 2026-12-27, with ADR 0303's step 2. While a turn runs and there is text:
+
+| When | Words |
+|---|---|
+| Steering works | `C-c C-c steers · C-u C-u C-c C-c queues · C-u C-c C-c stops and sends` |
+| The text is a slash command | `C-c C-c queues: commands run between turns · C-u C-c C-c stops and sends` |
+
+- **The mark** before the text is `↳` while the send key steers, with text or none: the mark that the
+  message then has in the transcript (the author, 2026-12-27).
+- **The other rows** stay. A CLI that cannot be steered, and a session on opencode, have the words of
+  "cannot be steered". So has a ninth message not read yet; the echo area says why once it is queued.
 
 ## Questions
 

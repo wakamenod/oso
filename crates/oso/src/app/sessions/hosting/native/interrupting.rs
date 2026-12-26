@@ -8,6 +8,8 @@
 //! - On tier 2 the process stays; on tier 1 it is interrupted with a signal, stopped if it does
 //!   not end, and resumed once it ended (`end`), as a resume is, under the trust judged then.
 //!   Windows has no tier 1: a signal there would end `claude` at once and leave its tools.
+//! - The person's interrupt also drops what they sent into the turn and the CLI has not read
+//!   (ADR 0303), which goes back to them (`stopped`); a send now's does not.
 //! - The queue pauses with the person's interrupt; a send now goes first and the queue goes on.
 //! - Why tier 2 is off, and why a request fell back, are logged as the CLI said them, escaped.
 //! - The control layer's answers and deadlines reach it through `control`.
@@ -57,6 +59,11 @@ impl App {
                 return Interrupted::No;
             }
         };
+        // The person's stop means that nothing goes on: what the CLI has not read comes back too.
+        let then = match then {
+            Then::Request(id) if pause && native.rows.steer_waits() => Then::Drop(id),
+            then => then,
+        };
         if pause {
             native.composing.interrupted();
         }
@@ -79,8 +86,12 @@ impl App {
         };
         match then {
             Then::Log(_) => {}
-            Then::Request(id) => {
-                if stream.request(id, Request::Interrupt).is_err()
+            Then::Request(id) | Then::Drop(id) => {
+                let request = match then {
+                    Then::Drop(_) => Request::InterruptAndDrop,
+                    _ => Request::Interrupt,
+                };
+                if stream.request(id, request).is_err()
                     && let Some(control) = native.control.as_mut()
                 {
                     let then = native.interrupt.not_written(control, Instant::now());

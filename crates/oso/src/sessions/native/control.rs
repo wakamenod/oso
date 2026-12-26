@@ -112,7 +112,9 @@ impl Control {
         let initialized = self.initialize == Initialize::Answered;
         match request {
             Request::Initialize => false,
-            Request::Interrupt => initialized && self.receipt != Some(false),
+            Request::Interrupt | Request::InterruptAndDrop => {
+                initialized && self.receipt != Some(false)
+            }
             Request::GetUsage
             | Request::UsageReport { .. }
             | Request::SetPermissionMode(_)

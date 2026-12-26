@@ -352,10 +352,13 @@ pub enum NativeAction {
     Prompt(isize),
     /// Move to the start of the tool row this many after, before if negative.
     Tool(isize),
-    /// From the composer (ADR 0165, step 2): send its text, or queue it while a turn runs;
+    /// From the composer (ADR 0165, step 2): send its text, into the turn that runs if the session
+    /// takes it so (ADR 0303), else queue it;
     /// while a queued message is edited there, put it back in its place. From the questions
     /// float (ADR 0310): send every question's answer.
     Send,
+    /// From the composer: send its text, or queue it for the end of the turn that runs (ADR 0303).
+    SendQueued,
     /// From the composer: interrupt the turn, then send its text ahead of the queue.
     SendNow,
     /// From the composer: cancel the edit of a queued message, or interrupt the turn; from

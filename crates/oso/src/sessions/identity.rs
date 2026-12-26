@@ -122,6 +122,32 @@ impl fmt::Display for SessionId {
     }
 }
 
+/// The ids of the messages oso writes one process, each a version 4 UUID: random bytes from the
+/// system, read once off the UI thread, that a count in their last four makes another each time.
+#[derive(Debug)]
+pub struct MessageIds {
+    base: [u8; 16],
+    next: u32,
+}
+
+impl MessageIds {
+    /// Ids that go on from `base`, of [`random_bytes`].
+    pub fn new(base: [u8; 16]) -> Self {
+        Self { base, next: 0 }
+    }
+
+    /// An id not given before.
+    pub fn next(&mut self) -> String {
+        let count = self.next.to_be_bytes();
+        self.next = self.next.wrapping_add(1);
+        let mut bytes = self.base;
+        for (byte, count) in bytes[12..].iter_mut().zip(count) {
+            *byte ^= count;
+        }
+        SessionId::from_random(bytes).0
+    }
+}
+
 /// 16 random bytes from the system, for an id (`oso_platform::random`). It reads a file, so
 /// never on the UI thread.
 pub fn random_bytes() -> io::Result<[u8; 16]> {
@@ -246,6 +272,16 @@ pub fn unique_name<'a>(base: &str, taken: impl Iterator<Item = &'a str> + Clone)
 #[cfg(test)]
 mod tests {
     use super::{MAX_NAME, SessionId, clean_name, unique_name};
+
+    #[test]
+    fn each_message_of_a_process_has_an_id_of_its_own() {
+        let mut ids = super::MessageIds::new([0xff; 16]);
+        let given: Vec<String> = (0..300).map(|_| ids.next()).collect();
+        let distinct: std::collections::HashSet<_> = given.iter().collect();
+        assert_eq!(distinct.len(), given.len());
+        assert!(given.iter().all(|id| super::SessionId::parse(id).is_some()));
+        assert_eq!(given[0], "ffffffff-ffff-4fff-bfff-ffffffffffff");
+    }
 
     #[test]
     fn an_id_is_a_version_4_uuid() {

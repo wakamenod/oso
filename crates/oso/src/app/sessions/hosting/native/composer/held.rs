@@ -9,7 +9,8 @@
 //! - The send goes only with the text the person sent, as the fix left it: the wait keeps the
 //!   composer and its revision, which only the fix's own edit moves on. A composer edited,
 //!   replaced or gone meanwhile drops the wait, and says so.
-//! - A send now goes as a send: the turn it meant to interrupt may have ended meanwhile.
+//! - A send now goes as a send: the turn it meant to interrupt may have ended meanwhile. One meant
+//!   for the queue still queues (ADR 0303).
 //! - `C-c C-k` drops the wait, and does nothing more; so does `dictation-cancel`.
 //! - The send then goes as any does: the composer's checks and the queue's rules apply then.
 //! - An exit or a restart drops every wait, and one that waits for the sessions waits for these
@@ -18,6 +19,7 @@
 use oso_core::buffer::BufferId;
 
 use super::Composing;
+use super::steering::Way;
 use crate::app::App;
 use crate::sessions::worker::SessionKey;
 
@@ -30,6 +32,8 @@ pub(in crate::app::sessions::hosting::native) struct Held {
     buffer: BufferId,
     /// That composer's revision then, or after a fix's edit there.
     revision: u64,
+    /// The way it goes then.
+    way: Way,
 }
 
 impl Composing {
@@ -45,8 +49,9 @@ impl Composing {
 }
 
 impl App {
-    /// Holds native session `key`'s send while the modeline says `fix`. Whether it was held.
-    pub(super) fn hold_send_for_fix(&mut self, key: SessionKey) -> bool {
+    /// Holds native session `key`'s send, `queued` if it is for the turn's end, while the modeline
+    /// says `fix`. Whether it was held.
+    pub(super) fn hold_send_for_fix(&mut self, key: SessionKey, queued: bool) -> bool {
         let Some(fixes) = self.dictation_fixes_shown() else {
             return false;
         };
@@ -64,6 +69,7 @@ impl App {
                 fixes,
                 buffer,
                 revision,
+                way: if queued { Way::Queue } else { Way::Usual },
             });
         }
         self.editor
@@ -117,13 +123,13 @@ impl App {
     /// is on its way out: then each is dropped, and says so.
     pub(in crate::app) fn send_held_composers(&mut self) {
         let leaving = self.leaving.is_under_way();
-        let due: Vec<(SessionKey, bool)> = (self.hosting.natives.map.iter())
+        let due: Vec<(SessionKey, Option<Way>)> = (self.hosting.natives.map.iter())
             .filter_map(|(key, native)| {
                 let held = native.composing.held.as_ref()?;
                 let ended = !held.fixes.iter().any(|&id| self.dictation_fix_runs(id));
                 let same = native.composing.buffer == Some(held.buffer)
                     && self.editor.buffer(held.buffer).map(|b| b.revision()) == Some(held.revision);
-                (ended || leaving).then_some((*key, same && !leaving))
+                (ended || leaving).then(|| (*key, (same && !leaving).then_some(held.way)))
             })
             .collect();
         for (key, goes) in due {
@@ -131,8 +137,8 @@ impl App {
                 native.composing.held = None;
             }
             match goes {
-                true => self.composer_send(key, false),
-                false => self.editor.message(
+                Some(way) => self.composer_send(key, way),
+                None => self.editor.message(
                     "The send that waited for the fix is dropped: the message changed meanwhile",
                 ),
             }

@@ -18,12 +18,18 @@ use crate::sessions::transcripts::WRAPPERS;
 /// The most texts oso sent that wait for the CLI to replay them.
 const MAX_SENT: usize = 8;
 
+/// The most ids kept of messages read into a turn: more than may wait at once.
+const MAX_READ: usize = 2 * MAX_SENT;
+
 /// What starts the note of a message oso sent that no replay came of: a later one's came.
 const PASSED: &str = "Not confirmed by claude: ";
 /// The process ended first.
 const ENDED: &str = "Not confirmed by claude, which ended: ";
 /// So, and the person's text is in their composer again.
 const BACK: &str = "Not confirmed by claude, which ended, and back in the composer: ";
+
+/// The person stopped the turn it was sent into, and the CLI dropped it unread.
+const DROPPED: &str = "Stopped before claude read it: ";
 
 /// What starts the note of a message from claude.ai.
 const FROM_REMOTE: &str = "From claude.ai, not from oso: ";
@@ -38,6 +44,9 @@ pub(super) struct Sent {
     version: u64,
     /// The version of the session's commands they were last looked up in.
     looked_up: u64,
+    /// The ids of the last ones read of those sent into a turn, at most [`MAX_READ`]: each may be
+    /// said again, the last of several read at once with the text of them all.
+    read: VecDeque<String>,
 }
 
 /// A text oso sent.
@@ -48,13 +57,32 @@ struct Text {
     from: Option<String>,
     /// The person sent it: nothing a start sends is theirs to have back.
     persons: bool,
-    /// A turn ended since, with no replay of it.
+    /// The turn it was sent for ended, with no replay of it.
     ended: bool,
+    /// The person's stop dropped it, unread.
+    dropped: bool,
+    /// The person sent it into the turn under way (ADR 0303): its id, by which alone it is known to
+    /// be read, and which turn it is for.
+    steers: Option<(String, Steers)>,
     /// oso's wake (ADR 0302): its row's words.
     wake: Option<String>,
 }
 
+/// Which turn's end a steering message may still outlive.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Steers {
+    /// The one it was sent into: one that ends before it is read, the CLI starts the next with it.
+    First,
+    /// None: that turn ended, and it is for the next.
+    Next,
+}
+
 impl Text {
+    /// Whether it was sent into a turn and may yet be read, which its id alone says.
+    fn waits_for_its_id(&self) -> bool {
+        self.steers.is_some() && !self.ended
+    }
+
     /// The row it is once the CLI took it: a wake by its fixed start too, as one a restart
     /// carried has no words of its row.
     fn row(self) -> Kind {
@@ -87,6 +115,10 @@ pub struct Sending<'a> {
     pub from: Option<&'a str>,
     pub persons: bool,
     pub ended: bool,
+    /// The person sent it into the turn under way (ADR 0303).
+    pub steers: bool,
+    /// The person stopped that turn, and it was dropped unread.
+    pub dropped: bool,
     /// oso's wake (ADR 0302): its row's words.
     pub wake: Option<&'a str>,
 }
@@ -97,6 +129,86 @@ impl Rows {
     #[must_use]
     pub fn sent(&mut self, text: &str) -> Option<RowChange> {
         self.wait_for(text, None, true)
+    }
+
+    /// Notes that oso sent `text`, with id `id`, as the person's message into the turn under way (ADR 0303): as
+    /// [`Rows::sent`], but it is unconfirmed only once the turn after ended too.
+    #[must_use]
+    pub fn steered(&mut self, text: &str, id: &str) -> Option<RowChange> {
+        let change = self.wait_for(text, None, true);
+        if let Some(sent) = self.sent.texts.back_mut() {
+            sent.steers = Some((id.to_owned(), Steers::First));
+        }
+        change
+    }
+
+    /// As [`Rows::steered`], as the oso before had it: `next` if the turn it was sent into ended.
+    #[must_use]
+    pub fn steered_before(&mut self, text: &str, id: &str, next: bool) -> Option<RowChange> {
+        let change = self.steered(text, id);
+        if let Some((_, turn)) = (self.sent.texts.back_mut()).and_then(|sent| sent.steers.as_mut())
+            && next
+        {
+            *turn = Steers::Next;
+        }
+        change
+    }
+
+    /// What waits, for the oso after this one: each text, and of one sent into a turn that may yet be
+    /// read, its id and whether that turn ended. One dropped waits for nothing: `M-p` has it.
+    pub fn sending_carried(&self) -> impl Iterator<Item = (&str, Option<(&str, bool)>)> {
+        (self.sent.texts.iter())
+            .filter(|sent| !sent.dropped)
+            .map(|sent| {
+                let steers = sent.steers.as_ref().filter(|_| !sent.ended);
+                let steers = steers.map(|(id, turn)| (id.as_str(), *turn == Steers::Next));
+                (sent.text.as_str(), steers)
+            })
+    }
+
+    /// The person's stop dropped the messages `ids`, sent into the turn and not read: their texts,
+    /// oldest first. They stand as dropped until [`Rows::steers_back`].
+    pub fn steers_dropped(&mut self, ids: &[String]) -> Vec<String> {
+        let mut texts = Vec::new();
+        for sent in &mut self.sent.texts {
+            let is_one = (sent.steers.as_ref()).is_some_and(|(id, _)| ids.contains(id));
+            if is_one && !sent.dropped {
+                (sent.ended, sent.dropped) = (true, true);
+                texts.push(sent.text.clone());
+                self.sent.version += 1;
+            }
+        }
+        texts
+    }
+
+    /// The messages `ids`, dropped, are in the person's composer again: they show no more.
+    pub fn steers_back(&mut self, ids: &[String]) {
+        (self.sent.texts).retain(|sent| {
+            let is_one = (sent.steers.as_ref()).is_some_and(|(id, _)| ids.contains(id));
+            !(sent.dropped && is_one)
+        });
+        self.sent.version += 1;
+    }
+
+    /// Whether a message sent into a turn waits to be read, and may be yet.
+    pub fn steer_waits(&self) -> bool {
+        self.sent.texts.iter().any(Text::waits_for_its_id)
+    }
+
+    /// No turn came for the messages sent into one and not read: they are unconfirmed.
+    pub fn steers_given_up(&mut self) {
+        for sent in &mut self.sent.texts {
+            if sent.waits_for_its_id() {
+                sent.ended = true;
+                self.sent.version += 1;
+            }
+        }
+    }
+
+    /// Whether one more may be sent into the turn under way: else it would push out the oldest
+    /// that waits, which the CLI may still read.
+    pub fn may_steer(&self) -> bool {
+        self.sent.texts.len() < MAX_SENT
     }
 
     /// Notes that oso sent `text` as the message a session started with, the person's or oso's
@@ -133,6 +245,8 @@ impl Rows {
             from,
             persons,
             ended: false,
+            dropped: false,
+            steers: None,
             wake: None,
         });
         self.sent.version += 1;
@@ -154,14 +268,19 @@ impl Rows {
             from: sent.from.as_deref(),
             persons: sent.persons,
             ended: sent.ended,
+            steers: sent.steers.is_some(),
+            dropped: sent.dropped,
             wake: sent.wake.as_deref(),
         })
     }
 
-    /// A turn ended: what waits was not replayed in it, and may be late.
+    /// A turn ended: what waits was not replayed in it, and may be late. A message sent into it
+    /// is for the next.
     pub(super) fn sending_turn_ended(&mut self) {
         for sent in &mut self.sent.texts {
-            if !sent.ended {
+            if let Some((_, turn @ Steers::First)) = &mut sent.steers {
+                *turn = Steers::Next;
+            } else if !sent.ended {
                 sent.ended = true;
                 self.sent.version += 1;
             }
@@ -223,6 +342,7 @@ impl Rows {
     /// The note of `sent`, which the CLI did not replay: what `said` says of it, and of a brief
     /// whose it is. The text's later lines are further in, so that none reads as another note.
     fn unconfirmed(&mut self, said: &str, sent: &Text) -> RowChange {
+        let said = if sent.dropped { DROPPED } else { said };
         let from = match &sent.from {
             Some(from) => format!("a message from {}: ", one_line(from)),
             None => String::new(),
@@ -241,17 +361,61 @@ impl Rows {
     /// before it and not replayed; else a note or nothing.
     pub(super) fn replayed(&mut self, text: String) -> Vec<RowChange> {
         // Of two alike, the one whose turn may be under way.
-        let alike = || (self.sent.texts.iter().enumerate()).filter(|(_, sent)| sent.text == text);
+        // One sent into a turn is known by its id alone.
+        let alike = || {
+            (self.sent.texts.iter().enumerate())
+                .filter(|(_, sent)| sent.steers.is_none() && sent.text == text)
+        };
         let Some((at, _)) = (alike().find(|(_, sent)| !sent.ended)).or_else(|| alike().next())
         else {
             return self.not_sent(text).into_iter().collect();
         };
-        self.sent.version += 1;
-        let mut changes = Vec::new();
-        for passed in self.sent.texts.drain(..at).collect::<Vec<_>>() {
-            changes.push(self.unconfirmed(PASSED, &passed));
+        self.take_sent(at)
+    }
+
+    /// The messages `ids` were read, as a line of the CLI's says (ADR 0303): the row of each oso
+    /// sent into a turn and that waited.
+    pub(super) fn took(&mut self, ids: &[String]) -> Vec<RowChange> {
+        (ids.iter())
+            .filter_map(|id| self.steer_read(id))
+            .flatten()
+            .collect()
+    }
+
+    /// The message `id` was read: its row, if oso sent it into a turn and it waited, or nothing if it
+    /// is there already. `None` for an id of no such message.
+    fn steer_read(&mut self, id: &str) -> Option<Vec<RowChange>> {
+        if self.sent.read.iter().any(|read| read == id) {
+            return Some(Vec::new());
         }
-        if let Some(sent) = self.sent.texts.pop_front() {
+        let is_it = |sent: &Text| sent.steers.as_ref().is_some_and(|(its, _)| its == id);
+        let at = self.sent.texts.iter().position(is_it)?;
+        if self.sent.read.len() == MAX_READ {
+            self.sent.read.pop_front();
+        }
+        self.sent.read.push_back(id.to_owned());
+        Some(self.take_sent(at))
+    }
+
+    /// The message sent at `at` was taken: its row, after a note of each sent before it, but of one
+    /// sent into a turn, which may yet be read.
+    fn take_sent(&mut self, at: usize) -> Vec<RowChange> {
+        self.sent.version += 1;
+        let taken = self.sent.texts.remove(at);
+        let before: Vec<Text> = self.sent.texts.drain(..at).collect();
+        let (wait, passed): (Vec<_>, Vec<_>) = before.into_iter().partition(Text::waits_for_its_id);
+        for sent in wait.into_iter().rev() {
+            self.sent.texts.push_front(sent);
+        }
+        let mut changes: Vec<_> = (passed.iter())
+            .map(|passed| self.unconfirmed(PASSED, passed))
+            .collect();
+        if let Some(sent) = taken {
+            // Read while a turn ran, it starts a part of it, as another session's does (ADR 0200).
+            let at = self.rows.len();
+            if sent.steers.is_some() && at > self.turn_from {
+                self.splits.push(at);
+            }
             let row = sent.row();
             // oso's wake stands folded, as a peer message does (ADR 0302).
             let folded = matches!(row, Kind::Wake { .. });
@@ -296,6 +460,7 @@ impl Rows {
     /// A user message: its tool results land on their calls; a replay of the session's own is
     /// the person's, a brief, another session's message (ADR 0200), a note or nothing.
     pub(super) fn user(&mut self, mut message: Incoming) -> Vec<RowChange> {
+        let id = message.uuid.clone().filter(|_| message.taken);
         self.keep(message.uuid.take(), message.parent.is_none());
         let mut changes = Vec::new();
         for mut result in message.results {
@@ -336,6 +501,12 @@ impl Rows {
         }
         // A subagent's prompt is its tool call's input, shown there.
         if message.parent.is_some() || !message.taken {
+            return changes;
+        }
+        // One oso sent into a turn, by its id: its row is of the text oso sent, never the line's, so
+        // however the line says that it came, no other words pass for the person's.
+        if let Some(read) = id.and_then(|id| self.steer_read(&id)) {
+            changes.extend(read);
             return changes;
         }
         // From another session as its line's origin says, whatever its text (ADR 0200).

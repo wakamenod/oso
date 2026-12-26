@@ -30,8 +30,8 @@
 //!   (question 2, (a)).
 //! - The start carries the blob, what the next oso needs back that no line says, and the app
 //!   sends it again as it changes (`carry::host_blob`, step 4a). The reader sets the log's floor
-//!   at each turn's start: the line that wrote the person's message while no turn ran, so the
-//!   next owner sees the turn from there.
+//!   at each turn's start: the line that wrote the message it runs on, so the next owner sees
+//!   the turn from there (`floor`).
 //! - At its start, a dev build with the switch on attaches the hosts an earlier oso left
 //!   (`found`, step 4b). Such a host is no child of oso's: it is ended by its id and start time,
 //!   and the reader reads what it replays (`replay`) before its live lines.
@@ -56,11 +56,11 @@ use oso_session_host::wire::{
     write_frame,
 };
 
+use floor::{Floor, set_floor};
 use frames::{pin_all, write_frames};
 use input::Input;
 use replay::{Before, Replay, Settled};
 
-use super::batch;
 use super::kept::Kept;
 use super::pause::Pausing;
 use super::process::Process;
@@ -381,6 +381,7 @@ impl Stream {
             reaped: Arc::clone(&reaped),
             pausing: Arc::clone(&pausing),
             failed: Arc::default(),
+            ids: Arc::default(),
         };
         let (queue, events) = mpsc::channel();
         let acks = frames::acks(frames.clone());
@@ -392,11 +393,7 @@ impl Stream {
         let started = named("oso-native-host-write", move || {
             write_frames(connection, &cut, &to_write);
         })
-        .and_then(|()| {
-            named("oso-native-batch", move || {
-                batch::batch(&events, deliver, Some(acks));
-            })
-        })
+        .and_then(|()| stream.batching(events, deliver, Some(acks)))
         .and_then(|()| {
             let (hosted, pausing) = (Arc::clone(&hosted), Arc::clone(&pausing));
             let ours = opencode::Ours {
@@ -469,8 +466,7 @@ fn read(
         stderr: Vec::new(),
         status: None,
         end_read: false,
-        // No turn runs before the first message, nor after a result.
-        between_turns: true,
+        floor: Floor::default(),
     };
     let mut ended = false;
     if let Some(replay) = replay {
@@ -512,7 +508,7 @@ struct Reader {
     status: Option<i32>,
     /// Whether the host said `claude`'s end.
     end_read: bool,
-    between_turns: bool,
+    floor: Floor,
 }
 
 impl Reader {
@@ -529,7 +525,8 @@ impl Reader {
         let handed = match line.kind {
             Kind::Out => {
                 let event = event.unwrap_or_else(|| self.driver.parse(&line.bytes));
-                self.between_turns |= matches!(event, Event::TurnEnded { .. });
+                let floor = self.floor.said(&event);
+                set_floor(floor, pins);
                 self.kept
                     .note(self.driver, &line.bytes, &event, Some(line.seq));
                 pin_all(self.kept.pins(), &mut self.pinned, pins);
@@ -544,15 +541,19 @@ impl Reader {
             }
             Kind::In => {
                 let message = self.driver.wrote(&line.bytes) == Wrote::Message;
-                if self.between_turns && message {
-                    self.between_turns = false;
-                    let _ = pins.send(ToHost::Floor(line.seq).to_bytes());
+                let steered = message.then(|| self.driver.steered(&line.bytes)).flatten();
+                if message {
+                    let id = steered.as_ref().map(|(_, id)| id.as_str());
+                    set_floor(self.floor.wrote(line.seq, id), pins);
                 }
                 // The oso before wrote it: the app shows it as sent, unless its transcript did.
                 (settled.is_some() && message)
-                    .then(|| self.driver.text(&line.bytes))
+                    .then(|| match steered {
+                        Some((text, id)) => Some(Event::Steered { text, id }),
+                        None => self.driver.text(&line.bytes).map(Event::Wrote),
+                    })
                     .flatten()
-                    .map(|text| Item::Event(Event::Wrote(text)))
+                    .map(Item::Event)
             }
             Kind::Gap { bytes, .. } | Kind::Skipped { bytes } => {
                 let bytes = usize::try_from(bytes).unwrap_or(usize::MAX);
@@ -575,6 +576,7 @@ impl Reader {
 
 mod again;
 mod crashed;
+mod floor;
 pub mod found;
 mod frames;
 mod holding;

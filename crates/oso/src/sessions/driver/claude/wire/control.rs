@@ -55,6 +55,8 @@ pub struct Answer {
     pub remote: Option<Box<Enabled>>,
     /// What a side question's gives (ADR 0239).
     pub side: Option<Box<SideAnswer>>,
+    /// The ids of the messages an interrupt dropped unread (ADR 0303).
+    pub dropped: Box<[String]>,
 }
 
 /// The id of `initialize`, the first request; the others have the ids after it.
@@ -71,6 +73,9 @@ pub fn request(id: u64, request: Request) -> String {
         &match request {
             Request::Initialize => plain("initialize"),
             Request::Interrupt => plain("interrupt"),
+            Request::InterruptAndDrop => {
+                serde_json::json!({ "subtype": "interrupt", "cancel_queued": true })
+            }
             Request::GetUsage => plain("get_usage"),
             Request::UsageReport { breakdown: true } => plain("get_usage"),
             Request::UsageReport { breakdown: false } => {
@@ -153,5 +158,6 @@ pub(super) fn answer(object: &Map<String, Value>) -> Option<Answer> {
             .and_then(Value::as_bool),
         remote: body.and_then(remote::enabled).map(Box::new),
         side: body.and_then(side::answer).map(Box::new),
+        dropped: (body.map(|body| super::messages::ids(body, "cancelled"))).unwrap_or_default(),
     })
 }

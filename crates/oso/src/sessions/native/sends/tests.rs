@@ -3,7 +3,7 @@
 //!
 //! Must not depend on: the UI, threads or the stream.
 
-use super::super::queue::{MAX_QUEUED, Queue, Refusal, Run, Sent, Turn};
+use super::super::queue::{MAX_QUEUED, NotSteered, Queue, Refusal, Run, Sent, Turn};
 use super::{Holds, MarkKind, Outcome, Piece, SendKeys, outcome, text_of, words};
 
 fn turn(busy: bool, run: Run) -> Turn {
@@ -54,16 +54,25 @@ fn the_outcome_is_what_the_send_does() {
             }
             for busy in [false, true] {
                 for run in [Run::Starting, Run::Running, Run::Ended] {
-                    for leaving in [false, true] {
+                    for (leaving, able) in [
+                        (false, Err(NotSteered::Unable)),
+                        (true, Err(NotSteered::Unable)),
+                        (false, Err(NotSteered::Command)),
+                        (false, Ok(())),
+                    ] {
                         let at = Turn { busy, run, leaving };
                         let mut queue = queue(waiting, editing);
-                        let said = outcome(&queue, at);
-                        let did = queue.send("text".to_owned(), at);
-                        let case = format!("{waiting} {editing} {busy} {run:?} {leaving}");
+                        let said = outcome(&queue, at, able);
+                        let did = queue.steer("text".to_owned(), at, able);
+                        let case = format!("{waiting} {editing} {busy} {run:?} {leaving} {able:?}");
                         let agrees = match said {
                             Outcome::Sends => matches!(did, Sent::Now(_)),
                             Outcome::PutsBack => did == Sent::PutBack,
                             Outcome::Full => did == Sent::Refused(Refusal::Full),
+                            Outcome::Steers => able.is_ok() && matches!(did, Sent::Steered(_)),
+                            Outcome::QueuesCommand => {
+                                able == Err(NotSteered::Command) && did == Sent::Queued(1)
+                            }
                             Outcome::QueuesForTurn(behind) => {
                                 run == Run::Running && did == Sent::Queued(behind + 1)
                             }
@@ -86,6 +95,8 @@ fn the_outcome_is_what_the_send_does() {
 fn each_outcome_has_its_mark() {
     let marks = [
         (Outcome::Sends, "›", MarkKind::Sends),
+        (Outcome::Steers, "↳", MarkKind::Steers),
+        (Outcome::QueuesCommand, "⏸", MarkKind::Queues),
         (Outcome::QueuesForTurn(0), "⏸", MarkKind::Queues),
         (Outcome::QueuesUntilStarts, "⏸", MarkKind::Queues),
         (Outcome::QueuesUntilRuns, "⏸", MarkKind::Queues),
@@ -101,8 +112,23 @@ fn each_outcome_has_its_mark() {
 #[test]
 fn the_words_say_each_outcome_with_its_keys() {
     let keys = keys();
-    let cases: [(Outcome, &[&str]); 7] = [
+    let cases: [(Outcome, &[&str]); 9] = [
         (Outcome::Sends, &["C-c C-c sends"]),
+        (
+            Outcome::Steers,
+            &[
+                "C-c C-c steers",
+                "C-u C-u C-c C-c queues",
+                "C-u C-c C-c stops and sends",
+            ],
+        ),
+        (
+            Outcome::QueuesCommand,
+            &[
+                "C-c C-c queues: commands run between turns",
+                "C-u C-c C-c stops and sends",
+            ],
+        ),
         (
             Outcome::QueuesForTurn(0),
             &[

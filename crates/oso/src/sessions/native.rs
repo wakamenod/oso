@@ -85,6 +85,7 @@ pub mod side;
 pub mod slash;
 pub mod stand_in;
 pub mod status;
+pub mod steering;
 pub mod suggest;
 pub mod switch;
 pub mod tail;

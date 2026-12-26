@@ -1,7 +1,7 @@
 //! What the composer's send key does now, said before it is pressed (ADR 0305, ADR 0308): the
 //! mark on the composer's first row and the words in its float, under its text, both from
-//! [`outcome`], so that they cannot disagree. These are the outcomes oso has today; steering
-//! (ADR 0303) and a request that takes the composer's text come with rows of their own.
+//! [`outcome`], so that they cannot disagree. A request that takes the composer's text comes with
+//! a row of its own.
 //!
 //! Must not depend on: the UI, threads or the stream. The caller says where the session is and
 //! which keys are bound.
@@ -13,7 +13,7 @@
 //! - With nothing written while a turn runs, no word is said: a send then queues nothing, the row
 //!   above the composer names the key that stops the turn, and a paused queue's heading the send.
 
-use super::queue::{MAX_QUEUED, Queue, Run, Turn};
+use super::queue::{MAX_QUEUED, NotSteered, Queue, Run, Turn};
 
 /// What a composer holds, as far as its words need it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -30,6 +30,10 @@ pub enum Holds {
 pub enum Outcome {
     /// Writes it to the session, which is idle.
     Sends,
+    /// Writes it into the turn under way, which reads it after its current tool calls (ADR 0303).
+    Steers,
+    /// Queues it for the end of the turn under way, as a command runs only between turns.
+    QueuesCommand,
     /// Queues it for the end of the turn under way, behind this many of the person's messages.
     QueuesForTurn(usize),
     /// Queues it until the session's process has started.
@@ -43,19 +47,24 @@ pub enum Outcome {
 }
 
 /// What `C-c C-c` does with the composer's text now, the session's queue being `queue` and
-/// `turn` where the session is.
-pub fn outcome(queue: &Queue, turn: Turn) -> Outcome {
+/// `turn` where the session is, and `able` as in [`Queue::steer`].
+pub fn outcome(queue: &Queue, turn: Turn, able: Result<(), NotSteered>) -> Outcome {
     if queue.editing().is_some() {
         return Outcome::PutsBack;
     }
     if turn.run == Run::Running && !turn.busy {
         return Outcome::Sends;
     }
+    let steers = queue.steers(turn, able);
+    if steers.is_ok() {
+        return Outcome::Steers;
+    }
     let waiting = queue.waiting().len();
     if waiting >= MAX_QUEUED {
         return Outcome::Full;
     }
     match turn.run {
+        Run::Running if steers == Err(NotSteered::Command) => Outcome::QueuesCommand,
         Run::Running => Outcome::QueuesForTurn(waiting),
         Run::Starting => Outcome::QueuesUntilStarts,
         Run::Ended => Outcome::QueuesUntilRuns,
@@ -66,6 +75,7 @@ pub fn outcome(queue: &Queue, turn: Turn) -> Outcome {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MarkKind {
     Sends,
+    Steers,
     Queues,
     PutsBack,
 }
@@ -75,6 +85,7 @@ impl Outcome {
     pub fn mark(self) -> &'static str {
         match self.mark_kind() {
             MarkKind::Sends => "›",
+            MarkKind::Steers => "↳",
             MarkKind::Queues => "⏸",
             MarkKind::PutsBack => "✎",
         }
@@ -84,8 +95,10 @@ impl Outcome {
     pub fn mark_kind(self) -> MarkKind {
         match self {
             Self::Sends => MarkKind::Sends,
+            Self::Steers => MarkKind::Steers,
             Self::PutsBack => MarkKind::PutsBack,
             Self::QueuesForTurn(_)
+            | Self::QueuesCommand
             | Self::QueuesUntilStarts
             | Self::QueuesUntilRuns
             | Self::Full => MarkKind::Queues,
@@ -145,7 +158,7 @@ pub fn words(outcome: Outcome, holds: Holds, keys: &SendKeys) -> Vec<Part> {
         part.push(Piece::Warning("secret"));
         return vec![part];
     }
-    if holds == Holds::Nothing && matches!(outcome, Outcome::QueuesForTurn(_)) {
+    if holds == Holds::Nothing && matches!(outcome, Outcome::QueuesForTurn(_) | Outcome::Steers) {
         return Vec::new();
     }
     let stops = keys.prefix.as_deref().map(|prefix| {
@@ -154,6 +167,17 @@ pub fn words(outcome: Outcome, holds: Holds, keys: &SendKeys) -> Vec<Part> {
     });
     let mut parts = match outcome {
         Outcome::Sends => vec![says(" sends")],
+        Outcome::Steers => {
+            let queues = keys.prefix.as_deref().map(|prefix| {
+                let key = format!("{prefix} {prefix} {send}");
+                vec![Piece::Key(key), Piece::Words(" queues".to_owned())]
+            });
+            [Some(says(" steers")), queues]
+                .into_iter()
+                .flatten()
+                .collect()
+        }
+        Outcome::QueuesCommand => vec![says(" queues: commands run between turns")],
         Outcome::QueuesForTurn(0) => vec![says(" queues for the turn's end")],
         Outcome::QueuesForTurn(behind) => vec![says(&format!(" queues behind {behind}"))],
         Outcome::QueuesUntilStarts => vec![says(" queues until it starts")],
@@ -173,7 +197,11 @@ pub fn words(outcome: Outcome, holds: Holds, keys: &SendKeys) -> Vec<Part> {
         // Said above.
         Outcome::Full => Vec::new(),
     };
-    if let (Outcome::QueuesForTurn(_), Some(stops)) = (outcome, stops) {
+    let runs = matches!(
+        outcome,
+        Outcome::QueuesForTurn(_) | Outcome::QueuesCommand | Outcome::Steers
+    );
+    if let (true, Some(stops)) = (runs, stops) {
         parts.push(stops);
     }
     parts

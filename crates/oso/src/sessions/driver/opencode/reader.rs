@@ -12,9 +12,8 @@
 //!   compaction or the turn's end. Then it is given whole.
 //! - A call is given as `calls` says: that it starts, then what it works on, then its result,
 //!   each once.
-//! - A subagent's updates have a lane of their own, so that its text never mixes with the
-//!   session's. They all have a parent, and an update that does not say readably whose it is, is
-//!   given as no event.
+//! - A subagent's updates have a lane of their own, so that its text never mixes with the session's.
+//!   They all have a parent, and one that does not say readably whose it is, is given as no event.
 //! - A request may be allowed only when `asks` can show all of what would run. One that names its
 //!   call but does not say that is an event the person may only deny; any other is an [`Own::Ask`],
 //!   which stays open. [`Reader::allow`] never allows either. So the connection is the reader's own:
@@ -376,6 +375,7 @@ impl Reader {
                 directory: self.directory.clone(),
                 model: self.model.clone(),
                 version: self.version.clone(),
+                took: Box::default(),
             },
             init: Default::default(),
         }]

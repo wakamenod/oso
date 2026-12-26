@@ -347,8 +347,9 @@ impl Rows {
             Event::TurnEnded { turn, local } => self.result(turn, local.is_some()),
             Event::Unreadable { bytes } => vec![self.push(Kind::Unreadable(bytes), 0, false)],
             Event::Wrote(text) => self.sent(&text).into_iter().collect(),
-            Event::Ready { .. }
-            | Event::Background { .. }
+            Event::Steered { text, id } => self.steered(&text, &id).into_iter().collect(),
+            Event::Ready { ready, .. } => self.took(&ready.took),
+            Event::Background { .. }
             | Event::TurnStarted
             | Event::Status { .. }
             | Event::Options(_)
@@ -571,7 +572,8 @@ impl Rows {
     /// A turn ended: what still streams or runs is closed, and the result is a row. The calls
     /// stay known by their ids, so a late result or task still finds its call.
     fn result(&mut self, result: TurnEnded, command: bool) -> Vec<RowChange> {
-        let mut changes = self.close_turn();
+        let mut changes = self.took(&result.took);
+        changes.extend(self.close_turn());
         self.goes_on = false;
         self.sending_turn_ended();
         // What the turn did folds to one line, before its result (ADR 0200).

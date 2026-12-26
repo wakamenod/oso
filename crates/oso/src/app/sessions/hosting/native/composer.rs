@@ -15,8 +15,10 @@
 //! - What oso sends a native session is put into the composer, or a review's confirmed
 //!   question sent, by `composed` (part 2f).
 //! - A send while a dictation's fix runs waits for it, in `held` (ADR 0175, step 2).
+//! - What goes into the turn under way is `steering`'s (ADR 0303).
 //! - What the person sent, and `M-p` over it, is `past`'s.
 //! - What an empty composer's placeholder says is `placeholder`'s (ADR 0170).
+//! - Which window carries it, and going there and back, is `windows`'.
 
 mod composed;
 mod held;
@@ -26,21 +28,25 @@ mod placeholder;
 mod queue_log;
 mod queued;
 mod says;
+mod steering;
+mod windows;
 
 pub(in crate::app) use placeholder::Placeholder;
 pub(in crate::app) use says::Says;
 pub(super) use says::run_of;
+pub(in crate::app) use steering::Way;
+pub(super) use steering::next_turn_comes;
 
 use oso_core::buffer::{BufferId, Mode, Replacement};
 use oso_core::editor::{Editor, NativeAction};
-use oso_core::window::{DockSlot, WindowId};
+use oso_core::window::DockSlot;
 
 use super::NativeSessions;
-use super::carrier::carrier;
 use super::interrupting::Interrupted;
 use crate::app::App;
 use crate::app::sessions::withheld_draft;
-use crate::sessions::native::queue::{MAX_MESSAGE, Queue, Refusal, Run, Sent, Turn};
+use crate::sessions::native::queue::{MAX_MESSAGE, Queue, Refusal, Sent, Turn};
+use crate::sessions::native::steering::Steering;
 use crate::sessions::state::Target;
 use crate::sessions::stream::NotSent;
 use crate::sessions::worker::{Job, SessionKey};
@@ -66,6 +72,8 @@ pub(super) struct Composing {
     walk: Option<past::Walk>,
     /// A turn is under way: what is sent now is queued.
     pub(super) busy: bool,
+    /// Whether its process takes a message into a turn (ADR 0303).
+    pub(super) steering: Steering,
     /// When the turn under way started, as far as the stream said it: what `oso-restart`
     /// carries of it (ADR 0281).
     pub(super) turn_since: Option<std::time::Instant>,
@@ -188,9 +196,11 @@ impl App {
         match action {
             // While a dictation's fix runs, the send waits for it to end, and then sends the
             // fixed text (ADR 0175, step 2).
-            NativeAction::Send | NativeAction::SendNow if self.hold_send_for_fix(key) => {}
-            NativeAction::Send => self.composer_send(key, false),
-            NativeAction::SendNow => self.composer_send(key, true),
+            NativeAction::Send | NativeAction::SendQueued | NativeAction::SendNow
+                if self.hold_send_for_fix(key, action == NativeAction::SendQueued) => {}
+            NativeAction::Send => self.composer_send(key, Way::Usual),
+            NativeAction::SendQueued => self.composer_send(key, Way::Queue),
+            NativeAction::SendNow => self.composer_send(key, Way::Now),
             // From the transcript, an interrupt alone (step 2c).
             NativeAction::Cancel if offset.is_some() => self.person_interrupts(key),
             // A send that waits for a fix is dropped, and nothing more.
@@ -267,10 +277,10 @@ impl App {
         })
     }
 
-    /// `C-c C-c`: sends the composer's text now, queues it, or puts an edited queued message
-    /// back in its place, as the queue's rules say. `now`, `C-u C-c C-c`: puts it ahead of
-    /// the queue and interrupts the turn under way (step 2c).
-    pub(in crate::app) fn composer_send(&mut self, key: SessionKey, now: bool) {
+    /// `C-c C-c`: sends the composer's text now, also into the turn under way (ADR 0303), queues it,
+    /// or puts an edited queued message back in its place, as the queue's rules say, or as `way`
+    /// has it.
+    pub(in crate::app) fn composer_send(&mut self, key: SessionKey, way: Way) {
         let Some(id) = self.composer(key) else {
             return;
         };
@@ -303,10 +313,7 @@ impl App {
             return;
         };
         let taken = text.clone();
-        let sent = match now {
-            true => native.composing.queue.send_now(text, turn),
-            false => native.composing.queue.send(text, turn),
-        };
+        let (sent, why) = steering::decided(native, text, turn, way);
         // Sent or queued: the window it was written in follows again.
         let mut went = true;
         match sent {
@@ -316,6 +323,9 @@ impl App {
                 went = false;
                 self.not_sent(key, None);
             }
+            Sent::Steered(text) if self.steer(key, &text) => self.sent_from_composer(key, &taken),
+            Sent::Steered(_) => went = false,
+            Sent::Interrupts(text) => went = self.interrupt_and_steer(key, &text),
             Sent::Next(text) if !self.deliver(key, &text) => {
                 went = false;
                 self.not_sent(key, Some(text));
@@ -328,21 +338,13 @@ impl App {
             Sent::Queued(count) => {
                 self.log_queued(key, count, false, turn);
                 self.sent_from_composer(key, &taken);
-                let when = match turn.run {
-                    Run::Running => "C-c C-q goes to the queue",
-                    Run::Starting if turn.busy => "it goes once the first turn ends",
-                    Run::Starting => "it goes once the session runs",
-                    Run::Ended => "the session stopped, so it waits",
-                };
-                self.editor.message(format!("Queued as {count}: {when}"));
+                self.say_queued(key, count, turn, why);
             }
             // It goes first, the queue not paused: a send now is a send (Q1 (a)).
             Sent::Ahead(count) => {
                 self.log_queued(key, count, true, turn);
                 self.sent_from_composer(key, &taken);
-                if self.native_interrupt(key, false) != Interrupted::Yes {
-                    self.editor.message("It goes first, once the turn ends");
-                }
+                self.interrupt_for_queued(key);
             }
             Sent::PutBack => {
                 went = false;
@@ -357,39 +359,6 @@ impl App {
         if went {
             self.transcript_to_end(key);
         }
-    }
-
-    /// Puts the window that carries native session `key`'s composer at the end of its
-    /// transcript, with its mark, so that it follows the conversation.
-    fn transcript_to_end(&mut self, key: SessionKey) {
-        let Some(transcript) = self.hosting.natives.map.get(&key).map(|n| n.buffer) else {
-            return;
-        };
-        let end = (self.editor.buffer(transcript)).map(|buffer| buffer.text().len());
-        let carrier = self.transcript_carrier(key, transcript);
-        let window = carrier.and_then(|id| self.editor.window_by_id(id));
-        if let (Some(end), Some(window)) = (end, window) {
-            let mut selections = window.selections.clone();
-            selections.keep_primary();
-            selections.move_primary(end);
-            let (id, scroll) = (window.id(), window.scroll());
-            self.editor.restore_positions_in(id, selections, scroll);
-        }
-    }
-
-    /// The window that carries native session `key`'s composer, which shows `transcript`. With the
-    /// composer hidden, the selected window, if it shows it.
-    fn transcript_carrier(&mut self, key: SessionKey, transcript: BufferId) -> Option<WindowId> {
-        self.composer(key);
-        // As its request's line has its place, that window is the one (ADR 0182).
-        let carried = [DockSlot::Composer, DockSlot::Request]
-            .into_iter()
-            .find_map(|slot| carrier(&self.editor, transcript, slot))
-            .map(|(id, _)| id);
-        carried.or_else(|| {
-            let (selected, _) = self.editor.tiled();
-            (selected.buffer() == transcript).then(|| selected.id())
-        })
     }
 
     /// Writes `text` to native session `key` as the person's message. Whether it went.
@@ -475,6 +444,7 @@ impl App {
     pub(super) fn composer_ended(&mut self, key: SessionKey) {
         if let Some(native) = self.hosting.natives.map.get_mut(&key) {
             native.composing.busy = false;
+            native.composing.steering.process_ended();
             native.composing.queue.ended();
             native.composing.suggestion = None;
         }
@@ -486,6 +456,7 @@ impl App {
     pub(super) fn composer_idle(&mut self, key: SessionKey) {
         if let Some(native) = self.hosting.natives.map.get_mut(&key) {
             native.composing.busy = false;
+            native.composing.steering.process_ended();
         }
     }
 
@@ -508,41 +479,6 @@ impl App {
     fn person_interrupts(&mut self, key: SessionKey) {
         if self.native_interrupt(key, true) == Interrupted::NoTurn && !self.stop_subagents(key) {
             self.editor.message("No turn runs to interrupt");
-        }
-    }
-
-    /// `i` and `C-c C-o`: to the composer, or back to the window that carries it.
-    pub(super) fn composer_go(&mut self, key: SessionKey, to_composer: bool) {
-        let Some(transcript) = self
-            .hosting
-            .natives
-            .map
-            .get(&key)
-            .map(|native| native.buffer)
-        else {
-            return;
-        };
-        // Hidden by the person, it shows again (ADR 0308, Q5).
-        if to_composer {
-            (self.editor).set_dock_hidden(transcript, DockSlot::Composer, false);
-        }
-        // A request's line is never out of sight for it (ADR 0182).
-        let line = carrier(&self.editor, transcript, DockSlot::Request).is_some();
-        if to_composer && line && carrier(&self.editor, transcript, DockSlot::Composer).is_none() {
-            return self.editor.message(HIDDEN);
-        }
-        let composer = self.composer(key);
-        let docked = composer.and(self.editor.dock_window(transcript, DockSlot::Composer));
-        let shown = docked.and_then(|id| Some((id, self.editor.regions(id)?.text)));
-        if to_composer {
-            return match shown {
-                Some((id, _)) => self.editor.select_window(id),
-                None => self.editor.message(HIDDEN),
-            };
-        }
-        match self.transcript_carrier(key, transcript) {
-            Some(id) => self.editor.select_window(id),
-            None => self.editor.show(transcript),
         }
     }
 
