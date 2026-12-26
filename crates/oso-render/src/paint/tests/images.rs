@@ -305,6 +305,7 @@ fn a_tiles_picture_is_over_its_box_and_the_line_around_the_one_at_point_past_its
             height: 40,
             marked: true,
         }),
+        faded: 0.0,
     }];
     let view = TextView {
         display: editor.current().1.display(),

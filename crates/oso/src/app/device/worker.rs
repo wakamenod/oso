@@ -8,14 +8,15 @@
 //! - A still that fails says what became of its device: the list is read once.
 
 use std::collections::VecDeque;
-use std::fs::{self, File, OpenOptions};
-use std::path::{Path, PathBuf};
+use std::fs::File;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::Duration;
 
 use super::simctl::{Device, Failed, Handle, Kind, Power, Simctl, Udid};
 use super::stills::Stills;
+use crate::saver::save_new;
 
 /// How long oso's exit waits for the thread to take its directory away.
 const LEAVE: Duration = Duration::from_millis(300);
@@ -185,7 +186,7 @@ impl Serving {
             Job::Save(udid, path) => {
                 let saved = (self.still(&udid, Kind::Png, &handle))
                     .map_err(|e| e.to_string())
-                    .and_then(|still| save(still, &path).map_err(|e| e.to_string()));
+                    .and_then(|still| save_new(still, &path).map_err(|e| e.to_string()));
                 Told::Saved(path, saved)
             }
             Job::ShutDown(udid) => {
@@ -242,19 +243,6 @@ impl Serving {
         let list = self.simctl.list(handle)?;
         Ok(list.iter().find(|of| of.udid == *udid).map(|of| of.power))
     }
-}
-
-/// Writes `still` to a new file at `path`, never over one there nor through a link; one not
-/// written whole goes.
-fn save(mut still: File, path: &Path) -> std::io::Result<()> {
-    let mut file = OpenOptions::new().write(true).create_new(true).open(path)?;
-    let copied = std::io::copy(&mut still, &mut file);
-    if let Err(e) = copied {
-        drop(file);
-        let _ = fs::remove_file(path);
-        return Err(e);
-    }
-    Ok(())
 }
 
 #[cfg(test)]

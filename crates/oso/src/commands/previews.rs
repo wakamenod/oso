@@ -1,5 +1,5 @@
 //! The commands of the window of previews (ADR 0360, step 3): listing a file's named previews,
-//! choosing one, and going to it. They only ask: the host keeps the list.
+//! choosing one, going to it, and its picture. They only ask: the host keeps the list.
 //!
 //! Must not depend on: processes, the file system or `bindings`; a command asks the host through
 //! the editor.
@@ -42,6 +42,22 @@ pub(super) const COMMANDS: &[Command] = &[
         "Go to the chosen preview of the list in the code.",
         |ctx, _| in_list(ctx, PreviewRequest::Visit),
     ),
+    command(
+        "preview-refresh",
+        "Draw the chosen preview of the list again.",
+        |ctx, _| in_list(ctx, PreviewRequest::Refresh),
+    ),
+    Command {
+        name: "preview-save-picture",
+        doc: "Save the picture of the chosen preview as a new PNG file, its name read in a prompt.\n\nIt is saved at its own size, as it was drawn. A file there already is never written over.",
+        args: ArgSpec::File {
+            prompt: "Save the picture to:",
+            history: "file",
+        },
+        reach: Reach::Person,
+        run: save_picture,
+        state: None,
+    },
 ];
 
 fn open(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
@@ -52,6 +68,15 @@ fn open(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
         ));
     }
     ask(ctx, PreviewRequest::Open)
+}
+
+fn save_picture(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    super::refuse_secret_answer(
+        ctx,
+        "A name holding what may be secret is not written to disk",
+    )?;
+    let path = ctx.answer().unwrap_or_default().to_owned();
+    in_list(ctx, PreviewRequest::SavePicture(path))
 }
 
 fn in_list(ctx: &mut Ctx<'_>, request: PreviewRequest) -> Result<(), CommandError> {
@@ -92,7 +117,12 @@ mod tests {
         assert!(elsewhere.unwrap_err().contains("Not in a list of previews"));
         let list = editor.add_previews();
         editor.show(list);
-        for name in ["preview-next", "preview-previous", "preview-visit"] {
+        for name in [
+            "preview-next",
+            "preview-previous",
+            "preview-visit",
+            "preview-refresh",
+        ] {
             run(&mut editor, name, Args::NONE).0.unwrap();
         }
         assert_eq!(
@@ -103,6 +133,7 @@ mod tests {
                 PreviewRequest::Step { forward: true },
                 PreviewRequest::Step { forward: false },
                 PreviewRequest::Visit,
+                PreviewRequest::Refresh,
             ]
         );
     }

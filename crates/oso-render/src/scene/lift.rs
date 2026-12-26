@@ -64,7 +64,8 @@ impl Draws {
         }
         for draw in &mut self.images[start.images..] {
             draw.instance.rect[1] += down;
-            draw.instance.back[3] = 1.0 - opacity;
+            // One that is faded already gets fainter.
+            draw.instance.back[3] = 1.0 - opacity * (1.0 - draw.instance.back[3]);
         }
         let faded = ((1.0 - opacity) * 255.0).round() as u32;
         let quads = self.quads[start.quads..].iter_mut();

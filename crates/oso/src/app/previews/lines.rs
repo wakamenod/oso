@@ -1,16 +1,25 @@
 //! The text of the list of previews (ADR 0360, step 3): a row for each, its name and its line at
-//! the right, the chosen one marked, and below them that nothing is drawn yet.
+//! the right, the chosen one marked, and below them the row that says what its picture is, which
+//! the picture's block follows, or why it was not drawn (step 5).
 //!
 //! Must not depend on: the editor or what is chosen how; it gets rows and a width.
 
 use std::ops::Range;
 
-use oso_core::editor::NamedPreview;
+use oso_core::editor::{NamedPreview, row_text};
 use oso_core::minibuffer::{cells_of, cut_to};
 use oso_core::syntax::{Highlight, Highlights};
 
+use super::picture::Shows;
+
 /// What stands below the rows until a step draws a picture, after the language.
-const NOT_DRAWN: &str = "previews are listed, not drawn yet.";
+pub(super) const NOT_DRAWN: &str = "previews are listed, not drawn yet.";
+/// What stands there before the first picture, and over one of the code before.
+const DRAWING: &str = "Drawing…";
+const OLD: &str = "old · drawing again…";
+/// What stands over the reason that there is no picture, and the most rows of it.
+const FAILED: &str = "Not drawn";
+const REASON_ROWS: usize = 12;
 /// What a preview with no name is called.
 const NO_NAME: &str = "—";
 
@@ -51,11 +60,12 @@ impl Page {
     }
 }
 
-/// The list of the file called `name`, in `language`, for a window of `columns`.
+/// The list of the file called `name`, in `language`, for a window of `columns`, with the row that is
+/// `chosen` and what it `shows`.
 pub(super) fn page(
     (name, language, state): (&str, &str, State),
     rows: &[NamedPreview],
-    chosen: Option<usize>,
+    (chosen, shows): (Option<usize>, Shows<'_>),
     columns: usize,
 ) -> Page {
     let mut page = Page {
@@ -96,17 +106,57 @@ pub(super) fn page(
             page.row = at;
         }
     }
-    page.push("\n", None);
-    page.push(
-        &format!(" {language} {NOT_DRAWN}"),
-        Some(Highlight::SessionFaint),
-    );
+    let faint = Some(Highlight::SessionFaint);
+    match shows {
+        Shows::Nothing => {
+            page.push("\n", None);
+            page.push(&format!(" {language} {NOT_DRAWN}"), faint);
+        }
+        Shows::Drawing => page.push(&format!(" {DRAWING}"), faint),
+        Shows::Picture => {}
+        Shows::Old => page.push(&format!(" {OLD}"), faint),
+        Shows::Failed(why) => {
+            page.push("\n", None);
+            page.push(&format!(" {FAILED}"), Some(Highlight::SessionFailed));
+            page.push("\n", None);
+            for row in rows_of(why, width.saturating_sub(1).max(1)) {
+                page.push(&format!(" {row}\n"), None);
+            }
+        }
+    }
     page
+}
+
+/// `text` in rows of at most `width` cells, broken at spaces where it has them, at most
+/// [`REASON_ROWS`]. What is no text of its own on a row shows as [`row_text`] shows it.
+fn rows_of(text: &str, width: usize) -> Vec<String> {
+    let mut rows = Vec::new();
+    for line in text.lines().filter(|line| !line.trim().is_empty()) {
+        let line = row_text(line);
+        let mut rest = line.trim_end();
+        while !rest.is_empty() {
+            if rows.len() == REASON_ROWS {
+                rows.push("…".to_owned());
+                return rows;
+            }
+            let (fits, cut) = cut_to(rest, width + 1);
+            let end = match (cut.is_empty(), fits.rfind(' ')) {
+                (true, _) if cells_of(rest) <= width => rest.len(),
+                (_, Some(space)) if space > 0 => space,
+                _ => fits
+                    .len()
+                    .max(rest.chars().next().map_or(1, char::len_utf8)),
+            };
+            rows.push(rest[..end].trim_end().to_owned());
+            rest = rest[end..].trim_start();
+        }
+    }
+    rows
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Highlight, NamedPreview, State, cells_of, page};
+    use super::{Highlight, NamedPreview, REASON_ROWS, Shows, State, cells_of, page, rows_of};
 
     fn row(name: &str, line: usize) -> NamedPreview {
         NamedPreview {
@@ -125,7 +175,12 @@ mod tests {
             row("カードの長い名前", 18),
             row("", 122),
         ];
-        let page = page(("Card.swift", "Swift", State::Known), &rows, Some(1), 24);
+        let page = page(
+            ("Card.swift", "Swift", State::Known),
+            &rows,
+            (Some(1), Shows::Nothing),
+            24,
+        );
         let lines: Vec<&str> = page.text.lines().collect();
         assert_eq!(lines[0], " Card, short         14");
         assert_eq!(lines[2], " —                  122");
@@ -147,25 +202,78 @@ mod tests {
     #[test]
     fn a_name_too_long_is_cut_and_a_narrow_window_does_not_panic() {
         let rows = [row(&"long ".repeat(20), 7)];
-        let wide = page(("a.kt", "Kotlin", State::Known), &rows, None, 20);
+        let wide = page(
+            ("a.kt", "Kotlin", State::Known),
+            &rows,
+            (None, Shows::Nothing),
+            20,
+        );
         let first = wide.text.lines().next().unwrap();
         assert!(first.contains('…') && first.ends_with("  7"), "{first:?}");
         assert_eq!(cells_of(first), 19);
         let last = wide.text.lines().last().unwrap();
         assert_eq!(last, " Kotlin previews are listed, not drawn yet.");
         for columns in 0..6 {
-            page(("a.kt", "Kotlin", State::Known), &rows, Some(0), columns);
+            page(
+                ("a.kt", "Kotlin", State::Known),
+                &rows,
+                (Some(0), Shows::Failed("no")),
+                columns,
+            );
         }
     }
 
     #[test]
     fn a_file_with_no_previews_or_none_known_says_so() {
-        let said = |state| page(("Card.swift", "Swift", state), &[], None, 40).text;
+        let said = |state| {
+            page(
+                ("Card.swift", "Swift", state),
+                &[],
+                (None, Shows::Nothing),
+                40,
+            )
+            .text
+        };
         assert_eq!(said(State::Known), " No previews in Card.swift");
         assert_eq!(
             said(State::Unknown),
             " The previews of Card.swift are not known"
         );
         assert_eq!(said(State::Closed), " Card.swift is closed");
+    }
+
+    #[test]
+    fn a_reason_is_broken_at_spaces_and_cut_past_its_most_rows() {
+        assert_eq!(rows_of("one two three", 8), ["one two", "three"]);
+        assert_eq!(rows_of("one two", 7), ["one two"], "just fits");
+        assert_eq!(rows_of("abcdefgh", 3), ["abc", "def", "gh"], "no space");
+        assert_eq!(rows_of("a\n\n  b", 9), ["a", "  b"]);
+        for width in 1..4 {
+            assert!(!rows_of("カード  名", width).is_empty());
+        }
+        let long = rows_of(&"word ".repeat(100), 5);
+        assert_eq!(long.len(), REASON_ROWS + 1);
+        assert_eq!(long[REASON_ROWS], "…");
+    }
+
+    #[test]
+    fn what_a_preview_shows_is_said_below_the_rows() {
+        let rows = [row("Card", 7)];
+        let said = |shows| {
+            let page = page(
+                ("a.kt", "Kotlin", State::Known),
+                &rows,
+                (Some(0), shows),
+                24,
+            );
+            page.text.split_once('\n').unwrap().1.to_owned()
+        };
+        assert_eq!(said(Shows::Picture), "");
+        assert_eq!(said(Shows::Drawing), " Drawing…");
+        assert_eq!(said(Shows::Old), " old · drawing again…");
+        assert_eq!(
+            said(Shows::Failed("no such\nname")),
+            "\n Not drawn\n no such\n name\n"
+        );
     }
 }

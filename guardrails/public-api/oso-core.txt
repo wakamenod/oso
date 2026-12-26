@@ -3495,6 +3495,8 @@ impl core::marker::Copy for oso_core::editor::PreviewAt
 impl core::marker::StructuralPartialEq for oso_core::editor::PreviewAt
 pub enum oso_core::editor::PreviewRequest
 pub oso_core::editor::PreviewRequest::Open
+pub oso_core::editor::PreviewRequest::Refresh
+pub oso_core::editor::PreviewRequest::SavePicture(alloc::string::String)
 pub oso_core::editor::PreviewRequest::Step
 pub oso_core::editor::PreviewRequest::Step::forward: bool
 pub oso_core::editor::PreviewRequest::Visit
@@ -3505,7 +3507,6 @@ impl core::cmp::PartialEq for oso_core::editor::PreviewRequest
 pub fn oso_core::editor::PreviewRequest::eq(&self, &oso_core::editor::PreviewRequest) -> bool
 impl core::fmt::Debug for oso_core::editor::PreviewRequest
 pub fn oso_core::editor::PreviewRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for oso_core::editor::PreviewRequest
 impl core::marker::StructuralPartialEq for oso_core::editor::PreviewRequest
 pub enum oso_core::editor::PullAct
 pub oso_core::editor::PullAct::CopyLink

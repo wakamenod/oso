@@ -115,6 +115,10 @@ const REFUSED: &[(&str, &str)] = &[
         "A name holding what may be secret is not written to disk",
     ),
     (
+        "preview-save-picture",
+        "A name holding what may be secret is not written to disk",
+    ),
+    (
         "swift-use-xcode-project",
         "What may be secret is not given to xcode-build-server",
     ),

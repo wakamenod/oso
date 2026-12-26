@@ -91,6 +91,15 @@ impl Images {
         super::super::inline_images::InlineSize::Failed
     }
 
+    /// No inline image is decoded here.
+    pub(in crate::app) const fn inline_decoded(
+        &self,
+        _owner: u64,
+        _path: &std::path::Path,
+    ) -> bool {
+        false
+    }
+
     /// No inline image is kept here.
     pub(in crate::app) const fn forget_inline(&mut self, _owner: u64) {}
 

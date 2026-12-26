@@ -9,7 +9,7 @@ use oso_core::buffer::BufferId;
 use super::browser;
 use super::{
     clipboard, conflicts, dictation, diff_visits, enghi, flutter, images, jejeje, migemo, org,
-    reviews, servers, sessions, shell_command, syntax, terminals, vcs, xcode,
+    previews, reviews, servers, sessions, shell_command, syntax, terminals, vcs, xcode,
 };
 #[cfg(feature = "dev")]
 use crate::dev;
@@ -69,6 +69,8 @@ pub enum UserEvent {
     /// The devices' thread did something (ADR 0357).
     #[cfg(target_os = "macos")]
     Device(super::device::Done),
+    /// A preview's picture was saved, or not (ADR 0360).
+    Preview(previews::Saved),
     /// An Xcode project was looked for, or bound, or not (ADR 0346).
     Xcode(xcode::Done),
     /// A shell command's thread has output, a second gone, or its end (ADR 0261).

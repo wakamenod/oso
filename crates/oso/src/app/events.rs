@@ -191,6 +191,7 @@ impl App {
             UserEvent::Flutter(done) => self.flutter_done(done),
             #[cfg(target_os = "macos")]
             UserEvent::Device(done) => self.device_told(done),
+            UserEvent::Preview(saved) => self.preview_saved(&saved),
             UserEvent::Xcode(done) => self.xcode_done(done),
             UserEvent::Shell(event) => self.shell_event(event),
             UserEvent::Enghi(done) => self.enghi_done(done),
@@ -372,6 +373,7 @@ impl App {
         self.review_layout_due();
         self.image_refit_due();
         self.image_frame_due();
+        self.preview_due();
         #[cfg(target_os = "macos")]
         self.devices_due();
         self.review_watch_due();
@@ -540,6 +542,7 @@ impl App {
             self.review_layout_deadline(),
             self.image_refit_deadline(),
             self.image_frame_deadline(),
+            self.preview_deadline(),
             #[cfg(target_os = "macos")]
             self.devices_deadline(),
             self.review_watch_deadline(),

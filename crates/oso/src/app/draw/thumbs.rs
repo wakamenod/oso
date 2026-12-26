@@ -38,6 +38,8 @@ pub(in crate::app) struct ThumbDrawn {
     pub(in crate::app) turns: u8,
     pub(in crate::app) flipped: bool,
     pub(in crate::app) shown: (u32, u32),
+    /// How far it is faded, from 0 for none: a preview's old picture (ADR 0360).
+    pub(in crate::app) faded: f32,
 }
 
 /// The text of a tiled window that shows a buffer, its width and height in device pixels, a
@@ -190,6 +192,7 @@ pub(super) fn row_pictures<'a>(
                             height: tile.height,
                             marked: here && n == grid.at,
                         }),
+                        faded: 0.0,
                     });
                 }
                 continue;
@@ -211,6 +214,7 @@ pub(super) fn row_pictures<'a>(
                     turns: thumb.turns,
                     flipped: thumb.flipped,
                     tile: None,
+                    faded: thumb.faded,
                 });
             }
         }
@@ -266,6 +270,7 @@ impl App {
         // A picture that came leaves a request under it where it was (ADR 0353).
         self.fit_rooms_above();
         self.sync_inline_images();
+        self.fit_preview();
         let Some(view) = self.view.as_mut() else {
             return;
         };
@@ -279,6 +284,7 @@ impl App {
             .sum();
         let mut thumbs = std::mem::take(&mut view.cells.thumbs);
         self.thumb_draws(shown, &mut thumbs);
+        self.fade_preview(&mut thumbs);
         if let Some(view) = self.view.as_mut() {
             view.cells.thumbs = thumbs;
         }
@@ -289,7 +295,9 @@ impl App {
         let Some(view) = self.view.as_mut() else {
             return;
         };
-        let seen = std::mem::take(&mut view.cells.thumbs_seen);
+        let mut seen = std::mem::take(&mut view.cells.thumbs_seen);
+        // A preview's new picture is decoded before it takes the old one's place.
+        seen.extend(self.coming_preview());
         self.thumbs_seen(&seen);
         if let Some(view) = self.view.as_mut() {
             view.cells.thumbs_seen = seen;
