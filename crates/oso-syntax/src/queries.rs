@@ -228,7 +228,8 @@ impl Defined {
             | Language::Org
             | Language::Diff
             | Language::Sql
-            | Language::Xml => None,
+            | Language::Xml
+            | Language::Groovy => None,
         }
     }
 }
@@ -290,7 +291,8 @@ impl Host {
             | Language::Org
             | Language::Diff
             | Language::Sql
-            | Language::Xml => None,
+            | Language::Xml
+            | Language::Groovy => None,
         }
     }
 }
@@ -445,7 +447,9 @@ fn slot(kind: Kind) -> Option<usize> {
         Kind::Definitions(Defined::Java) => 47,
         Kind::Highlights(Language::Kotlin) => 48,
         Kind::Definitions(Defined::Kotlin) => 49,
-        Kind::Highlights(Language::Org | Language::Diff | Language::Sql | Language::Xml) => {
+        Kind::Highlights(
+            Language::Org | Language::Diff | Language::Sql | Language::Xml | Language::Groovy,
+        ) => {
             return None;
         }
     })
@@ -504,7 +508,9 @@ fn source(kind: Kind) -> Option<(tree_sitter::Language, &'static str)> {
         Kind::Definitions(Defined::Java) => (Language::Java, JAVA_DEFINITIONS),
         Kind::Highlights(Language::Kotlin) => (Language::Kotlin, KOTLIN),
         Kind::Definitions(Defined::Kotlin) => (Language::Kotlin, KOTLIN_DEFINITIONS),
-        Kind::Highlights(Language::Org | Language::Diff | Language::Sql | Language::Xml) => {
+        Kind::Highlights(
+            Language::Org | Language::Diff | Language::Sql | Language::Xml | Language::Groovy,
+        ) => {
             return None;
         }
     };

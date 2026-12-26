@@ -43,6 +43,8 @@ pub enum DefunKind {
     Trigger,
     /// An XML element that names itself (ADR 0362).
     Element,
+    /// A Groovy call with a closure: a build file's block or task, a Jenkinsfile's stage (ADR 0363).
+    Block,
     /// A view's named preview, SwiftUI's `#Preview` (ADR 0360).
     Preview,
     /// One of the previews that a function stands for, Kotlin's `@Preview` (ADR 0360): no
@@ -67,6 +69,7 @@ impl DefunKind {
             Self::Index => "index",
             Self::Trigger => "trigger",
             Self::Element => "element",
+            Self::Block => "block",
             Self::Preview | Self::Mark => "preview",
         }
     }

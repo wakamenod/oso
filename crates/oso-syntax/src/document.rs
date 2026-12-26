@@ -487,7 +487,8 @@ impl Document {
             | Language::Org
             | Language::Diff
             | Language::Sql
-            | Language::Xml => MAX_BYTES,
+            | Language::Xml
+            | Language::Groovy => MAX_BYTES,
         }
     }
 
@@ -557,6 +558,7 @@ mod diff;
 mod embedded;
 mod fence;
 mod first_screen;
+mod groovy;
 mod highlight;
 mod inline;
 mod line_reader;

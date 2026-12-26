@@ -103,6 +103,7 @@ fn named(text: &Rope, node: Node) -> Option<Language> {
         b"java" => Some(Language::Java),
         b"kotlin" | b"kt" | b"kts" => Some(Language::Kotlin),
         name if super::xml::names(name) => Some(Language::Xml),
+        name if super::groovy::names(name) => Some(Language::Groovy),
         name => super::sql::names(name).then_some(Language::Sql),
     }
 }

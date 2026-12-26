@@ -199,7 +199,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "groovy-mode",
-        doc: "Set the current buffer's major mode to Groovy, that of Gradle's `build.gradle` and of a `Jenkinsfile` too.\n\nThe comment, pair, expression and defun commands know the language. Its text is not highlighted yet.\n\nA file whose name has no extension and gives no mode is visited in it when its first line runs `groovy`, unless it may hold secrets.",
+        doc: "Set the current buffer's major mode to Groovy, that of Gradle's `build.gradle` and of a `Jenkinsfile` too.\n\nIts text is highlighted as Groovy. Setting it again in a buffer whose highlighting stopped tries again.\n\nA file whose name has no extension and gives no mode is visited in it when its first line runs `groovy`, unless it may hold secrets.",
         args: ArgSpec::None,
         reach: Reach::Look,
         run: groovy_mode,
