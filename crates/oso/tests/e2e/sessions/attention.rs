@@ -117,23 +117,21 @@ fn the_side_list_marks_and_notices_follow_a_sessions_state() {
 
     // A dialog, with the session shown: needs input, with the dialog's question as its recap.
     print(&flow, PERMISSION);
-    let state = app.wait_for("needs input", |state| {
-        state_of(state, "proj").is_some_and(|s| s.starts_with("needs input (permission)"))
-    });
-    let recap = sessions(&state)["sessions"][0]["recap"].as_str().unwrap();
-    assert!(!recap.is_empty());
     // The list says it under the row, after what it waits for, as the person has something to
-    // do.
-    let list = sessions(&state)["list"].as_str().unwrap();
-    let start: String = recap.chars().take(8).collect();
-    assert!(
-        (list.lines()).any(|row| {
-            row.trim_start()
-                .strip_prefix("approval · ")
-                .is_some_and(|said| said.starts_with(&start))
-        }),
-        "{list}"
-    );
+    // do. Its text is made again a little after the state changes, so the flow waits for both.
+    app.wait_for("needs input, and the list says for what", |state| {
+        let session = &sessions(state)["sessions"][0];
+        let recap = session["recap"].as_str().unwrap_or_default();
+        let start: String = recap.chars().take(8).collect();
+        let list = sessions(state)["list"].as_str().unwrap_or_default();
+        state_of(state, "proj").is_some_and(|s| s.starts_with("needs input (permission)"))
+            && !start.is_empty()
+            && list.lines().any(|row| {
+                row.trim_start()
+                    .strip_prefix("approval · ")
+                    .is_some_and(|said| said.starts_with(&start))
+            })
+    });
 
     // Away from it, it blinks; its turn ends: done, a notice, and the mark.
     let notes = flow.project.join("notes.txt");
@@ -149,10 +147,11 @@ fn the_side_list_marks_and_notices_follow_a_sessions_state() {
     let asked = |state: &Value| sessions(state)["asked"].as_u64().unwrap_or(0);
     let before = asked(&app.state());
     print(&flow, DONE);
-    let state = app.wait_for("done and told", |state| {
-        state_of(state, "proj").as_deref() == Some("done") && asked(state) > before
+    app.wait_for("done and told, with the mark", |state| {
+        state_of(state, "proj").as_deref() == Some("done")
+            && asked(state) > before
+            && modeline(state).contains("● 1")
     });
-    assert!(modeline(&state).contains("● 1"), "{}", modeline(&state));
 
     // `C-c a d` shows it; 2 s in front of the person and it is seen.
     app.send_keys("C-c a d");
@@ -358,17 +357,15 @@ fn another_programs_session_in_the_registry_is_listed() {
     )
     .unwrap();
     let mut app = start(&flow);
-    let state = app.wait_for("the external row", |state| {
-        state_of(state, "elsewhere").as_deref() == Some("working")
-    });
     // One line, aged from the registry's change of status, not from oso's first look.
-    let list = sessions(&state)["list"].as_str().unwrap().to_owned();
-    let row = list.lines().find(|row| row.contains("elsewhere")).unwrap();
-    assert!(
-        row.trim_start().starts_with("▶  elsewhere  outside")
-            && (row.ends_with(" 5m") || row.ends_with(" 6m")),
-        "{list}"
-    );
+    app.wait_for("the external row", |state| {
+        let list = sessions(state)["list"].as_str().unwrap_or_default();
+        state_of(state, "elsewhere").as_deref() == Some("working")
+            && list.lines().any(|row| {
+                row.trim_start().starts_with("▶  elsewhere  outside")
+                    && (row.ends_with(" 5m") || row.ends_with(" 6m"))
+            })
+    });
     let _ = outside.kill();
     let _ = outside.wait();
     app.wait_for("the external row gone", |state| {
