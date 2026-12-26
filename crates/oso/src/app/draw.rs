@@ -283,7 +283,7 @@ pub(super) fn with_frame<R>(
     let belows = tiled::composer::below::marks(editor, &pills, below);
     let below_spans = tiled::composer::below::spans(&belows);
     let below_lines = tiled::composer::below::lines(&below_spans);
-    let doing = tiled::composer::doing::rows(editor, natives);
+    let doing = tiled::composer::doing::rows(editor, natives, as_text);
     let doing_spans = tiled::composer::doing::spans(&doing);
     let doing_lines = tiled::composer::doing::lines(&doing_spans);
     let rows = tiled::rows_of(&spans.0, &spans.1, &mut room);
