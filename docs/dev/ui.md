@@ -1406,7 +1406,8 @@ plan.txt        2 days ago  exit      420 B  not open         /home/me/notes/pla
     note (cut at its end first), the mode, the server's state, the region's size, the position and
     the update, in that order, then cuts the name in its middle, keeping its extension (`minibuffer::cut_middle`).
   - An update of oso's (ADR 0212): `dist-31 ━━━━━─────── 42%` while it downloads, and
-    `⠹ dist-31 verifying 3/4` or `installing 2/4` after, its mark turning as `*Spaces*`' does. The
+    `⠹ dist-31 verifying 3/4` or `installing 2/4` after, its mark turning as `*Spaces*`' does
+    and drawn as the same two arrows (ADR 0355). The
     bar's filled part and the mark are green, as what runs is (ADR 0326). The app gives it to the
     drawing (`app/browser_update/shown.rs`), so `Status` and get-state say nothing of it. A
     modeline ends with it, without the bar.

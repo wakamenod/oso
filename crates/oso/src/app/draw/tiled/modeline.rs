@@ -9,7 +9,7 @@ use oso_core::editor::{Editor, ServerFace, Status};
 use oso_core::window::WindowId;
 use oso_render::{Face, MarkedLines, PaneContent, Span};
 
-use super::header::update::{UpdateShown, in_modeline};
+use super::header::update::{UpdateShown, in_modeline, is_mark};
 
 /// The face of the frame's agent mark: `Agent`, bright while one is connected.
 pub(in crate::app::draw) fn agent_face(status: &Status) -> Face {
@@ -120,16 +120,23 @@ pub(super) fn flutter_face(status: &Status) -> Face {
 pub(super) const MODELINE_SPANS: usize = 28;
 
 /// The spans of [`modeline_spans`] that begin with a sessions' mark, `⚠` or `●`, or a blank
-/// while the marks blink off: each its row and its index.
-const SESSION_MARKS: &[(usize, usize)] = &[(0, 0), (0, 4)];
+/// while the marks blink off, then an update's mark: each its row and its index.
+const MARKS: &[(usize, usize)] = &[(0, 0), (0, 4), (0, AT_UPDATE)];
+/// Where an update's mark is in [`modeline_spans`], or its build's name.
+const AT_UPDATE: usize = MODELINE_SPANS - 2;
 
-/// What a modeline's pane shows: its `lines`, with the sessions' marks drawn as images as
+/// What a modeline's pane shows: its `lines`, with the sessions' marks and an update's drawn as images as
 /// `*Spaces*` draws them, unless `marks_as_text` (ADR 0231).
 pub(super) fn modeline_content<'a>(
     lines: &'a [&'a [Span<'a>]],
     marks_as_text: bool,
 ) -> PaneContent<'a> {
-    let marks = if marks_as_text { &[] } else { SESSION_MARKS };
+    let turns = (lines.first()).is_some_and(|spans| spans.get(AT_UPDATE).is_some_and(is_mark));
+    let marks = match () {
+        () if marks_as_text => &[][..],
+        () if turns => MARKS,
+        () => &MARKS[..2],
+    };
     PaneContent::MarkedLines(MarkedLines { lines, marks })
 }
 

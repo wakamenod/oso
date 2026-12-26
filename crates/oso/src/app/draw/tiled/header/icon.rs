@@ -15,6 +15,7 @@ use oso_core::window::WindowId;
 use oso_render::{Face, Icon, Span};
 
 use super::name::Larger;
+use super::update::AT_UPDATE;
 use super::{AT_DONE, AT_ICON, AT_ICON_GAP, AT_MARK, AT_WAITING, HEADER_SPANS};
 use crate::app::draw::icons;
 
@@ -90,17 +91,26 @@ fn on_pill_of(face: Face, selected: bool) -> Face {
 }
 
 /// The spans of a header's row that begin with a mark or an icon drawn as an image, each its row and
-/// its index: the sessions' marks; the pill's mark if it is `locked`, whose `%` draws as a lock; and
-/// the icon if it `has_icon`. A modified buffer's `●` stays text: as a mark it is a session's done.
-pub(super) fn marks(locked: bool, has_icon: bool) -> &'static [(usize, usize)] {
-    const ALL: &[(usize, usize)] = &[(0, AT_MARK), (0, AT_ICON), (0, AT_WAITING), (0, AT_DONE)];
-    const LOCKED: &[(usize, usize)] = &[(0, AT_MARK), (0, AT_WAITING), (0, AT_DONE)];
-    match (locked, has_icon) {
+/// its index: the sessions' marks; the pill's mark if it is `locked`, whose `%` draws as a lock; the
+/// icon if it `has_icon`; and an update's mark if one `turns`. A modified buffer's `●` stays text: as
+/// a mark it is a session's done.
+pub(super) fn marks((locked, has_icon): (bool, bool), turns: bool) -> &'static [(usize, usize)] {
+    const ALL: &[(usize, usize)] = &[
+        (0, AT_MARK),
+        (0, AT_ICON),
+        (0, AT_WAITING),
+        (0, AT_DONE),
+        (0, AT_UPDATE),
+    ];
+    const LOCKED: &[(usize, usize)] =
+        &[(0, AT_MARK), (0, AT_WAITING), (0, AT_DONE), (0, AT_UPDATE)];
+    let marks = match (locked, has_icon) {
         (true, true) => ALL,
         (true, false) => LOCKED,
         (false, true) => &ALL[1..],
         (false, false) => &ALL[2..],
-    }
+    };
+    &marks[..marks.len() - usize::from(!turns)]
 }
 
 #[cfg(test)]

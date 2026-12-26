@@ -1,13 +1,14 @@
 //! How far an update of oso's is, in the selected window's header beside the language server's state
 //! (ADR 0212): `dist-9 ━━━━━─────── 42%` while a build downloads, and `⠹ dist-9 verifying 3/4`
 //! where there is no share to show. The filled part and the mark that turns are green, the colour of
-//! what runs (ADR 0326).
+//! what runs (ADR 0326). The mark draws as `*Spaces*` draws it, as an image unless `[ui] marks =
+//! "text"` (ADR 0355).
 //!
 //! Must not depend on: the updater or its threads; it draws what the app gives it.
 
 use oso_render::{Face, Span};
 
-use super::{Segment, UPDATE, blank};
+use super::{AT_SEGMENTS, HEADER_SPANS, PER_SEGMENT, Segment, UPDATE, UPDATE_AT, blank};
 
 /// The bar's cells.
 const BAR_CELLS: usize = 12;
@@ -55,6 +56,14 @@ impl UpdateShown {
         }
     }
 
+    /// It with a blank more after its mark, which is wider than its cell where it draws as an image.
+    pub(in crate::app) fn with_image(mut self) -> Self {
+        if let Self::Goes { words, .. } = &mut self {
+            words.insert(0, ' ');
+        }
+        self
+    }
+
     /// `build`, of which `received` of its `size` bytes are here.
     pub(in crate::app) fn downloads(build: &str, received: u64, size: u64) -> Self {
         let percent = received.min(size).saturating_mul(100) / size.max(1);
@@ -65,6 +74,19 @@ impl UpdateShown {
             says: format!("{percent}%"),
         }
     }
+}
+
+/// Where a header has the mark that turns.
+pub(super) const AT_UPDATE: usize = AT_SEGMENTS + UPDATE_AT * PER_SEGMENT;
+
+/// Whether a header of `spans` has a mark that turns, not a build's name or a bar.
+pub(super) fn turns(spans: &[Span<'_>; HEADER_SPANS]) -> bool {
+    is_mark(&spans[AT_UPDATE])
+}
+
+/// Whether `span`, the first of an update, is the mark of what goes on: that alone is one character.
+pub(in crate::app::draw::tiled) fn is_mark(span: &Span<'_>) -> bool {
+    span.text.chars().count() == 1
 }
 
 /// An update's segment of a header's right group, empty while there is none.

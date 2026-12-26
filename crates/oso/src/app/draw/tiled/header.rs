@@ -182,7 +182,8 @@ pub(super) fn panes<'a>(
         &[][..]
     } else {
         let locked = header.spans[AT_MARK].text.starts_with('%');
-        icon::marks(locked, !header.spans[AT_ICON].text.is_empty())
+        let has_icon = !header.spans[AT_ICON].text.is_empty();
+        icon::marks((locked, has_icon), update::turns(&header.spans))
     };
     let (row, name_line) = lines.split_at(lines.len().min(1));
     let content = PaneContent::MarkedLines(MarkedLines { lines: row, marks });

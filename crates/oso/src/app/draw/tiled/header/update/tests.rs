@@ -7,11 +7,11 @@ use oso_core::buffer::{Buffer, PageLine};
 use oso_core::editor::{Editor, Status};
 use oso_core::frame::{FrameSize, WindowLine};
 use oso_core::minibuffer::cells_of;
-use oso_render::{Face, Span};
+use oso_render::{Face, PaneContent, Span};
 
 use super::super::{Header, PageShown, header, page};
-use super::{BAR_CELLS, EMPTY, FULL, UpdateShown};
-use crate::app::draw::tiled::modeline::modeline_spans;
+use super::{AT_UPDATE, BAR_CELLS, EMPTY, FULL, UpdateShown, turns};
+use crate::app::draw::tiled::modeline::{modeline_content, modeline_spans};
 
 fn status(editor: &Editor) -> Status {
     let mut status = Status::default();
@@ -95,6 +95,36 @@ fn what_runs_is_green_and_what_may_wait_for_the_person_is_a_warning() {
     let waits = UpdateShown::MayWait("⚠ CEF 158 signing 5/7: keychain".to_owned());
     let words = "⚠ CEF 158 signing 5/7: keychain";
     assert_eq!(face(&waits, words), Some(Face::Warning));
+}
+
+/// The mark alone is an image, with a blank more after it, in a header and in a modeline; a bar's
+/// build, a warning and a row with no room for it are text.
+#[test]
+fn the_mark_of_what_goes_on_draws_as_an_image_and_nothing_else_does() {
+    let status = file();
+    let goes = UpdateShown::goes('⠹', "dist-31 verifying 3/4").with_image();
+    let header = laid(&status, &goes, 100);
+    assert_eq!(header.spans[AT_UPDATE].text, "⠹");
+    assert!(turns(&header.spans));
+    assert!(text(&header.spans).contains("⠹  dist-31 verifying 3/4"));
+    assert!(!turns(&laid(&status, &goes, 16).spans), "no room");
+    let modeline = |update: &UpdateShown, as_text| {
+        let spans = modeline_spans(&status, Some(update));
+        let lines = [&spans[..]];
+        let PaneContent::MarkedLines(shown) = modeline_content(&lines, as_text) else {
+            panic!("marked lines");
+        };
+        let marked = shown.marks.iter().map(|&(_, at)| spans[at].text);
+        marked.filter(|text| !text.is_empty()).collect::<String>()
+    };
+    assert_eq!(modeline(&goes, false), "⠹");
+    assert_eq!(modeline(&goes, true), "");
+    let waits = UpdateShown::MayWait("⚠ CEF 158 signing 5/7: keychain".to_owned());
+    for other in [UpdateShown::downloads("dist-31", 420, 1000), waits] {
+        assert_eq!(other.clone().with_image(), other);
+        assert!(!turns(&laid(&status, &other, 100).spans));
+        assert_eq!(modeline(&other, false), "");
+    }
 }
 
 #[test]

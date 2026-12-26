@@ -145,6 +145,8 @@ The author chose the third of three drawings on 2026-12-25.
   subagent's and a folded one's too.
 - **The mark above the composer is the two arrows too** (the author, 2026-12-26), as large as in *Spaces* and with a blank
   more after it, so that no place draws what runs in another shape. With `[ui] marks = "text"` it is the dots.
+- **So is the mark of an update of oso's,** in the header or on the modeline, while one is looked for, checked or
+  installed (the author, 2026-12-26). It keeps the colour that it had in each.
 - **It stands still when oso cannot say that the call runs:** while a request of that conversation waits for the person
   (the author), as a call beside one that waits may not have started; while the turn is being interrupted or the conversation
   compacted; and in a session that has stopped. `[sessions] spinner = false` and `[ui] marks = "text"` keep it still too.
@@ -200,6 +202,8 @@ What each says of these points holds no more:
   badge on its chip". What still tells the two apart is in its "No chip behind a tool's icon, as amended".
 - **[ADR 0304](0304-the-composers-top-edge-says-what-the-session-is-doing.md), "Changes to accepted ADRs":** "the session's
   one spinner", and the static marks of the transcript's rows. The mark above the composer draws as the two arrows.
+- **[ADR 0212](0212-a-dist-updates-itself.md), "As built (the header says how far an update is, 2026-12-23)":** the `⠹` of its
+  examples draws as the two arrows, a cell further from the words.
 - **[ADR 0327](0327-how-a-conversation-reads.md), "A folded thought's first line, as amended":** two blank cells.
 - **[ADR 0301](0301-errors-that-look-like-errors-and-messages-as-toasts.md):** an error's mark and a failed session's are
   one. Amended by the author, 2026-12-25: they are two again. A message's mark says "look here", and a failed session's how it

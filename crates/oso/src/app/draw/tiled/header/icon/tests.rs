@@ -102,10 +102,17 @@ fn an_orange_icon_is_lighter_on_the_selected_pill_alone() {
 
 #[test]
 fn a_mark_and_an_icon_are_images_where_the_row_has_them() {
-    assert_eq!(marks(false, false), [(0, AT_WAITING), (0, AT_DONE)]);
-    assert_eq!(marks(true, false)[0], (0, AT_MARK));
-    assert_eq!(marks(false, true)[0], (0, AT_ICON));
-    assert_eq!(marks(true, true).len(), 4);
+    assert_eq!(
+        marks((false, false), false),
+        [(0, AT_WAITING), (0, AT_DONE)]
+    );
+    assert_eq!(marks((true, false), false)[0], (0, AT_MARK));
+    assert_eq!(marks((false, true), false)[0], (0, AT_ICON));
+    assert_eq!(marks((true, true), false).len(), 4);
+    for shown in [(false, false), (true, false), (false, true), (true, true)] {
+        let (still, turns) = (marks(shown, false), marks(shown, true));
+        assert_eq!(turns.split_last(), Some((&(0, AT_UPDATE), still)));
+    }
 }
 
 /// While `C-x b` previews another buffer behind its float (ADR 0232), the header has that buffer's
