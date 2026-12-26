@@ -13,7 +13,7 @@ use crate::window::{Scroll, ViewSize, WindowId};
 use proptest::prelude::*;
 
 fn snapshot(text: &str) -> DisplaySnapshot {
-    DisplayMap::new(&Rope::from(text), TabWidth::default()).snapshot()
+    DisplayMap::new(&Rope::from(text), TabWidth::default()).drawn()
 }
 
 /// A window `rows` by `columns` on `text`, wrapped at once if `wraps`, its cursor at `cursor`.
@@ -54,7 +54,7 @@ fn make_org(
     let rope = Rope::from(text);
     let mut map = DisplayMap::new(&rope, TabWidth::default());
     map.set_prefix_rule(&rope, crate::display_map::PrefixRule::Org);
-    let display = map.snapshot();
+    let display = map.drawn();
     let mut window = Window::new(WindowId::new(0), BufferId(0));
     window.set_size(ViewSize::new(rows, columns));
     if wraps {

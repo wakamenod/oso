@@ -348,7 +348,7 @@ impl Editor {
             Lead::View { stay } => self.view_lead(to, (top, left), stay),
             Lead::Sideways => {
                 let (window, buffer) = self.window_mut(to);
-                if !window.rows(&buffer.display()).wrapped() {
+                if !window.rows(&buffer.drawn()).wrapped() {
                     let scroll = window.scroll();
                     window.set_scroll(Scroll { left, ..scroll });
                 }
@@ -380,7 +380,7 @@ impl Editor {
         goal: Option<Goal>,
     ) {
         let (window, buffer) = self.window_mut(index);
-        let display = buffer.display();
+        let display = buffer.drawn();
         // Lines and columns of the buffer, folded or not (ADR 0229).
         let last = display.buffer_point(display.len()).row;
         let line = line.min(last);
@@ -411,7 +411,7 @@ impl Editor {
     fn view_lead(&mut self, index: usize, (top, left): (usize, usize), stay: bool) {
         self.pass_wrap_budget(index);
         let (window, buffer) = self.window_mut(index);
-        let display = buffer.display();
+        let display = buffer.drawn();
         let line = top.min(display.buffer_point(display.len()).row);
         let start = top_start(window, &display, line);
         window.realize(&display, start, window.size().rows);

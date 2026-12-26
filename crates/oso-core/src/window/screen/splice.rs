@@ -46,6 +46,13 @@ impl Screen {
         }
     }
 
+    /// Tells the last row that its line goes on at `column`.
+    pub(super) fn end_at(&mut self, column: usize) {
+        if let Some(row) = self.rows.last_mut() {
+            row.end_column = column;
+        }
+    }
+
     /// Tells the last row where its line goes on, if it does and that is not known yet, then
     /// notes the rows a space hangs in: with a splice laid out in its line if `spliced`, whose
     /// cells come before what follows `cursor` there.
@@ -62,9 +69,7 @@ impl Screen {
             && last.end_column == usize::MAX
         {
             let column = shown(self, last.end);
-            if let Some(row) = self.rows.last_mut() {
-                row.end_column = column;
-            }
+            self.end_at(column);
         }
         self.find_hanging(display, spliced);
     }

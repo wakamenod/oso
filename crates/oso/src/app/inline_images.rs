@@ -222,7 +222,7 @@ fn shown_lines(editor: &Editor, id: BufferId) -> Vec<Range<usize>> {
     let Some(buffer) = editor.buffer(id) else {
         return Vec::new();
     };
-    let (text, display) = (buffer.text(), buffer.display());
+    let (text, display) = (buffer.text(), buffer.drawn());
     let row = |at: usize| text.offset_to_point(at.min(text.len())).row;
     let mut lines: Vec<Range<usize>> = (editor.frame().windows().iter())
         .filter_map(|(shown, _)| editor.windows().find(|window| window.id() == *shown))

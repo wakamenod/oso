@@ -29,7 +29,7 @@ fn wrapped(cursor: usize) -> (Dispatcher, Editor) {
 fn the_view_rows_of_a_wrapped_line_hold_four_words_each() {
     let (_, editor) = wrapped(0);
     let (window, buffer) = editor.current();
-    let display = buffer.display();
+    let display = buffer.drawn();
     let wrap = window.wrap().expect("wrapped");
     for row in 0..10 {
         let row = wrap.row(&display, row);
@@ -98,7 +98,7 @@ fn the_wheel_scrolls_by_view_rows_and_stops_at_the_last() {
     assert_eq!(editor.top_row(), 5);
     assert!(editor.scroll_view(editor.tiled().0.id(), 1000));
     let (window, buffer) = editor.current();
-    let last = window.row_count(&buffer.display()) - 1;
+    let last = window.row_count(&buffer.drawn()) - 1;
     assert_eq!(
         editor.top_row(),
         last + 1 - 10,
@@ -112,7 +112,7 @@ fn typing_in_a_wrapped_line_moves_the_rows_after_it() {
     let (mut d, mut editor) = wrapped(0);
     send(&mut d, &mut editor, "a SPC b");
     let (window, buffer) = editor.current();
-    let display = buffer.display();
+    let display = buffer.drawn();
     let wrap = window.wrap().expect("wrapped");
     let first = wrap.row(&display, 0);
     assert_eq!(
@@ -154,7 +154,7 @@ fn at_the_narrowest_wrap_the_widest_cluster_ends_before_the_marks_column() {
     assert!(editor.set_wraps(id, true));
     let mut screen = Screen::default();
     editor.screen(&mut screen);
-    let display = editor.current().1.display();
+    let display = editor.current().1.drawn();
     let mut widest = 0;
     for row in screen
         .rows()

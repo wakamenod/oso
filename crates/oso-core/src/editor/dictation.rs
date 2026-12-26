@@ -494,7 +494,7 @@ impl Editor {
         if buffer.is_secret() {
             return;
         }
-        let display = buffer.display();
+        let display = buffer.drawn();
         for held in &self.dictation.spans {
             if held.drawn && held.buffer == window.buffer() {
                 frame::match_cells(regions.text, screen, &display, &held.ranges, out);

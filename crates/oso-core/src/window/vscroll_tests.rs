@@ -34,7 +34,7 @@ fn rows_in(lines: usize, blocks: &[(usize, u32)], transcript: bool) -> (DisplayS
     if transcript {
         map.scroll_into_blocks();
     }
-    let display = map.snapshot();
+    let display = map.drawn();
     let wrap = WrapMap::unwrapped(&display);
     (display, wrap)
 }

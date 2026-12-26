@@ -70,6 +70,8 @@ use super::motion_tests::drain;
 mod candidates;
 #[cfg(test)]
 mod diagnostics;
+#[cfg(test)]
+mod hints;
 mod hover;
 #[cfg(test)]
 mod jumps;

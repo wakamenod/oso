@@ -71,7 +71,7 @@ impl Editor {
         let after = moved
             .iter()
             .find_map(|(index, set)| (*index == self.selected).then(|| set.clone()));
-        let views = self.moved_views(id, &staged.display(), staged.steps(), staged.rewrap());
+        let views = self.moved_views(id, &staged.drawn(), staged.steps(), staged.rewrap());
         // Nothing past this point can panic part way.
         self.marks_follow(id, staged.steps());
         if let Some(buffer) = self.buffer_mut(id) {

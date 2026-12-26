@@ -38,7 +38,7 @@ impl Editor {
     /// [`MAX_PLACEHOLDER_BYTES`](crate::display_map::MAX_PLACEHOLDER_BYTES) or holding a
     /// control or an invisible character, or a buffer that is gone.
     pub fn fold(&mut self, id: BufferId, range: Range<usize>, placeholder: &str) -> bool {
-        let Some(before) = self.buffer(id).map(Buffer::display) else {
+        let Some(before) = self.buffer(id).map(Buffer::drawn) else {
             return false;
         };
         let folded = self
@@ -66,7 +66,7 @@ impl Editor {
         folds: &[Range<usize>],
         placeholder: &str,
     ) -> bool {
-        let Some(before) = self.buffer(id).map(Buffer::display) else {
+        let Some(before) = self.buffer(id).map(Buffer::drawn) else {
             return false;
         };
         let changed = self
@@ -83,7 +83,7 @@ impl Editor {
     /// folded, as Emacs's nested overlays do. An empty range meets the fold that holds its
     /// offset or starts there. Whether it showed one.
     pub fn unfold(&mut self, id: BufferId, range: Range<usize>) -> bool {
-        let Some(before) = self.buffer(id).map(Buffer::display) else {
+        let Some(before) = self.buffer(id).map(Buffer::drawn) else {
             return false;
         };
         let shown = self
@@ -105,7 +105,7 @@ impl Editor {
         lines: Range<usize>,
         hidden: &[Range<usize>],
     ) -> bool {
-        let Some(before) = self.buffer(id).map(Buffer::display) else {
+        let Some(before) = self.buffer(id).map(Buffer::drawn) else {
             return false;
         };
         let changed = self
@@ -305,7 +305,7 @@ impl Editor {
         before: DisplaySnapshot,
         range: Range<usize>,
     ) {
-        let Some(display) = self.buffer(id).map(Buffer::display) else {
+        let Some(display) = self.buffer(id).map(Buffer::drawn) else {
             return;
         };
         let len = display.len();
@@ -347,6 +347,7 @@ fn holding(display: &DisplaySnapshot, at: usize) -> Option<Range<usize>> {
 }
 
 mod blocks;
+mod hints;
 
 #[cfg(test)]
 mod tests;

@@ -23,10 +23,12 @@ impl Window {
     /// moves down, and else to the block's line (ADR 0250). Returns whether the view moved.
     pub(crate) fn set_view_top(&mut self, top: ViewTop, display: &DisplaySnapshot) -> bool {
         let rows = self.rows(display);
+        let was = rows.row_of(self.scroll.start);
         let row = match rows.has_blocks() {
-            true => rows.text_row(top.row, top.row > rows.row_of(self.scroll.start)),
+            true => rows.text_row(top.row, top.row > was),
             false => top.row,
         };
+        let row = rows.top_from(row, was);
         let scroll = Scroll {
             start: rows.start(row),
             left: if rows.wrapped() { 0 } else { top.left },
@@ -72,6 +74,7 @@ impl Window {
         let was = rows.row_of(self.scroll.start);
         // Never on a block's row, which holds no text (ADR 0250).
         let top = rows.text_row(top.min(row_count.saturating_sub(1)), top > was);
+        let top = rows.top_from(top, was);
         if top == was && self.vscroll() == 0 {
             return false;
         }
@@ -168,7 +171,9 @@ impl Window {
     /// Shows from `at` and leaves every cursor where it is. Returns whether the view moved.
     pub(crate) fn set_view_px(&mut self, at: TopPx, display: &DisplaySnapshot) -> bool {
         let before = (self.scroll, self.vscroll());
-        self.scroll.start = self.rows(display).start(at.row);
+        let rows = self.rows(display);
+        let row = rows.top_from(at.row, rows.row_of(self.scroll.start));
+        self.scroll.start = rows.start(row);
         self.vscroll = (at.vscroll > 0).then_some((self.scroll.start, at.vscroll));
         (self.scroll, self.vscroll()) != before
     }

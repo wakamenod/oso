@@ -588,7 +588,7 @@ fn reaches_offset(editor: &Editor, id: BufferId, offset: usize) -> bool {
     let Some(buffer) = editor.buffer(id) else {
         return false;
     };
-    let display = buffer.display();
+    let display = buffer.drawn();
     windows_showing(editor, id).any(|window| {
         let row = window.row_of(&display, offset);
         editor.reaches(window.id(), row)

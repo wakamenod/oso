@@ -80,7 +80,7 @@ impl Editor {
     /// line's more than one. `None` while it is out of view.
     fn primary_frame_rows(&self) -> Option<Range<usize>> {
         let (window, buffer) = self.current();
-        let display = buffer.display();
+        let display = buffer.drawn();
         let heights = self.row_heights();
         // A composition in a search is the card's, not the cursor's.
         let place = window.cursor_px((&display, heights), None)?;

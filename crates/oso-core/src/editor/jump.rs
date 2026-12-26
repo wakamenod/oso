@@ -464,7 +464,7 @@ impl Editor {
             let Some(buffer) = buffer else {
                 continue;
             };
-            let display = buffer.display();
+            let display = buffer.drawn();
             let cursor = display.offset_to_display_point(view.cursor);
             let rank = cursors.len();
             cursors.push((id, cursor));
@@ -522,14 +522,14 @@ impl Editor {
             let Some(window) = self.window_by_id(id) else {
                 continue;
             };
-            let display = self.shown(window).display();
+            let display = self.shown(window).drawn();
             for near in found.iter_mut().filter(|near| near.key.0 == rank) {
                 let candidate = &mut near.candidate;
                 candidate.start = display.offset_to_display_point(candidate.range.start);
                 candidate.end = if candidate.range.is_empty() {
                     candidate.start
                 } else {
-                    display.offset_to_display_point(candidate.range.end)
+                    display.offset_to_end_point(candidate.range.end)
                 };
                 near.column = candidate.start.column.abs_diff(cursor.column);
             }

@@ -66,7 +66,7 @@ fn outer(editor: &Editor) -> CellRect {
 fn cursor_row(editor: &Editor) -> usize {
     let (window, buffer) = editor.current();
     let row = window
-        .cursor_px((&buffer.display(), editor.row_heights()), None)
+        .cursor_px((&buffer.drawn(), editor.row_heights()), None)
         .expect("the cursor shows")
         .row;
     assert!(row < window.size().rows);

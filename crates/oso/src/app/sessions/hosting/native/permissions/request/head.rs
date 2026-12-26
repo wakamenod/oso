@@ -57,7 +57,7 @@ pub(super) fn show_at(editor: &mut Editor, id: WindowId, offset: usize) {
     };
     put(editor, id, offset, top);
     let blank = editor.window_by_id(id).and_then(|window| {
-        let display = editor.buffer(window.buffer())?.display();
+        let display = editor.buffer(window.buffer())?.drawn();
         let below = (window.row_count(&display)).saturating_sub(window.top_row(&display));
         let pill = usize::from(hidden_draft(editor, window.buffer()).is_some());
         let rows = uncovered(editor, window.buffer(), editor.regions(id)?).saturating_sub(pill);

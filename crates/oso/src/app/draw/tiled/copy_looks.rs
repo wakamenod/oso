@@ -42,7 +42,7 @@ impl CopyLooks {
         else {
             return;
         };
-        let display = buffer.display();
+        let display = buffer.drawn();
         let offset = |line, column| {
             display.display_point_to_offset(DisplayPoint::new(line, column), Bias::Left)
         };

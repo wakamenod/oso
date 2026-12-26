@@ -81,7 +81,7 @@ impl Editor {
             }
         };
         let heights = self.row_heights();
-        let display = self.shown(&self.windows[index]).display();
+        let display = self.shown(&self.windows[index]).drawn();
         let offset = match screen.row_at(y).map(|row| &screen.rows()[row]) {
             None => display.len(),
             Some(shown) => {

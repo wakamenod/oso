@@ -21,7 +21,7 @@ impl Editor {
             return Some(grid.rect(cell));
         }
         let (window, buffer) = self.current();
-        let display = buffer.display();
+        let display = buffer.drawn();
         let point = window.cursor_point(&display);
         let cells = motion::cursor_cells(&display, point);
         // With a preedit, its start: the cursor's cell with the preedit laid out (ADR 0104).
@@ -66,7 +66,7 @@ impl Editor {
             return (!out.is_empty()).then_some(first);
         }
         let (window, buffer) = self.current();
-        let display = buffer.display();
+        let display = buffer.drawn();
         let point = window.cursor_point(&display);
         // Where it starts as its line is laid out with it in (ADR 0104). A preedit that wraps
         // keeps one rectangle, its start's, for now.

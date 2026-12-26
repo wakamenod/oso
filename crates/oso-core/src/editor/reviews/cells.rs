@@ -165,7 +165,7 @@ impl Editor {
             return self.git_refined_cells(window, screen, out);
         };
         let area = regions.text;
-        let display = shown.display();
+        let display = shown.drawn();
         let text = shown.text();
         // In two panes, the current hunk in its own colours, and only its words (ADR 0201).
         let pane = self.review_panes_hold(shown_window.buffer());
@@ -308,7 +308,7 @@ impl Editor {
         let Some(highlights) = shown.highlights() else {
             return;
         };
-        let (area, display, text) = (regions.text, shown.display(), shown.text());
+        let (area, display, text) = (regions.text, shown.drawn(), shown.text());
         // Each row's own part of its line only, in order, then one pass for each list.
         let (mut added, mut removed) = (Vec::new(), Vec::new());
         for (index, screen_row) in screen.rows().iter().enumerate().take(area.rows) {
@@ -356,7 +356,7 @@ impl Editor {
         let Some((_, shown, regions)) = self.window_in_tree(window) else {
             return;
         };
-        let (area, display, text) = (regions.text, shown.display(), shown.text());
+        let (area, display, text) = (regions.text, shown.drawn(), shown.text());
         let rows = &screen.rows()[..screen.rows().len().min(area.rows)];
         let mut lines = rows
             .iter()
@@ -433,7 +433,7 @@ impl Editor {
         let Some(highlights) = shown.highlights() else {
             return;
         };
-        let (area, display) = (regions.text, shown.display());
+        let (area, display) = (regions.text, shown.drawn());
         for (index, screen_row) in screen.rows().iter().enumerate().take(area.rows) {
             for (run, highlight) in highlights.runs(screen_row.start..screen_row.end) {
                 let run = run.start.max(screen_row.start)..run.end.min(screen_row.end);

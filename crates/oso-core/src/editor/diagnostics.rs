@@ -133,7 +133,7 @@ impl Editor {
         let Some(diagnostics) = buffer.diagnostics().filter(|set| !set.is_empty()) else {
             return;
         };
-        let display = buffer.display();
+        let display = buffer.drawn();
         let rows = Rows {
             screen,
             display: &display,
@@ -162,7 +162,7 @@ impl Editor {
             };
             cells.found.push(Found {
                 start: rows.point(cut.start),
-                stop: rows.point(cut.end),
+                stop: rows.end_point(&cut),
                 severity: diagnostic.severity(),
                 tags: diagnostic.tags(),
             });
@@ -348,6 +348,16 @@ impl Rows<'_> {
     /// `offset`'s point, with a preedit on its line counted, as the screen's columns are.
     fn point(&self, offset: usize) -> DisplayPoint {
         let point = self.display.offset_to_display_point(offset);
+        self.screen.shown(point, false)
+    }
+
+    /// The point where `range` ends, as [`Rows::point`]: before a hint there, which it does not
+    /// name (ADR 0369), or, for an empty range, its place.
+    fn end_point(&self, range: &Range<usize>) -> DisplayPoint {
+        if range.is_empty() {
+            return self.point(range.end);
+        }
+        let point = self.display.offset_to_end_point(range.end);
         self.screen.shown(point, false)
     }
 

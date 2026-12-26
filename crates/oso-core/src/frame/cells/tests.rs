@@ -22,7 +22,7 @@ fn rect(row: usize, column: usize, rows: usize, columns: usize) -> CellRect {
 }
 
 fn snapshot(text: &str) -> DisplaySnapshot {
-    DisplayMap::new(&Rope::from(text), TabWidth::new(4)).snapshot()
+    DisplayMap::new(&Rope::from(text), TabWidth::new(4)).drawn()
 }
 
 /// How a test's window shows its text.
@@ -487,7 +487,7 @@ fn a_match_ending_inside_a_fold_marks_the_whole_placeholder() {
     let rope = Rope::from("* A\nbody\nmore\n");
     let mut map = DisplayMap::new(&rope, TabWidth::new(4));
     assert!(map.fold(3..11, " ▼"));
-    let display = map.snapshot();
+    let display = map.drawn();
     let shown = screen(&display, VIEW, None);
     let mut out = Vec::new();
     // `body`, all of it hidden.

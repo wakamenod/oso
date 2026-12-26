@@ -260,6 +260,7 @@ impl DisplayMap {
             conceal_revision: self.conceal_revision,
             hints: HintMap::default(),
             hint_revision: 0,
+            drawn: false,
             blocks: self.blocks.clone(),
             block_revision: self.block_revision,
         }
@@ -297,6 +298,8 @@ pub struct DisplaySnapshot {
     /// None, but in the drawn view (ADR 0369).
     hints: HintMap,
     hint_revision: u64,
+    /// Whether it is the drawn view, with hints or none.
+    drawn: bool,
     blocks: BlockMap,
     block_revision: u64,
 }
@@ -364,7 +367,7 @@ impl DisplaySnapshot {
     /// The point at the end of the buffer.
     pub fn max_point(&self) -> DisplayPoint {
         if self.has_hidden() {
-            return self.folded_point(self.len());
+            return self.folded_point(self.len(), false);
         }
         self.tab_map.max_point().into()
     }
@@ -376,9 +379,18 @@ impl DisplaySnapshot {
     /// placeholder's first cell, and the fold's end the point after the placeholder.
     pub fn offset_to_display_point(&self, offset: usize) -> DisplayPoint {
         if self.has_hidden() {
-            return self.folded_point(offset);
+            return self.folded_point(offset, false);
         }
         self.tab_map.to_tab_point(offset).into()
+    }
+
+    /// The display point where the text before `offset` ends: [`Self::offset_to_display_point`],
+    /// but before a hint there (ADR 0369), so that a range that ends at one leaves it out.
+    pub(crate) fn offset_to_end_point(&self, offset: usize) -> DisplayPoint {
+        if self.has_hidden() {
+            return self.folded_point(offset, true);
+        }
+        self.offset_to_display_point(offset)
     }
 
     /// The buffer line `offset` is on and its cell column there, as if nothing were folded:

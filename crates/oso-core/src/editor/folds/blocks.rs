@@ -27,7 +27,7 @@ impl Editor {
     /// transcript's end shows it still. Whether the blocks changed;
     /// false for a buffer that is gone.
     pub fn set_blocks(&mut self, id: BufferId, lines: Range<usize>, blocks: &[Block]) -> bool {
-        let Some(before) = self.buffer(id).map(Buffer::display) else {
+        let Some(before) = self.buffer(id).map(Buffer::drawn) else {
             return false;
         };
         let following = self.following_rows(id);

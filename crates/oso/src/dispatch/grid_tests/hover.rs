@@ -30,7 +30,7 @@ pub(super) fn draw_hover(editor: &Editor, lines: &mut Vec<String>) {
     ));
     let mut screen = Screen::default();
     editor.hover_screen(&mut screen);
-    let display = buffer.display();
+    let display = buffer.drawn();
     let style = Style {
         cursor: ' ',
         whitespace: false,

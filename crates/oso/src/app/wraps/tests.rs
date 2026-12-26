@@ -36,7 +36,7 @@ fn drawn(editor: &Editor, window: WindowId) -> (Vec<(String, bool)>, usize) {
     let rows = (screen.rows().iter())
         .map(|row| (text[row.start..row.end].to_owned(), row.continues))
         .collect();
-    (rows, shown.row_count(&buffer.display()))
+    (rows, shown.row_count(&buffer.drawn()))
 }
 
 /// Holds that a frame drawn now shows `window` as one drawn after the worker's reports will, and

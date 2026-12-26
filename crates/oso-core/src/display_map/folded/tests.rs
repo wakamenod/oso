@@ -37,7 +37,7 @@ struct Model {
 type Shown = (Range<usize>, String, CellKind);
 
 /// [`hidden_runs`], and a hint at the start of each cluster that has some and that no run hides,
-/// before a run that starts there: the first one that shows.
+/// before a run that starts there: the first one that shows, but none at a buffer line's start.
 fn runs(snapshot: &DisplaySnapshot, len: usize) -> Vec<Shown> {
     let mut runs: Vec<Shown> = hidden_runs(snapshot, len)
         .into_iter()
@@ -45,7 +45,8 @@ fn runs(snapshot: &DisplaySnapshot, len: usize) -> Vec<Shown> {
         .collect();
     let mut hints: Vec<Shown> = Vec::new();
     for (at, text, _, _) in snapshot.hints.from(0).filter(|(.., shown)| *shown) {
-        if !runs.iter().any(|(run, ..)| run.start < at && at < run.end) {
+        let starts_line = snapshot.buffer_point(at).column == 0;
+        if !starts_line && !runs.iter().any(|(run, ..)| run.start < at && at < run.end) {
             hints.push((at..at, text.to_string(), CellKind::Hint));
         }
     }

@@ -435,7 +435,7 @@ impl Editor {
             moved.push((index, set));
             tops.push((followed.id, followed.top));
         }
-        let views = self.moved_views_to(id, &display, staged.rewrap(), |window| {
+        let views = self.moved_views_to(id, &staged.drawn(), staged.rewrap(), |window| {
             tops.iter()
                 .find(|(other, _)| *other == window.id())
                 .map_or(window.scroll().start, |(_, top)| *top)

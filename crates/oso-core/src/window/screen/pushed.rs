@@ -61,7 +61,7 @@ pub(super) fn push_rows(
             return;
         }
         let (start, end, continues) = wrap.row_span(display, row);
-        let point = display.offset_to_display_point(start);
+        let point = wrap.start_point(display, row);
         if known.0 != point.row {
             let prefix = wrap.prefix(display, point.row);
             known = (point.row, prefix, display.line_scaled(point.row));
@@ -82,6 +82,9 @@ pub(super) fn push_rows(
         });
         if !continues {
             out.push_block(display, (point.row, end), wanted);
+        } else if out.full(wanted) {
+            // No row after it says where it ends, which may be before its end's hint (ADR 0369).
+            out.end_at(wrap.start_point(display, row + 1).column);
         }
     }
 }
@@ -100,9 +103,7 @@ pub(super) fn spliced_from(
         return 0;
     }
     // The top's start is before the cursor, where columns are as the buffer has them.
-    let column = display
-        .offset_to_display_point(wrap.row_span(display, top).0)
-        .column;
+    let column = wrap.start_point(display, top).column;
     spliced
         .partition_point(|row| row.column <= column)
         .saturating_sub(1)

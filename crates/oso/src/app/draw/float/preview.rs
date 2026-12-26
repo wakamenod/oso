@@ -135,7 +135,7 @@ pub(super) fn preview_panes<'a>(
             let Some(buffer) = editor.buffer(id) else {
                 return;
             };
-            let display = buffer.display();
+            let display = buffer.drawn();
             let cursor = display.offset_to_display_point(cursor);
             // From the row that holds the start, wrapped at the preview's width while the
             // buffer wraps (ADR 0100).

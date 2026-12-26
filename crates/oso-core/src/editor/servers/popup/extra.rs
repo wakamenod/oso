@@ -198,7 +198,7 @@ impl Editor {
         }
         let after = covered_after(edits);
         let (window, shown) = self.current();
-        let view = window.shown_bytes(&shown.display());
+        let view = window.shown_bytes(&shown.drawn());
         let text = shown.text();
         let mut lines: Vec<(usize, usize)> = (after.iter().skip(own))
             .filter(|range| range.start < view.start || range.end > view.end)

@@ -170,7 +170,7 @@ impl Editor {
             self.regions_for(&window, under)
         };
         window.set_size(regions.text.view_size());
-        let display = shown.display();
+        let display = shown.drawn();
         let revision = shown.revision();
         wrap_as(&mut window, shown, &self.frame);
         let scroll = if real.buffer() == id {
@@ -238,7 +238,7 @@ impl Editor {
             no_matches(matches);
             return;
         };
-        let display = buffer.display();
+        let display = buffer.drawn();
         let line = window.cursor_point(&display).row;
         band.extend(line_band(line, regions.text, screen));
         match self.keyed_query() {
@@ -271,7 +271,7 @@ impl Editor {
         else {
             return false;
         };
-        let (display, (text, cursor)) = (excerpt.display(), excerpt.text());
+        let (display, (text, cursor)) = (excerpt.drawn(), excerpt.text());
         let region = stand_in.regions.text;
         band.extend(line_band(
             display.offset_to_display_point(cursor).row,

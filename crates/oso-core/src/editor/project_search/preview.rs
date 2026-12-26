@@ -95,7 +95,7 @@ impl Editor {
         let shown = match preview {
             Some(Preview::Buffer { id, cursor, .. }) => self
                 .buffer(id)
-                .map(|buffer| (buffer.text(), buffer.display(), cursor, buffer.revision())),
+                .map(|buffer| (buffer.text(), buffer.drawn(), cursor, buffer.revision())),
             Some(Preview::Excerpt { cursor, revision }) => self
                 .shown_excerpt()
                 .map(|(text, display, _)| (text, display, cursor, revision)),
@@ -133,7 +133,7 @@ impl Editor {
             start: 0,
             cursor,
         };
-        let shown = (buffer.text(), buffer.display(), cursor, buffer.revision());
+        let shown = (buffer.text(), buffer.drawn(), cursor, buffer.revision());
         self.match_cells_in((region, screen), preview, shown, query, cells);
     }
 

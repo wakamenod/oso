@@ -68,7 +68,7 @@ impl Editor {
         let regions = regions_with(under, 0);
         let mut window = Window::new(real.id(), self.prompt()?.buffer());
         window.set_size(regions.text.view_size());
-        let display = excerpt.display();
+        let display = excerpt.drawn();
         let at = excerpt.cursor();
         let start = Scroll { start: 0, left: 0 };
         window.restore_positions(SelectionSet::new(at), start, &display);
@@ -106,14 +106,8 @@ impl Editor {
     ) -> Option<(DisplaySnapshot, u64, WindowRegions, usize)> {
         let (stand_in, excerpt) = self.excerpt_stand_in()?;
         let cursor = stand_in.window.selections.primary().cursor;
-        (stand_in.window.id() == id).then(|| {
-            (
-                excerpt.display(),
-                stand_in.revision,
-                stand_in.regions,
-                cursor,
-            )
-        })
+        (stand_in.window.id() == id)
+            .then(|| (excerpt.drawn(), stand_in.revision, stand_in.regions, cursor))
     }
 
     /// Lays out into `out` the rows of the file's lines the tiled window `id` draws, and gives
@@ -127,7 +121,7 @@ impl Editor {
         }
         stand_in
             .window
-            .screen_into((&excerpt.display(), None), self.row_heights(), out);
+            .screen_into((&excerpt.drawn(), None), self.row_heights(), out);
         true
     }
 

@@ -69,7 +69,7 @@ fn heights(editor: &Editor, host: BufferId, window: WindowId) -> (u32, u32) {
 fn end_px(editor: &Editor, host: BufferId, window: WindowId) -> Option<i64> {
     let mut screen = Screen::default();
     editor.drawn_screen_of(window, &mut screen);
-    let display = editor.buffer(host).unwrap().display();
+    let display = editor.buffer(host).unwrap().drawn();
     let at = screen.row_of(display.offset_to_display_point(display.len()))?;
     let (top, height) = screen.span_px(at..at + 1)?;
     Some(top + i64::from(height))
@@ -84,7 +84,7 @@ fn the_rows_past_a_windows_first_ones_are_told_by_their_pixels() {
     add(&mut editor, host, &"after\n".repeat(60));
     let top = |editor: &Editor| {
         let window = editor.window_by_id(window).unwrap();
-        let display = editor.buffer(host).unwrap().display();
+        let display = editor.buffer(host).unwrap().drawn();
         (window.top_row(&display), window.vscroll())
     };
     for _ in 0..100 {

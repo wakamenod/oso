@@ -360,7 +360,7 @@ impl Editor {
         let popup = self.completion_popup()?;
         let (window, buffer) = self.current();
         let area = self.tiled_regions().text;
-        let display = buffer.display();
+        let display = buffer.drawn();
         let cell = |offset| {
             let point = display.offset_to_display_point(offset);
             crate::frame::cursor_rect(area, screen, point, 1)

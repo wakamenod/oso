@@ -198,8 +198,8 @@ impl Excerpt {
     }
 
     /// Its display model, as it was built on the host's thread.
-    pub(in crate::editor) fn display(&self) -> DisplaySnapshot {
-        self.display.snapshot()
+    pub(in crate::editor) fn drawn(&self) -> DisplaySnapshot {
+        self.display.drawn()
     }
 
     /// Its text, and where the row's place is in it.
@@ -546,8 +546,7 @@ impl Editor {
         if !matches!(self.preview(), Some(Preview::Excerpt { .. })) {
             return None;
         }
-        self.read_excerpt()
-            .map(|excerpt| excerpt.display.snapshot())
+        self.read_excerpt().map(|excerpt| excerpt.display.drawn())
     }
 
     /// Whether an open buffer of the file whose device and inode are `identity` withholds what it
@@ -566,7 +565,7 @@ impl Editor {
     /// preview starts it.
     pub(in crate::editor) fn shown_excerpt(&self) -> Option<(&Rope, DisplaySnapshot, usize)> {
         let excerpt = self.read_excerpt()?;
-        let display = excerpt.display.snapshot();
+        let display = excerpt.display.drawn();
         let start = self.preview_start(&display, excerpt.cursor);
         Some((&excerpt.text, display, start))
     }

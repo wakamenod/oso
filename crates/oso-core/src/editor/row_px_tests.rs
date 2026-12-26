@@ -61,7 +61,7 @@ fn a_row_the_window_s_top_cuts_gives_what_shows_of_it() {
     // the window's 30.
     let mut editor = editor(3, 42);
     at(&mut editor, 3);
-    let display = editor.current().1.display();
+    let display = editor.current().1.drawn();
     let moved = editor
         .current_mut()
         .0

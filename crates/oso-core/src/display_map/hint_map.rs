@@ -12,6 +12,8 @@
 //! - Hints follow each edit: one in the text an edit replaced goes, one at that text's start
 //!   too, and those after move. Text inserted at an anchor goes before the hint.
 //! - A line may keep its hints and not show them, as one that holds a cursor does.
+//! - One at a buffer line's start is kept and does not show, so that column 0 is always where a
+//!   line starts, which wrapping and motion read.
 //!
 //! No `Debug` here prints a hint's text or where it is: a server may quote any file in one.
 
@@ -23,8 +25,9 @@ use super::cell::{Clusters, is_invisible};
 use super::{DisplayMap, DisplaySnapshot, TabPoint};
 use crate::sum_tree::{Bias, Dimension, Item, SumTree, Summary};
 
-/// The most bytes the hints at one anchor hold together. What sets them cuts them first.
-pub const MAX_HINT_BYTES: usize = 256;
+/// The most bytes the hints at one anchor hold together. What sets them cuts them first. A view
+/// row that starts on a hint counts its cells in a byte, with a fold's placeholder's before it.
+pub const MAX_HINT_BYTES: usize = 240;
 
 /// The most anchors with hints a line is given.
 pub const MAX_LINE_HINTS: usize = 64;
@@ -214,6 +217,7 @@ impl DisplayMap {
         DisplaySnapshot {
             hints: self.hints.clone(),
             hint_revision: self.hint_revision,
+            drawn: true,
             ..self.snapshot()
         }
     }
@@ -308,6 +312,19 @@ fn hint_allowed(text: &str) -> bool {
 }
 
 impl DisplaySnapshot {
+    /// Whether `range` has an anchor whose hint shows. O(log h) plus the hints there that do not.
+    pub(super) fn hints_meet(&self, range: Range<usize>) -> bool {
+        self.hints.count() > 0
+            && (self.hints.from(range.start))
+                .take_while(|(anchor, ..)| *anchor < range.end)
+                .any(|(.., shown)| shown)
+    }
+
+    /// Whether it came from [`DisplayMap::drawn`], as what a window's rows are read with must.
+    pub(crate) fn is_drawn(&self) -> bool {
+        self.drawn
+    }
+
     /// A number that changes whenever hints are set, shown or kept from showing (ADR 0369), which
     /// the buffer's revision does not count; 0 in a snapshot without hints. Edits that move or
     /// drop hints change the buffer's revision instead.

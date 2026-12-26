@@ -50,7 +50,7 @@ impl Editor {
         };
         let heights = self.row_heights();
         let (window, buffer) = self.window_mut(index);
-        let display = buffer.display();
+        let display = buffer.drawn();
         if window.rows(&display).wrapped() {
             // Nothing scrolls sideways while the buffer wraps (ADR 0100), but a window too
             // narrow to wrap does (ADR 0104).

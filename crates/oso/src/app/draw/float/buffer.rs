@@ -82,7 +82,7 @@ pub(in crate::app::draw) fn buffer_float_panes<'a>(
         ));
         return;
     }
-    let display = buffer.display();
+    let display = buffer.drawn();
     let cursor = window.cursor_point(&display);
     // A terminal's copy draws as a tiled window does (ADR 0268), and another buffer's text
     // the region a drag selected in it (ADR 0269): `copy_float::fill` keeps to each.
@@ -257,7 +257,7 @@ fn point_bar(
     screen: &Screen,
     regions: &oso_core::frame::FloatRegions,
 ) -> Option<CellRect> {
-    let row = window.cursor_point(&buffer.display()).row;
+    let row = window.cursor_point(&buffer.drawn()).row;
     rows_bar(row..row + 1, screen, regions)
 }
 

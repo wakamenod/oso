@@ -54,7 +54,7 @@ fn at_end(editor: &Editor, id: WindowId) -> bool {
 /// Whether the last row of the transcript window `id` shows is in view.
 fn shows_end(editor: &Editor, id: WindowId) -> bool {
     let window = editor.window_by_id(id).unwrap();
-    let display = editor.buffer(window.buffer()).unwrap().display();
+    let display = editor.buffer(window.buffer()).unwrap().drawn();
     let top = window.top_row(&display);
     let last = window.row_count(&display) - 1;
     top <= last && last < top + window.size().rows
@@ -62,7 +62,7 @@ fn shows_end(editor: &Editor, id: WindowId) -> bool {
 
 fn top(editor: &Editor, id: WindowId) -> usize {
     let window = editor.window_by_id(id).unwrap();
-    window.top_row(&editor.buffer(window.buffer()).unwrap().display())
+    window.top_row(&editor.buffer(window.buffer()).unwrap().drawn())
 }
 
 fn composer(editor: &mut Editor, id: BufferId) -> WindowId {
@@ -501,7 +501,7 @@ fn floating(editor: &mut Editor, id: BufferId, text: &str) -> WindowId {
 /// frame.
 fn last_and_float(editor: &Editor, id: WindowId, composer: WindowId) -> (usize, usize) {
     let window = editor.window_by_id(id).unwrap();
-    let display = editor.buffer(window.buffer()).unwrap().display();
+    let display = editor.buffer(window.buffer()).unwrap().drawn();
     let last = window.row_count(&display) - 1 - top(editor, id);
     let text = editor.regions(id).unwrap().text;
     (
@@ -578,7 +578,7 @@ fn a_requests_line_takes_the_blank_row_above_the_composers_float() {
 /// The frame row of the primary cursor of the window `id`.
 fn cursor_frame_row(editor: &Editor, id: WindowId) -> usize {
     let window = editor.window_by_id(id).unwrap();
-    let display = editor.buffer(window.buffer()).unwrap().display();
+    let display = editor.buffer(window.buffer()).unwrap().drawn();
     let text = editor.regions(id).unwrap().text;
     text.row + window.cursor_row(&display) - top(editor, id)
 }
@@ -670,7 +670,7 @@ fn a_hidden_composer_leaves_a_row_for_its_pill_only_with_a_draft() {
     let size = editor.window_by_id(window).unwrap().size().rows;
     let blank = |editor: &Editor| {
         let window = editor.window_by_id(window).unwrap();
-        let display = editor.buffer(window.buffer()).unwrap().display();
+        let display = editor.buffer(window.buffer()).unwrap().drawn();
         top(editor, window.id()) + size - window.row_count(&display)
     };
     assert_eq!(blank(&editor), 4);

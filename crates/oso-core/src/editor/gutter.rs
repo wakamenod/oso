@@ -331,7 +331,7 @@ impl Editor {
             Numbering::Both => (numbers / 2).saturating_sub(1),
             Numbering::Side(_) => numbers.saturating_sub(BAR_CELLS + 1),
         });
-        let display = drawn.cloned().unwrap_or_else(|| buffer.display());
+        let display = drawn.cloned().unwrap_or_else(|| buffer.drawn());
         // A peek has no cursor to mark (ADR 0263).
         let current = (!is_peek(window)).then(|| window.cursor_point(&display).row);
         gutter.starts.clear();

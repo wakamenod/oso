@@ -1,0 +1,55 @@
+---
+source: crates/oso/src/dispatch/grid_tests.rs
+description: "text: let n = call(one, two);\\nlet total = n;\\n"
+---
+keys: none
+=-- test  1:0  Fundamental  UTF-8 LF           =
+│let n: i32 = call(first: one, last: two);     │
+:^                                             :
+│let total: i32 = n;                           │
+│                                              │
+"                                              "
+
+keys: M-f
+=-- test  1:3  Fundamental  UTF-8 LF           =
+│let n: i32 = call(first: one, last: two);     │
+:   ^                                          :
+│let total: i32 = n;                           │
+│                                              │
+"                                              "
+
+keys: M-f C-f
+=-- test  1:6  Fundamental  UTF-8 LF           =
+│let n: i32 = call(first: one, last: two);     │
+:           ^                                  :
+│let total: i32 = n;                           │
+│                                              │
+"                                              "
+
+keys: C-a C-SPC M-f M-f
+=-- test  1:5  Fundamental  UTF-8 LF  1L 5c    =
+│let n: i32 = call(first: one, last: two);     │
+:          ^                                   :
++*****                                         +
+│let total: i32 = n;                           │
+│                                              │
+"                                              "
+
+keys: C-f C-f C-f C-f
+=-- test  1:9  Fundamental  UTF-8 LF  1L 9c    =
+│let n: i32 = call(first: one, last: two);     │
+:              ^                               :
++**************                                +
+│let total: i32 = n;                           │
+│                                              │
+"                                              "
+
+keys: C-g C-a C-s n
+=-- test  1:5  Fundamental  UTF-8 LF           =
+│let n: i32 = call(first: one, last: two);     │
+:          ^                                   :
++    #                     ~                   +
+│let total: i32 = n;                           │
++                 ~                            +
+│                                              │
+"[migemo] I-search: n [1/3]                    "

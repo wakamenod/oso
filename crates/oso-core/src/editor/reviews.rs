@@ -405,7 +405,7 @@ impl Editor {
             },
             Some(change) => change,
         };
-        let display = snapshot.display.snapshot();
+        let display = snapshot.display.drawn();
         let moved = self.reloaded_selections(buffer_id, &old, &snapshot.text, &display, change);
         let mut views = self.moved_views(buffer_id, &display, &[], &Rewrap::Whole);
         for (_, _, scroll) in &mut views {

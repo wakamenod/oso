@@ -96,6 +96,7 @@ fn shown_offsets(
     (screen, display): (&Screen, &DisplaySnapshot),
     row: &ScreenRow,
 ) -> (usize, usize) {
+    debug_assert!(display.is_drawn(), "cells are read with the drawn view");
     if row.continues {
         return (row.start, row.end);
     }
@@ -181,7 +182,7 @@ pub(crate) fn match_cells_at(
 
 /// The display points of `range`'s ends. An end inside folded text goes past the
 /// placeholder, so that a range that holds some of a fold's text marks all its cells
-/// (ADR 0229).
+/// (ADR 0229). A hint at its end is not in it (ADR 0369).
 fn converted(display: &DisplaySnapshot, range: Range<usize>) -> (DisplayPoint, DisplayPoint) {
     let mut end = range.end;
     while end > range.start && display.is_folded(end) && display.is_folded(end - 1) {
@@ -192,7 +193,7 @@ fn converted(display: &DisplaySnapshot, range: Range<usize>) -> (DisplayPoint, D
     }
     (
         display.offset_to_display_point(range.start),
-        display.offset_to_display_point(end),
+        display.offset_to_end_point(end),
     )
 }
 

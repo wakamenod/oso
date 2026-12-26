@@ -42,9 +42,11 @@ A hint is a third kind of run, beside folds and conceals: it hides no bytes and 
   placeholder asks for the hidden text around it, and a hint has none.
 - **A tab after a hint** goes to the next stop of the column that shows, as after a fold.
 - **A hint in hidden text does not show.** One at the edge of a fold or a conceal does.
+- **A hint at a line's very start does not show,** so that column 0 is always where a line starts. Only
+  an argument that starts its line with no indentation loses its name by this.
 - **An edit moves the hints after it.** A hint in the text an edit replaced goes, and so does one at
   that text's start. Text inserted at an anchor goes before the hint.
-- **A hint's text** has no control, bidi or invisible character and is at most 256 bytes. A line takes
+- **A hint's text** has no control, bidi or invisible character and is at most 240 bytes. A line takes
   at most 64 anchors. What sets the hints cuts and cleans a server's label first; the map refuses the rest.
 
 ### 2. Two views of one buffer
@@ -52,10 +54,20 @@ A hint is a third kind of run, beside folds and conceals: it hides no bytes and 
 - **`Buffer::display()` has no hints.** Motion, columns, search, copying, saving, the modeline and
   what agents read as text all go on as they are.
 - **`Buffer::drawn()` has them.** Only what draws, wraps, scrolls or takes a click reads it.
+- A window whose rows are read with the view that has none stops a debug build, so that a test finds a
+  reader on the wrong view even with no hint set.
+- **A range that ends at a hint's anchor ends before the hint;** one that starts there starts after it.
+  So a region, a match or a diagnostic covers a hint only if it goes past it.
+- **A click on a hint** goes to its anchor.
 - A hint joins no lines, so a display line has the same number in both. Only columns differ.
 - Text is the default, so a reader left on the wrong view draws wrongly and never edits wrongly. With
   one view that had the hints, `C-b` would stick at one: the cell to the left of the cursor would be
   the hint's, whose offset is the cursor's own.
+
+**Where a line breaks:** never between a hint and the text after it, and before a hint only where the
+text could break: after a space, or beside a Chinese or Japanese character. So a parameter's name stays
+with its argument and a type with its variable. A hint wider than the window breaks inside, as a long
+word does.
 
 ### 3. The line that holds a cursor
 

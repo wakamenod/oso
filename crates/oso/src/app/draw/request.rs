@@ -58,7 +58,7 @@ impl RequestFills {
         let Some(highlights) = buffer.highlights() else {
             return;
         };
-        let display = buffer.display();
+        let display = buffer.drawn();
         for (index, row) in screen.rows().iter().take(text.rows).enumerate() {
             // A block's rows below a line hold no text (ADR 0250).
             if row.block.is_some() {

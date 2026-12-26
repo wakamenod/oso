@@ -102,13 +102,13 @@ fn a_line_has_so_many_hints_and_the_last_line_has_its_end() {
 #[test]
 fn a_hint_goes_to_its_clusters_start() {
     // An accent and a line break of two bytes.
-    let mut map = map("e\u{301}x\r\ny");
-    map.set_hints(0..1, &[hint(1, "<"), hint(5, ">")]);
+    let mut map = map("ae\u{301}x\r\ny");
+    map.set_hints(0..1, &[hint(2, "<"), hint(6, ">")]);
     assert_eq!(
         held(&map),
-        vec![(0, "<".to_owned(), true), (4, ">".to_owned(), true)]
+        vec![(1, "<".to_owned(), true), (5, ">".to_owned(), true)]
     );
-    assert_eq!(row(&map.drawn(), 0), "<e\u{301}x>");
+    assert_eq!(row(&map.drawn(), 0), "a<e\u{301}x>");
     assert_eq!(row(&map.drawn(), 1), "y");
 }
 
@@ -117,21 +117,21 @@ fn an_edit_that_leaves_a_hint_inside_a_cluster_shows_it_at_the_start() {
     // An accent with a line of its own joins `a` once the line break between them goes, and the
     // hint before it is then inside their cluster.
     let joined = |hints: &[Hint]| {
-        let mut rope = Rope::from("a\n\u{301}c");
+        let mut rope = Rope::from("ba\n\u{301}c");
         let mut map = DisplayMap::new(&rope, TabWidth::default());
         map.set_hints(0..2, hints);
         assert_eq!(map.hints.count(), hints.len());
-        let edit = rope.replace(1..2, "");
-        map.sync_replaced(&rope, &edit, 1..2, 0, EditKind::Spliced);
+        let edit = rope.replace(2..3, "");
+        map.sync_replaced(&rope, &edit, 2..3, 0, EditKind::Spliced);
         assert_eq!(map.hints.count(), hints.len());
         map.drawn()
     };
-    let drawn = joined(&[hint(2, "2"), hint(4, "3")]);
-    assert_eq!(row(&drawn, 0), "2a\u{301}3c");
-    assert_eq!(drawn.offset_to_display_point(3), DisplayPoint::new(0, 3));
+    let drawn = joined(&[hint(3, "2"), hint(5, "3")]);
+    assert_eq!(row(&drawn, 0), "b2a\u{301}3c");
+    assert_eq!(drawn.offset_to_display_point(4), DisplayPoint::new(0, 4));
     // The first of several at one start.
-    let drawn = joined(&[hint(0, "1"), hint(2, "2"), hint(4, "3")]);
-    assert_eq!(row(&drawn, 0), "1a\u{301}3c");
+    let drawn = joined(&[hint(1, "1"), hint(3, "2"), hint(5, "3")]);
+    assert_eq!(row(&drawn, 0), "b1a\u{301}3c");
 }
 
 #[test]

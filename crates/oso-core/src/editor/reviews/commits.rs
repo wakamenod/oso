@@ -351,7 +351,7 @@ impl Editor {
         let Some(staged) = buffer.stage_internal(&edits) else {
             return;
         };
-        let views = self.moved_views(id, &staged.display(), staged.steps(), staged.rewrap());
+        let views = self.moved_views(id, &staged.drawn(), staged.steps(), staged.rewrap());
         // Nothing past this point can panic part way.
         if let Some(buffer) = self.buffer_mut(id) {
             buffer.commit_internal(staged);

@@ -12,7 +12,7 @@ use crate::minibuffer::Kind;
 
 fn top(editor: &Editor, id: WindowId) -> usize {
     let window = editor.window_by_id(id).unwrap();
-    window.top_row(&editor.shown(window).display())
+    window.top_row(&editor.shown(window).drawn())
 }
 
 fn cursor(editor: &Editor, id: WindowId) -> usize {
@@ -203,7 +203,7 @@ fn a_wrapped_window_scrolls_by_view_rows_as_far_whether_selected_or_not() {
         assert!(away.scroll_view(left, rows));
         assert!(here.scroll_view(left, rows));
         let window = away.window_by_id(left).unwrap();
-        assert!(window.rows(&away.shown(window).display()).wrapped());
+        assert!(window.rows(&away.shown(window).drawn()).wrapped());
         assert_eq!(
             window.scroll(),
             here.window_by_id(left).unwrap().scroll(),

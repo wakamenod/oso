@@ -127,6 +127,27 @@ fn a_range_stops_at_its_lines_text_and_an_empty_one_takes_its_cell() {
 }
 
 #[test]
+fn a_range_that_ends_at_an_inlay_hint_leaves_it_out() {
+    let mut editor = followed("ab cd\n", (5, 40));
+    let id = editor.window().buffer();
+    let hint = crate::display_map::Hint {
+        offset: 2,
+        text: "123".to_owned(),
+    };
+    assert!(editor.set_hints(id, 0..1, &[hint]));
+    let entries = [
+        (0..2, Severity::Error, PLAIN),
+        (3..5, Severity::Warning, PLAIN),
+        (1..4, Severity::Information, PLAIN),
+    ];
+    report(&mut editor, &entries);
+    let [error, warning, information, ..] = cells(&editor);
+    assert_eq!(error, [(0, 0, 2)]);
+    assert_eq!(warning, [(0, 6, 2)]);
+    assert_eq!(information, [(0, 2, 4)], "over the hint and the space");
+}
+
+#[test]
 fn faded_and_struck_cells_follow_the_tags_whatever_the_severity() {
     let mut editor = followed("use a;\nold();", (5, 40));
     report(

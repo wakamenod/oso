@@ -82,7 +82,7 @@ impl Editor {
             if self.windows[index].buffer() == id {
                 self.sync_wrap(index);
                 let (window, buffer) = self.window_mut(index);
-                let display = buffer.display();
+                let display = buffer.drawn();
                 window.realize_view(&display);
             }
         }
@@ -105,7 +105,7 @@ impl Editor {
             .row_heights()
             .columns(self.columns_to_wrap(index));
         let (window, buffer) = self.window_mut(index);
-        let display = buffer.display();
+        let display = buffer.drawn();
         let (wraps, revision) = (buffer.wraps(), buffer.revision());
         let blocks = !wraps && (display.has_blocks() || display.has_scaled_lines());
         let held = window.wrap_map().map(WrapMap::is_unwrapped);
@@ -178,7 +178,7 @@ impl Editor {
         let Some(buffer) = self.buffer(window.buffer()) else {
             return false;
         };
-        let display = buffer.display();
+        let display = buffer.drawn();
         window.wrap_map().is_some_and(WrapMap::is_unwrapped)
             && !(buffer.wraps() || display.has_blocks() || display.has_scaled_lines())
     }
@@ -245,7 +245,7 @@ impl Editor {
             }
             self.pass_wrap_budget(index);
             let (window, buffer) = self.window_mut(index);
-            let display = buffer.display();
+            let display = buffer.drawn();
             while window.realize_view(&display) {}
         }
         self.pass_wrap_budget(self.tiled_index());
@@ -358,7 +358,7 @@ impl Editor {
             }
             self.sync_wrap(index);
             let (window, buffer) = self.window_mut(index);
-            let display = buffer.display();
+            let display = buffer.drawn();
             if let Some(job) = window
                 .wrap_map_mut()
                 .and_then(|wrap| wrap.take_job(&display))
@@ -384,7 +384,7 @@ impl Editor {
         self.sync_wrap(index);
         let left = self.wheeled_off_end(index);
         let (window, buffer) = self.window_mut(index);
-        let display = buffer.display();
+        let display = buffer.drawn();
         let taken = window
             .wrap_map_mut()
             .is_some_and(|wrap| wrap.take_report(report, &display));
@@ -430,13 +430,7 @@ impl Editor {
                     columns: buffer.wrap_columns(region.columns),
                     ..region
                 };
-                Some((
-                    id,
-                    start,
-                    region,
-                    buffer.display(),
-                    (buffer.revision(), rule),
-                ))
+                Some((id, start, region, buffer.drawn(), (buffer.revision(), rule)))
             });
         let Some((id, start, region, display, (revision, rule))) = wanted else {
             self.preview_wrap = None;

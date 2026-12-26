@@ -59,10 +59,11 @@ impl WrapSnapshot {
         // Offsets past the cursor move by the preedit's length less the word's, and its
         // clusters take the offsets between, so that the rules see one text.
         // A placeholder's clusters after its first are at the fold's end, before a cursor
-        // there (ADR 0229).
+        // there (ADR 0229), and so is a hint there (ADR 0369).
         let before = display.clusters(start).take_while(move |cluster| {
             cluster.offset < word
-                || (cluster.offset == word && cluster.kind == CellKind::Placeholder)
+                || (cluster.offset == word
+                    && matches!(cluster.kind, CellKind::Placeholder | CellKind::Hint))
         });
         let composed = preedit
             .clusters_from(word_at.column, 0)

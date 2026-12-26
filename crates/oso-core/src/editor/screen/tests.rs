@@ -123,7 +123,7 @@ fn the_view_follows_a_preedit_that_wraps_past_the_last_row() {
     editor.set_wraps(id, true);
     editor.current_mut().0.selections = SelectionSet::new(14);
     editor.follow_cursor();
-    assert_eq!(editor.window().top_row(&editor.current().1.display()), 0);
+    assert_eq!(editor.window().top_row(&editor.current().1.drawn()), 0);
     let moved = editor.set_preedit(Some(Preedit::new("xyz".into(), None)));
     assert!(moved, "the caret's row was below the view");
     let mut screen = Screen::default();

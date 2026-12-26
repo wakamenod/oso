@@ -206,13 +206,13 @@ fn sync_as(
     let read = wraps
         .as_ref()
         .is_some_and(|wraps| wraps.len() < SPLICES_READ);
-    let before = read.then(|| display.snapshot());
+    let before = read.then(|| display.drawn());
     let rescaled = display.sync_replaced(text, edit, replaced, inserted, kind);
     if let Some(wraps) = wraps {
         let (before, after) = match (before, wraps.last()) {
-            (Some(before), _) => (before, display.snapshot()),
+            (Some(before), _) => (before, display.drawn()),
             (None, Some(last)) => (last.after.clone(), last.after.clone()),
-            (None, None) => (display.snapshot(), display.snapshot()),
+            (None, None) => (display.drawn(), display.drawn()),
         };
         wraps.push(WrapSplice {
             before,
@@ -237,7 +237,7 @@ fn sync_as(
 /// Makes the last splice's display the real one, whatever stood in before it.
 pub(super) fn settle_wraps(display: &DisplayMap, wraps: Option<&mut Vec<WrapSplice>>) {
     if let Some(last) = wraps.and_then(|wraps| wraps.last_mut()) {
-        last.after = display.snapshot();
+        last.after = display.drawn();
     }
 }
 

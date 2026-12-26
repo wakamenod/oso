@@ -49,7 +49,7 @@ pub(super) fn candidates_in(
     found: &mut Vec<Near>,
     room: (&mut Vec<Range<usize>>, &mut LineRoom),
 ) -> usize {
-    let display = place.buffer.display();
+    let display = place.buffer.drawn();
     let screen = place.screen;
     let shown = &screen.rows()[..place.rows];
     let cursor_row = screen.row_of(place.cursor).unwrap_or(0);
@@ -155,7 +155,7 @@ fn run_matches(
     found: &mut Vec<Near>,
     (ranges, line): (&mut Vec<Range<usize>>, &mut LineRoom),
 ) -> usize {
-    let display = place.buffer.display();
+    let display = place.buffer.drawn();
     let (screen, text) = (place.screen, place.buffer.text());
     let rows = &screen.rows()[run.rows.clone()];
     let Some(first) = rows.first() else {

@@ -73,7 +73,7 @@ pub(super) fn view_of(
         return None;
     }
     let (window, buffer) = (editor.window_by_id(id)?, editor.buffer(native.buffer)?);
-    let display = buffer.display();
+    let display = buffer.drawn();
     editor.screen_of(id, screen);
     view.columns = regions.text.columns;
     // What is laid out, and not what the buffer asks for: a narrow window does not wrap.

@@ -33,7 +33,7 @@ pub(super) fn make(
         })
         .collect();
     map.set_blocks(0..usize::MAX, &blocks);
-    let display = map.snapshot();
+    let display = map.drawn();
     let mut window = Window::new(WindowId::new(0), BufferId(0));
     window.set_size(ViewSize::new(rows, columns));
     let wrap = match wraps {
