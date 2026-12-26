@@ -108,6 +108,7 @@ fn each_mode_comments_with_its_markers() {
         (Mode::Latex, "% a\n"),
         (Mode::Css, "/* a */\n"),
         (Mode::Html, "<!-- a -->\n"),
+        (Mode::Xml, "<!-- a -->\n"),
         (Mode::Markdown, "<!-- a -->\n"),
     ];
     for (mode, commented) in cases {
@@ -141,6 +142,7 @@ fn dwim_finds_the_comment_it_added_in_every_mode() {
         Mode::Latex,
         Mode::Css,
         Mode::Html,
+        Mode::Xml,
         Mode::Markdown,
     ];
     for mode in modes {

@@ -21,6 +21,7 @@ fn each_mode_command_sets_the_current_buffers_mode_and_says_so() {
         ("tsx-mode", Mode::Tsx),
         ("javascript-mode", Mode::JavaScript),
         ("html-mode", Mode::Html),
+        ("xml-mode", Mode::Xml),
         ("css-mode", Mode::Css),
         ("json-mode", Mode::Json),
         ("yaml-mode", Mode::Yaml),

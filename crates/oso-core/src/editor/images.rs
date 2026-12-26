@@ -10,7 +10,7 @@
 //! keeps each window's view of a picture and decodes off the UI thread.
 
 use super::Editor;
-use crate::buffer::{Buffer, BufferId, Mode};
+use crate::buffer::{Buffer, BufferId, ImageFormat, Mode};
 use crate::minibuffer::PromptId;
 use crate::window::WindowId;
 
@@ -294,15 +294,19 @@ impl Editor {
         }
     }
 
-    /// Shows the picture of the image-mode buffer `id` as its file's text, in Fundamental mode
-    /// with the mode's indentation, marked so that [`Editor::show_as_picture`] shows it as a
+    /// Shows the picture of the image-mode buffer `id` as its file's text, an SVG's in XML mode (ADR
+    /// 0362) and another's in Fundamental mode, with the mode's indentation, marked so that [`Editor::show_as_picture`] shows it as a
     /// picture again, as Emacs's `image-mode-as-text` does. Returns whether it did: not for a
     /// buffer that shows no picture.
     pub fn show_picture_as_text(&mut self, id: BufferId) -> bool {
         let Some(Mode::Image(format)) = self.buffer(id).map(Buffer::mode) else {
             return false;
         };
-        if !self.set_buffer_mode(id, Mode::Fundamental) {
+        let mode = match format {
+            ImageFormat::Svg => Mode::Xml,
+            _ => Mode::Fundamental,
+        };
+        if !self.set_buffer_mode(id, mode) {
             return false;
         }
         if let Some(buffer) = self.buffer_mut(id) {
@@ -429,7 +433,7 @@ mod tests {
         );
 
         assert!(editor.show_picture_as_text(id));
-        assert_eq!(buffer(&editor).0, Mode::Fundamental);
+        assert_eq!(buffer(&editor).0, Mode::Xml);
         assert_eq!(buffer(&editor).1, Some(ImageFormat::Svg));
         assert_eq!(buffer(&editor).2, None, "an SVG's text may be edited");
         assert!(!editor.show_picture_as_text(id), "it shows no picture now");
@@ -455,6 +459,13 @@ mod tests {
             editor.show_as_picture(id),
             Err("Save the picture's text first: it is shown from its file")
         );
+        assert_eq!(editor.buffer(id).unwrap().mode(), Mode::Xml);
+    }
+
+    #[test]
+    fn a_picture_of_bytes_shows_as_text_in_fundamental_mode() {
+        let (mut editor, id) = showing("a.gif", b"GIF89a");
+        assert!(editor.show_picture_as_text(id));
         assert_eq!(editor.buffer(id).unwrap().mode(), Mode::Fundamental);
     }
 

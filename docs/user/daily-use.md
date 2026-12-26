@@ -294,7 +294,7 @@ The editing keys are Emacs's, and `docs/dev/ui.md` lists them. Some that are eas
 Case follows Unicode, so `ß` becomes `SS`. Japanese has no case and does not change. With
 several cursors, each changes its own word or region, and one `C-z` undoes all of them.
 
-Comments use the language's own markers: `//`, `#` or `%`, and in CSS, HTML and Markdown `/* */`
+Comments use the language's own markers: `//`, `#` or `%`, and in CSS, HTML, XML and Markdown `/* */`
 or `<!-- -->` around each line. They go at the region's least indentation, with a space after.
 A new comment after code goes one space after it. JSON and plain text have no comments, so `M-;`
 says so and changes nothing.

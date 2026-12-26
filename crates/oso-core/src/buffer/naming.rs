@@ -55,7 +55,8 @@ impl Buffer {
     /// ([`Mode::for_interpreter`]) when its text was all in and judged ordinary (ADR 0192). A
     /// name that still gives Fundamental gives image-mode when the file's leading bytes say
     /// PNG, JPEG, GIF or WebP, read when its text was all in and judged ordinary (ADR 0231), and
-    /// diff mode when its first lines say a unified diff, read so too (ADR 0334). A buffer that
+    /// diff mode when its first lines say a unified diff, read so too (ADR 0334), and XML mode
+    /// when it starts with an XML declaration (ADR 0362). A buffer that
     /// may hold secrets shows no hint of its text in its mode, which agents see; and an edit of
     /// the line, which an agent can make, changes nothing until a write under a new name.
     /// Fundamental with no file.
@@ -128,6 +129,7 @@ impl Buffer {
         self.leading = match ImageFormat::of_leading_bytes(&leading) {
             Some(format) => Some(Mode::Image(format)),
             None if leading.starts_with(b"%PDF-") => Some(Mode::Pdf),
+            None if starts_as_xml(&leading) => Some(Mode::Xml),
             None => (judged && self.starts_as_diff()).then_some(Mode::Diff),
         };
     }
@@ -216,6 +218,14 @@ impl Buffer {
     }
 }
 
+/// Whether a file that starts with `leading` starts with an XML declaration (ADR 0362): `<?xml` and a blank, not
+/// another instruction such as `<?xml-stylesheet`.
+fn starts_as_xml(leading: &[u8]) -> bool {
+    (leading.strip_prefix(b"<?xml"))
+        .and_then(<[u8]>::first)
+        .is_some_and(u8::is_ascii_whitespace)
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
@@ -270,6 +280,30 @@ mod tests {
             "the name decides first"
         );
         assert_eq!(mode("/p/shot", b"plain text\n", true), Mode::Fundamental);
+    }
+
+    #[test]
+    fn a_file_named_for_no_mode_that_starts_with_an_xml_declaration_takes_xml_mode() {
+        let xml = "<?xml version=\"1.0\"?>\n<a/>\n";
+        let of = |path: &str, text: &str, judged: bool| loaded(path, text, judged).file_mode();
+        for path in ["/p/web.config", "/p/.classpath", "/p/feed"] {
+            assert_eq!(of(path, xml, true), Mode::Xml, "{path}");
+        }
+        // A byte order mark is no part of the text.
+        let marked = format!("\u{feff}{xml}");
+        assert_eq!(of("/p/web.config", &marked, true), Mode::Xml);
+        // The name comes first.
+        assert_eq!(of("/p/a.html", xml, true), Mode::Html);
+        for text in [
+            "<a/>\n",
+            " <?xml version=\"1.0\"?>",
+            "<?xml-stylesheet href=\"a\"?>",
+            "<?xml",
+        ] {
+            assert_eq!(of("/p/web.config", text, true), Mode::Fundamental, "{text}");
+        }
+        // A file that may hold secrets shows no hint of its text.
+        assert_eq!(of("/p/web.config", xml, false), Mode::Fundamental);
     }
 
     /// ADR 0334: a file whose name gives no mode opens in diff mode when its first lines say a

@@ -53,6 +53,7 @@ pub(in crate::app) fn of_file(path: &str) -> (Icon, Face) {
         Mode::Tsx => (Icon::React, Face::IconCyan),
         Mode::JavaScript => (Icon::JavaScript, Face::IconYellow),
         Mode::Html => (Icon::Html, Face::IconOrange),
+        Mode::Xml => (Icon::Xml, Face::IconBlue),
         Mode::Css => (Icon::Css, Face::IconBlue),
         Mode::C => (Icon::C, Face::IconBlue),
         Mode::Cpp => (Icon::Cpp, Face::IconBlue),
@@ -94,6 +95,7 @@ mod tests {
         assert_eq!(icon("Dockerfile"), Icon::Docker);
         assert_eq!(icon("Forecast.java"), Icon::Java);
         assert_eq!(icon("build.gradle.kts"), Icon::Kotlin);
+        assert_eq!(icon("Info.plist"), Icon::Xml);
         assert_eq!(icon("Chart.SVELTE"), Icon::Svelte);
         // Two buffers of one file name (ADR 0088).
         assert_eq!(icon("mod.rs<forecast>"), Icon::Rust);

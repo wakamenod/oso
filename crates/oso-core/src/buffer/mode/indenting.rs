@@ -9,7 +9,7 @@ use crate::rope::Rope;
 
 impl Mode {
     /// The indentation a buffer in this mode takes when neither the configuration nor
-    /// EditorConfig gives one (ADR 0115, ADR 0164): two spaces in HTML, CSS, JSON, YAML,
+    /// EditorConfig gives one (ADR 0115, ADR 0164): two spaces in HTML, XML, CSS, JSON, YAML,
     /// JavaScript and TypeScript, as Prettier writes them, in Ruby and Bash (ADR 0192), in
     /// C and C++, as Emacs's Stroustrup style at two (ADR 0215), in Emacs Lisp and Lua (ADR
     /// 0228), and in Dart, as `dart format` writes it (ADR 0343); a tab a level in Go, as gofmt
@@ -21,6 +21,7 @@ impl Mode {
     pub fn default_indent(self) -> Settings {
         let given = match self {
             Self::Html
+            | Self::Xml
             | Self::Css
             | Self::Json
             | Self::Yaml
@@ -161,7 +162,7 @@ impl Mode {
             // ADR 0349.
             Self::Dockerfile => Some(indent::dockerfile),
             Self::Just => Some(indent::just),
-            // LaTeX, Emacs Lisp and Lua have no rules of their own yet: lines keep the one
+            // LaTeX, Emacs Lisp, Lua and XML have no rules of their own yet: lines keep the one
             // before's, as Makefiles' do but for a recipe's TAB (ADR 0349), which the editor's commands keep and put back.
             Self::Fundamental
             | Self::Diff
@@ -173,7 +174,8 @@ impl Mode {
             | Self::Latex
             | Self::Makefile
             | Self::EmacsLisp
-            | Self::Lua => Some(indent::fundamental),
+            | Self::Lua
+            | Self::Xml => Some(indent::fundamental),
             Self::CopyList
             | Self::CopyView
             | Self::Worktrees

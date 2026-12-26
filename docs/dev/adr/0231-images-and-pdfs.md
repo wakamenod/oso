@@ -1,6 +1,6 @@
 # 0231. Images and PDFs
 
-- Status: Accepted (the author, 2026-12-06); step 2 as built (2026-12-06), and for the session switches and modelines (2026-12-07); step 3 as built, in part (2026-12-06); step 4 as built, in part (2026-12-06); step 5 as built (2026-12-06, done 2026-12-07); step 6 as built, in part (2026-12-07); step 7 as built (2026-12-07); step 8 as built (2026-12-07); amended by 0245, 0251, 0200 (a folded turn's pictures, 2026-12-13), 0318, 0325 (several pictures as a grid), 0330 (marks for kinds), and 0355 (the session states' marks, and icons for kinds); colour profiles (the author, 2026-12-26)
+- Status: Accepted (the author, 2026-12-06); step 2 as built (2026-12-06), and for the session switches and modelines (2026-12-07); step 3 as built, in part (2026-12-06); step 4 as built, in part (2026-12-06); step 5 as built (2026-12-06, done 2026-12-07); step 6 as built, in part (2026-12-07); step 7 as built (2026-12-07); step 8 as built (2026-12-07); amended by 0245, 0251, 0200 (a folded turn's pictures, 2026-12-13), 0318, 0325 (several pictures as a grid), 0330 (marks for kinds), and 0355 (the session states' marks, and icons for kinds); colour profiles (the author, 2026-12-26); amended by 0362 (an SVG's text in XML mode)
 - Date: 2026-12-06
 
 ## Context
@@ -696,7 +696,8 @@ Step 4 is four PRs, in order: 4a the view, 4b the keys, 4c animation and 4d the 
       docstring says.
     - `C-c C-c` back refuses while the text is changed: "Save the picture's text first: it is
       shown from its file". The helper reads the file, not the buffer.
-    - The text view is Fundamental mode: oso has no XML mode for an SVG's text, and its
+    - The text view is Fundamental mode, and an SVG's XML mode since
+      [ADR 0362](0362-xml.md). Its
       modeline does not add Emacs's ` Image[svg]` minor-mode lighter.
     - A restart's handoff keeps the buffer's mode but not the mark, so a restored text view has
       no `C-c C-c`; `g` gives image-mode again from the file's name.

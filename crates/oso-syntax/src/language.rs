@@ -148,6 +148,7 @@ impl Language {
             // LaTeX (ADR 0138) has no grammar yet.
             Mode::Fundamental
             | Mode::Latex
+            | Mode::Xml
             | Mode::CopyList
             | Mode::CopyView
             | Mode::Brief
@@ -339,6 +340,7 @@ mod tests {
         assert_eq!(Language::of(Mode::Python), Some(Language::Python));
         for mode in [
             Mode::Latex,
+            Mode::Xml,
             Mode::Fundamental,
             Mode::CopyList,
             Mode::CopyView,

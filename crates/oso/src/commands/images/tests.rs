@@ -290,7 +290,7 @@ fn c_c_c_c_shows_the_file_as_text_and_back_with_emacs_s_words() {
         Ok(())
     );
     let buffer = editor.buffer(id).unwrap();
-    assert_eq!(buffer.mode(), Mode::Fundamental);
+    assert_eq!(buffer.mode(), Mode::Xml);
     assert_eq!(buffer.picture_as_text(), Some(ImageFormat::Svg));
     assert_eq!(
         last_message(&editor),
