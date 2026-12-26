@@ -37,12 +37,16 @@ The definitions queries ([ADR 0190](0190-emacs-motion-by-expressions-defuns-para
 nothing, so it works in a restricted project too. A name that is computed is not known, and the row then has the line
 alone.
 
-**Kotlin, as built (step 4).** A function with `@Preview` is one preview, by the function's own name, and it starts at
-the function's head, as every Kotlin definition does. These are the plainest choices; the author has not seen them yet:
+**Kotlin.** The list has a row for each `@Preview`, by its own name (the author, 2026-12-26), and `RET` goes to it.
+Step 4 first landed with one row for each function.
 
-- **Several `@Preview` on one function are one row.** Their own names, `@Preview(name = "…")`, are not shown.
-- **Only `@Preview` itself counts,** also as a qualified name. A function with an annotation that stands for several
-  previews, such as `@PreviewLightDark` or one of the project's own, is not listed.
+- **One with no name of its own,** or a computed one, has the function's.
+- **The function stays one definition,** of the kind `preview`, by its own name and from its head. So `imenu`, the motions
+  and an agent's outline are as before; the `@Preview`s are marks beside the definitions, which only the list reads.
+- **In the function,** the cursor on a `@Preview` chooses that one. Elsewhere in it, its chosen one stays, else its first
+  is chosen.
+- **Only `@Preview` itself counts,** also as a qualified name. An annotation that stands for several previews, such as
+  `@PreviewLightDark` or one of the project's own, comes in a later change (the author, 2026-12-26).
 - The cursor on a preview's annotations chooses it, in Swift too.
 
 ### The window

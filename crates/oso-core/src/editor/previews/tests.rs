@@ -51,8 +51,60 @@ fn the_previews_are_rows_with_their_names_and_lines() {
             line: 3,
             start: at,
             end: at + "#Preview { A() }".len(),
+            definition: at..at + "#Preview { A() }".len(),
         }
     );
+}
+
+/// Each `@Preview` of a function is a row, by its own name or else the function's. One whose function
+/// is no preview for a moment is not the next one's.
+#[test]
+fn a_functions_marks_are_rows_of_their_own() {
+    const KOTLIN: &str =
+        "@P(\"a\")\n@P(\"b\")\nfun F() {}\n@P\nfun G() {}\n@P(\"lost\")\nfun H() {}\nfun I() {}\n";
+    let mut buffer = Buffer::from_text("A.kt", KOTLIN);
+    buffer.set_mode(Mode::Kotlin);
+    let revision = buffer.revision();
+    let find = |part: &str| {
+        let start = KOTLIN.find(part).unwrap();
+        start..start + part.len()
+    };
+    let one = |whole: &str, name: &str, kind| Defun {
+        range: find(whole),
+        name: match name {
+            "" => find(whole).start..find(whole).start,
+            name => find(name),
+        },
+        kind,
+    };
+    let mut defuns = Defuns::new();
+    defuns.replace(
+        0..KOTLIN.len(),
+        vec![
+            one("@P(\"a\")", "a", DefunKind::Mark),
+            one("@P(\"b\")", "b", DefunKind::Mark),
+            one("fun F() {}", "F", DefunKind::Preview),
+            Defun {
+                range: find("@P\n").start..find("@P\n").end - 1,
+                ..one("@P\n", "", DefunKind::Mark)
+            },
+            one("fun G() {}", "G", DefunKind::Preview),
+            one("@P(\"lost\")", "lost", DefunKind::Mark),
+            one("fun H() {}", "H", DefunKind::Function),
+            one("fun I() {}", "I", DefunKind::Preview),
+        ],
+    );
+    assert!(buffer.take_highlights(revision, Highlights::new(KOTLIN.len())));
+    assert!(buffer.take_defuns(revision, defuns));
+    let editor = Editor::with_buffer(buffer);
+    let rows = editor.named_previews(editor.window().buffer()).unwrap();
+    let said: Vec<_> = (rows.iter())
+        .map(|row| (row.name.as_str(), row.line))
+        .collect();
+    assert_eq!(said, [("a", 1), ("b", 2), ("G", 4), ("I", 8)]);
+    assert_eq!(rows[1].start..rows[1].end, find("@P(\"b\")"));
+    assert_eq!(rows[0].definition, find("fun F() {}"));
+    assert_eq!(rows[1].definition, rows[0].definition);
 }
 
 #[test]

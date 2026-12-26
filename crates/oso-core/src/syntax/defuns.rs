@@ -4,6 +4,8 @@
 //!
 //! Must not depend on: `compose` or `highlights`; it sees only offsets.
 //!
+//! - What names a preview without being a definition, Kotlin's `@Preview`, is kept apart, in
+//!   [`Defuns::marks`] (ADR 0360): the motions, `imenu` and an agent's outline never see it.
 //! - Defuns nest: a method inside an `impl`, a class's methods. Two never share a range.
 //! - It holds at most [`MAX_DEFUNS`]; past them, it holds none for good, and the buffer finds
 //!   defuns by their lines.
@@ -41,6 +43,9 @@ pub enum DefunKind {
     Trigger,
     /// A view's named preview, SwiftUI's `#Preview` (ADR 0360).
     Preview,
+    /// One of the previews that a function stands for, Kotlin's `@Preview` (ADR 0360): no
+    /// definition, and only among [`Defuns::marks`].
+    Mark,
 }
 
 impl DefunKind {
@@ -59,7 +64,7 @@ impl DefunKind {
             Self::View => "view",
             Self::Index => "index",
             Self::Trigger => "trigger",
-            Self::Preview => "preview",
+            Self::Preview | Self::Mark => "preview",
         }
     }
 }
@@ -78,6 +83,7 @@ pub struct Defun {
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct Defuns {
     defuns: Arc<Vec<Defun>>,
+    marks: Arc<Vec<Defun>>,
     overflowed: bool,
 }
 
@@ -106,6 +112,11 @@ impl Defuns {
     /// The defuns, by start.
     pub fn iter(&self) -> impl Iterator<Item = &Defun> + '_ {
         self.defuns.iter()
+    }
+
+    /// The marks, by start: each before the definition it belongs to, and none inside another.
+    pub fn marks(&self) -> impl Iterator<Item = &Defun> + '_ {
+        self.marks.iter()
     }
 
     /// The defuns, by start, to search.
@@ -137,41 +148,26 @@ impl Defuns {
     /// Puts `found` in place of the defuns that meet `piece`: the worker's answer for one piece
     /// of text, in which an outer defun that meets it is found again with its new extent. Of
     /// two found with the same range, the first stays. Past [`MAX_DEFUNS`], it holds none for
-    /// good.
-    pub fn replace(&mut self, piece: Range<usize>, mut found: Vec<Defun>) {
+    /// good. The marks among `found` go to theirs in the same way.
+    pub fn replace(&mut self, piece: Range<usize>, found: Vec<Defun>) {
         if self.overflowed {
             return;
         }
-        let meets = |d: &Defun| d.range.start < piece.end && piece.start < d.range.end;
-        found.retain(|d| !d.range.is_empty());
-        // Stable: of two with one range, the first found stays.
-        found.sort_by(order);
-        found.dedup_by(|later, first| later.range == first.range);
-        let kept = Arc::make_mut(&mut self.defuns);
-        let old = std::mem::take(kept);
-        let mut merged = Vec::with_capacity(old.len() + found.len());
-        let mut found = found.into_iter().peekable();
-        for defun in old.into_iter().filter(|d| !meets(d)) {
-            while let Some(new) = found.next_if(|new| order(new, &defun).is_lt()) {
-                merged.push(new);
-            }
-            if found.peek().is_some_and(|new| new.range == defun.range) {
-                continue;
-            }
-            merged.push(defun);
+        let (marks, defuns) = found.into_iter().partition(|d| d.kind == DefunKind::Mark);
+        put(&mut self.defuns, &piece, defuns);
+        put(&mut self.marks, &piece, marks);
+        if self.defuns.len().max(self.marks.len()) > MAX_DEFUNS {
+            *self = Self {
+                overflowed: true,
+                ..Self::default()
+            };
         }
-        merged.extend(found);
-        if merged.len() > MAX_DEFUNS {
-            self.overflowed = true;
-            merged = Vec::new();
-        }
-        *kept = merged;
     }
 
     /// Follows a batch of edits, as [`Splice`] says. A start stays after text put in at it, and
     /// an end before; a defun whose text all went goes.
     pub fn splice(&mut self, splices: &[Splice]) {
-        if splices.is_empty() || self.defuns.is_empty() {
+        if splices.is_empty() || (self.defuns.is_empty() && self.marks.is_empty()) {
             return;
         }
         let mut deltas = Vec::with_capacity(splices.len() + 1);
@@ -182,19 +178,51 @@ impl Defuns {
             deltas.push(delta);
         }
         let map = |offset: usize, after: bool| follow(splices, &deltas, offset, after);
-        let defuns = Arc::make_mut(&mut self.defuns);
-        for defun in defuns.iter_mut() {
-            let start = map(defun.range.start, true);
-            let end = map(defun.range.end, false).max(start);
-            let name_start = map(defun.name.start, true).clamp(start, end);
-            let name_end = map(defun.name.end, false).clamp(name_start, end);
-            defun.range = start..end;
-            defun.name = name_start..name_end;
+        for list in [&mut self.defuns, &mut self.marks] {
+            if list.is_empty() {
+                continue;
+            }
+            let defuns = Arc::make_mut(list);
+            for defun in defuns.iter_mut() {
+                let start = map(defun.range.start, true);
+                let end = map(defun.range.end, false).max(start);
+                let name_start = map(defun.name.start, true).clamp(start, end);
+                let name_end = map(defun.name.end, false).clamp(name_start, end);
+                defun.range = start..end;
+                defun.name = name_start..name_end;
+            }
+            defuns.retain(|d| !d.range.is_empty());
+            defuns.sort_by(order);
+            defuns.dedup_by(|a, b| a.range == b.range);
         }
-        defuns.retain(|d| !d.range.is_empty());
-        defuns.sort_by(order);
-        defuns.dedup_by(|a, b| a.range == b.range);
     }
+}
+
+/// Puts `found` in `list` in place of what meets `piece`, as [`Defuns::replace`] says.
+fn put(list: &mut Arc<Vec<Defun>>, piece: &Range<usize>, mut found: Vec<Defun>) {
+    if list.is_empty() && found.is_empty() {
+        return;
+    }
+    let meets = |d: &Defun| d.range.start < piece.end && piece.start < d.range.end;
+    found.retain(|d| !d.range.is_empty());
+    // Stable: of two with one range, the first found stays.
+    found.sort_by(order);
+    found.dedup_by(|later, first| later.range == first.range);
+    let kept = Arc::make_mut(list);
+    let old = std::mem::take(kept);
+    let mut merged = Vec::with_capacity(old.len() + found.len());
+    let mut found = found.into_iter().peekable();
+    for defun in old.into_iter().filter(|d| !meets(d)) {
+        while let Some(new) = found.next_if(|new| order(new, &defun).is_lt()) {
+            merged.push(new);
+        }
+        if found.peek().is_some_and(|new| new.range == defun.range) {
+            continue;
+        }
+        merged.push(defun);
+    }
+    merged.extend(found);
+    *kept = merged;
 }
 
 /// Where `offset` goes through `splices`, whose cumulative change before each is in `deltas`.
@@ -317,5 +345,30 @@ mod tests {
     fn a_kind_has_a_label() {
         assert_eq!(DefunKind::Implementation.label(), "impl");
         assert_eq!(DefunKind::Function.label(), "fn");
+    }
+
+    #[test]
+    fn marks_are_kept_apart_and_follow_edits() {
+        let mut defuns = Defuns::new();
+        let (mark, head) = (DefunKind::Mark, DefunKind::Preview);
+        let found = vec![defun(0..8, mark), defun(9..17, mark), defun(18..30, head)];
+        defuns.replace(0..40, found);
+        assert_eq!((defuns.iter().count(), defuns.marks().count()), (1, 2));
+        assert_eq!(defuns.around(3), None);
+        assert_eq!(defuns.after(0).unwrap().range, 18..30);
+        defuns.splice(&[Splice {
+            start: 9,
+            old_len: 0,
+            new_len: 5,
+        }]);
+        let at: Vec<_> = defuns.marks().map(|mark| mark.range.clone()).collect();
+        assert_eq!(at, [0..8, 14..22]);
+        assert_eq!(defuns.iter().next().unwrap().range, 23..35);
+        // A piece in the function finds its marks again, and each stays one.
+        let found = vec![defun(0..8, mark), defun(14..22, mark), defun(23..35, head)];
+        defuns.replace(24..30, found);
+        assert_eq!((defuns.iter().count(), defuns.marks().count()), (1, 2));
+        defuns.replace(0..10, Vec::new());
+        assert_eq!((defuns.iter().count(), defuns.marks().count()), (1, 1));
     }
 }

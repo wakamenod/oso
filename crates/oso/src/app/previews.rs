@@ -158,7 +158,7 @@ impl App {
             .or((window.buffer() == list.of).then_some(cursor));
         if let Some(cursor) = code {
             let at = file.and_then(|file| annotated(file, &list.rows, cursor));
-            list.choice.enter(&list.rows, at.unwrap_or(cursor));
+            list.choice.enter(&list.rows, cursor, at.unwrap_or(cursor));
         } else if window.buffer() == list.buffer
             && let Some(written) = &list.written
         {
@@ -227,13 +227,13 @@ impl App {
     }
 }
 
-/// Where the preview starts whose annotations, or the comment above them, hold the `cursor` in
-/// `file`: a definition starts after them, and Kotlin's `@Preview` is one of them.
+/// Where the definition of a preview starts whose annotations, or the comment above them, hold the
+/// `cursor` in `file`: a definition starts after them.
 fn annotated(file: &Buffer, rows: &[NamedPreview], cursor: usize) -> Option<usize> {
-    let next = rows.get(rows.partition_point(|row| row.start <= cursor))?;
+    let next = rows.get(rows.partition_point(|row| row.definition.start <= cursor))?;
     let display = file.display();
     let syntax =
         Syntax::new(&display, file.highlights(), Table::of(file.mode())).with_defuns(file.defuns());
-    let own = sexp::defun_bounds(&syntax, next.start, &mut WalkBudget::new())?;
-    own.contains(&cursor).then_some(next.start)
+    let own = sexp::defun_bounds(&syntax, next.definition.start, &mut WalkBudget::new())?;
+    own.contains(&cursor).then_some(next.definition.start)
 }

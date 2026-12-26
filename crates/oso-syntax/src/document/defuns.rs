@@ -9,6 +9,7 @@
 //! - Dart's, Java's and Kotlin's grammars put a definition's annotations in its node, and Swift's its
 //!   attributes: the defun starts after them, on the line its head is on, as one found by its line
 //!   does (ADR 0343, ADR 0346, ADR 0356, ADR 0359). So does Kotlin's after its context parameters.
+//! - `@definition.mark` is no definition: one of the previews a function stands for (ADR 0360).
 //! - A Dockerfile's tree has no node for a stage, only its `FROM` line: where each ends is worked
 //!   out from where the next starts, once all is highlighted (ADR 0349).
 //! - A Makefile's rule goes on over the blank lines after its recipe, and over a conditional there
@@ -162,15 +163,19 @@ fn first_byte(text: &Rope, row: usize) -> Option<u8> {
         .find(|byte| !byte.is_ascii_whitespace())
 }
 
-/// What `node` says as a name: a string's is what stands between its quotes (ADR 0360).
+/// What `node` says as a name: a string's is what stands between its quotes (ADR 0360), which
+/// Kotlin's grammar leaves out of the tree.
 fn name_in(node: Node) -> Range<usize> {
-    let quotes = node
-        .child(0)
-        .zip(node.child(node.child_count().saturating_sub(1)));
-    match quotes {
-        Some((open, close)) if node.kind() == "line_string_literal" => {
+    let (first, last) = (
+        node.child(0),
+        node.child(node.child_count().saturating_sub(1)),
+    );
+    match (node.kind(), first.zip(last)) {
+        ("line_string_literal", Some((open, close))) => {
             open.end_byte()..close.start_byte().max(open.end_byte())
         }
+        ("string_literal", Some((first, last))) => first.start_byte()..last.end_byte(),
+        ("string_literal", None) => node.start_byte()..node.start_byte(),
         _ => node.byte_range(),
     }
 }

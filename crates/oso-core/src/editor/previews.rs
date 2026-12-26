@@ -9,10 +9,13 @@
 //! - The list's buffer is internal, read-only and withheld from agents, and is killed as a
 //!   person's buffer is.
 
+use std::ops::Range;
+
 use super::Editor;
 use crate::buffer::{Buffer, BufferId, Mode};
+use crate::rope::Rope;
 use crate::selection::SelectionSet;
-use crate::syntax::{DefunKind, Highlights};
+use crate::syntax::{Defun, DefunKind, Highlights};
 
 /// The most previews of a file.
 const MAX_PREVIEWS: usize = 500;
@@ -38,9 +41,12 @@ pub struct NamedPreview {
     pub name: String,
     /// The line it starts on, from 1.
     pub line: usize,
-    /// Its first byte, and the byte after its last.
+    /// Its first byte, and the byte after its last: in Kotlin, of its `@Preview`.
     pub start: usize,
     pub end: usize,
+    /// The definition it belongs to, which several can share: itself, or in Kotlin the function,
+    /// which starts after its annotations.
+    pub definition: Range<usize>,
 }
 
 /// What the editor knows of the window of previews.
@@ -67,19 +73,26 @@ impl Editor {
     pub fn named_previews(&self, buffer: BufferId) -> Option<Vec<NamedPreview>> {
         let buffer = self.buffer(buffer)?;
         let text = buffer.text();
-        let previews = (buffer.defuns()?.iter())
-            .filter(|defun| defun.kind == DefunKind::Preview)
-            .take(MAX_PREVIEWS)
-            .map(|defun| {
-                let end = defun.name.end.min(defun.name.start + NAME_BYTES);
-                NamedPreview {
-                    name: super::messages::row_text(&text.slice(defun.name.start..end).to_string()),
-                    line: text.offset_to_point(defun.range.start).row + 1,
-                    start: defun.range.start,
-                    end: defun.range.end,
+        let defuns = buffer.defuns()?;
+        let mut marks = defuns.marks().peekable();
+        let mut previews = Vec::new();
+        for defun in defuns.iter().filter(|d| d.kind == DefunKind::Preview) {
+            if previews.len() >= MAX_PREVIEWS {
+                break;
+            }
+            let before = previews.len();
+            while let Some(mark) = marks.next_if(|mark| mark.range.end <= defun.range.start) {
+                // One whose function the grammar lost for a moment is not the next one's.
+                if defuns.after(mark.range.start) == Some(defun) {
+                    previews.push(named(text, mark, defun));
                 }
-            });
-        Some(previews.collect())
+            }
+            if previews.len() == before {
+                previews.push(named(text, defun, defun));
+            }
+        }
+        previews.truncate(MAX_PREVIEWS);
+        Some(previews)
     }
 
     /// Adds the buffer that lists previews: internal, read-only and withheld from agents. Shown
@@ -131,6 +144,22 @@ impl Editor {
     pub fn go_to_preview(&mut self, offset: usize) {
         let offset = offset.min(self.current().1.text().len());
         self.go_to_keeping_mark(offset);
+    }
+}
+
+/// The preview that `own` is, of the definition `defun`: by its own name, else by the definition's.
+fn named(text: &Rope, own: &Defun, defun: &Defun) -> NamedPreview {
+    let name = match own.name.is_empty() {
+        true => &defun.name,
+        false => &own.name,
+    };
+    let end = name.end.min(name.start + NAME_BYTES);
+    NamedPreview {
+        name: super::messages::row_text(&text.slice(name.start..end).to_string()),
+        line: text.offset_to_point(own.range.start).row + 1,
+        start: own.range.start,
+        end: own.range.end,
+        definition: defun.range.clone(),
     }
 }
 

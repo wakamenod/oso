@@ -24,7 +24,7 @@ const fn command(name: &'static str, doc: &'static str, run: CommandFn) -> Comma
 pub(super) const COMMANDS: &[Command] = &[
     command(
         "preview-open",
-        "List this file's previews in the other window: SwiftUI's in Swift, and in Kotlin the functions with `@Preview`.\n\nThey are listed, not drawn yet. The list follows the code as it is typed, and the preview the cursor is in is the chosen one. The selection stays in the code. With one window, that is split, to the right if it has 80 columns or more, else below. In the list, `n` and `p` choose another, `RET` goes to it in the code and `q` closes the window.",
+        "List this file's previews in the other window: SwiftUI's in Swift, and in Kotlin each `@Preview` of a function.\n\nThey are listed, not drawn yet. The list follows the code as it is typed, and the preview the cursor is in is the chosen one. The selection stays in the code. With one window, that is split, to the right if it has 80 columns or more, else below. In the list, `n` and `p` choose another, `RET` goes to it in the code and `q` closes the window.",
         open,
     ),
     command(

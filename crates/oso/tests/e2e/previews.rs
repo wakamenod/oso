@@ -57,11 +57,11 @@ fn the_previews_of_a_swift_file_are_listed_beside_it_and_ret_goes_to_one() {
     });
 }
 
-/// A Kotlin file's list has a row for each function with `@Preview`, and says it is not drawn.
-/// The cursor on a preview's annotations chooses it.
+/// A Kotlin file's list has a row for each `@Preview`, by its own name, and says it is not drawn.
+/// The cursor on one chooses it, and in the function the chosen one stays.
 #[test]
 #[ignore = "opens a window; run with `just e2e`"]
-fn the_previews_of_a_kotlin_file_are_its_functions_with_the_annotation() {
+fn the_previews_of_a_kotlin_file_are_its_annotations_by_their_names() {
     let scratch = Scratch::new("previews-kotlin");
     let file = scratch.write("Card.kt", KOTLIN.as_bytes());
     let mut app = App::start(Some(&file), scratch.path());
@@ -69,22 +69,29 @@ fn the_previews_of_a_kotlin_file_are_its_functions_with_the_annotation() {
     app.run_command("preview-open", None).unwrap();
     app.send_keys("C-x o");
     let state = app.wait_for("the list", |state| {
-        shows(state, "*previews*") && state["text"].to_string().contains("CardLong")
+        shows(state, "*previews*") && state["text"].to_string().contains("Dark")
     });
     let rows = state["text"]["rows"].as_array().unwrap();
     let words: Vec<Vec<&str>> = (rows.iter())
         .map(|row| row.as_str().unwrap().split_whitespace().collect())
         .collect();
-    assert_eq!(words[..2], [["CardShort", "8"], ["CardLong", "15"]]);
+    assert_eq!(
+        words[..3],
+        [["Short", "6"], ["Light", "12"], ["Dark", "13"]]
+    );
     assert!(
         state["text"]
             .to_string()
             .contains("Kotlin previews are listed, not drawn yet."),
         "{state}"
     );
-    // Line 13 is the second's second `@Preview`; its function starts on line 15.
-    app.send_keys("C-x o M-> C-p C-p C-p C-p C-p C-x o RET");
-    app.wait_for("the second preview", |state| {
-        shows(state, "Card.kt") && line(state) == Some(15)
+    // Line 13 is the function's second `@Preview`, and line 16 is in its body.
+    app.send_keys("C-x o M-> C-p C-p C-p C-p C-p");
+    app.wait_for("the second annotation", |state| {
+        shows(state, "Card.kt") && line(state) == Some(13)
+    });
+    app.send_keys("C-n C-n C-n C-x o RET");
+    app.wait_for("its second preview", |state| {
+        shows(state, "Card.kt") && line(state) == Some(13)
     });
 }

@@ -2038,14 +2038,14 @@ step 3):
 steps 3 and 4). **They are listed, not drawn yet,** and the window says so below the list.
 
 - With one window, that is split, to the right if it has 80 columns or more, else below. The selection stays in the code.
-- In Swift a preview is a `#Preview`, or a type that is a `PreviewProvider`. In Kotlin it is a function with `@Preview`,
-  by the function's name: one row, also with several `@Preview`, whose own names are not shown. A function with another
-  annotation that stands for previews, as `@PreviewLightDark` or one of the project's, is not listed.
+- In Swift a preview is a `#Preview`, or a type that is a `PreviewProvider`. In Kotlin it is each `@Preview` of
+  a function, by its own name, or by the function's if it has none or one that is computed. A function with another
+  annotation that stands for previews, as `@PreviewLightDark` or one of the project's, is not listed yet.
 - A row is a preview's name, or `—` if it has none, and its line at the right. The list follows the code as it is typed.
 - The chosen preview has the colour of a list's selected row. It is the one the cursor is in, or in the
-  annotations of, else the last one; with the list selected, the row the cursor is on. One that the grammar loses for a
-  moment, as while a bracket is open, stays in mind and comes back; if it is gone when the file is saved, the row it was
-  on is chosen.
+  annotations of, else the last one; in a Kotlin function with several, its chosen one stays, else its first is chosen.
+  With the list selected, it is the row the cursor is on. One that the grammar loses for a moment, as while a bracket is
+  open, stays in mind and comes back; if it is gone when the file is saved, the row it was on is chosen.
 - In the list, `n` and `p` choose the next and the previous one, `RET` goes to it in the code and `q` closes the window.
 - There is one list. Run in another file, `preview-open` lists that one. A restart does not bring it back.
 - Agents do not see it.
