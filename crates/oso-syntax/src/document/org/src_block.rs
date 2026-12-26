@@ -93,6 +93,7 @@ pub(super) fn block_language(word: &str) -> Option<Language> {
         b"rust" => Some(Language::Rust),
         b"go" => Some(Language::Go),
         name if super::super::xml::names(name) => Some(Language::Xml),
+        name if super::super::groovy::names(name) => Some(Language::Groovy),
         name => super::super::sql::names(name).then_some(Language::Sql),
     }
 }

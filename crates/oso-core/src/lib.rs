@@ -22,6 +22,7 @@ pub mod display_map;
 pub mod editor;
 pub mod editorconfig;
 pub mod frame;
+pub mod groovy;
 pub mod indent;
 pub mod jump;
 pub mod key;

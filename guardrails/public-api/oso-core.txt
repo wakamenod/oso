@@ -7376,6 +7376,80 @@ pub fn oso_core::frame::list_top(oso_core::frame::CellRect) -> usize
 pub fn oso_core::frame::match_cells(oso_core::frame::CellRect, &oso_core::window::Screen, &oso_core::display_map::DisplaySnapshot, &[core::ops::range::Range<usize>], &mut alloc::vec::Vec<oso_core::frame::CellRect>)
 pub fn oso_core::frame::other_cursor_cells(oso_core::frame::CellRect, &oso_core::window::Screen, &oso_core::display_map::DisplaySnapshot, &oso_core::selection::SelectionSet, &mut alloc::vec::Vec<oso_core::frame::CellRect>)
 pub fn oso_core::frame::region_cells(oso_core::frame::CellRect, &oso_core::window::Screen, &oso_core::display_map::DisplaySnapshot, &oso_core::selection::SelectionSet, &mut alloc::vec::Vec<oso_core::frame::CellRect>)
+pub mod oso_core::groovy
+pub enum oso_core::groovy::Kind
+pub oso_core::groovy::Kind::Block
+pub oso_core::groovy::Kind::Interface
+pub oso_core::groovy::Kind::Method
+pub oso_core::groovy::Kind::Type
+impl core::clone::Clone for oso_core::groovy::Kind
+pub fn oso_core::groovy::Kind::clone(&self) -> oso_core::groovy::Kind
+impl core::cmp::Eq for oso_core::groovy::Kind
+impl core::cmp::PartialEq for oso_core::groovy::Kind
+pub fn oso_core::groovy::Kind::eq(&self, &oso_core::groovy::Kind) -> bool
+impl core::fmt::Debug for oso_core::groovy::Kind
+pub fn oso_core::groovy::Kind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::groovy::Kind
+impl core::marker::StructuralPartialEq for oso_core::groovy::Kind
+pub enum oso_core::groovy::Token
+pub oso_core::groovy::Token::Annotation
+pub oso_core::groovy::Token::Call
+pub oso_core::groovy::Token::Close(u32)
+pub oso_core::groovy::Token::Comma
+pub oso_core::groovy::Token::Comment
+pub oso_core::groovy::Token::Constant
+pub oso_core::groovy::Token::Equals
+pub oso_core::groovy::Token::Interpolation
+pub oso_core::groovy::Token::Key
+pub oso_core::groovy::Token::Keyword
+pub oso_core::groovy::Token::Name
+pub oso_core::groovy::Token::Number
+pub oso_core::groovy::Token::Open(u32)
+pub oso_core::groovy::Token::Operator
+pub oso_core::groovy::Token::Property
+pub oso_core::groovy::Token::Semicolon
+pub oso_core::groovy::Token::String
+pub oso_core::groovy::Token::Type
+impl core::clone::Clone for oso_core::groovy::Token
+pub fn oso_core::groovy::Token::clone(&self) -> oso_core::groovy::Token
+impl core::cmp::Eq for oso_core::groovy::Token
+impl core::cmp::PartialEq for oso_core::groovy::Token
+pub fn oso_core::groovy::Token::eq(&self, &oso_core::groovy::Token) -> bool
+impl core::fmt::Debug for oso_core::groovy::Token
+pub fn oso_core::groovy::Token::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::groovy::Token
+impl core::marker::StructuralPartialEq for oso_core::groovy::Token
+pub struct oso_core::groovy::Definition
+pub oso_core::groovy::Definition::kind: oso_core::groovy::Kind
+pub oso_core::groovy::Definition::name: core::ops::range::Range<usize>
+pub oso_core::groovy::Definition::range: core::ops::range::Range<usize>
+impl oso_core::groovy::Definition
+pub fn oso_core::groovy::Definition::listed(self) -> core::option::Option<Self>
+pub fn oso_core::groovy::Definition::read_so_far(&self) -> (oso_core::groovy::Kind, u32, bool)
+impl core::clone::Clone for oso_core::groovy::Definition
+pub fn oso_core::groovy::Definition::clone(&self) -> oso_core::groovy::Definition
+impl core::cmp::Eq for oso_core::groovy::Definition
+impl core::cmp::PartialEq for oso_core::groovy::Definition
+pub fn oso_core::groovy::Definition::eq(&self, &oso_core::groovy::Definition) -> bool
+impl core::fmt::Debug for oso_core::groovy::Definition
+pub fn oso_core::groovy::Definition::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::groovy::Definition
+pub struct oso_core::groovy::State
+impl oso_core::groovy::State
+pub fn oso_core::groovy::State::read(&mut self, &str, impl core::ops::function::FnMut(core::ops::range::Range<usize>, oso_core::groovy::Token))
+impl oso_core::groovy::State
+pub fn oso_core::groovy::State::read_definitions(&mut self, (usize, &str), &mut alloc::vec::Vec<oso_core::groovy::Definition>, impl core::ops::function::FnMut(oso_core::groovy::Definition))
+impl core::clone::Clone for oso_core::groovy::State
+pub fn oso_core::groovy::State::clone(&self) -> oso_core::groovy::State
+impl core::cmp::Eq for oso_core::groovy::State
+impl core::cmp::PartialEq for oso_core::groovy::State
+pub fn oso_core::groovy::State::eq(&self, &oso_core::groovy::State) -> bool
+impl core::default::Default for oso_core::groovy::State
+pub fn oso_core::groovy::State::default() -> oso_core::groovy::State
+impl core::fmt::Debug for oso_core::groovy::State
+pub fn oso_core::groovy::State::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::groovy::State
+impl core::marker::StructuralPartialEq for oso_core::groovy::State
 pub mod oso_core::indent
 pub enum oso_core::indent::Answer
 pub oso_core::indent::Answer::Column(usize)
@@ -10040,6 +10114,7 @@ impl oso_core::sum_tree::Summary for oso_core::rope::TextSummary
 pub fn oso_core::rope::TextSummary::add_summary(&mut self, &Self)
 pub mod oso_core::syntax
 pub enum oso_core::syntax::DefunKind
+pub oso_core::syntax::DefunKind::Block
 pub oso_core::syntax::DefunKind::Constant
 pub oso_core::syntax::DefunKind::Element
 pub oso_core::syntax::DefunKind::Function

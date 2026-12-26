@@ -75,11 +75,13 @@ pub enum Language {
     /// XML, in any vocabulary (ADR 0362): read by `oso_core::xml`'s reader, with no tree-sitter
     /// grammar.
     Xml,
+    /// Groovy (ADR 0363): read by `oso_core::groovy`'s reader, with no tree-sitter grammar.
+    Groovy,
 }
 
 impl Language {
     /// Every language with a tree-sitter grammar, once each: all but [`Self::Org`],
-    /// [`Self::Diff`], [`Self::Sql`] and [`Self::Xml`].
+    /// [`Self::Diff`], [`Self::Sql`], [`Self::Xml`] and [`Self::Groovy`].
     pub(crate) const ALL: [Self; 26] = [
         Self::Rust,
         Self::Markdown,
@@ -149,12 +151,12 @@ impl Language {
             Mode::Diff => Some(Self::Diff),
             Mode::Sql => Some(Self::Sql),
             Mode::Xml => Some(Self::Xml),
+            Mode::Groovy => Some(Self::Groovy),
             // LaTeX (ADR 0138) has no grammar yet.
             Mode::Fundamental
             | Mode::Latex
             | Mode::Vue
             | Mode::Php
-            | Mode::Groovy
             | Mode::CopyList
             | Mode::CopyView
             | Mode::Brief
@@ -245,11 +247,13 @@ impl Language {
             Self::Diff => "diff",
             Self::Sql => "sql",
             Self::Xml => "xml",
+            Self::Groovy => "groovy",
         }
     }
 
     /// The compiled-in grammar; none for Org, which `oso_core::org` reads, for a diff, which
-    /// `oso_core::diff` reads, nor for SQL and XML, which `oso_core::sql` and `oso_core::xml` read.
+    /// `oso_core::diff` reads, nor for SQL, XML and Groovy, which `oso_core::sql`, `oso_core::xml` and
+    /// `oso_core::groovy` read.
     pub(crate) fn grammar(self) -> Option<tree_sitter::Language> {
         Some(match self {
             Self::Rust => tree_sitter_rust::LANGUAGE.into(),
@@ -278,7 +282,7 @@ impl Language {
             Self::Just => codebook_tree_sitter_just::LANGUAGE.into(),
             Self::Java => tree_sitter_java::LANGUAGE.into(),
             Self::Kotlin => tree_sitter_kotlin_codanna::LANGUAGE.into(),
-            Self::Org | Self::Diff | Self::Sql | Self::Xml => return None,
+            Self::Org | Self::Diff | Self::Sql | Self::Xml | Self::Groovy => return None,
         })
     }
 
@@ -350,7 +354,6 @@ mod tests {
             Mode::Latex,
             Mode::Vue,
             Mode::Php,
-            Mode::Groovy,
             Mode::Fundamental,
             Mode::CopyList,
             Mode::CopyView,

@@ -1,6 +1,6 @@
 # 0363. Groovy
 
-- Status: Accepted (the author, 2026-12-26), with the answers to Q3 and Q4 below. Step 1 is built.
+- Status: Accepted (the author, 2026-12-26), with the answers to Q3 and Q4 below. Steps 1 and 2 are built.
 - Date: 2026-12-26
 
 ## Context
@@ -38,6 +38,11 @@ Whether `gvy` knows Gradle's names once it has run the project's build was not t
   `stage('Test') {`, looks like a method and is none: a method has a type, `def` or a modifier before its name, or is a constructor.
 - **Colours and outline by a reader of oso's own** (Q3), `oso_core::groovy`, over the line reader that XML and SQL have. The outline has a build file's blocks and tasks, a Jenkinsfile's
   stages, and classes and methods.
+  - **In an outline a block is a call with a closure** that starts a statement, two levels deep: `android`, `defaultConfig`. `task a`, `tasks.register('a')`,
+    `create('a')` and `stage('a')` are listed under that name, at any depth of blocks. What is in a method's body is not listed.
+    One whose name is not a plain string, as `stage("Build ${x}")`, is a block like any other: `stage`, two levels deep.
+  - **A `/` starts a string** where a value may stand and another `/` closes it on the line; else it divides.
+  - **A call without brackets,** `id 'java'`, is told by its place: a name that starts a statement, with a string, a number or a name after it. A type is told by its capital letter, and a constant by being all in capitals.
 - **No language server is built in** (Q4). A person can name one in their configuration; `daily-use.md` says how.
 - **Indentation** by oso's own rules, four columns, as Gradle's own examples.
 
@@ -57,10 +62,11 @@ The icon follows once the author has chosen it.
 
 ## Consequences
 
-- The mode has no colours, no outline and no indentation rules until the next steps: a new line keeps the indentation of the one before.
+- The mode has no indentation rules until step 3: a new line keeps the indentation of the one before.
 - No errors, completion or jumps in Groovy files. In a trusted Java project `jdtls` still marks a broken `build.gradle` (ADR 0356).
-- A string in slashes, `/…/`, reads as code in step 1. In step 2 the reader decides by what stands before the `/` whether it divides, and will be wrong at times.
-- `Mode::Groovy` and `sexp::Table::Groovy` join the public API.
+- What the reader takes a `/` for will be wrong at times, for that line alone. A `/…/` string over lines reads as code, and to moves by expression every one does.
+- A name alone in a string's `${…}` or after its `$` is drawn as plain text, as in Kotlin.
+- `Mode::Groovy`, `sexp::Table::Groovy`, `oso_core::groovy`, `DefunKind::Block` and `Language::Groovy` join the public API.
 
 ## Alternatives considered
 
