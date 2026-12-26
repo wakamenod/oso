@@ -277,7 +277,7 @@ impl Document {
     /// Compiles the queries the document's language needs before any piece, and says whether
     /// they compiled.
     fn prepare(&self, queries: &mut Queries, deadline: Instant) -> Prepare {
-        // Org, a diff and SQL have no query: `org`, `diff` and `sql` paint them.
+        // Org, a diff and SQL have no query: `org`, `diff` and `line_reader` paint them.
         if self.language.grammar().is_none() {
             return Prepare::Ready;
         }
@@ -368,7 +368,7 @@ impl Document {
         if self.diff.is_some() {
             return self.highlight_diff(piece);
         }
-        if let Some(table) = &self.sql {
+        if let Some(table) = &self.lines {
             return table.paint(&self.text, piece);
         }
         // A new handle on the same tree, so that its nodes outlive the borrows of `self`.

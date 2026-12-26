@@ -5,15 +5,21 @@
 
 use std::time::Duration;
 
+use oso_core::rope::Rope;
+use oso_core::sum_tree::Bias;
 use oso_core::syntax::Highlight::{
     Comment, Constant, Function, Keyword, Macro, Property, String as Str, Type,
 };
+use oso_core::syntax::Splice;
 use proptest::prelude::*;
 
 use super::super::highlight_tests::{assert_plain, assert_runs, highlighted, runs};
+use super::super::line_reader::STRIDE;
 use super::super::tests::{LONG, apply, cases};
+use super::super::{Document, Parsed};
 use super::super::{Highlighted, wall};
 use super::*;
+use crate::language::Language;
 use crate::queries::Queries;
 
 const TEXT: &str = "\
@@ -168,7 +174,7 @@ fn many_edits_leave_no_more_points_than_the_text_needs() {
         );
         assert_eq!(document.parse(LONG, wall), Parsed::Done);
     }
-    let points = document.sql.as_ref().unwrap().points.len();
+    let points = document.lines.as_ref().unwrap().points().len();
     let most = document.text.len() / (STRIDE / 2) + 2;
     assert!(points <= most, "{points} of {most}");
 }
@@ -281,7 +287,7 @@ proptest! {
         let fresh = highlighted(Language::Sql, &document.text.to_string());
         prop_assert_eq!(runs(&document), runs(&fresh));
         prop_assert_eq!(definitions(&document), definitions(&fresh));
-        let points = &document.sql.as_ref().unwrap().points;
-        prop_assert!(points.is_sorted_by(|a, b| a.at < b.at));
+        let points = document.lines.as_ref().unwrap().points();
+        prop_assert!(points.is_sorted_by(|a, b| a < b));
     }
 }

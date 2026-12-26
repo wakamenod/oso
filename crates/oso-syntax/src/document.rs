@@ -21,7 +21,7 @@
 //! - Org has no tree-sitter grammar: its parse is a pass of `oso_core::org`'s line parser over
 //!   the whole text, which edits do not wait for (`org`, ADR 0228); nor has a unified diff:
 //!   its parse is a pass of `oso_core::diff`'s line reader (`diff`, ADR 0334); nor has SQL: its
-//!   parse reads on from the last state kept before an edit (`sql`, ADR 0348).
+//!   parse reads on from the last state kept before an edit (`line_reader`, ADR 0348).
 
 use std::cell::Cell;
 use std::ops::ControlFlow;
@@ -93,8 +93,9 @@ pub struct Document {
     org: Option<org::Table>,
     /// For a diff, its lines as the newest pass read them, as `org` holds Org's.
     diff: Option<diff::Table>,
-    /// For SQL, the states its reader left along the text, and its definitions.
-    sql: Option<sql::Table>,
+    /// For a language read line by line, as SQL, the states its reader left along the text, and its
+    /// definitions.
+    lines: Option<Box<dyn line_reader::Kept>>,
     /// The text the tree is for once it is current, and the text a parse reads.
     text: Rope,
     /// Whether the tree is for `text` as it is.
@@ -162,7 +163,7 @@ impl Document {
             tree: None,
             org: None,
             diff: None,
-            sql: None,
+            lines: None,
             highlights: Highlights::new(text.len()),
             defuns: Defuns::new(),
             stages: Defuns::new(),
@@ -276,11 +277,11 @@ impl Document {
                 }
             }
         }
-        if let Some(table) = &mut self.sql {
+        if let Some(table) = &mut self.lines {
             match input_edits(&self.text, after, splices) {
                 Some(_) => table.map(splices),
                 None => {
-                    self.sql = None;
+                    self.lines = None;
                     self.lines_checked = false;
                 }
             }
@@ -306,7 +307,7 @@ impl Document {
                     Some(batch) => self.follow(&batch, &after),
                     None => {
                         self.tree = None;
-                        self.sql = None;
+                        self.lines = None;
                         self.text = after;
                         self.current = false;
                     }
@@ -331,8 +332,8 @@ impl Document {
                 self.read_org(&watch)
             } else if self.language == Language::Diff {
                 self.read_diff(&watch)
-            } else if self.language == Language::Sql {
-                self.read_sql(deadline, &watch)
+            } else if line_reader::of(self.language).is_some() {
+                self.read_lines(deadline, &watch)
             } else {
                 self.parse_until(deadline, &watch)
             };
@@ -495,7 +496,7 @@ impl Document {
         self.tree = None;
         self.org = None;
         self.diff = None;
-        self.sql = None;
+        self.lines = None;
         self.waiting = None;
         self.running = None;
         self.parser.reset();
@@ -557,6 +558,7 @@ mod fence;
 mod first_screen;
 mod highlight;
 mod inline;
+mod line_reader;
 mod long_line;
 mod nested;
 mod org;

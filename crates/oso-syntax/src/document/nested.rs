@@ -15,7 +15,7 @@
 //! - A nested text is parsed in its ranges: a node's range less its named children (Markdown's
 //!   block continuations), as Markdown's injection query says, or an Org block's body. It is
 //!   read from the rope, and its tree is not kept.
-//! - SQL has no grammar: its reader reads the ranges one after another ([`super::sql`]).
+//! - SQL has no grammar: its reader reads the ranges one after another ([`super::line_reader`]).
 //! - Children are walked with a `TreeCursor`, never by recursion.
 
 use std::cell::Cell;
@@ -215,8 +215,8 @@ impl Document {
         captures: &mut Vec<Capture>,
     ) -> Option<Piece> {
         let layer = *layer;
-        if language == Language::Sql {
-            super::sql::nested(&self.text, &ranges, (piece, layer), captures);
+        if let Some(reader) = super::line_reader::of(language) {
+            (reader.nested)(&self.text, &ranges, (piece, layer), captures);
             return None;
         }
         // Code whose grammar's query did not compile stays plain, as code of a language
