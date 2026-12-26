@@ -1,0 +1,49 @@
+[package]
+name = "oso-device-helper"
+description = "The device helper (ADR 0357): gets a simulator's live picture out of oso's process"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+oso-device.workspace = true
+# The channel's stream, the shared memory and loading a framework.
+oso-platform.workspace = true
+
+# What gets a simulator's picture, under `helper` below. Public frameworks of Apple's only: the
+# private one is loaded when the helper runs (ADR 0357).
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = { workspace = true, optional = true }
+objc2-core-foundation = { workspace = true, optional = true }
+objc2-foundation = { workspace = true, features = ["NSError", "NSMethodSignature", "NSUUID"], optional = true }
+objc2-io-surface = { workspace = true, optional = true }
+block2 = { workspace = true, optional = true }
+dispatch2 = { workspace = true, optional = true }
+
+[features]
+# Builds the program. Off by default, and `required-features` below, so that a build of the whole
+# workspace neither makes it nor changes what oso is built with, as with the view helper (ADR 0231).
+helper = [
+    "oso-platform/library",
+    "dep:objc2",
+    "dep:objc2-core-foundation",
+    "dep:objc2-foundation",
+    "dep:objc2-io-surface",
+    "dep:block2",
+    "dep:dispatch2",
+]
+
+[[bin]]
+name = "oso-device-helper"
+path = "src/main.rs"
+required-features = ["helper"]
+
+# Starts itself as the helper, so it has a `main` of its own.
+[[test]]
+name = "client"
+harness = false
+
+[lints]
+workspace = true

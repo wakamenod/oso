@@ -787,13 +787,24 @@ features beyond the browser (T11).
   exit; after a crash, a later start's first still removes those of processes that are gone. `s` writes
   a picture to a new file the person names, never over one or through a link.
 - A device's live picture ([ADR 0357](adr/0357-a-device-pane.md), step 2) comes from a helper of oso's, a
-  process of its own, which `oso-device` starts and speaks to. No build has the helper yet, and nothing
-  asks for it. oso trusts nothing it says. It refuses a side over 4,096 pixels, a row shorter than its
+  process of its own, which `oso-device` starts and speaks to. `oso.app` has the helper beside oso, and
+  nothing asks for it yet. oso trusts nothing it says. It refuses a side over 4,096 pixels, a row shorter than its
   pixels and a frame over 64 MiB before it makes any memory. It makes the memory itself, with no name and a
   size that cannot change, and maps it only to read. Each frame is copied out within its bounds, so a
   helper that breaks its word only makes wrong pixels. Messages are at most 256 bytes, and any that is
   not whole and known ends the helper. It has 5 s to its first frame, and three early ends in a row are
   the last until the person asks again. It is killed when nobody shows the device any more.
+- The device helper itself, `oso-device-helper`, on macOS only, loads one private framework of Apple's,
+  CoreSimulator, from `/Library/Developer/PrivateFrameworks`, which only root can write, and nothing from an
+  Xcode. No other program of oso's loads or calls it. It is signed with the hardened runtime and no
+  entitlement, so the system lets it load only libraries signed by Apple or by oso's own team. It has no
+  sandbox, as it must reach CoreSimulator's service. **This is the main risk of a live picture:** a fault in
+  that framework runs with the person's rights, though never in oso's process, which holds every buffer. It
+  gets a device's UDID, an Xcode's path, its channel and the memory for its frames. It opens no window, sends
+  the device no input, uses no network, writes no file and starts no process. Each private call is made only
+  after the object was asked for it and its type, so one that a new Xcode changed is a reason in words.
+  Started with no channel it ends at once, before it loads anything. It ends when its channel closes, at the
+  latest 1 s after.
 - `flutter run` ([ADR 0343](adr/0343-dart-and-flutter.md)) builds and runs the project's code, so it
   starts only by `flutter-run` (`Reach::Person`), for a trusted project, checked again just before,
   from the same SDK by absolute path, in the package's directory, with no shell and the same
@@ -2616,7 +2627,7 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   Then it unpacks the zip afresh and smoke-runs it (`app-bundle.sh smoke`,
   ADR 0205, amendment of 2026-12-12): every library each Mach-O names must be
   the system's or a file in the app, and `oso --help`, `oso shell-integration
-  zsh` and the view helper with no channel run under `env -i` with a scratch
+  zsh`, and the view helper, the session host and the device helper with no channel, run under `env -i` with a scratch
   HOME, OSO_STATE_DIR, XDG_CONFIG_HOME, CLAUDE_CONFIG_DIR and TMPDIR, no input,
   descriptor 3 closed and a 30 s limit, so no run sees the builder's home,
   settings or environment, and none may write there. The scratch

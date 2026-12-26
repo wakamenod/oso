@@ -545,10 +545,11 @@ sign() {
         ents=$(entitlements_of "$what" "$kind")
         sign_one ${ents:+--entitlements "$ents"} "$frameworks/$name.app"
     done
-    # The view helper and the session host beside oso, with no entitlements whatever the kind
-    # (ADR 0231, ADR 0312).
+    # The view helper, the session host and the device helper beside oso, with no entitlements
+    # whatever the kind (ADR 0231, ADR 0312, ADR 0357).
     "$here/app-bundle.sh" sign-view-helper "$app" "$identity" "$3"
     "$here/app-bundle.sh" sign-session-host "$app" "$identity" "$3"
+    "$here/app-bundle.sh" sign-device-helper "$app" "$identity" "$3"
     ents=$(entitlements_of app "$kind")
     sign_one --identifier "$id" ${ents:+--entitlements "$ents"} "$app"
     echo "$kind"
@@ -602,7 +603,7 @@ check() {
     local framework=$frameworks/$framework_name
     # Only the Mach-Os signed here, each checked below: nothing else of CEF's runs unchecked.
     local signed=("$app/Contents/MacOS/oso" "$app/Contents/MacOS/oso-view-helper"
-        "$app/Contents/MacOS/oso-session-host")
+        "$app/Contents/MacOS/oso-session-host" "$app/Contents/MacOS/oso-device-helper")
     for name in "${helpers[@]}"; do
         signed+=("$frameworks/$name.app/Contents/MacOS/$name")
     done
@@ -630,6 +631,7 @@ $(comm -23 <(echo "$found") <(echo "$expected"))"
     fi
     "$here/app-bundle.sh" check-view-helper "$app"
     "$here/app-bundle.sh" check-session-host "$app"
+    "$here/app-bundle.sh" check-device-helper "$app"
 }
 
 command=${1:-}

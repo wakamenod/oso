@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Tests app-bundle.sh's and browser-bundle.sh's signing and checks on bundles of stand-in
 # programs (copies of /usr/bin/true) in a temporary directory, signed ad hoc: no keychain is
-# read. Every oso.app holds the view helper (ADR 0231) and a native session's host (ADR 0312)
-# beside oso, each signed on its own with the hardened runtime and no entitlements. The smoke run
-# of a dist's zip is tested on bundles of stand-ins compiled here with cc, which act as oso, the
-# view helper and the host do from no window.
+# read. Every oso.app holds the view helper (ADR 0231), a native session's host (ADR 0312)
+# and the device helper (ADR 0357) beside oso, each signed on its own with the hardened runtime and
+# no entitlements. The smoke run of a dist's zip is tested on bundles of stand-ins compiled here
+# with cc, which act as oso, the helpers and the host do from no window.
 # `just script-tests` runs it, and so `just ci`.
 set -euo pipefail
 
@@ -22,15 +22,16 @@ stand_in=$tmp/true
 cp /usr/bin/true "$stand_in"
 chmod 755 "$stand_in"
 
-# A new bundle at `$tmp/$1/oso.app`; with `no-helper` or `no-host`, its view helper or its
-# session host taken out again.
+# A new bundle at `$tmp/$1/oso.app`; with `no-helper`, `no-host` or `no-device`, its view
+# helper, its session host or its device helper taken out again.
 bundle() {
     local dir=$tmp/$1
     mkdir -p "$dir/work"
     "$here/app-bundle.sh" assemble "$dir/oso.app" "$stand_in" 1.2.3 "$dir/work" "$stand_in" \
-        "$stand_in"
+        "$stand_in" "$stand_in"
     [ "${2:-}" != no-helper ] || rm "$dir/oso.app/Contents/MacOS/oso-view-helper"
     [ "${2:-}" != no-host ] || rm "$dir/oso.app/Contents/MacOS/oso-session-host"
+    [ "${2:-}" != no-device ] || rm "$dir/oso.app/Contents/MacOS/oso-device-helper"
     echo "$dir/oso.app"
 }
 
@@ -62,9 +63,9 @@ refuse() {
 
 app=$(bundle plain)
 pass "a bundle is signed ad hoc" "$here/app-bundle.sh" sign "$app" - none
-pass "a signed bundle with its view helper and session host passes" \
+pass "a signed bundle with its two helpers and session host passes" \
     "$here/app-bundle.sh" check "$app"
-for part in view-helper session-host; do
+for part in view-helper session-host device-helper; do
     details=$(codesign --display --verbose=1 "$app/Contents/MacOS/oso-$part" 2>&1)
     if grep -q "^Identifier=io.github.wakamenod.oso.$part\$" <<< "$details"; then
         echo "ok: the $part has an identifier of its own"
@@ -76,10 +77,13 @@ done
 
 refuse "assembling needs the view helper" "no view helper executable" \
     "$here/app-bundle.sh" assemble "$tmp/none.app" "$stand_in" 1.2.3 "$tmp" "$tmp/missing" \
-    "$stand_in"
+    "$stand_in" "$stand_in"
 refuse "assembling needs the session host" "no session host executable" \
     "$here/app-bundle.sh" assemble "$tmp/none.app" "$stand_in" 1.2.3 "$tmp" "$stand_in" \
-    "$tmp/missing"
+    "$tmp/missing" "$stand_in"
+refuse "assembling needs the device helper" "no device helper executable" \
+    "$here/app-bundle.sh" assemble "$tmp/none.app" "$stand_in" 1.2.3 "$tmp" "$stand_in" \
+    "$stand_in" "$tmp/missing"
 
 app=$(bundle no-helper no-helper)
 refuse "signing needs the view helper" "has no view helper" \
@@ -93,6 +97,13 @@ refuse "signing needs the session host" "has no session host" \
     "$here/app-bundle.sh" sign "$app" - none
 codesign --force --sign - --options runtime "$app" 2>/dev/null
 refuse "a bundle without its session host fails" "has no session host" \
+    "$here/app-bundle.sh" check "$app"
+
+app=$(bundle no-device no-device)
+refuse "signing needs the device helper" "has no device helper" \
+    "$here/app-bundle.sh" sign "$app" - none
+codesign --force --sign - --options runtime "$app" 2>/dev/null
+refuse "a bundle without its device helper fails" "has no device helper" \
     "$here/app-bundle.sh" check "$app"
 
 app=$(bundle extra)
@@ -138,6 +149,22 @@ codesign --force --sign - --options runtime "$app" 2>/dev/null
 refuse "a session host with no hardened runtime fails" "oso-session-host has no hardened runtime" \
     "$here/app-bundle.sh" check "$app"
 
+# The same for the device helper.
+app=$(bundle device-entitled)
+"$here/app-bundle.sh" sign "$app" - none >/dev/null
+codesign --force --sign - --options runtime --entitlements "$tmp/entitlements.plist" \
+    "$app/Contents/MacOS/oso-device-helper" 2>/dev/null
+codesign --force --sign - --options runtime "$app" 2>/dev/null
+refuse "a device helper with entitlements fails" "oso-device-helper has entitlements" \
+    "$here/app-bundle.sh" check "$app"
+
+app=$(bundle device-no-runtime)
+"$here/app-bundle.sh" sign "$app" - none >/dev/null
+codesign --force --sign - "$app/Contents/MacOS/oso-device-helper" 2>/dev/null
+codesign --force --sign - --options runtime "$app" 2>/dev/null
+refuse "a device helper with no hardened runtime fails" \
+    "oso-device-helper has no hardened runtime" "$here/app-bundle.sh" check "$app"
+
 # With the browser's helper apps and no framework, as a dev bundle before `just cef-unpack`.
 app=$(bundle browser)
 "$here/browser-bundle.sh" assemble "$app" "$stand_in" 1.2.3
@@ -150,6 +177,10 @@ refuse "a browser bundle is not signed without its view helper" "has no view hel
 app=$(bundle browser-no-host no-host)
 "$here/browser-bundle.sh" assemble "$app" "$stand_in" 1.2.3
 refuse "a browser bundle is not signed without its session host" "has no session host" \
+    "$here/browser-bundle.sh" sign "$app" - none
+app=$(bundle browser-no-device no-device)
+"$here/browser-bundle.sh" assemble "$app" "$stand_in" 1.2.3
+refuse "a browser bundle is not signed without its device helper" "has no device helper" \
     "$here/browser-bundle.sh" sign "$app" - none
 
 # The zip of a signed app whose files carry extended attributes, as on the dist build Mac.
@@ -172,7 +203,7 @@ refuse "check-zip: a __MACOSX folder" "AppleDouble or __MACOSX entries" \
     "$here/app-bundle.sh" check-zip "$tmp/zip/sequestered.zip"
 
 # The smoke run of a dist's zip (ADR 0205): stand-ins that act, by the name they are run as, as
-# oso, the view helper and the session host do from no window, compiled here in variants.
+# oso, the two helpers and the session host do from no window, compiled here in variants.
 smoke=$tmp/smoke
 mkdir -p "$smoke/src" "$smoke/bin" "$smoke/tmp"
 cat > "$smoke/src/stand-in.c" <<'C'
@@ -190,6 +221,9 @@ cat > "$smoke/src/stand-in.c" <<'C'
 #ifndef HOST_STATUS
 #define HOST_STATUS 2
 #endif
+#ifndef DEVICE_STATUS
+#define DEVICE_STATUS 2
+#endif
 #ifdef NEEDS_GONE
 void gone(void);
 #endif
@@ -203,6 +237,7 @@ int main(int argc, char **argv) {
     if (getenv("OSO_SMOKE_TEST_LEAK")) return 3;
     if (strcmp(name, "oso-view-helper") == 0) return fcntl(3, F_GETFD) == -1 ? VIEW_STATUS : 0;
     if (strcmp(name, "oso-session-host") == 0) return fcntl(3, F_GETFD) == -1 ? HOST_STATUS : 0;
+    if (strcmp(name, "oso-device-helper") == 0) return fcntl(3, F_GETFD) == -1 ? DEVICE_STATUS : 0;
     if (strcmp(name, "oso") != 0) return 0;
 #ifdef HANG
     for (;;) pause();
@@ -234,20 +269,20 @@ printf 'void gone(void) {}\n' > "$smoke/src/gone.c"
 cc -dynamiclib -install_name @rpath/libgone.dylib -o "$smoke/bin/libgone.dylib" "$smoke/src/gone.c"
 cc -dynamiclib -install_name '@rpath/Chromium Embedded Framework' -o "$smoke/bin/framework" \
     "$smoke/src/gone.c"
-for variant in plain HELP_STATUS=1 VIEW_STATUS=0 HOST_STATUS=0 CRASH HANG WRITES_HOME; do
+for variant in plain HELP_STATUS=1 VIEW_STATUS=0 HOST_STATUS=0 DEVICE_STATUS=0 CRASH HANG WRITES_HOME; do
     cc -D"$variant" -o "$smoke/bin/$variant" "$smoke/src/stand-in.c"
 done
 cc -DNEEDS_GONE -o "$smoke/bin/NEEDS_GONE" "$smoke/src/stand-in.c" -L"$smoke/bin" -lgone \
     -Wl,-rpath,@executable_path/../Frameworks
 
-# A dist's oso.app at $smoke/$1, with `oso` the stand-in variant $2, the view helper $3 and the
-# session host $4 (plain by default); prints the app's path.
+# A dist's oso.app at $smoke/$1, with `oso` the stand-in variant $2, the view helper $3, the
+# session host $4 and the device helper $5 (plain by default); prints the app's path.
 smoke_app() {
     local dir=$smoke/$1 app framework
     mkdir -p "$dir/work"
     app=$dir/oso.app
     "$here/app-bundle.sh" assemble "$app" "$smoke/bin/$2" 1.2.3 "$dir/work" \
-        "$smoke/bin/${3:-plain}" "$smoke/bin/${4:-plain}"
+        "$smoke/bin/${3:-plain}" "$smoke/bin/${4:-plain}" "$smoke/bin/${5:-plain}"
     "$here/browser-bundle.sh" assemble "$app" "$smoke/bin/plain" 1.2.3
     framework="$app/Contents/Frameworks/Chromium Embedded Framework.framework"
     mkdir -p "$framework/Libraries" "$framework/Resources"
@@ -281,7 +316,8 @@ refuse "smoke: the limit is a number" "the limit is a number" smoke_run "$zip" 0
 for need in Contents/Resources/cef-version \
     "Contents/Frameworks/Chromium Embedded Framework.framework/Libraries/libcef_sandbox.dylib" \
     "Contents/Frameworks/oso Helper (Renderer).app/Contents/MacOS/oso Helper (Renderer)" \
-    Contents/MacOS/oso-view-helper Contents/MacOS/oso-session-host; do
+    Contents/MacOS/oso-view-helper Contents/MacOS/oso-session-host \
+    Contents/MacOS/oso-device-helper; do
     app=$(smoke_app "missing-${need//[^A-Za-z]/}" plain)
     rm "$app/$need"
     refuse "smoke: an app with no $need" "oso.app has no $need" \
@@ -328,6 +364,9 @@ refuse "smoke: a view helper that does not stop for want of its channel" \
 smoke_app host plain plain HOST_STATUS=0 >/dev/null
 refuse "smoke: a session host that does not stop for want of its channel" \
     "oso-session-host with no channel ended with status 0" smoke_run "$(smoke_zip host)" 10
+smoke_app device plain plain plain DEVICE_STATUS=0 >/dev/null
+refuse "smoke: a device helper that does not stop for want of its channel" \
+    "oso-device-helper with no channel ended with status 0" smoke_run "$(smoke_zip device)" 10
 smoke_app writes WRITES_HOME >/dev/null
 refuse "smoke: oso that writes into its home" "the runs wrote into the scratch home folder" \
     smoke_run "$(smoke_zip writes)" 10

@@ -62,8 +62,9 @@ and whether another vendor's program is signed by its team, as 1Password's helpe
 for a dist (ADR 0212), the team this process was signed for and whether code is signed for a
 team and notarized. `sandbox` also has a session host's profile: it reads, takes connections
 on the socket it bound and signals its `claude` and what that started, and writes, spawns and reaches the network
-nothing (ADR 0312). With the `browser` feature, on macOS, `library` loads a library by its
-absolute path for good, and `keychain` reads one generic password from the person's keychain,
+nothing (ADR 0312). With the `library` feature, on macOS, `library` loads a library by its
+absolute path for good, for the browser and the device helper (ADR 0357). With the `browser` feature,
+which turns that one on, `keychain` reads one generic password from the person's keychain,
 returned as a `Secret` that shows nothing of itself. With it, the window layer also has what
 an embedded browser needs, knowing nothing of it: hiding a window of the browser's own that oso
 does not show (`hide_foreign_window`), the app's `NSApplication` subclass

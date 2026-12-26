@@ -71,6 +71,11 @@ crates/
 │                   and oso's side: one live picture a device, which starts
 │                   the helper, checks what it says and keeps the newest
 │                   frame (ADR 0357)
+├── oso-device-helper/
+│                   bin, macOS only: the device helper, which gets a
+│                   simulator's picture through CoreSimulator, out of
+│                   oso's process; the only crate that loads a private
+│                   framework (ADR 0357)
 └── oso-platform/   OS abstractions: the text-system trait and its
                     shaping/rasterizing backends, the window layer,
                     clipboard, filesystem and paths (the home
@@ -97,7 +102,7 @@ holds beyond its mode, and for opening it without waiting,
 Dependencies point one way: `oso` depends on the libraries, `oso-render`
 depends on `oso-core` and `oso-platform`, `oso-syntax` on `oso-core`, and neither of
 those two depends on another workspace crate. Only `oso-render` uses wgpu, only
-`oso-platform` uses OS bindings, and only `oso-syntax` uses tree-sitter
+`oso-platform` uses OS bindings, but for the device helper below, and only `oso-syntax` uses tree-sitter
 ([ADR 0111](adr/0111-tree-sitter-highlighting.md)). From
 [ADR 0120](adr/0120-the-terminal.md)'s step 3, `oso-term` depends on `oso-core` and
 `oso-platform`, and only the tip crate uses it. It alone links libghostty-vt, which Zig 0.17
@@ -126,8 +131,11 @@ calls CEF through function pointers that `oso_platform::library` finds with `dls
 nothing. `oso-view` depends on `oso-platform` only; the tip crate and `oso-view-helper` use it
 ([ADR 0231](adr/0231-images-and-pdfs.md)). `oso-view-helper` holds every image decoder (`image`,
 `resvg`, and ImageIO through `oso-platform`'s `view-decoders` feature, which only it turns on).
-`oso-device` depends on `oso-platform` only ([ADR 0357](adr/0357-a-device-pane.md)); nothing uses
-it yet. These rules, and the allowed layers of
+`oso-device` depends on `oso-platform` only, and `oso-device-helper` uses it
+([ADR 0357](adr/0357-a-device-pane.md)); the tip crate does not yet. The helper's `simulator.rs` calls
+Objective-C itself, the one place outside `oso-platform` that does: it holds a private framework's
+calls, which no other program of oso's is to have. It is built only with the crate's `helper` feature,
+and `crates/oso/tests/architecture` lists the bindings it may declare. These rules, and the allowed layers of
 modules inside each crate, are listed in
 [`guardrails/layers.txt`](../../guardrails/layers.txt) and enforced by
 `crates/oso/tests/architecture`

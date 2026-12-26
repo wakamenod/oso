@@ -1,0 +1,280 @@
+//! The device helper's life (ADR 0357, step 2): its hello, the size of the frames, the memory oso
+//! gives for them, which places are free, each frame written into one, and the end.
+//!
+//! Must not depend on: how a frame is got. A [`Screen`] gives it, and says when to look again.
+//!
+//! - Two threads come here: the one that reads what oso asks, and the one the [`Screen`] tells its
+//!   news on. Each looks at the screen and does what is due, one at a time. A third gets the screen
+//!   at the start and is gone then.
+//! - News says only that something changed. With no place free nothing is sent, and the next place
+//!   that comes back takes the newest picture: so the last one before a still screen always
+//!   arrives, and those that nobody could take are left out.
+//! - One size is told at a time. While its memory is awaited nothing is written, and what oso
+//!   still frees is of the old memory.
+//! - The helper goes when its channel ends. After it said that the device is off, or why there is
+//!   no picture, it waits for that.
+
+use std::io;
+use std::os::fd::OwnedFd;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
+
+use oso_device::channel::Channel;
+use oso_device::limits::{Layout, PLACES};
+use oso_device::message::{Asked, PROTOCOL_VERSION, Told, Words};
+use oso_platform::shared_map::SharedMapWriter;
+
+/// What a [`Screen`] shows now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Now {
+    /// A picture of this many pixels, whose rows start `stride` bytes apart.
+    Picture {
+        width: usize,
+        height: usize,
+        stride: usize,
+    },
+    /// The device is on, and has no picture at the moment.
+    Nothing,
+    /// The device is off.
+    Off,
+    /// There is no such device any more.
+    Gone,
+    /// A picture that cannot be handed on, and why.
+    Unfit(&'static str),
+}
+
+/// Why no [`Screen`] could be got.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NoScreen {
+    Off,
+    Gone,
+    /// The part of this name is not there.
+    Missing(String),
+    Failed(String),
+}
+
+/// A device's screen. Dropping it ends its news.
+pub trait Screen: Send {
+    /// What it shows.
+    fn now(&mut self) -> Now;
+
+    /// Writes its picture into `out`, which is one frame of `layout`, and gives the picture's
+    /// number, which is another for each change. `None`, with anything in `out`, if its picture is
+    /// not of that size now. With `not` the number it has, it writes nothing and gives that.
+    fn copy(&mut self, layout: Layout, not: Option<u64>, out: &mut [u8]) -> Option<u64>;
+}
+
+/// Tells the helper to look at its screen again. It may be called on any thread, at any time, but
+/// not by a [`Screen`] within its own calls.
+#[derive(Clone)]
+pub struct News(Weak<Mutex<Serving>>);
+
+impl News {
+    pub fn tell(&self) {
+        if let Some(serving) = self.0.upgrade() {
+            lock(&serving).look();
+        }
+    }
+}
+
+/// Serves the oso at the other end of `channel` until that ends. `start` gets the screen, after
+/// the hello, and gives the news on. It may take long, or never end: it has a thread of its own, so
+/// that the end of the channel is seen meanwhile.
+///
+/// # Errors
+///
+/// If the hello could not be said, or there is no thread.
+pub fn serve(
+    channel: Channel,
+    start: impl FnOnce(News) -> Result<Box<dyn Screen>, NoScreen> + Send + 'static,
+) -> io::Result<()> {
+    let reader = Channel::new(channel.stream().try_clone()?)?;
+    channel.tell(&Told::Hello {
+        version: PROTOCOL_VERSION,
+    })?;
+    let serving = Arc::new(Mutex::new(Serving {
+        channel,
+        screen: None,
+        layout: None,
+        memory: None,
+        over: false,
+    }));
+    let starts = Arc::downgrade(&serving);
+    std::thread::Builder::new().spawn(move || {
+        let started = start(News(Weak::clone(&starts)));
+        // Without it the channel ended first, and a screen goes as it came.
+        if let Some(serving) = starts.upgrade() {
+            let unused = lock(&serving).starts(started);
+            // Not under the lock either, as at the end.
+            drop(unused);
+        }
+    })?;
+    while let Ok((asked, fd)) = reader.asked() {
+        lock(&serving).asked(asked, fd);
+    }
+    let mut ended = lock(&serving);
+    ended.over = true;
+    let screen = ended.screen.take();
+    // Its end may wait for news under way, which waits for the lock: so not under it.
+    drop(ended);
+    drop(screen);
+    Ok(())
+}
+
+fn lock(serving: &Mutex<Serving>) -> MutexGuard<'_, Serving> {
+    serving.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+struct Serving {
+    channel: Channel,
+    /// None before it is there, and at the end.
+    screen: Option<Box<dyn Screen>>,
+    /// The size last told.
+    layout: Option<Layout>,
+    /// The memory for that size, once it came.
+    memory: Option<Memory>,
+    /// The last word was said.
+    over: bool,
+}
+
+struct Memory {
+    map: SharedMapWriter,
+    /// The places that are the helper's.
+    free: [bool; PLACES as usize],
+    /// The number of the last picture sent in it.
+    sent: Option<u64>,
+}
+
+impl Serving {
+    /// The screen is there, or why it is not. After the end of the channel it is given back.
+    fn starts(&mut self, started: Result<Box<dyn Screen>, NoScreen>) -> Option<Box<dyn Screen>> {
+        match started {
+            Ok(screen) if self.over => return Some(screen),
+            Ok(screen) => {
+                self.screen = Some(screen);
+                self.look();
+            }
+            Err(_) if self.over => {}
+            Err(why) => self.ends(&match why {
+                NoScreen::Off => Told::Off,
+                NoScreen::Gone => Told::Gone,
+                NoScreen::Missing(name) => Told::Missing(Words::new(&name)),
+                NoScreen::Failed(why) => Told::Failed(Words::new(&why)),
+            }),
+        }
+        None
+    }
+
+    /// Looks at the screen, and does what is due.
+    fn look(&mut self) {
+        let Some(screen) = self.screen.as_mut().filter(|_| !self.over) else {
+            return;
+        };
+        let (width, height, stride) = match screen.now() {
+            Now::Picture {
+                width,
+                height,
+                stride,
+            } => (width, height, stride),
+            Now::Nothing => return,
+            Now::Off => return self.ends(&Told::Off),
+            Now::Gone => return self.ends(&Told::Gone),
+            Now::Unfit(why) => return self.ends(&Told::Failed(Words::new(why))),
+        };
+        let Some(layout) = layout_of(width, height, stride) else {
+            let why = format!("a picture of {width} x {height} pixels, {stride} bytes a row");
+            return self.ends(&Told::Failed(Words::new(&why)));
+        };
+        if self.layout == Some(layout) {
+            self.send(layout);
+        } else if self.layout.is_none() || self.memory.is_some() {
+            self.layout = Some(layout);
+            self.memory = None;
+            self.tell(&Told::Size(layout));
+        }
+        // Else the memory of another size is under way: it is looked at again once it came.
+    }
+
+    /// Sends the picture, if it is a new one and a place is free for it.
+    fn send(&mut self, layout: Layout) {
+        let (Some(screen), Some(memory)) = (&mut self.screen, &mut self.memory) else {
+            return;
+        };
+        let Some(place) = (0..PLACES).find(|&place| memory.free[usize::from(place)]) else {
+            return;
+        };
+        let Some(start) = layout.start_of(place) else {
+            return;
+        };
+        let out = &mut memory.map.bytes_mut()[start..start + layout.frame_len()];
+        let Some(number) = screen.copy(layout, memory.sent, out) else {
+            return;
+        };
+        if memory.sent.replace(number) != Some(number) {
+            memory.free[usize::from(place)] = false;
+            self.tell(&Told::Frame { place });
+        }
+    }
+
+    /// Does what oso asks, which comes with `fd` if it is the memory.
+    fn asked(&mut self, asked: Asked, fd: Option<OwnedFd>) {
+        if self.over {
+            return;
+        }
+        match (asked, fd) {
+            (Asked::Memory { len }, Some(fd)) => {
+                let wanted = self.layout.filter(|_| self.memory.is_none());
+                let len = usize::try_from(len).ok();
+                let len = len.filter(|&len| wanted.map(Layout::memory_len) == Some(len));
+                match len.map(|len| SharedMapWriter::open(fd, len)) {
+                    Some(Ok(map)) => {
+                        self.memory = Some(Memory {
+                            map,
+                            free: [true; PLACES as usize],
+                            sent: None,
+                        });
+                    }
+                    Some(Err(error)) => {
+                        let why = format!("the memory: {error}");
+                        return self.ends(&Told::Failed(Words::new(&why)));
+                    }
+                    None => {
+                        return self.ends(&Told::Failed(Words::new("memory nobody asked for")));
+                    }
+                }
+            }
+            (Asked::Free { place }, _) => {
+                if let Some(free) = (self.memory.as_mut())
+                    .and_then(|memory| memory.free.get_mut(usize::from(place)))
+                {
+                    *free = true;
+                }
+            }
+            // The channel gives no memory without its descriptor.
+            (Asked::Memory { .. }, None) => return,
+        }
+        self.look();
+    }
+
+    /// Says `last`, after which nothing more is said.
+    fn ends(&mut self, last: &Told) {
+        self.tell(last);
+        self.over = true;
+    }
+
+    fn tell(&mut self, told: &Told) {
+        if self.channel.tell(told).is_err() {
+            // oso is gone, or reads nothing: the reader is to see the end too.
+            self.over = true;
+            self.channel.stream().shutdown();
+        }
+    }
+}
+
+/// The size, if it is within the limits.
+fn layout_of(width: usize, height: usize, stride: usize) -> Option<Layout> {
+    let side = |side: usize| u32::try_from(side).ok();
+    Layout::new(side(width)?, side(height)?, side(stride)?)
+}
+
+#[cfg(test)]
+mod tests;
