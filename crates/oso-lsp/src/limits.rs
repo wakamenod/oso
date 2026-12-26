@@ -146,6 +146,8 @@ pub const RENAME_WAIT: Duration = Duration::from_secs(30);
 /// How long formatting may take, as a rename (ADR 0192, step 5): a server may run a program
 /// for it.
 pub(crate) const FORMAT_WAIT: Duration = Duration::from_secs(30);
+/// How long the import of a project may take (ADR 0359): its build may download much at first.
+pub(crate) const IMPORT_WAIT: Duration = Duration::from_secs(30 * 60);
 /// How long a completion or hover request may take (steps 9 and 10).
 pub const COMPLETION_WAIT: Duration = Duration::from_secs(3);
 /// How long a pull of a document's diagnostics may take: a server may run a linter for one

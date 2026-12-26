@@ -1,7 +1,8 @@
 # 0359. Kotlin
 
-- Status: Accepted (the author, 2026-12-25), with the answers to Q1 to Q3 below. The language server is
-  open: it is decided after a try. Steps 2 to 4 are built.
+- Status: Accepted (the author, 2026-12-25), with the answers to Q1 to Q3 below. The language server was
+  decided after a try (the author, 2026-12-26), see "The server, decided". Steps 2 to 4 are built, and of
+  step 5 the session's part.
 - Date: 2026-12-25
 
 ## Context
@@ -107,8 +108,9 @@ Each is one pull request, with its docs. Sizes are lines added, guessed from Jav
 | 2 | The mode, its icon and motion | Units; pictures of the colours | 420 |
 | 3 | The grammar, both queries, fences and Org's blocks | Units on current Kotlin and crafted text; `syntax_perf` | 950 |
 | 4 | Indentation | Units, the fixed-point test, `text_perf` | 1,500 |
-| 5 | The server, if the author wants it after the try | To be said then | |
-| 6 | Library classes, if 5 comes | To be said then | |
+| 5a | The server: how the session imports a project | The session against a fake server | 550 |
+| 5b | Its entry, its directory, `kotlin-reload-project` | Units for the directory; flows with the fake server | 800 |
+| 6 | Library classes | To be said then | |
 
 3 and 4 follow 2 and can go side by side. 5 also waits for step 5 of ADR 0356, whose trust and data
 directories it would use, and 6 for that ADR's step 7.
@@ -132,7 +134,45 @@ Each passage stays in its ADR as written; what holds now follows it. The status 
   [ADR 0190](0190-emacs-motion-by-expressions-defuns-paragraphs-and-sentences.md) and
   [ADR 0355](0355-marks-and-icons.md): Kotlin's grammar, indentation, defuns and icon.
 
-[ADR 0138](0138-language-servers.md) does not change until a server is decided.
+[ADR 0138](0138-language-servers.md) gains the server's row with step 5b.
+
+## The server, decided
+
+The author, 2026-12-26, after a try of `kotlin-lsp` 271.6135.0 in a sandbox: a built-in entry, whose import
+runs **once by itself, at the first start in a trusted project, and later only by `kotlin-reload-project`**.
+What follows was *tried* unless it says otherwise, on macOS, with small Gradle projects written for it and one
+of 1,000 files.
+
+### What the try answered
+
+- **The server does not outlive oso.** It was gone within 2.6 s, 5 of 5 times, when the client or the server
+  was killed, also while it imported. After a normal end it took up to 8.1 s, as it writes its index.
+- **Gradle's own process can.** An import starts a Gradle daemon in a process group of its own. A server ended
+  by a signal just after an import left it, with 540 MB. By Gradle's default it ends after 3 idle hours.
+- **It imports at each start, and again after each saved build file,** unless told to use no build tool.
+- **It keeps what an import taught it,** with the import off again, over a restart, and also when a signal
+  ended it.
+- **It asked for no terms.** With `--data-sharing=none` its one request of its own was to jetbrains.com. It was
+  blocked, and all went on working.
+- **A second server on one project starts and refuses all work,** wherever `--system-path` points.
+- **Memory:** 0.6 to 2.4 GB for the server, and about 1 GB for the Gradle daemon beside it.
+
+### The import
+
+- **It is off at each start:** `initializationOptions` has `buildTools` with `""` for the root, over a value
+  of the person's own.
+- **An import is a request of the server's own,** `intellij/reloadWorkspace`, with the entry's settings and no
+  `buildTools` of oso's. It is answered as the import ends. The same request with the import off follows.
+  Between the two a saved build file would run the build once more.
+- **The first one is that same request,** sent as soon as the server is ready. The project is marked just
+  before, so that its build runs unasked once, whatever becomes of it: an import that fails, or a server that
+  crashes, is said, and does not run the build again by itself. If the mark cannot be written, nothing is
+  imported.
+- **One at a time:** two asked at once ran the build twice, so oso refuses the second.
+- **An import may take 30 minutes,** as a first one downloads. Then oso says so and turns the import off.
+- **A changed build file** is seen by oso, as the server says nothing of it: a file told to the server whose
+  name is `pom.xml` or `gradle.properties`, or ends with `.gradle`, `.gradle.kts` or `.versions.toml`.
+- **The build's output** goes to `*LSP*`.
 
 ## As built
 
@@ -204,7 +244,7 @@ Each passage stays in its ADR as written; what holds now follows it. The status 
 
 ## Consequences
 
-- Kotlin files are in colour and indented, with no server for now.
+- Kotlin files are in colour and indented, and get a server with step 5b.
 - **The program is expected to grow** by more than for any other grammar so far.
 - **Some valid code gives an error in the tree,** and may lose colour near it.
 - **The crate's publisher is not the grammar's author.** Each bump compares the package with the original's
@@ -218,3 +258,6 @@ Each passage stays in its ADR as written; what holds now follows it. The status 
 - **`willbooster-tree-sitter-kotlin`:** much smaller, but it needs a changed tree-sitter of its own and does not
   support parsing again after an edit.
 - **A built-in server at once:** it would leave gigabytes running if the reports hold.
+- **An import at each start,** as Java's: the server does without one, and each runs the build.
+- **The first import only by command:** nothing would run unasked, but answers about libraries would be missing
+  until then.

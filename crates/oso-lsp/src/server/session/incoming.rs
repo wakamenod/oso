@@ -135,12 +135,15 @@ impl Session {
                     }
                 ));
                 self.reporter.state(run.state());
+                self.first_import(run)?;
             }
             (Asked::Initialize, Outcome::Error { code, message }) => {
                 return Err(format!("refused initialize: {message} ({code})"));
             }
             (Asked::Shutdown, _) => run.exit(now),
             (Asked::Command(name), outcome) => self.ran_command(id, name, &outcome),
+            (Asked::Import, outcome) => self.imported(run, Some(&outcome))?,
+            (Asked::ImportOff, outcome) => self.ran_command(id, "turning the import off", &outcome),
             (Asked::Ask(ask), outcome) => self.answered(run, (id, ask), outcome, deadline, now),
             (Asked::Pull(pull), outcome) => {
                 let took = (now + crate::limits::PULL_WAIT)
@@ -184,6 +187,13 @@ impl Session {
                 self.reporter.log(format!("told {method}"));
                 self.build_changed(run, params);
             }
+            // kotlin-lsp's own (ADR 0359): the build's output, and how an import ended.
+            "intellij/importLog" => {
+                if let Some((_, text)) = protocol::message(params).filter(|(_, t)| !t.is_empty()) {
+                    self.reporter.log(format!("import: {text}"));
+                }
+            }
+            "intellij/workspaceImportState" => self.import_state(run, params),
             _ => self.reporter.log(format!("told {method}")),
         }
     }

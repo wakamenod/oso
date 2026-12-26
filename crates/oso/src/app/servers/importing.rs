@@ -1,5 +1,5 @@
 //! `java-reload-project` on the UI thread (ADR 0356, step 6): the server of a buffer's project
-//! that imports a build is asked to import it again, by the command its built-in entry names.
+//! that imports a build is asked to import it again, the way its built-in entry names.
 //!
 //! Must not depend on: the window system or the drawing; nothing here waits on a server.
 //!
@@ -38,8 +38,8 @@ impl App {
         let project = self.editor.buffer(id).and_then(|buffer| buffer.project());
         let server = (self.servers.running.iter())
             .filter(|running| Some(running.project) == project)
-            .find_map(|running| Some((running, running.entry.imports_by?)));
-        let Some((running, command)) = server else {
+            .find(|running| running.entry.imports_by.is_some());
+        let Some(running) = server else {
             self.editor.message(
                 "No Java server runs for this project: one starts when a Java file is visited in a \
                  trusted project",
@@ -48,7 +48,7 @@ impl App {
         };
         let (ask, said) = asked(running.state, running.stopping);
         if ask {
-            running.server.run_command(command);
+            running.server.import_again();
         }
         let said = format!("{}: {said}", running.entry.name);
         self.editor.message(said);

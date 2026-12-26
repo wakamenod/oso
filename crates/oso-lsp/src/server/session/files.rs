@@ -25,6 +25,7 @@ impl Session {
         if run.stopping.is_some() {
             return Ok(());
         }
+        self.build_files_changed(run, &changes);
         run.changed.extend(changes);
         if run.changed.len() > FILE_CHANGES_MAX {
             let over = run.changed.len() - FILE_CHANGES_MAX;

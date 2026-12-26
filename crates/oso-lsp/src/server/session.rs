@@ -8,14 +8,14 @@
 //! the events and the outbox cross to the UI.
 
 use std::collections::HashMap;
-use std::ffi::{OsStr, OsString};
+use std::ffi::OsString;
 use std::fs::File;
 use std::io;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use oso_platform::process::{self, Child, Executable, Signal, Sink, Source, Spawn};
+use oso_platform::process::{Child, Executable, Signal};
 
 use crate::limits::{INITIALIZE_WAIT, LIVENESS_INTERVAL};
 use crate::protocol::{self, Initialize, Severity};
@@ -35,13 +35,16 @@ mod edits;
 mod ending;
 mod files;
 mod format;
+mod importing;
 mod incoming;
 mod pulls;
 mod rename;
 mod run;
+mod spawning;
 mod sync;
 
 use run::Run;
+use spawning::{reap, spawn_server};
 
 /// How often the writer's queue is looked at while whole texts wait for room in it.
 const WAITING_POLL: Duration = Duration::from_millis(20);
@@ -84,6 +87,9 @@ enum Asked {
     Pull(pulls::Pull),
     /// A command of the server's, by its name (ADR 0356).
     Command(&'static str),
+    /// An import of the project (ADR 0359), and its import off again after one.
+    Import,
+    ImportOff,
 }
 
 /// Where a stop the person asked for is: waiting for `shutdown`'s answer, for the process to
@@ -208,7 +214,7 @@ impl Session {
                 Event::FilesChanged(..) => {}
                 Event::Ask(ask) | Event::Rename(ask, _) => self.ask_idle(ask),
                 Event::AskClass(asked) => self.ask_idle(asked.0),
-                Event::RunCommand(_) => self.say(commands::NOT_READY.to_owned()),
+                Event::ImportAgain => self.say(commands::NOT_READY.to_owned()),
                 // Nothing waits.
                 Event::Cancel(..) => {}
                 // No run waits for it.
@@ -235,7 +241,10 @@ impl Session {
         // Dropped as this returns, once the process has ended.
         let lock = found.lock;
         let run = match self.spawn(&found.executable, &found.args, &found.set, lock.as_ref()) {
-            Ok(run) => run,
+            Ok(mut run) => {
+                run.importing.first = found.first_import;
+                run
+            }
             Err(error) => {
                 self.say(format!("could not start: {error}"));
                 return Next::NotStarted;
@@ -351,6 +360,7 @@ impl Session {
             formatting: crate::protocol::Formatting::default(),
             implementing: crate::protocol::Implementing::default(),
             build_changed: false,
+            importing: importing::Importing::default(),
             classes: HashMap::new(),
         };
         let root_uri = uri::from_path(&start.root).unwrap_or_default();
@@ -359,10 +369,13 @@ impl Session {
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default();
+        let off = self
+            .reloads()
+            .then(|| importing::import_off(start.options.as_ref(), &root_uri));
         let params = protocol::initialize_params(&Initialize {
             root_uri: &root_uri,
             root_name: &root_name,
-            options: start.options.as_ref(),
+            options: off.as_ref().or(start.options.as_ref()),
             under: (start.section.as_deref()).filter(|_| start.settings_by_section),
             trigger_file: start.trigger_file.as_deref(),
             shows_classes: start.shows_classes,
@@ -395,6 +408,9 @@ impl Session {
         run.credit.close();
         drop(run.writer.take());
         self.fail_asks(&mut run);
+        if matches!(end, End::Crashed(_)) {
+            self.import_cut_off(&run);
+        }
         if run.diagnostics_dropped > 0 {
             self.dropped_diagnostics(&mut run);
         }
@@ -448,7 +464,8 @@ impl Session {
         if let Some((asked, _)) = run.overdue(now) {
             run.pending.retain(|_, (_, deadline)| *deadline > now);
             match asked {
-                Asked::Ask(_) | Asked::Pull(_) | Asked::Command(_) => {}
+                Asked::Ask(_) | Asked::Pull(_) | Asked::Command(_) | Asked::ImportOff => {}
+                Asked::Import => return self.imported(run, None).err().map(End::Crashed),
                 Asked::Initialize => {
                     return Some(End::Crashed(format!(
                         "did not answer initialize within {} s",
@@ -512,9 +529,7 @@ impl Session {
             Event::Rename(ask, name) => {
                 return self.ask(run, ask, Some(name)).err().map(End::Crashed);
             }
-            Event::RunCommand(name) => {
-                return self.run_command(run, name).err().map(End::Crashed);
-            }
+            Event::ImportAgain => return self.import_again(run).err().map(End::Crashed),
             Event::Cancel(document, kind) => {
                 return self
                     .cancel_ask(run, (document, kind))
@@ -546,47 +561,4 @@ impl Session {
         }
         None
     }
-}
-
-/// Starts the server's process at `start`'s root, with its pipes and in a process group of its
-/// own, where Unix has one, with the variables of `set` over those it inherits, and `lock` as its
-/// descriptor 3.
-fn spawn_server(
-    start: &Start,
-    executable: &Executable,
-    args: &[OsString],
-    set: &[(String, OsString)],
-    lock: Option<&File>,
-) -> io::Result<process::Child> {
-    #[cfg(unix)]
-    let pass_fd = lock.map(|lock| process::PassedFd::new(std::os::fd::AsFd::as_fd(lock)));
-    // Only Unix passes one.
-    #[cfg(not(unix))]
-    let pass_fd = lock.and(None);
-    let inherit: Vec<&str> = start.inherit.iter().map(String::as_str).collect();
-    let set: Vec<(&str, &OsStr)> = (set.iter())
-        .map(|(name, value)| (name.as_str(), value.as_os_str()))
-        .collect();
-    process::spawn(&Spawn {
-        executable,
-        args,
-        cwd: Some(&start.root),
-        project: Some(&start.root),
-        inherit: &inherit,
-        stdin: Source::Piped,
-        stdout: Sink::Piped,
-        stderr: Sink::Piped,
-        own_process_group: cfg!(unix),
-        own_session: false,
-        set: &set,
-        terminal: None,
-        pass_fd,
-        args_logged: true,
-    })
-}
-
-/// Ends a child whose start went no further, and waits for it.
-fn reap(child: &mut Child) {
-    let _ = child.kill();
-    let _ = child.wait();
 }
