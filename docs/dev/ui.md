@@ -2027,13 +2027,14 @@ step 3):
   initializers, subscripts and computed properties, each from after its attributes (ADR 0346), and its previews, `#Preview`
   by its name and a `PreviewProvider` by its type's (ADR 0360). SQL's reader gives
   its tables, views, indexes, functions, procedures, triggers and types, each to its `;`
-  ([ADR 0348](adr/0348-sql.md)). The keys go by those, and stop where the lines
+  ([ADR 0348](adr/0348-sql.md)), and XML's the elements with a `name`, `id` or `key`, whatever its prefix, and
+  a property list's own keys, each to its end tag ([ADR 0362](adr/0362-xml.md)). The keys go by those, and stop where the lines
   would; until the first whole report, and in every other mode, by the lines.
 - `M-g i` (`imenu`) lists the buffer's defuns in the centred float, in the buffer's order, with
   the selected one shown in the window behind the float, as `C-.` shows the marks
   ([ADR 0233](adr/0233-previews-in-the-window-behind-as-the-authors-consult.md)). In the languages above a
   row is the line, the kind (`fn`, `method`, `type`, `interface`, `module`, `impl`, `macro`,
-  `const`, and in SQL `table`, `view`, `index`, `trigger`, and in Swift and Kotlin `preview`) and the name; elsewhere it is the line and the text of the line a defun starts on.
+  `const`, and in SQL `table`, `view`, `index`, `trigger`, in XML `element`, and in Swift and Kotlin `preview`) and the name; elsewhere it is the line and the text of the line a defun starts on.
   `RET` goes there with one cursor and sets the mark where the cursor was. A buffer that may
   hold secrets is never parsed, so it is listed by its lines, and it is never shown behind:
   the selected row says `may hold secrets`.
@@ -2267,10 +2268,10 @@ code in fences tagged `emacs-lisp` or `elisp`, and `lua` (ADR 0228): in Lisp the
 common macros and definers at a list's head are keywords, `:keywords`, `nil`, `t`, numbers and
 characters constants, and a definition's name a function's or a variable's; an unclosed long
 string or comment in Lua runs to the end, as Lua reads it. They have no mode command. LaTeX
-has no highlighting yet: it is there for its language server (ADR 0138). Nor has XML
-([ADR 0362](adr/0362-xml.md)): `.xml`, `.plist`, `.storyboard`, `.csproj` and the like have its mode, a file whose name
-gives none and that starts with `<?xml`, and an SVG's text once `C-c C-c` shows it. Nor has Vue (`.vue`, [ADR 0367](adr/0367-vue.md)): its keys
-follow the part the cursor is in, which starts and ends at a `<script`, `<style` or `<template` tag at a line's start. Kotlin (`.kt`, `.kts`) is highlighted too,
+has no highlighting yet: it is there for its language server (ADR 0138). Nor has Vue (`.vue`, [ADR 0367](adr/0367-vue.md)): its keys
+follow the part the cursor is in, which starts and ends at a `<script`, `<style` or `<template` tag at a line's start. XML
+([ADR 0362](adr/0362-xml.md)) is highlighted, and in fences tagged `xml`, `svg`, `plist`, `xsd`, `xsl` or `xslt`: `.xml`, `.plist`, `.storyboard`, `.csproj` and the like have its mode, a file whose name
+gives none and that starts with `<?xml`, and an SVG's text once `C-c C-c` shows it. The CSS and JavaScript in it are not. Kotlin (`.kt`, `.kts`) is highlighted too,
 and in fences tagged `kotlin`, `kt` or `kts` ([ADR 0359](adr/0359-kotlin.md)): a string's text is a string and the
 code after its `$` or in its `${…}` is code, an annotation's name is a macro's, and a word such as `data` or `get`
 is a keyword only where Kotlin reads it as one. Java (`.java`) is highlighted too, and in fences

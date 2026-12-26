@@ -25,10 +25,13 @@ impl line_reader::Reader for State {
     fn read_definitions(
         &mut self,
         line: (usize, &str),
-        open: &mut Option<Definition>,
+        open: &mut Vec<Definition>,
         defined: impl FnMut(Definition),
     ) {
-        State::read_definitions(self, line, open, |_, _| {}, defined);
+        // A statement holds no other.
+        let mut one = open.pop();
+        State::read_definitions(self, line, &mut one, |_, _| {}, defined);
+        open.extend(one);
     }
 }
 

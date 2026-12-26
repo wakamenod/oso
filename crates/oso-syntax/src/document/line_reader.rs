@@ -12,7 +12,7 @@
 //!   state is the one it had. The lines between are painted again. So a key costs a stride or two,
 //!   and opening a comment what it takes in.
 //! - The same pass finds the definitions, which the others' queries find ([`super::defuns`]): a
-//!   point keeps the one it is in. They lie apart, none in another.
+//!   point keeps those it is in, the outermost first, of which a reader follows a few at most.
 //! - A nested text, a fence's or an Org block's, is read whole each time it is painted, as its
 //!   size has a limit ([`super::nested`]).
 
@@ -30,7 +30,7 @@ use moved::{Moved, map_definitions};
 
 use super::clock::{Spent, Stopwatch};
 use super::highlight::{Piece, lines};
-use super::{Document, Failure, Parsed, sql};
+use super::{Document, Failure, Parsed, sql, xml};
 use crate::language::Language;
 use crate::paint::{Capture, paint};
 use crate::pending::Pending;
@@ -46,11 +46,12 @@ pub(super) trait Reader: Clone + Debug + Default + PartialEq + Send + 'static {
     fn read(&mut self, line: &str, piece: impl FnMut(Range<usize>, Highlight));
 
     /// Reads `line`, which starts at the offset `start`, as [`Self::read`] does, and follows in
-    /// `open` the definition it is in. Gives `defined` each to list that ends in the line.
+    /// `open` the definitions it is in, the outermost first, and no more than a fixed number. Gives
+    /// `defined` each to list that ends in the line.
     fn read_definitions(
         &mut self,
         line: (usize, &str),
-        open: &mut Option<Self::Definition>,
+        open: &mut Vec<Self::Definition>,
         defined: impl FnMut(Self::Definition),
     );
 }
@@ -65,7 +66,7 @@ pub(super) trait Definition: Clone + Debug + Send + 'static {
     /// Empty where it has none, or none was read yet.
     fn name(&self) -> &Range<usize>;
     fn name_mut(&mut self) -> &mut Range<usize>;
-    /// What it is, as far as it was read.
+    /// What it is, as far as it was read, with all that the reader goes on from.
     fn kind(&self) -> Self::Kind;
     /// It, if it is one to list.
     fn listed(self) -> Option<Self>;
@@ -106,6 +107,7 @@ pub(super) fn of(language: Language) -> Option<Lines> {
     }
     match language {
         Language::Sql => Some(reader::<sql::State>()),
+        Language::Xml => Some(reader::<xml::State>()),
         _ => None,
     }
 }
@@ -118,8 +120,8 @@ pub(super) const STRIDE: usize = 4 << 10;
 struct Point<R: Reader> {
     at: usize,
     state: R,
-    /// The definition the line is in, as far as it was read.
-    open: Option<R::Definition>,
+    /// The definitions the line is in, as far as they were read, the outermost first.
+    open: Vec<R::Definition>,
 }
 
 impl<R: Reader> Point<R> {
@@ -127,18 +129,21 @@ impl<R: Reader> Point<R> {
         Self {
             at: 0,
             state: R::default(),
-            open: None,
+            open: Vec::new(),
         }
     }
 
     /// Whether reading on from `other`, at the same place, gives the same: of the definition they
     /// are in, what its name is does not count, only whether it was read, as then it lies behind both.
     fn same(&self, other: &Self) -> bool {
-        let of = |point: &Self| {
-            let open = point.open.as_ref()?;
-            Some((open.range().clone(), open.kind(), open.name().is_empty()))
+        let alike = |a: &R::Definition, b: &R::Definition| {
+            a.range() == b.range()
+                && a.kind() == b.kind()
+                && a.name().is_empty() == b.name().is_empty()
         };
-        self.state == other.state && of(self) == of(other)
+        self.state == other.state
+            && self.open.len() == other.open.len()
+            && self.open.iter().zip(&other.open).all(|(a, b)| alike(a, b))
     }
 }
 
@@ -160,7 +165,7 @@ struct Pass<R: Reader> {
 struct Table<R: Reader> {
     /// Ascending, the first at 0.
     points: Vec<Point<R>>,
-    /// The definitions, ascending and apart.
+    /// The definitions by where they start: those in another come after it.
     definitions: Vec<R::Definition>,
     /// The ranges edited since the last pass, ascending; what was deleted leaves an empty one.
     edited: Vec<Range<usize>>,
@@ -212,8 +217,10 @@ impl<R: Reader> Table<R> {
     /// Whether what was read before still holds from where `pass` reads on.
     fn stands(&self, pass: &Pass<R>) -> bool {
         let next = &pass.next;
+        // A point where a deletion starts has the state from before what went, so the pass reads
+        // on past it.
         next.at > pass.from
-            && next.at >= pass.until
+            && next.at > pass.until
             && self
                 .points
                 .binary_search_by_key(&next.at, |point| point.at)
@@ -258,66 +265,75 @@ impl<R: Reader> Table<R> {
         }
     }
 
+    /// How many definitions start before `offset`.
+    fn starts_before(&self, offset: usize) -> usize {
+        self.definitions
+            .partition_point(|one| one.range().start < offset)
+    }
+
+    /// Where the definition that starts at `offset` is, or would be.
+    fn starting_at(&self, offset: usize) -> Result<usize, usize> {
+        self.definitions
+            .binary_search_by_key(&offset, |one| one.range().start)
+    }
+
     /// Puts what `pass` read in place of what was there, and gives the lines it changed.
     fn finish(&mut self, text: &Rope, mut pass: Pass<R>) -> Range<usize> {
         let end = pass.next.at;
         let begun = pass.points.first().unwrap_or(&pass.next);
         let first = begun.at;
-        // It read on in the definition its first point was in.
-        let from = begun.open.as_ref().map_or(first, |open| open.range().start);
-        let open = pass.next.open.take();
+        // The ones its first point was in, which it read on in.
+        let outer: Vec<usize> = begun.open.iter().map(|open| open.range().start).collect();
+        let mut open = std::mem::take(&mut pass.next.open);
         let to_end = end >= text.len();
         if to_end {
-            pass.definitions
-                .extend(open.clone().and_then(Definition::listed));
+            let ended = open.drain(..).filter_map(Definition::listed);
+            pass.definitions.extend(ended);
         }
-        let start = self
-            .definitions
-            .partition_point(|definition| definition.range().start < from);
+        // Those it stopped in end where they did, but their names may have changed; one not read
+        // yet is past where it stopped.
+        for open in &open {
+            if let Ok(at) = self.starting_at(open.range().start) {
+                let mut was = self.definitions[at].clone();
+                if !open.name().is_empty() {
+                    was.name_mut().clone_from(open.name());
+                }
+                pass.definitions.push(was);
+            }
+        }
+        pass.definitions.sort_by_key(|one| one.range().start);
+
+        let start = self.starts_before(first);
         let stop = if to_end {
             self.definitions.len()
         } else {
-            self.definitions
-                .partition_point(|definition| definition.range().start < end)
+            self.starts_before(end)
         };
-        // The one it stopped in ends where it did, but its name may have changed; one not read yet
-        // is past where it stopped.
-        let kept = open.filter(|_| !to_end);
-        if let Some(open) = &kept
-            && let Some(was) = self.definitions[start..stop]
-                .iter()
-                .find(|definition| definition.range().start == open.range().start)
-        {
-            let mut was = was.clone();
-            if !open.name().is_empty() {
-                was.name_mut().clone_from(open.name());
-            }
-            pass.definitions.push(was);
-        }
-        // One that starts before the edits and that nothing ends is as long as its last piece. If
-        // that changed, where it ended and where it ends are to paint too, by which what is known
-        // of it is put right.
-        let last = |definitions: &[R::Definition]| {
-            let before = definitions.partition_point(|one| one.range().start < pass.from);
-            before
-                .checked_sub(1)
-                .map(|at| definitions[at].range().clone())
-        };
-        let (was, is) = (
-            last(&self.definitions[start..stop]),
-            last(&pass.definitions),
-        );
-        let changed = if was == is {
-            pass.from
-        } else {
-            let ends = was
-                .iter()
-                .chain(&is)
-                .map(|range| range.end.saturating_sub(1));
-            ends.fold(pass.from, usize::min)
-        };
+        // Where one that starts before the edits ends may have changed. Where it ended and where it
+        // ends are to paint too then, by which what is known of it is put right.
+        let was = (outer.iter())
+            .filter_map(|&start| Some(&self.definitions[self.starting_at(start).ok()?]))
+            .chain(&self.definitions[start..stop]);
+        let edited = |one: &&R::Definition| one.range().start < pass.from;
+        let was: Vec<_> = was.take_while(edited).map(Definition::range).collect();
+        let is = pass.definitions.iter().take_while(edited);
+        let is: Vec<_> = is.map(Definition::range).collect();
+        let changed = first_changed(&was, &is, pass.from);
         let changed = changed.min(end);
-        self.definitions.splice(start..stop, pass.definitions);
+        let inner = pass
+            .definitions
+            .partition_point(|one| one.range().start < first);
+        let inner = pass.definitions.split_off(inner);
+        self.definitions.splice(start..stop, inner);
+        for start in outer {
+            if let Ok(at) = self.starting_at(start) {
+                self.definitions.remove(at);
+            }
+        }
+        for one in pass.definitions {
+            let at = self.starts_before(one.range().start);
+            self.definitions.insert(at, one);
+        }
 
         let start = self.points.partition_point(|point| point.at < first);
         let stop = if to_end {
@@ -327,21 +343,45 @@ impl<R: Reader> Table<R> {
         };
         let after = start + pass.points.len();
         self.points.splice(start..stop, pass.points);
-        if let Some(kept) = kept.filter(|kept| !kept.name().is_empty()) {
-            for point in &mut self.points[after..] {
-                match &mut point.open {
-                    Some(open) if open.range().start == kept.range().start => {
-                        open.name_mut().clone_from(kept.name());
-                    }
-                    _ => break,
-                }
-            }
-        }
+        rename(&mut self.points[after..], open);
         if self.points.is_empty() {
             self.points.push(Point::start());
         }
         lines(text, changed..end, usize::MAX)
     }
+}
+
+/// Gives the points past a pass the names it read for the definitions in `open`, as far as the same
+/// ones are open.
+fn rename<R: Reader>(points: &mut [Point<R>], mut open: Vec<R::Definition>) {
+    open.retain(|open| !open.name().is_empty());
+    for point in points {
+        let mut any = false;
+        for theirs in &mut point.open {
+            let start = theirs.range().start;
+            if let Ok(at) = open.binary_search_by_key(&start, |open| open.range().start) {
+                theirs.name_mut().clone_from(open[at].name());
+                any = true;
+            }
+        }
+        if !any {
+            break;
+        }
+    }
+}
+
+/// The first offset to paint: `from`, or where a definition that starts before it ends, if that is
+/// earlier and is not the same in `was` and `is`, the ranges before and after, by where they start.
+fn first_changed(was: &[&Range<usize>], is: &[&Range<usize>], from: usize) -> usize {
+    let not_in = |others: &[&Range<usize>], range: &Range<usize>| {
+        let at = others.binary_search_by_key(&range.start, |other| other.start);
+        !at.is_ok_and(|at| others[at] == range)
+    };
+    let gone = was.iter().filter(|range| not_in(is, range));
+    let new = is.iter().filter(|range| not_in(was, range));
+    gone.chain(new)
+        .map(|range| range.end.saturating_sub(1))
+        .fold(from, usize::min)
 }
 
 impl<R: Reader> Kept for Table<R> {
@@ -357,10 +397,7 @@ impl<R: Reader> Kept for Table<R> {
             true
         });
         // Those of the definitions the edits touched are read again.
-        let open = self
-            .points
-            .iter_mut()
-            .filter_map(|point| point.open.as_mut());
+        let open = self.points.iter_mut().flat_map(|point| &mut point.open);
         map_definitions(open, splices);
         map_definitions(self.definitions.iter_mut(), splices);
         let (mut starts, mut ends) = (Moved::new(splices), Moved::new(splices));
@@ -411,6 +448,7 @@ impl<R: Reader> Kept for Table<R> {
             Some(at) => self.points[at].clone(),
             None => Point::start(),
         };
+        let (from, open) = (point.at, std::mem::take(&mut point.open));
         let mut captures = Vec::new();
         let whole = lines(text, piece.clone(), usize::MAX);
         let read: String = text.chunks_in_range(point.at..whole.end).collect();
@@ -422,12 +460,16 @@ impl<R: Reader> Kept for Table<R> {
             });
             point.at += line.len();
         }
-        let first = self
-            .definitions
-            .partition_point(|definition| definition.range().end <= piece.start);
-        let defuns = self.definitions[first..]
-            .iter()
+        // Those that start between the point and the piece, or hold the point.
+        let after = self.starts_before(from);
+        let holding = open.iter().filter_map(|open| {
+            let at = self.starting_at(open.range().start).ok()?;
+            (at < after).then(|| &self.definitions[at])
+        });
+        let defuns = holding
+            .chain(&self.definitions[after..])
             .take_while(|definition| definition.range().start < piece.end)
+            .filter(|definition| definition.range().end > piece.start)
             .map(Definition::defun)
             .collect();
         let runs = paint(text, piece.clone(), captures);

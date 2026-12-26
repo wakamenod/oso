@@ -486,7 +486,8 @@ impl Document {
             | Language::Kotlin
             | Language::Org
             | Language::Diff
-            | Language::Sql => MAX_BYTES,
+            | Language::Sql
+            | Language::Xml => MAX_BYTES,
         }
     }
 
@@ -565,6 +566,7 @@ mod org;
 mod shell;
 mod slow;
 mod sql;
+mod xml;
 
 pub use highlight::Highlighted;
 #[cfg(test)]

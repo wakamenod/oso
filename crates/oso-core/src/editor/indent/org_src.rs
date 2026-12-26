@@ -61,6 +61,7 @@ pub(in crate::editor) fn src_mode(word: Option<&str>) -> Mode {
         "go" => Mode::Go,
         "sql" | "sqlite" | "postgresql" | "postgres" | "pgsql" | "psql" | "mysql" | "mariadb"
         | "plpgsql" => Mode::Sql,
+        "xml" | "svg" | "plist" | "xsd" | "xsl" | "xslt" => Mode::Xml,
         _ => Mode::Fundamental,
     }
 }
