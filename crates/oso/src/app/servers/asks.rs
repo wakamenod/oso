@@ -17,7 +17,7 @@
 use oso_core::buffer::BufferId;
 use oso_core::editor::AskAt;
 use oso_core::window::WindowId;
-use oso_lsp::server::{Answer, Answered, Ask, AskContext, AskKind, State};
+use oso_lsp::server::{Answer, Answered, Ask, AskContext, AskKind, Location, State};
 
 use super::super::App;
 use super::Running;
@@ -156,9 +156,12 @@ impl App {
         if matches!(
             kind,
             AskKind::Definition | AskKind::References | AskKind::Implementation
-        ) && let Some(old) = self.servers.xrefs.stop_waiting()
-        {
-            self.freer.free(old);
+        ) {
+            if let Some(old) = self.servers.xrefs.stop_waiting() {
+                self.freer.free(old);
+            }
+            // And an `M-.` that would go on (ADR 0365).
+            self.stop_going_on();
         }
         self.servers.serial += 1;
         let serial = self.servers.serial;
@@ -322,6 +325,8 @@ impl App {
             }
             // A trigger character's failed ask asks once more (step 9b).
             Err(_) if kind == AskKind::Completion && self.trigger_failed(index, taken) => return,
+            // An `M-.` that asked for the implementations goes to the definition (ADR 0365).
+            Err(_) if self.onward_failed(index, kind, taken) => return,
             Err(why) => {
                 if let Some((asked, asker)) = taken
                     && !asker.quiet()
@@ -336,12 +341,28 @@ impl App {
                 return;
             }
         };
-        if let Some((asked, asker)) = taken
-            && self.still_there(asked, &asker)
-        {
-            self.go_to_answer(index, (kind, asked, asker), &places);
-            self.request_redraw();
-        }
+        self.places_answered(index, kind, taken, places);
+    }
+
+    /// The `places` server `index` answered to an ask of `kind`, which `taken` made: gone to or
+    /// listed, unless an `M-.` goes on from them (ADR 0365) or the person moved on.
+    fn places_answered(
+        &mut self,
+        index: usize,
+        kind: AskKind,
+        taken: Option<(BufferId, Asker)>,
+        places: Vec<Location>,
+    ) {
+        let here = taken.filter(|(asked, asker)| self.still_there(*asked, asker));
+        let Some((asked, asker)) = here else {
+            self.freer.free(places);
+            return;
+        };
+        let Some(places) = self.went_on(index, (kind, asked, asker), places) else {
+            return;
+        };
+        self.go_to_answer(index, (kind, asked, asker), &places);
+        self.request_redraw();
         self.freer.free(places);
     }
 

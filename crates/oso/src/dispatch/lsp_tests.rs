@@ -117,6 +117,12 @@ fn m_comma_goes_back_through_the_jumps_while_a_server_follows_and_walks_buffers_
         }
         other => panic!("{other:?}"),
     }
+    // With a prefix argument, for the definition alone (ADR 0365).
+    send(&mut d, &mut editor, "C-u M-.");
+    match editor.take_server_requests().as_slice() {
+        [ServerRequest::DefinitionAlone(at)] => assert_eq!((at.offset, at.agent), (2, false)),
+        other => panic!("{other:?}"),
+    }
     // The host jumps; `M-,` and `C-M-,` walk the window's history.
     editor.xref_to_place(followed_id, 15);
     assert_eq!(cursor(&editor), 15);

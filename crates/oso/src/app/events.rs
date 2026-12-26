@@ -225,6 +225,7 @@ impl App {
             UserEvent::Conversations(report) => self.conversations_reported(event_loop, report),
             UserEvent::DiagnosticsListed(rows) => self.diagnostics_listed(rows),
             UserEvent::XrefsListed(generation, rows) => self.xrefs_listed(generation, rows),
+            UserEvent::Looked(number, found) => self.places_looked_at(number, found),
             UserEvent::RenamePreviewed(generation, built, parts) => {
                 self.rename_previewed(generation, built, parts);
                 self.step_rename();
@@ -365,6 +366,7 @@ impl App {
         self.show_jump_labels_if_due();
         self.show_key_list_if_due();
         self.diagnostic_at_point_if_due();
+        self.going_on_if_due();
         self.xrefs_if_due();
         self.completion_if_due();
         self.review_layout_due();
@@ -525,6 +527,7 @@ impl App {
             self.jump_timer.next_wake(),
             self.key_list_timer.next_wake(),
             self.diagnostic_at_point_deadline(),
+            self.going_on_deadline(),
             self.xrefs_deadline(),
             self.completion_deadline(),
             self.save_format_deadline(),

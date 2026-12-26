@@ -135,7 +135,8 @@ features beyond the browser (T11).
   of a file and 256 MiB of a list, and show nothing of a file that may hold
   secrets; a file outside the server's root is reached from its own directory,
   so one right in a directory that is or holds the home directory is not read
-  (ADR 0138, step 8b).
+  (ADR 0138, step 8b). `M-.` parses the files a server's answer names, on `oso-onward`, reached the same
+  way: at most 64 files, 2 MiB of each and 16 MiB in all, and none that may hold secrets (ADR 0365).
 - The walk reads the project's ignore files itself, as patterns only: only a
   regular file that is not a link, opened without waiting, of at most 1 MiB.
   The person's global excludes may be a link but must be such a file too. They

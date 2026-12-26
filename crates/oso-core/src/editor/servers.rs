@@ -90,8 +90,11 @@ pub enum ServerRequest {
     Restart(BufferId),
     /// `lsp-shutdown`: stop it, and keep it stopped until `lsp-start` or `lsp-restart`.
     ShutDown(BufferId),
-    /// `lsp-find-definition` (step 8).
+    /// `lsp-find-definition` (step 8): from an interface's method, the person's goes on to the
+    /// implementation (ADR 0365).
     Definition(AskAt),
+    /// `lsp-find-definition` with a prefix argument: the definition alone (ADR 0365).
+    DefinitionAlone(AskAt),
     /// `lsp-find-references` (step 8).
     References(AskAt),
     /// `lsp-find-implementation` (ADR 0316).

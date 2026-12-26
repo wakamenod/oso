@@ -534,9 +534,13 @@ the project's name: dim while it starts,
 the servers did. `M-x lsp-restart` starts the buffer's server again, `M-x lsp-shutdown` stops it
 until `M-x lsp-start`, and untrusting the project stops it. In a buffer a server follows,
 `M-.` goes to the definition at point, `M-,` goes back, and `C-M-,` forward again; each window
-keeps its own history. With several definitions, and for `M-?`, the references, a list opens,
+keeps its own history. Where the definition is an interface's method with no body, a Go interface's, a Rust
+trait's, a Swift protocol's, or an abstract one, `M-.` goes on to its implementation. If there are several, a
+list opens with them first, then the method itself. Implementations in test files and in generated files do
+not count, and stand last in the list. `C-u M-.` goes to the method itself. So does `M-.` if only tests implement it, if the
+server takes more than 2 seconds, or if the interface is outside the project, such as the standard library's. With several definitions, and for `M-?`, the references, a list opens,
 each row `path:line: text` with a preview of its place; `RET` goes there. `M-x
-lsp-find-implementation` goes to the implementation of what is at point, such as the types that
+lsp-find-implementation` goes to the implementation of what is at point, a library's too, such as the types that
 implement a trait, or lists several the same way; it has no key, and a server that finds no
 implementations says so. A place a jump goes to, here or from a review, a list, a register or
 `M-g g`, shows in the middle of the window if it was out of view or in another buffer; one

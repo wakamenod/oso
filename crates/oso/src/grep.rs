@@ -49,7 +49,7 @@ mod read;
 
 pub use lines::{FoundLines, LineSearcher};
 
-pub(crate) use preview::lines::{LINE_KEPT, RowLines, part_buffer, read_lines};
+pub(crate) use preview::lines::{LINE_KEPT, RowLines, part_buffer, read_lines, read_whole};
 pub use preview::{Previewed, Previewer};
 
 /// How often a search sends the rows it found.
