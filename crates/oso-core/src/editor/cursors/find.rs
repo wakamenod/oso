@@ -12,8 +12,10 @@
 //! worker it has no bound, and `stop` is asked before each match.
 
 use std::ops::Range;
+use std::sync::Arc;
 use std::time::Instant;
 
+use crate::buffer::Fields;
 use crate::decode::InvalidBytes;
 use crate::display_map::{DisplaySnapshot, MAX_CLUSTER_BYTES};
 use crate::motion::{BACK_WINDOW, SEEK_COST, WalkBudget};
@@ -61,6 +63,8 @@ pub(crate) struct Text {
     pub(crate) rope: Rope,
     pub(crate) invalid: InvalidBytes,
     pub(crate) display: DisplaySnapshot,
+    /// The only parts of the text a match may be in, if the buffer has fields.
+    pub(crate) fields: Option<Arc<Fields>>,
     /// When a search on the UI thread stops, as a regexp can read far past each place it
     /// looks; `None` on the worker, and in oso-core's tests.
     pub(crate) until: Option<Instant>,
@@ -97,13 +101,23 @@ impl Text {
 
     /// Whether `range`, a match, is an occurrence: it starts and ends on display clusters,
     /// as a cursor can only be there, and is one word as `M-f` and `M-b` find words if
-    /// `wanted` asks. What the checks read is taken from `left`.
+    /// `wanted` asks. In a buffer with fields, it is in one. What the checks read is taken from
+    /// `left`.
     fn accepts(&self, wanted: &Wanted, range: &Range<usize>, left: &mut usize) -> bool {
         *left = left.saturating_sub(CLUSTER_CHECK);
         let on_clusters = self.display.cluster_at(range.start).0 == range.start
             && self.display.cluster_at(range.end).0 == range.end;
-        if !on_clusters || !wanted.whole_word {
-            return on_clusters;
+        if !on_clusters {
+            return false;
+        }
+        if let Some(fields) = &self.fields {
+            *left = left.saturating_sub(CLUSTER_CHECK);
+            if !fields.contain(&self.rope, range) {
+                return false;
+            }
+        }
+        if !wanted.whole_word {
+            return true;
         }
         let display = &self.display;
         // Inside a run of ASCII letters and digits, three bytes tell.
@@ -317,6 +331,7 @@ mod tests {
             invalid: InvalidBytes::default(),
             rope,
             display,
+            fields: None,
             until: None,
             on_key: false,
         }

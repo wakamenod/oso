@@ -7,7 +7,7 @@ use std::ops::Range;
 use std::time::Instant;
 
 use super::{ALL_SLICE, Replace};
-use crate::buffer::Replacement;
+use crate::buffer::{BufferId, EditError, Replacement};
 use crate::editor::Editor;
 use crate::editor::crossing::SLICE_TIME;
 use crate::motion;
@@ -33,7 +33,8 @@ impl Editor {
     /// `!`'s next slice: the matches within a key's budget of work, at most [`ALL_SLICE`] of
     /// them, replaced as one edit, which counts as edited whole for whitespace cleanup, so
     /// that a long `!` does not grow the edited ranges by one for each match. A line a slice
-    /// reads is kept for the next while only `!` changes it. Ends the session after the last.
+    /// reads is kept for the next while only `!` changes it. Ends the session after the last, or
+    /// at a slice the buffer refuses, none of which goes in.
     pub fn replace_continue(&mut self) {
         let Some(state) = self.replace() else {
             return;
@@ -63,7 +64,9 @@ impl Editor {
                 text,
             })
             .collect();
-        let changed = !edits.is_empty() && self.apply_replacements(id, &edits).is_ok();
+        if let Err(why) = self.apply_slice(id, &edits) {
+            return self.replace_refused(&why);
+        }
         // Where the next slice starts, after what this one put in.
         let shift: isize = matches
             .iter()
@@ -87,15 +90,10 @@ impl Editor {
         });
         let revision = self.buffer(id).map(|buffer| buffer.revision());
         if let Some(state) = &mut self.replacing.session {
-            if changed {
-                state.replaced += matches.len();
-            }
+            state.replaced += matches.len();
             if let Some(revision) = revision {
                 state.revision = revision;
-                // Edits that did not go in leave the line as it was read, unlike its copy.
-                state.line_kept = line
-                    .filter(|_| changed || matches.is_empty())
-                    .map(|line| (line, revision));
+                state.line_kept = line.map(|line| (line, revision));
             }
             state.all_from = match next {
                 Next::From((at, ended)) => Some((at.saturating_add_signed(shift), ended)),
@@ -105,7 +103,7 @@ impl Editor {
         if let Some((first, last)) = matches.first().zip(matches.last()) {
             // Its start moved by what the others changed; its end by that and its own.
             let end = last.start.saturating_add_signed(shift) + last.len();
-            if changed && let Some(buffer) = self.buffer_mut(id) {
+            if let Some(buffer) = self.buffer_mut(id) {
                 buffer.cover_edited(first.start..end);
             }
             let display = self.current().1.display();
@@ -118,6 +116,14 @@ impl Editor {
             Next::Done => self.replace_end(true),
             Next::TooLong(at) => self.replace_line_too_long(at.saturating_add_signed(shift)),
         }
+    }
+
+    /// Applies a slice's edits to `id` as one, if there are any.
+    fn apply_slice(&mut self, id: BufferId, edits: &[Replacement<'_>]) -> Result<(), EditError> {
+        if edits.is_empty() {
+            return Ok(());
+        }
+        self.apply_replacements(id, edits)
     }
 
     /// The time each slice of `!` has: [`SLICE_TIME`], or what a test gave.

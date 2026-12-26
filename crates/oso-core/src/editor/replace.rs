@@ -6,7 +6,8 @@
 //! the host asks for while [`Editor::replace_works`] says so.
 //!
 //! - The scope is every shown region, or the primary cursor to the end of the buffer, kept in
-//!   the buffer as tracked ranges, so that it follows the session's own edits.
+//!   the buffer as tracked ranges, so that it follows the session's own edits. In a buffer with
+//!   fields, it is what of that is in them (ADR 0134, "Editing names").
 //! - Each replacement is an undo step while the session runs, so `u` undoes one, and the
 //!   steps join into one when it ends.
 
@@ -17,7 +18,7 @@ use std::sync::atomic::Ordering;
 
 use super::Editor;
 use super::isearch::MatchCells;
-use crate::buffer::{ReadOnly, join_touching};
+use crate::buffer::{EditError, ReadOnly, join_touching};
 use crate::motion;
 use crate::search::{
     self, Counting, Found, KEY_BUDGET, LineTooLong, Needle, Query, Report, SearchJob, SearchReport,
@@ -172,6 +173,11 @@ impl Editor {
             merged(selections.iter().map(Selection::range).collect())
         } else {
             std::iter::once(cursor..self.current().1.text().len()).collect()
+        };
+        let buffer = self.current().1;
+        let ranges = match buffer.fields() {
+            Some(fields) => fields.parts_of(buffer.text(), &ranges),
+            None => ranges,
         };
         self.deactivate_mark();
         let scope = self.new_tracking();
@@ -422,6 +428,14 @@ impl Editor {
         }
     }
 
+    /// Ends the session at a replacement the buffer refused for `why`, which it says, with how
+    /// many it made.
+    fn replace_refused(&mut self, why: &EditError) {
+        let replaced = self.replace().map_or(0, |state| state.replaced);
+        self.replace_end(false);
+        self.echo(format!("{why}; replaced {replaced}"));
+    }
+
     /// Ends the session as `RET` does. Returns whether one was under way.
     pub fn replace_exit(&mut self) -> bool {
         let was = self.replace().is_some();
@@ -528,5 +542,7 @@ impl Editor {
 mod asks_tests;
 #[cfg(test)]
 mod checked_tests;
+#[cfg(test)]
+mod fields_tests;
 #[cfg(test)]
 mod tests;

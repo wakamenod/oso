@@ -13,21 +13,23 @@
 //! - An occurrence starts and ends on display clusters, where a cursor can be.
 
 use std::fmt;
-use std::ops::{Range, RangeInclusive};
+use std::ops::Range;
 
 use super::Editor;
 use crate::buffer::BufferId;
-use crate::display_map::{DisplayPoint, DisplaySnapshot};
+use crate::display_map::DisplaySnapshot;
 use crate::motion::{self, WalkBudget};
 use crate::search::{KEY_BUDGET, MAX_QUERY_CHARS, Matched, Needle, Query};
-use crate::selection::{Goal, MAX_CURSORS, MarkActive, Selection, SelectionSet};
-use crate::sum_tree::Bias;
+use crate::selection::{MAX_CURSORS, MarkActive, Selection, SelectionSet};
 use crate::window::WindowId;
 use crate::word;
 
+#[cfg(test)]
+mod fields_tests;
 mod find;
 #[cfg(test)]
 mod isearch_tests;
+mod lines;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -174,49 +176,17 @@ impl Editor {
 
     /// Puts one cursor on each line from the mark's to the primary cursor's, at the
     /// primary cursor's goal column, or at a shorter line's end, as multiple-cursors.el's
-    /// `mc/edit-lines` does. The regions hide, and the primary stays on its line.
+    /// `mc/edit-lines` does. The regions hide, and the primary stays on its line. In a buffer
+    /// with fields, only the lines that have one get a cursor, in the field nearest to that
+    /// column, and the primary goes to the nearest of them; with none among them, every line
+    /// gets one, as elsewhere.
     ///
     /// # Errors
     ///
     /// [`CursorError::NoMark`] or [`CursorError::TooMany`], and nothing changes.
     pub fn edit_lines(&mut self) -> Result<(), CursorError> {
         self.drop_cursor_search();
-        let widths = self.cell_widths();
-        let (window, buffer) = self.current();
-        let primary = *window.selections.primary();
-        let mark = primary.mark.ok_or(CursorError::NoMark)?;
-        let display = buffer.display();
-        let at = display.offset_to_display_point(primary.cursor);
-        let rows = lines_between(display.offset_to_display_point(mark).row, at.row);
-        if rows.clone().count() > MAX_CURSORS {
-            return Err(CursorError::TooMany);
-        }
-        let goal = primary.goal.unwrap_or(match display.line_scaled(at.row) {
-            true => Goal::Scaled(at.column),
-            false => Goal::Column(at.column),
-        });
-        let parts: Vec<Selection> = rows
-            .clone()
-            .map(|row| Selection {
-                cursor: match goal {
-                    Goal::LineEnd => motion::line_end(&display, row),
-                    goal => {
-                        let column = motion::goal_column(goal, display.line_scaled(row), widths);
-                        display.display_point_to_offset(DisplayPoint::new(row, column), Bias::Left)
-                    }
-                },
-                mark: None,
-                goal: Some(goal),
-            })
-            .collect();
-        let ring = *window.selections.mark_ring();
-        let primary = at.row - rows.start();
-        let Some(set) = SelectionSet::from_parts(parts, primary) else {
-            return Err(CursorError::NoMark);
-        };
-        self.windows[self.selected].selections = set.with_ring(ring);
-        self.marking = None;
-        Ok(())
+        self.cursors_on_lines()
     }
 
     /// `C->` or `C-<` in isearch, `toward` either way, or `C-c C-<` with none: ends the
@@ -403,15 +373,19 @@ impl Editor {
     /// Puts a cursor on each of `matched`, the primary on the one at its own region.
     ///
     /// When no occurrence covers the primary's own region, as a search's current match
-    /// widened to whole clusters may not, that region is one more cursor, the primary.
+    /// widened to whole clusters may not, that region is one more cursor, the primary; but not
+    /// in a buffer with fields if it is in none.
     fn put_all(&mut self, matched: &Matched) -> Result<(), CursorError> {
         let own = *self.windows[self.selected].selections.primary();
+        let buffer = self.current().1;
+        let typed_in =
+            (buffer.fields()).is_none_or(|fields| fields.contain(buffer.text(), &own.range()));
         let mut ranges = matched.ranges.clone();
         let mut total = matched.total;
         let covered = |range: &Range<usize>| range.contains(&own.cursor) || range.end == own.cursor;
         let primary = match ranges.iter().position(covered) {
             Some(index) => index,
-            None if own.mark.is_some_and(|mark| mark != own.cursor) => {
+            None if typed_in && own.mark.is_some_and(|mark| mark != own.cursor) => {
                 let region = own.range();
                 let index = ranges.partition_point(|range| range.start < region.start);
                 ranges.insert(index, region);
@@ -555,15 +529,11 @@ impl Editor {
             rope: buffer.text().clone(),
             invalid: buffer.invalid_bytes().clone(),
             display: buffer.display(),
+            fields: buffer.shared_fields(),
             until: self.key_until(std::time::Instant::now()),
             on_key: true,
         }
     }
-}
-
-/// The rows from `a` to `b`, in order.
-fn lines_between(a: usize, b: usize) -> RangeInclusive<usize> {
-    a.min(b)..=a.max(b)
 }
 
 /// Whether a selection's region goes forward, from its mark to its cursor.
