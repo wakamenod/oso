@@ -262,10 +262,10 @@ impl Session {
         // No file has it, but a library's class: that class's text is the answer (ADR 0356).
         if locations.is_empty()
             && ask.kind == AskKind::Definition
-            && self.start.shows_classes
-            && let Some(place) = protocol::class_place(&result)
+            && let Some(way) = self.start.shows_classes
+            && let Some(place) = way.place(&result)
         {
-            return self.ask_class_text(run, ask, place);
+            return self.ask_class_text(run, ask, (way, place));
         }
         drop(result);
         let count = match locations.len() {

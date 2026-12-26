@@ -10,8 +10,8 @@
 //!   lines, as Eglot joins them. A fence is longer than any run of backticks in its value, so
 //!   no value ends it early, and a language name keeps only the characters one is spelled
 //!   with.
-//! - A Markdown link to a library's class, whose `jdt:` address opens nothing and holds paths of
-//!   this computer, is its words alone (ADR 0356).
+//! - A Markdown link to a library's class, whose address opens nothing and holds paths of this
+//!   computer, is its words alone (ADR 0356), and so is one that names a command (ADR 0359).
 //! - `\r\n` reads as `\n`. Past the bound the text is cut at a character, with `…`. An answer
 //!   of `null`, or one whose text is only blanks, describes nothing.
 //! - `Debug` gives the text's size only: a server may quote what it read.

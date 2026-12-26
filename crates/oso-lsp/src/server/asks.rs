@@ -150,8 +150,8 @@ pub struct Answer {
     pub outcome: Result<Answered, AskFailure>,
 }
 
-/// A class of a library, as the server gave its text (ADR 0356): the source where the library
-/// has one, else decompiled, which its first line says.
+/// A class of a library, as the server gave its text (ADR 0356, ADR 0359): the source where the
+/// library has one, else decompiled, which its first line says.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Class {
     /// Its number in the session, across the server's runs, for
@@ -161,6 +161,8 @@ pub struct Class {
     pub name: String,
     /// At most [`CLASS_BYTES_MAX`](crate::limits::CLASS_BYTES_MAX) bytes.
     pub text: String,
+    /// Its language as a server spells it, `java` or `kotlin`; empty where it did not say.
+    pub language: String,
     /// Where the definition is in `text`, in bytes.
     pub offset: usize,
 }

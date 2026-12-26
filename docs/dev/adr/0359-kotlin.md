@@ -1,7 +1,7 @@
 # 0359. Kotlin
 
 - Status: Accepted (the author, 2026-12-25), with the answers to Q1 to Q3 below. The language server was
-  decided after a try (the author, 2026-12-26), see "The server, decided". Steps 2 to 5
+  decided after a try (the author, 2026-12-26), see "The server, decided". Steps 2 to 6
   are built.
 - Date: 2026-12-25
 
@@ -110,7 +110,7 @@ Each is one pull request, with its docs. Sizes are lines added, guessed from Jav
 | 4 | Indentation | Units, the fixed-point test, `text_perf` | 1,500 |
 | 5a | The server: how the session imports a project | The session against a fake server | 550 |
 | 5b | Its entry, its directory, `kotlin-reload-project` | Units for the directory; flows with the fake server | 800 |
-| 6 | Library classes | To be said then | |
+| 6 | Library classes | The session against a fake server; a flow with it | 450 |
 
 3 and 4 follow 2 and can go side by side. 5 also waits for step 5 of ADR 0356, whose trust and data
 directories it would use, and 6 for that ADR's step 7.
@@ -200,6 +200,35 @@ of 1,000 files.
 - **A worktree that starts from the main checkout's index:** it worked, with no build run, but not while the main
   checkout's server runs.
 - **Maven, Android and a person's own large project** were not tried.
+
+## Step 6: library classes
+
+As Java's ([ADR 0356](0356-java.md), step 7), but where this says otherwise. All was tried on the server of the
+try, 271.6135.0:
+
+- **How the server names one:** `jar:///….jar!/…`, or `jrt:///…!/…` for a class of the Java it found. oso sends
+  back only an address of these two forms, with a `!/`, and only one this server's session gave. It reads none as
+  a path, logs none, and `oso-lsp` lets none out.
+- **Its text** comes from the server's command `decompile`, if the server declared it, with the language it is in.
+  A Kotlin project leads to classes of both languages, so the buffer has the colours of that language, and none
+  for another one.
+- **The text is the library's source** where there is one: the import fetched the sources of Kotlin's library, and a
+  Java brings its own in `src.zip`. Some starts after the import still gave what the server makes of the compiled
+  class: declarations with no bodies, as its first lines say. The largest file of Kotlin's library, `_Arrays.kt`,
+  has 985,220 bytes, within the bound of 1 MiB.
+- **In a compiled class the server answers only while that is open to it;** in a source it always does. So oso
+  opens each to it, by the server's own address and never as a file, just before an ask, and closes it when no ask
+  about it waits any more, however that ended. So no class stays open when its buffer goes. An ask took a few
+  milliseconds so, the first in a class up to half a second. A class is none of the documents that oso follows: no
+  change, save or diagnostics.
+- **What works in a class:** descriptions in all. In Kotlin's, `M-.` goes on, and `M-?` finds the project's uses of a
+  class but not of a function. In Java's, the server gives no definition but the name's own, and no uses.
+- **References and implementations leave libraries out,** as Java's do, before the bound of 1,000 places counts.
+  No setting is needed: `Comparable` had 45 implementations, 44 in libraries, in 0.3 s.
+- **Agents do not read them,** by the same mark as Java's (the author's choice there, 2026-12-25).
+- **A description's links to classes are their words alone.** The server writes them as `command:` links with the
+  address in it. oso runs no such command, so `oso-lsp` drops the address of every `command:`, `jar:`, `jrt:` and
+  `jdt:` link, whichever server wrote it.
 
 ## As built
 

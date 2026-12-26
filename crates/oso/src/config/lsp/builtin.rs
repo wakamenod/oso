@@ -4,6 +4,7 @@
 //! Must not depend on: `app`, `dispatch` or the file system, as `[lsp]`'s parsing.
 
 use oso_core::buffer::Mode;
+use oso_lsp::protocol::ClassText;
 use oso_lsp::server::Import;
 use serde_json::json;
 
@@ -61,7 +62,7 @@ pub(super) fn entry(name: &str, modes: &[Mode], command: &[&str]) -> Entry {
         main_venv: false,
         keeps_data: None,
         imports_by: None,
-        shows_classes: false,
+        shows_classes: None,
         beside: false,
     }
 }
@@ -180,7 +181,7 @@ fn jdtls() -> Entry {
         keeps_data: Some(Keeps::Jdtls),
         // Of its requests the one that reaches builds in subfolders too.
         imports_by: Some(Import::Command("java.project.import")),
-        shows_classes: true,
+        shows_classes: Some(ClassText::Contents),
         // It takes each save's text with `didSave`, which oso does not send: this instead.
         watches: true,
         ..entry(
@@ -209,6 +210,7 @@ fn kotlin_lsp() -> Entry {
             .to_vec(),
         keeps_data: Some(Keeps::KotlinLsp),
         imports_by: Some(Import::Reload),
+        shows_classes: Some(ClassText::Decompile),
         watches: true,
         ..entry(
             "kotlin-lsp",

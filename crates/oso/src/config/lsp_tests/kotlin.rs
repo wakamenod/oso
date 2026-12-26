@@ -2,6 +2,8 @@
 //!
 //! Must not depend on: the file system, as the tests beside it.
 
+use oso_lsp::protocol::ClassText;
+
 use super::*;
 
 /// ADR 0359, step 5b: `PATH`'s alone, never the project's, told to share no data, and importing only
@@ -24,7 +26,8 @@ fn kotlin_lsp_is_path_s_alone_and_shares_no_data() {
         "not JAVA_HOME"
     );
     assert_eq!(kotlin.options, None);
-    assert!(kotlin.watches && !kotlin.settings_by_section && !kotlin.shows_classes);
+    assert!(kotlin.watches && !kotlin.settings_by_section);
+    assert_eq!(kotlin.shows_classes, Some(ClassText::Decompile));
     assert_eq!(kotlin.keeps_data, Some(crate::config::Keeps::KotlinLsp));
     assert_eq!(kotlin.imports_by, Some(oso_lsp::server::Import::Reload));
 }

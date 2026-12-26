@@ -732,6 +732,15 @@ features beyond the browser (T11).
     3 idle hours. oso does not end it: it may serve the person's own `gradle` too.
   - The server is partly closed source. oso starts it with `--data-sharing=none`. When tried, its one request
     that no build made was to jetbrains.com.
+  - `M-.` into a library shows the class's text, as jdtls's does, with the same bounds. Here `oso-lsp` sends back
+    to the server only a URI of the form `jar:///…!/…` or `jrt:///…!/…` that it gave, reads none as a path, and
+    puts it in no answer and no log. The request is the server's own command `decompile`, a constant in oso.
+  - While an ask about such a text waits, and no longer, the text is open to the server that gave it, by the
+    server's own URI: never as a file of the person's, and never to another server.
+  - Who may read it is as with Java's: the person. Its buffer is withheld from agents, whose jump that leads to a
+    class shows nothing.
+  - The server's descriptions hold `command:` links, with paths in them. oso runs none: `oso-lsp` keeps the words
+    and drops the address, in every server's Markdown.
 
   It gets the base variables, `GRADLE_USER_HOME`, `GRADLE_HOME` and `XDG_CACHE_HOME`, and is told of files
   changed on disk. Its directory is in `kotlin-lsp/` in oso's state directory, made, locked, given and removed as

@@ -680,6 +680,11 @@ Before you trust a Kotlin project, know this:
   is gone.
 - **Renaming a class or function that Java code uses** is refused, and formatting always indents by 4.
 
+`M-.` on a name from a library, such as `listOf`, opens its class read-only, in Kotlin or in Java. It is the
+library's source, or, where the server has none yet, its declarations without the bodies. `M-,` goes back.
+`C-c C-d` works in it too. In a Kotlin one `M-.` goes on to others, and `M-?` on a class's name lists where your
+project uses it; on a function's it finds nothing. Agents cannot read these buffers.
+
 `JAVA_HOME` is not passed on; `env = ["JAVA_HOME"]` in `[lsp.servers.kotlin-lsp]` passes it, for a build that
 needs an older Java. Builds of the server are reported to stop working some weeks after their release: `*LSP*`
 then shows what it says as it ends, and `brew upgrade` gets a new one. oso was tried with it on macOS.

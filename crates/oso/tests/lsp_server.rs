@@ -12,7 +12,7 @@ use std::sync::mpsc::{self, Receiver};
 use std::time::{Duration, Instant};
 use std::{env, fs};
 
-use oso_lsp::protocol::Severity;
+use oso_lsp::protocol::{ClassText, Severity};
 use oso_lsp::server::{FirstImport, Found, Gate, Import, Report, Server, Start, State, Waits};
 use oso_platform::process::Executable;
 use serde_json::{Value, json};
@@ -56,7 +56,7 @@ fn start_of(dir: &std::path::Path, script: &Value) -> Start {
         options: Some(json!({"answer": 42, "inner": {"x": "y"}})),
         settings_by_section: false,
         trigger_file: None,
-        shows_classes: false,
+        shows_classes: None,
         imports_by: None,
     }
 }
@@ -1803,7 +1803,9 @@ fn showing_classes(name: &str, rules: Value) -> Seen {
     rules.push(here_rule);
     let mut script = asking(Value::Array(rules));
     script["log_answers"] = json!(true);
-    let mut seen = started_as(name, &script, open(), |start| start.shows_classes = true);
+    let mut seen = started_as(name, &script, open(), |start| {
+        start.shows_classes = Some(ClassText::Contents);
+    });
     opened(&mut seen, 1, &here, "fn a() {}\n");
     seen
 }
@@ -1936,6 +1938,122 @@ fn only_a_class_that_can_be_shown_answers_a_definition() {
         assert_eq!(next_failure(&mut seen), why);
     }
     only_the_class_was_asked_for(&mut seen);
+    seen.server.shut_down();
+}
+
+/// A class in a jar and one of a Java's own, as kotlin-lsp names them (ADR 0359, step 6).
+const IN_JAR: &str = "jar:///secret/m.jar!/p/A.class";
+const IN_JAVA: &str = "jrt:///secret/jdk!/java.base/p/B.class";
+
+/// A server that gives the text of classes by its command `decompile`, if it declares it, and
+/// answers `rules`, with the document 1 open.
+fn decompiling(name: &str, declares: bool, rules: Value) -> Seen {
+    let here = oso_lsp::uri::from_path(&scratch(name).join("a.rs")).unwrap();
+    let mut script = asking(rules);
+    if declares {
+        script["rules"][0]["do"][0]["reply"]["capabilities"]["executeCommandProvider"] =
+            json!({"commands": ["decompile"]});
+    }
+    script["log_answers"] = json!(true);
+    script["log_documents"] = json!(true);
+    let mut seen = started_as(name, &script, open(), |start| {
+        start.shows_classes = Some(ClassText::Decompile);
+    });
+    opened(&mut seen, 1, &here, "fn a() {}\n");
+    seen
+}
+
+fn class_of(answer: oso_lsp::server::Answer) -> oso_lsp::server::Class {
+    match answer.outcome {
+        Ok(oso_lsp::server::Answered::Class(class)) => class,
+        other => panic!("{other:?}"),
+    }
+}
+
+/// ADR 0359, step 6: kotlin-lsp's classes, in Kotlin and in Java, by its command; one is open to
+/// the server only while an ask about it waits, as it answers about no other.
+#[test]
+fn a_class_is_asked_for_by_command_and_open_while_an_ask_about_it_waits() {
+    use oso_lsp::server::{Answered, AskKind};
+    let rules = json!([
+        {"method": "textDocument/definition", "nth": 1, "do": [
+            {"reply": [class_place(CLASS.0), class_place(IN_JAR)]},
+        ]},
+        {"method": "textDocument/definition", "do": [{"reply": [class_place(IN_JAVA)]}]},
+        {"method": "workspace/executeCommand", "nth": 1, "do": [
+            {"reply": {"code": CLASS.1, "language": "kotlin"}},
+        ]},
+        {"method": "workspace/executeCommand", "do": [
+            {"reply": {"code": CLASS.1, "language": "java"}},
+        ]},
+        {"method": "textDocument/hover", "do": [{"reply": {"contents": "A."}}]},
+        {"method": "textDocument/references", "do": []},
+    ]);
+    let mut seen = decompiling("decompiled", true, rules);
+    ask(&seen, AskKind::Definition, 3);
+    let first = class_of(next_answer(&mut seen));
+    assert_eq!(
+        (first.name.as_str(), first.language.as_str()),
+        ("A.class (m.jar)", "kotlin")
+    );
+    assert_eq!(&first.text[first.offset..], " {}\n");
+    let asked = format!(r#"executeCommand: {{"arguments":["{IN_JAR}"],"command":"decompile"}}"#);
+    seen.until(LIMIT, |seen| seen.logged(&asked));
+    let count = |seen: &Seen, what: &str, uri: &str| {
+        let has = |line: &&String| line.contains(what) && line.contains(uri);
+        seen.log.iter().filter(has).count()
+    };
+    assert_eq!(
+        count(&seen, "language kotlin ", IN_JAR),
+        0,
+        "a jump alone opens none"
+    );
+
+    ask_inside(&seen, AskKind::Hover, first.number);
+    let hover = next_answer(&mut seen);
+    assert!(matches!(hover.outcome, Ok(Answered::Hover(_))), "{hover:?}");
+    seen.until(LIMIT, |seen| count(seen, "closed ", IN_JAR) == 1);
+    assert_eq!(count(&seen, "language kotlin ", IN_JAR), 1);
+
+    // An ask that waits keeps it open, for the others too; a class it leads to is not opened.
+    ask_inside(&seen, AskKind::References, first.number);
+    ask_inside(&seen, AskKind::Definition, first.number);
+    let second = class_of(next_answer(&mut seen));
+    assert_eq!(
+        (second.name.as_str(), second.language.as_str()),
+        ("B.class (java.base)", "java")
+    );
+    assert_ne!(second.number, first.number);
+    seen.until(LIMIT, |seen| {
+        count(seen, "executeCommand: ", IN_JAVA) == 1
+            && count(seen, "language kotlin ", IN_JAR) == 2
+    });
+    assert_eq!(count(&seen, "closed ", IN_JAR), 1);
+    assert_eq!(count(&seen, "language ", IN_JAVA), 0);
+    let own = |line: &&String| !line.starts_with("stderr: ") && line.contains("secret");
+    assert_eq!(seen.log.iter().find(own), None, "no URI is logged");
+    seen.server.shut_down();
+}
+
+#[test]
+fn a_class_with_no_text_or_no_command_for_it_answers_why() {
+    use oso_lsp::server::AskKind;
+    let definition =
+        json!({"method": "textDocument/definition", "do": [{"reply": class_place(IN_JAR)}]});
+    let rules =
+        json!([definition, {"method": "workspace/executeCommand", "do": [{"reply": null}]}]);
+    let mut seen = decompiling("no-text", true, rules);
+    ask(&seen, AskKind::Definition, 3);
+    assert_eq!(next_failure(&mut seen), "it has no text of that class");
+    seen.server.shut_down();
+
+    let mut seen = decompiling("no-command", false, json!([definition]));
+    ask(&seen, AskKind::Definition, 3);
+    assert_eq!(
+        next_failure(&mut seen),
+        "this version gives no text of a class"
+    );
+    assert!(!seen.logged("executeCommand: "));
     seen.server.shut_down();
 }
 

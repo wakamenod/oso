@@ -16,24 +16,33 @@ use super::harness::{App, Scratch};
 use super::lsp::{lsp_log_with, modeline_has};
 use super::starts::{project, record_line};
 
-/// The fake server's rules: both servers' ways to import are answered.
-fn rules() -> Value {
-    json!({"log_answers": true, "rules": [
+/// The fake server's rules: `more`, and both servers' ways to import are answered.
+fn rules(more: &[Value]) -> Value {
+    let mut rules = json!({"log_answers": true, "log_documents": true, "rules": [
         {"method": "initialize", "do": [{"reply": {"capabilities": {
             "positionEncoding": "utf-8",
             "textDocumentSync": {"openClose": true, "change": 2},
-            "executeCommandProvider": {"commands": ["java.project.import"]},
+            "executeCommandProvider": {"commands": ["java.project.import", "decompile"]},
         }}}]},
         {"method": "workspace/executeCommand", "do": [{"reply": null}]},
         {"method": "intellij/reloadWorkspace", "do": [{"reply": null}]},
         {"method": "shutdown", "do": [{"reply": null}]},
-    ]})
+    ]});
+    if let Some(all) = rules["rules"].as_array_mut() {
+        all.splice(0..0, more.iter().cloned());
+    }
+    rules
 }
 
 /// The app visiting `file`, the projects at `roots` trusted, with a kotlin-lsp and a jdtls that say
 /// what they were given and become the fake server, and a state directory of the flow's own.
 fn visiting(scratch: &Scratch, file: &Path, roots: &[&Path]) -> App {
-    let script = scratch.write("conf/fake-lsp.json", rules().to_string().as_bytes());
+    visiting_with(scratch, file, roots, &[])
+}
+
+/// As [`visiting`], the server doing `more` too.
+fn visiting_with(scratch: &Scratch, file: &Path, roots: &[&Path], more: &[Value]) -> App {
+    let script = scratch.write("conf/fake-lsp.json", rules(more).to_string().as_bytes());
     set_mode(&scratch.path().join("conf"), 0o700);
     let mut toml = String::new();
     for name in ["kotlin-lsp", "jdtls"] {
@@ -241,4 +250,76 @@ fn a_server_stopped_as_it_waits_for_its_directory_never_starts() {
     app.send_keys("C-x C-c");
     app.wait_for_exit();
     assert!(asked.elapsed() < Duration::from_secs(8), "the quit waited");
+}
+
+/// Two classes of libraries as kotlin-lsp names them, with a path in each, and a text.
+const IN_JAR: &str = "jar:///pathword/kotlin-stdlib.jar!/kotlin/Lib.class";
+const IN_JAVA: &str = "jrt:///pathword/jdk!/java.base/java/util/Other.class";
+
+/// Step 6: `M-.` into a library shows the text the server gives, in its own language and read-only;
+/// what is asked there reaches the server, which has it open meanwhile alone, and no path shows.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_library_class_opens_in_its_language_and_is_the_server_s_only_while_asked_about() {
+    let scratch = Scratch::new("kotlin-class");
+    set_mode(scratch.path(), 0o700);
+    let file = scratch.write("proj-kotlin/App.kt", b"val a = lib()\n");
+    let root = project(&scratch, "proj-kotlin", &[]);
+    let place = |uri: &str| {
+        json!([{"targetUri": uri,
+            "targetRange": {"start": {"line": 1, "character": 0}, "end": {"line": 1, "character": 9}},
+            "targetSelectionRange": {
+                "start": {"line": 1, "character": 6}, "end": {"line": 1, "character": 9},
+            },
+        }])
+    };
+    let gives = |nth: u32, code: &str, language: &str| {
+        json!({"method": "workspace/executeCommand", "nth": nth, "do": [
+            {"reply": {"code": code, "language": language}},
+        ]})
+    };
+    let link = "From: [`kotlin.Lib`](command:x.go?%5B%22jar%3A%2F%2F%2Fpathword%22%5D)";
+    let more = [
+        json!({"method": "textDocument/definition", "nth": 1, "do": [{"reply": place(IN_JAR)}]}),
+        json!({"method": "textDocument/definition", "do": [{"reply": place(IN_JAVA)}]}),
+        gives(1, "package kotlin\nclass Lib\n", "kotlin"),
+        gives(2, "package java.util;\nclass Other {}\n", "java"),
+        json!({"method": "textDocument/hover", "do": [
+            {"reply": {"contents": {"kind": "markdown", "value": link}}},
+        ]}),
+    ];
+    let mut app = visiting_with(&scratch, &file, &[&root], &more);
+    lsp_log_with(&mut app, "App.kt", "] initialized in ", 1);
+
+    let shown = |app: &mut App, name: &'static str, mode: &'static str| {
+        let state = app.wait_for(name, |state| state["buffer"]["name"] == name);
+        assert_eq!(state["cursor"]["row"], 1);
+        assert_eq!(state["cursor"]["column"], 6);
+        modeline_has(app, "its language", mode);
+        modeline_has(app, "the server's mark", "lsp");
+    };
+    app.send_keys("C-e C-b C-b C-b M-.");
+    shown(&mut app, "Lib.class (kotlin-stdlib.jar)", "Kotlin");
+    app.send_keys("x");
+    let text = app.call("get-text", Some(json!({"start_row": 0, "rows": 9})));
+    assert_eq!(text["rows"][1], "class Lib", "read-only: {text}");
+
+    app.send_keys("C-c C-d");
+    let state = app.wait_for("the description", |state| !state["hover"].is_null());
+    let hover = state["hover"].to_string();
+    assert!(!hover.contains("pathword"), "{hover}");
+    app.send_keys("C-g M-.");
+    shown(&mut app, "Other.class (java.base)", "Java");
+    app.send_keys("M-, M-,");
+    app.wait_for("the file", |state| state["buffer"]["name"] == "App.kt");
+
+    let log = lsp_log_with(&mut app, "App.kt", &format!("closed {IN_JAR}"), 2);
+    assert_eq!(
+        log.matches(&format!("language kotlin {IN_JAR}")).count(),
+        2,
+        "{log}"
+    );
+    assert!(!log.contains(&format!("java {IN_JAVA}")), "{log}");
+    let own = |line: &&str| !line.contains("stderr") && line.contains("pathword");
+    assert_eq!(log.lines().find(own), None, "{log}");
 }

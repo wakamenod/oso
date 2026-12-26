@@ -121,8 +121,9 @@ fn places_in_classes_are_left_out_before_the_bound_counts() {
         "targetRange": location("", 1)["range"],
     });
     many.push(link);
+    many.push(location("jar:///a/m.jar!/p/A.class", 1));
     let (places, left) = located(&Value::Array(many));
     assert_eq!(places.len(), 1);
     assert_eq!(places[0].uri, "file:///a.java");
-    assert_eq!(left, LOCATIONS_MAX + 1);
+    assert_eq!(left, LOCATIONS_MAX + 2);
 }

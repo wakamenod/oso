@@ -2,6 +2,8 @@
 //!
 //! Must not depend on: the file system, as the tests beside it.
 
+use oso_lsp::protocol::ClassText;
+
 use super::*;
 
 /// ADR 0356, step 5: `PATH`'s alone, never the project's, with the limits of its memory and
@@ -34,7 +36,14 @@ fn jdtls_is_path_s_alone_with_its_memory_limited() {
     let import = oso_lsp::server::Import::Command("java.project.import");
     assert_eq!(java.imports_by, Some(import));
     assert!((lsp.servers.iter()).all(|entry| !entry.settings_by_section || entry.name == "jdtls"));
-    assert!((lsp.servers.iter()).all(|entry| entry.shows_classes == (entry.name == "jdtls")));
+    for entry in &lsp.servers {
+        let way = match entry.name.as_str() {
+            "jdtls" => Some(ClassText::Contents),
+            "kotlin-lsp" => Some(ClassText::Decompile),
+            _ => None,
+        };
+        assert_eq!(entry.shows_classes, way, "{}", entry.name);
+    }
 }
 
 /// The lookup of the jars in `lib/` is off, and the Gradle daemon's idle time stays when the

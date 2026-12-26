@@ -190,6 +190,18 @@ pub fn oso_lsp::position::from_offset(&oso_core::rope::Rope, usize, oso_lsp::pos
 pub fn oso_lsp::position::to_offset(&oso_core::rope::Rope, oso_lsp::position::Position, oso_lsp::position::Encoding) -> usize
 pub fn oso_lsp::position::to_range(&oso_core::rope::Rope, oso_lsp::position::Position, oso_lsp::position::Position, oso_lsp::position::Encoding) -> core::ops::range::Range<usize>
 pub mod oso_lsp::protocol
+pub enum oso_lsp::protocol::ClassText
+pub oso_lsp::protocol::ClassText::Contents
+pub oso_lsp::protocol::ClassText::Decompile
+impl core::clone::Clone for oso_lsp::protocol::ClassText
+pub fn oso_lsp::protocol::ClassText::clone(&self) -> oso_lsp::protocol::ClassText
+impl core::cmp::Eq for oso_lsp::protocol::ClassText
+impl core::cmp::PartialEq for oso_lsp::protocol::ClassText
+pub fn oso_lsp::protocol::ClassText::eq(&self, &oso_lsp::protocol::ClassText) -> bool
+impl core::fmt::Debug for oso_lsp::protocol::ClassText
+pub fn oso_lsp::protocol::ClassText::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_lsp::protocol::ClassText
+impl core::marker::StructuralPartialEq for oso_lsp::protocol::ClassText
 pub enum oso_lsp::protocol::Incoming
 pub oso_lsp::protocol::Incoming::Answer
 pub oso_lsp::protocol::Incoming::Answer::id: i64
@@ -843,6 +855,7 @@ pub fn oso_lsp::server::Change::clone(&self) -> oso_lsp::server::Change
 impl core::fmt::Debug for oso_lsp::server::Change
 pub fn oso_lsp::server::Change::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_lsp::server::Class
+pub oso_lsp::server::Class::language: alloc::string::String
 pub oso_lsp::server::Class::name: alloc::string::String
 pub oso_lsp::server::Class::number: u64
 pub oso_lsp::server::Class::offset: usize
@@ -1052,7 +1065,7 @@ pub oso_lsp::server::Start::options: core::option::Option<serde_json::value::Val
 pub oso_lsp::server::Start::root: std::path::PathBuf
 pub oso_lsp::server::Start::section: core::option::Option<alloc::string::String>
 pub oso_lsp::server::Start::settings_by_section: bool
-pub oso_lsp::server::Start::shows_classes: bool
+pub oso_lsp::server::Start::shows_classes: core::option::Option<oso_lsp::protocol::ClassText>
 pub oso_lsp::server::Start::trigger_file: core::option::Option<alloc::string::String>
 impl core::clone::Clone for oso_lsp::server::Start
 pub fn oso_lsp::server::Start::clone(&self) -> oso_lsp::server::Start

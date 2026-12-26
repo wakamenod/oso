@@ -148,6 +148,11 @@ fn a_link_to_a_library_s_class_shows_no_address() {
     assert_eq!(text(&markdown), Some(("Source: Java 26".to_owned(), true)));
     let marked = json!({"contents": ["a", value]});
     assert_eq!(text(&marked).unwrap().0, "a\n\n---\n\nSource: Java 26");
+    // Nor does one that asks for a command, as kotlin-lsp's (ADR 0359).
+    let command = json!({"contents": {"kind": "markdown",
+        "value": "From class: [`a.B`](command:x.go?%5B%22jar%3A%2F%2F%2Fopt%2Fb.jar%22%5D)\n"}});
+    let words = text(&command).unwrap().0;
+    assert_eq!(words.trim_end(), "From class: `a.B`");
     // Plain text has no links.
     let plain = json!({"contents": {"kind": "plaintext", "value": value}});
     assert_eq!(text(&plain), Some((value.to_owned(), false)));

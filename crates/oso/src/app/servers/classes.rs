@@ -1,6 +1,6 @@
-//! The classes of libraries that a server's answers lead to (ADR 0356, step 7), on the UI thread:
-//! `M-.` shows a class's text in a read-only buffer, and the asks about such a buffer go to the
-//! server that gave it.
+//! The classes of libraries that a server's answers lead to (ADR 0356, step 7; ADR 0359, step 6),
+//! on the UI thread: `M-.` shows a class's text in a read-only buffer, and the asks about such a
+//! buffer go to the server that gave it.
 //!
 //! Must not depend on: the window system or the drawing; nothing here waits on a server or
 //! opens a file.
@@ -64,6 +64,15 @@ impl Classes {
     /// The class's number in its session, if `buffer` is one's.
     pub(super) fn number(&self, buffer: BufferId) -> Option<u64> {
         self.of(buffer).map(|kept| kept.number)
+    }
+}
+
+/// The mode of a class whose server says its text is in `language`.
+fn mode_of(language: &str) -> Mode {
+    match language {
+        "java" => Mode::Java,
+        "kotlin" => Mode::Kotlin,
+        _ => Mode::Fundamental,
     }
 }
 
@@ -156,7 +165,9 @@ impl App {
             }
         } else {
             let (root, server) = (running.root.clone(), running.entry.name.clone());
-            let buffer = self.editor.add_side_buffer(class.name.as_str(), Mode::Java);
+            let buffer = self
+                .editor
+                .add_side_buffer(class.name.as_str(), mode_of(&class.language));
             self.editor.set_internal_text(buffer, &class.text);
             if let Some(buffer) = self.editor.buffer_mut(buffer) {
                 buffer.withhold_from_agents();
