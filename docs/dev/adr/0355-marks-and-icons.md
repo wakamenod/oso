@@ -146,6 +146,26 @@ The author chose the third of three drawings on 2026-12-25.
 - **oso keeps the places of a row's icons with the row.** A frame looks up only the rows in view.
 - **The marks of messages that are being sent stay characters for now.**
 
+### The pane header, as built
+
+"(The author)" marks what the author chose on 2026-12-25, before the build. A choice made from pictures of the built
+header has its date, 2026-12-26.
+
+- **The icon of what a window shows is before its name,** the same as in the lists, in colour and as large as the name (the
+  author). The order is the state's mark, the icon, the name, the mode (the author).
+- **In a narrow window** the right group and the mode go first, as before. Then the name is cut, and the icon stays (the
+  author). An icon with the blanks after it takes three cells.
+- **There is no folder at the right,** by the project's name (the author).
+- **An orange icon has a lighter orange on the selected window's pill in `dark`:** the lists' has 3.9:1 there,
+  and this one 4.7:1 (the author, 2026-12-26). The other colours, and the other themes, hold 4.5:1 as they are. A test
+  holds each pair.
+- **A git status has the branch,** in the header and in the lists, where it had the list's icon (the author, 2026-12-26).
+- **A web page has the globe** (the author, 2026-12-26), before the word that says whether the page is secure and as large
+  as that word. In a narrow window the space's name goes first, as before, then the end of the address, the title and the
+  smaller words at the right. The globe goes just before the site would, and the word stays (ADR 0328).
+- ***Spaces* has a session's icon** (the author, 2026-12-26), in the header and in the lists.
+- **With `[ui] marks = "text"` there is none.**
+
 ## Changes to accepted ADRs
 
 What each says of these points holds no more:
@@ -156,6 +176,8 @@ What each says of these points holds no more:
 - **[ADR 0300](0300-a-pane-header-in-place-of-the-modeline.md), "No icon font" and question 7:** the header gets icons.
   There is still no icon font.
 - **[ADR 0314](0314-what-the-pane-header-shows-beyond-0300.md), "No icons":** the same.
+- **[ADR 0328](0328-a-web-pages-window-has-a-header-row.md), "The row is always there" and "What a narrow row drops":** the
+  globe is in the pill, and goes between the zoom and the site.
 - **[ADR 0330](0330-rows-that-pick-a-file-or-a-buffer.md), "Marks":** "a plain file has none", the annotation's face, the
   five icons of Lucide, and "the headers keep no icons".
 - **[ADR 0127](0127-source-control-and-github.md), "Step 1a: the status buffer":** a row is no longer only its letter, its
@@ -176,7 +198,7 @@ What each says of these points holds no more:
 - A file is found by its shape and colour before its name.
 - The few rows that are not files stand out less than under ADR 0330, as every row has an icon now.
 - Colour comes back to places ADR 0354 made quiet. It is on icons alone, not on text.
-- `oso-render`'s public API gains `Icon`, and eight faces. No new crate, crate edge or public trait.
+- `oso-render`'s public API gains `Icon`, and nine faces. No new crate, crate edge or public trait.
 - In Git status too, it gains nine icons, and what a view draws over its blanks: icons and bars.
 - In the transcript, it gains five icons, which of a view's marks turn, and the step that they show.
 - A conversation scrolled up, whose composer is out of view, draws 8 frames a second while a mark that turns is in view.

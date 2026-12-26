@@ -489,6 +489,9 @@ pub enum Face {
     IconBlue,
     /// The same, magenta.
     IconMagenta,
+    /// [`Face::IconOrange`] before the name of the selected window's header, on its pill, which is a
+    /// lighter fill than any that a list has.
+    HeaderIconOrange,
     /// The edge of the card in use (ADR 0298), and of a float the keys go to: its foreground, the
     /// accent, at 4.5:1 on the text's background (ADR 0326). Drawn wider than any other edge.
     PaneEdgeFocused,

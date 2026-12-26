@@ -5,9 +5,11 @@
 
 use std::path::Path;
 
-use oso_core::buffer::Mode;
+use oso_core::buffer::{Buffer, Mode};
 use oso_core::complete::PickedKind;
 use oso_render::{Face, Icon};
+
+use crate::dispatch::picked_kind;
 
 /// The icon of what a row that picks a file or a buffer stands for, whose text is `name`: a
 /// buffer's name, or a path.
@@ -18,8 +20,14 @@ pub(super) fn of_picked(kind: PickedKind, name: &str) -> (Icon, Face) {
         PickedKind::Page => (Icon::WebPage, Face::IconCyan),
         PickedKind::Terminal => (Icon::Terminal, Face::IconGreen),
         PickedKind::Session => (Icon::Session, Face::IconSky),
+        PickedKind::Changes => (Icon::Branch, Face::IconBlue),
         PickedKind::List => (Icon::List, Face::CompletionAnnotation),
     }
+}
+
+/// The icon of what `buffer` shows, as a list of buffers says it.
+pub(super) fn of_buffer(buffer: &Buffer) -> (Icon, Face) {
+    of_picked(picked_kind(buffer), buffer.name())
 }
 
 /// A buffer's name without what tells it from another of its file's name, `mod.rs<forecast>` (ADR
@@ -105,8 +113,8 @@ mod tests {
     /// A page's or a session's name never gives it a file's icon: its kind alone does.
     #[test]
     fn only_a_file_takes_its_icon_from_its_name() {
-        use PickedKind::{Directory, List, Page, Session, Terminal};
-        for kind in [Directory, Page, Terminal, Session, List] {
+        use PickedKind::{Changes, Directory, List, Page, Session, Terminal};
+        for kind in [Directory, Page, Terminal, Session, Changes, List] {
             assert_eq!(of_picked(kind, "main.rs"), of_picked(kind, "other"));
         }
     }

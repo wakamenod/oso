@@ -27,6 +27,8 @@ pub enum PickedKind {
     Terminal,
     /// A session.
     Session,
+    /// A git status.
+    Changes,
     /// A list or a log of oso's.
     List,
 }

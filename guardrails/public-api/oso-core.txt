@@ -1094,6 +1094,7 @@ pub fn oso_core::complete::NameKind::fmt(&self, &mut core::fmt::Formatter<'_>) -
 impl core::marker::Copy for oso_core::complete::NameKind
 impl core::marker::StructuralPartialEq for oso_core::complete::NameKind
 pub enum oso_core::complete::PickedKind
+pub oso_core::complete::PickedKind::Changes
 pub oso_core::complete::PickedKind::Directory
 pub oso_core::complete::PickedKind::File
 pub oso_core::complete::PickedKind::List
@@ -5362,6 +5363,7 @@ pub fn oso_core::editor::Editor::kill_review_comment(&mut self, oso_core::editor
 pub fn oso_core::editor::Editor::open_draft(&mut self, oso_core::editor::ReviewId, oso_core::editor::DraftFor, &str) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::drawn_excerpt(&self, oso_core::window::WindowId) -> core::option::Option<(oso_core::display_map::DisplaySnapshot, u64, oso_core::frame::WindowRegions, usize)>
+pub fn oso_core::editor::Editor::excerpt_name(&self, oso_core::window::WindowId) -> core::option::Option<&str>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::drawn_gutter_into(&self, oso_core::window::WindowId, &oso_core::window::Screen, &mut oso_core::editor::Gutter)
 pub fn oso_core::editor::Editor::fit_gutter(&mut self) -> bool

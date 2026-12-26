@@ -11,9 +11,10 @@ use oso_core::editor::{
 };
 use oso_core::frame::{FrameSize, WindowLine};
 use oso_core::minibuffer::cells_of;
-use oso_render::Face;
+use oso_render::{Face, Icon};
 
-use super::super::AT_AGENT;
+use super::super::name::TEXT;
+use super::super::{AT_AGENT, AT_ICON};
 use super::{Header, PageShown, header};
 
 const NAME: &str = "*web: docs.example.com*";
@@ -72,7 +73,7 @@ fn laid<'a>(status: &'a Status, line: &PageLine, columns: usize) -> Header<'a> {
         security: line.security,
         name: NAME,
     };
-    header(status, (page, None), (columns, None))
+    header(status, (page, None), (columns, None, None))
 }
 
 fn text(header: &Header<'_>) -> String {
@@ -94,10 +95,13 @@ fn a_site_is_the_larger_name_of_the_pill_and_is_whole_or_missing() {
         name: NAME,
     };
     let larger = Some(super::super::name::tests::larger());
-    let wide = header(&status, (page, None), (130, larger));
+    let wide = header(&status, (page, None), (130, larger, None));
     let (_, name) = wide.name.as_ref().unwrap();
     // After the blank before the pill, "not secure" and its gap.
-    assert_eq!((name.spans[0].text, name.column), ("docs.example.com", 13));
+    assert_eq!(
+        (name.spans[TEXT].text, name.column),
+        ("docs.example.com", 13)
+    );
     assert_eq!(cells_of(&text(&wide)), 130);
     let shown = text(&wide);
     assert!(shown.starts_with(" not secure  "));
@@ -108,9 +112,9 @@ fn a_site_is_the_larger_name_of_the_pill_and_is_whole_or_missing() {
         "a blank of its own past the pill"
     );
     // What always stays, whether the page is secure among it, may be wider than the row.
-    let least = cells_of(&text(&header(&status, (page, None), (1, larger))));
+    let least = cells_of(&text(&header(&status, (page, None), (1, larger, None))));
     for columns in 1..130 {
-        let laid = header(&status, (page, None), (columns, larger));
+        let laid = header(&status, (page, None), (columns, larger, None));
         let (_, name) = laid.name.as_ref().unwrap();
         let site = name.spans[0].text;
         assert!(["docs.example.com", "…", ""].contains(&site), "{site:?}");
@@ -213,6 +217,57 @@ fn a_narrow_row_drops_the_page_s_words_first_and_whether_it_is_secure_never() {
         ]
     );
     assert_eq!(said(&status, &line, 9), "not se…", "cut only alone");
+}
+
+/// The globe is after whose page it is and before whether it is secure (ADR 0355). It never costs the
+/// row its site or the word: it goes once all that goes before the site has.
+#[test]
+fn a_page_s_icon_is_before_its_security_and_goes_before_the_site() {
+    let line = PageLine {
+        mark: PageMark::Lent,
+        ..line()
+    };
+    let status = status(&line);
+    let globe = (Icon::WebPage, Face::IconCyan);
+    let shown = |columns, larger, icon| {
+        let page = PageShown {
+            security: line.security,
+            name: NAME,
+        };
+        header(&status, (page, None), (columns, larger, icon))
+    };
+    let wide = shown(200, None, Some(globe));
+    assert_eq!(
+        (wide.spans[AT_ICON].text, wide.spans[AT_ICON].face),
+        (Icon::WebPage.text(), Face::IconCyan)
+    );
+    let said = text(&wide);
+    let pill = format!(" lent  {}  not secure  docs", Icon::WebPage.text());
+    assert!(said.starts_with(&pill), "{said:?}");
+    let plain = shown(200, None, None);
+    assert_eq!(wide.pill.1, plain.pill.1 + 3);
+    let larger = Some(super::super::name::tests::larger());
+    for size in [None, larger] {
+        let mut kept = true;
+        for columns in (12..=200).rev() {
+            let (with, without) = (
+                shown(columns, size, Some(globe)),
+                shown(columns, size, None),
+            );
+            let site = |laid: &Header<'_>| match &laid.name {
+                Some((_, name)) => name.spans[TEXT].text == "docs.example.com",
+                None => text(laid).contains("docs.example.com"),
+            };
+            assert_eq!(site(&with), site(&without), "{columns}");
+            assert_eq!(cells_of(&text(&with)), cells_of(&text(&without)));
+            let has = !with.spans[AT_ICON].text.is_empty();
+            assert!(kept || !has, "{columns}: it went, and is back");
+            assert!(has || !text(&with).contains("/a/b"), "{columns}");
+            assert!(!has || site(&with), "{columns}: a globe and no site");
+            kept = has;
+        }
+        assert!(!kept);
+    }
 }
 
 /// The zoom and the downloads' percent stay until the page's own words are gone, as the header

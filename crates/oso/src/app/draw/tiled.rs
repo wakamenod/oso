@@ -59,7 +59,6 @@ pub(in crate::app) use modeline::{statuses_into, tiled_status};
 pub(super) use behind::Behind;
 use composer::{layers_of, panel_pane};
 pub(super) use header::done::{may_show as header_may_say_done, says_done};
-use header::name::Larger;
 pub(in crate::app) use header::server::Start;
 pub(super) use header::server::light as light_start;
 pub(in crate::app) use header::update::UpdateShown;
@@ -219,21 +218,20 @@ pub(super) struct Room {
 
 /// The spans of every window's modeline and gutter, and the fills behind its text, in
 /// `room`'s allocations. A window with no status has `empty`'s modeline; a header has what
-/// `keys` gives it besides its status.
+/// `keys` gives it besides its status, and an icon where it has `icons`.
 pub(super) fn spans_of<'a>(
     editor: &'a Editor,
     windows: &[(WindowId, WindowRegions)],
-    (statuses, keys): (&'a [(WindowId, Status)], HeaderKeys<'a>),
+    (statuses, keys, icons): (&'a [(WindowId, Status)], HeaderKeys<'a>, bool),
     cells: &'a [WindowCells],
     empty: &'a Status,
     room: &mut Room,
 ) -> Spans<'a> {
     let mut modelines: Vec<StatusRow<'a>> = super::reuse(std::mem::take(&mut room.modelines));
-    modelines.extend(windows.iter().enumerate().map(|(index, (id, regions))| {
-        let status = status_of(statuses, (index, *id), empty);
-        let larger = Larger::of(editor, regions);
-        let row = (&header::over_text(editor, *id, regions), larger);
-        StatusRow::of(status, keys, PageShown::in_window(editor, *id), row)
+    modelines.extend(windows.iter().enumerate().map(|(index, window)| {
+        let status = status_of(statuses, (index, window.0), empty);
+        let place = header::icon::Place::of(editor, window, icons);
+        StatusRow::of(status, keys, PageShown::in_window(editor, window.0), &place)
     }));
     let mut numbers: Vec<[Span<'a>; 2]> = super::reuse(std::mem::take(&mut room.numbers));
     for window in cells {

@@ -1,5 +1,5 @@
 //! The header of a window that shows a web page (ADR 0328): what oso vouches for of the page in
-//! the pill, whose it is, whether it is secure and its site; after it, dim, what the page wrote,
+//! the pill, whose it is, a page's icon, whether it is secure and its site; after it, dim, what the page wrote,
 //! its path and its title; and oso's own words at the right, in any header's order.
 //!
 //! Must not depend on: the browser or CEF; it only reads a status.
@@ -21,7 +21,7 @@ use super::chip::{Chip, place_frame};
 use super::{
     AT_AFTER, AT_BETWEEN, AT_LEAD, AT_MARK, AT_MODE, AT_MODE_GAP, AT_NAME, AT_TRAIL, AT_WARNINGS,
     BLANKS, CUT, GAP, HEADER_SPANS, Header, Larger, Name, SEGMENTS, Segment, UPDATE_AT,
-    UpdateShown, blank, cells_in, frame_marks, place, right_cells, update,
+    UpdateShown, blank, cells_in, frame_marks, icon, place, right_cells, update,
 };
 
 /// The web page a window shows, beside what its status says.
@@ -77,6 +77,8 @@ enum Step {
     Who,
     /// An update of oso's, before the site, which matters more.
     Update,
+    /// The page's icon, before the site, which says more.
+    Icon,
     /// The whole site, which leaves `…`.
     Site,
     Downloads,
@@ -99,7 +101,7 @@ enum Step {
     Recording,
 }
 
-const ORDER: [Step; 22] = [
+const ORDER: [Step; 23] = [
     Step::Bar,
     Step::Space,
     Step::Path,
@@ -109,6 +111,7 @@ const ORDER: [Step; 22] = [
     Step::Zoom,
     Step::Update,
     Step::Who,
+    Step::Icon,
     Step::Site,
     Step::Downloads,
     Step::Loading,
@@ -129,6 +132,7 @@ struct Row<'a> {
     warnings: &'a str,
     /// `lent  ` and the like, with the gap after it, or nothing.
     whose: &'static str,
+    icon: Option<icon::Shown>,
     security: (&'a str, &'static str),
     /// The site, or `…` in its place, or nothing.
     site: &'a str,
@@ -166,10 +170,8 @@ impl Row<'_> {
     /// The cells of the pill before the site.
     fn before_site(&self) -> usize {
         let (security, cut) = self.security;
-        [self.whose, security, cut, self.joint()]
-            .map(cells_of)
-            .iter()
-            .sum()
+        let words = [self.whose, security, cut, self.joint()].map(cells_of);
+        self.icon.map_or(0, |_| icon::CELLS) + words.iter().sum::<usize>()
     }
 
     /// The row's cells the site takes.
@@ -254,6 +256,7 @@ impl Row<'_> {
             Step::Zoom => self.drop_segment(ZOOM),
             Step::Bar => update::drop_bar(&mut self.segments[UPDATE_AT]),
             Step::Update => self.drop_segment(UPDATE_AT),
+            Step::Icon => self.icon = None,
             Step::Site if self.site.is_empty() => {}
             Step::Site => self.site = CUT,
             Step::Downloads => self.drop_segment(DOWNLOADS),
@@ -329,11 +332,11 @@ fn right_group<'a>(
 }
 
 /// The header of the window of `status`, which shows `page`, with an `update` of oso's, in a row
-/// of `columns` cells, its site as `larger` says.
+/// of `columns` cells, its site as `larger` says and with its `icon`.
 pub(super) fn header<'a>(
     status: &'a Status,
     (page, update): (PageShown<'a>, Option<&'a UpdateShown>),
-    (columns, larger): (usize, Option<Larger>),
+    (columns, larger, icon): (usize, Option<Larger>, Option<icon::Shown>),
 ) -> Header<'a> {
     let [words, site, path, title, tail] = status.page_parts().map(|(text, _)| text);
     let mut whose = "";
@@ -350,6 +353,7 @@ pub(super) fn header<'a>(
     let mut row = Row {
         warnings: status.warnings.trim_end(),
         whose,
+        icon,
         security: (secure, ""),
         // A page with no site to say, as one withheld from agents, has its buffer's name.
         site: if site.is_empty() { page.name } else { site },
@@ -400,6 +404,7 @@ fn laid<'a>(
     spans[AT_WARNINGS] = span(row.warnings, Face::Warning);
     spans[AT_LEAD] = span(if row.warnings.is_empty() { " " } else { "  " }, plain);
     spans[AT_MARK] = span(row.whose, Face::Prompt);
+    icon::put(&mut spans, row.icon, (selected, super::regular(name_face)));
     spans[AT_NAME] = span(row.security.0, words_face);
     // A security is cut only once the site is gone.
     let joint = match row.security.1 {
@@ -412,7 +417,7 @@ fn laid<'a>(
         let blanks = &BLANKS[..row.site_cells().min(BLANKS.len())];
         spans[AT_MODE] = span(blanks, super::regular(name_face));
         let mut name = blank(name_face);
-        name[0].text = row.site;
+        name[super::name::TEXT].text = row.site;
         let (column, cells) = (row.lead() + row.before_site(), cells_of(row.site));
         let spans = name;
         (

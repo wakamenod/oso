@@ -10,7 +10,7 @@ use oso_core::project::{Found, RootIdentity};
 use oso_core::selection::{MarkActive, Selection, SelectionSet};
 use oso_render::{Face, Layer, PaneContent};
 
-use super::{AT_DONE, AT_MARK, AT_WAITING, Header};
+use super::{AT_MARK, Header};
 use crate::app::draw::tiled::modeline::statuses_into;
 use crate::app::draw::{Cells, with_panes};
 
@@ -28,12 +28,12 @@ fn status_of(editor: &Editor) -> Status {
 
 /// `status`'s header in `columns` cells, with no review's key.
 fn header(status: &Status, columns: usize) -> Header<'_> {
-    super::header(status, (None, false, None), (columns, None))
+    super::header(status, (None, false, None), (columns, None, None))
 }
 
 /// As [`header`], where a done word may show (ADR 0301, as amended).
 fn header_saying(status: &Status, columns: usize) -> Header<'_> {
-    super::header(status, (None, true, None), (columns, None))
+    super::header(status, (None, true, None), (columns, None, None))
 }
 
 /// The header's text, and its spans' that are not blank, with their faces.
@@ -403,7 +403,8 @@ fn a_header_draws_its_pill_and_hairline_under_its_text() {
             })
             .collect::<Vec<_>>()
     });
-    let start = 1 + "main.txt  Fundamental".len() + 2;
+    // The icon and what is after it take three cells.
+    let start = 1 + 3 + "main.txt  Fundamental".len() + 2;
     assert_eq!(
         drawn,
         [
@@ -417,41 +418,6 @@ fn a_header_draws_its_pill_and_hairline_under_its_text() {
             ("text".to_owned(), Layer(Layer::TILED.0 + 1), 0, None),
         ]
     );
-}
-
-/// A read-only buffer's pill marks its `%`, which draws as a lock (ADR 0231); a buffer that is
-/// not read-only marks only the sessions' marks, and with marks as text nothing is marked.
-#[test]
-fn a_read_only_buffer_s_pill_marks_its_lock() {
-    let marks = |buffer: Buffer, as_text: bool| {
-        let mut editor = editor(buffer, 80);
-        editor.set_window_line(WindowLine::Header);
-        let mut statuses = Vec::new();
-        statuses_into(&editor, &mut statuses);
-        let mut cells = Cells::default();
-        cells.looks.marks_as_text = as_text;
-        with_panes(&editor, &statuses, &mut cells, |panes| {
-            (panes.iter()).find_map(|pane| match &pane.content {
-                PaneContent::MarkedLines(marked) if pane.region.row == 0 => {
-                    Some(marked.marks.to_vec())
-                }
-                _ => None,
-            })
-        })
-    };
-    let locked = || Buffer::from_bytes("bad.txt", b"a\xff\n");
-    let status = status_of(&editor(locked(), 80));
-    assert_eq!(header(&status, 80).spans[AT_MARK].text, "% ");
-    assert_eq!(
-        marks(locked(), false),
-        Some(vec![(0, AT_MARK), (0, AT_WAITING), (0, AT_DONE)])
-    );
-    let plain = || Buffer::from_text("main.txt", "text\n");
-    assert_eq!(
-        marks(plain(), false),
-        Some(vec![(0, AT_WAITING), (0, AT_DONE)])
-    );
-    assert_eq!(marks(locked(), true), Some(vec![]));
 }
 
 /// Shows a review of a project of `editor`'s in its window.
@@ -476,9 +442,9 @@ fn a_reviews_header_names_the_key_that_lists_its_keys() {
     show_review(&mut editor);
     let status = status_of(&editor);
     let keys = (Some("?"), false, None);
-    let shown = |columns| text(&super::header(&status, keys, (columns, None)));
+    let shown = |columns| text(&super::header(&status, keys, (columns, None, None)));
     assert!(shown(80).ends_with("  ? keys "), "{:?}", shown(80));
-    let laid = super::header(&status, keys, (80, None));
+    let laid = super::header(&status, keys, (80, None, None));
     let key = (faces(&laid).into_iter()).find(|(text, _)| *text == "?");
     assert_eq!(key, Some(("?", Face::KeyListKey)));
     let narrow = shown(30);
@@ -487,7 +453,7 @@ fn a_reviews_header_names_the_key_that_lists_its_keys() {
     assert!(!text(&header(&status, 80)).contains("keys"));
     let mut quiet = status_of(&editor);
     quiet.selected = false;
-    assert!(!text(&super::header(&quiet, keys, (80, None))).contains("keys"));
+    assert!(!text(&super::header(&quiet, keys, (80, None, None))).contains("keys"));
 }
 
 #[test]

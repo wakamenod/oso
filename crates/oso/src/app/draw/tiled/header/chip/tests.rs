@@ -64,7 +64,8 @@ fn what_waits_is_a_chip_that_a_narrow_row_shortens() {
     editor.set_wait_sign(WaitSign::new("fix-login", "approval", 3));
     let mut status = Status::default();
     editor.drawn_status_into(editor.window().id(), &mut status);
-    let header = |columns| super::super::header(&status, (None, false, None), (columns, None));
+    let header =
+        |columns| super::super::header(&status, (None, false, None), (columns, None, None));
     let text = |header: &Header<'_>| header.spans.iter().map(|s| s.text).collect::<String>();
     let wide = header(120);
     let shown = text(&wide);
