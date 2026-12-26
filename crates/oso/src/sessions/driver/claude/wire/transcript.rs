@@ -21,6 +21,10 @@
 //!   with a `peer` origin: of an attachment only its `type`, `commandMode` and `origin` are
 //!   placed, and of such a one only its `origin`, its `source_uuid` (the id its replay had
 //!   live) and the line's `uuid` decoded.
+//! - One of the person's that a turn read as it ran is a `queued_command` too, which says no
+//!   `origin` (measured, CLI 2.1.358): one of `commandMode` `prompt` and `rowSource` `local`, each
+//!   exactly so. The CLI may write another's words in that form, which nothing here could tell.
+//!   Of such a one only its `prompt`, if that is a string, and the two ids are decoded.
 //! - One that came another way is from claude.ai (ADR 0181): what oso sends has no `origin` and
 //!   no `clientPlatform` (measured, CLI 2.1.330), so one sent as oso's are (`sdk`) with an
 //!   `origin`, or of any source with a `clientPlatform`, is. It is never the person's here.
@@ -62,6 +66,8 @@ const RENAMED: [(&str, &str); 2] = [
 pub enum Shows {
     /// A message the person sent.
     Prompt,
+    /// A message the person sent that a turn read as it ran (ADR 0303).
+    Steered,
     /// A message from another session, also one queued while a turn ran (ADR 0200).
     Peer,
     /// A message from claude.ai.
@@ -70,15 +76,15 @@ pub enum Shows {
     Message,
     /// The conversation was compacted.
     Compacted,
-    /// Nothing: an attachment but one queued from another session, a compaction's summary or
-    /// another system line.
+    /// Nothing: an attachment but one queued from another session or by the person, a
+    /// compaction's summary or another system line.
     Nothing,
 }
 
 impl Shows {
     /// Whether it starts a turn of the person's: their message, or one from claude.ai. One from
     /// another session starts a turn too, but not one a cut of the rows may start at, nor one
-    /// counted as left out before them (ADR 0165, Q5-2).
+    /// counted as left out before them (ADR 0165, Q5-2); nor one read while a turn ran.
     pub fn starts_turn(self) -> bool {
         matches!(self, Self::Prompt | Self::Remote)
     }
@@ -91,8 +97,8 @@ pub struct Head {
     /// The line it follows: its parent, or across a compaction the line before it.
     pub parent: Option<String>,
     pub shows: Shows,
-    /// Another id the session's rows may know it by: of a message queued from another session,
-    /// the id its replay had on the stream, which its attachment's line does not (ADR 0200).
+    /// Another id the session's rows may know it by: of a message queued while a turn ran, the id
+    /// its replay had on the stream, which its attachment's line does not (ADR 0200).
     pub alias: Option<String>,
 }
 
@@ -104,6 +110,11 @@ pub enum Said {
         text: String,
         uuid: Option<String>,
         images: Images,
+    },
+    /// A message the person sent that a turn read as it ran: its text and its line's id.
+    Steered {
+        text: String,
+        uuid: Option<String>,
     },
     /// A message from another session, and its line's id.
     Peer {
@@ -199,9 +210,9 @@ pub fn head(line: &[u8]) -> Result<Option<Head>, Unreadable> {
             }),
         ),
         Some(b"\"attachment\"") => match queued(value(attachment)) {
-            Some(source) => {
+            Some((shows, source)) => {
                 alias = source;
-                Shows::Peer
+                shows
             }
             None => Shows::Nothing,
         },
@@ -239,19 +250,28 @@ fn user_shows(meta: bool, [source, turn, origin, platform]: [Option<&[u8]>; 4]) 
     }
 }
 
-/// Whether an attachment, `attachment` its value's bytes, is a message from another session
-/// queued while a turn ran (ADR 0200), by its `type`, `commandMode` and `origin`'s `kind`, each
-/// exactly as the CLI writes it: then the id its replay had, its `source_uuid`, if it reads.
-fn queued(attachment: Option<&[u8]>) -> Option<Option<String>> {
+/// Whose message queued while a turn ran an attachment, `attachment` its value's bytes, is:
+/// another session's (ADR 0200) by its `origin`'s `kind`, or the person's (ADR 0303) by having no
+/// `origin` and its `rowSource`; both by its `type` and `commandMode`, each exactly as the CLI
+/// writes it. With it, the id its replay had, its `source_uuid`, if it reads.
+fn queued(attachment: Option<&[u8]>) -> Option<(Shows, Option<String>)> {
     let attachment = attachment?;
-    let [kind, mode, origin, source] =
-        fields(attachment, ["type", "commandMode", "origin", "source_uuid"]);
+    let [kind, mode, origin, row, source] = fields(
+        attachment,
+        ["type", "commandMode", "origin", "rowSource", "source_uuid"],
+    );
     let value = |range: Option<Range<usize>>| range.map(|range| &attachment[range]);
-    let from = value(origin).and_then(|origin| value_of(origin, "kind"));
-    let peer = value(kind) == Some(b"\"queued_command\"".as_slice())
-        && value(mode) == Some(b"\"prompt\"".as_slice())
-        && from == Some(b"\"peer\"".as_slice());
-    peer.then(|| value(source).and_then(short))
+    if value(kind) != Some(b"\"queued_command\"".as_slice())
+        || value(mode) != Some(b"\"prompt\"".as_slice())
+    {
+        return None;
+    }
+    let shows = match value(origin) {
+        Some(origin) if value_of(origin, "kind") == Some(b"\"peer\"".as_slice()) => Shows::Peer,
+        None if value(row) == Some(b"\"local\"".as_slice()) => Shows::Steered,
+        _ => return None,
+    };
+    Some((shows, value(source).and_then(short)))
 }
 
 /// The directory a line of the conversation says it ran in, if it says one.
@@ -323,11 +343,14 @@ pub fn said(line: &[u8], shows: Shows) -> Result<Option<Said>, Unreadable> {
     if shows == Shows::Nothing {
         return Ok(None);
     }
-    // One queued from another session: its origin alone is decoded.
-    if shows == Shows::Peer {
+    // One queued: its origin alone is decoded, or of the person's its text.
+    if matches!(shows, Shows::Peer | Shows::Steered) {
         let [kind, attachment, uuid] = fields(line, ["type", "attachment", "uuid"]);
         if kind.map(|kind| &line[kind]) == Some(b"\"attachment\"".as_slice()) {
-            return Ok(queued_peer(line, attachment, uuid));
+            return Ok(queued_said(line, shows, attachment, uuid));
+        }
+        if shows == Shows::Steered {
+            return Ok(None);
         }
     }
     let Ok(Value::Object(mut object)) = serde_json::from_slice::<Value>(line) else {
@@ -373,25 +396,33 @@ pub fn said(line: &[u8], shows: Shows) -> Result<Option<Said>, Unreadable> {
                 uuid: user.uuid,
             })
         }),
-        Shows::Nothing => None,
+        // Of an attachment alone, above.
+        Shows::Steered | Shows::Nothing => None,
     })
 }
 
-/// A message from another session queued while a turn ran, `line` its attachment's line and
-/// `attachment` and `uuid` where their values are: only its `origin` is decoded.
-fn queued_peer(
+/// A message queued while a turn ran, placed as showing `placed`, `line` its attachment's line and
+/// `attachment` and `uuid` where their values are: of another session's only its `origin` is
+/// decoded, of the person's only its `prompt`.
+fn queued_said(
     line: &[u8],
+    placed: Shows,
     attachment: Option<Range<usize>>,
     uuid: Option<Range<usize>>,
 ) -> Option<Said> {
     let attachment = &line[attachment?];
     // Placed as one, but read again: the line may not be the one placed.
-    queued(Some(attachment))?;
-    let [origin] = fields(attachment, ["origin"]);
+    queued(Some(attachment)).filter(|(shows, _)| *shows == placed)?;
+    let uuid = uuid.and_then(|uuid| short(&line[uuid]));
+    let [origin, prompt] = fields(attachment, ["origin", "prompt"]);
+    if placed == Shows::Steered {
+        let text = serde_json::from_slice::<String>(&attachment[prompt?]).ok()?;
+        return Some(Said::Steered { text, uuid });
+    }
     let origin = serde_json::from_slice::<Value>(&attachment[origin?]).ok()?;
     Some(Said::Peer {
         peer: peer::of(Some(&origin), None)?,
-        uuid: uuid.and_then(|uuid| short(&line[uuid])),
+        uuid,
     })
 }
 

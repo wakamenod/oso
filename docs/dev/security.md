@@ -1491,7 +1491,12 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   longer, lines over 16 MiB not read, and at most 8 MiB and 2000 lines of it decoded. Attachment
   lines, which hold the account's email and organisation ids, and the CLI's own records are
   never decoded, but the `origin` and `source_uuid` of a message queued from another session
-  (ADR 0200, "A message from another session, as amended"), and nothing read is logged. A
+  (ADR 0200, "A message from another session, as amended"), and the `prompt` and `source_uuid` of
+  one of the person's that a turn read as it ran (ADR 0303, step 2), and nothing read is logged. The
+  latter is a `queued_command` attachment of `commandMode` `prompt` and `rowSource` `local` that has
+  no `origin`; one that differs in any of the three shows nothing. The CLI does not say in it that the
+  person wrote it. If it ever kept other words in just this form, they would show as the person's. That
+  changes only what the transcript shows: no command, permission or answer comes from it. A
   message from another session is one only by its line's own `origin` or `turnOrigin`, never
   by its text, and shows as from another session, its name escaped. A message shows as the person's only where the
   transcript marks it so. Rows that hold the conversation read only what follows the ids of
