@@ -117,6 +117,7 @@ Tarball `devicon-2.18.0.tgz`, npm integrity
 | `svelte-plain` | Svelte |
 | `swift-plain` | Swift |
 | `typescript-plain` | TypeScript |
+| `vuejs-original` | Vue |
 | `yaml-plain` | YAML |
 
 ## Nerd Fonts 3.5.1

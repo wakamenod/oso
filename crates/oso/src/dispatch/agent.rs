@@ -541,6 +541,7 @@ fn has_own_keys(mode: Mode) -> bool {
         | Mode::JavaScript
         | Mode::Html
         | Mode::Xml
+        | Mode::Vue
         | Mode::Css
         | Mode::Json
         | Mode::Yaml

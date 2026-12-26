@@ -202,6 +202,8 @@ impl Mode {
             Some(Self::Html)
         } else if any(&XML_EXTENSIONS) {
             Some(Self::Xml)
+        } else if any(&["vue"]) {
+            Some(Self::Vue)
         } else {
             None
         }

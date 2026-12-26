@@ -9,151 +9,22 @@
 //! read as expressions read them (`sexp`): from the buffer's highlights, or with none, its
 //! mode's lexer over the cursor's line.
 
+mod quotes;
+
 use std::ops::Range;
 
+use quotes::{Quotes, quotes};
+
 use super::Editor;
-use crate::buffer::{BufferId, EditError, Mode, Replacement};
+use crate::buffer::{BufferId, EditError, Replacement};
 use crate::motion::{self, WalkBudget};
 use crate::rope::Rope;
 use crate::selection::{MarkActive, OffsetEdit, SelectionSet};
-use crate::sexp::{self, Literal, Syntax, Table};
+use crate::sexp::{self, Literal, Parts, Syntax, Table};
 
 /// The most closers kept to step over. Past it, an opener still brings its closer, but a closer
 /// typed before it goes in.
 const MAX_BROUGHT_CLOSERS: usize = 4096;
-
-/// The quotes a mode pairs; every mode that pairs anything pairs `()`, `[]` and `{}`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Quotes {
-    double: bool,
-    single: bool,
-    backtick: bool,
-}
-
-impl Quotes {
-    const NONE: Self = Self {
-        double: false,
-        single: false,
-        backtick: false,
-    };
-
-    fn pairs(self, quote: char) -> bool {
-        match quote {
-            '"' => self.double,
-            '\'' => self.single,
-            '`' => self.backtick,
-            _ => false,
-        }
-    }
-}
-
-/// What a buffer in `mode` pairs, or `None` if it pairs nothing: a terminal, a list oso
-/// writes, and every other buffer whose text is not the person's to type. `'` pairs only in
-/// languages whose strings or characters it delimits, never in Rust or Swift (lifetimes,
-/// characters) or in prose, where it is an apostrophe; `` ` `` only where it quotes code: in
-/// those languages, and in Markdown and the messages read as Markdown (a commit's, a pull
-/// request's, a review's, a composer's and a brief). The
-/// quotes that make strings for expressions are `sexp`'s lexer's own table, which answers
-/// another question: a new language goes in both.
-#[expect(
-    clippy::too_many_lines,
-    reason = "an arm for each mode, with no wildcard, so that a new mode says"
-)]
-fn quotes(mode: Mode) -> Option<Quotes> {
-    let code = Quotes {
-        double: true,
-        single: true,
-        backtick: false,
-    };
-    let backticks = Quotes {
-        backtick: true,
-        ..code
-    };
-    let prose = Quotes {
-        double: true,
-        ..Quotes::NONE
-    };
-    let markdown = Quotes {
-        backtick: true,
-        ..prose
-    };
-    match mode {
-        Mode::Rust | Mode::Swift | Mode::Json => Some(prose),
-        Mode::Toml | Mode::Css | Mode::Html | Mode::Xml | Mode::Yaml => Some(code),
-        Mode::C | Mode::Cpp | Mode::Lua | Mode::Dart | Mode::Java => Some(code),
-        Mode::Kotlin | Mode::Python | Mode::Sql => Some(code),
-        Mode::Go
-        | Mode::JavaScript
-        | Mode::TypeScript
-        | Mode::Tsx
-        | Mode::Ruby
-        | Mode::Bash
-        | Mode::Makefile
-        | Mode::Dockerfile
-        | Mode::Just => Some(backticks),
-        // A plan is Markdown (ADR 0165, part 3d).
-        Mode::Markdown | Mode::Plan => Some(markdown),
-        // Messages that GitHub or Claude read as Markdown (ADR 0218, amended 2026-12-03).
-        Mode::Brief
-        | Mode::Composer
-        | Mode::GitCommit
-        | Mode::GitPrMessage
-        | Mode::ReviewMessage => Some(markdown),
-        // Org's markers, `=` and `~` among them, pair with nothing (ADR 0228).
-        Mode::Fundamental | Mode::Answer | Mode::Org | Mode::Diff => Some(prose),
-        // Lisp's `'` and `` ` `` quote what follows them, and close nothing (ADR 0228).
-        Mode::EmacsLisp => Some(prose),
-        // TeX quotes with `` and '', and `"` is no quote there.
-        Mode::Latex => Some(Quotes::NONE),
-        Mode::CopyList
-        | Mode::CopyView
-        | Mode::Sessions
-        | Mode::Worktrees
-        | Mode::SpacePulls
-        | Mode::SpaceFinish
-        | Mode::SpaceDelete
-        | Mode::SessionHosts
-        | Mode::PdfOutline
-        | Mode::PdfOccur
-        | Mode::Help
-        | Mode::Review
-        | Mode::ReviewFiles
-        | Mode::ReviewCommits
-        | Mode::Terminal
-        | Mode::TerminalCopy
-        | Mode::Page
-        | Mode::PageText
-        | Mode::Directory
-        | Mode::GitStatus
-        | Mode::GitGraph
-        | Mode::GitBlame
-        | Mode::GitPr
-        | Mode::GitPrList
-        | Mode::GitIssueList
-        | Mode::GitIssue
-        | Mode::GitLog
-        | Mode::ShellOutput
-        | Mode::FlutterLog
-        | Mode::Device
-        | Mode::Previews
-        | Mode::GitDiscarded
-        | Mode::Conversation
-        | Mode::RenamePreview
-        | Mode::SessionMove
-        | Mode::NativeSession
-        | Mode::Request
-        | Mode::Questions
-        | Mode::Todo
-        | Mode::Enghi
-        | Mode::Jejeje
-        | Mode::Usage
-        | Mode::SideQuestion
-        | Mode::PageList
-        | Mode::Tangle
-        | Mode::Image(_)
-        | Mode::Pdf => None,
-    }
-}
 
 /// The closer an opener brings in a buffer that pairs `quotes`, if it is one.
 fn closer_of(opener: char, quotes: Quotes) -> Option<char> {
@@ -478,7 +349,7 @@ impl Editor {
         if closer.is_none() && !is_closer(typed, quotes) {
             return Ok(false);
         }
-        let acts = self.pair_acts(typed, closer, quotes);
+        let acts = self.pair_acts(typed, quotes);
         if acts.iter().all(|act| *act == Act::Plain) {
             return Ok(false);
         }
@@ -539,9 +410,8 @@ impl Editor {
         });
     }
 
-    /// What `typed`, which `closer` closes if it is an opener, does at each cursor of the
-    /// selected window, in a buffer that pairs `quotes`.
-    fn pair_acts(&self, typed: char, closer: Option<char>, quotes: Quotes) -> Vec<Act> {
+    /// What `typed` does at each cursor of the selected window, in a buffer that pairs `quotes`.
+    fn pair_acts(&self, typed: char, quotes: Quotes) -> Vec<Act> {
         let (window, buffer) = self.current();
         let id = window.buffer();
         let rope = buffer.text();
@@ -549,11 +419,16 @@ impl Editor {
         let syntax = Syntax::new(&display, buffer.highlights(), Table::of(buffer.mode()));
         // A key's share at every cursor, as a word motion's (ADR 0101).
         let mut budget = WalkBudget::for_cursors(window.selections.len());
+        let mut parts = Parts::new();
         let region = window.selections.mark_active().is_active();
-        let closes = is_closer(typed, quotes);
         (window.selections.iter())
             .map(|selection| {
                 let cursor = selection.cursor;
+                // Where a component's part is too far to find, it pairs as in the template.
+                let part = syntax.at_with(cursor, &mut parts).unwrap_or(syntax);
+                let quotes = quotes.in_part(buffer.mode(), part.table());
+                let closer = closer_of(typed, quotes);
+                let closes = is_closer(typed, quotes);
                 if region && !selection.range().is_empty() {
                     return if closer.is_some() {
                         Act::Wrap
@@ -567,7 +442,7 @@ impl Editor {
                 }
                 let paired = closer.is_some()
                     && pairs_here(typed, char_before(rope, cursor), after, || {
-                        sexp::literal_at(&syntax, cursor, &mut budget)
+                        sexp::literal_at(&part, cursor, &mut budget)
                     });
                 if paired { Act::Pair } else { Act::Plain }
             })
@@ -582,7 +457,12 @@ impl Editor {
         let Some(quotes) = self.pairing() else {
             return false;
         };
-        let rope = self.current().1.text();
+        let buffer = self.current().1;
+        let display = buffer.display();
+        let syntax = Syntax::new(&display, buffer.highlights(), Table::of(buffer.mode()));
+        let part = syntax.at(offset, &mut WalkBudget::new()).unwrap_or(syntax);
+        let quotes = quotes.in_part(buffer.mode(), part.table());
+        let rope = buffer.text();
         char_before(rope, offset)
             .and_then(|opener| closer_of(opener, quotes))
             .is_some_and(|closer| char_after(rope, offset) == Some(closer))

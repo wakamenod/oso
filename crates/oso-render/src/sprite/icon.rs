@@ -104,10 +104,12 @@ pub enum Icon {
     Kotlin,
     /// XML.
     Xml,
+    /// Vue.
+    Vue,
 }
 
 /// Each icon with its character and its SVG, in the order of [`Icon`].
-pub(super) const ICONS: [(Icon, &str, &[u8]); 46] = [
+pub(super) const ICONS: [(Icon, &str, &[u8]); 47] = [
     (Icon::Folder, "\u{E000}", include_bytes!("oso/folder.svg")),
     (Icon::WebPage, "\u{E001}", include_bytes!("oso/web.svg")),
     (
@@ -278,6 +280,11 @@ pub(super) const ICONS: [(Icon, &str, &[u8]); 46] = [
         include_bytes!("devicon/kotlin-plain.svg"),
     ),
     (Icon::Xml, "\u{E02D}", include_bytes!("oso/xml.svg")),
+    (
+        Icon::Vue,
+        "\u{E02E}",
+        include_bytes!("devicon/vuejs-original.svg"),
+    ),
 ];
 
 impl Icon {

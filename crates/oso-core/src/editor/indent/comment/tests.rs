@@ -438,3 +438,28 @@ fn org_changes_nothing() {
     );
     assert_eq!(text(&editor, id), "#+begin_src sh\n#+end_src\n");
 }
+
+/// ADR 0367: a component's lines take the markers of the part that holds them, at many cursors at
+/// once too.
+#[test]
+fn a_vue_components_parts_comment_with_their_own_markers() {
+    let all = "<script setup>\nl|et a\n</script>\n<template>\n  <p|/>\n</template>\n<style>\np| {}\n</style>\n";
+    let (mut editor, id) = shown_in(Mode::Vue, all, false);
+    editor.comment_line(1, LIMIT).unwrap();
+    assert_eq!(
+        text(&editor, id),
+        "<script setup>\n// let a\n</script>\n<template>\n  <!-- <p/> -->\n</template>\n<style>\n/* p {} */\n</style>\n"
+    );
+    // A tag of the parts is the template's, and the comment that is there is found.
+    let (mut editor, id) = shown_in(Mode::Vue, "<script>|\nlet a // b\n</script>\n", false);
+    editor.comment_dwim(LIMIT).unwrap();
+    assert_eq!(
+        marked(&editor, id),
+        "<script> <!-- | -->\nlet a // b\n</script>\n"
+    );
+    let (mut editor, id) = shown_in(Mode::Vue, "<script>\nlet| a // b\n</script>\n", false);
+    editor.comment_dwim(LIMIT).unwrap();
+    assert_eq!(marked(&editor, id), "<script>\nlet a // |b\n</script>\n");
+    editor.comment_kill(1).unwrap();
+    assert_eq!(text(&editor, id), "<script>\nlet a\n</script>\n");
+}

@@ -414,6 +414,7 @@ pub oso_render::Icon::Unpulled
 pub oso_render::Icon::Unpushed
 pub oso_render::Icon::Unstaged
 pub oso_render::Icon::Untracked
+pub oso_render::Icon::Vue
 pub oso_render::Icon::WebPage
 pub oso_render::Icon::Write
 pub oso_render::Icon::Xml
