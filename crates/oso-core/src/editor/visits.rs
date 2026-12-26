@@ -68,9 +68,10 @@ pub(super) struct Visits {
 }
 
 /// A file to go to a place in once a visit shows it, with the line and column, and whether the
-/// selected window showed another file as it was asked for, so that it lands as in a buffer
-/// newly shown (ADR 0317).
-pub(super) type VisitPlace = (PathBuf, usize, VisitColumn, bool);
+/// window showed another file as it was asked for, so that it lands as in a buffer newly shown
+/// (ADR 0317); and the window selected then, where it lands even if another is selected by the
+/// time the file has loaded.
+pub(super) type VisitPlace = (PathBuf, usize, VisitColumn, bool, WindowId);
 
 impl Editor {
     /// Asks the host to visit `path` in the selected window, reading at most `limit` bytes, as a
@@ -182,7 +183,7 @@ impl Editor {
         let was = (window.id(), shown.path() == Some(path.as_path()));
         self.request_visit(path.clone(), limit);
         let fresh = !was.1 || self.window().id() != was.0;
-        self.visit_place = Some((path, line, column, fresh));
+        self.visit_place = Some((path, line, column, fresh, self.window().id()));
         let (_, buffer) = self.current();
         let shown = buffer.path() == Some(self.visit_place_path()) && buffer.loading().is_none();
         if shown {
@@ -200,7 +201,7 @@ impl Editor {
     /// Goes to the place a visit asked for, in the window showing `id`, if `id` visits its file
     /// and has loaded, or has loaded as far as the line.
     pub(super) fn go_to_visit_place(&mut self, id: BufferId) {
-        let Some((path, line, column, fresh)) = &self.visit_place else {
+        let Some((path, line, column, fresh, window)) = &self.visit_place else {
             return;
         };
         let Some(buffer) = self.buffer(id) else {
@@ -216,9 +217,12 @@ impl Editor {
             return;
         }
         let offset = column_offset(text, row, *column);
-        let fresh = *fresh;
+        let (fresh, asked) = (*fresh, *window);
         self.visit_place = None;
-        let index = self.selected;
+        let index = self
+            .window_index(asked)
+            .filter(|index| self.windows[*index].buffer() == id)
+            .unwrap_or(self.selected);
         if index >= self.tiled_count() || self.windows[index].buffer() != id {
             return;
         }
