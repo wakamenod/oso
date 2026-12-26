@@ -182,8 +182,8 @@ of step 1 stays: the frame, the keys, the questions, and `s`, which still saves 
 - **Frames come while a window shows the device, also without oso's focus** (the author, 2026-12-25), as a person may
   watch it while they work elsewhere. A hidden device sends none.
 - **If the live picture cannot start, or stops,** step 1's stills go on by their own rules, the focus among them. The
-  header says `still` with the time again, and the echo area says once why, such as `No live picture: this Xcode's
-  SimulatorKit has no …`. `g` tries the live picture again.
+  header says `still` with the time again, and the echo area says once why, such as `No live picture: this Xcode has
+  no …`. `g` tries the live picture again.
 
 **The helper**
 
@@ -193,9 +193,10 @@ of step 1 stays: the frame, the keys, the questions, and `s`, which still saves 
 - **The Xcode is the one `DEVELOPER_DIR` names, else the one `xcode-select` does** (the author, 2026-12-25), so that
   the helper and `simctl` speak of the same devices. oso reads the link `xcode-select` keeps, as it does for
   sourcekit-lsp ([ADR 0346](0346-swift.md)), and runs nothing for it.
-- **It loads CoreSimulator, which the system has in one place, and SimulatorKit from that Xcode,** when it runs and
-  not by linking. It first looks up every class and method it needs and names the first one missing. It takes the
-  display whose size is the device's.
+- **It loads CoreSimulator alone, which the system has in one place that only root can write,** when it runs and not
+  by linking. It loads nothing from an Xcode, whose path only says whose devices are meant (the author, 2026-12-26). It
+  first asks each object for every call it needs and its type, and names the first one missing. It takes the display
+  whose size is the device's.
 - **It is signed with the hardened runtime and no entitlement.** So the system lets it load only libraries signed by
   Apple or by oso's own team. A trial signed ad hoc loaded both frameworks so, and refused a library of another's.
 - **It has no sandbox as tight as the view helper's,** as it must reach CoreSimulator's service. This is the step's
@@ -208,7 +209,8 @@ of step 1 stays: the frame, the keys, the questions, and `s`, which still saves 
   4,096 pixels, a row shorter than its pixels and a frame over 64 MiB, before it makes any memory.
 - **oso makes the memory** with `shared_map` ([ADR 0231](0231-images-and-pdfs.md)), which has no name and whose size
   cannot change, with room for three frames: 38 MB for an iPhone 17, whose frame is 12.8 MB. A device that turns has
-  another size, so the sizes are agreed again, with new memory.
+  another size, so the sizes are agreed again, with new memory. The simulator's own picture stays upright then, with the
+  app on its side in it, so the helper turns the picture as it copies.
 - **The helper copies each frame at full size** into a place oso gave back, and says which. oso copies it out on the
   devices' side, not on the UI thread, gives the place back and keeps only the newest. An honest helper so never tears
   a frame, and a hostile one only gives wrong pixels. Every length is checked at each copy. The GPU scales the frame.
@@ -224,7 +226,7 @@ of step 1 stays: the frame, the keys, the questions, and `s`, which still saves 
 helper watches the device's own state and its surface: at a shutdown the surface went within a second, and the state
 said "off" about 3 s later. The header then says `off` or `gone`, as in step 1.
 
-**Limits.** 5 s to the first frame, which took 0.11 to 0.41 s in the trials. Three early ends in a row mean stills
+**Limits.** 5 s to the first frame, which took 0.11 to 1.6 s in the trials. Three early ends in a row mean stills
 until `g`.
 
 **What a key may lose** (the author, 2026-12-25): beside a device that moves, **at most 1 ms at p99, and never past 8
@@ -246,7 +248,9 @@ ms.**
   Objective-C has the step's `unsafe`, each block with its `// SAFETY:` comment.
 - `oso-render`: a texture that is written again in place, in BGRA and with padded rows, as the frames come.
 - `oso`: `app/device/live.rs`, which starts, stops and shows.
-- No new third-party crate is planned. If one is needed after all, the author is asked first.
+- One new third-party crate, `objc2-io-surface`, for the surface a frame is in. The helper also uses `block2` and
+  `dispatch2`, which oso was built with already (the author, 2026-12-26). The guard that keeps the system's crates to
+  `oso-platform` ([ADR 0038](0038-architecture-guardrails.md)) names the helper's six as the one exception.
 
 **Tests.** A fake helper sends good frames, sizes that lie, no frame and half a message, and ends early. Tests hold
 that a hidden device gets no frame, that a refused size makes no memory, that stills come back, and that the helper

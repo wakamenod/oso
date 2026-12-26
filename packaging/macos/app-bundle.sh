@@ -5,30 +5,36 @@
 #   app-bundle.sh needs
 #       Fails unless the tarballs and the Zig that oso-term's build script needs are there
 #       (ADR 0120), which the build would say only after a long while.
-#   app-bundle.sh assemble APP BIN VERSION WORK VIEW_HELPER SESSION_HOST
+#   app-bundle.sh assemble APP BIN VERSION WORK VIEW_HELPER SESSION_HOST DEVICE_HELPER
 #       Makes APP, which must not exist yet, from the executable BIN: Contents/MacOS/oso,
 #       Contents/Info.plist from packaging/macos/Info.plist with VERSION, and the icon in
 #       Contents/Resources, drawn in the directory WORK. The executable VIEW_HELPER goes beside
 #       oso as Contents/MacOS/oso-view-helper, which decodes pictures in its sandbox (ADR 0231),
-#       and SESSION_HOST as Contents/MacOS/oso-session-host, a native session's host (ADR 0312).
+#       SESSION_HOST as Contents/MacOS/oso-session-host, a native session's host (ADR 0312), and
+#       DEVICE_HELPER as Contents/MacOS/oso-device-helper, which gets a simulator's live picture
+#       (ADR 0357).
 #   app-bundle.sh sign APP IDENTITY none|secure
-#       Signs APP's view helper and session host, then APP as a whole, with IDENTITY (`-` for
-#       ad hoc), the hardened runtime and no entitlements; with a secure timestamp or none.
-#       Prints the kind: ad-hoc, local or developer-id.
+#       Signs APP's view helper, session host and device helper, then APP as a whole, with
+#       IDENTITY (`-` for ad hoc), the hardened runtime and no entitlements; with a secure
+#       timestamp or none. Prints the kind: ad-hoc, local or developer-id.
 #   app-bundle.sh sign-view-helper APP IDENTITY none|secure
 #       Signs only APP's view helper, as `sign` does: for browser-bundle.sh, which signs the
 #       rest of APP itself.
 #   app-bundle.sh sign-session-host APP IDENTITY none|secure
 #       Signs only APP's session host, as `sign` does: for browser-bundle.sh too.
+#   app-bundle.sh sign-device-helper APP IDENTITY none|secure
+#       The same for APP's device helper.
 #   app-bundle.sh check APP
-#       Fails unless APP verifies strictly, its Mach-Os are Contents/MacOS/oso, the view helper
-#       and the session host, and the three signatures have the hardened runtime and no
-#       entitlements.
+#       Fails unless APP verifies strictly, its Mach-Os are Contents/MacOS/oso, the view
+#       helper, the session host and the device helper, and the four signatures have the hardened
+#       runtime and no entitlements.
 #   app-bundle.sh check-view-helper APP
 #       Fails unless APP's view helper is there, verifies, and is signed with the hardened
 #       runtime and no entitlements: for browser-bundle.sh's check.
 #   app-bundle.sh check-session-host APP
 #       The same for APP's session host.
+#   app-bundle.sh check-device-helper APP
+#       The same for APP's device helper.
 #   app-bundle.sh kind APP
 #       Prints the kind of APP's signature: ad-hoc, local or developer-id.
 #   app-bundle.sh zip APP ZIP
@@ -44,9 +50,9 @@
 #       unpacks it into a new scratch directory as an install would, and fails unless it holds
 #       oso.app alone, every file of smoke_needs is there, every library each Mach-O names is
 #       the system's or a file inside the app, and the app starts: `oso --help` prints the
-#       usage, `oso shell-integration zsh` a script, and the view helper and the session host,
-#       with no channel, each stop with its own status 2. Each runs with no environment but a scratch HOME,
-#       OSO_STATE_DIR, XDG_CONFIG_HOME, CLAUDE_CONFIG_DIR and TMPDIR, which must stay empty,
+#       usage, `oso shell-integration zsh` a script, and the view helper, the session host
+#       and the device helper, with no channel, each stop with its own status 2. Each runs with
+#       no environment but a scratch HOME, OSO_STATE_DIR, XDG_CONFIG_HOME, CLAUDE_CONFIG_DIR and TMPDIR, which must stay empty,
 #       for at most 30 s. Signatures are not its part: `just dist` and dist-publish.sh check
 #       them before. The scratch directory goes, whatever the end.
 #   app-bundle.sh smoke-with ZIP SECONDS
@@ -60,6 +66,8 @@ id=io.github.wakamenod.oso
 view_helper=Contents/MacOS/oso-view-helper
 # A native session's host (ADR 0312): beside oso too, with an identifier of its own.
 session_host=Contents/MacOS/oso-session-host
+# The device helper (ADR 0357): the same.
+device_helper=Contents/MacOS/oso-device-helper
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 root=$(cd "$here/../.." && pwd)
 
@@ -81,7 +89,7 @@ needs() {
 }
 
 assemble() {
-    local app=$1 bin=$2 version=$3 work=$4 helper=$5 host=$6
+    local app=$1 bin=$2 version=$3 work=$4 helper=$5 host=$6 device=$7
     # CFBundleVersion takes only numbers and dots.
     [[ "$version" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]] \
         || die "the crate version $version does not fit CFBundleVersion"
@@ -89,6 +97,7 @@ assemble() {
     [ -d "$work" ] || die "$work is not a directory"
     [ -f "$helper" ] || die "no view helper executable at $helper"
     [ -f "$host" ] || die "no session host executable at $host"
+    [ -f "$device" ] || die "no device helper executable at $device"
     mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
     cp "$bin" "$app/Contents/MacOS/oso"
     chmod 755 "$app/Contents/MacOS/oso"
@@ -96,6 +105,8 @@ assemble() {
     chmod 755 "$app/$view_helper"
     cp "$host" "$app/$session_host"
     chmod 755 "$app/$session_host"
+    cp "$device" "$app/$device_helper"
+    chmod 755 "$app/$device_helper"
     sed "s/@VERSION@/$version/g" "$here/Info.plist" > "$app/Contents/Info.plist"
     plutil -lint -s "$app/Contents/Info.plist"
     # The icon, scaled down from the 1024 px picture. A size drawn apart for small use (fewer,
@@ -163,6 +174,14 @@ sign_session_host() {
     sign_as "$app/$session_host" "$id.session-host" "$identity" "$stamp"
 }
 
+sign_device_helper() {
+    local app=$1 identity=$2 stamp
+    stamp=$(stamp_of "$3")
+    [ -f "$app/$device_helper" ] || die "$app has no device helper"
+    xattr -c "$app/$device_helper"
+    sign_as "$app/$device_helper" "$id.device-helper" "$identity" "$stamp"
+}
+
 sign() {
     local app=$1 identity=$2 stamp
     stamp=$(stamp_of "$3")
@@ -170,6 +189,7 @@ sign() {
     xattr -cr "$app"
     sign_view_helper "$app" "$identity" "$3"
     sign_session_host "$app" "$identity" "$3"
+    sign_device_helper "$app" "$identity" "$3"
     sign_as "$app" "$id" "$identity" "$stamp"
     kind "$app"
 }
@@ -201,6 +221,14 @@ check_session_host() {
     check_signature "$app/$session_host"
 }
 
+check_device_helper() {
+    local app=$1
+    [ -f "$app/$device_helper" ] || die "$app has no device helper"
+    codesign --verify --strict "$app/$device_helper" 2>/dev/null \
+        || die "$app/$device_helper does not verify"
+    check_signature "$app/$device_helper"
+}
+
 is_mach_o() {
     case "$(head -c 4 "$1" | xxd -p)" in
         cffaedfe | cefaedfe | feedfacf | feedface | cafebabe | bebafeca) return 0 ;;
@@ -211,18 +239,19 @@ is_mach_o() {
 check() {
     local app=$1 file
     codesign --verify --strict "$app" 2>/dev/null || die "$app does not verify"
-    # The Mach-Os are oso's, the view helper's and the session host's: anything else would run
+    # The Mach-Os are oso's, the two helpers' and the session host's: anything else would run
     # unsigned by this, or unchecked.
     while IFS= read -r -d '' file; do
         if is_mach_o "$file"; then
             [ "$file" = "$app/Contents/MacOS/oso" ] || [ "$file" = "$app/$view_helper" ] \
-                || [ "$file" = "$app/$session_host" ] \
+                || [ "$file" = "$app/$session_host" ] || [ "$file" = "$app/$device_helper" ] \
                 || die "$app holds another Mach-O: $file"
         fi
     done < <(find "$app" -type f -print0)
     check_signature "$app"
     check_view_helper "$app"
     check_session_host "$app"
+    check_device_helper "$app"
 }
 
 zip_app() {
@@ -240,15 +269,16 @@ check_zip() {
         "entries, which would land as files in the sealed app, such as $(head -n 1 <<< "$bad")"
 }
 
-# What a dist's oso.app holds besides what its Mach-Os name: oso, the view helper (ADR 0231)
-# and the session host (ADR 0312), the browser's two helper apps, the CEF framework's library and its sandbox, which oso
-# and the helpers open (ADR 0206), and what oso reads from Contents/Resources. Other files of
-# the framework are CEF's to name: Chromium reports their lack only when the browser starts.
+# What a dist's oso.app holds besides what its Mach-Os name: oso, the view helper (ADR 0231),
+# the session host (ADR 0312), the device helper (ADR 0357), the browser's two helper apps, the
+# CEF framework's library and its sandbox, which oso and the helpers open (ADR 0206), and what
+# oso reads from Contents/Resources. Other files of the framework are CEF's to name: Chromium
+# reports their lack only when the browser starts.
 smoke_needs() {
     local frameworks=Contents/Frameworks name
     local cef="$frameworks/Chromium Embedded Framework.framework"
     printf '%s\n' Contents/Info.plist Contents/MacOS/oso "$view_helper" "$session_host" \
-        Contents/Resources/oso.icns Contents/Resources/cef-version \
+        "$device_helper" Contents/Resources/oso.icns Contents/Resources/cef-version \
         Contents/Resources/cef-source Contents/Resources/distribution \
         "$cef/Chromium Embedded Framework" "$cef/Libraries/libcef_sandbox.dylib"
     for name in "oso Helper" "oso Helper (Renderer)"; do
@@ -430,6 +460,11 @@ smoke_runs() {
     run_scratch "$scratch" "$limit" "$app/$session_host" || status=$?
     [ "$status" = 2 ] && [ "$timed_out" = 0 ] \
         || run_failed "oso-session-host with no channel" "$status" "$scratch"
+    # The device helper the same: with no channel, status 2, before it loads a framework.
+    status=0
+    run_scratch "$scratch" "$limit" "$app/$device_helper" || status=$?
+    [ "$status" = 2 ] && [ "$timed_out" = 0 ] \
+        || run_failed "oso-device-helper with no channel" "$status" "$scratch"
     for dir in home state config claude tmp; do
         [ -z "$(ls -A "$scratch/$dir")" ] || die "the runs wrote into the scratch $dir" \
             "folder: $(find "$scratch/$dir" -mindepth 1 -maxdepth 1 | head -n 3)"
@@ -467,13 +502,15 @@ command=${1:-}
 [ $# -gt 0 ] && shift
 case "$command:$#" in
     needs:0) needs ;;
-    assemble:6) assemble "$@" ;;
+    assemble:7) assemble "$@" ;;
     sign:3) sign "$@" ;;
     sign-view-helper:3) sign_view_helper "$@" ;;
     sign-session-host:3) sign_session_host "$@" ;;
+    sign-device-helper:3) sign_device_helper "$@" ;;
     check:1) check "$@" ;;
     check-view-helper:1) check_view_helper "$@" ;;
     check-session-host:1) check_session_host "$@" ;;
+    check-device-helper:1) check_device_helper "$@" ;;
     kind:1) kind "$@" ;;
     zip:2) zip_app "$@" ;;
     check-zip:1) check_zip "$@" ;;

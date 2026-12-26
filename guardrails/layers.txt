@@ -17,7 +17,8 @@
 [workspace]
 # `oso-browser-helper` is the executable of the browser's helper apps (ADR 0206), and
 # `oso-view-helper` the view helper, which decodes pictures out of oso's process (ADR 0231).
-oso oso-browser-helper oso-view-helper
+# `oso-device-helper` is the device helper, which gets a simulator's picture out of it (ADR 0357).
+oso oso-browser-helper oso-view-helper oso-device-helper
 # `oso-term` holds the terminal model (ADR 0120), `oso-lsp` the language server client
 # (ADR 0138), and `oso-browser` the browser in a pane through CEF (ADR 0206). `oso-view` holds
 # the view helper's protocol (ADR 0231). `oso-session-host` is a native session's host, its
@@ -198,6 +199,14 @@ start proof
 log
 wire
 limits
+
+[oso-device-helper]
+# The device helper (ADR 0357): `simulator` gets a simulator's picture, in the program alone, for
+# `serve`, its life over any screen that gives pictures. `turn` sets a turned one right.
+crate
+simulator
+serve
+turn
 
 [oso-device]
 # The device helper's protocol (ADR 0357): the client drives the helper over the channel, which

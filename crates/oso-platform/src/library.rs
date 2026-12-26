@@ -1,5 +1,6 @@
 //! Loading a shared library by its path, and finding its symbols, for CEF's framework, which
-//! oso loads only when the first page opens (ADR 0206). A library once loaded stays loaded for
+//! oso loads only when the first page opens (ADR 0206), and for CoreSimulator, which only the
+//! device helper loads (ADR 0357). A library once loaded stays loaded for
 //! the life of the process: CEF cannot be unloaded, so there is no `dlclose`. Before the first
 //! load, `stand_in` registers stand-ins for the system's malloc zones, as CEF's framework
 //! swaps the default zone while other threads free (ADR 0206, "Loading").

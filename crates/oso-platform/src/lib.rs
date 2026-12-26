@@ -32,7 +32,7 @@ pub mod image;
 pub mod image_io;
 #[cfg(all(feature = "browser", target_os = "macos"))]
 pub mod keychain;
-#[cfg(all(feature = "browser", target_os = "macos"))]
+#[cfg(all(feature = "library", target_os = "macos"))]
 pub mod library;
 pub mod notify;
 #[cfg(all(feature = "view-decoders", target_os = "macos"))]

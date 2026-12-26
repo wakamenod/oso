@@ -46,7 +46,10 @@ dev = []
 # takes first and the message pump. Checking that code is signed as this app is (`signature`)
 # is in every macOS build, as a session's host and oso check each other with it (ADR 0312).
 # Enabled only by `oso/browser`, through `oso-browser/browser`.
-browser = []
+browser = ["library"]
+# On macOS only, loading a library by its path (`library`): CEF's framework, by `browser`, and
+# CoreSimulator, by `oso-device-helper` (ADR 0357). oso's own tree turns it on only with `browser`.
+library = []
 # On macOS only, the system's decoders the view helper reads HEIC, HEIF and TIFF with
 # (`image_io`, ADR 0231), and draws PDF pages and reads their outline and labels with (`pdf`,
 # step 5). Enabled only by `oso-view-helper`: oso's own tree never turns it on, as nothing in

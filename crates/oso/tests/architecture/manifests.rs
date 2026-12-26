@@ -226,6 +226,18 @@ const OS_BINDING_PREFIXES: [&str; 13] = [
 ];
 const OS_BINDINGS: [&str; 3] = ["libc", "nix", "rustix"];
 
+/// The device helper, a program of its own, calls a simulator's private framework itself, so that
+/// no other program of oso's has those calls (ADR 0357). It may declare these bindings, no others.
+const DEVICE_HELPER: &str = "oso-device-helper";
+const DEVICE_HELPER_BINDINGS: [&str; 6] = [
+    "block2",
+    "dispatch2",
+    "objc2",
+    "objc2-core-foundation",
+    "objc2-foundation",
+    "objc2-io-surface",
+];
+
 /// The workspace crate that alone may declare `dependency`, if any.
 pub fn owner(dependency: &str) -> Option<&'static str> {
     if dependency == "wgpu" || dependency.starts_with("wgpu-") {
@@ -245,6 +257,10 @@ pub fn owner(dependency: &str) -> Option<&'static str> {
     }
 }
 
+fn is_the_device_helpers(manifest: &Manifest, dependency: &str) -> bool {
+    manifest.name == DEVICE_HELPER && DEVICE_HELPER_BINDINGS.contains(&dependency)
+}
+
 /// Every dependency declared outside its owning crate.
 pub fn ownership_problems<'a>(manifests: impl IntoIterator<Item = &'a Manifest>) -> Vec<String> {
     let mut problems = Vec::new();
@@ -252,6 +268,7 @@ pub fn ownership_problems<'a>(manifests: impl IntoIterator<Item = &'a Manifest>)
         for dependency in &manifest.dependencies {
             if let Some(owner) = owner(dependency)
                 && owner != manifest.name
+                && !is_the_device_helpers(manifest, dependency)
             {
                 problems.push(format!(
                     "{} depends on {dependency}, which only {owner} may use (ADR 0038); \
@@ -316,6 +333,22 @@ dev = ["dep:libc"]
         let problems = ownership_problems(&[manifest]);
         assert_eq!(problems.len(), 1, "{problems:?}");
         assert!(problems[0].contains("libc"), "{problems:?}");
+    }
+
+    #[test]
+    fn the_device_helper_may_use_the_bindings_it_names_and_no_others() {
+        let problems = |name: &str| {
+            let text = format!(
+                "[package]\nname = \"{name}\"\n\
+                 [target.'cfg(target_os = \"macos\")'.dependencies]\n\
+                 objc2 = \"0.6\"\nobjc2-app-kit = \"0.3\"\nlibc = \"0.2\"\n"
+            );
+            ownership_problems(&[Manifest::parse(&text, &BTreeMap::new()).unwrap()])
+        };
+        assert_eq!(problems("oso-device").len(), 3);
+        let left = problems("oso-device-helper");
+        assert_eq!(left.len(), 2, "{left:?}");
+        assert!(!left.iter().any(|problem| problem.contains("on objc2,")));
     }
 
     #[test]
