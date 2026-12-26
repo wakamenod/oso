@@ -17,6 +17,7 @@
 
 use std::collections::BTreeMap;
 use std::ops::Range;
+use std::sync::Arc;
 
 use super::{Buffer, Replacement};
 use crate::rope::Rope;
@@ -116,6 +117,45 @@ impl Fields {
         let words = text.slice(stretch.clone()).to_string();
         let arrow = stretch.start + words.find(ARROW)?;
         Some((stretch.start..arrow, Some(arrow + ARROW.len()..stretch.end)))
+    }
+
+    /// Whether all of `range` of `text` is in one field. O(log n).
+    pub(crate) fn contain(&self, text: &Rope, range: &Range<usize>) -> bool {
+        self.inside(text, range, "").is_some()
+    }
+
+    /// The parts of `ranges` of `text`, ascending and apart, that are in a field, ascending
+    /// and apart, as a line break or an arrow parts any two fields.
+    pub(crate) fn parts_of(&self, text: &Rope, ranges: &[Range<usize>]) -> Vec<Range<usize>> {
+        let mut parts = Vec::new();
+        let mut at = 0;
+        for line in self.lines.keys() {
+            let Some((name, target)) = self.fields(text, *line) else {
+                continue;
+            };
+            for field in std::iter::once(name).chain(target) {
+                while ranges.get(at).is_some_and(|range| range.end < field.start) {
+                    at += 1;
+                }
+                let touching = ranges[at..]
+                    .iter()
+                    .take_while(|range| range.start <= field.end);
+                parts.extend(
+                    touching.map(|range| range.start.max(field.start)..range.end.min(field.end)),
+                );
+            }
+        }
+        parts
+    }
+
+    /// The place in a field of `offset`'s line in `text` that is nearest to it, if the line has
+    /// one: past a name and before its target, the name's end.
+    pub(crate) fn nearest(&self, text: &Rope, offset: usize) -> Option<usize> {
+        let (name, target) = self.fields(text, text.offset_to_point(offset).row)?;
+        Some(match target {
+            Some(target) if offset >= target.start => offset.min(target.end),
+            _ => offset.clamp(name.start, name.end),
+        })
     }
 
     /// The line of the field replacing `range` of `text` with `with` stays inside, putting in no
@@ -222,12 +262,17 @@ impl Buffer {
 
     /// Gives it `fields`, or takes them away, its undo history cleared either way.
     pub(crate) fn set_fields(&mut self, fields: Option<Fields>) {
-        self.fields = fields.map(Box::new);
+        self.fields = fields.map(Arc::new);
         self.history.clear();
     }
 
     pub(crate) fn fields(&self) -> Option<&Fields> {
         self.fields.as_deref()
+    }
+
+    /// Its fields, shared, for a search on another thread to keep to.
+    pub(crate) fn shared_fields(&self) -> Option<Arc<Fields>> {
+        self.fields.clone()
     }
 
     /// Whether every one of `edits` stays inside one of its fields, if it has any.

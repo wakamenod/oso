@@ -15,6 +15,7 @@
 use std::fmt;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use crate::decode::{FileInfo, InvalidBytes};
 use crate::display_map::{DisplayMap, DisplaySnapshot, TabWidth};
@@ -161,7 +162,7 @@ pub struct Buffer {
     takes_typing: bool,
     /// The only parts that take typing, if only some do: a listing's names while they are
     /// edited (ADR 0134).
-    fields: Option<Box<fields::Fields>>,
+    fields: Option<Arc<fields::Fields>>,
     /// An internal buffer highlighted as its mode says: a side of a file a review shows
     /// (ADR 0122).
     highlights_as_mode: bool,

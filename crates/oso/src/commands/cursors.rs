@@ -17,7 +17,7 @@ use oso_core::editor::{CursorError, Toward};
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "mark-next-like-this",
-        doc: "Add a cursor at the next occurrence of the region, or of the word at point.\n\nWith no region, the word at each cursor is selected first, and only whole words match. The new cursor's region covers the match, and it becomes the primary. With a count, add that many; with a negative one, remove that many cursors from the end; with 0, skip, as `skip-to-next-like-this`.",
+        doc: "Add a cursor at the next occurrence of the region, or of the word at point.\n\nWith no region, the word at each cursor is selected first, and only whole words match. Where only parts of a buffer take typing, as a listing whose names are edited, only what is in them matches. The new cursor's region covers the match, and it becomes the primary. With a count, add that many; with a negative one, remove that many cursors from the end; with 0, skip, as `skip-to-next-like-this`.",
         args: ArgSpec::Count,
         reach: Reach::Look,
         run: mark_next_like_this,
@@ -57,7 +57,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "edit-lines",
-        doc: "Put a cursor on each line from the mark's to the cursor's, at the cursor's column.\n\nA shorter line gets one at its end. The region hides.",
+        doc: "Put a cursor on each line from the mark's to the cursor's, at the cursor's column.\n\nA shorter line gets one at its end. Where only parts of a buffer take typing, as a listing whose names are edited, a line gets one in its part, and none if it has none. The region hides.",
         args: ArgSpec::None,
         reach: Reach::Look,
         run: edit_lines,

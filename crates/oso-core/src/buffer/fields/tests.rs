@@ -108,3 +108,51 @@ fn a_line_too_short_for_its_field_has_none() {
     let notes = TEXT.find("notes").unwrap();
     assert!(fields.holds(&text, &(notes..notes + 8), "x"));
 }
+
+#[test]
+fn a_range_s_parts_are_what_of_it_is_in_a_field() {
+    let (text, fields) = fields();
+    let at = |word: &str| TEXT.find(word).unwrap();
+    let odd = at("odd")..at("odd") + 3;
+    let whole = 0..TEXT.len();
+    assert_eq!(
+        fields.parts_of(&text, &[whole]),
+        [
+            at("notes")..at("notes") + 8,
+            at("link")..at("link") + 4,
+            at("there")..at("there") + 5,
+            odd.clone(),
+        ]
+    );
+    // Two ranges in one field, and one from outside into the last.
+    let notes = at("notes");
+    assert_eq!(
+        fields.parts_of(
+            &text,
+            &[
+                notes..notes + 2,
+                notes + 4..notes + 5,
+                odd.start - 3..odd.end
+            ]
+        ),
+        [notes..notes + 2, notes + 4..notes + 5, odd]
+    );
+    let header = 0..3;
+    assert!(fields.parts_of(&text, &[header]).is_empty());
+}
+
+#[test]
+fn the_nearest_place_is_in_the_name_or_in_the_target() {
+    let (text, fields) = fields();
+    let (link, there) = (TEXT.find("link").unwrap(), TEXT.find("there").unwrap());
+    for (offset, nearest) in [
+        (link - 5, link),
+        (link + 2, link + 2),
+        (link + 6, link + 4),
+        (there + 1, there + 1),
+        (there + 5, there + 5),
+    ] {
+        assert_eq!(fields.nearest(&text, offset), Some(nearest), "{offset}");
+    }
+    assert_eq!(fields.nearest(&text, 0), None);
+}

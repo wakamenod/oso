@@ -26,7 +26,7 @@ impl Editor {
     }
 
     /// Replaces `range` with the session's replacement, in its case if it preserves case.
-    /// Returns where the replacement is now.
+    /// Returns where the replacement is now. One the buffer refuses ends the session.
     fn replace_one(&mut self, range: Range<usize>) -> Option<Range<usize>> {
         let id = self.replace()?.buffer;
         let to = self.replacement_for(&range)?;
@@ -34,7 +34,10 @@ impl Editor {
             range: range.clone(),
             text: &to,
         };
-        self.apply_replacements(id, &[edit]).ok()?;
+        if let Err(why) = self.apply_replacements(id, &[edit]) {
+            self.replace_refused(&why);
+            return None;
+        }
         let revision = self.buffer(id).map(|buffer| buffer.revision());
         let state = self.replacing.session.as_mut()?;
         state.replaced += 1;
