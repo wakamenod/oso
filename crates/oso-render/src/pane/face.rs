@@ -67,7 +67,8 @@ pub enum Face {
     /// A completion's label, at the start of its answer's row, and a group's title in its list,
     /// quiet (ADR 0354).
     CompletionPrompt,
-    /// A list's count, at the end of its answer's row (ADR 0354).
+    /// What is faint in a list: its count, at the end of its answer's row (ADR 0354), and the
+    /// binding and the fact of a row that is not selected (ADR 0076).
     CompletionCount,
     /// The selected candidate's name, in bold (ADR 0354).
     CompletionName,

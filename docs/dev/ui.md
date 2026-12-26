@@ -343,9 +343,12 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
   letter. What matched is highlighted.
 - **The order is vertico's:** the prompt's history first, then shorter, then alphabetical,
   with an exact match of the input on top. Typing never moves a candidate.
-- **Each row** has the candidate, its shortest key after it, and a summary at the right end:
-  for commands, the docstring's first line (marginalia-style). A narrow row cuts the summary
-  first, then drops it, then the key, then cuts the name.
+- **Each row** has the candidate, its shortest key after it, and what is said of it at the right
+  end. For a command or a menu that is a summary, the docstring's first line, which only the selected row
+  says, and every row while an `&` word is typed. For anything else it is a fact to choose by, on every
+  row. Keys and facts are faint, but not on the selected row. A narrow row cuts what is said first, then
+  drops it, then the key, then cuts the name.
+- **The selected row** has a blue band with a bright bar at its left, and its name is bold.
 - **Keys:** `C-n`/`C-p` and the arrows move (stopping at the ends), `M-<`/`M->` go to the
   first and last, `C-v`/`M-v` by a page, `TAB` puts the selected candidate in the answer,
   and `RET` gives the selected candidate, or says `No match`.

@@ -115,7 +115,7 @@ fn a_list_s_panel_keeps_its_room_inside_the_rows_kept_for_it() {
                 first: Some(2),
                 line: Some(2),
                 keys: Some((6, InFloat::Keys)),
-                bar: None,
+                ..Inside::NONE
             },
             ..panel(cells, &[])
         };
@@ -186,6 +186,38 @@ fn a_bar_is_down_the_left_of_a_panel_that_has_one() {
     assert!(band.rect[0] >= bar.bounds[2], "{band:?}");
     assert_eq!(band.rect[3], 2.0 * FAKE.height, "both rows of the option");
     assert_eq!(drawn(&barred(None), region, FAKE).len(), 2);
+}
+
+/// A list's selected row has a bar 3 points wide at its left, in the band's round corners and
+/// outside the row's cells, where its text starts; a row with none keeps its band (ADR 0076).
+#[test]
+fn a_bar_is_at_the_left_of_a_list_s_selected_row() {
+    use crate::pane::Inside;
+    let list = |selected_bar| Panel {
+        selected: Some(rect(3, 3, 1, 18)),
+        inside: Inside {
+            sides: 1,
+            selected_bar,
+            ..Inside::NONE
+        },
+        ..panel(rect(1, 2, 6, 20), &[])
+    };
+    let region = rect(0, 0, 12, 30);
+    let [_, plain] = drawn(&list(false), region, FAKE)[..] else {
+        panic!("a panel and a band");
+    };
+    let [body, band, bar] = drawn(&list(true), region, FAKE)[..] else {
+        panic!("a panel, a band and its bar");
+    };
+    assert_eq!(band.fill, theme().background(Face::CompletionSelected));
+    assert_eq!(bar.fill, theme().foreground(Face::SessionPointBar));
+    assert_eq!((bar.rect, bar.radii), (band.rect, band.radii));
+    // 3 points of 20 / 16 px, all of them left of the plain band, whose right end stays.
+    let [x, y, width, height] = band.rect;
+    assert_eq!(bar.bounds, [x, y, x + 4.0, y + height]);
+    assert_eq!(x + 4.0, plain.rect[0]);
+    assert_eq!(x + width, plain.rect[0] + plain.rect[2]);
+    assert!(x > body.rect[0], "inside the panel's edge");
 }
 
 const FAKE: CellMetrics = CellMetrics {

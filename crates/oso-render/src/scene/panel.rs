@@ -9,13 +9,15 @@
 use oso_core::frame::{CellRect, PixelGrid, PixelRect};
 use oso_platform::text::CellMetrics;
 
-use crate::pane::{ABOVE, BESIDE, Edge, EdgeChip, Face, FloatFill, InFloat, Inside, Panel};
+use crate::pane::{ABOVE, BESIDE, Edge, EdgeChip, Face, FloatFill, Inside, Panel};
 use crate::shape::Rounded;
 use crate::theme::{FloatStyle, Theme};
 
+mod band;
 mod change;
 mod tile;
 
+use band::{Band, left_bar, selected_box, selected_row};
 pub(super) use change::change;
 pub(super) use tile::{tile, tile_mark};
 
@@ -167,16 +169,7 @@ pub(super) fn boxes(
     let keys = panel.keys.iter().filter_map(move |&(key, face)| {
         key_chip(key, face, (&grid.moved(by(key.row)), metrics), theme, clip)
     });
-    let selected = panel.selected.and_then(|row| {
-        // Below a list's input row the rows are lower than their cells.
-        let lower = panel.inside.line.is_some_and(|line| row.row > line);
-        let by = if lower {
-            (InFloat::List.points() * pt).round()
-        } else {
-            0.0
-        };
-        selected_box(row, Band::Inside, &grid.moved(by), pt, theme, fill, clip)
-    });
+    let selected = selected_row(panel, (&grid, pt), theme, (fill, clip));
     let line_under = panel
         .inside
         .line
@@ -203,30 +196,6 @@ pub(super) fn boxes(
         .chain(selected)
         .chain(marked)
         .chain(keys)
-}
-
-/// The bar down the left of a panel's box `rect`, whose corners have `radii`, in `colour` (ADR 0353):
-/// the box itself, so that its corners are the panel's, cut to its left and to `clip`.
-fn left_bar(
-    colour: [f32; 4],
-    (rect, radii): (PixelRect, [f32; 4]),
-    pt: f32,
-    clip: PixelRect,
-) -> Option<Rounded> {
-    let left = PixelRect {
-        width: whole(super::bars::WIDTH, pt).min(rect.width),
-        ..rect
-    };
-    Rounded {
-        rect: corners(rect),
-        radii,
-        fill: colour,
-        outline: [0.0; 4],
-        shadow: [0.0; 4],
-        params: [0.0; 4],
-        bounds: [0.0; 4],
-    }
-    .cut(0.0, 0.0, cut(left, clip)?)
 }
 
 /// `rect`, a panel's cells, with the room `inside` it says: its sides out to the room beside text,
@@ -452,64 +421,6 @@ fn key_chip(
         ],
         radii: [style.key_radius * pt; 4],
         fill: theme.background(face),
-        outline: [0.0; 4],
-        shadow: [0.0; 4],
-        params: [0.0; 4],
-        bounds: [0.0; 4],
-    }
-    .cut(1.0, 0.0, clip)
-}
-
-/// How a selected row's band sits across its cells.
-#[derive(Clone, Copy)]
-enum Band {
-    /// On its cells, which its caller makes as wide as it goes, kept a little inside the fill
-    /// (ADR 0299).
-    Inside,
-    /// A little past its cells, which hold only a menu's head (ADR 0117).
-    Past,
-}
-
-/// The selected candidate's `row` as a rounded band, placed across as `band` says, kept inside
-/// the panel's `fill` and cut to `clip`.
-fn selected_box(
-    row: CellRect,
-    band: Band,
-    grid: &PixelGrid,
-    pt: f32,
-    theme: &Theme,
-    fill: PixelRect,
-    clip: PixelRect,
-) -> Option<Rounded> {
-    let style = theme.panel();
-    if row.rows == 0 || row.columns == 0 {
-        return None;
-    }
-    let reach = (style.selected_reach * pt).round();
-    let cells = grid.rect(row);
-    let (across, within) = match band {
-        Band::Inside => (
-            0.0,
-            PixelRect {
-                x: fill.x + reach,
-                width: (fill.width - 2.0 * reach).max(0.0),
-                ..fill
-            },
-        ),
-        Band::Past => (reach, fill),
-    };
-    let wide = cut(
-        PixelRect {
-            x: cells.x - across,
-            width: cells.width + 2.0 * across,
-            ..cells
-        },
-        within,
-    )?;
-    Rounded {
-        rect: corners(wide),
-        radii: [style.selected_radius * pt; 4],
-        fill: theme.background(Face::CompletionSelected),
         outline: [0.0; 4],
         shadow: [0.0; 4],
         params: [0.0; 4],

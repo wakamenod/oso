@@ -82,7 +82,7 @@ impl Dispatcher {
             .filter(|(_, command)| self.lists(command.name) && !hidden.contains(&command.name))
             .map(|(id, command)| {
                 let key = shortest.get(&id).map_or("", |(_, text)| text.as_str());
-                Candidate::new(command.name, key, command.summary())
+                Candidate::new(command.name, key, command.summary()).described()
             })
             .collect()
     }
@@ -106,7 +106,7 @@ impl Dispatcher {
             .filter(|(_, definition)| !hidden.contains(&definition.name()))
             .map(|(id, definition)| {
                 let key = shortest.get(&id).map_or("", |(_, text)| text.as_str());
-                Candidate::new(definition.name(), key, definition.title())
+                Candidate::new(definition.name(), key, definition.title()).described()
             })
             .collect()
     }

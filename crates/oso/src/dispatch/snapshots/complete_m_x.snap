@@ -39,17 +39,17 @@ float at row 5, column 14: 16 x 72
 │ M-x                                                               1/28 │
 :     ^                                                                  :
 │>undo  C-z            Undo the last N changes to the buffer (redo them… │
-│ yank  C-y            Insert the newest kill at every cursor, or what … │
-│ insert               Insert text at every cursor, as one undo step.    │
-│ newline  RET         Insert a line break at every cursor, N times, an… │
-│ find-file  C-x C-f   Visit a file, its path read with completion by s… │
-│ goto-line  M-g g     Move point to the start of line N, counting from… │
-│ kill-line  C-k       Kill the rest of the line at every cursor, or N … │
-│ kill-word  M-d       Kill from every cursor to the end of the next wo… │
-│ next-line  C-n       Move point N lines down (up if N is negative), k… │
-│ undo-redo  C-M-z     Redo the last N undone changes (undo if N is neg… │
-│ edit-lines  C-x SPC  Put a cursor on each line from the mark's to the… │
-│ load-theme           Draw with the theme named in a prompt, which com… │
+│ yank  C-y                                                              │
+│ insert                                                                 │
+│ newline  RET                                                           │
+│ find-file  C-x C-f                                                     │
+│ goto-line  M-g g                                                       │
+│ kill-line  C-k                                                         │
+│ kill-word  M-d                                                         │
+│ next-line  C-n                                                         │
+│ undo-redo  C-M-z                                                       │
+│ edit-lines  C-x SPC                                                    │
+│ load-theme                                                             │
 └────────────────────────────────────────────────────────────────────────┘
 
 keys: f o r w
@@ -90,9 +90,9 @@ float at row 5, column 14: 7 x 72
 :         ^                                                              :
 │>forward-char  C-f     Move point N characters forward (backward if N … │
 : ****                                                                   :
-│ forward-word  M-f     Move point to the end of the next word, N times… │
+│ forward-word  M-f                                                      │
 : ****                                                                   :
-│ isearch-forward  C-s  Search forward as you type.                      │
+│ isearch-forward  C-s                                                   │
 :         ****                                                           :
 └────────────────────────────────────────────────────────────────────────┘
 
@@ -132,11 +132,11 @@ float at row 5, column 14: 7 x 72
 │                                                                        │
 │ M-x forw                                                           2/3 │
 :         ^                                                              :
-│ forward-char  C-f     Move point N characters forward (backward if N … │
+│ forward-char  C-f                                                      │
 : ****                                                                   :
 │>forward-word  M-f     Move point to the end of the next word, N times… │
 : ****                                                                   :
-│ isearch-forward  C-s  Search forward as you type.                      │
+│ isearch-forward  C-s                                                   │
 :         ****                                                           :
 └────────────────────────────────────────────────────────────────────────┘
 

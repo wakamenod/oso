@@ -17,11 +17,11 @@ float at row 1, column 4: 7 x 72
 │ M-x                                                               1/28 │
 :     ^                                                                  :
 │>undo  C-z           Undo the last N changes to the buffer (redo them … │
-│ yank  C-y           Insert the newest kill at every cursor, or what a… │
-│ insert              Insert text at every cursor, as one undo step.     │
-│ newline  RET        Insert a line break at every cursor, N times, and… │
-│ find-file  C-x C-f  Visit a file, its path read with completion by se… │
-│ goto-line  M-g g    Move point to the start of line N, counting from … │
+│ yank  C-y                                                              │
+│ insert                                                                 │
+│ newline  RET                                                           │
+│ find-file  C-x C-f                                                     │
+│ goto-line  M-g g                                                       │
 
 keys: C-v
 --- test  1:0  Fundamental  UTF-8 LF                                             -
@@ -37,9 +37,9 @@ keys: C-v
 float at row 1, column 4: 7 x 72
 │ M-x                                                               7/28 │
 :     ^                                                                  :
-│ yank  C-y           Insert the newest kill at every cursor, or what a… │
-│ insert              Insert text at every cursor, as one undo step.     │
-│ newline  RET        Insert a line break at every cursor, N times, and… │
-│ find-file  C-x C-f  Visit a file, its path read with completion by se… │
-│ goto-line  M-g g    Move point to the start of line N, counting from … │
+│ yank  C-y                                                              │
+│ insert                                                                 │
+│ newline  RET                                                           │
+│ find-file  C-x C-f                                                     │
+│ goto-line  M-g g                                                       │
 │>kill-line  C-k      Kill the rest of the line at every cursor, or N l… │

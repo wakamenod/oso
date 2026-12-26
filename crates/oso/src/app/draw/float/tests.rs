@@ -9,11 +9,11 @@
 
 use oso_core::buffer::{Buffer, Replacement};
 use oso_core::complete::Candidate;
-use oso_core::editor::Editor;
+use oso_core::editor::{CompletionStyle, Editor};
 use oso_core::frame::{CellRect, FloatRegions};
 use oso_core::minibuffer::Kind;
 use oso_core::window::{Screen, ViewSize};
-use oso_render::PaneContent;
+use oso_render::{Face, PaneContent};
 
 use super::{Parts, bar, list_panes, shown_default};
 use crate::dispatch::grid_tests::float_rows;
@@ -150,4 +150,47 @@ fn the_text_grid_draws_a_list_s_rows_and_count_where_the_app_does() {
             }
         }
     }
+}
+
+/// The count is faint, but not on the selected row's fill, where faint text is under its floor
+/// (ADR 0076, ADR 0354).
+#[test]
+fn a_list_s_count_is_faint_only_off_the_selected_row() {
+    let style = CompletionStyle {
+        takes_input: true,
+        ..CompletionStyle::default()
+    };
+    let items: std::sync::Arc<[Candidate]> = std::sync::Arc::from([Candidate::new("main", "", "")]);
+    let mut editor = Editor::with_buffer(Buffer::from_text("t", ""));
+    editor.set_view_size(ViewSize::new(30, 80));
+    (editor.open_completion_as("Branch: ", "branches", items, style)).unwrap();
+    // Back from the first row is what is typed.
+    for (by, face) in [(0, Face::CompletionCount), (-1, Face::CompletionAnnotation)] {
+        editor.move_completion(by).unwrap();
+        let parts = Parts::of(&editor, &Screen::default()).unwrap();
+        let (candidates, _) = parts.list.as_ref().unwrap();
+        assert_eq!(candidates.on_input(), by < 0);
+        assert_eq!(parts.list_spans(true).2[0].face, face, "{by}");
+    }
+}
+
+/// A list's selected row has a bar at its left; a date prompt's day has the plain band (ADR 0076).
+#[test]
+fn a_list_s_selected_row_has_a_bar_and_a_date_s_day_has_none() {
+    let barred = |editor: &Editor| {
+        let parts = Parts::of(editor, &Screen::default()).unwrap();
+        super::inside::of_parts(editor, &parts, false).selected_bar
+    };
+    let mut editor = Editor::with_buffer(Buffer::from_text("t", ""));
+    editor.set_view_size(ViewSize::new(30, 80));
+    let items: std::sync::Arc<[Candidate]> = std::sync::Arc::from([Candidate::new("main", "", "")]);
+    editor
+        .open_completion("Branch: ", "branches", items)
+        .unwrap();
+    assert!(barred(&editor));
+    let today = oso_core::date::Date::new(2026, 12, 3).unwrap();
+    let mut editor = Editor::with_buffer(Buffer::from_text("t", ""));
+    editor.set_view_size(ViewSize::new(30, 80));
+    editor.open_date_prompt("Date: ", today, today).unwrap();
+    assert!(!barred(&editor));
 }

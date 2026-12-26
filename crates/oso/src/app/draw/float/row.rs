@@ -71,48 +71,75 @@ pub(super) fn annotation_column<'a>(
     minibuffer::annotation_column(named, columns.saturating_sub(lead)) + lead
 }
 
-/// The faces of a row's name and of what matched in it, both bold on a list's selected row
-/// (ADR 0354).
+/// The faces of a row's parts. On a list's selected row its name and what matched in it are bold
+/// (ADR 0354), and its binding and its facts are read; on another these are faint (ADR 0076).
 #[derive(Clone, Copy)]
 pub(super) struct Named {
     name: Face,
     found: Face,
+    binding: Face,
+    fact: Face,
+    selected: bool,
 }
 
 impl Named {
-    /// Of a row, the selected one or another.
-    pub(super) fn of(selected: bool) -> Self {
-        if selected {
-            Self {
-                name: Face::CompletionName,
-                found: Face::CompletionNameMatch,
-            }
-        } else {
-            Self::PLAIN
+    /// Of a row, the selected one or another; of one that shows a `text` and no name, which is
+    /// never bold.
+    pub(super) fn of(selected: bool, text: bool) -> Self {
+        if !selected {
+            return Self::PLAIN;
+        }
+        let (name, found) = match text {
+            true => (Self::PLAIN.name, Self::PLAIN.found),
+            false => (Face::CompletionName, Face::CompletionNameMatch),
+        };
+        Self {
+            name,
+            found,
+            // Never faint on the selected row's fill, where it is under its floor (ADR 0354).
+            binding: Face::CompletionBinding,
+            fact: Face::CompletionAnnotation,
+            selected,
         }
     }
 
     const PLAIN: Self = Self {
         name: Face::Float,
         found: Face::CompletionMatch,
+        binding: Face::CompletionCount,
+        fact: Face::CompletionCount,
+        selected: false,
     };
+}
+
+/// Where what is typed matched a candidate's row: its text after its first `prefix` bytes, and
+/// its annotation.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Found<'f> {
+    /// A search's path and line, in the annotation's face (ADR 0114).
+    pub(super) prefix: usize,
+    pub(super) text: &'f [Range<usize>],
+    pub(super) said: &'f [Range<usize>],
+    /// An `&` is typed, so every row says what it is matched by.
+    pub(super) says: bool,
 }
 
 /// The spans of a candidate's row of `columns` cells: its mark in its state's face, after `lead`
 /// cells, if it has one, else blanks; its text with what matched in `named`'s faces, each [`LINE_BREAK`] in the annotation's face if `breaks` is set,
 /// its binding, and its annotation at `column`, as `minibuffer::candidate_row`
-/// places them after the lead. Where `asides` gives their columns, its aside goes in the first,
+/// places them after the lead. A description shows on the selected row, and on every row while
+/// an `&` is typed (ADR 0076). Where `asides` gives their columns, its aside goes in the first,
 /// with what matched of it as `asides` says, and its annotation in the second (ADR 0332).
 pub(super) fn candidate_spans<'a>(
     candidate: &'a Candidate,
-    (prefix, highlights): (usize, &[Range<usize>]),
+    matched: Found<'_>,
     (columns, column, lead): (usize, usize, usize),
     (named, breaks): (Named, bool),
     asides: Option<Asides<'_>>,
 ) -> Vec<Span<'a>> {
     let text = candidate.text();
     let binding = candidate.binding();
-    let mut spans = Vec::with_capacity(2 * highlights.len() + 9);
+    let mut spans = Vec::with_capacity(2 * matched.text.len() + 9);
     // A mark only where the row has room for more than it.
     let lead = if columns > lead { lead } else { 0 };
     match candidate.mark().filter(|_| lead > 0) {
@@ -130,7 +157,7 @@ pub(super) fn candidate_spans<'a>(
     let (row, aside_at) = row_of(candidate, (columns - lead, column, lead), asides);
     let shown = &text[..row.text];
     // The first `prefix` bytes, a search's path and line, in the annotation's face (ADR 0114).
-    let mut at = prefix.min(shown.len());
+    let mut at = matched.prefix.min(shown.len());
     while !shown.is_char_boundary(at) {
         at -= 1;
     }
@@ -140,7 +167,7 @@ pub(super) fn candidate_spans<'a>(
             face: Face::CompletionAnnotation,
         });
     }
-    for range in highlights {
+    for range in matched.text {
         let (start, end) = (range.start.min(shown.len()), range.end.min(shown.len()));
         let start = start.max(at);
         if start >= end {
@@ -166,24 +193,23 @@ pub(super) fn candidate_spans<'a>(
         push_spaces(&mut spans, column.saturating_sub(used));
         spans.push(Span {
             text: binding,
-            face: Face::CompletionBinding,
+            face: named.binding,
         });
         used = column + cells_of(binding);
     }
     if let (Some(at), Some(aside)) = (aside_at, candidate.aside()) {
         let found = asides.map_or(&[][..], |asides| asides.found);
-        used = push_aside(&mut spans, (aside, at, found), used);
+        used = push_aside(&mut spans, (aside, at, found), named.fact, used);
     }
-    if let Some((column, bytes, cut)) = row.annotation {
+    let says = !candidate.is_described() || named.selected || matched.says;
+    if let Some((column, bytes, cut)) = row.annotation.filter(|_| says) {
         push_spaces(&mut spans, column.saturating_sub(used));
-        spans.push(Span {
-            text: &candidate.annotation()[..bytes],
-            face: Face::CompletionAnnotation,
-        });
+        let said = (candidate.annotation(), 0..bytes);
+        push_matched(&mut spans, said, matched.said, named.fact);
         if cut {
             spans.push(Span {
                 text: minibuffer::CUT,
-                face: Face::CompletionAnnotation,
+                face: named.fact,
             });
         }
     }
@@ -230,34 +256,34 @@ fn row_of(
 }
 
 /// Pushes the spaces from `used` to the aside's column, then what shows of `aside`, its start up
-/// to `at.head` and its end from `at.tail` with a `…` between them where they differ, in the
-/// annotation's face, what matched of it as `found` says in the match's (ADR 0332). Returns the
+/// to `at.head` and its end from `at.tail` with a `…` between them where they differ, in `face`,
+/// what matched of it as `found` says in the match's (ADR 0332). Returns the
 /// cells used then.
 fn push_aside<'a>(
     spans: &mut Vec<Span<'a>>,
     (aside, at, found): (&'a str, minibuffer::AsideAt, &[Range<usize>]),
+    face: Face,
     used: usize,
 ) -> usize {
     push_spaces(spans, at.column.saturating_sub(used));
-    push_matched(spans, aside, 0..at.head, found);
+    push_matched(spans, (aside, 0..at.head), found, face);
     if at.head < at.tail {
         spans.push(Span {
             text: minibuffer::CUT,
-            face: Face::CompletionAnnotation,
+            face,
         });
-        push_matched(spans, aside, at.tail..aside.len(), found);
+        push_matched(spans, (aside, at.tail..aside.len()), found, face);
     }
     let cut = usize::from(at.head < at.tail);
     at.column + cells_of(&aside[..at.head]) + cut + cells_of(&aside[at.tail..])
 }
 
-/// Pushes the bytes `part` of `text` in the annotation's face, what of them `found` holds in the
-/// match's.
+/// Pushes the bytes `part` of `text` in `face`, what of them `found` holds in the match's.
 fn push_matched<'a>(
     spans: &mut Vec<Span<'a>>,
-    text: &'a str,
-    part: Range<usize>,
+    (text, part): (&'a str, Range<usize>),
     found: &[Range<usize>],
+    face: Face,
 ) {
     let mut drawn = part.start;
     for range in found {
@@ -269,7 +295,7 @@ fn push_matched<'a>(
         if drawn < from {
             spans.push(Span {
                 text: &text[drawn..from],
-                face: Face::CompletionAnnotation,
+                face,
             });
         }
         spans.push(Span {
@@ -281,7 +307,7 @@ fn push_matched<'a>(
     if drawn < part.end {
         spans.push(Span {
             text: &text[drawn..part.end],
-            face: Face::CompletionAnnotation,
+            face,
         });
     }
 }
@@ -371,7 +397,7 @@ fn row_mark(candidate: &Candidate, marks_as_text: bool) -> Option<RowMark> {
 type RowMark = (&'static str, Face, bool);
 
 /// The spans of the row of `pieces` after `lead` cells, where its `mark` is if it has one, with
-/// the spaces between them, its name in `named`'s faces, and which of them are drawn as images: the mark where it is one, and
+/// the spaces between them, in `named`'s faces, and which of them are drawn as images: the mark where it is one, and
 /// a lock's (ADR 0330).
 fn piece_spans<'a>(
     pieces: &[Piece<'a>],
@@ -404,7 +430,7 @@ fn piece_spans<'a>(
             face: match piece.tone {
                 Tone::Name => named.name,
                 Tone::State => Face::Float,
-                Tone::Fact => Face::CompletionAnnotation,
+                Tone::Fact => named.fact,
                 Tone::Match if in_name => named.found,
                 Tone::Match => Face::CompletionMatch,
             },
@@ -425,14 +451,15 @@ impl Parts<'_> {
         let Some((candidates, count)) = &self.list else {
             return (Vec::new(), Vec::new(), [blank(), blank()]);
         };
-        let face = Face::CompletionCount;
+        // What is typed has the selected row's fill while it is selected, where nothing is faint.
+        let face = Named::of(candidates.on_input(), false).fact;
         let count = [Span { text: count, face }, blank()];
         let shown = self.layout.regions.candidates;
         let named = candidates
             .shown(shown.rows)
             .map(|(_, candidate)| (candidate.text(), candidate.binding()));
-        let shown_now = candidates.shown(shown.rows).map(|(_, candidate)| candidate);
-        let lead = lead_of(shown_now, marks_as_text);
+        let listed = || candidates.shown(shown.rows).map(|(_, candidate)| candidate);
+        let lead = lead_of(listed(), marks_as_text);
         let column = annotation_column(named, shown.columns, lead);
         // A column of asides, where a row shown has one (ADR 0332).
         let asides = (candidates.shown(shown.rows))
@@ -442,11 +469,10 @@ impl Parts<'_> {
                 minibuffer::aside_columns(column, asides)
             });
         let mut aside_found = Vec::new();
-        let listed = || candidates.shown(shown.rows).map(|(_, candidate)| candidate);
         let check = check_lead(listed(), shown.columns);
         let before = kind_lead(listed(), shown.columns - check, marks_as_text);
         let picks = PickedRows::of(candidates, shown.rows, shown.columns - check - before);
-        let mut highlights = Vec::new();
+        let (mut highlights, mut noted) = (Vec::new(), Vec::new());
         let mut marks = Vec::new();
         // The candidates' own count, for the search's rows, which a group's title does not take.
         let mut nth = 0;
@@ -460,7 +486,7 @@ impl Parts<'_> {
                 let found = self.search_rows.as_ref().and_then(|rows| rows.get(nth));
                 nth += 1;
                 let at = (shown.columns, column, lead);
-                let named = Named::of(!self.texts && candidates.selected() == Some(place));
+                let named = Named::of(candidates.selected() == Some(place), self.texts);
                 let named = (named, self.breaks);
                 let candidate = preview::row_shown(self.withheld_row.as_ref(), (place, candidate));
                 let pieces =
@@ -482,17 +508,28 @@ impl Parts<'_> {
                 }
                 // A search's row: its path and line, then its text, matched by the search.
                 if let Some((prefix, found)) = found {
-                    return candidate_spans(candidate, (*prefix, found), at, named, None);
+                    let found = Found {
+                        prefix: *prefix,
+                        text: found,
+                        ..Found::default()
+                    };
+                    return candidate_spans(candidate, found, at, named, None);
                 }
-                candidates.query().highlights(candidate, &mut highlights);
-                candidates
-                    .query()
-                    .aside_highlights(candidate, &mut aside_found);
+                let query = candidates.query();
+                query.highlights(candidate, &mut highlights);
+                query.annotation_highlights(candidate, &mut noted);
+                query.aside_highlights(candidate, &mut aside_found);
                 let asides = asides.map(|columns| Asides {
                     columns,
                     found: &aside_found,
                 });
-                candidate_spans(candidate, (0, &highlights), at, named, asides)
+                let found = Found {
+                    prefix: 0,
+                    text: &highlights,
+                    said: &noted,
+                    says: query.reads_annotation(),
+                };
+                candidate_spans(candidate, found, at, named, asides)
             })
             .collect();
         (rows, marks, count)
@@ -554,7 +591,7 @@ mod tests {
     use oso_render::Face;
 
     use super::{
-        Asides, KIND_CELLS, Named, annotation_column, candidate_spans, kind_lead, lead_of,
+        Asides, Found, KIND_CELLS, Named, annotation_column, candidate_spans, kind_lead, lead_of,
         piece_spans, row_mark,
     };
 
@@ -562,7 +599,7 @@ mod tests {
     fn drawn(candidate: &Candidate, columns: usize, column: usize, lead: usize) -> String {
         let spans = candidate_spans(
             candidate,
-            (0, &[]),
+            Found::default(),
             (columns, column, lead),
             (Named::PLAIN, false),
             None,
@@ -583,7 +620,7 @@ mod tests {
         assert_eq!(column, 16);
         let spans = candidate_spans(
             &marked,
-            (0, &[]),
+            Found::default(),
             (60, column, lead),
             (Named::PLAIN, false),
             None,
@@ -623,7 +660,13 @@ mod tests {
             columns,
             found: std::slice::from_ref(&(8..12)),
         });
-        let spans = candidate_spans(&chart, (0, &[]), (60, 14, 2), (Named::PLAIN, false), asides);
+        let spans = candidate_spans(
+            &chart,
+            Found::default(),
+            (60, 14, 2),
+            (Named::PLAIN, false),
+            asides,
+        );
         let row: String = spans.iter().map(|span| span.text).collect();
         assert!(
             row.starts_with("○ rain-chart  weather-site  done"),
@@ -636,7 +679,7 @@ mod tests {
         assert_eq!(
             faces,
             [
-                ("weather-", Face::CompletionAnnotation),
+                ("weather-", Face::CompletionCount),
                 ("site", Face::CompletionMatch)
             ]
         );
@@ -647,7 +690,7 @@ mod tests {
         };
         let spans = candidate_spans(
             &orchestrator,
-            (0, &[]),
+            Found::default(),
             (60, 14, 2),
             (Named::PLAIN, false),
             Some(none),
@@ -671,13 +714,25 @@ mod tests {
         ];
         for state in states {
             let marked = Candidate::new("s", "", "").with_mark(mark(state));
-            let spans = candidate_spans(&marked, (0, &[]), (20, 4, 2), (Named::PLAIN, false), None);
+            let spans = candidate_spans(
+                &marked,
+                Found::default(),
+                (20, 4, 2),
+                (Named::PLAIN, false),
+                None,
+            );
             let face = mark_face(mark(state)).unwrap();
             assert_eq!(spans[0].face, Face::of_highlight(face), "{state}");
         }
         // Another character, in the annotation's face.
         let other = Candidate::new("s", "", "").with_mark('x');
-        let spans = candidate_spans(&other, (0, &[]), (20, 4, 2), (Named::PLAIN, false), None);
+        let spans = candidate_spans(
+            &other,
+            Found::default(),
+            (20, 4, 2),
+            (Named::PLAIN, false),
+            None,
+        );
         assert_eq!(
             (spans[0].text, spans[0].face),
             ("•", Face::CompletionAnnotation)
@@ -766,14 +821,12 @@ mod tests {
         let save = Candidate::new("save-buffer", "C-x C-s", "Save");
         let matched = std::slice::from_ref(&(0..4));
         let row = |selected| {
-            let named = (Named::of(selected), false);
-            shown(&candidate_spans(
-                &save,
-                (0, matched),
-                (60, 24, 0),
-                named,
-                None,
-            ))
+            let named = (Named::of(selected, false), false);
+            let found = Found {
+                text: matched,
+                ..Found::default()
+            };
+            shown(&candidate_spans(&save, found, (60, 24, 0), named, None))
         };
         assert_eq!(row(true), ["save", "-buffer"]);
         assert!(row(false).is_empty(), "another row");
@@ -786,9 +839,56 @@ mod tests {
             piece(12, "ti", Tone::Match),
             piece(14, "dal/", Tone::Fact),
         ];
-        let (spans, _) = piece_spans(&file, (0, None), Named::of(true));
+        let (spans, _) = piece_spans(&file, (0, None), Named::of(true, false));
         assert_eq!(shown(&spans), ["ti", "des.rs"]);
-        let (spans, _) = piece_spans(&[file[0], file[1], file[3]], (0, None), Named::of(true));
+        let (spans, _) = piece_spans(
+            &[file[0], file[1], file[3]],
+            (0, None),
+            Named::of(true, false),
+        );
         assert_eq!(shown(&spans), ["ti", "des.rs"], "a gap ends the name");
+    }
+
+    /// A command's description shows on the selected row, and on the others only while an `&`
+    /// reads it, what matched lit; a fact shows on every row. Neither it nor a binding is faint
+    /// on the selected row (ADR 0076).
+    #[test]
+    fn a_description_is_on_the_selected_row_and_a_fact_on_every_row() {
+        let faces = |candidate: &Candidate, named, found| -> Vec<(String, Face)> {
+            (candidate_spans(candidate, found, (60, 24, 0), (named, false), None).iter())
+                .filter(|span| !span.text.trim().is_empty())
+                .map(|span| (span.text.to_owned(), span.face))
+                .collect()
+        };
+        let part = |text: &str, face| (text.to_owned(), face);
+        let (quiet, faint) = (Face::CompletionAnnotation, Face::CompletionCount);
+        let save = Candidate::new("save-buffer", "C-x C-s", "Save it").described();
+        let stash = Candidate::new("save-buffer", "C-x C-s", "Save it");
+        let name = part("save-buffer", Face::Float);
+        let key = part("C-x C-s", faint);
+        let row = |candidate, found| faces(candidate, Named::PLAIN, found);
+        assert_eq!(row(&save, Found::default()), [name.clone(), key.clone()]);
+        assert_eq!(
+            row(&stash, Found::default()),
+            [name.clone(), key.clone(), part("Save it", faint)]
+        );
+        let asked = Found {
+            said: std::slice::from_ref(&(5..7)),
+            says: true,
+            ..Found::default()
+        };
+        let lit = part("it", Face::CompletionMatch);
+        assert_eq!(row(&save, asked), [name, key, part("Save ", faint), lit]);
+        // Read on the selected row, bold or not.
+        for (text, name) in [(false, Face::CompletionName), (true, Face::Float)] {
+            assert_eq!(
+                faces(&save, Named::of(true, text), Found::default()),
+                [
+                    part("save-buffer", name),
+                    part("C-x C-s", Face::CompletionBinding),
+                    part("Save it", quiet)
+                ]
+            );
+        }
     }
 }

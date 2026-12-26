@@ -537,12 +537,12 @@ impl Query {
 
     /// Where the components that match the annotation matched `candidate`'s, as
     /// [`Query::highlights`] gives the others' (ADR 0330).
-    pub(crate) fn annotation_highlights(&self, candidate: &Candidate, out: &mut Vec<Range<usize>>) {
+    pub fn annotation_highlights(&self, candidate: &Candidate, out: &mut Vec<Range<usize>>) {
         self.find(candidate, true, out);
     }
 
     /// Whether a component matches the annotation.
-    pub(crate) fn reads_annotation(&self) -> bool {
+    pub fn reads_annotation(&self) -> bool {
         self.components.iter().any(|component| component.annotation)
     }
 

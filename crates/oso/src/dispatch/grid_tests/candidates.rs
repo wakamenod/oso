@@ -39,11 +39,13 @@ type Asides<'f> = ((usize, usize), &'f [Range<usize>]);
 /// The spans of a candidate's row, its annotation at `column`, and the cells that matched in
 /// them, as `candidate_row` places them (ADR 0076); where `asides` gives their columns, with its
 /// aside in the first and its annotation in the second, as `aside_row` places them (ADR 0332).
+/// Its description only if `says`, as the app's float draws it (ADR 0076).
 fn candidate_spans(
     candidate: &Candidate,
     (columns, column): (usize, usize),
     highlights: &[Range<usize>],
     asides: Option<Asides<'_>>,
+    says: bool,
 ) -> (Vec<String>, Vec<Range<usize>>) {
     let (text, binding, note) = (
         candidate.text(),
@@ -95,7 +97,8 @@ fn candidate_spans(
         used = at.column + minibuffer::cells_of(head) + minibuffer::cells_of(cut);
         used += minibuffer::cells_of(tail);
     }
-    if let Some((column, bytes, cut)) = row.annotation {
+    let says = says || !candidate.is_described();
+    if let Some((column, bytes, cut)) = row.annotation.filter(|_| says) {
         let cut = if cut { minibuffer::CUT } else { "" };
         spans.push(" ".repeat(column - used) + &note[..bytes] + cut);
     }
@@ -179,7 +182,9 @@ pub(super) fn draw_candidates(editor: &Editor, edge: char, lines: &mut Vec<Strin
                     .query()
                     .aside_highlights(candidate, &mut aside_found);
                 let asides = asides.map(|at| (at, &aside_found[..]));
-                candidate_spans(candidate, (rows.columns, column), &highlights, asides)
+                let says =
+                    candidates.selected() == Some(place) || candidates.query().reads_annotation();
+                candidate_spans(candidate, (rows.columns, column), &highlights, asides, says)
             }
         };
         let spans: Vec<&str> = spans.iter().map(String::as_str).collect();
