@@ -8,10 +8,10 @@ use oso_core::display_map::Block;
 use oso_core::editor::Editor;
 use oso_core::frame::{FrameSize, PixelGrid};
 use oso_core::window::{DockSlot, Screen, WindowId};
-use oso_render::{Face, PaneContent};
+use oso_render::{Face, MarkedLines, PaneContent};
 
 use super::super::below::{Seen, marks};
-use super::{Part, TEXT, has_row, pane_id, rows, said};
+use super::{Part, TEXT, has_row, pane_id, rows, said, spans};
 use crate::app::draw::tiled::statuses_into;
 use crate::app::draw::{Cells, with_frame};
 use crate::app::sessions::NativeSessions;
@@ -60,7 +60,7 @@ fn it_is_on_the_blank_row_above_the_composer() {
         let composer = editor.dock_window(host, DockSlot::Composer).unwrap();
         let float = editor.frame().floated(composer).unwrap();
         let area = editor.regions(window).unwrap().text;
-        let [row] = &rows(&editor, Some(&natives))[..] else {
+        let [row] = &rows(&editor, Some(&natives), false)[..] else {
             panic!("one row");
         };
         assert_eq!((row.cells.row, row.cells.rows), (float.row - 1, 1));
@@ -74,14 +74,20 @@ fn it_is_on_the_blank_row_above_the_composer() {
                 .find(|pane| pane.id == pane_id(window, Part::Placeholder))
                 .expect("its pane");
             assert_eq!((pane.layer, pane.region), (TEXT, row.cells));
-            let PaneContent::Lines([line]) = &pane.content else {
+            let PaneContent::MarkedLines(MarkedLines {
+                lines: [line],
+                marks,
+            }) = &pane.content
+            else {
                 panic!("one line");
             };
+            assert_eq!(*marks, [(0, 0)], "its mark is an image");
             let spans: Vec<_> = line.iter().map(|span| (span.text, span.face)).collect();
             assert_eq!(
                 spans,
                 [
                     ("⠋", Face::SessionWorking),
+                    (" ", Face::Prompt),
                     (" 1m 32s", Face::Prompt),
                     (" · Bash", Face::Prompt),
                     (" · ", Face::Prompt),
@@ -100,6 +106,29 @@ fn it_is_on_the_blank_row_above_the_composer() {
         });
         let text = editor.buffer(host).unwrap().text().to_string();
         assert!(!text.contains("stops"), "it is no text");
+    }
+}
+
+/// With `[ui] marks = "text"` the mark is its character, with no more than the words' own blank after
+/// it; and words that begin with no mark have no image.
+#[test]
+fn a_mark_as_text_and_a_turns_end_have_no_image() {
+    let end = End {
+        how: How::Done,
+        millis: Some(42_000),
+        cost_usd: None,
+    };
+    for (doing, as_text, line, image) in [
+        (running(), true, "⠋ 1m 32s · Bash · C-c C-k stops", false),
+        (running(), false, "⠋  1m 32s · Bash · C-c C-k stops", true),
+        (Doing::Compacting(12), false, "⠋  compacting 12s", true),
+        (Doing::Ended(end), false, "done 42 s", false),
+    ] {
+        let (editor, _, _, natives) = transcript(80, 100, doing);
+        let rows = rows(&editor, Some(&natives), as_text);
+        let spans = spans(&rows);
+        let drawn: String = spans[0].iter().map(|span| span.text).collect();
+        assert_eq!((drawn.as_str(), rows[0].image), (line, image));
     }
 }
 

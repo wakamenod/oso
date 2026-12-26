@@ -2505,8 +2505,8 @@ a switch made with its command stands until that setting changes in the file
   says what `C-c C-c` would do (`›` sends, `⏸` queues, `✎` puts back) and the row under its
   text says it in words at the right (ADR 0305), beside the session's footer at the left; its edge
   is blue while the keys go to it. The blank row above the float says what the session does, drawn and
-  no text (ADR 0327, ADR 0304): `⠹ 1m 32s · Bash · C-c C-k stops`, its mark in step with `*Spaces*`',
-  `starting…`, `interrupting…` or `⠹ compacting 12s`, and `done 42 s · $0.23` from a turn's end to the
+  no text (ADR 0327, ADR 0304): `⠹ 1m 32s · Bash · C-c C-k stops`, its mark in step with `*Spaces*`'
+  and drawn as the same two arrows (ADR 0355), `starting…`, `interrupting…` or `⠹ compacting 12s`, and `done 42 s · $0.23` from a turn's end to the
   next message; nothing while a request waits. Scrolled up, the mark of the rows below says it first,
   `⠹ 1m 32s · ↓ 37 rows · M->`; where the composer does not float, the header says `working 3m`.
   Empty, it says `Write to Claude`, or `Write to opencode` in a session on opencode. `i` goes there and `C-c C-o` back;
