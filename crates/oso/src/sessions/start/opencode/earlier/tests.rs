@@ -100,13 +100,14 @@ fn gives_none(name: &str, root: &Scratch, reading: impl FnOnce() -> Answer, why:
 
 const SAYS: &str = "echo 'opencode v2.6.7'";
 
-/// Shell that reads a line into `got`, then writes `answers`.
+/// Shell that reads a line into `got`, then writes `answers`. It ends where no line comes, as oso closes its input
+/// before it signals it.
 fn turn(answers: &[Value]) -> String {
     let echo = answers
         .iter()
         .map(|answer| format!("printf '%s\\n' '{answer}'; "));
     format!(
-        "read -r l; printf '%s\\n' \"$l\" >> got; {}",
+        "read -r l || exit 0; printf '%s\\n' \"$l\" >> got; {}",
         echo.collect::<String>()
     )
 }
@@ -215,10 +216,15 @@ fn another_version_is_not_started() {
     assert!(all_gone(&root));
 }
 
-/// It was updated between the two starts: nothing is asked of it but its greeting.
+/// It was updated between the two starts: nothing is asked of it but its greeting. Deaf to the signal, it would
+/// note whatever more came.
 #[test]
 fn another_version_that_greets_is_asked_nothing() {
-    let acp = format!("{}{}sleep 60", turn(&[greets("2.7.0")]), turn(&[]));
+    let acp = format!(
+        "trap '' TERM; {}{}sleep 60",
+        turn(&[greets("2.7.0")]),
+        turn(&[])
+    );
     let (root, program, ask) = scratch("greets", SAYS, &acp);
     let reading = || read_with(&program, &ask, yes, LONG);
     gives_none("greets", &root, reading, Missing::Updated);
