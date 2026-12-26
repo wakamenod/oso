@@ -709,8 +709,7 @@ mod tests {
         std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).unwrap();
         // A stand-in `claude` that prints its id and waits for its terminal to hang up.
         let claude = dir.join("claude");
-        std::fs::write(&claude, "#!/bin/sh\necho \"pid $$\"\nexec sleep 30\n").unwrap();
-        std::fs::set_permissions(&claude, std::fs::Permissions::from_mode(0o700)).unwrap();
+        crate::loopback::script::write(&claude, "#!/bin/sh\necho \"pid $$\"\nexec sleep 30\n");
         let mut editor = oso_core::editor::Editor::default();
         let buffer = editor.add_terminal_buffer("*claude: test*");
         let order = Order {

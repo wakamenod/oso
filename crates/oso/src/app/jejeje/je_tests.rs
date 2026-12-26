@@ -25,10 +25,8 @@ fn scratch(name: &str) -> PathBuf {
 /// A stand-in `je` in `dir` that runs `body` with `sh`.
 #[cfg(unix)]
 fn stand_in(dir: &Path, body: &str) -> oso_platform::process::Executable {
-    use std::os::unix::fs::PermissionsExt;
     let path = dir.join("je");
-    fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    crate::loopback::script::write(&path, &format!("#!/bin/sh\n{body}\n"));
     oso_platform::process::Executable::absolute(path).unwrap()
 }
 

@@ -272,11 +272,7 @@ fn a_remote_that_wants_a_key_says_how_to_get_past_it() {
          echo 'git@example: Permission denied (publickey).' >&2\nexit 255\n",
         session.display()
     );
-    std::fs::write(&ssh, script).unwrap();
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&ssh, std::fs::Permissions::from_mode(0o755)).unwrap();
-    }
+    crate::loopback::script::write(&ssh, &script);
     repo.git(&["config", "core.sshCommand", ssh.to_str().unwrap()]);
     repo.git(&[
         "remote",

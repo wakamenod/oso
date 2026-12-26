@@ -159,12 +159,11 @@ fn hooks_run_only_in_a_run_that_lets_them() {
     repo.git(&["config", "user.email", "t@t"]);
     repo.git(&["config", "commit.gpgsign", "false"]);
     let hook = repo.root.join(".git/hooks/pre-commit");
-    std::fs::write(&hook, "#!/bin/sh\necho the hook ran\nexit 1\n").unwrap();
+    let script = "#!/bin/sh\necho the hook ran\nexit 1\n";
     #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
-    }
+    crate::loopback::script::write(&hook, script);
+    #[cfg(not(unix))]
+    std::fs::write(&hook, script).unwrap();
     let words = ["commit", "--allow-empty", "-m", "x"].map(String::from);
     let off = git(&repo);
     let mut long = off.start_long(&os(&words), &[], None).unwrap();
@@ -210,7 +209,6 @@ fn a_process_left_holding_the_pipes_holds_up_the_end_only_a_moment() {
 /// or not.
 #[cfg(unix)]
 fn deaf_commit(repo: &Repo, marker: &std::path::Path) -> super::Long {
-    use std::os::unix::fs::PermissionsExt;
     repo.git(&["config", "user.name", "t"]);
     repo.git(&["config", "user.email", "t@t"]);
     repo.git(&["config", "commit.gpgsign", "false"]);
@@ -221,8 +219,7 @@ fn deaf_commit(repo: &Repo, marker: &std::path::Path) -> super::Long {
         deaf.display(),
         marker.display()
     );
-    std::fs::write(&hook, script).unwrap();
-    std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+    crate::loopback::script::write(&hook, &script);
     let words = ["commit", "--allow-empty", "-m", "x"].map(String::from);
     let long = git(repo)
         .with_own_hooks(&[])

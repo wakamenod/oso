@@ -213,10 +213,8 @@ mod runs {
 
         /// A stand-in `claude` that runs `body`, executable.
         fn claude(&self, body: &str) -> PathBuf {
-            use std::os::unix::fs::PermissionsExt;
             let path = self.0.join("claude");
-            std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
-            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+            crate::loopback::script::write(&path, &format!("#!/bin/sh\n{body}\n"));
             path
         }
 

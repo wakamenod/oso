@@ -8,7 +8,6 @@
 
 use std::collections::HashSet;
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
 use oso_platform::process::Executable;
@@ -58,8 +57,7 @@ fn gh_by_head(s: &Scratch, answers: &[(&str, String)]) -> Gh {
         [ -f \"$f\" ] || { printf '[]'; exit 0; }\n\
         while IFS= read -r l; do printf '%s\\n' \"$l\"; done < \"$f\"\n\
         printf '%s' \"$l\"\n";
-    fs::write(&script, text).unwrap();
-    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    crate::loopback::script::write(&script, text);
     for (head, answer) in answers {
         fs::write(s.dir.join(format!("gh-by-head.{head}.json")), answer).unwrap();
     }

@@ -380,17 +380,14 @@ fn a_change_of_white_space_alone_after_a_rebase_is_new() {
 #[cfg(unix)]
 #[test]
 fn reading_patches_runs_no_diff_program_and_takes_no_message_line() {
-    use std::os::unix::fs::PermissionsExt;
     let bench = Bench::new("patch-ids-guarded");
     let repo = &bench.repo;
     let marker = repo.dir.join("ran");
     let script = repo.dir.join("driver");
-    fs::write(
+    crate::loopback::script::write(
         &script,
-        format!("#!/bin/sh\ntouch '{}'\ncat \"$1\"\n", marker.display()),
-    )
-    .unwrap();
-    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+        &format!("#!/bin/sh\ntouch '{}'\ncat \"$1\"\n", marker.display()),
+    );
     let driver = script.to_str().unwrap();
     repo.git(&["config", "diff.external", driver]);
     repo.git(&["config", "diff.x.textconv", driver]);
