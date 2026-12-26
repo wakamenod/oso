@@ -7,7 +7,11 @@ use std::io::Cursor;
 use std::time::{Duration, Instant};
 
 use image::codecs::gif::GifEncoder;
-use image::{Delay, Frame, ImageFormat, Rgba, RgbaImage};
+use image::codecs::jpeg::JpegEncoder;
+use image::codecs::png::PngEncoder;
+use image::codecs::webp::WebPEncoder;
+use image::{Delay, DynamicImage, Frame, ImageEncoder, ImageFormat, Rgb, Rgba, RgbaImage};
+use moxcms::ColorProfile;
 use oso_view::limits::{MAP_LEN, MAX_FRAMES};
 use oso_view::message::{Format, Refusal, Reply};
 
@@ -144,6 +148,38 @@ fn a_picture_comes_back_scaled_down_to_fit() {
         ),
         "{reply:?}"
     );
+}
+
+/// A picture of one colour, which `encoder` writes, with a Display P3 profile if `p3`.
+fn flat<E: ImageEncoder>(mut encoder: E, colour: [u8; 3], p3: bool) {
+    if p3 {
+        let profile = ColorProfile::new_display_p3().encode().unwrap();
+        encoder.set_icc_profile(profile).unwrap();
+    }
+    let image = image::RgbImage::from_pixel(16, 16, Rgb(colour));
+    DynamicImage::from(image)
+        .write_with_encoder(encoder)
+        .unwrap();
+}
+
+#[test]
+fn a_stills_profile_turns_its_colours_into_srgb() {
+    // Display P3's pink, which sRGB writes as the second. Without a profile it is what it says.
+    let (pink, in_srgb) = ([199, 50, 137], [217, 25, 140]);
+    for (p3, want) in [(true, in_srgb), (false, pink)] {
+        let (mut png, mut jpeg, mut webp) = (Vec::new(), Vec::new(), Vec::new());
+        flat(PngEncoder::new(&mut png), pink, p3);
+        flat(JpegEncoder::new_with_quality(&mut jpeg, 100), pink, p3);
+        flat(WebPEncoder::new_lossless(&mut webp), pink, p3);
+        for (name, bytes) in [("png", png), ("jpeg", jpeg), ("webp", webp)] {
+            let mut out = map();
+            let reply = decode(1, fd(&bytes), (8, 8, 0), &mut out, &mut None);
+            assert!(matches!(reply, Reply::Pixels { width: 8, .. }), "{name}");
+            let near = out[..3].iter().zip(want).all(|(a, b)| a.abs_diff(b) <= 3);
+            assert!(near, "{name}, p3 {p3}: {:?}, not {want:?}", &out[..4]);
+            assert_eq!(out[3], 255, "{name}");
+        }
+    }
 }
 
 #[test]

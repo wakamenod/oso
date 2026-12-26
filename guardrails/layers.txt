@@ -169,13 +169,13 @@ crate
 # The view helper (ADR 0231): `serve` runs its life, `decode` answers one request through the
 # decoders, which read what `file` and `sniff` give and give `picture`'s plain data. `animation`
 # keeps the last animation decoded between requests (step 4c). `pdf` answers the PDF role's
-# requests through `oso_platform::pdf` (step 5).
+# requests through `oso_platform::pdf` (step 5). `profile` turns a still's colours into sRGB.
 crate
 serve
 decode pdf
 animation
 raster vector system
-file sniff picture
+file sniff picture profile
 
 [oso-lsp]
 # The client's parts, each over the bounds in `limits` (ADR 0138): a server's threads

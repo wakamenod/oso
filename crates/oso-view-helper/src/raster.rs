@@ -11,8 +11,8 @@ use image::codecs::webp::WebPDecoder;
 use image::imageops::{self, FilterType};
 use image::metadata::Orientation;
 use image::{
-    AnimationDecoder, Frame, Frames, ImageDecoder, ImageError, ImageFormat, ImageReader, Limits,
-    RgbaImage,
+    AnimationDecoder, DynamicImage, Frame, Frames, ImageDecoder, ImageError, ImageFormat,
+    ImageReader, Limits, RgbaImage,
 };
 use oso_view::limits::{
     BYTES_PER_PIXEL, DECODER_MEMORY, MAX_ANIMATION_BYTES, MAX_FRAMES, MAX_SIDE,
@@ -20,6 +20,7 @@ use oso_view::limits::{
 use oso_view::message::Format;
 
 use crate::picture::{Header, Problem};
+use crate::profile;
 
 /// The size and frames of `bytes`, which hold `format`, from the header. An animation's frames
 /// are counted only up to the limits: past [`MAX_FRAMES`] frames, or [`MAX_ANIMATION_BYTES`] of
@@ -57,7 +58,8 @@ fn orientation(bytes: &[u8], format: Format) -> u8 {
 }
 
 /// Decodes frame `frame` of `bytes`, which hold `format`, at `width` × `height` into `out`,
-/// which holds exactly that much RGBA. Gives the frame's delay in milliseconds, 0 for a still.
+/// which holds exactly that much RGBA. A still's colours become sRGB if it has a profile; an
+/// animation's stay as they are. Gives the frame's delay in milliseconds, 0 for a still.
 pub(crate) fn decode(
     bytes: &[u8],
     format: Format,
@@ -65,22 +67,31 @@ pub(crate) fn decode(
     (width, height): (u32, u32),
     out: &mut [u8],
 ) -> Result<u32, Problem> {
-    let (image, delay) = if frame == 0 && animation(Cursor::new(bytes), format).is_none() {
+    if frame == 0 && animation(Cursor::new(bytes), format).is_none() {
         let mut reader = ImageReader::with_format(Cursor::new(bytes), image_format(format));
         reader.limits(limits());
-        (reader.decode().map_err(problem)?.into_rgba8(), 0)
-    } else {
-        let frames = animation(Cursor::new(bytes), format).ok_or(Problem::NoFrame)?;
-        let index = usize::try_from(frame).map_err(|_| Problem::NoFrame)?;
-        if frame >= MAX_FRAMES {
-            return Err(Problem::NoFrame);
+        let mut decoder = reader.into_decoder().map_err(problem)?;
+        let colours = decoder.icc_profile().ok().flatten();
+        // As the reader's own `decode` does: the picture itself counts too.
+        let mut limits = limits();
+        limits.reserve(decoder.total_bytes()).map_err(problem)?;
+        decoder.set_limits(limits).map_err(problem)?;
+        let image = DynamicImage::from_decoder(decoder).map_err(problem)?;
+        scale_into(&image.into_rgba8(), (width, height), out)?;
+        if let Some(colours) = colours {
+            profile::to_srgb(&colours, out);
         }
-        let found = frames.into_iter().nth(index).ok_or(Problem::NoFrame)?;
-        let found = found.map_err(problem)?;
-        let delay = delay_ms(&found);
-        (found.into_buffer(), delay)
-    };
-    scale_into(&image, (width, height), out)?;
+        return Ok(0);
+    }
+    let frames = animation(Cursor::new(bytes), format).ok_or(Problem::NoFrame)?;
+    let index = usize::try_from(frame).map_err(|_| Problem::NoFrame)?;
+    if frame >= MAX_FRAMES {
+        return Err(Problem::NoFrame);
+    }
+    let found = frames.into_iter().nth(index).ok_or(Problem::NoFrame)?;
+    let found = found.map_err(problem)?;
+    let delay = delay_ms(&found);
+    scale_into(&found.into_buffer(), (width, height), out)?;
     Ok(delay)
 }
 

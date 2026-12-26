@@ -1782,6 +1782,7 @@ name = "oso-view-helper"
 version = "0.1.0"
 dependencies = [
  "image",
+ "moxcms",
  "oso-platform",
  "oso-view",
  "resvg",

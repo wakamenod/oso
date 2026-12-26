@@ -1,6 +1,6 @@
 # 0231. Images and PDFs
 
-- Status: Accepted (the author, 2026-12-06); step 2 as built (2026-12-06), and for the session switches and modelines (2026-12-07); step 3 as built, in part (2026-12-06); step 4 as built, in part (2026-12-06); step 5 as built (2026-12-06, done 2026-12-07); step 6 as built, in part (2026-12-07); step 7 as built (2026-12-07); step 8 as built (2026-12-07); amended by 0245, 0251, 0200 (a folded turn's pictures, 2026-12-13), 0318, 0325 (several pictures as a grid), 0330 (marks for kinds), and 0355 (the session states' marks, and icons for kinds)
+- Status: Accepted (the author, 2026-12-06); step 2 as built (2026-12-06), and for the session switches and modelines (2026-12-07); step 3 as built, in part (2026-12-06); step 4 as built, in part (2026-12-06); step 5 as built (2026-12-06, done 2026-12-07); step 6 as built, in part (2026-12-07); step 7 as built (2026-12-07); step 8 as built (2026-12-07); amended by 0245, 0251, 0200 (a folded turn's pictures, 2026-12-13), 0318, 0325 (several pictures as a grid), 0330 (marks for kinds), and 0355 (the session states' marks, and icons for kinds); colour profiles (the author, 2026-12-26)
 - Date: 2026-12-06
 
 ## Context
@@ -113,6 +113,14 @@ The author's Emacs client for Claude Code shows a transcript's images:
 | PDF pages | CoreGraphics' `CGPDFDocument` | macOS only |
 | PDF text, glyph rects, outline, page labels | PDFKit (`objc2-pdf-kit`) | macOS only |
 
+- **Colour profiles (the author, 2026-12-26).** A still PNG, JPEG or WebP with an ICC profile for red, green and
+  blue has its colours turned into sRGB, by the crate `moxcms`, which `image` already brought in. Before, the numbers in
+  the file were shown as if they were sRGB, so a photo or a screenshot in Display P3 looked dull.
+  - The module `profile`, below the decoders, does it in the helper's sandbox, once the picture has its drawn size. The profile is the file's, so a stranger's.
+  - One of 4 MiB or more, one that cannot be read, or one of another kind (grey, or ink) leaves the picture as it was.
+    So does one that is sRGB itself, by trying 216 colours, so that rounding touches no pixel.
+  - An animation's profile, a GIF's, and a PNG's colour chunks other than the profile are not read. ImageIO turns HEIC,
+    HEIF and TIFF into sRGB itself.
 - An SVG reads no external file, and its text uses fonts loaded before the sandbox starts.
 - Licences: these crates are MIT, Apache-2.0, Zlib or BSD-3-Clause, which `deny.toml` allows.
   `just deny` checks this when they are added.
