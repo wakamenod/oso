@@ -1,6 +1,6 @@
 //! Commands that set a buffer's major mode, which names its language, and turn highlighting on
 //! and off for every buffer (ADR 0111). Of the modes of ADR 0138, Go, TypeScript, TSX and
-//! JavaScript have a grammar (ADR 0147); LaTeX, XML (ADR 0362) and Vue (ADR 0367) have none yet. HTML, CSS, JSON and YAML
+//! JavaScript have a grammar (ADR 0147); LaTeX, Vue (ADR 0367) and PHP (ADR 0366) have none yet; XML has a reader of its own (ADR 0362). HTML, CSS, JSON and YAML
 //! have theirs (ADR 0157), and C, C++, Ruby and Bash (ADR 0192), Dart (ADR 0343), Swift (ADR
 //! 0346), Python (ADR 0347), Java (ADR 0356), Kotlin (ADR 0359), and Dockerfiles, Makefiles and Justfiles (ADR 0349).
 //!
@@ -99,6 +99,14 @@ pub const COMMANDS: &[Command] = &[
         args: ArgSpec::None,
         reach: Reach::Look,
         run: vue_mode,
+        state: None,
+    },
+    Command {
+        name: "php-mode",
+        doc: "Set the current buffer's major mode to PHP, alone or in the HTML it writes.\n\nIt has no highlighting yet. Comments and pairs follow the part of the file the cursor is in: PHP, or the HTML around it.",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: php_mode,
         state: None,
     },
     Command {
@@ -305,6 +313,10 @@ fn xml_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn vue_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     set_mode(ctx, Mode::Vue)
+}
+
+fn php_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    set_mode(ctx, Mode::Php)
 }
 
 fn css_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

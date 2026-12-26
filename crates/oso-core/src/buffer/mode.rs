@@ -45,6 +45,8 @@ pub enum Mode {
     Xml,
     /// A Vue single-file component (ADR 0367): a template, scripts and styles, each read as its own language.
     Vue,
+    /// PHP (ADR 0366), alone or in the HTML it writes.
+    Php,
     /// CSS (ADR 0157).
     Css,
     /// JSON, comments allowed (ADR 0157).
@@ -265,6 +267,7 @@ impl Mode {
             Self::Html => "HTML",
             Self::Xml => "XML",
             Self::Vue => "Vue",
+            Self::Php => "PHP",
             Self::Css => "CSS",
             Self::Json => "JSON",
             Self::Yaml => "YAML",
@@ -552,6 +555,28 @@ mod tests {
         assert_eq!(Mode::Xml.default_indent(), Mode::Html.default_indent());
         assert_eq!(Mode::Vue.name(), "Vue");
         assert_eq!(Mode::Vue.default_indent(), Mode::Html.default_indent());
+    }
+
+    #[test]
+    fn php_files_have_their_mode() {
+        let mode = |path: &str| Mode::for_path(Path::new(path));
+        for (path, expected) in [
+            ("/p/index.php", Mode::Php),
+            ("/p/OLD.PHP5", Mode::Php),
+            ("/p/view.phtml", Mode::Php),
+            ("/p/a.phps", Mode::Php),
+            // A template of Laravel's, until it has a mode of its own.
+            ("/p/home.blade.php", Mode::Php),
+            ("/p/a.php.orig", Mode::Fundamental),
+            ("/p/a.php9", Mode::Fundamental),
+            ("/p/config.inc", Mode::Fundamental),
+            ("/p/a.phar", Mode::Fundamental),
+            ("/p/php", Mode::Fundamental),
+        ] {
+            assert_eq!(mode(path), expected, "{path}");
+        }
+        assert_eq!(Mode::Php.name(), "PHP");
+        assert_eq!(Mode::Php.default_indent(), Mode::Java.default_indent());
     }
 
     #[test]

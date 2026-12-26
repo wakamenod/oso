@@ -48,6 +48,7 @@ pub(super) fn has_highlights(mode: Mode) -> bool {
         Mode::Fundamental
         | Mode::Latex
         | Mode::Vue
+        | Mode::Php
         | Mode::CopyList
         | Mode::CopyView
         | Mode::Brief

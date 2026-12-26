@@ -6,6 +6,7 @@
 use proptest::prelude::*;
 
 use super::*;
+use crate::buffer::Mode;
 use crate::display_map::{DisplayMap, TabWidth};
 use crate::rope::Rope;
 use crate::syntax::{Highlight, Splice};
@@ -512,7 +513,7 @@ fn piece() -> impl Strategy<Value = &'static str> {
     ])
 }
 
-const TABLES: [Table; 20] = [
+const TABLES: [Table; 21] = [
     Table::Fundamental,
     Table::Rust,
     Table::Go,
@@ -527,6 +528,7 @@ const TABLES: [Table; 20] = [
     Table::Swift,
     Table::Dart,
     Table::Java,
+    Table::Php,
     Table::Kotlin,
     Table::Python,
     Table::Makefile,
