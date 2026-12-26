@@ -46,7 +46,7 @@ fn pids() -> io::Result<Vec<libc::c_int>> {
 }
 
 /// The path of the program process `pid` runs, as the system names it now.
-fn program(pid: libc::c_int) -> Option<PathBuf> {
+pub(super) fn program(pid: libc::c_int) -> Option<PathBuf> {
     let mut buffer = vec![0_u8; libc::PROC_PIDPATHINFO_MAXSIZE as usize];
     let size = u32::try_from(buffer.len()).ok()?;
     // SAFETY: `buffer` is valid for `size` bytes, and the call writes at most that many.

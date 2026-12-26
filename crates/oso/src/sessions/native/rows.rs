@@ -51,6 +51,8 @@ use crate::sessions::driver::event::images::Images;
 use crate::sessions::driver::event::turn::{Compacted, TurnEnded};
 use crate::sessions::driver::event::{Block, BlockKind, MAX_TEXT, Message, Part, Partial};
 
+#[cfg(unix)]
+mod above;
 mod calls;
 mod changes;
 mod ends;

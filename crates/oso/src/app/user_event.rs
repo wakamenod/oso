@@ -246,6 +246,14 @@ pub enum UserEvent {
         SessionKey,
         Box<Result<crate::sessions::stream::Stream, String>>,
     ),
+    /// A native session's earlier turns were read by a second opencode, or why not: the reading's number
+    /// (ADR 0341, step 7.4).
+    #[cfg(unix)]
+    EarlierRead(
+        SessionKey,
+        u64,
+        Box<crate::sessions::start::opencode::earlier::Answer>,
+    ),
     /// The hosts of the native sessions stopped were looked for, and those found attached
     /// (ADR 0312, step 4b); after a restart, if it says so (step 5).
     #[cfg(unix)]

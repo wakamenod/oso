@@ -18,6 +18,12 @@ impl Reader {
         self
     }
 
+    /// The version opencode says it is, empty until it greeted.
+    #[cfg(unix)]
+    pub fn version(&self) -> &str {
+        &self.version
+    }
+
     /// The line of the person's message `text`; `None` when none may go now: before the start is
     /// over, while the plugin's word does not stand, or while the last one is answered.
     pub fn message(&mut self, text: &str) -> Option<String> {

@@ -139,6 +139,9 @@ impl Reader {
             Told::Event(Event::Request(request)) => open(request.id()),
             Told::Own(Own::Ask(name) | Own::Form(name)) => open(name),
             Told::Event(_) | Told::Own(Own::Said(_)) => true,
+            // The host's reader says it itself, once.
+            #[cfg(unix)]
+            Told::Own(Own::Replayed) => false,
         }
     }
 }

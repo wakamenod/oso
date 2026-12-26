@@ -14,7 +14,7 @@ use crate::sessions::native::rows::RowChange;
 
 /// A session shown in a window that wraps, its rows `replies` whole replies of `bytes` each
 /// and a note before them, none drawn yet.
-fn session(replies: usize, bytes: usize) -> (Editor, Native) {
+pub(super) fn session(replies: usize, bytes: usize) -> (Editor, Native) {
     let mut editor = Editor::with_buffer(Buffer::from_text("*scratch*", ""));
     editor.set_frame_size(FrameSize {
         rows: 24,
@@ -35,14 +35,14 @@ fn session(replies: usize, bytes: usize) -> (Editor, Native) {
 }
 
 /// Whole reply `n`, of about `bytes`, that names a path and an address.
-fn reply(n: usize, bytes: usize) -> String {
+pub(super) fn reply(n: usize, bytes: usize) -> String {
     let line = format!("Reply {n} names src/main.rs and https://example.com/{n}.\n\n");
     let text = line.repeat(bytes / line.len() + 1);
     json!({"type": "assistant", "message": {"id": format!("m{n}"), "content": [{"type": "text", "text": text}]}})
         .to_string()
 }
 
-fn text(editor: &Editor, native: &Native) -> String {
+pub(super) fn text(editor: &Editor, native: &Native) -> String {
     editor.buffer(native.buffer).unwrap().text().to_string()
 }
 
@@ -54,7 +54,7 @@ fn whole(replies: usize, bytes: usize) -> String {
 }
 
 /// Draws slices until none waits; how many there were.
-fn slices(editor: &mut Editor, native: &mut Native) -> usize {
+pub(super) fn slices(editor: &mut Editor, native: &mut Native) -> usize {
     let mut count = 0;
     while !native.earlier.is_empty() {
         let before = text(editor, native).len();

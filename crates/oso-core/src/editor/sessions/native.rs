@@ -23,7 +23,8 @@ use super::super::follow::Selected;
 use super::Approval;
 use crate::buffer::{Buffer, BufferId, Mode, Replacement};
 use crate::rope::Rope;
-use crate::selection::SelectionSet;
+use crate::selection::{SelectionSet, follow_offset};
+use crate::sum_tree::Bias;
 use crate::syntax::{Highlight, Highlights, Splice};
 use crate::window::{Place, Scroll};
 
@@ -61,6 +62,29 @@ impl Editor {
         text: &str,
         runs: &[(usize, Option<Highlight>)],
     ) {
+        self.put_native_rows(id, range, text, runs, Selected::Tail);
+    }
+
+    /// As [`Editor::replace_native_rows`], for rows that come in above what is there: a place at the range's
+    /// start stays on the text after it, a window's top too, even where nothing was in the range.
+    pub fn put_native_rows_above(
+        &mut self,
+        id: BufferId,
+        range: Range<usize>,
+        text: &str,
+        runs: &[(usize, Option<Highlight>)],
+    ) {
+        self.put_native_rows(id, range, text, runs, Selected::Above);
+    }
+
+    fn put_native_rows(
+        &mut self,
+        id: BufferId,
+        range: Range<usize>,
+        text: &str,
+        runs: &[(usize, Option<Highlight>)],
+        selected: Selected,
+    ) {
         let Some(buffer) = self.buffer(id).filter(|buffer| buffer.is_native_session()) else {
             return;
         };
@@ -90,7 +114,7 @@ impl Editor {
             &staged.display(),
             staged.steps(),
             staged.changed(),
-            Selected::Tail,
+            selected,
         );
         // The edit spends the wraps' budget where the first window to follow is, or else the first
         // that shows it, but a long one leaves it all to the rows in view.
@@ -102,7 +126,15 @@ impl Editor {
             Some(wrap) => wrap.give_budget(budget),
             None => self.wrap_pool = budget,
         }
-        let views = self.moved_views(id, &staged.display(), staged.steps(), staged.rewrap());
+        let bias = match selected {
+            Selected::Above => Bias::Right,
+            _ => Bias::Left,
+        };
+        let views = self.moved_views_to(id, &staged.display(), staged.rewrap(), |window| {
+            (staged.steps().iter()).fold(window.scroll().start, |top, edits| {
+                follow_offset(top, edits, bias)
+            })
+        });
         // Nothing past this point can panic part way.
         if let Some(buffer) = self.buffer_mut(id) {
             let mut highlights = buffer
@@ -340,6 +372,8 @@ pub enum NativeAction {
     /// From the composer: back to the transcript, the composer's float hidden, its text kept
     /// (ADR 0308, Q5).
     Hide,
+    /// Read the turns before the first one shown again, where they could not be read (ADR 0341).
+    ReadEarlier,
     /// From the transcript: to the composer.
     Compose,
     /// To the first queued message's row.

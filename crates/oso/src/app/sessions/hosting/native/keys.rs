@@ -83,12 +83,17 @@ impl App {
         }
         // From the transcript or the composer, the session's to-do strip (part 3e).
         // And the thumbnails of its pictures (ADR 0231, step 8).
-        if matches!(action, NativeAction::Todo | NativeAction::Pictures) {
+        // And its earlier turns, where they could not be read (ADR 0341, step 7.4).
+        if matches!(
+            action,
+            NativeAction::Todo | NativeAction::Pictures | NativeAction::ReadEarlier
+        ) {
             let key = (self.composer_session(buffer))
                 .or_else(|| self.hosting.table().by_buffer(buffer).map(|s| s.key))
                 .filter(|key| self.hosting.natives.has(*key));
             return match (key, action) {
                 (Some(key), NativeAction::Todo) => self.toggle_todo(key),
+                (Some(key), NativeAction::ReadEarlier) => self.read_earlier_again(key),
                 (Some(key), _) => self.toggle_thumbnails(key),
                 (None, _) => self.editor.message("This buffer holds no native session"),
             };

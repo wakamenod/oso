@@ -8,6 +8,8 @@
 //!   then its process group is signalled.
 //! - While the word is only away, as opencode loads the plugin again, its stream takes no message.
 
+#[cfg(unix)]
+pub(super) mod earlier;
 mod resuming;
 #[cfg(unix)]
 mod taking;
@@ -63,6 +65,9 @@ pub(super) struct Watch {
     pub(super) name: Option<u32>,
     /// Its process was taken over from its host, its session open already.
     taken_over: bool,
+    /// Its earlier turns, until they are in its rows.
+    #[cfg(unix)]
+    above: Option<earlier::Above>,
 }
 
 impl Watch {
@@ -80,6 +85,8 @@ impl Watch {
             first: None,
             name: None,
             taken_over: false,
+            #[cfg(unix)]
+            above: None,
         }
     }
 
@@ -186,6 +193,12 @@ impl App {
         }
     }
 
+    /// No host runs a session here, so none was taken over.
+    #[cfg(not(unix))]
+    pub(super) fn read_earlier_again(&mut self, _: SessionKey) {
+        (self.editor).message("No earlier messages wait to be read here");
+    }
+
     /// The native sessions whose process on opencode runs with no host: a restart ends them, for the new oso to
     /// resume, as it cannot carry their pipes (ADR 0341, step 7.3). One in a host is left to it, as Claude Code's.
     pub(in crate::app) fn opencodes_with_no_host(&self) -> impl Iterator<Item = SessionKey> + '_ {
@@ -201,6 +214,8 @@ impl App {
     /// no common request says, which would keep its turn waiting without a word.
     pub(super) fn opencode_said(&mut self, key: SessionKey, events: &[Event]) {
         self.turns_heard(key, events);
+        #[cfg(unix)]
+        self.earlier_heard(key, events);
         for event in events {
             let own = match event {
                 Event::Ready { ready, .. } => {
@@ -222,6 +237,11 @@ impl App {
                     continue;
                 }
                 // Loaded turns come as `Out::Past`.
+                #[cfg(unix)]
+                Own::Replayed => {
+                    self.read_earlier(key);
+                    continue;
+                }
                 Own::Said(_) | Own::Loaded(_) => continue,
             };
             let native = self.hosting.natives.map.get_mut(&key);
@@ -271,6 +291,8 @@ impl App {
     /// whose word is gone, and does what its start's time brings.
     pub(super) fn sync_opencode(&mut self) {
         self.judge_early_plugins();
+        #[cfg(unix)]
+        self.sync_reading();
         let now = Instant::now();
         for key in self.hosting.natives.permissions.plugins.keys() {
             let standing = self.hosting.natives.permissions.plugins.standing(key, now);

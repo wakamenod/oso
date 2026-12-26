@@ -11,9 +11,11 @@
 //! - Its group is signalled only while the process that leads it is the one carried: once the
 //!   leader has gone, its group's ID cannot be told from a later one.
 //! - Never this process, never the first process, never every process.
+//! - Which program it runs is read between two such checks, so that the answer is of no other process.
 //! - Signals exist on Unix only; elsewhere a signal is [`io::ErrorKind::Unsupported`].
 
 use std::io;
+use std::path::PathBuf;
 use std::time::SystemTime;
 
 use super::Signal;
@@ -50,6 +52,38 @@ impl Carried {
     /// [`super::start_time`] does not support: it may run.
     pub fn runs(&self) -> io::Result<bool> {
         Ok(super::start_time(self.pid)? == Some(self.started))
+    }
+
+    /// The program file it runs, as the system names it now: the name follows a rename, and a script's is its
+    /// interpreter. The process is proven before and after the system is asked. Nothing is run or signalled.
+    ///
+    /// # Errors
+    ///
+    /// `NotFound` once it has ended, or where the system names no file; `Unsupported` but on macOS.
+    pub fn program(&self) -> io::Result<PathBuf> {
+        #[cfg(target_os = "macos")]
+        {
+            let gone = || io::Error::new(io::ErrorKind::NotFound, "the process has ended");
+            if !self.runs()? {
+                return Err(gone());
+            }
+            let pid = libc::c_int::try_from(self.pid).map_err(|_| gone())?;
+            let program = super::running::program(pid);
+            if !self.runs()? {
+                return Err(gone());
+            }
+            program.ok_or_else(|| {
+                io::Error::new(
+                    io::ErrorKind::NotFound,
+                    "the system does not name its program",
+                )
+            })
+        }
+        #[cfg(not(target_os = "macos"))]
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "a process's program is read on macOS only",
+        ))
     }
 
     /// Sends `signal` to it alone, if it still runs.
@@ -160,6 +194,30 @@ mod tests {
         assert_eq!(refused.kind(), std::io::ErrorKind::NotFound);
         let refused = carried.signal_group(Signal::Kill).unwrap_err();
         assert_eq!(refused.kind(), std::io::ErrorKind::NotFound);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn its_program_is_named_while_it_is_that_process() {
+        let (mut child, carried) = sleeper();
+        let sleep = Executable::from_path("sleep", None).unwrap();
+        let named = carried.program().unwrap();
+        assert_eq!(
+            named.canonicalize().unwrap(),
+            sleep.path().canonicalize().unwrap()
+        );
+        // The same number, of a process that started at another time.
+        let other = Carried::new(carried.id(), carried.started() - Duration::from_secs(3600));
+        assert_eq!(
+            other.program().unwrap_err().kind(),
+            std::io::ErrorKind::NotFound
+        );
+        child.kill().unwrap();
+        child.wait().unwrap();
+        assert_eq!(
+            carried.program().unwrap_err().kind(),
+            std::io::ErrorKind::NotFound
+        );
     }
 
     #[test]

@@ -122,6 +122,15 @@ impl Worked {
         !self.open
     }
 
+    /// Its rows are where `now` says from now on, all of them moved alike.
+    #[cfg(unix)]
+    pub(super) fn moved(&mut self, now: &impl Fn(usize) -> Option<usize>) {
+        let (start, count) = (now(self.rows.start), self.rows.len());
+        let start = start.unwrap_or_default();
+        self.rows = start..start + count;
+        self.replies = self.replies.iter().filter_map(|row| now(*row)).collect();
+    }
+
     /// Whether row `row` is one of its replies, which show folded or not. O(log its replies).
     pub fn keeps(&self, row: usize) -> bool {
         self.replies.binary_search(&row).is_ok()

@@ -1171,7 +1171,7 @@ crash and after `oso-restart`. "A session starts in its host" below says which h
   `oso-restart` is refused while the queue holds one. The first message is never in a file, a log or a report, and goes with the
   host. The next oso reads the log first: a message that is in it went, and is not offered. Otherwise it waits first in the
   queue, and only the person sends it. One with no room in the host's 64 KiB is not kept, and a row says so.
-- **Turns from before the process started** are not shown yet.
+- **Turns from before the log** are read by a second opencode: "The earlier turns" below.
 
 ### A session starts in its host
 
@@ -1182,6 +1182,31 @@ crash and after `oso-restart`. "A session starts in its host" below says which h
   end. It still waits while one starts, so the brief goes first. One with no host ends and resumes as in step 7.3.
 - **Where oso ends an opencode that it cannot take over,** the resume's row says "Resumed in a new opencode: the one before
   could not be taken over.", after a crash and after a restart alike.
+
+### The earlier turns
+
+The host's log holds the turn under way or the last one. The turns before it are read by a second opencode that runs for
+this alone (the author, 2026-12-26). The one at work is not asked: a `session/load` there cut off its subagents (measured
+with 2.6.7). The points below are the implementation's.
+
+- **One process works in the conversation, still.** The second one gets `initialize` and `session/load`, never a message, and
+  ends with the reading. It has no plugin, MCP server or model, opencode's configuration in it is oso's alone, and
+  whatever it asks is refused. It writes one row into opencode's database: when the project was last used.
+- **It is the program that the one at work runs,** as the system names it, of the process proven by its ID and its start, and
+  proven again once the name is read. Another version is not started, as it could change the database under the one at
+  work: `--version` says it before, and the answer to `initialize` again.
+- **It starts under a resume's trust,** judged anew for each reading and looked at before each of the two starts, and never in a
+  space's directory. `acp` starts through the person's login shell, as each start does, and `--version` with no shell.
+- **It ends** once it answered, or after 30 s: its input closes, its group gets `SIGTERM`, and 2 s later `SIGKILL`. One
+  reading runs at a time, in all of oso, once the session's log was read again.
+- **No turn shows twice.** What was loaded and the log meet at a message or a call that both have, by its id, and are cut at the
+  person's message that began that turn. Where they do not meet, nothing loaded shows, and the row says so.
+- **Nothing in view moves:** the turns come in above, at the buffer's start too.
+- **If nothing was read,** the live rows stay, and a row above them says why. `g` (`native-session-read-earlier`) in the
+  transcript reads again.
+- **A buffer that already shows some of the conversation** is left as it is, and nothing is read.
+
+Not measured: Linux, managed settings, and a login profile that changes where opencode keeps its data.
 
 ### A resume looks at the hosts first
 

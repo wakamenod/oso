@@ -97,6 +97,55 @@ pub fn variables(parts: &Parts<'_>) -> Result<Vec<(String, OsString)>, NotUtf8> 
     ])
 }
 
+/// Keeps opencode from reading the project's own configuration.
+pub const NO_PROJECT_VARIABLE: &str = "OPENCODE_DISABLE_PROJECT_CONFIG";
+
+/// Where opencode reads the person's configuration, for a process that is to read none of it.
+pub const DIRECTORY_VARIABLE: &str = "OPENCODE_CONFIG_DIR";
+
+/// Keeps opencode from what it takes over of Claude Code's.
+pub const NO_CLAUDE_VARIABLE: &str = "OPENCODE_DISABLE_CLAUDE_CODE";
+
+/// The variable that keeps opencode from fetching its list of models, which one that only reads has no use for.
+pub const NO_MODELS_VARIABLE: &str = "OPENCODE_DISABLE_MODELS_FETCH";
+
+/// The file of configuration a person may name, which a process that only reads is not given.
+pub const FILE_VARIABLE: &str = "OPENCODE_CONFIG";
+
+/// The variables of a process that only reads a conversation's earlier turns (ADR 0341, step 7.4): `empty` is a
+/// directory with nothing in it. It has no plugin and no server, neither oso's nor the person's, no model that
+/// could answer, and every call that would ask is refused. As it was measured with opencode 2.6.7: with other names in
+/// it, opencode refuses the load.
+///
+/// # Errors
+///
+/// `empty` is not UTF-8.
+pub fn reading(empty: &Path) -> Result<Vec<(String, OsString)>, NotUtf8> {
+    let empty = empty.to_str().ok_or(NotUtf8)?;
+    let content = json!({
+        "model": "none/none",
+        // Without a model opencode refuses the load. Nothing listens at this port.
+        "providers": { "none": {
+            "name": "None",
+            "package": "@opencode/ai/providers/openai-compatible",
+            "settings": { "baseURL": "http://127.0.0.1:9/v1", "apiKey": "none" },
+            "models": { "none": { "name": "None" } },
+        } },
+        "policies": [
+            { "action": "experimental.tool.auto", "resource": "*", "effect": "deny" },
+            { "action": "experimental.permission.save", "resource": "*", "effect": "deny" },
+        ],
+    });
+    Ok(vec![
+        (CONTENT_VARIABLE.to_owned(), content.to_string().into()),
+        (NO_UPDATE_VARIABLE.to_owned(), "1".into()),
+        (NO_PROJECT_VARIABLE.to_owned(), "1".into()),
+        (NO_CLAUDE_VARIABLE.to_owned(), "1".into()),
+        (NO_MODELS_VARIABLE.to_owned(), "1".into()),
+        (DIRECTORY_VARIABLE.to_owned(), empty.into()),
+    ])
+}
+
 /// The value of [`CONTENT_VARIABLE`].
 fn content(parts: &Parts<'_>) -> Result<String, NotUtf8> {
     let text = |path: &Path| path.to_str().map(str::to_owned).ok_or(NotUtf8);
@@ -146,9 +195,45 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::{
-        ARGUMENTS, CONTENT_VARIABLE, NO_UPDATE_VARIABLE, Parts, Permissions, SET, Tools, variables,
+        ARGUMENTS, CONTENT_VARIABLE, DIRECTORY_VARIABLE, FILE_VARIABLE, NO_CLAUDE_VARIABLE,
+        NO_MODELS_VARIABLE, NO_PROJECT_VARIABLE, NO_UPDATE_VARIABLE, Parts, Permissions, SET,
+        Tools, reading, variables,
     };
     use crate::sessions::identity::{Origin, SessionId};
+
+    /// The bytes that were measured: opencode takes a name it does not know for nothing said.
+    #[test]
+    fn a_process_that_only_reads_has_nothing_of_the_persons_and_nothing_that_answers() {
+        let set = reading(Path::new("/state/empty")).unwrap();
+        let of = |name: &str| {
+            let found = set.iter().find(|(set, _)| set == name);
+            found.map(|(_, value)| value.to_str().unwrap().to_owned())
+        };
+        assert_eq!(of(DIRECTORY_VARIABLE).as_deref(), Some("/state/empty"));
+        for on in [
+            NO_PROJECT_VARIABLE,
+            NO_UPDATE_VARIABLE,
+            NO_CLAUDE_VARIABLE,
+            NO_MODELS_VARIABLE,
+        ] {
+            assert_eq!(of(on).as_deref(), Some("1"), "{on}");
+        }
+        assert_eq!(of(FILE_VARIABLE), None);
+        let content: Value = serde_json::from_str(&of(CONTENT_VARIABLE).unwrap()).unwrap();
+        let none = json!({
+            "name": "None",
+            "package": "@opencode/ai/providers/openai-compatible",
+            "settings": { "baseURL": "http://127.0.0.1:9/v1", "apiKey": "none" },
+            "models": { "none": { "name": "None" } },
+        });
+        let deny = |action: &str| json!({ "action": action, "resource": "*", "effect": "deny" });
+        let whole = json!({
+            "model": "none/none",
+            "providers": { "none": none },
+            "policies": [deny("experimental.tool.auto"), deny("experimental.permission.save")],
+        });
+        assert_eq!(content, whole);
+    }
 
     /// The variables of a session whose permissions are `permissions`, with `tools`.
     fn made_with(permissions: Permissions, tools: Tools) -> Vec<(String, std::ffi::OsString)> {

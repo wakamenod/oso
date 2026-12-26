@@ -15,6 +15,9 @@
 //!   live sessions knows none of opencode's, so it is not asked.
 //! - What gates a native session gates it too, looked at again just before (`still_gated`).
 
+#[cfg(unix)]
+pub mod earlier;
+
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
