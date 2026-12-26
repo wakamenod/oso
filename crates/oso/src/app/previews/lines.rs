@@ -114,6 +114,7 @@ mod tests {
             line,
             start: 0,
             end: 1,
+            definition: 0..1,
         }
     }
 

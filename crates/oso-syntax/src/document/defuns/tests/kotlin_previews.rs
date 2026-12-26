@@ -2,7 +2,7 @@
 //!
 //! Must not depend on: the worker; these call a document directly.
 
-use oso_core::syntax::DefunKind::{Function, Method, Preview, Type};
+use oso_core::syntax::DefunKind::{Function, Mark, Method, Preview, Type};
 
 use super::{defuns, highlighted, named, of};
 use crate::language::Language;
@@ -47,6 +47,35 @@ fn kotlin_previews() {
             (Type, "Themes"),
         ])
     );
+}
+
+/// Each `@Preview` of a function is a mark, by its first argument or the one called `name` if that is
+/// a string, and by none else. No other annotation is one, and no mark is a definition.
+#[test]
+fn each_kotlin_preview_annotation_is_a_mark() {
+    let text = "@Preview fun A() {}\n\
+                @Preview(name = \"a\", uiMode = 1)\n@Composable\n@Preview(widthDp = 3, name = \"b, c\")\n\
+                @a.b.Preview(\"d\", \"group\")\nprivate fun B() {}\n\
+                @Preview(name = NAME) @Preview(group = \"g\") @Preview() @Preview(name = \"e\" + \"f\")\n\
+                fun C() {}\n\
+                @Preview(name = \"\") @Preview(name = \"\"\"raw\"\"\") @Preview(name = \"名 \\\"x\\\" $y\") fun D() {}\n\
+                class E { @Preview(\"in\") fun F() {} }\n\
+                @PreviewLightDark @Composable fun G() {}\n\
+                @Preview(\"no\") annotation class Themes\nfun H(@Preview(\"no\") p: Int) {}\n\
+                // @Preview(\"no\") fun I() {}\n";
+    let document = highlighted(Language::Kotlin, text);
+    let marks: Vec<_> = (document.defuns().marks())
+        .map(|mark| {
+            assert_eq!(mark.kind, Mark);
+            assert!(text[mark.range.clone()].starts_with('@'));
+            &text[mark.name.clone()]
+        })
+        .collect();
+    let b = ["a", "b, c", "d"];
+    let (c, d) = (["", "", "", ""], ["", "raw", "名 \\\"x\\\" $y"]);
+    let expected: Vec<&str> = [&[""][..], &b, &c, &d, &["in"]].concat();
+    assert_eq!(marks, expected);
+    assert!(document.defuns().iter().all(|defun| defun.kind != Mark));
 }
 
 /// A preview starts at its function's head, as any definition with annotations does.

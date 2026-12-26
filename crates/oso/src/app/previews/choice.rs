@@ -41,10 +41,20 @@ impl Choice {
         });
     }
 
-    /// Chooses the one that holds the cursor, if any does.
-    pub(super) fn enter(&mut self, rows: &[NamedPreview], cursor: usize) {
-        let held = |row: &NamedPreview| (row.start..row.end).contains(&cursor);
-        if let Some(at) = rows.iter().rposition(held) {
+    /// Chooses the one that holds the cursor, if any does. Else, where `inside` is in a definition:
+    /// of the previews it has, the chosen one stays, and else the first is chosen.
+    pub(super) fn enter(&mut self, rows: &[NamedPreview], cursor: usize, inside: usize) {
+        let own = |row: &NamedPreview| (row.start..row.end).contains(&cursor);
+        if let Some(at) = rows.iter().rposition(own) {
+            return self.take(rows, at);
+        }
+        let Some(held) = rows.iter().rfind(|row| row.definition.contains(&inside)) else {
+            return;
+        };
+        let its = |row: &NamedPreview| row.definition == held.definition;
+        if !self.at.and_then(|at| rows.get(at)).is_some_and(its)
+            && let Some(at) = rows.iter().position(its)
+        {
             self.take(rows, at);
         }
     }
@@ -92,6 +102,7 @@ mod tests {
                 line: at * 4 + 1,
                 start: at * 40,
                 end: at * 40 + 30,
+                definition: at * 40..at * 40 + 30,
             })
             .collect()
     }
@@ -102,15 +113,36 @@ mod tests {
         let mut choice = Choice::default();
         choice.follow(&[], &all, true);
         assert_eq!(choice.at(), Some(0), "the first at the start");
-        choice.enter(&all, 45);
+        choice.enter(&all, 45, 45);
         assert_eq!(choice.at(), Some(1));
-        choice.enter(&all, 75);
+        choice.enter(&all, 75, 75);
         assert_eq!(choice.at(), Some(1), "between two");
         choice.step(&all, true);
         choice.step(&all, true);
         assert_eq!(choice.at(), Some(2), "the end stays");
         choice.step(&all, false);
         assert_eq!(choice.at(), Some(1));
+    }
+
+    /// Two rows can share a definition, as two `@Preview` of one function do.
+    #[test]
+    fn of_a_functions_previews_the_cursors_is_chosen_or_the_chosen_stays() {
+        let mut all = rows(&["short", "light", "dark"]);
+        for row in &mut all[1..] {
+            row.definition = 120..200;
+        }
+        let mut choice = Choice::default();
+        choice.take(&all, 0);
+        choice.enter(&all, 150, 150);
+        assert_eq!(choice.at(), Some(1), "the function's first");
+        choice.enter(&all, 85, 85);
+        assert_eq!(choice.at(), Some(2), "its own `@Preview`");
+        choice.enter(&all, 150, 150);
+        assert_eq!(choice.at(), Some(2), "it stays in the function");
+        choice.enter(&all, 115, 120);
+        assert_eq!(choice.at(), Some(2), "and on another annotation of it");
+        choice.enter(&all, 5, 5);
+        assert_eq!(choice.at(), Some(0));
     }
 
     #[test]

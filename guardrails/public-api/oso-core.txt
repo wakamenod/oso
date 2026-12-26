@@ -6150,6 +6150,7 @@ pub fn oso_core::editor::NameField::fmt(&self, &mut core::fmt::Formatter<'_>) ->
 impl core::marker::Copy for oso_core::editor::NameField
 impl core::marker::StructuralPartialEq for oso_core::editor::NameField
 pub struct oso_core::editor::NamedPreview
+pub oso_core::editor::NamedPreview::definition: core::ops::range::Range<usize>
 pub oso_core::editor::NamedPreview::end: usize
 pub oso_core::editor::NamedPreview::line: usize
 pub oso_core::editor::NamedPreview::name: alloc::string::String
@@ -9852,6 +9853,7 @@ pub oso_core::syntax::DefunKind::Implementation
 pub oso_core::syntax::DefunKind::Index
 pub oso_core::syntax::DefunKind::Interface
 pub oso_core::syntax::DefunKind::Macro
+pub oso_core::syntax::DefunKind::Mark
 pub oso_core::syntax::DefunKind::Method
 pub oso_core::syntax::DefunKind::Module
 pub oso_core::syntax::DefunKind::Preview
@@ -10073,6 +10075,7 @@ pub fn oso_core::syntax::Defuns::after(&self, usize) -> core::option::Option<&os
 pub fn oso_core::syntax::Defuns::around(&self, usize) -> core::option::Option<&oso_core::syntax::Defun>
 pub fn oso_core::syntax::Defuns::before(&self, usize) -> core::option::Option<&oso_core::syntax::Defun>
 pub fn oso_core::syntax::Defuns::iter(&self) -> impl core::iter::traits::iterator::Iterator<Item = &oso_core::syntax::Defun> + '_
+pub fn oso_core::syntax::Defuns::marks(&self) -> impl core::iter::traits::iterator::Iterator<Item = &oso_core::syntax::Defun> + '_
 pub fn oso_core::syntax::Defuns::new() -> Self
 pub fn oso_core::syntax::Defuns::replace(&mut self, core::ops::range::Range<usize>, alloc::vec::Vec<oso_core::syntax::Defun>)
 pub fn oso_core::syntax::Defuns::splice(&mut self, &[oso_core::syntax::Splice])

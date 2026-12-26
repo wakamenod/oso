@@ -6,7 +6,32 @@
 ; Predicates: only #eq?, #match? and #any-of? (a unit test checks).
 
 ; A function with `@Preview` is a preview (ADR 0360), before the functions, as the earlier pattern
-; wins. One with several of them is one preview.
+; wins. One with several of them is one definition, and each of them a mark, which only the list of
+; previews reads: by its `name`, the first argument, if that is a string.
+(function_declaration
+  (modifiers
+    (annotation
+      (constructor_invocation
+        (user_type (type_identifier) @_preview .)
+        (value_arguments . (value_argument . (string_literal) @name .)))) @definition.mark)
+  (#eq? @_preview "Preview"))
+(function_declaration
+  (modifiers
+    (annotation
+      (constructor_invocation
+        (user_type (type_identifier) @_preview .)
+        (value_arguments
+          (value_argument . (simple_identifier) @_label . (string_literal) @name .)))) @definition.mark)
+  (#eq? @_preview "Preview")
+  (#eq? @_label "name"))
+(function_declaration
+  (modifiers
+    (annotation
+      [
+        (user_type (type_identifier) @_preview .)
+        (constructor_invocation (user_type (type_identifier) @_preview .))
+      ]) @definition.mark)
+  (#eq? @_preview "Preview"))
 (function_declaration
   (modifiers
     (annotation
