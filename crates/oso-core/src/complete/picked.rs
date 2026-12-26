@@ -197,10 +197,14 @@ impl Candidate {
         candidate.with_picked(picked)
     }
 
-    /// A candidate that reads `path`, a path whose row shows the file's name, then its place.
+    /// A candidate that reads `path`, a file's path, whose row shows the file's icon and name, then
+    /// its place. The kind is in the row's two bytes, so that it costs a long list nothing.
     pub(crate) fn path(path: impl Into<Box<str>>) -> Self {
         Self {
-            drawn: Drawn::of(Shape::Path),
+            drawn: Drawn {
+                shape: Shape::Path,
+                kind: Some(PickedKind::File),
+            },
             ..Self::new(path, "", "")
         }
     }

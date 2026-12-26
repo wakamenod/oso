@@ -61,6 +61,10 @@ The author chose four places, a pull request each, and sees each before the next
 - **A file of no language told apart has a document,** in the annotation's quiet colour. A Makefile and a Justfile have
   a settings file's.
 - **LaTeX has a document too.** Its logo is a word in thin letters, which cannot be read at 12 pixels.
+- **`C-x C-r` and `C-x p f` have the same icons** (the author, 2026-12-26), in the same column, though each of their rows
+  is a file. The icon says the file's language there.
+- **An icon costs the rows shown, not the list.** A row keeps its kind in two bytes that it has already, and its icon is
+  found from its name as it is drawn, so that `C-x p f` can list 100,000 files.
 - **With `[ui] marks = "text"` there is no icon and no room for one,** as ADR 0330 says. The words say the kind, and a
   file's name says its language.
 
@@ -179,7 +183,7 @@ What each says of these points holds no more:
 - **[ADR 0328](0328-a-web-pages-window-has-a-header-row.md), "The row is always there" and "What a narrow row drops":** the
   globe is in the pill, and goes between the zoom and the site.
 - **[ADR 0330](0330-rows-that-pick-a-file-or-a-buffer.md), "Marks":** "a plain file has none", the annotation's face, the
-  five icons of Lucide, and "the headers keep no icons".
+  five icons of Lucide, "the headers keep no icons", and that the lists of `C-x C-r` and `C-x p f` have no mark.
 - **[ADR 0127](0127-source-control-and-github.md), "Step 1a: the status buffer":** a row is no longer only its letter, its
   path and its counts, two blanks apart. Icons, the column and the bar are added, as "Git status, as built" says.
 - **[ADR 0165](0165-native-claude-sessions-the-route.md), "The rows' colours, as built":** the badge's characters, where

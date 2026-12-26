@@ -453,7 +453,8 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
 ```
 
 - `project-find-file` opens the centred float, `Find file in oso:`, over the current buffer's
-  project, its files as paths from the root, drawn name first. Outside a project the buffer's directory stands in,
+  project, its files as paths from the root, drawn name first, each after its icon, as `C-x b`'s
+  rows are ([ADR 0355](adr/0355-marks-and-icons.md)). Outside a project the buffer's directory stands in,
   named after its last component, the directory it stands in for a buffer with no file; the home
   directory and `/` say `Not in a project`. From inside a prompt it says `Not in the minibuffer`.
 - `C-u C-x p f` asks `Find file in directory:` first, with `C-x C-f`'s completion from the
@@ -666,7 +667,8 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
 ### Recent files (`C-x C-r`)
 
 [ADR 0148](adr/0148-recent-files.md): `Open recent file:` in the centred float, taking its width.
-A row is the file's path from `~/`, drawn name first, then its place and `open` when a buffer
+A row is the file's path from `~/`, drawn name first after its icon, as `C-x b`'s rows are
+([ADR 0355](adr/0355-marks-and-icons.md)), then its place and `open` when a buffer
 visits it ([ADR 0330](adr/0330-rows-that-pick-a-file-or-a-buffer.md)), the most recent first and
 the current buffer's file last, so `RET` opens the one before. Only a listed file is taken. A file
 that is gone says `~/notes/a.md no longer exists` and leaves the list.

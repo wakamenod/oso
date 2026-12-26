@@ -8,6 +8,7 @@
 use std::path::PathBuf;
 
 use oso_core::buffer::{Baseline, Buffer};
+use oso_core::complete::PickedKind;
 use oso_core::editor::{Editor, Status};
 #[cfg(unix)]
 use oso_core::project::TrustChange;
@@ -271,6 +272,10 @@ fn c_x_p_f_lists_the_projects_files_and_ret_visits_the_one_selected() {
         &["src/main.rs", "Cargo.toml", "README.md"],
     );
     assert_eq!(editor.prompt().unwrap().label(), "Find file in oso:");
+    // Each row has a file's icon, as in `C-x b` (ADR 0355).
+    let candidates = editor.prompt().unwrap().candidates().unwrap();
+    let kinds: Vec<_> = candidates.shown(9).map(|(_, row)| row.kind()).collect();
+    assert_eq!(kinds, [Some(PickedKind::File); 3]);
     send(&mut d, &mut editor, "m a i n RET");
     assert!(editor.prompt().is_none());
     assert_eq!(

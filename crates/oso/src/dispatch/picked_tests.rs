@@ -342,7 +342,7 @@ fn kinds(editor: &mut Editor, keys: &str) -> Vec<(String, Option<PickedKind>)> {
 }
 
 #[test]
-fn every_row_of_c_x_b_and_c_x_k_has_a_kind_and_the_other_lists_have_none() {
+fn every_row_that_picks_a_buffer_or_a_file_has_a_kind_and_the_other_lists_have_none() {
     let mut editor = remembering(140, &["/home/me/notes/todo.md"]);
     open(&mut editor, "/home/me/work/weather/src/rain.rs", WEATHER);
     editor.add_native_session_buffer("*claude: s*");
@@ -367,10 +367,12 @@ fn every_row_of_c_x_b_and_c_x_k_has_a_kind_and_the_other_lists_have_none() {
         recent,
         ("~/notes/todo.md".to_owned(), Some(PickedKind::File))
     );
-    for keys in ["C-x C-r", "M-x"] {
-        let rows = kinds(&mut editor, keys);
-        assert!(rows.iter().all(|(_, kind)| kind.is_none()), "{keys}");
-    }
+    let recent = kinds(&mut editor, "C-x C-r");
+    assert!(!recent.is_empty());
+    let file = |(_, kind): &(String, Option<PickedKind>)| *kind == Some(PickedKind::File);
+    assert!(recent.iter().all(file), "{recent:?}");
+    let commands = kinds(&mut editor, "M-x");
+    assert!(commands.iter().all(|(_, kind)| kind.is_none()));
 }
 
 #[test]
