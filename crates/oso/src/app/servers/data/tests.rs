@@ -7,6 +7,24 @@ use std::fs;
 
 use super::*;
 
+const JAVA: Wanted = Wanted {
+    keeps: Keeps::Jdtls,
+    named: false,
+};
+const KOTLIN: Wanted = Wanted {
+    keeps: Keeps::KotlinLsp,
+    named: false,
+};
+
+/// [`super::take`] of a start no one stops.
+fn take(state: &Path, root: &Path, wanted: Wanted) -> Result<Taken, String> {
+    super::take(state, root, wanted, &|| false)
+}
+
+fn take_within(state: &Path, root: &Path, wanted: Wanted, wait: Duration) -> Result<Taken, String> {
+    super::take_within(state, root, wanted, &|| false, wait)
+}
+
 /// A private directory of a test's own, removed at its end.
 struct Scratch(PathBuf);
 
@@ -32,7 +50,7 @@ impl Scratch {
 
     /// The directory of `root`'s first server, as a run leaves it, with data in it.
     fn used(&self, root: &Path) -> PathBuf {
-        let taken = take(&self.state(), root).unwrap();
+        let taken = take(&self.state(), root, JAVA).unwrap();
         let directory = directory_of(&taken);
         fs::create_dir_all(directory.join("data/.metadata")).unwrap();
         fs::write(directory.join("data/.metadata/index"), "x").unwrap();
@@ -82,10 +100,10 @@ fn a_root_has_one_directory_again_and_another_root_another() {
         fs::read_to_string(first.join("root")).unwrap(),
         a.to_str().unwrap()
     );
-    let again = take(&scratch.state(), &a).unwrap();
+    let again = take(&scratch.state(), &a, JAVA).unwrap();
     assert_eq!(directory_of(&again), first, "with its data");
     assert!(first.join("data/.metadata/index").exists());
-    let other = take(&scratch.state(), &b).unwrap();
+    let other = take(&scratch.state(), &b, JAVA).unwrap();
     assert_ne!(directory_of(&other), first);
 }
 
@@ -96,15 +114,15 @@ fn servers_of_one_root_get_four_directories_and_no_fifth() {
     let hash = hash_of(root.to_str().unwrap());
     let mut taken: Vec<Taken> = Vec::new();
     for place in PLACES {
-        let next = take(&scratch.state(), &root).unwrap();
+        let next = take(&scratch.state(), &root, JAVA).unwrap();
         assert_eq!(name_of(&directory_of(&next)), format!("{hash}{place}"));
         taken.push(next);
     }
-    let why = take(&scratch.state(), &root).unwrap_err();
+    let why = take(&scratch.state(), &root, JAVA).unwrap_err();
     assert!(why.contains("all 4 directories"), "{why}");
     // One let go is had again.
     drop(taken.remove(1));
-    let next = take(&scratch.state(), &root).unwrap();
+    let next = take(&scratch.state(), &root, JAVA).unwrap();
     assert_eq!(name_of(&directory_of(&next)), format!("{hash}-2"));
 }
 
@@ -115,12 +133,12 @@ fn a_directory_of_another_path_is_passed_over() {
     let (root, other) = (scratch.project("a"), scratch.project("b"));
     let first = scratch.used(&root);
     fs::write(first.join("root"), other.to_str().unwrap()).unwrap();
-    let next = take(&scratch.state(), &root).unwrap();
+    let next = take(&scratch.state(), &root, JAVA).unwrap();
     assert!(name_of(&directory_of(&next)).ends_with("-2"));
     // Nor is one used that has data and no such file.
     drop(next);
     fs::remove_file(first.join("root")).unwrap();
-    let next = take(&scratch.state(), &root).unwrap();
+    let next = take(&scratch.state(), &root, JAVA).unwrap();
     assert!(name_of(&directory_of(&next)).ends_with("-2"));
     assert!(!first.join("root").exists(), "nor made ours");
 }
@@ -130,7 +148,7 @@ fn a_project_that_is_gone_loses_its_directories_and_no_other_does() {
     let scratch = Scratch::new("gone");
     let (gone, stays) = (scratch.project("gone"), scratch.project("stays"));
     let first = scratch.used(&gone);
-    let held = take(&scratch.state(), &gone).unwrap();
+    let held = take(&scratch.state(), &gone, JAVA).unwrap();
     let second = scratch.used(&gone);
     drop(held);
     assert!(name_of(&second).ends_with("-2"));
@@ -140,7 +158,7 @@ fn a_project_that_is_gone_loses_its_directories_and_no_other_does() {
         "while the project is there"
     );
     fs::remove_dir(&gone).unwrap();
-    let taken = take(&scratch.state(), &stays).unwrap();
+    let taken = take(&scratch.state(), &stays, JAVA).unwrap();
     assert!(!first.exists() && !second.exists());
     assert_eq!(directory_of(&taken), kept);
     assert!(kept.join("data/.metadata/index").exists());
@@ -150,13 +168,13 @@ fn a_project_that_is_gone_loses_its_directories_and_no_other_does() {
 fn a_directory_in_use_is_not_removed() {
     let scratch = Scratch::new("in-use");
     let (gone, other) = (scratch.project("gone"), scratch.project("other"));
-    let taken = take(&scratch.state(), &gone).unwrap();
+    let taken = take(&scratch.state(), &gone, JAVA).unwrap();
     let directory = directory_of(&taken);
     fs::remove_dir(&gone).unwrap();
-    drop(take(&scratch.state(), &other).unwrap());
+    drop(take(&scratch.state(), &other, JAVA).unwrap());
     assert!(directory.exists(), "a server uses it");
     drop(taken);
-    drop(take(&scratch.state(), &other).unwrap());
+    drop(take(&scratch.state(), &other, JAVA).unwrap());
     assert!(!directory.exists());
 }
 
@@ -199,7 +217,7 @@ fn a_directory_of_doubtful_origin_is_never_removed() {
     let to_upper = upper.with_file_name(format!("X{}", name_of(&upper)));
     fs::rename(&upper, &to_upper).unwrap();
 
-    drop(take(&scratch.state(), &other).unwrap());
+    drop(take(&scratch.state(), &other, JAVA).unwrap());
     for (directory, why) in [
         (missing, "no root file"),
         (not_text, "a root file that is no text"),
@@ -249,7 +267,7 @@ fn a_link_an_open_directory_and_a_root_that_cannot_be_looked_at_are_kept() {
     fs::remove_dir(&root).unwrap();
     symlink("/made/up", &root).unwrap();
 
-    drop(take(&scratch.state(), &other).unwrap());
+    drop(take(&scratch.state(), &other, JAVA).unwrap());
     fs::set_permissions(scratch.0.join("closed"), fs::Permissions::from_mode(0o700)).unwrap();
     for (directory, why) in [
         (away, "what a link leads to"),
@@ -272,7 +290,7 @@ fn a_removal_follows_no_link() {
     fs::write(other.join("App.java"), "class App {}").unwrap();
     std::os::unix::fs::symlink(&other, directory.join("data/link")).unwrap();
     fs::remove_dir(&gone).unwrap();
-    drop(take(&scratch.state(), &other).unwrap());
+    drop(take(&scratch.state(), &other, JAVA).unwrap());
     assert!(!directory.exists());
     assert!(other.join("App.java").exists());
 }
@@ -308,15 +326,15 @@ fn only_the_child_that_is_passed_the_lock_holds_it() {
         })
         .unwrap()
     };
-    let place = || name_of(&directory_of(&take(&scratch.state(), &root).unwrap()));
+    let place = || name_of(&directory_of(&take(&scratch.state(), &root, JAVA).unwrap()));
     let first = hash_of(root.to_str().unwrap());
 
-    let taken = take(&scratch.state(), &root).unwrap();
+    let taken = take(&scratch.state(), &root, JAVA).unwrap();
     let mut another = start(None);
     drop(taken);
     let free = place();
     let mut server = {
-        let taken = take(&scratch.state(), &root).unwrap();
+        let taken = take(&scratch.state(), &root, JAVA).unwrap();
         start(Some(&taken.lock))
     };
     let held = place();
@@ -345,6 +363,95 @@ fn a_command_that_names_its_data_keeps_it() {
             .map(|word| (*word).to_owned())
             .collect::<Vec<_>>()
     };
-    assert!(named_in(&words(&["jdtls", "-data", "/x"])));
-    assert!(!named_in(&words(&["jdtls", "--jvm-arg=-Xmx2G"])));
+    let of = |keeps, command: &[&str]| Wanted::of(keeps, &words(command));
+    assert_eq!(of(Keeps::Jdtls, &["jdtls", "-data", "/x"]), None);
+    assert_eq!(of(Keeps::Jdtls, &["jdtls", "--jvm-arg=-Xmx2G"]), Some(JAVA));
+    let plain = of(Keeps::KotlinLsp, &["kotlin-lsp", "--system-paths"]);
+    assert_eq!(plain, Some(KOTLIN));
+    let named = Some(Wanted {
+        named: true,
+        ..KOTLIN
+    });
+    for command in [["k", "--system-path=/x"], ["--system-path", "/x"]] {
+        assert_eq!(of(Keeps::KotlinLsp, &command), named);
+    }
+}
+
+/// The directory kotlin-lsp is given.
+fn kotlin_directory(taken: &Taken) -> PathBuf {
+    let [word] = &taken.args[..] else {
+        panic!("one word: {:?}", taken.args);
+    };
+    let path = word.to_str().unwrap().strip_prefix("--system-path=");
+    let system = Path::new(path.unwrap());
+    assert_eq!(system.file_name().unwrap(), "system");
+    system.parent().unwrap().to_owned()
+}
+
+/// ADR 0359: a start stopped as it waits for the directory ends then, and one stopped as it gets it
+/// lets it go.
+#[test]
+fn a_start_that_is_stopped_gets_no_directory() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let scratch = Scratch::new("stopped");
+    let (root, state) = (scratch.project("a"), scratch.state());
+    let first = take(&state, &root, KOTLIN).unwrap();
+    let stop = AtomicBool::new(false);
+    let stopped = || stop.load(Ordering::SeqCst);
+    std::thread::scope(|scope| {
+        let waits = scope.spawn(|| super::take(&state, &root, KOTLIN, &stopped));
+        std::thread::sleep(3 * LOOK_AGAIN);
+        assert!(!waits.is_finished());
+        stop.store(true, Ordering::SeqCst);
+        assert_eq!(waits.join().unwrap().unwrap_err(), "it was stopped first");
+    });
+    drop(first);
+    for wanted in [KOTLIN, JAVA] {
+        assert!(super::take(&state, &root, wanted, &stopped).is_err());
+        assert!(take_within(&state, &root, wanted, Duration::ZERO).is_ok());
+    }
+}
+
+/// ADR 0359: kotlin-lsp has one directory for a root, beside Java's, and a second server waits for
+/// it, while another project's does not.
+#[test]
+fn a_second_kotlin_server_waits_for_the_one_directory() {
+    let scratch = Scratch::new("kotlin");
+    let (root, other) = (scratch.project("a"), scratch.project("b"));
+    let state = scratch.state();
+    let java = take(&state, &root, JAVA).unwrap();
+    let first = take(&state, &root, KOTLIN).unwrap();
+    let directory = kotlin_directory(&first);
+    assert_eq!(directory.parent().unwrap(), state.join("kotlin-lsp"));
+    assert_eq!(name_of(&directory), name_of(&directory_of(&java)));
+    let why = take_within(&state, &root, KOTLIN, Duration::ZERO).unwrap_err();
+    assert!(why.starts_with("another oso's Kotlin server"), "{why}");
+
+    std::thread::scope(|scope| {
+        let waits = scope.spawn(|| take(&state, &root, KOTLIN));
+        assert!(take_within(&state, &other, KOTLIN, Duration::ZERO).is_ok());
+        assert!(!waits.is_finished());
+        drop(first);
+        assert_eq!(kotlin_directory(&waits.join().unwrap().unwrap()), directory);
+    });
+}
+
+/// ADR 0359: the first import is marked once, by the one who asks for it, not by the taking.
+#[test]
+fn a_project_s_first_import_is_marked_once() {
+    let scratch = Scratch::new("first");
+    let root = scratch.project("a");
+    let taken = |wanted| take(&scratch.state(), &root, wanted).unwrap();
+    assert!(taken(JAVA).first_import.is_none(), "jdtls imports itself");
+    drop(taken(KOTLIN));
+    // A command that names its own place is marked too, and given no word.
+    let named = Wanted {
+        named: true,
+        ..KOTLIN
+    };
+    let first = taken(named);
+    assert!(first.args.is_empty());
+    (first.first_import.expect("not marked yet").0)().unwrap();
+    drop(first.lock);
+    assert!(taken(KOTLIN).first_import.is_none());
 }

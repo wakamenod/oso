@@ -211,7 +211,7 @@ impl App {
                 ServerRequest::CancelFormat => self.cancel_format(),
                 ServerRequest::Xcode(request) => self.xcode_asked(request),
                 // The person's only: the command is `Person` (ADR 0356).
-                ServerRequest::ImportAgain(id) => self.import_again(id),
+                ServerRequest::ImportAgain(id, mode) => self.import_again(id, mode),
             }
         }
         self.step_save_formats();
@@ -286,7 +286,7 @@ impl App {
                 said = true;
             }
             if report.build_changed {
-                (self.editor).message(importing::build_changed(&running.entry.name));
+                (self.editor).message(importing::build_changed(&running.entry));
                 said = true;
             }
             answers.extend(report.answers.into_iter().map(|answer| (index, answer)));
@@ -422,9 +422,11 @@ impl App {
         }
     }
 
-    /// As oso quits: each server's group gets `SIGTERM`, with no wait.
+    /// As oso quits: each server's group gets `SIGTERM`, with no wait, and one that still waits to
+    /// start does not.
     pub(super) fn quit_servers(&self) {
         for running in &self.servers.running {
+            running.trust.revoke();
             running.server.quit();
         }
     }

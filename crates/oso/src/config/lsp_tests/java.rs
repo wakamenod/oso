@@ -29,7 +29,8 @@ fn jdtls_is_path_s_alone_with_its_memory_limited() {
         "not JAVA_HOME"
     );
     assert_eq!(java.section.as_deref(), Some("java"));
-    assert!(java.settings_by_section && java.watches && java.keeps_data);
+    assert!(java.settings_by_section && java.watches);
+    assert_eq!(java.keeps_data, Some(crate::config::Keeps::Jdtls));
     let import = oso_lsp::server::Import::Command("java.project.import");
     assert_eq!(java.imports_by, Some(import));
     assert!((lsp.servers.iter()).all(|entry| !entry.settings_by_section || entry.name == "jdtls"));

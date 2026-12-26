@@ -10,6 +10,7 @@ use serde_json::json;
 mod docker;
 mod java;
 mod just;
+mod kotlin;
 mod sql;
 mod swift_python;
 
@@ -245,7 +246,8 @@ fn bad_values_are_reported_and_left_out() {
             "sql-language-server",
             "just-lsp",
             "docker-langserver",
-            "jdtls"
+            "jdtls",
+            "kotlin-lsp"
         ],
         "only the built-in table: none of the bad ones"
     );

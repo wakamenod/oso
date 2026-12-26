@@ -222,6 +222,8 @@ impl App {
                 continue;
             };
             let running = &mut self.servers.running[index];
+            // For a start that still waits: the next one has a trust of its own.
+            running.trust.revoke();
             running.server.shut_down();
             running.stopping = true;
             let names = if running.state == State::NotStarted {

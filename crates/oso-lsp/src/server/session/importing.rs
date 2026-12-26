@@ -76,7 +76,9 @@ impl Session {
     /// Imports a project that never was, as `run`'s server is ready: marked first, so that its
     /// build runs unasked once, whatever becomes of it. `Err` says why it stops the server.
     pub(super) fn first_import(&mut self, run: &mut Run) -> Result<(), String> {
-        let Some(first) = run.importing.first.take().filter(|_| self.reloads()) else {
+        // One stopped before it was ready is told nothing more, and imports at its next start.
+        let wanted = self.reloads() && run.stopping.is_none();
+        let Some(first) = run.importing.first.take().filter(|_| wanted) else {
             return Ok(());
         };
         match (first.0)() {

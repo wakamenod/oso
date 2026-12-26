@@ -4,6 +4,7 @@
 //! Must not depend on: processes, the file system or `bindings`; a command asks the host through
 //! the editor.
 
+use oso_core::buffer::Mode;
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
 use oso_core::editor::ServerRequest;
 
@@ -21,7 +22,7 @@ fn reload(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     super::not_in_prompt(ctx)?;
     let buffer = ctx.editor.window().buffer();
     ctx.editor
-        .request_server(ServerRequest::ImportAgain(buffer));
+        .request_server(ServerRequest::ImportAgain(buffer, Mode::Java));
     ctx.request_redraw();
     Ok(())
 }
@@ -42,7 +43,7 @@ mod tests {
         registry.execute(id, &mut ctx, Args::NONE).unwrap();
         assert_eq!(
             editor.take_server_requests(),
-            [ServerRequest::ImportAgain(buffer)]
+            [ServerRequest::ImportAgain(buffer, Mode::Java)]
         );
     }
 }

@@ -1,8 +1,8 @@
 # 0359. Kotlin
 
 - Status: Accepted (the author, 2026-12-25), with the answers to Q1 to Q3 below. The language server was
-  decided after a try (the author, 2026-12-26), see "The server, decided". Steps 2 to 4 are built, and of
-  step 5 the session's part.
+  decided after a try (the author, 2026-12-26), see "The server, decided". Steps 2 to 5
+  are built.
 - Date: 2026-12-25
 
 ## Context
@@ -134,7 +134,7 @@ Each passage stays in its ADR as written; what holds now follows it. The status 
   [ADR 0190](0190-emacs-motion-by-expressions-defuns-paragraphs-and-sentences.md) and
   [ADR 0355](0355-marks-and-icons.md): Kotlin's grammar, indentation, defuns and icon.
 
-[ADR 0138](0138-language-servers.md) gains the server's row with step 5b.
+- [ADR 0138](0138-language-servers.md): the table gains `kotlin-lsp`, with one directory for a project.
 
 ## The server, decided
 
@@ -173,6 +173,33 @@ of 1,000 files.
 - **A changed build file** is seen by oso, as the server says nothing of it: a file told to the server whose
   name is `pom.xml` or `gradle.properties`, or ends with `.gradle`, `.gradle.kts` or `.versions.toml`.
 - **The build's output** goes to `*LSP*`.
+
+### The entry
+
+- **`kotlin_lsp()` in `config/lsp/builtin.rs`:** `kotlin-lsp --stdio --data-sharing=none`, from `PATH`, the name
+  Homebrew gives it. oso installs nothing.
+- **Passed on** are `GRADLE_USER_HOME`, `GRADLE_HOME` and `XDG_CACHE_HOME`. `JAVA_HOME` is not: the server
+  runs on a Java of its own and finds one for the builds itself, when tried the one installed on the system.
+- **Its directory** is `kotlin-lsp/<hash>` in oso's state directory, by `servers/data.rs`, as Java's is: the same
+  name, `root` file, lock and removal. oso adds `--system-path` with it, unless the command has one. The
+  directory is made then too, for the lock and the mark.
+- **One place for a project,** where Java's has four, as a second server refuses all work. A start waits up to
+  15 s for it, on the server's thread and with no other lock held, as the server before may still write its
+  index. Then `*LSP*` says that another oso's server uses the project. `lsp-shutdown`, a trust taken back and a
+  quit end the wait: they are looked for every 0.1 s, and once more after the directory was had.
+- **The mark** is a file `imported` in that directory. It goes with the directory, once the project is gone. If
+  it cannot be looked at, the project counts as imported.
+- **The index** stays in the user's cache folder. oso neither moves nor removes it, as other programs may use it.
+- **`kotlin-reload-project`** (reach `Person`) works from any buffer of the project. In a project of both
+  languages it reaches Kotlin's server alone, and `java-reload-project` Java's; a saved build file is said for
+  each.
+
+### Not in it
+
+- **A Gradle daemon that ends sooner,** as Java's entry has: no setting for it was found.
+- **A worktree that starts from the main checkout's index:** it worked, with no build run, but not while the main
+  checkout's server runs.
+- **Maven, Android and a person's own large project** were not tried.
 
 ## As built
 
@@ -244,7 +271,9 @@ of 1,000 files.
 
 ## Consequences
 
-- Kotlin files are in colour and indented, and get a server with step 5b.
+- Kotlin files are in colour, indented, and served in trusted projects once `kotlin-lsp` is installed.
+- **Memory:** 1 to 2.5 GB for each worktree with an open Kotlin buffer, and a Gradle daemon besides for a time.
+- **The server is Alpha, partly closed source, and reported to stop working** some weeks after each release.
 - **The program is expected to grow** by more than for any other grammar so far.
 - **Some valid code gives an error in the tree,** and may lose colour near it.
 - **The crate's publisher is not the grammar's author.** Each bump compares the package with the original's
