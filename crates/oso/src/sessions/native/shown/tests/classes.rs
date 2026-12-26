@@ -35,6 +35,7 @@ pub(super) fn of_a_reply(highlight: Highlight) -> bool {
         | Highlight::SessionStrongCode
         | Highlight::SessionEmphasis
         | Highlight::SessionLink => true,
+        Highlight::RunPlace => false,
         Highlight::DiffAdded
         | Highlight::DiffRemoved
         | Highlight::DiffFileHeader

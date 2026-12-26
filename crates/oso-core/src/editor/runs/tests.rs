@@ -1,0 +1,229 @@
+//! Tests of what the editor keeps of runs (ADR 0361).
+//!
+//! Must not depend on: the host's threads, files or processes.
+
+use std::path::Path;
+
+use super::*;
+use crate::editor::KillRefused;
+use crate::frame::FrameSize;
+use crate::project::{Found, RootIdentity};
+
+fn place(range: Range<usize>, severity: RunSeverity) -> RunPlace {
+    RunPlace {
+        range: Some(range),
+        severity,
+        path: "a.rs".into(),
+        line: 1,
+        column: None,
+    }
+}
+
+/// `text` with a place at each `a.rs:N`, a warning's where `warning` follows it.
+fn wrote(text: &str) -> RunText {
+    let places = (text.match_indices("a.rs:"))
+        .map(|(at, _)| {
+            let bad = if text[at..].starts_with("a.rs:1 warning") {
+                RunSeverity::Warning
+            } else {
+                RunSeverity::Error
+            };
+            place(at..at + 6, bad)
+        })
+        .collect();
+    RunText {
+        text: text.into(),
+        places,
+        words: Vec::new(),
+    }
+}
+
+fn begun(editor: &mut Editor, root: &str) -> BufferId {
+    editor.begin_run(Path::new(root), Path::new(root), "just ci", false)
+}
+
+/// What each kept place's range covers in the buffer.
+fn covered(editor: &Editor, id: BufferId) -> Vec<Option<String>> {
+    let text = editor.buffer(id).unwrap().text();
+    (editor.run_places(id).iter())
+        .map(|place| Some(text.slice(place.range.clone()?).to_string()))
+        .collect()
+}
+
+#[test]
+fn a_run_s_buffer_is_withheld_named_after_its_root_and_used_again() {
+    let mut editor = Editor::default();
+    let id = begun(&mut editor, "/work/shop");
+    let buffer = editor.buffer(id).unwrap();
+    assert_eq!(buffer.name(), "*run: shop*");
+    assert!(buffer.withheld_from_agents());
+    let other = begun(&mut editor, "/old/shop");
+    assert_eq!(editor.buffer(other).unwrap().name(), "*run: shop*<2>");
+    editor.append_run_text(id, wrote("a.rs:1\n"));
+    assert_eq!(begun(&mut editor, "/work/shop"), id);
+    assert_eq!(editor.buffer(id).unwrap().text().len(), 0);
+    assert!(editor.run_places(id).is_empty());
+    // A run's buffer is for its own root, wherever it was made from.
+    assert_eq!(editor.run_root(id), Path::new("/work/shop"));
+    let odd = begun(&mut editor, "/work/a\nb");
+    assert_eq!(editor.buffer(odd).unwrap().name(), "*run: ab*");
+}
+
+#[test]
+fn while_it_runs_its_buffer_asks_before_it_goes_and_is_named() {
+    let mut editor = Editor::default();
+    let id = begun(&mut editor, "/work/shop");
+    editor.set_shell_running(id, true);
+    assert_eq!(editor.shell_runs().collect::<Vec<_>>(), [id]);
+    assert_eq!(editor.kill_by_person(id, false), Err(KillRefused::Running));
+    assert_eq!(editor.kill_by_person(id, true), Ok(()));
+    assert_eq!(editor.run_buffer(Path::new("/work/shop")), None);
+    // Its command is still there to run again.
+    let (_, command, _) = editor.run_command(Path::new("/work/shop")).unwrap();
+    assert_eq!(command, "just ci");
+}
+
+#[test]
+fn the_root_is_the_project_s_and_a_buffer_in_none_has_its_directory() {
+    let mut editor = Editor::default();
+    let id = editor.window().buffer();
+    editor.set_buffer_directory(id, "/notes".into());
+    assert_eq!(editor.run_root(id), Path::new("/notes"));
+    assert!(!editor.is_project_root(Path::new("/notes")));
+    let found = Found {
+        root: RootIdentity {
+            path: "/work/shop".into(),
+            identity: None,
+        },
+        worktree_of: None,
+        checked_main: None,
+    };
+    editor.set_buffer_project(id, Some(found));
+    assert_eq!(editor.run_root(id), Path::new("/work/shop"));
+    assert!(editor.is_project_root(Path::new("/work/shop")));
+}
+
+#[test]
+fn errors_go_by_the_run_of_the_root_else_by_the_one_started_last() {
+    let mut editor = Editor::default();
+    let here = editor.window().buffer();
+    assert_eq!(editor.run_for(here), None);
+    let shop = begun(&mut editor, "/work/shop");
+    let blog = begun(&mut editor, "/work/blog");
+    assert_eq!(editor.run_for(here), Some(blog));
+    begun(&mut editor, "/work/shop");
+    assert_eq!(editor.run_for(here), Some(shop));
+    editor.set_buffer_directory(here, "/work/blog".into());
+    assert_eq!(editor.run_for(here), Some(blog));
+}
+
+#[test]
+fn places_move_as_text_comes_and_an_error_stays_when_its_text_is_gone() {
+    let mut editor = Editor::default();
+    let id = begun(&mut editor, "/w");
+    editor.append_run_text(id, wrote("$ just ci\n"));
+    editor.append_run_text(id, wrote("at a.rs:1 and a.rs:2\n"));
+    editor.append_run_text(id, wrote("a.rs:3\n"));
+    let some = |text: &str| Some(text.to_owned());
+    assert_eq!(
+        covered(&editor, id),
+        [some("a.rs:1"), some("a.rs:2"), some("a.rs:3")]
+    );
+    let faces: Vec<Range<usize>> = {
+        let highlights = editor.buffer(id).unwrap().highlights().unwrap();
+        (highlights.runs(0..highlights.len()))
+            .filter(|(_, face)| *face == Some(Highlight::RunPlace))
+            .map(|(range, _)| range)
+            .collect()
+    };
+    let ranges: Vec<_> = (editor.run_places(id).iter())
+        .filter_map(|place| place.range.clone())
+        .collect();
+    assert_eq!(faces, ranges);
+    // The oldest lines go, with the text of the first two errors.
+    let filler = "x".repeat(MAX_OUTPUT - 20) + "\n";
+    editor.append_run_text(id, wrote(&filler));
+    assert_eq!(covered(&editor, id), [None, None, some("a.rs:3")]);
+    // A text past the whole keeps its end.
+    let whole = format!("a.rs:4\n{}a.rs:5\n", "y\n".repeat(MAX_OUTPUT / 2));
+    editor.append_run_text(id, wrote(&whole));
+    assert_eq!(
+        covered(&editor, id),
+        [None, None, None, None, some("a.rs:5")]
+    );
+}
+
+#[test]
+fn many_warnings_leave_room_for_errors() {
+    let mut editor = Editor::default();
+    let id = begun(&mut editor, "/w");
+    editor.append_run_text(id, wrote(&"a.rs:1 warning\n".repeat(MAX_PLACES + 9)));
+    editor.append_run_text(id, wrote(&"a.rs:2\n".repeat(MAX_PLACES + 9)));
+    let errors = (editor.run_places(id).iter())
+        .filter(|place| place.severity == RunSeverity::Error)
+        .count();
+    assert_eq!(errors, MAX_PLACES);
+    assert_eq!(editor.run_places(id).len(), 2 * MAX_PLACES);
+}
+
+#[test]
+fn lines_with_places_are_gone_by_and_a_place_is_the_cursor_s_or_its_line_s_first() {
+    let mut editor = Editor::default();
+    let id = begun(&mut editor, "/w");
+    let text = "one\nat a.rs:1, a.rs:2\ntwo\na.rs:3\n";
+    editor.append_run_text(id, wrote(text));
+    let first = text.find("a.rs:1").unwrap();
+    let second = text.find("a.rs:2").unwrap();
+    let last = text.find("a.rs:3").unwrap();
+    assert_eq!(editor.run_place_near(id, 0, true), Some(first));
+    assert_eq!(editor.run_place_near(id, first, true), Some(last));
+    assert_eq!(editor.run_place_near(id, last, true), None);
+    assert_eq!(editor.run_place_near(id, text.len(), false), Some(last));
+    assert_eq!(editor.run_place_near(id, last, false), Some(first));
+    assert_eq!(editor.run_place_near(id, first, false), None);
+    assert_eq!(editor.run_place_at(id, first - 1), Some(0));
+    assert_eq!(editor.run_place_at(id, second + 2), Some(1));
+    assert_eq!(editor.run_place_at(id, 0), None);
+    assert_eq!(editor.run_place_at(id, usize::MAX), None);
+}
+
+#[test]
+fn going_to_a_place_moves_the_windows_that_show_the_run_and_leaves_them_in_view() {
+    let mut editor = Editor::default();
+    editor.set_frame_size(FrameSize {
+        rows: 40,
+        columns: 200,
+    });
+    let code = editor.window().id();
+    let id = begun(&mut editor, "/w");
+    editor.append_run_text(id, wrote(&("line\n".repeat(200) + "a.rs:1\n")));
+    let shown = editor.display_buffer(id, |_, _| false, false).unwrap();
+    editor.go_to_run_place(id, 0);
+    assert_eq!(editor.run_at(id), Some(0));
+    let window = editor.window_by_id(shown).unwrap();
+    assert_eq!(window.selections.primary().cursor, 1000);
+    assert_eq!(editor.window().id(), code);
+    // From the run's own window, the file opens in the other one.
+    editor.select_window(shown);
+    editor.leave_run_window();
+    assert_eq!(editor.window().id(), code);
+    // A place there is none of moves nothing.
+    editor.go_to_run_place(id, 7);
+    assert_eq!(editor.run_at(id), Some(0));
+}
+
+#[test]
+fn text_for_another_buffer_and_roots_past_the_limit_go_nowhere() {
+    let mut editor = Editor::default();
+    let other = editor.window().buffer();
+    editor.append_run_text(other, wrote("a.rs:1\n"));
+    assert_eq!(editor.buffer(other).unwrap().text().len(), 0);
+    let first = begun(&mut editor, "/first");
+    editor.set_shell_running(first, true);
+    for n in 0..MAX_RUNS + 3 {
+        begun(&mut editor, &format!("/w{n}"));
+    }
+    assert!(editor.runs.kept.len() <= MAX_RUNS);
+    assert!(editor.run_command(Path::new("/first")).is_some(), "it runs");
+    assert!(editor.run_command(Path::new("/w0")).is_none());
+}

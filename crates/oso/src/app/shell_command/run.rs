@@ -14,6 +14,8 @@
 //!   and at most [`IN_FLIGHT`] wait for the UI thread: past that the thread stops reading, and
 //!   the command waits on its pipe. `M-!`'s is kept, the first [`MAX_SYNC_OUTPUT`] bytes of
 //!   it, and given whole at its end, with a tick each second meanwhile.
+//! - A run of `compile` (ADR 0361) goes as an `M-&` does; the places its output names are read on
+//!   this thread (`runs::read`) and go on with it, a piece ending where a line does.
 //! - `just` is the one on `PATH`, never the project's, and the project's trust is checked just
 //!   before it starts.
 //! - Its argument is never logged: the spawn's log line gives only how many there are.
@@ -25,9 +27,11 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use oso_core::editor::RunText;
 use oso_platform::process::{self, Executable, Sink, Source, Spawn};
 
 use super::text::{Decoder, End};
+use crate::app::runs::read::{Reader, split_front};
 use crate::app::{UserEvent, Waker};
 use crate::git::{Ender, Long, Next, TrustedRoot};
 use crate::terminal::hosted::find_shell;
@@ -36,19 +40,19 @@ use crate::terminal::shell;
 /// How often output goes on, and the thread looks at what the UI thread asked.
 const TICK: Duration = Duration::from_millis(30);
 /// The most bytes of output in one piece handed on.
-pub(super) const MAX_PIECE: usize = 64 * 1024;
+pub(in crate::app) const MAX_PIECE: usize = 64 * 1024;
 /// The most pieces handed on and not yet taken by the UI thread.
-pub(super) const IN_FLIGHT: usize = 16;
+pub(in crate::app) const IN_FLIGHT: usize = 16;
 /// The most bytes of output an `M-!` keeps: past it, the command is stopped.
 #[cfg(not(test))]
-pub(super) const MAX_SYNC_OUTPUT: usize = 32 * 1024 * 1024;
+pub(in crate::app) const MAX_SYNC_OUTPUT: usize = 32 * 1024 * 1024;
 /// The most bytes of output an `M-!` keeps in a test, which need not read 32 MiB.
 #[cfg(test)]
-pub(super) const MAX_SYNC_OUTPUT: usize = 256 * 1024;
+pub(in crate::app) const MAX_SYNC_OUTPUT: usize = 256 * 1024;
 
 /// What the UI thread asks of a command that runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Control {
+pub(in crate::app) enum Control {
     /// `SIGTERM` to its group, then `SIGKILL` after the grace.
     Stop,
     /// `SIGKILL` to its group at once.
@@ -60,16 +64,16 @@ pub(super) enum Control {
 /// What a command's thread tells the UI thread.
 #[derive(Debug)]
 pub(crate) enum ShellEvent {
-    /// `M-&`'s output since the last piece.
-    Output { run: u64, text: String },
+    /// `M-&`'s output since the last piece, a run's with the places it names.
+    Output { run: u64, text: RunText },
     /// `M-!` has run for `seconds`.
     Tick { run: u64, seconds: u64 },
     /// It ended: how, and the output not given yet, `M-!`'s whole.
-    Ended { run: u64, end: End, text: String },
+    Ended { run: u64, end: End, text: RunText },
 }
 
 /// What a thread runs.
-pub(super) enum What {
+pub(in crate::app) enum What {
     /// The person's command, by their shell.
     Shell(String),
     /// The recipe `name` of the justfile `file`, in a project the person trusts.
@@ -81,7 +85,7 @@ pub(super) enum What {
 }
 
 /// What a command's thread is given.
-pub(super) struct Start {
+pub(in crate::app) struct Start {
     pub run: u64,
     pub what: What,
     pub directory: PathBuf,
@@ -89,23 +93,25 @@ pub(super) struct Start {
     pub settings: shell::Settings,
     /// `M-&`'s, whose output goes on as it comes.
     pub streamed: bool,
+    /// A run's, whose output is read for the places it names (ADR 0361).
+    pub read: bool,
 }
 
 /// What the UI thread and a command's thread share.
 #[derive(Default)]
-pub(super) struct Shared {
+pub(in crate::app) struct Shared {
     /// What ends its group as oso quits, once it started.
     ender: Mutex<Option<Ender>>,
     /// oso quits: end it at once, if it starts after all.
     ending: AtomicBool,
     /// The pieces handed on and not yet taken.
-    pub(super) in_flight: AtomicUsize,
+    pub(in crate::app) in_flight: AtomicUsize,
 }
 
 impl Shared {
     /// Ends the command's group, `SIGTERM` then `SIGKILL` at once, waiting for nothing; a
     /// command that has not started yet is ended as it starts.
-    pub(super) fn end(&self) {
+    pub(in crate::app) fn end(&self) {
         let ender = self.ender.lock().unwrap_or_else(PoisonError::into_inner);
         self.ending.store(true, Ordering::SeqCst);
         if let Some(ender) = ender.as_ref() {
@@ -115,10 +121,15 @@ impl Shared {
 }
 
 /// What a command's thread tells with: `false` once nothing takes it.
-pub(super) type Send<'a> = &'a dyn Fn(ShellEvent) -> bool;
+pub(in crate::app) type Send<'a> = &'a dyn Fn(ShellEvent) -> bool;
 
 /// Runs `start` to its end, as `controls` ask, telling `send`.
-pub(super) fn run(start: &Start, controls: &Receiver<Control>, shared: &Shared, send: Send<'_>) {
+pub(in crate::app) fn run(
+    start: &Start,
+    controls: &Receiver<Control>,
+    shared: &Shared,
+    send: Send<'_>,
+) {
     let run = start.run;
     let mut long = match spawn(start) {
         Ok(long) => long,
@@ -126,7 +137,7 @@ pub(super) fn run(start: &Start, controls: &Receiver<Control>, shared: &Shared, 
             send(ShellEvent::Ended {
                 run,
                 end: End::Failed(why),
-                text: String::new(),
+                text: RunText::default(),
             });
             return;
         }
@@ -140,7 +151,7 @@ pub(super) fn run(start: &Start, controls: &Receiver<Control>, shared: &Shared, 
     }
     let (status, mut text, cut) = read(&mut long, start, controls, shared, send);
     // What waits goes first, a piece at a time, so that no piece is past the limit.
-    while start.streamed && text.len() > MAX_PIECE {
+    while start.streamed && text.text.len() > MAX_PIECE {
         send_piece(run, &mut text, shared, send);
     }
     let end = match status {
@@ -160,12 +171,17 @@ fn read(
     controls: &Receiver<Control>,
     shared: &Shared,
     send: Send<'_>,
-) -> (Result<std::process::ExitStatus, String>, String, bool) {
+) -> (Result<std::process::ExitStatus, String>, RunText, bool) {
     let run = start.run;
     let started = Instant::now();
     let mut ticked = 0;
     let mut decoder = Decoder::default();
-    let mut text = String::new();
+    let mut text = RunText::default();
+    let mut reader = start.read.then(Reader::default);
+    let mut add = |text: &mut RunText, piece: &str| match &mut reader {
+        Some(reader) => reader.read(piece, text),
+        None => text.text.push_str(piece),
+    };
     let mut kept = 0usize;
     let mut cut = false;
     let mut last_sent = Instant::now();
@@ -182,12 +198,13 @@ fn read(
             send(ShellEvent::Tick { run, seconds });
         }
         if start.streamed {
-            if !text.is_empty() && last_sent.elapsed() >= TICK {
+            if !text.text.is_empty() && last_sent.elapsed() >= TICK {
                 send_piece(run, &mut text, shared, send);
                 last_sent = Instant::now();
             }
             // The UI thread is behind: the command waits on its pipe.
-            if shared.in_flight.load(Ordering::SeqCst) >= IN_FLIGHT || text.len() >= MAX_PIECE {
+            if shared.in_flight.load(Ordering::SeqCst) >= IN_FLIGHT || text.text.len() >= MAX_PIECE
+            {
                 std::thread::sleep(TICK);
                 continue;
             }
@@ -200,7 +217,7 @@ fn read(
                     MAX_SYNC_OUTPUT.saturating_sub(kept).min(piece.len())
                 };
                 kept += room;
-                text.push_str(&decoder.feed(&piece[..room]));
+                add(&mut text, &decoder.feed(&piece[..room]));
                 if room < piece.len() {
                     cut = true;
                     long.stop();
@@ -211,15 +228,21 @@ fn read(
             Err(e) => break Err(e.to_string()),
         }
     };
-    text.push_str(&decoder.finish());
+    add(&mut text, &decoder.finish());
     (status, text, cut)
 }
 
-/// Hands on the front of `text`, at most [`MAX_PIECE`] bytes of it.
-fn send_piece(run: u64, text: &mut String, shared: &Shared, send: Send<'_>) {
-    let at = text.floor_char_boundary(MAX_PIECE.min(text.len()));
-    let rest = text.split_off(at);
-    let piece = std::mem::replace(text, rest);
+/// Hands on the front of `text`, at most [`MAX_PIECE`] bytes of it, whole lines unless one is
+/// longer than that.
+fn send_piece(run: u64, text: &mut RunText, shared: &Shared, send: Send<'_>) {
+    let whole = &text.text;
+    let at = if whole.len() <= MAX_PIECE {
+        whole.len()
+    } else {
+        let most = whole.floor_char_boundary(MAX_PIECE);
+        whole[..most].rfind('\n').map_or(most, |at| at + 1)
+    };
+    let piece = split_front(text, at);
     shared.in_flight.fetch_add(1, Ordering::SeqCst);
     if !send(ShellEvent::Output { run, text: piece }) {
         shared.in_flight.fetch_sub(1, Ordering::SeqCst);
@@ -320,7 +343,7 @@ fn signal_of(_: std::process::ExitStatus) -> Option<i32> {
 /// # Errors
 ///
 /// If no thread could be started.
-pub(super) fn start(
+pub(in crate::app) fn start(
     start: Start,
     waker: Waker,
 ) -> std::io::Result<(mpsc::Sender<Control>, Arc<Shared>)> {

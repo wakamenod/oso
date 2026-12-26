@@ -299,6 +299,7 @@ impl Editor {
             | Mode::ReviewMessage
             | Mode::GitLog
             | Mode::ShellOutput
+            | Mode::Run
             | Mode::FlutterLog
             | Mode::Device
             | Mode::Previews

@@ -80,6 +80,7 @@ pub(super) fn has_highlights(mode: Mode) -> bool {
         | Mode::ReviewMessage
         | Mode::GitLog
         | Mode::ShellOutput
+        | Mode::Run
         | Mode::FlutterLog
         | Mode::Device
         | Mode::Previews

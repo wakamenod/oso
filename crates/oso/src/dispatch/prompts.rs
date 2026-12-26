@@ -290,8 +290,8 @@ impl Dispatcher {
             _ => return self.execute(editor, id, args, invocation, Step::MayJoin),
         };
         let (prompt, kind) = kind;
-        let label =
-            (self.registry.get(id)).and_then(|c| crate::commands::prompt_label(editor, c.name));
+        let label = (self.registry.get(id))
+            .and_then(|c| crate::commands::prompt_label(editor, c.name, args.raw().is_some()));
         // `M-x` completes over the commands, and runs the one named in its place (ADR 0076);
         // `describe-function` over every command shown, and runs none (ADR 0290).
         let runs_answer = matches!(spec, Some(ArgSpec::Command { .. }));

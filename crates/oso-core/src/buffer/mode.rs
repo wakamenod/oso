@@ -194,6 +194,9 @@ pub enum Mode {
     /// ran wrote, which oso writes (ADR 0261): `q` quits the window, `C-c C-c` interrupts the
     /// command that runs.
     ShellOutput,
+    /// `*run: NAME*`, what a run of `compile` wrote, which oso writes (ADR 0361): `n` and `p` go
+    /// by the places it names, `RET` opens one and `g` runs again.
+    Run,
     /// `*flutter: PACKAGE*`, what `flutter run` and the app it runs wrote, which oso writes
     /// (ADR 0343): `q` quits the window, never the app.
     FlutterLog,
@@ -316,6 +319,7 @@ impl Mode {
             Self::GitCommit => "Git Commit",
             Self::GitLog => "Git Log",
             Self::ShellOutput => "Shell Output",
+            Self::Run => "Run",
             Self::FlutterLog => "Flutter Log",
             Self::Device => "device",
             Self::Previews => "previews",

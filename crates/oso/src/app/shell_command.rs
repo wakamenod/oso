@@ -12,13 +12,15 @@
 //! - A justfile's recipe (ADR 0349), which the person said yes to in `servers::recipes`, runs as
 //!   an `M-&` does, as a program with no shell, in the first of those buffers nothing runs in. It
 //!   ends, as if its buffer were killed, once its project is no longer trusted.
+//! - A run of `compile` (ADR 0361, `runs`) is one of these commands too, in a buffer of its own:
+//!   what ends an `M-&`, and what names it as oso quits or restarts, holds for it.
 //! - An output buffer killed while its command runs ends it, as `C-g` does; quitting oso ends
 //!   every command's group at once.
 //! - When a command ends, each listing of the directory it ran in is listed again.
 //! - What a command wrote, and the command, is said with `echo_withheld_text`: never to agents,
 //!   nor into `*Messages*`.
 
-mod run;
+pub(super) mod run;
 pub(super) mod text;
 
 use std::path::PathBuf;
@@ -31,12 +33,14 @@ use oso_core::editor::{ListingRequest, PlacesLost, ShellCommandRequest, ShellPla
 use oso_core::minibuffer::PromptId;
 
 pub(crate) use run::ShellEvent;
-use run::{Control, Shared, Start, What};
+use run::What;
+use run::{Control, Shared, Start};
 use text::End;
 
 use oso_lsp::protocol::Recipe;
 
 use super::App;
+use super::runs::Compiling;
 use crate::commands::shell_command::{ASYNC_NAME, OUTPUT_NAME};
 use crate::git::TrustedRoot;
 
@@ -48,34 +52,38 @@ const NEW_BUFFER: &str = "A command is running in the default buffer.  Use a new
 /// Shell commands' state in the app.
 #[derive(Default)]
 pub(super) struct Shells {
-    runs: Vec<Run>,
+    pub(super) runs: Vec<Run>,
     next: u64,
     /// The `M-&` that waits for its question's answer: from where, what, and the question.
     waiting: Option<(BufferId, String, PromptId)>,
 }
 
 /// What is to run, where, and what it is called as it ends.
-struct Job {
-    what: What,
-    directory: PathBuf,
-    project: Option<PathBuf>,
-    said: String,
+pub(super) struct Job {
+    pub(super) what: What,
+    pub(super) directory: PathBuf,
+    pub(super) project: Option<PathBuf>,
+    pub(super) said: String,
+    /// A run's (ADR 0361).
+    pub(super) compiling: Option<Compiling>,
 }
 
 /// A command that runs.
-struct Run {
+pub(super) struct Run {
     id: u64,
     controls: Sender<Control>,
     shared: Arc<Shared>,
     /// The buffer it writes in.
-    buffer: BufferId,
+    pub(super) buffer: BufferId,
     /// What the echo area calls it as it ends.
-    said: String,
+    pub(super) said: String,
     directory: PathBuf,
     /// A recipe's: the trust it runs under, until that is taken back.
     trust: Option<TrustedRoot>,
     /// `M-!`'s: what it says in the echo area, its places, and whether it was asked to stop.
     sync: Option<Sync>,
+    /// A run's: its root, and what is to follow it (ADR 0361).
+    pub(super) compiling: Option<Compiling>,
 }
 
 struct Sync {
@@ -85,7 +93,7 @@ struct Sync {
 }
 
 impl Run {
-    fn send(&self, control: Control) {
+    pub(super) fn send(&self, control: Control) {
         let _ = self.controls.send(control);
     }
 }
@@ -202,12 +210,14 @@ impl App {
             project: Some(trust.path().to_owned()),
             said: format!("just {name}"),
             what: What::Recipe { name, file, trust },
+            compiling: None,
         });
     }
 
     /// Whether [`MAX_ASYNC`] run already, which is said.
     fn too_many_async(&mut self) -> bool {
-        let running = self.shells.runs.iter().filter(|run| run.sync.is_none());
+        let running =
+            (self.shells.runs.iter()).filter(|run| run.sync.is_none() && run.compiling.is_none());
         let too_many = running.count() >= MAX_ASYNC;
         if too_many {
             self.editor
@@ -234,10 +244,7 @@ impl App {
             return;
         }
         // Shown at once in another window, as `*Help*` is, the selection staying.
-        let shown = self.editor.display_buffer(output, shows_output, false);
-        if shown.is_err() {
-            self.editor.show(output);
-        }
+        self.show_output(output);
         self.request_redraw();
     }
 
@@ -259,7 +266,13 @@ impl App {
                 .map(|project| project.root().to_path_buf()),
             said: command.clone(),
             what: What::Shell(command),
+            compiling: None,
         }
+    }
+
+    /// Starts the run `job` (ADR 0361), its output streamed into `output`; whether it started.
+    pub(super) fn start_compiling(&mut self, job: Job, output: BufferId) -> bool {
+        self.start_run(job, output, None)
     }
 
     /// Starts `job`'s thread, writing in `output`; whether it started.
@@ -269,6 +282,7 @@ impl App {
             directory,
             project,
             said,
+            compiling,
         } = job;
         let trust = match &what {
             What::Recipe { trust, .. } => Some(trust.clone()),
@@ -283,6 +297,7 @@ impl App {
             project,
             settings: self.terminal_settings(),
             streamed: sync.is_none(),
+            read: compiling.is_some(),
         };
         match run::start(start, self.waker.clone()) {
             Ok((controls, shared)) => {
@@ -296,6 +311,7 @@ impl App {
                     directory,
                     trust,
                     sync,
+                    compiling,
                 });
                 true
             }
@@ -343,7 +359,12 @@ impl App {
                     return;
                 };
                 run.shared.in_flight.fetch_sub(1, Ordering::SeqCst);
-                self.editor.append_shell_output(run.buffer, &text);
+                let buffer = run.buffer;
+                if run.compiling.is_some() {
+                    self.editor.append_run_text(buffer, text);
+                } else {
+                    self.editor.append_shell_output(buffer, &text.text);
+                }
                 self.request_redraw();
             }
             ShellEvent::Tick { run, seconds } => {
@@ -364,9 +385,10 @@ impl App {
                 };
                 let mut run = self.shells.runs.remove(at);
                 self.editor.set_shell_running(run.buffer, false);
-                match run.sync.take() {
-                    Some(sync) => self.shell_command_ended(&run, sync, &end, &text),
-                    None => self.async_shell_command_ended(&run, &end, &text),
+                match (run.sync.take(), run.compiling.take()) {
+                    (Some(sync), _) => self.shell_command_ended(&run, sync, &end, &text.text),
+                    (None, Some(compiling)) => self.compile_ended(&run, compiling, &end, text),
+                    (None, None) => self.async_shell_command_ended(&run, &end, &text.text),
                 }
                 self.revert_listings_of(&run.directory);
                 self.request_redraw();
@@ -446,8 +468,8 @@ impl App {
         }
     }
 
-    /// Shows `output` in another window, at its start, as its text was just set.
-    fn show_output(&mut self, output: BufferId) {
+    /// Shows `output` in another window, the selection staying.
+    pub(super) fn show_output(&mut self, output: BufferId) {
         if self.editor.buffer(output).is_none() {
             return;
         }
@@ -504,5 +526,5 @@ impl App {
 /// output buffer, or help.
 fn shows_output(editor: &oso_core::editor::Editor, window: &oso_core::window::Window) -> bool {
     (editor.buffer(window.buffer()))
-        .is_some_and(|buffer| matches!(buffer.mode(), Mode::ShellOutput | Mode::Help))
+        .is_some_and(|buffer| matches!(buffer.mode(), Mode::ShellOutput | Mode::Run | Mode::Help))
 }

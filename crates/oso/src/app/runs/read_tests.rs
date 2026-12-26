@@ -1,0 +1,208 @@
+//! Tests of the places a run's output names (ADR 0361). The outputs are what cargo, Go, Node, make
+//! and others wrote on small projects, with the paths made plain.
+//!
+//! Must not depend on: the file system, threads or processes.
+
+use oso_core::editor::RunSeverity::{Error, Note, Warning};
+use oso_core::editor::{RunSeverity, RunText};
+use proptest::prelude::*;
+
+use super::*;
+
+type Named = (String, usize, Option<usize>, RunSeverity);
+
+fn read(text: &str) -> RunText {
+    let mut out = RunText::default();
+    Reader::default().read(text, &mut out);
+    for place in &out.places {
+        let shown = &out.text[place.range.clone().unwrap()];
+        assert!(shown.starts_with(&place.path), "{shown:?}");
+    }
+    out
+}
+
+fn named(text: &str) -> Vec<Named> {
+    (read(text).places.into_iter())
+        .map(|place| (place.path, place.line, place.column, place.severity))
+        .collect()
+}
+
+fn one(path: &str, line: usize, column: Option<usize>, bad: RunSeverity) -> Vec<Named> {
+    vec![(path.into(), line, column, bad)]
+}
+
+#[test]
+fn each_pattern_is_one_the_crate_takes() {
+    let Patterns {
+        place,
+        arrow,
+        absolute,
+        head,
+        after,
+    } = Patterns::new();
+    for pattern in [place, arrow, absolute, head, after] {
+        assert!(pattern.is_some());
+    }
+}
+
+#[test]
+fn rustc_s_places_are_as_bad_as_the_line_that_heads_them() {
+    let text = "warning: unused variable: `x`\n  --> a/src/lib.rs:3:9\n   |\n\
+        error[E0308]: mismatched types\n  --> a/src/lib.rs:12:23\n   |\n\
+        note: function defined here\n  --> my crate/src/b.rs:1:8\n\
+        \x20 ::: a/src/c.rs:7:1\n\
+        error: could not compile `a` (lib) due to 1 previous error\n";
+    assert_eq!(
+        named(text),
+        [
+            ("a/src/lib.rs".into(), 3, Some(9), Warning),
+            ("a/src/lib.rs".into(), 12, Some(23), Error),
+            ("my crate/src/b.rs".into(), 1, Some(8), Note),
+            ("a/src/c.rs".into(), 7, Some(1), Note),
+        ]
+    );
+    let words: Vec<(String, RunSeverity)> = (read(text).words.into_iter())
+        .map(|(range, bad)| (text[range].to_owned(), bad))
+        .collect();
+    let word = |word: &str, bad| (word.to_owned(), bad);
+    assert_eq!(
+        words,
+        [
+            word("warning", Warning),
+            word("error", Error),
+            word("error", Error)
+        ]
+    );
+}
+
+#[test]
+fn a_test_s_failure_names_its_line() {
+    for (line, expected) in [
+        (
+            "thread 'tests::adds' (4) panicked at a/src/lib.rs:6:17:",
+            one("a/src/lib.rs", 6, Some(17), Error),
+        ),
+        (
+            "    s_test.go:5: got 3, want 4",
+            one("s_test.go", 5, None, Error),
+        ),
+        (
+            "    at TestContext.<anonymous> (file.test.js:2:26)",
+            one("file.test.js", 2, Some(26), Error),
+        ),
+        (
+            "  test/a_test.rb:4:in 'test_adds'",
+            one("test/a_test.rb", 4, None, Error),
+        ),
+        (
+            "AFail: [test/a_test.rb:4]",
+            one("test/a_test.rb", 4, None, Error),
+        ),
+    ] {
+        assert_eq!(named(line), expected, "{line}");
+    }
+}
+
+#[test]
+fn a_compiler_s_line_says_how_bad_it_is() {
+    for (line, expected) in [
+        (
+            "x.c:1:24: error: expected ';'",
+            one("x.c", 1, Some(24), Error),
+        ),
+        (
+            "x.c:1:24: fatal error: no such file",
+            one("x.c", 1, Some(24), Error),
+        ),
+        ("x.c:2:5: warning: unused", one("x.c", 2, Some(5), Warning)),
+        ("./x.c:3: note: declared here", one("./x.c", 3, None, Note)),
+        (
+            "/w/my app/A.swift:3:7: error: no",
+            one("/w/my app/A.swift", 3, Some(7), Error),
+        ),
+        (
+            "make: *** [Makefile:2: all] Error 1",
+            one("Makefile", 2, None, Error),
+        ),
+    ] {
+        assert_eq!(named(line), expected, "{line}");
+    }
+}
+
+#[test]
+fn a_time_an_address_and_a_count_are_no_places() {
+    for line in [
+        "12:30:45 started",
+        "2026-12-26T12:30:45Z",
+        "listening on http://localhost:8080/",
+        "127.0.0.1:9000 refused",
+        "localhost:3000",
+        "ratio 3:4, passed:12",
+        "a.rs:0:1",
+        "a.rs:12x",
+        "std::vec::Vec",
+    ] {
+        assert_eq!(named(line), [], "{line}");
+    }
+}
+
+#[test]
+fn a_line_with_several_places_names_them_in_order() {
+    assert_eq!(
+        named("a.go:1:2 then b.go:3\n"),
+        [
+            ("a.go".into(), 1, Some(2), Error),
+            ("b.go".into(), 3, None, Error)
+        ]
+    );
+}
+
+#[test]
+fn a_run_that_names_places_without_end_gives_a_bounded_number_and_its_errors_too() {
+    let warnings = "x.c:1:1: warning: w\n".repeat(MAX_FOUND + 50);
+    let mut out = RunText::default();
+    let mut reader = Reader::default();
+    reader.read(&warnings, &mut out);
+    reader.read("y.c:9:9: error: e\n", &mut out);
+    assert_eq!(out.places.len(), MAX_FOUND + 1);
+    assert_eq!(out.places.last().unwrap().path, "y.c");
+    assert!(out.words.len() <= MAX_FOUND);
+}
+
+#[test]
+fn only_the_start_of_a_long_line_is_read() {
+    let text = "é".repeat(MAX_LINE) + " a.rs:3:4\nb.rs:5\n";
+    assert_eq!(named(&text), one("b.rs", 5, None, Error));
+}
+
+proptest! {
+    /// Whatever a program writes, each place lies in the text, in order, and a cut at a line's
+    /// start loses and moves none.
+    #[test]
+    fn places_lie_in_the_text_and_a_split_keeps_them(
+        lines in proptest::collection::vec("[ a-c/.:0-9é>-]{0,24}", 0..12),
+        cut in 0usize..12,
+    ) {
+        let text: String = lines.iter().map(|line| format!("{line}\n")).collect();
+        let whole = read(&text);
+        let mut last = 0;
+        for place in &whole.places {
+            let range = place.range.clone().unwrap();
+            prop_assert!(range.start >= last && range.end <= text.len());
+            last = range.end;
+        }
+        let at = lines.iter().take(cut).map(|line| line.len() + 1).sum::<usize>();
+        let mut rest = whole.clone();
+        let front = split_front(&mut rest, at);
+        prop_assert_eq!(front.text.clone() + &rest.text, text);
+        prop_assert_eq!(front.places.len() + rest.places.len(), whole.places.len());
+        for (part, from) in [(&front, 0), (&rest, at)] {
+            for place in &part.places {
+                let range = place.range.clone().unwrap();
+                let moved = Some(range.start + from..range.end + from);
+                prop_assert!(whole.places.iter().any(|p| p.range == moved));
+                prop_assert!(part.text[range].starts_with(&place.path));
+            }
+        }
+    }
+}

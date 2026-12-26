@@ -777,6 +777,8 @@ mod review_files_tests;
 #[cfg(test)]
 mod review_tests;
 #[cfg(test)]
+mod runs_tests;
+#[cfg(test)]
 mod save_tests;
 #[cfg(test)]
 mod screen_tests;

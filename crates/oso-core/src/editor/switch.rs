@@ -565,14 +565,13 @@ impl Editor {
     }
 }
 
-/// Whether `buffer`, though internal, is listed and killed as a person's buffer is: a
-/// directory's listing (ADR 0134), a git status, log, graph or pull request (ADR 0127) or an
-/// annotation (ADR 0209), as Emacs's dired, magit and `vc-annotate` buffers are, a rename's
-/// preview (ADR 0138), what a session's move waits for, whose kill cancels it (ADR 0151), a
-/// native session's (ADR 0165), a web page's text (ADR 0206, B4c), `*Tangle*` (ADR 0228), or
-/// a PDF's outline (ADR 0231, step 5d) or its occur list (step 6c), as pdf-tools' are,
-/// or a Flutter run's log (ADR 0343), or a device's picture (ADR 0357),
-/// or a file's previews (ADR 0360).
+/// Whether `buffer`, though internal, is listed and killed as a person's buffer is: a directory's
+/// listing (ADR 0134), a git status, log, graph or pull request (ADR 0127) or an annotation (ADR
+/// 0209), as Emacs's dired, magit and `vc-annotate` buffers are, a rename's preview (ADR 0138),
+/// what a session's move waits for, whose kill cancels it (ADR 0151), a native session's (ADR
+/// 0165), a web page's text (ADR 0206, B4c), `*Tangle*` (ADR 0228), or a PDF's outline (ADR 0231,
+/// step 5d) or its occur list (step 6c), as pdf-tools' are, or a Flutter run's log (ADR 0343), a
+/// device's picture (ADR 0357), a file's previews (ADR 0360) or a run's output (ADR 0361).
 pub(super) fn kept_as_users(buffer: &Buffer) -> bool {
     let kept = [
         Mode::GitDiscarded,
@@ -583,6 +582,7 @@ pub(super) fn kept_as_users(buffer: &Buffer) -> bool {
         Mode::PdfOutline,
         Mode::PdfOccur,
         Mode::ShellOutput,
+        Mode::Run,
         Mode::FlutterLog,
         Mode::Device,
         Mode::Previews,

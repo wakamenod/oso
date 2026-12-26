@@ -501,6 +501,7 @@ fn has_own_keys(mode: Mode) -> bool {
         | Mode::ReviewMessage
         | Mode::GitLog
         | Mode::ShellOutput
+        | Mode::Run
         | Mode::FlutterLog
         | Mode::Device
         | Mode::Previews

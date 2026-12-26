@@ -1,0 +1,116 @@
+# 0361. Running a project's builds and tests, and going to their errors
+
+- Status: Accepted (the author, 2026-12-26)
+- Date: 2026-12-26
+
+## Context
+
+The author asked on 2026-12-26 to run a project's tests and builds from oso and to go to the places of their errors, as
+Emacs's `compile`, `recompile` and `next-error`, in every language oso knows.
+
+`M-&` ([ADR 0261](0261-shell-command-and-async-shell-command.md)) already runs a command and streams its output, but no
+place in it opens, and nothing finds a project's own command. [ADR 0343](0343-dart-and-flutter.md) decided this for
+Flutter's tests alone, which are not built.
+
+Tried on 2026-12-26, on small projects: `cargo test`, `go test` and `swift test` end with 0 when their filter matches no
+test. A failure's text holds its file and line for each tool tried, but Go's and Swift Testing's name no directory.
+
+## Decision
+
+The author chose the recommended answer to each of the eight questions on 2026-12-26. Those are marked (A).
+
+### Commands
+
+- **`compile`** reads any command in a prompt and runs it in the project's root by the person's shell. **`recompile`** runs
+  the last one again. **`run-test-at-point`, `run-test-file` and `run-test-all`** run tests. **`next-error`,
+  `previous-error`, `first-error` and `run-list-errors`** go to the errors. **`kill-compilation`** stops the run, and
+  **`run-show`** shows its buffer.
+- All are `Person`.
+- **Keys:** the menu *Run* on `C-c c`, `C-x p c` for `compile` and `` C-x ` `` for `next-error` (A). `M-g n` and `M-g p` go by
+  what was used last (A). The menu was first to be on `C-c r`, which the author's own configuration binds to
+  `review-layout`; asked again, they chose `C-c c` (the author, 2026-12-26).
+- **One run a root,** a worktree being its own, and 4 in all. The same command again stops the one before; another asks.
+
+### Which command
+
+- **oso finds it by reading files alone,** on a worker, from a built-in table. No tool is asked.
+- **A person's own entries are in `config.toml`,** `[run.tests.LANGUAGE]` and `[run.projects."ROOT"]`. Nothing in a
+  repository is configuration.
+- **It is an argument array, with no shell.** Its placeholders are filled in one pass.
+- **A run in which no test ran is said as such,** never as passed. A run that ended with other than 0 is never shown as
+  passed.
+
+### Trust and processes
+
+- **What a person typed runs in any project,** as `M-&` does. **What oso found in files runs only in a trusted one,**
+  looked at again just before the start.
+- **The first time in each project, for each tool, the command is shown** and `RET` runs it (A).
+- **Nothing runs by itself.**
+- **With unsaved files** oso asks once whether to save them (A).
+- The process, its environment, its end and the cleaning of its output are `M-&`'s. The output keeps its last 8 MiB. At most
+  1,000 errors, 1,000 other places and 1,000 tests are kept apart from it.
+- **The buffer is withheld from agents,** and no agent starts a run. Whether they may read one is a later question.
+
+### Errors
+
+- **Tools' text is read by rules,** on the run's thread; Go's and Dart's machine form is read instead. JUnit XML is not.
+- **`next-error` goes only to regular files under the root.** `RET` on a place outside opens it as `C-x C-f` would, and says
+  so.
+- **A place in a buffer that was open moves with its edits.** A file changed on disk since is marked so.
+
+### What the person sees
+
+- **`*run: NAME*`** shows a typed command's output, and for tests the failures, with `o` for the output (A).
+- **It opens** at once for a typed command, and at the first failure for tests (A).
+- **The header has a chip** while a run goes on and after a failure until it was looked at, and a toast says the end (A).
+
+### Steps
+
+1. `compile`, `recompile`, `kill-compilation`, the run's buffer, the general rule for places, `next-error` and the others,
+   and the menu.
+2. A rule for each tool, bare names, files that changed, the list with a preview, `M-g n`, the chip and the toast.
+3. Commands from the project's files, trust, the first showing and unsaved files.
+4. Tests of Rust and Go, with the view of the failures.
+5. Python, JavaScript, TypeScript and Ruby.
+6. Dart and Flutter, in place of ADR 0343's step 9.
+7. Swift, Java and Kotlin.
+8. `[run]` in `config.toml`, and what is kept over a restart.
+9. ctest, Xcode by settings, and a run again on save, off.
+
+## Step 1, as built
+
+Built on 2026-12-26.
+
+- **A run is one of `M-&`'s commands** on its thread, in a buffer of its own mode. So `C-x k`, `C-x C-c` and `oso-restart` name
+  and end it as they do an `M-&`.
+- **Which run:** that of the buffer's root, else the one started last. A buffer in no project has its directory as its root.
+- **An empty answer** to `compile` runs the root's last command, which the prompt shows dim. One that a secret was yanked
+  into is not shown there; `recompile` still runs it.
+- **The general rule** takes `PATH:LINE[:COLUMN]`. A place is a warning's or a note's when its line, or for `-->` the line that
+  heads it, says so, else an error's. A time, an address and a count are none.
+- **A path not absolute** is looked for in the run's directory, then in each above it up to the root.
+- **In the run's buffer** `n` and `p` go by every line that names a place, a warning's too. `next-error` passes over warnings,
+  notes and errors whose file is not in the project.
+- **The file opens in another window** than the run's when there is one, and the run's window follows.
+- The last command and `M-p`'s history are in memory alone, of at most 64 roots.
+
+## Changes to accepted ADRs
+
+Each holds from the step that builds it.
+
+- **ADR 0138** (step 2): `M-g n` and `M-g p` go by a failed run's errors until it passes or `M-g d` is used (A).
+- **ADR 0343, step 9** (step 6): Flutter's tests are run and shown by this feature, and its Q9 no longer lets agents read
+  their results (A).
+
+## Consequences
+
+- A person's key runs what an agent wrote, with the person's rights. Trust covers it, as it covers language servers.
+- A tool that changes its words loses its places until a rule is mended. Its output still shows.
+- Xcode's and Android's tests need a setting.
+
+## Alternatives considered
+
+- **Machine forms for every tool:** the test harness of stable Rust has none, and the text holds the places.
+- **A project's own settings file:** a repository would then choose what runs.
+- **Asking the tools which tests exist:** exact, but it builds and runs the project's code to answer.
+- **A terminal for each run:** colours and prompts would work, but its places and results could not be read as text.

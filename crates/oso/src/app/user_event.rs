@@ -9,7 +9,7 @@ use oso_core::buffer::BufferId;
 use super::browser;
 use super::{
     clipboard, conflicts, dictation, diff_visits, enghi, flutter, images, jejeje, migemo, org,
-    previews, reviews, servers, sessions, shell_command, syntax, terminals, vcs, xcode,
+    previews, reviews, runs, servers, sessions, shell_command, syntax, terminals, vcs, xcode,
 };
 #[cfg(feature = "dev")]
 use crate::dev;
@@ -75,6 +75,8 @@ pub enum UserEvent {
     Xcode(xcode::Done),
     /// A shell command's thread has output, a second gone, or its end (ADR 0261).
     Shell(shell_command::ShellEvent),
+    /// A place that a run's output names was looked for (ADR 0361).
+    RunPlace(runs::Looked),
     /// enghi's thread carried out a command's request (ADR 0191).
     Enghi(enghi::Done),
     /// The tangle's thread planned or wrote, or the Org files that tangle unasked were read

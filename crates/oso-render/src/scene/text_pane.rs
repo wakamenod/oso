@@ -298,7 +298,7 @@ pub(super) fn draw_text<G: GlyphSource>(
     }
 }
 
-/// Draws the underlines of `shaped`'s links and the strikes of its Org text, behind its glyphs,
+/// Draws the underlines of `shaped`'s links and places and the strikes of its Org text, behind its glyphs,
 /// as [`row_lines`] does.
 fn draw_row_lines(
     draws: &mut Draws,
@@ -308,6 +308,7 @@ fn draw_row_lines(
 ) {
     let lines = [
         (shaped.underlines(), Line::Under, Face::SessionLink),
+        (shaped.places(), Line::Under, Face::RunPlace),
         (shaped.strikes(), Line::Through, Face::OrgStrike),
     ];
     for (runs, kind, face) in lines {

@@ -20,7 +20,7 @@ pub(crate) const ASYNC_NAME: &str = "*Async Shell Command*";
 /// The most bytes of a command.
 pub const MAX_COMMAND: usize = 64 * 1024;
 /// The most characters of the directory a prompt names.
-const PLACE_CELLS: usize = 48;
+pub(super) const PLACE_CELLS: usize = 48;
 /// The prompts' history, which `M-!` and `M-&` share, as Emacs's `shell-command-history`.
 const HISTORY: &str = "shell-command";
 
@@ -139,7 +139,7 @@ fn interrupt(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 ///
 /// On Windows, where shell commands are not supported yet, and for a command past
 /// [`MAX_COMMAND`].
-fn read(ctx: &Ctx<'_>) -> Result<Option<String>, CommandError> {
+pub(super) fn read(ctx: &Ctx<'_>) -> Result<Option<String>, CommandError> {
     if cfg!(windows) {
         return Err(CommandError::new(
             "Shell commands are not supported on Windows yet",

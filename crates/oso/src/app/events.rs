@@ -97,6 +97,8 @@ impl App {
         self.serve_conflict_scans();
         // What commands asked of enghi (ADR 0191).
         self.sync_enghi();
+        // What `compile` and the errors' commands asked (ADR 0361).
+        self.sync_compiles();
         // What `M-!`, `M-&` and their keys asked, and commands whose buffer went (ADR 0261).
         self.sync_shell_commands();
         // What the tangle commands asked (ADR 0228).
@@ -194,6 +196,7 @@ impl App {
             UserEvent::Preview(saved) => self.preview_saved(&saved),
             UserEvent::Xcode(done) => self.xcode_done(done),
             UserEvent::Shell(event) => self.shell_event(event),
+            UserEvent::RunPlace(looked) => self.run_place_looked(looked),
             UserEvent::Enghi(done) => self.enghi_done(done),
             UserEvent::Tangle(done) => self.tangle_done(event_loop, done),
             UserEvent::OrgOutline(read) => self.org_outline_read(*read),

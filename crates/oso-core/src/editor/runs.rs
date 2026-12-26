@@ -1,0 +1,369 @@
+//! Runs of a project's builds and tests (ADR 0361): what `compile`, `recompile` and `next-error`
+//! ask of the host, and what the editor keeps of each run: its command, its buffer and the places
+//! in files that its output named.
+//!
+//! Must not depend on: `command` or `keymap`, or the host's threads, files or processes; the host
+//! runs the command, reads the places out of what it wrote, and finds the files off the UI thread.
+//!
+//! - One run is kept a root: a project's, so a worktree has its own, or the directory of a buffer
+//!   in no project. Its buffer, `*run: NAME*`, is a shell command's output buffer (`shell_command`)
+//!   of [`Mode::Run`]: withheld from agents, and named by `C-x C-c` while the command runs.
+//! - At most [`MAX_PLACES`] errors are kept, and as many other places, apart from the text: the
+//!   first error stays when the text that named it is gone.
+//! - At most [`MAX_RUNS`] roots are kept, in memory alone.
+
+use std::ops::Range;
+use std::path::{Path, PathBuf};
+
+use super::Editor;
+use super::shell_command::is_shell_output;
+use crate::buffer::{BufferId, Mode};
+use crate::selection::SelectionSet;
+use crate::syntax::Highlight;
+
+/// The most errors kept of a run, and the most of its other places.
+const MAX_PLACES: usize = 1000;
+/// The most roots whose last run is kept.
+const MAX_RUNS: usize = 64;
+/// The most bytes a run's buffer keeps, as an `M-&`'s.
+const MAX_OUTPUT: usize = super::MAX_ASYNC_OUTPUT;
+
+/// What a command asks of the host for a run.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RunRequest {
+    /// `compile`: run `command` for the root of `buffer`, in it, or with `here` in the directory
+    /// that `buffer` stands in. A secret was yanked into it if `secret`.
+    Compile {
+        buffer: BufferId,
+        command: String,
+        here: bool,
+        secret: bool,
+    },
+    /// `recompile`: run the last command of the root of `buffer` again, or with `edit` read it
+    /// in `compile`'s prompt first.
+    Again { buffer: BufferId, edit: bool },
+    /// The person agreed to stop the run that goes on for the command that waits.
+    Replace,
+    /// `kill-compilation`: stop the run of the root of `buffer`, and at a second, kill it.
+    Kill { buffer: BufferId },
+    /// `run-show`: show the last run of the root of `buffer`.
+    Show { buffer: BufferId },
+    /// Go `count` errors on, or back if it is negative, in the last run of the root of `buffer`.
+    Step { buffer: BufferId, count: isize },
+    /// Go to that run's first error.
+    First { buffer: BufferId },
+    /// Open the place `place` of the run whose buffer is `run`.
+    Visit { run: BufferId, place: usize },
+}
+
+/// How bad what a run said of a place is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RunSeverity {
+    Error,
+    Warning,
+    /// A note, or a place that belongs to an error said before it.
+    Note,
+}
+
+/// A place in a file that a run's output names.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RunPlace {
+    /// Where it is in the text it came with, then in the run's buffer; `None` once that text is
+    /// gone.
+    pub range: Option<Range<usize>>,
+    pub severity: RunSeverity,
+    /// The file, as written.
+    pub path: String,
+    /// The line, from 1, and the column, from 1, if one was told.
+    pub line: usize,
+    pub column: Option<usize>,
+}
+
+/// Bytes of a run's text drawn as an error's or a warning's word.
+pub type RunWords = (Range<usize>, RunSeverity);
+
+/// What a run wrote: whole lines, and what they say. Places and words are in order, and none
+/// lies over another.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RunText {
+    pub text: String,
+    pub places: Vec<RunPlace>,
+    pub words: Vec<RunWords>,
+}
+
+/// The last run of a root.
+#[derive(Debug)]
+struct Run {
+    root: PathBuf,
+    buffer: BufferId,
+    directory: PathBuf,
+    command: String,
+    secret: bool,
+    places: Vec<RunPlace>,
+    errors: usize,
+    /// The place gone to last.
+    at: Option<usize>,
+}
+
+/// What the editor keeps of runs: the one started last comes last.
+#[derive(Debug, Default)]
+pub(super) struct Runs {
+    requests: Vec<RunRequest>,
+    kept: Vec<Run>,
+}
+
+impl Editor {
+    /// Asks the host to carry out `request`.
+    pub fn request_run(&mut self, request: RunRequest) {
+        self.runs.requests.push(request);
+    }
+
+    /// What commands asked of the host for runs, oldest first.
+    pub fn take_run_requests(&mut self) -> Vec<RunRequest> {
+        std::mem::take(&mut self.runs.requests)
+    }
+
+    /// The root a run from `buffer` is for: a run's own in its buffer, else the buffer's project's,
+    /// else the directory it stands in.
+    pub fn run_root(&self, buffer: BufferId) -> PathBuf {
+        if let Some(run) = self.runs.kept.iter().find(|run| run.buffer == buffer) {
+            return run.root.clone();
+        }
+        (self.buffer(buffer))
+            .and_then(|of| self.project(of.project()?))
+            .map_or_else(
+                || self.process_directory(buffer),
+                |project| project.root().to_path_buf(),
+            )
+    }
+
+    /// Whether `root` is a project's, not the directory of a buffer in none.
+    pub fn is_project_root(&self, root: &Path) -> bool {
+        self.projects.iter().any(|project| project.root() == root)
+    }
+
+    /// The buffer of the last run of `root`, if it is still there.
+    pub fn run_buffer(&self, root: &Path) -> Option<BufferId> {
+        let run = self.runs.kept.iter().find(|run| run.root == root)?;
+        self.buffer(run.buffer).is_some().then_some(run.buffer)
+    }
+
+    /// The run that `next-error` goes by from `buffer`: that of its root, else the one started
+    /// last.
+    pub fn run_for(&self, buffer: BufferId) -> Option<BufferId> {
+        self.run_buffer(&self.run_root(buffer)).or_else(|| {
+            (self.runs.kept.iter().rev())
+                .map(|run| run.buffer)
+                .find(|id| self.buffer(*id).is_some())
+        })
+    }
+
+    /// The last command of `root`: where it ran, the command, and whether a secret was yanked
+    /// into it.
+    pub fn run_command(&self, root: &Path) -> Option<(&Path, &str, bool)> {
+        let run = self.runs.kept.iter().find(|run| run.root == root)?;
+        Some((&run.directory, &run.command, run.secret))
+    }
+
+    /// Notes that `command` starts for `root` in `directory`, and gives the buffer it writes in:
+    /// `root`'s, emptied, or a new one.
+    pub fn begin_run(
+        &mut self,
+        root: &Path,
+        directory: &Path,
+        command: &str,
+        secret: bool,
+    ) -> BufferId {
+        let buffer = match self.run_buffer(root) {
+            Some(buffer) => {
+                self.set_internal_text(buffer, "");
+                buffer
+            }
+            None => self.add_run_buffer(root),
+        };
+        self.runs.kept.retain(|run| run.root != root);
+        if self.runs.kept.len() >= MAX_RUNS {
+            // The oldest that does not run: its buffer stays, as text alone.
+            let running: Vec<BufferId> = self.shell_runs().collect();
+            let oldest = (self.runs.kept.iter()).position(|run| !running.contains(&run.buffer));
+            if let Some(oldest) = oldest {
+                self.runs.kept.remove(oldest);
+            }
+        }
+        self.runs.kept.push(Run {
+            root: root.to_path_buf(),
+            buffer,
+            directory: directory.to_path_buf(),
+            command: command.to_owned(),
+            secret,
+            places: Vec::new(),
+            errors: 0,
+            at: None,
+        });
+        buffer
+    }
+
+    /// Adds the buffer of `root`'s runs, `*run: NAME*`, NAME its last part, with a number when
+    /// another root's has that name.
+    fn add_run_buffer(&mut self, root: &Path) -> BufferId {
+        let last = root.file_name().unwrap_or(root.as_os_str());
+        let last: String = (last.to_string_lossy().chars())
+            .filter(|c| !c.is_control())
+            .collect();
+        let name = format!("*run: {last}*");
+        let free = |name: &String| !self.buffers.iter().any(|(_, buffer)| buffer.name() == name);
+        let name = std::iter::once(name.clone())
+            .chain((2..).map(|n| format!("{name}<{n}>")))
+            .find(free)
+            .unwrap_or(name);
+        let id = self.add_internal_buffer(name, Mode::Run);
+        self.set_buffer_directory(id, root.to_path_buf());
+        if let Some(buffer) = self.buffer_mut(id) {
+            buffer.withhold_from_agents();
+        }
+        id
+    }
+
+    /// Adds what a run wrote at the end of its buffer `id`, taking out the oldest lines past
+    /// 8 MiB, and keeps the places it names. Cursors at the end stay at the end. Nothing happens
+    /// to another buffer.
+    pub fn append_run_text(&mut self, id: BufferId, text: RunText) {
+        if !(self.buffer(id)).is_some_and(|of| is_shell_output(of) && of.mode() == Mode::Run) {
+            return;
+        }
+        let RunText {
+            text,
+            mut places,
+            words,
+        } = text;
+        let Some(at) = self.runs.kept.iter().position(|run| run.buffer == id) else {
+            self.append_marked(id, &text, MAX_OUTPUT, &[]);
+            return;
+        };
+        let run = &self.runs.kept[at];
+        let (mut errors, mut others) = (run.errors, run.places.len() - run.errors);
+        places.retain(|place| {
+            let count = match place.severity {
+                RunSeverity::Error => &mut errors,
+                RunSeverity::Warning | RunSeverity::Note => &mut others,
+            };
+            *count += 1;
+            *count <= MAX_PLACES
+        });
+        let mut marks: Vec<(Range<usize>, Highlight)> = (places.iter())
+            .filter_map(|place| Some((place.range.clone()?, Highlight::RunPlace)))
+            .chain(words.into_iter().map(|(range, severity)| {
+                let face = match severity {
+                    RunSeverity::Error => Highlight::SessionFailed,
+                    RunSeverity::Warning => Highlight::UsageWarning,
+                    RunSeverity::Note => Highlight::RunPlace,
+                };
+                (range, face)
+            }))
+            .collect();
+        marks.sort_by_key(|(range, _)| range.start);
+        let added = self.append_marked(id, &text, MAX_OUTPUT, &marks);
+        let run = &mut self.runs.kept[at];
+        for place in &mut run.places {
+            place.range = (place.range.take()).and_then(|range| {
+                let start = range.start.checked_sub(added.taken)?;
+                Some(start..range.end - added.taken)
+            });
+        }
+        for mut place in places {
+            place.range = place.range.and_then(|range| added.place(&range));
+            run.errors += usize::from(place.severity == RunSeverity::Error);
+            run.places.push(place);
+        }
+    }
+
+    /// The places the run whose buffer is `id` named, in order; none for another buffer.
+    pub fn run_places(&self, id: BufferId) -> &[RunPlace] {
+        (self.runs.kept.iter())
+            .find(|run| run.buffer == id)
+            .map_or(&[], |run| &run.places)
+    }
+
+    /// The place gone to last in the run whose buffer is `id`, by its number in
+    /// [`Editor::run_places`].
+    pub fn run_at(&self, id: BufferId) -> Option<usize> {
+        self.runs.kept.iter().find(|run| run.buffer == id)?.at
+    }
+
+    /// Notes that the person goes to `place` of the run whose buffer is `id`: `next-error` goes
+    /// on from it, and the windows that show the buffer show it.
+    pub fn go_to_run_place(&mut self, id: BufferId, place: usize) {
+        let Some(run) = self.runs.kept.iter_mut().find(|run| run.buffer == id) else {
+            return;
+        };
+        let Some(named) = run.places.get(place) else {
+            return;
+        };
+        run.at = Some(place);
+        let Some(start) = named.range.as_ref().map(|range| range.start) else {
+            return;
+        };
+        for index in 0..self.windows.len() {
+            if self.windows[index].buffer() == id {
+                self.windows[index].selections = SelectionSet::new(start);
+                self.in_other_window(index, |editor| editor.follow_jump_at(index, false));
+            }
+        }
+    }
+
+    /// The place at `offset` of the run's buffer `id`, else the first one of its line.
+    pub fn run_place_at(&self, id: BufferId, offset: usize) -> Option<usize> {
+        let text = self.buffer(id)?.text();
+        let row = text.offset_to_point(offset.min(text.len())).row;
+        let line = text.line_start(row)..=text.line_end(row);
+        let of_line = |place: &RunPlace| {
+            (place.range.as_ref()).is_some_and(|range| line.contains(&range.start))
+        };
+        let places = self.run_places(id);
+        let over =
+            |place: &RunPlace| (place.range.as_ref()).is_some_and(|range| range.contains(&offset));
+        (places.iter().position(over)).or_else(|| places.iter().position(of_line))
+    }
+
+    /// Where the nearest line after the one at `offset` in the run's buffer `id` that names a
+    /// place names it, or before it.
+    pub fn run_place_near(&self, id: BufferId, offset: usize, forward: bool) -> Option<usize> {
+        let text = self.buffer(id)?.text();
+        let row = text.offset_to_point(offset.min(text.len())).row;
+        let (start, end) = (text.line_start(row), text.line_end(row));
+        let mut starts = (self.run_places(id).iter())
+            .filter_map(|place| place.range.as_ref())
+            .map(|range| range.start);
+        if forward {
+            return starts.find(|at| *at > end);
+        }
+        let last = starts.rfind(|at| *at < start)?;
+        let line = text.line_start(text.offset_to_point(last).row);
+        (self.run_places(id).iter())
+            .filter_map(|place| Some(place.range.as_ref()?.start))
+            .find(|at| *at >= line)
+    }
+
+    /// Selects a window for a file that a run's place opens in, if the selected one shows a run
+    /// and another may: the one used last that shows none, as Emacs leaves its compilation
+    /// buffer in view.
+    pub fn leave_run_window(&mut self) {
+        let runs = |editor: &Self, id| {
+            (editor.window_by_id(id))
+                .and_then(|window| editor.buffer(window.buffer()))
+                .is_some_and(|buffer| buffer.mode() == Mode::Run)
+        };
+        let here = self.tiled_id();
+        if !runs(self, here) {
+            return;
+        }
+        let other = (self.recent.iter().copied())
+            .find(|id| *id != here && self.pop_up_takes(*id) && !runs(self, *id));
+        if let Some(other) = other {
+            self.select_window(other);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

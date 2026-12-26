@@ -87,6 +87,7 @@ mod rename;
 pub(crate) mod replace;
 pub(crate) mod restart;
 pub(crate) mod review;
+pub(crate) mod runs;
 mod save;
 mod save_some;
 mod scroll;
@@ -240,6 +241,7 @@ const TABLES: &[&[Command]] = &[
     review::SAVED_COMMANDS,
     review::SEND_COMMANDS,
     review::START_COMMANDS,
+    runs::COMMANDS,
     save::COMMANDS,
     save_some::COMMANDS,
     scroll::COMMANDS,
@@ -355,15 +357,24 @@ pub(crate) fn prompt_text(editor: &oso_core::editor::Editor, name: &str) -> Opti
 
 /// The default the prompt of the command `name` offers, shown dim while nothing is typed and
 /// taken by an empty `RET` (ADR 0315): the number `C-u` on a floating terminal's key gives an
-/// empty name (ADR 0297), and the percentage an image is shown at (ADR 0231).
+/// empty name (ADR 0297), the percentage an image is shown at (ADR 0231), and the command that
+/// `compile` ran last (ADR 0361).
 pub(crate) fn prompt_default(editor: &oso_core::editor::Editor, name: &str) -> Option<String> {
-    terminal::float::prompt_default(editor, name).or_else(|| images::prompt_default(name))
+    terminal::float::prompt_default(editor, name)
+        .or_else(|| images::prompt_default(name))
+        .or_else(|| runs::prompt_default(editor, name))
 }
 
-/// The label of the prompt the command `name` opens, where it says more than the command's
-/// own: `M-!`'s and `M-&`'s name the directory the command runs in (ADR 0261).
-pub(crate) fn prompt_label(editor: &oso_core::editor::Editor, name: &str) -> Option<String> {
+/// The label of the prompt the command `name` opens, with a prefix argument if `prefix`, where it
+/// says more than the command's own: `M-!`'s, `M-&`'s and `compile`'s name the directory the
+/// command runs in (ADR 0261, ADR 0361).
+pub(crate) fn prompt_label(
+    editor: &oso_core::editor::Editor,
+    name: &str,
+    prefix: bool,
+) -> Option<String> {
     shell_command::prompt_label(editor, name)
+        .or_else(|| runs::prompt_label(editor, name, prefix))
         .or_else(|| agent_sessions::pull_prompt_label(editor, name))
 }
 
@@ -525,6 +536,18 @@ mod tests {
         "async-shell-command-new-buffer",
         "shell-command",
         "shell-command-interrupt",
+        // And so does a run, whose output agents never read, nor go by (ADR 0361).
+        "compilation-next-error",
+        "compilation-previous-error",
+        "compile",
+        "compile-goto-error",
+        "compile-stop-running",
+        "first-error",
+        "kill-compilation",
+        "next-error",
+        "previous-error",
+        "recompile",
+        "run-show",
         // Who may drive the editor.
         "agent-channel-allow",
         "agent-channel-start",

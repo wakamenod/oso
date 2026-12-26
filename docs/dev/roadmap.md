@@ -271,7 +271,7 @@ alongside the steps above, after M2-16:
   table of servers, then code actions and rename ([ADR 0138](adr/0138-language-servers.md)).
 - A git-porcelain subset: status, staging hunks, commit, push/pull, log,
   conflict resolution.
-- Compile buffer (running `just ci`), format on save.
+- Compile buffer (running `just ci`, [ADR 0361](adr/0361-running-builds-and-tests.md)), format on save.
 - The terminal, replacing a terminal app
   ([ADR 0120](adr/0120-the-terminal.md)): a PTY of oso's own, libghostty-vt as the
   engine (chosen by a time-boxed comparison), a thread per terminal, semi-char

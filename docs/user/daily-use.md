@@ -1858,6 +1858,32 @@ output in the order written.
 - Agents never run a shell command through oso, nor read its output buffers.
 - Not on Windows yet.
 
+## Running a build or tests
+
+`C-x p c` runs a command at the root of the buffer's project, such as `just ci` or `cargo test`, and `` C-x ` `` then goes to
+its errors one by one, as Emacs's `compile` and `next-error` do. In a session's buffer the command runs in the
+session's worktree, so you can check what an agent wrote. `C-c c` opens a menu of all of it:
+
+| Key | What it does |
+|---|---|
+| `C-c c c`, `C-x p c` | Run a command; an empty answer runs the last one, `C-u` runs it in the buffer's own directory |
+| `C-c c r` | Run the last command again; with `C-u`, edit it first |
+| `C-c c k` | Stop the run; asked twice, kill it at once |
+| `C-c c v` | Show what the run wrote |
+| `` C-x ` ``, `C-c c n` | Go to the next error |
+| `C-c c p`, `C-c c 1` | Go to the previous error, or to the first |
+
+- The command runs as `M-&`'s does (see [Shell commands](#shell-commands)), on the files as they are on disk: save first.
+- Its output streams into `*run: NAME*` beside, which keeps the last 8 MiB. There `n` and `p` go by the lines that
+  name a place in a file, warnings too, `RET` opens it, `g` runs again, `C-c C-k` stops the run and `q` closes the window.
+- An error is a place such as `src/a.rs:12:5`. `` C-x ` `` passes over warnings, notes, and files that are not in the project;
+  `RET` opens those too. `M-,` goes back.
+- One command runs for a project, and 4 in all; a worktree is a project of its own. The same command again stops the one
+  before; another one asks.
+- `C-x C-c` and `oso-restart` name a run that goes on, and end it. The last command is forgotten when oso ends.
+- Agents never start a run through oso, nor read what it wrote. A run has your rights: what an agent wrote runs as your
+  own code does.
+
 ## Claude Code in a plain terminal
 
 `M-x terminal` opens a terminal with your shell.

@@ -1118,6 +1118,8 @@ pub(crate) mod tests {
                 (Face::CurrentLine, READ),
                 (Face::Float, READ),
             ],
+            // A run's place (ADR 0361); on the row at point as the words beside it, an error's.
+            Face::RunPlace => &[(Face::Text, READ), (Face::CurrentLine, LABEL)],
             // What Claude thought is as quiet as before it was italic.
             Face::SessionThinking => &[
                 (Face::Text, LABEL),
@@ -1299,7 +1301,8 @@ pub(crate) mod tests {
     /// Of every face, only a session's own six (ADR 0165), Org's five (ADR 0228), Markdown's
     /// bold headings (ADR 0246), the space in front's name (ADR 0140), the key list's keys and
     /// groups' names (ADR 0326), a git status's headings and branch, a header's name, a key to press,
-    /// on a chip or not, and a list's selected name (ADR 0354) have a font style or a line.
+    /// on a chip or not, a list's selected name (ADR 0354), and a run's place (ADR 0361) have a font
+    /// style or a line.
     #[test]
     fn only_a_replys_classes_orgs_markdowns_the_key_lists_and_titles_have_a_look() {
         use crate::pane::Look;
@@ -1336,6 +1339,7 @@ pub(crate) mod tests {
                 (Face::RequestTitle, Bold, false, false),
                 (Face::CompletionName, Bold, false, false),
                 (Face::CompletionNameMatch, Bold, false, false),
+                (Face::RunPlace, Regular, true, false),
             ]
         );
     }
