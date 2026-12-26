@@ -364,6 +364,9 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
 - **The list of a file's previews** (`app/previews.rs`, [ADR 0360](adr/0360-previews-beside-the-code.md)) is brought up
   to date after each event, while a window shows it, from the definitions the editor has. `previews/choice.rs` says which
   one is chosen as the code changes, and `previews/lines.rs` lays the rows out.
+  The chosen one's picture is a block below the rows, fitted before a frame as an inline image is
+  (`previews/shown.rs`) and decoded by the view helper. `previews/picture.rs` keeps the old picture until the new one is
+  decoded, and `previews/answer.rs` reads what `android` answers. Nothing starts `android` yet.
 - **Flutter** (`app/flutter.rs`, [ADR 0343](adr/0343-dart-and-flutter.md)) finds the SDK
   (`flutter/find.rs`, with `near.rs` for the file's package and a worktree's main repository) and
   chooses a package's device. `flutter/tool.rs` is the one place that starts the SDK's `flutter`, and

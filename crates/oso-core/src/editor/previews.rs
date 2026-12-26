@@ -24,7 +24,7 @@ const MAX_PREVIEWS: usize = 500;
 const NAME_BYTES: usize = 200;
 
 /// What a command asks of the host for the window of previews.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PreviewRequest {
     /// List those of the selected window's file beside it.
     Open,
@@ -32,6 +32,10 @@ pub enum PreviewRequest {
     Step { forward: bool },
     /// Go to the chosen one in the code.
     Visit,
+    /// Draw the chosen one again.
+    Refresh,
+    /// Save the chosen one's picture to the new file at this path.
+    SavePicture(String),
 }
 
 /// A file's named preview.

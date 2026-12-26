@@ -83,6 +83,7 @@ fn drawn(shown: (u32, u32)) -> ThumbDrawn {
         turns: 1,
         flipped: false,
         shown,
+        faded: 0.0,
     }
 }
 

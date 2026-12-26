@@ -9,7 +9,10 @@
 //! - The selection stays in the code. The chosen preview is the one its cursor is in, or in the
 //!   annotations of, else the last one; with the list selected, it is the list's row.
 
+use std::time::Instant;
+
 use oso_core::buffer::{Buffer, BufferId};
+use oso_core::display_map::Block;
 use oso_core::editor::{NamedPreview, PreviewRequest};
 use oso_core::motion::WalkBudget;
 use oso_core::sexp::{self, Syntax, Table};
@@ -18,9 +21,15 @@ use oso_core::window::WindowId;
 use super::App;
 use super::other_window::{ACROSS, other_or_split};
 use choice::Choice;
+use picture::{Drawings, Shows};
+pub use save::Saved;
 
+mod answer;
 mod choice;
 mod lines;
+mod picture;
+mod save;
+mod shown;
 
 /// The list, once `preview-open` was run.
 #[derive(Default)]
@@ -42,6 +51,13 @@ struct List {
     code: Option<(u64, usize)>,
     /// What was written, and the row the cursor was put on.
     written: Option<lines::Page>,
+    /// How often it was written: writing takes the picture's block away.
+    writes: u64,
+    drawings: Drawings,
+    /// The block that was set, and the write it was set after.
+    block: Option<(Option<Block>, u64)>,
+    /// When the chosen one's picture begins to show as old.
+    old_at: Option<Instant>,
 }
 
 impl App {
@@ -63,9 +79,19 @@ impl App {
                     self.note_previews();
                     self.visit_preview();
                 }
+                PreviewRequest::Refresh => self.refresh_preview(),
+                PreviewRequest::SavePicture(path) => self.save_preview(path),
             }
         }
         self.note_previews();
+    }
+
+    /// Draws the chosen preview again: nothing draws yet.
+    fn refresh_preview(&mut self) {
+        if let Some(list) = &self.previews.list {
+            let said = format!("{} {}", list.language, lines::NOT_DRAWN);
+            self.editor.echo(said);
+        }
     }
 
     /// Lists the selected window's file, beside it.
@@ -87,6 +113,7 @@ impl App {
             },
         };
         let buffer = there.unwrap_or_else(|| self.editor.add_previews());
+        self.forget_previews();
         self.previews.list = Some(List {
             buffer,
             of,
@@ -96,11 +123,22 @@ impl App {
             choice: Choice::default(),
             code: None,
             written: None,
+            writes: 0,
+            drawings: Drawings::default(),
+            block: None,
+            old_at: None,
         });
         if let Some(window) = window {
             self.editor.show_in(window, buffer);
         }
         self.request_redraw();
+    }
+
+    /// Lets go of the list and of its pictures.
+    fn forget_previews(&mut self) {
+        if let Some(mut list) = self.previews.list.take() {
+            self.forget_pictures(list.drawings.clear());
+        }
     }
 
     /// The columns of the first window that shows `buffer`.
@@ -122,7 +160,7 @@ impl App {
             return;
         };
         if self.editor.buffer(list.buffer).is_none() {
-            self.previews.list = None;
+            self.forget_previews();
             return;
         }
         let Some(columns) = self.columns_of(list.buffer) else {
@@ -172,7 +210,11 @@ impl App {
             list.language = file.mode().name();
         }
         let of = (list.name.as_str(), list.language, state);
-        let page = lines::page(of, &list.rows, chosen, columns);
+        let now = Instant::now();
+        let drawing = (list.choice.key()).and_then(|key| list.drawings.get(&key));
+        list.old_at = drawing.and_then(|drawing| drawing.old_at(now));
+        let shows = drawing.map_or(Shows::Nothing, |drawing| drawing.shows(now));
+        let page = lines::page(of, &list.rows, (chosen, shows), columns);
         let row_kept =
             window.buffer() != list.buffer || shown.text().offset_to_point(cursor).row == page.row;
         if list.written.as_ref() == Some(&page) && row_kept {
@@ -186,6 +228,7 @@ impl App {
             page.row,
         );
         list.written = Some(page);
+        list.writes += 1;
         self.request_redraw();
     }
 

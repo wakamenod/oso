@@ -194,6 +194,9 @@ pub struct RowPicture<'a> {
     /// The tile it is centred in, where its block holds a grid of pictures (ADR 0325); none for
     /// a picture that has its block to itself.
     pub tile: Option<RowTile>,
+    /// How far it looks faded, from 0 for none up to 1, as an old picture of a preview is (ADR
+    /// 0360).
+    pub faded: f32,
 }
 
 /// A tile of a grid of pictures in a block (ADR 0325), in pixels from the picture's column and

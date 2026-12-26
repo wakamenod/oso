@@ -1,4 +1,4 @@
-//! The keys of the list of a file's previews, above the global ones (ADR 0360, step 3).
+//! The keys of the list of a file's previews, above the global ones (ADR 0360).
 //!
 //! Must not depend on: `dispatch`, `app` or winit; bindings are data.
 
@@ -7,5 +7,7 @@ pub const KEYS: &[(&str, &str)] = &[
     ("n", "preview-next"),
     ("p", "preview-previous"),
     ("RET", "preview-visit"),
+    ("g", "preview-refresh"),
+    ("s", "preview-save-picture"),
     ("q", "quit-window"),
 ];

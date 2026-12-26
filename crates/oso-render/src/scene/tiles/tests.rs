@@ -106,6 +106,7 @@ fn tiled(image: &PaneImage, row: usize, at: (u32, u32), marked: bool) -> RowPict
             height: 50,
             marked,
         }),
+        faded: 0.0,
     }
 }
 

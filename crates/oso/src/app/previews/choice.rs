@@ -28,6 +28,12 @@ impl Choice {
         self.at
     }
 
+    /// The chosen preview, by its name and how many of that name come before it, also while it is
+    /// missing.
+    pub(super) fn key(&self) -> Option<(String, usize)> {
+        (self.kept.as_ref()).map(|kept| (kept.name.clone(), kept.nth))
+    }
+
     /// Chooses the row `at` of `rows`, if there is one.
     pub(super) fn take(&mut self, rows: &[NamedPreview], at: usize) {
         let Some(row) = rows.get(at) else {

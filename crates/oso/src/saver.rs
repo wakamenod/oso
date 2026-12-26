@@ -55,6 +55,7 @@ mod configuration;
 mod elsewhere;
 mod kept;
 mod leaving;
+mod picture;
 mod report;
 pub(crate) mod tangle;
 mod temporary;
@@ -64,6 +65,7 @@ use attributes::kept_mode;
 use attributes::{Made, attributes_moved, keep_mode, keep_owner};
 pub use configuration::spawn_for_agent;
 pub use leaving::{AfterSave, Agreement, AgreementCell, FINISH_TIMEOUT, Leaving};
+pub(crate) use picture::save_new;
 pub use report::apply;
 #[cfg(all(test, unix))]
 use temporary::{TEMPORARY_PREFIX, open_new};

@@ -167,13 +167,29 @@ pub(super) fn draw_row_pictures(draws: &mut Draws, view: &TextView<'_>, layout: 
             }
             None => shown,
         };
-        if let Some(instance) = shown_in(rect, shown) {
+        if let Some(mut instance) = shown_in(rect, shown) {
+            instance.back[3] = faded_over(draws.theme.background(Face::Text), picture.faded);
             draws.images.push(ImageDraw {
                 image: picture.image.clone(),
                 instance,
             });
         }
     }
+}
+
+/// How far a picture over `background`, linear, is faded in linear light to look `faded` of the
+/// way gone, as it would if it were blended in sRGB: exact for white over a dark background and
+/// for black over a light one, which show the most.
+fn faded_over([red, green, blue, _]: [f32; 4], faded: f32) -> f32 {
+    let faded = faded.clamp(0.0, 1.0);
+    if faded == 0.0 {
+        return 0.0;
+    }
+    let below = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    let seen = below.powf(1.0 / 2.2);
+    let over: f32 = if seen < 0.5 { 1.0 } else { 0.0 };
+    let mixed = (over + (seen - over) * faded).powf(2.2);
+    ((over - mixed) / (over - below)).clamp(0.0, 1.0)
 }
 
 /// Adds each of `icons`' pictures on its row of `region`, from its top, as large as fits the row
@@ -751,6 +767,7 @@ mod tests {
             turns: 0,
             flipped: false,
             tile: None,
+            faded: 0.0,
         }
     }
 
@@ -774,6 +791,22 @@ mod tests {
         assert_eq!(shown(&[over(&image, 4, 4, 45)]), [[48.0, 98.0, 40.0, 30.0]]);
         // Past the screen's rows or the pane's columns, nothing.
         assert!(shown(&[over(&image, 9, 4, 30), over(&image, 1, 20, 30)]).is_empty());
+    }
+
+    #[test]
+    fn a_faded_picture_looks_as_faded_on_a_dark_and_a_light_background() {
+        use super::faded_over;
+        let near = |a: f32, b: f32| assert!((a - b).abs() < 0.002, "{a} for {b}");
+        for grey in [0.0, 0.01, 0.5, 1.0] {
+            near(faded_over([grey, grey, grey, 1.0], 0.0), 0.0);
+            near(faded_over([grey, grey, grey, 1.0], 1.0), 1.0);
+        }
+        // White at 40% over black is sRGB's 0.4, and black at 40% over white its 0.6.
+        near(
+            faded_over([0.0, 0.0, 0.0, 1.0], 0.6),
+            1.0 - 0.4_f32.powf(2.2),
+        );
+        near(faded_over([1.0, 1.0, 1.0, 1.0], 0.6), 0.6_f32.powf(2.2));
     }
 
     #[test]

@@ -391,6 +391,13 @@ impl Images {
         }
     }
 
+    /// Whether the picture at `path`, an inline image of `owner`'s, has its pixels.
+    pub(in crate::app) fn inline_decoded(&self, owner: u64, path: &Path) -> bool {
+        (self.thumbs.serials.get(&(owner, path.to_path_buf())))
+            .and_then(|serial| self.thumbs.thumbs.get(serial))
+            .is_some_and(|thumb| thumb.picture.is_some())
+    }
+
     /// Forgets `owner`'s inline images, so that its pictures are read again when asked.
     pub(in crate::app) fn forget_inline(&mut self, owner: u64) {
         self.thumbs.forget(owner);
@@ -473,6 +480,7 @@ impl App {
                 turns,
                 flipped,
                 shown,
+                faded: 0.0,
             };
             out.insert(*serial, drawn);
         }
