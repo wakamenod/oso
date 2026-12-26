@@ -469,7 +469,7 @@ indent = true      # only the lines edited since the file was read or saved
 # indent = false   # nothing (the default)
 ```
 
-It works in the modes `TAB` reindents in (Rust, TOML, CSS, JSON, HTML, JavaScript, TypeScript,
+It works in the modes `TAB` reindents in (Rust, TOML, CSS, JSON, HTML, XML, JavaScript, TypeScript,
 Go, Ruby, C, C++, Dart, Swift, Java, Kotlin, SQL and shell scripts), never in Markdown, YAML or plain text. Lines inside a string
 or a heredoc stay as they are, and so does a blank line with the cursor on it. It reindents first,
 then cleans whitespace, and one `C-z` puts back both (in a file past 256 KB, where the cleanup

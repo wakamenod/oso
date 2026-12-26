@@ -128,6 +128,36 @@ impl State {
         }
         .line();
     }
+
+    /// Whether the next line starts in a comment.
+    pub(crate) fn is_in_comment(&self) -> bool {
+        self.inside == Inside::Comment
+    }
+
+    /// Whether it starts in a quoted value.
+    pub(crate) fn is_in_value(&self) -> bool {
+        self.quote != 0
+    }
+
+    /// Whether it starts in what is read as it stands: a comment, a CDATA section, an instruction or
+    /// a quoted value.
+    pub(crate) fn is_inside(&self) -> bool {
+        let verbatim = matches!(
+            self.inside,
+            Inside::Comment | Inside::Cdata | Inside::Instruction
+        );
+        verbatim || self.is_in_value()
+    }
+
+    /// Whether it starts in a tag, past its name.
+    pub(crate) fn is_in_tag(&self) -> bool {
+        matches!(self.inside, Inside::StartTag | Inside::EndTag)
+    }
+
+    /// Whether it starts in a document type's declaration.
+    pub(crate) fn is_in_doctype(&self) -> bool {
+        self.doctype != Doctype::Outside
+    }
 }
 
 #[cfg(test)]

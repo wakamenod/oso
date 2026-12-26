@@ -410,6 +410,7 @@ pub(super) fn spots(rope: &Rope, cursors: &[usize], mode: Mode) -> Vec<Break> {
             }
             Mode::Json => pair(&[(b'{', b'}'), (b'[', b']')]),
             Mode::Html => tag_pair(rope, start, range.clone(), true),
+            Mode::Xml => tag_pair(rope, start, range.clone(), false),
             Mode::Toml => pair(&[(b'[', b']')]),
             _ => false,
         };
