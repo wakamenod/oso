@@ -7,12 +7,13 @@ use std::cell::Cell;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::thread::sleep;
 use std::time::{Duration, Instant, SystemTime};
 
-use oso_platform::process::{Carried, Executable, start_time};
+use oso_platform::process::{Carried, Executable, Sink, Source, Spawn, spawn, start_time};
 use serde_json::{Value, json};
 
-use super::{Ask, EMPTY, Loaded, Missing, read, read_with};
+use super::{Answer, Ask, EMPTY, Loaded, Missing, read, read_with};
 use crate::sessions::driver::event::Event;
 
 const CONVERSATION: &str = "ses_0000000000abcdefABCDEF0001";
@@ -28,7 +29,7 @@ impl Drop for Scratch {
 }
 
 /// A directory with a project, oso's state and `opencode`, a script that says it is `version` and, as `acp`, runs
-/// `acp`.
+/// `acp`. It was started once ([`first_start`]).
 fn scratch(name: &str, version: &str, acp: &str) -> (Scratch, PathBuf, Ask) {
     let root = std::env::temp_dir().join(format!("oso-earlier-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
@@ -40,11 +41,12 @@ fn scratch(name: &str, version: &str, acp: &str) -> (Scratch, PathBuf, Ask) {
     let program = root.join("opencode");
     let at = root.display();
     let script = format!(
-        "#!/bin/sh\ncd '{at}' || exit 1\necho \"$$ $*\" >> started\n\
+        "#!/bin/sh\n[ \"$1\" = first ] && exit 0\ncd '{at}' || exit 1\necho \"$$ $*\" >> started\n\
          case $1 in --version) {version};; acp) env > env; {acp};; esac\n"
     );
     fs::write(&program, script).unwrap();
     fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+    first_start(&program);
     let ask = Ask {
         process: Carried::new(std::process::id(), SystemTime::UNIX_EPOCH),
         version: "2.6.7".to_owned(),
@@ -56,6 +58,44 @@ fn scratch(name: &str, version: &str, acp: &str) -> (Scratch, PathBuf, Ask) {
         state: root.join("state"),
     };
     (Scratch(root), program, ask)
+}
+
+/// Starts `program` once and waits for its end, however long that takes: macOS checks a new program at its first
+/// start, which took over 10 s on a busy Mac, and the version is waited for 5 s alone. It notes nothing.
+fn first_start(program: &Path) {
+    let mut child = spawn(&Spawn {
+        executable: &Executable::absolute(program).unwrap(),
+        args: &["first".into()],
+        cwd: None,
+        project: None,
+        inherit: &[],
+        stdin: Source::Closed,
+        stdout: Sink::Null,
+        stderr: Sink::Null,
+        own_process_group: false,
+        own_session: false,
+        set: &[],
+        terminal: None,
+        pass_fd: None,
+        args_logged: true,
+    })
+    .unwrap();
+    assert!(child.wait().unwrap().success());
+}
+
+/// Whether `reading`, in `root`, comes to nothing because of `why`; if not, how long it took and how far it came.
+#[track_caller]
+fn gives_none(name: &str, root: &Scratch, reading: impl FnOnce() -> Answer, why: Missing) {
+    let began = Instant::now();
+    let answer = reading();
+    assert_eq!(
+        answer,
+        Err(why),
+        "{name}, after {:?}; started: {:?}; got: {:?}",
+        began.elapsed(),
+        text(root, "started"),
+        text(root, "got"),
+    );
 }
 
 const SAYS: &str = "echo 'opencode v2.6.7'";
@@ -96,14 +136,27 @@ fn text(root: &Scratch, name: &str) -> String {
     fs::read_to_string(root.0.join(name)).unwrap_or_default()
 }
 
-/// Whether every process that the stand-in noted as started has gone.
+/// Whether every process that the stand-in noted as started has gone, by [`LONG`] at the latest: less than a
+/// child left running would sleep.
+///
+/// One that another of them started is not oso's to reap: killed with the group, it is seen until it has ended
+/// and the system has reaped it, which may be a moment after the call returned.
 fn all_gone(root: &Scratch) -> bool {
     let started = text(root, "started");
     assert!(!started.is_empty());
-    let mut pids = started
+    let pids = started
         .lines()
-        .filter_map(|line| line.split(' ').next()?.parse().ok());
-    pids.all(|pid: u32| start_time(pid).unwrap().is_none())
+        .map(|line| line.split(' ').next().unwrap().parse().unwrap());
+    let until = Instant::now() + LONG;
+    for pid in pids {
+        while start_time(pid).unwrap().is_some() {
+            if Instant::now() >= until {
+                return false;
+            }
+            sleep(Duration::from_millis(5));
+        }
+    }
+    true
 }
 
 fn yes() -> bool {
@@ -148,6 +201,7 @@ fn a_path_that_a_shell_would_read_is_not_read_by_it() {
     let (root, program, ask) = scratch("path", SAYS, &sends());
     let odd = root.0.join("a $(touch pwned) ; touch pwned '");
     fs::rename(&program, &odd).unwrap();
+    first_start(&odd);
     assert!(read_with(&odd, &ask, yes, LONG).is_ok());
     assert!(!root.0.join("pwned").exists() && !root.0.join("work/pwned").exists());
 }
@@ -155,7 +209,8 @@ fn a_path_that_a_shell_would_read_is_not_read_by_it() {
 #[test]
 fn another_version_is_not_started() {
     let (root, program, ask) = scratch("updated", "echo 'opencode v2.7.0'", &sends());
-    assert_eq!(read_with(&program, &ask, yes, LONG), Err(Missing::Updated));
+    let reading = || read_with(&program, &ask, yes, LONG);
+    gives_none("updated", &root, reading, Missing::Updated);
     assert_eq!(text(&root, "started").lines().count(), 1, "--version alone");
     assert!(all_gone(&root));
 }
@@ -165,7 +220,8 @@ fn another_version_is_not_started() {
 fn another_version_that_greets_is_asked_nothing() {
     let acp = format!("{}{}sleep 60", turn(&[greets("2.7.0")]), turn(&[]));
     let (root, program, ask) = scratch("greets", SAYS, &acp);
-    assert_eq!(read_with(&program, &ask, yes, LONG), Err(Missing::Updated));
+    let reading = || read_with(&program, &ask, yes, LONG);
+    gives_none("greets", &root, reading, Missing::Updated);
     assert_eq!(text(&root, "got").lines().count(), 1);
     assert!(all_gone(&root));
 }
@@ -179,19 +235,14 @@ fn another_program_is_not_started() {
         ("none", ":"),
     ] {
         let (root, program, ask) = scratch(name, says, &sends());
-        assert_eq!(
-            read_with(&program, &ask, yes, LONG),
-            Err(Missing::NoProgram),
-            "{name}"
-        );
+        let reading = || read_with(&program, &ask, yes, LONG);
+        gives_none(name, &root, reading, Missing::NoProgram);
         assert_eq!(text(&root, "started").lines().count(), 1, "{name}");
     }
-    let (_root, program, ask) = scratch("gone", SAYS, &sends());
+    let (root, program, ask) = scratch("gone", SAYS, &sends());
     fs::remove_file(&program).unwrap();
-    assert_eq!(
-        read_with(&program, &ask, yes, LONG),
-        Err(Missing::NoProgram)
-    );
+    let reading = || read_with(&program, &ask, yes, LONG);
+    gives_none("gone", &root, reading, Missing::NoProgram);
     // The process of the one at work is another by now.
     assert_eq!(read(&ask, yes), Err(Missing::NoProgram));
 }
@@ -199,17 +250,13 @@ fn another_program_is_not_started() {
 #[test]
 fn trust_is_looked_at_before_each_start() {
     let (root, program, ask) = scratch("trust", SAYS, &sends());
-    assert_eq!(
-        read_with(&program, &ask, || false, LONG),
-        Err(Missing::NotTrusted)
-    );
+    let reading = || read_with(&program, &ask, || false, LONG);
+    gives_none("before the first", &root, reading, Missing::NotTrusted);
     assert_eq!(text(&root, "started"), "");
     let asked = Cell::new(0);
     let once = || asked.replace(asked.get() + 1) == 0;
-    assert_eq!(
-        read_with(&program, &ask, once, LONG),
-        Err(Missing::NotTrusted)
-    );
+    let reading = || read_with(&program, &ask, once, LONG);
+    gives_none("before the second", &root, reading, Missing::NotTrusted);
     assert_eq!(text(&root, "started").lines().count(), 1, "--version alone");
 }
 
@@ -243,7 +290,8 @@ fn one_that_refuses_ends_or_says_nothing_leaves_nothing() {
     ] {
         let (root, program, ask) = scratch(name, SAYS, &acp);
         let began = Instant::now();
-        assert_eq!(read_with(&program, &ask, yes, within), Err(why), "{name}");
+        let reading = || read_with(&program, &ask, yes, within);
+        gives_none(name, &root, reading, why);
         assert!(began.elapsed() < LONG, "{name}");
         assert!(all_gone(&root), "{name}: {}", text(&root, "started"));
     }
@@ -257,6 +305,7 @@ fn a_directory_for_no_configuration_that_holds_something_is_not_used() {
     assert!(read_with(&program, &ask, yes, LONG).is_ok());
     fs::write(Path::new(&empty).join("opencode.json"), "{}").unwrap();
     let before = text(&root, "started");
-    assert_eq!(read_with(&program, &ask, yes, LONG), Err(Missing::Failed));
+    let reading = || read_with(&program, &ask, yes, LONG);
+    gives_none("not empty", &root, reading, Missing::Failed);
     assert_eq!(text(&root, "started"), before);
 }
