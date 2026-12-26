@@ -31,7 +31,9 @@ use oso_core::rope::Rope;
 use serde_json::{Value, json};
 
 use crate::app::App;
-use crate::carry::native_carried::{self, CarriedAsk, MAX_NATIVE_CARRIED, NativeCarried, Turn};
+use crate::carry::native_carried::{
+    self, CarriedAsk, CarriedSteer, MAX_NATIVE_CARRIED, NativeCarried, Turn,
+};
 use crate::carry::pieces::Item;
 use crate::carry::terminals::CarriedBridge;
 use crate::carry::{Passed, Reply, base64};
@@ -280,7 +282,15 @@ impl App {
             .any(|b| b == native.buffer);
         let compacting = native.status.compacting.state.under_way();
         let next_request = native.control.as_ref().map_or(1, |c| c.next_request());
-        let sent: Vec<String> = native.rows.sending().map(|s| s.text.to_owned()).collect();
+        let (mut sent, mut steers) = (Vec::new(), Vec::new());
+        for (text, steer) in native.rows.sending_carried() {
+            steers.extend(steer.map(|(id, next)| CarriedSteer {
+                sent: sent.len(),
+                id: id.to_owned(),
+                next,
+            }));
+            sent.push(text.to_owned());
+        }
         let shows_todo = native.todo.list.shows();
         let open = self.native_open_requests(key);
         let paused = self.hosting.natives.going.paused.get_mut(&key)?;
@@ -310,6 +320,7 @@ impl App {
             next_request,
             asks,
             sent: sent.into_iter().map(&mut *item).collect(),
+            steers,
             background: u32::from(background),
             rest: (!rest.is_empty()).then(|| item(base64::base64(&rest))),
         })
@@ -520,6 +531,7 @@ mod tests {
                 item: 2,
             }],
             sent: vec![3],
+            steers: Vec::new(),
             background: 0,
             rest: Some(4),
         };

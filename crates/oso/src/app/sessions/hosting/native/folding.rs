@@ -7,7 +7,9 @@
 use super::attached::Again;
 use super::permissions::{Asking, split};
 use super::pictures::File;
-use super::{Native, control, mode, pictures, pull_create, sent_files, slash, status, suggesting};
+use super::{
+    Native, composer, control, mode, pictures, pull_create, sent_files, slash, status, suggesting,
+};
 use crate::sessions::driver::event::Event;
 use crate::sessions::native::rows::{Changes, Rows};
 use crate::sessions::native::status::Clock;
@@ -91,13 +93,20 @@ pub(super) fn fold(
         for change in slash::commands_event(native, &mut event) {
             folded.changes.add(change);
         }
-        if let Some(target) = turns::target(&event).filter(|_| new) {
-            native.composing.stream_turn(key, &target);
-            folded.targets.push(target);
-        }
+        let target = turns::target(&event).filter(|_| new);
         folded.todo |= native.todo.list.apply(&event);
+        let waited = native.rows.steer_waits();
         for change in native.rows.apply(event) {
             folded.changes.add(change);
+        }
+        // Its note says that a message sent into the turn waits.
+        folded.noted |= waited != native.rows.steer_waits();
+        // Read after the rows, which know whether a message sent into the turn was read.
+        if let Some(target) = target
+            && !composer::next_turn_comes(native, &target)
+        {
+            native.composing.stream_turn(key, &target);
+            folded.targets.push(target);
         }
     }
     folded

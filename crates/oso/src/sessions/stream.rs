@@ -64,6 +64,7 @@ use super::driver::talk::Talk;
 use super::driver::{Driver, Lines};
 use super::native::asks::Made;
 use super::native::side;
+use ids::Ids;
 pub use kept::Kept;
 use pause::Pausing;
 pub use pause::Pipes;
@@ -191,6 +192,9 @@ pub struct Stream {
     pausing: Arc<Pausing>,
     /// Why the reader ended the process, if it did.
     failed: Arc<Noted>,
+    /// The ids of the messages for a turn under way, once a thread of the stream's made them; never,
+    /// where the system gives no random bytes.
+    ids: Arc<Ids>,
 }
 
 /// A wake pair for the reader and one for the error reader, so that a pause ends their waits
@@ -293,6 +297,7 @@ impl Stream {
             reaped: Arc::clone(&reaped),
             pausing: Arc::clone(&pausing),
             failed: Arc::default(),
+            ids: Arc::default(),
         };
         let (replies, failed) = (stream.input.replies(), Arc::clone(&stream.failed));
         let reads = talk.clone();
@@ -304,42 +309,40 @@ impl Stream {
         let err = Arc::new(Mutex::new(Vec::new()));
         let (queue, events) = mpsc::sync_channel(QUEUE);
         let paused = (Arc::clone(&pausing), Arc::clone(&pausing));
-        let started = named("oso-native-batch", move || {
-            batch::batch(&events, deliver, None)
-        })
-        .and_then(|()| {
-            let (kept, paused) = (Arc::clone(&err), paused.0);
-            let mut stderr = Waiting {
-                pipe: stderr,
-                wakeup: err_wakeup,
-            };
-            named("oso-native-err", move || {
-                read::keep_end(&mut stderr, &kept, &paused);
-            })
-        })
-        .and_then(|()| {
-            let paused = paused.1;
-            let mut stdout = Waiting {
-                pipe: stdout,
-                wakeup: read_wakeup,
-            };
-            named("oso-native-read", move || {
-                let ours = read::Ours {
-                    process: &process,
-                    reaped: &reaped,
-                    replies,
-                    failed: &failed,
+        let started = (stream.batching(events, deliver, None))
+            .and_then(|()| {
+                let (kept, paused) = (Arc::clone(&err), paused.0);
+                let mut stderr = Waiting {
+                    pipe: stderr,
+                    wakeup: err_wakeup,
                 };
-                read::read(&reads, &mut stdout, rest, &queue, &ours, &err, &paused);
+                named("oso-native-err", move || {
+                    read::keep_end(&mut stderr, &kept, &paused);
+                })
             })
-        })
-        .and_then(|()| {
-            named("oso-native-write", move || {
-                write::write(talk, stdin, &lines, &pausing, |stdin| {
-                    stdin.try_clone().ok()
-                });
+            .and_then(|()| {
+                let paused = paused.1;
+                let mut stdout = Waiting {
+                    pipe: stdout,
+                    wakeup: read_wakeup,
+                };
+                named("oso-native-read", move || {
+                    let ours = read::Ours {
+                        process: &process,
+                        reaped: &reaped,
+                        replies,
+                        failed: &failed,
+                    };
+                    read::read(&reads, &mut stdout, rest, &queue, &ours, &err, &paused);
+                })
             })
-        });
+            .and_then(|()| {
+                named("oso-native-write", move || {
+                    write::write(talk, stdin, &lines, &pausing, |stdin| {
+                        stdin.try_clone().ok()
+                    });
+                })
+            });
         if let Err(e) = started {
             stream.kill();
             return Err(e);
@@ -567,6 +570,7 @@ fn named(name: &str, run: impl FnOnce() + Send + 'static) -> std::io::Result<()>
 mod batch;
 #[cfg(unix)]
 pub(crate) mod host;
+mod ids;
 mod kept;
 mod pause;
 mod process;

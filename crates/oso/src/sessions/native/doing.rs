@@ -23,6 +23,8 @@ use crate::sessions::driver::event::call::{self, Server};
 const NAME: usize = 24;
 /// What stands between two parts.
 const BETWEEN: &str = " · ";
+/// Of a message sent into the turn under way.
+const STEERED: &str = "steered, not read yet";
 
 /// What a session does now.
 #[derive(Debug, Clone, PartialEq)]
@@ -33,8 +35,13 @@ pub enum Doing {
     Interrupting,
     /// Its conversation is being compacted, for so many seconds.
     Compacting(u64),
-    /// A turn runs: for how many seconds, and what runs in it.
-    Running { seconds: u64, what: Option<String> },
+    /// A turn runs: for how many seconds, what runs in it, and whether a message sent into it is
+    /// not read yet (ADR 0303).
+    Running {
+        seconds: u64,
+        what: Option<String>,
+        steered: bool,
+    },
     /// Its newest turn ended, and no message was sent since.
     Ended(End),
 }
@@ -95,12 +102,19 @@ impl Doing {
                 ],
                 vec![quiet(format!(" {}", clock(*seconds)))],
             ],
-            Self::Running { seconds, what } => {
+            Self::Running {
+                seconds,
+                what,
+                steered,
+            } => {
                 let mut parts = vec![
                     vec![(mark.to_owned(), Tone::Running)],
                     vec![quiet(format!(" {}", clock(*seconds)))],
                 ];
                 parts.extend((what.iter()).map(|what| vec![quiet(format!("{BETWEEN}{what}"))]));
+                if *steered {
+                    parts.push(vec![quiet(format!("{BETWEEN}{STEERED}"))]);
+                }
                 parts.extend(stop.map(|key| {
                     vec![
                         quiet(BETWEEN.to_owned()),

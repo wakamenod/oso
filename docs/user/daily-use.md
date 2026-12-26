@@ -2108,7 +2108,7 @@ You write the next messages in the composer under the conversation, which agents
 The row under it says the permission mode, with the key that changes it, and the model. The mode changes
 once `claude` says that it did. At its right the row says what the send key does: `C-c C-c sends`; and
 while a turn runs, once you have written something,
-`C-c C-c queues for the turn's end · C-u C-c C-c stops and sends`. In a window too short for the row, the header says both.
+`C-c C-c steers · C-u C-u C-c C-c queues · C-u C-c C-c stops and sends`, or `C-c C-c queues for the turn's end` where the message cannot go into the turn. In a window too short for the row, the header says both.
 The row above the composer says what the session does: `1m 32s · Bash · C-c C-k stops` after two turning arrows while a
 turn runs, with the tool that runs (with `[ui] marks = "text"`, turning dots in the arrows' place), and `done 42 s · $0.23` once it ended, how long it took and what
 it alone cost, until your next message; the cost is left out where oso does not know what the
@@ -2138,14 +2138,26 @@ conversation says so and the message is back in your composer if that is empty. 
 end of what you have written there, for you to edit or send, with a leading `/` or an `@`
 escaped as below; after a command (`/`, `!` or `#` first), or an `@"` not closed, it puts nothing. `M-n` in an empty
 composer puts it in too. When you come back to a session that finished
-while you were elsewhere, the echo area says the first sentence of its last reply, as `NAME (last reply): …`. A message you send while Claude is working waits in a queue, grey at the end of the
+while you were elsewhere, the echo area says the first sentence of its last reply, as `NAME (last reply): …`.
+
+A message you send while Claude is working goes into the turn: Claude reads it after the tool calls it is
+making now, without stopping. Until then it shows after `↳` at the end of the conversation. If the turn
+ends first, the next one starts with it. This needs Claude Code 2.1.358 or later. With an older one,
+in a session on opencode, for a slash command, or while messages of yours are queued, the message is
+queued instead. `C-u C-u C-c C-c` queues it on purpose.
+
+A queued message waits, grey at the end of the
 conversation, and goes when the turn ends. On a queued message, `RET` takes it back into the
 composer, `e` edits it where it is (`C-c C-c` puts it back, `C-c C-k` leaves it as it was), `d`
 drops it, and `M-<up>` and `M-<down>` move it; `C-c C-q` goes to the queue. The queue's
 heading names the keys that work where you are. `C-c C-k`, in the
 composer or the conversation, interrupts the turn under way; what is queued then waits until
-you send again (`C-c C-c` with an empty composer sends the next). `C-u C-c C-c` interrupts the
-turn and sends your message first, ahead of the queue. `/btw QUESTION` is a side question:
+you send again (`C-c C-c` with an empty composer sends the next). A message Claude has not read yet
+comes back to your composer. If you have written something there, that stays as it is, and `M-p` in the
+composer brings the message back later. `C-u C-c C-c` interrupts the
+turn and sends your message first, ahead of the queue but after what Claude has not read yet.
+
+`/btw QUESTION` is a side question:
 Claude answers it from the conversation so far, with no tool, and neither the question nor the
 answer joins the conversation. It goes at once, even while Claude works, and the answer shows in
 a float over the window (`C-c a q` opens it again): `a` asks another, `k` cancels, `w` copies

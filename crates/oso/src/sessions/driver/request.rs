@@ -12,6 +12,8 @@ pub enum Request {
     Initialize,
     /// Ends the turn under way, keeping the process.
     Interrupt,
+    /// As [`Request::Interrupt`], and drops the messages the agent holds unread (ADR 0303).
+    InterruptAndDrop,
     /// Asks what the session cost and how much of the rate limits is used (part 3a).
     GetUsage,
     /// Asks the same for `*usage*` (ADR 0208), with the breakdown of what spends the limits

@@ -704,6 +704,9 @@ mod slash;
 mod space;
 mod split;
 mod status;
+// Its host's flows are `hosted`'s.
+#[cfg(target_os = "macos")]
+mod steer;
 mod stopped_waiting;
 mod suggest;
 mod switch;

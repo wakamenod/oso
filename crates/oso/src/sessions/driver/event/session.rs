@@ -15,6 +15,8 @@ pub struct Ready {
     pub model: String,
     /// The agent program's version.
     pub version: String,
+    /// The ids of the messages of oso's its turn was started with, where it says them (ADR 0303).
+    pub took: Box<[String]>,
 }
 
 /// An agent or a task that a tool call started, at work.

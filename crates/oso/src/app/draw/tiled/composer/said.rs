@@ -244,7 +244,7 @@ pub(in crate::app::draw) fn mark<'a>(
 /// the float's text, a queue's dim, a put back's as information (ADR 0308, Q4).
 fn mark_spans(says: &Says) -> [Span<'static>; 2] {
     let face = match says.outcome.mark_kind() {
-        MarkKind::Sends => Face::Float,
+        MarkKind::Sends | MarkKind::Steers => Face::Float,
         MarkKind::Queues => Face::Prompt,
         MarkKind::PutsBack => Face::DiagnosticInfo,
     };

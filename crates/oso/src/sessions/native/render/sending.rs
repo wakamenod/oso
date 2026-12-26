@@ -9,13 +9,18 @@ use std::ops::Range;
 use super::{Face, Rendered, one_line};
 use crate::sessions::native::rows::{Rows, Sending};
 
-/// In its turn, and once that ended: the two columns `〉` takes, so that nothing moves as
-/// the bar comes (ADR 0327).
-const MARKS: (&str, &str) = ("… ", "✗ ");
+/// In its turn, sent into the turn under way (ADR 0303), and once its turn ended: the two columns
+/// `〉` takes, so that nothing moves as the bar comes (ADR 0327).
+const SENT: &str = "… ";
+const STEERS: &str = "↳ ";
+const UNCONFIRMED: &str = "✗ ";
 /// What is said under one whose turn ended, after the program's name.
 const NOT_CONFIRMED: &str = " did not say it took this";
 /// And of one the person sent.
 const BRINGS_BACK: &str = ": M-p in the composer brings it back";
+
+/// Under one the person's stop dropped, before and after the program's name (ADR 0303).
+const DROPPED: (&str, &str) = ("stopped before ", " read it");
 
 /// The messages of `rows` being sent to `program`; nothing while none is.
 pub fn sending_rows(rows: &Rows, program: &str) -> Rendered {
@@ -28,10 +33,18 @@ pub fn sending_rows(rows: &Rows, program: &str) -> Rendered {
         }
         let start = out.text.len();
         let Sending {
-            text, from, ended, ..
+            text,
+            from,
+            ended,
+            steers,
+            ..
         } = sent;
         let from_here = out.faces.len();
-        let mark = if ended { MARKS.1 } else { MARKS.0 };
+        let mark = match (ended, steers) {
+            (true, _) => UNCONFIRMED,
+            (false, true) => STEERS,
+            (false, false) => SENT,
+        };
         match (from, sent.wake) {
             // oso's wake: its row's words, never its note as the person's (ADR 0302).
             (_, Some(words)) => {
@@ -49,7 +62,10 @@ pub fn sending_rows(rows: &Rows, program: &str) -> Rendered {
         if ended {
             let back = if sent.persons { BRINGS_BACK } else { "" };
             out.put(
-                &format!("  {program}{NOT_CONFIRMED}{back}\n"),
+                &match sent.dropped {
+                    true => format!("  {}{program}{}{back}\n", DROPPED.0, DROPPED.1),
+                    false => format!("  {program}{NOT_CONFIRMED}{back}\n"),
+                },
                 Some(Face::Dim),
             );
         }

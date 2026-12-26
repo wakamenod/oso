@@ -42,6 +42,9 @@ pub const MAX_SENT_TEXT: usize = 64 << 10;
 /// The most of what was read past the last whole line that goes, in bytes, before base64.
 pub const MAX_REST: usize = 1 << 20;
 
+/// The longest id of a message sent into a turn: oso's own, a UUID.
+const MAX_STEER_ID: usize = 64;
+
 /// The longest id of an ask's request.
 const MAX_REQUEST_ID: usize = 256;
 
@@ -69,6 +72,8 @@ pub struct NativeCarried {
     pub asks: Vec<CarriedAsk>,
     /// The texts sent it that it has not replayed, the oldest first.
     pub sent: Vec<usize>,
+    /// Those of [`NativeCarried::sent`] sent into a turn under way (ADR 0303).
+    pub steers: Vec<CarriedSteer>,
     /// How many tasks it runs in the background.
     pub background: u32,
     /// What was read past its last whole line, in base64.
@@ -82,6 +87,17 @@ pub struct Turn {
     /// How long it had run, in milliseconds, when it was carried.
     pub ran_ms: Option<u64>,
     pub compacting: bool,
+}
+
+/// A text sent into the turn under way that the CLI has not said it read (ADR 0303).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CarriedSteer {
+    /// Which of [`NativeCarried::sent`] it is.
+    pub sent: usize,
+    /// The id oso gave it.
+    pub id: String,
+    /// The turn it was sent into ended: it starts the next.
+    pub next: bool,
 }
 
 /// An open `can_use_tool` request: its id, and the item of the CLI's line that asked.
@@ -126,6 +142,12 @@ pub fn entry(carried: &NativeCarried) -> Option<Value> {
         return None;
     };
     entry.extend(fields);
+    // Left out with none, and nothing to a reader that does not know it: the texts wait as any do.
+    if !carried.steers.is_empty() {
+        let steer = |it: &CarriedSteer| json!({ "sent": it.sent, "id": it.id, "next": it.next });
+        let steers = carried.steers.iter().map(steer).collect();
+        entry.insert("steers".into(), steers);
+    }
     Some(Value::Object(std::mem::take(entry)))
 }
 
@@ -324,6 +346,7 @@ fn parse_entry(entry: &Map<String, Value>, claimed: Claimed) -> Option<NativeCar
             })
         })
         .collect::<Option<_>>()?;
+    let steers = steers(entry.get("steers"), claimed.sent.len())?;
     Some(NativeCarried {
         resume,
         process,
@@ -335,9 +358,33 @@ fn parse_entry(entry: &Map<String, Value>, claimed: Claimed) -> Option<NativeCar
         next_request: entry.get("next_request")?.as_u64()?,
         asks,
         sent: claimed.sent,
+        steers,
         background: u32::try_from(entry.get("background")?.as_u64()?).ok()?,
         rest: claimed.rest,
     })
+}
+
+/// The messages sent into a turn that `value` says, each one of the `sent` texts, no two the same.
+fn steers(value: Option<&Value>, sent: usize) -> Option<Vec<CarriedSteer>> {
+    let list = match value {
+        None | Some(Value::Null) => return Some(Vec::new()),
+        Some(value) => value.as_array()?,
+    };
+    let mut steers: Vec<CarriedSteer> = Vec::new();
+    for steer in list {
+        let at = usize::try_from(steer.get("sent")?.as_u64()?).ok()?;
+        let id = steer.get("id")?.as_str()?;
+        let known = steers.iter().any(|it| it.sent == at || it.id == id);
+        if at >= sent || known || id.is_empty() || id.len() > MAX_STEER_ID {
+            return None;
+        }
+        steers.push(CarriedSteer {
+            sent: at,
+            id: id.to_owned(),
+            next: steer.get("next")?.as_bool()?,
+        });
+    }
+    Some(steers)
 }
 
 #[cfg(test)]

@@ -322,3 +322,28 @@ fn a_resume_during_the_look_waits_for_its_end() {
     assert!(attaching.awaited(2));
     assert_eq!(attaching.wanted(), [2]);
 }
+
+/// One sent into a turn is known by its id (ADR 0303): one the transcript drew is dropped, with its
+/// replay, and one it did not shows at once, before any new message.
+#[test]
+fn a_message_sent_into_a_turn_is_dropped_by_its_id_alone() {
+    let seen: HashSet<String> = ["s1", "a1"].map(str::to_owned).into();
+    let steered = |id: &str| Event::Steered {
+        text: "same words".into(),
+        id: id.into(),
+    };
+    let mut wrote = Vec::new();
+    let mut events = vec![
+        steered("s1"),
+        message("s1", "same words"),
+        reply("a1"),
+        steered("s2"),
+    ];
+    assert!(!drop_replayed(
+        &seen,
+        &mut wrote,
+        &mut events,
+        &mut Vec::new()
+    ));
+    assert_eq!(events, [steered("s2")]);
+}

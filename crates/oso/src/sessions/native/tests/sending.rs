@@ -3,6 +3,7 @@
 //! Must not depend on: `app`, threads or a process; these tests drive the pure part only.
 
 use super::*;
+use crate::sessions::driver::claude::wire::{steered, steering_message, user_message};
 use crate::sessions::native::render::sending_rows;
 
 fn rows() -> Rows {
@@ -11,6 +12,13 @@ fn rows() -> Rows {
 
 fn replay(text: &str) -> String {
     serde_json::json!({"type": "user", "isReplay": true, "message": {"content": text}}).to_string()
+}
+
+fn replay_of(text: &str, id: &str) -> String {
+    let line = serde_json::json!({
+        "type": "user", "isReplay": true, "uuid": id, "message": {"content": text}
+    });
+    line.to_string()
 }
 
 fn sending(rows: &Rows) -> String {
@@ -263,4 +271,209 @@ fn oso_s_wake_is_its_own_row_never_the_persons() {
     let _ = rows.sent(&wake);
     read(&mut rows, &replay(&wake));
     assert_eq!(shown(&rows), "▸ Woken by oso · fix-login: turn ended.…\n");
+}
+
+/// One sent into the turn under way (ADR 0303) that the turn ended before reading is the next's,
+/// and unconfirmed only once that ended too.
+#[test]
+fn a_steer_waits_for_the_next_turns_end() {
+    let mut rows = rows();
+    let _ = rows.sent("Go");
+    let _ = rows.steered("Also this", "id-1");
+    assert_eq!(sending(&rows), "… Go\n\n↳ Also this\n");
+    read(&mut rows, RESULT);
+    let shown = sending(&rows);
+    assert!(
+        shown.contains("✗ Go\n") && shown.ends_with("\n↳ Also this\n"),
+        "{shown}"
+    );
+    assert_eq!(rows.sending_back(), Some("Also this"));
+    read(&mut rows, RESULT);
+    assert!(sending(&rows).contains("✗ Also this\n"));
+    assert_eq!(rows.sending_back(), None);
+}
+
+/// Read while the turn runs, it starts a part of it, each of which folds on its own; read by the
+/// next turn, it starts that one.
+#[test]
+fn a_steer_that_was_read_splits_the_turn_under_way() {
+    let call = |id: &str| {
+        format!(
+            r#"{{"type":"assistant","message":{{"id":"m{id}","content":[{{"type":"tool_use","id":"{id}","name":"Bash","input":{{"command":"ls"}}}}]}}}}"#
+        )
+    };
+    let anchors = |rows: &Rows| -> Vec<String> {
+        (rows.rows().iter())
+            .filter(|row| row.worked.is_some())
+            .map(|row| match &row.kind {
+                Kind::Prompt(text) => text.clone(),
+                other => format!("{other:?}"),
+            })
+            .collect()
+    };
+    let mut rows = rows();
+    let _ = rows.sent("Go");
+    read(&mut rows, &replay("Go"));
+    read(&mut rows, &call("a"));
+    let _ = rows.steered("Also this", "id-1");
+    read(&mut rows, &replay_of("Also this", "id-1"));
+    assert_eq!(sending(&rows), "");
+    read(&mut rows, &call("b"));
+    let _ = rows.steered("And that", "id-2");
+    read(&mut rows, RESULT);
+    assert_eq!(anchors(&rows), ["Go", "Also this"]);
+    read(&mut rows, &replay_of("And that", "id-2"));
+    read(&mut rows, &call("c"));
+    read(&mut rows, RESULT);
+    assert_eq!(anchors(&rows), ["Go", "Also this", "And that"]);
+}
+
+/// No steer pushes out one that waits.
+#[test]
+fn only_so_many_steers_wait() {
+    let mut rows = rows();
+    let mut sent = 0;
+    while rows.may_steer() {
+        assert_eq!(rows.steered("s", &format!("id-{sent}")), None);
+        sent += 1;
+    }
+    assert_eq!((sent, rows.sending().len()), (8, 8));
+    read(&mut rows, &replay_of("s", "id-0"));
+    assert!(rows.may_steer());
+}
+
+/// Two that the turn ended before reading come back as one text under the second's id (measured,
+/// CLI 2.1.358): each is its own row, of its own text, once.
+#[test]
+fn steers_read_at_once_are_a_row_each() {
+    let init = r#"{"type":"system","subtype":"init","user_message_uuids":["id-1","id-2"]}"#;
+    let lines = [
+        replay_of("Also this", "id-1"),
+        init.to_owned(),
+        replay_of("Also this\nAnd that", "id-2"),
+        r#"{"type":"result","subtype":"success","user_message_uuids":["id-1","id-2"]}"#.to_owned(),
+    ];
+    // As measured, and with the first's own replay, or both, never sent.
+    for left_out in [&lines[4..], &lines[..1], &lines[..3]] {
+        let mut rows = rows();
+        let _ = rows.steered("Also this", "id-1");
+        let _ = rows.steered("And that", "id-2");
+        read(&mut rows, RESULT);
+        for line in lines.iter().filter(|line| !left_out.contains(line)) {
+            read(&mut rows, line);
+        }
+        assert_eq!(sending(&rows), "");
+        let prompts: Vec<_> = (rows.rows().iter())
+            .filter_map(|row| match &row.kind {
+                Kind::Prompt(text) => Some(text.as_str()),
+                Kind::Note(note) => panic!("a note: {note}"),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(prompts, ["Also this", "And that"]);
+    }
+}
+
+/// The same text with no id, or another's, is not it; and its id with other words shows its own.
+#[test]
+fn a_steer_is_read_by_its_id_alone() {
+    let mut rows = rows();
+    let _ = rows.steered("Also this", "id-1");
+    read(&mut rows, &replay("Also this"));
+    read(&mut rows, &replay_of("Also this", "id-9"));
+    assert!(sending(&rows).ends_with("↳ Also this\n"));
+    let prompt = |rows: &Rows| {
+        (rows.rows().iter())
+            .any(|row| matches!(&row.kind, Kind::Prompt(text) if text == "Also this"))
+    };
+    assert!(!prompt(&rows));
+    read(&mut rows, &replay_of("Other words", "id-1"));
+    assert!(prompt(&rows) && sending(&rows).is_empty());
+    assert!(!shown(&rows).contains("Other words"));
+}
+
+/// A later message that is confirmed passes no steer over: that waits for its id.
+#[test]
+fn a_later_message_passes_no_steer_over() {
+    let mut rows = rows();
+    let _ = rows.sent("Lost");
+    let _ = rows.steered("Also this", "id-1");
+    let _ = rows.sent("Next");
+    read(&mut rows, &replay("Next"));
+    assert_eq!(sending(&rows), "\n↳ Also this\n");
+    assert!(shown(&rows).contains("Not confirmed by claude: Lost"));
+}
+
+/// Taken over from the oso before, a steer waits as it did there, for its id, through as many turns'
+/// ends as were left to it.
+#[test]
+fn a_steer_taken_over_waits_as_it_did() {
+    for next in [false, true] {
+        let mut before = rows();
+        let _ = before.sent("Plain");
+        let _ = before.steered_before("Also this", "id-1", next);
+        assert_eq!(
+            before.sending_carried().collect::<Vec<_>>(),
+            [("Plain", None), ("Also this", Some(("id-1", next)))]
+        );
+        read(&mut before, &replay_of("Also this", "id-1"));
+        assert!(!before.steer_waits());
+        assert!(shown(&before).contains("Also this"));
+    }
+}
+
+#[test]
+fn a_message_line_is_one_json_line() {
+    let line = user_message("a \"quote\"\nand a newline");
+    assert!(line.ends_with('\n'));
+    assert_eq!(line.matches('\n').count(), 1);
+    let value: serde_json::Value = serde_json::from_str(line.trim_end()).unwrap();
+    assert_eq!(value["message"]["content"], "a \"quote\"\nand a newline");
+    assert_eq!(value["type"], "user");
+    assert_eq!(value.get("priority"), None);
+}
+
+/// A steer is the same line but for its priority (ADR 0303, step 1).
+#[test]
+fn a_steering_line_is_a_message_to_be_read_next() {
+    let text = "a \"quote\"\nand a newline";
+    let read = |line: String| -> serde_json::Value {
+        assert!(line.ends_with('\n') && line.matches('\n').count() == 1);
+        serde_json::from_str(line.trim_end()).unwrap()
+    };
+    let mut plain = read(user_message(text));
+    plain["priority"] = "next".into();
+    plain["uuid"] = "an id".into();
+    assert_eq!(read(steering_message(text, "an id")), plain);
+    let said = |line: String| steered(line.trim_end().as_bytes());
+    assert_eq!(
+        said(steering_message(text, "an id")),
+        Some((text.to_owned(), "an id".to_owned()))
+    );
+    assert_eq!(said(user_message(text)), None);
+}
+
+/// Dropped by the person's stop, a steer says so until it is back in the composer, and is never
+/// carried; the next message that is read makes it a note.
+#[test]
+fn a_steer_dropped_unread_says_so() {
+    let mut rows = rows();
+    let ids = |ids: &[&str]| -> Vec<String> { ids.iter().map(|&id| id.to_owned()).collect() };
+    let _ = rows.steered("One", "id-1");
+    let _ = rows.steered("Two", "id-2");
+    let _ = rows.steered("Read", "id-3");
+    assert_eq!(
+        rows.steers_dropped(&ids(&["id-1", "id-2", "else"])),
+        ["One", "Two"]
+    );
+    assert!(rows.steers_dropped(&ids(&["id-1"])).is_empty(), "said once");
+    rows.steers_back(&ids(&["id-1"]));
+    assert_eq!(
+        sending(&rows),
+        "✗ Two\n  stopped before claude read it: M-p in the composer brings it back\n\n↳ Read\n"
+    );
+    assert_eq!(rows.sending_carried().count(), 1);
+    read(&mut rows, &replay_of("Read", "id-3"));
+    assert!(sending(&rows).is_empty());
+    assert!(shown(&rows).contains("Stopped before claude read it: Two"));
 }

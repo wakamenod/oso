@@ -170,6 +170,14 @@ impl Lines {
         }
     }
 
+    /// The text and the id of `line`, if oso wrote it into the turn under way (ADR 0303).
+    #[cfg_attr(not(unix), allow(dead_code, reason = "hosts run on Unix only"))]
+    pub fn steered(self, line: &[u8]) -> Option<(String, String)> {
+        match self {
+            Self::Claude => wire::steered(line),
+        }
+    }
+
     /// The line written first, as the process starts, ending in `\n`.
     pub fn first(self) -> String {
         match self {
@@ -191,6 +199,14 @@ impl Lines {
     pub fn message(self, text: &str) -> String {
         match self {
             Self::Claude => wire::user_message(text),
+        }
+    }
+
+    /// The line of the person's message `text`, with id `id`, for the turn under way, ending in
+    /// `\n`.
+    pub fn steer(self, text: &str, id: &str) -> String {
+        match self {
+            Self::Claude => wire::steering_message(text, id),
         }
     }
 

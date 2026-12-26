@@ -212,6 +212,7 @@ impl App {
             next_request: found.asked.map_or(1, |asked| asked.saturating_add(1)),
             asks: Vec::new(),
             sent: Vec::new(),
+            steers: Vec::new(),
             background: 0,
             rest: None,
         };

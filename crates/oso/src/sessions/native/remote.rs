@@ -30,6 +30,9 @@
 //!   (`command_lifecycle`): oso sends its own with no id, and they have neither (measured, CLI
 //!   2.1.330). At most [`MAX_COMING`] such ids are kept. Such a message is never the person's
 //!   message at oso (`rows`), whatever its text: a forged line only makes one read as less.
+//! - The one exception is a message oso sent into a turn (ADR 0303). It has an id, random and
+//!   oso's own, and so a lifecycle: `rows` knows it by that id before this judgement counts, and
+//!   shows the text oso sent, never the line's.
 
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};

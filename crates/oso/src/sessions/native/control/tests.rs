@@ -141,12 +141,23 @@ fn the_requests_and_their_answers_go_through_the_wire() {
     assert_eq!(value["type"], "control_request");
     assert_eq!(value["request_id"], "oso-3");
     assert_eq!(value["request"]["subtype"], "interrupt");
+    assert_eq!(value["request"].get("cancel_queued"), None);
+    let line = control::request(3, Request::InterruptAndDrop);
+    let value: serde_json::Value = serde_json::from_str(&line).unwrap();
+    assert_eq!(
+        value["request"],
+        serde_json::json!({ "subtype": "interrupt", "cancel_queued": true })
+    );
+    let dropped = wire::parse(
+        br#"{"type":"control_response","response":{"subtype":"success","request_id":"oso-3","response":{"still_queued":["b"],"cancelled":["a"]}}}"#,
+    );
+    assert_eq!(dropped.dropped(), ["a"]);
     let line = control::request(INITIALIZE, Request::Initialize);
     let value: serde_json::Value = serde_json::from_str(&line).unwrap();
     assert_eq!(value["request"]["subtype"], "initialize");
 
     let answer = |line: &str| match wire::parse(line.as_bytes()) {
-        Event::Claude(Own::Answer(answer)) => answer,
+        Event::Claude(Own::Answer(answer)) => *answer,
         other => panic!("{other:?}"),
     };
     assert_eq!(

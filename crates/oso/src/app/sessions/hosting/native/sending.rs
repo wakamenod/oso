@@ -70,7 +70,7 @@ fn free(editor: &Editor, native: &Native) -> bool {
 impl App {
     /// Whether session `key`'s composer holds nothing, and nothing is under way there, so that a text
     /// not sent may go back to it.
-    fn composer_free(&self, key: SessionKey) -> bool {
+    pub(super) fn composer_free(&self, key: SessionKey) -> bool {
         !self.dictation_under_way()
             && !self.reads_image_for(key)
             && (self.hosting.natives.map.get(&key)).is_some_and(|native| free(&self.editor, native))

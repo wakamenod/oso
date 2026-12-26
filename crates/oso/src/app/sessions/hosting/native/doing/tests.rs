@@ -47,6 +47,7 @@ fn a_session_does_what_its_state_says() {
     let running = Doing::Running {
         seconds: 92,
         what: Some("Bash".to_owned()),
+        steered: false,
     };
     assert_eq!(does(&native, Run::Running), Some(running));
     // Its request's line says that it waits.

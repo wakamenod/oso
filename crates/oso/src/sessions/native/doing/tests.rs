@@ -21,6 +21,7 @@ fn running(what: Option<&str>) -> Doing {
     Doing::Running {
         seconds: 92,
         what: what.map(str::to_owned),
+        steered: false,
     }
 }
 

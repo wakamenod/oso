@@ -9,7 +9,8 @@ use oso_core::frame::FrameSize;
 use oso_core::window::{DockSlot, Screen};
 
 use super::composed::put_at_end;
-use super::{Composing, HIDDEN, Run, Turn, new_docked_composer, settle_empty};
+use super::{Composing, HIDDEN, Turn, new_docked_composer, settle_empty};
+use crate::sessions::native::queue::Run;
 
 impl Composing {
     /// A message queued and taken to be edited.

@@ -76,7 +76,13 @@ impl App {
                 run: run_of(native, attaching.awaits(*key)),
                 leaving: false,
             };
-            let outcome = outcome(&native.composing.queue, turn);
+            let text = self
+                .editor
+                .buffer(composer)
+                .map(first_line)
+                .unwrap_or_default();
+            let able = super::steering::able(native, &text);
+            let outcome = outcome(&native.composing.queue, turn, able);
             refresh(&mut native.composing.says, (outcome, holds), placeholder);
         }
     }
@@ -91,6 +97,18 @@ fn holds(buffer: &Buffer) -> Holds {
     } else {
         Holds::Text
     }
+}
+
+/// The start of what the composer `buffer` holds, as far as a command's word goes: short, as it is
+/// read before each frame.
+fn first_line(buffer: &Buffer) -> String {
+    const MOST: usize = 256;
+    buffer
+        .text()
+        .chunks()
+        .flat_map(str::chars)
+        .take(MOST)
+        .collect()
 }
 
 /// Makes `kept` say `outcome` for a composer that `holds` what it does, with `placeholder`'s keys:
@@ -156,7 +174,7 @@ mod tests {
     use super::{
         Holds, Outcome, Placeholder, Run, Says, SendKeys, Turn, holds, outcome, refresh, run_of,
     };
-    use crate::sessions::native::queue::{Queue, Sent};
+    use crate::sessions::native::queue::{NotSteered, Queue, Sent};
     use crate::sessions::native::sends::text_of;
     use oso_core::buffer::Buffer;
     use oso_core::editor::Editor;
@@ -194,7 +212,10 @@ mod tests {
             leaving: false,
         };
         let mut queue = Queue::default();
-        assert_eq!(outcome(&queue, awaited), Outcome::QueuesUntilStarts);
+        assert_eq!(
+            outcome(&queue, awaited, Err(NotSteered::Unable)),
+            Outcome::QueuesUntilStarts
+        );
         assert_eq!(queue.send("Xdraft".to_owned(), awaited), Sent::Queued(1));
         assert_eq!(queue.paused(), None);
         let runs = Turn {

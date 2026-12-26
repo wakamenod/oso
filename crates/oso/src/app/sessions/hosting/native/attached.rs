@@ -322,6 +322,8 @@ fn drop_replayed(
         }
         match (super::adopt::uuid(&event), &event) {
             (_, Event::Wrote(text)) => wrote.push(text.clone()),
+            // Known by its id: drawn, or not read when the transcript was, and it shows so now.
+            (_, Event::Steered { id, .. }) if seen.contains(id) => {}
             // Its message is drawn whole once it comes.
             (_, Event::Partial(_)) => {}
             (Some(id), _) if seen.contains(id) => {

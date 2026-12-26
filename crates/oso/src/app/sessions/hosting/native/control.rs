@@ -27,6 +27,8 @@ use crate::sessions::worker::SessionKey;
 /// What an event of the control layer's comes to, carried out after the batch.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Follow {
+    /// The messages of these ids were dropped unread by the interrupt (ADR 0303).
+    Dropped(Box<[String]>),
     /// The interrupt's next step, or a log line.
     Interrupt(interrupt::Then),
     /// What the answer to a `set_permission_mode` request comes to.
@@ -54,6 +56,8 @@ pub(super) fn control_event(
     if native.remote.event(event) {
         follows.push(Follow::Canary);
     }
+    // Known by ids of oso's own, so also as a host says it again to an oso that did not ask.
+    follows.extend((!event.dropped().is_empty()).then(|| Follow::Dropped(event.dropped().into())));
     // Where its process is now, as this event finds it, for a mode's fallback.
     let process = mode::process(native, resumable);
     let Some(control) = native.control.as_mut() else {
@@ -61,7 +65,8 @@ pub(super) fn control_event(
     };
     let log = |why: String| Follow::Interrupt(interrupt::Then::Log(why));
     match event {
-        Event::Ready { init, .. } => {
+        Event::Ready { ready, init } => {
+            (native.composing.steering).ready(ready, &init.capabilities);
             follows.extend(control.system_init(&init.capabilities).map(log))
         }
         Event::Claude(Own::Answer(answer)) => match control.answered(answer) {
@@ -149,6 +154,7 @@ impl App {
     /// Carries out `follow` for native session `key`.
     pub(super) fn follow(&mut self, key: SessionKey, follow: Follow) {
         match follow {
+            Follow::Dropped(ids) => self.steers_dropped(key, &ids),
             Follow::Interrupt(then) => self.interrupt_step(key, then),
             Follow::Mode(then) => self.mode_step(key, then),
             Follow::Canary => {
@@ -185,6 +191,7 @@ impl App {
             .chain(self.side_deadline())
             .chain(self.compacting_deadline())
             .chain(self.hosting.natives.doing_deadline())
+            .chain(self.steering_deadline())
             .min()
     }
 
@@ -201,6 +208,7 @@ impl App {
         self.side_due(now);
         self.compacting_due(now);
         self.doing_due(now);
+        self.steering_due(now);
         let processes: Vec<_> = (self.hosting.natives.map.keys())
             .filter_map(|key| Some((*key, self.mode_process(*key)?)))
             .collect();

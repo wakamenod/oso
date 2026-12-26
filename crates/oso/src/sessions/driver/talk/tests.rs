@@ -233,3 +233,13 @@ fn a_poisoned_reader_is_broken() {
     assert_eq!(talk.message("go"), None);
     assert_eq!(talk.answer("n1", Reply::Deny("no".into())), None);
 }
+
+/// Only Claude takes a message into the turn under way yet (ADR 0303).
+#[test]
+fn a_steer_is_claudes_alone() {
+    let line = Talk::from(Lines::Claude)
+        .steer("go on", "i")
+        .expect("a line");
+    assert_eq!(line, Lines::Claude.steer("go on", "i"));
+    assert_eq!(open().steer("go on", "i"), None);
+}

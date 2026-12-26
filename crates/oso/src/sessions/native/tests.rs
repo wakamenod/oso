@@ -16,7 +16,7 @@ use super::render::{Face, render, tail, tokens};
 use super::rows::{Kind, RowChange, Rows, ToolState};
 use super::shown::LineStart;
 use super::turns::target;
-use crate::sessions::driver::claude::wire::{Own, parse, user_message};
+use crate::sessions::driver::claude::wire::{Own, parse};
 use crate::sessions::driver::event::Event;
 use crate::sessions::driver::event::{Block, MAX_LINE, MAX_TEXT};
 use crate::sessions::state::Target;
@@ -163,16 +163,6 @@ fn a_denied_call_stays_denied_after_its_error_result() {
             if tools.iter().any(|tool| matches!(tool.state, ToolState::Denied(_))))
     });
     assert_eq!(denied.count(), 1);
-}
-
-#[test]
-fn a_message_line_is_one_json_line() {
-    let line = user_message("a \"quote\"\nand a newline");
-    assert!(line.ends_with('\n'));
-    assert_eq!(line.matches('\n').count(), 1);
-    let value: serde_json::Value = serde_json::from_str(line.trim_end()).unwrap();
-    assert_eq!(value["message"]["content"], "a \"quote\"\nand a newline");
-    assert_eq!(value["type"], "user");
 }
 
 #[test]

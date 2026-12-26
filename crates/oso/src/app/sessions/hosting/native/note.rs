@@ -112,16 +112,29 @@ impl App {
             0 => String::new(),
             count => format!("{count} queued"),
         };
+        let steered = if native.rows.steer_waits() {
+            "steered"
+        } else {
+            ""
+        };
         let mark = native.remote.mark_with(strayed).unwrap_or_default();
         let compacting = match native.status.compacting.state.under_way() {
             true => "compacting",
             false => "",
         };
-        let front = [mark.as_str(), state, &working, compacting, &queued, &wake]
-            .into_iter()
-            .filter(|part| !part.is_empty())
-            .collect::<Vec<_>>()
-            .join(SEPARATOR);
+        let front = [
+            mark.as_str(),
+            state,
+            &working,
+            compacting,
+            steered,
+            &queued,
+            &wake,
+        ]
+        .into_iter()
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join(SEPARATOR);
         let of_opencode = native
             .opencode
             .as_ref()

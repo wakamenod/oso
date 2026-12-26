@@ -2513,7 +2513,7 @@ a switch made with its command stands until that setting changes in the file
   `C-c +` and `C-c -`, as it has no screen for an agent to read. Its next messages are
   written in its composer (step 2, ADR 0170), `*compose: NAME*`, withheld from agents, which
   floats over the transcript's last rows in a frame of its own (ADR 0308): its first row's mark
-  says what `C-c C-c` would do (`›` sends, `⏸` queues, `✎` puts back) and the row under its
+  says what `C-c C-c` would do (`›` sends, `↳` steers, `⏸` queues, `✎` puts back) and the row under its
   text says it in words at the right (ADR 0305), beside the session's footer at the left; its edge
   is blue while the keys go to it. The blank row above the float says what the session does, drawn and
   no text (ADR 0327, ADR 0304): `⠹ 1m 32s · Bash · C-c C-k stops`, its mark in step with `*Spaces*`'
@@ -2535,7 +2535,9 @@ a switch made with its command stands until that setting changes in the file
   end, and `M-n` past the newest message into an empty one, escaped as composed text is
   (ADR 0165, part 3f). Coming back to a session whose turn ended out of
   sight, the echo area says `NAME (last reply): …`, the first sentence of its last reply, withheld
-  from agents. Sent while a turn runs, a message waits in
+  from agents. Sent while a turn runs, a message is written into that turn, where the CLI takes it so
+  (ADR 0303): it stands after `↳` at the transcript's end until the CLI says by its id that it was
+  read, and the modeline says `steered`. Else, and with `C-u C-u C-c C-c`, it waits in
   oso's queue, at most 20, shown grey at the transcript's end as `Queued (N)` and counted in the
   modeline; the first goes when the turn ends. On a queued row `RET` takes it back into the
   composer, `e` edits it in its place (`C-c C-c` puts it back, `C-c C-k` gives the edit up),
@@ -2550,7 +2552,8 @@ a switch made with its command stands until that setting changes in the file
   `interrupt_receipt_v1`, else, or when the request goes unanswered (2 s) or its turn goes on
   (5 s), `SIGINT` and a resume with `--resume` (Windows, which has no `SIGINT`, says so
   instead); the modeline says `interrupting` meanwhile, and the queue pauses until the next
-  send. `/` as an empty composer's first character, or `C-c /`, completes over the session's
+  send. A steered message not read yet is dropped by that request and goes back into the composer, if
+  that is free; else it stands after `✗`, and `M-p` has it. `/` as an empty composer's first character, or `C-c /`, completes over the session's
   slash commands in the minibuffer (step 2d), each with its argument hint and description, and
   puts the one chosen first; a command sent shows as the person's row at once, and `/clear`
   is refused, as oso would not follow its new conversation. `/model` chosen there goes on to a
@@ -2564,7 +2567,7 @@ a switch made with its command stands until that setting changes in the file
   resume, a mode switch's and a fork start with both; a session resumed after oso restarted
   does not. `C-u C-c C-c` interrupts and sends
   the composer's text first, ahead of the queue,
-  which then goes on; with no turn under way it is `C-c C-c`. `/btw QUESTION`, in any case
+  which then goes on, but after a steered message not read yet; with no turn under way it is `C-c C-c`. `/btw QUESTION`, in any case
   after leading blanks, is a side question (ADR 0239), taken before the queue and never sent as
   a message: its `side_question` goes on the control layer at once, and `*btw: NAME*` opens in
   the centred buffer float, as `*usage*`'s, each exchange as `/btw QUESTION` and the answer
