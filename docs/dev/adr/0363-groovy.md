@@ -44,7 +44,11 @@ Whether `gvy` knows Gradle's names once it has run the project's build was not t
   - **A `/` starts a string** where a value may stand and another `/` closes it on the line; else it divides.
   - **A call without brackets,** `id 'java'`, is told by its place: a name that starts a statement, with a string, a number or a name after it. A type is told by its capital letter, and a constant by being all in capitals.
 - **No language server is built in** (Q4). A person can name one in their configuration; `daily-use.md` says how.
-- **Indentation** by oso's own rules, four columns, as Gradle's own examples.
+- **Indentation** by oso's own rules, four columns, as Gradle's own examples, over the pieces the reader gives.
+  - **All goes one level in:** what a bracket holds, and the further lines of a statement. Nothing is lined up with what is above it.
+  - **A `case`** goes one level in from its `switch`, and its lines one more.
+  - **A statement after a label,** as a test's `when:`, may stand at the label's column or one level in, and stays where it is (the author, 2026-12-27): projects write both, and reindenting on save would else change a whole file. From any other column it goes to where the first one after the label stands. The next label and the block's closer go to the label's column and the block's.
+  - **A line in a string over lines** keeps its indentation.
 
 ### Steps
 
@@ -61,11 +65,11 @@ Whether `gvy` knows Gradle's names once it has run the project's build was not t
 
 ## Consequences
 
-- The mode has no indentation rules until step 3: a new line keeps the indentation of the one before.
+- A line that starts with `+` or `-` outside brackets starts a statement, as Groovy reads it.
 - No errors, completion or jumps in Groovy files. In a trusted Java project `jdtls` still marks a broken `build.gradle` (ADR 0356).
 - What the reader takes a `/` for will be wrong at times, for that line alone. A `/…/` string over lines reads as code, and to moves by expression every one does.
 - A name alone in a string's `${…}` or after its `$` is drawn as plain text, as in Kotlin.
-- `Mode::Groovy`, `sexp::Table::Groovy`, `oso_core::groovy`, `DefunKind::Block`, `Language::Groovy` and `Icon::Groovy` join the public API.
+- `Mode::Groovy`, `sexp::Table::Groovy`, `oso_core::groovy`, `oso_core::indent::groovy`, `DefunKind::Block`, `Language::Groovy` and `Icon::Groovy` join the public API.
 
 ## Alternatives considered
 

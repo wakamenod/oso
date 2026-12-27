@@ -11,6 +11,8 @@ pub(in crate::indent) struct Head {
     pub(super) len: usize,
     /// Whether the line's text starts at its start, with no spaces or tabs before it.
     pub(super) flush: bool,
+    /// The column the text of an existing line is written at.
+    pub(super) column: usize,
 }
 
 impl Head {
@@ -20,6 +22,7 @@ impl Head {
             bytes: [0; HEAD_BYTES],
             len: 0,
             flush: true,
+            column: 0,
         }
     }
 
@@ -45,6 +48,11 @@ impl Head {
     /// Whether the line's text starts at column 0, with no spaces or tabs before it.
     pub(in crate::indent) fn is_flush(&self) -> bool {
         self.flush
+    }
+
+    /// The column an existing line's text is written at.
+    pub(in crate::indent) fn column(&self) -> usize {
+        self.column
     }
 
     /// Where the line goes inside a block comment: one that starts with `*` past the comment's

@@ -1790,6 +1790,20 @@ otherwise ([ADR 0359](adr/0359-kotlin.md)):
 - `TAB` on an annotation above a `get` moves it to the property's column, as the `get` is not read yet.
 - A line in a raw string keeps its indentation; a new one takes the line before's.
 
+## Indentation in Groovy
+
+As Gradle's own examples, four spaces a level unless EditorConfig or `[modes.groovy]` says otherwise
+([ADR 0363](adr/0363-groovy.md)):
+
+- Everything goes one level in, as in Kotlin: a block's or a closure's lines, what a bracket holds, the
+  further lines of a statement, and a body with no braces. Nothing is lined up.
+- A statement goes on after a `,` or an operator at a line's end, and before a `.`, `?`, `:`, `&&` or `||` at
+  the next one's start. A line that starts with `+` or `-` starts a statement of its own.
+- A `case` goes one level in from its `switch`, and its lines one more.
+- After a label, as a test's `when:`, a statement stays at the label's column or one level in, whichever it is written at; from
+  any other column it goes to the first statement's. A new line goes under the statement before it, or under the label.
+- A line in a string over lines keeps its indentation; a new one takes the line before's.
+
 ## Library classes in Java and Kotlin
 
 `M-.` on a name from a library opens its class in a read-only buffer named for its file and its module or

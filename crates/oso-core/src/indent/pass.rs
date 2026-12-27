@@ -248,12 +248,8 @@ impl<'a> Reader<'a> {
 
     /// The start of the line here, read ahead without passing it, or none past the budget
     /// or [`MAX_LEAD`].
-    fn head(&mut self, budget: &mut Budget) -> Option<Head> {
-        let mut head = Head {
-            bytes: [0; HEAD_BYTES],
-            len: 0,
-            flush: true,
-        };
+    fn head(&mut self, tab_width: TabWidth, budget: &mut Budget) -> Option<Head> {
+        let mut head = Head::blank();
         // Past the chunk at hand, from the rope: rare, so a seek is fine.
         let after = self.at + self.rest.len();
         let more = std::iter::once_with(|| self.rope.chunks_in_range(after..self.rope.len()));
@@ -266,7 +262,13 @@ impl<'a> Reader<'a> {
                     b'\n' => break 'pieces,
                     b'\r' => {}
                     b' ' | b'\t' if head.len == 0 && read > MAX_LEAD => return None,
-                    b' ' | b'\t' if head.len == 0 => head.flush = false,
+                    b' ' | b'\t' if head.len == 0 => {
+                        head.flush = false;
+                        head.column = match byte {
+                            b'\t' => tab_width.next_stop(head.column),
+                            _ => head.column + 1,
+                        };
+                    }
                     _ => {
                         head.bytes[head.len] = byte;
                         head.len += 1;
@@ -407,7 +409,7 @@ fn answer_at<'a, L: Lexer>(
         // Nothing follows the break on an empty line.
         Line::Empty(_) => Some(Head::blank()),
         // `RET` before the `)` typed with its `(`.
-        _ => (p.reader.head(budget)).map(|head| {
+        _ => (p.reader.head(settings.tab_width(), budget)).map(|head| {
             let more = new && head.closes() && more::is_asked(rope, asked.target, L::MORE);
             if more { Head::blank() } else { head }
         }),
