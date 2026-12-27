@@ -28,12 +28,14 @@
 mod answer;
 mod braces;
 mod line;
+mod objc;
 mod scan;
 
 use super::pass::{Head, Lexer, MAX_DEPTH, is_word_byte};
 use super::{Answer, Settings};
 use answer::comment_line;
 use line::{closes, opens};
+use objc::Parts;
 
 /// The longest delimiter of a C++ raw string, `R"delimiter(...)delimiter"`.
 const RAW_DELIMITER: usize = 16;
@@ -207,6 +209,10 @@ struct Statement {
     /// The column of the `do` whose body has ended, whose `while` comes next.
     after_do: Option<usize>,
     prev: Token,
+    /// In Objective-C, the parts of a method's head.
+    parts: Parts,
+    /// In Objective-C, it ends with its line, as `@end` does.
+    line: bool,
 }
 
 impl Statement {
@@ -223,6 +229,8 @@ impl Statement {
         colon_at: None,
         after_do: None,
         prev: Token::None,
+        parts: Parts::NONE,
+        line: false,
     };
 }
 
@@ -259,6 +267,8 @@ struct Frame {
     /// The last token read in a list, and whether a `->` came since its last `,`.
     prev: Token,
     arrow: bool,
+    /// In Objective-C, the parts of a message.
+    parts: Parts,
     /// How many of [`C::subs`] and [`C::ifs`] were there when it opened.
     subs_from: usize,
     ifs_from: usize,
@@ -266,8 +276,8 @@ struct Frame {
     level_below: usize,
 }
 
-/// The rules of C, or of C++ when `CPP`.
-pub(super) struct C<const CPP: bool> {
+/// The rules of C, or of C++ when `CPP`, with Objective-C's when `OBJC`.
+pub(super) struct C<const CPP: bool, const OBJC: bool = false> {
     settings: Settings,
     inside: Inside,
     open: Vec<Frame>,
@@ -283,7 +293,7 @@ pub(super) struct C<const CPP: bool> {
     ifs: Vec<usize>,
 }
 
-impl<const CPP: bool> Lexer for C<CPP> {
+impl<const CPP: bool, const OBJC: bool> Lexer for C<CPP, OBJC> {
     const MORE: &'static [&'static str] = super::pass::OPERATORS;
 
     fn fresh(settings: Settings) -> Self {
@@ -315,6 +325,7 @@ impl<const CPP: bool> Lexer for C<CPP> {
     fn is_anchor(line: &[u8]) -> bool {
         match line.first() {
             Some(b'}') => true,
+            Some(b'@' | b'-' | b'+') => OBJC && objc::is_anchor(line),
             // The first letters of the anchor words, so most lines cost one comparison.
             Some(b'a'..=b'f' | b'i' | b'l' | b'n' | b's' | b't' | b'u' | b'v') => {
                 let end = line
@@ -372,6 +383,9 @@ impl<const CPP: bool> Lexer for C<CPP> {
         if text.first() == Some(&b'#') {
             return Some(Answer::Column(0));
         }
+        if OBJC && objc::is_at_column_0(text, !new && head.is_flush()) {
+            return Some(Answer::Column(0));
+        }
         // As cc-mode, a comment line at column 0 stays there.
         if !new && head.is_flush() && (text.starts_with(b"//") || text.starts_with(b"/*")) {
             return Some(Answer::Keep);
@@ -383,7 +397,7 @@ impl<const CPP: bool> Lexer for C<CPP> {
     }
 }
 
-impl<const CPP: bool> C<CPP> {
+impl<const CPP: bool, const OBJC: bool> C<CPP, OBJC> {
     fn statement(&self) -> &Statement {
         match self.level.checked_sub(1) {
             Some(at) => &self.open[at].statement,
@@ -441,6 +455,7 @@ impl<const CPP: bool> C<CPP> {
             statement: Statement::NONE,
             prev: Token::Operator,
             arrow: false,
+            parts: Parts::NONE,
             subs_from: self.subs.len(),
             ifs_from: self.ifs.len(),
             level_below: self.level,

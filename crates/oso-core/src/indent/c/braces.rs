@@ -6,15 +6,16 @@
 
 use super::{C, Decl, Header, Kind, Owner, Statement, Token};
 
-impl<const CPP: bool> C<CPP> {
+impl<const CPP: bool, const OBJC: bool> C<CPP, OBJC> {
     /// A `{` at `column`, the first token on its line when `first`, on a line indented to
-    /// `indent`.
+    /// `indent`; in Objective-C, past an `@` when `boxed`.
     pub(super) fn open_brace(
         &mut self,
         column: usize,
         first: bool,
         indent: usize,
         label: Option<usize>,
+        boxed: bool,
     ) {
         let size = self.settings.indent_size();
         if self.deeper > 0 {
@@ -22,7 +23,7 @@ impl<const CPP: bool> C<CPP> {
             return;
         }
         if !self.at_statements() {
-            self.brace_in_list(column, first, indent);
+            self.brace_in_list(column, first, indent, boxed);
             return;
         }
         let (subs_from, _) = self.level_from();
@@ -56,10 +57,12 @@ impl<const CPP: bool> C<CPP> {
                 }
             }
             (_, Some(start)) => {
-                let kind = brace_kind(&statement);
+                let own = Self::brace(&statement, boxed);
+                let kind = own.unwrap_or_else(|| brace_kind(&statement));
                 let close = match kind {
                     _ if first => indent,
                     Kind::Block(Owner::Lambda) => indent,
+                    _ if boxed => indent,
                     _ => start,
                 };
                 (kind, close, start)
@@ -71,16 +74,23 @@ impl<const CPP: bool> C<CPP> {
             statement.header = Header::None;
             statement.start.get_or_insert(close);
         }
+        if OBJC {
+            self.parts().caret = false;
+        }
         self.push(kind, close, close + size, header);
     }
 
     /// A `{` inside brackets: a lambda's body after `)`, `]` or `mutable`, a brace list
     /// otherwise.
-    fn brace_in_list(&mut self, column: usize, first: bool, indent: usize) {
+    fn brace_in_list(&mut self, column: usize, first: bool, indent: usize, boxed: bool) {
         let size = self.settings.indent_size();
         let Some(&frame) = self.open.last() else {
             return;
         };
+        if OBJC && std::mem::take(&mut self.parts().caret) {
+            self.push(Kind::Block(Owner::Lambda), indent, indent + size, indent);
+            return;
+        }
         // C has no lambdas: there, `(T) {` is a compound literal's list.
         let lambda = matches!(frame.prev, Token::Close | Token::Blocky)
             || (frame.prev == Token::Word && frame.arrow);
@@ -88,7 +98,7 @@ impl<const CPP: bool> C<CPP> {
             self.push(Kind::Block(Owner::Lambda), indent, indent + size, indent);
             return;
         }
-        let close = if first {
+        let close = if first || boxed {
             indent
         } else if frame.kind == Kind::List && frame.element != Some(column) {
             frame.element.unwrap_or(frame.body)

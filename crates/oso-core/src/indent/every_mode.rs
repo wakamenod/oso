@@ -1,6 +1,6 @@
 //! Every mode's rules and its answer past the budget, for the tests that run them all (ADR
 //! 0115, ADR 0164, ADR 0215, ADR 0343, ADR 0346, ADR 0347, ADR 0348, ADR 0349, ADR 0356, ADR 0359,
-//! ADR 0362, ADR 0363).
+//! ADR 0362, ADR 0363, ADR 0364).
 //!
 //! Must not depend on: `buffer` or `editor`; the tests run on ropes alone.
 
@@ -9,13 +9,13 @@ use super::pass::fallback;
 use super::tests::Rules;
 use super::{
     Answer, Budget, Line, Settings, bash, c, cpp, css, dart, dockerfile, fundamental, go, groovy,
-    html, java, javascript, json, just, kotlin, markdown, python, ruby, rust, sql, swift, toml,
-    typescript, xml, yaml,
+    html, java, javascript, json, just, kotlin, markdown, objc, python, ruby, rust, sql, swift,
+    toml, typescript, xml, yaml,
 };
 use crate::rope::Rope;
 
 /// Every mode's rules, once each, YAML's last.
-pub(super) const ALL_RULES: [Rules; 25] = [
+pub(super) const ALL_RULES: [Rules; 26] = [
     rust,
     ruby,
     c,
@@ -26,6 +26,7 @@ pub(super) const ALL_RULES: [Rules; 25] = [
     java,
     kotlin,
     groovy,
+    objc,
     python,
     sql,
     dockerfile,
@@ -46,7 +47,7 @@ pub(super) const ALL_RULES: [Rules; 25] = [
 /// The answer past the budget of the rules of [`ALL_RULES`], in the same order. YAML's
 /// is Fundamental's: a new line copies the nearest non-blank line's indentation.
 pub(super) type Fallback = fn(&Rope, Settings, Line, &mut Budget) -> Answer;
-pub(super) const FALLBACKS: [Fallback; 25] = [
+pub(super) const FALLBACKS: [Fallback; 26] = [
     fallback::<super::rust::Rust>,
     fallback::<super::ruby::Ruby>,
     fallback::<super::c::C<false>>,
@@ -57,6 +58,7 @@ pub(super) const FALLBACKS: [Fallback; 25] = [
     fallback::<super::java::Java>,
     fallback::<super::kotlin::Kotlin>,
     fallback::<super::groovy::Groovy>,
+    fallback::<super::c::C<true, true>>,
     fallback::<super::python::Python>,
     fallback::<super::sql::Sql>,
     fallback::<super::dockerfile::Dockerfile>,

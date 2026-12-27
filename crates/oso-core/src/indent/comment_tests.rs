@@ -5,12 +5,12 @@
 use super::tests::{Rules, new_lines, reindented};
 use super::{
     Answer, Budget, Line, Settings, c, cpp, css, dart, go, groovy, html, java, javascript, json,
-    kotlin, rust, sql, swift, typescript,
+    kotlin, objc, rust, sql, swift, typescript,
 };
 use crate::rope::Rope;
 
 /// The modes with a `/* */` comment.
-const MODES: [(&str, Rules); 15] = [
+const MODES: [(&str, Rules); 16] = [
     ("rust", rust),
     ("dart", dart),
     ("swift", swift),
@@ -25,6 +25,7 @@ const MODES: [(&str, Rules); 15] = [
     ("html", html),
     ("sql", sql),
     ("c", c),
+    ("objc", objc),
     ("c++", cpp),
 ];
 
@@ -63,7 +64,7 @@ fn a_drawing_in_a_comment_keeps_its_shape() {
 #[test]
 fn a_new_line_in_a_comment_goes_on_where_the_one_before_is() {
     for (name, rules) in MODES {
-        if ["html", "sql", "c", "c++"].contains(&name) {
+        if ["html", "sql", "c", "c++", "objc"].contains(&name) {
             continue;
         }
         let text = "/*\n   +--+";
@@ -91,7 +92,7 @@ fn put(rules: Rules, text: &str, rows: std::ops::Range<usize>) -> String {
 }
 
 /// A mode, and code that opens a block and closes it, around a comment one level in.
-const BLOCKS: [(&str, Rules, &str, &str); 14] = [
+const BLOCKS: [(&str, Rules, &str, &str); 15] = [
     ("rust", rust, "fn f() {", "}"),
     ("dart", dart, "void f() {", "}"),
     ("swift", swift, "func f() {", "}"),
@@ -105,6 +106,7 @@ const BLOCKS: [(&str, Rules, &str, &str); 14] = [
     ("go", go, "func f() {", "}"),
     ("sql", sql, "create table t (", ");"),
     ("c", c, "int f() {", "}"),
+    ("objc", objc, "int f() {", "}"),
     ("c++", cpp, "int f() {", "}"),
 ];
 
@@ -114,7 +116,7 @@ fn a_comment_goes_with_the_line_it_opens_on_and_keeps_its_shape() {
     for (name, rules, open, close) in BLOCKS {
         for from in [0, 1, 4, 9] {
             // In C a comment at column 0 stays there.
-            if from == 0 && name.starts_with("c") && name != "css" {
+            if from == 0 && ["c", "c++", "objc"].contains(&name) {
                 continue;
             }
             let at = |column: usize| {

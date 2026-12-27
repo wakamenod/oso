@@ -1848,6 +1848,18 @@ whatever `[modes.makefile]` or EditorConfig says
 - A `define`'s body, directives, assignments and conditionals stay as they are, and so does every
   line under a `.RECIPEPREFIX` within 64 KiB above it.
 
+## Indentation in Objective-C
+
+As in C++, but for what follows, four spaces a level unless EditorConfig or `[modes.objc]` says otherwise
+([ADR 0364](adr/0364-objective-c.md)):
+
+- The parts of a message or of a method's head line up by their colons, and a value that goes on under its start. When the
+  first part starts a line of its own, the next ones go to its column. A new line starts under the first part's name.
+- A block's lines go one level in from the line it starts on, and so do those in `@{` and `@[` at a line's end.
+- A `case` goes one level in from its `switch`, and its lines one more.
+- `@interface`, `@property`, a method and `@end` go to column 0, whatever is left open above them, and `@private` to its `{`'s
+  column.
+
 ## Indentation in a Dockerfile
 
 By rules of oso's own ([ADR 0349](adr/0349-makefile-dockerfile-and-justfile.md)), four spaces a level:
