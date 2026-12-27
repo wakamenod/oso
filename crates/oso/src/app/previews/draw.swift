@@ -2,7 +2,9 @@
 // of the built app, and starts it once for each picture. It loads the app's code, draws one preview to a PNG and ends.
 // It shows no window.
 //
-//     draw LIBRARY FUNCTION PICTURE SCALE
+//     draw LIBRARY FUNCTION PICTURE SCALE -AppleLanguages (LANGUAGE)
+//
+// AppKit reads the last two itself.
 //
 // It ends with 0 once the picture is written. Else it says why on its error output, and ends with 3, with 4 if the
 // app has no such function, as one inside `#if os(iOS)`, or with 5 if the preview crashed.
@@ -103,7 +105,7 @@ struct Shown: View {
 
 @MainActor func draw() {
     let words = CommandLine.arguments
-    guard words.count == 5, words[2].hasPrefix("oso_preview_"), let scale = Double(words[4]), (1...4).contains(scale) else {
+    guard words.count >= 5, words[2].hasPrefix("oso_preview_"), let scale = Double(words[4]), (1...4).contains(scale) else {
         fail("it was started wrongly")
     }
     guard let app = dlopen(words[1], RTLD_NOW) else { fail(String(cString: dlerror())) }

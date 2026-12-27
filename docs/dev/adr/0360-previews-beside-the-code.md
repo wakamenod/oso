@@ -1,6 +1,6 @@
 # 0360. Previews beside the code: SwiftUI and Compose
 
-- Status: Accepted (the author, 2026-12-25); amended the same day, after the trials: oso draws SwiftUI itself; amended after two real projects, and on what draws (the author, 2026-12-26)
+- Status: Accepted (the author, 2026-12-25); amended the same day, after the trials: oso draws SwiftUI itself; amended after two real projects, and on what draws (the author, 2026-12-26); amended on packages, what is left and kept, and the quick picture (the author, 2026-12-27)
 - Date: 2026-12-25
 
 ## Context
@@ -159,12 +159,17 @@ Tried on 2026-12-25 on a sample app with images, a colour, a font, texts in two 
 **After an edit** (the author, 2026-12-26)
 
 1. oso calls the compiler for the edited file and then the linker, with the commands of the last whole build. The picture
-   shows at once, marked `being checked`.
+   always shows at once, marked `being checked` (the author, 2026-12-27).
 2. `xcodebuild` runs behind it. If its picture differs, it takes the first one's place. If it fails, the picture goes to
    40% of its strength and the error shows with its file and line.
 
 A file can compile alone while the whole app no longer builds, so the second build is never left out. The first drawing in
-a project waits for `xcodebuild`. If the edited file itself does not compile, its error takes the picture's place.
+a project waits for `xcodebuild`, and so does one after another file changed.
+
+**An error or a crash of the quick way is not shown:** oso waits for `xcodebuild`, whose answer counts (the author,
+2026-12-27). Until then this ADR showed the edited file's own error at once. The quick way can be wrong: after an edit to
+the stored fields of a type, other files still use the old layout, and in a trial that crashed the program. A wrong picture
+can therefore stand there, marked, until `xcodebuild`'s comes.
 
 From an edit to its picture on the real app, six times each, in turn, the median and the range:
 
@@ -177,13 +182,10 @@ In the changed copies the `#Preview` blocks are empty, so that the compiler does
 
 **What is not known**
 
-- **An edit that changes what other files use,** and a new file, when the compiler is called directly.
-- **A project that does not set `ENABLE_DEBUG_DYLIB`,** which puts the app's code in a library the drawing program can
-  load. The sample sets it. Whether oso can give it to `xcodebuild` for a project without it was not tried.
-- **A project with its own `OTHER_SWIFT_FLAGS`:** the overlay is passed there, with `$(inherited)`.
-- **A project with outside packages or Objective-C.** The real app had neither.
+- **A project with packages from the network.** One with a package from a `file:` address was built.
+- **What else macOS may save for a previewed app** through services of its own, such as window state, web data and recent
+  documents.
 - **Memory,** for the build and for the simulator. **From an edit to its picture** in the simulator.
-- **Whether every process of a build stays in `xcodebuild`'s process group.**
 
 **The picture**
 
@@ -201,25 +203,42 @@ In the changed copies the `#Preview` blocks are empty, so that the compiler does
 - **Before the first drawing in a project,** once for each run of oso: the question names the scheme and says that oso builds the project
   and runs its code, and that Xcode fetches packages the project names and does not have yet. The project must be
   trusted.
+- **Xcode may fetch the project's packages** (the author, 2026-12-27), into oso's build directory, in the versions of the
+  project's `Package.resolved`. `-disableAutomaticPackageResolution` keeps a drawing from changing those. Without that file,
+  or with one that no longer fits, the build fails, and oso says to build the project in Xcode once.
 - **Before oso makes its simulator,** once: the question names the device and the iOS version, and says that it takes
   1.6 GB or more. oso downloads no runtime. If none fits, it says so.
 
 **What oso runs and writes**
 
 - `/usr/bin/xcrun`, with `xcodebuild`, `swiftc`, `codesign` and `simctl`, with no shell and with the base variables and
-  `DEVELOPER_DIR`. `codesign` signs the copy for this Mac alone (`-`), with no identity and no keychain.
-- **The drawing program comes with oso as source** and is compiled once for each Xcode version.
+  `DEVELOPER_DIR`. `codesign` signs the copy for this Mac alone (`-`), with no identity and no keychain,
+  and with no entitlements: the preview of an app that is sandboxed itself draws outside its sandbox, with the person's
+  rights (accepted by the author, 2026-12-27).
+- **macOS keeps the settings of a previewed app** in the person's `~/Library/Preferences`, in one file named after the copy's
+  ID, `<the app's ID>.oso-preview.plist`, although the copy has an empty home folder. oso does not delete it (accepted by
+  the author, 2026-12-27). The settings of the real app are in another file.
+- **The drawing program comes with oso as source** and is compiled once for each Xcode version. The last two are kept (the
+  author, 2026-12-27).
 - **The compiler's sandbox for macros stays on.** The trial had to turn it off, as a sandbox was around its whole build.
   So oso puts none around the build: it is the build the person would start.
 - **oso writes only in its own state directory,** `previews/`: one build directory for each project, the changed copy,
-  the app's copy and the picture. `xcodebuild` also writes in the system's temp directory and in Xcode's caches.
-- A build directory not used for 14 days is deleted at oso's start. The sample's was 0.2 GB.
+  the app's copy and the picture. `xcodebuild` also writes in the system's temp directory and in Xcode's caches, and an
+  empty workspace into a project that has none, as Xcode does.
+- A build directory not used for 14 days is deleted, and at most 10 are kept: the one unused for longest goes first, and one
+  in use never does (the author, 2026-12-27). oso looks at its start and after a drawing. The sample's was 0.2 GB.
 
 **How the processes end**
 
-- Each build and each drawing runs in a process group of its own. `C-g`, a closed window, a project that is no longer
-  trusted and oso's exit end it: `SIGTERM`, then `SIGKILL` after 5 s. A group is signalled only before its first process
-  is reaped.
+- `C-g`, a closed window, a project that is no longer trusted and oso's exit end a build and a drawing.
+- **Ending the build's process group is not enough:** its build service, the compilers and `ibtoold` each lead a group of
+  their own. So oso looks at the build's children and theirs four times a second, and knows each by its number and its
+  start. It proves both again just before each signal, and never goes by a name, as the person's own Xcode runs the same.
+- `xcodebuild` gets `SIGINT` first. 1 s later all that still runs gets `SIGTERM`, and 5 s after that `SIGKILL`. At oso's exit
+  `SIGINT` and `SIGTERM` go out at once and nothing is waited for.
+- **What a build that ended by itself left running is ended too,** all of it (the author, 2026-12-27): also a server that a
+  build step started on purpose. The person's own builds in Xcode are not touched.
+- One that lost its parent between two looks is not known, and stays.
 - Limits: 10 minutes for a build and 10 s for a drawing.
 - In the simulator the drawing is no child of oso. oso ends it with `simctl terminate`, by the device's UDID and the
   copy's bundle ID.
