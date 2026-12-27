@@ -122,6 +122,7 @@ impl App {
         // taken (ADR 0165, step 2).
         self.sync_permissions();
         self.sync_agent();
+        self.sync_previews_unasked();
         self.sync_restart();
         self.sync_sessions();
         self.sync_reviews();
@@ -161,6 +162,11 @@ impl App {
     pub(super) fn handle_user_event(&mut self, event_loop: &Loop<'_>, event: UserEvent) {
         let _busy = self.emergency.busy(Phase::Thread);
         self.begin_logging();
+        // The dev socket's keys stand for the person's.
+        #[cfg(feature = "dev")]
+        let by_person = matches!(event, UserEvent::Control(_));
+        #[cfg(not(feature = "dev"))]
+        let by_person = false;
         match event {
             UserEvent::Load(buffer) => self.load_updated(buffer),
             UserEvent::Save(report) => self.save_ended(event_loop, report),
@@ -193,7 +199,7 @@ impl App {
             UserEvent::Flutter(done) => self.flutter_done(done),
             #[cfg(target_os = "macos")]
             UserEvent::Device(done) => self.device_told(done),
-            UserEvent::Preview(saved) => self.preview_saved(&saved),
+            UserEvent::Preview(done) => self.preview_done(done),
             UserEvent::Xcode(done) => self.xcode_done(done),
             UserEvent::Shell(event) => self.shell_event(event),
             UserEvent::RunPlace(looked) => self.run_place_looked(looked),
@@ -293,6 +299,11 @@ impl App {
             UserEvent::RestartLooked(token, looked) => self.restart_looked(token, *looked),
             // `after_event` looks at the deadlines.
             UserEvent::AgentDeadline => {}
+        }
+        // Before `after_event` takes a move for the person's, who alone has a preview drawn
+        // (ADR 0360).
+        if !by_person {
+            self.sync_previews_unasked();
         }
         self.after_event(event_loop);
         self.note_logging();

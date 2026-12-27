@@ -7,6 +7,13 @@
 
 use oso_core::editor::NamedPreview;
 
+/// The preview at `at` in `rows`, by its name and how many of that name come before it.
+pub(super) fn key_of(rows: &[NamedPreview], at: usize) -> (String, usize) {
+    let name = &rows[at].name;
+    let before = (rows[..at].iter()).filter(|row| row.name == *name).count();
+    (name.clone(), before)
+}
+
 /// The chosen preview: its place among the rows, or what is known of it while it is missing.
 #[derive(Default)]
 pub(super) struct Choice {
@@ -36,15 +43,12 @@ impl Choice {
 
     /// Chooses the row `at` of `rows`, if there is one.
     pub(super) fn take(&mut self, rows: &[NamedPreview], at: usize) {
-        let Some(row) = rows.get(at) else {
+        if at >= rows.len() {
             return;
-        };
+        }
         self.at = Some(at);
-        self.kept = Some(Kept {
-            name: row.name.clone(),
-            nth: (rows[..at].iter()).filter(|r| r.name == row.name).count(),
-            row: at,
-        });
+        let (name, nth) = key_of(rows, at);
+        self.kept = Some(Kept { name, nth, row: at });
     }
 
     /// Chooses the one that holds the cursor, if any does. Else, where `inside` is in a definition:
@@ -109,6 +113,8 @@ mod tests {
                 start: at * 40,
                 end: at * 40 + 30,
                 definition: at * 40..at * 40 + 30,
+                function: (*name).to_owned(),
+                named: false,
             })
             .collect()
     }

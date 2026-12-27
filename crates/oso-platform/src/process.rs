@@ -18,7 +18,8 @@
 //! - Every spawn is logged, with the names of the variables but not their
 //!   values.
 //! - [`account_shell`] reads the account's login shell from the user database.
-//! - [`start_time`] says when a process started, by its ID (ADR 0121).
+//! - [`start_time`] says when a process started, by its ID (ADR 0121), and [`start_and_group`] also
+//!   which process group it is in (ADR 0360).
 //! - [`Carried`] is a process this one did not start, known by its ID and when it started:
 //!   a native session's `claude` handed over at `oso-restart`, which it looks at and signals
 //!   only while that process still has the start it had (ADR 0281).
@@ -460,6 +461,17 @@ pub fn account_shell() -> Option<PathBuf> {
 /// another user's process is not ours to read, or on a system this does not support.
 pub fn start_time(pid: u32) -> std::io::Result<Option<std::time::SystemTime>> {
     started::of(pid)
+}
+
+/// When the process `pid` started, as [`start_time`], and the number of its process group, read
+/// together. A group's number stays taken while a process is in it, also once its leader has gone,
+/// so a caller that started the leader in a group of its own knows what that started (ADR 0360).
+///
+/// # Errors
+///
+/// As [`start_time`].
+pub fn start_and_group(pid: u32) -> io::Result<Option<(std::time::SystemTime, u32)>> {
+    started::with_group(pid)
 }
 
 /// Asks this process's parent to end with `SIGTERM`, if `parent` is its parent now: `oso mcp`

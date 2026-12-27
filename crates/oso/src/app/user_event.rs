@@ -70,7 +70,7 @@ pub enum UserEvent {
     #[cfg(target_os = "macos")]
     Device(super::device::Done),
     /// A preview's picture was saved, or not (ADR 0360).
-    Preview(previews::Saved),
+    Preview(previews::Done),
     /// An Xcode project was looked for, or bound, or not (ADR 0346).
     Xcode(xcode::Done),
     /// A shell command's thread has output, a second gone, or its end (ADR 0261).

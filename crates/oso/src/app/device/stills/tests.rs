@@ -2,8 +2,11 @@
 //!
 //! Must not depend on: a simulator, or oso's own state directory.
 
+use std::fs::DirBuilder;
 use std::io::Read;
-use std::os::unix::fs::{PermissionsExt, symlink};
+use std::os::unix::fs::{DirBuilderExt, PermissionsExt, symlink};
+use std::path::PathBuf;
+use std::time::{Duration, UNIX_EPOCH};
 
 use super::*;
 
@@ -61,7 +64,7 @@ fn a_still_is_private_while_written_and_its_name_is_gone_once_open() {
     let scratch = Scratch::new("take");
     let mut stills = Stills::open(&scratch.0, table).unwrap();
     let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
-    assert_eq!(mode(&stills.directory), 0o700);
+    assert_eq!(mode(stills.directory.path()), 0o700);
     let mut file = stills
         .take(
             |path| {
@@ -71,7 +74,7 @@ fn a_still_is_private_while_written_and_its_name_is_gone_once_open() {
             same,
         )
         .unwrap();
-    assert!(names(&stills.directory).is_empty());
+    assert!(names(stills.directory.path()).is_empty());
     let mut read = String::new();
     file.read_to_string(&mut read).unwrap();
     assert_eq!(read, "picture");
@@ -107,44 +110,6 @@ fn what_is_not_as_oso_made_it_is_not_taken_and_goes() {
     };
     let failed = stills.take(fails, same).unwrap_err();
     assert_eq!(failed.to_string(), "simctl failed");
-    assert!(names(&stills.directory).is_empty());
+    assert!(names(stills.directory.path()).is_empty());
     assert_eq!(fs::read_to_string(&outside).unwrap(), "not a still");
-}
-
-#[test]
-fn a_start_empties_only_what_dead_processes_left() {
-    let scratch = Scratch::new("sweep");
-    let all = PrivateDir::open(scratch.all()).unwrap();
-    let make = |name: &str| {
-        let dir = all.path().join(name);
-        DirBuilder::new().mode(0o700).create(&dir).unwrap();
-        fs::write(dir.join("1"), "a still").unwrap();
-    };
-    let (dead, again) = (name_of(9, at(400)), name_of(7, at(100)));
-    let (runs, unsure) = (name_of(7, at(500)), name_of(8, at(500)));
-    for name in [&dead, &again, &runs, &unsure, "a person's", "9-0400000000"] {
-        make(name);
-    }
-    let link = all.path().join(name_of(10, at(400)));
-    symlink(all.path().join("a person's"), &link).unwrap();
-    let stills = Stills::open(&scratch.0, table).unwrap();
-    let left = names(all.path());
-    assert!(!left.contains(&dead) && !left.contains(&again), "{left:?}");
-    for kept in [&runs, &unsure, "a person's", "9-0400000000"] {
-        assert!(all.path().join(kept).join("1").exists(), "{kept}");
-    }
-    assert!(link.is_symlink());
-    // Another of this process's is not made over the one there.
-    assert!(Stills::open(&scratch.0, table).is_err());
-    assert!(stills.directory.exists());
-}
-
-#[test]
-fn a_link_in_the_directorys_place_is_refused() {
-    let scratch = Scratch::new("linked");
-    let elsewhere = scratch.0.join("elsewhere");
-    DirBuilder::new().mode(0o700).create(&elsewhere).unwrap();
-    symlink(&elsewhere, scratch.all()).unwrap();
-    assert!(Stills::open(&scratch.0, table).is_err());
-    assert!(names(&elsewhere).is_empty());
 }

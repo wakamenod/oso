@@ -60,6 +60,8 @@ mod opener;
 mod org;
 mod other_window;
 mod previews;
+#[cfg(unix)]
+mod process_dir;
 mod project_lists;
 mod projects;
 mod recent_files;

@@ -1,7 +1,8 @@
 //! The window of a file's previews (ADR 0360, steps 3 and 4): it opens beside the code, follows the
 //! cursor and the text, and its keys choose a preview and go to it.
 //!
-//! Must not depend on: Xcode, a simulator or the Android tools: nothing is drawn.
+//! Must not depend on: Xcode, a simulator or the Android tools: nothing is drawn. `previews_compose`
+//! has the drawing.
 
 use serde_json::Value;
 
@@ -57,7 +58,7 @@ fn the_previews_of_a_swift_file_are_listed_beside_it_and_ret_goes_to_one() {
     });
 }
 
-/// A Kotlin file's list has a row for each `@Preview`, by its own name, and says it is not drawn.
+/// A Kotlin file's list has a row for each `@Preview`, by its own name, and says why it is not drawn.
 /// The cursor on one chooses it, and in the function the chosen one stays.
 #[test]
 #[ignore = "opens a window; run with `just e2e`"]
@@ -82,7 +83,7 @@ fn the_previews_of_a_kotlin_file_are_its_annotations_by_their_names() {
     assert!(
         state["text"]
             .to_string()
-            .contains("Kotlin previews are listed, not drawn yet."),
+            .contains("Not drawn: the file is in no project"),
         "{state}"
     );
     // Line 13 is the function's second `@Preview`, and line 16 is in its body.

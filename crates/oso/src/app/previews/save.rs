@@ -6,13 +6,14 @@ use std::fs::File;
 use std::path::PathBuf;
 use std::thread;
 
+use super::{Done, What};
 use crate::app::App;
 use crate::app::user_event::UserEvent;
 use crate::saver::save_new;
 
 /// Where a picture was saved, or why not.
 #[derive(Debug)]
-pub struct Saved {
+pub(super) struct Saved {
     path: PathBuf,
     saved: Result<(), String>,
 }
@@ -37,14 +38,14 @@ impl App {
                 let saved = File::open(from)
                     .and_then(|picture| save_new(picture, &path))
                     .map_err(|e| e.to_string());
-                let _ = waker.send(UserEvent::Preview(Saved { path, saved }));
+                let _ = waker.send(UserEvent::Preview(Done(What::Saved(Saved { path, saved }))));
             });
         if let Err(e) = started {
             self.editor.echo(format!("The picture was not saved: {e}"));
         }
     }
 
-    pub(in crate::app) fn preview_saved(&mut self, Saved { path, saved }: &Saved) {
+    pub(super) fn preview_saved(&mut self, Saved { path, saved }: &Saved) {
         let path = path.display();
         self.editor.echo(match saved {
             Ok(()) => format!("Saved the picture to {path}"),

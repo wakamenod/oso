@@ -79,7 +79,7 @@ mod pdfs;
 mod point;
 mod popup;
 mod prefix;
-mod previews;
+pub mod previews;
 mod projects;
 mod recovery;
 mod registers;
@@ -639,6 +639,7 @@ mod tests {
         "preview-visit",
         "preview-refresh",
         "preview-save-picture",
+        "preview-draw-project",
         // `je`, which jejeje runs, and the system's opener (ADR 0191).
         "jejeje-browse-problem",
         "jejeje-info",

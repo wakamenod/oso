@@ -1,4 +1,4 @@
-//! When a process started, by its process ID, so that a caller can tell the process a
+//! When a process started, and which process group it is in, by its process ID, so that a caller can tell the process a
 //! record names from another that took its ID later (ADR 0121: the session registry's
 //! liveness check).
 //!
@@ -18,6 +18,12 @@ use std::time::SystemTime;
 /// When the process `pid` started, `None` if there is no such process, or an error if the
 /// system does not say.
 pub(super) fn of(pid: u32) -> io::Result<Option<SystemTime>> {
+    Ok(with_group(pid)?.map(|(at, _)| at))
+}
+
+/// When the process `pid` started and the number of its process group, read together, so that
+/// both are of one process; as [`of`].
+pub(super) fn with_group(pid: u32) -> io::Result<Option<(SystemTime, u32)>> {
     imp::of(pid)
 }
 
@@ -32,7 +38,7 @@ mod imp {
     use std::io;
     use std::time::{Duration, SystemTime};
 
-    pub(super) fn of(pid: u32) -> io::Result<Option<SystemTime>> {
+    pub(super) fn of(pid: u32) -> io::Result<Option<(SystemTime, u32)>> {
         // 0 names the kernel and no process may have a larger ID: no such process.
         let Some(pid) = libc::c_int::try_from(pid).ok().filter(|&pid| pid > 0) else {
             return Ok(None);
@@ -70,7 +76,7 @@ mod imp {
             + Duration::from_micros(info.pbi_start_tvusec);
         SystemTime::UNIX_EPOCH
             .checked_add(since)
-            .map(Some)
+            .map(|at| Some((at, info.pbi_pgid)))
             .ok_or_else(|| super::unreadable("the start time is out of range"))
     }
 }
@@ -82,7 +88,7 @@ mod imp {
 
     use super::unreadable;
 
-    pub(super) fn of(pid: u32) -> io::Result<Option<SystemTime>> {
+    pub(super) fn of(pid: u32) -> io::Result<Option<(SystemTime, u32)>> {
         if pid == 0 {
             return Ok(None);
         }
@@ -94,6 +100,7 @@ mod imp {
             Err(error) => return Err(error),
         };
         let ticks = super::start_ticks(&stat).ok_or_else(|| unreadable("/proc/<pid>/stat"))?;
+        let group = super::group(&stat).ok_or_else(|| unreadable("/proc/<pid>/stat"))?;
         let boot = std::fs::read_to_string("/proc/stat")?;
         let boot = super::boot_seconds(&boot).ok_or_else(|| unreadable("/proc/stat"))?;
         // SAFETY: `sysconf` reads a configuration value and touches no memory of ours.
@@ -107,7 +114,7 @@ mod imp {
             + Duration::from_nanos((ticks % per_second) * 1_000_000_000 / per_second);
         SystemTime::UNIX_EPOCH
             .checked_add(since)
-            .map(Some)
+            .map(|at| Some((at, group)))
             .ok_or_else(|| unreadable("the start time is out of range"))
     }
 }
@@ -117,7 +124,7 @@ mod imp {
     use std::io;
     use std::time::SystemTime;
 
-    pub(super) fn of(_pid: u32) -> io::Result<Option<SystemTime>> {
+    pub(super) fn of(_pid: u32) -> io::Result<Option<(SystemTime, u32)>> {
         Err(io::Error::new(
             io::ErrorKind::Unsupported,
             "this system does not say when a process started",
@@ -134,6 +141,13 @@ fn start_ticks(stat: &str) -> Option<u64> {
     rest.split_whitespace().nth(22 - 3)?.parse().ok()
 }
 
+/// The process group in a `/proc/<pid>/stat` line: its 5th field, as [`start_ticks`] counts.
+#[cfg(any(target_os = "linux", target_os = "android", test))]
+fn group(stat: &str) -> Option<u32> {
+    let (_, rest) = stat.rsplit_once(')')?;
+    rest.split_whitespace().nth(5 - 3)?.parse().ok()
+}
+
 /// The boot time in `/proc/stat`, in seconds since the epoch: its `btime` line.
 #[cfg(any(target_os = "linux", target_os = "android", test))]
 fn boot_seconds(stat: &str) -> Option<u64> {
@@ -146,13 +160,15 @@ fn boot_seconds(stat: &str) -> Option<u64> {
 
 #[cfg(test)]
 mod tests {
-    use super::{boot_seconds, start_ticks};
+    use super::{boot_seconds, group, start_ticks};
 
     #[test]
     fn reads_the_start_after_the_name_whatever_the_name_holds() {
         let stat = "42 (a) b (c) S 1 42 42 0 -1 4194560 100 0 0 0 1 2 0 0 20 0 1 0 98765 \
                     1000 10 18446744073709551615";
         assert_eq!(start_ticks(stat), Some(98765));
+        assert_eq!(group(stat), Some(42));
+        assert_eq!(group("42 (gone"), None);
         assert_eq!(start_ticks("42 (gone"), None);
         assert_eq!(start_ticks("42 (short) S 1 2"), None);
     }

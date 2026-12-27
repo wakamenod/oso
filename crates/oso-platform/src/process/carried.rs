@@ -228,6 +228,20 @@ mod tests {
     }
 
     #[test]
+    fn a_group_is_known_by_its_leader_and_none_is_of_no_process() {
+        use crate::process::start_and_group;
+        let group_of = |pid| start_and_group(pid).map(|found| found.map(|(_, group)| group));
+        let (mut child, carried) = sleeper();
+        assert_eq!(group_of(carried.id()).unwrap(), Some(carried.id()));
+        child.kill().unwrap();
+        child.wait().unwrap();
+        for pid in [carried.id(), 0, u32::MAX] {
+            assert_eq!(group_of(pid).unwrap(), None, "{pid}");
+        }
+        assert_ne!(group_of(std::process::id()).unwrap(), None);
+    }
+
+    #[test]
     fn another_start_time_is_another_process() {
         let (mut child, carried) = sleeper();
         let other = Carried::new(carried.id(), carried.started() - Duration::from_secs(3600));

@@ -56,6 +56,10 @@ impl Dispatcher {
             use oso_core::editor::{ServerRequest, XcodeRequest};
             editor.request_server(ServerRequest::Xcode(XcodeRequest::Stop));
         }
+        // And a preview's drawing (ADR 0360, step 5).
+        if ran && !self.not_input && self.keymaps.keyboard_quit == Some(id) {
+            editor.stop_preview();
+        }
     }
 
     /// Whether command `id` was the person's typing of a character: not an agent's, nor what
