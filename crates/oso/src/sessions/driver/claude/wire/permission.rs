@@ -102,7 +102,12 @@ pub fn answer(request_id: &str, reply: Reply) -> String {
 fn allowed(tool: &str, input: Value, with: With) -> Option<Value> {
     let allow = match with {
         With::Nothing => permission::allow(),
-        With::Answers(answers) => permission::allow_answering(&answers),
+        With::Answers(answers) => {
+            let joined: Vec<(String, String)> = (answers.into_iter())
+                .map(|answer| (answer.question.clone(), answer.joined()))
+                .collect();
+            permission::allow_answering(&joined)
+        }
         With::Plan { edit, mode } => permission::allow_plan(edit.as_deref(), mode)?,
     };
     permission::result(input, tool, &allow).ok()

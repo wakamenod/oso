@@ -11,6 +11,7 @@
 //!   tool is known to have it; any other input is shown as JSON, cut.
 //! - Past [`MAX_CALLS`] the call that ended first is forgotten, else the one that started first.
 
+use super::forms::TOOL;
 use super::results::result;
 use super::{Of, field};
 use crate::sessions::driver::acp::fields::Raw;
@@ -67,6 +68,12 @@ impl Calls {
     /// Whether call `id` of `session` was given before.
     pub(super) fn knows(&self, session: &str, id: &str) -> bool {
         self.at(session, id).is_some()
+    }
+
+    /// Whether call `id` of `session` is one of the tool that asks the person, and has no result yet.
+    pub(super) fn asks(&self, session: &str, id: &str) -> bool {
+        self.at(session, id)
+            .is_some_and(|at| self.0[at].name == TOOL && self.0[at].told != Told::Result)
     }
 
     /// Whether call `id` of `session` was given with the input it has now, whole.
@@ -216,6 +223,11 @@ impl Call {
                 input.agent = text("agent", MAX_NAME);
                 input.text = text("description", MAX_FIELD);
             }
+            Kind::Question => {
+                input.question = value
+                    .and_then(|value| value.get("questions")?.get(0)?.get("question")?.as_str())
+                    .map(|text| text[..text.floor_char_boundary(MAX_FIELD)].to_owned());
+            }
             _ => {
                 input.path = path;
                 input.detail = value.map(|value| json(value, MAX_DETAIL, false).0);
@@ -232,6 +244,7 @@ pub(super) fn kind(name: &str, hint: Option<&Hint>) -> Kind {
     match name {
         "shell" => Kind::Run,
         "subagent" => Kind::Agent,
+        TOOL => Kind::Question,
         name if name.starts_with(CHANNEL) => Kind::Channel,
         _ => hint.map_or(Kind::Other, hinted),
     }

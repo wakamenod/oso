@@ -242,6 +242,10 @@ impl Talk {
                         with: With::Nothing,
                         ..
                     } => reader.allow(request_id),
+                    Reply::Allow {
+                        with: With::Answers(answers),
+                        ..
+                    } => reader.accept(request_id, &answers),
                     Reply::Allow { .. } | Reply::Deny(_) | Reply::Refuse(_) => None,
                 };
                 allowed.or_else(|| reader.reject(request_id))

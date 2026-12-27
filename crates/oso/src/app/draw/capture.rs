@@ -87,6 +87,7 @@ impl App {
         cells.take_pulls(self.watch.pulls_shown());
         cells.take_described(self.described.code());
         let picture = self.hosting.natives.viewer_says();
+        cells.take_ends_turn(self.hosting.natives.decline_ends_turn(&self.editor));
         (cells.edge_keys).update(&self.editor, &self.dispatcher, picture);
         // What the window's frames keep of the marks of rows below a transcript's view, so a
         // mark is drawn as the window's frame draws it (ADR 0308, as amended).

@@ -9,7 +9,8 @@
   amended" (2026-12-19): its title alone. "Read" holds for a request's other fields
   (2026-12-24). Amended by 0353 (2026-12-24): the float's title and keys are its first and last rows,
   and its look. "The gate" amended by 0315's "A going takes no wait, as amended" (2026-12-25): no 500 ms from the
-  float showing, from point coming there, from the key before or from a change of picks.
+  float showing, from point coming there, from the key before or from a change of picks. Amended by 0341, step 8.3
+  (2026-12-27): a session on opencode asks in the same float, whose title and keys' row say what is opencode's.
 - Date: 2026-12-13
 
 ## Context

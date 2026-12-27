@@ -22,9 +22,10 @@ pub(super) use turning::holds_ends;
 use std::time::Instant;
 
 use super::NativeState;
+use super::permissions::QUESTION_DECLINED;
 use crate::app::App;
 use crate::sessions::driver::event::Event;
-use crate::sessions::driver::event::ask::Reply;
+use crate::sessions::driver::event::ask::{Reply, Unasked};
 use crate::sessions::driver::opencode::begin::{Clock, Due, SLOW, Why};
 use crate::sessions::driver::opencode::config::{Permissions, Tools};
 use crate::sessions::driver::opencode::plugin::state::Standing;
@@ -42,7 +43,6 @@ use crate::sessions::worker::SessionKey;
 /// Of a request that does not say all of what would run, so that oso offers no allow.
 const UNREADABLE: &str = "opencode asked something oso could not read whole, so it cannot be \
                           allowed here: interrupt the turn to refuse it";
-const DECLINED: &str = "opencode asked you a question, which oso cannot show yet: oso declined it";
 
 /// What the app keeps of a session's process on opencode.
 #[derive(Debug)]
@@ -65,6 +65,9 @@ pub(super) struct Watch {
     pub(super) first: Option<String>,
     /// The number of the oso whose socket's name its plugin knows, if it is not this one.
     pub(super) name: Option<u32>,
+    /// Why oso declined its question unasked, until the turn that this ends is over: said before, it would be
+    /// folded away with the turn.
+    declined: Option<String>,
     /// What it can be set to, and its slash commands.
     pub(super) offered: Offered,
     /// Its process was taken over from its host, its session open already.
@@ -72,6 +75,12 @@ pub(super) struct Watch {
     /// Its earlier turns, until they are in its rows.
     #[cfg(unix)]
     above: Option<earlier::Above>,
+}
+
+/// The row that says why `native`'s turn ended, once `event` ends one after oso declined its question.
+pub(super) fn declined_row(native: &mut super::Native, event: &Event) -> Option<String> {
+    let watch = native.opencode.as_mut()?;
+    matches!(event, Event::TurnEnded { .. }).then(|| watch.declined.take())?
 }
 
 impl Watch {
@@ -87,6 +96,7 @@ impl Watch {
             resumed: None,
             turning: turning::Turning::default(),
             first: None,
+            declined: None,
             name: None,
             offered: Offered::default(),
             taken_over: false,
@@ -282,17 +292,25 @@ impl App {
         }
     }
 
-    /// Declines the form `name` of native session `key`'s, as oso shows none of opencode's yet.
+    /// Declines the form `name` of native session `key`'s, which is not readably a call's questions.
     fn decline_form(&mut self, key: SessionKey, name: &str) {
         let native = self.hosting.natives.map.get(&key);
         let Some(stream) = native.and_then(|native| native.stream.as_ref()) else {
             return;
         };
-        let said = match stream.answer(name, Reply::Deny(String::new())) {
-            Ok(()) => DECLINED,
-            Err(_) => UNREADABLE,
-        };
-        self.native_note_row(key, said);
+        match stream.answer(name, Reply::Deny(String::new())) {
+            Ok(()) => self.declined_unasked(key, &Unasked::Unread.words()),
+            Err(_) => self.native_note_row(key, UNREADABLE),
+        }
+    }
+
+    /// oso declined a question of native session `key` unasked, for `why`: its transcript says so once the turn
+    /// ended for it.
+    pub(super) fn declined_unasked(&mut self, key: SessionKey, why: &str) {
+        let native = self.hosting.natives.map.get_mut(&key);
+        if let Some(watch) = native.and_then(|native| native.opencode.as_mut()) {
+            watch.declined = Some(format!("{QUESTION_DECLINED}: {why}"));
+        }
     }
 
     /// After each event: tells each session on opencode whether its plugin's word stands, ends one

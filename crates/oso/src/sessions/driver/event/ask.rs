@@ -72,14 +72,36 @@ pub enum Reply {
 pub enum With {
     /// Nothing: it runs as it was asked.
     Nothing,
-    /// Each question it asks, and its answer.
-    Answers(Vec<(String, String)>),
+    /// The answer to each question it asks, in their order.
+    Answers(Vec<QuestionAnswer>),
     /// The plan as the person edited it, if they did, and the session's mode after it, if it is not
     /// to be the one in which each call that would ask, asks.
     Plan {
         edit: Option<String>,
         mode: Option<PermissionMode>,
     },
+}
+
+/// The person's answer to one question: what they picked and their own words, apart, as each backend
+/// takes them its own way.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct QuestionAnswer {
+    pub question: String,
+    /// The labels of the options picked, in the options' order.
+    pub picked: Vec<String>,
+    pub own: Option<String>,
+}
+
+impl QuestionAnswer {
+    /// All of it in one text, its picks and then the own words, as Claude Code is told it and a row
+    /// shows it.
+    pub fn joined(&self) -> String {
+        let parts: Vec<&str> = (self.picked.iter())
+            .chain(&self.own)
+            .map(String::as_str)
+            .collect();
+        parts.join(", ")
+    }
 }
 
 /// A request about a call: the call that would run, and what the backend says of who may answer.
@@ -230,6 +252,10 @@ pub enum Unasked {
     Questions(usize),
     /// A question offers this many options.
     Options(usize),
+    /// A question offers none.
+    NoOptions,
+    /// An option's label is over [`MAX_NAME`](super::MAX_NAME).
+    Label,
     /// A question's text is over [`MAX_ASKED`].
     Long,
     /// A question's block would be over the lines a block shows.

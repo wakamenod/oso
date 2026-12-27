@@ -28,6 +28,7 @@ use crate::app::sessions::hosting::native::permissions::answer::{
 };
 use crate::channel::protocol::permission;
 use crate::commands::agent_sessions::OWN_TEXT;
+use crate::sessions::driver::Driver;
 use crate::sessions::native::request::float::named;
 use crate::sessions::native::request::picks::{Picks, Spot, Step};
 use crate::sessions::worker::SessionKey;
@@ -37,6 +38,9 @@ const MAX_OWN: usize = 64 << 10;
 
 /// What the CLI is told as the person declines the questions.
 const DECLINED: &str = "The person declined to answer in oso.";
+
+/// On the row of questions declined on opencode, whose turn a decline ends.
+const ENDED: &str = "Declined: opencode ended its turn.";
 
 /// The history of own answers, which `M-p` walks in `Other`'s prompt.
 const OWN_HISTORY: &str = "native-question-answer";
@@ -51,6 +55,11 @@ const OUT_OF_VIEW: &str = "Not taken: it was out of view";
 /// their questions stay within a line the sessions' socket carries, escaped again.
 fn fits(text: &str) -> bool {
     text.len() <= MAX_OWN && permission::within(&serde_json::Value::from(text), MAX_OWN)
+}
+
+/// The answer that `picks` make, once each question has one.
+fn answers(picks: &Picks) -> Option<Answer> {
+    Some(Answer::Answers(picks.answered()?, picks.given()?))
 }
 
 impl App {
@@ -89,8 +98,11 @@ impl App {
             NativeAction::Send => self.send_questions(key, buffer),
             NativeAction::Deny => {
                 if self.question_admits(key, buffer, Gives::Send).is_some() {
-                    let denied =
-                        Answer::Deny(DECLINED.to_owned(), BY_THE_PERSON.to_owned(), By::Person);
+                    let row = match self.hosting.natives.driver(key) {
+                        Some(Driver::Opencode) => ENDED,
+                        _ => BY_THE_PERSON,
+                    };
+                    let denied = Answer::Deny(DECLINED.to_owned(), row.to_owned(), By::Person);
                     self.answer_request(key, denied);
                 }
             }
@@ -224,10 +236,9 @@ impl App {
         if self.question_admits(key, buffer, Gives::Send).is_none() {
             return;
         }
-        let Some(answers) = picks.answered() else {
-            return;
-        };
-        self.answer_request(key, Answer::Answers(answers));
+        if let Some(answers) = answers(&picks) {
+            self.answer_request(key, answers);
+        }
     }
 
     /// `C-c C-c`, or `RET` on `Send`: every answer goes in the call's one reply, once each question
@@ -252,10 +263,9 @@ impl App {
         if self.question_admits(key, buffer, Gives::Send).is_none() {
             return;
         }
-        let Some(answers) = self.picks(key).and_then(Picks::answered) else {
-            return;
-        };
-        self.answer_request(key, Answer::Answers(answers));
+        if let Some(answers) = self.picks(key).and_then(answers) {
+            self.answer_request(key, answers);
+        }
     }
 
     /// Whether each of session `key`'s questions was read in the float; else it shows the first

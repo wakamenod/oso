@@ -114,6 +114,14 @@ pub(super) const QUESTIONS: &[Says] = &[
     ("C-c C-c", "native-request-answer", "send"),
     ("q", "native-request-leave", "hide"),
 ];
+/// The same of an agent whose turn a decline ends (ADR 0341): it says so, and so early that a narrow float
+/// has it too.
+pub(super) const QUESTIONS_END: &[Says] = &[
+    ("C-c C-c", "native-request-answer", "send"),
+    ("C-c C-k", "native-request-decline", "decline, end the turn"),
+    ("RET", "native-request-take", "take"),
+    ("q", "native-request-leave", "hide"),
+];
 /// The floating terminal (ADR 0202).
 pub(super) const TERMINAL: &[Says] = &[
     ("C-`", "terminal-float-toggle", "hide"),

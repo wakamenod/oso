@@ -26,7 +26,7 @@ use crate::app::App;
 use crate::channel::protocol::permission;
 use crate::commands::agent_sessions::REQUEST_NOTE;
 use crate::git::printable;
-use crate::sessions::driver::event::ask::{Reply, With};
+use crate::sessions::driver::event::ask::{QuestionAnswer, Reply, With};
 use crate::sessions::native::asks::{Answerer, Form};
 use crate::sessions::native::rows::Answered;
 use crate::sessions::state::Target;
@@ -63,8 +63,8 @@ pub(super) enum By {
 /// What a request's answer comes to.
 pub(super) enum Answer {
     Allow(By),
-    /// Each question, whole, with its answer.
-    Answers(Vec<Answered>),
+    /// Each question, whole, with its answer, as the call's row keeps them, and what the agent is told.
+    Answers(Vec<Answered>, Vec<QuestionAnswer>),
     /// A plan approved: the person's edit of it, if any, and the mode after it (part 3d).
     Plan(Option<String>, Approval),
     /// What the CLI is told, what the call's row says, and who denied it.
@@ -230,7 +230,7 @@ impl App {
 fn fits(form: &Form, answer: &Answer) -> bool {
     match form {
         Form::Request(_) => matches!(answer, Answer::Allow(_) | Answer::Deny(..)),
-        Form::Questions(_) => matches!(answer, Answer::Answers(_) | Answer::Deny(..)),
+        Form::Questions(_) => matches!(answer, Answer::Answers(..) | Answer::Deny(..)),
         Form::Plan(_) => matches!(answer, Answer::Plan(..) | Answer::Deny(..)),
     }
 }
@@ -265,11 +265,8 @@ fn replied(
             Some(Mark::Allowed(format!("allowed by {name}"))),
             "allowed by the space's orchestrator",
         ),
-        Answer::Answers(answered) => {
-            let answers = (answered.iter())
-                .map(|asked| (asked.question.clone(), asked.answer.clone()))
-                .collect();
-            let reply = allow(With::Answers(answers));
+        Answer::Answers(answered, given) => {
+            let reply = allow(With::Answers(given));
             (reply, Some(Mark::Answered(answered)), "answered")
         }
         Answer::Plan(edit, approval) => {
@@ -284,7 +281,7 @@ fn replied(
 #[cfg(test)]
 mod tests {
     use super::{Answer, Approval, By, Mark, Writing, answerer, fits, replied, still_waits};
-    use crate::sessions::driver::event::ask::{self, Reply, With};
+    use crate::sessions::driver::event::ask::{self, QuestionAnswer, Reply, With};
     use crate::sessions::native::asks::{Answerer, Form};
     use crate::sessions::native::plan::Approving;
     use crate::sessions::native::request::picks::Picks;
@@ -343,7 +340,7 @@ mod tests {
                 [None, Some("Edited.".to_owned())].map(|edit| Answer::Plan(edit, mode))
             });
         let approve: Vec<_> = approve.collect();
-        let answers = [Answer::Answers(Vec::new())];
+        let answers = [Answer::Answers(Vec::new(), Vec::new())];
         for (form, takes) in [(&call, 0), (&questions, 1), (&plan, 2)] {
             for (of, given) in [&allow[..], &answers, &approve].into_iter().enumerate() {
                 assert!(
@@ -380,9 +377,14 @@ mod tests {
             options: vec![("Workspace".into(), "Every crate".into())],
             answer: "Workspace".into(),
         }];
-        let (reply, mark, said) = replied(call(), Answer::Answers(answered.clone()));
-        let pairs = vec![("Which part?".to_owned(), "Workspace".to_owned())];
-        assert_eq!(reply, allow(With::Answers(pairs)));
+        let given = vec![QuestionAnswer {
+            question: "Which part?".to_owned(),
+            picked: vec!["Workspace".to_owned()],
+            own: None,
+        }];
+        let answer = Answer::Answers(answered.clone(), given.clone());
+        let (reply, mark, said) = replied(call(), answer);
+        assert_eq!(reply, allow(With::Answers(given)));
         assert_eq!(mark, Some(Mark::Answered(answered)));
         assert_eq!(said, "answered");
     }
@@ -395,7 +397,10 @@ mod tests {
         let deny = |by| Answer::Deny("no".into(), "by x".into(), by);
         assert_eq!(answerer(&deny(By::Person)), Answerer::Person);
         assert_eq!(answerer(&deny(stand())), Answerer::StandIn);
-        assert_eq!(answerer(&Answer::Answers(Vec::new())), Answerer::Person);
+        assert_eq!(
+            answerer(&Answer::Answers(Vec::new(), Vec::new())),
+            Answerer::Person
+        );
     }
 
     #[test]

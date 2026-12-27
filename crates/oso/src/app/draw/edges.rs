@@ -11,10 +11,10 @@
 //! Must not depend on: key presses or commands. The keys' words are worked out before a frame,
 //! when the float that takes the keys changes; a frame only reads them.
 
-use oso_core::buffer::{BufferId, Mode};
+use oso_core::buffer::BufferId;
 use oso_core::editor::Editor;
 use oso_core::frame::{CellRect, FloatFamily, FloatRegions};
-use oso_core::minibuffer::{Kind, PromptId, PromptLayout, cells_of};
+use oso_core::minibuffer::{PromptLayout, cells_of};
 use oso_render::{
     Bands, Edge, EdgeChip, Face, Layer, Lift, Pane, PaneContent, PaneId, PaneRows, Rules, Span,
 };
@@ -24,28 +24,16 @@ use super::float::inside;
 use crate::dispatch::Dispatcher;
 
 mod asked;
+mod owner;
 mod says;
 
 use asked::{Answers, questions};
-use says::{
-    AGENT_QUESTION, ANSWER, DATE, DRAFT, FIND, LIST, LISTS, ON_ONE, PICK, PICTURE, PULLS, QUESTION,
-    QUESTIONS, REPLACE, Says, TERMINAL, USAGE, VIEW,
-};
+use owner::{Owner, owner};
+use says::{FIND, ON_ONE, PULLS, QUESTIONS, QUESTIONS_END, USAGE};
 
 /// The chips on a float's edges, its edge's face, and the chips of the keys on its last row, as its
 /// panel takes them.
 pub(in crate::app::draw) type EdgeFrame<'a> = (&'a [EdgeChip], Face, &'a [(CellRect, Face)]);
-
-/// The float whose keys the words name.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-enum Owner {
-    #[default]
-    None,
-    Prompt(PromptId),
-    Float(BufferId),
-    /// No float: a query-replace, whose keys are beside its line ([`super::replace_keys`]).
-    Replace,
-}
 
 /// The names of the browser's lists, by which their floats' edges name their keys.
 pub(in crate::app) const PAGES: &str = "*Pages*";
@@ -78,6 +66,9 @@ pub(super) struct EdgeKeys {
     review: Option<(BufferId, Option<String>)>,
     /// What the list of pull requests shows, which the host gives before a frame.
     pulls: Option<PullsShown>,
+    /// Whether a decline of the questions whose float shows ends the turn, which the host gives before a
+    /// frame.
+    ends_turn: bool,
     picture: Option<PictureSays>,
 }
 
@@ -115,6 +106,14 @@ impl EdgeKeys {
         self.pulls = pulls;
     }
 
+    /// Takes whether declining the questions whose float shows ends the turn, before [`Self::update`].
+    pub(super) fn take_ends_turn(&mut self, ends: bool) {
+        if ends != self.ends_turn {
+            self.owner = Owner::None;
+        }
+        self.ends_turn = ends;
+    }
+
     /// Works the keys out again when the float that takes the keys changed, as `dispatcher`
     /// binds them where the person types now, and takes in what the picture viewer says.
     pub(super) fn update(
@@ -139,6 +138,9 @@ impl EdgeKeys {
         }
         if matches!(owner, Owner::Prompt(id) if dispatcher.page_find() == Some(id)) {
             says = FIND;
+        }
+        if self.ends_turn && says == QUESTIONS {
+            says = QUESTIONS_END;
         }
         self.owner = owner;
         self.keeps_last = says == PULLS || says == USAGE;
@@ -166,54 +168,6 @@ impl EdgeKeys {
 
 /// A review's default key for the list of its keys, and the command it runs.
 const REVIEW_HELP: (&str, &str) = ("?", "describe-mode");
-
-/// The float that takes the keys, and the keys its edge names.
-fn owner(editor: &Editor) -> (Owner, &'static [Says]) {
-    if let Some(prompt) = editor.prompt() {
-        let says = match prompt.kind() {
-            Kind::Question { .. } if prompt.from_agent() => AGENT_QUESTION,
-            Kind::Question { .. } | Kind::Keyed { .. } => QUESTION,
-            Kind::Draft => DRAFT,
-            Kind::Date { .. } => DATE,
-            Kind::Complete { history } if history == crate::commands::agent_sessions::PICK => PICK,
-            _ if prompt.candidates().is_some() => LIST,
-            _ => ANSWER,
-        };
-        return (Owner::Prompt(prompt.id()), says);
-    }
-    if editor.replace().is_some() {
-        return (Owner::Replace, REPLACE);
-    }
-    match editor.buffer_float() {
-        Some(id) if editor.buffer(id).is_some_and(|buffer| buffer.is_terminal()) => {
-            (Owner::Float(id), TERMINAL)
-        }
-        Some(id) if questions(editor, id) => (Owner::Float(id), QUESTIONS),
-        Some(id)
-            if editor
-                .buffer(id)
-                .is_some_and(|b| b.mode() == Mode::SpacePulls) =>
-        {
-            (Owner::Float(id), PULLS)
-        }
-        Some(id) if editor.buffer(id).is_some_and(|b| b.mode() == Mode::Usage) => {
-            (Owner::Float(id), USAGE)
-        }
-        Some(id) if editor.buffer_float_family() == FloatFamily::Picture => {
-            (Owner::Float(id), PICTURE)
-        }
-        Some(id) => (Owner::Float(id), list(editor, id).unwrap_or(VIEW)),
-        None => (Owner::None, &[]),
-    }
-}
-
-/// The keys of buffer `id`'s list, if it is one of [`LISTS`].
-fn list(editor: &Editor, id: BufferId) -> Option<&'static [Says]> {
-    let buffer = editor.buffer(id).filter(|b| b.mode() == Mode::PageList)?;
-    (LISTS.iter())
-        .find(|(name, _)| *name == buffer.name())
-        .map(|(_, says)| *says)
-}
 
 /// Which words a chip holds.
 #[derive(Clone, Copy)]
@@ -936,6 +890,56 @@ mod tests {
             assert_eq!(first(&editor, title).is_some(), padded, "{rows}");
         }
         assert!(bare > 0);
+    }
+
+    /// Of questions whose agent ends its turn once they are declined, the keys say so, in a float half as
+    /// wide as a small window too, and with room for how many have an answer in a wide one.
+    #[test]
+    fn a_decline_that_ends_the_turn_is_said_in_all_but_the_narrowest_floats() {
+        let mut editor = editor();
+        let id = editor.add_internal_buffer("*questions: s*", Mode::Questions);
+        editor.set_internal_text(id, " Which?\n› ○ 1 A\n");
+        let bound = |max| Bound {
+            max,
+            share: Percent::new(100),
+            least: 1,
+        };
+        let place = FloatPlace::Centred {
+            columns: bound(78),
+            rows: bound(2),
+        };
+        editor.open_request_float(id, place).unwrap();
+        let mut keys = EdgeKeys::default();
+        keys.take_ends_turn(true);
+        keys.update(&editor, &Dispatcher::new(), None);
+        let asked = Asked {
+            count: "1 of 2 answered".to_owned(),
+            ..Asked::default()
+        };
+        let mut widest = String::new();
+        for columns in 20..=120 {
+            editor.set_frame_size(FrameSize { rows: 40, columns });
+            let edges = Edges::of(&editor, (&keys, &asked), false).unwrap();
+            let words: String = (edges.keys[..edges.key_spans].iter())
+                .map(|span| span.text)
+                .collect();
+            let inner = editor.buffer_float_layout().unwrap().inner.columns;
+            assert_eq!(
+                words.contains("decline, end the turn"),
+                inner >= 43,
+                "{inner}: {words}"
+            );
+            assert!(
+                inner < 78 || edges.answers.at.is_some(),
+                "the count has room"
+            );
+            widest = words;
+        }
+        let says = "C-c C-c send  C-c C-k decline, end the turn  RET take  q hide  ";
+        assert_eq!(widest, says);
+        keys.take_ends_turn(false);
+        keys.update(&editor, &Dispatcher::new(), None);
+        assert_eq!(keys.keys.len(), 3, "the next float is another agent's");
     }
 
     /// The picture viewer names its picture, not the kept file, with its place among the others

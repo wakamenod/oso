@@ -189,6 +189,11 @@ impl Block {
         })
     }
 
+    /// It, as `agent` asks it: Claude does, unless this says another.
+    pub fn asked_by(&mut self, agent: &str) {
+        agent.clone_into(&mut self.tool);
+    }
+
     /// The block of a plan of `lines` lines, which `RET` shows as `other` (ADR 0353): its title alone, as
     /// its text, drawn anew as its window's width changes, is a [`Plan`](super::plan::Plan)'s.
     pub fn plan(lines: usize, other: Option<Other>) -> Self {

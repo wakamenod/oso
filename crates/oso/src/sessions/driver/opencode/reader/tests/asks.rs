@@ -171,7 +171,7 @@ fn a_request_that_does_not_say_what_would_run_is_never_allowed() {
 }
 
 #[test]
-fn a_form_is_told_as_opencodes_own_until_it_is_mapped() {
+fn a_form_of_no_call_of_the_sessions_is_told_apart_and_only_declined() {
     let mut reader = reader();
     let form = json!({ "id": 4, "method": "elicitation/create", "params": {
         "mode": "form", "sessionId": ROOT, "message": "Which?",
@@ -180,12 +180,9 @@ fn a_form_is_told_as_opencodes_own_until_it_is_mapped() {
     let gave = give(&mut reader, &form);
     assert_eq!(gave.told, [Told::Own(Own::Form("4".to_owned()))]);
     assert_eq!(reader.allow("4"), None);
+    assert_eq!(reader.accept("4", &[]), None);
     let line = reader.reject("4").expect("it is open");
     assert!(line.contains("decline"), "{line}");
-    give(&mut reader, &form);
-    let given = [("q".to_owned(), Given::Text("A".to_owned()))];
-    let line = reader.accept("4", &given).expect("it is open");
-    assert!(line.contains(r#""content":{"q":"A"}"#), "{line}");
 }
 
 #[test]

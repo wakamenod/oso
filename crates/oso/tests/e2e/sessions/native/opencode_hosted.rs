@@ -59,7 +59,7 @@ fn written(test: &str, turn: &Value) -> (Flow, App) {
 }
 
 /// [`written`], and sent to an opencode whose plugin stands; the turn runs once it was read.
-fn at_work(test: &str, turn: &Value) -> (Flow, App) {
+pub(super) fn at_work(test: &str, turn: &Value) -> (Flow, App) {
     let (flow, mut app) = written(test, turn);
     flow.scratch.write("plug", b"");
     app.send_keys("C-c C-c");

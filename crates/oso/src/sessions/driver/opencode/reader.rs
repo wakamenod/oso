@@ -31,6 +31,7 @@
 pub mod again;
 mod asks;
 mod calls;
+mod forms;
 pub(super) mod lanes;
 pub mod loading;
 mod options;
@@ -50,7 +51,6 @@ use super::plugin::lines as plugin;
 use crate::sessions::driver::acp::connection::{
     Asked, Connection, Outcome, Refusal, Request, Said, Sent, Turn,
 };
-use crate::sessions::driver::acp::form::Given;
 #[cfg(test)]
 use crate::sessions::driver::acp::parse;
 use crate::sessions::driver::acp::prompt::{Ended, Stop};
@@ -93,7 +93,7 @@ pub enum Own {
     /// A permission request that does not itself say readably what would run, or whose call it
     /// is. It is open, may be shown and refused, and is never allowed.
     Ask(String),
-    /// A form to fill, open: the agent's questions, until step 8 maps them.
+    /// A form to fill, open, that is not readably the questions of a call of the session's.
     Form(String),
     /// Where the session's start is, once it changes.
     Start(Start),
@@ -221,11 +221,6 @@ impl Reader {
         self.connection.reject(&Id::named(name)?)
     }
 
-    /// The line that sends what the person gave the open form `name`.
-    pub fn accept(&mut self, name: &str, given: &[(String, Given)]) -> Option<String> {
-        self.connection.accept(&Id::named(name)?, given)
-    }
-
     /// The conversation, once it is known.
     #[cfg(all(test, unix))]
     pub fn session(&self) -> Option<&str> {
@@ -317,7 +312,7 @@ impl Reader {
     fn asked(&mut self, id: &Id) -> (Vec<Event>, Option<Own>) {
         let asked = match self.connection.request(id) {
             Some(Request::Ask(asked)) => asked.clone(),
-            Some(Request::Form(_)) => return (Vec::new(), Some(Own::Form(id.name()))),
+            Some(Request::Form(form)) => return self.asked_form(form),
             None => return (Vec::new(), None),
         };
         let readable = self.is_ours(&asked).then_some(&asked.ask);

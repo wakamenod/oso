@@ -16,7 +16,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::sessions::driver::event::ask::Choices;
+use crate::sessions::driver::event::ask::{Choices, QuestionAnswer};
 use crate::sessions::native::rows::Answered;
 
 /// Where the float's mark is.
@@ -258,15 +258,30 @@ impl Picks {
         true
     }
 
-    /// The answer to `question` as the CLI is told it, once it has one: its picks, then its own
-    /// words.
+    /// The answer to `question` in one text, once it has one: its picks, then its own words.
     pub fn answer(&self, question: usize) -> Option<String> {
+        self.given_to(question).map(|given| given.joined())
+    }
+
+    /// The answer to `question`, its picks and its own words apart, once it has one.
+    fn given_to(&self, question: usize) -> Option<QuestionAnswer> {
         let asked = self.asked.get(question)?;
-        let labels: Vec<&str> = (self.picked.get(question)?.iter())
-            .filter_map(|&at| asked.options.get(at).map(|(label, _)| label.as_str()))
-            .chain(self.own(question))
+        let picked: Vec<String> = (self.picked.get(question)?.iter())
+            .filter_map(|&at| asked.options.get(at).map(|(label, _)| label.clone()))
             .collect();
-        (!labels.is_empty()).then(|| labels.join(", "))
+        let own = self.own(question).map(str::to_owned);
+        (!picked.is_empty() || own.is_some()).then(|| QuestionAnswer {
+            question: asked.question.clone(),
+            picked,
+            own,
+        })
+    }
+
+    /// The answer to every question, once each has one: what the agent is told.
+    pub fn given(&self) -> Option<Vec<QuestionAnswer>> {
+        (0..self.asked.len())
+            .map(|question| self.given_to(question))
+            .collect()
     }
 
     /// How many questions have an answer.
@@ -281,8 +296,7 @@ impl Picks {
         (0..self.asked.len()).find(|&question| self.answer(question).is_none())
     }
 
-    /// Each question whole and its answer, once each has one: what the bridge is told, and what
-    /// the call's row keeps (ADR 0182, "Answered").
+    /// Each question whole and its answer, once each has one: what the call's row keeps (ADR 0182, "Answered").
     pub fn answered(&self) -> Option<Vec<Answered>> {
         (self.asked.iter().enumerate())
             .map(|(question, asked)| {
