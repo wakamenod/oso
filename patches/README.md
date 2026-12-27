@@ -233,3 +233,17 @@ bytes (`.gitattributes`), never with its line breaks converted.
   `cc` is changed again.
 - `cargo audit` does not look this crate up either: check RustSec for `tree-sitter-php` by hand, as
   for tree-sitter-yaml.
+
+## tree-sitter-html 0.23.2
+
+- **Source:** `tree-sitter-html-0.23.2.crate` from crates.io, sha256
+  `261b708e5d92061ede329babaaa427b819329a9d427a1d710abb0f67bbef63ee` (the checksum crates.io's
+  index gives it), from upstream commit `5a5ca8551a179998360b4a4ca2c0f366a35acc03`
+  (`.cargo_vcs_info.json`). MIT, by its manifest; the package holds no `LICENSE` file, so upstream's
+  at that commit is added, to carry its notice.
+- **oso's change** ([ADR 0157](../docs/dev/adr/0157-highlighting-html-css-json-and-yaml.md)), marked
+  `oso:` there: in `src/scanner.c`, a comment that is never closed takes the rest of the text, as a
+  browser reads it. The release makes an error of its `<!--` and reads on after it.
+- **At a bump:** as for tree-sitter-yaml above, adding `LICENSE` again if the package still holds none.
+- `cargo audit` does not look this crate up either: check RustSec for `tree-sitter-html` by hand, as
+  for tree-sitter-yaml.

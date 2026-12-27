@@ -6,8 +6,10 @@ exclude = [
     "patches/tree-sitter",
     "patches/tree-sitter-bash",
     "patches/tree-sitter-dart",
+    "patches/tree-sitter-html",
     "patches/tree-sitter-lua",
     "patches/tree-sitter-make",
+    "patches/tree-sitter-php",
     "patches/tree-sitter-python",
     "patches/tree-sitter-ruby",
     "patches/tree-sitter-swift",
@@ -144,7 +146,7 @@ tree-sitter-go = "=0.25.0"
 tree-sitter-javascript = "=0.25.0"
 tree-sitter-typescript = "=0.23.2"
 # ADR 0157. Its external scanner keeps a stack of open tags, serialized within tree-sitter's
-# buffer.
+# buffer. Built from oso's copy in `patches/` (see `[patch.crates-io]`).
 tree-sitter-html = "=0.23.2"
 # ADR 0157. Its external scanner keeps no state.
 tree-sitter-css = "=0.25.0"
@@ -240,6 +242,7 @@ codegen-units = 1
 tree-sitter = { path = "patches/tree-sitter" }
 tree-sitter-bash = { path = "patches/tree-sitter-bash" }
 tree-sitter-dart = { path = "patches/tree-sitter-dart" }
+tree-sitter-html = { path = "patches/tree-sitter-html" }
 tree-sitter-lua = { path = "patches/tree-sitter-lua" }
 tree-sitter-make = { path = "patches/tree-sitter-make" }
 tree-sitter-php = { path = "patches/tree-sitter-php" }

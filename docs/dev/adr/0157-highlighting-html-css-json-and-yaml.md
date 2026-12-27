@@ -2,7 +2,7 @@
 
 - Status: Accepted, amended by 0164, 0192, 0349 (Makefile, Dockerfile and Justfile hold shell code)
   and 0111's amendment of 2026-12-26 (a slow element), 0362 (`.xhtml` has XML mode),
-  0367 (`.vue` has Vue mode)
+  0367 (`.vue` has Vue mode), and on 2026-12-27 (oso's copy of tree-sitter-html)
 - Date: 2026-11-18
 
 ## Context
@@ -155,6 +155,16 @@ By ADR 0147's rule (the info string's first word, ignoring ASCII case, at most 1
   `patches/tree-sitter/`, whose `src/stack.c` releases a parse stack's nodes in a loop, where
   deeply nested text that a grammar reads two ways overflowed the stack (`patches/README.md`).
   Since 2026-12-20 it merges two readings of a text in a loop too, for the same reason.
+
+### oso's copy of tree-sitter-html
+
+Added on 2026-12-27 (the author).
+
+- **A comment that is never closed takes the rest of the text,** as a browser reads it. The release makes an error of its `<!--` and
+  reads what follows as a page. While `<!--` is typed in the middle of a page, all that follows has a comment's colour until the `-->`.
+- **In code inside other text** it takes the rest of that code: of a fence, an Org block or a Vue file's template.
+- **tree-sitter-html 0.23.2 is built from `patches/tree-sitter-html/`** for it, as tree-sitter-yaml is: one line of `src/scanner.c` is
+  four there. `patches/README.md` records the source.
 
 ### Tests and measuring (Q7 of ADR 0147)
 

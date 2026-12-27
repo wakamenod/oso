@@ -177,6 +177,55 @@ fn a_comment_is_one_run() {
     );
 }
 
+/// As a browser reads it (ADR 0157): and once it is closed, what follows is a page again.
+#[test]
+fn a_comment_never_closed_takes_the_rest() {
+    let text = "<p>a</p>\n<!-- b\n<i id=\"c\">d</i>\n<!-- e\n";
+    let mut document = highlighted(Language::Html, text);
+    let expected = [
+        ("p", Function),
+        ("<!-- b", Comment),
+        ("<i id=\"c\">d</i>", Comment),
+        ("<!-- e", Comment),
+    ];
+    assert_runs(&runs(&document), &expected);
+    let splice = Splice {
+        start: text.find(" b\n").unwrap() + 2,
+        old_len: 0,
+        new_len: 4,
+    };
+    let closed = text.replace(" b\n", " b -->\n");
+    document.edit(&[splice], &Rope::from(closed.as_str()));
+    let done = document.highlight(&mut Queries::new(), &[], LONG, wall);
+    assert_eq!(done, Highlighted::Done);
+    let expected = [
+        ("<!-- b -->", Comment),
+        ("i", Function),
+        ("\"c\"", String),
+        ("<!-- e", Comment),
+    ];
+    assert_runs(&runs(&document), &expected);
+    let anew = runs(&highlighted(Language::Html, &closed));
+    assert_eq!(runs(&document), anew);
+    // In a fence it takes the rest of the fence, and not what is after it.
+    assert_has(
+        Language::Markdown,
+        "```html\n<!-- a\n<b>\n```\n\n```html\n<i>c</i>\n```\n",
+        &[("<!-- a", Comment), ("<b>", Comment), ("i", Function)],
+    );
+}
+
+/// Many of them are one comment, and the text is highlighted to its end.
+#[test]
+fn many_comments_never_closed_are_one() {
+    let text = "<!--\n".repeat(50_000);
+    let document = highlighted(Language::Html, &text);
+    assert_eq!(document.failed, None);
+    for at in [0, text.len() / 2 / 5 * 5, text.len() - 2] {
+        assert_eq!(document.highlights().at(at), Some(Comment), "at {at}");
+    }
+}
+
 #[test]
 fn line_breaks_are_never_highlighted() {
     let cases = [
