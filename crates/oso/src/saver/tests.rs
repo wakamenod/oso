@@ -524,6 +524,7 @@ fn applied(editor: &mut Editor, report: SaveReport) -> String {
     kept_messages(editor).pop().unwrap()
 }
 
+mod list_changes;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod lists;
 mod outcomes;

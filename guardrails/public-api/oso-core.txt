@@ -3735,6 +3735,8 @@ pub enum oso_core::editor::ResultOutcome
 pub oso_core::editor::ResultOutcome::Changed
 pub oso_core::editor::ResultOutcome::Done
 pub oso_core::editor::ResultOutcome::Refused(&'static str)
+impl oso_core::editor::ResultOutcome
+pub fn oso_core::editor::ResultOutcome::refused(self) -> core::option::Option<&'static str>
 impl core::clone::Clone for oso_core::editor::ResultOutcome
 pub fn oso_core::editor::ResultOutcome::clone(&self) -> oso_core::editor::ResultOutcome
 impl core::cmp::Eq for oso_core::editor::ResultOutcome
@@ -6052,6 +6054,8 @@ pub fn oso_core::editor::Editor::show_in_terminal_float(&mut self, oso_core::buf
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::shown(&self, &oso_core::window::Window) -> &oso_core::buffer::Buffer
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::start_save_if_there(&mut self, oso_core::buffer::BufferId) -> core::result::Result<bool, oso_core::editor::SaveRefused>
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::tab_to_tab_stop(&mut self) -> core::result::Result<(), oso_core::buffer::EditError>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::take_conversation_preview_request(&mut self) -> core::option::Option<oso_core::editor::ConversationPreviewRequest>
@@ -6668,7 +6672,7 @@ pub struct oso_core::editor::ResultsApply(_)
 impl oso_core::editor::ResultsApply
 pub fn oso_core::editor::ResultsApply::changes(&self) -> usize
 pub fn oso_core::editor::ResultsApply::files(&self) -> alloc::vec::Vec<oso_core::editor::ResultsFile>
-pub fn oso_core::editor::ResultsApply::finish(&self, &[(usize, oso_core::editor::ResultOutcome)], &[(oso_core::editor::PlacedFile, u64, oso_core::rope::Rope)]) -> oso_core::editor::ResultsApplied
+pub fn oso_core::editor::ResultsApply::finish(&self, &[(usize, oso_core::editor::ResultOutcome)], &[oso_core::editor::ResultsChanged]) -> oso_core::editor::ResultsApplied
 pub fn oso_core::editor::ResultsApply::list(&self) -> oso_core::buffer::BufferId
 pub fn oso_core::editor::ResultsApply::place(&self, &oso_core::editor::ResultsTarget) -> oso_core::editor::PlacedFile
 pub fn oso_core::editor::ResultsApply::refuse(&self, usize, &'static str) -> alloc::vec::Vec<(usize, oso_core::editor::ResultOutcome)>
@@ -6677,6 +6681,11 @@ impl core::clone::Clone for oso_core::editor::ResultsApply
 pub fn oso_core::editor::ResultsApply::clone(&self) -> oso_core::editor::ResultsApply
 impl core::fmt::Debug for oso_core::editor::ResultsApply
 pub fn oso_core::editor::ResultsApply::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct oso_core::editor::ResultsChanged
+pub oso_core::editor::ResultsChanged::placed: oso_core::editor::PlacedFile
+pub oso_core::editor::ResultsChanged::revision: u64
+pub oso_core::editor::ResultsChanged::text: oso_core::rope::Rope
+pub oso_core::editor::ResultsChanged::unsaved: core::option::Option<&'static str>
 pub struct oso_core::editor::ResultsFile
 pub oso_core::editor::ResultsFile::changes: usize
 pub oso_core::editor::ResultsFile::file: usize
@@ -6849,6 +6858,7 @@ pub oso_core::editor::SaveJob::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::SaveJob::content: oso_core::buffer::ContentId
 pub oso_core::editor::SaveJob::elsewhere: core::option::Option<oso_core::editor::Elsewhere>
 pub oso_core::editor::SaveJob::only_if_gone: bool
+pub oso_core::editor::SaveJob::only_if_there: bool
 pub oso_core::editor::SaveJob::path: std::path::PathBuf
 pub oso_core::editor::SaveJob::text: oso_core::rope::Rope
 pub struct oso_core::editor::SaveSomeAsk

@@ -19,7 +19,7 @@ use std::sync::Arc;
 
 use super::super::Editor;
 use super::page::{ResultSource, ResultsPage, Rows, counted};
-use super::place::{LineHasher, Placed, Sought, neighbours, places};
+use super::place::{LineHasher, Placed, Sought, line_text, neighbours, places};
 use crate::buffer::{BufferId, Fields, FileStamp, Replacement, differing};
 use crate::project::LineQuery;
 use crate::rope::Rope;
@@ -40,6 +40,16 @@ pub enum ResultOutcome {
     /// It read as typed already.
     Done,
     Refused(&'static str),
+}
+
+impl ResultOutcome {
+    /// Why the line was refused, if it was.
+    pub fn refused(self) -> Option<&'static str> {
+        match self {
+            Self::Refused(why) => Some(why),
+            Self::Changed | Self::Done => None,
+        }
+    }
 }
 
 /// A list's changes to apply: a snapshot, shared with the host's threads. `Debug` says how many
@@ -116,6 +126,16 @@ pub struct ResultsApplied {
     page: ResultsPage,
     /// What was typed in each line refused, to put back.
     typed: Vec<(Range<usize>, String)>,
+}
+
+/// A buffer an apply changed, once it was saved or not.
+pub struct ResultsChanged {
+    pub placed: PlacedFile,
+    /// Its revision and text after the change and its save.
+    pub revision: u64,
+    pub text: Rope,
+    /// Why it was not saved, if it was not.
+    pub unsaved: Option<&'static str>,
 }
 
 impl ResultsApply {
@@ -244,7 +264,7 @@ impl ResultsApply {
     pub fn finish(
         &self,
         outcomes: &[(usize, ResultOutcome)],
-        changed: &[(PlacedFile, u64, Rope)],
+        changed: &[ResultsChanged],
     ) -> ResultsApplied {
         let Apply {
             rows,
@@ -254,7 +274,18 @@ impl ResultsApply {
             ..
         } = &*self.0;
         let mut lines = rows.lines(found);
-        for (placed, revision, text) in changed {
+        let mut notes = HashMap::new();
+        for changed in changed {
+            let ResultsChanged {
+                placed,
+                revision,
+                text,
+                unsaved,
+            } = changed;
+            if let Some(why) = unsaved {
+                let paths = placed.files.iter().filter_map(|&file| rows.file(file));
+                notes.extend(paths.map(|(path, _)| (Arc::clone(path), *why)));
+            }
             let landed: HashSet<usize> = placed.landed.iter().map(|(index, _)| *index).collect();
             // Its numbers hold for all of a file's lines, or for none.
             let all = |file: &usize| {
@@ -271,22 +302,40 @@ impl ResultsApply {
                 lines[index].landed(row + 1, source, neighbours(text, hasher, row));
             }
         }
-        let (mut done, mut refused, mut files) = (0, 0, HashSet::new());
+        let (mut went, mut done, mut refused, mut files) = (0, 0, 0, HashSet::new());
         for &(index, outcome) in outcomes {
-            if let ResultOutcome::Refused(_) = outcome {
-                refused += 1;
-            } else {
-                done += 1;
-                files.insert(rows.file_of(index));
+            match outcome {
+                ResultOutcome::Changed => {
+                    went += 1;
+                    files.insert(rows.file_of(index));
+                }
+                ResultOutcome::Done => done += 1,
+                ResultOutcome::Refused(_) => refused += 1,
             }
             lines[index].came_to(outcome, rows.text_of(typed, index).into());
         }
-        let title = match (done, refused) {
-            (0, _) => format!("Nothing changed, {refused} refused"),
-            (_, 0) => format!("Changed {}", counted(done, files.len())),
-            _ => format!("Changed {}, {refused} refused", counted(done, files.len())),
+        // What its save cleaned at a line's end is gone from the list too.
+        for changed in changed {
+            for &(index, row) in &changed.placed.landed {
+                lines[index].reads(&line_text(&changed.text, row));
+            }
+        }
+        let mut title = if went == 0 {
+            "Nothing changed".to_owned()
+        } else {
+            format!("Changed {}", counted(went, files.len()))
         };
-        let page = ResultsPage::titled(&title, lines, &self.0.query);
+        let so = if done == 1 {
+            "reads so already"
+        } else {
+            "read so already"
+        };
+        for (count, what) in [(done, so), (refused, "refused"), (notes.len(), "not saved")] {
+            if count > 0 {
+                title.push_str(&format!(", {count} {what}"));
+            }
+        }
+        let page = ResultsPage::titled(&title, lines, &notes, &self.0.query);
         let text = &page.text.snapshot.text;
         let typed = (page.rows.typed(text).into_iter())
             .map(|(range, typed)| {

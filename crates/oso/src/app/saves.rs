@@ -104,6 +104,7 @@ impl App {
         // What the save starts is settled first, so that the agent's reply says what waits.
         let by = self.save_starts(buffer, failed, elsewhere);
         self.agent_save_ended(&report);
+        self.apply_save_ended(buffer, report.why());
         saver::apply(&mut self.editor, report);
         super::agent::withhold_saved(&mut self.editor, buffer);
         // The new file is the buffer's only now (ADR 0346).
@@ -112,8 +113,9 @@ impl App {
         }
         self.say_not_formatted(buffer, by, (wrote, plainly));
         // The person's save puts its file first in the recent files: a new file's first, and
-        // one `C-x C-w` named (ADR 0148).
-        if by == oso_core::buffer::Acted::Person && !failed {
+        // one `C-x C-w` named (ADR 0148). A file changed from a list, which no window showed, is none.
+        let shown = !self.unshown_since_an_apply(buffer);
+        if by == oso_core::buffer::Acted::Person && !failed && shown {
             self.editor.note_recent_visit(buffer);
         }
         // After the saver's own message, which a review's revert says more than (ADR 0122).

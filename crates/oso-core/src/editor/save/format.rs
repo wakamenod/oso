@@ -127,12 +127,24 @@ impl Editor {
         let kept = if only_if_gone {
             Vec::new()
         } else {
-            match self.trim_for_save(id, Then::Save { over }, !formatted, before) {
+            match self.trim_for_save(
+                id,
+                Then::Save {
+                    over,
+                    only_if_there: false,
+                },
+                !formatted,
+                before,
+            ) {
                 Trimmed::Done { kept, .. } => kept,
                 Trimmed::Waiting => return Ok(()),
             }
         };
-        self.finish_save(id, found, only_if_gone, kept);
+        let gone = super::Gone {
+            only: only_if_gone,
+            never: false,
+        };
+        self.finish_save(id, found, gone, kept);
         Ok(())
     }
 }

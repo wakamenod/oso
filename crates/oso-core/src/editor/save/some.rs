@@ -13,7 +13,7 @@
 
 use std::collections::VecDeque;
 
-use super::{SaveRefused, refusal};
+use super::{Asked, SaveRefused, refusal};
 use crate::buffer::{Buffer, BufferId, FileStamp};
 use crate::editor::Editor;
 use crate::minibuffer::PromptId;
@@ -177,7 +177,13 @@ impl Editor {
         if now.is_some() && now != found {
             return false;
         }
-        let started = self.queue_save_of(id, now.is_some(), false, false);
+        let started = self.queue_save_of(
+            id,
+            Asked {
+                over: now.is_some(),
+                ..Asked::default()
+            },
+        );
         if started.is_ok()
             && let Some(run) = &mut self.saving_some
         {

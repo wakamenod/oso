@@ -96,6 +96,8 @@ pub enum SaveError {
     /// The system refused the rename, and the access list the file would have denies someone
     /// deleting it, which a rename needs, though whom it names cannot be told.
     ListForbidsReplacing(io::Error),
+    /// The file is gone, and this save was not to make it again (ADR 0368).
+    Gone,
     /// The file system refused.
     Io(io::Error),
     /// The saving thread panicked. This holds none of its message, which may quote text.
@@ -294,6 +296,10 @@ trait Source {
     fn len(&self) -> u64;
     /// The mode the file gets whatever it had, if any (`:tangle-mode`).
     fn mode(&self) -> Option<u32>;
+    /// Whether nothing is written if the file is gone (ADR 0368).
+    fn only_if_there(&self) -> bool {
+        false
+    }
 }
 
 impl Source for SaveJob {
@@ -313,6 +319,9 @@ impl Source for SaveJob {
     fn mode(&self) -> Option<u32> {
         None
     }
+    fn only_if_there(&self) -> bool {
+        self.only_if_there
+    }
 }
 
 /// [`prepare`], with `sync` to bring the file to the disk.
@@ -321,7 +330,7 @@ fn prepare_with(
     sync: impl FnOnce(&File) -> io::Result<()>,
 ) -> Result<Prepared, SaveError> {
     let baseline = source.baseline()?;
-    let replaced = unchanged_file(source.path(), baseline)?;
+    let replaced = file_to_replace(source, baseline)?;
     let mut kept_list = None;
     let mut quarantine = Ok(None);
     if replaced.is_some() {
@@ -414,7 +423,7 @@ impl Prepared {
         source: &impl Source,
     ) -> Result<(FileStamp, Option<Unsynced>, Option<io::Error>), SaveError> {
         let baseline = source.baseline()?;
-        let now = unchanged_file(source.path(), baseline)?;
+        let now = file_to_replace(source, baseline)?;
         if attributes_moved(self.replaced.as_ref(), now.as_ref()) {
             return Err(SaveError::Conflict(None));
         }
@@ -501,6 +510,19 @@ fn unchanged_file(path: &Path, baseline: &Baseline) -> Result<Option<Metadata>, 
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(e.into()),
     }
+}
+
+/// [`unchanged_file`] for `source`, which may refuse to make a file that is gone. It is asked before
+/// the write and again right before the rename: a file made there between the two is a conflict.
+fn file_to_replace(
+    source: &impl Source,
+    baseline: &Baseline,
+) -> Result<Option<Metadata>, SaveError> {
+    let found = unchanged_file(source.path(), baseline)?;
+    if found.is_none() && source.only_if_there() {
+        return Err(SaveError::Gone);
+    }
+    Ok(found)
 }
 
 fn write_text(file: impl Write, job: &SaveJob) -> io::Result<()> {

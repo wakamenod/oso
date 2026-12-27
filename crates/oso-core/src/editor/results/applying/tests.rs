@@ -71,6 +71,24 @@ fn type_in_list(editor: &mut Editor, what: &str, with: &str) {
 /// Applies the list's changes as the host does, `files` in the buffers `ids`, with `between` run
 /// after the lines were placed.
 fn apply_with(editor: &mut Editor, ids: &[BufferId], between: impl FnOnce(&mut Editor)) {
+    run_apply(editor, ids, between, |_, _| {});
+}
+
+/// Applies them, with `saved` run for each buffer changed, as its save.
+fn apply_saved(
+    editor: &mut Editor,
+    ids: &[BufferId],
+    saved: impl FnMut(&mut Editor, &mut ResultsChanged),
+) {
+    run_apply(editor, ids, |_| {}, saved);
+}
+
+fn run_apply(
+    editor: &mut Editor,
+    ids: &[BufferId],
+    between: impl FnOnce(&mut Editor),
+    mut saved: impl FnMut(&mut Editor, &mut ResultsChanged),
+) {
     let apply = editor.results_to_apply().unwrap().unwrap();
     let mut targets: Vec<ResultsTarget> = Vec::new();
     for file in apply.files() {
@@ -96,8 +114,16 @@ fn apply_with(editor: &mut Editor, ids: &[BufferId], between: impl FnOnce(&mut E
         let after = editor.apply_results_to(&mut placed);
         outcomes.extend(placed.outcomes.iter().copied());
         if let Some((revision, text)) = after {
-            changed.push((placed, revision, text));
+            changed.push(ResultsChanged {
+                placed,
+                revision,
+                text,
+                unsaved: None,
+            });
         }
+    }
+    for changed in &mut changed {
+        saved(editor, changed);
     }
     let applied = apply.finish(&outcomes, &changed);
     editor.results_applied(&apply, applied);
@@ -299,4 +325,72 @@ fn a_list_takes_no_typing_while_its_buffers_change_and_one_edited_before_is_not_
     assert!(editor.apply_edits(id, &[edit(at..at, "x")]).is_err());
     // What was typed still counts, so that killing the list asks.
     assert!(editor.buffer(id).unwrap().is_modified());
+}
+
+#[test]
+fn a_file_not_saved_says_why_beside_its_path_and_a_cleaned_line_reads_as_saved() {
+    let (mut editor, ids) = listed(&[("a.rs", "needle a\n"), ("b.rs", "needle b\n")]);
+    type_in_list(&mut editor, "needle a", "pin a  ");
+    type_in_list(&mut editor, "needle b", "pin b");
+    apply_saved(&mut editor, &ids, |editor, changed| {
+        if changed.placed.buffer == ids[1] {
+            changed.unsaved = Some("not saved: the file is gone");
+            return;
+        }
+        // As a save cleans the end of an edited line.
+        replace(editor, ids[0], "pin a  ", "pin a");
+        let buffer = editor.buffer(ids[0]).unwrap();
+        (changed.revision, changed.text) = (buffer.revision(), buffer.text().clone());
+    });
+    assert_eq!(
+        list(&editor),
+        "Changed 2 lines in 2 files, 1 not saved\n\n\
+         a.rs\n\u{2713}   1  pin a\n\n\
+         b.rs  not saved: the file is gone\n\u{2713}   1  pin b"
+    );
+    // The next apply finds the lines as they were left.
+    editor.edit_results().unwrap();
+    type_in_list(&mut editor, "pin a", "tack a");
+    apply(&mut editor, &ids);
+    assert_eq!(text(&editor, ids[0]), "tack a\n");
+    // One whose file was not saved too: its buffer holds the change.
+    editor.edit_results().unwrap();
+    type_in_list(&mut editor, "pin b", "tack b");
+    apply(&mut editor, &ids);
+    assert_eq!(text(&editor, ids[1]), "tack b\n");
+    assert!(list(&editor).starts_with("Changed 1 line in 1 file\n"));
+}
+
+#[test]
+fn what_the_save_adds_is_an_undo_step_of_its_own() {
+    let mut buffer = Buffer::visiting("/p/a.rs".into());
+    buffer.apply_load(crate::load::decode_all(b"needle a", Default::default()));
+    let mut editor = Editor::with_buffer(buffer);
+    let id = editor.window().buffer();
+    replace(&mut editor, id, "needle a", "pin a");
+    editor.start_save_if_there(id).unwrap();
+    let job = editor.take_save_jobs().pop().unwrap();
+    assert!(job.only_if_there);
+    assert_eq!(text(&editor, id), "pin a\n");
+    editor.undo().unwrap();
+    assert_eq!(text(&editor, id), "pin a");
+    editor.undo().unwrap();
+    assert_eq!(text(&editor, id), "needle a");
+}
+
+#[test]
+fn lines_that_read_as_typed_already_are_not_counted_as_changed() {
+    let (mut editor, ids) = listed(&[("a.rs", "needle a\n"), ("b.rs", "needle b\n")]);
+    type_in_list(&mut editor, "needle a", "pin a");
+    replace(&mut editor, ids[0], "needle a", "pin a");
+    apply(&mut editor, &ids);
+    assert!(list(&editor).starts_with("Nothing changed, 1 reads so already\n"));
+    assert!(list(&editor).contains("\u{2713}   1  pin a\n"));
+    // Beside one that changes, each is counted apart.
+    editor.edit_results().unwrap();
+    type_in_list(&mut editor, "pin a", "tack a");
+    type_in_list(&mut editor, "needle b", "tack b");
+    replace(&mut editor, ids[0], "pin a", "tack a");
+    apply(&mut editor, &ids);
+    assert!(list(&editor).starts_with("Changed 1 line in 1 file, 1 reads so already\n"));
 }

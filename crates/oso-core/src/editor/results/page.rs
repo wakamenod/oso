@@ -12,6 +12,7 @@
 //! - A control character in a path or in what was searched for shows as U+FFFD, so that neither
 //!   makes a line of the list.
 
+use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -153,6 +154,13 @@ impl ResultLine {
         match outcome {
             ResultOutcome::Refused(_) => self.typed = Some(typed),
             ResultOutcome::Changed | ResultOutcome::Done => self.text = Some(typed),
+        }
+    }
+
+    /// It reads `text` now, which may differ from what was found or typed by what a save cleaned.
+    pub(super) fn reads(&mut self, text: &str) {
+        if self.text.as_deref().is_some_and(|shown| shown != text) {
+            self.text = Some(text.into());
         }
     }
 
@@ -380,11 +388,17 @@ impl ResultsPage {
         // The title counts the files as they follow each other.
         in_order(&mut lines);
         let title = title(heading, &lines);
-        Self::titled(&title, lines, query)
+        Self::titled(&title, lines, &HashMap::new(), query)
     }
 
-    /// The page of `lines` under the first line `title`.
-    pub(super) fn titled(title: &str, mut lines: Vec<ResultLine>, query: &LineQuery) -> Self {
+    /// The page of `lines` under the first line `title`, with what `notes` say of some files, by
+    /// their paths, beside those.
+    pub(super) fn titled(
+        title: &str,
+        mut lines: Vec<ResultLine>,
+        notes: &HashMap<Arc<str>, &'static str>,
+        query: &LineQuery,
+    ) -> Self {
         in_order(&mut lines);
         let layout = Layout::of(&lines);
         let mut out = Writer::default();
@@ -396,6 +410,9 @@ impl ResultsPage {
                 rows.files.push((Arc::clone(&line.path), 0));
                 rows.sources.push(line.source);
                 let at = layout.begin_file(&mut out, &line.path);
+                if let Some(note) = notes.get(&line.path) {
+                    out.push(&format!("  {note}"), Some(Highlight::DiffRemoved));
+                }
                 if let Some(file) = rows.files.last_mut() {
                     file.1 = at;
                 }

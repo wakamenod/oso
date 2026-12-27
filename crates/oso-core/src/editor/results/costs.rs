@@ -149,7 +149,12 @@ fn measure_applying(files: usize, per: usize) {
         sum += took;
         outcomes.extend(placed.outcomes.iter().copied());
         let (revision, text) = after.unwrap();
-        changed.push((placed, revision, text));
+        changed.push(ResultsChanged {
+            placed,
+            revision,
+            text,
+            unsaved: None,
+        });
     }
     let started = Instant::now();
     let applied = apply.finish(&outcomes, &changed);

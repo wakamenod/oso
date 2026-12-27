@@ -1,15 +1,17 @@
 //! Applying a list's changes to its files (ADR 0368, "Applying"), on the UI thread: opening the
 //! files no buffer holds, judging each, asking once, and changing the buffers one a turn of the
-//! loop.
+//! loop, then saving them (`saving`).
 //!
 //! Must not depend on: key presses or how a frame is drawn. The lines' places are found, and the
-//! list written again, on a thread of their own, `oso-apply`; nothing here writes a file.
+//! list written again, on a thread of their own, `oso-apply`; the saver's threads write the files.
 //!
 //! - Nothing changes before every file is open and judged, every line placed, and the person
 //!   asked, if some lines are refused. A refusal is a line's or a file's, not the whole apply's.
 //! - A file opened for it shows nowhere, and starts no language server until a window shows it. It
 //!   is closed again if it was not changed, unless the person showed it meanwhile.
 //! - One apply runs at a time; `C-g` stops it until its first buffer changes.
+
+mod saving;
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs;
@@ -18,13 +20,14 @@ use std::thread;
 
 use oso_core::buffer::{Buffer, BufferId, Verdict};
 use oso_core::editor::{
-    Editor, PlacedFile, ResultOutcome, ResultsApplied, ResultsApply, ResultsRequest, ResultsTarget,
+    Editor, PlacedFile, ResultOutcome, ResultsApplied, ResultsApply, ResultsChanged,
+    ResultsRequest, ResultsTarget,
 };
 use oso_core::minibuffer::PromptId;
-use oso_core::rope::Rope;
 
 use super::super::loads::opened::{Held, found_elsewhere, held_elsewhere};
 use super::super::{App, UserEvent};
+use saving::{Saving, left_unsaved};
 
 /// The most files with changed lines in one apply: each stays open, and costs a little at every key
 /// (ADR 0062).
@@ -108,8 +111,9 @@ enum Stage {
     Asking(PromptId, Vec<PlacedFile>),
     Changing {
         waiting: VecDeque<PlacedFile>,
-        changed: Vec<(PlacedFile, u64, Rope)>,
+        changed: Vec<ResultsChanged>,
     },
+    Saving(Saving),
     Writing,
 }
 
@@ -193,7 +197,7 @@ fn group(targets: &mut Vec<(ResultsTarget, PathBuf)>, target: ResultsTarget, pla
 fn question_of(outcomes: &Outcomes) -> Option<String> {
     let all = outcomes.len();
     let refused = (outcomes.iter())
-        .filter(|(_, outcome)| matches!(outcome, ResultOutcome::Refused(_)))
+        .filter(|(_, outcome)| outcome.refused().is_some())
         .count();
     let can = all - refused;
     (refused > 0 && can > 0).then(|| {
@@ -241,6 +245,7 @@ impl App {
             }
         }
         self.step_opening();
+        self.step_saving();
         // Closed with no yes, which would have taken it first.
         if let Some(Stage::Asking(question, _)) = self.stage()
             && !self
@@ -489,11 +494,18 @@ impl App {
             return;
         };
         if let Some(mut placed) = waiting.pop_front() {
+            let had_unsaved =
+                (self.editor.buffer(placed.buffer)).is_some_and(|buffer| buffer.is_modified());
             let after = self.editor.apply_results_to(&mut placed);
             running.outcomes.extend(placed.outcomes.iter().copied());
             if let Some((revision, text)) = after {
                 running.opened.retain(|id| *id != placed.buffer);
-                changed.push((placed, revision, text));
+                changed.push(ResultsChanged {
+                    placed,
+                    revision,
+                    text,
+                    unsaved: left_unsaved(had_unsaved),
+                });
             }
         }
         if !waiting.is_empty() {
@@ -503,34 +515,9 @@ impl App {
             ));
             return self.request_redraw();
         }
-        let changed = std::mem::take(changed);
-        running.stage = Stage::Writing;
-        let (apply, outcomes) = (running.apply.clone(), running.outcomes.clone());
+        running.stage = Stage::Saving(Saving::of(std::mem::take(changed)));
         self.close_opened();
-        self.say_applied(&outcomes, changed.len());
-        self.on_apply_thread(move || {
-            ApplyStep::Written(Box::new(apply.finish(&outcomes, &changed)))
-        });
-    }
-
-    /// Says what the apply came to.
-    fn say_applied(&mut self, outcomes: &Outcomes, buffers: usize) {
-        let refused =
-            |(_, outcome): &&(usize, ResultOutcome)| matches!(outcome, ResultOutcome::Refused(_));
-        let refused = outcomes.iter().filter(refused).count();
-        let lines = outcomes.len() - refused;
-        let s = |count: usize| if count == 1 { "" } else { "s" };
-        let left = if refused == 0 {
-            String::new()
-        } else {
-            format!("; {refused} refused, as the list says")
-        };
-        let unsaved = if buffers == 0 { "" } else { ", not saved" };
-        self.editor.message(format!(
-            "Changed {lines} line{} in {buffers} buffer{}{unsaved}{left}",
-            s(lines),
-            s(buffers)
-        ));
+        self.step_saving();
     }
 
     /// Ends the apply before any buffer changed, saying `why`. What was typed stays.

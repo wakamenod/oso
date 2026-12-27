@@ -5,6 +5,7 @@
 
 use oso_core::buffer::{Baseline, FileStamp};
 use oso_core::editor::{ResultLine, ResultsHeading, ResultsPage};
+use oso_core::rope::Rope;
 
 use super::*;
 
@@ -171,4 +172,31 @@ fn typed_in_a_list(editor: &mut Editor) -> ResultsApply {
         .apply_edits(search.buffer, &[typed(end, "x")])
         .unwrap();
     editor.results_to_apply().unwrap().unwrap()
+}
+
+#[test]
+fn a_buffer_with_unsaved_changes_from_before_is_not_saved() {
+    assert_eq!(left_unsaved(false), None);
+    assert!(left_unsaved(true).is_some_and(|why| why.contains("unsaved changes before")));
+}
+
+#[test]
+fn the_message_counts_apart_what_changed_what_read_so_already_and_what_was_refused() {
+    use ResultOutcome::{Changed, Done, Refused};
+    let said = |outcomes: &[ResultOutcome]| {
+        saving::said(
+            &outcomes.iter().copied().enumerate().collect::<Outcomes>(),
+            &[],
+        )
+    };
+    assert_eq!(
+        said(&[Done, Done, Done]),
+        "Nothing changed; 3 read so already"
+    );
+    assert_eq!(said(&[Done]), "Nothing changed; 1 reads so already");
+    assert_eq!(
+        said(&[Done, Refused("why")]),
+        "Nothing changed; 1 reads so already; 1 refused, as the list says"
+    );
+    assert_eq!(said(&[Changed]), "Changed 1 line in 0 files");
 }

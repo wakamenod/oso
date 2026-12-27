@@ -614,12 +614,14 @@ src/main.rs
   `Lines were changed; C-c C-c applies the changes, C-c C-k drops them`.
 - With changes not applied, `g` and `M-s o` say `The list has changes not applied`, `C-x k` and quitting
   ask, and a restart is refused.
-- `C-c C-c`, `C-x C-s` and `C-c C-e` put the changed lines into their files' buffers, which they leave
-  unsaved. If some lines cannot be changed and some can, a question comes before anything changes:
-  `2 of 5 lines can be changed, 3 cannot: apply the 2 lines?` `C-g` stops it while the files open.
-- After it, the echo area says `Changed 2 lines in 2 buffers, not saved; 3 refused, as the list says`. A
-  changed line has `✓` at its row's start. A refused one has `!`, keeps what was typed, and has the reason
-  on a row of its own below it. With a line refused the list stays in editing; else it is read-only again.
+- `C-c C-c`, `C-x C-s` and `C-c C-e` put the changed lines into their files' buffers and save those. If
+  some lines cannot be changed and some can, a question comes before anything changes: `2 of 5 lines
+  can be changed, 3 cannot: apply the 2 lines?` `C-g` stops it while the files open.
+- After it, the echo area says `Changed 2 lines in 2 files; 3 refused; 1 not saved, as the list says`.
+  Lines that read as typed before it are counted apart: `Nothing changed; 3 read so already`. A changed
+  line has `✓` at its row's start. A refused one has `!`, keeps what was typed, and has the reason on a
+  row of its own below it. A file not saved says why beside its path. With a line refused the list
+  stays in editing; else it is read-only again.
 - `C-x C-w` in an edited list says `A list is no file: C-c C-c applies its changes`.
 
 ### Searching the buffer's lines (`M-s l`)
