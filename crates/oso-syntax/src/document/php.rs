@@ -16,7 +16,7 @@ use oso_core::rope::Rope;
 use tree_sitter::{Node, Tree, TreeCursor};
 
 use super::highlight::Piece;
-use super::parts::{Trees, clip, filled, meeting};
+use super::parts::{Trees, between, clip, filled, meeting};
 use super::{Document, Parsed, Spent, Stopwatch};
 use crate::language::Language;
 use crate::pending::Pending;
@@ -81,18 +81,6 @@ impl Document {
         self.parts = Some(trees);
         (piece, outcome)
     }
-}
-
-/// What of `piece` none of `ranges`, in order and apart, holds.
-fn between(ranges: &[Range<usize>], piece: &Range<usize>) -> Vec<Range<usize>> {
-    let mut from = piece.start;
-    let mut found = Vec::with_capacity(ranges.len() + 1);
-    for range in ranges {
-        found.push(from..range.start.max(from));
-        from = range.end;
-    }
-    found.push(from..piece.end.max(from));
-    found
 }
 
 /// Where `text`, whose tree is `tree`, is not PHP: before the first tag, and from each `?>` to the next.

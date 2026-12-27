@@ -554,6 +554,7 @@ mod declared;
 mod defuns;
 mod diff;
 mod embedded;
+mod expressions;
 mod fence;
 mod first_screen;
 mod groovy;
@@ -586,6 +587,8 @@ mod crafted;
 mod dart_tests;
 #[cfg(test)]
 mod dockerfile_tests;
+#[cfg(test)]
+mod expressions_tests;
 #[cfg(test)]
 mod fence_tests;
 #[cfg(test)]

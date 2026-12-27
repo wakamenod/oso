@@ -2380,7 +2380,7 @@ common macros and definers at a list's head are keywords, `:keywords`, `nil`, `t
 characters constants, and a definition's name a function's or a variable's; an unclosed long
 string or comment in Lua runs to the end, as Lua reads it. They have no mode command. LaTeX
 has no highlighting yet: it is there for its language server (ADR 0138). Vue (`.vue`, [ADR 0367](adr/0367-vue.md)) is highlighted by its parts,
-each in its language, and in fences tagged `vue`, but for what is inside `{{ }}`: after the first 1,000 in a file, they are read as HTML; its keys
+each in its language, and in fences tagged `vue`, with the code in each `{{ }}` and directive up to 4 KiB; after the first 1,000 `{{ }}` in a file, they are read as HTML; its keys
 follow the part the cursor is in, which starts and ends at a `<script`, `<style` or `<template` tag at a line's start. PHP (`.php`, `.phtml`, `.phps`, `.php3` to
 `.php8`, and a script whose `#!` line runs `php`; [ADR 0366](adr/0366-php.md)) is highlighted, with the HTML around it, whose first 1,000 pieces are read and whose scripts and styles are plain, and without that HTML in fences tagged `php`, with a `<?php` or without: a heredoc named `SQL`, `HTML`, `JSON`, `CSS`, `JS` or `XML` has that language's colours. Its keys tell PHP from the HTML around it by the nearest `<?` or `?>` before the cursor. Objective-C (`.m`, `.mm`; [ADR 0364](adr/0364-objective-c.md)) is highlighted,
 and in fences tagged `objc`, `objective-c` or `objectivec`: what a message says, `[a say: b]`, is a function's name. A `.m` file

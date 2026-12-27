@@ -53,6 +53,8 @@ pub(super) struct Trees {
     parts: Vec<Part>,
     /// The parts' own tags, as `ranges`; none in PHP.
     pub(super) tags: Pending,
+    /// Each `{{ }}` of a component's template, with its braces, as `tags`.
+    pub(super) holes: Pending,
     /// The part a parse is at.
     at: usize,
     /// Whether a parse is at the parts, with the host's own tree done; never for a host with none.
@@ -68,6 +70,7 @@ impl Trees {
         Self {
             parts: Vec::new(),
             tags: Pending::apart(),
+            holes: Pending::apart(),
             at: 0,
             beside: false,
             changed: Pending::default(),
@@ -92,8 +95,11 @@ impl Trees {
         };
         self.changed
             .add(self.tags.ranges().iter().filter(touched).cloned());
+        self.changed
+            .add(self.holes.ranges().iter().filter(touched).cloned());
         self.changed.map(splices);
         self.tags.map(splices);
+        self.holes.map(splices);
     }
 
     /// Takes `found` as the languages of `text` with the ranges of each, for a parse from the first,
@@ -168,6 +174,30 @@ impl Trees {
     pub(super) fn ranges(&self, language: Language) -> &[Range<usize>] {
         let part = self.parts.iter().find(|part| part.language == language);
         part.map_or(&[], |part| part.ranges.ranges())
+    }
+
+    /// The tree of the parts in `language`.
+    pub(super) fn tree(&self, language: Language) -> Option<&Tree> {
+        let part = self.parts.iter().find(|part| part.language == language);
+        part.and_then(|part| part.tree.as_ref())
+    }
+
+    /// The languages of the parts.
+    pub(super) fn languages(&self) -> impl Iterator<Item = Language> + '_ {
+        self.parts.iter().map(|part| part.language)
+    }
+
+    /// Takes `holes` as the component's `{{ }}`, whose code is in another language than before if
+    /// `anew`.
+    pub(super) fn set_holes(&mut self, holes: Pending, anew: bool) {
+        self.changed
+            .add(differences(self.holes.ranges(), holes.ranges()));
+        self.holes = holes;
+        if anew {
+            self.changed.add(self.holes.ranges().iter().cloned());
+            let html = self.ranges(Language::Html).to_vec();
+            self.changed.add(html);
+        }
     }
 
     /// Each part's tree, with its language.
@@ -384,6 +414,18 @@ pub(super) fn meeting<'a>(ranges: &'a [Range<usize>], piece: &Range<usize>) -> &
     let first = ranges.partition_point(|range| range.end <= piece.start);
     let last = ranges.partition_point(|range| range.start < piece.end);
     ranges.get(first..last).unwrap_or(&[])
+}
+
+/// What of `piece` none of `ranges`, in order and apart, holds.
+pub(super) fn between(ranges: &[Range<usize>], piece: &Range<usize>) -> Vec<Range<usize>> {
+    let mut from = piece.start;
+    let mut found = Vec::with_capacity(ranges.len() + 1);
+    for range in ranges {
+        found.push(from..range.start.max(from));
+        from = range.end;
+    }
+    found.push(from..piece.end.max(from));
+    found
 }
 
 /// Adds what `runs`, from `start` on, say in `ranges`, in order, to `painted`.
