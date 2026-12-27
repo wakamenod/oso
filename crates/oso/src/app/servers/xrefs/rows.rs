@@ -26,7 +26,7 @@ use oso_core::buffer::{Buffer, BufferId};
 use oso_core::editor::{ListedAt, VisitColumn, XrefRow, XrefRows};
 use oso_core::rope::Rope;
 
-use crate::grep::{Leads, RowLines, read_lines};
+use crate::grep::{Leads, RowLines, reached_from, read_lines};
 
 /// The most bytes read of all the files of one list (step 8b's Q5).
 pub(super) const READ_MAX: u64 = 256 << 20;
@@ -240,19 +240,6 @@ fn read_files<'a>(
         }
     }
     Some(found)
-}
-
-/// The root a file is read from and its path from there: the server's root for a file under
-/// it, else its own directory, as the editor's preview of the row reaches it
-/// (`oso_core`'s `Editor::xref_wanted`); the two must agree.
-pub(in crate::app::servers) fn reached_from<'a>(
-    path: &'a Path,
-    root: &'a Path,
-) -> Option<(&'a Path, &'a Path)> {
-    match path.strip_prefix(root) {
-        Ok(relative) if relative.file_name().is_some() => Some((root, relative)),
-        _ => Some((path.parent()?, Path::new(path.file_name()?))),
-    }
 }
 
 /// `path` as a row shows it: from `root`, or whole with `home` as `~`. A path from either is

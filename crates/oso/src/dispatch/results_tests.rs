@@ -7,7 +7,10 @@ use std::path::PathBuf;
 
 use oso_core::buffer::Mode;
 use oso_core::command::Reach;
-use oso_core::editor::{Editor, ResultLine, ResultsHeading, ResultsPage, ResultsRequest};
+use oso_core::editor::{
+    Editor, ListedAt, ResultLine, ResultsHeading, ResultsPage, ResultsRequest, VisitColumn,
+    XrefKind, XrefRow, XrefRows,
+};
 use oso_core::menu::ForeignKeys;
 
 use super::agent::Refused;
@@ -31,6 +34,7 @@ fn fill(editor: &mut Editor) {
         input: search.input.as_deref(),
         project: &search.name,
         cut: false,
+        places: None,
     };
     let lines = vec![line("b.rs", 3), line("b.rs", 9), line("c.rs", 1)];
     let page = ResultsPage::new(&heading, lines, &search.query);
@@ -206,4 +210,31 @@ fn each_key_that_applies_asks_for_the_changes_and_a_write_to_a_path_is_refused()
     assert!(echo(&editor).contains("C-c C-c applies its changes"));
     assert!(editor.take_save_jobs().is_empty());
     assert_eq!(editor.current().1.text().to_string(), edited);
+}
+
+#[test]
+fn m_s_o_lists_a_servers_places_and_a_runs_errors_stay_in_their_prompt() {
+    for (kind, name) in [
+        (XrefKind::References, Some("*references: oso*")),
+        (XrefKind::Implementations, Some("*implementations: oso*")),
+        (XrefKind::Run, None),
+    ] {
+        let (mut d, mut editor) = in_oso(None);
+        d.list_xrefs(&mut editor, kind, 1, PathBuf::from("/w/oso"));
+        let row = XrefRow {
+            shown: "a.rs".into(),
+            path: "/w/oso/a.rs".into(),
+            line: 1,
+            at: ListedAt::File {
+                column: VisitColumn::Utf8(0),
+            },
+            text: "text".into(),
+        };
+        editor.xref_listed(XrefRows::new(1, vec![row], false));
+        send(&mut d, &mut editor, "M-s o");
+        assert_eq!(editor.prompt().is_none(), name.is_some());
+        if let Some(name) = name {
+            assert_eq!(editor.current().1.name(), name);
+        }
+    }
 }

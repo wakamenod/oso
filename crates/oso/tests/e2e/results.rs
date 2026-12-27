@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 
 use super::config::set_mode;
 use super::harness::{App, Scratch};
-use super::lsp::{fnv, lsp_log_with, modeline_has};
+use super::lsp::{answering_places, fnv, lsp_log_with, modeline_has};
 use super::starts::{project, record_line};
 use super::{cursor, typing};
 
@@ -333,4 +333,56 @@ fn a_files_own_lines_are_listed_and_changed_also_through_a_link() {
     echo_has(&mut app, "Changed 1 line in 1 file");
     assert_eq!(fs::read_to_string(&real).unwrap().matches('Z').count(), 1);
     assert!(!fs::read_to_string(&other).unwrap().contains('Z'));
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn references_are_listed_and_changed_and_one_outside_the_root_is_refused() {
+    let (scratch, mut app, _) = answering_places("results-references");
+    let outside = scratch.path().join("lib/std.rs");
+    let main = scratch.path().join("proj-lsp/src/main.rs");
+    let before = fs::read_to_string(&outside).unwrap();
+    app.send_keys("M-?");
+    app.wait_for("the references", |state| {
+        state["prompts"][0]["completion"]["count"] == 3
+    });
+    app.send_keys("M-s o");
+    app.wait_for("the list", |state| {
+        state["buffer"]["name"] == "*references: proj-lsp*" && state["cursor"]["row"] == 3
+    });
+    let list = rows(&mut app);
+    // Two places on one line are one.
+    let title = "2 lines in 2 files with references in proj-lsp";
+    assert!(list.starts_with(title), "{list}");
+    app.send_keys("g");
+    echo_has(&mut app, "Ask the server again with M-?");
+
+    app.send_keys("e X M-n X C-c C-c");
+    app.wait_for("the question", |state| {
+        (state["prompts"][0]["prompt"].as_str())
+            .is_some_and(|prompt| prompt.contains("1 of 2 lines can be changed, 1 cannot"))
+    });
+    app.send_keys("y");
+    echo_has(&mut app, "Changed 1 line in 1 file; 1 refused");
+    assert_eq!(fs::read_to_string(&main).unwrap().matches('X').count(), 1);
+    assert_eq!(fs::read_to_string(&outside).unwrap(), before);
+    let list = rows(&mut app);
+    assert!(list.contains("outside the directory searched"), "{list}");
+
+    // Also once the person has the file open.
+    app.send_keys(&format!(
+        "C-x C-f C-a C-k {} RET",
+        typing(outside.to_str().unwrap())
+    ));
+    app.wait_for("the file outside", |state| {
+        state["buffer"]["name"] == "std.rs"
+    });
+    app.send_keys("C-x b RET");
+    app.wait_for("the list again", |state| {
+        state["buffer"]["name"] == "*references: proj-lsp*"
+    });
+    app.send_keys("C-c C-c");
+    echo_has(&mut app, "Nothing changed; 1 refused");
+    assert_eq!(fs::read_to_string(&outside).unwrap(), before);
+    assert!(!text_of(&mut app, "std.rs").contains('X'));
 }

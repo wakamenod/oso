@@ -13,6 +13,7 @@
 //!   each line are kept.
 //! - `live` is asked before the file is opened, at each step on the way and before each part.
 
+use std::fs::File;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
@@ -49,23 +50,57 @@ pub(crate) fn read_lines(
     (part, budget): (&mut [u8], &mut u64),
     live: &dyn Fn() -> bool,
 ) -> Option<RowLines> {
-    if !live() {
-        return None;
-    }
-    if may_hold_secrets(root, leads, path) {
-        return Some(RowLines::Withheld);
-    }
-    if walk::holds_home(root, home) {
-        return Some(RowLines::Unreadable);
-    }
-    let Some((file, identity)) = open((root, leads), path, home, live) else {
-        return live().then_some(RowLines::Unreadable);
+    let (file, identity) = match reach((root, leads), path, home, live)? {
+        Reached::File(file, identity) => (file, identity),
+        Reached::Withheld => return Some(RowLines::Withheld),
+        Reached::Unreadable => return Some(RowLines::Unreadable),
     };
     scan(file, lines, (part, budget), live).map(|found| RowLines::Read(found, identity))
 }
 
 /// A file's device and inode, where the system has them.
 type Identity = Option<(u64, u64)>;
+
+/// A file a place is in, reached or not.
+pub(crate) enum Reached {
+    /// It may hold secrets, and was not opened.
+    Withheld,
+    Unreadable,
+    File(File, Identity),
+}
+
+/// Opens the file at `path` from `root` as [`read_lines`] does: `None` once `live` says the read is
+/// stale.
+pub(crate) fn reach(
+    (root, leads): (&Path, Option<&[PathBuf]>),
+    path: &Path,
+    home: Option<&Path>,
+    live: &dyn Fn() -> bool,
+) -> Option<Reached> {
+    if !live() {
+        return None;
+    }
+    if may_hold_secrets(root, leads, path) {
+        return Some(Reached::Withheld);
+    }
+    if walk::holds_home(root, home) {
+        return Some(Reached::Unreadable);
+    }
+    match open((root, leads), path, home, live) {
+        Some((file, identity)) => Some(Reached::File(file, identity)),
+        None => live().then_some(Reached::Unreadable),
+    }
+}
+
+/// The root a file is read from and its path from there: the server's root for a file under
+/// it, else its own directory, as the editor's preview of the row reaches it
+/// (`oso_core`'s `Editor::xref_wanted`); the two must agree.
+pub(crate) fn reached_from<'a>(path: &'a Path, root: &'a Path) -> Option<(&'a Path, &'a Path)> {
+    match path.strip_prefix(root) {
+        Ok(relative) if relative.file_name().is_some() => Some((root, relative)),
+        _ => Some((path.parent()?, Path::new(path.file_name()?))),
+    }
+}
 
 /// The whole file at `path` from `root`, reached as [`read_lines`] reaches it, with its device
 /// and inode where the system has them: `None` for one it would not read, for one past `limit`

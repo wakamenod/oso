@@ -15,7 +15,7 @@
 use std::sync::atomic::Ordering;
 
 use super::super::Editor;
-use super::List;
+use super::{List, ListOf};
 use crate::buffer::{Buffer, BufferId, Mode, Replacement};
 use crate::frame::CellRect;
 use crate::window::{Screen, WindowId};
@@ -210,14 +210,12 @@ impl Editor {
         }
     }
 
-    /// The list of the project at `root`, or of the file named `file` there, if it has one.
-    pub(super) fn results_of(
-        &self,
-        root: &std::path::Path,
-        file: Option<&str>,
-    ) -> Option<BufferId> {
-        let of = |list: &&List| list.is_of(root, file) && self.buffer(list.buffer).is_some();
-        (self.results.lists.iter()).find(of).map(|list| list.buffer)
+    /// The list of `of` at `root`, if it has one.
+    pub(super) fn results_of(&self, root: &std::path::Path, of: ListOf<'_>) -> Option<BufferId> {
+        let ours = |list: &&List| list.is_of(root, of) && self.buffer(list.buffer).is_some();
+        (self.results.lists.iter())
+            .find(ours)
+            .map(|list| list.buffer)
     }
 }
 

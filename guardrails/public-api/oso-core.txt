@@ -5858,6 +5858,8 @@ pub fn oso_core::editor::Editor::take_results_searches(&mut self) -> alloc::vec:
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::listed_view(&self) -> core::option::Option<oso_core::editor::ListedView<'_>>
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::lists_server_places(&self) -> bool
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::loaded(&mut self, oso_core::buffer::BufferId)
 pub fn oso_core::editor::Editor::refill_wraps(&mut self)
 pub fn oso_core::editor::Editor::set_wraps(&mut self, oso_core::buffer::BufferId, bool) -> bool
@@ -6387,6 +6389,13 @@ pub fn oso_core::editor::ListedFile::eq(&self, &oso_core::editor::ListedFile) ->
 impl core::fmt::Debug for oso_core::editor::ListedFile
 pub fn oso_core::editor::ListedFile::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::ListedFile
+pub struct oso_core::editor::ListedPlaces
+pub oso_core::editor::ListedPlaces::files: alloc::vec::Vec<oso_core::editor::PlacesOfFile>
+pub oso_core::editor::ListedPlaces::kind: oso_core::editor::XrefKind
+pub oso_core::editor::ListedPlaces::left_out: usize
+pub oso_core::editor::ListedPlaces::withheld: alloc::vec::Vec<oso_core::editor::WithheldFile>
+impl core::fmt::Debug for oso_core::editor::ListedPlaces
+pub fn oso_core::editor::ListedPlaces::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_core::editor::ListedRow<'a>
 pub oso_core::editor::ListedRow::buffer: core::option::Option<oso_core::buffer::BufferId>
 pub oso_core::editor::ListedRow::line: usize
@@ -6619,6 +6628,11 @@ pub oso_core::editor::PlacedFile::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::PlacedFile::outcomes: alloc::vec::Vec<(usize, oso_core::editor::ResultOutcome)>
 impl oso_core::editor::PlacedFile
 pub fn oso_core::editor::PlacedFile::changes(&self) -> bool
+pub struct oso_core::editor::PlacesOfFile
+pub oso_core::editor::PlacesOfFile::at: alloc::vec::Vec<(usize, oso_core::editor::VisitColumn)>
+pub oso_core::editor::PlacesOfFile::name: alloc::sync::Arc<str>
+pub oso_core::editor::PlacesOfFile::open: core::option::Option<oso_core::editor::ListedText>
+pub oso_core::editor::PlacesOfFile::path: std::path::PathBuf
 pub struct oso_core::editor::PopUp
 impl core::fmt::Debug for oso_core::editor::PopUp
 pub fn oso_core::editor::PopUp::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
@@ -6769,6 +6783,7 @@ impl core::marker::StructuralPartialEq for oso_core::editor::ResultsFile
 pub struct oso_core::editor::ResultsHeading<'a>
 pub oso_core::editor::ResultsHeading::cut: bool
 pub oso_core::editor::ResultsHeading::input: core::option::Option<&'a str>
+pub oso_core::editor::ResultsHeading::places: core::option::Option<(oso_core::editor::XrefKind, usize)>
 pub oso_core::editor::ResultsHeading::project: &'a str
 pub struct oso_core::editor::ResultsPage
 impl oso_core::editor::ResultsPage
@@ -6783,6 +6798,7 @@ pub oso_core::editor::ResultsSearch::hasher: oso_core::editor::LineHasher
 pub oso_core::editor::ResultsSearch::input: core::option::Option<alloc::string::String>
 pub oso_core::editor::ResultsSearch::live: alloc::sync::Arc<core::sync::atomic::AtomicU64>
 pub oso_core::editor::ResultsSearch::name: alloc::string::String
+pub oso_core::editor::ResultsSearch::places: core::option::Option<oso_core::editor::ListedPlaces>
 pub oso_core::editor::ResultsSearch::query: alloc::sync::Arc<oso_core::project::LineQuery>
 pub oso_core::editor::ResultsSearch::root: std::path::PathBuf
 pub oso_core::editor::ResultsSearch::unsaved: alloc::vec::Vec<oso_core::editor::UnsavedText>
@@ -7260,6 +7276,9 @@ pub fn oso_core::editor::WindowTree::select_showing(&mut self, oso_core::buffer:
 pub fn oso_core::editor::WindowTree::tiling(&self) -> oso_core::frame::Tiling
 impl core::fmt::Debug for oso_core::editor::WindowTree
 pub fn oso_core::editor::WindowTree::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct oso_core::editor::WithheldFile
+pub oso_core::editor::WithheldFile::identity: core::option::Option<(u64, u64)>
+pub oso_core::editor::WithheldFile::path: std::path::PathBuf
 pub struct oso_core::editor::XrefRow
 pub oso_core::editor::XrefRow::at: oso_core::editor::ListedAt
 pub oso_core::editor::XrefRow::line: usize

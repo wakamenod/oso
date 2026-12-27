@@ -5,7 +5,8 @@
 //! builds the page (`results/page.rs`) and hands it over.
 //!
 //! - A project has one list, `*search: NAME*`, which a later search of it writes again, and so has a
-//!   file whose open buffer's lines were searched (`results/file.rs`).
+//!   file whose open buffer's lines were searched (`results/file.rs`). A language server's root has
+//!   one for each kind of its places, `*references: NAME*` (`results/places.rs`).
 //! - A list is read-only and withheld from agents, as it holds the text of files the person
 //!   searched.
 //! - Its lines can be edited (`results/editing.rs`); it takes no page meanwhile.
@@ -18,7 +19,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use super::Editor;
+use super::{Editor, XrefKind};
 use crate::buffer::{BufferId, Mode};
 use crate::display_map::TabWidth;
 use crate::load::{Reloaded, decode_all};
@@ -38,12 +39,14 @@ pub use page::{
 };
 use page::{ResultPlace, Rows, counted};
 pub use place::{LineHash, LineHasher, Neighbours};
+pub use places::{ListedPlaces, PlacesOfFile, WithheldFile};
 
 mod applying;
 mod editing;
 mod file;
 mod page;
 mod place;
+mod places;
 
 /// A file open with edits not saved, as a search reads it: its real place, links followed, or its
 /// path if that is not known; its buffer and the revision of its text; its text; and whether it may
@@ -73,6 +76,8 @@ pub struct ResultsSearch {
     /// The one text to search, in place of the files under `root`: an open file's, for a list of its
     /// lines.
     pub file: Option<ListedText>,
+    /// The lines to read, in place of a search: a language server's places.
+    pub places: Option<ListedPlaces>,
     pub unsaved: Vec<UnsavedText>,
     /// Hashes the lines around each one found.
     pub hasher: LineHasher,
@@ -120,6 +125,8 @@ struct List {
     name: String,
     /// The one file it lists the lines of, if it is not a project's.
     file: Option<ListedFile>,
+    /// What it lists, if that is a language server's places.
+    places: Option<XrefKind>,
     input: Option<String>,
     query: Arc<LineQuery>,
     live: Arc<AtomicU64>,
@@ -131,11 +138,25 @@ struct List {
     found: Option<(Reloaded, Highlights)>,
 }
 
+/// What a list under a root is of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum ListOf<'a> {
+    Project,
+    /// The lines of the file of this name.
+    File(&'a str),
+    /// A language server's places.
+    Places(XrefKind),
+}
+
 impl List {
-    /// Whether it is the list of the project at `root`, or with `file`, of the file of that name
-    /// there.
-    fn is_of(&self, root: &std::path::Path, file: Option<&str>) -> bool {
-        self.root == root && (self.file.is_some().then_some(self.name.as_str())) == file
+    /// Whether it is the list of `of` at `root`.
+    fn is_of(&self, root: &std::path::Path, of: ListOf<'_>) -> bool {
+        let ours = match (self.places, &self.file) {
+            (Some(kind), _) => ListOf::Places(kind),
+            (None, Some(_)) => ListOf::File(&self.name),
+            (None, None) => ListOf::Project,
+        };
+        self.root == root && ours == of
     }
 }
 
@@ -147,16 +168,16 @@ impl Drop for List {
 }
 
 impl Editor {
-    /// Closes the innermost prompt, which searches a project's files or an open file's lines, and
-    /// lists what it finds in the project's or the file's list, shown in the selected window. The
-    /// host is asked to search again, for whole lines.
+    /// Closes the innermost prompt, which searches a project's files or an open file's lines, or
+    /// shows a language server's places, and lists what it finds in the project's, the file's or the
+    /// places' list, shown in the selected window. The host is asked to read again, for whole lines.
     ///
     /// # Errors
     ///
     /// Why nothing is listed, to say; the prompt stays.
     pub fn list_search_results(&mut self) -> Result<(), &'static str> {
         // Changes typed in its list stay, and the prompt too.
-        let edited = (self.searched()).and_then(|(root, file)| self.results_of(root, file));
+        let edited = (self.searched()).and_then(|(root, of)| self.results_of(root, of));
         if edited.is_some_and(|buffer| self.results_differ(buffer)) {
             return Err(editing::EDITED);
         }
@@ -165,7 +186,12 @@ impl Editor {
             self.stop_results_editing(buffer);
         }
         self.forget_killed_results();
-        let of = (listed.file.is_some()).then_some(listed.name.as_str());
+        let kind = listed.places.as_ref().map(|places| places.kind);
+        let of = match (kind, &listed.file) {
+            (Some(kind), _) => ListOf::Places(kind),
+            (None, Some(_)) => ListOf::File(&listed.name),
+            (None, None) => ListOf::Project,
+        };
         let old = (self.results.lists.iter_mut()).find(|list| list.is_of(&listed.root, of));
         let buffer = if let Some(list) = old {
             // Its generations go on, so that a page of the search before is not taken for this
@@ -180,7 +206,8 @@ impl Editor {
             self.free_on_the_worker(Box::new(old));
             buffer
         } else {
-            let buffer = self.add_results_buffer(&listed.name);
+            let buffer =
+                self.add_results_buffer(kind.map_or("search", XrefKind::listed_as), &listed.name);
             self.results.lists.push(List {
                 buffer,
                 root: listed.root,
@@ -188,6 +215,7 @@ impl Editor {
                 input: listed.input,
                 query: listed.query,
                 file: listed.file,
+                places: kind,
                 live: Arc::default(),
                 rows: Arc::default(),
                 filled: false,
@@ -206,14 +234,14 @@ impl Editor {
             }
         }
         self.show(buffer);
-        self.search_for_list(buffer);
+        self.search_for_list(buffer, listed.places);
         Ok(())
     }
 
-    /// Adds the list of the project or file named `name`: internal, read-only, not wrapped and withheld
-    /// from agents.
-    fn add_results_buffer(&mut self, name: &str) -> BufferId {
-        let id = self.add_internal_buffer(format!("*search: {name}*"), Mode::SearchResults);
+    /// Adds the list of `what` of the project or file named `name`: internal, read-only, not wrapped
+    /// and withheld from agents.
+    fn add_results_buffer(&mut self, what: &str, name: &str) -> BufferId {
+        let id = self.add_internal_buffer(format!("*{what}: {name}*"), Mode::SearchResults);
         self.set_wraps(id, false);
         if let Some(buffer) = self.buffer_mut(id) {
             buffer.withhold_from_agents();
@@ -236,8 +264,9 @@ impl Editor {
         }
     }
 
-    /// Asks the host to search for the list in `buffer`, in place of any search of it that runs.
-    fn search_for_list(&mut self, buffer: BufferId) {
+    /// Asks the host to search for the list in `buffer`, or to read its `places`, in place of any
+    /// search of it that runs.
+    fn search_for_list(&mut self, buffer: BufferId, places: Option<ListedPlaces>) {
         let Some(list) = self.results_list(buffer) else {
             return;
         };
@@ -248,8 +277,8 @@ impl Editor {
         if list.file.is_some() != file.is_some() {
             return;
         }
-        // One file's text goes alone.
-        let unsaved = (file.is_none()).then(|| self.unsaved_texts());
+        // One file's text goes alone, and places have their files' texts.
+        let unsaved = (file.is_none() && places.is_none()).then(|| self.unsaved_texts());
         let search = ResultsSearch {
             buffer,
             generation: list.live.fetch_add(1, Ordering::Relaxed) + 1,
@@ -259,6 +288,7 @@ impl Editor {
             input: list.input.clone(),
             query: Arc::clone(&list.query),
             file,
+            places,
             unsaved: unsaved.unwrap_or_default(),
             hasher: self.results.hasher.clone(),
         };
@@ -357,12 +387,16 @@ impl Editor {
     ///
     /// # Errors
     ///
-    /// The window shows none, or its file is open no longer.
+    /// The window shows none, its file is open no longer, or it lists a language server's places,
+    /// which only the server can tell again.
     pub fn search_results_again(&mut self) -> Result<(), &'static str> {
         let list = self.shown_results()?;
         let buffer = list.buffer;
         if self.results_differ(buffer) {
             return Err(editing::EDITED);
+        }
+        if let Some(kind) = list.places {
+            return Err(kind.not_again());
         }
         if let Some((root, name, file)) = self.listed_file_now(list)?
             && let Some(list) = (self.results.lists.iter_mut()).find(|list| list.buffer == buffer)
@@ -370,7 +404,7 @@ impl Editor {
             (list.root, list.name, list.file) = (root, name, Some(file));
         }
         self.stop_results_editing(buffer);
-        self.search_for_list(buffer);
+        self.search_for_list(buffer, None);
         Ok(())
     }
 

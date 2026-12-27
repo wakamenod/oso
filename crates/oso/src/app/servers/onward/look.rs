@@ -20,9 +20,9 @@ use oso_core::rope::Rope;
 use oso_lsp::position::{Encoding, Position, to_offset};
 use oso_syntax::{Document, Language, Parsed};
 
-use super::super::xrefs::rows::{Home, Withheld, reached_from};
+use super::super::xrefs::rows::{Home, Withheld};
 use super::mocks::{HEAD_BYTES, is_generated, is_test};
-use crate::grep::Leads;
+use crate::grep::{Leads, reached_from};
 
 /// The most files read for one look.
 const FILES_MAX: usize = 64;

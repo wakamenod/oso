@@ -12,6 +12,7 @@
 //!   built here, and sent once, whole.
 //! - One open file's lines are searched for in its buffer's text, and no file is read. With nothing
 //!   typed, every line that is not empty is listed.
+//! - A language server's places are read by their lines (`placed`), and nothing is walked.
 //! - The lines of a file that is not UTF-8 or holds a NUL are listed, and may not be edited.
 //! - Nothing here logs what is searched for or found.
 
@@ -33,6 +34,7 @@ use oso_core::editor::{
 use oso_core::rope::{Chunks, Rope};
 
 use super::files::{Search, Searcher, searchers};
+use super::placed::page_of_places;
 use super::{Grep, Leads, Outcome, walk_and_search};
 use crate::walk::{holds_home, real_home};
 
@@ -68,6 +70,16 @@ pub(super) struct Whole {
 }
 
 impl Whole {
+    /// For a text searched alone, in place of no file.
+    pub(super) fn alone(hasher: LineHasher, stamp: Stamp) -> Self {
+        Self {
+            unsaved: HashMap::new(),
+            taken: AtomicUsize::new(0),
+            hasher,
+            stamp,
+        }
+    }
+
     /// Keeps those of `unsaved` under `root`, by its real place or as it is spelled.
     fn new(root: &Path, unsaved: &[UnsavedText], hasher: LineHasher, stamp: Stamp) -> Self {
         let real = fs::canonicalize(root).ok();
@@ -244,16 +256,28 @@ impl Grep {
 
 /// The page of `lines`, which `search` found.
 fn page(search: &ResultsSearch, lines: Vec<ResultLine>, cut: bool) -> ResultsPage {
+    let left_out = search.places.as_ref().map_or(0, |places| places.left_out);
+    page_without(search, lines, cut, left_out)
+}
+
+/// The same, `left_out` of whose places are in files that may hold secrets.
+pub(super) fn page_without(
+    search: &ResultsSearch,
+    lines: Vec<ResultLine>,
+    cut: bool,
+    left_out: usize,
+) -> ResultsPage {
     let heading = ResultsHeading {
         input: search.input.as_deref(),
         project: &search.name,
         cut,
+        places: (search.places.as_ref()).map(|places| (places.kind, left_out)),
     };
     ResultsPage::new(&heading, lines, &search.query)
 }
 
 /// The request of `search`, as a prompt's search has one.
-fn request(search: &ResultsSearch) -> ProjectSearchRequest {
+pub(super) fn request(search: &ResultsSearch) -> ProjectSearchRequest {
     ProjectSearchRequest {
         generation: search.generation,
         root: search.root.clone(),
@@ -265,12 +289,7 @@ fn request(search: &ResultsSearch) -> ProjectSearchRequest {
 
 /// The page of the lines of `file` that `search` finds: `None` if another took its place.
 fn page_of_file(search: &ResultsSearch, file: &ListedText, stamp: Stamp) -> Option<ResultsPage> {
-    let whole = Whole {
-        unsaved: HashMap::new(),
-        taken: AtomicUsize::new(0),
-        hasher: search.hasher.clone(),
-        stamp,
-    };
+    let whole = Whole::alone(search.hasher.clone(), stamp);
     let running = Search::whole(request(search), whole);
     let lines = Searcher::default().run_text(&running, file);
     let cut = [&running.full, &running.incomplete];
@@ -284,6 +303,9 @@ fn page_of(
     home: Option<&Path>,
     (leads, stamp): (Leads, Stamp),
 ) -> Option<ResultsPage> {
+    if let Some(places) = &search.places {
+        return page_of_places(search, places, home, (leads, stamp));
+    }
     if let Some(file) = &search.file {
         return page_of_file(search, file, stamp);
     }

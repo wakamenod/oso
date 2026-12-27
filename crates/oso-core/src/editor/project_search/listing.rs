@@ -12,7 +12,7 @@ use std::sync::Arc;
 use super::Source;
 use crate::buffer::Buffer;
 use crate::editor::Editor;
-use crate::editor::results::ListedFile;
+use crate::editor::results::{ListOf, ListedFile, ListedPlaces};
 use crate::project::LineQuery;
 
 /// A search taken out of its prompt.
@@ -24,6 +24,8 @@ pub(in crate::editor) struct Listed {
     pub(in crate::editor) query: Arc<LineQuery>,
     /// The open file searched, in a list of one file's lines.
     pub(in crate::editor) file: Option<ListedFile>,
+    /// A language server's places, which are read and not searched for.
+    pub(in crate::editor) places: Option<ListedPlaces>,
 }
 
 impl Editor {
@@ -34,14 +36,17 @@ impl Editor {
     }
 
     /// What a list of the innermost prompt's search is of: a project's root, or a file's directory
-    /// and name.
-    pub(in crate::editor) fn searched(&self) -> Option<(&Path, Option<&str>)> {
+    /// and name, or a language server's root and what its places are.
+    pub(in crate::editor) fn searched(&self) -> Option<(&Path, ListOf<'_>)> {
+        if let Some((root, kind)) = self.places_shown() {
+            return Some((root, ListOf::Places(kind)));
+        }
         if self.searches_files() {
-            return Some((self.project_search.root.as_path(), None));
+            return Some((self.project_search.root.as_path(), ListOf::Project));
         }
         let lines = (self.project_search.source.lines()).filter(|_| self.searches_lines())?;
         let path = self.buffer(lines.buffer)?.path()?;
-        Some((path.parent()?, Some(path.file_name()?.to_str()?)))
+        Some((path.parent()?, ListOf::File(path.file_name()?.to_str()?)))
     }
 
     /// Closes the innermost prompt, which searches a project's files or a file's lines, and gives
@@ -52,6 +57,9 @@ impl Editor {
     ///
     /// Why there is none to give: the prompt stays.
     pub(in crate::editor) fn take_listed_search(&mut self) -> Result<Listed, &'static str> {
+        if self.lists_server_places() {
+            return self.take_listed_places();
+        }
         let lines = (self.project_search.source.lines()).map(|lines| lines.buffer);
         let of_file = match lines.filter(|_| self.searches_lines()) {
             Some(id) => Some(self.file_to_list(id)?),
@@ -94,6 +102,27 @@ impl Editor {
             input: (!from_secret).then_some(typed),
             query,
             file,
+            places: None,
+        })
+    }
+
+    /// The same for the innermost prompt's places of a language server. Nothing is recorded.
+    fn take_listed_places(&mut self) -> Result<Listed, &'static str> {
+        // What was typed last is matched.
+        self.match_completion();
+        let (root, kind) = self.places_shown().ok_or("No places to list")?;
+        let places = self.places_to_list(root, kind)?;
+        let root = root.to_path_buf();
+        let name = root.file_name().unwrap_or(root.as_os_str());
+        let name = name.to_string_lossy().into_owned();
+        self.close_innermost();
+        Ok(Listed {
+            root,
+            name,
+            input: None,
+            query: Arc::new(LineQuery::parse("")),
+            file: None,
+            places: Some(places),
         })
     }
 }

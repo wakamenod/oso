@@ -4,7 +4,9 @@
 //! Must not depend on: a window, threads or the file system.
 
 use oso_core::buffer::{Baseline, FileStamp};
-use oso_core::editor::{ResultLine, ResultsHeading, ResultsPage};
+use oso_core::editor::{
+    ListedAt, ResultLine, ResultsHeading, ResultsPage, VisitColumn, XrefKind, XrefRow, XrefRows,
+};
 use oso_core::rope::Rope;
 
 use super::*;
@@ -167,6 +169,7 @@ fn typed_in_the_searchs_list(editor: &mut Editor) -> ResultsApply {
         input: search.input.as_deref(),
         project: &search.name,
         cut: false,
+        places: None,
     };
     let line = ResultLine::new("a.rs".into(), 1, b"text", 0..4, false);
     let page = ResultsPage::new(&heading, vec![line], &search.query);
@@ -234,4 +237,56 @@ fn the_message_counts_apart_what_changed_what_read_so_already_and_what_was_refus
         "Nothing changed; 1 reads so already; 1 refused, as the list says"
     );
     assert_eq!(said(&[Changed]), "Changed 1 line in 0 files");
+}
+
+#[test]
+fn a_servers_place_outside_its_root_is_refused_open_or_not_and_where_links_lead() {
+    let (mut editor, ids) = open(&[("/lib/std.rs", "/lib/std.rs", 1)]);
+    editor
+        .open_xref_list(XrefKind::References, 1, "/w".into())
+        .unwrap();
+    let column = VisitColumn::Utf8(0);
+    let row = XrefRow {
+        shown: "/lib/std.rs".into(),
+        path: "/lib/std.rs".into(),
+        line: 1,
+        at: ListedAt::File { column },
+        text: "text".into(),
+    };
+    editor.xref_listed(XrefRows::new(1, vec![row], false));
+    editor.list_search_results().unwrap();
+    let search = editor.take_results_searches().pop().unwrap();
+    let heading = ResultsHeading {
+        input: None,
+        project: "w",
+        cut: false,
+        places: Some((XrefKind::References, 0)),
+    };
+    let line = ResultLine::new("/lib/std.rs".into(), 1, b"text", 0..0, false);
+    let page = ResultsPage::new(&heading, vec![line], &search.query);
+    editor.results_found(search.buffer, search.generation, page);
+    // The list lets it be typed in: the host refuses it.
+    editor.edit_results().unwrap();
+    let end = editor.current().1.text().to_string().rfind("text").unwrap();
+    let typed = oso_core::buffer::Replacement {
+        range: end..end,
+        text: "x",
+    };
+    editor.apply_edits(search.buffer, &[typed]).unwrap();
+    let apply = editor.results_to_apply().unwrap().unwrap();
+    assert!(apply.listed_file().is_none());
+    let file = apply.files().pop().unwrap();
+    assert_eq!(file.path, Path::new("/lib/std.rs"));
+    // Before any buffer of it is looked for, and again by its place.
+    assert_eq!(refused_by_path(apply.root(), &file.path), Some(OUTSIDE));
+    let target = ResultsTarget {
+        buffer: ids[0],
+        revision: 0,
+        text: Rope::default(),
+        stamp: None,
+        files: vec![0],
+    };
+    let why = |place: &str| refused_by_place(&apply, None, (&target, Path::new(place)));
+    assert_eq!(why("/lib/std.rs"), Some(OUTSIDE));
+    assert_eq!(why("/w/a.rs"), None);
 }

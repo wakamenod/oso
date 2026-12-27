@@ -105,6 +105,24 @@ never goes over a file that changed on disk without a question ([ADR 0059](0059-
   - With unsaved edits from before, the change goes in and the file is not saved, as in every list. The echo area says so and why.
   - With nothing typed, every line that is not empty is listed, at most 10,000. The first line says so if some are left out.
 
+### References
+
+- **`M-s o` in the float of a language server's places** closes it and lists them in a buffer, one for each server's root and
+  kind: `*references: NAME*`, `*definitions: NAME*`, `*implementations: NAME*` (the author, 2026-12-27). The next takes its
+  place. Its keys, editing, applying and saving are those of a project's list. A run's errors have no such list yet.
+- **The places are those the float's input leaves** (the author, 2026-12-27), moved by the edits of their buffers since. Several
+  on one line are one line.
+- **Each line is read again, whole,** as a row of the float is cut at 256 bytes and has no leading blanks: an open file's from its
+  buffer, any other from disk, reached and limited as the float's rows are. The server is not asked. A change is checked
+  against the line as the list read it, so a file changed since the server's answer may list a wrong line, and no line gets a
+  change meant for another.
+- **A place outside the server's root is listed, by its whole path, after the others** (the author, 2026-12-27). A change to it is
+  refused when it is applied, by its path before a file is opened, and by where its links lead: the rule of every list of a
+  directory.
+- **`g` is refused,** and says how to ask the server again (the author, 2026-12-27): the old places may be wrong after an edit.
+- A file that may hold secrets, also under another name of one an open buffer withholds, gives no line. The first line says how
+  many places were left out.
+
 ### Other lists (the author, 2026-12-26)
 
 - After `M-s r`: `M-s l`, references, diagnostics, and a run's errors.
@@ -140,6 +158,8 @@ Guesses. Putting the changes in is measured, above; what so many open buffers, a
   its own, `M-s o`, over completion's. Its search, limits and rules for files that may hold secrets stay, and the list uses
   them.
 - [ADR 0154](0154-consult-line.md): the prompt of a buffer's lines has `M-s o` too.
+- [ADR 0138](0138-language-servers.md): so has the float of a server's places, over completion's keys. Its rows, `RET` and
+  previews stay.
 
 ## Consequences
 

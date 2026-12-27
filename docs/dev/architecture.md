@@ -1067,7 +1067,10 @@ The UI thread never blocks on I/O or parsing:
   [ADR 0368](adr/0368-search-results-that-can-be-edited.md)). While its lines are edited
   (`editor/results/editing.rs`) each has a field, as a listing's names do, and no page is put in. A list
   of one open file's lines, which `M-s l`'s prompt makes, hands over that buffer's text alone
-  (`editor/results/file.rs`): `oso-results` reads no file for it, and its changes go to that buffer.
+  (`editor/results/file.rs`): `oso-results` reads no file for it, and its changes go to that buffer. A list
+  of a language server's places (`editor/results/places.rs`) hands over the places of the float's rows, each
+  file with its buffer's text if it is open. `oso-results` reads the other files, each once
+  (`grep/placed.rs`), as the float's rows are read, and walks nothing.
 - Applying a list's changes (`editor/results/applying.rs`, host half `app/results/applying.rs`) opens the
   files unshown, eight at a time, and judges each on the UI thread. A thread, `oso-apply`, finds each
   line's place in a snapshot of its buffer (`editor/results/place.rs`), by the file's stamp and number or

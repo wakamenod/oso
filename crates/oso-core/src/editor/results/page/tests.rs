@@ -16,6 +16,7 @@ fn page(input: Option<&str>, lines: Vec<ResultLine>, cut: bool) -> ResultsPage {
         input,
         project: "oso",
         cut,
+        places: None,
     };
     ResultsPage::new(&heading, lines, &LineQuery::parse("needle"))
 }

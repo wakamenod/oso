@@ -46,13 +46,16 @@ use files::{Kept, Search, Searcher, Task, filter, searchers};
 mod files;
 mod lines;
 mod near;
+mod placed;
 mod preview;
 mod read;
 mod whole;
 
 pub use lines::{FoundLines, LineSearcher};
 
-pub(crate) use preview::lines::{LINE_KEPT, RowLines, part_buffer, read_lines, read_whole};
+pub(crate) use preview::lines::{
+    LINE_KEPT, RowLines, part_buffer, reached_from, read_lines, read_whole,
+};
 pub use preview::{Previewed, Previewer};
 pub use whole::{ResultsFound, Stamp};
 

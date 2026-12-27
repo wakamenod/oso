@@ -154,7 +154,11 @@ features beyond the browser (T11).
   leaves the searching thread. While its lines are edited, an agent's commands there are refused, and
   typing changes no file. A restart does not carry the list, and is refused while it has changes
   ([ADR 0368](adr/0368-search-results-that-can-be-edited.md)). A list of one open file's lines, from
-  `M-s l`, reads that buffer's text and no file, and there is none of a file that may hold secrets.
+  `M-s l`, reads that buffer's text and no file, and there is none of a file that may hold secrets. A list
+  of a language server's places reads their files as the float's rows do, from no root that is or
+  holds the home directory and following no link, and leaves out those that may hold secrets by a name or by an open buffer
+  that withholds the same file. A place outside the server's root can be listed; a change to it is refused by
+  the host when it is applied, as any outside a list's directory.
 - Applying a list's changes opens the files no buffer holds, at most 200 and 64 MiB each, changes their
   buffers and saves them, only through the saver there is, as the person's saves. Refused are a file
   outside the searched directory, by its path or by where its links lead, one in a `.git` directory
