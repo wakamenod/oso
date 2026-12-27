@@ -81,6 +81,15 @@ impl Resuming {
         }
     }
 
+    /// A restart's state names `resumes`. What is known of the hosts stays: the record may have been read before the state
+    /// came, and it is read once.
+    fn carry(&mut self, resumes: Vec<NativeResume>) {
+        *self = Self {
+            attaching: std::mem::take(&mut self.attaching),
+            ..Self::of(resumes)
+        };
+    }
+
     /// Whether session `id` is to resume or be taken over for a restart: no host of it is
     /// attached (ADR 0312, step 4b).
     pub(super) fn restarts(&self, id: &str) -> bool {
@@ -298,7 +307,7 @@ impl App {
     /// The new instance took over a state that names `resumes`, from its parent: kept until
     /// the instance before has gone.
     pub(in crate::app) fn natives_carried(&mut self, resumes: Vec<NativeResume>) {
-        self.hosting.natives.resuming = Resuming::of(resumes);
+        self.hosting.natives.resuming.carry(resumes);
     }
 
     /// Session `key` is resumed now by another's asking: not again as a restart's.
@@ -330,6 +339,7 @@ impl App {
             // The instance going keeps the drafts not put back yet ("Drafts across `oso-restart`").
             resuming.drafts = super::drafts::Coming::default();
             self.natives_carried_running_dropped();
+            self.leave_hosts();
             self.hold_unawaited();
             return;
         }
