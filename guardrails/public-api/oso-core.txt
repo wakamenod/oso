@@ -3522,11 +3522,13 @@ pub fn oso_core::editor::PreviewAt::fmt(&self, &mut core::fmt::Formatter<'_>) ->
 impl core::marker::Copy for oso_core::editor::PreviewAt
 impl core::marker::StructuralPartialEq for oso_core::editor::PreviewAt
 pub enum oso_core::editor::PreviewRequest
+pub oso_core::editor::PreviewRequest::Draw
 pub oso_core::editor::PreviewRequest::Open
 pub oso_core::editor::PreviewRequest::Refresh
 pub oso_core::editor::PreviewRequest::SavePicture(alloc::string::String)
 pub oso_core::editor::PreviewRequest::Step
 pub oso_core::editor::PreviewRequest::Step::forward: bool
+pub oso_core::editor::PreviewRequest::Stop
 pub oso_core::editor::PreviewRequest::Visit
 impl core::clone::Clone for oso_core::editor::PreviewRequest
 pub fn oso_core::editor::PreviewRequest::clone(&self) -> oso_core::editor::PreviewRequest
@@ -4956,7 +4958,9 @@ pub fn oso_core::editor::Editor::add_previews(&mut self) -> oso_core::buffer::Bu
 pub fn oso_core::editor::Editor::go_to_preview(&mut self, usize)
 pub fn oso_core::editor::Editor::named_previews(&self, oso_core::buffer::BufferId) -> core::option::Option<alloc::vec::Vec<oso_core::editor::NamedPreview>>
 pub fn oso_core::editor::Editor::request_preview(&mut self, oso_core::editor::PreviewRequest)
+pub fn oso_core::editor::Editor::set_preview_drawing(&mut self, bool)
 pub fn oso_core::editor::Editor::set_previews(&mut self, oso_core::buffer::BufferId, impl core::convert::Into<alloc::string::String>, (&str, oso_core::syntax::Highlights), usize)
+pub fn oso_core::editor::Editor::stop_preview(&mut self)
 pub fn oso_core::editor::Editor::take_preview_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::PreviewRequest>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::add_project(&mut self, oso_core::project::Found) -> oso_core::project::ProjectId
@@ -6277,8 +6281,10 @@ impl core::marker::StructuralPartialEq for oso_core::editor::NameField
 pub struct oso_core::editor::NamedPreview
 pub oso_core::editor::NamedPreview::definition: core::ops::range::Range<usize>
 pub oso_core::editor::NamedPreview::end: usize
+pub oso_core::editor::NamedPreview::function: alloc::string::String
 pub oso_core::editor::NamedPreview::line: usize
 pub oso_core::editor::NamedPreview::name: alloc::string::String
+pub oso_core::editor::NamedPreview::named: bool
 pub oso_core::editor::NamedPreview::start: usize
 impl core::clone::Clone for oso_core::editor::NamedPreview
 pub fn oso_core::editor::NamedPreview::clone(&self) -> oso_core::editor::NamedPreview

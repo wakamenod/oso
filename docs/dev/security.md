@@ -884,6 +884,35 @@ features beyond the browser (T11).
   writes is bounded as a run's is, and kept in memory in `*flutter pub get: PACKAGE*`, withheld from
   agents; the echo area says none of it. Visiting a file of a trusted project only looks, by metadata,
   whether a `pubspec.yaml` is beside it or above, to show the commands; it starts nothing.
+- **A Compose preview's drawing** ([ADR 0360](adr/0360-previews-beside-the-code.md), step 5) builds the
+  project and runs its code, with the network. So it is started only by the person's own act: `preview-open`,
+  a preview they choose, their save and `preview-refresh` (all `Reach::Person`), while a window shows the
+  list. What an agent does, a change on disk and opening a file start none. A build takes what is on disk,
+  so the person's next drawing also runs what an agent wrote before. It needs a trusted project, checked
+  again just before the start, and a `y` to a question, once a project and run of oso, which says that oso
+  runs the project's code and that the tools may fetch some hundred MB.
+
+  `android`, Google's program, is taken from `PATH`, never from the project, and started with no shell, no
+  input and always `--no-metrics`, in a process group of its own, with the base variables, `JAVA_HOME`,
+  `ANDROID_HOME`, `ANDROID_SDK_ROOT`, `ANDROID_USER_HOME` and `GRADLE_USER_HOME`. The function and the module
+  it is given come from the project, so each must read as a plain name, which none that begins with `-` does.
+  oso itself fetches nothing. `android` and Gradle do, from Google and the project's repositories, but no part
+  of the Android SDK (`-Pandroid.builder.sdkDownload=false`). They write in `~/.android`, Gradle's home and the
+  project's build folders. oso writes in `previews/compose/PID-START` in its state directory, `0700`, which goes at
+  its exit. Gradle, as it ends, writes an empty register there again. The next oso's first drawing removes
+  the folders of processes that are gone.
+
+  What `android` writes is outside text. At most 4 MiB is read. A picture is taken only from below the folder
+  oso named, and the view helper decodes it in its sandbox. An error reaches the list's buffer, cleaned, which
+  is withheld from agents, never the log or `*Messages*`. `C-g`, a hidden list, lost trust, oso's exit and 10
+  minutes end the group, `SIGTERM` and then `SIGKILL` 5 s later, only before its first process is reaped.
+- **What a preview's drawing leaves waiting** is no child of oso's: Gradle with Kotlin's compiler, and the
+  renderer. oso ends them 5 minutes after the list was last seen, when the project is no longer trusted and at
+  its exit. It signals only what it can prove it started, and looks at the process's start again just before
+  each signal. Gradle's process ID comes from the name of a log in a private folder that only this oso's drawings
+  are given, and that process must have started before the log was made. The renderer's comes from
+  `preview/daemon.info` in `android`'s home. That process must be in the process group of one of oso's drawings, and have
+  started while it ran. Of that file, which holds a password too, only the process ID is kept.
 - A language server starts only for a trusted project, on its own thread: before each start
   and restart, that thread checks again that the trust was not taken back and that the root
   is still the directory trusted, then finds the program. It runs in a process group of its

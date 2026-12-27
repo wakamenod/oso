@@ -5,12 +5,12 @@
 //! read by the view helper, in its sandbox.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::Instant;
 
-use oso_core::buffer::BufferId;
 use oso_core::display_map::Block;
 
-use super::picture::{Drawn, Key, Picture, Shows};
+use super::picture::{Drawn, Folder, Key, Picture, Shows};
 use crate::app::App;
 use crate::app::draw::{Room, ThumbDrawn, block_key, room_of};
 use crate::app::inline_images::InlineSize;
@@ -25,28 +25,16 @@ const LEAST: f32 = 0.4;
 const NO_PICTURE: &str = "The drawing gave no picture.";
 
 impl App {
-    /// The drawing of the preview `key` of the file `of` began.
-    #[expect(dead_code, reason = "what draws comes with step 5b (ADR 0360)")]
-    pub(in crate::app) fn preview_drawing(&mut self, of: BufferId, key: Key) {
-        if let Some(list) = (self.previews.list.as_mut()).filter(|list| list.of == of) {
-            list.drawings.began(key, Instant::now());
-            self.note_previews();
-        }
-    }
-
-    /// The drawing of the preview `key` of the file `of` gave `drawn`.
-    #[expect(dead_code, reason = "what draws comes with step 5b (ADR 0360)")]
-    pub(in crate::app) fn preview_drawn(&mut self, of: BufferId, key: Key, drawn: Drawn) {
-        let Some(list) = (self.previews.list.as_mut()).filter(|list| list.of == of) else {
+    /// The drawing of the preview `key` gave `drawn`, in `folder`.
+    pub(super) fn preview_drawn(&mut self, key: Key, drawn: Drawn, folder: Option<Arc<Folder>>) {
+        let Some(list) = &mut self.previews.list else {
             return;
         };
-        let (read, gone) = list.drawings.drew(key, drawn);
+        let (read, gone) = list.drawings.drew(key, drawn, folder);
         self.forget_pictures(gone);
         if let Some(picture) = read {
             self.want_inline(picture.owner, vec![picture.path]);
         }
-        self.note_previews();
-        self.request_redraw();
     }
 
     pub(super) fn forget_pictures(&mut self, gone: Vec<Picture>) {
@@ -134,7 +122,7 @@ impl App {
             }
         };
         self.forget_pictures(gone);
-        self.note_previews();
+        self.note_previews(false);
     }
 
     /// The thumbnail of the chosen preview's new picture, to be decoded before it shows.
@@ -154,7 +142,9 @@ impl App {
             return;
         };
         let drawing = (list.choice.key()).and_then(|key| list.drawings.get(&key));
-        let Some(drawing) = drawing.filter(|d| d.shows(Instant::now()) == Shows::Old) else {
+        let Some(drawing) =
+            drawing.filter(|d| matches!(d.shows(self.look(list)), Shows::Old | Shows::Stale))
+        else {
             return;
         };
         let size = (drawing.shown()).map(|p| self.images.inline_size(p.owner, &p.path));
@@ -166,16 +156,16 @@ impl App {
     }
 
     /// When the chosen preview's picture begins to show as old.
-    pub(in crate::app) fn preview_deadline(&self) -> Option<Instant> {
+    pub(super) fn old_deadline(&self) -> Option<Instant> {
         let list = self.previews.list.as_ref()?;
         self.columns_of(list.buffer)?;
         list.old_at
     }
 
     /// Shows it as old once its time came.
-    pub(in crate::app) fn preview_due(&mut self) {
-        if (self.preview_deadline()).is_some_and(|at| at <= Instant::now()) {
-            self.note_previews();
+    pub(super) fn old_due(&mut self) {
+        if (self.old_deadline()).is_some_and(|at| at <= Instant::now()) {
+            self.note_previews(false);
             self.request_redraw();
         }
     }

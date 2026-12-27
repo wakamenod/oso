@@ -52,6 +52,8 @@ fn the_previews_are_rows_with_their_names_and_lines() {
             start: at,
             end: at + "#Preview { A() }".len(),
             definition: at..at + "#Preview { A() }".len(),
+            function: String::new(),
+            named: false,
         }
     );
 }
@@ -105,6 +107,10 @@ fn a_functions_marks_are_rows_of_their_own() {
     assert_eq!(rows[1].start..rows[1].end, find("@P(\"b\")"));
     assert_eq!(rows[0].definition, find("fun F() {}"));
     assert_eq!(rows[1].definition, rows[0].definition);
+    let of: Vec<_> = (rows.iter())
+        .map(|row| (row.function.as_str(), row.named))
+        .collect();
+    assert_eq!(of, [("F", true), ("F", true), ("G", false), ("I", false)]);
 }
 
 #[test]
@@ -159,4 +165,14 @@ fn requests_are_taken_once_and_going_to_one_sets_the_mark() {
     editor.go_to_preview(at);
     let primary = editor.window().selections.primary();
     assert_eq!((primary.cursor, primary.mark), (at, Some(0)));
+}
+
+#[test]
+fn c_g_asks_for_an_end_only_while_one_is_drawn() {
+    let mut editor = editor();
+    editor.stop_preview();
+    assert!(editor.take_preview_requests().is_empty());
+    editor.set_preview_drawing(true);
+    editor.stop_preview();
+    assert_eq!(editor.take_preview_requests(), [PreviewRequest::Stop]);
 }

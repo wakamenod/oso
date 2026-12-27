@@ -34,6 +34,10 @@ pub enum PreviewRequest {
     Visit,
     /// Draw the chosen one again.
     Refresh,
+    /// The person agreed that the project's are drawn: the `y` of the host's question.
+    Draw,
+    /// End the drawing.
+    Stop,
     /// Save the chosen one's picture to the new file at this path.
     SavePicture(String),
 }
@@ -51,6 +55,9 @@ pub struct NamedPreview {
     /// The definition it belongs to, which several can share: itself, or in Kotlin the function,
     /// which starts after its annotations.
     pub definition: Range<usize>,
+    /// The definition's own name on one row, escaped, and whether `name` is another: the preview's.
+    pub function: String,
+    pub named: bool,
 }
 
 /// What the editor knows of the window of previews.
@@ -59,6 +66,8 @@ pub(super) struct Previews {
     requests: Vec<PreviewRequest>,
     /// The list's buffer, and the file its header names.
     label: Option<(BufferId, String)>,
+    /// One is being drawn.
+    drawing: bool,
 }
 
 impl Editor {
@@ -70,6 +79,18 @@ impl Editor {
     /// What commands asked of the host for previews, oldest first.
     pub fn take_preview_requests(&mut self) -> Vec<PreviewRequest> {
         std::mem::take(&mut self.previews.requests)
+    }
+
+    /// Says whether the host draws one, which `C-g` then ends.
+    pub fn set_preview_drawing(&mut self, drawing: bool) {
+        self.previews.drawing = drawing;
+    }
+
+    /// Asks the host to end the drawing, if there is one.
+    pub fn stop_preview(&mut self) {
+        if self.previews.drawing {
+            self.request_preview(PreviewRequest::Stop);
+        }
     }
 
     /// The previews in `buffer`, in its order, as its grammar found them last; `None` where no
@@ -153,17 +174,24 @@ impl Editor {
 
 /// The preview that `own` is, of the definition `defun`: by its own name, else by the definition's.
 fn named(text: &Rope, own: &Defun, defun: &Defun) -> NamedPreview {
-    let name = match own.name.is_empty() {
-        true => &defun.name,
-        false => &own.name,
+    let shown = |name: &Range<usize>| {
+        let end = name.end.min(name.start + NAME_BYTES);
+        super::messages::row_text(&text.slice(name.start..end).to_string())
     };
-    let end = name.end.min(name.start + NAME_BYTES);
+    // A definition that is its own preview has one name for both.
+    let named = !own.name.is_empty() && own.range != defun.range;
     NamedPreview {
-        name: super::messages::row_text(&text.slice(name.start..end).to_string()),
+        name: shown(if own.name.is_empty() {
+            &defun.name
+        } else {
+            &own.name
+        }),
         line: text.offset_to_point(own.range.start).row + 1,
         start: own.range.start,
         end: own.range.end,
         definition: defun.range.clone(),
+        function: shown(&defun.name),
+        named,
     }
 }
 

@@ -12,11 +12,10 @@ use oso_core::syntax::{Highlight, Highlights};
 
 use super::picture::Shows;
 
-/// What stands below the rows until a step draws a picture, after the language.
-pub(super) const NOT_DRAWN: &str = "previews are listed, not drawn yet.";
 /// What stands there before the first picture, and over one of the code before.
-const DRAWING: &str = "Drawing…";
+const DRAWING: &str = "Drawing… C-g ends it";
 const OLD: &str = "old · drawing again…";
+const STALE: &str = "old: the code changed · g draws it";
 /// What stands over the reason that there is no picture, and the most rows of it.
 const FAILED: &str = "Not drawn";
 const REASON_ROWS: usize = 12;
@@ -60,12 +59,12 @@ impl Page {
     }
 }
 
-/// The list of the file called `name`, in `language`, for a window of `columns`, with the row that is
-/// `chosen` and what it `shows`.
+/// The list of the file called `name` for a window of `columns`, with the row that is
+/// `chosen` and what it `shows`; `undrawn` stands there before anything was drawn.
 pub(super) fn page(
-    (name, language, state): (&str, &str, State),
+    (name, state): (&str, State),
     rows: &[NamedPreview],
-    (chosen, shows): (Option<usize>, Shows<'_>),
+    (chosen, shows, undrawn): (Option<usize>, Shows<'_>, &str),
     columns: usize,
 ) -> Page {
     let mut page = Page {
@@ -110,11 +109,12 @@ pub(super) fn page(
     match shows {
         Shows::Nothing => {
             page.push("\n", None);
-            page.push(&format!(" {language} {NOT_DRAWN}"), faint);
+            page.push(&format!(" {undrawn}"), faint);
         }
         Shows::Drawing => page.push(&format!(" {DRAWING}"), faint),
         Shows::Picture => {}
         Shows::Old => page.push(&format!(" {OLD}"), faint),
+        Shows::Stale => page.push(&format!(" {STALE}"), faint),
         Shows::Failed(why) => {
             page.push("\n", None);
             page.push(&format!(" {FAILED}"), Some(Highlight::SessionFailed));
@@ -158,6 +158,8 @@ fn rows_of(text: &str, width: usize) -> Vec<String> {
 mod tests {
     use super::{Highlight, NamedPreview, REASON_ROWS, Shows, State, cells_of, page, rows_of};
 
+    const UNDRAWN: &str = "Not drawn yet · g draws it";
+
     fn row(name: &str, line: usize) -> NamedPreview {
         NamedPreview {
             name: name.to_owned(),
@@ -165,6 +167,8 @@ mod tests {
             start: 0,
             end: 1,
             definition: 0..1,
+            function: name.to_owned(),
+            named: false,
         }
     }
 
@@ -176,9 +180,9 @@ mod tests {
             row("", 122),
         ];
         let page = page(
-            ("Card.swift", "Swift", State::Known),
+            ("Card.swift", State::Known),
             &rows,
-            (Some(1), Shows::Nothing),
+            (Some(1), Shows::Nothing, UNDRAWN),
             24,
         );
         let lines: Vec<&str> = page.text.lines().collect();
@@ -191,7 +195,7 @@ mod tests {
             page.text.lines().all(|line| !line.ends_with(' ')),
             "no trailing space"
         );
-        assert_eq!(lines[4], " Swift previews are listed, not drawn yet.");
+        assert_eq!(lines[4], " Not drawn yet · g draws it");
         assert_eq!(page.row, 1);
         let chosen = page.text.find('カ').unwrap();
         let highlights = page.highlights();
@@ -203,21 +207,21 @@ mod tests {
     fn a_name_too_long_is_cut_and_a_narrow_window_does_not_panic() {
         let rows = [row(&"long ".repeat(20), 7)];
         let wide = page(
-            ("a.kt", "Kotlin", State::Known),
+            ("a.kt", State::Known),
             &rows,
-            (None, Shows::Nothing),
+            (None, Shows::Nothing, UNDRAWN),
             20,
         );
         let first = wide.text.lines().next().unwrap();
         assert!(first.contains('…') && first.ends_with("  7"), "{first:?}");
         assert_eq!(cells_of(first), 19);
         let last = wide.text.lines().last().unwrap();
-        assert_eq!(last, " Kotlin previews are listed, not drawn yet.");
+        assert_eq!(last, " Not drawn yet · g draws it");
         for columns in 0..6 {
             page(
-                ("a.kt", "Kotlin", State::Known),
+                ("a.kt", State::Known),
                 &rows,
-                (Some(0), Shows::Failed("no")),
+                (Some(0), Shows::Failed("no"), UNDRAWN),
                 columns,
             );
         }
@@ -227,9 +231,9 @@ mod tests {
     fn a_file_with_no_previews_or_none_known_says_so() {
         let said = |state| {
             page(
-                ("Card.swift", "Swift", state),
+                ("Card.swift", state),
                 &[],
-                (None, Shows::Nothing),
+                (None, Shows::Nothing, UNDRAWN),
                 40,
             )
             .text
@@ -260,17 +264,13 @@ mod tests {
     fn what_a_preview_shows_is_said_below_the_rows() {
         let rows = [row("Card", 7)];
         let said = |shows| {
-            let page = page(
-                ("a.kt", "Kotlin", State::Known),
-                &rows,
-                (Some(0), shows),
-                24,
-            );
+            let page = page(("a.kt", State::Known), &rows, (Some(0), shows, UNDRAWN), 24);
             page.text.split_once('\n').unwrap().1.to_owned()
         };
         assert_eq!(said(Shows::Picture), "");
-        assert_eq!(said(Shows::Drawing), " Drawing…");
+        assert_eq!(said(Shows::Drawing), " Drawing… C-g ends it");
         assert_eq!(said(Shows::Old), " old · drawing again…");
+        assert_eq!(said(Shows::Stale), " old: the code changed · g draws it");
         assert_eq!(
             said(Shows::Failed("no such\nname")),
             "\n Not drawn\n no such\n name\n"

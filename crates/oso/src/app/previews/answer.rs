@@ -33,10 +33,6 @@ pub(super) struct Preview {
 }
 
 /// Reads `text`, all that `android` wrote for pictures in the folder `under`.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "what draws comes with step 5b (ADR 0360)")
-)]
 pub(super) fn read(text: &str, under: &Path) -> Answer {
     let (before, answer) = split(text).ok_or_else(|| reason(text, NO_ANSWER))?;
     let results = answer["results"].as_array().map_or(&[][..], Vec::as_slice);

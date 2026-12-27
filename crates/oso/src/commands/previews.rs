@@ -20,11 +20,14 @@ const fn command(name: &'static str, doc: &'static str, run: CommandFn) -> Comma
     }
 }
 
+/// What the host's question before a project's first drawing runs with `y`.
+pub const DRAW_COMMAND: &str = "preview-draw-project";
+
 /// The commands of the window of previews.
 pub(super) const COMMANDS: &[Command] = &[
     command(
         "preview-open",
-        "List this file's previews in the other window: SwiftUI's in Swift, and in Kotlin each `@Preview` of a function.\n\nThey are listed, not drawn yet. The list follows the code as it is typed, and the preview the cursor is in is the chosen one. The selection stays in the code. With one window, that is split, to the right if it has 80 columns or more, else below. In the list, `n` and `p` choose another, `RET` goes to it in the code and `q` closes the window.",
+        "List this file's previews in the other window: SwiftUI's in Swift, and in Kotlin each `@Preview` of a function.\n\nIn a trusted project, a Compose preview is drawn with Google's `android` program, which you install yourself. oso asks before a project's first drawing, as that builds the project and runs its code. Then the chosen preview is drawn when you choose it, after each of your saves, and at `g`. What an agent changes only makes the picture old. SwiftUI's previews are listed, not drawn yet.\n\nThe list follows the code as it is typed, and the preview the cursor is in is the chosen one. The selection stays in the code. With one window, that is split, to the right if it has 80 columns or more, else below. In the list, `n` and `p` choose another, `RET` goes to it in the code and `q` closes the window.",
         open,
     ),
     command(
@@ -44,8 +47,13 @@ pub(super) const COMMANDS: &[Command] = &[
     ),
     command(
         "preview-refresh",
-        "Draw the chosen preview of the list again.",
+        "Draw the chosen preview of the list again.\n\nIt also draws again after three failures in a row, and asks again if the question before a project's first drawing had no `y`. `C-g` ends a drawing.",
         |ctx, _| in_list(ctx, PreviewRequest::Refresh),
+    ),
+    command(
+        DRAW_COMMAND,
+        "Agree that this project's previews are drawn, as the question before its first drawing asks.\n\nThe question runs it with `y`; it does nothing when nothing waits.",
+        |ctx, _| ask(ctx, PreviewRequest::Draw),
     ),
     Command {
         name: "preview-save-picture",
@@ -122,6 +130,7 @@ mod tests {
             "preview-previous",
             "preview-visit",
             "preview-refresh",
+            super::DRAW_COMMAND,
         ] {
             run(&mut editor, name, Args::NONE).0.unwrap();
         }
@@ -134,6 +143,7 @@ mod tests {
                 PreviewRequest::Step { forward: false },
                 PreviewRequest::Visit,
                 PreviewRequest::Refresh,
+                PreviewRequest::Draw,
             ]
         );
     }

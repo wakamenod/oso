@@ -2057,7 +2057,7 @@ step 3):
 ## Previews of a Swift or Kotlin file
 
 `M-x preview-open` lists the file's previews in the other window ([ADR 0360](adr/0360-previews-beside-the-code.md),
-steps 3 and 4). **They are listed, not drawn yet,** and the window says so below the list.
+steps 3 to 5) and draws the chosen one below the list. **SwiftUI's are listed, not drawn yet,** and the window says so.
 
 - With one window, that is split, to the right if it has 80 columns or more, else below. The selection stays in the code.
 - In Swift a preview is a `#Preview`, or a type that is a `PreviewProvider`. In Kotlin it is each `@Preview` of
@@ -2069,6 +2069,14 @@ steps 3 and 4). **They are listed, not drawn yet,** and the window says so below
   With the list selected, it is the row the cursor is on. One that the grammar loses for a moment, as while a bracket is
   open, stays in mind and comes back; if it is gone when the file is saved, the row it was on is chosen.
 - In the list, `n` and `p` choose the next and the previous one, `RET` goes to it in the code and `q` closes the window.
+- **A Compose preview is drawn** by Google's `android` program, which the person installs, in a trusted project. Before a
+  project's first drawing oso asks, once each run of oso, as that builds the project and runs its code.
+- It is drawn at `preview-open`, when it is chosen, after each of the person's saves, and at `g`. `C-g` ends a drawing. After
+  three failures in a row only `g` draws. Below the list it says what there is: `Not drawn yet · g draws it`, `Drawing…`,
+  `old · drawing again…`, or `Not drawn` and why.
+- What an agent changes, or what changes on disk, draws nothing: the picture gets fainter, marked `old: the code changed ·
+  g draws it`.
+- `s` saves the picture as a new PNG file.
 - There is one list. Run in another file, `preview-open` lists that one. A restart does not bring it back.
 - Agents do not see it.
 

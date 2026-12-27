@@ -2,7 +2,7 @@
 //! chosen, and the list as the code changes.
 //!
 //! Must not depend on: processes, threads or the file system: the rows are the definitions the
-//! editor has.
+//! editor has, and `draws` says when one is drawn.
 //!
 //! - One list, of the file `preview-open` was last run in. It is written again only when what it
 //!   says changed, and only while a window shows it.
@@ -11,7 +11,7 @@
 
 use std::time::Instant;
 
-use oso_core::buffer::{Buffer, BufferId};
+use oso_core::buffer::{Buffer, BufferId, FileStamp};
 use oso_core::display_map::Block;
 use oso_core::editor::{NamedPreview, PreviewRequest};
 use oso_core::motion::WalkBudget;
@@ -21,34 +21,61 @@ use oso_core::window::WindowId;
 use super::App;
 use super::other_window::{ACROSS, other_or_split};
 use choice::Choice;
+use draws::Draws;
 use picture::{Drawings, Shows};
-pub use save::Saved;
+#[cfg(not(unix))]
+use {none as compose, none as waiting};
 
+#[cfg(unix)]
 mod answer;
 mod choice;
+#[cfg(unix)]
+mod compose;
+mod draws;
 mod lines;
+mod names;
+#[cfg(not(unix))]
+mod none;
 mod picture;
 mod save;
 mod shown;
+#[cfg(unix)]
+mod waiting;
+
+/// What a thread of the previews did.
+#[derive(Debug)]
+pub struct Done(What);
+
+#[derive(Debug)]
+enum What {
+    Saved(save::Saved),
+    Drew(draws::Drew),
+}
 
 /// The list, once `preview-open` was run.
 #[derive(Default)]
 pub(in crate::app) struct Previews {
     list: Option<List>,
+    draws: Draws,
 }
 
 struct List {
     /// The buffer that shows it, and the file's.
     buffer: BufferId,
     of: BufferId,
-    /// The file's name and its language's, for when it is gone.
+    /// The file's name, for when it is gone.
     name: String,
-    language: &'static str,
     /// The file's previews as they were seen last.
     rows: Vec<NamedPreview>,
     choice: Choice,
+    /// What is known of the file.
+    state: lines::State,
     /// The file's revision and its cursor in a window, as they were seen last.
     code: Option<(u64, usize)>,
+    /// The number of the state of the files on disk, as far as oso sees them change, and what was
+    /// there of the list's own when it was looked at last.
+    disk: u64,
+    stamp: Option<(Option<FileStamp>, bool)>,
     /// What was written, and the row the cursor was put on.
     written: Option<lines::Page>,
     /// How often it was written: writing takes the picture's block away.
@@ -68,29 +95,41 @@ impl App {
             match request {
                 PreviewRequest::Open => self.open_previews(),
                 PreviewRequest::Step { forward } => {
-                    self.note_previews();
+                    self.note_previews(true);
                     if let Some(list) = &mut self.previews.list {
+                        let before = list.choice.key();
                         list.choice.step(&list.rows, forward);
                         // The cursor's row chooses again only once it moved.
                         list.written = None;
+                        if list.choice.key() != before {
+                            self.preview_chosen();
+                        }
                     }
                 }
                 PreviewRequest::Visit => {
-                    self.note_previews();
+                    self.note_previews(true);
                     self.visit_preview();
                 }
-                PreviewRequest::Refresh => self.refresh_preview(),
+                PreviewRequest::Refresh => self.draw_or_ask(),
+                PreviewRequest::Draw => self.agree_to_draw(),
+                PreviewRequest::Stop => self.stop_drawing(),
                 PreviewRequest::SavePicture(path) => self.save_preview(path),
             }
         }
-        self.note_previews();
+        self.note_previews(true);
     }
 
-    /// Draws the chosen preview again: nothing draws yet.
-    fn refresh_preview(&mut self) {
-        if let Some(list) = &self.previews.list {
-            let said = format!("{} {}", list.language, lines::NOT_DRAWN);
-            self.editor.echo(said);
+    /// After what no key or click of the person's did, as an agent's request: what it moved or
+    /// changed chooses, but draws nothing.
+    pub(super) fn sync_previews_unasked(&mut self) {
+        self.note_previews(false);
+    }
+
+    /// A thread did something.
+    pub(super) fn preview_done(&mut self, Done(done): Done) {
+        match done {
+            What::Saved(saved) => self.preview_saved(&saved),
+            What::Drew(drew) => self.preview_drew(drew),
         }
     }
 
@@ -98,7 +137,6 @@ impl App {
     fn open_previews(&mut self) {
         let (window, shown) = self.editor.tiled();
         let (of, name) = (window.buffer(), shown.name().to_owned());
-        let language = shown.mode().name();
         let there = (self.previews.list.as_ref().map(|list| list.buffer))
             .filter(|buffer| self.editor.buffer(*buffer).is_some());
         let seen = there.is_some_and(|buffer| self.columns_of(buffer).is_some());
@@ -118,10 +156,12 @@ impl App {
             buffer,
             of,
             name,
-            language,
             rows: Vec::new(),
             choice: Choice::default(),
+            state: lines::State::Unknown,
             code: None,
+            disk: 0,
+            stamp: None,
             written: None,
             writes: 0,
             drawings: Drawings::default(),
@@ -131,6 +171,7 @@ impl App {
         if let Some(window) = window {
             self.editor.show_in(window, buffer);
         }
+        self.draw_or_ask();
         self.request_redraw();
     }
 
@@ -138,6 +179,7 @@ impl App {
     fn forget_previews(&mut self) {
         if let Some(mut list) = self.previews.list.take() {
             self.forget_pictures(list.drawings.clear());
+            self.stop_drawing();
         }
     }
 
@@ -154,24 +196,35 @@ impl App {
             .next()
     }
 
-    /// Reads the file's previews again, chooses, and writes the list if it changed.
-    fn note_previews(&mut self) {
-        let Some(list) = &self.previews.list else {
-            return;
-        };
-        if self.editor.buffer(list.buffer).is_none() {
+    /// Reads the file's previews again, chooses, and writes the list if it changed. With `person`,
+    /// a preview the cursor went to is drawn.
+    fn note_previews(&mut self, person: bool) {
+        let there = (self.previews.list.as_ref())
+            .map(|list| list.buffer)
+            .filter(|buffer| self.editor.buffer(*buffer).is_some());
+        if there.is_none() {
             self.forget_previews();
-            return;
         }
-        let Some(columns) = self.columns_of(list.buffer) else {
-            return;
-        };
+        // A window that just opened is not laid out yet, and is no hidden one.
+        let seen = there.is_some_and(|there| self.editor.windows().any(|w| w.buffer() == there));
+        self.sync_drawing(seen);
+        if let Some(columns) = there.and_then(|buffer| self.columns_of(buffer)) {
+            if self.choose_by_cursor() && person {
+                self.preview_chosen();
+            }
+            self.write_previews(columns);
+        }
+    }
+
+    /// Reads the file's previews again and chooses. Returns whether a move of the cursor chose
+    /// another one.
+    fn choose_by_cursor(&mut self) -> bool {
         let editor = &mut self.editor;
         let Some(list) = &mut self.previews.list else {
-            return;
+            return false;
         };
         let file = editor.buffer(list.of);
-        let state = match (file, editor.named_previews(list.of)) {
+        list.state = match (file, editor.named_previews(list.of)) {
             (None, _) => lines::State::Closed,
             (Some(_), None) => lines::State::Unknown,
             (Some(file), Some(rows)) => {
@@ -182,7 +235,19 @@ impl App {
         };
         if let Some(file) = file {
             file.name().clone_into(&mut list.name);
+            let stamp = (
+                file.baseline().and_then(|base| base.file),
+                file.changed_on_disk(),
+            );
+            if list
+                .stamp
+                .replace(stamp)
+                .is_some_and(|before| before != stamp)
+            {
+                list.disk += 1;
+            }
         }
+        let before = list.choice.key();
         let (window, shown) = editor.tiled();
         let cursor = window.selections.primary().cursor;
         // Keys that ran in one event, as a macro's do, can have moved it and left its window.
@@ -194,6 +259,7 @@ impl App {
         list.code = code;
         let code = (code.filter(|_| moved).map(|(_, cursor)| cursor))
             .or((window.buffer() == list.of).then_some(cursor));
+        let mut by_cursor = moved;
         if let Some(cursor) = code {
             let at = file.and_then(|file| annotated(file, &list.rows, cursor));
             list.choice.enter(&list.rows, cursor, at.unwrap_or(cursor));
@@ -203,18 +269,42 @@ impl App {
             let row = shown.text().offset_to_point(cursor).row;
             if row != written.row {
                 list.choice.take(&list.rows, row);
+                by_cursor = true;
             }
         }
-        let chosen = list.choice.at();
-        if let Some(file) = file {
-            list.language = file.mode().name();
+        by_cursor && list.choice.key() != before
+    }
+
+    /// Writes the list for a window of `columns`, if it changed.
+    fn write_previews(&mut self, columns: usize) {
+        let Some(list) = &self.previews.list else {
+            return;
+        };
+        let (undrawn, look) = (self.undrawn(list), self.look(list));
+        let editor = &mut self.editor;
+        let Some(list) = &mut self.previews.list else {
+            return;
+        };
+        let (window, shown) = editor.tiled();
+        let cursor = window.selections.primary().cursor;
+        let mut drawing = (list.choice.key()).and_then(|key| list.drawings.get_mut(&key));
+        if let Some(drawing) = &mut drawing {
+            drawing.note(look);
         }
-        let of = (list.name.as_str(), list.language, state);
-        let now = Instant::now();
-        let drawing = (list.choice.key()).and_then(|key| list.drawings.get(&key));
-        list.old_at = drawing.and_then(|drawing| drawing.old_at(now));
-        let shows = drawing.map_or(Shows::Nothing, |drawing| drawing.shows(now));
-        let page = lines::page(of, &list.rows, (chosen, shows), columns);
+        list.old_at = drawing
+            .as_ref()
+            .and_then(|drawing| drawing.old_at(look.now));
+        let nothing = if look.wanted {
+            Shows::Drawing
+        } else {
+            Shows::Nothing
+        };
+        let shows = drawing
+            .as_ref()
+            .map_or(nothing, |drawing| drawing.shows(look));
+        let of = (list.name.as_str(), list.state);
+        let chosen = (list.choice.at(), shows, undrawn);
+        let page = lines::page(of, &list.rows, chosen, columns);
         let row_kept =
             window.buffer() != list.buffer || shown.text().offset_to_point(cursor).row == page.row;
         if list.written.as_ref() == Some(&page) && row_kept {

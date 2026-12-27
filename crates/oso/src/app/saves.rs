@@ -130,6 +130,7 @@ impl App {
         // the person did not start the save (ADR 0127, ADR 0118).
         if confirmed {
             self.git_saved(buffer, by);
+            self.code_saved(buffer, by);
         }
         // The save may have been of the configuration file, which is read again at once.
         self.look_at_configuration_again();
@@ -279,10 +280,12 @@ impl App {
         exit.step(Step::Dictation, || self.leave_dictation());
         // A test under way ends with its group, waiting at most 300 ms (ADR 0191).
         exit.step(Step::Jejeje, || self.leave_jejeje());
-        // Flutter's daemon is asked to end, with no wait (ADR 0343). The devices the person agreed
+        // Flutter's daemon is asked to end, with no wait (ADR 0343), and so are a preview's drawing
+        // and the tools that wait for the next (ADR 0360). The devices the person agreed
         // to shut down begin to, and their thread ends, waiting at most 300 ms (ADR 0357).
         exit.step(Step::Flutter, || {
             self.leave_flutter();
+            self.leave_previews();
             #[cfg(target_os = "macos")]
             self.leave_devices();
         });

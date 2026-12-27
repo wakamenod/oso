@@ -1,6 +1,6 @@
 # 0360. Previews beside the code: SwiftUI and Compose
 
-- Status: Accepted (the author, 2026-12-25); amended the same day, after the trials: oso draws SwiftUI itself; amended after two real projects (the author, 2026-12-26)
+- Status: Accepted (the author, 2026-12-25); amended the same day, after the trials: oso draws SwiftUI itself; amended after two real projects, and on what draws (the author, 2026-12-26)
 - Date: 2026-12-25
 
 ## Context
@@ -26,7 +26,8 @@ What is marked (A) was chosen by the author on 2026-12-25, through the orchestra
 - **SwiftUI is drawn by oso itself,** not through Xcode's tool (A, after the trial). Another program could probably
   pass as the one the person allowed, and so have Xcode build and change files for it.
 - **Compose is drawn by Google's `android` program,** which the person installs (A). oso downloads nothing.
-- **A new picture comes after each save, while the window shows** (A).
+- **A new picture comes after each of the person's saves, while the window shows** (A; narrowed by the author,
+  2026-12-26). "When one is drawn" below says it for both languages.
 - **Agents do not see previews.** The names stay in a file's outline, which is the file's own text.
 - **No desktop Compose for now.**
 
@@ -75,11 +76,14 @@ All are `Person`.
 - **The chosen preview does not change while its row is missing for a moment,** as while a bracket is open. It gives way
   once the file is saved without it.
 
+- **A picture older than the files says so,** where nothing draws it again by itself: it is at 40% too, and marked
+  `old: the code changed · g draws it`.
+
 The author chose the two marked (A) from drawings. The delay, the failed build and the missing row are the
 orchestrator's and the worker's.
 
 **Step 3 lands the list alone.** Below the rows it says `Swift previews are listed, not drawn yet.`, and the command's
-own doc says so too. **The picture half comes with step 5,** the first that draws: the picture, its old state, the error,
+own doc says so too. **The picture half came with step 5,** the first that draws: the picture, its old state, the error,
 `preview-refresh` and `preview-save-picture`. Nothing could use them before. There is one list, of the file
 `preview-open` was last run in.
 
@@ -95,8 +99,21 @@ changed copy of the one file, so the file itself stays as it is:
 Both drew all 29 previews of a real sample app on 2026-12-26. Two of them, a shop, show only that they wait for the App
 Store. "SwiftUI's drawing" below says what each starts and writes.
 
+**When one is drawn,** in both languages (the author, 2026-12-26):
+
+- **Only the person's own act draws:** `preview-open`, a preview they choose that was not drawn since the last change,
+  their own save, and `g`. A choice rests for 300 ms first, so that `n n n` draws one.
+- **What an agent changes, or what changes on disk, draws nothing by itself.** Else code an agent wrote would run with
+  no act of the person's. The picture is then old, and `g` draws it. oso sees this for the list's file, and for the
+  project's other files as they are saved in oso.
+- **A build takes the project as it is on disk,** so the person's next drawing runs what an agent wrote before it.
+- **oso asks before a project's first drawing,** once for each project and run of oso. The answer is held in memory only.
+  Without a `y`, only `preview-open` and `g` ask again.
+
+**How:**
+
 - **In a trusted project only,** checked at the command and before each start. Drawing builds and runs the project's
-  code. The first `preview-open` in a project says so.
+  code.
 - **Opening a file draws nothing.** A hidden window draws nothing.
 - One drawing at a time; a save meanwhile makes one more afterwards. The build that checks a picture ("After an edit")
   is no drawing: a save ends it. `C-g` ends it. After three failures in a row,
@@ -180,7 +197,7 @@ In the changed copies the `#Preview` blocks are empty, so that the compiler does
 
 **When the person is asked**
 
-- **Before the first drawing in a project,** once: the question names the scheme and says that oso builds the project
+- **Before the first drawing in a project,** once for each run of oso: the question names the scheme and says that oso builds the project
   and runs its code, and that Xcode fetches packages the project names and does not have yet. The project must be
   trusted.
 - **Before oso makes its simulator,** once: the question names the device and the iOS version, and says that it takes
@@ -219,7 +236,31 @@ In the changed copies the `#Preview` blocks are empty, so that the compiler does
 ### Compose's drawing (step 5)
 
 Tried on 2026-12-26 on a real sample project: 14 of its 15 previews were drawn. The 15th asks for a ViewModel that only
-the running app can make. This section gets the rest, what step 5 starts and writes, before step 5 lands.
+the running app can make.
+
+**What oso starts:** one program, in the folder of the file's Gradle build, with no shell:
+
+```
+android --no-metrics preview render --daemon --format json --fqn FUNCTION --output FOLDER MODULE --
+    -Dorg.gradle.daemon.registry.base=REGISTER -Dorg.gradle.daemon.idletimeout=600000 -Pandroid.builder.sdkDownload=false
+```
+
+- **The program** is `android` on `PATH`, never one in the project. Without it, oso says where it comes from.
+- **The build** is the nearest folder above the file with a `settings.gradle`, and the module the nearest with a
+  `build.gradle`, both in the trusted project. **The function** is named by its package and its file's class. Each part
+  must be a plain name, so that none reads as an option. A preview in a class or an object is not drawn.
+- **It fetches what is missing,** such as the project's libraries and its own renderer: 426 MB for the sample's first
+  drawing. The question says so. **No part of the Android SDK is fetched:** with the last option the build names the part
+  that is missing. Without the option the plugin asked `dl.google.com` 8 times; with it, not once.
+- **One run draws all the `@Preview`s of the function.** `android` gives them in no order of the code. oso tells each by its
+  name, or as the only one left. It guesses none: where two cannot be told apart, it says to give each its own name.
+- **It has 10 minutes,** and 4 MiB of what it writes is read. `C-g`, a closed window, lost trust and oso's exit end its
+  group. Stopped at three points of a build, all of it had gone within 3 s, and the next drawing was right.
+- **The pictures** go to a folder of oso's in its state directory, a new one for each drawing. One goes with its last
+  picture, and all go at oso's exit. Gradle, as it ends, writes an empty register there again, which the next oso's first
+  drawing removes.
+
+**What waits, and how it ends**
 
 - **Each preview is judged by its own `issues` in the program's answer,** never by the exit code. One that fails makes the
   whole run fail and leaves a picture of 1 × 1 pixel, which oso does not show.
@@ -227,8 +268,13 @@ the running app can make. This section gets the rest, what step 5 starts and wri
 - **The programs that wait for the next drawing** (Gradle, Kotlin's compiler and the renderer) hold about 3.7 GB. oso ends
   them 5 minutes after the last preview is hidden (the author, 2026-12-26), and at its exit. The next drawing then takes
   about 27 s instead of 7.
-- **They belong to a Gradle of oso's own,** and oso ends only what it can prove it started (the author, 2026-12-26). If
-  that cannot be done, the project's own Gradle is used and what waits is left alone.
+- **They belong to a Gradle of oso's own,** and oso ends only what it can prove it started (the author, 2026-12-26).
+- **Gradle** writes a log named by its process ID in REGISTER, a private folder of this oso alone. The process with that
+  ID is that Gradle if it started before the log was made. Kotlin's compiler is its child and goes with its group.
+- **The renderer** is one for all of the person's `android`s, and a file of `android`'s names it. It is oso's if it is in the
+  process group of a drawing of oso's and started while that ran. `android preview release` would end one that is not, so
+  oso does not use it. One of oso's that the person's own `android` also uses does end, and that starts another.
+- **Else they end by themselves,** Gradle and the renderer after 10 idle minutes, also after a crash of oso.
 
 Before step 6 or 7 lands, `security.md` gets what that step starts, writes and signals.
 
@@ -260,7 +306,7 @@ Step 5 and steps 6 and 7 do not wait for each other.
   project's build, images and fonts right by itself.
 - A SwiftUI picture may differ from the one in Xcode.
 - A picture is as late as the build: seconds, not at each key.
-- If oso crashes, Compose's waiting programs may go on, as Java's build daemons do ([ADR 0356](0356-java.md)).
+- If oso crashes, Compose's waiting programs go on for up to 10 idle minutes.
 
 ## Alternatives considered
 
