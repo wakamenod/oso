@@ -49,6 +49,9 @@ pub(in crate::editor) fn src_mode(word: Option<&str>) -> Mode {
         "java" => Mode::Java,
         "kotlin" => Mode::Kotlin,
         "groovy" | "gradle" | "jenkinsfile" => Mode::Groovy,
+        "objc" | "objective-c" | "objectivec" | "obj-c" | "objc++" | "objcpp" | "objective-c++" => {
+            Mode::ObjectiveC
+        }
         "js" | "javascript" => Mode::JavaScript,
         "ts" | "typescript" => Mode::TypeScript,
         "tsx" => Mode::Tsx,

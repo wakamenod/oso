@@ -9041,6 +9041,94 @@ pub fn oso_core::motion::paragraph_bounds(&oso_core::display_map::DisplaySnapsho
 pub fn oso_core::motion::prev_cluster(&oso_core::display_map::DisplaySnapshot, usize) -> core::option::Option<usize>
 pub fn oso_core::motion::toggle_line_end(&oso_core::display_map::DisplaySnapshot, &mut oso_core::selection::Selection, isize, oso_core::motion::MwimLines, core::option::Option<&oso_core::syntax::Highlights>, &mut oso_core::motion::WalkBudget)
 pub fn oso_core::motion::toggle_line_start(&oso_core::display_map::DisplaySnapshot, &mut oso_core::selection::Selection, isize, oso_core::motion::MwimLines, &mut oso_core::motion::WalkBudget)
+pub mod oso_core::objc
+pub enum oso_core::objc::Kind
+pub oso_core::objc::Kind::Class
+pub oso_core::objc::Kind::Function
+pub oso_core::objc::Kind::Implementation
+pub oso_core::objc::Kind::Method
+pub oso_core::objc::Kind::Namespace
+pub oso_core::objc::Kind::Protocol
+pub oso_core::objc::Kind::Type
+impl core::clone::Clone for oso_core::objc::Kind
+pub fn oso_core::objc::Kind::clone(&self) -> oso_core::objc::Kind
+impl core::cmp::Eq for oso_core::objc::Kind
+impl core::cmp::PartialEq for oso_core::objc::Kind
+pub fn oso_core::objc::Kind::eq(&self, &oso_core::objc::Kind) -> bool
+impl core::fmt::Debug for oso_core::objc::Kind
+pub fn oso_core::objc::Kind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::objc::Kind
+impl core::marker::StructuralPartialEq for oso_core::objc::Kind
+pub enum oso_core::objc::Read
+pub oso_core::objc::Read::Body
+pub oso_core::objc::Read::Head
+pub oso_core::objc::Read::Tail
+impl core::clone::Clone for oso_core::objc::Read
+pub fn oso_core::objc::Read::clone(&self) -> oso_core::objc::Read
+impl core::cmp::Eq for oso_core::objc::Read
+impl core::cmp::PartialEq for oso_core::objc::Read
+pub fn oso_core::objc::Read::eq(&self, &oso_core::objc::Read) -> bool
+impl core::fmt::Debug for oso_core::objc::Read
+pub fn oso_core::objc::Read::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::objc::Read
+impl core::marker::StructuralPartialEq for oso_core::objc::Read
+pub enum oso_core::objc::Token
+pub oso_core::objc::Token::Call
+pub oso_core::objc::Token::Close(u32)
+pub oso_core::objc::Token::Comma
+pub oso_core::objc::Token::Comment
+pub oso_core::objc::Token::Constant
+pub oso_core::objc::Token::Directive
+pub oso_core::objc::Token::Equals
+pub oso_core::objc::Token::Keyword
+pub oso_core::objc::Token::Name
+pub oso_core::objc::Token::Number
+pub oso_core::objc::Token::Open(u32)
+pub oso_core::objc::Token::Operator
+pub oso_core::objc::Token::Property
+pub oso_core::objc::Token::Semicolon
+pub oso_core::objc::Token::String
+pub oso_core::objc::Token::Type
+impl core::clone::Clone for oso_core::objc::Token
+pub fn oso_core::objc::Token::clone(&self) -> oso_core::objc::Token
+impl core::cmp::Eq for oso_core::objc::Token
+impl core::cmp::PartialEq for oso_core::objc::Token
+pub fn oso_core::objc::Token::eq(&self, &oso_core::objc::Token) -> bool
+impl core::fmt::Debug for oso_core::objc::Token
+pub fn oso_core::objc::Token::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::objc::Token
+impl core::marker::StructuralPartialEq for oso_core::objc::Token
+pub struct oso_core::objc::Definition
+pub oso_core::objc::Definition::kind: oso_core::objc::Kind
+pub oso_core::objc::Definition::name: core::ops::range::Range<usize>
+pub oso_core::objc::Definition::range: core::ops::range::Range<usize>
+impl oso_core::objc::Definition
+pub fn oso_core::objc::Definition::listed(self) -> core::option::Option<Self>
+pub fn oso_core::objc::Definition::read_so_far(&self) -> (oso_core::objc::Kind, u32, oso_core::objc::Read, bool)
+impl core::clone::Clone for oso_core::objc::Definition
+pub fn oso_core::objc::Definition::clone(&self) -> oso_core::objc::Definition
+impl core::cmp::Eq for oso_core::objc::Definition
+impl core::cmp::PartialEq for oso_core::objc::Definition
+pub fn oso_core::objc::Definition::eq(&self, &oso_core::objc::Definition) -> bool
+impl core::fmt::Debug for oso_core::objc::Definition
+pub fn oso_core::objc::Definition::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::objc::Definition
+pub struct oso_core::objc::State
+impl oso_core::objc::State
+pub fn oso_core::objc::State::read(&mut self, &str, impl core::ops::function::FnMut(core::ops::range::Range<usize>, oso_core::objc::Token))
+impl oso_core::objc::State
+pub fn oso_core::objc::State::read_definitions(&mut self, (usize, &str), &mut alloc::vec::Vec<oso_core::objc::Definition>, impl core::ops::function::FnMut(oso_core::objc::Definition))
+impl core::clone::Clone for oso_core::objc::State
+pub fn oso_core::objc::State::clone(&self) -> oso_core::objc::State
+impl core::cmp::Eq for oso_core::objc::State
+impl core::cmp::PartialEq for oso_core::objc::State
+pub fn oso_core::objc::State::eq(&self, &oso_core::objc::State) -> bool
+impl core::default::Default for oso_core::objc::State
+pub fn oso_core::objc::State::default() -> oso_core::objc::State
+impl core::fmt::Debug for oso_core::objc::State
+pub fn oso_core::objc::State::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::objc::State
+impl core::marker::StructuralPartialEq for oso_core::objc::State
 pub mod oso_core::org
 pub mod oso_core::org::tangle
 pub enum oso_core::org::tangle::Reason

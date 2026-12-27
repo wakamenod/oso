@@ -71,6 +71,30 @@ fn the_workers_defuns_are_listed_by_line_kind_and_name() {
 }
 
 #[test]
+fn a_name_over_several_lines_is_listed_on_one() {
+    let text = "- (void)a:(int)b\n        c:(int)d;\n";
+    let mut buffer = Buffer::from_text("a.m", text);
+    buffer.set_mode(Mode::ObjectiveC);
+    let revision = buffer.revision();
+    assert!(buffer.take_highlights(revision, Highlights::new(text.len())));
+    let mut defuns = Defuns::new();
+    defuns.replace(
+        0..text.len(),
+        vec![Defun {
+            range: 0..text.len() - 1,
+            name: 8..text.find("(int)d").unwrap(),
+            kind: DefunKind::Method,
+        }],
+    );
+    assert!(buffer.take_defuns(revision, defuns));
+    let mut editor = Editor::with_buffer(buffer);
+    editor.open_definition_list("Imenu: ").unwrap();
+    assert_eq!(rows(&editor), ["1: method a:(int)b c:"]);
+    editor.quit();
+    assert!(editor.go_to_listed_definition("1: method a:(int)b c:"));
+}
+
+#[test]
 fn a_preview_without_a_name_is_its_line_and_kind() {
     let text = "#Preview {}\n#Preview(\"A b\") {}\n";
     let mut buffer = Buffer::from_text("a.swift", text);

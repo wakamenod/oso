@@ -287,7 +287,7 @@ fn modes_with_a_grammar_can_be_highlighted_unless_secret() {
         (Mode::Java, true),
         (Mode::Kotlin, true),
         (Mode::Groovy, true),
-        (Mode::ObjectiveC, false),
+        (Mode::ObjectiveC, true),
         (Mode::Makefile, true),
         (Mode::Dockerfile, true),
         (Mode::Just, true),

@@ -207,7 +207,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "objc-mode",
-        doc: "Set the current buffer's major mode to Objective-C, that of Objective-C++ too.\n\nThe comment, pair, expression and defun commands know the language. Its text is not highlighted yet.",
+        doc: "Set the current buffer's major mode to Objective-C, that of Objective-C++ too.\n\nIts text is highlighted as Objective-C, and the comment, pair, expression and defun commands know the language.",
         args: ArgSpec::None,
         reach: Reach::Look,
         run: objc_mode,

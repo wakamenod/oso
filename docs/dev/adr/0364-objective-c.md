@@ -25,7 +25,11 @@ The author asked on 2026-12-26 for Objective-C. A `.m` or `.mm` file opened in F
 - **Comments, pairs and moves by expression** are C's.
 - **Moves by defun** stop at `@interface`, `@implementation` and `@protocol`, each up to its `@end`, at the methods in them, and at C's functions, which may stand among the methods. A macro
   alone on its line, as `API_AVAILABLE(ios(13.0))`, belongs to what is below it.
-- **Colours and outline by a reader of oso's own** (Q5), `oso_core::objc`.
+- **Colours and outline by a reader of oso's own** (Q5), `oso_core::objc`, a line at a time from a state of a fixed size.
+  - **In an outline** are classes, categories, protocols and their methods, C's functions with a body, `struct`, `union` and `enum` with a body or its `typedef`'s name, `NS_ENUM` and the like, and
+    C++'s classes and namespaces. A method is listed as it is written, `setObject:(id)a forKey:`.
+  - **What a message says** is a function's name: in `[…]`, a name before a `:`, or the last one before the `]`.
+  - **Each branch of an `#if`** starts with the brackets the first one did, and a class with none, so what one of those leaves open spoils nothing after it.
 - **`sourcekit-lsp`** (Q7), which oso has for Swift.
 - **Indentation** by oso's own rules, four columns.
 
@@ -52,8 +56,10 @@ The rule for `.h` is last, as a header has colours, indentation and `clangd` in 
   most part. Of 4,583 headers of C and C++, it takes 10 for Objective-C.
 - A header with only C in it, in an Objective-C project, opens as C++.
 - A list of files knows only names, so it shows a MATLAB file as Objective-C.
-- The mode has no colours, outline, indentation rules or server until the next steps.
-- `Mode::ObjectiveC`, `sexp::Table::ObjectiveC` and `Icon::ObjectiveC` join the public API.
+- `#pragma mark` is coloured but not in the outline: moves by defun would stop at it.
+- What a macro stands for is not known: a class or a function that one writes is not listed.
+- The mode has no indentation rules or server until the next steps.
+- `Mode::ObjectiveC`, `sexp::Table::ObjectiveC`, `Icon::ObjectiveC`, `oso_core::objc` and `Language::ObjectiveC` join the public API.
 
 ## Alternatives considered
 

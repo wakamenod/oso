@@ -507,7 +507,8 @@ impl Document {
             | Language::Sql
             | Language::Xml
             | Language::Groovy
-            | Language::Vue => MAX_BYTES,
+            | Language::Vue
+            | Language::ObjectiveC => MAX_BYTES,
         }
     }
 
@@ -585,6 +586,7 @@ mod inline;
 mod line_reader;
 mod long_line;
 mod nested;
+mod objc;
 mod org;
 mod shell;
 mod slow;

@@ -84,12 +84,14 @@ pub enum Language {
     /// A Vue component (ADR 0367): its parts read with the grammars of the languages they are in,
     /// with no grammar of its own.
     Vue,
+    /// Objective-C (ADR 0364): read by `oso_core::objc`'s reader, with no tree-sitter grammar.
+    ObjectiveC,
 }
 
 impl Language {
     /// Every language with a tree-sitter grammar, once each: all but [`Self::Org`],
-    /// [`Self::Diff`], [`Self::Sql`], [`Self::Xml`], [`Self::Groovy`] and
-    /// [`Self::Vue`].
+    /// [`Self::Diff`], [`Self::Sql`], [`Self::Xml`], [`Self::Groovy`], [`Self::Vue`] and
+    /// [`Self::ObjectiveC`].
     pub(crate) const ALL: [Self; 28] = [
         Self::Rust,
         Self::Markdown,
@@ -164,10 +166,10 @@ impl Language {
             Mode::Xml => Some(Self::Xml),
             Mode::Groovy => Some(Self::Groovy),
             Mode::Vue => Some(Self::Vue),
+            Mode::ObjectiveC => Some(Self::ObjectiveC),
             // LaTeX (ADR 0138) has no grammar yet.
             Mode::Fundamental
             | Mode::Latex
-            | Mode::ObjectiveC
             | Mode::CopyList
             | Mode::CopyView
             | Mode::Brief
@@ -263,12 +265,14 @@ impl Language {
             Self::Xml => "xml",
             Self::Groovy => "groovy",
             Self::Vue => "vue",
+            Self::ObjectiveC => "objective-c",
         }
     }
 
     /// The compiled-in grammar; none for Org, which `oso_core::org` reads, for a diff, which
-    /// `oso_core::diff` reads, for SQL, XML and Groovy, which `oso_core::sql`, `oso_core::xml` and
-    /// `oso_core::groovy` read, nor for Vue, whose parts have their own.
+    /// `oso_core::diff` reads, for SQL, XML, Groovy and Objective-C, which `oso_core::sql`,
+    /// `oso_core::xml`, `oso_core::groovy` and `oso_core::objc` read, nor for Vue, whose parts have
+    /// their own.
     pub(crate) fn grammar(self) -> Option<tree_sitter::Language> {
         Some(match self {
             Self::Rust => tree_sitter_rust::LANGUAGE.into(),
@@ -299,9 +303,13 @@ impl Language {
             Self::Kotlin => tree_sitter_kotlin_codanna::LANGUAGE.into(),
             Self::Php => tree_sitter_php::LANGUAGE_PHP.into(),
             Self::PhpOnly => tree_sitter_php::LANGUAGE_PHP_ONLY.into(),
-            Self::Org | Self::Diff | Self::Sql | Self::Xml | Self::Groovy | Self::Vue => {
-                return None;
-            }
+            Self::Org
+            | Self::Diff
+            | Self::Sql
+            | Self::Xml
+            | Self::Groovy
+            | Self::Vue
+            | Self::ObjectiveC => return None,
         })
     }
 
@@ -373,7 +381,6 @@ mod tests {
         assert_eq!(Language::of(Mode::Vue), Some(Language::Vue));
         for mode in [
             Mode::Latex,
-            Mode::ObjectiveC,
             Mode::Fundamental,
             Mode::CopyList,
             Mode::CopyView,
