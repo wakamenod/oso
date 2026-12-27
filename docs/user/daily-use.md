@@ -2281,7 +2281,8 @@ header, the whole question and its options, numbered. The row right above the co
 `C-c C-j  answers them`. As with a call, you stay
 where you are: `C-c C-j`, from the conversation, the composer or that line, opens a float over the
 conversation with every question in it, a blank row between two, and nothing opens it by itself. Its first row
-says what asks and its last the keys, and both stay while you scroll. With two questions or more, the last row
+says what asks and its last the keys, and both stay while you scroll. A question too tall for the float
+starts at its first row, and `C-v` goes on to its options. With two questions or more, the last row
 also says how many have an answer, and `C-c C-c` lights up there once you can send. Each option has `○`, or
 `☐` where several may be taken, its number, its label and its whole description. Anything else Claude Code
 sends with an option, a question or the request, as an option's preview, is listed with it after `also`; under each

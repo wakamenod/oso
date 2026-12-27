@@ -12,6 +12,9 @@ use crate::sessions::driver::event::ask::Choices;
 use crate::sessions::native::request::float::{Float, Row, Says, float};
 use crate::sessions::native::request::picks::Picks;
 
+#[path = "float_tall_tests.rs"]
+mod tall;
+
 /// Three questions of two options, each five rows with the blank one after it but the last's.
 fn picks() -> Picks {
     let asked = |question: &str| Choices {
@@ -358,6 +361,11 @@ impl Held {
     }
 }
 
+/// The row that is the first of `question`.
+fn first(held: &Held, question: usize) -> usize {
+    held.floated.drawn().unwrap().rows_of(question).start
+}
+
 /// Two questions with descriptions that wrap in a narrow float, the first multi-choice.
 fn wrapping() -> Picks {
     let asked = |multi| Choices {
@@ -522,7 +530,8 @@ fn the_next_requests_questions_start_at_their_first_row() {
     );
 }
 
-/// Another width wraps the rows anew: the mark stays on its option, whose row is in view.
+/// Another width wraps the rows anew: the mark stays on its option, whose row is in view, if there is room
+/// for it under its question.
 #[test]
 fn another_width_leaves_the_mark_on_its_option() {
     for by in 0..14 {
@@ -534,7 +543,10 @@ fn another_width_leaves_the_mark_on_its_option() {
                 let spot = held.picks.spot();
                 held.resize(height, columns);
                 assert_eq!(held.picks.spot(), spot, "{by} {height} {columns}");
-                assert!(held.mark_in_view(), "{by} {height} {columns}");
+                // Or the question it is in is taller than the float, and at its first row.
+                let question = spot.question().map(|question| first(&held, question));
+                let seen = held.mark_in_view() || Some(in_view(&held.editor).0) == question;
+                assert!(seen, "{by} {height} {columns}");
             }
         }
     }

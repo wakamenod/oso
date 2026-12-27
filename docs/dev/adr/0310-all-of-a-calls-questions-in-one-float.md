@@ -332,6 +332,15 @@ What differs from the decision above, or says more:
 - **The e2e flows** read `get-state`'s float, not its buffer, which is the tiled window beneath
   a buffer float. The seven question flows pass on the remote Mac.
 
+### A question taller than the float (2026-12-27)
+
+- **It shows from its first row** as the float opens, as `M-n` or `M-p` goes to it, and as `C-c C-c` sends nothing and
+  goes to a question with no answer or not read. It still does in a window of another size. The float went to the mark's
+  row before, the question's first option, with the start of its text above the view, though the gate asks for all of it
+  to be read. The mark stays on the first option, below the view.
+- **Shown again by `C-c C-j`,** the float starts there as well while that question was not read whole. After that it shows
+  the mark's row, as before. The gate does not change.
+
 ## Consequences
 
 - The person sees the whole decision at once, and can change an answer before sending.

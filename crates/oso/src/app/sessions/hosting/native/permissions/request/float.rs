@@ -13,6 +13,8 @@
 //! - A question is read once each of its rows was in the float's view, in a frame that was presented,
 //!   oso's window in front, with nothing open over the float and nothing drawn over the row's text ([`read::under`]).
 //! - Hidden, by `q` or `C-g`, it keeps the picks; the request going closes it.
+//! - It shows a question taller than it from the question's first row as it opens and as `M-n`, `M-p` or a
+//!   refused send goes there: its options are below then, and the mark is on the first.
 
 use std::ops::Range;
 
@@ -136,7 +138,8 @@ impl Floated {
     /// than as written last. Point goes to the mark's row if `to_mark`, or if the float's width or
     /// rows are not those it had, as point's row may be another option's then; else it stays on its row. The
     /// view stays, but as far as it takes to show point; a call's float written first is at its
-    /// start. Whether it was written.
+    /// start, and one whose rows changed while it was at its question's first row still is. Whether it was
+    /// written.
     fn write(
         &mut self,
         (editor, buffer): (&mut Editor, BufferId),
@@ -165,6 +168,9 @@ impl Floated {
         let top = window.top_row(&shown.drawn());
         let cursor = window.selections.primary().cursor;
         let row = shown.text().offset_to_point(cursor).row;
+        let question = picks.spot().question();
+        let at_first = (self.drawn().zip(question))
+            .is_some_and(|(before, question)| before.rows_of(question).start == top);
         let row = match written.row_of(picks.spot()) {
             Some(mark) if to_mark || same != Some(true) => mark,
             _ => row,
@@ -180,7 +186,38 @@ impl Floated {
         }
         go_to_row(editor, text, row);
         self.wrote(says, width, written);
+        let unread = question.is_some_and(|question| !self.read(question));
+        if (same.is_none() && unread) || (same == Some(false) && at_first) {
+            self.show_first_row(editor, picks);
+        }
         Some(true)
+    }
+
+    /// Brings the first row of the question the mark is in back into view, if the mark is on its first
+    /// option: the question is read from there. Where both have no room, point is on that row, so that
+    /// nothing takes the view from it, and the mark stays.
+    fn show_first_row(&self, editor: &mut Editor, picks: &Picks) {
+        let spot = picks.spot();
+        let (
+            Some(drawn),
+            Spot::Option {
+                question,
+                option: 0,
+            },
+        ) = (self.drawn(), spot)
+        else {
+            return;
+        };
+        let first = drawn.rows_of(question).start;
+        let window = editor.window();
+        let top = window.top_row(&editor.shown(window).drawn());
+        if first >= top {
+            return;
+        }
+        editor.scroll_buffer_float(first.cast_signed() - top.cast_signed());
+        if self.out_of_view(editor, spot) {
+            go_to_row(editor, &drawn.shown.text, first);
+        }
     }
 
     /// Whether the first row of `spot`, which has its mark and its first words, is out of the view of
@@ -408,6 +445,19 @@ impl App {
             return;
         }
         self.write_questions(key, true);
+    }
+
+    /// Writes session `key`'s questions' float again, if it shows, as the mark went to another question: from
+    /// that one's first row on.
+    pub(super) fn draw_question(&mut self, key: SessionKey) {
+        self.draw_questions(key);
+        let permissions = &mut self.hosting.natives.permissions;
+        let picks = (permissions.asks.shown(key)).and_then(|ask| Some(ask.asking()?.picks()));
+        if let (Some(picks), Some(floated)) = (picks, permissions.requests.floated(key))
+            && self.editor.buffer_float_layout().is_some()
+        {
+            floated.show_first_row(&mut self.editor, picks);
+        }
     }
 
     /// Whether `spot` of session `key`'s questions is out of its float's view.
