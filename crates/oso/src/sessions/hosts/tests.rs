@@ -45,7 +45,7 @@ const RUNNING: Claude = Claude::Running {
 };
 
 #[test]
-fn a_row_says_the_session_its_place_its_owner_and_its_claude() {
+fn a_row_says_the_session_its_place_its_owner_and_its_agent() {
     let known = Known {
         state_dir: Some(OURS),
         here: HashSet::from([41]),
@@ -54,11 +54,11 @@ fn a_row_says_the_session_its_place_its_owner_and_its_claude() {
     };
     assert_eq!(
         row(&seen(41, Ok(looked(Some(7), 0, RUNNING))), &known),
-        "     41  fix-it  this state directory  attached here  claude running"
+        "     41  fix-it  this state directory  attached here  agent running"
     );
     assert_eq!(
         row(&seen(42, Ok(looked(Some(7), 0, RUNNING))), &known),
-        "     42  fix-it  this state directory  another oso's (7)  claude running"
+        "     42  fix-it  this state directory  another oso's (7)  agent running"
     );
     let ended = Claude::Ended(End::Code(3));
     assert_eq!(
@@ -66,7 +66,7 @@ fn a_row_says_the_session_its_place_its_owner_and_its_claude() {
             &seen(43, Ok(looked(None, 125_000, ended))),
             &Known::default()
         ),
-        "     43  1b2c-session  another state directory  orphaned 2 min  claude ended, exit code 3"
+        "     43  1b2c-session  another state directory  orphaned 2 min  agent ended, exit code 3"
     );
     let killed = Claude::Ended(End::Signal(15));
     assert_eq!(
@@ -74,7 +74,7 @@ fn a_row_says_the_session_its_place_its_owner_and_its_claude() {
             &seen(44, Ok(looked(None, 9_000, killed))),
             &Known::default()
         ),
-        "     44  1b2c-session  another state directory  orphaned 9 s  claude ended by signal 15"
+        "     44  1b2c-session  another state directory  orphaned 9 s  agent ended by signal 15"
     );
     assert_eq!(
         row(&seen(45, Err(Unseen::Older)), &known),
@@ -149,7 +149,7 @@ fn an_unverified_host_is_named_by_the_session_whose_claude_runs_under_it() {
     assert_eq!(under(this, &stopped, &again), None);
 }
 
-/// The host of a newer oso's session (ADR 0341): what runs in it is not called `claude`.
+/// The host of a newer oso's session (ADR 0341).
 #[test]
 fn a_row_says_that_its_sessions_driver_is_not_known() {
     let known = |driver: Option<&str>| Known {
@@ -164,7 +164,4 @@ fn a_row_says_that_its_sessions_driver_is_not_known() {
         format!("{start}its driver is not known here (opencode)")
     );
     assert_eq!(row_of(None), format!("{start}its driver is not known here"));
-    assert_eq!(known(None).agent(&host), "agent");
-    assert_eq!(Known::default().agent(&host), "claude");
-    assert_eq!(known(None).agent(&seen(41, Err(Unseen::Older))), "claude");
 }

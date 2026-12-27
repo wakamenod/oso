@@ -30,6 +30,7 @@ fn each_state_has_its_words() {
     let stop = Some("C-c C-k");
     for (doing, words) in [
         (Doing::Starting, "starting…"),
+        (Doing::Stopping, "stopping…"),
         (Doing::Interrupting, "interrupting…"),
         (Doing::Compacting(12), "⠹ compacting 12s"),
         (running(None), "⠹ 1m 32s · C-c C-k stops"),

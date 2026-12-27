@@ -248,7 +248,7 @@ fn briefed(test: &str, script: &Value, asked: usize) -> (Flow, App) {
     app.send_keys(&keys(MESSAGE));
     app.send_keys("C-c C-c");
     app.wait_for("the worktree's session", |state| {
-        state["buffer"]["name"] == format!("*claude: {BRANCH}*")
+        state["buffer"]["name"] == format!("*opencode: {BRANCH}*")
     });
     app.wait_for("the session, asked for", |_| {
         read(&flow, "session/new").len() == asked
@@ -272,14 +272,14 @@ fn offers_the_brief(flow: &Flow, old: App) -> App {
 }
 
 fn show_brief(app: &mut App) {
-    let name = keys(&format!("*claude: {BRANCH}*"));
+    let name = keys(&format!("*opencode: {BRANCH}*"));
     app.send_keys(&format!("C-x b {name} RET"));
 }
 
 /// Runs `oso-restart`, which waits, as the session of the brief still starts.
 fn restart_waits(app: &mut App) {
     app.run_command("oso-restart", None).unwrap();
-    let waits = format!("oso-restart waits for *claude: {BRANCH}*");
+    let waits = format!("oso-restart waits for *opencode: {BRANCH}*");
     app.wait_for("the restart, waiting", |state| {
         state["echo"].as_str().unwrap_or_default().contains(&waits)
     });

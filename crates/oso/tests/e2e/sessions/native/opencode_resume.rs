@@ -117,7 +117,7 @@ fn a_session_cut_off_resumes_and_sends_nothing_until_the_person_writes() {
     // In a new oso its rows are not there: opencode sends its turns again.
     let mut app = flow.start();
     app.open_file(&flow.project.join("notes.md"));
-    app.send_keys(&format!("C-x b {} RET", keys("*claude: proj*")));
+    app.send_keys(&format!("C-x b {} RET", keys("*opencode: proj*")));
     app.wait_for("the session, stopped", |state| {
         line(state).contains("which session-resume shows and goes on with")
     });
@@ -177,7 +177,7 @@ fn a_session_whose_turns_do_not_load_stays_stopped_and_says_why() {
         .write("script.json", script.to_string().as_bytes());
     let mut app = flow.start();
     app.open_file(&flow.project.join("notes.md"));
-    app.send_keys(&format!("C-x b {} RET", keys("*claude: proj*")));
+    app.send_keys(&format!("C-x b {} RET", keys("*opencode: proj*")));
     app.run_command("session-resume", None).unwrap();
     app.send_keys("C-c C-o");
     let state = app.wait_for("why it does not go on", |state| {

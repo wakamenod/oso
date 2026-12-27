@@ -31,6 +31,8 @@ const STEERED: &str = "steered, not read yet";
 pub enum Doing {
     /// Its process starts.
     Starting,
+    /// Its process was told to end, and has not yet.
+    Stopping,
     /// Its turn was asked to stop.
     Interrupting,
     /// Its conversation is being compacted, for so many seconds.
@@ -94,6 +96,7 @@ impl Doing {
         let quiet = |text: String| (text, Tone::Quiet);
         match self {
             Self::Starting => vec![vec![quiet("starting…".to_owned())]],
+            Self::Stopping => vec![vec![quiet("stopping…".to_owned())]],
             Self::Interrupting => vec![vec![quiet("interrupting…".to_owned())]],
             Self::Compacting(seconds) => vec![
                 vec![

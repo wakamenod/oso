@@ -231,15 +231,6 @@ pub struct Known {
     pub foreign: HashMap<String, Option<String>>,
 }
 
-impl Known {
-    /// What the process of `seen`'s session is called: `claude`, unless its driver is not known.
-    #[must_use]
-    pub fn agent(&self, seen: &Seen) -> &'static str {
-        let foreign = (seen.what.as_ref()).is_ok_and(|l| self.foreign.contains_key(&l.session));
-        if foreign { "agent" } else { "claude" }
-    }
-}
-
 /// One host's row: its process ID, then what [`about`] says.
 #[must_use]
 pub fn row(seen: &Seen, known: &Known) -> String {
@@ -247,7 +238,7 @@ pub fn row(seen: &Seen, known: &Known) -> String {
 }
 
 /// What a row says of a host after its process ID: its session, whose state directory, who
-/// has it, and its `claude`; or why it could not be looked at.
+/// has it, and its agent; or why it could not be looked at.
 #[must_use]
 pub fn about(seen: &Seen, known: &Known) -> String {
     let looked = match &seen.what {
@@ -274,7 +265,7 @@ pub fn about(seen: &Seen, known: &Known) -> String {
         Some(None) => "  its driver is not known here".to_owned(),
         Some(Some(name)) => format!("  its driver is not known here ({name})"),
     };
-    let ran = ran(looked.claude, known.agent(seen));
+    let ran = ran(looked.claude);
     format!("{session}  {place}  {owner}  {ran}{driver}")
 }
 
@@ -286,12 +277,12 @@ fn ago(time: Duration) -> String {
     }
 }
 
-/// What a row says of a host's `claude`, called `agent`.
-fn ran(claude: Claude, agent: &str) -> String {
+/// What a row says of what runs in a host, which the host does not name.
+fn ran(claude: Claude) -> String {
     match claude {
-        Claude::Running { .. } => format!("{agent} running"),
-        Claude::Ended(End::Code(code)) => format!("{agent} ended, exit code {code}"),
-        Claude::Ended(End::Signal(signal)) => format!("{agent} ended by signal {signal}"),
-        Claude::Ended(End::Unknown) => format!("{agent} ended"),
+        Claude::Running { .. } => "agent running".to_owned(),
+        Claude::Ended(End::Code(code)) => format!("agent ended, exit code {code}"),
+        Claude::Ended(End::Signal(signal)) => format!("agent ended by signal {signal}"),
+        Claude::Ended(End::Unknown) => "agent ended".to_owned(),
     }
 }

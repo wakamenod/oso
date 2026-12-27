@@ -46,7 +46,7 @@ fn the_persons_worktree_runs_on_opencode_but_one_made_from_a_session_does_not() 
     app.send_keys(&keys("Fix the parser"));
     app.send_keys("C-c C-c");
     app.wait_for("the worktree's session", |state| {
-        state["buffer"]["name"] == "*claude: e2e-work*"
+        state["buffer"]["name"] == "*opencode: e2e-work*"
     });
     flow.scratch.write("plug", b"");
     app.wait_for("the reply", |state| {

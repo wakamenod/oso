@@ -11,6 +11,7 @@ use oso_term::End;
 
 use super::now_ms;
 use crate::app::{App, UserEvent};
+use crate::sessions::driver::Driver;
 use crate::sessions::hosted::{Run, TuiProcess};
 use crate::sessions::start::{Ready, Started, TerminalOrder};
 use crate::sessions::state::Exit;
@@ -24,9 +25,9 @@ pub(super) const STOPPED: &str = "stopped: session-resume to continue";
 /// keeps.
 const FORGOTTEN: &str = "forgotten: oso keeps the 256 sessions that changed last";
 
-/// A session buffer's name.
-pub(in crate::app) fn buffer_name(name: &str) -> String {
-    format!("*claude: {name}*")
+/// A session buffer's name: what it runs, and the session's own.
+pub(in crate::app) fn buffer_name(driver: Driver, name: &str) -> String {
+    format!("*{}: {name}*", driver.name())
 }
 
 impl App {
@@ -47,7 +48,7 @@ impl App {
                 id
             }
             None => {
-                let called = self.session_buffer_name(key, name);
+                let called = self.session_buffer_name(key, Driver::Claude, name);
                 let id = self.editor.add_terminal_buffer(&called);
                 self.terminals.map.add(id);
                 id
@@ -220,7 +221,7 @@ impl App {
             return self.bring_back_native(key);
         }
         let name = session.name.clone();
-        let called = self.session_buffer_name(key, &name);
+        let called = self.session_buffer_name(key, Driver::Claude, &name);
         let buffer = self.editor.add_terminal_buffer(&called);
         self.terminals.map.add(buffer);
         self.editor.set_running(buffer, false);

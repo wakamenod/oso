@@ -195,7 +195,9 @@ impl App {
         directory: PathBuf,
         first: Option<First<'_>>,
     ) -> BufferId {
-        let called = self.session_buffer_name(key, name);
+        // One that starts is not in the table yet, and gets the name of its own once it is on opencode.
+        let driver = (self.hosting.table.get(key)).map_or(Driver::Claude, |s| s.driver);
+        let called = self.session_buffer_name(key, driver, name);
         let buffer = new_transcript(&mut self.editor, called);
         self.mark_session_buffer(key, buffer);
         let mut rows = Rows::new(directory);
@@ -208,12 +210,6 @@ impl App {
             }) => rows.sent_brief(text, from),
             None => None,
         };
-        // One that starts is not in the table yet, and only Claude Code's start (ADR 0341).
-        let driver = self
-            .hosting
-            .table
-            .get(key)
-            .map_or(Driver::Claude, |s| s.driver);
         let native = Native {
             driver,
             opencode: None,
@@ -284,6 +280,7 @@ impl App {
             // Kept in the record, so it had a conversation.
             native.spoke = true;
             native.driver = driver;
+            native.rows.runs_on(driver.name());
             let change = native.rows.note(match driver {
                 Driver::Claude => STOPPED_NOTE,
                 Driver::Opencode => STOPPED_ON_OPENCODE,
@@ -306,11 +303,15 @@ mod tests {
     use oso_core::editor::Editor;
 
     use super::new_transcript;
+    use crate::sessions::driver::Driver;
 
     #[test]
     fn a_transcript_wraps() {
         let mut editor = Editor::default();
-        let id = new_transcript(&mut editor, crate::app::sessions::hosting::buffer_name("s"));
+        let id = new_transcript(
+            &mut editor,
+            crate::app::sessions::hosting::buffer_name(Driver::Claude, "s"),
+        );
         let buffer = editor.buffer(id).unwrap();
         assert!(buffer.is_native_session() && buffer.wraps());
     }

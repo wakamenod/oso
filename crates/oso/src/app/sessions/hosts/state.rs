@@ -93,15 +93,14 @@ pub(super) struct Left {
 
 /// What `k` in the hosts' list asks of host `seen`.
 pub(super) fn stop_question(seen: &Seen, known: &Known) -> String {
-    let (pid, about, agent) = (seen.pid, about(seen, known), known.agent(seen));
-    format!("Stop session host {pid} ({about})? It ends its {agent}.")
+    let (pid, about) = (seen.pid, about(seen, known));
+    format!("Stop session host {pid} ({about})? It ends its agent.")
 }
 
 /// What `session-stop` asks of `left`, the host of stopped session `name`.
 pub(super) fn stop_left_question(name: &str, left: &Left) -> String {
-    let agent = if left.foreign { "agent" } else { "claude" };
     let (pid, says) = (left.pid, left.says);
-    format!("Stop session host {pid} of {name}, {says}? It ends its {agent}.")
+    format!("Stop session host {pid} of {name}, {says}? It ends its agent.")
 }
 
 /// What `session-stop` says of session `name`, whose host `pid` could not be verified. The name
@@ -217,7 +216,7 @@ impl App {
                     self.hosting.hosts.left.retain(|_, left| left.pid != pid);
                     self.request_redraw();
                     (self.editor).message(format!(
-                        "Stopping session host {pid}: it ends its claude, then itself"
+                        "Stopping session host {pid}: it ends its agent, then itself"
                     ));
                 }
                 Err(e) => {

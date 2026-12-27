@@ -9,6 +9,7 @@ use std::collections::HashMap;
 
 use oso_core::minibuffer::PromptId;
 
+use crate::sessions::driver::Driver;
 use crate::sessions::hosted::{Run, Table};
 use crate::sessions::identity::{SessionId, cleaned};
 use crate::sessions::worker::SessionKey;
@@ -72,10 +73,15 @@ impl Naming {
 }
 
 impl crate::app::App {
-    /// The name of a new buffer of session `key`, named `name`: `*claude: name@space*` while
+    /// The name of a new buffer of session `key`, named `name`, on `driver`: `*claude: name@space*` while
     /// another session oso keeps, archived or of another space, has that name, else
-    /// `*claude: name*` (ADR 0275). A buffer keeps the name it was made with.
-    pub(in crate::app) fn session_buffer_name(&self, key: SessionKey, name: &str) -> String {
+    /// `*claude: name*` (ADR 0275), or `*opencode: …*` (ADR 0341, step 8.5). A buffer keeps the name it was made with.
+    pub(in crate::app) fn session_buffer_name(
+        &self,
+        key: SessionKey,
+        driver: Driver,
+        name: &str,
+    ) -> String {
         use crate::sessions::identity::{qualified, same_name};
         let table = self.hosting.table();
         let shared = (table.iter()).any(|s| s.key != key && same_name(&s.name, name));
@@ -86,8 +92,8 @@ impl crate::app::App {
             })
             .flatten();
         match space {
-            Some(space) => super::buffer_name(&qualified(name, space)),
-            None => super::buffer_name(name),
+            Some(space) => super::buffer_name(driver, &qualified(name, space)),
+            None => super::buffer_name(driver, name),
         }
     }
 

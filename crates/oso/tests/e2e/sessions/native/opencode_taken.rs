@@ -86,7 +86,7 @@ fn a_message_is_taken_once_its_turn_reacts() {
 
     let mut app = flow.start();
     app.open_file(&flow.project.join("notes.md"));
-    app.send_keys(&format!("C-x b {} RET", keys("*claude: proj*")));
+    app.send_keys(&format!("C-x b {} RET", keys("*opencode: proj*")));
     shows(&mut app, "which session-resume shows and goes on with");
     app.run_command("session-resume", None).unwrap();
     app.send_keys("C-c C-o");

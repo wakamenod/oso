@@ -196,6 +196,8 @@ pub struct Rows {
     rows: Vec<Row>,
     /// The session's directory: a path outside it never shares a row.
     directory: PathBuf,
+    /// What the session runs, as its notes name it.
+    program: &'static str,
     /// Blocks that started and that no whole message has filled yet, in the order they
     /// started.
     open: Vec<Open>,
@@ -250,6 +252,7 @@ impl Rows {
         Self {
             rows: Vec::new(),
             directory,
+            program: "claude",
             open: Vec::new(),
             calls: HashMap::new(),
             sent: Sent::default(),

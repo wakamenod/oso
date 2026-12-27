@@ -124,7 +124,7 @@ fn a_stop_of_a_host_not_proven_says_what_ends_it_in_one_row() {
 }
 
 /// The question says the same of a host as its row: whose state directory it is, as the look that
-/// filled the list read it, and `claude` only where the driver is Claude's.
+/// filled the list read it.
 #[test]
 fn a_stops_question_says_the_directory_and_the_agent_as_the_row_does() {
     let ours = StateDir {
@@ -162,8 +162,8 @@ fn a_stops_question_says_the_directory_and_the_agent_as_the_row_does() {
     };
     assert_eq!(
         asked(&hosts, "ours"),
-        "Stop session host 41 (ours  this state directory  orphaned 9 s  claude running)? It ends \
-         its claude."
+        "Stop session host 41 (ours  this state directory  orphaned 9 s  agent running)? It ends \
+         its agent."
     );
     assert_eq!(
         asked(&hosts, "record"),
@@ -193,7 +193,7 @@ fn a_stop_of_a_session_whose_host_was_left_says_what_it_ends() {
     let kept = kept(&found, &stopped);
     assert_eq!(
         stop_left_question("docs", &kept[&1]),
-        "Stop session host 10 of docs, its host runs it for another oso? It ends its claude."
+        "Stop session host 10 of docs, its host runs it for another oso? It ends its agent."
     );
     assert_eq!(
         stop_left_question("docs", &kept[&2]),

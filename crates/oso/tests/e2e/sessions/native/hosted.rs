@@ -141,7 +141,7 @@ impl Hosted {
     pub(super) fn owned_by(&self, app: &App) {
         self.flow.runtime.wait_for_hosts(
             "the session's host, owned",
-            |hosts| matches!(hosts, [host] if host.owner == Some(app.pid()) && host.about.ends_with("claude running")),
+            |hosts| matches!(hosts, [host] if host.owner == Some(app.pid()) && host.about.ends_with("agent running")),
         );
     }
 
