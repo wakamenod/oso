@@ -97,11 +97,14 @@ fn the_pill_is_around_the_name_inside_the_header_s_room() {
     let (_, name) = laid.name.as_ref().unwrap();
     let pill = boxed(larger.pill(regions.header, laid.pill, name));
     let name = boxed(larger.name(regions.header, name));
-    assert_eq!((name.y, name.height, name.width), (-26.0, 37.0, 152.0));
-    assert_eq!((pill.y, pill.height), (-35.0, 55.0));
+    assert_eq!((name.y, name.height, name.width), (-22.0, 37.0, 152.0));
+    assert_eq!((pill.y, pill.height), (-27.0, 47.0));
     assert!(pill.x < name.x && pill.x + pill.width > name.x + name.width);
     let room = editor.frame().header_room(&regions);
-    assert_eq!(room, 37, "a line, and what the larger row has over a cell");
+    assert_eq!(
+        room, 29,
+        "three quarters of a line, and what the larger row has over a cell"
+    );
     assert!(pill.y >= -(room as f32) && pill.y + pill.height <= 31.0);
 }
 

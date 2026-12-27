@@ -18,8 +18,8 @@ use super::{
 
 /// How far the name's row is above the header's, and the pill past it above and below, in
 /// hundredths of the font's own line; and the pill's reach at its sides, in points.
-const UP: u32 = 65;
-const REACH: u32 = 29;
+const UP: u32 = 52;
+const REACH: u32 = 16;
 const BESIDE: u32 = 2;
 
 /// A name in the scaled font: its icon and the blanks after it, its text before its cut, the cut and
