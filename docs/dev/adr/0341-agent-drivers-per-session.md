@@ -496,6 +496,10 @@ So oso loads **a small plugin of its own** (Q11):
   - **What this cannot do:** a project's own plugin runs in the same process and can pose as oso's. When
     oso's is gone it can send the lost directory's line itself, and oso cannot tell. No word from inside
     that process can prove otherwise; trust in the project is what guards against it.
+- **It keeps the names that begin with `oso_` for oso's own server.** opencode makes a tool's name of its server's and its own, with `_`
+  between, and with `_` for each character of the server's that is no ASCII letter, digit, `_` or `-`. So the plugin removes every
+  server whose name goes on after `oso` with anything but an ASCII letter, a digit or `-`. It does so before its first line and again
+  when opencode reads its servers anew, also with `"own"`. Such a server gives no tools in a session of oso's.
 - **It uses the sessions' socket** that the bridges use, as oso can tell the two apart at a
   connection's first line (the author, 2026-12-24; step 6.4). So the places where the architecture test
   lets oso listen stay as they are (`crates/oso/tests/architecture/listening.rs`).
