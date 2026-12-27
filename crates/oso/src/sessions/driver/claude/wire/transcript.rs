@@ -56,8 +56,10 @@ const PERSON: [&str; 4] = ["sdk", "typed", "queued", "suggestion_accepted"];
 const SENT: &str = "sdk";
 
 /// The transcript's names for fields the stream names otherwise.
-const RENAMED: [(&str, &str); 2] = [
+const RENAMED: [(&str, &str); 4] = [
     ("toolUseResult", "tool_use_result"),
+    ("toolDenialKind", "non_execution_kind"),
+    ("toolCallEnded", "call_ended"),
     ("thinkingDurationMs", "thinking_duration_ms"),
 ];
 

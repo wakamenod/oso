@@ -10,27 +10,10 @@ use serde_json::{Map, Value, json};
 
 use super::{Report, Words};
 use crate::git::printable;
-
-/// How a command ended, as far as oso saw it (section 4).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum End {
-    /// With no error, and no status is known.
-    NoError,
-    /// With this status; 0 is no error.
-    Status(i64),
-    /// By the signal of this name.
-    Signal(String),
-    /// With an error, and no status is known.
-    Error,
-    /// It was interrupted, runs in the background, or its end was not seen.
-    NotKnown,
-    /// A TUI worker's: it was refused or interrupted.
-    BeganNotKnown,
-    /// It was denied before it ran.
-    Refused,
-}
+use crate::sessions::driver::event::command::End;
 
 impl End {
+    /// It in the words of section 4.
     pub fn words(&self) -> String {
         match self {
             Self::NoError | Self::Status(0) => "ran, no error".to_owned(),
@@ -297,37 +280,39 @@ fn worker(words: &Words) -> Value {
 }
 
 fn commands(ran: &Ran) -> Value {
-    let one = |command: &Command| {
-        let mut value = json!({ "n": command.number, "end": command.end.words() });
-        match &command.text {
-            Text::MayHoldSecret => value["withheld"] = json!("may hold a secret"),
-            Text::Given { text, whole } => {
-                value["command"] = json!(shown(text));
-                if let Some(bytes) = whole {
-                    value["cut"] = json!(true);
-                    value["bytes"] = json!(bytes);
-                }
-            }
-        }
-        for (name, holds) in [
-            ("named", command.named),
-            ("by_subagent", command.by_subagent),
-        ] {
-            if holds {
-                value[name] = json!(true);
-            }
-        }
-        place(&mut value, command.directory.as_deref());
-        value
-    };
     json!({
         "from": match ran.from { From::Stream => "stream", From::Hooks => "hooks" },
         "gap": ran.gap,
         "earlier_not_kept": ran.earlier_not_kept,
         "withheld": ran.withheld,
         "more": ran.more,
-        "commands": ran.commands.iter().map(one).collect::<Vec<_>>(),
+        "commands": ran.commands.iter().map(command).collect::<Vec<_>>(),
     })
+}
+
+/// One command, as a reply has it.
+pub(super) fn command(command: &Command) -> Value {
+    let mut value = json!({ "n": command.number, "end": command.end.words() });
+    match &command.text {
+        Text::MayHoldSecret => value["withheld"] = json!("may hold a secret"),
+        Text::Given { text, whole } => {
+            value["command"] = json!(shown(text));
+            if let Some(bytes) = whole {
+                value["cut"] = json!(true);
+                value["bytes"] = json!(bytes);
+            }
+        }
+    }
+    for (name, holds) in [
+        ("named", command.named),
+        ("by_subagent", command.by_subagent),
+    ] {
+        if holds {
+            value[name] = json!(true);
+        }
+    }
+    place(&mut value, command.directory.as_deref());
+    value
 }
 
 /// Another agent's text on its lines, with every other character that does not show escaped.

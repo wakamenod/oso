@@ -5,12 +5,13 @@
 use serde_json::{Value, json};
 
 use super::reply::{
-    Changed, Checked, Command, End, Facts, From, MAX_FILES, Mark, Ran, Since, Text, Tree, reply,
+    Changed, Checked, Command, Facts, From, MAX_FILES, Mark, Ran, Since, Text, Tree, reply,
 };
 use super::{
     Claim, MAX_ALL, MAX_COMMAND, MAX_ITEMS, MAX_LEFT, MAX_NOTE, MAX_STOPPED, MAX_SUMMARY, Outcome,
     Report, Status, Words, read,
 };
+use crate::sessions::driver::event::command::End;
 
 fn given(arguments: &Value) -> Result<Words, String> {
     read(arguments.as_object().unwrap())

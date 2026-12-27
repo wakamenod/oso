@@ -11,7 +11,7 @@
 //! - One line that holds a message is one [`Message`], whatever it holds: the message's id, its
 //!   line's id and its blocks stay together, in their order (ADR 0341, "As built, step 2b").
 //! - A driver whose backend numbers no blocks numbers them itself, as its reader may keep state.
-//! - `call` holds what a tool call and its result say, `ask` what the person is asked, `images` the
+//! - `call` holds what a tool call and its result say, `command` the command one runs and how it ended, `ask` what the person is asked, `images` the
 //!   pictures messages bring, `incoming` what the agent was given, `turn` how a turn goes and ends, `session` that a
 //!   session is ready and what an agent it started does, `options` what it can be set to.
 //! - A message holds its [`Usage`], as one line is one event; a driver whose backend says it in a
@@ -19,6 +19,7 @@
 
 pub mod ask;
 pub mod call;
+pub mod command;
 pub mod images;
 pub mod incoming;
 pub mod options;

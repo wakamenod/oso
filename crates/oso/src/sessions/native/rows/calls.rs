@@ -150,7 +150,7 @@ impl Rows {
         let doing = (child.doing)
             .and_then(|doing| self.update_call(&id, |tool| tool.progress = Some(doing)));
         let mut changes: Vec<RowChange> = doing.into_iter().collect();
-        if child.over {
+        if child.over.is_some() {
             changes.extend(self.agent_over(&id));
         }
         changes

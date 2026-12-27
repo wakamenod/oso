@@ -19,6 +19,7 @@ fn result_of(text: String) -> ToolResult {
     ToolResult {
         tool_use_id: String::new(),
         error: false,
+        end: crate::sessions::driver::event::command::End::NoError,
         lines: text.lines().count(),
         text,
         cut: false,

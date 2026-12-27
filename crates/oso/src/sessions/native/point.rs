@@ -185,6 +185,7 @@ mod tests {
             result: Some(ToolResult {
                 tool_use_id: name.to_owned(),
                 error: false,
+                end: crate::sessions::driver::event::command::End::NoError,
                 text: text.to_owned(),
                 cut: false,
                 lines: text.lines().count(),

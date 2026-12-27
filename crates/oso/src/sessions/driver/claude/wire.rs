@@ -27,6 +27,7 @@
 //!   that touch JSON.
 
 pub mod control;
+mod end;
 pub mod images;
 mod messages;
 pub mod peer;
@@ -280,7 +281,7 @@ fn system(object: &Map<String, Value>) -> Event {
                 call: Some(string(object, "tool_use_id")).filter(|id| !id.is_empty()),
                 doing: Some(text(object, "description", MAX_NAME * 4).0)
                     .filter(|text| !text.is_empty()),
-                over: string(object, "subtype") == "task_notification",
+                over: end::over(object),
             })
         }
         _ => other(object),

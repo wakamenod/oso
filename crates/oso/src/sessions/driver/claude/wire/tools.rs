@@ -18,6 +18,7 @@ use crate::sessions::driver::event::call::{
     Called, Kind, MAX_DETAIL, MAX_FIELD, MAX_INPUT, MAX_PATH, MAX_SENT, Sent, Server, TodoCall,
     ToolInput,
 };
+use crate::sessions::driver::event::command::Command;
 
 /// Call `id` of the tool `name`: its kind, and the MCP server's tool it is, if it is one's.
 pub fn called(id: String, name: String) -> Called {
@@ -94,7 +95,11 @@ pub fn decode(name: &str, value: Option<&Value>) -> ToolInput {
     match name {
         "Read" | "Edit" | "MultiEdit" | "Write" => input.path = field("file_path", MAX_PATH),
         "NotebookEdit" => input.path = field("notebook_path", MAX_PATH),
-        "Bash" => input.text = field("command", MAX_FIELD),
+        "Bash" => {
+            input.text = field("command", MAX_FIELD);
+            let command = value.get("command").and_then(Value::as_str);
+            input.command = command.map(|command| Box::new(Command::new(command, None)));
+        }
         "Grep" => {
             input.matches_text = true;
             input.text = field("pattern", MAX_FIELD);
