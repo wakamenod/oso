@@ -7,6 +7,7 @@
 mod literals;
 
 use super::line::{is_access_label, is_case_label, is_goto_label};
+use super::objc::{Parts, is_message};
 use super::{C, Decl, Header, Inside, Kind, Owner, Statement, Token};
 use crate::indent::pass::{Columns, MAX_DEPTH, is_word_byte};
 use literals::{comment_at, ends_with_backslash, open_comment};
@@ -40,7 +41,7 @@ fn assigns(token: &[u8]) -> bool {
 }
 
 /// The state of one line's reading.
-struct Scan<'a> {
+pub(super) struct Scan<'a> {
     bytes: &'a [u8],
     at: usize,
     columns: Columns<'a>,
@@ -62,6 +63,8 @@ struct Scan<'a> {
     /// The column of a `/* */` comment the line starts with, where its first token counts
     /// as starting.
     lead: Option<usize>,
+    /// An `@` is right before, in Objective-C.
+    pub(super) boxed: bool,
 }
 
 impl Scan<'_> {
@@ -78,7 +81,7 @@ impl Scan<'_> {
     }
 }
 
-impl<const CPP: bool> C<CPP> {
+impl<const CPP: bool, const OBJC: bool> C<CPP, OBJC> {
     /// Reads one line, `text`, indented to `indent`.
     pub(super) fn lex(&mut self, text: &str, indent: usize) {
         let bytes = text.as_bytes();
@@ -116,6 +119,7 @@ impl<const CPP: bool> C<CPP> {
             closed: None,
             operator: false,
             lead: None,
+            boxed: false,
         };
         while self.next_token(&mut scan) {}
         self.line_ends();
@@ -153,6 +157,19 @@ impl<const CPP: bool> C<CPP> {
         }
         let column = scan.columns.at(scan.at);
         let column = scan.lead.take().unwrap_or(column);
+        scan.boxed = OBJC
+            && byte == b'@'
+            && (scan.peek(1)).is_some_and(|next| is_word_byte(next) || b"([{".contains(&next));
+        let byte = if scan.boxed {
+            scan.at += 1;
+            scan.bytes[scan.at]
+        } else {
+            byte
+        };
+        if OBJC && self.deeper == 0 {
+            let first = scan.first;
+            self.parts().token(column, first, byte);
+        }
         if self.deeper == 0 {
             if self.at_statements() {
                 self.begin(scan, column, byte);
@@ -219,6 +236,14 @@ impl<const CPP: bool> C<CPP> {
         };
         if label {
             scan.in_label = true;
+            if OBJC
+                && is_case_label(rest)
+                && let Some(at) = self.level.checked_sub(1)
+            {
+                // Its lines go one level past it, as it goes one past its `switch`.
+                let size = self.settings.indent_size();
+                self.open[at].body = self.open[at].close + 2 * size;
+            }
             scan.label = Some(column);
             return;
         }
@@ -239,6 +264,9 @@ impl<const CPP: bool> C<CPP> {
             b"try" => Header::Ready(Owner::Plain),
             _ => Header::None,
         };
+        if OBJC {
+            self.starts(scan, byte, word);
+        }
     }
 
     /// Reads the token that starts with `byte` at `column`. Returns false when the rest of
@@ -265,7 +293,7 @@ impl<const CPP: bool> C<CPP> {
             b'(' | b'[' => self.open_paren(scan, byte),
             b'{' => {
                 scan.at += 1;
-                self.open_brace(column, scan.first, scan.indent, scan.label);
+                self.open_brace(column, scan.first, scan.indent, scan.label, scan.boxed);
             }
             b')' | b']' => self.close_paren(scan, byte),
             b'}' => {
@@ -278,6 +306,7 @@ impl<const CPP: bool> C<CPP> {
                 if let Some(frame) = self.open.last_mut().filter(|frame| frame.kind.is_list()) {
                     frame.element = None;
                     frame.arrow = false;
+                    frame.parts.caret = false;
                 }
                 self.set_prev(Token::Comma);
             }
@@ -335,6 +364,9 @@ impl<const CPP: bool> C<CPP> {
                     statement.decl = Decl::Namespace;
                 }
                 b"return" => statement.value = true,
+                _ if OBJC && (word.ends_with(b"_ENUM") || word.ends_with(b"_OPTIONS")) => {
+                    statement.parts.is_enum = true;
+                }
                 _ => {}
             }
         }
@@ -347,7 +379,7 @@ impl<const CPP: bool> C<CPP> {
     /// The column a bracket hangs its elements from, as cc-mode: the start of its line, or
     /// inside brackets, their first element.
     fn anchor(&self, indent: usize) -> usize {
-        if self.at_statements() {
+        if OBJC || self.at_statements() {
             return indent;
         }
         self.open
@@ -363,7 +395,13 @@ impl<const CPP: bool> C<CPP> {
 
     fn open_paren(&mut self, scan: &mut Scan<'_>, byte: u8) {
         scan.at += 1;
-        let close = self.anchor(scan.indent) + self.settings.indent_size();
+        let body = self.anchor(scan.indent) + self.settings.indent_size();
+        let close = if OBJC && byte == b'[' {
+            scan.indent
+        } else {
+            body
+        };
+        let message = OBJC && byte == b'[' && is_message(self.prev(), scan.boxed);
         let params = byte == b'(' && self.prev() == Token::Close;
         let mut condition = None;
         if self.at_statements() && self.deeper == 0 {
@@ -383,10 +421,13 @@ impl<const CPP: bool> C<CPP> {
         } else {
             Kind::Bracket
         };
-        self.push(kind, close, close, 0);
+        self.push(kind, close, body, 0);
         if let Some(frame) = self.open.last_mut().filter(|_| self.deeper == 0) {
             frame.condition = condition;
             frame.params = params;
+            if message {
+                frame.parts = Parts::SOME;
+            }
         }
     }
 
@@ -430,6 +471,9 @@ impl<const CPP: bool> C<CPP> {
         if self.deeper > 0 {
             return;
         }
+        if OBJC {
+            self.ends_message();
+        }
         if !self.at_statements() {
             // A `for`'s clauses.
             if let Some(frame) = self.open.last_mut() {
@@ -448,6 +492,14 @@ impl<const CPP: bool> C<CPP> {
         if scan.in_label {
             scan.in_label = false;
             return;
+        }
+        if OBJC && self.deeper == 0 {
+            let parts = self.parts();
+            parts.colon(column);
+            if parts.on {
+                self.set_prev(Token::Operator);
+                return;
+            }
         }
         let declarations = match self.level.checked_sub(1) {
             Some(at) => matches!(self.open[at].kind, Kind::Class | Kind::Namespace),
@@ -469,6 +521,9 @@ impl<const CPP: bool> C<CPP> {
         let token = &rest[..length];
         let column = scan.columns.at(scan.at);
         scan.at += length;
+        if OBJC && self.deeper == 0 {
+            self.parts().operator(token);
+        }
         if scan.operator {
             // An operator's name, as `operator=`, which assigns nothing.
         } else if self.at_statements() && self.deeper == 0 {
@@ -498,6 +553,8 @@ impl<const CPP: bool> C<CPP> {
             let start = statement.start.unwrap_or(0);
             self.push_sub(owner, start);
             *self.statement_mut() = Statement::NONE;
+        } else if statement.line && statement.prev != Token::Comma {
+            self.end_statement(None);
         }
     }
 }

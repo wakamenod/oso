@@ -10,9 +10,9 @@
 //! outside any string or comment, at most [`LINE_LOOKBACK`] back from the line; the lines of one
 //! command share one pass, in order, and at most [`COMMAND_READ`] across all of them. Past
 //! either, a new line takes the indentation of the nearest non-blank line before it (in the
-//! languages of brackets and tags, and in Ruby, C, C++, Bash, Dart, Swift, Python, SQL, Java, Kotlin, Groovy and XML, a level more
+//! languages of brackets and tags, and in Ruby, C, C++, Bash, Dart, Swift, Python, SQL, Java, Kotlin, Groovy, Objective-C and XML, a level more
 //! after an opener and one less before a closer, ADR 0164, ADR 0215, ADR 0343, ADR 0346, ADR 0347,
-//! ADR 0348, ADR 0356, ADR 0359, ADR 0362 and ADR 0363), and an existing line keeps its own.
+//! ADR 0348, ADR 0356, ADR 0359, ADR 0362, ADR 0363 and ADR 0364), and an existing line keeps its own.
 
 mod bash;
 mod c;
@@ -306,6 +306,13 @@ pub fn cpp(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget)
     pass::answers::<c::C<true>>(rope, settings, lines, budget)
 }
 
+/// The answers of Objective-C's rules for `lines`, as [`rust`] (ADR 0364): C++'s, but for a `case`, one
+/// level in from its `switch`, with messages and methods' heads lined up by their colons and a block's
+/// body one level past its line.
+pub fn objc(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget) -> Vec<Answer> {
+    pass::answers::<c::C<true, true>>(rope, settings, lines, budget)
+}
+
 /// The answers of Ruby's rules for `lines`, as [`rust`] (ADR 0215), as Emacs's ruby-mode
 /// indents: a block's body one level past where it starts and its `end` back there, a
 /// bracket's elements by the bracket or lined up with the first, and a line that goes on with
@@ -558,6 +565,8 @@ mod java_tests;
 mod kotlin_tests;
 #[cfg(test)]
 mod more_tests;
+#[cfg(test)]
+mod objc_tests;
 #[cfg(test)]
 mod swift_tests;
 #[cfg(test)]

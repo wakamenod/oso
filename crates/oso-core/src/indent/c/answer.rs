@@ -4,6 +4,7 @@
 //! Must not depend on: `buffer`; it reads the lexer's state.
 
 use super::line::{is_access_label, is_case_label, is_goto_label};
+use super::objc::{in_head, in_message, is_access};
 use super::{C, Frame, Kind, Statement, Token};
 use crate::indent::Answer;
 use crate::indent::pass::starts_with_word;
@@ -39,9 +40,12 @@ pub(super) fn comment_line(
     }
 }
 
-impl<const CPP: bool> C<CPP> {
+impl<const CPP: bool, const OBJC: bool> C<CPP, OBJC> {
     /// The column a line that starts with `text`, outside any comment or string, goes to.
     pub(super) fn column_for(&self, text: &[u8]) -> usize {
+        if OBJC && text.first() == Some(&b'}') {
+            return self.brace_column();
+        }
         if let Some(frame) = self.open.last()
             && frame.kind.is_list()
         {
@@ -53,6 +57,9 @@ impl<const CPP: bool> C<CPP> {
             };
             if text.first() == Some(&closer) {
                 return frame.close;
+            }
+            if OBJC && let Some(column) = in_message(frame, text) {
+                return column;
             }
             return frame.align.unwrap_or(frame.body);
         }
@@ -90,11 +97,14 @@ impl<const CPP: bool> C<CPP> {
             return column;
         }
         if let Some(frame) = frame {
+            if OBJC && is_case_label(text) && matches!(frame.kind, Kind::Block(_)) {
+                return frame.close + self.settings.indent_size();
+            }
             let label = match frame.kind {
                 Kind::Block(_) => is_case_label(text) || is_goto_label(text),
                 Kind::Class => CPP && is_access_label(text),
                 _ => false,
-            };
+            } || (OBJC && is_access(text));
             if label {
                 return frame.close;
             }
@@ -117,6 +127,9 @@ impl<const CPP: bool> C<CPP> {
             && let Some(column) = statement.stream
         {
             return column;
+        }
+        if OBJC && statement.parts.on && text.first() != Some(&b'{') {
+            return in_head(statement, text, start, size);
         }
         if text.first() == Some(&b'{') {
             // A member function's body, or in a function a brace list after `=`.

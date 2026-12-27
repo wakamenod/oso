@@ -8,7 +8,7 @@ use super::super::{C, Inside, RAW_DELIMITER};
 use super::Scan;
 use crate::indent::pass::Columns;
 
-impl<const CPP: bool> C<CPP> {
+impl<const CPP: bool, const OBJC: bool> C<CPP, OBJC> {
     /// Where code starts on a line that starts inside a comment or string, or none if the
     /// line is all inside it.
     pub(super) fn past_inside(&mut self, bytes: &[u8], indent: usize) -> Option<usize> {
