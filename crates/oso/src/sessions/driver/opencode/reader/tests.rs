@@ -1,12 +1,13 @@
 //! Tests of the common events that opencode's lines give (ADR 0341): over the recorded lines,
 //! and over a few made ones. `asks` has what waits for the person, and how a refusal ends a turn;
-//! `turns` the ends the plugin tells; `taken` when a message is taken; `steering` what became of one sent into a turn; `resuming` a conversation there is already;
+//! `exits` what a command's exit status says; `turns` the ends the plugin tells; `taken` when a message is taken; `steering` what became of one sent into a turn; `resuming` a conversation there is already;
 //! `options` what it can be set to; `order` whatever lines come in whatever order.
 //!
 //! Must not depend on: `app`, threads or a process; these tests drive the pure part only.
 
 mod again;
 mod asks;
+mod exits;
 mod forms;
 mod loading;
 mod options;

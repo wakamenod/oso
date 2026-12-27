@@ -58,6 +58,46 @@ fn exit(mut app: App) {
     app.wait_for_exit();
 }
 
+/// A command that failed says so on its row, though opencode calls it completed; a search that found nothing
+/// does not.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_command_that_failed_says_so_and_a_search_that_found_nothing_does_not() {
+    let mut script = script();
+    let rules = script["rules"].as_array_mut().unwrap();
+    let second = (rules.iter_mut())
+        .find(|rule| rule["method"] == "session/prompt" && rule["nth"].is_null())
+        .unwrap();
+    let ran = |id: &str, command: &str, exit: i64| {
+        let mut call = json!({ "sessionUpdate": "tool_call", "toolCallId": id, "name": "shell" });
+        call["title"] = json!(command);
+        call["kind"] = json!("execute");
+        call["status"] = json!("completed");
+        call["rawInput"] = json!({ "command": command });
+        call["rawOutput"] = json!({ "metadata": { "status": "completed", "exit": exit } });
+        update(&call)
+    };
+    let steps = second["do"].as_array_mut().unwrap();
+    steps.splice(0..0, [ran("c1", "exit 3", 3), ran("c2", "rg none", 1)]);
+    let (flow, mut app) = started_with("opencode-exit", &script);
+    flow.scratch.write("plug", b"");
+    app.wait_for("the reply", |state| {
+        text(state).contains("There is one file.")
+    });
+    send_long(&mut app, &flow, "take long");
+    app.send_keys("C-c C-o");
+    let state = app.wait_for("the commands", |state| text(state).contains("rg none"));
+    let row = |command: &str| {
+        let shown = text(&state);
+        let row = shown.lines().find(|line| line.contains(command));
+        row.unwrap_or_else(|| panic!("no {command}: {shown}"))
+            .to_owned()
+    };
+    assert!(row("exit 3").contains("error"), "{state}");
+    assert!(!row("rg none").contains("error"), "{state}");
+    exit(app);
+}
+
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_message_waits_for_a_turn_opencode_started_itself_and_goes_once_it_ends() {

@@ -30,6 +30,8 @@ pub const MAX_CALLS: usize = 256;
 /// What the names of the tools of oso's channel start with, as opencode makes them of the
 /// server's name and the tool's.
 const CHANNEL: &str = "oso_";
+/// The name of the tool that runs a command.
+const SHELL: &str = "shell";
 
 /// How much of a call was given.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -115,12 +117,13 @@ impl Calls {
         }
         if ended {
             call.told = Told::Result;
+            let gave = result(change, call.command());
             // What it was is not needed to know a late update of it.
             call.input = None;
             events.push(Event::User {
                 message: Incoming {
                     parent: of.parent.map(str::to_owned),
-                    results: vec![result(change)],
+                    results: vec![gave],
                     ..Incoming::default()
                 },
                 origin: Default::default(),
@@ -162,6 +165,12 @@ impl Call {
             self.changed |= self.told != Told::Start && self.input.as_ref() != Some(input);
             self.input = Some(input.clone());
         }
+    }
+
+    /// The command it runs, whole: never its title, which is the agent's words.
+    fn command(&self) -> Option<&str> {
+        let input = self.input.as_ref().and_then(Raw::value);
+        (self.name == SHELL).then(|| field(input, "command"))?
     }
 
     fn called(&self) -> Called {
@@ -242,7 +251,7 @@ impl Call {
 /// a hint of the agent's, says. Nothing is allowed by it.
 pub(super) fn kind(name: &str, hint: Option<&Hint>) -> Kind {
     match name {
-        "shell" => Kind::Run,
+        SHELL => Kind::Run,
         "subagent" => Kind::Agent,
         TOOL => Kind::Question,
         name if name.starts_with(CHANNEL) => Kind::Channel,

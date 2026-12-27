@@ -122,6 +122,27 @@ fn a_turn_under_way_goes_on() {
     );
 }
 
+/// How a command ended is read from the log as it was from opencode, though its call began before.
+#[test]
+fn a_command_that_failed_is_an_error_from_the_log_too() {
+    let (mut before, mut log) = open();
+    prompt(&mut before, &mut log, "hello");
+    for (id, command, exit) in [("a", "exit 3", 3), ("b", "rg x", 1), ("c", "ls", 0)] {
+        let runs = json!({ "name": "shell", "rawInput": { "command": command } });
+        log.opencode(&mut before, &own(&call(id, "in_progress", &runs)));
+        let ended = json!({ "rawOutput": { "metadata": { "exit": exit } } });
+        log.opencode(&mut before, &own(&call(id, "completed", &ended)));
+    }
+    let told = log.again().unwrap().told;
+    let errors: Vec<bool> = (told.iter())
+        .filter_map(|(_, told)| match told {
+            Told::Event(Event::User { message, .. }) => Some(message.results.first()?.error),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(errors, [true, false, false]);
+}
+
 /// Questions still open are asked again, and the answer given then goes to their form.
 #[test]
 fn open_questions_are_told_again() {
