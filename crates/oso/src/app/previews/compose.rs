@@ -161,9 +161,8 @@ pub(super) struct Tool {
 impl Tool {
     /// The person's, for a project at `root`, from which no program is taken. It looks at the disk.
     fn find(root: &Path) -> Self {
-        let found = dev_android().map_or_else(|| Executable::from_path(PROGRAM, Some(root)), Ok);
         Self {
-            program: found.map_err(|_| NO_PROGRAM.to_owned()),
+            program: android(dev_android(), root).map_err(|_| NO_PROGRAM.to_owned()),
             first: Vec::new(),
             state: oso_platform::privacy::state_dir(),
             limit: LIMIT,
@@ -182,15 +181,24 @@ impl Tool {
     }
 }
 
+/// `stand_in` if there is one, and then never the person's `android`, also if the stand-in cannot be
+/// run.
+fn android(stand_in: Option<OsString>, root: &Path) -> std::io::Result<Executable> {
+    match stand_in {
+        Some(path) => Executable::absolute(path),
+        None => Executable::from_path(PROGRAM, Some(root)),
+    }
+}
+
 /// A dev build's end-to-end flow's stand-in, at the absolute path `OSO_DEV_ANDROID` names, as
 /// `PATH` is the platform's own and cannot be given to an instance.
 #[cfg(feature = "dev")]
-fn dev_android() -> Option<Executable> {
-    Executable::absolute(std::env::var_os("OSO_DEV_ANDROID")?).ok()
+fn dev_android() -> Option<OsString> {
+    std::env::var_os("OSO_DEV_ANDROID")
 }
 
 #[cfg(not(feature = "dev"))]
-fn dev_android() -> Option<Executable> {
+fn dev_android() -> Option<OsString> {
     None
 }
 
