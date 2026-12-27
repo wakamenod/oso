@@ -201,6 +201,7 @@ impl Editor {
         // new name is judged (ADR 0192).
         buffer.read_shebang();
         let modified = buffer.is_modified();
+        self.check_run_text(id);
         if modified {
             self.reset_exit_guard();
         }

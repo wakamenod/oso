@@ -5773,6 +5773,11 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::keep_echo(&mut self) -> oso_core::editor::KeptEcho
 pub fn oso_core::editor::Editor::put_back_echo(&mut self, oso_core::editor::KeptEcho) -> core::option::Option<alloc::string::String>
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::keep_run_text(&mut self, oso_core::buffer::BufferId)
+pub fn oso_core::editor::Editor::run_open_files(&mut self, oso_core::buffer::BufferId) -> alloc::vec::Vec<oso_core::editor::RunOpen>
+pub fn oso_core::editor::Editor::run_told(&mut self, oso_core::buffer::BufferId, std::time::SystemTime)
+pub fn oso_core::editor::Editor::run_told_at(&self, oso_core::buffer::BufferId, usize) -> core::option::Option<std::time::SystemTime>
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::kill_list_open(&self) -> bool
 pub fn oso_core::editor::Editor::kill_preview(&self, u64, usize, usize) -> alloc::vec::Vec<alloc::string::String>
 pub fn oso_core::editor::Editor::open_kill_list(&mut self, &str) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
@@ -6752,6 +6757,12 @@ impl core::fmt::Debug for oso_core::editor::RowMark
 pub fn oso_core::editor::RowMark::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::RowMark
 impl core::marker::StructuralPartialEq for oso_core::editor::RowMark
+pub struct oso_core::editor::RunOpen
+pub oso_core::editor::RunOpen::location: std::path::PathBuf
+pub oso_core::editor::RunOpen::now: oso_core::rope::Rope
+pub oso_core::editor::RunOpen::then: core::option::Option<oso_core::rope::Rope>
+impl core::fmt::Debug for oso_core::editor::RunOpen
+pub fn oso_core::editor::RunOpen::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_core::editor::RunPlace
 pub oso_core::editor::RunPlace::column: core::option::Option<usize>
 pub oso_core::editor::RunPlace::directory: core::option::Option<alloc::sync::Arc<str>>

@@ -144,6 +144,29 @@ Built on 2026-12-27.
 - **Agents are given nothing of it.** The list is the one that shows a server's places, which agents may read while it is open.
   Each kind of list says in `XrefKind::shown_as` what a reader is told, and a run's says nothing.
 
+## Step 2b, as built: places that move
+
+Built on 2026-12-27.
+
+- **A run keeps the texts its line numbers mean,** of the open files of its root: each a clone of the buffer's text, which
+  shares it. An edit does nothing to a place. When one is gone to or listed, the look's thread compares the text kept with
+  the buffer's, by lines without the blanks around them, for at most 200 ms a file, and the place goes where its line went.
+  The log of edits that `M-g d`'s rows follow is not used: it keeps 64 of them, and mending two errors by hand passes that.
+- **A line that was replaced** goes as far into what replaced it, so that a line being mended is still the place. One that
+  was deleted goes to the line that stands there now. The price: new lines typed directly above a line whose own words
+  changed too are one part with it, and the place goes to the first of them, some lines too high.
+- **When a text is kept:** as the run begins, for each file open with no unsaved edits, and as one is opened or read again
+  later, unless it changed after the run named it. A file read again before the run named it takes the place of the text
+  before, as the run may format files. Once the run ended, the 64 files that it named first stay, each of at most 8 MiB. All
+  runs together keep at most 64 MiB, the ones started last first; past that a line is taken as written.
+- **Never of a buffer that may hold secrets.** What was kept goes at once when a buffer is judged so, when it is killed, and
+  when the run's own buffer is.
+- **`changed since the run`** is said in the echo area, and on the row in the list before the message, when the line is only
+  taken as written: a file in no such buffer was modified after oso read the line that names it, a buffer had unsaved edits
+  as the run began, or the comparison took too long.
+- **It counts from that line, not from the run's start,** as `just ci` may format files before it fails, and every place
+  would say it. The price: a file changed between the tool's look at it and its message is not told.
+
 ## Changes to accepted ADRs
 
 Each holds from the step that builds it.

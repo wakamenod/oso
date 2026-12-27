@@ -511,6 +511,7 @@ impl Editor {
             self.freed.push(buffer);
             self.name_files_like(&name);
         }
+        self.check_run_text(id);
         if shown {
             self.note_secret_shown();
         }

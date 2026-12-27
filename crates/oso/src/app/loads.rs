@@ -272,6 +272,7 @@ impl App {
                 // once it is all in, a shebang may give its mode (ADR 0192).
                 self.editor.loaded(id);
                 if done {
+                    self.editor.keep_run_text(id);
                     self.recent_loaded(id);
                     self.org_opened(id);
                 }

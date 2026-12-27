@@ -177,7 +177,7 @@ pub use org_visibility::{
 pub use pairs::NoPair;
 pub use peek::Peek;
 pub use registers::RegisterError;
-pub use runs::{RunPlace, RunRequest, RunSeverity, RunText, RunTrace, RunWords};
+pub use runs::{RunOpen, RunPlace, RunRequest, RunSeverity, RunText, RunTrace, RunWords};
 pub use shell_command::{MAX_ASYNC_OUTPUT, PlacesLost, ShellCommandRequest, ShellPlaces};
 pub use tangle::TangleRequest;
 // A project's search and a search of conversations (ADR 0114, ADR 0145).

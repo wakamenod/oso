@@ -11,10 +11,12 @@
 //!   the person opens in the run's buffer may lie elsewhere too, as with `C-x C-f`, which is said.
 //! - A run that failed leads `M-g n` and `M-g p` (`Editor::leading_run`), unless none of its errors
 //!   is in the project. One the person stopped does not.
-//! - A path is looked for on a thread of its own, `oso-run-place` (`runs/places.rs`), only when it
+//! - A path is looked for on a thread of its own (`runs/look.rs`, `runs/places.rs`), only when it
 //!   is asked for. It opens only while the window the command ran in still shows what it showed,
 //!   and only the newest look's answer counts. Several files of one name are offered
 //!   (`runs/choose.rs`), never guessed among.
+//! - A place goes to the line that its own is now, after edits (`runs/moved.rs`), or is said to be
+//!   in a file that changed since the run.
 //! - `run-list-errors` lists the errors and warnings of the project's files (`runs/list.rs`).
 //! - The calls that led to one failure are one error: `next-error` goes to the call nearest the
 //!   failure whose file is in the project.
@@ -23,6 +25,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::time::SystemTime;
 
 use oso_core::buffer::BufferId;
 use oso_core::editor::{RunRequest, RunSeverity, RunText, VisitColumn};
@@ -37,18 +40,19 @@ use crate::commands::runs::{COMPILE, REPLACE};
 
 mod choose;
 mod list;
+mod look;
+mod moved;
 mod places;
 pub(super) mod read;
 
 use choose::Choosing;
 use list::Listing;
 pub(crate) use list::RunListed;
-use places::{Base, Named, Want};
+use moved::{At, CHANGED};
+use places::Want;
 
 /// The most runs that go on at once.
 const MAX_RUNS: usize = 4;
-/// The most looks for a place that run at once: one that a hung disk holds is not waited for.
-const MAX_LOOKS: usize = 4;
 /// What another command asks while one runs for the root, as Emacs's `compile` does.
 const STOP_IT: &str = "A run goes on here.  Stop it?";
 
@@ -99,6 +103,8 @@ pub(crate) struct Looked {
     look: u64,
     received: u64,
     found: Option<places::Found>,
+    /// Where the place is now in each of the files found.
+    lines: Vec<At>,
 }
 
 impl App {
@@ -291,6 +297,7 @@ impl App {
         }
         text.text.push_str(&async_end_line(end));
         self.editor.append_run_text(run.buffer, text);
+        self.editor.run_told(run.buffer, SystemTime::now());
         let failed = match end {
             End::Code(code) => *code != 0,
             End::Signal(_) => true,
@@ -363,92 +370,6 @@ impl App {
         });
     }
 
-    /// Looks for the files of `places` of the run in `run`, in order, each the places that one
-    /// error may be gone to at, on a thread.
-    fn look_for_place(&mut self, run: BufferId, places: Vec<Vec<usize>>, want: Want) {
-        if places.is_empty() {
-            return self.editor.echo(want.none());
-        }
-        let Some((named, base)) = self.look_from(run, places) else {
-            return;
-        };
-        let window = self.editor.window();
-        let (window, shown) = (window.id(), window.buffer());
-        let received = self.dispatcher.received();
-        let number = self.editor.run_number(run);
-        self.look_on_thread(move |look, stopped| {
-            let found = places::find(&named, &base, want, stopped);
-            UserEvent::RunPlace(Looked {
-                window,
-                shown,
-                run,
-                number,
-                want,
-                look,
-                received,
-                found,
-            })
-        });
-    }
-
-    /// `places` of the run in `run`, each group what one error may be gone to at, as a look wants
-    /// them, and where it looks.
-    fn look_from(&self, run: BufferId, places: Vec<Vec<usize>>) -> Option<(Vec<Vec<Named>>, Base)> {
-        let root = self.editor.run_root(run);
-        let directory = self.editor.run_command(&root)?.0.to_path_buf();
-        let kept = self.editor.run_places(run);
-        let named = |place: usize| {
-            let of = kept.get(place)?;
-            Some(Named {
-                place,
-                path: of.path.clone(),
-                directory: of.directory.clone(),
-            })
-        };
-        let named = (places.into_iter())
-            .map(|calls| calls.into_iter().filter_map(named).collect())
-            .collect();
-        let base = Base {
-            picked: self.runs.picked.get(&root).cloned().unwrap_or_default(),
-            home: self.editor.home().map(Path::to_path_buf),
-            root,
-            directory,
-        };
-        Some((named, base))
-    }
-
-    /// Runs `job` on a thread, with its number and what says that a newer look came, and sends
-    /// what it gives. Its number, unless it could not start, which the echo area says.
-    fn look_on_thread(
-        &mut self,
-        job: impl FnOnce(u64, &dyn Fn() -> bool) -> UserEvent + Send + 'static,
-    ) -> Option<u64> {
-        let running = Arc::clone(&self.runs.looks);
-        if running.fetch_add(1, Ordering::AcqRel) >= MAX_LOOKS {
-            running.fetch_sub(1, Ordering::AcqRel);
-            (self.editor).echo("Still looking for the files asked before; not looked for");
-            return None;
-        }
-        let waker = self.waker.clone();
-        let held = Arc::clone(&running);
-        let newest = Arc::clone(&self.runs.newest);
-        let look = newest.fetch_add(1, Ordering::AcqRel) + 1;
-        let spawned = std::thread::Builder::new()
-            .name("oso-run-place".into())
-            .spawn(move || {
-                let event = job(look, &|| newest.load(Ordering::Acquire) != look);
-                held.fetch_sub(1, Ordering::AcqRel);
-                let _ = waker.send(event);
-            });
-        if let Err(e) = spawned {
-            running.fetch_sub(1, Ordering::AcqRel);
-            self.editor
-                .error(format!("The place could not be looked for: {e}"));
-            return None;
-        }
-        Some(look)
-    }
-
     /// Goes to the place a look found, if the person is where they asked from and the run did not
     /// start again since.
     pub(super) fn run_place_looked(&mut self, looked: Looked) {
@@ -475,10 +396,7 @@ impl App {
         };
         match found.paths.as_slice() {
             [] => {}
-            [path] => {
-                let path = path.clone();
-                self.go_to_place(&looked, path);
-            }
+            [_] => self.go_to_place(&looked, 0),
             _ => self.offer_files(looked),
         }
     }
@@ -492,19 +410,22 @@ impl App {
         again
     }
 
-    /// Goes to the place that `looked` found, in the file at `path`, unless its run started
-    /// again since, as it may while a prompt is open.
-    fn go_to_place(&mut self, looked: &Looked, path: PathBuf) {
+    /// Goes to the place that `looked` found, in the file `which` of those it found, unless its
+    /// run started again since, as it may while a prompt is open.
+    fn go_to_place(&mut self, looked: &Looked, which: usize) {
         if self.ran_again(looked.run, looked.number) {
             return;
         }
         let Some(found) = &looked.found else {
             return;
         };
+        let (Some(path), Some(at)) = (found.paths.get(which), looked.lines.get(which)) else {
+            return;
+        };
         let place = (self.editor.run_places(looked.run).get(found.place))
             .filter(|place| place.path == found.named)
-            .map(|place| (place.line, place.column));
-        let Some((line, column)) = place else {
+            .map(|place| place.column);
+        let Some(column) = place else {
             return;
         };
         self.editor.go_to_run_place(looked.run, found.place);
@@ -513,12 +434,18 @@ impl App {
         } else if matches!(looked.want, Want::Error { .. }) {
             let errors = self.errors(looked.run);
             let nth = errors.partition_point(|calls| calls.iter().any(|call| *call <= found.place));
-            self.editor.echo(format!("Error {nth} of {}", errors.len()));
+            let mut said = format!("Error {nth} of {}", errors.len());
+            if at.changed {
+                said = format!("{said} \u{b7} {CHANGED}");
+            }
+            self.editor.echo(said);
+        } else if at.changed {
+            self.editor.echo(format!("This file {CHANGED}"));
         }
         self.editor.leave_run_window();
         let column = VisitColumn::Chars(column.unwrap_or(1) - 1);
         // `M-,` goes back to where the person was.
-        (self.editor).xref_visit(path, oso_core::load::UNASKED, line, column);
+        (self.editor).xref_visit(path.clone(), oso_core::load::UNASKED, at.line, column);
         self.serve_files();
     }
 }

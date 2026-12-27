@@ -12,17 +12,23 @@
 //!   first error stays when the text that named it is gone.
 //! - A run that failed leads `M-g n` and `M-g p` to its errors, not to the diagnostics, until the
 //!   next one starts or [`Editor::let_run_go`] is told.
+//! - The texts that its line numbers mean are kept with it (`texts`).
 //! - At most [`MAX_RUNS`] roots are kept, in memory alone.
 
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::SystemTime;
 
 use super::Editor;
 use super::shell_command::is_shell_output;
 use crate::buffer::{BufferId, Mode};
 use crate::selection::SelectionSet;
 use crate::syntax::Highlight;
+
+mod texts;
+
+pub use texts::RunOpen;
 
 /// The most errors kept of a run, and the most of its other places.
 const MAX_PLACES: usize = 1000;
@@ -130,6 +136,11 @@ struct Run {
     at: Option<usize>,
     /// Whether `M-g n` and `M-g p` go by its errors.
     leads: bool,
+    /// How many of its places the host had read by each time.
+    told: Vec<(usize, SystemTime)>,
+    /// The open files' texts as it read them.
+    texts: Vec<texts::Kept>,
+    ended: bool,
 }
 
 /// What the editor keeps of runs: the one started last comes last.
@@ -211,6 +222,7 @@ impl Editor {
             None => self.add_run_buffer(root),
         };
         self.runs.kept.retain(|run| run.root != root);
+        let texts = self.texts_of(root);
         if self.runs.kept.len() >= MAX_RUNS {
             // The oldest that does not run: its buffer stays, as text alone.
             let running: Vec<BufferId> = self.shell_runs().collect();
@@ -232,7 +244,11 @@ impl Editor {
             at: None,
             // While it runs the diagnostics lead: the errors of the run before are gone.
             leads: false,
+            told: Vec::new(),
+            texts,
+            ended: false,
         });
+        self.bound_run_texts();
         buffer
     }
 
@@ -242,6 +258,7 @@ impl Editor {
         if let Some(run) = self.runs.kept.iter_mut().find(|run| run.buffer == id) {
             run.leads = failed && run.errors > 0;
         }
+        self.trim_run_texts(id);
     }
 
     /// The run by whose errors `M-g n` and `M-g p` go in `buffer`: its own root's last one, if it

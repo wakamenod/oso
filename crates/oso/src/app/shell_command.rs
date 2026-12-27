@@ -362,6 +362,7 @@ impl App {
                 let buffer = run.buffer;
                 if run.compiling.is_some() {
                     self.editor.append_run_text(buffer, text);
+                    self.editor.run_told(buffer, std::time::SystemTime::now());
                 } else {
                     self.editor.append_shell_output(buffer, &text.text);
                 }

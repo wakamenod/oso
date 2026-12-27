@@ -392,6 +392,7 @@ impl Editor {
         self.commit_views(id, views);
         self.marks_cross(id, before, span_steps.as_deref());
         // Crossing a recovery takes its verdict along.
+        self.check_run_text(id);
         self.note_secret_shown();
         if let Some(scope) = &mut self.undo_scope {
             scope.before = (id, self.windows[self.selected].selections.clone());

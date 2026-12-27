@@ -99,6 +99,7 @@ impl Editor {
         if let Some(buffer) = self.buffer_mut(id) {
             buffer.judge_again(resolved);
         }
+        self.check_run_text(id);
         self.note_secret_shown();
     }
 
