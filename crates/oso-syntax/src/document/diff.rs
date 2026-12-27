@@ -19,8 +19,8 @@ use oso_core::diff::{self, Kind};
 use oso_core::rope::Rope;
 use oso_core::syntax::{Highlight, Splice};
 
-use super::Document;
-use super::highlight::Piece;
+use super::highlight::{Piece, lines};
+use super::{Document, Failure, Parsed, Spent, Stopwatch};
 use crate::paint::{Capture, paint};
 use crate::pending::Mapper;
 
@@ -120,6 +120,33 @@ fn face(kind: Kind) -> Option<Highlight> {
 }
 
 impl Document {
+    /// Reads a diff in one pass, as [`Self::read_org`] reads Org.
+    pub(super) fn read_diff(&mut self, watch: &Stopwatch) -> Option<Parsed> {
+        let limit = match self.diff {
+            None => self.limits.0,
+            Some(_) => self.limits.1,
+        };
+        let table = Table::read(&self.text);
+        let mut spent = Spent::default();
+        spent.add(watch);
+        if spent.total() >= limit {
+            return Some(self.fail(Failure::TooSlow));
+        }
+        match &self.diff {
+            Some(old) => {
+                let changed = table
+                    .changed(old)
+                    .into_iter()
+                    .map(|range| lines(&self.text, range, self.max_piece));
+                self.pending.add(changed.collect::<Vec<_>>());
+            }
+            None => self.pending.all(self.highlights.len()),
+        }
+        self.diff = Some(table);
+        self.current = true;
+        None
+    }
+
     /// Paints `piece` of a diff from its table.
     pub(super) fn highlight_diff(&self, piece: Range<usize>) -> (Range<usize>, Piece) {
         // Never: it is called only for a diff's table.

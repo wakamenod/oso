@@ -573,7 +573,7 @@ impl Document {
             || self.org.is_some()
             || self.diff.is_some()
             || self.lines.is_some()
-            || self.vue.is_some()
+            || self.parts.is_some()
     }
 
     /// Whether the defuns of the document's language are found with its highlights, by a query

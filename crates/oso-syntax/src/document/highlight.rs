@@ -371,14 +371,15 @@ impl Document {
         if let Some(table) = &self.lines {
             return table.paint(&self.text, piece);
         }
-        if self.vue.is_some() {
+        if self.language == Language::Vue {
             return self.highlight_vue(queries, piece, deadline);
         }
         // A new handle on the same tree, so that its nodes outlive the borrows of `self`.
         let Some(tree) = self.tree.clone() else {
             return (piece, Piece::Limit);
         };
-        self.highlight_piece_in(queries, &tree, piece, deadline)
+        let own = self.highlight_piece_in(queries, &tree, piece, deadline);
+        self.with_html(queries, own, deadline)
     }
 
     /// Runs the queries over `piece` of `tree`, as [`Self::highlight_piece`] does over the
