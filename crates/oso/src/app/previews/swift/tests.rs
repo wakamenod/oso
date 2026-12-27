@@ -21,7 +21,11 @@ case "$1 $2" in
 "swiftc --version") echo "Swift 1 of a test" ;;
 swiftc*) while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done
     cp "$here/drawer" "$out"; chmod 700 "$out" ;;
-xcodebuild*) [ -f "$here/broken" ] && { cat "$here/broken"; exit 65; }
+xcodebuild*) for arg; do case "$arg" in OTHER_SWIFT_FLAGS=*) echo "$arg" >> "$here/flags" ;; esac; done
+    [ -f "$here/saves" ] && mv "$here/saves" "$here/app/Sources/Card.swift"
+    [ -f "$here/waits" ] && { mv "$here/waits" "$here/runs"; sleep 60; }
+    [ -f "$here/killed" ] && { rm "$here/killed"; kill -9 $$; }
+    [ -f "$here/broken" ] && { cat "$here/broken"; exit 65; }
     while [ $# -gt 0 ]; do [ "$1" = -derivedDataPath ] && data=$2; shift; done
     app="$data/Build/Products/Debug/Card.app/Contents"; mkdir -p "$app/MacOS"
     echo app > "$app/MacOS/Card"; echo code > "$app/MacOS/Card.debug.dylib"; echo plist > "$app/Info.plist" ;;
@@ -148,6 +152,80 @@ fn what_is_not_drawn_says_why_and_which_scheme_may_do() {
         "xcodebuild: error: The project named \"Card\" does not contain a scheme named \"Card\".\n",
     );
     assert!(matches!(other, Ended::OtherScheme(_)), "{other:?}");
+}
+
+/// Xcode compiles the copy, but knows the file by its time: one saved as it builds looks compiled.
+#[test]
+fn a_save_during_a_build_makes_the_next_one_compile_all() {
+    let project = Project::new("saves");
+    let (state, root) = (&project.tools.state, project.scratch.path().join("app"));
+    let draw = || project.draw(&project.job(CARD, 0)).0;
+    let builds = || {
+        let flags = fs::read_to_string(project.scratch.path().join("flags")).unwrap();
+        flags.lines().map(str::to_owned).collect::<Vec<_>>()
+    };
+    let last_is_new = || {
+        let builds = builds();
+        let (last, before) = builds.split_last().unwrap();
+        !before.contains(last)
+    };
+    let save = |added: &str| {
+        let text = fs::read_to_string(root.join("Sources/Card.swift")).unwrap();
+        (project.scratch).file("saves", format!("{text}{added}").as_bytes());
+    };
+    draw().unwrap();
+    draw().unwrap();
+    assert!(!last_is_new(), "nothing was saved");
+    save("// 1\n");
+    draw().unwrap();
+    assert!(!last_is_new(), "the save came after its start");
+    draw().unwrap();
+    assert!(last_is_new());
+    draw().unwrap();
+    assert!(!last_is_new(), "once is enough");
+
+    // One that fails is no different.
+    project.scratch.file("broken", b"error: no\n");
+    draw().unwrap_err();
+    draw().unwrap_err();
+    assert!(!last_is_new(), "it failed with the files as they are");
+    save("// 2\n");
+    draw().unwrap_err();
+    draw().unwrap_err();
+    assert!(last_is_new());
+    fs::remove_file(project.scratch.path().join("broken")).unwrap();
+
+    // One that did not end by itself leaves its number, though nothing was saved.
+    draw().unwrap();
+    project.scratch.file("killed", b"");
+    draw().unwrap_err();
+    assert!(!last_is_new(), "it was the last one's");
+    draw().unwrap();
+    assert!(last_is_new());
+    project.scratch.file("waits", b"");
+    let handle = Handle::default();
+    let drew = std::thread::scope(|scope| {
+        let (job, tools, place) = (project.job(CARD, 0), &project.tools, &project.place);
+        let handle = &handle;
+        let drew = scope.spawn(move || super::draw(&job, tools, place, handle, &mut None));
+        let until = std::time::Instant::now() + Duration::from_secs(60);
+        while !project.scratch.path().join("runs").exists() && std::time::Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        handle.stop();
+        drew.join().unwrap()
+    });
+    assert_eq!(drew, Err(Failed::Stopped));
+    assert!(!last_is_new(), "it was the last one's");
+    draw().unwrap();
+    assert!(last_is_new());
+
+    let own = BuildDir::take(state, &root.join("Card.xcodeproj"), "Card").unwrap();
+    // As if oso had ended during a build.
+    own.begins().unwrap();
+    drop(own);
+    draw().unwrap();
+    assert!(last_is_new());
 }
 
 #[test]

@@ -35,6 +35,10 @@ impl Project {
     }
 
     fn build(&self) -> Result<(), Failed> {
+        self.ended().and_then(|built| built)
+    }
+
+    fn ended(&self) -> Result<Result<(), Failed>, Failed> {
         let overlay = self.place.copies.path().join("overlay.yaml");
         let place = (&self.place, overlay.as_path());
         build(
@@ -89,11 +93,12 @@ fn it_is_started_as_the_adr_says() {
     let want = format!(
         "{}\nxcodebuild\n-project\nApp.xcodeproj\n-scheme\nApp\n-configuration\nDebug\n-derivedDataPath\n{}\n\
          -destination\nplatform=macOS,arch={arch}\nENABLE_DEBUG_DYLIB=YES\nCODE_SIGNING_ALLOWED=NO\n\
-         OTHER_SWIFT_FLAGS=$(inherited) -vfsoverlay \"{}/overlay.yaml\"\n\
+         OTHER_SWIFT_FLAGS=$(inherited) -vfsoverlay \"{}/overlay.yaml\" {}\n\
          -disableAutomaticPackageResolution\nbuild\n",
         project.trust.path().display(),
         data.display(),
         copies.display(),
+        project.place.flag(),
     );
     assert_eq!(said, want);
 }
@@ -110,20 +115,32 @@ fn names_that_would_be_something_else_are_refused() {
     let dir = Path::new("/p");
     for scheme in ["", "-quiet", "a\nb"] {
         assert!(
-            arguments(&target(dir, scheme), data, overlay).is_err(),
+            arguments(&target(dir, scheme), data, (overlay, "-DA")).is_err(),
             "{scheme:?}"
         );
     }
     for overlay in ["/a\"b", "/a$(HOME)", "/a\\b", "/a'b"] {
-        assert!(arguments(&target(dir, "App"), data, Path::new(overlay)).is_err());
+        assert!(arguments(&target(dir, "App"), data, (Path::new(overlay), "-DA")).is_err());
     }
     let workspace = Target {
         workspace: true,
         ..target(dir, "My App")
     };
-    let args = arguments(&workspace, data, Path::new("/with space")).unwrap();
+    let args = arguments(&workspace, data, (Path::new("/with space"), "-DA_1")).unwrap();
     assert!(args.contains(&"-workspace".into()) && args.contains(&"My App".into()));
-    assert!(args.contains(&"OTHER_SWIFT_FLAGS=$(inherited) -vfsoverlay \"/with space\"".into()));
+    let flags = "OTHER_SWIFT_FLAGS=$(inherited) -vfsoverlay \"/with space\" -DA_1";
+    assert!(args.contains(&flags.into()));
+}
+
+#[test]
+fn only_one_with_an_exit_code_ended_by_itself() {
+    let ended = |name: &str, script: &str, limit| Project::new(name, script, limit).ended();
+    assert_eq!(ended("went", "exit 0", LIMIT), Ok(Ok(())));
+    assert!(matches!(ended("failed", "exit 65", LIMIT), Ok(Err(_))));
+    let by_signal = "echo 'error: x'; kill -9 $$";
+    assert_eq!(ended("signal", by_signal, LIMIT), because("x").map(Ok));
+    let limit = Duration::from_millis(200);
+    assert!(ended("late", "sleep 60", limit).is_err());
 }
 
 #[test]

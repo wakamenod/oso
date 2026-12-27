@@ -3,6 +3,7 @@
 //! Must not depend on: oso's own state directory.
 
 use std::path::PathBuf;
+use std::time::Instant;
 
 use super::*;
 use crate::saver::tests::Scratch;
@@ -42,6 +43,20 @@ impl State {
         used.set_modified(now - ago).unwrap();
     }
 
+    /// Sweeps until only those of `left` are there. For a moment, a program another test starts holds
+    /// a copy of a lock let go just then, and a sweep that finds one held does nothing.
+    fn swept(&self, now: SystemTime, left: &[usize]) {
+        let until = Instant::now() + Duration::from_secs(10);
+        loop {
+            SHELF.sweep(&self.path, now);
+            if self.left() == left || Instant::now() > until {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert_eq!(self.left(), left);
+    }
+
     /// The numbers of those that are there.
     fn left(&self) -> Vec<usize> {
         (0..20)
@@ -65,8 +80,7 @@ fn only_an_old_one_that_nobody_uses_goes() {
     let _in_use = state.take(3).unwrap();
     let used = File::open(state.all().join(name(3)).join(USED)).unwrap();
     used.set_modified(now - DAY * 3).unwrap();
-    SHELF.sweep(&state.path, now);
-    assert_eq!(state.left(), [1, 3]);
+    state.swept(now, &[1, 3]);
 }
 
 #[test]
@@ -81,14 +95,12 @@ fn the_ones_unused_for_longest_go_when_there_are_too_many() {
     let in_use = state.take(1).unwrap();
     let used = File::open(state.all().join(name(1)).join(USED)).unwrap();
     used.set_modified(now - minutes(5)).unwrap();
-    SHELF.sweep(&state.path, now);
-    assert_eq!(state.left(), [1, 2, 4]);
+    state.swept(now, &[1, 2, 4]);
     SHELF.sweep(&state.path, now);
     assert_eq!(state.left(), [1, 2, 4]);
     drop(in_use);
     state.used(6, now, minutes(0));
-    SHELF.sweep(&state.path, now);
-    assert_eq!(state.left(), [2, 4, 6]);
+    state.swept(now, &[2, 4, 6]);
 }
 
 #[test]
@@ -103,8 +115,7 @@ fn one_sweep_removes_only_some_and_two_do_not_go_at_once() {
     SHELF.sweep(&state.path, now);
     assert_eq!(state.left().len(), 9);
     drop(other);
-    SHELF.sweep(&state.path, now);
-    assert_eq!(state.left(), [4, 5, 6, 7, 8]);
+    state.swept(now, &[4, 5, 6, 7, 8]);
 }
 
 #[test]
@@ -128,8 +139,7 @@ fn what_is_not_osos_stays() {
     }
     SHELF.sweep(&state.path, now);
     assert_eq!(state.left(), [1, 2, 3, 4, 5]);
-    SHELF.sweep(&state.path, now + DAY * 2);
-    assert_eq!(state.left(), [1, 2]);
+    state.swept(now + DAY * 2, &[1, 2]);
     assert!(mine.join(USED).is_file() && outside.join(USED).is_file());
 }
 

@@ -176,27 +176,38 @@ fn dev_xcrun() -> Option<OsString> {
     None
 }
 
-/// Builds `target` of the project `trust` stands for in `place`, with the files of `overlay`.
+/// Builds `target` of the project `trust` stands for in `place`, with the files of `overlay`. It says how
+/// that went if `xcodebuild` ended by itself.
+///
+/// # Errors
+///
+/// Why it did not: it never started, or it was ended by a stop, lost trust, its time limit or a signal.
 pub(super) fn build(
     tool: &Tool,
     target: &Target,
     trust: &TrustedRoot,
     (place, overlay): (&BuildDir, &Path),
     handle: &Handle,
-) -> Result<(), Failed> {
-    let args = arguments(target, &place.data(), overlay).map_err(Failed::Because)?;
+) -> Result<Result<(), Failed>, Failed> {
+    let args =
+        arguments(target, &place.data(), (overlay, &place.flag())).map_err(Failed::Because)?;
     let mut errors = Errors::new(trust.path());
     let done = run(tool, &args, (&target.dir, trust), handle, &mut |piece| {
         errors.take(piece);
     })?;
     match done {
-        Some(0) => Ok(()),
-        _ => Err(errors.failed()),
+        Some(0) => Ok(Ok(())),
+        Some(_) => Ok(Err(errors.failed())),
+        None => Err(errors.failed()),
     }
 }
 
 /// Everything `xcodebuild` is given: no shell reads it.
-fn arguments(target: &Target, data: &Path, overlay: &Path) -> Result<Vec<OsString>, String> {
+fn arguments(
+    target: &Target,
+    data: &Path,
+    (overlay, flag): (&Path, &str),
+) -> Result<Vec<OsString>, String> {
     for name in [&target.project, &target.scheme] {
         if name.is_empty() || name.starts_with('-') || name.contains(char::is_control) {
             let name = printable(name, 60);
@@ -232,7 +243,7 @@ fn arguments(target: &Target, data: &Path, overlay: &Path) -> Result<Vec<OsStrin
         // Puts the app's code in a library, which the drawing program loads.
         "ENABLE_DEBUG_DYLIB=YES".into(),
         "CODE_SIGNING_ALLOWED=NO".into(),
-        format!("OTHER_SWIFT_FLAGS=$(inherited) -vfsoverlay \"{overlay}\"").into(),
+        format!("OTHER_SWIFT_FLAGS=$(inherited) -vfsoverlay \"{overlay}\" {flag}").into(),
         "-disableAutomaticPackageResolution".into(),
         "build".into(),
     ]);
