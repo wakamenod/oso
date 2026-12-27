@@ -3,8 +3,9 @@
 //!
 //! Must not depend on: the app; the tests drive the float as `Held` does.
 
-use super::{Held, first, in_view};
+use super::{Floated, Held, first, in_view};
 use crate::sessions::driver::event::ask::Choices;
+use crate::sessions::native::request::float::{Says, float};
 use crate::sessions::native::request::picks::Picks;
 
 /// Questions of these texts, each of one choice of two.
@@ -107,4 +108,60 @@ fn a_float_shown_again_starts_at_a_question_not_read_yet() {
     held.picks.go_to(0);
     held.write(true);
     assert!(again(&mut held) > 0 && held.mark_in_view());
+}
+
+/// Paged down with nothing else pressed, every question of the float is read, also one that a page ends
+/// in: point goes on with the view and the mark with it, and what was seen before stays seen.
+#[test]
+fn paging_down_reads_a_question_that_a_page_ends_in() {
+    for rows in 6..30 {
+        let texts = ["Which one?", "Which two?", "Which three?", "Which four?"];
+        let mut held = Held::open(asking(&texts), rows);
+        let count = held.picks.asked().len();
+        // As each frame does, and the one after it, which a question that came to be read asks for.
+        let look = |held: &mut Held| {
+            while (held.floated).look(in_view(&held.editor), count, |_, _| false) {
+                held.floated.write_again();
+                held.write(false);
+            }
+        };
+        look(&mut held);
+        for _ in 0..held.rows() {
+            let page = in_view(&held.editor).1.cast_signed();
+            held.editor.scroll_buffer_float(page);
+            held.sync();
+            look(&mut held);
+        }
+        assert_eq!(held.floated.unread(count), None, "in {rows}");
+    }
+}
+
+/// What was seen stays when only the mark moved, and goes as soon as a row says another thing: a pick,
+/// own words, or another question's text in as many rows. Nobody has to say so first.
+#[test]
+fn a_float_that_says_another_thing_forgets_what_was_seen() {
+    let says = Says { unread: true };
+    let picks = asking(&["Which one?", "Which two?"]);
+    let keeps = |now: &Picks| {
+        let mut floated = Floated::default();
+        floated.wrote(says, 60, float(&picks, says, 60));
+        floated.look((0, 2), 2, |_, _| false);
+        let seen = floated.seen.clone();
+        assert!(seen.contains(&true) && seen.contains(&false));
+        let written = float(now, says, 60);
+        assert_eq!(written.rows.len(), seen.len(), "as many rows");
+        floated.wrote(says, 60, written);
+        assert!(floated.seen == seen || !floated.seen.contains(&true));
+        floated.seen == seen
+    };
+    let mut moved = picks.clone();
+    while moved.move_spot(1) {
+        assert!(keeps(&moved), "{:?}", moved.spot());
+    }
+    let (mut picked, mut own) = (picks.clone(), picks.clone());
+    picked.take();
+    own.set_own(1, "Mine");
+    assert!(!keeps(&picked), "a pick");
+    assert!(!keeps(&own), "own words");
+    assert!(!keeps(&asking(&["Which one?", "Which 2?"])), "other text");
 }
