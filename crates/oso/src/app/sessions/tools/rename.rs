@@ -20,6 +20,7 @@ use serde_json::json;
 use super::super::super::App;
 use super::{Caller, Pending};
 use crate::commands::agent_sessions::SESSION_RENAME_TO;
+use crate::sessions::driver::Driver;
 use crate::sessions::identity::new_name;
 use crate::sessions::tools::{self as rules, Renamable, Tool};
 use crate::sessions::worker::SessionKey;
@@ -167,6 +168,7 @@ impl App {
         let session = self.hosting.table.get_mut(key)?;
         let old = std::mem::replace(&mut session.name, name.to_owned());
         let runs = session.runs();
+        let driver = session.driver;
         if runs && session.launched_as.is_none() {
             session.launched_as = Some(old.clone());
         }
@@ -176,13 +178,15 @@ impl App {
         let (buffer, id) = (session.buffer, session.id.clone());
         if let Some(buffer) = buffer {
             self.editor
-                .rename_terminal_buffer(buffer, &super::super::hosting::buffer_name(name));
+                .rename_terminal_buffer(buffer, &super::super::hosting::buffer_name(driver, name));
         }
         self.remember_sessions();
         let children = (self.hosting.table().iter())
             .filter(|s| !s.archived && s.parent.as_ref() == Some(&id))
             .count();
-        let note = rules::rename_note(&messaging, name, runs, children);
+        // Only Claude Code has a name of its own for it.
+        let answers = runs && driver == Driver::Claude;
+        let note = rules::rename_note(&messaging, name, answers, children);
         let said = rules::renamed_said(by, &old, name);
         let said = match &note {
             Some(note) => format!("{said}; {note}"),

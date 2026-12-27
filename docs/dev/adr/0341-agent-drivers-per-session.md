@@ -1330,11 +1330,26 @@ output meanwhile.
   once, after a `SIGKILL` and a load), but a load does not show it. Its row stays in this oso; one that resumes the
   session later has no row of it.
 
+## As built, step 8.5 (2026-12-27)
+
+Words left over that named Claude in a session on opencode, or were wrong there.
+
+- **Its notes name opencode:** of a message not confirmed, of one the person's stop dropped, and of what its process wrote on
+  standard error.
+- **While it is being stopped** its line says `stopping…`, not `starting…`.
+- **A rename** no longer says that the session answers to its old name until a resume, which is Claude Code's alone.
+- **Its buffer is `*opencode: NAME*`,** after a rename and in a new oso too. A Claude Code session's stays `*claude: NAME*`.
+- **A session host says `agent`,** for every session, in its rows and in the questions that stop it: a host does not say what
+  it runs.
+- **A message sent while it is being stopped** is held at once, as one sent after the stop is, and the composer says `queues until
+  it runs again`. Before, it was held once the process had ended. It goes when the person sends once more after a resume; if the
+  resume fails it stays in the queue.
+
 ## Changes to accepted ADRs
 
 - **ADR 0165:** "a native session is `claude -p`" becomes "is its driver's process". Q5 holds for
   every driver.
-- **ADR 0121:** the record's fields; `*claude: NAME*`; the start tools' arguments.
+- **ADR 0121:** the record's fields; `*claude: NAME*` (step 8.5); the start tools' arguments.
 - **ADR 0165, step 2, and `sessions/bridge.rs`:** the bridge's depth, stated by the driver (Q8).
 - **ADR 0186:** the stand-in rules may name kinds of tools, as new words in the setting; a name of
   Claude's there goes on meaning that one tool (the author, 2026-12-23). Built.

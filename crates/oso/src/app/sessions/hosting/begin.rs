@@ -191,6 +191,8 @@ impl App {
                 let started = (begin.origin, begin.parent.is_some());
                 let order = self.on_opencode(key, order, started, None);
                 self.first_on_opencode(key, brief.clone());
+                let called = self.session_buffer_name(key, Driver::Opencode, name);
+                self.editor.rename_terminal_buffer(order.buffer, &called);
                 order
             }
             false => order,

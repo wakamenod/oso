@@ -2411,7 +2411,7 @@ a switch made with its command stands until that setting changes in the file
 
 ## Agent sessions
 
-- `C-c a c` (`claude`) starts a session in a buffer, `*claude: NAME*`, in the selected
+- `C-c a c` (`claude`) starts a session in a buffer, `*claude: NAME*`, or `*opencode: NAME*` for one on opencode, in the selected
   buffer's project root, else the directory it stands in, as a new terminal does, else
   the directory oso started in. NAME is the directory's
   name, then `-2`, `-3` for more sessions there. `C-u C-c a c` asks for the directory, then the

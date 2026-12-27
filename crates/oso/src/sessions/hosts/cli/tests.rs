@@ -88,7 +88,7 @@ fn a_stop_is_refused_for_no_host_one_this_runs_under_and_one_of_no_known_start()
     let seen = [host(parent, Some(SystemTime::now())), host(4_000_000, None)];
     let (status, said) = stopped(&[parent, 4_000_000, 4_000_001], &seen, &mut told);
     assert_eq!(status, 1);
-    assert!(said.contains("runs under that host's claude"), "{said}");
+    assert!(said.contains("runs under that host's agent"), "{said}");
     assert!(said.contains("not proven a session host"), "{said}");
     assert!(said.contains("4000001 is no session host"), "{said}");
     assert_eq!(told.asked, 0, "nothing was asked");

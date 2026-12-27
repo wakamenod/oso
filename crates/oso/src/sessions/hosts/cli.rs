@@ -155,7 +155,7 @@ fn stop_these(
             continue;
         };
         if under(pid) {
-            let _ = writeln!(say, "oso hosts: {pid}: this runs under that host's claude");
+            let _ = writeln!(say, "oso hosts: {pid}: this runs under that host's agent");
             status = 1;
             continue;
         }
@@ -170,7 +170,7 @@ fn stop_these(
         };
         let _ = write!(
             say,
-            "Stop session host {pid} ({})? It ends its claude. [y/N] ",
+            "Stop session host {pid} ({})? It ends its agent. [y/N] ",
             about(host, known)
         );
         let _ = say.flush();
@@ -179,7 +179,7 @@ fn stop_these(
         }
         match stop(pid, started) {
             Ok(()) => {
-                let _ = writeln!(say, "Stopping {pid}: it ends its claude, then itself.");
+                let _ = writeln!(say, "Stopping {pid}: it ends its agent, then itself.");
             }
             Err(e) => {
                 let _ = writeln!(say, "oso hosts: {pid} was not stopped: {e}");

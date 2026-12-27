@@ -20,6 +20,7 @@ use oso_core::buffer::BufferId;
 use oso_core::editor::Editor;
 use oso_core::window::WindowId;
 
+use super::opencode::Watch;
 use super::{Native, NativeSessions, composer};
 use crate::app::App;
 use crate::app::draw::has_row;
@@ -170,6 +171,9 @@ impl Place {
 fn doing(native: &Native, waits: bool, run: Run, now: Instant) -> Option<Doing> {
     if waits {
         return None;
+    }
+    if native.stream.is_some() && native.opencode.as_ref().is_some_and(Watch::ended) {
+        return Some(Doing::Stopping);
     }
     if run == Run::Starting {
         return Some(Doing::Starting);

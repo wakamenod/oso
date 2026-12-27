@@ -26,6 +26,7 @@ use oso_core::buffer::BufferId;
 use super::note::NativeState;
 use super::{Native, NativeSessions, draw};
 use crate::app::App;
+use crate::sessions::driver::Driver;
 use crate::sessions::hosted::Run;
 use crate::sessions::native::switch::NativeAt;
 use crate::sessions::start::Chosen;
@@ -94,7 +95,7 @@ impl App {
         });
         draw(&mut self.editor, &mut native, [change]);
         self.editor
-            .rename_terminal_buffer(buffer, &super::super::buffer_name(name));
+            .rename_terminal_buffer(buffer, &super::super::buffer_name(Driver::Claude, name));
         self.hosting.natives.map.insert(key, native);
         self.mark_session_buffer(key, buffer);
         if let Some(session) = self.hosting.table.get_mut(key) {
@@ -150,7 +151,7 @@ impl App {
         self.editor.set_running(native.buffer, false);
         let change = native.rows.note(&format!(
             "In the TUI since here, in {}.",
-            super::super::buffer_name(&name)
+            super::super::buffer_name(Driver::Claude, &name)
         ));
         draw(&mut self.editor, &mut native, [change]);
         self.editor

@@ -21,15 +21,19 @@ const MAX_SENT: usize = 8;
 /// The most ids kept of messages read into a turn: more than may wait at once.
 const MAX_READ: usize = 2 * MAX_SENT;
 
-/// What starts the note of a message oso sent that no replay came of: a later one's came.
-const PASSED: &str = "Not confirmed by claude: ";
+/// What starts the note of a message oso sent that no replay came of, before and after the program's
+/// name: a later one's came.
+const PASSED: (&str, &str) = ("Not confirmed by ", ": ");
 /// The process ended first.
-const ENDED: &str = "Not confirmed by claude, which ended: ";
+const ENDED: (&str, &str) = ("Not confirmed by ", ", which ended: ");
 /// So, and the person's text is in their composer again.
-const BACK: &str = "Not confirmed by claude, which ended, and back in the composer: ";
+const BACK: (&str, &str) = (
+    "Not confirmed by ",
+    ", which ended, and back in the composer: ",
+);
 
 /// The person stopped the turn it was sent into, and the CLI dropped it unread.
-const DROPPED: &str = "Stopped before claude read it: ";
+const DROPPED: (&str, &str) = ("Stopped before ", " read it: ");
 
 /// What starts the note of a message from claude.ai.
 const FROM_REMOTE: &str = "From claude.ai, not from oso: ";
@@ -326,6 +330,11 @@ impl Rows {
         self.sent.version
     }
 
+    /// The session runs `program`, not Claude Code: what its notes name.
+    pub fn runs_on(&mut self, program: &'static str) {
+        self.program = program;
+    }
+
     /// The person's newest text whose turn is under way, which goes back to their composer if the
     /// process ends: one whose turn ended may have run.
     pub fn sending_back(&self) -> Option<&str> {
@@ -352,14 +361,15 @@ impl Rows {
 
     /// The note of `sent`, which the CLI did not replay: what `said` says of it, and of a brief
     /// whose it is. The text's later lines are further in, so that none reads as another note.
-    fn unconfirmed(&mut self, said: &str, sent: &Text) -> RowChange {
-        let said = if sent.dropped { DROPPED } else { said };
+    fn unconfirmed(&mut self, said: (&str, &str), sent: &Text) -> RowChange {
+        let (before, after) = if sent.dropped { DROPPED } else { said };
+        let program = self.program;
         let from = match &sent.from {
             Some(from) => format!("a message from {}: ", one_line(from)),
             None => String::new(),
         };
         let text = sent.text.replace('\n', "\n  ");
-        let note = format!("{said}{from}{text}");
+        let note = format!("{before}{program}{after}{from}{text}");
         self.push(Kind::Note(note), 0, false)
     }
 

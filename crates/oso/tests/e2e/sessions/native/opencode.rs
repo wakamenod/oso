@@ -133,7 +133,7 @@ fn a_session_on_opencode_takes_a_message_only_once_its_plugin_stands() {
 
     flow.scratch.write("plug", b"");
     let state = app.wait_for("the reply", |state| {
-        state["buffer"]["name"] == "*claude: proj*" && text(state).contains("There is one file.")
+        state["buffer"]["name"] == "*opencode: proj*" && text(state).contains("There is one file.")
     });
     assert!(text(&state).contains(MESSAGE), "{state}");
     let prompts = read(&flow, "session/prompt");
@@ -157,9 +157,9 @@ fn a_session_on_opencode_takes_a_message_only_once_its_plugin_stands() {
     // The next oso knows what it ran on, and shows none of its turns yet.
     let mut app = flow.start();
     app.open_file(&flow.project.join("notes.md"));
-    app.send_keys(&format!("C-x b {} RET", keys("*claude: proj*")));
+    app.send_keys(&format!("C-x b {} RET", keys("*opencode: proj*")));
     app.wait_for("the session, stopped", |state| {
-        state["buffer"]["name"] == "*claude: proj*"
+        state["buffer"]["name"] == "*opencode: proj*"
             && text(state).contains("opencode keeps its conversation")
             && !text(state).contains("resumes it here")
     });
@@ -194,7 +194,7 @@ fn send_note(app: &mut App, note: &str) -> String {
     };
     app.send_keys("C-c a m");
     app.wait_for("the session prompt", |state| asks(state, "Send to session"));
-    app.send_keys(&format!("{} RET", keys("*claude: proj*")));
+    app.send_keys(&format!("{} RET", keys("*opencode: proj*")));
     app.wait_for("the note prompt", |state| asks(state, "Note"));
     app.send_keys(&format!("{} RET", keys(note)));
     let state = app.wait_for("what the send said", |state| {
@@ -253,7 +253,7 @@ fn an_interrupt_and_a_stop_cancel_the_turn() {
     app.send_keys("C-c C-k");
     app.send_keys("C-c C-o");
     let state = app.wait_for("the interrupted turn", |state| {
-        state["buffer"]["name"] == "*claude: proj*" && text(state).contains("✗ interrupted")
+        state["buffer"]["name"] == "*opencode: proj*" && text(state).contains("✗ interrupted")
     });
     assert!(!modeline(&state).contains("stopped"), "{state}");
     assert_eq!(read(&flow, "session/cancel").len(), 1);
@@ -323,7 +323,7 @@ fn why_opencode_did_not_start_stays_to_be_read_when_nothing_was_written() {
     let state = app.wait_for("the session, stopped", |state| {
         modeline(state).contains("stopped")
     });
-    assert_eq!(state["buffer"]["name"], "*claude: proj*", "{state}");
+    assert_eq!(state["buffer"]["name"], "*opencode: proj*", "{state}");
     assert!(
         text(&state).replace('\n', " ").contains("not signed in"),
         "{state}"
@@ -346,7 +346,7 @@ fn a_message_is_there_to_take_back_when_opencode_is_not_signed_in() {
     app.wait_for("the composer", in_composer);
     app.send_keys("C-c C-q");
     app.wait_for("the queue", |state| {
-        state["buffer"]["name"] == "*claude: proj*"
+        state["buffer"]["name"] == "*opencode: proj*"
     });
     app.send_keys("RET");
     app.wait_for("the message in the composer", |state| {

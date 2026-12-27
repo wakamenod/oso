@@ -966,7 +966,7 @@ A project's own file wins over yours, and may name another program as a tool's c
 
 ## Agent sessions
 
-A session is Claude Code run by oso, in a buffer named `*claude: NAME*`. In a project you
+A session is Claude Code run by oso, in a buffer named `*claude: NAME*`; one on opencode is `*opencode: NAME*`. In a project you
 trust, or a space's orchestrator, it is a native session: its conversation shows as oso's own
 rows, and you write to it in a composer under them (see [Native sessions](#native-sessions)). In a restricted project, or
 with `mode = "tui"` in [Session settings](#session-settings), it is Claude Code's own TUI in an
@@ -2335,12 +2335,12 @@ says `claude's host ended unexpectedly.` and stays stopped; its `claude` is ende
 runs 5 s later. `M-x session-hosts` lists every host in oso's private directory in
 `*Session Hosts*`: its process ID, its session, whether it is this oso's state directory's or
 another's, whether it is attached here, to another oso, or orphaned and for how long, and whether
-its `claude` runs; or why it could not be looked at (unreachable, unverified, from an older or a
+its agent runs; or why it could not be looked at (unreachable, unverified, from an older or a
 newer oso). Looking changes nothing. `g` looks again, and `a` attaches the host at point: an
 orphaned one of this oso's state directory whose session is stopped here, as one another oso of
 the same state directory left when it crashed, which no oso takes by itself while this one runs.
 `k` stops the host at point after a question: one attached here stops as `session-stop` stops its session, and any other is sent
-`SIGTERM`, which ends its `claude`, then the host. One unreachable or unverified is listed but
+`SIGTERM`, which ends its agent, then the host. One unreachable or unverified is listed but
 never stopped, as its process ID may be another program's by then. One that says `its program was
 replaced or removed since it started` is most likely a session's own, from before an install that
 could not keep its file. Its session runs on where oso cannot reach it: `session-stop` and

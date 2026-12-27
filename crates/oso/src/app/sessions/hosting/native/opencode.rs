@@ -36,6 +36,7 @@ use crate::sessions::identity::Origin;
 use crate::sessions::native::control::Control;
 use crate::sessions::native::interrupt::Interrupt;
 use crate::sessions::native::options::Offered;
+use crate::sessions::native::queue::Run;
 use crate::sessions::start::NativeOrder;
 use crate::sessions::start::opencode::Opencode;
 use crate::sessions::state::{Reason, Target};
@@ -151,6 +152,18 @@ impl Watch {
         self.clock.is_none() && self.told && !self.ended
     }
 
+    /// Where its process, which runs, is for what is sent to it: it runs before its session is open and its
+    /// plugin's word stands, and goes on for a moment once it was stopped.
+    pub(super) fn run(&self) -> Run {
+        if self.takes_messages() {
+            Run::Running
+        } else if self.ended {
+            Run::Ended
+        } else {
+            Run::Starting
+        }
+    }
+
     /// Stops its process, `stream`, after its turn is cancelled.
     pub(super) fn stop(&mut self, stream: Option<&Stream>) {
         self.ended = true;
@@ -181,6 +194,7 @@ impl App {
         self.hosting.natives.slash_listed = None;
         if let Some(native) = self.hosting.natives.map.get_mut(&key) {
             native.driver = crate::sessions::driver::Driver::Opencode;
+            native.rows.runs_on(native.driver.name());
             native.control = Some(Control::none());
             native.interrupt = Interrupt::cancelling();
             native.opencode = Some(Watch::new(Instant::now(), permissions == Permissions::Own));
@@ -465,22 +479,23 @@ fn not_started(why: &Why) -> String {
 mod tests {
     use std::time::Instant;
 
-    use super::{Watch, Why, not_started};
+    use super::{Run, Watch, Why, not_started};
 
     /// Once its session is open and its plugin's word stands, until the word is away or it stops.
     #[test]
     fn messages_wait_until_opencode_can_take_them() {
         let mut watch = Watch::new(Instant::now(), false);
-        assert!(!watch.takes_messages());
+        assert_eq!(watch.run(), Run::Starting);
         watch.told = true;
-        assert!(!watch.takes_messages(), "its session is not open");
+        assert_eq!(watch.run(), Run::Starting, "its session is not open");
         watch.clock = None;
-        assert!(watch.takes_messages());
+        assert_eq!(watch.run(), Run::Running);
         watch.told = false;
-        assert!(!watch.takes_messages(), "its plugin loads again");
+        assert_eq!(watch.run(), Run::Starting, "its plugin loads again");
         watch.told = true;
         watch.stop(None);
-        assert!(!watch.takes_messages(), "it is being stopped");
+        // Its process still runs: what is sent now waits for a resume, as after its end.
+        assert_eq!(watch.run(), Run::Ended, "it is being stopped");
     }
 
     #[test]

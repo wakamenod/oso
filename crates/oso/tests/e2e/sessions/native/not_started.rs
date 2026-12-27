@@ -74,7 +74,7 @@ fn refused(flow: &Flow, app: &mut App, write: impl FnOnce(&mut App)) -> Value {
     write(app);
     app.send_keys("C-c C-o");
     app.wait_for("the transcript", |state| {
-        state["buffer"]["name"] == "*claude: repo*"
+        (state["buffer"]["name"].as_str()).is_some_and(|name| name.ends_with(": repo*"))
     });
     app.send_keys(&format!("C-x b {} RET", keys("README.md")));
     app.wait_for("the project's file", |state| {
@@ -142,7 +142,7 @@ fn a_refused_start_on_opencode_says_why_and_keeps_what_was_written() {
         });
         app.send_keys(&keys("a draft"));
     });
-    assert!(!names(&state).contains("claude: "), "{state}");
+    assert!(!names(&state).contains("opencode: "), "{state}");
     assert!(state["echo"].as_str().unwrap().contains(KEPT), "{state}");
     let kept = json!(["the first\n\na draft"]);
     assert_eq!(state["kill_ring"]["newest"]["pieces"], kept, "{state}");

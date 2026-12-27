@@ -28,9 +28,7 @@ pub(in crate::app) struct Says {
 /// is being taken over from it: starting, as what is sent then goes once it runs.
 pub(in crate::app::sessions::hosting::native) fn run_of(native: &Native, awaited: bool) -> Run {
     match (&native.stream, native.state) {
-        (Some(_), _) if native.opencode.as_ref().is_none_or(Watch::takes_messages) => Run::Running,
-        // opencode runs before its session is open and its plugin's word stands.
-        (Some(_), _) => Run::Starting,
+        (Some(_), _) => (native.opencode.as_ref()).map_or(Run::Running, Watch::run),
         (None, NativeState::Starting) => Run::Starting,
         (None, _) if awaited => Run::Starting,
         (None, _) => Run::Ended,

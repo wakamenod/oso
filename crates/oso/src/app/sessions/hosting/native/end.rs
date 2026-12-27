@@ -447,11 +447,8 @@ fn failed_rows(
     };
     let mut changes = vec![native.rows.note(&said)];
     if !end.is_empty() {
-        changes.push(
-            native
-                .rows
-                .note(&format!("claude's standard error:\n{end}")),
-        );
+        let said = format!("{program}'s standard error:\n{end}");
+        changes.push(native.rows.note(&said));
     }
     draw(editor, native, changes);
 }

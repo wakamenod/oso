@@ -101,7 +101,7 @@ pub(super) fn set_up(flow: &Flow, runs: &str) -> String {
 
 /// Shows the session's transcript.
 pub(super) fn show(app: &mut App) {
-    app.send_keys(&format!("C-x b {} RET", keys("*claude: proj*")));
+    app.send_keys(&format!("C-x b {} RET", keys("*opencode: proj*")));
 }
 
 /// The transcript on one line, once `words` are in it.
@@ -180,7 +180,7 @@ fn a_restart_waits_for_a_turn_opencode_started_itself_and_for_a_subagent() {
         let state = old.state();
         let echo = state["echo"].as_str().unwrap_or_default().to_owned();
         assert!(
-            echo.contains("*claude: proj*") && echo.contains("C-g"),
+            echo.contains("*opencode: proj*") && echo.contains("C-g"),
             "{state}"
         );
         assert_eq!(old.instances_beside(), before);
@@ -219,6 +219,22 @@ fn a_restart_that_stays_resumes_the_session_on_opencode_here() {
     exit(app);
 }
 
+/// While a session's process ends, after its stop, nothing says that it starts, and what is sent waits for a resume.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_session_on_opencode_being_stopped_says_so() {
+    let (flow, mut app) = answered("opencode-stopping", STAYS);
+    app.run_command("session-stop", None).unwrap();
+    let state = app.wait_for("the session, stopping", |state| {
+        state["composer"]["doing"] == "stopping…"
+    });
+    let sends = state["composer"]["sends"].as_str().unwrap_or_default();
+    assert!(sends.contains("queues until it runs again"), "{state}");
+    app.wait_for("the session stopped", |state| tracked(state) == "stopped");
+    never_two(&flow, 1);
+    exit(app);
+}
+
 /// A process that does not end in time keeps the restart here, and is resumed by nobody while it runs.
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
@@ -227,7 +243,7 @@ fn a_session_on_opencode_that_does_not_end_keeps_the_restart_here() {
     let before = app.instances_beside();
     restart(&mut app);
     app.wait_for("which session ends", |state| {
-        state["echo"] == "Restarting: *claude: proj* ends and resumes in the new oso…"
+        state["echo"] == "Restarting: *opencode: proj* ends and resumes in the new oso…"
     });
     shows(
         &mut app,

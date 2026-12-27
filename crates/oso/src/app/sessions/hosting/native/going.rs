@@ -140,7 +140,7 @@ impl App {
             ));
         }
         if self.sessions_starting() {
-            return Err("cannot carry the claude sessions: one is starting".into());
+            return Err("cannot carry the sessions: one is starting".into());
         }
         for &key in carried.iter().chain(&hosted) {
             self.native_may_go(key)?;
@@ -396,8 +396,8 @@ impl App {
 
     /// The name of native session `key`, as the echo area says it.
     fn native_name(&self, key: SessionKey) -> String {
-        let name = (self.hosting.table.get(key)).map_or_else(String::new, |s| s.name.clone());
-        format!("claude: {name}")
+        (self.hosting.table.get(key))
+            .map_or_else(String::new, |s| format!("{}: {}", s.driver.name(), s.name))
     }
 }
 
