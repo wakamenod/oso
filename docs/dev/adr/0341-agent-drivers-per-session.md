@@ -1155,6 +1155,11 @@ crash and after `oso-restart`. "A session starts in its host" below says which h
   as long as a session that knows it runs here, and the host says it to the next oso.
 - **Nothing is sent until the plugin is back,** as in a start. What the person sends waits in the queue. If the plugin
   is not back within 120 s, oso ends the session and says why.
+- **While it is being taken over, its process is the one that the look proved,** by its ID and its start, until its stream
+  is here (the author, 2026-12-27). Before, the earlier turns were sometimes not read: "Earlier messages are not shown: oso
+  cannot tell which opencode this session runs."
+- **The plugin's process must be a child of that process,** which is known by its start too, as for the session's bridge
+  (the author, 2026-12-27). Its connection waits until the session's stream is here.
 - **The plugin's first line says what runs.** A turn that opencode started itself and that it does not name is over;
   a prompt whose turn is over and that has no answer is cancelled.
 - **An end told before is not told again.** A prompt's end is known by the number of its request. The end of a turn that

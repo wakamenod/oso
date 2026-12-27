@@ -3,6 +3,7 @@
 //!
 //! Must not depend on: the app's internals; this drives real instances over their sockets.
 
+use std::ffi::OsStr;
 use std::fs;
 use std::time::{Duration, Instant};
 
@@ -11,9 +12,10 @@ use serde_json::{Value, json};
 use super::super::super::harness::{App, process_exists};
 use super::super::super::worktrees::keys;
 use super::opencode::{CONVERSATION, begun_with, read, send_long, update};
-use super::opencode_hosted::{Goes, exits, next, said};
-use super::opencode_restart::{WATCHED, never_two, resumable, shows};
+use super::opencode_hosted::{Goes, another_with, exits, next, said};
+use super::opencode_restart::{WATCHED, never_two, resumable, show, shows};
 use super::opencode_resume::line;
+use super::opencode_turns::says;
 use super::{Flow, MESSAGE, text};
 
 /// `opencode` that becomes a copy of the agent in the flow's directory, whose files there answer a second one.
@@ -187,6 +189,25 @@ fn earlier_turns_on_opencode_come_in_above_after_a_crash() {
 #[ignore = "opens windows; run with `just e2e`"]
 fn earlier_turns_on_opencode_come_in_above_over_a_restart() {
     comes_in("ocearlier-restart", Goes::Restart);
+}
+
+/// The takeover takes long, and its plugin is back before that is over: its earlier turn comes in all the same, and
+/// what the plugin says is heard, as the next message goes.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn earlier_turns_on_opencode_come_in_when_its_plugin_is_back_first() {
+    let (flow, old) = at_work("ocearlier-plugin", &conversation(), "2.6.7");
+    old.crash();
+    let long = [("OSO_DEV_HOST_PAST_DELAY_MS", OsStr::new("4000"))];
+    let mut new = another_with(&flow, &long);
+    show(&mut new);
+    whole(&above(&mut new, "There is one file."));
+    all_ended(&flow, 1);
+    new.send_keys("M->");
+    whole(&shows(&mut new, "Second half."));
+    says(&flow, 1, CONVERSATION, "succeeded");
+    send_long(&mut new, &flow, "And then");
+    exits(new);
 }
 
 /// A load that fails leaves the live turn and says how to try again, which then shows them.

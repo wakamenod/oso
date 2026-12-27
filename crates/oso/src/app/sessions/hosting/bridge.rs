@@ -61,7 +61,8 @@ impl App {
 
     /// Each running session's `claude` as its terminal, or a native session's stream, has it
     /// now: set once the child started, cleared before it is reaped. A bridge's claim, on the
-    /// channel or the sessions' socket, is judged against it (ADR 0121, ADR 0165 step 2).
+    /// channel or the sessions' socket, is judged against it (ADR 0121, ADR 0165 step 2). A session
+    /// being taken over has the process its takeover proved until its stream is here.
     pub(in crate::app) fn refresh_running_children(&mut self) {
         let children: Vec<(SessionKey, Option<u32>)> = self
             .hosting
@@ -70,7 +71,9 @@ impl App {
             .filter(|session| matches!(session.run, Run::Running { .. }))
             .map(|session| {
                 // A native session's `claude` is its stream's process (ADR 0165).
-                let child = self.hosting.natives.pid(session.key).or_else(|| {
+                let natives = &self.hosting.natives;
+                let native = (natives.pid(session.key)).or_else(|| natives.taken_pid(session.key));
+                let child = native.or_else(|| {
                     session
                         .buffer
                         .and_then(|buffer| self.terminals.map.get(buffer))

@@ -12,6 +12,33 @@ use super::Adopting;
 use super::{drop_repeats, uuid};
 use crate::sessions::driver::claude::wire;
 use crate::sessions::driver::event::Event;
+use crate::sessions::worker::SessionKey;
+
+impl super::Adopting {
+    /// One that takes session `key` over, whose process is `process`, for a test.
+    pub(in crate::app::sessions::hosting::native) fn taking(
+        key: SessionKey,
+        process: oso_platform::process::Carried,
+    ) -> Self {
+        let resume = crate::carry::natives::NativeResume {
+            id: "a".to_owned(),
+            mode: None,
+            model: None,
+            effort: None,
+            remote: None,
+            driver: None,
+        };
+        let under_way = super::UnderWay {
+            resume,
+            process,
+            asks: Vec::new(),
+        };
+        Self {
+            under_way: std::collections::HashMap::from([(key, under_way)]),
+            ..Self::default()
+        }
+    }
+}
 
 /// A line of the CLI's, read as the stream reads it.
 fn event(line: &serde_json::Value) -> Event {
@@ -129,26 +156,12 @@ fn a_carried_process_has_the_mode_it_said() {
 /// session is being attached, as amended").
 #[test]
 fn a_session_is_taken_over_until_its_stream_is_here() {
-    use super::UnderWay;
-    use crate::carry::natives::NativeResume;
-    let resume = NativeResume {
-        id: "a".to_owned(),
-        mode: None,
-        model: None,
-        effort: None,
-        remote: None,
-        driver: None,
-    };
     let process = oso_platform::process::Carried::new(4300, std::time::SystemTime::UNIX_EPOCH);
-    let mut adopting = super::Adopting::default();
-    assert!(!adopting.takes(2));
-    let under_way = UnderWay {
-        resume,
-        process,
-        asks: Vec::new(),
-    };
-    adopting.under_way.insert(2, under_way);
+    assert!(!super::Adopting::default().takes(2));
+    let mut adopting = super::Adopting::taking(2, process);
     assert!(adopting.takes(2) && !adopting.takes(3));
+    assert_eq!((adopting.pid(2), adopting.pid(3)), (Some(4300), None));
     adopting.under_way.remove(&2);
     assert!(!adopting.takes(2));
+    assert_eq!(adopting.pid(2), None);
 }

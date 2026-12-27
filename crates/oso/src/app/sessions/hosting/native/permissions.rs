@@ -272,13 +272,18 @@ impl App {
                     peer,
                     first,
                     say,
+                    parent_started,
                     started,
                     above,
                 },
                 Some(reply),
             ) => {
+                let starts = Starts {
+                    process: started,
+                    parent: parent_started,
+                };
                 let above = above.map(|(process, _)| process.pid());
-                self.plugin_came(connection, (&peer, started, above), (&first, say), &reply);
+                self.plugin_came(connection, (&peer, starts, above), (&first, say), &reply);
             }
             (Event::PluginLine(line), _) => self.plugin_said(connection, &line),
             (Event::PluginFlood, _) => self.plugin_flooded(connection),

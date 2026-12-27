@@ -26,7 +26,7 @@ use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
 use super::resumed::ResumeFor;
-use super::{interrupting, note::NativeState};
+use super::{NativeSessions, interrupting, note::NativeState};
 use crate::app::App;
 use crate::carry::native_carried::NativeCarried;
 use crate::carry::natives::NativeResume;
@@ -100,6 +100,12 @@ impl Adopting {
         self.under_way.contains_key(&key)
     }
 
+    /// The process of session `key`, which is being taken over, as it was proved: its stream is not
+    /// here yet.
+    fn pid(&self, key: SessionKey) -> Option<u32> {
+        (self.under_way.get(&key)).map(|under_way| under_way.process.id())
+    }
+
     /// Takes `fds`, the pipes of the carried sessions `first` to `first + count`, three each:
     /// refused, and they close, unless each of those sessions is carried and has none yet.
     fn take_pipes(
@@ -123,6 +129,13 @@ impl Adopting {
             *slot = pipes(stdin, stdout, stderr);
         }
         Ok(())
+    }
+}
+
+impl NativeSessions {
+    /// The process of session `key` while it is taken over and its stream is not here yet.
+    pub(in crate::app::sessions::hosting) fn taken_pid(&self, key: SessionKey) -> Option<u32> {
+        self.resuming.adopting.pid(key)
     }
 }
 

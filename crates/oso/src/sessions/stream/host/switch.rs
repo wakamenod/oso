@@ -10,9 +10,10 @@
 //!   whether it attaches before its configuration is read, and a host that runs loses nothing
 //!   by being attached. With the key off, no host starts, so there is none to attach but one
 //!   the person started before.
-//! - Two more dev hooks serve end-to-end flows (step 7a): `OSO_DEV_HOST_ORPHAN_MS` asks each
+//! - More dev hooks serve end-to-end flows (step 7a): `OSO_DEV_HOST_ORPHAN_MS` asks each
 //!   host this oso starts or attaches for a shorter orphan timeout, and `OSO_DEV_HOST_VERSIONS`
-//!   makes the versions an attach and a look say. A release build has neither.
+//!   makes the versions an attach and a look say; two more make an attach or a takeover take long. A
+//!   release build has none.
 //! - The host is the executable beside oso's own, `oso-session-host`; `session-hosts` and `oso
 //!   hosts` prove every host by it, in every build.
 
@@ -57,6 +58,20 @@ pub fn orphan_ms() -> Option<u64> {
 pub fn attach_delay() -> Option<std::time::Duration> {
     #[cfg(feature = "dev")]
     return (std::env::var("OSO_DEV_HOST_ATTACH_DELAY_MS")
+        .ok()?
+        .parse()
+        .ok())
+    .map(std::time::Duration::from_millis);
+    #[cfg(not(feature = "dev"))]
+    None
+}
+
+/// In a dev build, how long a session's takeover waits before what its host read is handed on, as
+/// `OSO_DEV_HOST_PAST_DELAY_MS` says: a long transcript's reading takes that long. A release build
+/// waits for nothing.
+pub fn past_delay() -> Option<std::time::Duration> {
+    #[cfg(feature = "dev")]
+    return (std::env::var("OSO_DEV_HOST_PAST_DELAY_MS")
         .ok()?
         .parse()
         .ok())
