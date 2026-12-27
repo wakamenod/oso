@@ -5105,9 +5105,12 @@ pub fn oso_core::editor::Editor::scroll_buffer_float(&mut self, isize) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::append_run_text(&mut self, oso_core::buffer::BufferId, oso_core::editor::RunText)
 pub fn oso_core::editor::Editor::begin_run(&mut self, &std::path::Path, &std::path::Path, &str, bool) -> oso_core::buffer::BufferId
+pub fn oso_core::editor::Editor::end_run(&mut self, oso_core::buffer::BufferId, bool)
 pub fn oso_core::editor::Editor::go_to_run_place(&mut self, oso_core::buffer::BufferId, usize)
 pub fn oso_core::editor::Editor::is_project_root(&self, &std::path::Path) -> bool
+pub fn oso_core::editor::Editor::leading_run(&self, oso_core::buffer::BufferId) -> core::option::Option<oso_core::buffer::BufferId>
 pub fn oso_core::editor::Editor::leave_run_window(&mut self)
+pub fn oso_core::editor::Editor::let_run_go(&mut self, oso_core::buffer::BufferId)
 pub fn oso_core::editor::Editor::request_run(&mut self, oso_core::editor::RunRequest)
 pub fn oso_core::editor::Editor::run_at(&self, oso_core::buffer::BufferId) -> core::option::Option<usize>
 pub fn oso_core::editor::Editor::run_buffer(&self, &std::path::Path) -> core::option::Option<oso_core::buffer::BufferId>

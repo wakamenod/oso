@@ -116,6 +116,19 @@ Apple's make 3.81 and cc wrote on small projects.
   picked is taken for that name in that project from then on, in memory. If a key came meanwhile, the echo area says how many
   there are instead. The prompt keeps no history, and agents see that one is open and no more.
 
+## Step 2c, as built: `M-g n` and `M-g p`
+
+Built on 2026-12-27.
+
+- **The four keys work everywhere,** also where no language server follows the buffer. They run `next-error-or-diagnostic` and
+  `previous-error-or-diagnostic`, which are `Person`, as a run's errors are withheld from agents. An agent goes by the
+  diagnostics with `lsp-next-diagnostic` and `lsp-previous-diagnostic`, as before.
+- **A run leads the keys** once it ended by an error code or a signal and named an error. One that the person stopped does
+  not, nor one none of whose errors is in the project. Each project has its own; the keys never go by another project's run.
+- **The diagnostics lead again** once a run passes, once the person picks a diagnostic in `M-g d`'s list, and while a command
+  runs, as the errors of the run before are gone from its buffer by then.
+- `` C-x ` `` goes by the last run whatever leads.
+
 ## Changes to accepted ADRs
 
 Each holds from the step that builds it.

@@ -6,6 +6,7 @@
 //! window.
 
 mod recipe;
+mod runs;
 
 use oso_core::buffer::{Buffer, ServerMark};
 use oso_core::diagnostic::{Diagnostics, New, Severity, Tags};
@@ -77,8 +78,11 @@ fn c_m_n_is_forward_list_where_a_server_follows_too() {
 fn the_layer_goes_once_the_server_stopped_or_none_follows() {
     for mark in [Some(ServerMark::Stopped), None] {
         let (mut d, mut editor) = followed(mark);
-        send(&mut d, &mut editor, "M-g n");
-        assert_eq!(cursor(&editor), 0, "{mark:?}");
+        send(&mut d, &mut editor, "C-e");
+        let reading = d.keymaps.reading(&editor);
+        let layers = d.keymaps.active(&reading, None, &editor);
+        let on = (layers.minor.iter()).any(|layer| std::ptr::eq(*layer, &d.keymaps.lsp));
+        assert!(!on, "{mark:?}");
     }
 }
 

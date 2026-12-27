@@ -9,6 +9,8 @@
 //! - `next-error` and `previous-error` go to errors alone, past those whose file is not a regular
 //!   one under the root, links followed: the output is a program's, so it may name anything. What
 //!   the person opens in the run's buffer may lie elsewhere too, as with `C-x C-f`, which is said.
+//! - A run that failed leads `M-g n` and `M-g p` (`Editor::leading_run`), unless none of its errors
+//!   is in the project. One the person stopped does not.
 //! - A path is looked for on a thread of its own, `oso-run-place` (`runs/places.rs`), only when it
 //!   is asked for. It opens only while the window the command ran in still shows what it showed,
 //!   and only the newest look's answer counts. Several files of one name are offered
@@ -279,6 +281,12 @@ impl App {
         }
         text.text.push_str(&async_end_line(end));
         self.editor.append_run_text(run.buffer, text);
+        let failed = match end {
+            End::Code(code) => *code != 0,
+            End::Signal(_) => true,
+            End::Stopped | End::Cut | End::Failed(_) => false,
+        };
+        self.editor.end_run(run.buffer, failed);
         // A buffer the person killed ends its run, and what was to follow it.
         if let Some(then) = of.then
             && self.editor.buffer(run.buffer).is_some()
@@ -423,6 +431,13 @@ impl App {
         }
         self.request_redraw();
         let Some(found) = &looked.found else {
+            let first = Want::Error {
+                forward: true,
+                count: 1,
+            };
+            if looked.want == first && self.editor.run_at(looked.run).is_none() {
+                self.editor.let_run_go(looked.run);
+            }
             return self.editor.echo(looked.want.none());
         };
         match found.paths.as_slice() {

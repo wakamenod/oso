@@ -1692,8 +1692,8 @@ As Emacs's motion by balanced expressions
   read more than a key may. Then the cursor stays.
 - They work at every cursor, take a count (negative goes the other way), keep a shown region,
   and select with Shift.
-- In a buffer a language server follows, the diagnostics are on `M-g n` and `M-g p` (and
-  `M-g M-n`, `M-g M-p`), as Emacs's `next-error`. A jump that wraps says so at once, before the
+- The diagnostics are on `M-g n` and `M-g p` (and `M-g M-n`, `M-g M-p`), as Emacs's `next-error`, but while a failed run
+  leads, when the keys go by its errors ([ADR 0361](adr/0361-running-builds-and-tests.md)). A jump that wraps says so at once, before the
   diagnostic's line: `Wrapped · rust-analyzer: unused import`; one that does not leaves the line
   to the wait at point (ADR 0138, as amended).
 - macOS may take `C-M-SPC` (Emoji & Symbols) and `C-M-d` (Look Up) before oso sees them.

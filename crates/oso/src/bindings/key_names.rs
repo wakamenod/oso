@@ -327,8 +327,8 @@ const COMMANDS: &[Group] = &[
         "Errors",
         &[
             ("lsp-diagnostics", "list errors…"),
-            ("lsp-next-diagnostic", "next error"),
-            ("lsp-previous-diagnostic", "previous error"),
+            ("next-error-or-diagnostic", "next error"),
+            ("previous-error-or-diagnostic", "previous error"),
         ],
     ),
     (

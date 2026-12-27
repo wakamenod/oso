@@ -10,6 +10,8 @@
 //!   of [`Mode::Run`]: withheld from agents, and named by `C-x C-c` while the command runs.
 //! - At most [`MAX_PLACES`] errors are kept, and as many other places, apart from the text: the
 //!   first error stays when the text that named it is gone.
+//! - A run that failed leads `M-g n` and `M-g p` to its errors, not to the diagnostics, until the
+//!   next one starts or [`Editor::let_run_go`] is told.
 //! - At most [`MAX_RUNS`] roots are kept, in memory alone.
 
 use std::ops::Range;
@@ -120,6 +122,8 @@ struct Run {
     errors: usize,
     /// The place gone to last.
     at: Option<usize>,
+    /// Whether `M-g n` and `M-g p` go by its errors.
+    leads: bool,
 }
 
 /// What the editor keeps of runs: the one started last comes last.
@@ -216,8 +220,36 @@ impl Editor {
             places: Vec::new(),
             errors: 0,
             at: None,
+            // While it runs the diagnostics lead: the errors of the run before are gone.
+            leads: false,
         });
         buffer
+    }
+
+    /// Notes that the run whose buffer is `id` ended, and whether it failed: one that did and
+    /// named an error leads `M-g n` and `M-g p` from here.
+    pub fn end_run(&mut self, id: BufferId, failed: bool) {
+        if let Some(run) = self.runs.kept.iter_mut().find(|run| run.buffer == id) {
+            run.leads = failed && run.errors > 0;
+        }
+    }
+
+    /// The run by whose errors `M-g n` and `M-g p` go in `buffer`: its own root's last one, if it
+    /// failed and was not let go since. `None` leaves them to the diagnostics.
+    pub fn leading_run(&self, buffer: BufferId) -> Option<BufferId> {
+        let root = self.run_root(buffer);
+        (self.runs.kept.iter())
+            .find(|run| run.root == root && run.leads)
+            .map(|run| run.buffer)
+            .filter(|id| self.buffer(*id).is_some())
+    }
+
+    /// Leaves `M-g n` and `M-g p` to the diagnostics in the root of the run whose buffer is `id`,
+    /// until another run fails there.
+    pub fn let_run_go(&mut self, id: BufferId) {
+        if let Some(run) = self.runs.kept.iter_mut().find(|run| run.buffer == id) {
+            run.leads = false;
+        }
     }
 
     /// Adds the buffer of `root`'s runs, `*run: NAME*`, NAME its last part, with a number when

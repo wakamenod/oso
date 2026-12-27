@@ -1953,6 +1953,7 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
 | `C-c c v` | Show what the run wrote |
 | `` C-x ` ``, `C-c c n` | Go to the next error |
 | `C-c c p`, `C-c c 1` | Go to the previous error, or to the first |
+| `M-g n`, `M-g p` | After a run that failed, the next or previous error; else the next or previous diagnostic of the language server |
 
 - The command runs as `M-&`'s does (see [Shell commands](#shell-commands)), on the files as they are on disk: save first.
 - Its output streams into `*run: NAME*` beside, which keeps the last 8 MiB. There `n` and `p` go by the lines that
@@ -1963,6 +1964,7 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
   nearest the failure, and `RET` opens any of them.
 - Some tools name a file with no directory. oso then looks for it among the project's files, and asks you which one if
   several have that name. It takes the one you picked from then on, until oso ends.
+- `M-g n` and `M-g p` go by the diagnostics again once a run passes, while one goes on, or after you pick one in `M-g d`'s list.
 - One command runs for a project, and 4 in all; a worktree is a project of its own. The same command again stops the one
   before; another one asks.
 - `C-x C-c` and `oso-restart` name a run that goes on, and end it. The last command is forgotten when oso ends.
