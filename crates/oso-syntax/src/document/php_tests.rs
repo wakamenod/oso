@@ -17,7 +17,7 @@ use super::highlight_tests::{assert_runs, highlighted, runs};
 use super::lisp_lua_tests::bytes_read;
 use super::tests::{LONG, apply, cases};
 use super::vue_tests::{found, splices};
-use super::{Document, Highlighted, wall};
+use super::{Document, Highlighted, Parsed, wall};
 use crate::language::Language;
 use crate::queries::Queries;
 
@@ -277,12 +277,16 @@ fn html_after_the_first_1000_pieces_is_plain() {
 fn html_too_slow_to_parse_leaves_the_code_its_colours() {
     let text = format!("{}<?= 'a' ?>\n", "<b id=\"c\">d</b>\n".repeat(20_000));
     let mut document = Document::new(Language::Php, Rope::from(text.as_str()));
-    // A quarter of it for the HTML, where PHP's own parse has all.
-    document.limits.0 = Duration::from_millis(40);
-    let mut queries = Queries::new();
-    let slice = Duration::from_millis(2);
-    while document.highlight(&mut queries, &[], slice, wall) == Highlighted::Paused {}
-    assert_eq!(document.failed, None);
+    // PHP's own parse has all its time, on a slow machine too; the HTML's then has none.
+    let slice = Duration::from_millis(1);
+    while document.tree.is_none() {
+        assert_eq!(document.parse(slice, wall), Parsed::Paused);
+    }
+    let limit = std::mem::replace(&mut document.limits.0, slice);
+    while document.parse(slice, wall) == Parsed::Paused {}
+    document.limits.0 = limit;
+    let done = document.highlight(&mut Queries::new(), &[], LONG, wall);
+    assert_eq!(done, Highlighted::Done);
     assert_all(&document, &text, "<b id=\"c\">", None);
     assert_all(&document, &text, "'a'", Some(String));
 }
