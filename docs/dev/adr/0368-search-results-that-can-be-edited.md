@@ -38,7 +38,7 @@ never goes over a file that changed on disk without a question ([ADR 0059](0059-
 | Key | Does |
 |---|---|
 | `C-c C-p`, `C-x C-q`, `e` | Begin editing |
-| `C-c C-c`, `C-x C-s`, `C-c C-e` | Apply the changes, and go back to the list |
+| `C-c C-c`, `C-x C-s`, `C-c C-e` | Apply the changes, and go back to the list if no line was refused |
 | `C-c C-k` | Give every line back, and go back to the list |
 | `C-x C-q` | Go back to the list if nothing was changed; otherwise say which keys end the editing |
 | `C-c C-u` | Give every line back, and go on editing |
@@ -62,7 +62,7 @@ never goes over a file that changed on disk without a question ([ADR 0059](0059-
 
 ### Finding the place again (the author, 2026-12-26)
 
-- The list remembers each line's text and the lines before and after it. If nothing changed since, the number and the text
+- The list remembers each line's text and a hash of the lines before and after it, with a key drawn for each process. If nothing changed since, the number and the text
   must agree. If anything did, the three lines must stand in the file **exactly once**; that is the place, whatever its number.
 - Twice, or not at all: the line is refused. A line that already reads as typed counts as done.
 - **Left open:** if someone moved the same three lines to another place in the file, the change goes there.
@@ -76,7 +76,12 @@ never goes over a file that changed on disk without a question ([ADR 0059](0059-
 - **The files are saved, but not one that had unsaved edits before.** Those are named. Only the saver there is writes.
 - Refused: a line outside the searched directory, in `.git`, in a file that may hold secrets, through a link to elsewhere, in a
   file open under two names, or in a file over 64 MiB that is not open. More than 200 files (both guesses, below) are refused before any is opened.
-- The list then says of each line whether it was changed, and why not. A refused line keeps what was typed.
+- **Measured in a release build:** 10,000 changed lines in 200 files take 36 ms on the UI thread in all, and one file at most
+  4 ms, with a turn of the loop between two. Finding the places takes 18 ms and building the list again 20 ms, off it.
+- The list then says of each line whether it was changed, and why not. A refused line keeps what was typed, and the list stays
+  in editing, so that it can be mended and applied again.
+- **A file opened only for this starts no language server until a window shows it.** A server that runs already is told of it.
+- What was opened is closed again if it was not changed, unless the person showed it meanwhile.
 
 ### Other lists (the author, 2026-12-26)
 
@@ -91,7 +96,7 @@ name editing.
 
 ## Open
 
-Guesses until the step that builds each has measured it:
+Guesses. Putting the changes in is measured, above; what so many open buffers, and such large ones, cost is not:
 
 - the largest file that is opened for a change, 64 MiB (step 4);
 - the most files in one change, 200 (step 4).

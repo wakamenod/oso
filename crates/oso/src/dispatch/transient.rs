@@ -51,6 +51,10 @@ impl Dispatcher {
         {
             editor.request_server(oso_core::editor::ServerRequest::CancelCodeActions);
         }
+        // And a list's changes whose files open (ADR 0368): with none, the host ignores it.
+        if ran && !self.not_input && self.keymaps.keyboard_quit == Some(id) {
+            editor.request_results(oso_core::editor::ResultsRequest::Cancel);
+        }
         // And an Xcode project being bound (ADR 0346, step 6).
         if ran && self.binding_waits && !self.not_input && self.keymaps.keyboard_quit == Some(id) {
             use oso_core::editor::{ServerRequest, XcodeRequest};

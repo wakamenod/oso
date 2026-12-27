@@ -3731,6 +3731,40 @@ pub fn oso_core::editor::ReplaceError::fmt(&self, &mut core::fmt::Formatter<'_>)
 impl core::fmt::Display for oso_core::editor::ReplaceError
 pub fn oso_core::editor::ReplaceError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::ReplaceError
+pub enum oso_core::editor::ResultOutcome
+pub oso_core::editor::ResultOutcome::Changed
+pub oso_core::editor::ResultOutcome::Done
+pub oso_core::editor::ResultOutcome::Refused(&'static str)
+impl core::clone::Clone for oso_core::editor::ResultOutcome
+pub fn oso_core::editor::ResultOutcome::clone(&self) -> oso_core::editor::ResultOutcome
+impl core::cmp::Eq for oso_core::editor::ResultOutcome
+impl core::cmp::PartialEq for oso_core::editor::ResultOutcome
+pub fn oso_core::editor::ResultOutcome::eq(&self, &oso_core::editor::ResultOutcome) -> bool
+impl core::fmt::Debug for oso_core::editor::ResultOutcome
+pub fn oso_core::editor::ResultOutcome::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::ResultOutcome
+impl core::marker::StructuralPartialEq for oso_core::editor::ResultOutcome
+pub enum oso_core::editor::ResultSource
+pub oso_core::editor::ResultSource::Buffer(oso_core::buffer::BufferId, u64)
+pub oso_core::editor::ResultSource::File(oso_core::buffer::FileStamp)
+pub oso_core::editor::ResultSource::Unknown
+impl core::clone::Clone for oso_core::editor::ResultSource
+pub fn oso_core::editor::ResultSource::clone(&self) -> oso_core::editor::ResultSource
+impl core::cmp::Eq for oso_core::editor::ResultSource
+impl core::cmp::PartialEq for oso_core::editor::ResultSource
+pub fn oso_core::editor::ResultSource::eq(&self, &oso_core::editor::ResultSource) -> bool
+impl core::default::Default for oso_core::editor::ResultSource
+pub fn oso_core::editor::ResultSource::default() -> oso_core::editor::ResultSource
+impl core::fmt::Debug for oso_core::editor::ResultSource
+pub fn oso_core::editor::ResultSource::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::ResultSource
+impl core::marker::StructuralPartialEq for oso_core::editor::ResultSource
+pub enum oso_core::editor::ResultsRequest
+pub oso_core::editor::ResultsRequest::Apply(oso_core::editor::ResultsApply)
+pub oso_core::editor::ResultsRequest::Cancel
+pub oso_core::editor::ResultsRequest::Confirm
+impl core::fmt::Debug for oso_core::editor::ResultsRequest
+pub fn oso_core::editor::ResultsRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum oso_core::editor::ReviewChoice
 pub oso_core::editor::ReviewChoice::Auto
 pub oso_core::editor::ReviewChoice::Panes
@@ -5124,6 +5158,14 @@ pub fn oso_core::editor::Editor::take_run_requests(&mut self) -> alloc::vec::Vec
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::apply_edits(&mut self, oso_core::buffer::BufferId, &[oso_core::buffer::Replacement<'_>]) -> core::result::Result<(), oso_core::buffer::EditError>
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::apply_results_to(&mut self, &mut oso_core::editor::PlacedFile) -> core::option::Option<(u64, oso_core::rope::Rope)>
+pub fn oso_core::editor::Editor::hold_results(&mut self, &oso_core::editor::ResultsApply) -> bool
+pub fn oso_core::editor::Editor::release_results(&mut self, &oso_core::editor::ResultsApply)
+pub fn oso_core::editor::Editor::request_results(&mut self, oso_core::editor::ResultsRequest)
+pub fn oso_core::editor::Editor::results_applied(&mut self, &oso_core::editor::ResultsApply, oso_core::editor::ResultsApplied)
+pub fn oso_core::editor::Editor::results_to_apply(&self) -> core::result::Result<core::option::Option<oso_core::editor::ResultsApply>, &'static str>
+pub fn oso_core::editor::Editor::take_results_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::ResultsRequest>
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::apply_server_edit(&mut self, alloc::vec::Vec<oso_core::editor::BufferEdit>) -> core::result::Result<oso_core::editor::EditApplied, &'static str>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::area_has_cells(&self) -> bool
@@ -6218,6 +6260,23 @@ impl core::fmt::Debug for oso_core::editor::LabelCells
 pub fn oso_core::editor::LabelCells::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::LabelCells
 pub struct oso_core::editor::Leftover
+pub struct oso_core::editor::LineHash(_)
+impl core::clone::Clone for oso_core::editor::LineHash
+pub fn oso_core::editor::LineHash::clone(&self) -> oso_core::editor::LineHash
+impl core::cmp::Eq for oso_core::editor::LineHash
+impl core::cmp::PartialEq for oso_core::editor::LineHash
+pub fn oso_core::editor::LineHash::eq(&self, &oso_core::editor::LineHash) -> bool
+impl core::fmt::Debug for oso_core::editor::LineHash
+pub fn oso_core::editor::LineHash::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::LineHash
+impl core::marker::StructuralPartialEq for oso_core::editor::LineHash
+pub struct oso_core::editor::LineHasher(_)
+impl oso_core::editor::LineHasher
+pub fn oso_core::editor::LineHasher::of(&self, &[u8]) -> oso_core::editor::LineHash
+impl core::clone::Clone for oso_core::editor::LineHasher
+pub fn oso_core::editor::LineHasher::clone(&self) -> oso_core::editor::LineHasher
+impl core::default::Default for oso_core::editor::LineHasher
+pub fn oso_core::editor::LineHasher::default() -> oso_core::editor::LineHasher
 pub struct oso_core::editor::LineRow
 impl core::fmt::Debug for oso_core::editor::LineRow
 pub fn oso_core::editor::LineRow::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
@@ -6331,6 +6390,20 @@ pub fn oso_core::editor::NamedPreview::eq(&self, &oso_core::editor::NamedPreview
 impl core::fmt::Debug for oso_core::editor::NamedPreview
 pub fn oso_core::editor::NamedPreview::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::NamedPreview
+pub struct oso_core::editor::Neighbours
+pub oso_core::editor::Neighbours::after: core::option::Option<oso_core::editor::LineHash>
+pub oso_core::editor::Neighbours::before: core::option::Option<oso_core::editor::LineHash>
+impl core::clone::Clone for oso_core::editor::Neighbours
+pub fn oso_core::editor::Neighbours::clone(&self) -> oso_core::editor::Neighbours
+impl core::cmp::Eq for oso_core::editor::Neighbours
+impl core::cmp::PartialEq for oso_core::editor::Neighbours
+pub fn oso_core::editor::Neighbours::eq(&self, &oso_core::editor::Neighbours) -> bool
+impl core::default::Default for oso_core::editor::Neighbours
+pub fn oso_core::editor::Neighbours::default() -> oso_core::editor::Neighbours
+impl core::fmt::Debug for oso_core::editor::Neighbours
+pub fn oso_core::editor::Neighbours::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::Neighbours
+impl core::marker::StructuralPartialEq for oso_core::editor::Neighbours
 pub struct oso_core::editor::NoSuchTheme(pub alloc::string::String)
 impl core::cmp::Eq for oso_core::editor::NoSuchTheme
 impl core::cmp::PartialEq for oso_core::editor::NoSuchTheme
@@ -6422,6 +6495,11 @@ pub fn oso_core::editor::Peek::regions(&self) -> oso_core::frame::WindowRegions
 pub fn oso_core::editor::Peek::window(&self) -> &oso_core::window::Window
 impl core::fmt::Debug for oso_core::editor::Peek
 pub fn oso_core::editor::Peek::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct oso_core::editor::PlacedFile
+pub oso_core::editor::PlacedFile::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::PlacedFile::outcomes: alloc::vec::Vec<(usize, oso_core::editor::ResultOutcome)>
+impl oso_core::editor::PlacedFile
+pub fn oso_core::editor::PlacedFile::changes(&self) -> bool
 pub struct oso_core::editor::PopUp
 impl core::fmt::Debug for oso_core::editor::PopUp
 pub fn oso_core::editor::PopUp::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
@@ -6517,8 +6595,12 @@ pub fn oso_core::editor::Replace::fmt(&self, &mut core::fmt::Formatter<'_>) -> c
 pub struct oso_core::editor::ResultLine
 impl oso_core::editor::ResultLine
 pub fn oso_core::editor::ResultLine::cost(&self) -> usize
+pub fn oso_core::editor::ResultLine::followed_by(&mut self, oso_core::editor::LineHash)
+pub fn oso_core::editor::ResultLine::neighbours(&self) -> oso_core::editor::Neighbours
 pub fn oso_core::editor::ResultLine::new(alloc::sync::Arc<str>, usize, &[u8], core::ops::range::Range<usize>, bool) -> Self
+pub fn oso_core::editor::ResultLine::read_from(&mut self, oso_core::editor::ResultSource)
 pub fn oso_core::editor::ResultLine::seal(&mut self)
+pub fn oso_core::editor::ResultLine::stands_between(&mut self, oso_core::editor::Neighbours)
 impl core::clone::Clone for oso_core::editor::ResultLine
 pub fn oso_core::editor::ResultLine::clone(&self) -> oso_core::editor::ResultLine
 pub struct oso_core::editor::ResultVisit
@@ -6533,6 +6615,32 @@ pub fn oso_core::editor::ResultVisit::eq(&self, &oso_core::editor::ResultVisit) 
 impl core::fmt::Debug for oso_core::editor::ResultVisit
 pub fn oso_core::editor::ResultVisit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::ResultVisit
+pub struct oso_core::editor::ResultsApplied
+pub struct oso_core::editor::ResultsApply(_)
+impl oso_core::editor::ResultsApply
+pub fn oso_core::editor::ResultsApply::changes(&self) -> usize
+pub fn oso_core::editor::ResultsApply::files(&self) -> alloc::vec::Vec<oso_core::editor::ResultsFile>
+pub fn oso_core::editor::ResultsApply::finish(&self, &[(usize, oso_core::editor::ResultOutcome)], &[(oso_core::editor::PlacedFile, u64, oso_core::rope::Rope)]) -> oso_core::editor::ResultsApplied
+pub fn oso_core::editor::ResultsApply::list(&self) -> oso_core::buffer::BufferId
+pub fn oso_core::editor::ResultsApply::place(&self, &oso_core::editor::ResultsTarget) -> oso_core::editor::PlacedFile
+pub fn oso_core::editor::ResultsApply::refuse(&self, usize, &'static str) -> alloc::vec::Vec<(usize, oso_core::editor::ResultOutcome)>
+pub fn oso_core::editor::ResultsApply::root(&self) -> &std::path::Path
+impl core::clone::Clone for oso_core::editor::ResultsApply
+pub fn oso_core::editor::ResultsApply::clone(&self) -> oso_core::editor::ResultsApply
+impl core::fmt::Debug for oso_core::editor::ResultsApply
+pub fn oso_core::editor::ResultsApply::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct oso_core::editor::ResultsFile
+pub oso_core::editor::ResultsFile::changes: usize
+pub oso_core::editor::ResultsFile::file: usize
+pub oso_core::editor::ResultsFile::path: std::path::PathBuf
+impl core::clone::Clone for oso_core::editor::ResultsFile
+pub fn oso_core::editor::ResultsFile::clone(&self) -> oso_core::editor::ResultsFile
+impl core::cmp::Eq for oso_core::editor::ResultsFile
+impl core::cmp::PartialEq for oso_core::editor::ResultsFile
+pub fn oso_core::editor::ResultsFile::eq(&self, &oso_core::editor::ResultsFile) -> bool
+impl core::fmt::Debug for oso_core::editor::ResultsFile
+pub fn oso_core::editor::ResultsFile::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::ResultsFile
 pub struct oso_core::editor::ResultsHeading<'a>
 pub oso_core::editor::ResultsHeading::cut: bool
 pub oso_core::editor::ResultsHeading::input: core::option::Option<&'a str>
@@ -6545,6 +6653,7 @@ pub fn oso_core::editor::ResultsPage::fmt(&self, &mut core::fmt::Formatter<'_>) 
 pub struct oso_core::editor::ResultsSearch
 pub oso_core::editor::ResultsSearch::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::ResultsSearch::generation: u64
+pub oso_core::editor::ResultsSearch::hasher: oso_core::editor::LineHasher
 pub oso_core::editor::ResultsSearch::input: core::option::Option<alloc::string::String>
 pub oso_core::editor::ResultsSearch::live: alloc::sync::Arc<core::sync::atomic::AtomicU64>
 pub oso_core::editor::ResultsSearch::name: alloc::string::String
@@ -6553,6 +6662,14 @@ pub oso_core::editor::ResultsSearch::root: std::path::PathBuf
 pub oso_core::editor::ResultsSearch::unsaved: alloc::vec::Vec<oso_core::editor::UnsavedText>
 impl core::fmt::Debug for oso_core::editor::ResultsSearch
 pub fn oso_core::editor::ResultsSearch::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct oso_core::editor::ResultsTarget
+pub oso_core::editor::ResultsTarget::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::ResultsTarget::files: alloc::vec::Vec<usize>
+pub oso_core::editor::ResultsTarget::revision: u64
+pub oso_core::editor::ResultsTarget::stamp: core::option::Option<oso_core::buffer::FileStamp>
+pub oso_core::editor::ResultsTarget::text: oso_core::rope::Rope
+impl core::clone::Clone for oso_core::editor::ResultsTarget
+pub fn oso_core::editor::ResultsTarget::clone(&self) -> oso_core::editor::ResultsTarget
 pub struct oso_core::editor::ReviewArea
 pub oso_core::editor::ReviewArea::columns: usize
 pub oso_core::editor::ReviewArea::layout: oso_core::editor::ReviewLayout
@@ -6910,7 +7027,9 @@ pub struct oso_core::editor::TrimReport
 impl core::fmt::Debug for oso_core::editor::TrimReport
 pub fn oso_core::editor::TrimReport::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_core::editor::UnsavedText
+pub oso_core::editor::UnsavedText::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::UnsavedText::place: std::path::PathBuf
+pub oso_core::editor::UnsavedText::revision: u64
 pub oso_core::editor::UnsavedText::secret: bool
 pub oso_core::editor::UnsavedText::text: oso_core::rope::Rope
 impl core::clone::Clone for oso_core::editor::UnsavedText

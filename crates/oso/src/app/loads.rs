@@ -346,7 +346,7 @@ impl App {
     fn first_load_failed(&mut self, id: BufferId, e: &LoadError) {
         let path = (self.editor.buffer(id)).and_then(|buffer| buffer.path().map(PathBuf::from));
         // A server's edit opened it: it says why itself, and lists no directory.
-        let listed = if self.agent_load_failed(id, e) || self.opened_for_an_edit(id) {
+        let listed = if self.agent_load_failed(id, e) || self.opened_unshown(id) {
             None
         } else if let (LoadError::Directory, Some(directory)) = (e, path) {
             Some(directory)
@@ -433,7 +433,7 @@ impl App {
         buffer.set_baseline(baseline);
         self.editor.request_project(id);
         // A server's edit that opened it judges another name itself, and shows nothing.
-        !self.opened_for_an_edit(id) && self.shows_the_one_open(index, id)
+        !self.opened_unshown(id) && self.shows_the_one_open(index, id)
     }
 
     /// If another buffer visits the very file the load of `id` opened, by its device and inode,
@@ -474,7 +474,7 @@ impl App {
             return;
         }
         // A server's edit opened it, which then says it could not.
-        if self.opened_for_an_edit(id) {
+        if self.opened_unshown(id) {
             self.editor.kill_buffer(id);
             return;
         }

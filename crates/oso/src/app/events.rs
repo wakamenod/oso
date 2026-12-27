@@ -234,6 +234,7 @@ impl App {
             UserEvent::Grepped(found) => self.grepped(event_loop, found),
             UserEvent::LinesFound(found) => self.lines_found(event_loop, found),
             UserEvent::ResultsFound(found) => self.results_found(*found),
+            UserEvent::Applying(number, step) => self.applying_stepped(number, *step),
             UserEvent::Previewed(read) => self.previewed(read),
             UserEvent::Conversations(report) => self.conversations_reported(event_loop, report),
             UserEvent::DiagnosticsListed(rows) => self.diagnostics_listed(rows),

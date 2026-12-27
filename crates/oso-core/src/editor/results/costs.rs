@@ -95,6 +95,82 @@ fn measure(count: usize, bytes: usize) {
     );
 }
 
+/// Applies a change in each of `per` lines of each of `files` files of 2,000 lines, and prints
+/// what each part took.
+fn measure_applying(files: usize, per: usize) {
+    let every = 2_000 / per;
+    let text: String = (0..2_000)
+        .map(|row| {
+            let word = if row % every == 0 { "needle" } else { "other" };
+            format!("    let {word} = {row};\n")
+        })
+        .collect();
+    let paths: Vec<String> = (0..files)
+        .map(|file| format!("src/f{file:03}.rs"))
+        .collect();
+    let all: Vec<(&str, &str)> = paths.iter().map(|path| (&**path, &*text)).collect();
+    let (mut editor, ids) = super::applying::tests::listed(&all);
+    let (list, buffer) = (editor.window().buffer(), editor.current().1);
+    let rope = buffer.text();
+    let edits: Vec<_> = (rope.lines().enumerate())
+        .filter(|(_, text)| text.contains("let needle"))
+        .map(|(line, _)| rope.line_start(line) + rope.line_len(line))
+        .map(|end| edit(end..end, "x"))
+        .collect();
+    assert_eq!(edits.len(), files * per);
+    editor.apply_edits(list, &edits).unwrap();
+
+    let started = Instant::now();
+    let apply = editor.results_to_apply().unwrap().unwrap();
+    let ask = ms(started);
+    let targets: Vec<ResultsTarget> = (apply.files().iter())
+        .map(|file| {
+            let buffer = editor.buffer(ids[file.file]).unwrap();
+            ResultsTarget {
+                buffer: ids[file.file],
+                revision: buffer.revision(),
+                text: buffer.text().clone(),
+                stamp: None,
+                files: vec![file.file],
+            }
+        })
+        .collect();
+    let started = Instant::now();
+    let placed: Vec<PlacedFile> = targets.iter().map(|target| apply.place(target)).collect();
+    let place = ms(started);
+    assert!(editor.hold_results(&apply));
+    let (mut most, mut sum) = (0.0_f64, 0.0);
+    let (mut outcomes, mut changed) = (Vec::new(), Vec::new());
+    for mut placed in placed {
+        let started = Instant::now();
+        let after = editor.apply_results_to(&mut placed);
+        let took = ms(started);
+        most = most.max(took);
+        sum += took;
+        outcomes.extend(placed.outcomes.iter().copied());
+        let (revision, text) = after.unwrap();
+        changed.push((placed, revision, text));
+    }
+    let started = Instant::now();
+    let applied = apply.finish(&outcomes, &changed);
+    let finish = ms(started);
+    let started = Instant::now();
+    editor.results_applied(&apply, applied);
+    let taken = ms(started);
+    eprintln!(
+        "{files} files, {per} lines of each: UI: ask {ask:.3} ms, change one file {most:.3} ms at most, \
+         all {sum:.1} ms, take in {taken:.3} ms; off it: place {place:.1} ms, finish {finish:.1} ms"
+    );
+}
+
+#[test]
+#[ignore = "a measure, not a check"]
+fn applying_costs() {
+    measure_applying(200, 1);
+    measure_applying(200, 50);
+    measure_applying(5, 2_000);
+}
+
 #[test]
 #[ignore = "a measure, not a check"]
 fn results_costs() {

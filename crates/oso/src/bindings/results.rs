@@ -29,6 +29,9 @@ pub const LIST: &[(&str, &str)] = &[
 
 /// A list's keys while its lines are edited: the rest are the global ones, so that letters type.
 pub const EDITING: &[(&str, &str)] = &[
+    ("C-c C-c", "search-results-apply"),
+    ("C-x C-s", "search-results-apply"),
+    ("C-c C-e", "search-results-apply"),
     ("C-c C-k", "search-results-abort"),
     ("C-x C-q", "search-results-exit"),
     ("C-c C-u", "search-results-give-back-all"),

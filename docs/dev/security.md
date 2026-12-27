@@ -154,6 +154,12 @@ features beyond the browser (T11).
   leaves the searching thread. While its lines are edited, an agent's commands there are refused, and
   typing changes no file. A restart does not carry the list, and is refused while it has changes
   ([ADR 0368](adr/0368-search-results-that-can-be-edited.md)).
+- Applying a list's changes opens the files no buffer holds, at most 200 and 64 MiB each, and changes
+  buffers; it writes no file. Refused are a file outside the searched directory, by its path or by where
+  its links lead, one in a `.git` directory there, one that may hold secrets by its name or real place, a
+  read-only one, and one open under another name. Its commands are `Person`. A file opened so starts no
+  language server until a window shows it, also in a trusted project; a server that runs already is told
+  of it, as of any open file (ADR 0368).
 - Trust is stored in `trusted-projects` in oso's configuration directory, by
   the root's path and identity, never inside the repository: on macOS its
   volume's UUID and its inode, which a restart of the machine keeps, on Linux

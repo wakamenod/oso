@@ -26,18 +26,30 @@ use crate::project::LineQuery;
 use crate::rope::Rope;
 use crate::selection::{Selection, SelectionSet};
 use crate::syntax::Highlights;
+pub use applying::{
+    PlacedFile, ResultOutcome, ResultsApplied, ResultsApply, ResultsFile, ResultsRequest,
+    ResultsTarget,
+};
 pub use editing::GiveBack;
-pub use page::{MAX_RESULT_LINE, MAX_RESULTS_TEXT, ResultLine, ResultsHeading, ResultsPage};
+pub use page::{
+    MAX_RESULT_LINE, MAX_RESULTS_TEXT, ResultLine, ResultSource, ResultsHeading, ResultsPage,
+};
 use page::{ResultPlace, Rows, counted};
+pub use place::{LineHash, LineHasher, Neighbours};
 
+mod applying;
 mod editing;
 mod page;
+mod place;
 
 /// A file open with edits not saved, as a search reads it: its real place, links followed, or its
-/// path if that is not known; its text; and whether it may hold secrets.
+/// path if that is not known; its buffer and the revision of its text; its text; and whether it may
+/// hold secrets.
 #[derive(Clone)]
 pub struct UnsavedText {
     pub place: PathBuf,
+    pub buffer: BufferId,
+    pub revision: u64,
     pub text: Rope,
     pub secret: bool,
 }
@@ -56,6 +68,8 @@ pub struct ResultsSearch {
     pub input: Option<String>,
     pub query: Arc<LineQuery>,
     pub unsaved: Vec<UnsavedText>,
+    /// Hashes the lines around each one found.
+    pub hasher: LineHasher,
 }
 
 impl std::fmt::Debug for ResultsSearch {
@@ -87,6 +101,9 @@ pub(super) struct Results {
     searches: Vec<ResultsSearch>,
     /// The places `C-o` asked to show in another window.
     shows: Vec<ResultVisit>,
+    /// What the commands of an apply asked.
+    requests: Vec<ResultsRequest>,
+    hasher: LineHasher,
 }
 
 struct List {
@@ -96,7 +113,7 @@ struct List {
     input: Option<String>,
     query: Arc<LineQuery>,
     live: Arc<AtomicU64>,
-    rows: Rows,
+    rows: Arc<Rows>,
     /// Whether a page came yet.
     filled: bool,
     /// The text and highlights of the page that came last, shared with the buffer until it is
@@ -151,7 +168,7 @@ impl Editor {
                 input: listed.input,
                 query: listed.query,
                 live: Arc::default(),
-                rows: Rows::default(),
+                rows: Arc::default(),
                 filled: false,
                 found: None,
             });
@@ -212,6 +229,7 @@ impl Editor {
             input: list.input.clone(),
             query: Arc::clone(&list.query),
             unsaved: self.unsaved_texts(),
+            hasher: self.results.hasher.clone(),
         };
         let searches = &mut self.results.searches;
         searches.retain(|other| other.buffer != buffer);
@@ -223,12 +241,14 @@ impl Editor {
     fn unsaved_texts(&self) -> Vec<UnsavedText> {
         self.buffers()
             .filter(|(_, buffer)| buffer.is_modified() && buffer.loading().is_none())
-            .filter_map(|(_, buffer)| {
+            .filter_map(|(id, buffer)| {
                 let place = buffer
                     .baseline()
                     .map(|baseline| baseline.location.as_path());
                 Some(UnsavedText {
                     place: place.or(buffer.path())?.to_path_buf(),
+                    buffer: id,
+                    revision: buffer.revision(),
                     text: buffer.text().clone(),
                     secret: buffer.verdict().is_withheld(),
                 })
@@ -264,7 +284,7 @@ impl Editor {
             rows,
         } = page;
         let list = &mut self.results.lists[at];
-        let before = std::mem::replace(&mut list.rows, rows);
+        let before = std::mem::replace(&mut list.rows, Arc::new(rows));
         let again = std::mem::replace(&mut list.filled, true);
         let text_now = text.snapshot.text.clone();
         let put_back = list.found.replace((text.clone(), highlights.clone()));

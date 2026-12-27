@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 use oso_core::buffer::Mode;
 use oso_core::command::Reach;
-use oso_core::editor::{Editor, ResultLine, ResultsHeading, ResultsPage};
+use oso_core::editor::{Editor, ResultLine, ResultsHeading, ResultsPage, ResultsRequest};
 use oso_core::menu::ForeignKeys;
 
 use super::agent::Refused;
@@ -185,18 +185,25 @@ fn an_agents_command_is_refused_in_an_edited_list() {
 }
 
 #[test]
-fn an_edited_list_is_not_saved_and_says_why() {
+fn each_key_that_applies_asks_for_the_changes_and_a_write_to_a_path_is_refused() {
     let (mut d, mut editor) = typed();
     send(&mut d, &mut editor, "M-s o");
     fill(&mut editor);
-    // With a line changed or not, and by a save or a write to a path.
     send(&mut d, &mut editor, "e C-x C-s");
-    assert!(echo(&editor).contains("cannot be saved to the files yet"));
-    send(&mut d, &mut editor, "x C-x C-s");
-    assert!(echo(&editor).contains("cannot be saved to the files yet"));
+    assert_eq!(echo(&editor), "No line was changed");
+    assert!(editor.take_results_requests().is_empty());
+    send(&mut d, &mut editor, "x");
+    for keys in ["C-c C-c", "C-x C-s", "C-c C-e"] {
+        send(&mut d, &mut editor, keys);
+        let asked = editor.take_results_requests();
+        let [ResultsRequest::Apply(apply)] = &asked[..] else {
+            panic!("{keys}: {asked:?}");
+        };
+        assert_eq!(apply.files().len(), 1, "{keys}");
+    }
     let edited = editor.current().1.text().to_string();
     send(&mut d, &mut editor, "C-x C-w l i s t M-RET");
-    assert!(echo(&editor).contains("cannot be saved to the files yet"));
+    assert!(echo(&editor).contains("C-c C-c applies its changes"));
     assert!(editor.take_save_jobs().is_empty());
     assert_eq!(editor.current().1.text().to_string(), edited);
 }

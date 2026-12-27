@@ -125,6 +125,7 @@ const COMMANDS: &[Group] = &[
             ("wdired-abort-changes", "drop edits"),
             ("wdired-exit", "stop editing names"),
             ("search-results-edit", "edit lines"),
+            ("search-results-apply", "apply edits"),
             ("search-results-abort", "drop edits"),
             ("search-results-exit", "stop editing"),
             ("search-results-give-back-all", "give back all lines"),

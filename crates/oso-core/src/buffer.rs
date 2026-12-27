@@ -69,7 +69,7 @@ pub(crate) use crossing::SeenGroup;
 pub(crate) use crossing::StagedCrossing;
 pub(crate) use edit::{Rewrap, StagedEdit};
 pub(crate) use edited::{EditedLines, Tracking, join_touching};
-pub(crate) use fields::Fields;
+pub(crate) use fields::{Fields, differing};
 pub(crate) use mode::Reveal;
 pub use mode::{ImageFormat, Mode, SqlDialect, SqlDialects};
 pub(crate) use names::{base as file_base, distinct as distinct_names};

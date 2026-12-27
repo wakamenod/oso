@@ -32,7 +32,7 @@ pub(super) fn grep(waker: &Waker) -> Grep {
             .send(UserEvent::Grepped(found))
     })
     .with_lines(lines)
-    .with_results(move |found: ResultsFound| {
+    .with_results(crate::loader::stamp_of, move |found: ResultsFound| {
         results
             .lock()
             .unwrap_or_else(PoisonError::into_inner)

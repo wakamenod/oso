@@ -1,0 +1,174 @@
+//! Tests of judging the files of a list's changes (ADR 0368). The whole way, with files and a
+//! window, is an e2e flow's.
+//!
+//! Must not depend on: a window, threads or the file system.
+
+use oso_core::buffer::{Baseline, FileStamp};
+use oso_core::editor::{ResultLine, ResultsHeading, ResultsPage};
+
+use super::*;
+
+/// An editor with a buffer for each of `files`: its path, where that leads and its inode.
+fn open(files: &[(&str, &str, u64)]) -> (Editor, Vec<BufferId>) {
+    let mut editor = Editor::default();
+    let ids = (files.iter())
+        .map(|&(path, place, inode)| {
+            let mut buffer = Buffer::visiting(PathBuf::from(path));
+            buffer.apply_carried(
+                oso_core::load::decode_all(b"text\n", oso_core::display_map::TabWidth::default()),
+                oso_core::buffer::FileFacts::default(),
+            );
+            buffer.set_baseline(Baseline {
+                location: PathBuf::from(place),
+                file: Some(FileStamp {
+                    modified: std::time::UNIX_EPOCH,
+                    len: 5,
+                    mode: 0,
+                    identity: Some((1, inode)),
+                }),
+            });
+            buffer.judge_secret(Some(&[PathBuf::from(place)]));
+            editor.add_buffer(buffer)
+        })
+        .collect();
+    (editor, ids)
+}
+
+#[test]
+fn a_file_is_refused_by_its_path_before_it_is_opened() {
+    let root = Path::new("/w/oso");
+    let why = |path: &str| refused_by_path(root, Path::new(path));
+    assert_eq!(why("/w/oso/src/a.rs"), None);
+    assert_eq!(why("/w/oso/.github/a.yml"), None);
+    for path in [
+        "/w/other/a.rs",
+        "/w/oso/../other/a.rs",
+        "/w/oso/.git/config",
+        "/w/oso/x/.git/hooks/a",
+        "/w/oso/.env",
+    ] {
+        assert!(why(path).is_some(), "{path}");
+    }
+}
+
+#[test]
+fn a_link_leads_to_the_buffer_of_its_file_and_another_name_of_it_is_refused() {
+    let (editor, ids) = open(&[
+        ("/w/a.rs", "/w/a.rs", 1),
+        ("/w/link.rs", "/w/a.rs", 1),
+        ("/w/b.rs", "/w/b.rs", 2),
+        ("/w/hard.rs", "/w/hard.rs", 2),
+    ]);
+    let judged = |at: usize, path: &str| judge(&editor, Path::new(path), (ids[at], true));
+    assert_eq!(judged(1, "/w/link.rs"), Ok(ids[0]));
+    assert_eq!(
+        judged(3, "/w/hard.rs"),
+        Err("its file is open under another name")
+    );
+    // One that was open already is taken as it is.
+    assert_eq!(
+        judge(&editor, Path::new("/w/hard.rs"), (ids[3], false)),
+        Ok(ids[3])
+    );
+}
+
+#[test]
+fn a_question_comes_only_when_some_can_be_changed_and_some_cannot() {
+    let (yes, no) = (ResultOutcome::Changed, ResultOutcome::Refused("why"));
+    let asked = |outcomes: &[ResultOutcome]| {
+        question_of(&outcomes.iter().copied().enumerate().collect::<Outcomes>())
+    };
+    assert_eq!(asked(&[yes, ResultOutcome::Done]), None);
+    assert_eq!(asked(&[no, no]), None);
+    assert_eq!(
+        asked(&[yes, no, yes]).as_deref(),
+        Some("2 of 3 lines can be changed, 1 cannot: apply the 2 lines?")
+    );
+}
+
+#[test]
+fn a_file_a_window_showed_is_the_persons_from_then_on() {
+    let (mut editor, ids) = open(&[("/w/a.rs", "/w/a.rs", 1), ("/w/b.rs", "/w/b.rs", 2)]);
+    let mut applying = Applying {
+        running: None,
+        begun: 0,
+        unshown: ids.iter().copied().collect(),
+    };
+    assert!(!applying.forget_shown(&editor));
+    editor.show(ids[0]);
+    assert!(applying.forget_shown(&editor));
+    // Hidden again, it stays the person's; the other is still the apply's.
+    editor.show(ids[1]);
+    editor.show(ids[0]);
+    assert_eq!(applying.unshown, HashSet::from([ids[1]]));
+}
+
+#[test]
+fn a_file_and_a_link_to_it_both_opened_are_one_target() {
+    let (editor, ids) = open(&[("/w/a.rs", "/w/a.rs", 1), ("/w/link.rs", "/w/a.rs", 1)]);
+    // Each is held by the other.
+    let judged = |at: usize, path: &str| judge(&editor, Path::new(path), (ids[at], true));
+    assert_eq!(judged(0, "/w/a.rs"), Ok(ids[1]));
+    assert_eq!(judged(1, "/w/link.rs"), Ok(ids[0]));
+    let target = |id: BufferId, file: usize| ResultsTarget {
+        buffer: id,
+        revision: 0,
+        text: Rope::default(),
+        stamp: None,
+        files: vec![file],
+    };
+    let mut targets = Vec::new();
+    group(&mut targets, target(ids[1], 0), "/w/a.rs".into());
+    group(&mut targets, target(ids[0], 1), "/w/a.rs".into());
+    group(&mut targets, target(ids[0], 2), "/w/b.rs".into());
+    let found: Vec<_> = (targets.iter())
+        .map(|(target, _)| (target.buffer, target.files.clone()))
+        .collect();
+    assert_eq!(found, [(ids[1], vec![0, 1]), (ids[0], vec![2])]);
+}
+
+#[test]
+fn a_step_of_an_apply_that_was_stopped_is_not_the_next_ones() {
+    let mut applying = Applying::default();
+    assert!(!applying.takes(0));
+    let (mut editor, _) = open(&[("/w/a.rs", "/w/a.rs", 1)]);
+    applying.begun = 2;
+    applying.running = Some(Running {
+        apply: typed_in_a_list(&mut editor),
+        outcomes: Vec::new(),
+        opened: Vec::new(),
+        stage: Stage::Placing,
+    });
+    assert!(!applying.takes(1));
+    assert!(applying.takes(2));
+}
+
+/// The changes of a list of one line of `/w/a.rs`, in which `x` was typed.
+fn typed_in_a_list(editor: &mut Editor) -> ResultsApply {
+    editor
+        .open_project_search("/w".into(), "w", "project-search")
+        .unwrap();
+    let prompt = editor.prompt().unwrap().buffer();
+    let typed = |at: usize, text: &'static str| oso_core::buffer::Replacement {
+        range: at..at,
+        text,
+    };
+    editor.apply_edits(prompt, &[typed(0, "text")]).unwrap();
+    editor.match_completion();
+    editor.list_search_results().unwrap();
+    let search = editor.take_results_searches().pop().unwrap();
+    let heading = ResultsHeading {
+        input: search.input.as_deref(),
+        project: &search.name,
+        cut: false,
+    };
+    let line = ResultLine::new("a.rs".into(), 1, b"text", 0..4, false);
+    let page = ResultsPage::new(&heading, vec![line], &search.query);
+    editor.results_found(search.buffer, search.generation, page);
+    editor.edit_results().unwrap();
+    let end = editor.current().1.text().to_string().rfind("text").unwrap();
+    editor
+        .apply_edits(search.buffer, &[typed(end, "x")])
+        .unwrap();
+    editor.results_to_apply().unwrap().unwrap()
+}

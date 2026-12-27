@@ -6,6 +6,10 @@
 
 use oso_core::editor::ResultVisit;
 
+mod applying;
+
+pub(super) use applying::{ApplyStep, Applying};
+
 use super::App;
 use crate::grep::ResultsFound;
 
@@ -18,6 +22,7 @@ impl App {
         for place in self.editor.take_result_shows() {
             self.show_result(place);
         }
+        self.sync_applying();
     }
 
     /// A list's search ended: the list shows its page, if it is still its newest.

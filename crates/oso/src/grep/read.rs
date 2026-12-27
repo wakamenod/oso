@@ -9,9 +9,22 @@ use std::ops::Range;
 
 use oso_core::project::{BLOCK, LineQuery, MAX_LINE};
 
-/// What a matching line is handed to: its number from 1, the offset of its start in the file,
-/// its bytes and where its first match is. It says whether to go on.
-pub(crate) type Hit<'a> = dyn FnMut(usize, u64, &[u8], Range<usize>) -> bool + 'a;
+/// What takes the matching lines of a file.
+pub(crate) trait Hit {
+    /// Takes a line: its number from 1, the offset of its start in the file, its bytes and where
+    /// its first match is. It says whether to go on.
+    fn hit(&mut self, line: usize, offset: u64, bytes: &[u8], first: Range<usize>) -> bool;
+
+    /// The whole lines of `block`, from `offset` in the file, were searched, and their matching
+    /// ones taken.
+    fn searched(&mut self, _block: &[u8], _offset: u64) {}
+}
+
+impl<F: FnMut(usize, u64, &[u8], Range<usize>) -> bool> Hit for F {
+    fn hit(&mut self, line: usize, offset: u64, bytes: &[u8], first: Range<usize>) -> bool {
+        self(line, offset, bytes, first)
+    }
+}
 
 /// The most bytes a searcher's block keeps between files; one grown for a long line gives the
 /// rest back.
@@ -27,7 +40,7 @@ pub(crate) fn search_file(
     mut file: impl Read,
     query: &LineQuery,
     live: &dyn Fn() -> bool,
-    hit: &mut Hit<'_>,
+    hit: &mut dyn Hit,
     block: &mut Vec<u8>,
 ) -> bool {
     block.clear();
@@ -43,7 +56,7 @@ fn read_blocks(
     file: &mut impl Read,
     query: &LineQuery,
     live: &dyn Fn() -> bool,
-    hit: &mut Hit<'_>,
+    hit: &mut dyn Hit,
     block: &mut Vec<u8>,
 ) -> bool {
     // The number of the block's first line, from 1.
@@ -95,9 +108,10 @@ fn read_blocks(
             if more {
                 let bytes = &block[found.range.clone()];
                 let offset = start + found.range.start as u64;
-                more = hit(first_line + found.line, offset, bytes, found.first);
+                more = hit.hit(first_line + found.line, offset, bytes, found.first);
             }
         });
+        hit.searched(&block[..searched], start);
         if last || !more {
             return true;
         }
