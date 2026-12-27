@@ -54,6 +54,13 @@ impl App {
         }
     }
 
+    /// In an instance `oso-restart` started that stays beside the one before: that one has its hosts, and none is looked
+    /// for here, now or once the record is read.
+    pub(in crate::app) fn leave_hosts(&mut self) {
+        self.hosting.natives.resuming.attaching.leave();
+        self.looked_for_hosts();
+    }
+
     /// The native sessions stopped whose hosts a look looks for, with their ids: none where
     /// no host may be attached.
     fn to_attach(&self) -> Vec<(SessionKey, String)> {

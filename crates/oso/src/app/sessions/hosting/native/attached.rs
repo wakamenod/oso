@@ -59,6 +59,9 @@ pub(in crate::app) struct Attaching {
     /// The record was read, which says whose hosts are looked for: until then, as a restart's
     /// carried composer may be sent to first, each session with no process may be.
     read: bool,
+    /// The instance before stays, with its hosts: none is looked for here.
+    #[cfg(unix)]
+    left: bool,
     /// Those whose replay may say again what their transcript drew.
     replaying: HashMap<SessionKey, Replaying>,
     /// Those whose replay has a turn's end the oso before told, until it comes (ADR 0312, "An
@@ -130,7 +133,16 @@ impl Attaching {
     #[cfg(unix)]
     pub(super) fn looks_for(&mut self, looked: impl IntoIterator<Item = SessionKey>) {
         self.read = true;
-        self.looking.extend(looked);
+        if !self.left {
+            self.looking.extend(looked);
+        }
+    }
+
+    /// No host is looked for, before the record is read or after: the instance before stays.
+    #[cfg(unix)]
+    pub(super) fn leave(&mut self) {
+        self.left = true;
+        self.looking.clear();
     }
 
     /// The look for hosts ended: only those taken over are awaited still, until their streams
@@ -365,6 +377,8 @@ impl App {
     pub(in crate::app) fn attach_hosts(&mut self) {}
 
     pub(in crate::app) fn attach_hosts_left(&mut self) {}
+
+    pub(in crate::app) fn leave_hosts(&mut self) {}
 }
 
 #[cfg(unix)]

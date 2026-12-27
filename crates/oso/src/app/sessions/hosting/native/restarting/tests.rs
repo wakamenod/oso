@@ -94,3 +94,39 @@ fn a_state_resumes_only_the_sessions_of_drivers_resumed_here() {
     assert!(resuming.restarts("b"));
     assert!(!resuming.restarts("g"));
 }
+
+/// The record is read once, before the state came or after: a session whose host the look did not find is not awaited for
+/// good.
+#[cfg(unix)]
+#[test]
+fn a_state_that_comes_after_the_record_was_read_leaves_what_is_known_of_the_hosts() {
+    let may = crate::sessions::stream::host::may_attach();
+    let mut resuming = Resuming::default();
+    assert_eq!(resuming.attaching.awaits(1), may, "the record is not read");
+    resuming.attaching.looks_for([1]);
+    resuming.carry(vec![resume("b")]);
+    assert!(resuming.restarts("b"));
+    assert!(resuming.attaching.awaits(1), "it is looked for still");
+    resuming.attaching.looked();
+    assert!(!resuming.awaits(1, Some("a")));
+}
+
+/// The instance before stays, with its hosts, and so may this one: no look ends then, so no session is noted as looked for,
+/// whether the record was read before or is read after.
+#[cfg(unix)]
+#[test]
+fn no_session_is_awaited_for_its_host_once_the_instance_before_stays() {
+    for read_first in [true, false] {
+        let mut resuming = Resuming::default();
+        if read_first {
+            resuming.attaching.looks_for([1]);
+        }
+        resuming.carry(vec![resume("a")]);
+        resuming.resumes.clear();
+        resuming.attaching.leave();
+        if !read_first {
+            resuming.attaching.looks_for([1]);
+        }
+        assert!(!resuming.awaits(1, Some("a")), "read first: {read_first}");
+    }
+}
