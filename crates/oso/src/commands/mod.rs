@@ -369,6 +369,15 @@ pub(crate) fn prompt_default(editor: &oso_core::editor::Editor, name: &str) -> O
         .or_else(|| runs::prompt_default(editor, name))
 }
 
+/// The rows that the prompt of the command `name`, which reads any text, lists, if any: the commands
+/// that `compile` ran before (ADR 0361).
+pub(crate) fn prompt_rows(
+    editor: &oso_core::editor::Editor,
+    name: &str,
+) -> Option<std::sync::Arc<[oso_core::complete::Candidate]>> {
+    runs::prompt_rows(editor, name)
+}
+
 /// The label of the prompt the command `name` opens, with a prefix argument if `prefix`, where it
 /// says more than the command's own: `M-!`'s, `M-&`'s and `compile`'s name the directory the
 /// command runs in (ADR 0261, ADR 0361).

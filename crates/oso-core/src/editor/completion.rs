@@ -125,6 +125,28 @@ impl Editor {
         Ok(id)
     }
 
+    /// Opens a prompt that reads any text and lists `items` in their order below it. What is typed
+    /// is its answer, an item only with nothing typed or once it is moved to.
+    ///
+    /// # Errors
+    ///
+    /// As [`Editor::open_completion`].
+    pub fn open_text_over(
+        &mut self,
+        label: impl Into<String>,
+        history: &'static str,
+        items: Arc<[Candidate]>,
+    ) -> Result<PromptId, PromptError> {
+        let style = CompletionStyle {
+            given_order: true,
+            takes_input: true,
+            ..CompletionStyle::default()
+        };
+        let id = self.open_completion_as(label, history, items, style)?;
+        self.prefer_typed_input();
+        Ok(id)
+    }
+
     /// Keeps the answer of the prompt `id` out of its history: a control socket request opened
     /// it, so it is not the person's (ADR 0076).
     pub fn keep_out_of_history(&mut self, id: PromptId) {

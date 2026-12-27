@@ -511,8 +511,13 @@ fn a_run_asks_about_unsaved_files_and_starts_once_they_are_saved() {
     app.wait_for("the question", question);
     app.send_keys("y");
     wait("one\nXone\n");
-    // With nothing unsaved it asks nothing.
-    app.send_keys("C-c c r");
+    // The prompt lists what ran here, and an empty answer runs the first. With nothing unsaved it
+    // asks nothing.
+    app.send_keys("C-x p c");
+    app.wait_for("the row", |state| {
+        state["prompts"].to_string().contains(r#""make""#)
+    });
+    app.send_keys("RET");
     wait("one\nXone\nXone\n");
     // A file that another program wrote is not saved over, and nothing runs.
     app.send_keys("Y");

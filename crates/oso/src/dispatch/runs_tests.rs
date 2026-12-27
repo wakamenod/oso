@@ -58,6 +58,57 @@ fn an_empty_answer_runs_the_last_command() {
     assert_eq!(editor.take_run_requests(), [asked("make")]);
 }
 
+/// The rows that the open prompt lists, or `None` for one with no list.
+fn rows(editor: &Editor) -> Option<Vec<String>> {
+    let rows = editor.prompt()?.candidates()?;
+    Some((rows.shown(20)).map(|(_, row)| row.text().into()).collect())
+}
+
+#[cfg(unix)]
+#[test]
+fn what_is_typed_runs_and_an_earlier_command_only_once_moved_to() {
+    let (mut d, mut editor) = at("alpha\n", &[0]);
+    let buffer = editor.window().buffer();
+    editor.set_buffer_directory(buffer, "/w".into());
+    let root = Path::new("/w");
+    editor.begin_run(Path::new("/other"), root, "make other", false);
+    for command in ["just check", "just ci"] {
+        editor.begin_run(root, root, command, false);
+    }
+    let mut ran = |keys: &str| {
+        send(&mut d, &mut editor, "C-x p c");
+        assert_eq!(rows(&editor).unwrap(), ["just ci", "just check"]);
+        send(&mut d, &mut editor, keys);
+        match &editor.take_run_requests()[..] {
+            [RunRequest::Compile { command, .. }] => command.clone(),
+            other => panic!("{other:?}"),
+        }
+    };
+    assert_eq!(ran("RET"), "just ci");
+    assert_eq!(ran("C-n RET"), "just check");
+    // Both rows match, and neither stands in for it.
+    assert_eq!(ran("j u s t SPC c RET"), "just c");
+    assert_eq!(ran("j u s t SPC c C-n RET"), "just ci");
+}
+
+#[test]
+fn a_command_with_a_secret_leaves_the_prompt_with_no_rows_and_no_default() {
+    let (mut d, mut editor) = at("alpha\n", &[0]);
+    let buffer = editor.window().buffer();
+    editor.set_buffer_directory(buffer, "/w".into());
+    let root = Path::new("/w");
+    editor.begin_run(root, root, "make", false);
+    editor.begin_run(root, root, "TOKEN=hunter2 make", true);
+    // An empty answer never runs the one before it in its place.
+    send(&mut d, &mut editor, "C-x p c");
+    assert_eq!(rows(&editor), None);
+    send(&mut d, &mut editor, "RET");
+    assert_eq!(editor.take_run_requests(), []);
+    editor.begin_run(root, root, "make", false);
+    send(&mut d, &mut editor, "C-x p c");
+    assert_eq!(rows(&editor).unwrap(), ["make"]);
+}
+
 #[test]
 fn the_keys_of_errors_and_of_a_run_s_buffer_ask_the_host() {
     let (mut d, mut editor) = at("alpha\n", &[0]);

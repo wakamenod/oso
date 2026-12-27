@@ -9,8 +9,11 @@
 //! - Each is `Person`: the agent channel never runs one, nor reads what one wrote.
 //! - The command is the person's string, whole, as `M-!`'s is.
 
+use std::sync::Arc;
+
 use oso_core::buffer::{BufferId, Mode};
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
+use oso_core::complete::Candidate;
 use oso_core::editor::{Editor, RunRequest};
 use oso_core::minibuffer::KeyAnswer;
 use oso_core::selection::SelectionSet;
@@ -44,7 +47,7 @@ pub(crate) const LISTED: &str = "run-go-to-listed";
 pub const COMMANDS: &[Command] = &[
     Command {
         name: COMPILE,
-        doc: "Run a command read in a prompt, such as `just ci`, at the root of this buffer's project, and find the places in files that it names.\n\nIt runs as `$SHELL -c COMMAND` in the background, with no standard input, and its output goes to `*run: NAME*`, shown beside. An empty answer runs the command that ran here last, and `M-p` brings back earlier ones. `next-error` goes to its errors one by one, one for a failure however many calls led to it, `recompile` runs it again, and `kill-compilation` stops it. It takes files as they are on disk, so if some of the project have unsaved edits it asks once: `y` saves them all and then runs, `n` runs with what is on disk, and `C-g` runs nothing. If a file cannot be saved, nothing runs.\n\nOne run goes on for a project, a worktree having its own, and at most 4 in all. The same command again stops the one before first; another asks. In a session's buffer it runs in the session's directory. Agents never read what it wrote.\n\nWith a prefix argument, such as `C-u`, it runs in this buffer's own directory.",
+        doc: "Run a command read in a prompt, such as `just ci`, at the root of this buffer's project, and find the places in files that it names.\n\nIt runs as `$SHELL -c COMMAND` in the background, with no standard input, and its output goes to `*run: NAME*`, shown beside. The prompt lists the commands that ran here before, the last one first, which an empty answer runs. What you type runs as you typed it: a row runs only when nothing is typed or you moved to it. `M-p` brings back the commands of every project. `next-error` goes to its errors one by one, one for a failure however many calls led to it, `recompile` runs it again, and `kill-compilation` stops it. It takes files as they are on disk, so if some of the project have unsaved edits it asks once: `y` saves them all and then runs, `n` runs with what is on disk, and `C-g` runs nothing. If a file cannot be saved, nothing runs.\n\nOne run goes on for a project, a worktree having its own, and at most 4 in all. The same command again stops the one before first; another asks. In a session's buffer it runs in the session's directory. Agents never read what it wrote.\n\nWith a prefix argument, such as `C-u`, it runs in this buffer's own directory.",
         args: ArgSpec::Text {
             prompt: "Run: ",
             history: "compile",
@@ -208,6 +211,20 @@ pub(crate) fn prompt_default(editor: &Editor, name: &str) -> Option<String> {
     let root = editor.run_root(editor.tiled().0.buffer());
     let (_, command, secret) = editor.run_command(&root)?;
     (!secret).then(|| command.to_owned())
+}
+
+/// The rows of `compile`'s prompt: the commands that ran for the root, the newest first. There are
+/// none unless the first is the one that an empty answer runs, which the list selects in its place,
+/// and none while a buffer that may hold secrets shows, as no history is read then.
+pub(crate) fn prompt_rows(editor: &Editor, name: &str) -> Option<Arc<[Candidate]>> {
+    let last = prompt_default(editor, name)?;
+    let root = editor.run_root(editor.tiled().0.buffer());
+    let commands = editor.run_commands(&root);
+    (commands.first() == Some(&last) && !editor.shows_secret()).then(|| {
+        (commands.iter())
+            .map(|command| Candidate::new(command.as_str(), "", ""))
+            .collect()
+    })
 }
 
 fn compile(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {

@@ -336,6 +336,14 @@ impl Dispatcher {
                 };
                 editor.open_completion_as(prompt, history, items, style)
             }
+            // What is typed is the answer, and a row only once it is moved to (ADR 0361).
+            Kind::Text {
+                history: Some(history),
+            } if let Some(rows) = (self.registry.get(id))
+                .and_then(|command| crate::commands::prompt_rows(editor, command.name)) =>
+            {
+                editor.open_text_over(label.unwrap_or_else(|| prompt.to_owned()), history, rows)
+            }
             _ => editor.open_prompt(label.unwrap_or_else(|| prompt.to_owned()), kind),
         };
         match opened {
