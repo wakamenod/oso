@@ -37,9 +37,11 @@ mod unix {
 
     pub(super) fn main() {
         let args: Vec<String> = std::env::args().skip(1).collect();
-        // Cargo's own arguments are none, or options.
-        match args.first() {
-            Some(udid) if !udid.starts_with('-') => helper(udid, args.get(1)),
+        // Cargo's own arguments are none, options, or words that choose tests by name: with those
+        // none runs, so that a helper started without its Xcode never starts helpers of its own.
+        match (args.first(), args.get(1)) {
+            (Some(udid), Some(xcode)) if xcode.starts_with('/') => helper(udid, xcode),
+            (Some(word), _) if !word.starts_with('-') => {}
             _ => {
                 a_picture_that_moves_ends_with_its_last_one();
                 a_device_that_turns_shows_its_new_size();
@@ -96,8 +98,8 @@ mod unix {
         }
     }
 
-    fn helper(udid: &str, xcode: Option<&String>) {
-        assert_eq!(xcode.map(String::as_str), Some("/Xcode"));
+    fn helper(udid: &str, xcode: &str) {
+        assert_eq!(xcode, "/Xcode");
         let channel = Channel::new(ControlStream::inherited().unwrap()).unwrap();
         let udid = udid.to_owned();
         let served = serve(channel, move |news| {
