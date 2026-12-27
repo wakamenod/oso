@@ -67,6 +67,7 @@ mod projects;
 mod recent_files;
 mod reloads;
 mod restart;
+mod results;
 mod reviews;
 mod runs;
 mod saves;

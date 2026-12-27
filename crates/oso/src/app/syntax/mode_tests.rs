@@ -67,6 +67,7 @@ every_mode!(
     SessionHosts,
     PdfOutline,
     PdfOccur,
+    SearchResults,
     Help,
     Review,
     ReviewFiles,

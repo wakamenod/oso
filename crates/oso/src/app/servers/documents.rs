@@ -124,6 +124,7 @@ fn language_id(mode: Mode, path: &std::path::Path) -> &'static str {
         | Mode::SessionHosts
         | Mode::PdfOutline
         | Mode::PdfOccur
+        | Mode::SearchResults
         | Mode::Help
         | Mode::Review
         | Mode::ReviewFiles

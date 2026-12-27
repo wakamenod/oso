@@ -109,6 +109,7 @@ impl Table {
             | Mode::SessionHosts
             | Mode::PdfOutline
             | Mode::PdfOccur
+            | Mode::SearchResults
             | Mode::Help
             | Mode::Review
             | Mode::ReviewFiles

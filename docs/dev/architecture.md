@@ -1041,6 +1041,14 @@ The UI thread never blocks on I/O or parsing:
   narrows a whole search's input sends that search's generation, and `oso-grep` looks through
   the lines it kept, at most 16 MiB, instead of walking
   ([ADR 0114](adr/0114-projects-trust-finding-files-and-searching-a-project.md)).
+- A list of search results (`editor/results.rs`) asks for a search of its own, with the texts and
+  real places of the files open with unsaved edits, each text a rope's O(1) clone. `grep/whole.rs`
+  runs it on a thread of its own, `oso-results`, which tells by the root's real place which of them
+  are the project's. It has that search's walk and searchers, which end with it, keeps
+  whole lines, at most 16 MiB of text, and builds the list's text, display model and highlights there
+  (`editor/results/page.rs`). It comes back as `UserEvent::ResultsFound`, and the editor puts it in at
+  O(1) (glue in `app/results.rs`,
+  [ADR 0368](adr/0368-search-results-that-can-be-edited.md)).
 - `consult-line`'s search of a buffer's lines (`M-s l`) is a third source of that prompt
   (`editor/project_search/lines.rs`): each changed input hands a snapshot of the buffer's text,
   a rope's O(1) clone, with the query to `oso-lines` (`grep/lines.rs`, glue in `app/greps.rs`),

@@ -1,7 +1,8 @@
 //! Searching a project's files for `project-search` (ADR 0114): a thread of its own, `oso-grep`,
 //! walks the files `project-find-file` lists and hands each to searching threads, which read it
 //! and match its lines. The selected row's preview is read in `grep/preview.rs`, and a buffer's
-//! lines are searched for `consult-line` on `oso-lines`, in `grep/lines.rs` (ADR 0154).
+//! lines are searched for `consult-line` on `oso-lines`, in `grep/lines.rs` (ADR 0154). A list of
+//! results is searched for in `grep/whole.rs` (ADR 0368).
 //!
 //! Must not depend on: `app`, winit or the UI thread; this reads the file system, and the caller
 //! supplies the wake-up.
@@ -46,11 +47,13 @@ mod files;
 mod lines;
 mod preview;
 mod read;
+mod whole;
 
 pub use lines::{FoundLines, LineSearcher};
 
 pub(crate) use preview::lines::{LINE_KEPT, RowLines, part_buffer, read_lines, read_whole};
 pub use preview::{Previewed, Previewer};
+pub use whole::ResultsFound;
 
 /// How often a search sends the rows it found.
 pub const BATCH_EVERY: Duration = Duration::from_millis(30);
@@ -172,6 +175,8 @@ pub(crate) fn opened_as_judged(_: &Directory, _: Option<&[PathBuf]>) -> bool {
 pub struct Grep {
     requests: Option<Sender<ProjectSearchRequest>>,
     lines: LineSearcher,
+    /// Takes the page of each list of results (ADR 0368).
+    results: whole::SendPage,
     send: SendRows,
     leads: Leads,
     /// The home directory as the person's environment spells it, which the thread finds the
@@ -192,6 +197,7 @@ impl Grep {
             requests: None,
             // The app gives one that wakes it; this one's rows go nowhere.
             lines: LineSearcher::new(|_| true),
+            results: Arc::new(|_| true),
             send: Arc::new(send),
             leads,
             home,
@@ -388,8 +394,8 @@ impl Visit for Handing<'_> {
             },
             None => task,
         };
-        let (rows, kept) = self.here.run(task);
-        self.search.file_done(rows, kept);
+        let found = self.here.run(task);
+        self.search.file_done(found);
     }
 
     fn entry(&mut self) {

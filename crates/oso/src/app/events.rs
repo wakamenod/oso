@@ -91,6 +91,8 @@ impl App {
         self.sync_devices();
         // What commands asked of a file's previews, and what an edit or a move changed (ADR 0360).
         self.sync_previews();
+        // What the lists of search results asked (ADR 0368).
+        self.sync_results();
         // What `diff-goto-source` asked to look for (ADR 0334).
         self.serve_diff_visits();
         // The conflicts smerge-mode asked to find again (ADR 0335).
@@ -231,6 +233,7 @@ impl App {
             UserEvent::Scanned(scanned) => self.scanned(scanned),
             UserEvent::Grepped(found) => self.grepped(event_loop, found),
             UserEvent::LinesFound(found) => self.lines_found(event_loop, found),
+            UserEvent::ResultsFound(found) => self.results_found(*found),
             UserEvent::Previewed(read) => self.previewed(read),
             UserEvent::Conversations(report) => self.conversations_reported(event_loop, report),
             UserEvent::DiagnosticsListed(rows) => self.diagnostics_listed(rows),

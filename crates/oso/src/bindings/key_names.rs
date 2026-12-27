@@ -195,6 +195,7 @@ const COMMANDS: &[Group] = &[
             ("markdown-code-block-save", "save"),
             ("project-find-file", "file in project…"),
             ("project-search", "search project…"),
+            ("search-list-results", "list results"),
             ("project-switch-project", "switch project…"),
             ("compile", "run a command…"),
             ("next-error", "next error"),

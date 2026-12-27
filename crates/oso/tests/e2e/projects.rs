@@ -1,6 +1,7 @@
 //! Projects in the running app (ADR 0114): `C-x p f` over a real directory on the walking
 //! thread, `M-s r` over it on the searching threads, each row drawn behind the float on `C-M-n`
-//! (ADR 0233), `RET` visiting the file or the line found, `C-u`'s directory prompt, and
+//! (ADR 0233), `RET` visiting the file or the line found, `M-s o` listing the lines (ADR 0368),
+//! `C-u`'s directory prompt, and
 //! `trust-project` and `untrust-project` with the record they write beside the configuration
 //! file; and `C-c p p` over `[projects] search-path` on the scanning thread, opening dired
 //! (ADR 0197).
@@ -110,6 +111,41 @@ fn m_s_r_searches_the_project_and_ret_visits_the_line() {
     let state = app.wait_for("the line", |state| cursor(state) == (2, 2));
     assert!(state["prompts"].as_array().is_some_and(Vec::is_empty));
     assert_eq!(state["cursor"]["mark"]["offset"], 0, "the place before");
+    let log = app.stop_and_read_log();
+    assert!(!log.contains("needle"), "nothing of the search is logged");
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn m_s_o_lists_the_search_and_c_o_shows_a_lines_place_in_another_window() {
+    let scratch = Scratch::new("projects-list");
+    let main = project(&scratch);
+    let mut app = App::start(Some(&main), scratch.path());
+    app.wait_until_ready();
+    restricted(&mut app, "proj-search");
+    app.send_keys("M-s r");
+    app.send_keys(&typing("needle"));
+    searched(&mut app);
+    app.send_keys("M-s o");
+    // `.env`, `docs/notes.md` and `src/main.rs`, each after an empty line: the cursor goes to the
+    // first line found once they are there.
+    let state = app.wait_for("the list", |state| {
+        state["buffer"]["name"] == "*search: proj-search*" && cursor(state) == (3, 7)
+    });
+    assert!(state["prompts"].as_array().is_some_and(Vec::is_empty));
+    app.send_keys("M-n");
+    app.wait_for("the next file", |state| cursor(state) == (6, 7));
+    app.send_keys("C-o");
+    let state = app.wait_for("another window", |state| {
+        state["windows"]
+            .as_array()
+            .is_some_and(|windows| windows.len() == 2)
+    });
+    assert_eq!(state["buffer"]["name"], "*search: proj-search*");
+    app.send_keys("C-x o");
+    app.wait_for("its line", |state| {
+        state["buffer"]["name"] == "notes.md" && cursor(state) == (2, 2)
+    });
     let log = app.stop_and_read_log();
     assert!(!log.contains("needle"), "nothing of the search is logged");
 }

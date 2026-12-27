@@ -1,0 +1,355 @@
+//! The text of a list of a search's results (ADR 0368): the lines found, laid out under their
+//! files, and which line of the text shows which.
+//!
+//! Must not depend on: the editor's state, or the host's threads or I/O. The host builds a page
+//! on a thread of its own, as it goes over all of the text.
+//!
+//! - Any list can use it: a page is made of [`ResultLine`]s, each a file, a line number and the
+//!   line's text, whoever found them.
+//! - What a row looks like is said in [`Layout`] alone.
+//! - A line shows whole up to [`MAX_RESULT_LINE`] bytes, and a longer one around its match, with
+//!   `…` where some is left out. A line of a file that may hold secrets has no text.
+//! - A control character in a path or in what was searched for shows as U+FFFD, so that neither
+//!   makes a line of the list.
+
+use std::ops::Range;
+use std::sync::Arc;
+
+use crate::display_map::TabWidth;
+use crate::load::{Builder, Reloaded};
+use crate::project::{LineQuery, cut_bounds, push_cut};
+use crate::rope::Rope;
+use crate::syntax::{Highlight, Highlights};
+
+/// The most bytes of a line a list shows whole.
+pub const MAX_RESULT_LINE: usize = 4 * 1024;
+
+/// The most bytes of lines one list takes.
+pub const MAX_RESULTS_TEXT: usize = 16 * 1024 * 1024;
+
+/// How many bytes before its match a cut line starts.
+const BEFORE_MATCH: usize = 1024;
+
+/// What a line of a file that may hold secrets shows for its text (ADR 0114).
+const WITHHELD: &str = "may hold secrets";
+
+/// A byte order mark, which no buffer holds.
+const BOM: &[u8] = b"\xEF\xBB\xBF";
+
+/// A line a list shows: its file's path from the root, its number from 1, the column of its match
+/// in characters, and its text.
+#[derive(Clone)]
+pub struct ResultLine {
+    path: Arc<str>,
+    line: usize,
+    column: usize,
+    /// `None` for a file that may hold secrets.
+    text: Option<Box<str>>,
+}
+
+impl ResultLine {
+    /// The line `line` of the file at `path`, whose bytes, with no line break, are `bytes`, and
+    /// whose first match is at `first`. With `secret`, the file may hold secrets, and the line
+    /// keeps no text.
+    pub fn new(
+        path: Arc<str>,
+        line: usize,
+        bytes: &[u8],
+        first: Range<usize>,
+        secret: bool,
+    ) -> Self {
+        // As a buffer of the file holds it.
+        let mark = if line == 1 && bytes.starts_with(BOM) {
+            BOM.len()
+        } else {
+            0
+        };
+        let bytes = &bytes[mark..];
+        let start = first.start.saturating_sub(mark).min(bytes.len());
+        let end = first.end.saturating_sub(mark).clamp(start, bytes.len());
+        let column = bytes[..start]
+            .utf8_chunks()
+            .map(|chunk| chunk.valid().chars().count() + chunk.invalid().len())
+            .sum();
+        Self {
+            path,
+            line,
+            column,
+            text: (!secret).then(|| shown(bytes, start..end)),
+        }
+    }
+
+    /// How many bytes of [`MAX_RESULTS_TEXT`] it takes.
+    pub fn cost(&self) -> usize {
+        self.text.as_ref().map_or(0, |text| text.len())
+    }
+}
+
+/// What a list shows of `line`, whose first match is at `first`.
+fn shown(line: &[u8], first: Range<usize>) -> Box<str> {
+    let start = if line.len() <= MAX_RESULT_LINE || first.end <= MAX_RESULT_LINE {
+        0
+    } else {
+        first.start.saturating_sub(BEFORE_MATCH)
+    };
+    let end = (start + MAX_RESULT_LINE).min(line.len());
+    let mut text = String::with_capacity(end - start + 2 * '…'.len_utf8());
+    push_cut(&mut text, line, cut_bounds(line, start, end));
+    text.into()
+}
+
+/// What a list's first line says of its search.
+pub struct ResultsHeading<'a> {
+    /// What was typed, if it may show.
+    pub input: Option<&'a str>,
+    /// The project's name.
+    pub project: &'a str,
+    /// The search stopped at a limit, or could not read some file.
+    pub cut: bool,
+}
+
+/// Where a line of a list's text leads: its file's path from the root, the line from 1, and the
+/// column in characters.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(in crate::editor) struct ResultPlace {
+    pub(in crate::editor) path: Arc<str>,
+    pub(in crate::editor) line: usize,
+    pub(in crate::editor) column: usize,
+}
+
+/// A line of the text that shows a line found.
+struct Row {
+    /// The line of the text, from 0.
+    at: usize,
+    /// Where the found line's own text starts, in the list's text.
+    start: usize,
+    /// Its file, by its index.
+    file: usize,
+    line: usize,
+    column: usize,
+}
+
+/// Which lines of a list's text show what.
+#[derive(Default)]
+pub(in crate::editor) struct Rows {
+    /// Each file's path, and the line of the text it begins on: its heading's.
+    files: Vec<(Arc<str>, usize)>,
+    /// In the text's order.
+    rows: Vec<Row>,
+}
+
+impl Rows {
+    /// Where the text's line `at` leads: a file's heading to its first line found.
+    pub(in crate::editor) fn place(&self, at: usize) -> Option<ResultPlace> {
+        let next = self.rows.partition_point(|row| row.at < at);
+        let row = self.rows.get(next)?;
+        let (path, heading) = self.files.get(row.file)?;
+        (row.at == at || *heading == at).then(|| ResultPlace {
+            path: Arc::clone(path),
+            line: row.line,
+            column: row.column,
+        })
+    }
+
+    /// Where the text of the first line found starts.
+    pub(in crate::editor) fn first(&self) -> Option<usize> {
+        self.rows.first().map(|row| row.start)
+    }
+
+    /// Where the text starts of the line found nearest to `place`: in its file, the first at its
+    /// line or after it, else the file's last. `None` if the file has none.
+    pub(in crate::editor) fn nearest(&self, place: &ResultPlace) -> Option<usize> {
+        let file = (self.files.iter()).position(|(path, _)| *path == place.path)?;
+        let of_file = || self.rows.iter().filter(|row| row.file == file);
+        of_file()
+            .find(|row| row.line >= place.line)
+            .or_else(|| of_file().next_back())
+            .map(|row| row.start)
+    }
+
+    /// Where the text starts of the first line found of the file `count` files after the one the
+    /// text's line `at` is in, or before it for a negative count; `None` past either end.
+    pub(in crate::editor) fn file_from(&self, at: usize, count: isize) -> Option<usize> {
+        // The files that begin at `at` or before it.
+        let begun = self.files.partition_point(|(_, heading)| *heading <= at);
+        let wanted = begun.checked_add_signed(count)?.checked_sub(1)?;
+        let row = self.rows.partition_point(|row| row.file < wanted);
+        (self.rows.get(row))
+            .filter(|row| row.file == wanted)
+            .map(|row| row.start)
+    }
+
+    /// How many lines and files are listed.
+    pub(in crate::editor) fn counts(&self) -> (usize, usize) {
+        (self.rows.len(), self.files.len())
+    }
+}
+
+/// A list's text with its highlights, and which lines show what. `Debug` says nothing of it.
+pub struct ResultsPage {
+    pub(in crate::editor) text: Reloaded,
+    pub(in crate::editor) highlights: Highlights,
+    pub(in crate::editor) rows: Rows,
+}
+
+impl std::fmt::Debug for ResultsPage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ResultsPage").finish_non_exhaustive()
+    }
+}
+
+impl ResultsPage {
+    /// The page of `lines`, in any order, that `query` found. O(n log n) in the lines and linear
+    /// in their text, so a host's thread builds it, never the UI's.
+    pub fn new(
+        heading: &ResultsHeading<'_>,
+        mut lines: Vec<ResultLine>,
+        query: &LineQuery,
+    ) -> Self {
+        lines.sort_by(|a, b| a.path.cmp(&b.path).then(a.line.cmp(&b.line)));
+        let layout = Layout::of(&lines);
+        let mut out = Writer::default();
+        let mut rows = Rows::default();
+        let mut found = Vec::new();
+        out.push(&title(heading, &lines), Some(Highlight::GitDetail));
+        for line in &lines {
+            if (rows.files.last()).is_none_or(|(path, _)| **path != *line.path) {
+                rows.files.push((Arc::clone(&line.path), 0));
+                let at = layout.begin_file(&mut out, &line.path);
+                if let Some(file) = rows.files.last_mut() {
+                    file.1 = at;
+                }
+            }
+            layout.begin_row(&mut out, line.line);
+            rows.rows.push(Row {
+                at: out.line,
+                start: out.text.len(),
+                file: rows.files.len() - 1,
+                line: line.line,
+                column: line.column,
+            });
+            match &line.text {
+                Some(text) => {
+                    query.highlights(text, &mut found);
+                    out.push_marked(text, &found);
+                }
+                None => out.push(WITHHELD, Some(Highlight::GitDetail)),
+            }
+        }
+        let mut builder = Builder::new(Some(out.text.len() as u64), TabWidth::default());
+        builder.push_text(&out.text);
+        builder.finish();
+        let mut highlights = Highlights::new(out.text.len());
+        highlights.replace(0..out.text.len(), out.runs);
+        Self {
+            text: builder.snapshot().compared_with(&Rope::new()),
+            highlights,
+            rows,
+        }
+    }
+}
+
+/// The list's first line.
+fn title(heading: &ResultsHeading<'_>, lines: &[ResultLine]) -> String {
+    let mut files = 0;
+    let mut last: Option<&str> = None;
+    for line in lines {
+        if last != Some(&*line.path) {
+            files += 1;
+            last = Some(&line.path);
+        }
+    }
+    let count = counted(lines.len(), files);
+    let sought = (heading.input).map_or_else(
+        || "what was typed".to_owned(),
+        |input| format!("\"{}\"", printable(input)),
+    );
+    let project = printable(heading.project);
+    let cut = if heading.cut {
+        "; not everything was searched"
+    } else {
+        ""
+    };
+    format!("{count} for {sought} in {project}{cut}")
+}
+
+/// `12 lines in 3 files`.
+pub(in crate::editor) fn counted(lines: usize, files: usize) -> String {
+    if lines == 0 {
+        return "No lines".to_owned();
+    }
+    let s = |count: usize| if count == 1 { "" } else { "s" };
+    format!("{lines} line{} in {files} file{}", s(lines), s(files))
+}
+
+/// `text` with each control character as U+FFFD.
+fn printable(text: &str) -> String {
+    let shown = |c: char| {
+        if c.is_control() {
+            char::REPLACEMENT_CHARACTER
+        } else {
+            c
+        }
+    };
+    text.chars().map(shown).collect()
+}
+
+/// What a list's rows look like: a file's path on a line of its own, after an empty one, and under
+/// it each line found, its number before its text, all texts from one column.
+struct Layout {
+    /// The cells the numbers take, set to the right.
+    number: usize,
+}
+
+impl Layout {
+    fn of(lines: &[ResultLine]) -> Self {
+        let highest = lines.iter().map(|line| line.line).max().unwrap_or(0);
+        Self {
+            number: highest.to_string().len().max(3),
+        }
+    }
+
+    /// Begins the file at `path`: the text's line it is on.
+    fn begin_file(&self, out: &mut Writer, path: &str) -> usize {
+        out.push("\n\n", None);
+        out.push(&printable(path), Some(Highlight::GitSectionHeading));
+        out.line
+    }
+
+    /// Begins the row of the line `line`, up to where its text goes.
+    fn begin_row(&self, out: &mut Writer, line: usize) {
+        out.push("\n", None);
+        let number = format!("  {line:>width$}  ", width = self.number);
+        out.push(&number, Some(Highlight::GitDetail));
+    }
+}
+
+/// A text as it is written, with its highlights' runs and the line it is on, from 0.
+#[derive(Default)]
+struct Writer {
+    text: String,
+    runs: Vec<(usize, Option<Highlight>)>,
+    line: usize,
+}
+
+impl Writer {
+    fn push(&mut self, text: &str, highlight: Option<Highlight>) {
+        self.line += text.bytes().filter(|&byte| byte == b'\n').count();
+        self.text.push_str(text);
+        self.runs.push((text.len(), highlight));
+    }
+
+    /// Pushes a line's text, its ranges `found`, in order, as matches.
+    fn push_marked(&mut self, text: &str, found: &[Range<usize>]) {
+        let mut at = 0;
+        for range in found {
+            self.push(&text[at..range.start], None);
+            self.push(&text[range.clone()], Some(Highlight::Match));
+            at = range.end;
+        }
+        self.push(&text[at..], None);
+    }
+}
+
+#[cfg(test)]
+mod tests;

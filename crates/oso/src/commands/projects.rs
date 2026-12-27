@@ -107,11 +107,22 @@ fn project_search(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     let Some(hit) = ctx.editor.take_search_hit() else {
         return Err(CommandError::new("No line was picked"));
     };
-    if ctx.editor.large_file(&hit.path).is_some() {
-        return super::files::visit(ctx, hit.path);
+    go_to(ctx, hit.path, hit.line, hit.column)
+}
+
+/// Visits the file at `path` through the loader's verdict, and goes to `line`, from 1, and
+/// `column`, in characters, once it shows.
+pub(super) fn go_to(
+    ctx: &mut Ctx<'_>,
+    path: PathBuf,
+    line: usize,
+    column: usize,
+) -> Result<(), CommandError> {
+    if ctx.editor.large_file(&path).is_some() {
+        return super::files::visit(ctx, path);
     }
     ctx.editor
-        .request_visit_at(hit.path, oso_core::load::UNASKED, hit.line, hit.column);
+        .request_visit_at(path, oso_core::load::UNASKED, line, column);
     ctx.request_redraw();
     Ok(())
 }

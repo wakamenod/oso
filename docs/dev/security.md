@@ -146,6 +146,13 @@ features beyond the browser (T11).
   and 16 MiB of ignore files read. Nothing of the list reaches a log: the
   walker's crates write only warnings
   ([ADR 0114](adr/0114-projects-trust-finding-files-and-searching-a-project.md)).
+- A list of search results holds the text of the project's files for as long as its buffer lives.
+  So it is withheld from the agent channel, every command of it is `Person`, and neither its text nor
+  what was searched for reaches a log. It searches the files a project's search does, by the same
+  rules, and a file open with unsaved edits as its buffer has it. A file that may hold secrets, by
+  its name or by its open buffer's verdict, gives its path and lines' numbers, and its text never
+  leaves the searching thread. A restart does not carry the list
+  ([ADR 0368](adr/0368-search-results-that-can-be-edited.md)).
 - Trust is stored in `trusted-projects` in oso's configuration directory, by
   the root's path and identity, never inside the repository: on macOS its
   volume's UUID and its inode, which a restart of the machine keeps, on Linux

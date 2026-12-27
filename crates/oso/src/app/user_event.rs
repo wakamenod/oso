@@ -130,6 +130,8 @@ pub enum UserEvent {
     Grepped(crate::grep::Found),
     /// A search of a buffer's lines found rows, or ended (ADR 0154).
     LinesFound(crate::grep::FoundLines),
+    /// A list of search results' page came (ADR 0368).
+    ResultsFound(Box<crate::grep::ResultsFound>),
     /// A search of conversations found rows, or ended, or the preview's text came (ADR 0145).
     Conversations(crate::sessions::history::Report),
     /// The lines around a search's row were read for its preview, or could not be (ADR 0114).

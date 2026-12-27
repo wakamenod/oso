@@ -495,6 +495,7 @@ impl Buffer {
                     | Mode::TerminalCopy
                     | Mode::PageText
                     | Mode::PdfOccur
+                    | Mode::SearchResults
                     | Mode::SpacePulls
                     | Mode::FlutterLog
                     | Mode::Run

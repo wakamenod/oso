@@ -410,15 +410,7 @@ impl Keymaps {
         };
         let major = if let Some(prompt) = editor.prompt() {
             match prompt.kind() {
-                // `session-search`'s own keys over completion's (ADR 0145).
-                Kind::Complete { .. } if editor.searches_conversations() => {
-                    Some(self.modes.searching())
-                }
-                // The float `claude` opens marks and archives sessions (ADR 0333).
-                Kind::Complete { history } if history == crate::commands::agent_sessions::PICK => {
-                    Some(self.modes.picking())
-                }
-                Kind::Complete { .. } => Some(&self.completing),
+                Kind::Complete { history } => Some(self.completing_over(editor, history)),
                 // `RET` breaks a line in a draft, which `C-c C-c` keeps (ADR 0122).
                 Kind::Draft => Some(&self.draft),
                 // The calendar's keys move its day (ADR 0193).
@@ -439,6 +431,23 @@ impl Keymaps {
             major,
             user: self.user(),
             ..Layers::global(&self.global)
+        }
+    }
+
+    /// The keys of a prompt that completes, whose history is `history`: completion's, or a prompt's
+    /// own over them.
+    fn completing_over(&self, editor: &Editor, history: &str) -> &Keymap {
+        if editor.searches_conversations() {
+            // `session-search` (ADR 0145).
+            self.modes.searching()
+        } else if editor.searches_files() {
+            // A project's search's `M-s o` (ADR 0368).
+            self.modes.searching_files()
+        } else if history == crate::commands::agent_sessions::PICK {
+            // The float `claude` opens marks and archives sessions (ADR 0333).
+            self.modes.picking()
+        } else {
+            &self.completing
         }
     }
 

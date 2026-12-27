@@ -8,18 +8,20 @@
 //! all searchers at once can make it grow past its bound.
 
 use std::ffi::OsString;
-use std::io::ErrorKind;
+use std::fs::File;
+use std::io::{ErrorKind, Read};
 use std::ops::Range;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, SyncSender};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 
-use oso_core::editor::{ProjectSearchRequest, ProjectSearchRow};
+use oso_core::editor::{ProjectSearchRequest, ProjectSearchRow, ResultLine};
 use oso_core::project::{LineQuery, MAX_ROWS, row_text};
 use oso_platform::file_meta::Directory;
 
 use super::read::search_file;
+use super::whole::{RopeReader, Whole};
 
 /// The most searching threads.
 const MAX_SEARCHERS: usize = 8;
@@ -83,16 +85,20 @@ impl Kept {
     }
 }
 
-/// What one search has found and not sent yet, and the lines it keeps.
+/// What one search, or one file of it, has found and not sent yet, and the lines it keeps.
 #[derive(Default)]
 pub(super) struct Collected {
     pub(super) rows: Vec<ProjectSearchRow>,
     pub(super) kept: Vec<Kept>,
+    /// The lines found, for a list, which has no rows and keeps none of them otherwise.
+    pub(super) lines: Vec<ResultLine>,
 }
 
 /// One search, shared by its searchers and `oso-grep`.
 pub(super) struct Search {
     pub(super) request: ProjectSearchRequest,
+    /// For a search that lists whole lines (ADR 0368).
+    whole: Option<Whole>,
     collected: Mutex<Collected>,
     finished: Condvar,
     /// Files handed out and not finished yet.
@@ -114,6 +120,7 @@ impl Search {
     pub(super) fn new(request: ProjectSearchRequest) -> Self {
         Self {
             request,
+            whole: None,
             collected: Mutex::new(Collected::default()),
             finished: Condvar::new(),
             pending: AtomicUsize::new(0),
@@ -122,6 +129,14 @@ impl Search {
             kept_over: AtomicBool::new(false),
             full: AtomicBool::new(false),
             incomplete: AtomicBool::new(false),
+        }
+    }
+
+    /// A search for a list, which collects whole lines.
+    pub(super) fn whole(request: ProjectSearchRequest, whole: Whole) -> Self {
+        Self {
+            whole: Some(whole),
+            ..Self::new(request)
         }
     }
 
@@ -182,14 +197,15 @@ impl Search {
         false
     }
 
-    /// Takes in the rows of one file, each taken as it was found, and the lines they came from.
-    pub(super) fn file_done(&self, rows: Vec<ProjectSearchRow>, kept: Vec<Kept>) {
+    /// Takes in what one file had, each row taken as it was found, and the lines they came from.
+    pub(super) fn file_done(&self, found: Collected) {
         let mut collected = self.collected();
-        collected.rows.extend(rows);
+        collected.rows.extend(found.rows);
+        collected.lines.extend(found.lines);
         if self.kept_over.load(Ordering::Relaxed) {
             collected.kept = Vec::new();
         } else {
-            collected.kept.extend(kept);
+            collected.kept.extend(found.kept);
         }
         self.pending.fetch_sub(1, Ordering::Relaxed);
         drop(collected);
@@ -243,43 +259,31 @@ fn search_files(queue: &Mutex<Receiver<Task>>) {
         };
         let search = Arc::clone(&task.search);
         let found = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| searcher.run(task)));
-        let (rows, kept) = found.unwrap_or_else(|_| {
+        let found = found.unwrap_or_else(|_| {
             // The panic hook writes no message, so nothing of the file is printed.
             log::warn!("a search of a file panicked");
             searcher = Searcher::default();
-            (Vec::new(), Vec::new())
+            Collected::default()
         });
-        search.file_done(rows, kept);
+        search.file_done(found);
     }
 }
 
 impl Searcher {
     /// Searches the file of `task`, unless its search is over.
-    pub(super) fn run(&mut self, task: Task) -> (Vec<ProjectSearchRow>, Vec<Kept>) {
+    pub(super) fn run(&mut self, task: Task) -> Collected {
         let search = &task.search;
         if !search.live() {
-            return (Vec::new(), Vec::new());
+            return Collected::default();
         }
-        let file = match task.directory.open_file(&task.name) {
-            Ok(Some((file, metadata))) if metadata.len() > 0 => file,
-            Ok(_) => return (Vec::new(), Vec::new()),
-            Err(error) => {
-                let expected = matches!(
-                    error.kind(),
-                    ErrorKind::NotFound | ErrorKind::PermissionDenied
-                );
-                if !expected {
-                    search.incomplete.store(true, Ordering::Relaxed);
-                }
-                return (Vec::new(), Vec::new());
-            }
+        if let Some(whole) = &search.whole {
+            return self.run_whole(&task, whole);
+        }
+        let Some(file) = open(&task) else {
+            return Collected::default();
         };
-        let generation = search.request.generation;
-        if self.query.as_ref().is_none_or(|(of, _)| *of != generation) {
-            self.query = Some((generation, LineQuery::clone(&search.request.query)));
-        }
-        let Some((_, query)) = &self.query else {
-            return (Vec::new(), Vec::new());
+        let Some((query, block)) = self.query(search) else {
+            return Collected::default();
         };
         let path: Arc<str> = Arc::from(&*task.path);
         let mut rows = Vec::new();
@@ -304,10 +308,82 @@ impl Searcher {
             }
             true
         };
-        if !search_file(file, query, &|| search.live(), &mut hit, &mut self.block) {
+        if !search_file(file, query, &|| search.live(), &mut hit, block) {
             search.incomplete.store(true, Ordering::Relaxed);
         }
-        (rows, kept)
+        Collected {
+            rows,
+            kept,
+            lines: Vec::new(),
+        }
+    }
+
+    /// Searches the file of `task` for whole lines, or the text open for it with unsaved edits.
+    fn run_whole(&mut self, task: &Task, whole: &Whole) -> Collected {
+        let search = &task.search;
+        let mut found = Collected::default();
+        let unsaved = whole.unsaved(&task.path);
+        let secret = task.secret || unsaved.is_some_and(|text| text.secret);
+        let mut text = unsaved.map(|unsaved| RopeReader::new(&unsaved.text));
+        let mut file;
+        let reader: &mut dyn Read = if let Some(text) = &mut text {
+            text
+        } else {
+            file = open(task);
+            match &mut file {
+                Some(file) => file,
+                None => return found,
+            }
+        };
+        let Some((query, block)) = self.query(search) else {
+            return found;
+        };
+        let path: Arc<str> = Arc::from(&*task.path);
+        let mut hit = |line, _, bytes: &[u8], first| {
+            if !search.take_row() {
+                return false;
+            }
+            let line = ResultLine::new(Arc::clone(&path), line, bytes, first, secret);
+            if !whole.may_keep(&line) {
+                search.full.store(true, Ordering::Relaxed);
+                return false;
+            }
+            found.lines.push(line);
+            true
+        };
+        if !search_file(reader, query, &|| search.live(), &mut hit, block) {
+            search.incomplete.store(true, Ordering::Relaxed);
+        }
+        found
+    }
+
+    /// This searcher's own copy of the query of `search`, and its block.
+    fn query(&mut self, search: &Search) -> Option<(&LineQuery, &mut Vec<u8>)> {
+        let generation = search.request.generation;
+        if self.query.as_ref().is_none_or(|(of, _)| *of != generation) {
+            self.query = Some((generation, LineQuery::clone(&search.request.query)));
+        }
+        let (_, query) = self.query.as_ref()?;
+        Some((query, &mut self.block))
+    }
+}
+
+/// Opens the file of `task`: none for one that is empty, gone, refused or no file. Any other
+/// reason makes the search say it left some out.
+fn open(task: &Task) -> Option<File> {
+    match task.directory.open_file(&task.name) {
+        Ok(Some((file, metadata))) if metadata.len() > 0 => Some(file),
+        Ok(_) => None,
+        Err(error) => {
+            let expected = matches!(
+                error.kind(),
+                ErrorKind::NotFound | ErrorKind::PermissionDenied
+            );
+            if !expected {
+                task.search.incomplete.store(true, Ordering::Relaxed);
+            }
+            None
+        }
     }
 }
 

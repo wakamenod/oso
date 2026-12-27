@@ -67,6 +67,7 @@ impl Mode {
             | Self::SessionHosts
             | Self::PdfOutline
             | Self::PdfOccur
+            | Self::SearchResults
             | Self::Help
             | Self::Review
             | Self::ReviewFiles
@@ -193,6 +194,7 @@ impl Mode {
             | Self::SessionHosts
             | Self::PdfOutline
             | Self::PdfOccur
+            | Self::SearchResults
             | Self::Help
             | Self::Review
             | Self::ReviewFiles
