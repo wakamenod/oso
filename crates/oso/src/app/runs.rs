@@ -46,6 +46,14 @@ mod clock;
 mod list;
 mod look;
 mod moved;
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "the rows of `compile`'s prompt come next (ADR 0361, step 3c)"
+    )
+)]
+mod named;
 mod places;
 pub(super) mod read;
 mod unsaved;
