@@ -82,8 +82,7 @@ All are `Person`.
 The author chose the two marked (A) from drawings. The delay, the failed build and the missing row are the
 orchestrator's and the worker's.
 
-**Step 3 lands the list alone.** Below the rows it says `Swift previews are listed, not drawn yet.`, and the command's
-own doc says so too. **The picture half came with step 5,** the first that draws: the picture, its old state, the error,
+**Step 3 landed the list alone.** Until step 6, SwiftUI's previews were listed and not drawn. **The picture half came with step 5,** the first that draws: the picture, its old state, the error,
 `preview-refresh` and `preview-save-picture`. Nothing could use them before. There is one list, of the file
 `preview-open` was last run in.
 
@@ -202,7 +201,11 @@ In the changed copies the `#Preview` blocks are empty, so that the compiler does
 
 - **Before the first drawing in a project,** once for each run of oso: the question names the scheme and says that oso builds the project
   and runs its code, and that Xcode fetches packages the project names and does not have yet. The project must be
-  trusted.
+  trusted. Here a project is a folder with an Xcode project, the nearest one from the file up to the project's root.
+- **With several schemes, oso asks which** in the same step, once for each run of oso (the author, 2026-12-27): the one that
+  `swift-bind-xcode` was given comes first, and nothing is kept on disk. It asks so too where no scheme has a file, as
+  Xcode makes schemes that have none. A scheme that gives no app with the preview is forgotten, and `g` asks for another.
+- **A Swift package with no Xcode project is listed, not drawn yet,** and the window says why (the author, 2026-12-27).
 - **Xcode may fetch the project's packages** (the author, 2026-12-27), into oso's build directory, in the versions of the
   project's `Package.resolved`. `-disableAutomaticPackageResolution` keeps a drawing from changing those. Without that file,
   or with one that no longer fits, the build fails, and oso says to build the project in Xcode once.
@@ -226,7 +229,7 @@ In the changed copies the `#Preview` blocks are empty, so that the compiler does
   the app's copy and the picture. `xcodebuild` also writes in the system's temp directory and in Xcode's caches, and an
   empty workspace into a project that has none, as Xcode does.
 - A build directory not used for 14 days is deleted, and at most 10 are kept: the one unused for longest goes first, and one
-  in use never does (the author, 2026-12-27). oso looks at its start and after a drawing. The sample's was 0.2 GB.
+  in use never does (the author, 2026-12-27). oso looks 30 s after its start, so as not to slow that down, and after a drawing. The sample's was 0.2 GB.
 
 **How the processes end**
 

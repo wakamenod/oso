@@ -79,6 +79,8 @@ mod php;
 mod png;
 mod previews;
 mod previews_compose;
+#[cfg(target_os = "macos")]
+mod previews_swiftui;
 mod projects;
 mod prompts;
 #[cfg(unix)]

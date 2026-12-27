@@ -3,6 +3,7 @@
 //! Must not depend on: Xcode, or oso's own state directory.
 
 use std::fs;
+use std::sync::Arc;
 
 use super::*;
 use crate::saver::tests::Scratch;
@@ -61,6 +62,13 @@ fn target(dir: &Path, scheme: &str) -> Target {
 
 fn because(why: &str) -> Result<(), Failed> {
     Err(Failed::Because(why.into()))
+}
+
+#[test]
+fn a_stand_in_that_cannot_run_is_never_replaced_by_the_real_tools() {
+    for bad in ["", "xcrun", "/nowhere/xcrun"] {
+        assert!(xcrun(Some(bad.into())).is_err(), "{bad}");
+    }
 }
 
 #[test]
@@ -159,6 +167,25 @@ fn the_first_error_is_told_with_its_place() {
         errors("xcodebuild: error: Unable to find a destination matching the provided one:\n"),
         NOT_FOR_THE_MAC
     );
+    for (said, other_scheme) in [
+        (
+            "xcodebuild: error: Unable to find a destination matching the provided one:\n",
+            true,
+        ),
+        (
+            "xcodebuild: error: The project named \"App\" does not contain a scheme named \"Shop\".\n",
+            true,
+        ),
+        ("error: no such module 'X'\n", false),
+    ] {
+        let mut errors = Errors::new(Path::new("/tmp/app"));
+        errors.take(said.as_bytes());
+        assert_eq!(
+            matches!(errors.failed(), Failed::Scheme(_)),
+            other_scheme,
+            "{said}"
+        );
+    }
     // What Xcode wrote for a project with a package, once with no `Package.resolved`, once with an old one.
     for why in [
         "a resolved file is required when automatic dependency resolution is disabled and should be placed at /a.",
@@ -279,21 +306,6 @@ fn leaving_asks_it_to_end() {
     });
     assert!(!left.runs().unwrap());
     assert!(project.scratch.path().exists());
-}
-
-#[test]
-fn closing_the_preview_ends_its_build() {
-    let script = format!("{BELOW} while :; do sleep 0.1; done");
-    let project = Project::new("close", &script, LIMIT);
-    let running = Running(Arc::clone(&project.handle));
-    let left = thread::scope(|scope| {
-        let builds = scope.spawn(|| project.build());
-        let left = below(&project);
-        drop(running);
-        assert_eq!(builds.join().unwrap(), Err(Failed::Stopped));
-        left
-    });
-    assert!(!left.runs().unwrap());
 }
 
 #[test]

@@ -2,6 +2,7 @@
 //!
 //! Must not depend on: a real `android`, Gradle or Java, or oso's own state directory.
 
+use std::fs;
 use std::os::unix::fs::PermissionsExt;
 
 use super::*;
@@ -106,7 +107,7 @@ fn each_preview_gets_its_own_picture_and_android_plain_arguments() {
             (("Card2".into(), 0), Drawn::Failed(WHICH.into())),
         ])
     );
-    let own = project.place.directory(None).unwrap();
+    let own = project.place.pictures.directory(None).unwrap();
     let said = fs::read_to_string(project.scratch.path().join("said")).unwrap();
     let wanted = format!(
         "{} --no-metrics preview render --daemon --format json --fqn {CARD} --output {} :app -- \

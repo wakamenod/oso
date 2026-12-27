@@ -940,9 +940,15 @@ features beyond the browser (T11).
   are given, and that process must have started before the log was made. The renderer's comes from
   `preview/daemon.info` in `android`'s home. That process must be in the process group of one of oso's drawings, and have
   started while it ran. Of that file, which holds a password too, only the process ID is kept.
-- **A SwiftUI preview's drawing** ([ADR 0360](adr/0360-previews-beside-the-code.md), step 6; nothing starts it yet)
+- **A SwiftUI preview's drawing** ([ADR 0360](adr/0360-previews-beside-the-code.md), step 6)
   builds the project with the person's Xcode and runs its code on this Mac, with the person's rights. It needs a trusted
-  project, checked again just before each start.
+  project, checked again just before each start. It is started by the same acts of the person as Compose's, and by nothing
+  else.
+
+  **oso asks first,** once each run of oso for each folder with an Xcode project. The question, or the prompt where the
+  person picks the scheme, says that oso builds the project and runs its code, and that Xcode may fetch packages. The
+  answer is held in memory only. To ask, oso reads names of files up to the project's root, and the scheme in a
+  `buildServer.json`, which only says what is offered first.
 
   oso starts `/usr/bin/xcrun` with `xcodebuild`, `swiftc`, `plutil` and `codesign`, and then the copy of the app, each with
   no shell, no input, the base variables and `DEVELOPER_DIR`. The names of the project and the scheme come from the
@@ -962,7 +968,8 @@ features beyond the browser (T11).
     another file.
   - **What else macOS may save for it is not known,** such as window state, web data and recent documents.
 
-  oso writes only below `previews/` in its state directory, `0700`. **It deletes there,** without asking: a build folder
+  oso writes only below `previews/` in its state directory, `0700`. The pictures are in `previews/pictures/PID-START`,
+  which goes at its exit. **It deletes there,** without asking: a build folder
   in `previews/swift` that was not used for 14 days, and the ones unused for longest when there are more than 10; the
   drawing programs in `previews/program` but the last two; and before each drawing the copy of the app and its home. A
   folder goes only while oso holds its lock, so never one in use, and only one with a name of oso's kind, never through

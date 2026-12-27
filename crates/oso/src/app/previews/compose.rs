@@ -9,10 +9,10 @@
 //! - One drawing at a time, and none while what waits is ended ([`Place::turn`]).
 
 use std::ffi::OsString;
-use std::fs::{self, DirBuilder};
+use std::fs::DirBuilder;
 use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
@@ -20,10 +20,11 @@ use std::time::{Duration, Instant, SystemTime};
 use oso_platform::process::{self, Child, Executable, Sink, Source, Spawn};
 
 use super::answer;
+use super::draws::Ends;
 use super::names::{self, Own};
-use super::picture::{Drawn, Folder, Key};
+use super::picture::{Drawn, Ended, Folder, Key};
+use super::pictures::Pictures;
 use super::waiting::{Group, began};
-use crate::app::process_dir::ProcessDir;
 use crate::git::{Ender, Long, Next, TrustedRoot};
 
 /// The program, on `PATH`.
@@ -70,15 +71,6 @@ pub(super) struct Job {
     pub(super) previews: Vec<(Key, Own)>,
 }
 
-/// What a drawing came to.
-#[derive(Debug, PartialEq, Eq)]
-pub(super) enum Ended {
-    Stopped,
-    /// Why there is no picture of any.
-    Failed(String),
-    Drew(Vec<(Key, Drawn)>),
-}
-
 /// How the UI thread ends the drawing that runs.
 #[derive(Default)]
 pub(super) struct Handle {
@@ -86,20 +78,21 @@ pub(super) struct Handle {
     ender: Mutex<Option<Ender>>,
 }
 
-impl Handle {
-    /// Stops it: `SIGTERM` to its group, then `SIGKILL`.
-    pub(super) fn stop(&self) {
+impl Ends for Handle {
+    /// `SIGTERM` to its group, then `SIGKILL`.
+    fn stop(&self) {
         self.stopped.store(true, Ordering::SeqCst);
     }
 
-    /// Ends its group at oso's exit, waiting for nothing.
-    pub(super) fn end(&self) {
+    fn end(&self) {
         self.stop();
         if let Some(ender) = &*locked(&self.ender) {
             ender.end();
         }
     }
+}
 
+impl Handle {
     fn stopped(&self) -> bool {
         self.stopped.load(Ordering::SeqCst)
     }
@@ -109,28 +102,25 @@ impl Handle {
     }
 }
 
-/// This oso's folder for drawings, made at the first, and whose turn it is.
-#[derive(Default)]
+/// This oso's folder for drawings, and whose turn it is.
 pub(super) struct Place {
-    directory: Mutex<Option<Arc<ProcessDir>>>,
-    last: AtomicU64,
+    pub(super) pictures: Pictures,
     turn: Mutex<()>,
     /// The drawings that ended, by which the renderer is known again.
     ended: Mutex<Vec<Group>>,
 }
 
-impl Place {
-    fn directory(&self, state: Option<PathBuf>) -> Result<Arc<ProcessDir>, String> {
-        let mut directory = locked(&self.directory);
-        if let Some(directory) = &*directory {
-            return Ok(Arc::clone(directory));
+impl Default for Place {
+    fn default() -> Self {
+        Self {
+            pictures: Pictures::new(DIRECTORY),
+            turn: Mutex::default(),
+            ended: Mutex::default(),
         }
-        let state = state.ok_or("oso has no state directory")?;
-        let made = ProcessDir::open(state.join(DIRECTORY), process::start_time)
-            .map_err(|e| format!("oso's folder for pictures could not be made: {e}"))?;
-        Ok(Arc::clone(directory.insert(Arc::new(made))))
     }
+}
 
+impl Place {
     /// Waits until nothing is drawn or ended, and holds the others back.
     pub(super) fn turn(&self) -> MutexGuard<'_, ()> {
         locked(&self.turn)
@@ -138,7 +128,7 @@ impl Place {
 
     /// Gradle's register, once there was a drawing.
     pub(super) fn register(&self) -> Option<PathBuf> {
-        (locked(&self.directory).as_ref()).map(|directory| directory.path().join(REGISTER))
+        self.pictures.path().map(|own| own.join(REGISTER))
     }
 
     /// The groups its drawings were in, the last ones.
@@ -155,9 +145,7 @@ impl Place {
 
     /// Removes the folder at oso's exit, whoever still holds it.
     pub(super) fn remove(&self) {
-        if let Some(directory) = locked(&self.directory).take() {
-            let _ = fs::remove_dir_all(directory.path());
-        }
+        self.pictures.remove();
     }
 }
 
@@ -242,16 +230,14 @@ pub(super) fn draw(
     }
     let program = tool.program.as_ref().map_err(|why| failed(why.clone()))?;
     let (root, module) = module_of(&job.file, job.trust.path()).map_err(|e| failed(e.into()))?;
-    let own = place.directory(tool.state.clone()).map_err(failed)?;
-    let number = place.last.fetch_add(1, Ordering::SeqCst) + 1;
-    let out = own.path().join(number.to_string());
-    let register = own.path().join(REGISTER);
-    for made in [&register, &out] {
-        (DirBuilder::new().recursive(true).mode(0o700))
-            .create(made)
-            .map_err(|e| failed(format!("oso's folder for pictures could not be made: {e}")))?;
-    }
-    *folder = Some(Arc::new(Folder(out.clone())));
+    let state = tool.state.as_deref();
+    let register = (place.pictures.directory(state).map_err(failed)?.path()).join(REGISTER);
+    (DirBuilder::new().recursive(true).mode(0o700))
+        .create(&register)
+        .map_err(|e| failed(format!("oso's folder for Gradle could not be made: {e}")))?;
+    let made = place.pictures.next(state).map_err(failed)?;
+    let out = made.0.clone();
+    *folder = Some(made);
     let mut args = tool.first.clone();
     args.extend(arguments(&job.function, &module, &out, &register));
     let text = run(program, &args, &root, job, (tool.limit, handle), place)?;

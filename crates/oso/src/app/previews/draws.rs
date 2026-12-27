@@ -1,30 +1,26 @@
-//! When the chosen preview is drawn (ADR 0360, step 5): the question before a project's first
-//! drawing, what starts one, and what it gave.
+//! When the chosen preview is drawn (ADR 0360, steps 5 and 6): what starts a drawing, once `asks` has
+//! the person's word for the project, and what it gave.
 //!
-//! Must not depend on: processes or the file system: `compose` draws, on a thread.
+//! Must not depend on: processes or the file system: `compose` and `swift` draw, each on a thread.
 //!
 //! - Only the person's acts start one: `preview-open`, a preview they choose, their own save and
 //!   `preview-refresh`. What an agent does, or what changes on disk, only makes the picture old.
-//! - The person agrees once for each project and run of oso. Nothing of it is kept on disk.
 //! - One at a time; what is wanted meanwhile makes one more after it.
 
-use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use oso_core::buffer::{Acted, BufferId, Mode};
 use oso_core::editor::NamedPreview;
-use oso_core::minibuffer::PromptId;
 
-use super::compose::{self, Ended, Handle, Job, Place};
+use super::asks::Asks;
 use super::names::{self, Own};
-use super::picture::{Drawn, Folder, Key, Look};
-use super::{Done, List, What};
+use super::picture::{Drawn, Ended, Folder, Key, Look};
+use super::{Done, List, What, compose, swift};
 use crate::app::App;
 use crate::app::user_event::UserEvent;
-use crate::commands::previews::DRAW_COMMAND;
-use crate::git::{TrustedRoot, printable};
+use crate::git::TrustedRoot;
 
 /// How long a choice rests before it is drawn, so that `n n n` starts one drawing.
 const REST: Duration = Duration::from_millis(300);
@@ -33,13 +29,12 @@ const MAX_FAILURES: usize = 3;
 /// How long what waits for the next drawing goes on once no window shows a preview (the author,
 /// 2026-12-26).
 pub(super) const WAITS: Duration = Duration::from_secs(5 * 60);
-/// The most characters said of a project's name.
-const MAX_NAME: usize = 60;
 
 const NOT_TRUSTED: &str = "Not drawn: the project is not trusted (M-x project-trust, then g)";
 const NO_PROJECT: &str = "Not drawn: the file is in no project";
 const NOT_YET: &str = "Not drawn yet · g draws it";
-const NOT_SWIFT: &str = "Swift previews are listed, not drawn yet.";
+const NOT_HERE: &str = "Not drawn: oso draws SwiftUI previews on macOS only";
+const NO_FILE: &str = "The file is not on disk yet. Save it, then g.";
 const NESTED: &str =
     "oso draws only previews that are functions of their own, not those in a class or an object.";
 const NO_NAME: &str =
@@ -48,26 +43,34 @@ const NO_NAME: &str =
 /// What draws, and what is to be drawn.
 #[derive(Default)]
 pub(super) struct Draws {
-    /// The projects the person agreed to, by their roots.
-    agreed: HashSet<PathBuf>,
-    /// The question that is open, and the project it is about.
-    asked: Option<(PromptId, PathBuf)>,
+    pub(super) asks: Asks,
     /// When the chosen preview is drawn.
-    wanted: Option<Instant>,
+    pub(super) wanted: Option<Instant>,
     running: Option<Running>,
-    failures: usize,
+    pub(super) failures: usize,
     next: u64,
-    pub(super) place: Arc<Place>,
-    /// The project a drawing was started for, whose tools wait for the next one.
+    compose: Arc<compose::Place>,
+    swift: Arc<swift::Place>,
+    /// The project a Compose drawing was started for, whose tools wait for the next one.
     waits: Option<TrustedRoot>,
     /// Since when no window shows the list.
     hidden: Option<Instant>,
 }
 
+/// How a drawing that runs is ended, from the UI thread.
+pub(super) trait Ends {
+    /// Has its own thread end all of it.
+    fn stop(&self);
+    /// Asks all of it to end at oso's exit, waiting for nothing.
+    fn end(&self);
+}
+
 struct Running {
     number: u64,
     trust: TrustedRoot,
-    handle: Arc<Handle>,
+    /// What it builds, for SwiftUI.
+    target: Option<Arc<swift::Target>>,
+    handle: Arc<dyn Ends>,
     keys: Vec<Key>,
 }
 
@@ -81,10 +84,11 @@ pub(super) struct Drew {
 
 impl App {
     /// The project of the list's file, if its previews can be drawn, else why not.
-    fn drawn_for(&self, list: &List) -> Result<TrustedRoot, &'static str> {
+    pub(super) fn drawn_for(&self, list: &List) -> Result<TrustedRoot, &'static str> {
         let file = self.editor.buffer(list.of);
-        if !file.is_some_and(|file| file.mode() == Mode::Kotlin) {
-            return Err(NOT_SWIFT);
+        let swift = file.is_some_and(|file| file.mode() == Mode::Swift);
+        if swift && !cfg!(target_os = "macos") {
+            return Err(NOT_HERE);
         }
         let project = file.and_then(|file| file.project()).ok_or(NO_PROJECT)?;
         TrustedRoot::of(&self.editor, project).ok_or(NOT_TRUSTED)
@@ -104,46 +108,6 @@ impl App {
         }
     }
 
-    /// `preview-open` and `g`: draws the chosen preview, after the question if the project has no
-    /// answer yet.
-    pub(super) fn draw_or_ask(&mut self) {
-        let Some(list) = &self.previews.list else {
-            return;
-        };
-        let trust = match self.drawn_for(list) {
-            Ok(trust) => trust,
-            Err(why) => return self.editor.echo(why),
-        };
-        let draws = &mut self.previews.draws;
-        draws.failures = 0;
-        if draws.agreed.contains(trust.path()) {
-            draws.wanted = Some(Instant::now());
-            return;
-        }
-        let name = trust.path().file_name().unwrap_or_default();
-        let name = printable(&name.to_string_lossy(), MAX_NAME);
-        let question = format!(
-            "Draw {name}'s previews? oso builds the project and runs its code. The tools may fetch \
-             some hundred MB from Google and the project's repositories"
-        );
-        match self.editor.ask(question, DRAW_COMMAND) {
-            Ok(prompt) => draws.asked = Some((prompt, trust.path().to_owned())),
-            Err(e) => self.editor.error(format!("Cannot ask: {e}")),
-        }
-    }
-
-    /// The question's `y`.
-    pub(super) fn agree_to_draw(&mut self) {
-        // Only of its own question, which has closed by now.
-        let prompts = self.editor.prompts();
-        let draws = &mut self.previews.draws;
-        let answered = |asked: &mut (PromptId, PathBuf)| !prompts.iter().any(|p| p.id() == asked.0);
-        if let Some((_, root)) = draws.asked.take_if(answered) {
-            draws.agreed.insert(root);
-            draws.wanted = Some(Instant::now());
-        }
-    }
-
     /// The person chose another preview: it is drawn once the choice rests, if it was not drawn
     /// since the files last changed.
     pub(super) fn preview_chosen(&mut self) {
@@ -160,9 +124,9 @@ impl App {
     fn draws_itself(&self) -> bool {
         let draws = &self.previews.draws;
         draws.failures < MAX_FAILURES
-            && (self.previews.list.as_ref())
-                .and_then(|list| self.drawn_for(list).ok())
-                .is_some_and(|trust| draws.agreed.contains(trust.path()))
+            && (self.previews.list.as_ref()).is_some_and(|list| {
+                (self.drawn_for(list)).is_ok_and(|trust| self.agreed(list, &trust))
+            })
     }
 
     /// `buffer` was saved, `by` the person or an agent: a file of the list's project makes its
@@ -188,6 +152,7 @@ impl App {
     pub(super) fn stop_drawing(&mut self) {
         let draws = &mut self.previews.draws;
         draws.wanted = None;
+        draws.asks.stop();
         if let Some(running) = &draws.running {
             running.handle.stop();
         }
@@ -198,9 +163,9 @@ impl App {
     pub(super) fn sync_drawing(&mut self, seen: bool) {
         let prompts = self.editor.prompts();
         let draws = &mut self.previews.draws;
-        draws
-            .asked
-            .take_if(|asked| !prompts.iter().any(|p| p.id() == asked.0));
+        let gone = |trust: &TrustedRoot| !trust.project_trusted(&self.editor);
+        let is_open = |prompt| prompts.iter().any(|p| p.id() == prompt);
+        draws.asks.sync(is_open, gone);
         if seen {
             draws.hidden = None;
         } else if draws.hidden.is_none() {
@@ -208,11 +173,14 @@ impl App {
             self.stop_drawing();
         }
         let draws = &mut self.previews.draws;
-        let gone = |trust: &mut TrustedRoot| !trust.project_trusted(&self.editor);
-        if let Some(trust) = draws.waits.take_if(gone) {
-            trust.revoke();
-            draws.agreed.remove(trust.path());
+        let gone = |trust: &TrustedRoot| !trust.project_trusted(&self.editor);
+        let ends = draws.waits.take_if(|trust| gone(trust)).is_some();
+        let lost = (draws.running.as_ref()).filter(|running| gone(&running.trust));
+        if let Some(running) = lost {
+            running.trust.revoke();
             self.stop_drawing();
+        }
+        if ends {
             self.end_waiting();
         }
         let running = self.previews.draws.running.is_some();
@@ -267,35 +235,40 @@ impl App {
         let Ok(trust) = self.drawn_for(list) else {
             return;
         };
-        if !self.previews.draws.agreed.contains(trust.path()) {
+        if !self.agreed(list, &trust) {
             return;
         }
         let previews = self.of_function(list, row);
         let keys: Vec<Key> = previews.iter().map(|(key, _)| key.clone()).collect();
         let disk = list.disk;
-        let job = self.function_of(list, row).map(|(file, function)| Job {
-            trust: trust.clone(),
-            file,
-            function,
-            previews,
-        });
         let number = self.previews.draws.next;
-        self.previews.draws.next += 1;
         let waker = self.waker.clone();
-        let started = job.map_err(str::to_owned).and_then(|job| {
-            compose::start(
-                job,
-                Arc::clone(&self.previews.draws.place),
-                move |ended, folder| {
-                    let drew = Drew {
-                        number,
-                        ended,
-                        folder,
+        let ended = move |ended, folder| {
+            let drew = Drew {
+                number,
+                ended,
+                folder,
+            };
+            let _ = waker.send(UserEvent::Preview(Done(What::Drew(drew))));
+        };
+        let target = list.target.clone();
+        let started = match target.clone() {
+            Some(target) => (self.swift_job(row, list.of, target, trust.clone()))
+                .and_then(|job| swift::start(job, Arc::clone(&self.previews.draws.swift), ended))
+                .map(|handle| handle as Arc<dyn Ends>),
+            None => (self.function_of(list, row).map_err(str::to_owned))
+                .and_then(|(file, function)| {
+                    let job = compose::Job {
+                        trust: trust.clone(),
+                        file,
+                        function,
+                        previews,
                     };
-                    let _ = waker.send(UserEvent::Preview(Done(What::Drew(drew))));
-                },
-            )
-        });
+                    compose::start(job, Arc::clone(&self.previews.draws.compose), ended)
+                })
+                .map(|handle| handle as Arc<dyn Ends>),
+        };
+        self.previews.draws.next += 1;
         if let Some(list) = &mut self.previews.list {
             for key in &keys {
                 list.drawings.began(key.clone(), Instant::now(), disk);
@@ -304,16 +277,53 @@ impl App {
         match started {
             Ok(handle) => {
                 let draws = &mut self.previews.draws;
-                draws.waits = Some(trust.clone());
+                if target.is_none() {
+                    draws.waits = Some(trust.clone());
+                }
                 draws.running = Some(Running {
                     number,
                     trust,
+                    target,
                     handle,
                     keys,
                 });
             }
             Err(why) => self.none_drawn(keys, &why),
         }
+    }
+
+    /// What is drawn of the preview `row` of the Swift file `of`.
+    fn swift_job(
+        &self,
+        row: &NamedPreview,
+        of: BufferId,
+        target: Arc<swift::Target>,
+        trust: TrustedRoot,
+    ) -> Result<swift::Job, String> {
+        let list = self.previews.list.as_ref().ok_or(NO_FILE)?;
+        let file = self.editor.buffer(of).ok_or(NO_FILE)?;
+        let text = |of: &NamedPreview| {
+            let end = of.definition.end.min(file.text().len());
+            let start = of.definition.start.min(end);
+            file.text().slice(start..end).to_string()
+        };
+        let own = text(row);
+        let before = |other: &&NamedPreview| other.start < row.start && text(other) == own;
+        let at = list.choice.at().ok_or(NO_FILE)?;
+        let scale = (self.view.as_ref()).map_or(2.0, |view| view.window.scale_factor());
+        Ok(swift::Job {
+            trust,
+            target,
+            file: file.path().ok_or(NO_FILE)?.to_owned(),
+            nth: list.rows.iter().filter(before).count(),
+            text: own,
+            key: super::choice::key_of(&list.rows, at),
+            scale: match scale {
+                small if small <= 1.0 => 1,
+                double if double <= 2.0 => 2,
+                _ => 3,
+            },
+        })
     }
 
     /// The previews of the function of `row`, by what `android` calls them by.
@@ -385,6 +395,10 @@ impl App {
                 }
             }
             Ended::Failed(why) => self.none_drawn(running.keys, &why),
+            Ended::OtherScheme(why) => {
+                self.forget_scheme(running.target.as_ref());
+                self.none_drawn(running.keys, &format!("{why}\ng asks for another scheme."));
+            }
             Ended::Drew(drawn) => {
                 let any = |(_, drawn): &(Key, Drawn)| matches!(drawn, Drawn::Picture(_));
                 let failed = !drawn.iter().any(any);
@@ -417,7 +431,7 @@ impl App {
 
     /// Ends Gradle and what else waits for the next drawing, on a thread.
     fn end_waiting(&mut self) {
-        super::waiting::end(Arc::clone(&self.previews.draws.place));
+        super::waiting::end(Arc::clone(&self.previews.draws.compose));
     }
 
     /// At oso's exit: ends the drawing and what waits, and waits for nothing.
@@ -427,6 +441,7 @@ impl App {
             running.trust.revoke();
             running.handle.end();
         }
-        super::waiting::leave(&draws.place);
+        super::waiting::leave(&draws.compose);
+        draws.swift.remove();
     }
 }

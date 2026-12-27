@@ -19,21 +19,21 @@ pub(super) const MAX_SAID: usize = 100;
 
 /// A directory with Xcode projects.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Found {
-    pub(super) dir: PathBuf,
+pub(in crate::app) struct Found {
+    pub(in crate::app) dir: PathBuf,
     /// Its workspaces, or with none its projects, by name.
-    pub(super) projects: Vec<Project>,
+    pub(in crate::app) projects: Vec<Project>,
 }
 
 /// An `.xcworkspace` or an `.xcodeproj`.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Project {
+pub(in crate::app) struct Project {
     /// Its directory's name, with the extension.
-    pub(super) name: String,
-    pub(super) workspace: bool,
+    pub(in crate::app) name: String,
+    pub(in crate::app) workspace: bool,
     /// The names of the scheme files in it, and for a workspace of those in the projects beside
     /// it.
-    pub(super) schemes: Vec<String>,
+    pub(in crate::app) schemes: Vec<String>,
 }
 
 /// The nearest directory with an Xcode project, from `from` up to `root`.
@@ -41,7 +41,7 @@ pub(super) struct Project {
 /// # Errors
 ///
 /// That there is none, for a person.
-pub(super) fn look(from: &Path, root: &Path) -> Result<Found, String> {
+pub(in crate::app) fn look(from: &Path, root: &Path) -> Result<Found, String> {
     let from = if from.starts_with(root) { from } else { root };
     (from.ancestors())
         .take_while(|dir| dir.starts_with(root))

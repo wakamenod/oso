@@ -2111,7 +2111,7 @@ step 3):
 ## Previews of a Swift or Kotlin file
 
 `M-x preview-open` lists the file's previews in the other window ([ADR 0360](adr/0360-previews-beside-the-code.md),
-steps 3 to 5) and draws the chosen one below the list. **SwiftUI's are listed, not drawn yet,** and the window says so.
+steps 3 to 6) and draws the chosen one below the list.
 
 - With one window, that is split, to the right if it has 80 columns or more, else below. The selection stays in the code.
 - In Swift a preview is a `#Preview`, or a type that is a `PreviewProvider`. In Kotlin it is each `@Preview` of
@@ -2125,6 +2125,14 @@ steps 3 to 5) and draws the chosen one below the list. **SwiftUI's are listed, n
 - In the list, `n` and `p` choose the next and the previous one, `RET` goes to it in the code and `q` closes the window.
 - **A Compose preview is drawn** by Google's `android` program, which the person installs, in a trusted project. Before a
   project's first drawing oso asks, once each run of oso, as that builds the project and runs its code.
+- **A SwiftUI preview is drawn** on macOS, with the person's Xcode, from a copy of the app that oso builds in a folder of its
+  own. It needs a trusted project and an Xcode project in the file's folder or above. A Swift package with none is listed,
+  not drawn yet, and the window says so.
+- **Before the first SwiftUI drawing** oso asks, once each run of oso for each folder with an Xcode project. With one
+  scheme file the question names that scheme. With several, or none, oso asks for the scheme, and picking it is also the
+  yes. The one `swift-bind-xcode` was given comes first, and `M-RET` takes a name as typed. If the scheme gives no app with
+  the preview, `g` asks for another. If the person typed or moved while oso looked for the schemes, nothing opens, and `g`
+  asks.
 - It is drawn at `preview-open`, when it is chosen, after each of the person's saves, and at `g`. `C-g` ends a drawing. After
   three failures in a row only `g` draws. Below the list it says what there is: `Not drawn yet · g draws it`, `Drawing…`,
   `old · drawing again…`, or `Not drawn` and why.

@@ -5,8 +5,9 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use super::draws::Ends;
 use super::names::Own;
-use super::picture::{Drawn, Folder, Key};
+use super::picture::{Ended, Folder, Key};
 use crate::git::TrustedRoot;
 
 #[expect(dead_code, reason = "nothing is drawn here")]
@@ -17,20 +18,12 @@ pub(super) struct Job {
     pub(super) previews: Vec<(Key, Own)>,
 }
 
-#[expect(dead_code, reason = "nothing is drawn here")]
-#[derive(Debug)]
-pub(super) enum Ended {
-    Stopped,
-    Failed(String),
-    Drew(Vec<(Key, Drawn)>),
-}
-
 #[derive(Default)]
 pub(super) struct Handle;
 
-impl Handle {
-    pub(super) fn stop(&self) {}
-    pub(super) fn end(&self) {}
+impl Ends for Handle {
+    fn stop(&self) {}
+    fn end(&self) {}
 }
 
 #[derive(Default)]

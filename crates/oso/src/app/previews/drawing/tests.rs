@@ -7,6 +7,7 @@ use std::os::unix::fs::{PermissionsExt, symlink};
 
 use oso_platform::privacy::PrivateDir;
 
+use super::super::draws::Ends;
 use super::*;
 use crate::saver::tests::Scratch;
 
@@ -242,7 +243,7 @@ fn a_program_that_another_oso_compiles_is_waited_for_until_a_stop() {
 fn another_app_of_the_scheme_is_tried_if_the_first_has_no_such_preview() {
     let has = "case \"$1\" in *Watch*) echo png > \"$3\" ;; *) exit 4 ;; esac";
     let project = Project::new("second", has);
-    assert_eq!(project.draw(), Err(because(NOT_IN_THE_APP)));
+    assert_eq!(project.draw(), Err(Failed::Scheme(NOT_IN_THE_APP.into())));
     project.app("Watch");
     assert!(project.draw().is_ok());
     // One whose code is in its program alone cannot be drawn from.
@@ -252,7 +253,7 @@ fn another_app_of_the_scheme_is_tried_if_the_first_has_no_such_preview() {
     let found: Vec<String> = apps(&products).into_iter().map(|app| app.program).collect();
     assert_eq!(found, ["Card", "Watch"]);
     fs::remove_dir_all(products).unwrap();
-    assert_eq!(project.draw(), Err(because(NO_APP)));
+    assert_eq!(project.draw(), Err(Failed::Scheme(NO_APP.into())));
 }
 
 #[test]

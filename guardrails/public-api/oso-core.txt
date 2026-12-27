@@ -3540,6 +3540,7 @@ pub oso_core::editor::PreviewRequest::Draw
 pub oso_core::editor::PreviewRequest::Open
 pub oso_core::editor::PreviewRequest::Refresh
 pub oso_core::editor::PreviewRequest::SavePicture(alloc::string::String)
+pub oso_core::editor::PreviewRequest::Scheme(alloc::string::String)
 pub oso_core::editor::PreviewRequest::Step
 pub oso_core::editor::PreviewRequest::Step::forward: bool
 pub oso_core::editor::PreviewRequest::Stop

@@ -353,6 +353,10 @@ impl App {
         let browser_updates = (!cfg!(test))
             .then(|| browser_update::start(&waker))
             .flatten();
+        // Not from a test's app, which has no state directory of its own.
+        if !cfg!(test) {
+            previews::sweep_after_start();
+        }
         let mut editor = starting_editor();
         let themes = configuration::theme_names();
         let configuration = configuration::Configuration::new(&themes);

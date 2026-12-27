@@ -9,7 +9,7 @@
 //!   ends the binding too.
 //! - The trust is the project's as the command ran. Taken back, the binding ends.
 
-mod look;
+pub(super) mod look;
 mod run;
 
 use std::path::Path;
