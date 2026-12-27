@@ -9,6 +9,8 @@
 //!   absolute, at the start of a line, with a colon after the numbers.
 //! - **How bad it is** the line says: `PATH:LINE: warning: …`, or for rustc's `-->` the last line
 //!   that began with `error`, `warning`, `note` or `help`. A place no word is told of is an error's.
+//! - Python's `File "PATH", line LINE` is a place too. The calls that led to one failure are told
+//!   as one's (`read/trace.rs`), and with each place goes the directory its tool said it is in.
 //! - Of a line, only its first [`MAX_LINE`] bytes are read. At most [`MAX_FOUND`] of each kind are
 //!   given of one run, so a run that names places without end costs no more.
 
@@ -17,6 +19,10 @@ use std::sync::Arc;
 
 use oso_core::editor::{RunPlace, RunSeverity, RunText};
 use regex::Regex;
+
+use trace::{Of, Told};
+
+mod trace;
 
 /// The most bytes read of a line.
 const MAX_LINE: usize = 4 * 1024;
@@ -40,6 +46,8 @@ struct Patterns {
     arrow: Option<Regex>,
     /// An absolute one that its line begins with.
     absolute: Option<Regex>,
+    /// One as Python names it.
+    python: Option<Regex>,
     /// What a line that says how bad things are begins with, as rustc, cargo and `just` write it.
     head: Option<Regex>,
     /// What follows a place that says how bad it is.
@@ -53,6 +61,7 @@ impl Patterns {
             place: pattern(r#"([^\s:()\[\]{}<>"'`,;=|]+):([0-9]{1,7})\b(?::([0-9]{1,7})\b)?"#),
             arrow: pattern(r"^\s*(-->|:::)\s+(\S.*?):([0-9]{1,7})(?::([0-9]{1,7}))?\s*$"),
             absolute: pattern(r"^(/[^:]*):([0-9]{1,7})(?::([0-9]{1,7}))?:"),
+            python: pattern(r#"^\s*File "([^"<]+)", line ([0-9]{1,7})\b"#),
             head: pattern(r"^(error|warning|note|help)(?:\[[^\]]*\])?:"),
             after: pattern(r"^[:,]?\s*(?i:(?:fatal )?(error)|(warning)|(note|info|help))\b"),
         }
@@ -65,6 +74,7 @@ pub(in crate::app) struct Reader {
     patterns: Arc<Patterns>,
     /// How bad what the last line that said so is.
     last: RunSeverity,
+    told: Told,
     errors: usize,
     others: usize,
     words: usize,
@@ -75,6 +85,7 @@ impl Default for Reader {
         Self {
             patterns: Arc::new(Patterns::new()),
             last: RunSeverity::Error,
+            told: Told::default(),
             errors: 0,
             others: 0,
             words: 0,
@@ -96,6 +107,7 @@ impl Reader {
     }
 
     fn line(&mut self, line: &str, start: usize, out: &mut RunText) {
+        let of = self.told.line(line);
         if let Some(head) = self
             .patterns
             .head
@@ -107,6 +119,15 @@ impl Reader {
             self.word(word.range(), self.last, start, out);
         } else if let Some(at) = line.find("FAILED") {
             self.word(at..at + "FAILED".len(), RunSeverity::Error, start, out);
+        }
+        if let Some(python) = self
+            .patterns
+            .python
+            .as_ref()
+            .and_then(|of| of.captures(line))
+        {
+            self.place(&python, 1, (RunSeverity::Error, of), start, out);
+            return;
         }
         // Most lines name none.
         if !line.contains(':') {
@@ -123,7 +144,7 @@ impl Reader {
             } else {
                 RunSeverity::Note
             };
-            self.place(&arrow, 2, bad, start, out);
+            self.place(&arrow, 2, (bad, Of::Alone), start, out);
             return;
         }
         let patterns = Arc::clone(&self.patterns);
@@ -134,14 +155,14 @@ impl Reader {
             .as_ref()
             .and_then(|of| of.captures(line))
         {
-            from = self.found(line, &absolute, start, out);
+            from = self.found(line, &absolute, of, start, out);
         }
         let Some(place) = patterns.place.as_ref() else {
             return;
         };
         for found in place.captures_iter(&line[from..]) {
             if names_a_file(&found[1]) {
-                self.found(&line[from..], &found, start + from, out);
+                self.found(&line[from..], &found, of, start + from, out);
             }
         }
     }
@@ -151,6 +172,7 @@ impl Reader {
         &mut self,
         line: &str,
         found: &regex::Captures<'_>,
+        of: Of,
         start: usize,
         out: &mut RunText,
     ) -> usize {
@@ -162,7 +184,7 @@ impl Reader {
             .and_then(|after| after.captures(&line[end..]));
         let word = after.and_then(|after| after.iter().skip(1).flatten().next());
         let bad = word.map_or(RunSeverity::Error, |word| severity(word.as_str()));
-        self.place(found, 1, bad, start, out);
+        self.place(found, 1, (bad, of), start, out);
         if let Some(word) = word {
             self.word(end + word.start()..end + word.end(), bad, start, out);
         }
@@ -174,7 +196,7 @@ impl Reader {
         &mut self,
         found: &regex::Captures<'_>,
         first: usize,
-        severity: RunSeverity,
+        (severity, of): (RunSeverity, Of),
         start: usize,
         out: &mut RunText,
     ) {
@@ -185,6 +207,11 @@ impl Reader {
         };
         let (Some(path), Some(line)) = (found.get(first), number(first + 1)) else {
             return;
+        };
+        let (severity, trace) = match of {
+            Of::Alone => (severity, None),
+            Of::Notes => (RunSeverity::Note, None),
+            Of::Call(trace) => (severity, Some(trace)),
         };
         let count = match severity {
             RunSeverity::Error => &mut self.errors,
@@ -199,6 +226,8 @@ impl Reader {
             range: Some(start + path.start()..start + end),
             severity,
             path: path.as_str().to_owned(),
+            directory: self.told.directory(),
+            trace,
             line,
             column: number(first + 2),
         });

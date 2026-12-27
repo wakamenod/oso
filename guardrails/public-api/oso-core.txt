@@ -3900,6 +3900,7 @@ pub oso_core::editor::RunRequest::First
 pub oso_core::editor::RunRequest::First::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::RunRequest::Kill
 pub oso_core::editor::RunRequest::Kill::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::RunRequest::Pick(alloc::string::String)
 pub oso_core::editor::RunRequest::Replace
 pub oso_core::editor::RunRequest::Show
 pub oso_core::editor::RunRequest::Show::buffer: oso_core::buffer::BufferId
@@ -6626,10 +6627,12 @@ impl core::marker::Copy for oso_core::editor::RowMark
 impl core::marker::StructuralPartialEq for oso_core::editor::RowMark
 pub struct oso_core::editor::RunPlace
 pub oso_core::editor::RunPlace::column: core::option::Option<usize>
+pub oso_core::editor::RunPlace::directory: core::option::Option<alloc::sync::Arc<str>>
 pub oso_core::editor::RunPlace::line: usize
 pub oso_core::editor::RunPlace::path: alloc::string::String
 pub oso_core::editor::RunPlace::range: core::option::Option<core::ops::range::Range<usize>>
 pub oso_core::editor::RunPlace::severity: oso_core::editor::RunSeverity
+pub oso_core::editor::RunPlace::trace: core::option::Option<oso_core::editor::RunTrace>
 impl core::clone::Clone for oso_core::editor::RunPlace
 pub fn oso_core::editor::RunPlace::clone(&self) -> oso_core::editor::RunPlace
 impl core::cmp::Eq for oso_core::editor::RunPlace
@@ -6652,6 +6655,18 @@ pub fn oso_core::editor::RunText::default() -> oso_core::editor::RunText
 impl core::fmt::Debug for oso_core::editor::RunText
 pub fn oso_core::editor::RunText::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::RunText
+pub struct oso_core::editor::RunTrace
+pub oso_core::editor::RunTrace::last: bool
+pub oso_core::editor::RunTrace::number: usize
+impl core::clone::Clone for oso_core::editor::RunTrace
+pub fn oso_core::editor::RunTrace::clone(&self) -> oso_core::editor::RunTrace
+impl core::cmp::Eq for oso_core::editor::RunTrace
+impl core::cmp::PartialEq for oso_core::editor::RunTrace
+pub fn oso_core::editor::RunTrace::eq(&self, &oso_core::editor::RunTrace) -> bool
+impl core::fmt::Debug for oso_core::editor::RunTrace
+pub fn oso_core::editor::RunTrace::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::RunTrace
+impl core::marker::StructuralPartialEq for oso_core::editor::RunTrace
 pub struct oso_core::editor::SaveJob
 pub oso_core::editor::SaveJob::baseline: core::option::Option<oso_core::buffer::Baseline>
 pub oso_core::editor::SaveJob::bom: bool

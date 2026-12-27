@@ -14,6 +14,7 @@
 
 use std::ops::Range;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use super::Editor;
 use super::shell_command::is_shell_output;
@@ -54,6 +55,8 @@ pub enum RunRequest {
     First { buffer: BufferId },
     /// Open the place `place` of the run whose buffer is `run`.
     Visit { run: BufferId, place: usize },
+    /// Open the file picked, as the prompt offered it, of those that a place's name may mean.
+    Pick(String),
 }
 
 /// How bad what a run said of a place is.
@@ -74,9 +77,23 @@ pub struct RunPlace {
     pub severity: RunSeverity,
     /// The file, as written.
     pub path: String,
+    /// The directory the tool said it was in, as written, if it said one: a path that is not
+    /// absolute is looked for there first.
+    pub directory: Option<Arc<str>>,
+    /// The failure whose calls it is one of, if it is.
+    pub trace: Option<RunTrace>,
     /// The line, from 1, and the column, from 1, if one was told.
     pub line: usize,
     pub column: Option<usize>,
+}
+
+/// The calls that led to one failure, each a place: `next-error` goes to one of them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RunTrace {
+    /// Which failure of the run it is.
+    pub number: usize,
+    /// Whether the call that failed is told last, as Python tells it, and not first.
+    pub last: bool,
 }
 
 /// Bytes of a run's text drawn as an error's or a warning's word.

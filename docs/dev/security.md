@@ -804,6 +804,11 @@ features beyond the browser (T11).
   only a regular file under the root, links followed. `RET` in the run's buffer opens one elsewhere too, as `C-x C-f`
   would, and says so; a file whose name may hold secrets opens as such.
 
+  A name with no directory is looked for among the project's files, by their names alone, with `project-find-file`'s walk
+  and limits, never in a root that is or holds the home directory, and following no link. Several files of that name are
+  offered to the person in a prompt, whose contents agents do not see. The directory that `make` says it enters is outside
+  text too: a file found by it opens under the same rules.
+
   A run goes on until it ends, its buffer is killed, the person stops it, or oso ends or restarts, which name it first. A
   program that made a session of its own is not reached, as with `M-&`.
 - docker-langserver ([ADR 0349](adr/0349-makefile-dockerfile-and-justfile.md)), Dockerfiles' server, starts

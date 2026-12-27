@@ -80,6 +80,54 @@ fn a_command_runs_at_the_root_and_its_errors_are_gone_to() {
     at(&mut app, "a.rs", 2, 4);
 }
 
+/// What Python wrote of a call that failed in a library, and a C compiler of a file that two
+/// directories have.
+const CALLS: &[u8] = b"Traceback (most recent call last):\n\
+\x20 File \"src/a.rs\", line 1, in <module>\n\
+\x20 File \"src/b.c\", line 2, in price\n\
+\x20 File \"/no/such/lib.py\", line 9, in get\nKeyError: 'p'\n\
+same.c:2:3: error: expected ';'\n";
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_traceback_is_gone_to_once_and_a_name_that_two_files_have_is_asked_about() {
+    let scratch = Scratch::new("runs-calls");
+    let file = project(&scratch);
+    scratch.write("shop/out.txt", CALLS);
+    scratch.write("shop/one/same.c", b"first\nint a\n");
+    scratch.write("shop/two/same.c", b"second\nint b\n");
+    let mut app = App::start(Some(&file), scratch.path());
+    app.wait_until_ready();
+    compile(
+        &mut app,
+        &format!("{} SPC {}", typing("cat"), typing("out.txt")),
+    );
+    app.wait_for("the run's window", |state| {
+        state["windows"]
+            .as_array()
+            .is_some_and(|all| all.len() == 2)
+    });
+    let started = Instant::now();
+    while app.call("get-state", None)["buffer"]["name"] != "b.c" {
+        assert!(started.elapsed() < Duration::from_secs(10), "no error");
+        app.send_keys("C-c c 1");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    at(&mut app, "b.c", 1, 0);
+    app.send_keys("C-x `");
+    app.wait_for("the files of that name", asks);
+    app.send_keys(&format!("{} RET", typing("two")));
+    at(&mut app, "same.c", 1, 2);
+    let second = |state: &Value| state["text"]["rows"].to_string().contains("second");
+    app.wait_for("the one picked", second);
+    // The next time it opens at once.
+    app.send_keys("C-c c p");
+    at(&mut app, "b.c", 1, 0);
+    app.send_keys("C-x `");
+    at(&mut app, "same.c", 1, 2);
+    app.wait_for("the same one", |state| second(state) && !asks(state));
+}
+
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn another_command_asks_before_it_stops_the_one_that_runs() {

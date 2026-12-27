@@ -61,6 +61,7 @@ The author chose the recommended answer to each of the eight questions on 2026-1
 ### What the person sees
 
 - **`*run: NAME*`** shows a typed command's output, and for tests the failures, with `o` for the output (A).
+- **A place is blue and underlined,** in a face of its own, not in a link's teal (the author, 2026-12-27).
 - **It opens** at once for a typed command, and at the first failure for tests (A).
 - **The header has a chip** while a run goes on and after a failure until it was looked at, and a toast says the end (A).
 
@@ -93,6 +94,27 @@ Built on 2026-12-26.
   notes and errors whose file is not in the project.
 - **The file opens in another window** than the run's when there is one, and the run's window follows.
 - The last command and `M-p`'s history are in memory alone, of at most 64 roots.
+
+## Step 2a, as built: more of what tools write
+
+Built on 2026-12-27, from what cargo, Python 3.15.2, Node 26.5.0, Ruby 2.6.10, Go 1.27.1, Java 26.0.1, rustc 1.96.0, and
+Apple's make 3.81 and cc wrote on small projects.
+
+- **A rule goes by the line,** not by the command: `just ci` runs many tools. Node's, Ruby's, Go's and Java's places are of
+  the general rule already. Python's `File "PATH", line LINE` is new.
+- **The calls that led to one failure are one error.** `next-error` goes to the call nearest the failure whose file is in the
+  project, so past a library's. **Python tells the failing call last,** the others first, so there the last such call is
+  taken. In the run's buffer each call opens. At most 100 calls of a failure count, but all of Python's.
+- **A Rust backtrace's calls are notes,** as the panic's own line names its place. So are the calls of a goroutine that did
+  not fail, and C's `In file included from x.c:1:`.
+- **The directory that `make` and `ninja` say they enter** is where a path is looked for first. Apple's make says it only
+  with `-w`: without, a C compiler run below names `x.c` alone.
+- **A name with no directory** that is in none of the directories looked in is looked for among the project's files, as
+  `project-find-file` lists them and within its limits, off the UI thread, once a look at most. A newer look stops it. Go,
+  Swift, Java and that C compiler write such names.
+- **Several files of one name are never guessed among.** A prompt offers them, the nearest to the root first, and the one
+  picked is taken for that name in that project from then on, in memory. If a key came meanwhile, the echo area says how many
+  there are instead. The prompt keeps no history, and agents see that one is open and no more.
 
 ## Changes to accepted ADRs
 

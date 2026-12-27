@@ -543,6 +543,7 @@ mod tests {
         "compilation-previous-error",
         "compile",
         "compile-goto-error",
+        "compile-pick-file",
         "compile-stop-running",
         "first-error",
         "kill-compilation",

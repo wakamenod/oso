@@ -128,6 +128,8 @@ fn a_run_s_lines_are_gone_by_and_opened() {
         RunText {
             text: text.into(),
             places: vec![RunPlace {
+                directory: None,
+                trace: None,
                 range: Some(7..12),
                 severity: RunSeverity::Error,
                 path: "a.c".into(),
@@ -155,4 +157,22 @@ fn a_run_s_lines_are_gone_by_and_opened() {
     editor.current_mut().0.selections = SelectionSet::new(text.len());
     let (went, _) = run(&mut editor, "compilation-previous-error", Args::NONE);
     assert_eq!((went, cursor(&editor)), (Ok(()), 7));
+}
+
+#[test]
+fn a_pick_asks_the_host_only_with_the_prompt_s_answer() {
+    let mut editor = editor("text");
+    let registry = crate::commands::registry();
+    let id = registry.lookup(super::PICK).unwrap();
+    let invocation = oso_core::command::Invocation {
+        answer: Some("src/a.c"),
+        ..oso_core::command::Invocation::default()
+    };
+    let mut ctx = Ctx::invoked(&mut editor, invocation);
+    registry.execute(id, &mut ctx, Args::NONE).unwrap();
+    let pick = RunRequest::Pick("src/a.c".to_owned());
+    assert_eq!(editor.take_run_requests(), [pick]);
+    let refused = run(&mut editor, super::PICK, Args::NONE).0;
+    assert_eq!(refused, Err("No file picked".to_owned()));
+    assert!(editor.take_run_requests().is_empty());
 }
