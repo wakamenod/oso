@@ -288,6 +288,9 @@ impl App {
                     let past = crate::sessions::past::read(ask, directory);
                     deliver(Out::Past(Box::new(past)));
                 }
+                if let Some(delay) = host::past_delay() {
+                    std::thread::sleep(delay);
+                }
                 gate.open(deliver);
                 adopted.send(UserEvent::NativeAdopted(key, Box::new(Ok(stream))));
             });

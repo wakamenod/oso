@@ -584,7 +584,7 @@ mod input;
 mod opencode;
 mod switch;
 
-pub use switch::{attach_delay, beside, may_attach, present, versions, wanted};
+pub use switch::{attach_delay, beside, may_attach, past_delay, present, versions, wanted};
 mod replay;
 #[cfg(test)]
 mod tests;

@@ -1760,7 +1760,8 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   - The sessions' socket also takes oso's plugin in an agent's own process
     ([ADR 0341](adr/0341-agent-drivers-per-session.md), section 10), told from a bridge by its first line.
     It must be a child of the process oso started for a session, and the first one proved is the only one
-    let in while that process runs. This does not prove who speaks: it is the agent's program, not oso's,
+    let in while that process runs. Of a session taken over, that process is known by its ID and by when it started, as
+    for its bridge. The plugin's connection waits until the session's stream is here. This does not prove who speaks: it is the agent's program, not oso's,
     and a project's own plugin runs in it. So what it says is a state and gives no permission, no line of
     it is answered, and it reaches no method. **A project's plugin can pose as oso's** (the author,
     2026-12-24): when oso's is lost, and with it the hook, it can say that all stands, and oso cannot tell.
@@ -1991,9 +1992,10 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
       alone, and what it asks is refused. Its text is held within a load's limits, and decides nothing.
     - The host's memory holds the brief a session is started with until opencode has it, as it already holds what the person
       sent in its log. Neither is written to a file or a log. It is never sent by itself.
-  - Two dev hooks, in no release build (`just release-safety`): `OSO_DEV_HOST_ORPHAN_MS` asks
+  - Dev hooks, in no release build (`just release-safety`): `OSO_DEV_HOST_ORPHAN_MS` asks
     each host for a shorter orphan timeout, which a host takes only from its owner and only to
-    shorten; `OSO_DEV_HOST_VERSIONS` makes the versions an attach and a look say.
+    shorten; `OSO_DEV_HOST_VERSIONS` makes the versions an attach and a look say; `OSO_DEV_HOST_ATTACH_DELAY_MS`
+    and `OSO_DEV_HOST_PAST_DELAY_MS` have the look for the hosts, and what a taken-over session said, wait.
 - Its MCP tools reach oso only through the `oso mcp` stdio bridge and the agent channel, a Unix
   socket with a peer user check (and a native session's permission questions through the
   sessions' socket, above); no TCP port is opened. There is no code-execution tool, and

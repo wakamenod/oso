@@ -39,7 +39,7 @@ where
 }
 
 /// When `peer`'s parent started, as the system says, if it does.
-fn parent_started(peer: &Peer) -> Option<std::time::SystemTime> {
+pub(super) fn parent_started(peer: &Peer) -> Option<std::time::SystemTime> {
     start_of(peer.parent.as_ref()?)
 }
 

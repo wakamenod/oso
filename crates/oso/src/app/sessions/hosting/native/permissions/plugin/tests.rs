@@ -11,12 +11,19 @@ use oso_platform::control::{Peer, PeerProcess};
 
 use super::{Early, HELD, MAX_HELD, MAX_OPEN, NotTaken, Plugins};
 use crate::channel::{Connection, Say};
+use crate::sessions::bridge::{Runs, Starts};
 use crate::sessions::driver::opencode::plugin::lines::How;
 use crate::sessions::driver::opencode::plugin::state::{Change, Standing};
 use crate::sessions::worker::SessionKey;
 
 const HELLO: &str = r#"{"oso":1,"hook":true,"directory":"/d","running":[]}"#;
 const KEY: SessionKey = 1;
+/// The process of session 1.
+const RUNS: Runs = Runs {
+    pid: 100,
+    carried: false,
+    started: None,
+};
 
 const fn connection(number: u64) -> Connection {
     Connection { run: 1, number }
@@ -45,9 +52,12 @@ fn come(
     first: &str,
 ) -> (Result<(), NotTaken>, Receiver<String>) {
     let (say, told) = Say::heard();
-    let started = Some(std::time::SystemTime::UNIX_EPOCH);
-    let child = |key| (key == KEY).then_some(100);
-    let from = (peer, started, Some(100));
+    let starts = Starts {
+        process: Some(std::time::SystemTime::UNIX_EPOCH),
+        parent: None,
+    };
+    let child = |key| (key == KEY).then_some(RUNS);
+    let from = (peer, starts, Some(100));
     let taken = plugins.came(
         connection(number),
         from,
@@ -73,7 +83,7 @@ fn as_many_as_are_held_wait_until_the_sessions_process_is_known() {
         plugins.1.push(Early {
             connection: connection(number as u64),
             peer: peer(900, 100),
-            started: None,
+            starts: Starts::default(),
             above: None,
             first: HELLO.to_owned(),
             say: Say::heard().0,
@@ -86,7 +96,7 @@ fn as_many_as_are_held_wait_until_the_sessions_process_is_known() {
     assert!(unknown);
     assert!(plugins.next_early(unknown, now).is_none());
     assert_eq!(plugins.1.len(), MAX_HELD);
-    let known = plugins.waits(|_| Some(100));
+    let known = plugins.waits(|_| Some(RUNS));
     let judged = std::iter::from_fn(|| plugins.next_early(known, now)).count();
     assert_eq!(judged, MAX_HELD, "each once its process is known");
 }
@@ -251,9 +261,14 @@ fn a_real_connection_is_known_by_its_parent() {
     let parent = peer.parent.as_ref().unwrap().pid();
     let mut plugins = waiting();
     let mut come = |child: u32| {
-        let from = (&peer, Some(std::time::SystemTime::UNIX_EPOCH), None);
+        let starts = Starts {
+            process: Some(std::time::SystemTime::UNIX_EPOCH),
+            parent: None,
+        };
+        let from = (&peer, starts, None);
         let said = (HELLO, Say::heard().0);
-        let taken = plugins.came(connection(1), from, said, |_| Some(child), Instant::now());
+        let runs = Some(Runs { pid: child, ..RUNS });
+        let taken = plugins.came(connection(1), from, said, |_| runs, Instant::now());
         taken.map(|(key, _)| key)
     };
     assert_eq!(come(std::process::id()), Err(NotTaken::NoSessions));

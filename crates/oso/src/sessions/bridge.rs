@@ -256,33 +256,50 @@ pub enum PluginOf {
     No,
 }
 
-/// Whose plugin `peer` is, which started at `started`, among `sessions`: each one's process and
-/// the process its plugin is bound to. The plugin runs in a server that the session's process
-/// starts, so its parent is that process, which oso has not reaped, so that its id is no other's.
-/// `above` is the parent's parent, named only to say that oso started a launcher.
+/// The process of a session that runs, as a plugin's parent is judged against it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Runs {
+    pub pid: u32,
+    /// Whether it is no child of this oso, which then does not reap it, and its id may be another's.
+    pub carried: bool,
+    /// When it started, if the system said.
+    pub started: Option<SystemTime>,
+}
+
+impl Runs {
+    /// Whether it is the process `pid`, which started at `started`: compared for one that is no
+    /// child of this oso, as [`admit`] does.
+    fn is(&self, pid: u32, started: Option<SystemTime>) -> bool {
+        self.pid == pid && (!self.carried || self.started.is_some() && self.started == started)
+    }
+}
+
+/// Whose plugin `peer` is, by its `starts`, among `sessions`: each one's process and the process
+/// its plugin is bound to. The plugin runs in a server that the session's process starts, so its
+/// parent is that process ([`Runs`]). `above` is the parent's parent, named only to say that oso started a launcher.
 ///
 /// Not asked, as it is asked of a bridge: whether it runs this program, as it is the agent's. So
 /// this proves the process and not who speaks in it, which a project's own plugin does too.
 pub fn plugin_of(
     peer: &Peer,
-    started: Option<SystemTime>,
+    starts: Starts,
     above: Option<u32>,
-    sessions: impl IntoIterator<Item = (Option<u32>, Option<Bound>)>,
+    sessions: impl IntoIterator<Item = (Option<Runs>, Option<Bound>)>,
 ) -> PluginOf {
     let Some(parent) = peer.parent.as_ref().map(PeerProcess::pid) else {
         return PluginOf::No;
     };
     for (index, (child, bound)) in sessions.into_iter().enumerate() {
         let Some(child) = child else { continue };
-        if child == parent {
-            let lets = bound.is_none_or(|bound| bound.lets(parent, peer, started));
+        if child.is(parent, starts.parent) {
+            let lets = bound.is_none_or(|bound| bound.lets(parent, peer, starts.process));
             return match lets {
                 true => PluginOf::Its(index),
                 false => PluginOf::Another(index),
             };
         }
         // As deep as a command of the agent's shell: a launcher only while no plugin came.
-        if above == Some(child) {
+        if above == Some(child.pid) {
             return match bound {
                 None => PluginOf::Launched(index),
                 Some(_) => PluginOf::Another(index),
@@ -297,7 +314,7 @@ mod tests {
     use oso_platform::control::{Peer, PeerProcess};
 
     use super::{
-        Bound, Candidate, PluginOf, Starts, Tie, admit, plugin_of, refused_only_by_program,
+        Bound, Candidate, PluginOf, Runs, Starts, Tie, admit, plugin_of, refused_only_by_program,
         seen_from,
     };
     use crate::sessions::driver::{Driver, Place};
@@ -341,11 +358,22 @@ mod tests {
         let then = SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
         let later = then + Duration::from_secs(1);
         let bound = |pid| Some(Bound::carried(200, pid, then));
-        let sessions = [(None, None), (Some(100), None), (Some(200), bound(900))];
+        let own = |pid| {
+            Some(Runs {
+                pid,
+                carried: false,
+                started: None,
+            })
+        };
+        let sessions = [(None, None), (own(100), None), (own(200), bound(900))];
+        let starts = |process| Starts {
+            process,
+            parent: None,
+        };
         let of = |parent, started, above| {
             plugin_of(
                 &peer(false, parent),
-                started,
+                starts(started),
                 above,
                 sessions.iter().copied(),
             )
@@ -360,12 +388,36 @@ mod tests {
         assert_eq!(of(Some(300), Some(then), Some(200)), another, "a command");
         assert_eq!(of(Some(300), Some(then), Some(301)), PluginOf::No);
         assert_eq!(of(None, Some(then), Some(100)), PluginOf::No, "no parent");
-        let moved = [(Some(200), bound(901))];
-        let other = plugin_of(&peer(false, Some(200)), Some(then), None, moved);
+        let moved = [(own(200), bound(901))];
+        let other = plugin_of(&peer(false, Some(200)), starts(Some(then)), None, moved);
         assert_eq!(other, PluginOf::Another(0), "a second process");
-        let next = [(Some(200), Some(Bound::carried(199, 901, then)))];
-        let after = plugin_of(&peer(false, Some(200)), Some(then), None, next);
+        let next = [(own(200), Some(Bound::carried(199, 901, then)))];
+        let after = plugin_of(&peer(false, Some(200)), starts(Some(then)), None, next);
         assert_eq!(after, PluginOf::Its(0), "bound for a former process");
+    }
+
+    /// The process of a session taken over is known by its id and its start, as for its bridge.
+    #[test]
+    fn a_plugin_of_a_session_taken_over_is_known_by_its_parents_start_too() {
+        use std::time::{Duration, SystemTime};
+        let then = SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+        let later = then + Duration::from_secs(1);
+        let of = |started, parent| {
+            let runs = Runs {
+                pid: 100,
+                carried: true,
+                started,
+            };
+            let starts = Starts {
+                process: Some(later),
+                parent,
+            };
+            plugin_of(&peer(false, Some(100)), starts, None, [(Some(runs), None)])
+        };
+        assert_eq!(of(Some(then), Some(then)), PluginOf::Its(0));
+        assert_eq!(of(Some(then), Some(later)), PluginOf::No);
+        assert_eq!(of(Some(then), None), PluginOf::No, "its start not said");
+        assert_eq!(of(None, None), PluginOf::No, "neither said");
     }
 
     #[test]

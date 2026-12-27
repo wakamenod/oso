@@ -860,6 +860,7 @@ release-safety:
     # The hosted flows' hooks: a shorter orphan timeout, versions the hosts do not share, and a
     # late look for the hosts to attach (ADR 0312).
     markers="$markers OSO_DEV_HOST_ORPHAN_MS OSO_DEV_HOST_VERSIONS OSO_DEV_HOST_ATTACH_DELAY_MS"
+    markers="$markers OSO_DEV_HOST_PAST_DELAY_MS"
     # The dev socket's keys and clicks posted to oso's own event queue, through a web page's keys
     # and into its view (ADR 0206).
     markers="$markers post-native-keys post-native-click"

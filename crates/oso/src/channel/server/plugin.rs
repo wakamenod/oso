@@ -22,7 +22,7 @@ use std::time::{Duration, Instant};
 use oso_platform::control::{ControlStream, Peer};
 use serde_json::Value;
 
-use super::admitting::{above, started};
+use super::admitting::{above, parent_started, started};
 use super::{Connection, Event, Line, Request, Shared};
 
 /// The most lines of one connection in [`FLOOD_IN`]: some 650 turns that begin and end.
@@ -85,6 +85,7 @@ where
     let hello = Request {
         connection,
         event: Event::Plugin {
+            parent_started: parent_started(&peer),
             started: started(&peer),
             above: above(&peer),
             peer,

@@ -76,7 +76,7 @@ fn another(flow: &Flow) -> App {
 }
 
 /// [`another`], with `env` set too.
-fn another_with(flow: &Flow, env: &[(&str, &OsStr)]) -> App {
+pub(super) fn another_with(flow: &Flow, env: &[(&str, &OsStr)]) -> App {
     let home = flow.scratch.path().join("home");
     let mut set = vec![("HOME", home.as_os_str()), flow.runtime.variable()];
     set.extend(env);
