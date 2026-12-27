@@ -212,23 +212,25 @@ fn lines_that_leave_a_part_too_slow_are_plain() {
 #[test]
 fn a_part_too_slow_to_parse_is_plain_alone() {
     let script = "let a = [1, 2, 3];\n".repeat(20_000);
-    let text = format!("<script>\n{script}</script>\n<template>\n<p id=\"b\"></p>\n</template>\n");
+    let text = format!("<template>\n<p id=\"b\"></p>\n</template>\n<script>\n{script}</script>\n");
     let mut document = Document::new(Language::Vue, Rope::from(text.as_str()));
-    // A quarter for each tree: this script takes longer than that, and the template does not.
-    document.limits.0 = Duration::from_millis(12);
-    let mut queries = Queries::new();
-    let slice = Duration::from_millis(2);
-    while document.highlight(&mut queries, &[], slice, wall) == Highlighted::Paused {}
-    assert_eq!(document.failed, None);
+    let has = |document: &Document, language| {
+        let mut trees = document.parts.iter().flat_map(|parts| parts.trees());
+        trees.any(|(of, tree)| of == language && tree.is_some())
+    };
+    // The template's parse has all its time, on a slow machine too; the script's then has none.
+    let slice = Duration::from_millis(1);
+    while !has(&document, Language::Html) {
+        assert_eq!(document.parse(slice, wall), Parsed::Paused);
+    }
+    let limit = std::mem::replace(&mut document.limits.0, slice);
+    while document.parse(slice, wall) == Parsed::Paused {}
+    document.limits.0 = limit;
+    let done = document.highlight(&mut Queries::new(), &[], LONG, wall);
+    assert_eq!(done, Highlighted::Done);
     assert_all(&document, &text, "let a", None);
-    assert!(
-        document
-            .parts
-            .as_ref()
-            .unwrap()
-            .trees()
-            .any(|(language, tree)| { language == Language::JavaScript && tree.is_none() })
-    );
+    assert_all(&document, &text, "id", Some(Property));
+    assert!(!has(&document, Language::JavaScript));
 }
 
 /// The trees of `document`, or none if one holds an error or is not there.
