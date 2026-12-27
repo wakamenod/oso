@@ -305,6 +305,11 @@ impl App {
         self.open_and_step(pending);
     }
 
+    /// Whether a server's edit waits for its answer or its files.
+    pub(in crate::app) fn server_edit_waits(&self) -> bool {
+        self.servers.pending.is_some()
+    }
+
     /// Opens the files `pending` needs that no buffer holds, unshown, and steps it.
     fn open_and_step(&mut self, mut pending: PendingEdit) {
         for (at, unsent) in &mut pending.files {

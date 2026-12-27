@@ -313,7 +313,7 @@ impl Line {
 
 /// The replacement that makes `now`, which starts at `start`, read `was`: of what is between the
 /// characters they begin and end with alike.
-fn differing(start: usize, now: &str, was: &str) -> (Range<usize>, String) {
+pub(crate) fn differing(start: usize, now: &str, was: &str) -> (Range<usize>, String) {
     let alike = |(now, was): &(char, char)| now == was;
     let bytes = |(now, _): (char, char)| now.len_utf8();
     let head: usize = (now.chars().zip(was.chars()))

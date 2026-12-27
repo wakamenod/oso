@@ -8,7 +8,7 @@
 //! all searchers at once can make it grow past its bound.
 
 use std::ffi::OsString;
-use std::fs::File;
+use std::fs::{File, Metadata};
 use std::io::{ErrorKind, Read};
 use std::ops::Range;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -16,11 +16,12 @@ use std::sync::mpsc::{self, Receiver, SyncSender};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 
-use oso_core::editor::{ProjectSearchRequest, ProjectSearchRow, ResultLine};
+use oso_core::editor::{ProjectSearchRequest, ProjectSearchRow, ResultLine, ResultSource};
 use oso_core::project::{LineQuery, MAX_ROWS, row_text};
 use oso_platform::file_meta::Directory;
 
-use super::read::search_file;
+use super::near::Near;
+use super::read::{Hit, search_file};
 use super::whole::{RopeReader, Watched, Whole};
 
 /// The most searching threads.
@@ -279,7 +280,7 @@ impl Searcher {
         if let Some(whole) = &search.whole {
             return self.run_whole(&task, whole);
         }
-        let Some(file) = open(&task) else {
+        let Some((file, _)) = open(&task) else {
             return Collected::default();
         };
         let Some((query, block)) = self.query(search) else {
@@ -325,36 +326,41 @@ impl Searcher {
         let unsaved = whole.unsaved(&task.path);
         let secret = task.secret || unsaved.is_some_and(|text| text.secret);
         let mut text = unsaved.map(|unsaved| RopeReader::new(&unsaved.text));
-        let mut file;
-        let reader: &mut dyn Read = if let Some(text) = &mut text {
-            text
-        } else {
-            file = open(task);
-            match &mut file {
-                Some(file) => file,
-                None => return found,
-            }
-        };
+        let mut opened;
+        let (source, reader): (_, &mut dyn Read) =
+            if let (Some(text), Some(open)) = (&mut text, unsaved) {
+                (ResultSource::Buffer(open.buffer, open.revision), text)
+            } else {
+                opened = open(task);
+                match &mut opened {
+                    // Taken as it was opened: a write while it is read makes it another.
+                    Some((file, metadata)) => {
+                        let stamp = whole.stamp(metadata);
+                        (
+                            stamp.map_or(ResultSource::Unknown, ResultSource::File),
+                            file,
+                        )
+                    }
+                    None => return found,
+                }
+            };
         let Some((query, block)) = self.query(search) else {
             return found;
         };
-        let path: Arc<str> = Arc::from(&*task.path);
-        let mut hit = |line, _, bytes: &[u8], first| {
-            if !search.take_row() {
-                return false;
-            }
-            let line = ResultLine::new(Arc::clone(&path), line, bytes, first, secret);
-            if !whole.may_keep(&line) {
-                search.full.store(true, Ordering::Relaxed);
-                return false;
-            }
-            found.lines.push(line);
-            true
+        let mut listing = Listing {
+            search,
+            whole,
+            path: Arc::from(&*task.path),
+            secret,
+            source,
+            near: Near::new(whole.hasher()),
+            lines: Vec::new(),
         };
         let mut watched = Watched::new(reader);
-        if !search_file(&mut watched, query, &|| search.live(), &mut hit, block) {
+        if !search_file(&mut watched, query, &|| search.live(), &mut listing, block) {
             search.incomplete.store(true, Ordering::Relaxed);
         }
+        found.lines = listing.lines;
         if watched.broken() {
             found.lines.iter_mut().for_each(ResultLine::seal);
         }
@@ -372,11 +378,43 @@ impl Searcher {
     }
 }
 
+/// Takes the lines of one file found for a list.
+struct Listing<'a> {
+    search: &'a Search,
+    whole: &'a Whole,
+    path: Arc<str>,
+    secret: bool,
+    source: ResultSource,
+    near: Near<'a>,
+    lines: Vec<ResultLine>,
+}
+
+impl Hit for Listing<'_> {
+    fn hit(&mut self, line: usize, offset: u64, bytes: &[u8], first: Range<usize>) -> bool {
+        if !self.search.take_row() {
+            return false;
+        }
+        let mut line = ResultLine::new(Arc::clone(&self.path), line, bytes, first, self.secret);
+        if !self.whole.may_keep(&line) {
+            self.search.full.store(true, Ordering::Relaxed);
+            return false;
+        }
+        line.read_from(self.source);
+        self.near.found(offset);
+        self.lines.push(line);
+        true
+    }
+
+    fn searched(&mut self, block: &[u8], offset: u64) {
+        self.near.searched(block, offset, &mut self.lines);
+    }
+}
+
 /// Opens the file of `task`: none for one that is empty, gone, refused or no file. Any other
 /// reason makes the search say it left some out.
-fn open(task: &Task) -> Option<File> {
+fn open(task: &Task) -> Option<(File, Metadata)> {
     match task.directory.open_file(&task.name) {
-        Ok(Some((file, metadata))) if metadata.len() > 0 => Some(file),
+        Ok(Some((file, metadata))) if metadata.len() > 0 => Some((file, metadata)),
         Ok(_) => None,
         Err(error) => {
             let expected = matches!(

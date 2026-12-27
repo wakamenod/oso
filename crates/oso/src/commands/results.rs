@@ -8,16 +8,16 @@
 //! and its lines open files.
 
 use oso_core::command::{ArgSpec, Args, Command, CommandError, CommandFn, Ctx, Reach};
-use oso_core::editor::GiveBack;
+use oso_core::editor::{GiveBack, ResultsRequest};
 
 /// What the echo area says as the editing begins.
-const EDITING: &str = "Edit the lines; C-c C-k drops the changes";
+const EDITING: &str = "Edit the lines; C-c C-c applies the changes, C-c C-k drops them";
 
 /// Why a list being edited is not saved.
-const NOT_SAVED: &str = "The list's changes cannot be saved to the files yet; C-c C-k drops them";
+const NOT_SAVED: &str = "A list is no file: C-c C-c applies its changes";
 
 /// Why `C-x C-q` stays in a list with changes.
-const CHANGED: &str = "Lines were changed; C-c C-k drops the changes";
+const CHANGED: &str = "Lines were changed; C-c C-c applies the changes, C-c C-k drops them";
 
 /// A command of a list, or of the prompt that makes one.
 const fn person(name: &'static str, doc: &'static str, run: CommandFn) -> Command {
@@ -65,8 +65,21 @@ pub const COMMANDS: &[Command] = &[
     ),
     person(
         "search-results-edit",
-        "In a list of search results, edit the found lines.\n\nOnly the lines' own text takes typing: a heading or a number does not, and no line is added, taken away or joined. A line cut short, one of a file that may hold secrets or is not UTF-8, and one holding a carriage return stay as they are. C-c C-r gives the lines in the region their text back, C-c C-u all of them, and C-c C-k all of them and ends the editing; C-x C-q ends it if nothing was changed. No file changes by typing here.",
+        "In a list of search results, edit the found lines.\n\nOnly the lines' own text takes typing: a heading or a number does not, and no line is added, taken away or joined. A line cut short, one of a file that may hold secrets or is not UTF-8, and one holding a carriage return stay as they are. C-c C-r gives the lines in the region their text back, C-c C-u all of them, and C-c C-k all of them and ends the editing; C-x C-q ends it if nothing was changed. No file changes by typing here; C-c C-c applies the changes.",
         edit,
+    ),
+    person(
+        "search-results-apply",
+        "Put the lines changed in the list being edited into their files' buffers, and go back to the list.\n\nThe files that are not open are opened, showing nowhere, before anything changes. A line's place is the one it was found at if its file is as it was; else it is where the line and the ones around it stand exactly once. A line that has no such place, or whose file may hold secrets, cannot be edited or leads out of the directory searched, is refused: with some refused and some not, a question comes first. Each buffer's changes are one undo step. The buffers are not saved. The list then says what became of each line; one refused keeps what was typed, to be mended and applied again. C-g stops it while the files open.",
+        apply,
+    ),
+    person(
+        "search-results-apply-confirm",
+        "Apply those of a list's changes that can be applied, as the question before it asks.\n\nThe question search-results-apply opens when some lines are refused runs it with y; it does nothing when no change waits.",
+        |ctx, _| {
+            ctx.editor.request_results(ResultsRequest::Confirm);
+            Ok(())
+        },
     ),
     person(
         "search-results-abort",
@@ -142,6 +155,14 @@ pub(super) fn not_an_edited_list(ctx: &Ctx<'_>) -> Result<(), CommandError> {
     if ctx.editor.results_editing(ctx.editor.current().0.buffer()) {
         return Err(CommandError::new(NOT_SAVED));
     }
+    Ok(())
+}
+
+fn apply(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let apply = (ctx.editor.results_to_apply().map_err(CommandError::new)?)
+        .ok_or_else(|| CommandError::new("No line was changed"))?;
+    ctx.editor.request_results(ResultsRequest::Apply(apply));
+    ctx.request_redraw();
     Ok(())
 }
 

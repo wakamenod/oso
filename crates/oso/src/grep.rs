@@ -45,6 +45,7 @@ use files::{Kept, Search, Searcher, Task, filter, searchers};
 
 mod files;
 mod lines;
+mod near;
 mod preview;
 mod read;
 mod whole;
@@ -53,7 +54,7 @@ pub use lines::{FoundLines, LineSearcher};
 
 pub(crate) use preview::lines::{LINE_KEPT, RowLines, part_buffer, read_lines, read_whole};
 pub use preview::{Previewed, Previewer};
-pub use whole::ResultsFound;
+pub use whole::{ResultsFound, Stamp};
 
 /// How often a search sends the rows it found.
 pub const BATCH_EVERY: Duration = Duration::from_millis(30);
@@ -177,6 +178,7 @@ pub struct Grep {
     lines: LineSearcher,
     /// Takes the page of each list of results (ADR 0368).
     results: whole::SendPage,
+    stamp: Stamp,
     send: SendRows,
     leads: Leads,
     /// The home directory as the person's environment spells it, which the thread finds the
@@ -198,6 +200,7 @@ impl Grep {
             // The app gives one that wakes it; this one's rows go nowhere.
             lines: LineSearcher::new(|_| true),
             results: Arc::new(|_| true),
+            stamp: |_| Err(std::io::ErrorKind::Unsupported.into()),
             send: Arc::new(send),
             leads,
             home,

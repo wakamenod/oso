@@ -86,7 +86,7 @@ fn a_search_that_is_over_reads_no_more_blocks() {
             reads.set(reads.get() + 1);
             reads.get() < 2
         },
-        &mut |_, _, _, _| true,
+        &mut |_, _, _: &[u8], _| true,
         &mut Vec::new(),
     );
     assert_eq!(reads.get(), 2, "one block, then it stops");

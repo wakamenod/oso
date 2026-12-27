@@ -14,11 +14,21 @@ use oso_core::project::MAX_ROWS;
 use super::*;
 use crate::grep::tests::{Scratch, leads};
 
+/// A file's stamp as the loader makes it, which this layer does not name.
+fn stamp(metadata: &fs::Metadata) -> io::Result<FileStamp> {
+    Ok(FileStamp {
+        modified: metadata.modified()?,
+        len: metadata.len(),
+        mode: 0,
+        identity: None,
+    })
+}
+
 /// The page a search of `root` for `input` sends, as its text, if it is not stopped.
 fn listed(root: &Path, input: &str, unsaved: Vec<UnsavedText>, stopped: bool) -> Option<String> {
     let (send, found) = mpsc::channel();
     let send = Mutex::new(send);
-    let grep = Grep::new(None, leads, |_| true).with_results(move |found| {
+    let grep = Grep::new(None, leads, |_| true).with_results(stamp, move |found| {
         send.lock()
             .unwrap_or_else(PoisonError::into_inner)
             .send(found)
@@ -52,8 +62,13 @@ fn listed(root: &Path, input: &str, unsaved: Vec<UnsavedText>, stopped: bool) ->
 
 /// The text `text` open for the file at `place` with unsaved edits.
 fn unsaved(place: PathBuf, text: &str, secret: bool) -> UnsavedText {
+    let buffer = Editor::with_buffer(Buffer::from_text("u", ""))
+        .window()
+        .buffer();
     UnsavedText {
         place,
+        buffer,
+        revision: 1,
         text: Rope::from(text),
         secret,
     }

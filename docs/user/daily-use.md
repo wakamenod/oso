@@ -536,10 +536,11 @@ src/loader.rs
 | `C-c C-p`, `C-x C-q` or `e` | Lets you edit the lines |
 
 While you edit, only the text of the found lines takes typing. A changed line has a coloured
-background. So far the changes stay in the list: no key writes them to the files yet.
+background. Nothing changes in a file until you apply the changes.
 
 | Key while editing | Does |
 |---|---|
+| `C-c C-c`, `C-x C-s` or `C-c C-e` | Applies the changes |
 | `C-c C-r` | Gives back the changed lines in the region, or the one at the cursor |
 | `C-c C-u` | Gives back every changed line |
 | `C-c C-k` | Gives back every changed line and ends the editing |
@@ -549,6 +550,17 @@ background. So far the changes stay in the list: no key writes them to the files
 Some lines cannot be edited: one too long to show whole, one of a file that may hold secrets or is not
 UTF-8 text, and one with a carriage return inside. A new search does not take the place of a list with
 changes; `C-x k` and quitting ask first.
+
+`C-c C-c` opens the files that are not open, without showing them, and changes their buffers. It does not
+save them: `C-x s` does. `C-z` in a buffer takes back all of its changes at once.
+
+If a file changed since the search, oso looks for the line again. It changes the line only if it finds it,
+with the lines before and after it, in exactly one place. A line it cannot find so is refused, and so is
+one of a file that is gone, read-only, or a link to a file outside the directory searched. If some lines
+are refused, oso asks before it changes the others. The list then marks each changed line with `✓` and
+each refused one with `!` and the reason. A refused line keeps what you typed, so you can apply it again.
+
+One change takes at most 200 files. `C-g` stops it while the files are opening.
 
 A file you have open with unsaved edits is searched as you see it, not as it is on disk. A file that
 may hold secrets shows the numbers of its lines and no text. At most 10,000 lines are listed, and the

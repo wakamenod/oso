@@ -243,6 +243,8 @@ pub struct App {
     /// The threads that search a project's files for `project-search` (ADR 0114).
     /// And the thread that searches a buffer's lines for `consult-line` (ADR 0154).
     grep: crate::grep::Grep,
+    /// Applying a list's changes to its files (ADR 0368).
+    applying: results::Applying,
     /// The thread that reads a search's row's file for its preview (ADR 0114).
     previewer: crate::grep::Previewer,
     /// The thread that holds and searches past conversations for `session-search` (ADR 0145).
@@ -425,6 +427,7 @@ impl App {
             scanner,
             project_rows: project_lists::LastScan::default(),
             grep,
+            applying: results::Applying::default(),
             previewer,
             trust_file: None,
             sessions,

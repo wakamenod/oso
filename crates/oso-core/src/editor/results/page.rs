@@ -15,6 +15,9 @@
 use std::ops::Range;
 use std::sync::Arc;
 
+use super::applying::ResultOutcome;
+use super::place::{LineHash, Neighbours};
+use crate::buffer::{BufferId, FileStamp};
 use crate::display_map::TabWidth;
 use crate::load::{Builder, Reloaded};
 use crate::project::{LineQuery, cut_bounds, push_cut};
@@ -36,6 +39,17 @@ const WITHHELD: &str = "may hold secrets";
 /// A byte order mark, which no buffer holds.
 const BOM: &[u8] = b"\xEF\xBB\xBF";
 
+/// What a search read a file's lines from, so that a change can tell whether it is still the same.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ResultSource {
+    /// The file, as it was when it was opened.
+    File(FileStamp),
+    /// The buffer that has it open with unsaved edits, at this revision.
+    Buffer(BufferId, u64),
+    #[default]
+    Unknown,
+}
+
 /// A line a list shows: its file's path from the root, its number from 1, the column of its match
 /// in characters, and its text.
 #[derive(Clone)]
@@ -47,6 +61,11 @@ pub struct ResultLine {
     text: Option<Box<str>>,
     /// Whether the text is the line as a buffer of the file holds it, so that it may be edited.
     whole: bool,
+    source: ResultSource,
+    near: Neighbours,
+    outcome: Option<ResultOutcome>,
+    /// What was typed in it, if it was refused.
+    typed: Option<Box<str>>,
 }
 
 impl ResultLine {
@@ -78,6 +97,10 @@ impl ResultLine {
             line,
             column,
             whole: false,
+            source: ResultSource::Unknown,
+            near: Neighbours::default(),
+            outcome: None,
+            typed: None,
             text: (!secret).then(|| shown(bytes, start..end)),
         }
         .judged(bytes)
@@ -94,6 +117,43 @@ impl ResultLine {
     /// It may not be edited, as its file, which is not UTF-8, cannot be saved.
     pub fn seal(&mut self) {
         self.whole = false;
+    }
+
+    /// What its file's lines were read from.
+    pub fn read_from(&mut self, source: ResultSource) {
+        self.source = source;
+    }
+
+    /// The lines around it in its file.
+    pub fn stands_between(&mut self, near: Neighbours) {
+        self.near = near;
+    }
+
+    /// The line after it, found later than the rest.
+    pub fn followed_by(&mut self, line: LineHash) {
+        self.near.after = Some(line);
+    }
+
+    /// The lines around it in its file, as [`ResultLine::stands_between`] took them.
+    pub fn neighbours(&self) -> Neighbours {
+        self.near
+    }
+
+    /// It stands on the line `line`, from 1, of what `source` says, between `near`.
+    pub(super) fn landed(&mut self, line: usize, source: ResultSource, near: Neighbours) {
+        self.line = line;
+        self.source = source;
+        self.near = near;
+    }
+
+    /// An apply came to `outcome`, and `typed` is what was typed: what it reads now, or if it was
+    /// refused, what it is to read still.
+    pub(super) fn came_to(&mut self, outcome: ResultOutcome, typed: Box<str>) {
+        self.outcome = Some(outcome);
+        match outcome {
+            ResultOutcome::Refused(_) => self.typed = Some(typed),
+            ResultOutcome::Changed | ResultOutcome::Done => self.text = Some(typed),
+        }
     }
 
     /// How many bytes of [`MAX_RESULTS_TEXT`] it takes.
@@ -142,10 +202,15 @@ struct Row {
     start: usize,
     /// Whether that text may be edited.
     whole: bool,
+    /// Its file may hold secrets, and it shows no text of it.
+    withheld: bool,
     /// Its file, by its index.
     file: usize,
     line: usize,
     column: usize,
+    near: Neighbours,
+    /// What was typed in it when an apply refused it.
+    typed: Option<Box<str>>,
 }
 
 impl Row {
@@ -160,6 +225,8 @@ impl Row {
 pub(in crate::editor) struct Rows {
     /// Each file's path, and the line of the text it begins on: its heading's.
     files: Vec<(Arc<str>, usize)>,
+    /// What each file's lines were read from.
+    sources: Vec<ResultSource>,
     /// In the text's order.
     rows: Vec<Row>,
 }
@@ -219,6 +286,70 @@ impl Rows {
             .map(|row| (row.at, row.start))
     }
 
+    /// The found line that the text's line `at` shows, by its index.
+    pub(super) fn index_at(&self, at: usize) -> Option<usize> {
+        self.rows.binary_search_by_key(&at, |row| row.at).ok()
+    }
+
+    /// The path from the root, and what it was read from, of the file `file`.
+    pub(super) fn file(&self, file: usize) -> Option<(&Arc<str>, ResultSource)> {
+        let (path, _) = self.files.get(file)?;
+        Some((path, *self.sources.get(file)?))
+    }
+
+    /// The file of the found line `index`.
+    pub(super) fn file_of(&self, index: usize) -> usize {
+        self.rows[index].file
+    }
+
+    /// The found lines of the file `file` whose text the list holds whole, by their indexes.
+    pub(super) fn whole_lines_of(&self, file: usize) -> impl Iterator<Item = usize> {
+        let first = self.rows.partition_point(|row| row.file < file);
+        (self.rows[first..].iter().enumerate())
+            .take_while(move |(_, row)| row.file == file)
+            .filter(|(_, row)| row.whole)
+            .map(move |(at, _)| first + at)
+    }
+
+    /// The found line `index`: its number and what stands around it.
+    pub(super) fn stands(&self, index: usize) -> (usize, Neighbours) {
+        (self.rows[index].line, self.rows[index].near)
+    }
+
+    /// The text of the found line `index` in the list's `text`.
+    pub(super) fn text_of(&self, text: &Rope, index: usize) -> String {
+        let row = &self.rows[index];
+        text.chunks_in_range(row.starts_in(text)..text.line_end(row.at))
+            .collect()
+    }
+
+    /// What was typed in each line refused, and where that line's text is in the list's `text`.
+    pub(super) fn typed(&self, text: &Rope) -> Vec<(Range<usize>, &str)> {
+        (self.rows.iter())
+            .filter_map(|row| {
+                let typed = row.typed.as_deref()?;
+                Some((row.starts_in(text)..text.line_end(row.at), typed))
+            })
+            .collect()
+    }
+
+    /// The found lines again, as the list's `text` has them.
+    pub(super) fn lines(&self, text: &Rope) -> Vec<ResultLine> {
+        (self.rows.iter().enumerate())
+            .map(|(index, row)| ResultLine {
+                path: Arc::clone(&self.files[row.file].0),
+                line: row.line,
+                column: row.column,
+                text: (!row.withheld).then(|| self.text_of(text, index).into()),
+                whole: row.whole,
+                source: self.sources[row.file],
+                near: row.near,
+                outcome: None,
+                typed: None,
+            })
+            .collect()
+    }
+
     /// How many lines and files are listed.
     pub(in crate::editor) fn counts(&self) -> (usize, usize) {
         (self.rows.len(), self.files.len())
@@ -246,28 +377,40 @@ impl ResultsPage {
         mut lines: Vec<ResultLine>,
         query: &LineQuery,
     ) -> Self {
-        lines.sort_by(|a, b| a.path.cmp(&b.path).then(a.line.cmp(&b.line)));
+        // The title counts the files as they follow each other.
+        in_order(&mut lines);
+        let title = title(heading, &lines);
+        Self::titled(&title, lines, query)
+    }
+
+    /// The page of `lines` under the first line `title`.
+    pub(super) fn titled(title: &str, mut lines: Vec<ResultLine>, query: &LineQuery) -> Self {
+        in_order(&mut lines);
         let layout = Layout::of(&lines);
         let mut out = Writer::default();
         let mut rows = Rows::default();
         let mut found = Vec::new();
-        out.push(&title(heading, &lines), Some(Highlight::GitDetail));
-        for line in &lines {
+        out.push(title, Some(Highlight::GitDetail));
+        for mut line in lines {
             if (rows.files.last()).is_none_or(|(path, _)| **path != *line.path) {
                 rows.files.push((Arc::clone(&line.path), 0));
+                rows.sources.push(line.source);
                 let at = layout.begin_file(&mut out, &line.path);
                 if let Some(file) = rows.files.last_mut() {
                     file.1 = at;
                 }
             }
-            layout.begin_row(&mut out, line.line);
+            layout.begin_row(&mut out, &line);
             rows.rows.push(Row {
                 at: out.line,
                 start: out.column(),
                 whole: line.whole,
+                withheld: line.text.is_none(),
                 file: rows.files.len() - 1,
                 line: line.line,
                 column: line.column,
+                near: line.near,
+                typed: line.typed.take(),
             });
             match &line.text {
                 Some(text) => {
@@ -275,6 +418,9 @@ impl ResultsPage {
                     out.push_marked(text, &found);
                 }
                 None => out.push(WITHHELD, Some(Highlight::GitDetail)),
+            }
+            if let Some(ResultOutcome::Refused(why)) = line.outcome {
+                layout.reason(&mut out, why);
             }
         }
         let mut builder = Builder::new(Some(out.text.len() as u64), TabWidth::default());
@@ -288,6 +434,11 @@ impl ResultsPage {
             rows,
         }
     }
+}
+
+/// Puts `lines` in the order a list shows them.
+fn in_order(lines: &mut [ResultLine]) {
+    lines.sort_by(|a, b| a.path.cmp(&b.path).then(a.line.cmp(&b.line)));
 }
 
 /// The list's first line.
@@ -358,12 +509,27 @@ impl Layout {
     }
 
     /// Begins the row of the line `line`, up to where its text goes.
-    fn begin_row(&self, out: &mut Writer, line: usize) {
+    fn begin_row(&self, out: &mut Writer, line: &ResultLine) {
         out.push("\n", None);
-        let number = format!("  {line:>width$}", width = self.number);
+        let (mark, face) = match line.outcome {
+            None => (" ", None),
+            Some(ResultOutcome::Refused(_)) => ("!", Some(Highlight::DiffRemoved)),
+            Some(ResultOutcome::Changed | ResultOutcome::Done) => {
+                ("\u{2713}", Some(Highlight::DiffAdded))
+            }
+        };
+        out.push(mark, face);
+        let number = format!(" {:>width$}", line.line, width = self.number);
         out.push(&number, Some(Highlight::GitDetail));
         // With no face, as what is typed at the text's start takes the one before it.
         out.push("  ", None);
+    }
+
+    /// Says under a line why it was not changed, from the column the texts start at.
+    fn reason(&self, out: &mut Writer, why: &str) {
+        out.push("\n", None);
+        let said = format!("{:width$}{why}", "", width = self.number + 4);
+        out.push(&said, Some(Highlight::DiffRemoved));
     }
 }
 

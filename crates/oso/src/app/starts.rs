@@ -85,6 +85,12 @@ impl App {
             .map(|(id, _)| id)
             .collect();
         for id in ready {
+            // Opened only to apply a list's change: the servers that run have it, and none
+            // starts for it until a window shows it (ADR 0368).
+            if self.unshown_since_an_apply(id) && self.would_start_server(id) {
+                self.open_document(id);
+                continue;
+            }
             self.starting.settled.insert(id);
             let Some(buffer) = self.editor.buffer(id) else {
                 continue;

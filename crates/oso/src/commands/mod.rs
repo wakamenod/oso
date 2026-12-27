@@ -599,6 +599,8 @@ mod tests {
         "search-list-results",
         "search-results-abort",
         "search-results-again",
+        "search-results-apply",
+        "search-results-apply-confirm",
         "search-results-edit",
         "search-results-exit",
         "search-results-give-back",

@@ -16,7 +16,7 @@ use std::sync::atomic::Ordering;
 
 use super::super::Editor;
 use super::List;
-use crate::buffer::{Buffer, BufferId, Fields, Mode, Replacement};
+use crate::buffer::{Buffer, BufferId, Mode, Replacement};
 use crate::frame::CellRect;
 use crate::window::{Screen, WindowId};
 
@@ -48,10 +48,7 @@ impl Editor {
             return Err("Still searching");
         }
         let (_, buffer) = self.current();
-        let text = buffer.text();
-        let places = (list.rows.editable())
-            .map(|(line, column)| (column, (line, text.line_len(line) - column, None)));
-        let fields = Fields::at_columns(text, places);
+        let fields = super::applying::fields_of(&list.rows, buffer.text());
         if list.rows.editable().next().is_none() {
             return Err("No line here can be edited");
         }

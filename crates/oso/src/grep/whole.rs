@@ -23,10 +23,10 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 
-use oso_core::buffer::BufferId;
+use oso_core::buffer::{BufferId, FileStamp};
 use oso_core::editor::{
-    MAX_RESULTS_TEXT, ProjectSearchRequest, ResultLine, ResultsHeading, ResultsPage, ResultsSearch,
-    UnsavedText,
+    LineHasher, MAX_RESULTS_TEXT, ProjectSearchRequest, ResultLine, ResultsHeading, ResultsPage,
+    ResultsSearch, UnsavedText,
 };
 use oso_core::rope::{Chunks, Rope};
 
@@ -49,6 +49,10 @@ impl fmt::Debug for ResultsFound {
     }
 }
 
+/// What a file is by its metadata, as the loader records it, so that a buffer's file can be compared
+/// with it. The app hands over the loader's own, as it does [`Leads`].
+pub type Stamp = fn(&fs::Metadata) -> io::Result<FileStamp>;
+
 /// Hands a page to the event loop; `false` once it is gone.
 pub(super) type SendPage = Arc<dyn Fn(ResultsFound) -> bool + Send + Sync>;
 
@@ -57,11 +61,13 @@ pub(super) type SendPage = Arc<dyn Fn(ResultsFound) -> bool + Send + Sync>;
 pub(super) struct Whole {
     unsaved: HashMap<Box<str>, UnsavedText>,
     taken: AtomicUsize,
+    hasher: LineHasher,
+    stamp: Stamp,
 }
 
 impl Whole {
     /// Keeps those of `unsaved` under `root`, by its real place or as it is spelled.
-    fn new(root: &Path, unsaved: &[UnsavedText]) -> Self {
+    fn new(root: &Path, unsaved: &[UnsavedText], hasher: LineHasher, stamp: Stamp) -> Self {
         let real = fs::canonicalize(root).ok();
         let from_root = |text: &UnsavedText| {
             let under = |root: &Path| Some(text.place.strip_prefix(root).ok()?.to_str()?.into());
@@ -72,7 +78,18 @@ impl Whole {
                 .filter_map(|text| Some((from_root(text)?, text.clone())))
                 .collect(),
             taken: AtomicUsize::new(0),
+            hasher,
+            stamp,
         }
+    }
+
+    /// What `metadata` says a file is.
+    pub(super) fn stamp(&self, metadata: &fs::Metadata) -> io::Result<FileStamp> {
+        (self.stamp)(metadata)
+    }
+
+    pub(super) fn hasher(&self) -> &LineHasher {
+        &self.hasher
     }
 
     /// The text to read in place of the file at `path`, if it is open with unsaved edits.
@@ -174,9 +191,14 @@ impl Read for Watched<'_> {
 
 impl Grep {
     /// The same, handing each list's page to `send`.
-    pub fn with_results(self, send: impl Fn(ResultsFound) -> bool + Send + Sync + 'static) -> Self {
+    pub fn with_results(
+        self,
+        stamp: Stamp,
+        send: impl Fn(ResultsFound) -> bool + Send + Sync + 'static,
+    ) -> Self {
         Self {
             results: Arc::new(send),
+            stamp,
             ..self
         }
     }
@@ -185,14 +207,15 @@ impl Grep {
     /// start, the page is empty and says that not everything was searched.
     pub fn list(&self, search: ResultsSearch) {
         let (buffer, generation) = (search.buffer, search.generation);
-        let (home, leads, send) = (self.home.clone(), self.leads, Arc::clone(&self.results));
+        let (home, send) = (self.home.clone(), Arc::clone(&self.results));
+        let found = (self.leads, self.stamp);
         let search = Arc::new(search);
         let ours = Arc::clone(&search);
         let spawned = thread::Builder::new()
             .name("oso-results".into())
             .spawn(move || {
                 let built = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    page_of(&ours, home.as_deref(), leads)
+                    page_of(&ours, home.as_deref(), found)
                 }));
                 let page = built.unwrap_or_else(|_| {
                     log::warn!("a list's search panicked");
@@ -228,7 +251,11 @@ fn page(search: &ResultsSearch, lines: Vec<ResultLine>, cut: bool) -> ResultsPag
 }
 
 /// Runs `search` and builds its page: `None` if another took its place.
-fn page_of(search: &ResultsSearch, home: Option<&Path>, leads: Leads) -> Option<ResultsPage> {
+fn page_of(
+    search: &ResultsSearch,
+    home: Option<&Path>,
+    (leads, stamp): (Leads, Stamp),
+) -> Option<ResultsPage> {
     let home = real_home(home);
     if holds_home(&search.root, home.as_deref()) {
         return Some(page(search, Vec::new(), true));
@@ -240,7 +267,7 @@ fn page_of(search: &ResultsSearch, home: Option<&Path>, leads: Leads) -> Option<
         live: Arc::clone(&search.live),
         narrow: None,
     };
-    let whole = Whole::new(&search.root, &search.unsaved);
+    let whole = Whole::new(&search.root, &search.unsaved, search.hasher.clone(), stamp);
     let running = Arc::new(Search::whole(request, whole));
     let tasks = searchers();
     let cut = Cell::new(false);

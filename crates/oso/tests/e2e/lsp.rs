@@ -276,7 +276,7 @@ fn a_server_that_keeps_crashing_stops_after_three_crashes() {
 }
 
 /// FNV-1a, 64 bits, as the fake server hashes its copy of a document.
-fn fnv(bytes: &[u8]) -> u64 {
+pub(super) fn fnv(bytes: &[u8]) -> u64 {
     bytes.iter().fold(0xcbf2_9ce4_8422_2325, |hash, &byte| {
         (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
     })

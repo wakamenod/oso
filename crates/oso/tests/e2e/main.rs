@@ -87,6 +87,7 @@ mod recovery;
 mod registers;
 mod reload;
 mod replace;
+mod results;
 mod review;
 mod review_ask;
 mod review_commits;

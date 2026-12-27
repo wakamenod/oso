@@ -132,6 +132,8 @@ pub enum UserEvent {
     LinesFound(crate::grep::FoundLines),
     /// A list of search results' page came (ADR 0368).
     ResultsFound(Box<crate::grep::ResultsFound>),
+    /// A step of the apply of that number, of a list's changes, came (ADR 0368).
+    Applying(u64, Box<super::results::ApplyStep>),
     /// A search of conversations found rows, or ended, or the preview's text came (ADR 0145).
     Conversations(crate::sessions::history::Report),
     /// The lines around a search's row were read for its preview, or could not be (ADR 0114).
