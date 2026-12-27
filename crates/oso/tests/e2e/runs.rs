@@ -474,3 +474,58 @@ fn the_header_of_another_file_says_how_a_run_does_until_its_output_is_shown() {
     ended(&mut app);
     app.wait_for("a pass says nothing in a header", quiet);
 }
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_run_asks_about_unsaved_files_and_starts_once_they_are_saved() {
+    let scratch = Scratch::new("runs-unsaved");
+    let file = project(&scratch);
+    // Each run adds a line: what it read of the file's first.
+    let make = b"all:\n\t@head -n 1 src/a.rs >> seen.txt\n";
+    scratch.write("shop/Makefile", make);
+    let seen = scratch.path().join("shop/seen.txt");
+    let read = || std::fs::read_to_string(&seen).unwrap_or_default();
+    let wait = |lines: &str| {
+        let started = Instant::now();
+        while read() != lines {
+            let late = started.elapsed() > Duration::from_secs(10);
+            assert!(!late, "{:?}, not {lines:?}", read());
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    };
+    let mut app = App::start(Some(&file), scratch.path());
+    app.wait_until_ready();
+    app.send_keys("X");
+    compile(&mut app, &typing("make"));
+    let question =
+        |state: &Value| (state["prompts"].to_string()).contains("Save src/a.rs before the run?");
+    app.wait_for("the question", question);
+    app.send_keys("C-g");
+    app.wait_for("it closed", |state| !asks(state));
+    compile(&mut app, &typing("make"));
+    app.wait_for("the question", question);
+    app.send_keys("n");
+    // Only the second one ran, with the file as it is on disk.
+    wait("one\n");
+    app.send_keys("C-c c r");
+    app.wait_for("the question", question);
+    app.send_keys("y");
+    wait("one\nXone\n");
+    // With nothing unsaved it asks nothing.
+    app.send_keys("C-c c r");
+    wait("one\nXone\nXone\n");
+    // A file that another program wrote is not saved over, and nothing runs.
+    app.send_keys("Y");
+    scratch.write("shop/src/a.rs", b"theirs\n");
+    app.wait_for("the modeline to say so", |state| {
+        (state["modeline"].to_string()).contains("[changed on disk]")
+    });
+    app.send_keys("C-c c r");
+    app.wait_for("the question", question);
+    app.send_keys("y");
+    app.wait_for("why nothing ran", |state| {
+        (state["echo"].to_string()).contains("Not run: src/a.rs was not saved")
+    });
+    assert_eq!(std::fs::read(&file).unwrap(), b"theirs\n");
+    assert_eq!(read(), "one\nXone\nXone\n");
+}

@@ -806,6 +806,7 @@ features beyond the browser (T11).
   so it runs in any project, trusted or not, as `M-!`, `M-&` and a terminal do: by the person's shell, with an `M-&`'s
   environment, no input and no terminal. `compile`, `recompile` and every other command of it are `Person`, and nothing
   runs by itself: not when a file or project opens, nor on a save. The log has the number of arguments alone.
+  Before it starts, `y` to a question saves the project's unsaved files, as `C-x s` does; that question too is the person's alone.
 
   **The build runs the project's code with the person's rights,** outside any limit an agent works under. An agent that may
   edit but not run commands can write a test that the person's key then runs, as it can write what a language server of a

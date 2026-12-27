@@ -184,3 +184,28 @@ fn a_pick_asks_the_host_only_with_the_prompt_s_answer() {
     assert_eq!(refused, Err("No file picked".to_owned()));
     assert!(editor.take_run_requests().is_empty());
 }
+
+#[test]
+fn the_keys_of_the_question_about_unsaved_files_answer_it_and_nothing_else_does() {
+    let mut editor = editor("text");
+    let registry = crate::commands::registry();
+    let id = registry.lookup(super::UNSAVED).unwrap();
+    let keys: Vec<char> = super::UNSAVED_ANSWERS.iter().map(|a| a.key).collect();
+    assert_eq!(keys, ['y', 'n']);
+    for (key_char, confirmed, asked) in [
+        (Some('y'), true, vec![RunRequest::Unsaved { save: true }]),
+        (Some('n'), true, vec![RunRequest::Unsaved { save: false }]),
+        // `M-x` with no question, and a key it is bound to.
+        (None, false, vec![]),
+        (Some('y'), false, vec![]),
+    ] {
+        let invocation = oso_core::command::Invocation {
+            confirmed,
+            key_char,
+            ..oso_core::command::Invocation::default()
+        };
+        let mut ctx = Ctx::invoked(&mut editor, invocation);
+        registry.execute(id, &mut ctx, Args::NONE).unwrap();
+        assert_eq!(editor.take_run_requests(), asked, "{key_char:?}");
+    }
+}

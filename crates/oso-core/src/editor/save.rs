@@ -31,6 +31,7 @@ use asked::{Asked, Gone};
 pub(super) use format::FormatSaves;
 pub use format::FormattedSave;
 pub(super) use some::SavingSome;
+pub(super) use some::to_save;
 pub use some::{SaveSomeAnswer, SaveSomeAsk};
 
 /// What a save cleans, `[save] trim-whitespace` (ADR 0113).

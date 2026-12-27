@@ -5,7 +5,8 @@
 //! whose `n` gives the names back; and the question at an exit about the devices oso turned on,
 //! whose `n` leaves them on and exits (ADR 0357). A question with keys of its own (ADR 0072,
 //! "Questions with keys of their own, as amended") runs its command on every key, `n` too, so
-//! `ask_keyed` has one caller as well: `C-x s`.
+//! `ask_keyed` has its callers named as well: `C-x s`, and the question about unsaved files
+//! before a run (ADR 0361).
 //!
 //! Must not depend on: the file system or the other checks; it sees only tokens.
 //!
@@ -39,11 +40,12 @@ pub const CALLERS: [&str; 5] = [
     "crates/oso/src/commands/session.rs",
 ];
 
-/// Where [`KEYED_ASKER`] is defined, and its one caller. Another needs the author's word and an
+/// Where [`KEYED_ASKER`] is defined, and its callers. Another needs the author's word and an
 /// ADR.
-pub const KEYED: [&str; 2] = [
+pub const KEYED: [&str; 3] = [
     "crates/oso-core/src/editor/prompts/keyed.rs",
     "crates/oso/src/commands/save_some.rs",
+    "crates/oso/src/app/runs/unsaved.rs",
 ];
 
 /// The way of asking a question with keys of its own.
@@ -63,7 +65,7 @@ pub fn keyed_problems(files: &[(String, String)]) -> Vec<String> {
         for line in lines {
             problems.push(format!(
                 "{at}:{line}: only {} may call {KEYED_ASKER}, whose every key runs a command (ADR 0072)",
-                KEYED[1]
+                KEYED[1..].join(" and ")
             ));
         }
     }
@@ -179,7 +181,7 @@ mod tests {
     }
 
     #[test]
-    fn one_command_asks_a_question_with_keys_of_its_own() {
+    fn the_files_named_ask_a_question_with_keys_of_its_own_and_no_other() {
         let ask = "fn ask() { editor.ask_keyed(q, NAME, ANSWERS).ok(); }";
         let mut list = vec![
             (
@@ -187,6 +189,7 @@ mod tests {
                 "pub fn ask_keyed() {}",
             ),
             ("crates/oso/src/commands/save_some.rs", ask),
+            ("crates/oso/src/app/runs/unsaved.rs", ask),
         ];
         assert_eq!(keyed_problems(&files(&list)), Vec::<String>::new());
         list.push(("crates/oso/src/commands/restart.rs", ask));
@@ -196,7 +199,7 @@ mod tests {
             found[0].starts_with("crates/oso/src/commands/restart.rs:1:"),
             "{found:?}"
         );
-        assert_eq!(keyed_problems(&files(&list[..1])).len(), 1);
+        assert_eq!(keyed_problems(&files(&list[..2])).len(), 1);
     }
 
     const TASK_LIST: &str =

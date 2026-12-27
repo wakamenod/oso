@@ -13,6 +13,7 @@
 //! - A run that failed leads `M-g n` and `M-g p` to its errors, not to the diagnostics, until the
 //!   next one starts or [`Editor::let_run_go`] is told.
 //! - The texts that its line numbers mean are kept with it (`texts`).
+//! - It reads the disk, so its root's unsaved files can be saved first (`unsaved`).
 //! - At most [`MAX_RUNS`] roots are kept, in memory alone.
 
 use std::ops::Range;
@@ -27,8 +28,10 @@ use crate::selection::SelectionSet;
 use crate::syntax::Highlight;
 
 mod texts;
+mod unsaved;
 
 pub use texts::RunOpen;
+pub use unsaved::RunUnsaved;
 
 /// The most errors kept of a run, and the most of its other places.
 const MAX_PLACES: usize = 1000;
@@ -53,6 +56,9 @@ pub enum RunRequest {
     Again { buffer: BufferId, edit: bool },
     /// The person agreed to stop the run that goes on for the command that waits.
     Replace,
+    /// The person's answer about the unsaved files of the run that waits: save them first, or run
+    /// with the files as they are on disk.
+    Unsaved { save: bool },
     /// `kill-compilation`: stop the run of the root of `buffer`, and at a second, kill it.
     Kill { buffer: BufferId },
     /// `run-show`: show the last run of the root of `buffer`.
@@ -166,6 +172,8 @@ pub(super) struct Runs {
     kept: Vec<Run>,
     /// How many runs began.
     begun: u64,
+    /// The saves that runs wait for.
+    saving: Vec<unsaved::Saving>,
 }
 
 impl Editor {

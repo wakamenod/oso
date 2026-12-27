@@ -12,6 +12,7 @@
 use oso_core::buffer::{BufferId, Mode};
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
 use oso_core::editor::{Editor, RunRequest};
+use oso_core::minibuffer::KeyAnswer;
 use oso_core::selection::SelectionSet;
 
 use super::shell_command::{PLACE_CELLS, read};
@@ -20,6 +21,21 @@ use super::shell_command::{PLACE_CELLS, read};
 pub(crate) const COMPILE: &str = "compile";
 /// What `y` to another command's question runs.
 pub(crate) const REPLACE: &str = "compile-stop-running";
+/// The command that both keys of the question about unsaved files run.
+pub(crate) const UNSAVED: &str = "compile-answer-unsaved";
+/// The answers of that question, in the order it shows them.
+pub(crate) const UNSAVED_ANSWERS: &[KeyAnswer] = &[
+    KeyAnswer {
+        key: 'y',
+        chip: " y ",
+        verb: "save and run",
+    },
+    KeyAnswer {
+        key: 'n',
+        chip: " n ",
+        verb: "run as saved",
+    },
+];
 /// The command the prompt of the files that have one name runs.
 pub(crate) const PICK: &str = "compile-pick-file";
 /// The command the list of a run's errors runs.
@@ -28,7 +44,7 @@ pub(crate) const LISTED: &str = "run-go-to-listed";
 pub const COMMANDS: &[Command] = &[
     Command {
         name: COMPILE,
-        doc: "Run a command read in a prompt, such as `just ci`, at the root of this buffer's project, and find the places in files that it names.\n\nIt runs as `$SHELL -c COMMAND` in the background, with no standard input, and its output goes to `*run: NAME*`, shown beside. An empty answer runs the command that ran here last, and `M-p` brings back earlier ones. `next-error` goes to its errors one by one, one for a failure however many calls led to it, `recompile` runs it again, and `kill-compilation` stops it. It takes files as they are on disk: save first.\n\nOne run goes on for a project, a worktree having its own, and at most 4 in all. The same command again stops the one before first; another asks. In a session's buffer it runs in the session's directory. Agents never read what it wrote.\n\nWith a prefix argument, such as `C-u`, it runs in this buffer's own directory.",
+        doc: "Run a command read in a prompt, such as `just ci`, at the root of this buffer's project, and find the places in files that it names.\n\nIt runs as `$SHELL -c COMMAND` in the background, with no standard input, and its output goes to `*run: NAME*`, shown beside. An empty answer runs the command that ran here last, and `M-p` brings back earlier ones. `next-error` goes to its errors one by one, one for a failure however many calls led to it, `recompile` runs it again, and `kill-compilation` stops it. It takes files as they are on disk, so if some of the project have unsaved edits it asks once: `y` saves them all and then runs, `n` runs with what is on disk, and `C-g` runs nothing. If a file cannot be saved, nothing runs.\n\nOne run goes on for a project, a worktree having its own, and at most 4 in all. The same command again stops the one before first; another asks. In a session's buffer it runs in the session's directory. Agents never read what it wrote.\n\nWith a prefix argument, such as `C-u`, it runs in this buffer's own directory.",
         args: ArgSpec::Text {
             prompt: "Run: ",
             history: "compile",
@@ -46,6 +62,14 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: UNSAVED,
+        doc: "Save the project's unsaved files before the command that waits for them, or run it with what is on disk.\n\nWhat `y` and `n` to the question before a run do. Run otherwise, it does nothing.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: unsaved,
+        state: None,
+    },
+    Command {
         name: PICK,
         doc: "Open the file picked among those that have the name a run's output gives.\n\nA tool may name a file with no directory. When several of the project's files have that name, `next-error` and `RET` offer them in a prompt whose answer runs this, and the one picked opens at once next time. `C-u RET` on the name in the run's output offers them again. Run otherwise, it opens nothing.",
         args: ArgSpec::None,
@@ -55,7 +79,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "recompile",
-        doc: "Run again the last command that `compile` ran for this buffer's project, where it ran.\n\nIf it still runs, it is stopped first. With none yet, it asks for one. With a prefix argument, such as `C-u`, edit the command first.",
+        doc: "Run again the last command that `compile` ran for this buffer's project, where it ran.\n\nIf it still runs, it is stopped first. Unsaved files are asked about as `compile` does. With none yet, it asks for one. With a prefix argument, such as `C-u`, edit the command first.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: recompile,
@@ -202,6 +226,17 @@ fn compile(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
 
 fn replace(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     ctx.editor.request_run(RunRequest::Replace);
+    Ok(())
+}
+
+/// The key of the question about unsaved files: nothing, run otherwise.
+fn unsaved(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let save = match ctx.key_char().filter(|_| ctx.confirmed()) {
+        Some('y') => true,
+        Some('n') => false,
+        _ => return Ok(()),
+    };
+    ctx.editor.request_run(RunRequest::Unsaved { save });
     Ok(())
 }
 

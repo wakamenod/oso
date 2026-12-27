@@ -448,8 +448,9 @@ question for all the files.
 - **A question may have keys of its own (`Kind::Keyed`),** at most five, each on a chip with what it
   does. Every key runs the question's one command, confirmed, and tells it the key, so `n` or `q` may
   act too. None is a default: `SPC`, `DEL` and `RET` answer nothing, and another key says which keys
-  there are. `C-g` runs nothing. The architecture test names the one caller; another needs the
-  author's word, as for `ask_with_no` (ADR 0191).
+  there are. `C-g` runs nothing. The architecture test names the callers, `C-x s` and, from 2026-12-27,
+  the question about unsaved files before a run, whose `n` runs with what is on disk (the author,
+  2026-12-27; ADR 0361); another needs the author's word, as for `ask_with_no` (ADR 0191).
 - **`C-x s` asks `Save src/app.rs? (1 of 3)` for each modified buffer that visits a file:** `y` save,
   `n` skip, `!` save all left, `.` save it and stop (`save, stop` on the row), `q` stop. Each save
   starts at once. The place is the file's from its project's root, its last 40 cells.
