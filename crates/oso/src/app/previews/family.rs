@@ -103,6 +103,12 @@ impl Family {
         }
     }
 
+    /// Begins to end what a build that ended by itself left: at once, as there is nobody to ask first.
+    pub(super) fn end_rest(&mut self, now: Instant) {
+        self.ending
+            .get_or_insert(now.checked_sub(ASKED).unwrap_or(now));
+    }
+
     /// Goes on ending it, and says whether nothing of it runs any more, or no signal is left to send.
     pub(super) fn ended(&mut self, now: Instant) -> bool {
         let Some(since) = self.ending else {

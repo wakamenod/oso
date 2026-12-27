@@ -10,10 +10,10 @@
 
 use std::ops::Range;
 
-/// oso's drawing program, which looks a preview's function up by this name and its number.
+/// oso's drawing program, which looks a preview's function up by its name.
 pub(super) const PROGRAM: &str = include_str!("draw.swift");
 
-/// The name of a preview's function in the built code, before its number.
+/// The name of a preview's function in the built code, before its file's tag and its number.
 pub(super) const FUNCTION: &str = "oso_preview_";
 
 /// How deep strings may stand in the interpolations of others, so that no file can use up the stack.
@@ -43,20 +43,27 @@ pub(super) struct Preview<'a> {
     pub(super) provider: Option<&'a str>,
 }
 
+/// The function of the preview `number` of the file with this `tag`.
+pub(super) fn function_name(tag: &str, number: usize) -> String {
+    format!("{FUNCTION}{tag}_{number}")
+}
+
 /// `text` with a function for each of `previews`, which come in its order, and for each of them why
-/// it has none.
+/// it has none. An app holds those of all its files, which `tag`, letters and digits, tells apart.
 pub(super) fn drawn(
     text: &str,
+    tag: &str,
     previews: &[Preview<'_>],
 ) -> (String, Vec<Result<(), &'static str>>) {
     let mut out = String::with_capacity(text.len() + 256 * previews.len());
     let mut told = Vec::with_capacity(previews.len());
     let mut at = 0;
     for (number, preview) in previews.iter().enumerate() {
+        let symbol = function_name(tag, number);
         let written = match preview.provider {
-            Some(name) => of_provider(text, preview.range.start, name, number)
+            Some(name) => of_provider(text, preview.range.start, name, &symbol)
                 .map(|function| format!("{}; {function}", &text[preview.range.clone()])),
-            None => of_macro(&text[preview.range.clone()], number),
+            None => of_macro(&text[preview.range.clone()], &symbol),
         };
         out.push_str(&text[at..preview.range.start]);
         at = preview.range.end;
@@ -93,8 +100,7 @@ fn lines_of(text: &str) -> String {
     "\n".repeat(text.bytes().filter(|byte| *byte == b'\n').count())
 }
 
-fn function(number: usize, before: &str, view: &str) -> String {
-    let name = format!("{FUNCTION}{number}");
+fn function(name: &str, before: &str, view: &str) -> String {
     // On the main actor as a whole: in Swift 6 `out` may not be handed over to it.
     format!(
         "@MainActor @_cdecl(\"{name}\") public func {name}(_ out: UnsafeMutableRawPointer) \
@@ -102,22 +108,17 @@ fn function(number: usize, before: &str, view: &str) -> String {
     )
 }
 
-fn of_provider(
-    text: &str,
-    start: usize,
-    name: &str,
-    number: usize,
-) -> Result<String, &'static str> {
+fn of_provider(text: &str, start: usize, name: &str, symbol: &str) -> Result<String, &'static str> {
     // `@available(…)` holds for its type alone, and the function would need it too.
     let before = text[..start].trim_end();
     let line = before.rsplit('\n').next().unwrap_or_default().trim_start();
     if line.starts_with('@') {
         return Err(AVAILABLE);
     }
-    Ok(function(number, "", &format!("{name}.previews")))
+    Ok(function(symbol, "", &format!("{name}.previews")))
 }
 
-fn of_macro(text: &str, number: usize) -> Result<String, &'static str> {
+fn of_macro(text: &str, symbol: &str) -> Result<String, &'static str> {
     let head = text.strip_prefix("#Preview").ok_or(UNREAD)?;
     let mut at = text.len() - head.len();
     at = gap(text, at);
@@ -143,7 +144,7 @@ fn of_macro(text: &str, number: usize) -> Result<String, &'static str> {
             "; "
         },
     );
-    Ok(function(number, &view, &format!("__OsoPreview(){frame}")))
+    Ok(function(symbol, &view, &format!("__OsoPreview(){frame}")))
 }
 
 /// The view modifier for a `#Preview`'s arguments, if oso knows them all.

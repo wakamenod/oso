@@ -13,6 +13,8 @@ mod asks;
 mod classes;
 mod complete;
 mod data;
+#[cfg(target_os = "macos")]
+pub(super) use data::hash_of;
 mod diagnostics;
 mod documents;
 mod find;

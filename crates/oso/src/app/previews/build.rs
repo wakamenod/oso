@@ -1,0 +1,388 @@
+//! Building an app with the changed copies of its files (ADR 0360, step 6): the one place that
+//! starts `xcodebuild`, on the drawing's thread.
+//!
+//! Must not depend on: the editor or the UI thread, which only stops a build or leaves it.
+//!
+//! - It builds the project and runs its build steps, so the project's trust is checked just before.
+//! - What it starts ends with it, as `family` says: after a stop, and what a build that ended left.
+//! - It builds into oso's own directory, for Debug and this Mac, and signs nothing.
+//! - **Xcode may fetch the packages the project names,** in the versions of its `Package.resolved`
+//!   alone, which a build for a drawing does not change.
+//! - An error is the first one the compiler gave, with the person's own file and line.
+
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use oso_platform::process::{self, Carried, Child, Executable, Sink, Source, Spawn};
+
+use super::build_dir::BuildDir;
+use super::family::Family;
+use crate::git::{Long, Next, TrustedRoot, printable};
+
+/// How long a build has.
+const LIMIT: Duration = Duration::from_secs(600);
+/// How often one that says nothing is looked at.
+const POLL: Duration = Duration::from_millis(20);
+/// The most bytes read of a line, and the most characters said of an error.
+const MAX_LINE: usize = 8 * 1024;
+const MAX_SAID: usize = 400;
+/// The person's choice of an Xcode, on top of the base variables.
+const VARIABLES: [&str; 1] = ["DEVELOPER_DIR"];
+
+const NOT_FOR_THE_MAC: &str =
+    "The scheme does not build for the Mac. oso draws SwiftUI previews only on the Mac yet.";
+const NOT_RESOLVED: &str = "The project's Package.resolved is missing or does not fit its packages. \
+     Build the project in Xcode once, which writes it.";
+
+/// What is built.
+pub(super) struct Target {
+    /// The folder of the project or the workspace.
+    pub(super) dir: PathBuf,
+    /// Its name there, with the extension.
+    pub(super) project: String,
+    pub(super) workspace: bool,
+    pub(super) scheme: String,
+}
+
+/// Why there is no app.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum Failed {
+    Stopped,
+    Because(String),
+}
+
+/// How the UI thread ends what a drawing runs.
+#[derive(Default)]
+pub(super) struct Handle {
+    stopped: AtomicBool,
+    family: Mutex<Option<Family>>,
+}
+
+impl Handle {
+    pub(super) fn stop(&self) {
+        self.stopped.store(true, Ordering::SeqCst);
+    }
+
+    /// Asks all that runs to end at oso's exit, waiting for nothing.
+    pub(super) fn end(&self) {
+        self.stop();
+        if let Some(family) = &mut *locked(&self.family) {
+            family.leave();
+        }
+    }
+
+    pub(super) fn stopped(&self) -> bool {
+        self.stopped.load(Ordering::SeqCst)
+    }
+
+    /// Does `act` with what runs, if anything does.
+    fn with<T>(&self, act: impl FnOnce(&mut Family) -> T) -> Option<T> {
+        locked(&self.family).as_mut().map(act)
+    }
+}
+
+impl Drop for Handle {
+    /// Only a drawing whose thread fell left something here.
+    fn drop(&mut self) {
+        self.end();
+    }
+}
+
+/// The preview's own hold on what is drawn for it. Dropping it, as closing the preview does, stops
+/// that, which the drawing's thread then ends.
+pub(super) struct Running(pub(super) Arc<Handle>);
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        self.0.stop();
+    }
+}
+
+/// What starts Apple's tools.
+pub(super) struct Tool {
+    program: Executable,
+    /// Its first arguments, of a test's: a script.
+    first: Vec<OsString>,
+    limit: Duration,
+}
+
+impl Tool {
+    /// `xcrun`, which finds the tools of the person's Xcode.
+    pub(super) fn find() -> Result<Self, String> {
+        let program = Executable::absolute("/usr/bin/xcrun")
+            .map_err(|e| format!("Apple's developer tools are not there: {e}"))?;
+        Ok(Self {
+            program,
+            first: Vec::new(),
+            limit: LIMIT,
+        })
+    }
+
+    /// A test's: `/bin/sh` runs `script`.
+    #[cfg(test)]
+    pub(super) fn fake(script: &Path, limit: Duration) -> Self {
+        Self {
+            program: Executable::absolute("/bin/sh").unwrap(),
+            first: vec![script.into()],
+            limit,
+        }
+    }
+}
+
+/// Builds `target` of the project `trust` stands for in `place`, with the files of `overlay`.
+pub(super) fn build(
+    tool: &Tool,
+    target: &Target,
+    trust: &TrustedRoot,
+    (place, overlay): (&BuildDir, &Path),
+    handle: &Handle,
+) -> Result<(), Failed> {
+    let args = arguments(target, &place.data(), overlay).map_err(Failed::Because)?;
+    let mut errors = Errors::new(trust.path());
+    let done = run(tool, &args, (&target.dir, trust), handle, &mut |piece| {
+        errors.take(piece);
+    })?;
+    match done {
+        true => Ok(()),
+        false => Err(Failed::Because(errors.said())),
+    }
+}
+
+/// Everything `xcodebuild` is given: no shell reads it.
+fn arguments(target: &Target, data: &Path, overlay: &Path) -> Result<Vec<OsString>, String> {
+    for name in [&target.project, &target.scheme] {
+        if name.is_empty() || name.starts_with('-') || name.contains(char::is_control) {
+            let name = printable(name, 60);
+            return Err(format!("oso does not give the name {name} to xcodebuild."));
+        }
+    }
+    // Xcode reads a setting as words, in which these say something.
+    let overlay = (overlay.to_str())
+        .filter(|path| !path.contains(['"', '\'', '\\', '$']) && !path.contains(char::is_control))
+        .ok_or("oso's state directory has a name that Xcode would read as something else.")?;
+    let kind = match target.workspace {
+        true => "-workspace",
+        false => "-project",
+    };
+    let arch = match std::env::consts::ARCH {
+        "aarch64" => "arm64",
+        other => other,
+    };
+    let mut args: Vec<OsString> = [
+        "xcodebuild",
+        kind,
+        &target.project,
+        "-scheme",
+        &target.scheme,
+    ]
+    .map(OsString::from)
+    .into();
+    args.extend(["-configuration", "Debug", "-derivedDataPath"].map(OsString::from));
+    args.push(data.into());
+    args.extend([
+        "-destination".into(),
+        format!("platform=macOS,arch={arch}").into(),
+        // Puts the app's code in a library, which the drawing program loads.
+        "ENABLE_DEBUG_DYLIB=YES".into(),
+        "CODE_SIGNING_ALLOWED=NO".into(),
+        format!("OTHER_SWIFT_FLAGS=$(inherited) -vfsoverlay \"{overlay}\"").into(),
+        "-disableAutomaticPackageResolution".into(),
+        "build".into(),
+    ]);
+    Ok(args)
+}
+
+/// Runs one of Apple's tools to its end, giving `each` what it writes, and says whether it did
+/// well. All it started has ended by then, or was asked to in vain.
+pub(super) fn run(
+    tool: &Tool,
+    args: &[OsString],
+    (dir, trust): (&Path, &TrustedRoot),
+    handle: &Handle,
+    each: &mut dyn FnMut(&[u8]),
+) -> Result<bool, Failed> {
+    let name = args.first().map(|name| name.to_string_lossy().into_owned());
+    let name = name.unwrap_or_default();
+    let not_started = |why: String| Failed::Because(format!("{name} did not start: {why}"));
+    if handle.stopped() {
+        return Err(Failed::Stopped);
+    }
+    let mut child = spawn(tool, args, dir, trust).map_err(not_started)?;
+    let family = match process::start_time(child.id()) {
+        Ok(at) => at.map(|at| Family::of(Carried::new(child.id(), at))),
+        // Nothing it starts could be told from another's.
+        Err(e) => {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(not_started(e.to_string()));
+        }
+    };
+    let mut long = Long::adopt(child, None).map_err(|e| not_started(e.to_string()))?;
+    // None of one that has ended already.
+    *locked(&handle.family) = family;
+    let begun = Instant::now();
+    let mut late = false;
+    let ended = loop {
+        let now = Instant::now();
+        late |= now.duration_since(begun) >= tool.limit;
+        let over = late || handle.stopped() || trust.revoked();
+        handle.with(|family| {
+            if over {
+                family.end(now);
+                family.ended(now);
+            } else {
+                family.look(now);
+            }
+        });
+        match long.next(POLL) {
+            Ok(Next::Out(piece)) => each(&piece),
+            Ok(Next::Quiet) => {}
+            Ok(Next::Ended(status)) => break Ok(status),
+            Err(e) => break Err(e.to_string()),
+        }
+    };
+    // What it left, in groups of their own.
+    handle.with(|family| family.end_rest(Instant::now()));
+    while !handle
+        .with(|family| family.ended(Instant::now()))
+        .unwrap_or(true)
+    {
+        thread::sleep(POLL);
+    }
+    *locked(&handle.family) = None;
+    if handle.stopped() || trust.revoked() {
+        return Err(Failed::Stopped);
+    }
+    if late {
+        let took = tool.limit.as_secs();
+        let why = format!("{name} took over {took} seconds and was ended.");
+        return Err(Failed::Because(why));
+    }
+    ended
+        .map(|status| status.success())
+        .map_err(Failed::Because)
+}
+
+/// Starts it with `args` in `dir`, for the project `trust` stands for, whose trust is checked just
+/// before: with no shell, in a process group of its own, its input closed.
+fn spawn(tool: &Tool, args: &[OsString], dir: &Path, trust: &TrustedRoot) -> Result<Child, String> {
+    let args: Vec<OsString> = tool.first.iter().chain(args).cloned().collect();
+    // The last thing before the start.
+    trust.check()?;
+    process::spawn(&Spawn {
+        executable: &tool.program,
+        args: &args,
+        cwd: Some(dir),
+        project: Some(trust.path()),
+        inherit: &VARIABLES,
+        stdin: Source::Closed,
+        stdout: Sink::Piped,
+        stderr: Sink::Piped,
+        own_process_group: true,
+        own_session: false,
+        set: &[],
+        terminal: None,
+        pass_fd: None,
+        // They name the project's own.
+        args_logged: false,
+    })
+    .map_err(|e| e.to_string())
+}
+
+/// The first error in what a build writes, read as it comes.
+struct Errors {
+    /// What a path in the project begins with, as Xcode may write it.
+    roots: Vec<String>,
+    line: Vec<u8>,
+    /// The first of the compiler's, with its place, and the first of any other.
+    placed: Option<String>,
+    other: Option<String>,
+    /// The next line says more of `other`.
+    goes_on: bool,
+    not_for_the_mac: bool,
+    not_resolved: bool,
+}
+
+impl Errors {
+    fn new(root: &Path) -> Self {
+        let root = format!("{}/", root.display());
+        let short = root.strip_prefix("/private").map(str::to_owned);
+        Self {
+            roots: std::iter::once(root.clone()).chain(short).collect(),
+            line: Vec::new(),
+            placed: None,
+            other: None,
+            goes_on: false,
+            not_for_the_mac: false,
+            not_resolved: false,
+        }
+    }
+
+    fn take(&mut self, piece: &[u8]) {
+        for part in piece.split_inclusive(|byte| *byte == b'\n') {
+            let room = MAX_LINE.saturating_sub(self.line.len());
+            self.line.extend_from_slice(&part[..part.len().min(room)]);
+            if part.ends_with(b"\n") {
+                self.read_line();
+            }
+        }
+    }
+
+    fn read_line(&mut self) {
+        let line = std::mem::take(&mut self.line);
+        let line = String::from_utf8_lossy(&line);
+        let line = line.trim_end();
+        self.not_for_the_mac |= line.contains("Unable to find a destination matching");
+        self.not_resolved |= line.contains("when automatic dependency resolution is disabled");
+        if self.goes_on && !line.is_empty() {
+            self.goes_on = false;
+            let other = self.other.take().unwrap_or_default();
+            let whole = printable(&format!("{other} {}", line.trim_start()), MAX_SAID);
+            self.other = Some(whole);
+        }
+        let Some((place, why)) = line.split_once("error: ") else {
+            return;
+        };
+        let place = place.trim_end().trim_end_matches(':');
+        let numbers = |place: &str| {
+            let mut parts = place.rsplit(':');
+            let number = |part: Option<&str>| part.is_some_and(|part| part.parse::<u32>().is_ok());
+            number(parts.next()) && number(parts.next()) && parts.next().is_some()
+        };
+        if place.starts_with('/') && numbers(place) {
+            let of_root = self
+                .roots
+                .iter()
+                .find_map(|root| place.strip_prefix(root.as_str()));
+            let place = of_root.unwrap_or(place);
+            (self.placed).get_or_insert_with(|| printable(&format!("{place}: {why}"), MAX_SAID));
+        } else if self.other.is_none() {
+            self.other = Some(printable(why, MAX_SAID));
+            self.goes_on = why.ends_with(':');
+        }
+    }
+
+    /// Why the build failed.
+    fn said(mut self) -> String {
+        self.read_line();
+        if self.not_for_the_mac {
+            return NOT_FOR_THE_MAC.into();
+        }
+        if self.not_resolved {
+            return NOT_RESOLVED.into();
+        }
+        (self.placed.or(self.other))
+            .unwrap_or_else(|| "The build failed and named no error.".into())
+    }
+}
+
+fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+#[cfg(test)]
+mod tests;

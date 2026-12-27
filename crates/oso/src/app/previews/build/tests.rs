@@ -1,0 +1,325 @@
+//! Tests of a build with a shell script in the place of `xcrun`.
+//!
+//! Must not depend on: Xcode, or oso's own state directory.
+
+use std::fs;
+
+use super::*;
+use crate::saver::tests::Scratch;
+
+/// A project with a build directory, and a script that `xcrun` is.
+struct Project {
+    scratch: Scratch,
+    tool: Tool,
+    place: BuildDir,
+    trust: TrustedRoot,
+    handle: Arc<Handle>,
+}
+
+impl Project {
+    fn new(name: &str, script: &str, limit: Duration) -> Self {
+        let scratch = Scratch::new(&format!("preview-build-{name}"));
+        fs::create_dir(scratch.path().join("app")).unwrap();
+        let root = fs::canonicalize(scratch.path()).unwrap();
+        let state = root.join("state");
+        oso_platform::privacy::PrivateDir::open(&state).unwrap();
+        let tool = Tool::fake(&scratch.file("xcrun", script.as_bytes()), limit);
+        Self {
+            tool,
+            place: BuildDir::take(&state, &root.join("app"), "App").unwrap(),
+            trust: TrustedRoot::for_tests(root.join("app")),
+            handle: Arc::default(),
+            scratch,
+        }
+    }
+
+    fn build(&self) -> Result<(), Failed> {
+        let overlay = self.place.copies.path().join("overlay.yaml");
+        let place = (&self.place, overlay.as_path());
+        build(
+            &self.tool,
+            &target(self.trust.path(), "App"),
+            &self.trust,
+            place,
+            &self.handle,
+        )
+    }
+
+    fn file(&self, name: &str) -> PathBuf {
+        self.trust.path().join(name)
+    }
+}
+
+fn target(dir: &Path, scheme: &str) -> Target {
+    Target {
+        dir: dir.to_owned(),
+        project: "App.xcodeproj".into(),
+        workspace: false,
+        scheme: scheme.into(),
+    }
+}
+
+fn because(why: &str) -> Result<(), Failed> {
+    Err(Failed::Because(why.into()))
+}
+
+#[test]
+fn it_is_started_as_the_adr_says() {
+    let project = Project::new(
+        "words",
+        "pwd > said; for word; do printf '%s\\n' \"$word\" >> said; done",
+        LIMIT,
+    );
+    project.build().unwrap();
+    let said = fs::read_to_string(project.file("said")).unwrap();
+    let arch = if cfg!(target_arch = "aarch64") {
+        "arm64"
+    } else {
+        "x86_64"
+    };
+    let (data, copies) = (project.place.data(), project.place.copies.path());
+    let want = format!(
+        "{}\nxcodebuild\n-project\nApp.xcodeproj\n-scheme\nApp\n-configuration\nDebug\n-derivedDataPath\n{}\n\
+         -destination\nplatform=macOS,arch={arch}\nENABLE_DEBUG_DYLIB=YES\nCODE_SIGNING_ALLOWED=NO\n\
+         OTHER_SWIFT_FLAGS=$(inherited) -vfsoverlay \"{}/overlay.yaml\"\n\
+         -disableAutomaticPackageResolution\nbuild\n",
+        project.trust.path().display(),
+        data.display(),
+        copies.display(),
+    );
+    assert_eq!(said, want);
+}
+
+#[test]
+fn apples_tools_are_found_through_xcrun() {
+    let tool = Tool::find().unwrap();
+    assert!(tool.first.is_empty() && tool.limit == LIMIT);
+}
+
+#[test]
+fn names_that_would_be_something_else_are_refused() {
+    let (data, overlay) = (Path::new("/d"), Path::new("/o"));
+    let dir = Path::new("/p");
+    for scheme in ["", "-quiet", "a\nb"] {
+        assert!(
+            arguments(&target(dir, scheme), data, overlay).is_err(),
+            "{scheme:?}"
+        );
+    }
+    for overlay in ["/a\"b", "/a$(HOME)", "/a\\b", "/a'b"] {
+        assert!(arguments(&target(dir, "App"), data, Path::new(overlay)).is_err());
+    }
+    let workspace = Target {
+        workspace: true,
+        ..target(dir, "My App")
+    };
+    let args = arguments(&workspace, data, Path::new("/with space")).unwrap();
+    assert!(args.contains(&"-workspace".into()) && args.contains(&"My App".into()));
+    assert!(args.contains(&"OTHER_SWIFT_FLAGS=$(inherited) -vfsoverlay \"/with space\"".into()));
+}
+
+#[test]
+fn the_first_error_is_told_with_its_place() {
+    let project = Project::new(
+        "error",
+        "echo 'note: x'; echo 'error: later'; echo \"$PWD/Sources/Card.swift:9:32: error: cannot find 'extra' in scope\"; \
+         echo \"$PWD/B.swift:1:1: error: second\"; exit 65",
+        LIMIT,
+    );
+    assert_eq!(
+        project.build(),
+        because("Sources/Card.swift:9:32: cannot find 'extra' in scope")
+    );
+    let errors = |text: &str| {
+        let mut errors = Errors::new(Path::new("/private/tmp/app"));
+        // In pieces, as they come.
+        for piece in text.as_bytes().chunks(7) {
+            errors.take(piece);
+        }
+        errors.said()
+    };
+    assert_eq!(
+        errors("/tmp/app/A.swift:1:2: error: short name"),
+        "A.swift:1:2: short name"
+    );
+    assert_eq!(
+        errors("/else/A.swift:1:2: error: of a package\n"),
+        "/else/A.swift:1:2: of a package"
+    );
+    assert_eq!(errors("error: no such module 'X'\n"), "no such module 'X'");
+    assert_eq!(
+        errors("/tmp/app/A.swift:1:2: error: a\u{1b}[31m\n"),
+        "A.swift:1:2: a\\u{1b}[31m"
+    );
+    assert_eq!(
+        errors("** BUILD FAILED **\n"),
+        "The build failed and named no error."
+    );
+    assert_eq!(
+        errors("xcodebuild: error: Unable to find a destination matching the provided one:\n"),
+        NOT_FOR_THE_MAC
+    );
+    // What Xcode wrote for a project with a package, once with no `Package.resolved`, once with an old one.
+    for why in [
+        "a resolved file is required when automatic dependency resolution is disabled and should be placed at /a.",
+        "an out-of-date resolved file was detected at /a, which is not allowed when automatic dependency resolution \
+         is disabled; please make sure to update the file",
+    ] {
+        let said =
+            format!("xcodebuild: error: Could not resolve package dependencies:\n  {why}\n\n");
+        assert_eq!(errors(&said), NOT_RESOLVED);
+    }
+    assert_eq!(
+        errors(
+            "xcodebuild: error: Could not resolve package dependencies:\n  no network\n  more\n"
+        ),
+        "Could not resolve package dependencies: no network"
+    );
+    let long = format!(
+        "/tmp/app/A.swift:1:2: error: {}\nerror: b\n",
+        "x".repeat(100_000)
+    );
+    assert!(errors(&long).chars().count() <= MAX_SAID + 1);
+}
+
+/// What is started below the script in a group of its own, by its number in the file `below`.
+const BELOW: &str = "set -m; trap 'exit 1' INT; sleep 60 & echo $! > below; ";
+
+fn below(project: &Project) -> Carried {
+    let deadline = Instant::now() + Duration::from_secs(20);
+    loop {
+        let text = fs::read_to_string(project.file("below")).unwrap_or_default();
+        if let Ok(pid) = text.trim().parse()
+            && let Some(at) = process::start_time(pid).unwrap()
+        {
+            return Carried::new(pid, at);
+        }
+        assert!(Instant::now() < deadline, "it did not start");
+        thread::sleep(Duration::from_millis(10));
+    }
+}
+
+#[test]
+fn a_stop_ends_all_it_started() {
+    let project = Project::new(
+        "stop",
+        &format!("{BELOW} while :; do sleep 0.1; done"),
+        LIMIT,
+    );
+    let ended = thread::scope(|scope| {
+        let builds = scope.spawn(|| project.build());
+        let left = below(&project);
+        // Seen by the next look.
+        thread::sleep(Duration::from_millis(600));
+        project.handle.stop();
+        (builds.join().unwrap(), left)
+    });
+    assert_eq!(ended.0, Err(Failed::Stopped));
+    assert!(!ended.1.runs().unwrap());
+    assert_eq!(
+        project.build(),
+        Err(Failed::Stopped),
+        "none starts after it"
+    );
+}
+
+#[test]
+fn what_a_build_that_ended_left_ends_too() {
+    let script = format!("{BELOW} sleep 0.6; : > ends");
+    let project = Project::new("left", &script, LIMIT);
+    let left = thread::scope(|scope| {
+        let builds = scope.spawn(|| project.build());
+        let left = below(&project);
+        builds.join().unwrap().unwrap();
+        left
+    });
+    assert!(project.file("ends").exists());
+    assert!(!left.runs().unwrap());
+}
+
+#[test]
+fn one_that_takes_too_long_and_lost_trust_end_it() {
+    let project = Project::new("late", "sleep 60", Duration::from_secs(1));
+    assert_eq!(
+        project.build(),
+        because("xcodebuild took over 1 seconds and was ended.")
+    );
+    let project = Project::new("trust", ": > started; sleep 60", LIMIT);
+    let ended = thread::scope(|scope| {
+        let builds = scope.spawn(|| project.build());
+        let deadline = Instant::now() + Duration::from_secs(20);
+        while !project.file("started").exists() && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(10));
+        }
+        project.trust.revoke();
+        builds.join().unwrap()
+    });
+    assert_eq!(ended, Err(Failed::Stopped));
+    fs::remove_file(project.file("started")).unwrap();
+    assert!(project.build().is_err());
+    assert!(
+        !project.file("started").exists(),
+        "nothing starts without trust"
+    );
+}
+
+#[test]
+fn leaving_asks_it_to_end() {
+    let project = Project::new(
+        "leave",
+        &format!("{BELOW} while :; do sleep 0.1; done"),
+        LIMIT,
+    );
+    let left = thread::scope(|scope| {
+        let builds = scope.spawn(|| project.build());
+        let left = below(&project);
+        project.handle.end();
+        assert_eq!(builds.join().unwrap(), Err(Failed::Stopped));
+        left
+    });
+    assert!(!left.runs().unwrap());
+    assert!(project.scratch.path().exists());
+}
+
+#[test]
+fn closing_the_preview_ends_its_build() {
+    let script = format!("{BELOW} while :; do sleep 0.1; done");
+    let project = Project::new("close", &script, LIMIT);
+    let running = Running(Arc::clone(&project.handle));
+    let left = thread::scope(|scope| {
+        let builds = scope.spawn(|| project.build());
+        let left = below(&project);
+        drop(running);
+        assert_eq!(builds.join().unwrap(), Err(Failed::Stopped));
+        left
+    });
+    assert!(!left.runs().unwrap());
+}
+
+#[test]
+fn a_drawing_whose_thread_fell_leaves_nothing() {
+    let script = format!("{BELOW} sleep 0.6; echo said; sleep 60");
+    let mut project = Project::new("fell", &script, LIMIT);
+    let left = thread::scope(|scope| {
+        let runs = scope.spawn(|| {
+            let (dir, trust) = (project.trust.path(), &project.trust);
+            run(
+                &project.tool,
+                &[],
+                (dir, trust),
+                &project.handle,
+                &mut |_| panic!("a test's"),
+            )
+        });
+        let left = below(&project);
+        assert!(runs.join().is_err());
+        left
+    });
+    assert!(left.runs().unwrap(), "it leads a group of its own");
+    project.handle = Arc::default();
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while left.runs().unwrap() {
+        assert!(Instant::now() < deadline, "it still runs");
+        thread::sleep(Duration::from_millis(10));
+    }
+}
