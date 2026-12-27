@@ -49,6 +49,8 @@
 mod account;
 mod carried;
 mod child;
+#[cfg(target_os = "macos")]
+mod children;
 mod opener;
 #[cfg(unix)]
 mod parent;

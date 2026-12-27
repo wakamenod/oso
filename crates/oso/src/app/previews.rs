@@ -41,6 +41,15 @@ mod compose;
 )]
 mod copy;
 mod draws;
+#[cfg(target_os = "macos")]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "its caller comes with the build (ADR 0360, step 6b)"
+    )
+)]
+mod family;
 mod lines;
 mod names;
 #[cfg(not(unix))]
