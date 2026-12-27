@@ -130,6 +130,8 @@ fn quotes_pair_as_each_mode_quotes() {
         (Mode::Groovy, "|", "'", "'|'"),
         (Mode::Groovy, "|", "\"", "\"|\""),
         (Mode::Groovy, "|", "`", "`|"),
+        (Mode::ObjectiveC, "|", "'", "'|'"),
+        (Mode::ObjectiveC, "@|", "\"", "@\"|\""),
         (Mode::Xml, "<a |>", "'", "<a '|'>"),
         (Mode::Xml, "<a |>", "\"", "<a \"|\">"),
         (Mode::Xml, "|", "`", "`|"),

@@ -135,6 +135,7 @@ impl Offer {
             | Mode::Java
             | Mode::Kotlin
             | Mode::Groovy
+            | Mode::ObjectiveC
             | Mode::Makefile
             | Mode::Dockerfile
             | Mode::Just

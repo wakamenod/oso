@@ -8,6 +8,7 @@ mod image;
 mod indenting;
 mod interpreter;
 mod names;
+pub(super) mod objc;
 mod sql;
 pub use image::ImageFormat;
 pub(crate) use interpreter::{FIRST_LINE_MAX, first_line, interpreter, mode_of_interpreter};
@@ -71,6 +72,8 @@ pub enum Mode {
     Kotlin,
     /// Groovy source, a Gradle build file or a Jenkinsfile (ADR 0363).
     Groovy,
+    /// Objective-C source, and Objective-C++ (ADR 0364).
+    ObjectiveC,
     /// A Makefile, whose recipe lines keep the TAB they start with (ADR 0349).
     Makefile,
     /// A Dockerfile or a Containerfile (ADR 0349).
@@ -292,6 +295,7 @@ impl Mode {
             Self::Java => "Java",
             Self::Kotlin => "Kotlin",
             Self::Groovy => "Groovy",
+            Self::ObjectiveC => "Objective-C",
             Self::Makefile => "Makefile",
             Self::Dockerfile => "Dockerfile",
             Self::Just => "Just",
@@ -610,6 +614,20 @@ mod tests {
         assert_eq!(
             Mode::Kotlin.default_indent(),
             crate::indent::Settings::new(4, crate::indent::Style::Spaces, 8).unwrap()
+        );
+    }
+
+    #[test]
+    fn objective_c_files_have_their_mode() {
+        let mode = |path: &str| Mode::for_path(Path::new(path));
+        for path in ["/p/main.m", "/p/View.MM", "/p/a.b.mm"] {
+            assert_eq!(mode(path), Mode::ObjectiveC, "{path}");
+        }
+        assert_eq!(mode("/p/a.h"), Mode::Cpp);
+        assert_eq!(Mode::ObjectiveC.name(), "Objective-C");
+        assert_eq!(
+            Mode::ObjectiveC.default_indent(),
+            Mode::Swift.default_indent()
         );
     }
 

@@ -175,6 +175,29 @@ fn what_is_read_applies_only_while_the_file_is_where_it_was_asked_about() {
     assert_eq!(of(&editor, id).0.indent_size(), 3);
 }
 
+/// ADR 0364: a `.m` file whose text says another language leaves Objective-C mode once it is all in,
+/// but not a mode set by hand.
+#[test]
+fn a_loaded_dot_m_file_of_another_language_is_fundamental() {
+    let load = |text: &str, by_hand: Option<Mode>| {
+        let path = PathBuf::from("/p/add.m");
+        let mut buffer = Buffer::visiting(path.clone());
+        buffer.judge_secret(Some(&[path]));
+        buffer.apply_load(decode_all(text.as_bytes(), TabWidth::default()));
+        let mut editor = Editor::with_buffer(buffer);
+        let id = editor.window().buffer();
+        if let Some(mode) = by_hand {
+            editor.set_buffer_mode(id, mode);
+        }
+        editor.loaded(id);
+        editor.buffer(id).unwrap().mode()
+    };
+    let matlab = "% Adds.\nfunction y = add(a)\n";
+    assert_eq!(load(matlab, None), Mode::Fundamental);
+    assert_eq!(load(matlab, Some(Mode::Python)), Mode::Python);
+    assert_eq!(load("#import \"A.h\"\n", None), Mode::ObjectiveC);
+}
+
 /// ADR 0192, step 6: a file whose name gives no mode takes its shebang's once its text is all
 /// in and judged ordinary, with that mode's indentation; one still loading, unjudged or secret,
 /// or whose mode was set meanwhile, keeps its own, and an edit of the line since changes

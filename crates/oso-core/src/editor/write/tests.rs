@@ -328,6 +328,8 @@ fn a_script_written_to_a_name_with_no_mode_takes_its_shebang_unless_secret() {
         Mode::Markdown,
         "the name decides"
     );
+    assert_eq!(written("% a\n", "a.m", false), Mode::Fundamental);
+    assert_eq!(written("// a\n", "a.m", false), Mode::ObjectiveC);
     assert_eq!(
         written(script, "credentials", false),
         Mode::Fundamental,

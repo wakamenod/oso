@@ -6,8 +6,10 @@
 
 use std::path::{Path, PathBuf};
 
+use super::mode::objc;
 use super::{Buffer, ImageFormat, Mode};
 use crate::project::ProjectId;
+use crate::sum_tree::Bias;
 
 impl Buffer {
     /// Renames the buffer, as the editor tells buffers of files with one name apart.
@@ -56,7 +58,8 @@ impl Buffer {
     /// name that still gives Fundamental gives image-mode when the file's leading bytes say
     /// PNG, JPEG, GIF or WebP, read when its text was all in and judged ordinary (ADR 0231), and
     /// diff mode when its first lines say a unified diff, read so too (ADR 0334), and XML mode
-    /// when it starts with an XML declaration (ADR 0362). A buffer that
+    /// when it starts with an XML declaration (ADR 0362). A `.m` file whose start says another language
+    /// than Objective-C is Fundamental (ADR 0364). A buffer that
     /// may hold secrets shows no hint of its text in its mode, which agents see; and an edit of
     /// the line, which an agent can make, changes nothing until a write under a new name.
     /// Fundamental with no file.
@@ -68,7 +71,12 @@ impl Buffer {
             .interpreter()
             .map_or_else(|| Mode::for_path(path), super::mode::mode_of_interpreter);
         match self.leading {
-            Some(leading) if mode == Mode::Fundamental && self.is_ordinary() => leading,
+            Some(leading)
+                if (mode == Mode::Fundamental || objc::asks_the_text(path))
+                    && self.is_ordinary() =>
+            {
+                leading
+            }
             _ => mode,
         }
     }
@@ -113,7 +121,7 @@ impl Buffer {
 
     /// Reads which interpreter its first line names, once its text is all in, where a shebang
     /// may give its mode, and which picture its leading bytes say, for a file judged ordinary;
-    /// otherwise forgets them. At most 129 bytes of the text are read.
+    /// otherwise forgets them. At most 129 bytes of the text are read, and of a `.m` file 4 KiB.
     pub(crate) fn read_shebang(&mut self) {
         let mut line = [0; super::mode::FIRST_LINE_MAX + 1];
         self.shebang = (self.loading.is_none() && self.may_take_shebang())
@@ -126,12 +134,24 @@ impl Buffer {
         } else {
             Vec::new()
         };
+        if judged && self.path.as_deref().is_some_and(objc::asks_the_text) {
+            self.leading = objc::is_anothers(&self.start_of_text()).then_some(Mode::Fundamental);
+            return;
+        }
         self.leading = match ImageFormat::of_leading_bytes(&leading) {
             Some(format) => Some(Mode::Image(format)),
             None if leading.starts_with(b"%PDF-") => Some(Mode::Pdf),
             None if starts_as_xml(&leading) => Some(Mode::Xml),
             None => (judged && self.starts_as_diff()).then_some(Mode::Diff),
         };
+    }
+
+    /// The start of its text, at most [`objc::HEAD_MAX`] bytes.
+    fn start_of_text(&self) -> String {
+        let end = self
+            .text
+            .clip_offset(objc::HEAD_MAX.min(self.text.len()), Bias::Left);
+        self.text.chunks_in_range(0..end).collect()
     }
 
     /// Whether its first two lines say it is a unified diff (ADR 0334), read up to
@@ -280,6 +300,44 @@ mod tests {
             "the name decides first"
         );
         assert_eq!(mode("/p/shot", b"plain text\n", true), Mode::Fundamental);
+    }
+
+    #[test]
+    fn a_dot_m_file_is_objective_cs_unless_its_text_says_another_language() {
+        let of = |path: &str, text: &str, judged: bool| loaded(path, text, judged).file_mode();
+        for text in [
+            "",
+            "#import <Foundation/Foundation.h>\n",
+            "// a\n%\n",
+            "\n@implementation A\n@end\n",
+            "int main(void) {\n  return 5 % 3;\n}\n",
+            // A comment before the words of another language.
+            "/*\n(* a *)\n*/\n",
+            "functional();\n",
+            "% a\n#import <A.h>\n",
+        ] {
+            assert_eq!(of("/p/a.m", text, true), Mode::ObjectiveC, "{text:?}");
+        }
+        for text in [
+            "% Adds.\nx = 1;\n",
+            "function y = add(a)\ny = a;\n",
+            "function [y, z] = add(a)\n",
+            "classdef Tide < handle\nend\n",
+            ":- module hello.\n",
+            "(* ::Package:: *)\n",
+            "\n\n  % a\n",
+        ] {
+            assert_eq!(of("/p/a.m", text, true), Mode::Fundamental, "{text:?}");
+            // An Objective-C++ file is that alone, and the mode of one that may hold secrets says
+            // nothing of its text.
+            assert_eq!(of("/p/a.mm", text, true), Mode::ObjectiveC, "{text:?}");
+            assert_eq!(of("/p/a.m", text, false), Mode::ObjectiveC, "unjudged");
+            assert_eq!(of("/p/.ssh/a.m", text, true), Mode::ObjectiveC, "secret");
+        }
+        // What is far down is not read.
+        let far = format!("{}% a\n", "x\n".repeat(4096));
+        assert_eq!(of("/p/a.m", &far, true), Mode::ObjectiveC);
+        assert_eq!(of("/p/a.m", &"é".repeat(5000), true), Mode::ObjectiveC);
     }
 
     #[test]

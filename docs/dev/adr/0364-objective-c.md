@@ -1,0 +1,61 @@
+# 0364. Objective-C
+
+- Status: Accepted (the author, 2026-12-26), with the answers below. Step 1 is built.
+- Date: 2026-12-26
+
+## Context
+
+The author asked on 2026-12-26 for Objective-C. A `.m` or `.mm` file opened in Fundamental mode, and a header in C++ mode ([ADR 0192](0192-c-c-plus-plus-ruby-and-bash.md)).
+
+- **The grammar** `tree-sitter-objc` 3.0.2 (read about, not run) has open reports of texts of 12 bytes that keep its parser busy without end, and of errors at what most of Apple's
+  headers have: `NS_ASSUME_NONNULL_BEGIN`, `NS_ENUM`, a macro before `@interface`. It reads no C++, so it does not cover `.mm`.
+- **The server:** `clangd` and `sourcekit-lsp` use the same engine. The second one knows an Xcode project through the binding that Swift's step made
+  ([ADR 0346](0346-swift.md)), and a Swift package's Objective-C parts.
+
+## Decision
+
+- **`Mode::ObjectiveC`** for `.m` and `.mm`, `objc` in the configuration and `objc-mode` by hand. One mode serves Objective-C++ too. The protocol's name is `objective-c` for `.m`, and
+  `objective-cpp` for the others.
+- **A `.m` file whose text says another language is Fundamental:** MATLAB, Octave, Mercury and Mathematica write `.m` files too. In its first 4 KiB a line starts with `%`,
+  `function`, `classdef`, `:-` or `(*`, and none with `#import`, `#include`, `//`, `/*` or `@`.
+- **A `.h` file by its text** (Q6): it stays C++, unless a line of its first 16 KiB starts with `#import`, `@import`, `@interface`, `@protocol`, `@class` or `NS_ASSUME_NONNULL_BEGIN`.
+  This changes ADR 0192's rule that `.h` is C++, which the author chose on 2026-11-29.
+- **Both are read as a first line's `#!` is:** from the text in memory, once, when it is loaded or written under a new name, and never where the file may hold secrets, whose mode must not
+  tell of its text. A mode set by hand stays when the file is read again.
+- **Comments, pairs and moves by expression** are C's.
+- **Moves by defun** stop at `@interface`, `@implementation` and `@protocol`, each up to its `@end`, at the methods in them, and at C's functions, which may stand among the methods. A macro
+  alone on its line, as `API_AVAILABLE(ios(13.0))`, belongs to what is below it.
+- **Colours and outline by a reader of oso's own** (Q5), `oso_core::objc`.
+- **`sourcekit-lsp`** (Q7), which oso has for Swift.
+- **Indentation** by oso's own rules, four columns.
+
+### Steps
+
+1. The mode, names, the rule for `.m`, comments, pairs and moves.
+2. The reader: colours, outline, fences and Org blocks.
+3. Indentation.
+4. The server.
+5. The rule for `.h`.
+
+The rule for `.h` is last, as a header has colours, indentation and `clangd` in C++ mode, and would lose each until its step. The icon follows once the author has chosen it.
+
+## Answers
+
+- **Q5, colours:** a reader of oso's own (the author, 2026-12-26).
+- **Q6, headers:** by their text (the author, 2026-12-26).
+- **Q7, the server:** `sourcekit-lsp` (the author, 2026-12-26).
+
+## Consequences
+
+- The rule for `.h`, tried on 2026-12-27 on the macOS SDK: of 6,378 headers of its frameworks, 3,886 are Objective-C by it. It misses 7 that have a class far down, in a header that is C for the
+  most part. Of 4,583 headers of C and C++, it takes 10 for Objective-C.
+- A header with only C in it, in an Objective-C project, opens as C++.
+- A list of files knows only names, so it shows a MATLAB file as Objective-C.
+- The mode has no colours, outline, indentation rules or server until the next steps.
+- `Mode::ObjectiveC` and `sexp::Table::ObjectiveC` join the public API.
+
+## Alternatives considered
+
+- **`tree-sitter-objc`** (Q5): exact on plain `.m` files, but see above. It adds some 5 MB to the program, a guess from its tables.
+- **`.h` stays C++** (Q6): simple, but nearly every Objective-C header opens in the wrong mode.
+- **`clangd`** (Q7): it keeps an index of its own, but knows an Xcode project only by a file that Xcode does not write.

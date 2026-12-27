@@ -8,7 +8,7 @@ use super::lines::{LineAt, LinesAhead};
 use super::{ByLines, Found, indent, line_after};
 use crate::motion::WalkBudget;
 use crate::sexp::ScanError;
-use crate::sexp::heads::Ends;
+use crate::sexp::heads::{self, Ends};
 use crate::sexp::read::{self, Ahead};
 
 /// The longest `$tag$` read, in bytes: a longer one opens nothing.
@@ -29,6 +29,7 @@ impl ByLines<'_> {
             Ends::Indented => self.end_of_indented(found, budget),
             Ends::Statement => self.end_of_statement(found, budget),
             Ends::Env(name) => self.end_of_env(found, name, budget),
+            Ends::AtEnd => self.end_at_end(found, budget),
         }
     }
 
@@ -246,6 +247,25 @@ impl ByLines<'_> {
             }
         }
         Ok((depth, false))
+    }
+
+    /// The end of what an Objective-C `@end` closes: past its line, or before the next that has one
+    /// of its own, when this one's is not written yet.
+    fn end_at_end(&mut self, found: &Found, budget: &mut WalkBudget) -> Result<usize, ScanError> {
+        let display = self.syntax.display;
+        let mut lines = LinesAhead::new(display, found.line);
+        while let Some(line) = lines.next(budget)? {
+            if heads::objc_is_end(lines.text()) {
+                return Ok(line.end);
+            }
+            if line.start > found.line
+                && let Some(next) = self.head_of(line, lines.text(), budget)?
+                && next.head.level == 0
+            {
+                return self.above(&next, found.line, budget);
+            }
+        }
+        Ok(display.len())
     }
 
     /// The end of a LaTeX environment: past the line of the `\end{name}` that closes it.

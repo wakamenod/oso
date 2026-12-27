@@ -59,7 +59,7 @@ fn rules(table: Table) -> Rules {
         // backslash as an escape, and a nested block comment as ending at its first `*/`: the
         // highlights know better (ADR 0343, step 2). So do Java's `"""` text blocks (ADR 0356).
         // In Groovy a `/…/` string is code: the highlights will know better (ADR 0363).
-        Table::C | Table::Dart | Table::Java | Table::Groovy => {
+        Table::C | Table::Dart | Table::Java | Table::Groovy | Table::ObjectiveC => {
             (&[(b'"', true), (b'\'', true)], SLASHES, C_BLOCK)
         }
         // A name may stand in backticks. A `"""` string over lines and a nested block comment are
