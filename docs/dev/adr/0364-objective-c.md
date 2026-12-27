@@ -37,13 +37,14 @@ The author asked on 2026-12-26 for Objective-C. A `.m` or `.mm` file opened in F
 4. The server.
 5. The rule for `.h`.
 
-The rule for `.h` is last, as a header has colours, indentation and `clangd` in C++ mode, and would lose each until its step. The icon follows once the author has chosen it.
+The rule for `.h` is last, as a header has colours, indentation and `clangd` in C++ mode, and would lose each until its step.
 
 ## Answers
 
 - **Q5, colours:** a reader of oso's own (the author, 2026-12-26).
 - **Q6, headers:** by their text (the author, 2026-12-26).
 - **Q7, the server:** `sourcekit-lsp` (the author, 2026-12-26).
+- **The icon:** an `@` in blue, drawn for oso (the author, 2026-12-27). Objective-C's own words start with it, and at the size of a letter the writing in Devicon's logo cannot be read.
 
 ## Consequences
 
@@ -52,7 +53,7 @@ The rule for `.h` is last, as a header has colours, indentation and `clangd` in 
 - A header with only C in it, in an Objective-C project, opens as C++.
 - A list of files knows only names, so it shows a MATLAB file as Objective-C.
 - The mode has no colours, outline, indentation rules or server until the next steps.
-- `Mode::ObjectiveC` and `sexp::Table::ObjectiveC` join the public API.
+- `Mode::ObjectiveC`, `sexp::Table::ObjectiveC` and `Icon::ObjectiveC` join the public API.
 
 ## Alternatives considered
 

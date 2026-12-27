@@ -108,10 +108,14 @@ pub enum Icon {
     Vue,
     /// PHP.
     Php,
+    /// Groovy.
+    Groovy,
+    /// Objective-C.
+    ObjectiveC,
 }
 
 /// Each icon with its character and its SVG, in the order of [`Icon`].
-pub(super) const ICONS: [(Icon, &str, &[u8]); 48] = [
+pub(super) const ICONS: [(Icon, &str, &[u8]); 50] = [
     (Icon::Folder, "\u{E000}", include_bytes!("oso/folder.svg")),
     (Icon::WebPage, "\u{E001}", include_bytes!("oso/web.svg")),
     (
@@ -291,6 +295,12 @@ pub(super) const ICONS: [(Icon, &str, &[u8]); 48] = [
         Icon::Php,
         "\u{E02F}",
         include_bytes!("devicon/php-plain.svg"),
+    ),
+    (Icon::Groovy, "\u{E030}", include_bytes!("oso/groovy.svg")),
+    (
+        Icon::ObjectiveC,
+        "\u{E031}",
+        include_bytes!("oso/objective-c.svg"),
     ),
 ];
 
