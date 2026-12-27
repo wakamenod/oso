@@ -75,18 +75,20 @@ fn a_load_gives_its_turns_at_once_before_the_session_is_ready() {
     let call = |status: &str, more: Value| {
         let mut call = json!({ "sessionUpdate": "tool_call_update", "toolCallId": "c1",
             "name": "shell", "title": "ls", "kind": "execute", "status": status,
-            "rawInput": { "command": "ls" } });
+            "rawInput": { "command": "ls; exit 3" } });
         call.as_object_mut()
             .unwrap()
             .extend(more.as_object().unwrap().clone());
         update(call)
     };
     let listed = json!({ "type": "content", "content": { "type": "text", "text": "one.txt" } });
+    let failed = json!({ "metadata": { "status": "completed", "truncated": false, "exit": 3 } });
+    let ended = json!({ "content": [listed], "rawOutput": failed });
     let lines = [
         chunk("user_message_chunk", "u1", "How many files?"),
         chunk("agent_thought_chunk", "a1", "I look."),
         call("pending", json!({ "sessionUpdate": "tool_call" })),
-        call("completed", json!({ "content": [listed] })),
+        call("completed", ended),
         chunk("agent_message_chunk", "a2", "There is "),
         chunk("agent_message_chunk", "a2", "one file."),
         chunk("user_message_chunk", "u2", "Thanks"),
@@ -105,7 +107,7 @@ fn a_load_gives_its_turns_at_once_before_the_session_is_ready() {
             "person: How many files?",
             "thought: I look.",
             "call: shell",
-            "gave: one.txt false",
+            "gave: one.txt true",
             "agent: There is one file.",
             "person: Thanks",
             "agent: Any time.",

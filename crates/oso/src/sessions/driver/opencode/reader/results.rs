@@ -5,15 +5,19 @@
 //!
 //! - ACP gives a change as a file's text before and after. A side that was cut makes no hunks, as
 //!   its end would read as removed, and nor does a diff that runs past [`TIME`].
+//! - opencode calls a command that failed `completed`, and says its exit status or a signal's name beside
+//!   it. Any but 0 is an error, but for a search that found nothing (`searches`).
 //! - A picture's base64 is decoded here, on the thread that reads the line, up to [`MAX_IMAGE`].
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use serde_json::Value;
 use similar::{Algorithm, DiffOp, capture_diff_slices_deadline, group_diff_ops};
 
+use super::searches::finds_nothing_with_1;
 use crate::carry::base64::unbase64;
-use crate::sessions::driver::acp::fields::Text;
+use crate::sessions::driver::acp::fields::{Raw, Text};
 use crate::sessions::driver::acp::tools::{Block, Diff, Picture, Piece, Status, ToolCall};
 use crate::sessions::driver::event::MAX_TEXT;
 use crate::sessions::driver::event::call::{Hunk, MAX_DIFF_BYTES, MAX_DIFF_LINES, ToolResult};
@@ -28,8 +32,8 @@ const CONTEXT: usize = 3;
 /// The most of a diff's line kept, in bytes.
 const MAX_DIFF_LINE: usize = MAX_TEXT / 64;
 
-/// What `call`, one that ended, gave.
-pub(super) fn result(call: &ToolCall) -> ToolResult {
+/// What `call`, one that ended, gave; `command` is what it ran, where it is known whole.
+pub(super) fn result(call: &ToolCall, command: Option<&str>) -> ToolResult {
     let pieces = call.gave.iter().flat_map(|gave| &gave.read);
     let (mut text, mut cut) = (String::new(), false);
     let mut images = Images::default();
@@ -57,13 +61,31 @@ pub(super) fn result(call: &ToolCall) -> ToolResult {
     let count = |sign| lines().filter(|line| line.starts_with(sign)).count();
     ToolResult {
         tool_use_id: call.id.clone(),
-        error: call.status == Some(Status::Failed),
+        error: call.status == Some(Status::Failed) || failed(call, command),
         lines: text.lines().count(),
         cut: cut || call.gave.as_ref().is_some_and(|gave| gave.unread > 0),
         text,
         changed: (count('+'), count('-')),
         patch,
         images,
+    }
+}
+
+/// Whether the command that `call` ran failed, by what opencode says of its end: a signal's name, or an exit
+/// status. One that went on in the background has neither.
+fn failed(call: &ToolCall, command: Option<&str>) -> bool {
+    let output = call.output.as_ref().and_then(Raw::value);
+    let Some(end) = output.and_then(|output| output.get("metadata")) else {
+        return false;
+    };
+    let signal = end.get("signal").and_then(Value::as_str);
+    if signal.is_some_and(|name| !name.is_empty()) {
+        return true;
+    }
+    match end.get("exit").and_then(Value::as_i64) {
+        None | Some(0) => false,
+        Some(1) => !command.is_some_and(finds_nothing_with_1),
+        Some(_) => true,
     }
 }
 

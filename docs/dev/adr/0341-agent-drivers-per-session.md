@@ -1345,6 +1345,26 @@ Words left over that named Claude in a session on opencode, or were wrong there.
   it runs again`. Before, it was held once the process had ended. It goes when the person sends once more after a resume; if the
   resume fails it stays in the queue.
 
+## As amended after step 8.5 (2026-12-27)
+
+opencode calls a command that failed `completed`, and gives its exit status beside it (recorded with 2.6.7). Its row showed no
+error.
+
+- **A command that ends with another status than 0, or by a signal, is an error,** live, from a host's log and in the turns of a
+  load. Where neither is said, the call's own status decides.
+- **A search that finds nothing is none:** a 1 from `grep`, `rg`, `git grep`, `git diff`, `diff`, `find`, `test` or `[`, where
+  it is the line's last command. Claude Code treats these so, and only what was seen there is in the list. Any doubt about the
+  line leaves it an error.
+- **After a `&&`** the 1 may be an earlier command's, and shows no error either, as in Claude Code.
+
+Seen with 2.6.7, one run each, with a stand-in model:
+
+- **Ended by a signal:** `completed`, with no exit status and `signal: "SIGKILL"` or `"SIGTERM"`; the same after a load.
+- **Past its time limit:** the command is not ended but goes on in the background: `completed`, with `status: "running"` in its
+  metadata and no exit status. That is no error.
+- **Stopped by the person:** `failed`, with `interrupted: true`. An error, as before.
+- **How a command in the background ends is not known:** nothing was seen of it within 2 s of its end.
+
 ## Changes to accepted ADRs
 
 - **ADR 0165:** "a native session is `claude -p`" becomes "is its driver's process". Q5 holds for
