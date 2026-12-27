@@ -213,7 +213,9 @@ fn a_compose_preview_is_drawn_after_a_question_and_after_the_persons_saves() {
     app.send_keys("g");
     let state = list_says(&mut app, "Card.kt:5:1");
     assert!(state["text"].to_string().contains("Not drawn"));
-    assert!(!has_picture(&state), "the old one is not shown beside it");
+    // The state has the words at once, and the old picture's rows until the next frame, which takes them
+    // away before it draws.
+    app.wait_for("the old picture to go", |state| !has_picture(state));
 
     // C-g ends one that is under way.
     flow.mode("slow");
