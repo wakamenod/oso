@@ -28,9 +28,11 @@ use crate::selection::SelectionSet;
 use crate::syntax::Highlight;
 
 mod earlier;
+mod named_tests;
 mod texts;
 mod unsaved;
 
+pub use named_tests::NamedTest;
 pub use texts::RunOpen;
 pub use unsaved::RunUnsaved;
 
