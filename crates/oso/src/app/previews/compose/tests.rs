@@ -82,6 +82,18 @@ fn failed(drew: &Ended) -> &str {
 }
 
 #[test]
+fn a_stand_in_that_cannot_run_is_never_replaced_by_the_persons_android() {
+    for bad in ["", "android", "/nowhere/android"] {
+        let error = android(Some(bad.into()), Path::new("/")).unwrap_err();
+        // From the path itself, before any search of `PATH`.
+        assert!(
+            error.to_string().contains(&format!("{bad} is not an")),
+            "{error}"
+        );
+    }
+}
+
+#[test]
 fn each_preview_gets_its_own_picture_and_android_plain_arguments() {
     let ids = [format!("{CARD}_Dark_0b45108c"), CARD.to_owned()];
     // GNU's `stat` first: it knows `-f` too, for something else, and writes before it fails.
