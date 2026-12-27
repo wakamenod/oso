@@ -323,6 +323,7 @@ fn those_told_to_end_are_waited_for_once() {
         started,
         blob: Vec::new(),
         prompted: false,
+        conversation: None,
         never_opened: false,
     };
     // This process as one started at another time has gone.

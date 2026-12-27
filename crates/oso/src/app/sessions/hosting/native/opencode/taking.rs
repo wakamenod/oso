@@ -106,6 +106,19 @@ impl App {
         self.native_note_row(key, NEVER_OPENED);
     }
 
+    /// Native session `key`, whose host's log names `conversation`, resumes there, if the record names none: the
+    /// oso before may have crashed before it was written.
+    fn learn_conversation(&mut self, key: SessionKey, conversation: Option<String>) {
+        let session = self.hosting.table.get_mut(key);
+        let Some(session) = session.filter(|session| session.conversation.is_none()) else {
+            return;
+        };
+        if conversation.is_some() {
+            session.conversation = conversation;
+            self.hosting.unsaved = true;
+        }
+    }
+
     /// The session resumes, as one that a restart ended does, unless its opencode still runs; what was sent it
     /// waits for the person.
     fn host_unfinished(&mut self, unfinished: Unfinished) {
@@ -114,11 +127,13 @@ impl App {
             blob,
             prompted,
             never_opened,
+            conversation,
             ..
         } = unfinished;
         let Some(key) = self.stopped_native(&session) else {
             return;
         };
+        self.learn_conversation(key, conversation);
         let blob = host_blob::read(&blob);
         let Some(resume) = (blob.resume.filter(|resume| resume.id == session))
             .or_else(|| self.native_resume_of(key))
