@@ -3,7 +3,7 @@
 //! Must not depend on: Xcode, or oso's own state directory.
 
 use std::fs;
-use std::sync::Arc;
+use std::sync::{Arc, Barrier};
 
 use super::*;
 use crate::saver::tests::Scratch;
@@ -308,10 +308,14 @@ fn leaving_asks_it_to_end() {
     assert!(project.scratch.path().exists());
 }
 
+/// The build started it just before, with no look since, and it ignores `SIGTERM`.
 #[test]
 fn a_drawing_whose_thread_fell_leaves_nothing() {
-    let script = format!("{BELOW} sleep 0.6; echo said; sleep 60");
-    let mut project = Project::new("fell", &script, LIMIT);
+    let stubborn = BELOW.replace("sleep 60 &", "(trap '' TERM; exec sleep 60) &");
+    assert_ne!(stubborn, BELOW);
+    let script = format!("{stubborn} echo said; sleep 60");
+    let project = Project::new("fell", &script, LIMIT);
+    let seen = Barrier::new(2);
     let left = thread::scope(|scope| {
         let runs = scope.spawn(|| {
             let (dir, trust) = (project.trust.path(), &project.trust);
@@ -320,15 +324,18 @@ fn a_drawing_whose_thread_fell_leaves_nothing() {
                 &[],
                 (dir, trust),
                 &project.handle,
-                &mut |_| panic!("a test's"),
+                &mut |_| {
+                    seen.wait();
+                    panic!("a test's")
+                },
             )
         });
         let left = below(&project);
+        assert!(left.runs().unwrap(), "it leads a group of its own");
+        seen.wait();
         assert!(runs.join().is_err());
         left
     });
-    assert!(left.runs().unwrap(), "it leads a group of its own");
-    project.handle = Arc::default();
     let deadline = Instant::now() + Duration::from_secs(20);
     while left.runs().unwrap() {
         assert!(Instant::now() < deadline, "it still runs");
