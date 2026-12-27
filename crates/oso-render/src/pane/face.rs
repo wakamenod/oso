@@ -458,6 +458,9 @@ pub enum Face {
     /// (ADR 0229): dim, as Org's `org-ellipsis`, and never in a face of the buffer's
     /// highlights, so that it is not taken for text.
     FoldPlaceholder,
+    /// An inlay hint, text a language server gave that is not in the buffer (ADR 0369): as quiet as
+    /// a fold's placeholder, and italic.
+    InlayHint,
     /// An echo area's line that says something failed, and the mark before it (ADR 0301):
     /// the diagnostics' red, on the text's background.
     EchoError,

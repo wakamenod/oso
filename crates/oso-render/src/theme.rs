@@ -999,6 +999,8 @@ pub(crate) mod tests {
             Face::OrgDone | Face::OrgTag => &QUIET_SYNTAX_PAIRS,
             // A fold's placeholder, on whatever a buffer's text is on (ADR 0229).
             Face::FoldPlaceholder => &QUIET_SYNTAX_PAIRS,
+            // An inlay hint where a line's text is (ADR 0369); a test of its own has the fills.
+            Face::InlayHint => &[(Face::Text, LABEL), (Face::CurrentLine, LABEL)],
             // A jump's label is read on its own fill (ADR 0116). Nothing else is drawn on it, as
             // the text's glyphs under a label are not drawn: no escape or mark lists its fill.
             Face::JumpLabel => &[(Face::JumpLabel, READ)],
@@ -1301,8 +1303,8 @@ pub(crate) mod tests {
     /// Of every face, only a session's own six (ADR 0165), Org's five (ADR 0228), Markdown's
     /// bold headings (ADR 0246), the space in front's name (ADR 0140), the key list's keys and
     /// groups' names (ADR 0326), a git status's headings and branch, a header's name, a key to press,
-    /// on a chip or not, a list's selected name (ADR 0354), and a run's place (ADR 0361) have a font
-    /// style or a line.
+    /// on a chip or not, a list's selected name (ADR 0354), a run's place (ADR 0361) and an inlay
+    /// hint (ADR 0369) have a font style or a line.
     #[test]
     fn only_a_replys_classes_orgs_markdowns_the_key_lists_and_titles_have_a_look() {
         use crate::pane::Look;
@@ -1340,6 +1342,7 @@ pub(crate) mod tests {
                 (Face::CompletionName, Bold, false, false),
                 (Face::CompletionNameMatch, Bold, false, false),
                 (Face::RunPlace, Regular, true, false),
+                (Face::InlayHint, Italic, false, false),
             ]
         );
     }
@@ -2007,6 +2010,26 @@ pub(crate) mod tests {
             ] {
                 let apart = distance(faint, theme.foreground(beside));
                 assert!(apart >= 0.05, "{name}: faint and {beside:?} {apart:.3}");
+            }
+        }
+    }
+
+    /// An inlay hint is quiet, and is read in a selection, a match or a flash (ADR 0369). On the
+    /// current match, which a hint is on only where the match goes past it, that is to be noticed,
+    /// as a mark is.
+    #[test]
+    fn an_inlay_hint_is_read_on_every_fill_that_text_is_selected_or_found_on() {
+        for theme in &themes() {
+            let name = theme.name();
+            let ink = theme.foreground(Face::InlayHint);
+            for (behind, floor) in [
+                (Face::Region, 4.5),
+                (Face::SearchMatch, 4.5),
+                (Face::SearchCurrent, 3.0),
+                (Face::Flash, 4.5),
+            ] {
+                let ratio = contrast(ink, theme.background(behind));
+                assert!(ratio >= floor, "{name}: a hint on {behind:?} {ratio:.2}");
             }
         }
     }

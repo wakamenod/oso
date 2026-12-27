@@ -181,8 +181,8 @@ pub(super) fn draw_fills(
     draw_marks(draws, &view.marks, (layout, screen, cursor), metrics);
 }
 
-/// Starts `rows` on `view`'s buffer as it shows now: its revision, folds and conceals, and how
-/// it draws whitespace and sprites. Another buffer's rows go to `store` (ADR 0274).
+/// Starts `rows` on `view`'s buffer as it shows now: its revision, folds, conceals and hints,
+/// and how it draws whitespace and sprites. Another buffer's rows go to `store` (ADR 0274).
 fn begin_rows(rows: &mut Rows, view: &TextView, store: &mut Store) {
     rows.set_whitespace(view.whitespace);
     rows.set_bold(view.bold);
@@ -190,6 +190,7 @@ fn begin_rows(rows: &mut Rows, view: &TextView, store: &mut Store) {
     rows.begin_buffer((view.buffer, view.revision, view.secret), store);
     rows.set_folds(view.display.fold_revision());
     rows.set_conceals(view.display.conceal_revision());
+    rows.set_hints(view.display.hint_revision());
 }
 
 /// Draws a window's view of a buffer in `layout`: the rows any pixel of which shows, its plain text

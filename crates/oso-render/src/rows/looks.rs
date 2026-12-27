@@ -21,6 +21,10 @@ use crate::pane::{Face, Look};
 /// line under or through it. A row of text has a few; a crafted one could have one every other column.
 pub(super) const MAX_STRETCHES: usize = 8;
 
+/// The most stretches of inlay hints in a row in their own style, apart from those of its text: a
+/// hint past them is regular (ADR 0369).
+pub(super) const MAX_HINT_STRETCHES: usize = 32;
+
 /// What a row draws besides its text and colours.
 #[derive(Default)]
 pub(super) struct RowLooks {
@@ -35,6 +39,8 @@ pub(super) struct RowLooks {
     places: Vec<(usize, usize)>,
     /// Struck cells, as the underlined.
     strikes: Vec<(usize, usize)>,
+    /// Whether the row just read has an inlay hint.
+    pub(super) hinted: bool,
 }
 
 impl RowLooks {
@@ -54,6 +60,7 @@ impl RowLooks {
         self.underlines.clear();
         self.places.clear();
         self.strikes.clear();
+        self.hinted = false;
     }
 }
 
@@ -95,14 +102,18 @@ impl ShapedRow {
 }
 
 impl Rows {
-    /// Puts the styles, underlines and strikes `highlights` gives on the row just read, cutting its
-    /// pieces where a style changes. An escape, a box, a whitespace mark and the wrap mark stay
-    /// regular.
-    pub(super) fn put_looks(&mut self, highlights: &Highlights) {
-        self.looks
-            .changes
-            .extend(changes(highlights, &self.clusters));
-        let mut stretches = Stretches::default();
+    /// Puts the styles, underlines and strikes `highlights` gives, if any, on the row just read, and
+    /// their own style on its inlay hints (ADR 0369), cutting its pieces where a style changes. An
+    /// escape, a box, a whitespace mark and the wrap mark stay regular.
+    pub(super) fn put_looks(&mut self, highlights: Option<&Highlights>) {
+        if let Some(highlights) = highlights {
+            (self.looks.changes).extend(changes(highlights, &self.clusters));
+        } else if !self.looks.hinted {
+            return;
+        }
+        let hint = Look::of_face(Face::InlayHint).style;
+        let mut stretches = Stretches::of(MAX_STRETCHES);
+        let mut hints = Stretches::of(MAX_HINT_STRETCHES);
         let (mut last, read) = (FontStyle::Regular, self.breaks.len());
         let mut clusters = self.clusters.iter().peekable();
         let mut changes = self.looks.changes.iter().peekable();
@@ -113,7 +124,10 @@ impl Rows {
                     look = *next;
                 }
             }
-            let lined = grapheme.face != Face::WrapMark && grapheme.face != Face::FoldPlaceholder;
+            let lined = !matches!(
+                grapheme.face,
+                Face::WrapMark | Face::FoldPlaceholder | Face::InlayHint
+            );
             let cells = grapheme.cells as usize;
             if look.underlined && lined {
                 let lines = if look.place {
@@ -126,10 +140,11 @@ impl Rows {
             if look.struck && lined {
                 push_line(&mut self.looks.strikes, grapheme.column, cells);
             }
-            let style = if grapheme.face == Face::Text {
-                stretches.next(look.style)
-            } else {
-                FontStyle::Regular
+            let in_hint = grapheme.face == Face::InlayHint;
+            let of_hint = hints.next(if in_hint { hint } else { FontStyle::Regular });
+            let style = match grapheme.face {
+                Face::Text => stretches.next(look.style),
+                _ => of_hint,
             };
             if style != last {
                 last = style;
@@ -146,7 +161,7 @@ impl Rows {
     /// Puts bold on the text of the row just read, in a view whose text is all bold (ADR 0354),
     /// cutting its pieces around what stays regular, as [`Rows::put_looks`] does.
     pub(super) fn put_bold(&mut self) {
-        let mut stretches = Stretches::default();
+        let mut stretches = Stretches::of(MAX_STRETCHES);
         let (mut last, read) = (FontStyle::Regular, self.breaks.len());
         for grapheme in &self.graphemes {
             let style = if grapheme.face == Face::Text {
@@ -171,7 +186,7 @@ impl Rows {
     /// press, on a chip or not, keys in progress, and a list's selected name (ADR 0354), and the title of a call's questions in their
     /// float (ADR 0353), alone. A piece starts wherever a face does.
     pub(super) fn put_line_styles(&mut self) {
-        let mut stretches = Stretches::default();
+        let mut stretches = Stretches::of(MAX_STRETCHES);
         let mut last = FontStyle::Regular;
         for grapheme in &self.graphemes {
             let look = match grapheme.face {
@@ -229,19 +244,27 @@ pub(super) fn same(
     }
 }
 
-/// The stretches of a style of a row's clusters, in order, up to [`MAX_STRETCHES`] of them.
-#[derive(Default)]
+/// The stretches of a style of a row's clusters, in order, up to `most` of them.
 struct Stretches {
     last: FontStyle,
     count: usize,
+    most: usize,
 }
 
 impl Stretches {
+    fn of(most: usize) -> Self {
+        Self {
+            last: FontStyle::Regular,
+            count: 0,
+            most,
+        }
+    }
+
     /// The style the next cluster is shaped in, if it asks for `style`.
     fn next(&mut self, style: FontStyle) -> FontStyle {
         let mut style = style;
         if style != self.last && style != FontStyle::Regular {
-            if self.count == MAX_STRETCHES {
+            if self.count == self.most {
                 style = FontStyle::Regular;
             } else {
                 self.count += 1;
@@ -263,6 +286,8 @@ fn push_line(lines: &mut Vec<(usize, usize)>, column: usize, cells: usize) {
     }
 }
 
+#[cfg(test)]
+mod hint_tests;
 #[cfg(test)]
 mod line_tests;
 #[cfg(test)]

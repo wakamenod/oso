@@ -78,8 +78,8 @@ impl Rows {
                 };
                 (self.clusters).push((cluster.column.saturating_sub(self.base), faced));
             }
-            // A fold's placeholder in its own face, and an icon in the icon's, which no
-            // highlight or style changes (ADR 0229, ADR 0355).
+            // A fold's placeholder and an inlay hint in their own faces, and an icon in the
+            // icon's, which no highlight or style changes (ADR 0229, ADR 0355, ADR 0369).
             let icon = if own { None } else { self.icon_over(&cluster) };
             let shown = if own {
                 composed
@@ -87,6 +87,9 @@ impl Rows {
                 face
             } else if cluster.kind == CellKind::Placeholder {
                 Face::FoldPlaceholder
+            } else if cluster.kind == CellKind::Hint {
+                self.looks.hinted = true;
+                Face::InlayHint
             } else {
                 Face::Text
             };

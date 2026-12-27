@@ -164,6 +164,8 @@ pub(crate) struct Rows {
     folds: u64,
     /// The conceal revision of its display (ADR 0244), which its revision says nothing of.
     conceals: u64,
+    /// The hint revision of its display (ADR 0369), which its revision says nothing of.
+    hints: u64,
     rows: HashMap<(usize, usize), ShapedRow>,
     /// The frame being drawn, counted at each [`Rows::begin`] and [`Rows::begin_lines`].
     frame: u64,
@@ -231,9 +233,23 @@ impl Rows {
     pub(crate) fn set_conceals(&mut self, conceal_revision: u64) {
         if self.conceals != conceal_revision {
             self.conceals = conceal_revision;
-            for row in self.rows.values_mut() {
-                row.moved = true;
-            }
+            self.read_again();
+        }
+    }
+
+    /// As [`Rows::set_conceals`], once the display's inlay hints change (ADR 0369): a server's
+    /// answer gives most lines the hints they had, and those are not shaped again.
+    pub(crate) fn set_hints(&mut self, hint_revision: u64) {
+        if self.hints != hint_revision {
+            self.hints = hint_revision;
+            self.read_again();
+        }
+    }
+
+    /// Has each row read and compared before it is drawn again, whatever its revision says.
+    fn read_again(&mut self) {
+        for row in self.rows.values_mut() {
+            row.moved = true;
         }
     }
 
@@ -458,8 +474,8 @@ impl Rows {
         // A row with a preedit, which no view of styles has, stays regular but in a bold view.
         if self.bold {
             self.put_bold();
-        } else if let Some(highlights) = styles.filter(|_| preedit.is_none()) {
-            self.put_looks(highlights);
+        } else {
+            self.put_looks(styles.filter(|_| preedit.is_none()));
         }
         let store = (!self.secret).then_some(store);
         let shaped = self.keep(key, columns, (system, scaled), (false, store));
@@ -1155,6 +1171,41 @@ pub(crate) mod tests {
             ("C d".to_owned(), "A b".to_owned())
         );
         assert_eq!(rows.shaped_count(), before + 1);
+    }
+
+    #[test]
+    fn a_change_of_hints_reads_every_row_again_and_shapes_only_one_that_changed() {
+        use oso_core::display_map::Hint;
+        use oso_core::editor::Editor;
+        let mut editor = Editor::with_buffer(Buffer::from_text("t.rs", "let a;\nlet b;\n"));
+        editor.set_pixel_grid(oso_core::frame::PixelGrid::new(10.0, 20.0));
+        let id = editor.current().0.buffer();
+        let mut rows = Rows::default();
+        let mut system = Recorder::default();
+        let mut draw = |rows: &mut Rows, editor: &Editor| {
+            let display = editor.buffer(id).unwrap().drawn();
+            rows.begin(buffer_id(), 1);
+            rows.set_hints(display.hint_revision());
+            [0, 1].map(|row| (rows.row(&display, row, 0..128, None, &mut system).text).clone())
+        };
+        let hint = |offset, text: &str| Hint {
+            offset,
+            text: text.into(),
+        };
+        assert_eq!(draw(&mut rows, &editor), ["let a;", "let b;"]);
+        let before = rows.shaped_count();
+        assert!(editor.set_hints(id, 0..2, &[hint(12, ": u8")]));
+        assert_eq!(draw(&mut rows, &editor), ["let a;", "let b: u8;"]);
+        assert_eq!(
+            rows.shaped_count(),
+            before + 1,
+            "the other line is as it was"
+        );
+        assert!(editor.set_hints(id, 0..2, &[hint(5, ": u8"), hint(12, ": u8")]));
+        assert_eq!(draw(&mut rows, &editor), ["let a: u8;", "let b: u8;"]);
+        assert_eq!(rows.shaped_count(), before + 2);
+        assert!(editor.set_hints(id, 0..2, &[]));
+        assert_eq!(draw(&mut rows, &editor), ["let a;", "let b;"]);
     }
 
     #[test]
