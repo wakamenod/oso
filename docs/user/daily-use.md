@@ -533,6 +533,22 @@ src/loader.rs
 | `C-o` | Shows the place in another window, and stays in the list |
 | `g` | Searches again |
 | `q` | Hides the list |
+| `C-c C-p`, `C-x C-q` or `e` | Lets you edit the lines |
+
+While you edit, only the text of the found lines takes typing. A changed line has a coloured
+background. So far the changes stay in the list: no key writes them to the files yet.
+
+| Key while editing | Does |
+|---|---|
+| `C-c C-r` | Gives back the changed lines in the region, or the one at the cursor |
+| `C-c C-u` | Gives back every changed line |
+| `C-c C-k` | Gives back every changed line and ends the editing |
+| `C-x C-q` | Ends the editing if no line was changed |
+| `M-n` / `M-p` | Goes to the next file, or the one before |
+
+Some lines cannot be edited: one too long to show whole, one of a file that may hold secrets or is not
+UTF-8 text, and one with a carriage return inside. A new search does not take the place of a list with
+changes; `C-x k` and quitting ask first.
 
 A file you have open with unsaved edits is searched as you see it, not as it is on disk. A file that
 may hold secrets shows the numbers of its lines and no text. At most 10,000 lines are listed, and the

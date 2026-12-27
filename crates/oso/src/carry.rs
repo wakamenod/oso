@@ -535,8 +535,8 @@ const SEARCHING: &str = "a search is under way";
 const JUMPING: &str = "a jump is under way";
 
 /// Why a handover waits for what the person is doing: a search, a jump or a query-replace, a
-/// keyboard macro being recorded or run, or an undo or a redo of a large step (ADR 0082,
-/// ADR 0113, ADR 0116, ADR 0119). A restart and a guarded `exit` both say it after their own
+/// keyboard macro being recorded or run, an undo or a redo of a large step, or a list of search
+/// results with changes not applied (ADR 0082, ADR 0113, ADR 0116, ADR 0119, ADR 0368). A restart and a guarded `exit` both say it after their own
 /// words.
 pub(crate) fn under_way(editor: &Editor) -> Option<&'static str> {
     if editor.crossing().is_some() {
@@ -547,6 +547,8 @@ pub(crate) fn under_way(editor: &Editor) -> Option<&'static str> {
         Some(SEARCHING)
     } else if editor.macro_recording() || editor.macro_replaying() {
         Some(MACRO)
+    } else if editor.results_unapplied().next().is_some() {
+        Some(EDITING_RESULTS)
     } else {
         None
     }
@@ -559,6 +561,10 @@ const UNDOING: &str = "an undo or a redo is under way";
 /// Why a restart waits for a keyboard macro: a new instance would lose the recording, or
 /// stop the replay part way (ADR 0113).
 const MACRO: &str = "a keyboard macro is being recorded or run";
+
+/// Why a restart waits for a list of search results to be applied or given back: no handoff
+/// carries a list, so what was typed would be lost (ADR 0368).
+const EDITING_RESULTS: &str = "a list of search results has changes not applied";
 
 /// Why a restart waits while a buffer that may hold secrets is shown: the reason is the same
 /// whatever that buffer holds.

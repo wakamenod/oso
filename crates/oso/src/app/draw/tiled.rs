@@ -92,6 +92,8 @@ pub(super) struct WindowCells {
     pane: SpacesFills,
     transcript: TranscriptFills,
     request: RequestFills,
+    /// The changed lines of a list of search results being edited (ADR 0368).
+    results: Vec<CellRect>,
     pub(super) screen: Screen,
     gutter: Gutter,
     /// The band each gutter row carries in a review's two panes (ADR 0201).
@@ -159,6 +161,7 @@ impl WindowCells {
             .fill((editor, bands), (id, screen), &mut self.band);
         self.transcript.fill(editor, (id, screen));
         self.request.fill(editor, (id, screen), &mut self.band);
+        editor.results_changed_cells(id, screen, &mut self.results);
         self.marks.clear();
         let list = (editor.window_by_id(id)).and_then(|window| editor.buffer(window.buffer()));
         if list.is_some_and(|buffer| buffer.mode() == Mode::Sessions) {

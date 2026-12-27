@@ -4,7 +4,7 @@
 //!
 //! Must not depend on: `window`, `editor` or `command`.
 //!
-//! - A line's fields run from a column to a number of bytes before the line's end, so no edit
+//! - A line's fields run from its own column to a number of bytes before its end, so no edit
 //!   inside one moves another line's, and finding the ones an edit is in costs O(log n).
 //! - A link's line has two: its name, then its target after [`ARROW`], which is in neither. The
 //!   arrow is the only one in the two fields' stretch, and stays so: an edit that would make a
@@ -28,6 +28,8 @@ pub(crate) const ARROW: &str = " -> ";
 /// A line that has fields.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Line {
+    /// The byte column its first field starts at.
+    column: usize,
     /// How many bytes at its end are in no field.
     tail: usize,
     /// Whether its target, after [`ARROW`], is a field too.
@@ -47,8 +49,6 @@ pub(crate) struct Changed {
 /// The fields of a buffer, and its text when they came.
 #[derive(Clone, Debug)]
 pub(crate) struct Fields {
-    /// The byte column each line's first field starts at.
-    column: usize,
     /// Each line with fields.
     lines: BTreeMap<usize, Line>,
     /// The text when the fields came.
@@ -63,11 +63,19 @@ impl Fields {
     /// target of the bytes given right after [`ARROW`]. A line too short for its fields has
     /// none, and a target without the arrow alone before it is no field.
     pub(crate) fn new(text: &Rope, column: usize, places: impl IntoIterator<Item = Place>) -> Self {
+        Self::at_columns(text, places.into_iter().map(|place| (column, place)))
+    }
+
+    /// The same, each line's fields from a column of its own.
+    pub(crate) fn at_columns(
+        text: &Rope,
+        places: impl IntoIterator<Item = (usize, Place)>,
+    ) -> Self {
         let last = text.max_point().row;
         let lines = places
             .into_iter()
-            .filter(|(line, ..)| *line <= last)
-            .filter_map(|(line, name, target)| {
+            .filter(|(_, (line, ..))| *line <= last)
+            .filter_map(|(column, (line, name, target))| {
                 let rest = text.line_len(line).checked_sub(column)?;
                 let name_tail = rest.checked_sub(name)?;
                 let target_tail = target.and_then(|target| {
@@ -79,10 +87,18 @@ impl Fields {
                     alone.then_some(tail)
                 });
                 Some(match target_tail {
-                    Some(tail) => (line, Line { tail, target: true }),
+                    Some(tail) => (
+                        line,
+                        Line {
+                            column,
+                            tail,
+                            target: true,
+                        },
+                    ),
                     None => (
                         line,
                         Line {
+                            column,
                             tail: name_tail,
                             target: false,
                         },
@@ -91,7 +107,6 @@ impl Fields {
             })
             .collect();
         Self {
-            column,
             lines,
             before: text.clone(),
         }
@@ -103,7 +118,7 @@ impl Fields {
         let start = text.line_start(line);
         let len = text.line_len(line);
         Some((
-            start + self.column.min(len)..start + len.saturating_sub(found.tail),
+            start + found.column.min(len)..start + len.saturating_sub(found.tail),
             found,
         ))
     }
@@ -210,47 +225,111 @@ impl Fields {
 
     /// Each line whose name or target is not what it was, with what it is now.
     pub(crate) fn changed(&self, text: &Rope) -> Vec<Changed> {
-        (self.lines.keys())
-            .filter_map(|line| {
-                let (name, target) = self.fields(text, *line)?;
-                let (was_name, was_target) = self.fields(&self.before, *line)?;
-                let differs = |now: &Range<usize>, was: &Range<usize>| {
-                    let now = text.slice(now.clone()).to_string();
-                    (now != self.before.slice(was.clone()).to_string()).then_some(now)
-                };
-                let changed = Changed {
-                    line: *line,
-                    name: differs(&name, &was_name),
-                    target: target
-                        .zip(was_target)
-                        .and_then(|(now, was)| differs(&now, &was)),
-                };
-                (changed.name.is_some() || changed.target.is_some()).then_some(changed)
-            })
+        (self.differences(text).into_iter())
+            .map(|difference| difference.changed)
             .collect()
     }
 
     /// The replacements that give each changed field of `text` back its text from before, the
     /// later in a line first.
     pub(crate) fn restoring(&self, text: &Rope) -> Vec<(Range<usize>, String)> {
-        let mut restoring = Vec::new();
-        for changed in self.changed(text) {
-            let (Some((name, target)), Some((was_name, was_target))) = (
-                self.fields(text, changed.line),
-                self.fields(&self.before, changed.line),
-            ) else {
-                continue;
+        (self.differences(text).into_iter())
+            .flat_map(|difference| difference.back)
+            .collect()
+    }
+
+    /// Each line that is not what it was, in one pass over both texts: O(n), with one seek for a
+    /// line that differs.
+    pub(crate) fn differences(&self, text: &Rope) -> Vec<Difference> {
+        let mut both = text.lines().zip(self.before.lines());
+        let mut next = 0;
+        let mut differences = Vec::new();
+        for (&line, found) in &self.lines {
+            // An edit adds and takes away no line, so a line is the same one in both.
+            let Some((now, was)) = both.nth(line - next) else {
+                break;
             };
-            let back = |was: Range<usize>| self.before.slice(was).to_string();
-            if let (Some(_), Some(now), Some(was)) = (&changed.target, target, was_target) {
-                restoring.push((now, back(was)));
-            }
-            if changed.name.is_some() {
-                restoring.push((name, back(was_name)));
+            next = line + 1;
+            if now != was {
+                let start = text.line_start(line);
+                differences.extend(found.difference((line, start), &now, &was));
             }
         }
-        restoring
+        differences
     }
+
+    /// Whether `line` of `text` has fields and one is not what it was. O(log n), and linear in the
+    /// line.
+    pub(crate) fn line_differs(&self, text: &Rope, line: usize) -> bool {
+        let read = |text: &Rope| {
+            let start = text.line_start(line);
+            text.slice(start..start + text.line_len(line)).to_string()
+        };
+        self.lines.get(&line).is_some_and(|found| {
+            let (now, was) = (read(text), read(&self.before));
+            now != was && found.difference((line, 0), &now, &was).is_some()
+        })
+    }
+}
+
+/// A line whose name or target is not what it was.
+pub(crate) struct Difference {
+    pub(crate) changed: Changed,
+    /// The replacements that give it its text from before, the later first. Each takes the place
+    /// only of what differs, so the rest of a field keeps its faces.
+    pub(crate) back: Vec<(Range<usize>, String)>,
+}
+
+impl Line {
+    /// The name's field in the line's text `words`, and its target's if that is one.
+    fn parts(self, words: &str) -> Option<(Range<usize>, Option<Range<usize>>)> {
+        let stretch = self.column..words.len().checked_sub(self.tail)?;
+        let inside = words.get(stretch.clone())?;
+        if !self.target {
+            return Some((stretch, None));
+        }
+        let arrow = stretch.start + inside.find(ARROW)?;
+        Some((stretch.start..arrow, Some(arrow + ARROW.len()..stretch.end)))
+    }
+
+    /// How the line `line`, which starts at `start` and reads `now`, differs from `was`.
+    fn difference(self, (line, start): (usize, usize), now: &str, was: &str) -> Option<Difference> {
+        let (name, target) = self.parts(now)?;
+        let (was_name, was_target) = self.parts(was)?;
+        let mut back = Vec::new();
+        let mut differs = |at: Range<usize>, before: Range<usize>| {
+            let (reads, before) = (&now[at.clone()], &was[before]);
+            (reads != before).then(|| {
+                back.push(differing(start + at.start, reads, before));
+                reads.to_owned()
+            })
+        };
+        let target = (target.zip(was_target)).and_then(|(at, before)| differs(at, before));
+        let name = differs(name, was_name);
+        let changed = Changed { line, name, target };
+        (!back.is_empty()).then_some(Difference { changed, back })
+    }
+}
+
+/// The replacement that makes `now`, which starts at `start`, read `was`: of what is between the
+/// characters they begin and end with alike.
+fn differing(start: usize, now: &str, was: &str) -> (Range<usize>, String) {
+    let alike = |(now, was): &(char, char)| now == was;
+    let bytes = |(now, _): (char, char)| now.len_utf8();
+    let head: usize = (now.chars().zip(was.chars()))
+        .take_while(alike)
+        .map(bytes)
+        .sum();
+    let (now, was) = (&now[head..], &was[head..]);
+    let tail: usize = (now.chars().rev().zip(was.chars().rev()))
+        .take_while(alike)
+        .map(bytes)
+        .sum();
+    let start = start + head;
+    (
+        start..start + now.len() - tail,
+        was[..was.len() - tail].to_owned(),
+    )
 }
 
 impl Buffer {

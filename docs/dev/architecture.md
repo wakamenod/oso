@@ -1048,7 +1048,8 @@ The UI thread never blocks on I/O or parsing:
   whole lines, at most 16 MiB of text, and builds the list's text, display model and highlights there
   (`editor/results/page.rs`). It comes back as `UserEvent::ResultsFound`, and the editor puts it in at
   O(1) (glue in `app/results.rs`,
-  [ADR 0368](adr/0368-search-results-that-can-be-edited.md)).
+  [ADR 0368](adr/0368-search-results-that-can-be-edited.md)). While its lines are edited
+  (`editor/results/editing.rs`) each has a field, as a listing's names do, and no page is put in.
 - `consult-line`'s search of a buffer's lines (`M-s l`) is a third source of that prompt
   (`editor/project_search/lines.rs`): each changed input hands a snapshot of the buffer's text,
   a rope's O(1) clone, with the query to `oso-lines` (`grep/lines.rs`, glue in `app/greps.rs`),

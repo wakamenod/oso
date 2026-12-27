@@ -594,7 +594,12 @@ mod tests {
         "project-search",
         // They list the text of a project's files, and open those files (ADR 0368).
         "search-list-results",
+        "search-results-abort",
         "search-results-again",
+        "search-results-edit",
+        "search-results-exit",
+        "search-results-give-back",
+        "search-results-give-back-all",
         "search-results-next-file",
         "search-results-previous-file",
         "search-results-show",

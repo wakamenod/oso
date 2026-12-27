@@ -121,15 +121,15 @@ fn moving_by_files_goes_to_a_files_first_line_and_stops_at_the_ends() {
     let text = page.text.snapshot.text().clone();
     let row = |found: Option<usize>| found.map(|start| text.offset_to_point(start).row);
     let rows = &page.rows;
-    assert_eq!(row(rows.file_from(0, 1)), Some(3));
-    assert_eq!(row(rows.file_from(0, 2)), Some(7));
-    assert_eq!(row(rows.file_from(4, 1)), Some(7));
-    assert_eq!(row(rows.file_from(7, -1)), Some(3));
-    assert_eq!(row(rows.file_from(4, -1)), None);
-    assert_eq!(row(rows.file_from(0, -1)), None);
-    assert_eq!(row(rows.file_from(7, 1)), None);
-    assert_eq!(row(rows.file_from(7, isize::MIN)), None);
-    assert_eq!(row(rows.file_from(7, isize::MAX)), None);
+    assert_eq!(row(rows.file_from(&text, 0, 1)), Some(3));
+    assert_eq!(row(rows.file_from(&text, 0, 2)), Some(7));
+    assert_eq!(row(rows.file_from(&text, 4, 1)), Some(7));
+    assert_eq!(row(rows.file_from(&text, 7, -1)), Some(3));
+    assert_eq!(row(rows.file_from(&text, 4, -1)), None);
+    assert_eq!(row(rows.file_from(&text, 0, -1)), None);
+    assert_eq!(row(rows.file_from(&text, 7, 1)), None);
+    assert_eq!(row(rows.file_from(&text, 7, isize::MIN)), None);
+    assert_eq!(row(rows.file_from(&text, 7, isize::MAX)), None);
 }
 
 #[test]
@@ -138,7 +138,7 @@ fn the_nearest_line_is_the_same_one_or_the_next_in_its_file_or_its_last() {
     let page = page(None, lines, false);
     let text = page.text.snapshot.text().clone();
     let near = |path: &str, line| {
-        (page.rows.nearest(&at(path, line, 0))).map(|start| text.offset_to_point(start).row)
+        (page.rows.nearest(&text, &at(path, line, 0))).map(|start| text.offset_to_point(start).row)
     };
     assert_eq!(near("a", 3), Some(3));
     assert_eq!(near("a", 5), Some(4));

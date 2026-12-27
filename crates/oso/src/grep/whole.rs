@@ -10,6 +10,7 @@
 //!   does once its list's generation has moved on; then it sends nothing.
 //! - The lines found are held to [`MAX_RESULTS_TEXT`] bytes of text in all. The page they make is
 //!   built here, and sent once, whole.
+//! - The lines of a file that is not UTF-8 or holds a NUL are listed, and may not be edited.
 //! - Nothing here logs what is searched for or found.
 
 use std::cell::Cell;
@@ -109,6 +110,65 @@ impl Read for RopeReader<'_> {
             }
         }
         self.rest.read(out)
+    }
+}
+
+/// A reader that tells whether what it read is text: a file that is not UTF-8 or holds a NUL
+/// cannot be saved.
+pub(super) struct Watched<'a> {
+    inner: &'a mut dyn Read,
+    /// The bytes read last that begin a character and do not end it.
+    begun: Vec<u8>,
+    broken: bool,
+}
+
+impl<'a> Watched<'a> {
+    pub(super) fn new(inner: &'a mut dyn Read) -> Self {
+        Self {
+            inner,
+            begun: Vec::new(),
+            broken: false,
+        }
+    }
+
+    /// Whether something read is not UTF-8, or a NUL.
+    pub(super) fn broken(&self) -> bool {
+        self.broken
+    }
+
+    fn look_at(&mut self, mut read: &[u8]) {
+        self.broken = read.contains(&0);
+        // A character begun before ends within three bytes.
+        while !self.begun.is_empty() && !self.broken {
+            let Some((&next, rest)) = read.split_first() else {
+                return;
+            };
+            self.begun.push(next);
+            read = rest;
+            match std::str::from_utf8(&self.begun) {
+                Ok(_) => self.begun.clear(),
+                Err(error) => self.broken = error.error_len().is_some(),
+            }
+        }
+        if let Err(error) = std::str::from_utf8(read) {
+            if error.error_len().is_some() {
+                self.broken = true;
+            } else {
+                self.begun.extend_from_slice(&read[error.valid_up_to()..]);
+            }
+        }
+    }
+}
+
+impl Read for Watched<'_> {
+    fn read(&mut self, out: &mut [u8]) -> io::Result<usize> {
+        let read = self.inner.read(out)?;
+        if read == 0 && !out.is_empty() {
+            self.broken |= !self.begun.is_empty();
+        } else if !self.broken {
+            self.look_at(&out[..read]);
+        }
+        Ok(read)
     }
 }
 

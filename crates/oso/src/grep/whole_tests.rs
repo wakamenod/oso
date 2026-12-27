@@ -169,3 +169,24 @@ fn a_rope_reads_as_its_text_whatever_the_room_it_is_read_into() {
         assert!(read == text.as_bytes(), "room {room}");
     }
 }
+
+#[test]
+fn only_a_file_that_can_be_saved_may_have_its_lines_edited() {
+    let broken = |bytes: &[u8], room: usize| {
+        let mut bytes = bytes;
+        let mut watched = Watched::new(&mut bytes);
+        let mut out = vec![0; room];
+        while watched.read(&mut out).unwrap() > 0 {}
+        watched.broken()
+    };
+    for room in [1, 2, 3, 64] {
+        assert!(!broken("aé漢😀z".as_bytes(), room), "{room}");
+        assert!(broken(b"a\xffz", room), "{room}");
+        assert!(
+            broken("ab漢".as_bytes().split_last().unwrap().1, room),
+            "{room}"
+        );
+        assert!(broken(b"\xe6\xbcz", room), "{room}");
+        assert!(broken(b"a\0z", room), "{room}");
+    }
+}

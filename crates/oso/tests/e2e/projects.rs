@@ -152,6 +152,40 @@ fn m_s_o_lists_the_search_and_c_o_shows_a_lines_place_in_another_window() {
 
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
+fn a_list_of_results_takes_typing_in_its_lines_and_gives_them_back() {
+    let scratch = Scratch::new("projects-list-edit");
+    let main = project(&scratch);
+    let mut app = App::start(Some(&main), scratch.path());
+    app.wait_until_ready();
+    restricted(&mut app, "proj-search");
+    app.send_keys("M-s r");
+    app.send_keys(&typing("needle"));
+    searched(&mut app);
+    app.send_keys("M-s o");
+    app.wait_for("the list", |state| {
+        state["buffer"]["name"] == "*search: proj-search*" && cursor(state) == (3, 7)
+    });
+    let editable = |state: &serde_json::Value| {
+        (state["modeline"].as_str()).is_some_and(|line| line.contains("Editable Search"))
+    };
+    app.send_keys("e M-n");
+    app.wait_for("the editing", |state| {
+        editable(state) && cursor(state) == (6, 7)
+    });
+    // `p` types; the change keeps `C-x C-q` in.
+    app.send_keys("p C-x C-q");
+    app.wait_for("the change", |state| {
+        editable(state) && cursor(state) == (6, 8)
+    });
+    app.send_keys("C-c C-k");
+    app.wait_for("the list again", |state| !editable(state));
+    app.stop_and_read_log();
+    let notes = std::fs::read(scratch.path().join("proj-search/docs/notes.md")).unwrap();
+    assert_eq!(notes, b"# Notes\n\nA needle here.\n");
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
 fn c_u_asks_for_a_directory_refuses_a_file_and_searches_the_one_typed() {
     let scratch = Scratch::new("projects-directory");
     let main = project(&scratch);

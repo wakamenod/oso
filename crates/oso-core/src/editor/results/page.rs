@@ -45,6 +45,8 @@ pub struct ResultLine {
     column: usize,
     /// `None` for a file that may hold secrets.
     text: Option<Box<str>>,
+    /// Whether the text is the line as a buffer of the file holds it, so that it may be edited.
+    whole: bool,
 }
 
 impl ResultLine {
@@ -75,8 +77,23 @@ impl ResultLine {
             path,
             line,
             column,
+            whole: false,
             text: (!secret).then(|| shown(bytes, start..end)),
         }
+        .judged(bytes)
+    }
+
+    /// The same, `whole` only if it shows all of `bytes`, cut nowhere and as they are, and they
+    /// hold no `\r`, which a buffer may take for a line's end.
+    fn judged(mut self, bytes: &[u8]) -> Self {
+        self.whole = (self.text.as_ref())
+            .is_some_and(|text| text.as_bytes() == bytes && !bytes.contains(&b'\r'));
+        self
+    }
+
+    /// It may not be edited, as its file, which is not UTF-8, cannot be saved.
+    pub fn seal(&mut self) {
+        self.whole = false;
     }
 
     /// How many bytes of [`MAX_RESULTS_TEXT`] it takes.
@@ -121,12 +138,21 @@ pub(in crate::editor) struct ResultPlace {
 struct Row {
     /// The line of the text, from 0.
     at: usize,
-    /// Where the found line's own text starts, in the list's text.
+    /// The byte column the found line's own text starts at.
     start: usize,
+    /// Whether that text may be edited.
+    whole: bool,
     /// Its file, by its index.
     file: usize,
     line: usize,
     column: usize,
+}
+
+impl Row {
+    /// Where its text starts in the list's `text`, edited or not.
+    fn starts_in(&self, text: &Rope) -> usize {
+        text.line_start(self.at) + self.start
+    }
 }
 
 /// Which lines of a list's text show what.
@@ -151,32 +177,46 @@ impl Rows {
         })
     }
 
-    /// Where the text of the first line found starts.
-    pub(in crate::editor) fn first(&self) -> Option<usize> {
-        self.rows.first().map(|row| row.start)
+    /// Where the text of the first line found starts in the list's `text`.
+    pub(in crate::editor) fn first(&self, text: &Rope) -> Option<usize> {
+        self.rows.first().map(|row| row.starts_in(text))
     }
 
-    /// Where the text starts of the line found nearest to `place`: in its file, the first at its
-    /// line or after it, else the file's last. `None` if the file has none.
-    pub(in crate::editor) fn nearest(&self, place: &ResultPlace) -> Option<usize> {
+    /// Where the text starts, in the list's `text`, of the line found nearest to `place`: in its
+    /// file, the first at its line or after it, else the file's last. `None` if the file has none.
+    pub(in crate::editor) fn nearest(&self, text: &Rope, place: &ResultPlace) -> Option<usize> {
         let file = (self.files.iter()).position(|(path, _)| *path == place.path)?;
         let of_file = || self.rows.iter().filter(|row| row.file == file);
         of_file()
             .find(|row| row.line >= place.line)
             .or_else(|| of_file().next_back())
-            .map(|row| row.start)
+            .map(|row| row.starts_in(text))
     }
 
-    /// Where the text starts of the first line found of the file `count` files after the one the
-    /// text's line `at` is in, or before it for a negative count; `None` past either end.
-    pub(in crate::editor) fn file_from(&self, at: usize, count: isize) -> Option<usize> {
+    /// Where the text starts, in the list's `text`, of the first line found of the file `count`
+    /// files after the one the line `at` is in, or before it for a negative count; `None` past
+    /// either end.
+    pub(in crate::editor) fn file_from(
+        &self,
+        text: &Rope,
+        at: usize,
+        count: isize,
+    ) -> Option<usize> {
         // The files that begin at `at` or before it.
         let begun = self.files.partition_point(|(_, heading)| *heading <= at);
         let wanted = begun.checked_add_signed(count)?.checked_sub(1)?;
         let row = self.rows.partition_point(|row| row.file < wanted);
         (self.rows.get(row))
             .filter(|row| row.file == wanted)
-            .map(|row| row.start)
+            .map(|row| row.starts_in(text))
+    }
+
+    /// The lines of the list's text whose found line may be edited, each with the column its text
+    /// starts at.
+    pub(in crate::editor) fn editable(&self) -> impl Iterator<Item = (usize, usize)> {
+        (self.rows.iter())
+            .filter(|row| row.whole)
+            .map(|row| (row.at, row.start))
     }
 
     /// How many lines and files are listed.
@@ -223,7 +263,8 @@ impl ResultsPage {
             layout.begin_row(&mut out, line.line);
             rows.rows.push(Row {
                 at: out.line,
-                start: out.text.len(),
+                start: out.column(),
+                whole: line.whole,
                 file: rows.files.len() - 1,
                 line: line.line,
                 column: line.column,
@@ -319,8 +360,10 @@ impl Layout {
     /// Begins the row of the line `line`, up to where its text goes.
     fn begin_row(&self, out: &mut Writer, line: usize) {
         out.push("\n", None);
-        let number = format!("  {line:>width$}  ", width = self.number);
+        let number = format!("  {line:>width$}", width = self.number);
         out.push(&number, Some(Highlight::GitDetail));
+        // With no face, as what is typed at the text's start takes the one before it.
+        out.push("  ", None);
     }
 }
 
@@ -337,6 +380,12 @@ impl Writer {
         self.line += text.bytes().filter(|&byte| byte == b'\n').count();
         self.text.push_str(text);
         self.runs.push((text.len(), highlight));
+    }
+
+    /// The byte column it is at.
+    fn column(&self) -> usize {
+        let line = self.text.rfind('\n').map_or(0, |at| at + 1);
+        self.text.len() - line
     }
 
     /// Pushes a line's text, its ranges `found`, in order, as matches.
