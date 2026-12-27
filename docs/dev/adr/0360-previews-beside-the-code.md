@@ -131,8 +131,9 @@ Tried on 2026-12-25 on a sample app with images, a colour, a font, texts in two 
 
 **How it works**
 
-1. The compiler gets a changed copy of the saved file through a file overlay. The copy has one more function at its
-   end, which gives the preview with a number. `#sourceLocation` keeps the person's own lines in errors.
+1. The compiler gets a changed copy of the saved file through a file overlay. In the copy each
+   `#Preview` is a function in the same place and on the same lines, which gives the preview with a number. So errors
+   keep the person's own lines, and a preview inside `#if os(iOS)` is only in the iOS build.
 2. `xcodebuild` builds the app into a directory of oso's own, for Debug.
 3. oso copies the built app and puts its **drawing program** in the place of the app's own. So the app's images, fonts
    and texts are found, and its start code does not run. The program loads the app's code, draws one preview, writes a

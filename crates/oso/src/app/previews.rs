@@ -31,6 +31,15 @@ mod answer;
 mod choice;
 #[cfg(unix)]
 mod compose;
+#[cfg(target_os = "macos")]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "its caller comes with the drawing (ADR 0360, step 6b)"
+    )
+)]
+mod copy;
 mod draws;
 mod lines;
 mod names;
