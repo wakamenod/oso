@@ -179,6 +179,31 @@ From an edit to its picture on the real app, six times each, in turn, the median
 
 In the changed copies the `#Preview` blocks are empty, so that the compiler does not expand their macros again.
 
+**A save during a build**
+
+Xcode compiles the changed copy, but knows the file by its own time. So a save after oso made the copy and before Xcode
+looked at the file was never compiled: the next builds took the file for done, and the old picture stayed until the file
+was saved once more. On a sample app this was so in 6 of 6 tries, and for saves up to at least 3 s into a build.
+
+Now oso reads the files with previews again when a build ends, however it ended. If one is not as the build had it, the
+next build gets a flag for the compiler with another number, `-DOSO_PREVIEWS_<number>`, and Xcode compiles all files
+again. A note in the build folder holds the number. It is written before the build, so that an oso that ended during one
+is no different, and without the note the next number is far above all before it.
+
+- **A number that was left is never used again.** After a stopped build Xcode took a file for done under an option it had
+  before, in 4 of 4 tries. So a build that did not end by itself always leaves its number: after a stop, lost trust, the time
+  limit or a signal. One that failed with an exit code keeps it if no file changed, or each mended error would cost a
+  whole build.
+- **It costs a longer build after such a save:** 67 files and not 19, in 17 to 32 s and not 11 to 13 s. These are single
+  runs on a busy machine. Most such saves need not have cost it, as Xcode looks early. But what `xcodebuild` prints does
+  not say which files it has looked at, so oso judges at the end.
+- **It costs no space to speak of:** under 1 MB for each number, over eight in a row. Another name for the
+  overlay makes Xcode compile all as well, but it left 34 to 40 MB for good each time, mostly module caches.
+- **The flag comes beside those of the project** and of its packages, which stay: tried with settings in the project and
+  in a `Package.swift`.
+- **A build folder is for one project and one scheme,** always for Debug and the Mac. Whoever builds holds the folder's
+  lock from before the number is read until after it is written, so two osos never have the same one.
+
 **What is not known**
 
 - **A project with packages from the network.** One with a package from a `file:` address was built.

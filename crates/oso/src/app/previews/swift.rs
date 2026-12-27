@@ -151,7 +151,13 @@ fn draw(
         Not::Because(why) => Failed::Because(why),
     })?;
     let overlay = (&own, made.overlay.as_path());
-    build::build(&tools.xcrun, target, &job.trust, overlay, handle)?;
+    own.begins().map_err(Failed::Because)?;
+    // One that did not end by itself leaves its number, whatever the files say.
+    let built = build::build(&tools.xcrun, target, &job.trust, overlay, handle)?;
+    if copies::unchanged(root, &made.texts) {
+        own.same();
+    }
+    built?;
     let picture = Picture {
         function: &made.function,
         scale: job.scale,

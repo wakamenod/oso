@@ -115,6 +115,28 @@ fn a_copy_is_written_again_only_as_its_file_changes() {
 }
 
 #[test]
+fn a_changed_added_or_removed_file_with_previews_is_seen() {
+    let project = Project::new(
+        "seen",
+        &[("A.swift", CARD), ("Model.swift", "struct M {}\n")],
+    );
+    let texts = project.make("A.swift", PREVIEW, 0).unwrap().texts;
+    let same = || unchanged(&project.root(), &texts);
+    project.write("Model.swift", "struct M { var a = 1 }\n");
+    assert!(same(), "the compiler reads that one itself");
+    // As large as before, whatever its time says.
+    project.write("A.swift", &CARD.replace("\"a\"", "\"b\""));
+    assert!(!same());
+    project.write("A.swift", CARD);
+    assert!(same());
+    project.write("Model.swift", "#Preview { M() }\n");
+    assert!(!same());
+    project.write("Model.swift", "struct M {}\n");
+    fs::remove_file(project.root().join("A.swift")).unwrap();
+    assert!(!same());
+}
+
+#[test]
 fn a_preview_not_in_the_saved_file_is_not_guessed() {
     let project = Project::new("saved", &[("Card.swift", CARD)]);
     let edited = PREVIEW.replace("Card()", "Card().padding()");

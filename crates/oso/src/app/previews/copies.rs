@@ -12,7 +12,7 @@
 //! - The files are read from the disk, as the rest of the build is. The project's walk is that of
 //!   `project-find-file`, and follows no link.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -62,7 +62,11 @@ pub(super) struct Made {
     pub(super) overlay: PathBuf,
     /// The wanted preview's function in the built code.
     pub(super) function: String,
+    pub(super) texts: Texts,
 }
+
+/// The project's files that name previews, each with the hash of its text.
+type Texts = BTreeMap<String, String>;
 
 /// Why there are none.
 #[derive(Debug, PartialEq, Eq)]
@@ -85,6 +89,7 @@ pub(super) fn make(
     stop: &dyn Fn() -> bool,
 ) -> Result<Made, Not> {
     let mut queries = Queries::new();
+    let mut texts = Texts::new();
     let mut function = None;
     let mut written = BTreeSet::new();
     let mut roots = Vec::new();
@@ -99,9 +104,10 @@ pub(super) fn make(
             Err(why) if is_wanted => return Err(why.into()),
             Err(_) => continue,
         };
-        if !MARKS.iter().any(|mark| text.contains(mark)) {
+        if !names_previews(&text) {
             continue;
         }
+        texts.insert(file.clone(), hash_of(&text));
         let tag = hash_of(&file);
         let defuns = match defuns_of(&text, &mut queries, stop) {
             Some(defuns) => defuns,
@@ -140,7 +146,22 @@ pub(super) fn make(
     Ok(Made {
         overlay: folder.path().join(OVERLAY),
         function,
+        texts,
     })
+}
+
+/// Whether the files of the project at `root` that name previews are those of `texts`, as they were.
+pub(super) fn unchanged(root: &Path, texts: &Texts) -> bool {
+    let text = |file: String| {
+        let text = read(&root.join(&file)).ok()?;
+        names_previews(&text).then(|| (file, hash_of(&text)))
+    };
+    swift_files(root, &|| false)
+        .is_ok_and(|files| files.into_iter().filter_map(text).collect::<Texts>() == *texts)
+}
+
+fn names_previews(text: &str) -> bool {
+    MARKS.iter().any(|mark| text.contains(mark))
 }
 
 /// The project's Swift files, from its root, in order.
