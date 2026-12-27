@@ -15,6 +15,8 @@
 //!   column.
 //! - A file outside the root is previewed from its own directory, so one right in a directory
 //!   that is or holds the home directory shows nothing, as the reader reads under no such root.
+//! - A run's errors are listed the same way (`XrefKind::Run`, ADR 0361), each with the run's words
+//!   beside its place, in files alone.
 //! - Nothing of a row reaches a log; `Debug` gives a generation at most.
 
 use std::fmt;
@@ -27,6 +29,7 @@ use crate::editor::file_preview::{Lister, PreviewAt, Wanted};
 use crate::editor::{CompletionStyle, Editor, Preview};
 use crate::minibuffer::{PromptError, PromptId};
 
+use super::ListedOf;
 use super::listed::{Listed, ListedAt, ListedHit, RowParts, file_column};
 
 /// What a list of a server's places lists.
@@ -38,14 +41,30 @@ pub enum XrefKind {
     References,
     /// The implementations `lsp-find-implementation` found (ADR 0316).
     Implementations,
+    /// The errors and warnings of a run, as `run-list-errors` lists them (ADR 0361): no server's,
+    /// and withheld from agents, as what a run wrote is.
+    Run,
 }
 
 impl XrefKind {
+    /// What a reader that cannot see the frame, such as an agent, is told that the list is of, or
+    /// `None` for a kind of which it is given nothing.
+    pub(super) fn shown_as(self) -> Option<ListedOf> {
+        match self {
+            Self::Definitions => Some(ListedOf::Definitions),
+            Self::References => Some(ListedOf::References),
+            Self::Implementations => Some(ListedOf::Implementations),
+            // What a run wrote is withheld, its places too (ADR 0361).
+            Self::Run => None,
+        }
+    }
+
     fn label(self) -> &'static str {
         match self {
             Self::Definitions => "Definitions:",
             Self::References => "References:",
             Self::Implementations => "Implementations:",
+            Self::Run => "Errors:",
         }
     }
 }
@@ -149,10 +168,13 @@ impl Editor {
             return Err(PromptError::Invalid);
         }
         // A row's place shows behind the float on `C-M-n` and `C-M-p` (ADR 0233, PR E).
+        // A run's errors show beside the rows, as `M-g d`'s do.
+        let beside = kind == XrefKind::Run;
         let style = CompletionStyle {
             given_order: true,
-            behind: true,
-            behind_on_key: true,
+            preview: beside,
+            behind: !beside,
+            behind_on_key: !beside,
             ..CompletionStyle::default()
         };
         let id = self.open_completion_as(kind.label(), "lsp-xrefs", Arc::from([]), style)?;
@@ -253,6 +275,7 @@ impl Editor {
         let (at, whole) = ((item, place.at), (place.path.clone(), place.line));
         let hit = self.servers.xrefs.hit_of(self, at, whole);
         self.servers.xrefs.hit = Some(hit);
+        self.servers.xrefs_row = Some(item);
         Some(answer)
     }
 
@@ -275,7 +298,15 @@ impl Editor {
 
     /// The row the last list of places' `RET` took, once.
     pub fn take_xref_hit(&mut self) -> Option<ListedHit> {
+        self.servers.xrefs_row = None;
         self.servers.xrefs.hit.take()
+    }
+
+    /// The number, among the rows the host gave, of the row the last list of places' `RET` took,
+    /// once, in place of [`Editor::take_xref_hit`]: two rows may name one place.
+    pub fn take_xref_row(&mut self) -> Option<usize> {
+        self.servers.xrefs.hit = None;
+        self.servers.xrefs_row.take()
     }
 
     /// Forgets the list of places, once its prompt has closed; its places, each with its path,

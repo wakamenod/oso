@@ -77,6 +77,8 @@ pub enum UserEvent {
     Shell(shell_command::ShellEvent),
     /// A place that a run's output names was looked for (ADR 0361).
     RunPlace(runs::Looked),
+    /// The rows of the list of a run's errors were found (ADR 0361).
+    RunListed(runs::RunListed),
     /// enghi's thread carried out a command's request (ADR 0191).
     Enghi(enghi::Done),
     /// The tangle's thread planned or wrote, or the Org files that tangle unasked were read

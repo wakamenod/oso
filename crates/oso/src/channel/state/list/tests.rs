@@ -296,3 +296,26 @@ fn what_the_person_typed_is_in_no_field_of_the_list() {
         "the rows follow it"
     );
 }
+
+#[test]
+fn a_run_s_errors_are_no_list_an_agent_is_given() {
+    let mut editor = editor_on(&go_text());
+    editor
+        .open_xref_list(XrefKind::Run, 3, PathBuf::from("/w"))
+        .unwrap();
+    let row = XrefRow {
+        shown: "told.go".into(),
+        path: PathBuf::from("/w/told.go"),
+        line: 4,
+        at: ListedAt::File {
+            column: VisitColumn::Chars(0),
+        },
+        text: "error: a token".into(),
+    };
+    editor.xref_listed(XrefRows::new(3, vec![row], false));
+    let state = state(&editor, None, 0, (&|_| None, Some("gopls")));
+    assert_eq!(state["prompts"].as_array().map(Vec::len), Some(1));
+    let whole = state.to_string();
+    assert!(!whole.contains("told.go") && !whole.contains("a token"));
+    assert!(!whole.contains("gopls"));
+}

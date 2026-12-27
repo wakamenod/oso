@@ -101,16 +101,12 @@ pub struct ListedView<'a> {
 
 impl Editor {
     /// The innermost prompt as a frame shows it, if it lists a server's places or a project's
-    /// diagnostics; `None` for any other prompt.
+    /// diagnostics; `None` for any other prompt, a run's errors too.
     pub fn listed_view(&self) -> Option<ListedView<'_>> {
         // Not by what previews: a server's places preview behind the float on `C-M-n`, where a
         // read for them is the keyed one (ADR 0233, PR E).
         let (of, pending, cut) = if self.lists_xrefs() {
-            let of = match self.xrefs_kind()? {
-                super::XrefKind::Definitions => ListedOf::Definitions,
-                super::XrefKind::References => ListedOf::References,
-                super::XrefKind::Implementations => ListedOf::Implementations,
-            };
+            let of = self.xrefs_kind()?.shown_as()?;
             (of, self.xrefs_pending(), self.xrefs_cut())
         } else if self.lists_diagnostics() {
             (

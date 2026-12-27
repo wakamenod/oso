@@ -812,7 +812,8 @@ features beyond the browser (T11).
 
   A name with no directory is looked for among the project's files, by their names alone, with `project-find-file`'s walk
   and limits, never in a root that is or holds the home directory, and following no link. Several files of that name are
-  offered to the person in a prompt, whose contents agents do not see. The directory that `make` says it enters is outside
+  offered to the person in a prompt, whose contents agents do not see. Nor do they see the list of a run's errors, though
+  they may read the open list of a language server's places. The directory that `make` says it enters is outside
   text too: a file found by it opens under the same rules.
 
   A run goes on until it ends, its buffer is killed, the person stops it, or oso ends or restarts, which name it first. A

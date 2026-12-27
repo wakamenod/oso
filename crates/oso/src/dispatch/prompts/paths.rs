@@ -190,8 +190,9 @@ impl Dispatcher {
 
     /// Opens the list of the places of `kind` of the host's list `generation`, from the server of
     /// `root`, for `lsp-go-to-xref`, which `RET` runs (ADR 0138, step 8b): the host's, once a
-    /// server's answer needs it, as [`Dispatcher::find_file_in`] is. Nothing opens while a prompt
-    /// is open; the list's prompt, if it opened.
+    /// server's answer needs it, as [`Dispatcher::find_file_in`] is. A run's errors are for
+    /// `run-go-to-listed` (ADR 0361). Nothing opens while a prompt is open; the list's prompt, if
+    /// it opened.
     pub fn list_xrefs(
         &mut self,
         editor: &mut Editor,
@@ -199,7 +200,12 @@ impl Dispatcher {
         generation: u64,
         root: std::path::PathBuf,
     ) -> Option<oso_core::minibuffer::PromptId> {
-        let id = self.registry.lookup("lsp-go-to-xref")?;
+        let id = self.registry.lookup(match kind {
+            oso_core::editor::XrefKind::Run => crate::commands::runs::LISTED,
+            oso_core::editor::XrefKind::Definitions
+            | oso_core::editor::XrefKind::References
+            | oso_core::editor::XrefKind::Implementations => "lsp-go-to-xref",
+        })?;
         if editor.prompt().is_some() {
             return None;
         }

@@ -61,6 +61,8 @@ pub(super) struct Servers {
     /// The list of a server's places, `M-.`'s and `M-?`'s (step 8b), and what it lists.
     pub(super) xrefs: xref_list::XrefList,
     pub(super) xrefs_of: Option<XrefKind>,
+    /// The number of the row the last list of places' `RET` took.
+    pub(super) xrefs_row: Option<usize>,
     /// The completion popup at point (step 9).
     popup: Option<popup::CompletionPopup>,
     /// An item inserted before its resolve came, whose other edits may still come (step 9b).

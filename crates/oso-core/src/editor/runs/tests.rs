@@ -262,3 +262,17 @@ fn a_run_that_failed_leads_in_its_root_until_the_next_or_it_is_let_go() {
     editor.end_run(other, true);
     assert_eq!(editor.leading_run(here), None, "another root's");
 }
+
+#[test]
+fn a_run_has_a_number_of_its_own_in_the_buffer_it_shares_with_the_one_before() {
+    let mut editor = Editor::with_buffer(Buffer::from_text("t", "t"));
+    assert_eq!(editor.run_number(editor.window().buffer()), None);
+    let first = begun(&mut editor, "/w/a");
+    let number = editor.run_number(first);
+    assert_eq!(editor.run_number(first), number, "while it goes on");
+    let other = begun(&mut editor, "/w/b");
+    assert_ne!(editor.run_number(other), number);
+    let again = begun(&mut editor, "/w/a");
+    assert_eq!(again, first);
+    assert_ne!(editor.run_number(again), number);
+}

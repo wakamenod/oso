@@ -545,6 +545,8 @@ mod tests {
         "compile-goto-error",
         "compile-pick-file",
         "next-error-or-diagnostic",
+        "run-list-errors",
+        "run-go-to-listed",
         "previous-error-or-diagnostic",
         "compile-stop-running",
         "first-error",

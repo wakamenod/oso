@@ -15,6 +15,7 @@
 //!   is asked for. It opens only while the window the command ran in still shows what it showed,
 //!   and only the newest look's answer counts. Several files of one name are offered
 //!   (`runs/choose.rs`), never guessed among.
+//! - `run-list-errors` lists the errors and warnings of the project's files (`runs/list.rs`).
 //! - The calls that led to one failure are one error: `next-error` goes to the call nearest the
 //!   failure whose file is in the project.
 
@@ -35,10 +36,13 @@ use super::{App, UserEvent};
 use crate::commands::runs::{COMPILE, REPLACE};
 
 mod choose;
+mod list;
 mod places;
 pub(super) mod read;
 
 use choose::Choosing;
+use list::Listing;
+pub(crate) use list::RunListed;
 use places::{Base, Named, Want};
 
 /// The most runs that go on at once.
@@ -58,6 +62,8 @@ pub(super) struct Runs {
     newest: Arc<AtomicU64>,
     /// The files offered for a name that several have, while the person chooses.
     choosing: Option<Choosing>,
+    /// The list of a run's errors opened last.
+    listing: Option<Listing>,
     /// The file picked for a name with no directory, by its root.
     picked: HashMap<PathBuf, HashMap<String, PathBuf>>,
 }
@@ -86,6 +92,8 @@ pub(crate) struct Looked {
     window: WindowId,
     shown: BufferId,
     run: BufferId,
+    /// Which run wrote there as the look began: its places' numbers mean nothing in another.
+    number: Option<u64>,
     want: Want,
     /// Which look it was, and how many keys had come as it began.
     look: u64,
@@ -126,6 +134,8 @@ impl App {
                     }
                 }
                 RunRequest::Kill { buffer } => self.kill_run(buffer),
+                RunRequest::List { buffer } => self.list_errors(buffer),
+                RunRequest::Listed => self.go_to_listed(),
                 RunRequest::Pick(picked) => self.run_file_picked(&picked),
                 RunRequest::Show { buffer } => match self.last_run(buffer) {
                     Some(run) => self.show_output(run),
@@ -359,64 +369,84 @@ impl App {
         if places.is_empty() {
             return self.editor.echo(want.none());
         }
-        let root = self.editor.run_root(run);
-        let Some(directory) = (self.editor.run_command(&root)).map(|(at, ..)| at.to_path_buf())
-        else {
+        let Some((named, base)) = self.look_from(run, places) else {
             return;
-        };
-        let named: Vec<Vec<Named>> = {
-            let kept = self.editor.run_places(run);
-            let named = |place: usize| {
-                let of = kept.get(place)?;
-                Some(Named {
-                    place,
-                    path: of.path.clone(),
-                    directory: of.directory.clone(),
-                })
-            };
-            (places.into_iter())
-                .map(|calls| calls.into_iter().filter_map(named).collect())
-                .collect()
         };
         let window = self.editor.window();
         let (window, shown) = (window.id(), window.buffer());
-        let running = Arc::clone(&self.runs.looks);
-        if running.fetch_add(1, Ordering::AcqRel) >= MAX_LOOKS {
-            running.fetch_sub(1, Ordering::AcqRel);
-            return (self.editor).echo("Still looking for the files asked before; not looked for");
-        }
-        let waker = self.waker.clone();
-        let held = Arc::clone(&running);
-        let newest = Arc::clone(&self.runs.newest);
-        let look = newest.fetch_add(1, Ordering::AcqRel) + 1;
         let received = self.dispatcher.received();
+        let number = self.editor.run_number(run);
+        self.look_on_thread(move |look, stopped| {
+            let found = places::find(&named, &base, want, stopped);
+            UserEvent::RunPlace(Looked {
+                window,
+                shown,
+                run,
+                number,
+                want,
+                look,
+                received,
+                found,
+            })
+        });
+    }
+
+    /// `places` of the run in `run`, each group what one error may be gone to at, as a look wants
+    /// them, and where it looks.
+    fn look_from(&self, run: BufferId, places: Vec<Vec<usize>>) -> Option<(Vec<Vec<Named>>, Base)> {
+        let root = self.editor.run_root(run);
+        let directory = self.editor.run_command(&root)?.0.to_path_buf();
+        let kept = self.editor.run_places(run);
+        let named = |place: usize| {
+            let of = kept.get(place)?;
+            Some(Named {
+                place,
+                path: of.path.clone(),
+                directory: of.directory.clone(),
+            })
+        };
+        let named = (places.into_iter())
+            .map(|calls| calls.into_iter().filter_map(named).collect())
+            .collect();
         let base = Base {
             picked: self.runs.picked.get(&root).cloned().unwrap_or_default(),
             home: self.editor.home().map(Path::to_path_buf),
             root,
             directory,
         };
+        Some((named, base))
+    }
+
+    /// Runs `job` on a thread, with its number and what says that a newer look came, and sends
+    /// what it gives. Its number, unless it could not start, which the echo area says.
+    fn look_on_thread(
+        &mut self,
+        job: impl FnOnce(u64, &dyn Fn() -> bool) -> UserEvent + Send + 'static,
+    ) -> Option<u64> {
+        let running = Arc::clone(&self.runs.looks);
+        if running.fetch_add(1, Ordering::AcqRel) >= MAX_LOOKS {
+            running.fetch_sub(1, Ordering::AcqRel);
+            (self.editor).echo("Still looking for the files asked before; not looked for");
+            return None;
+        }
+        let waker = self.waker.clone();
+        let held = Arc::clone(&running);
+        let newest = Arc::clone(&self.runs.newest);
+        let look = newest.fetch_add(1, Ordering::AcqRel) + 1;
         let spawned = std::thread::Builder::new()
             .name("oso-run-place".into())
             .spawn(move || {
-                let stopped = || newest.load(Ordering::Acquire) != look;
-                let found = places::find(&named, &base, want, &stopped);
+                let event = job(look, &|| newest.load(Ordering::Acquire) != look);
                 held.fetch_sub(1, Ordering::AcqRel);
-                let _ = waker.send(UserEvent::RunPlace(Looked {
-                    window,
-                    shown,
-                    run,
-                    want,
-                    look,
-                    received,
-                    found,
-                }));
+                let _ = waker.send(event);
             });
         if let Err(e) = spawned {
             running.fetch_sub(1, Ordering::AcqRel);
             self.editor
                 .error(format!("The place could not be looked for: {e}"));
+            return None;
         }
+        Some(look)
     }
 
     /// Goes to the place a look found, if the person is where they asked from and the run did not
@@ -430,6 +460,9 @@ impl App {
             return;
         }
         self.request_redraw();
+        if self.ran_again(looked.run, looked.number) {
+            return;
+        }
         let Some(found) = &looked.found else {
             let first = Want::Error {
                 forward: true,
@@ -450,8 +483,21 @@ impl App {
         }
     }
 
-    /// Goes to the place that `looked` found, in the file at `path`.
+    /// Whether another run than `number` writes in `run` now, which the echo area says.
+    fn ran_again(&mut self, run: BufferId, number: Option<u64>) -> bool {
+        let again = self.editor.run_number(run) != number;
+        if again {
+            self.editor.echo("The run started again; ask again");
+        }
+        again
+    }
+
+    /// Goes to the place that `looked` found, in the file at `path`, unless its run started
+    /// again since, as it may while a prompt is open.
     fn go_to_place(&mut self, looked: &Looked, path: PathBuf) {
+        if self.ran_again(looked.run, looked.number) {
+            return;
+        }
         let Some(found) = &looked.found else {
             return;
         };
