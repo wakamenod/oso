@@ -87,6 +87,7 @@ pub(super) fn block_language(word: &str) -> Option<Language> {
         b"tsx" => Some(Language::Tsx),
         b"yaml" => Some(Language::Yaml),
         b"html" => Some(Language::Html),
+        b"vue" => Some(Language::Vue),
         b"css" => Some(Language::Css),
         b"c" => Some(Language::C),
         b"c++" | b"cpp" => Some(Language::Cpp),

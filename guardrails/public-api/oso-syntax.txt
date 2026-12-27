@@ -58,6 +58,7 @@ pub oso_syntax::Language::Swift
 pub oso_syntax::Language::Toml
 pub oso_syntax::Language::Tsx
 pub oso_syntax::Language::TypeScript
+pub oso_syntax::Language::Vue
 pub oso_syntax::Language::Xml
 pub oso_syntax::Language::Yaml
 impl oso_syntax::Language

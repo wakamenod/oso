@@ -129,6 +129,7 @@ impl Document {
                 self.slow.blocks.add([block]);
                 None
             }
+            _ if self.leave_part_plain(took) => None,
             _ => {
                 self.fail(Failure::TooSlow);
                 Some(Highlighted::Failed(Failure::TooSlow))

@@ -568,12 +568,18 @@ impl Document {
     /// Whether the document has what its pieces are painted from: a tree, or for a language with
     /// no grammar what its own reader keeps.
     pub(super) fn is_read(&self) -> bool {
-        self.tree.is_some() || self.org.is_some() || self.diff.is_some() || self.lines.is_some()
+        self.tree.is_some()
+            || self.org.is_some()
+            || self.diff.is_some()
+            || self.lines.is_some()
+            || self.vue.is_some()
     }
 
     /// Whether the defuns of the document's language are found with its highlights, by a query
     /// or by its line reader's pass.
     pub(crate) fn finds_defuns(&self) -> bool {
-        of(self.language).is_some() || Defined::of(self.language).is_some()
+        self.language == Language::Vue
+            || of(self.language).is_some()
+            || Defined::of(self.language).is_some()
     }
 }

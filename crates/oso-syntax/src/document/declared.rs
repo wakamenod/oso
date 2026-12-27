@@ -29,7 +29,7 @@ fn words(language: Language) -> &'static [&'static str] {
         Language::Rust => &["trait"],
         Language::Java | Language::Kotlin | Language::Php => &["interface", "abstract"],
         // An object type needs neither word.
-        Language::TypeScript | Language::Tsx => &["interface", "abstract", "type"],
+        Language::TypeScript | Language::Tsx | Language::Vue => &["interface", "abstract", "type"],
         Language::Swift => &["protocol"],
         Language::Cpp => &["virtual"],
         _ => &[],
@@ -53,11 +53,11 @@ impl Document {
     /// Whether the name at the byte `offset` is that of an interface's method with no body.
     /// `false` before a parse is done.
     pub fn declares_only(&self, offset: usize) -> bool {
-        let Some(mut node) = self.at(offset) else {
+        let Some((language, mut node)) = self.at(offset) else {
             return false;
         };
         for _ in 0..MOST_UP {
-            if let Some((name_end, only)) = self.method(node) {
+            if let Some((name_end, only)) = self.method(language, node) {
                 return only && offset <= name_end;
             }
             let Some(parent) = node.parent() else {
@@ -74,7 +74,7 @@ impl Document {
         if self.language != Language::Rust {
             return false;
         }
-        let mut above = self.at(offset);
+        let mut above = self.at(offset).map(|(_, node)| node);
         for _ in 0..MOST_MODULES {
             let Some(node) = above else {
                 return false;
@@ -87,21 +87,30 @@ impl Document {
         false
     }
 
-    /// The smallest node at `offset`, if the tree is the text's.
-    fn at(&self, offset: usize) -> Option<Node<'_>> {
-        let tree = self.tree.as_ref().filter(|_| self.current)?;
+    /// The smallest node at `offset`, if the tree is the text's, and the language it is in: in a Vue
+    /// component its part's.
+    fn at(&self, offset: usize) -> Option<(Language, Node<'_>)> {
+        if !self.current {
+            return None;
+        }
+        let (language, tree) = match (&self.tree, &self.vue) {
+            (Some(tree), _) => (self.language, tree),
+            (None, trees) => trees.as_ref()?.tree_at(offset)?,
+        };
         let end = (offset + 1).min(self.text.len());
-        tree.root_node()
-            .descendant_for_byte_range(offset.min(end), end)
+        let node = tree
+            .root_node()
+            .descendant_for_byte_range(offset.min(end), end)?;
+        Some((language, node))
     }
 
     /// Where the name of the method `node` declares ends, and whether it is one of an interface
     /// with no body; `None` for a node that declares no method.
-    fn method(&self, node: Node) -> Option<(usize, bool)> {
+    fn method(&self, language: Language, node: Node) -> Option<(usize, bool)> {
         let name = || node.child_by_field_name("name").map(|name| name.end_byte());
         let parent = || node.parent().map_or("", |parent| parent.kind());
         let without_a_body = || node.child_by_field_name("body").is_none();
-        Some(match (self.language, node.kind()) {
+        Some(match (language, node.kind()) {
             (Language::Go, "method_elem") => (name()?, true),
             (Language::Go, "method_declaration" | "function_declaration") => (name()?, false),
             (Language::Rust, "function_signature_item") => {

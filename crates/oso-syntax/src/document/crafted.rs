@@ -167,6 +167,7 @@ fn languages() -> Vec<Language> {
             Language::Sql,
             Language::Xml,
             Language::Groovy,
+            Language::Vue,
         ])
         .collect()
 }

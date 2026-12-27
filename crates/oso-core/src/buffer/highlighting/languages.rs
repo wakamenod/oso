@@ -46,10 +46,10 @@ pub(super) fn has_highlights(mode: Mode) -> bool {
         | Mode::Sql
         | Mode::Xml
         | Mode::Groovy
-        | Mode::Php => true,
+        | Mode::Php
+        | Mode::Vue => true,
         Mode::Fundamental
         | Mode::Latex
-        | Mode::Vue
         | Mode::ObjectiveC
         | Mode::CopyList
         | Mode::CopyView

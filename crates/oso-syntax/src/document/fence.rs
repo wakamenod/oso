@@ -99,6 +99,7 @@ fn named(text: &Rope, node: Node) -> Option<Language> {
         b"ts" | b"typescript" | b"mts" | b"cts" => Some(Language::TypeScript),
         b"tsx" => Some(Language::Tsx),
         b"html" | b"htm" | b"xhtml" => Some(Language::Html),
+        b"vue" => Some(Language::Vue),
         b"css" => Some(Language::Css),
         b"json" | b"jsonc" => Some(Language::Json),
         b"yaml" | b"yml" => Some(Language::Yaml),

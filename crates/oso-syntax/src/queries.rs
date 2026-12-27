@@ -239,7 +239,8 @@ impl Defined {
             | Language::Diff
             | Language::Sql
             | Language::Xml
-            | Language::Groovy => None,
+            | Language::Groovy
+            | Language::Vue => None,
         }
     }
 }
@@ -307,7 +308,8 @@ impl Host {
             | Language::Diff
             | Language::Sql
             | Language::Xml
-            | Language::Groovy => None,
+            | Language::Groovy
+            | Language::Vue => None,
         }
     }
 }
@@ -411,6 +413,8 @@ impl Queries {
 /// Where a query is kept in [`Queries`]: each of [`Kind::ALL`] its own place, which a test
 /// checks; none for Org's highlights, as Org has no grammar.
 fn slot(kind: Kind) -> Option<usize> {
+    use Language::{Diff, Groovy, Org, Sql, Vue, Xml};
+
     Some(match kind {
         Kind::Highlights(Language::Rust) => 0,
         Kind::Highlights(Language::Markdown) => 1,
@@ -466,16 +470,14 @@ fn slot(kind: Kind) -> Option<usize> {
         Kind::Highlights(Language::PhpOnly) => 51,
         Kind::Injections(Host::Php) => 52,
         Kind::Definitions(Defined::Php) => 53,
-        Kind::Highlights(
-            Language::Org | Language::Diff | Language::Sql | Language::Xml | Language::Groovy,
-        ) => {
-            return None;
-        }
+        Kind::Highlights(Org | Diff | Sql | Xml | Groovy | Vue) => return None,
     })
 }
 
 /// The grammar a query is for, and its text; none for Org, which has no grammar.
 fn source(kind: Kind) -> Option<(tree_sitter::Language, &'static str)> {
+    use Language::{Diff, Groovy, Org, Sql, Vue, Xml};
+
     let (language, text) = match kind {
         Kind::Highlights(Language::Rust) => (Language::Rust, RUST),
         Kind::Highlights(Language::Markdown) => (Language::Markdown, MARKDOWN),
@@ -531,11 +533,7 @@ fn source(kind: Kind) -> Option<(tree_sitter::Language, &'static str)> {
         Kind::Highlights(Language::PhpOnly) => (Language::PhpOnly, PHP),
         Kind::Injections(Host::Php) => (Language::Php, PHP_INJECTIONS),
         Kind::Definitions(Defined::Php) => (Language::Php, PHP_DEFINITIONS),
-        Kind::Highlights(
-            Language::Org | Language::Diff | Language::Sql | Language::Xml | Language::Groovy,
-        ) => {
-            return None;
-        }
+        Kind::Highlights(Org | Diff | Sql | Xml | Groovy | Vue) => return None,
     };
     Some((language.grammar()?, text))
 }

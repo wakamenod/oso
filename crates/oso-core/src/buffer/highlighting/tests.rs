@@ -278,7 +278,7 @@ fn modes_with_a_grammar_can_be_highlighted_unless_secret() {
         (Mode::JavaScript, true),
         (Mode::Html, true),
         (Mode::Xml, true),
-        (Mode::Vue, false),
+        (Mode::Vue, true),
         (Mode::Php, true),
         (Mode::Css, true),
         (Mode::Json, true),

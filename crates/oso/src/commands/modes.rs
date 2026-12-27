@@ -1,6 +1,6 @@
 //! Commands that set a buffer's major mode, which names its language, and turn highlighting on
 //! and off for every buffer (ADR 0111). Of the modes of ADR 0138, Go, TypeScript, TSX and
-//! JavaScript have a grammar (ADR 0147); LaTeX and Vue (ADR 0367) have none yet; PHP has one (ADR 0366); XML has a reader of its own (ADR 0362). HTML, CSS, JSON and YAML
+//! JavaScript have a grammar (ADR 0147); LaTeX has none yet; PHP has one (ADR 0366); XML has a reader of its own (ADR 0362), and a Vue file's parts have their languages' (ADR 0367). HTML, CSS, JSON and YAML
 //! have theirs (ADR 0157), and C, C++, Ruby and Bash (ADR 0192), Dart (ADR 0343), Swift (ADR
 //! 0346), Python (ADR 0347), Java (ADR 0356), Kotlin (ADR 0359), Groovy (ADR 0363), Objective-C (ADR 0364), and Dockerfiles, Makefiles and Justfiles (ADR 0349).
 //!
@@ -95,7 +95,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "vue-mode",
-        doc: "Set the current buffer's major mode to Vue, for a single-file component.\n\nIt has no highlighting yet. Comments, pairs and moves by expression follow the part of the file the cursor is in: the template, a script or a style.",
+        doc: "Set the current buffer's major mode to Vue, for a single-file component.\n\nThe template, each script and each style have their language's highlighting. Comments, pairs and moves by expression follow the part of the file the cursor is in: the template, a script or a style.",
         args: ArgSpec::None,
         reach: Reach::Look,
         run: vue_mode,
