@@ -1,52 +1,82 @@
 ---
 source: crates/oso/src/dispatch/grid_tests.rs
-description: "text: let n = call(one, two);\\nlet total = n;\\n"
+description: "text: // n\\nlet n = call(one, two);\\nlet total = n;\\n"
 ---
-keys: C-e
-=-- test  1:23  Fundam=
-│st: one, last: two); │
-:                    ^:
-│                     │
-│                     │
-│                     │
-│                     │
-│                     │
-"                     "
-
-keys: C-x x t
-=-- test  1:23  Fundam=
-│let n: i32 =        ↩│
-:                    m:
-│call(first: one,    ↩│
-:                    m:
-│last: two);          │
-:           ^         :
-│let total: i32 = n;  │
-│                     │
-│                     │
-"Truncate long lines d"
-
-keys: C-a M-f M-f M-f
-=-- test  1:12  Fundam=
-│let n: i32 =        ↩│
-:                    m:
-│call(first: one,    ↩│
-:    ^               m:
-│last: two);          │
-│let total: i32 = n;  │
-│                     │
-│                     │
-"                     "
+keys: none
+=-- test  1:0=
+│// n        │
+:^           :
+│let n: i32 =│
+│let total: i│
+│            │
+│            │
+│            │
+│            │
+│            │
+│            │
+"            "
 
 keys: C-n
-=-- test  2:12  Fundam=
-│let n: i32 =        ↩│
-:                    m:
-│call(first: one,    ↩│
-:                    m:
-│last: two);          │
-│let total: i32 = n;  │
-:                 ^   :
-│                     │
-│                     │
-"                     "
+=-- test  2:0=
+│// n        │
+│let n = call│
+:^           :
+│let total: i│
+│            │
+│            │
+│            │
+│            │
+│            │
+│            │
+"            "
+
+keys: C-n C-e
+=-- test  3:1=
+│n           │
+│ n: i32 = ca│
+│ total = n; │
+:           ^:
+│            │
+│            │
+│            │
+│            │
+│            │
+│            │
+"            "
+
+keys: C-x x t
+=-- test  3:1=
+│// n        │
+│let n: i32 ↩│
+:           m:
+│=          ↩│
+:           m:
+│call(      ↩│
+:           m:
+│first: one,↩│
+:           m:
+│last: two); │
+│let total =↩│
+:           m:
+│n;          │
+:  ^         :
+│            │
+"Truncate lon"
+
+keys: C-p C-e
+=-- test  2:2=
+│// n        │
+│let n =    ↩│
+:           m:
+│call(one,  ↩│
+:           m:
+│two);       │
+:     ^      :
+│let        ↩│
+:           m:
+│total: i32 ↩│
+:           m:
+│= n;        │
+│            │
+│            │
+"            "

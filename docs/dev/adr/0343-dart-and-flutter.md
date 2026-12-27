@@ -167,8 +167,9 @@ after the trust check, and takes the first of:
 A new built-in entry, `dart`, for `Mode::Dart`: `dart language-server --client-id oso
 --client-version VERSION`, started, stopped and bounded as every server is.
 
-- **Settings:** section `dart` with `completeFunctionCalls`, `enableSnippets` and `inlayHints`
-  false, as oso shows none of them.
+- **Settings:** section `dart` with `completeFunctionCalls` and `enableSnippets` false, as oso shows
+  neither. (`inlayHints` was false too, until oso showed them:
+  [ADR 0369](0369-inlay-hints.md).)
 - **`env`:** `FLUTTER_ROOT`, `PUB_CACHE`, `PUB_HOSTED_URL`, `FLUTTER_STORAGE_BASE_URL`,
   `XDG_CONFIG_HOME`.
 - **`M-x lsp-format-buffer` is `dart format`** from then on, with no more work.

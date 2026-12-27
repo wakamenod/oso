@@ -51,6 +51,7 @@ mod highlight;
 mod images;
 mod ime;
 mod indent;
+mod inlay_hints;
 mod inline_images;
 mod isearch;
 #[cfg(unix)]

@@ -284,6 +284,11 @@ impl App {
             self.code_actions_answered(index, taken, outcome);
             return;
         }
+        // Inlay hints show, and a failure says nothing (ADR 0369).
+        if kind == AskKind::Hints {
+            self.inlay_hints_answered(index, taken, outcome);
+            return;
+        }
         let places = match outcome {
             Ok(Answered::Places(places)) => places,
             Ok(Answered::Completion(completions)) => {

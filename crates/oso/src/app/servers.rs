@@ -20,6 +20,7 @@ mod documents;
 mod find;
 mod format;
 mod gate;
+mod hints;
 pub(in crate::app) mod hover;
 mod importing;
 mod onward;
@@ -79,6 +80,8 @@ pub(super) struct Servers {
     /// Where a trigger character asked by itself and which, until an empty or failed answer
     /// asks it once more (step 9b).
     trigger_again: Option<(oso_core::editor::AskAt, char)>,
+    /// The buffers whose inlay hints are asked for (ADR 0369).
+    hinting: hints::Hinting,
     /// The classes of libraries shown (ADR 0356).
     classes: classes::Classes,
     /// The code actions asked for, until each server answered or its time is up (ADR 0347).
@@ -247,6 +250,7 @@ impl App {
         let mut ended = Vec::new();
         let mut answers = Vec::new();
         let mut applies = Vec::new();
+        let mut old_hints = Vec::new();
         let (mut changed, mut said, mut logged, mut diagnosed) = (false, false, false, false);
         for (index, running) in self.servers.running.iter_mut().enumerate() {
             let Some(report) = running.server.take_report() else {
@@ -303,12 +307,16 @@ impl App {
                 (self.editor).message(importing::build_changed(&running.entry));
                 said = true;
             }
+            old_hints.extend(report.hints_changed.then_some(running.session));
             answers.extend(report.answers.into_iter().map(|answer| (index, answer)));
             applies.extend(report.apply_edits.into_iter().map(|edit| (index, edit)));
             running.completing = report.completing.or(running.completing.take());
             if report.state == State::Ended {
                 ended.push(index);
             }
+        }
+        for session in old_hints {
+            self.inlay_hints_are_old(session);
         }
         // Before an ended server goes, so that each index still names its server.
         for (index, answer) in answers {

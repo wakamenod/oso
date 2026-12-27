@@ -16,17 +16,27 @@ use crate::editor::Editor;
 impl Editor {
     /// Shows `hints` on buffer lines `lines` of buffer `id` instead of the hints they had
     /// (ADR 0369); which are left out, [`DisplayMap::set_hints`] says. The windows on the buffer
-    /// follow, each top staying at its text. Whether the hints changed; false for a buffer that
-    /// is gone.
+    /// follow, each top staying at its text. A line that holds a cursor shows them until a command
+    /// ends; [`Editor::set_hints_but_at_cursors`] never does. Whether the hints changed; false for
+    /// a buffer that is gone.
     ///
     /// [`DisplayMap::set_hints`]: crate::display_map::DisplayMap::set_hints
     pub fn set_hints(&mut self, id: BufferId, lines: Range<usize>, hints: &[Hint]) -> bool {
+        self.change_hints(id, lines.clone(), |buffer| buffer.set_hints(lines, hints))
+    }
+
+    /// Changes the hints of lines `lines` of buffer `id` with `change`, which says whether it did,
+    /// and brings the windows on it along.
+    pub(in crate::editor) fn change_hints(
+        &mut self,
+        id: BufferId,
+        lines: Range<usize>,
+        change: impl FnOnce(&mut Buffer) -> bool,
+    ) -> bool {
         let Some(before) = self.buffer(id).map(Buffer::drawn) else {
             return false;
         };
-        let changed =
-            (self.buffer_mut(id)).is_some_and(|buffer| buffer.set_hints(lines.clone(), hints));
-        if !changed {
+        if !self.buffer_mut(id).is_some_and(change) {
             return false;
         }
         let Some(text) = self.buffer(id).map(Buffer::text) else {

@@ -249,6 +249,8 @@ impl Editor {
         // Org's markup hides again where the command edited, and shows as typed on the lines
         // that hold a cursor (ADR 0244, 3).
         self.conceal_after_command();
+        // And a line that holds one shows no inlay hints (ADR 0369).
+        self.hide_hints_at_cursors();
         self.note_layout(true);
     }
 

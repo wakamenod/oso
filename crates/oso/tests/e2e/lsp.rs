@@ -37,7 +37,7 @@ fn config_of(scratch: &Scratch, script: &Value) -> PathBuf {
 }
 
 /// A trusted project with `main.rs`, and the app visiting it with `rules`.
-fn started(name: &str, rules: &Value) -> (Scratch, PathBuf, App) {
+pub(super) fn started(name: &str, rules: &Value) -> (Scratch, PathBuf, App) {
     let scratch = Scratch::new(name);
     set_mode(scratch.path(), 0o700);
     let config = config(&scratch, rules);

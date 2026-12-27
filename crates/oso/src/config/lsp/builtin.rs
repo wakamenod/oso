@@ -90,39 +90,15 @@ pub(super) fn builtin() -> Vec<Entry> {
             also_in: AlsoIn::CargoBin,
             // rustup's proxy needs them when they are not the defaults (step 3's Q3).
             env: vec!["CARGO_HOME".into(), "RUSTUP_HOME".into()],
-            // Its own target directory, so that its checks never wait on `cargo`'s lock.
-            options: Some(json!({"cargo": {"targetDir": true}})),
+            options: Some(json!({
+                // Its own target directory, so that its checks never wait on `cargo`'s lock.
+                "cargo": {"targetDir": true},
+                // Of its inlay hints, the types and the names of parameters (ADR 0369).
+                "inlayHints": {"chainingHints": {"enable": false}},
+            })),
             ..entry("rust-analyzer", &[Mode::Rust], &["rust-analyzer"])
         },
-        Entry {
-            also_in: AlsoIn::GoBin,
-            // The person's Go settings, from oso's own environment: without them gopls's module
-            // loading would ask the public proxy about private modules.
-            env: [
-                "GOPATH",
-                "GOROOT",
-                "GOBIN",
-                "GOFLAGS",
-                "GOPROXY",
-                "GOPRIVATE",
-                "GONOPROXY",
-                "GONOSUMDB",
-                "GOSUMDB",
-                "GOINSECURE",
-                "GOMODCACHE",
-                "GOTOOLCHAIN",
-            ]
-            .map(str::to_owned)
-            .to_vec(),
-            options: Some(json!({
-                "usePlaceholders": true,
-                "gofumpt": true,
-                "staticcheck": true,
-                "completeUnimported": true,
-                "matcher": "CaseSensitive",
-            })),
-            ..entry("gopls", &[Mode::Go], &["gopls"])
-        },
+        gopls(),
         Entry {
             // A TypeScript before 7, which has `tsserver.js`, gets typescript-language-server,
             // the project's or else `PATH`'s: its `tsc` has no `--lsp`. Any other gets the
@@ -143,10 +119,7 @@ pub(super) fn builtin() -> Vec<Entry> {
                 program: "tsc",
                 args: &["--lsp", "--stdio"],
             }],
-            section: None,
-            // Without it no component is read. It lets a trusted project's `tsconfig.json` name a
-            // program that runs (ADR 0367, Q1). typescript-language-server ignores it.
-            options: Some(json!({"runExternalCode": true})),
+            options: Some(typescript_options()),
             needs: Some(VUE),
             ..entry(
                 "typescript",
@@ -176,6 +149,65 @@ pub(super) fn builtin() -> Vec<Entry> {
         jdtls(),
         kotlin_lsp(),
     ]
+}
+
+/// gopls for Go.
+fn gopls() -> Entry {
+    Entry {
+        also_in: AlsoIn::GoBin,
+        // The person's Go settings, from oso's own environment: without them gopls's module
+        // loading would ask the public proxy about private modules.
+        env: [
+            "GOPATH",
+            "GOROOT",
+            "GOBIN",
+            "GOFLAGS",
+            "GOPROXY",
+            "GOPRIVATE",
+            "GONOPROXY",
+            "GONOSUMDB",
+            "GOSUMDB",
+            "GOINSECURE",
+            "GOMODCACHE",
+            "GOTOOLCHAIN",
+        ]
+        .map(str::to_owned)
+        .to_vec(),
+        options: Some(json!({
+            "usePlaceholders": true,
+            "gofumpt": true,
+            "staticcheck": true,
+            "completeUnimported": true,
+            "matcher": "CaseSensitive",
+            // It gives none by default (ADR 0369).
+            "hints": {
+                "assignVariableTypes": true,
+                "rangeVariableTypes": true,
+                "parameterNames": true,
+            },
+        })),
+        ..entry("gopls", &[Mode::Go], &["gopls"])
+    }
+}
+
+/// What TypeScript's servers are told as they start, and the native compiler's again when it asks for
+/// the section `typescript`. Neither gives inlay hints by default (ADR 0369): the compiler's own
+/// server reads `inlayHints` of that section, and typescript-language-server `preferences` at the
+/// start.
+fn typescript_options() -> serde_json::Value {
+    json!({
+        // Without it no component is read. It lets a trusted project's `tsconfig.json` name a
+        // program that runs (ADR 0367, Q1). typescript-language-server ignores it.
+        "runExternalCode": true,
+        "inlayHints": {
+            "parameterNames": {"enabled": "all"},
+            "variableTypes": {"enabled": true},
+        },
+        "preferences": {
+            "includeInlayParameterNameHints": "all",
+            "includeInlayVariableTypeHints": true,
+        },
+    })
 }
 
 /// jdtls for Java (ADR 0356). Its import runs the project's build, so what it starts with and
@@ -255,11 +287,10 @@ fn dart() -> Entry {
         ]
         .map(str::to_owned)
         .to_vec(),
-        // oso shows none of them.
+        // oso shows neither.
         options: Some(json!({
             "completeFunctionCalls": false,
             "enableSnippets": false,
-            "inlayHints": false,
         })),
         ..entry(
             "dart",

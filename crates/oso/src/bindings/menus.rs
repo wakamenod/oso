@@ -144,6 +144,8 @@ const TOGGLES: BuiltInMenu = BuiltInMenu {
             &[
                 exit("L", "global-hl-line-mode", "current line"),
                 exit("S", "global-font-lock-mode", "syntax"),
+                // Types and parameters' names from a language server (ADR 0369).
+                exit("i", "lsp-inlay-hints-mode", "inlay hints"),
             ],
         ),
         ("Theme", &[exit("T", "toggle-theme", THEME_LABEL)]),

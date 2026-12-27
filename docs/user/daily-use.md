@@ -646,6 +646,12 @@ to the buffers it changes, each as one step to undo, and the echo area says what
 server disabled is faded, with its reason. `C-g` stops the wait for the list. An action that changes a file no buffer holds asks
 first, `apply to N files, M not open?`; `y` opens them, unshown and unsaved, and applies it. An
 action that runs a command of the server's applies what the server then changes.
+`C-c t i` (`lsp-inlay-hints-mode`) shows inlay hints, and hides them again: the types of variables
+and the names of parameters, in quiet italics inside the line where the server gives them; letters
+your font has no italic for, such as Japanese, stay upright. They are not in the file: motion,
+search and copying go by the text alone, and a line that holds a cursor shows none. It changes every
+buffer; `C-u C-c t i` changes only this one. They are off when oso starts, unless `config.toml` says
+otherwise (below).
 `M-x lsp-rename` renames what is at point, as Eglot's `eglot-rename`: the prompt names the old
 name, which `M-n` gives, and `*lsp-rename*` then shows every line the rename changes, in every
 file, as it is and as it would be. `y` applies it, each buffer's edits one step to undo, opening
@@ -891,6 +897,10 @@ command = ["/opt/rust-analyzer/bin/rust-analyzer"]
 
 [lsp.servers.rust-analyzer.options]
 check.command = "clippy"
+
+[lsp.inlay-hints]
+show = true                        # false, and C-c t i shows them
+modes = ["rust", "go"]             # every mode if left out
 ```
 
 ### An iOS simulator beside the code (macOS)

@@ -17,6 +17,7 @@
 //!
 //! No `Debug` here prints a hint's text or where it is: a server may quote any file in one.
 
+use std::collections::BTreeSet;
 use std::fmt;
 use std::ops::Range;
 use std::sync::Arc;
@@ -79,12 +80,15 @@ struct HintSummary {
     /// From the start to the last anchor.
     bytes: usize,
     hints: usize,
+    /// How many are kept and do not show.
+    kept: usize,
 }
 
 impl Summary for HintSummary {
     fn add_summary(&mut self, other: &Self) {
         self.bytes += other.bytes;
         self.hints += other.hints;
+        self.kept += other.kept;
     }
 }
 
@@ -95,6 +99,7 @@ impl Item for Entry {
         HintSummary {
             bytes: self.gap,
             hints: 1,
+            kept: usize::from(!self.shown),
         }
     }
 }
@@ -116,6 +121,16 @@ struct Count(usize);
 impl Dimension<HintSummary> for Count {
     fn add_summary(&mut self, summary: &HintSummary) {
         self.0 += summary.hints;
+    }
+}
+
+/// A count of hints that are kept and do not show.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+struct Kept(usize);
+
+impl Dimension<HintSummary> for Kept {
+    fn add_summary(&mut self, summary: &HintSummary) {
+        self.0 += summary.kept;
     }
 }
 
@@ -143,6 +158,15 @@ impl HintMap {
             let anchor = cursor.start().0 + entry.gap;
             cursor.next();
             Some((anchor, &entry.text, entry.cells, entry.shown))
+        })
+    }
+
+    /// The anchors of the hints kept from showing, in order. O(log h) each.
+    fn kept(&self) -> impl Iterator<Item = usize> {
+        (0..self.tree.summary().kept).filter_map(|before| {
+            let mut cursor = self.tree.cursor::<(Kept, Bytes)>();
+            cursor.seek(&Kept(before), Bias::Right);
+            Some(cursor.start().1.0 + cursor.item()?.gap)
         })
     }
 
@@ -229,6 +253,16 @@ impl DisplayMap {
     /// first [`MAX_LINE_HINTS`] places of a line. Whether the hints changed, which
     /// [`DisplaySnapshot::hint_revision`] counts. O(log h + log n) a hint.
     pub fn set_hints(&mut self, lines: Range<usize>, hints: &[Hint]) -> bool {
+        self.set_hints_but(lines, hints, &BTreeSet::new())
+    }
+
+    /// As [`DisplayMap::set_hints`], with those on the buffer lines `held` kept and not shown.
+    pub(crate) fn set_hints_but(
+        &mut self,
+        lines: Range<usize>,
+        hints: &[Hint],
+        held: &BTreeSet<usize>,
+    ) -> bool {
         let range = self.anchors_of(&lines);
         let mut new: Vec<(usize, &str)> = hints
             .iter()
@@ -264,7 +298,7 @@ impl DisplayMap {
                 anchor,
                 cells: cells_of(&text),
                 text: text.into(),
-                shown: true,
+                shown: !held.contains(&row),
             });
         }
         self.rewrite_hints(range, |_| placed)
@@ -279,6 +313,32 @@ impl DisplayMap {
             let hints = hints.iter().cloned();
             hints.map(|hint| Placed { shown, ..hint }).collect()
         })
+    }
+
+    /// The buffer lines whose hints are kept from showing, in order. O(log h + log n) a hint.
+    pub(crate) fn lines_keeping_hints(&self) -> Vec<usize> {
+        let row = |anchor| self.tab_map.to_tab_point(anchor).row;
+        let mut lines: Vec<usize> = self.hints.kept().map(row).collect();
+        lines.dedup();
+        lines
+    }
+
+    /// From the first to the last of buffer lines `lines` with hints, shown or not. O(log h) plus
+    /// the hints there.
+    pub(crate) fn lines_with_hints(&self, lines: Range<usize>) -> Option<Range<usize>> {
+        let range = self.anchors_of(&lines);
+        let mut there = (self.hints.from(range.start))
+            .map(|(anchor, ..)| anchor)
+            .take_while(|anchor| range.contains(anchor));
+        let first = there.next()?;
+        let last = there.last().unwrap_or(first);
+        let row = |anchor| self.tab_map.to_tab_point(anchor).row;
+        Some(row(first)..row(last) + 1)
+    }
+
+    /// Whether any line has hints, shown or not. O(1).
+    pub(crate) fn has_hints(&self) -> bool {
+        self.hints.count() > 0
     }
 
     fn rewrite_hints(

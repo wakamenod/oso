@@ -8,6 +8,7 @@ use oso_core::buffer::Mode;
 use serde_json::json;
 
 mod docker;
+mod hints;
 mod java;
 mod just;
 mod kotlin;
@@ -37,7 +38,13 @@ fn the_built_in_table_needs_no_configuration() {
     assert_eq!(rust.also_in, super::lsp::AlsoIn::CargoBin);
     assert_eq!(rust.env, ["CARGO_HOME", "RUSTUP_HOME"]);
     assert_eq!(rust.section.as_deref(), Some("rust-analyzer"));
-    assert_eq!(rust.options, Some(json!({"cargo": {"targetDir": true}})));
+    assert_eq!(
+        rust.options,
+        Some(json!({
+            "cargo": {"targetDir": true},
+            "inlayHints": {"chainingHints": {"enable": false}},
+        }))
+    );
     let go = lsp.for_mode(Mode::Go).unwrap();
     assert_eq!(go.name, "gopls");
     assert_eq!(go.also_in, super::lsp::AlsoIn::GoBin);
@@ -53,6 +60,11 @@ fn the_built_in_table_needs_no_configuration() {
             "staticcheck": true,
             "completeUnimported": true,
             "matcher": "CaseSensitive",
+            "hints": {
+                "assignVariableTypes": true,
+                "rangeVariableTypes": true,
+                "parameterNames": true,
+            },
         }))
     );
     let command = |mode| lsp.for_mode(mode).unwrap().command.clone();
@@ -173,6 +185,7 @@ fn an_override_changes_only_the_keys_it_names() {
         Some(json!({
             "cargo": {"targetDir": true, "features": ["a"]},
             "check": {"command": "clippy"},
+            "inlayHints": {"chainingHints": {"enable": false}},
         }))
     );
 }
@@ -285,7 +298,10 @@ fn options_nest_only_so_deep() {
     );
     assert_eq!(
         lsp.for_mode(Mode::Rust).unwrap().options,
-        Some(json!({"cargo": {"targetDir": true}})),
+        Some(json!({
+            "cargo": {"targetDir": true},
+            "inlayHints": {"chainingHints": {"enable": false}},
+        })),
         "the built-in settings stay"
     );
     let (lsp, said) =
@@ -513,7 +529,6 @@ fn dart_s_server_is_the_sdk_s() {
         Some(json!({
             "completeFunctionCalls": false,
             "enableSnippets": false,
-            "inlayHints": false,
         }))
     );
     assert_eq!(

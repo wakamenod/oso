@@ -69,6 +69,11 @@ text could break: after a space, or beside a Chinese or Japanese character. So a
 with its argument and a type with its variable. A hint wider than the window breaks inside, as a long
 word does.
 
+**The look:** quiet italics, which the author chose on 2026-12-27 from four pictures. The colour is that
+of a fold's placeholder, the same in a line, in a selection and on a match. oso slants no letters
+itself, so a font with no italic draws hints upright, and so is Japanese inside one. A row draws at most
+32 hints in italics, apart from the bound on bold and italic text; the ones past them are upright.
+
 ### 3. The line that holds a cursor
 
 The map keeps such a line's hints and does not show them, so they come back with no new request when
@@ -78,9 +83,15 @@ the cursor leaves. It counts for every window on the buffer.
 
 - `textDocument/inlayHint`, for the lines in view and a screen above and below, only while hints show,
   and only of a server that said it gives them and already has the file.
-- 200 ms after edits rest and 100 ms after scrolling does. One request at a time for a buffer; a newer
-  one cancels it. An answer for another revision is dropped.
-- `workspace/inlayHint/refresh` asks again for the lines in view.
+- 200 ms after edits rest and 100 ms after scrolling does. One request at a time for a buffer: after a
+  scroll the next waits for its answer, and for half a second after it. After an edit the next cancels it,
+  half a second after it was sent at the soonest. An answer for another revision is dropped.
+- `workspace/inlayHint/refresh` asks again for the lines in view, once however often it comes. If the
+  hints are then the same, the wait after the answer doubles, up to 4 s, until an edit or hints that
+  changed.
+- After three requests in a row that failed, a buffer's lines are left alone until its text or view
+  changes or the server says to ask again. Nothing is said, as the person asked for nothing.
+- A buffer keeps the hints of the lines in view and around them, and lets the others go.
 - No `inlayHint/resolve`. A label's tooltip, links, commands and edits are not used.
 - **Only hints of kind type or parameter,** and none that says `{unknown}`.
 - **Hints outside the lines asked about are dropped first,** as gopls answers for the whole file. Of
@@ -93,21 +104,36 @@ the cursor leaves. It counts for every window on the buffer.
 - An answer is waited for 10 s, as a definition's is: a late one costs nothing on screen.
 - **No hints at first for a language that only some versions of its server read, as `.vue`:** nobody
   has tried hints there. It can be allowed after a trial.
+- **Nor for a library's class** ([ADR 0356](0356-java.md)), which is no document open with a server. Only
+  the servers for Java and Kotlin give classes, and neither has been tried for hints.
 
 ### What the servers answered
 
 | Server | With its defaults | What oso sends |
 |---|---|---|
-| rust-analyzer 1.96.0 | types, parameter names | method chains off (not proved) |
+| rust-analyzer 1.96.0 | types, parameter names | method chains off |
 | gopls 0.24.0 | none | `hints`: `assignVariableTypes`, `rangeVariableTypes`, `parameterNames` |
-| TypeScript 7.0.2 and 7.1.2 | none | `inlayHints`, only as the answer when it asks for the section `typescript` |
-| typescript-language-server 6.0.1 | none | `preferences.includeInlay…`, at the start |
+| TypeScript 7.0.2 and 7.1.2 | none | `inlayHints`, which it reads only in the answer when it asks for the section `typescript` |
+| typescript-language-server 6.0.1 | none | `preferences.includeInlay…`, which it reads at the start |
 | clangd 21 | types, parameter names, and labels of no kind | nothing |
+| sourcekit-lsp of Xcode 27.3 | types | nothing |
 
-`null` stays the answer for every section oso does not know. Not proved: rust-analyzer's setting for
-method chains, whose hints did not show without the standard library, and sourcekit-lsp, which did
-not start in the sandbox. Both are looked at in step 5. The servers for Dart, Python, Java, Kotlin,
-Ruby and LaTeX were not tried.
+The two TypeScript servers share an entry of oso's table, so each is sent both; both were tried so.
+`null` stays the answer for every section oso does not know. rust-analyzer puts the type of each step
+at the end of its line in a method chain over several lines, as a hint of kind type; its setting turns
+off just those. sourcekit-lsp gives no parameter names. It was tried with Xcode's in-process
+`sourcekitd`, as the usual one, a service of its own, did not start in the sandbox. The servers for
+Dart, Python, Java, Kotlin, Ruby and LaTeX were not tried.
+
+### The command and the setting
+
+- **`lsp-inlay-hints-mode`,** on `C-c t i`, reads its argument as Emacs's minor modes do: none toggles,
+  a positive number turns hints on and zero or a negative one off, in every buffer. `C-u` alone toggles
+  the current buffer, until the command is used without it.
+- **`[lsp.inlay-hints]`** has `show`, false by default, and `modes`, every mode if left out. The command
+  reaches the buffers of those modes; `C-u` shows hints in any buffer. A `config.toml` read again changes
+  what the person switched only if `show` changed.
+- The command is `Person`: an agent has no use for it.
 
 ### 5. Safety
 
@@ -115,7 +141,8 @@ Ruby and LaTeX were not tried.
   machine that has the text already.
 - A buffer that may hold secrets is never sent to a server, so it has no hints.
 - A label can quote another file, so it goes to no log, no file and no `Debug` output.
-- Agents get no hints as text. A `screenshot` is a picture of the window and shows them.
+- Agents get no hints as text: `screen` leaves them out and closes the gap. A `screenshot` is a picture
+  of the window and shows them.
 
 ### Steps
 
