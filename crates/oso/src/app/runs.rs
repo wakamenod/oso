@@ -18,6 +18,8 @@
 //! - A place goes to the line that its own is now, after edits (`runs/moved.rs`), or is said to be
 //!   in a file that changed since the run.
 //! - `run-list-errors` lists the errors and warnings of the project's files (`runs/list.rs`).
+//! - The headers say how long a run has gone on (`runs/clock.rs`), and that it failed until its
+//!   output was looked at.
 //! - The calls that led to one failure are one error: `next-error` goes to the call nearest the
 //!   failure whose file is in the project.
 
@@ -25,10 +27,10 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-use std::time::SystemTime;
+use std::time::{Instant, SystemTime};
 
 use oso_core::buffer::BufferId;
-use oso_core::editor::{RunRequest, RunSeverity, RunText, VisitColumn};
+use oso_core::editor::{RunRequest, RunSeverity, RunState, RunText, VisitColumn};
 use oso_core::minibuffer::PromptId;
 use oso_core::window::WindowId;
 
@@ -39,6 +41,7 @@ use super::{App, UserEvent};
 use crate::commands::runs::{COMPILE, REPLACE};
 
 mod choose;
+mod clock;
 mod list;
 mod look;
 mod moved;
@@ -84,6 +87,7 @@ pub(super) struct Asked {
 /// What `shell_command` keeps of a run that goes on.
 pub(super) struct Compiling {
     asked: Asked,
+    started: Instant,
     /// Whether it was asked to stop.
     stopping: bool,
     /// What runs once it has ended.
@@ -227,6 +231,7 @@ impl App {
             said: asked.command.clone(),
             compiling: Some(Compiling {
                 asked: asked.clone(),
+                started: Instant::now(),
                 stopping: false,
                 then: None,
             }),
@@ -305,6 +310,9 @@ impl App {
             End::Stopped | End::Cut | End::Failed(_) => false,
         };
         self.editor.end_run(run.buffer, failed);
+        let errors = failures(self.editor.run_places(run.buffer)).len();
+        let state = failed.then_some(RunState::Failed { errors });
+        self.editor.set_run_state(run.buffer, state);
         // A buffer the person killed ends its run, and what was to follow it.
         if let Some(then) = of.then
             && self.editor.buffer(run.buffer).is_some()
@@ -313,7 +321,11 @@ impl App {
         }
         let mut said = async_end_said(&run.said, end);
         said.push_str(&counted(self.editor.run_places(run.buffer)));
-        self.editor.echo_withheld_text(said);
+        if is_notice(end) {
+            self.editor.notice_withheld_text(said);
+        } else {
+            self.editor.echo_withheld_text(said);
+        }
     }
 
     /// `next-error`, or back: `count` errors on in the run that `buffer` goes by.
@@ -497,6 +509,15 @@ fn counted(places: &[oso_core::editor::RunPlace]) -> String {
         return String::new();
     }
     format!(" {}", said.join(", "))
+}
+
+/// Whether the line that says `end` may go by itself, as a notice: one that says no failure, or
+/// one that a header keeps in view. A run that could not start or be read is in no header.
+fn is_notice(end: &End) -> bool {
+    match end {
+        End::Code(_) | End::Signal(_) | End::Stopped => true,
+        End::Cut | End::Failed(_) => false,
+    }
 }
 
 #[cfg(all(test, unix))]

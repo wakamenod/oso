@@ -23,6 +23,7 @@ use self::cut::{keep_middle_from, push_cut, text_cells};
 use self::flutter::push_flutter;
 use self::name::{marker, push_name};
 pub use self::parts::StateSplit;
+use self::run::push_run;
 use self::server::push_server;
 use self::state::{StateAt, push_copy_state, push_state};
 use super::{Editor, WaitSign};
@@ -132,6 +133,11 @@ pub struct Status {
     pub flutter: String,
     /// The app's last reload failed, so the host draws [`Self::flutter`] as a warning.
     pub flutter_failed: bool,
+    /// How the run of the project's build or tests does, `run 0:42` or `✗ 3 errors`, or nothing
+    /// (ADR 0361). The agent channel is not told.
+    pub run: String,
+    /// That run failed, so the host draws [`Self::run`] as an error.
+    pub run_failed: bool,
     /// `waits: server` while what an agent's open or save would have started waits for the
     /// person, which the host draws dim, or nothing (ADR 0118). It comes from the buffer's marks
     /// alone.
@@ -198,7 +204,7 @@ impl Status {
     /// The modeline as one string.
     pub fn modeline(&self) -> String {
         format!(
-            "{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
+            "{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
             self.sign.mark(),
             self.sign.text(),
             self.agent,
@@ -212,6 +218,7 @@ impl Status {
             self.lsp,
             self.lsp_counts,
             self.flutter,
+            self.run,
             self.waits,
             self.state,
             self.region,
@@ -351,6 +358,7 @@ impl Editor {
             for part in [&mut status.region, &mut status.page, &mut status.flutter] {
                 part.clear();
             }
+            status.run.clear();
             // Read-only, as nothing of it can be changed here, its name cut to leave the state.
             status.name.push_str(marker_read_only());
             let columns = self.regions(id).map_or(0, |regions| regions.header.columns);
@@ -473,9 +481,7 @@ impl Editor {
         self.push_project(status, buffer);
         self.push_front_space(&mut status.space, frame_segments);
 
-        push_server(status, buffer);
-        push_flutter(status, self.flutter_state_for(buffer), buffer);
-        push_waits(&mut status.waits, buffer);
+        self.push_work(status, (window.buffer(), buffer));
         status.region.clear();
         if id == tiled {
             state::push_region(&mut status.region, window, buffer);
@@ -497,6 +503,7 @@ impl Editor {
             + status.lsp.len()
             + status.lsp_counts.len()
             + text_cells(&status.flutter)
+            + text_cells(&status.run)
             + status.waits.len()
             + status.region.len()
             + text_cells(&status.state);
@@ -509,6 +516,15 @@ impl Editor {
         self.echo_into(status);
         status.messages_in_view =
             (window.buffer() == self.messages_buffer).then(|| buffer.revision());
+    }
+
+    /// Writes what goes on for the buffer `id`: its language server, its project's app and run, and
+    /// what waits for the person.
+    fn push_work(&self, status: &mut Status, (id, buffer): (BufferId, &Buffer)) {
+        push_server(status, buffer);
+        push_flutter(status, self.flutter_state_for(buffer), buffer);
+        push_run(status, self.run_state_for(id));
+        push_waits(&mut status.waits, buffer);
     }
 
     /// Writes the name of the space in front, cut, with a gap after it, into `out` when the
@@ -568,6 +584,7 @@ mod name;
 mod note;
 mod page;
 mod parts;
+mod run;
 mod server;
 mod state;
 

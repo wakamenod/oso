@@ -405,7 +405,8 @@ only.** For every other message that answer holds. What holds now:
 - **What stays, though no key is behind it:** a failure, a refusal or a loss; what asks for a key,
   as an agent's question; an agent's restart; an orchestrator's answer to a request; `Reloaded …`,
   as nothing else says that the text changed; a language server's own words; and what oso says as
-  it starts, or of its updater and the agent channel.
+  it starts, or of its updater and the agent channel. One exception: the end of a run that failed is a notice, as the
+  header keeps the failure in view ([ADR 0361](0361-running-builds-and-tests.md), step 2e).
 - **The call says which it is:** `Editor::notice`, in every other way `Editor::message`. Its doc
   comment has the rule. In doubt a line is a message, so one nobody thought about stays.
 - **The 5 s count only while the person can see it:** oso's window is in front and not hidden, and

@@ -7,8 +7,6 @@
 //! Must not depend on: what a key does or how a frame is drawn. A new event adds
 //! an arm here, and its handling goes in a module beside this one.
 
-use std::time::Instant;
-
 use oso_platform::window::Event;
 #[cfg(feature = "dev")]
 use oso_platform::window::{ImeEvent, MouseAction};
@@ -16,6 +14,8 @@ use oso_platform::window::{ImeEvent, MouseAction};
 use super::shell::Loop;
 use super::{App, UserEvent};
 use crate::emergency::Phase;
+
+mod wake;
 
 /// Whether `event` keeps what the app knows of the window true, rather than being input or a
 /// frame. Missing a change of modifiers would leave Control held after a leave is taken back,
@@ -382,6 +382,7 @@ impl App {
         self.handover_due();
         self.sessions_due();
         self.notice_due();
+        self.run_states_due();
         self.ask_for_a_frame_if_status_changed();
         self.draw_flash_if_due();
         self.done_word_due();
@@ -524,83 +525,9 @@ impl App {
     }
 }
 
-/// The earliest of `deadlines`, or none.
-fn earliest(deadlines: impl IntoIterator<Item = Option<Instant>>) -> Option<Instant> {
-    deadlines.into_iter().flatten().min()
-}
-
-impl App {
-    /// Sets when the event loop wakes with no event: the earliest of the deadlines it is told
-    /// to wake for, or never (ADR 0097). The only place that sets it, as `wake_at` holds one
-    /// deadline and a second caller would cancel the first's. The agent channel's opens
-    /// wake it through an event of their own.
-    pub(super) fn set_wake(&self, event_loop: &Loop<'_>) {
-        // A frame owed while the frame gate is shut (ADR 0258).
-        let frame = self
-            .view
-            .as_ref()
-            .and_then(|view| view.window.pace_frames());
-        let deadlines = [
-            frame,
-            self.leaving.next_wake(),
-            self.tangle_exit_deadline(),
-            self.clipboard_exit_deadline(),
-            self.flash.next_wake(),
-            self.done_word.next_wake(),
-            self.notice.next_wake(),
-            self.jump_timer.next_wake(),
-            self.key_list_timer.next_wake(),
-            self.diagnostic_at_point_deadline(),
-            self.going_on_deadline(),
-            self.xrefs_deadline(),
-            self.completion_deadline(),
-            self.inlay_hints_deadline(),
-            self.save_format_deadline(),
-            self.code_actions_deadline(),
-            self.reload_deadline(),
-            self.quiet_walk_deadline(),
-            self.slice_deadline(),
-            self.hidden_terminals_deadline(),
-            self.sessions_deadline(),
-            self.review_layout_deadline(),
-            self.image_refit_deadline(),
-            self.image_frame_deadline(),
-            self.preview_deadline(),
-            #[cfg(target_os = "macos")]
-            self.devices_deadline(),
-            self.review_watch_deadline(),
-            self.review_ask_deadline(),
-            self.add_dirs_deadline(),
-            self.handover_deadline(),
-            self.idle_quit.next_wake(),
-            self.restart_wait_deadline(),
-            self.held_starts_deadline(),
-            self.wakes_deadline(),
-            self.start_mark_deadline(),
-            self.opencode_deadline(),
-            self.hosting.natives.restart_resumes_deadline(),
-            self.dictation_watch_deadline(),
-            #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-            self.browser_start_deadline(),
-            #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-            self.browser_install_deadline(),
-            #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-            self.update_mark_deadline(),
-            #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-            self.page_shots_deadline(),
-            #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-            self.page_calls_deadline(),
-        ];
-        match earliest(deadlines) {
-            Some(deadline) => event_loop.wake_at(deadline),
-            None => event_loop.sleep_when_idle(),
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{earliest, focus_after, keeps_state_true};
+    use super::{focus_after, keeps_state_true};
     use oso_platform::window::{Event, Held};
 
     /// What a flow fails by: anything that types, clicks or scrolls, and nothing a window gets
@@ -661,14 +588,5 @@ mod tests {
         assert_eq!(focus_after(&Event::Focused), Some(true));
         assert_eq!(focus_after(&Event::Unfocused), Some(false));
         assert_eq!(focus_after(&Event::RedrawRequested), None);
-    }
-
-    #[test]
-    fn the_wake_is_the_earliest_deadline_or_none() {
-        let now = std::time::Instant::now();
-        let later = now + std::time::Duration::from_secs(1);
-        assert_eq!(earliest([Some(later), None, Some(now)]), Some(now));
-        assert_eq!(earliest([None, Some(later)]), Some(later));
-        assert_eq!(earliest([None, None]), None);
     }
 }

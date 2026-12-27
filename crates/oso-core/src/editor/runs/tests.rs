@@ -276,3 +276,59 @@ fn a_run_has_a_number_of_its_own_in_the_buffer_it_shares_with_the_one_before() {
     assert_eq!(again, first);
     assert_ne!(editor.run_number(again), number);
 }
+
+/// What the selected window's header says of a run, and whether as an error.
+fn said_of_run(editor: &Editor) -> (String, bool) {
+    let mut status = crate::editor::Status::default();
+    editor.status_into(editor.window().id(), &mut status);
+    assert!(status.modeline().contains(&status.run));
+    (status.run.trim_end().to_owned(), status.run_failed)
+}
+
+#[test]
+fn a_header_says_how_a_run_does_until_its_output_was_looked_at() {
+    let mut editor = Editor::with_buffer(Buffer::from_text("t", "t"));
+    let here = editor.window().buffer();
+    assert_eq!(said_of_run(&editor), (String::new(), false));
+    let run = begun(&mut editor, "/w/a");
+    let mut says = |state| {
+        editor.set_run_state(run, state);
+        editor.note_runs_seen();
+        said_of_run(&editor)
+    };
+    let goes = |seconds| Some(RunState::Goes { seconds });
+    let failed = |errors| Some(RunState::Failed { errors });
+    for (state, text, error) in [
+        (goes(0), "run 0:00", false),
+        (goes(42), "run 0:42", false),
+        (goes(3599), "run 59:59", false),
+        (goes(3723), "run 1:02:03", false),
+        (failed(0), "✗ failed", true),
+        (failed(1), "✗ 1 error", true),
+        (failed(3), "✗ 3 errors", true),
+        (None, "", false),
+    ] {
+        assert_eq!(says(state), (text.to_owned(), error), "{state:?}");
+    }
+    editor.set_run_state(run, goes(1));
+    editor.show(run);
+    editor.note_runs_seen();
+    assert_eq!(said_of_run(&editor).0, "run 0:01", "seen, it still goes on");
+    editor.set_run_state(run, failed(3));
+    editor.note_runs_seen();
+    editor.show(here);
+    assert_eq!(said_of_run(&editor), (String::new(), false), "looked at");
+    editor.set_run_state(run, failed(3));
+    begun(&mut editor, "/w/a");
+    assert_eq!(said_of_run(&editor), (String::new(), false), "a new run");
+}
+
+#[test]
+fn the_end_of_a_run_is_a_notice_that_agents_are_not_told() {
+    let mut editor = Editor::with_buffer(Buffer::from_text("t", "t"));
+    editor.notice_withheld_text("make: finished.");
+    assert!(editor.echo_withheld());
+    let count = editor.notice_said().expect("it goes after its while");
+    editor.notice_over(count);
+    assert!(!editor.echo_withheld(), "the line is gone");
+}

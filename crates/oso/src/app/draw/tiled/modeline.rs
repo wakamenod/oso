@@ -87,6 +87,8 @@ pub(super) fn modeline_spans<'a>(
         span(information.0, information.1),
         // How the project's Flutter app does (ADR 0343).
         span(&status.flutter[..], flutter_face(status)),
+        // How the run of its build or tests does (ADR 0361).
+        span(&status.run[..], run_in_modeline(status)),
         // Dim too: what an agent's open or save left for the person (ADR 0118).
         span(&status.waits[..], Face::Prompt),
         before,
@@ -116,8 +118,27 @@ pub(super) fn flutter_face(status: &Status) -> Face {
     }
 }
 
+/// The face of how a run does in a header: what goes on in the colour of what runs, a failure
+/// in an error's (ADR 0361).
+pub(super) fn run_face(status: &Status) -> Face {
+    if status.run_failed {
+        Face::EchoError
+    } else {
+        Face::SessionWorking
+    }
+}
+
+/// The same in a modeline, whose ground the green is not for (ADR 0326).
+fn run_in_modeline(status: &Status) -> Face {
+    if status.run_failed {
+        Face::DiagnosticError
+    } else {
+        Face::Prompt
+    }
+}
+
 /// How many spans a modeline is drawn in.
-pub(super) const MODELINE_SPANS: usize = 28;
+pub(super) const MODELINE_SPANS: usize = 29;
 
 /// The spans of [`modeline_spans`] that begin with a sessions' mark, `⚠` or `●`, or a blank
 /// while the marks blink off, then an update's mark: each its row and its index.

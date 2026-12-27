@@ -125,6 +125,15 @@ pub struct RunText {
     pub words: Vec<RunWords>,
 }
 
+/// How a run does, as the headers of its project's buffers say it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RunState {
+    /// It has gone on for `seconds`.
+    Goes { seconds: u64 },
+    /// It failed with `errors`, one for a failure, and nobody has looked at its output since.
+    Failed { errors: usize },
+}
+
 /// The last run of a root.
 #[derive(Debug)]
 struct Run {
@@ -146,6 +155,8 @@ struct Run {
     /// The open files' texts as it read them.
     texts: Vec<texts::Kept>,
     ended: bool,
+    /// What the headers say of it.
+    state: Option<RunState>,
 }
 
 /// What the editor keeps of runs: the one started last comes last.
@@ -252,6 +263,7 @@ impl Editor {
             told: Vec::new(),
             texts,
             ended: false,
+            state: None,
         });
         self.bound_run_texts();
         buffer
@@ -274,6 +286,33 @@ impl Editor {
             .find(|run| run.root == root && run.leads)
             .map(|run| run.buffer)
             .filter(|id| self.buffer(*id).is_some())
+    }
+
+    /// Says in the headers how the run whose buffer is `id` does, or nothing.
+    pub fn set_run_state(&mut self, id: BufferId, state: Option<RunState>) {
+        if let Some(run) = self.runs.kept.iter_mut().find(|run| run.buffer == id) {
+            run.state = state;
+        }
+    }
+
+    /// Takes back that a run failed once a window shows its output.
+    pub fn note_runs_seen(&mut self) {
+        let shown = |id| self.windows.iter().any(|window| window.buffer() == id);
+        for run in &mut self.runs.kept {
+            if matches!(run.state, Some(RunState::Failed { .. })) && shown(run.buffer) {
+                run.state = None;
+            }
+        }
+    }
+
+    /// How the run that `next-error` goes by in `buffer` does, if its headers say so.
+    pub(in crate::editor) fn run_state_for(&self, buffer: BufferId) -> Option<RunState> {
+        // Most of the time there is none, and this is asked for each frame.
+        if self.runs.kept.iter().all(|run| run.state.is_none()) {
+            return None;
+        }
+        let id = self.run_for(buffer)?;
+        self.runs.kept.iter().find(|run| run.buffer == id)?.state
     }
 
     /// Leaves `M-g n` and `M-g p` to the diagnostics in the root of the run whose buffer is `id`,

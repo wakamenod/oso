@@ -57,9 +57,9 @@ const LEAST_CUT: usize = 6;
 const LOADING: usize = 0;
 const KEYS: usize = 1;
 const DOWNLOADS: usize = 2;
-const ZOOM: usize = 6;
-const SPACE: usize = 10;
-const AFTER: usize = 12;
+const ZOOM: usize = 7;
+const SPACE: usize = 11;
+const AFTER: usize = 13;
 
 /// What gives way, the first to go first (ADR 0328).
 #[derive(Clone, Copy, Debug)]

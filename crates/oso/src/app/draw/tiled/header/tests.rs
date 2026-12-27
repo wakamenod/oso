@@ -4,7 +4,7 @@
 //! Must not depend on: the window or the renderer; a status's layout and a frame's panes are read.
 
 use oso_core::buffer::{Buffer, Mode, Replacement};
-use oso_core::editor::{Editor, ServerFace, Status};
+use oso_core::editor::{Editor, RunState, ServerFace, Status};
 use oso_core::frame::{FrameSize, Way, WindowLine};
 use oso_core::project::{Found, RootIdentity};
 use oso_core::selection::{MarkActive, Selection, SelectionSet};
@@ -562,4 +562,30 @@ fn a_centred_transcripts_header_is_over_its_text() {
     editor.show(file);
     let (regions, over) = drawn(&editor);
     assert_eq!(over, regions);
+}
+
+/// How a run does is told in its face, and in a narrow row its time goes, and its failure stays
+/// (ADR 0361, step 2e).
+#[test]
+fn a_runs_time_drops_from_a_narrow_row_and_its_failure_stays() {
+    let mut editor = editor(Buffer::from_text("main.txt", "text\n"), 80);
+    let root = std::path::Path::new("/w/a");
+    let run = editor.begin_run(root, root, "make", false);
+    let mut row = |state, columns| {
+        editor.set_run_state(run, Some(state));
+        let status = status_of(&editor);
+        let header = header(&status, columns);
+        let faces = faces(&header).into_iter();
+        faces
+            .map(|(text, face)| (text.to_owned(), face))
+            .collect::<Vec<_>>()
+    };
+    let goes = RunState::Goes { seconds: 42 };
+    let failed = RunState::Failed { errors: 3 };
+    let time = ("run 0:42".to_owned(), Face::SessionWorking);
+    let errors = ("✗ 3 errors".to_owned(), Face::EchoError);
+    assert!(row(goes, 80).contains(&time));
+    assert!(row(failed, 80).contains(&errors));
+    assert!(!row(goes, 16).contains(&time));
+    assert!(row(failed, 16).contains(&errors));
 }

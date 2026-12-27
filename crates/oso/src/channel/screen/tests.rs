@@ -8,7 +8,7 @@ use std::cell::Cell;
 use std::path::PathBuf;
 
 use oso_core::buffer::{Buffer, BufferId, Mode, PageLine, PageMark, PageSecurity};
-use oso_core::editor::{Editor, VisualAids};
+use oso_core::editor::{Editor, RunState, VisualAids};
 use oso_core::frame::{FrameSize, Way, WindowLine};
 use oso_core::minibuffer::Kind;
 use oso_core::selection::{MarkActive, Selection, SelectionSet};
@@ -348,4 +348,32 @@ fn the_text_stops_at_its_budget() {
     assert!(out.text.ends_with('\n'));
     let whole = screen(&editor, None, &none);
     assert_eq!(whole["truncated"], false);
+}
+
+/// The header says to the person how a run does; the screen and the state do not say it to an
+/// agent, nor how the run ended (ADR 0361, step 2e).
+#[test]
+fn how_a_run_does_is_not_told() {
+    let mut editor = editor();
+    let root = std::path::Path::new("/w/a");
+    let run = editor.begin_run(root, root, "make", false);
+    let told = |editor: &Editor| {
+        let none = |_, _| None;
+        let state = crate::channel::state::state(editor, None, 0, (&|_| None, None));
+        format!("{}{state}", screen(editor, None, &none))
+    };
+    for (state, says) in [
+        (RunState::Goes { seconds: 42 }, "run 0:42"),
+        (RunState::Failed { errors: 3 }, "3 errors"),
+    ] {
+        editor.set_run_state(run, Some(state));
+        editor.notice_withheld_text("make: exited with 2. 3 errors");
+        let mut status = oso_core::editor::Status::default();
+        editor.status_into(editor.window().id(), &mut status);
+        assert!(status.run.contains(says), "the person is told");
+        let told = told(&editor);
+        for word in [says, "make", "exited"] {
+            assert!(!told.contains(word), "{word}: {told}");
+        }
+    }
 }
