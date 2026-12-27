@@ -3933,6 +3933,7 @@ pub oso_core::editor::RunRequest::Compile
 pub oso_core::editor::RunRequest::Compile::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::RunRequest::Compile::command: alloc::string::String
 pub oso_core::editor::RunRequest::Compile::here: bool
+pub oso_core::editor::RunRequest::Compile::row: bool
 pub oso_core::editor::RunRequest::Compile::secret: bool
 pub oso_core::editor::RunRequest::First
 pub oso_core::editor::RunRequest::First::buffer: oso_core::buffer::BufferId
@@ -3941,6 +3942,9 @@ pub oso_core::editor::RunRequest::Kill::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::RunRequest::List
 pub oso_core::editor::RunRequest::List::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::RunRequest::Listed
+pub oso_core::editor::RunRequest::Offer
+pub oso_core::editor::RunRequest::Offer::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::RunRequest::Offer::prompt: oso_core::minibuffer::PromptId
 pub oso_core::editor::RunRequest::Pick(alloc::string::String)
 pub oso_core::editor::RunRequest::Replace
 pub oso_core::editor::RunRequest::Show
@@ -5166,6 +5170,7 @@ pub fn oso_core::editor::Editor::begin_run(&mut self, &std::path::Path, &std::pa
 pub fn oso_core::editor::Editor::end_run(&mut self, oso_core::buffer::BufferId, bool)
 pub fn oso_core::editor::Editor::go_to_run_place(&mut self, oso_core::buffer::BufferId, usize)
 pub fn oso_core::editor::Editor::is_project_root(&self, &std::path::Path) -> bool
+pub fn oso_core::editor::Editor::is_trusted_root(&self, &std::path::Path) -> bool
 pub fn oso_core::editor::Editor::leading_run(&self, oso_core::buffer::BufferId) -> core::option::Option<oso_core::buffer::BufferId>
 pub fn oso_core::editor::Editor::leave_run_window(&mut self)
 pub fn oso_core::editor::Editor::let_run_go(&mut self, oso_core::buffer::BufferId)
@@ -5305,6 +5310,7 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::candidate_rows(&self) -> usize
 pub fn oso_core::editor::Editor::insert_completion(&mut self) -> core::result::Result<(), oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::keep_out_of_history(&mut self, oso_core::minibuffer::PromptId)
+pub fn oso_core::editor::Editor::list_under_text(&mut self, oso_core::minibuffer::PromptId, alloc::sync::Arc<[oso_core::complete::Candidate]>, bool) -> bool
 pub fn oso_core::editor::Editor::lists_text(&self) -> bool
 pub fn oso_core::editor::Editor::match_completion(&mut self)
 pub fn oso_core::editor::Editor::move_completion(&mut self, isize) -> core::result::Result<(), oso_core::minibuffer::PromptError>
@@ -6037,6 +6043,7 @@ pub fn oso_core::editor::Editor::set_scope_count(&mut self, oso_core::project::P
 pub fn oso_core::editor::Editor::start_scope_counts(&mut self, oso_core::project::ProjectId, &[oso_core::editor::ScopeKind]) -> u64
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::run_commands(&self, &std::path::Path) -> &[alloc::string::String]
+pub fn oso_core::editor::Editor::take_run_row(&mut self) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::run_saved(&mut self, &std::path::Path) -> core::option::Option<alloc::vec::Vec<oso_core::buffer::BufferId>>
 pub fn oso_core::editor::Editor::run_unsaved(&self, &std::path::Path) -> oso_core::editor::RunUnsaved

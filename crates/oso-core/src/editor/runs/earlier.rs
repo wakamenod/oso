@@ -31,6 +31,18 @@ impl Editor {
             .map_or(&[], |earlier| &earlier.commands)
     }
 
+    /// Notes whether a prompt's answer is a row of its list, or the default that an empty one takes,
+    /// and not the text typed there.
+    pub(in crate::editor) fn note_run_row(&mut self, row: bool) {
+        self.runs.from_row = row;
+    }
+
+    /// Whether the answer that a command runs for was a row of its prompt's list, or its default,
+    /// told once.
+    pub fn take_run_row(&mut self) -> bool {
+        std::mem::take(&mut self.runs.from_row)
+    }
+
     /// Notes that `command` runs for `root`; `secret` says that a secret was yanked into it.
     pub(super) fn note_run_command(&mut self, root: &Path, command: &str, secret: bool) {
         if secret || command.len() > MAX_BYTES || command.contains(char::is_control) {

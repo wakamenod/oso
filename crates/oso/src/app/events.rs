@@ -207,6 +207,7 @@ impl App {
             UserEvent::Shell(event) => self.shell_event(event),
             UserEvent::RunPlace(looked) => self.run_place_looked(looked),
             UserEvent::RunListed(listed) => self.run_errors_listed(listed),
+            UserEvent::RunRows(read) => self.run_rows_read(read),
             UserEvent::Enghi(done) => self.enghi_done(done),
             UserEvent::Tangle(done) => self.tangle_done(event_loop, done),
             UserEvent::OrgOutline(read) => self.org_outline_read(*read),

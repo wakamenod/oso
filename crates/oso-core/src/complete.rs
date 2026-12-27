@@ -34,6 +34,7 @@ pub use rows::ShownRow;
 use job::{match_over, order_of};
 
 mod choice;
+pub(crate) use choice::InputFirst;
 mod debug;
 mod folded;
 mod front;
@@ -204,9 +205,9 @@ pub struct Candidates {
     takes_input: bool,
     /// What is typed is selected, not a candidate.
     on_input: bool,
-    /// While anything is typed, what is typed is selected until a candidate is moved to, as a
-    /// browser's address bar gives what was typed (ADR 0206, B4a).
-    input_first: bool,
+    /// When what is typed is selected until a candidate is moved to, as a browser's address bar
+    /// gives what was typed (ADR 0206, B4a).
+    input_first: InputFirst,
     /// The float shows the selected candidate beside the list (ADR 0088).
     previews: bool,
     /// The candidates keep the order given, not one from a history (ADR 0088).
@@ -260,7 +261,7 @@ impl Candidates {
             chosen: false,
             takes_input: false,
             on_input: false,
-            input_first: false,
+            input_first: InputFirst::Never,
             previews: false,
             given_order: false,
             last_segment: false,
@@ -338,18 +339,6 @@ impl Candidates {
     /// not exist does.
     pub(crate) fn take_input(&mut self) {
         self.takes_input = true;
-    }
-
-    /// Selects what is typed, while anything is, until a candidate is moved to; for a prompt
-    /// that takes any text.
-    pub(crate) fn prefer_input(&mut self) {
-        self.input_first = true;
-        self.on_input = self.typed_first();
-    }
-
-    /// Whether what is typed comes first now: something is typed, in a prompt that prefers it.
-    fn typed_first(&self) -> bool {
-        self.input_first && self.takes_input && self.input.as_deref().is_some_and(|i| !i.is_empty())
     }
 
     /// Whether the prompt takes any text, not only a candidate's.

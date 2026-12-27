@@ -36,6 +36,7 @@ fn compile_asks_for_the_person_s_words_whole_and_a_prefix_says_where() {
             command: "just ci && echo 'a b' &".into(),
             here,
             secret: false,
+            row: false,
         }]
     };
     let words = "just ci && echo 'a b' &";

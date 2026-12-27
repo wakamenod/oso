@@ -168,3 +168,29 @@ fn a_recipe_does_not_run_in_a_root_that_was_replaced() {
         "{end:?}"
     );
 }
+
+/// A command that a project's file offers: its words go as they are, with no shell, and it does not
+/// run once the trust was taken back.
+#[test]
+fn a_named_program_gets_its_words_with_no_shell_and_only_while_trusted() {
+    let base = std::env::temp_dir().canonicalize().unwrap();
+    let trust = TrustedRoot::for_tests(base.clone());
+    let named = |trust: &TrustedRoot| Start {
+        what: What::Named {
+            program: "echo",
+            words: vec!["$HOME;".to_owned(), "a b".to_owned()],
+            trust: trust.clone(),
+        },
+        directory: base.clone(),
+        ..start("", true)
+    };
+    let (text, end, _, _) = ran(&named(&trust), None);
+    assert_eq!((text.as_str(), end), ("$HOME; a b\n", End::Code(0)));
+    trust.revoke();
+    let (text, end, _, _) = ran(&named(&trust), None);
+    assert_eq!(text, "");
+    assert!(
+        matches!(&end, End::Failed(why) if why.contains("no longer trusted")),
+        "{end:?}"
+    );
+}

@@ -1993,6 +1993,8 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
 - The command runs as `M-&`'s does (see [Shell commands](#shell-commands)), on the files as they are on disk.
 - **The prompt lists** the project's last 20 commands, the newest first. What you type runs as you typed it, even while rows
   match: `C-n` moves to a row. oso forgets them when it ends, and never lists one that you yanked a secret into.
+- **In a project you trust,** the commands that its files name come below: the recipes of a `justfile`, the targets of a
+  `Makefile`, the scripts of `package.json`, and the build and tests of cargo, go and swift. The row is just what runs.
 - **With unsaved edits** in files of the project, oso asks once before the run: `y` saves them all and then runs, `n` runs
   with what is on disk, and `C-g` runs nothing. If a file cannot be saved, nothing runs, and oso says which one. A file
   that changed on disk is not saved over: `C-x s` asks about it.

@@ -93,20 +93,20 @@ impl Editor {
         if let Some(selected) = selected {
             return selected;
         }
-        let Some(prompt) = self.prompts.last() else {
-            return String::new();
-        };
-        let typed = (self.buffer(prompt.buffer)).map_or_else(String::new, |b| b.text().to_string());
-        match prompt.default.as_ref() {
-            Some(offer)
-                if typed.is_empty()
-                    && offer.by == OfferedBy::Offer
-                    && prompt.shown_default().is_some() =>
-            {
-                offer.text.to_string()
-            }
-            _ => typed,
+        if let Some(default) = self.default_taken() {
+            return default.to_owned();
         }
+        (self.prompts.last())
+            .and_then(|prompt| self.buffer(prompt.buffer))
+            .map_or_else(String::new, |buffer| buffer.text().to_string())
+    }
+
+    /// The offered default that the innermost prompt's `RET` takes now, as nothing is typed.
+    pub(super) fn default_taken(&self) -> Option<&str> {
+        let prompt = self.prompts.last()?;
+        let empty = (self.buffer(prompt.buffer)).is_none_or(|buffer| buffer.text().is_empty());
+        let offer = (prompt.default.as_ref()).filter(|offer| offer.by == OfferedBy::Offer)?;
+        (empty && prompt.shown_default().is_some()).then_some(&*offer.text)
     }
 
     /// The innermost prompt's walk to or from its default, as `M-n` or (`older`) `M-p` makes it;

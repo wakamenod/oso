@@ -360,6 +360,7 @@ impl Dispatcher {
                 {
                     editor.offer_prompt_default(prompt, text);
                 }
+                crate::commands::prompt_opened(editor, command, prompt, args.raw().is_some());
                 self.reading.push(Reading {
                     id,
                     prefix: args.raw(),

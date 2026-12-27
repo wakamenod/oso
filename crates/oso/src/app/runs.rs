@@ -18,6 +18,8 @@
 //!   (`runs/choose.rs`), never guessed among.
 //! - A place goes to the line that its own is now, after edits (`runs/moved.rs`), or is said to be
 //!   in a file that changed since the run.
+//! - A command that the project's own files offer (`runs/offered.rs`) runs with no shell, only in a
+//!   project that is trusted then.
 //! - `run-list-errors` lists the errors and warnings of the project's files (`runs/list.rs`).
 //! - The headers say how long a run has gone on (`runs/clock.rs`), and that it failed until its
 //!   output was looked at.
@@ -46,14 +48,8 @@ mod clock;
 mod list;
 mod look;
 mod moved;
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the rows of `compile`'s prompt come next (ADR 0361, step 3c)"
-    )
-)]
 mod named;
+mod offered;
 mod places;
 pub(super) mod read;
 #[cfg_attr(
@@ -72,6 +68,8 @@ use choose::Choosing;
 use list::Listing;
 pub(crate) use list::RunListed;
 use moved::{At, CHANGED};
+pub(crate) use offered::RowsRead;
+use offered::{Offered, Ran, Row};
 use places::Want;
 use unsaved::Held;
 
@@ -79,6 +77,9 @@ use unsaved::Held;
 const MAX_RUNS: usize = 4;
 /// What another command asks while one runs for the root, as Emacs's `compile` does.
 const STOP_IT: &str = "A run goes on here.  Stop it?";
+
+/// What is said of a command from a project's files once the person trusts the project no more.
+const NOT_TRUSTED: &str = "Not run: this project is not trusted; M-x trust-project";
 
 /// The runs' state in the app, beside `shell_command`'s, which has those that go on.
 #[derive(Default)]
@@ -96,6 +97,10 @@ pub(super) struct Runs {
     listing: Option<Listing>,
     /// The file picked for a name with no directory, by its root.
     picked: HashMap<PathBuf, HashMap<String, PathBuf>>,
+    /// What a project's files offered in the prompt opened last.
+    offered: Offered,
+    /// Which of the commands that ran were rows of the project's files.
+    ran: Ran,
 }
 
 /// A command to run.
@@ -105,6 +110,9 @@ pub(super) struct Asked {
     directory: PathBuf,
     command: String,
     secret: bool,
+    /// The row of the project's files that it is: a program that runs with no shell, and only
+    /// while the project is trusted.
+    row: Option<Row>,
 }
 
 /// What `shell_command` keeps of a run that goes on.
@@ -146,19 +154,30 @@ impl App {
                     command,
                     here,
                     secret,
+                    row,
                 } => {
                     let root = self.editor.run_root(buffer);
-                    let directory = if here {
+                    let base = if here {
                         self.editor.process_directory(buffer)
                     } else {
                         root.clone()
                     };
+                    // The answer's text is the person's own command, whatever it reads.
+                    let row = row.then(|| self.row_picked(&root, &command)).flatten();
                     self.compile(Asked {
+                        directory: row
+                            .as_ref()
+                            .map_or(base.clone(), |row| row.directory(&base)),
                         root,
-                        directory,
                         command,
                         secret,
+                        row,
                     });
+                }
+                RunRequest::Offer { buffer, prompt } => {
+                    let root = self.editor.run_root(buffer);
+                    let from = self.editor.process_directory(buffer);
+                    self.offer_commands(prompt, root, from);
                 }
                 RunRequest::Again { buffer, edit } => self.compile_again(buffer, edit),
                 RunRequest::Replace => {
@@ -247,9 +266,22 @@ impl App {
         if going.count() >= MAX_RUNS {
             return self.editor.echo(format!("{MAX_RUNS} runs go on"));
         }
+        let what = match &asked.row {
+            None => What::Shell(asked.command.clone()),
+            Some(row) => {
+                let Some(trust) = self.run_trust(&asked.root) else {
+                    return self.editor.echo(NOT_TRUSTED);
+                };
+                What::Named {
+                    program: row.program,
+                    words: row.words.clone(),
+                    trust,
+                }
+            }
+        };
         let project = self.editor.is_project_root(&asked.root);
         let job = Job {
-            what: What::Shell(asked.command.clone()),
+            what,
             directory: asked.directory.clone(),
             project: project.then(|| asked.root.clone()),
             said: asked.command.clone(),
@@ -265,8 +297,11 @@ impl App {
             directory,
             command,
             secret,
+            row,
         } = &asked;
         let output = (self.editor).begin_run(root, directory, command, *secret);
+        let kept = self.editor.run_commands(root);
+        self.runs.ran.note(root, command, row.as_ref(), kept);
         let head = RunText {
             text: format!("$ {}\n", command.trim_end()),
             ..RunText::default()
@@ -287,6 +322,7 @@ impl App {
             command: command.to_owned(),
             secret,
             root: root.clone(),
+            row: self.runs.ran.of(&root, command).cloned(),
         });
         match last {
             Some(asked) if !edit => self.compile(asked),

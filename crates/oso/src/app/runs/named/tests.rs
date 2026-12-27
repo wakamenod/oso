@@ -97,8 +97,8 @@ fn a_makefile_gives_the_targets_it_names() {
 #[test]
 fn a_package_gives_its_scripts() {
     let text =
-        r#"{"name":"x","scripts":{"build":"tsc","test:unit":"x","-bad":"x","a b":"x","n":1}}"#;
-    assert_eq!(scripts(text), ["build", "test:unit"]);
+        r#"{"name":"x","scripts":{"test:unit":"x","build":"tsc","-bad":"x","a b":"x","n":1}}"#;
+    assert_eq!(scripts(text), ["build", "test:unit"], "by name");
     for text in ["", "[]", "{", r#"{"scripts":[]}"#, r#"{"scripts":"x"}"#] {
         assert!(scripts(text).is_empty(), "{text}");
     }

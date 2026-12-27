@@ -79,6 +79,8 @@ pub enum UserEvent {
     RunPlace(runs::Looked),
     /// The rows of the list of a run's errors were found (ADR 0361).
     RunListed(runs::RunListed),
+    /// What a project's files offer to run was read (ADR 0361).
+    RunRows(runs::RowsRead),
     /// enghi's thread carried out a command's request (ADR 0191).
     Enghi(enghi::Done),
     /// The tangle's thread planned or wrote, or the Org files that tangle unasked were read

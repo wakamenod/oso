@@ -28,8 +28,8 @@ pub(super) enum Reads {
     PackageJson,
 }
 
-/// The names in `bytes`, all of a file, in their order there, that run on `system`, one of
-/// `std::env::consts::OS`.
+/// The names in `bytes`, all of a file, that run on `system`, one of `std::env::consts::OS`: in their
+/// order there, but a `package.json`'s by name, as the JSON reader keeps no order.
 pub(super) fn names(reads: Reads, bytes: &[u8], system: &str) -> Vec<String> {
     if bytes.len() > MAX_BYTES {
         return Vec::new();
@@ -46,7 +46,7 @@ pub(super) fn names(reads: Reads, bytes: &[u8], system: &str) -> Vec<String> {
 }
 
 /// Whether `name` may be given to a tool: letters, digits and `_ - . : / @`, not starting with `-`.
-fn is_name(name: &str) -> bool {
+pub(super) fn is_name(name: &str) -> bool {
     let known = |c: char| c.is_ascii_alphanumeric() || "_-.:/@".contains(c);
     !name.is_empty() && name.len() <= MAX_NAME && !name.starts_with('-') && name.chars().all(known)
 }
@@ -66,11 +66,13 @@ fn scripts(text: &str) -> Vec<String> {
     let scripts = read
         .as_ref()
         .and_then(|all| all.get("scripts")?.as_object());
-    kept(
-        (scripts.into_iter().flatten())
-            .filter(|(_, command)| command.is_string())
-            .map(|(name, _)| name.clone()),
-    )
+    let mut names: Vec<String> = (scripts.into_iter().flatten())
+        .filter(|(_, command)| command.is_string())
+        .map(|(name, _)| name.clone())
+        .collect();
+    // So whichever way the reader is built: a dependency can make it keep the order.
+    names.sort();
+    kept(names)
 }
 
 /// The targets that a makefile names itself: no pattern, no name made of a variable, none within a

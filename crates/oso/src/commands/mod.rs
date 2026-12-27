@@ -378,6 +378,19 @@ pub(crate) fn prompt_rows(
     runs::prompt_rows(editor, name)
 }
 
+/// The prompt of the command `name` opened, with a prefix argument if `prefix`: `compile`'s asks the
+/// host for the commands that the project's files offer (ADR 0361).
+pub(crate) fn prompt_opened(
+    editor: &mut oso_core::editor::Editor,
+    name: Option<&str>,
+    prompt: oso_core::minibuffer::PromptId,
+    prefix: bool,
+) {
+    if name == Some(runs::COMPILE) && !prefix {
+        runs::prompt_opened(editor, prompt);
+    }
+}
+
 /// The label of the prompt the command `name` opens, with a prefix argument if `prefix`, where it
 /// says more than the command's own: `M-!`'s, `M-&`'s and `compile`'s name the directory the
 /// command runs in (ADR 0261, ADR 0361).
