@@ -97,8 +97,12 @@ pub fn variables(parts: &Parts<'_>) -> Result<Vec<(String, OsString)>, NotUtf8> 
     ])
 }
 
-/// Keeps opencode from reading the project's own configuration.
-pub const NO_PROJECT_VARIABLE: &str = "OPENCODE_DISABLE_PROJECT_CONFIG";
+/// Keep opencode from reading the project's own configuration. It has two names for this, and the first, once it
+/// is set, counts alone, whatever its value: so both are set (measured with opencode 2.6.7).
+pub const NO_PROJECT_VARIABLES: [&str; 2] = [
+    "OPENCODE_CONFIG_PROJECT_DISABLE",
+    "OPENCODE_DISABLE_PROJECT_CONFIG",
+];
 
 /// Where opencode reads the person's configuration, for a process that is to read none of it.
 pub const DIRECTORY_VARIABLE: &str = "OPENCODE_CONFIG_DIR";
@@ -136,10 +140,12 @@ pub fn reading(empty: &Path) -> Result<Vec<(String, OsString)>, NotUtf8> {
             { "action": "experimental.permission.save", "resource": "*", "effect": "deny" },
         ],
     });
+    let [project, project_too] = NO_PROJECT_VARIABLES;
     Ok(vec![
         (CONTENT_VARIABLE.to_owned(), content.to_string().into()),
         (NO_UPDATE_VARIABLE.to_owned(), "1".into()),
-        (NO_PROJECT_VARIABLE.to_owned(), "1".into()),
+        (project.to_owned(), "1".into()),
+        (project_too.to_owned(), "1".into()),
         (NO_CLAUDE_VARIABLE.to_owned(), "1".into()),
         (NO_MODELS_VARIABLE.to_owned(), "1".into()),
         (DIRECTORY_VARIABLE.to_owned(), empty.into()),
@@ -196,7 +202,7 @@ mod tests {
 
     use super::{
         ARGUMENTS, CONTENT_VARIABLE, DIRECTORY_VARIABLE, FILE_VARIABLE, NO_CLAUDE_VARIABLE,
-        NO_MODELS_VARIABLE, NO_PROJECT_VARIABLE, NO_UPDATE_VARIABLE, Parts, Permissions, SET,
+        NO_MODELS_VARIABLE, NO_PROJECT_VARIABLES, NO_UPDATE_VARIABLE, Parts, Permissions, SET,
         Tools, reading, variables,
     };
     use crate::sessions::identity::{Origin, SessionId};
@@ -211,7 +217,8 @@ mod tests {
         };
         assert_eq!(of(DIRECTORY_VARIABLE).as_deref(), Some("/state/empty"));
         for on in [
-            NO_PROJECT_VARIABLE,
+            NO_PROJECT_VARIABLES[0],
+            NO_PROJECT_VARIABLES[1],
             NO_UPDATE_VARIABLE,
             NO_CLAUDE_VARIABLE,
             NO_MODELS_VARIABLE,
