@@ -53,7 +53,8 @@ fn ret_on_a_patch_s_line_opens_its_file_at_the_line() {
     assert_eq!(app.state()["cursor"]["row"], 6);
     app.send_keys("C-n C-n C-n C-n C-f C-f RET");
     app.wait_for("the file", |state| state["buffer"]["name"] == "rain.txt");
-    let state = app.state();
+    // Its name shows before its text has come, and the cursor goes to the line with that.
+    let state = app.wait_until_ready();
     assert_eq!(state["cursor"]["row"], 3, "at `shower`: {state}");
     assert_eq!(state["cursor"]["column"], 1, "at its column");
 
