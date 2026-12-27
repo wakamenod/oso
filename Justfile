@@ -751,7 +751,7 @@ snapshots-pending:
 # Eight at once: each says only that it passed, or was skipped, and what a failed one printed
 # comes last.
 # Test the bundle's signing, check and smoke run, the packaging scripts that read what other programs print, the dist tag check, the dists index, the one-command release, the dist setup's checks, the CEF lists and the nightly CEF job, a self-built CEF's choice, the pre-commit hook's match for git commit and its check of the work tree, the check of WindowServer's Mach ports, and the page scripts' objects
-script-tests: page-scripts
+script-tests: page-scripts opencode-plugin
     @dir=$(mktemp -d); trap 'rm -rf "$dir"' EXIT; \
     printf '%s\n' \
         'bash .claude/hooks/git-commit-test.sh' \
@@ -785,6 +785,20 @@ page-scripts:
         echo "error: no node, which CI needs to check the page scripts"; exit 1; \
     else \
         echo "note: no node, so the page scripts are not checked"; \
+    fi
+
+# oso's plugin for opencode is text to Rust too. node runs its hook with a stand-in for opencode and
+# checks which reads it makes a question (ADR 0341). Without node it only says so, except on CI's Linux,
+# whose image has it: "just ci (ubuntu-latest)", after a push to main, is the job that surely runs it.
+# Windows starts no opencode.
+# Run the opencode plugin's hook with node and check what it asks
+opencode-plugin:
+    @if command -v node >/dev/null 2>&1; then \
+        node crates/oso/tools/check-opencode-plugin.mjs; \
+    elif [ -n "${CI:-}" ] && [ "$(uname -s)" = Linux ]; then \
+        echo "error: no node, which CI needs to check the opencode plugin"; exit 1; \
+    else \
+        echo "note: no node, so the opencode plugin is not checked"; \
     fi
 
 # Rewrite the text-grid snapshots; review the result with `git diff`, like code

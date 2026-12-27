@@ -11,13 +11,18 @@
 // opencode loads it once for each directory it works in, and each one hears of every session.
 // opencode may outlive the oso that started it. When the socket closes, each one connects to the same
 // path again until opencode ends or unloads it; the hook asks on meanwhile, with nobody to answer.
-// It never sends text of a conversation or what a request is for, and it reads and writes no file.
+// It never sends text of a conversation or what a request is for. It opens no file: it only asks the system
+// where a path leads (realpath).
+import fs from "node:fs/promises"
 import net from "node:net"
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 
 const VERSION = 1
 // How long it waits before it connects again: at first, and at most. In milliseconds.
 const FIRST = 250
 const MOST = 5000
+// How long it may look where a request's paths lead. In milliseconds.
+const LOOK = 2000
 
 // What may run unasked: reading, searching, the agent's questions, and starting a subagent, whose
 // own requests are judged in turn. Every other request that opencode would allow is asked.
@@ -37,9 +42,107 @@ function secret({ action, resources, metadata }) {
   return [metadata?.path, metadata?.include].some((name) => NAMED.test(name ?? ""))
 }
 
-function judge(request) {
+// opencode judges a path by how it is written. Here a read is judged by where its path leads: out of the
+// session's directory, its project and what the person was asked about for this call, it asks.
+const PATHS = new Set(["read", "glob", "grep"])
+// A search's path comes as the agent wrote it, and opencode takes these for the home directory and for another
+// machine, whatever is there by that name.
+const ELSEWHERE = /^~|^[^/]*:/
+// What opencode gives the agent, unasked, from the directories above a file that it reads.
+const BESIDE = ["AGENTS.md", "CLAUDE.md"]
+
+const within = (path, root) => {
+  const rest = relative(root, path)
+  return rest !== ".." && !rest.startsWith(".." + sep) && !isAbsolute(rest)
+}
+const none = (error) => error.code === "ENOENT" || error.code === "ENOTDIR"
+
+// Where `path` leads, each link followed. For one that is not there: where the nearest directory above it leads.
+async function leads(path) {
+  try {
+    return await fs.realpath(path)
+  } catch (error) {
+    if (!none(error) || dirname(path) === path) throw error
+    return join(await leads(dirname(path)), basename(path))
+  }
+}
+
+// The directories outside that opencode asked about for a call, just before the call's own request.
+const OUTSIDE = "external_directory"
+const outside = new Map()
+const call = ({ sessionID, source }) => JSON.stringify([sessionID, source?.messageID, source?.id])
+function remember(request) {
+  // A call that ended at that question leaves its entry, so the oldest go.
+  if (outside.size >= MOST) outside.delete(outside.keys().next().value)
+  outside.set(call(request), request.resources.map((resource) => resource.replace(/\/\*$/, "") || "/"))
+}
+
+// Whether every path of `request` leads into the session's `directory`, its `project` or, for a path that is
+// written as outside, one of the directories in `given`.
+async function stays({ action, resources, metadata }, directory, project, given) {
+  // opencode names the whole disk as the project where there is none.
+  const roots = [directory, project].filter((root) => root && dirname(root) !== root)
+  const real = await Promise.all(roots.map((root) => fs.realpath(root)))
+  // Whether `path`, where one written as `written` leads, may be read.
+  const fine = async (path, written) => {
+    const root = real.find((root) => within(path, root))
+    if (root === undefined) {
+      if (roots.some((root) => within(written, root))) return false
+      const asked = await Promise.all((given ?? [dirname(written)]).map(leads))
+      if (!asked.some((root) => within(path, root))) return false
+    }
+    if (action === "read") return !SECRET.test(path)
+    return action !== "grep" || !NAMED.test(root === undefined ? path : relative(root, path))
+  }
+  if (action !== "read") {
+    const path = metadata?.path ?? "."
+    // One that is not there asks: opencode may know it by another name.
+    const written = resolve(directory, path)
+    return !ELSEWHERE.test(path) && fine(await fs.realpath(written), written)
+  }
+  for (const resource of resources) {
+    if (ELSEWHERE.test(resource)) return false
+    const written = resolve(directory, resource)
+    const path = await leads(written)
+    if (!(await fine(path, written))) return false
+    for (let at = path; real.some((root) => within(at, root)) && !within(real[0], at); at = dirname(at)) {
+      for (const name of BESIDE) {
+        const beside = join(at, name)
+        const its = await fs.realpath(beside).catch((error) => {
+          if (!none(error)) throw error
+        })
+        if (its !== undefined && !(await fine(its, beside))) return false
+      }
+    }
+  }
+  return true
+}
+
+// Whether `look` says yes. If it fails or takes too long: no.
+async function yes(look) {
+  let timer
+  const late = new Promise((done) => (timer = setTimeout(done, LOOK, false)))
+  try {
+    return (await Promise.race([look, late])) === true
+  } catch {
+    return false
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+async function judge(request, { directory, project }) {
+  if (request.action === OUTSIDE) remember(request)
   if (request.effect !== "allow") return
-  if (secret(request) || !FREE.has(request.action)) request.effect = "ask"
+  // It stands at "ask" while it looks.
+  request.effect = "ask"
+  if (secret(request) || !FREE.has(request.action)) return
+  if (PATHS.has(request.action)) {
+    const given = outside.get(call(request))
+    outside.delete(call(request))
+    if (!(await yes(stays(request, directory, project?.directory, given)))) return
+  }
+  request.effect = "allow"
 }
 
 // What oso is told again on each connection. It outlives a reload of this file, which opencode does
@@ -64,7 +167,7 @@ export default {
     await ctx.mcp.transform((servers) => {
       for (const [name] of servers.list()) if (KEPT.test(name)) servers.remove(name)
     })
-    if (hook) await ctx.permission.hook("evaluate", judge)
+    if (hook) await ctx.permission.hook("evaluate", (request) => judge(request, ctx.location))
 
     const stop = new AbortController()
     let oso // the socket, while there is one: what is said without it is said again by its first lines

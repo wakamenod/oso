@@ -1494,7 +1494,8 @@ an ASCII one.
   with it the file's stamp, as it can `browser/agent-sites`.
 - oso's plugin for opencode ([ADR 0341](adr/0341-agent-drivers-per-session.md), section 10) is code that
   opencode runs, in `opencode-plugin/` in oso's state directory (`0700`, the file `0600`, refused if
-  another user can change it or the way to it). Before each start its bytes are compared with the text in
+  another user can change it or the way to it). It opens no file; its hook asks the system where the path of a
+  read leads. Before each start its bytes are compared with the text in
   oso, and a file that differs is replaced. An agent's shell can still change it while a session runs, as
   it can any file of the person's.
 - Dev state handoff for hot reload goes process-to-process in memory, never
@@ -1710,8 +1711,16 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     never sent, and no orchestrator answers a request of opencode's. A subagent's title is opencode's text, cut
     and shown as text; it decides nothing. A denial's words are queued as the person's next message, and the
     row says they were sent only if they were queued.
-  - With `opencode_permissions = "own"` what runs unasked is for opencode's own configuration to say, and the
-    footer says so in the alarm colour.
+  - **A read is judged by where its path leads, not by how it is written.** `read`, `glob` and `grep` run unasked only in the
+    session's directory and its project, each link followed. What leads out asks, and so does what cannot be told within 2 s. For
+    a path that is written as outside opencode asks about its directory, and what leads out of that one too asks again. An
+    `AGENTS.md` or `CLAUDE.md` that opencode gives with a file read is judged with it, and `.env` by both its names.
+    - It does not cover a link that changes between the look and the read, a hard link, the `AGENTS.md` or `CLAUDE.md` of the
+      session's own directory and above, which opencode reads at the start, opencode's experimental `machines`, with which a
+      session may have a working directory that the hook does not know, or an opencode whose searches follow links (2.6.7's
+      do not; looked at again with each new version).
+  - With `opencode_permissions = "own"` what runs unasked is for opencode's own configuration to say, links that lead out
+    too, and the footer says so in the alarm colour.
   - Every other turn that runs in the process (step 6.8), one that opencode started itself or a subagent's, is
     stopped at oso's exit by the plugin's interrupt, with a fixed wait of 100 ms inside the same second; no cancel
     of the session's own turn reaches it. Measured, a subagent's command was gone 30 to 40 ms after the interrupt,

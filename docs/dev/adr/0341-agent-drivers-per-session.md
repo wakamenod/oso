@@ -339,7 +339,8 @@ no side questions"), and nothing of it is drawn. There is no emulation at first,
   whose path or file filter names one (the author, 2026-12-24): opencode asks for a search by its
   words alone. **A search can still show a line of a `.env` file unasked:** one whose filter matches
   the file without naming it, such as `.en*`, even when git ignores the file; and one with no filter,
-  when git does not ignore it. `[sessions] opencode_permissions = "own"` leaves the person's
+  when git does not ignore it. **A read is judged by where its path leads,** not by how it is written: "Where a
+  read leads" below. `[sessions] opencode_permissions = "own"` leaves the person's
   configuration as it is; the session's footer then says so. As it widens what an
   agent may do, it applies from oso's next start only, never from a file that a group can change, and
   an agent's restart question names it (the author, 2026-12-24).
@@ -479,7 +480,7 @@ So oso loads **a small plugin of its own** (Q11):
   dependency, no package fetched.
 - It connects to a Unix socket of oso's and writes a line for each `session.execution.*` event of
   any session: its type and the session's id, never text. It takes one command, to interrupt the
-  session. It also holds section 5's hook.
+  session. It also holds section 5's hook. It opens no file; the hook asks the system where a path leads.
 - It also says when a session moved, with the new directory, and that a request of a session waits, with
   the session's id alone (the author, 2026-12-24). ACP tells oso neither for a session that opencode
   started itself.
@@ -1381,6 +1382,52 @@ replaces "at most four questions, nine options each" of step 8.3, and its list o
   the tool's.
 - **A form that oso cannot read is declined too,** where its id can be read, and not refused with an error: a decline was measured,
   so the row under the turn can say what happened and why. Without an id that can be sent back it is still an error.
+
+## Where a read leads (2026-12-27)
+
+A read is judged by where its path leads, not by how it is written. For `read`, `glob` and `grep` the plugin's hook asks
+the system where the path leads, with `realpath`:
+
+- **Inside, it runs unasked,** a link too: inside is the session's directory and its project's, each looked up anew each
+  time. Where opencode names the whole disk as the project, as it does with none, only the session's directory counts.
+- **Written as inside, and it leads out: it asks.**
+- **Written as outside:** opencode asks about a directory, `DIR/*`, before the read. After a yes the read runs with no
+  second question if it leads to below where `DIR` itself leads. If it leads to yet another place, it asks again. The
+  hook knows `DIR` from opencode's own request for the same call; without one it takes the directory of the path.
+- **`.env` asks by either name,** the one written and the one it leads to.
+- **An `AGENTS.md` or `CLAUDE.md` that opencode gives with a file read,** from the directories between that file and the
+  session's own, is judged the same way. One that leads out makes that read ask, even when the file itself is not
+  there. opencode takes the directories above where the file really is, not above a link that led to it, and so does the
+  hook.
+- **A file that is not there** is judged by the nearest directory above it that is. A search at nothing asks, and so
+  does a path that opencode takes for the home directory (`~`) or for another machine (`NAME:`).
+- **`..` is taken away by the text,** as opencode does before it reads or searches.
+- **What cannot be told asks:** a look that fails, a loop of links, one that takes over 2 s. A request stands at "ask"
+  while the hook looks, and a hook that fails makes the read fail. A whole path in other capitals than the disk's asks
+  too, on a Mac's disk that takes them for the same.
+- The hook opens no file and lists no directory.
+
+`just opencode-plugin` runs the hook under node with a stand-in for opencode, a case for each of these. Measured with
+opencode 2.6.7 on macOS and a stand-in for the model: opencode waits for the hook, and its searches follow no link they
+meet, so where a search starts is what counts.
+
+What stays open:
+
+- A link that changes between the look and opencode's read. Whoever changes it then already runs a program.
+- A hard link, which nothing tells from the file itself. git carries none.
+- The `AGENTS.md` or `CLAUDE.md` of the session's own directory and those above it: opencode reads them at the start,
+  with no hook.
+- `opencode_permissions = "own"`: opencode's own rules hold, and the hook is off.
+- An opencode whose searches follow links.
+- opencode's experimental `machines`, off unless a configuration or `OPENCODE_FLAGS` turns it on: a session may then
+  have a working directory of its own, where a relative path begins, and the hook does not know it. Read in opencode's
+  text, not tried.
+
+**With each new opencode version** these are measured again: that opencode waits for the hook and does not go on when it
+fails, what the hook is told of a path, where a relative one begins and what becomes of `..`, which files are given with
+a read, from above which directory, and whether `glob` and `grep` follow links.
+
+Not measured: Linux, and a slow network volume.
 
 ## Changes to accepted ADRs
 

@@ -1,0 +1,290 @@
+// Runs oso's plugin for opencode (crates/oso/src/sessions/driver/opencode/plugin/index.js) with a stand-in for
+// opencode, and checks which reads and searches its hook makes a question (ADR 0341, "Where a read leads"). It
+// makes a project of its own in a temporary directory, with a socket, and one file in /tmp. It starts no process and
+// reaches no network. `just opencode-plugin` runs it.
+import fs from "node:fs/promises";
+import { realpathSync, mkdtempSync, rmSync } from "node:fs";
+import net from "node:net";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+if (process.platform === "win32") {
+  console.log("The opencode plugin is not checked on Windows, where oso starts no opencode.");
+  process.exit(0);
+}
+
+const root = realpathSync(mkdtempSync(join(tmpdir(), "oso-plugin-")));
+const at = (path) => join(root, path);
+const shared = `/tmp/${basename(root)}.txt`;
+let failed = 0;
+
+async function files(paths) {
+  for (const path of paths) {
+    await fs.mkdir(join(at(path), ".."), { recursive: true });
+    await fs.writeFile(at(path), "x\n");
+  }
+}
+const link = (to, path) => fs.symlink(to, at(path));
+
+// The hook of the plugin, for a session in `directory` of `project`.
+async function hook(directory, project) {
+  let judge;
+  const { default: plugin } = await import(pathToFileURL(at("plugin.mjs")));
+  const end = await plugin.setup({
+    options: { socket: at("sock"), hook: true },
+    location: { directory, project: { directory: project } },
+    mcp: { transform: async (change) => change({ list: () => [], remove() {} }) },
+    permission: { hook: async (_, given) => (judge = given) },
+    event: {
+      async *subscribe({ signal }) {
+        await new Promise((done) => signal.addEventListener("abort", done));
+      },
+    },
+    session: { interrupt: async () => {}, wait: async () => {} },
+  });
+  return { judge, end };
+}
+
+// What becomes of `request`, which opencode would allow: "allow", "ask" or "fails".
+async function outcome(judge, request) {
+  const it = { effect: "allow", resources: [], ...request };
+  try {
+    await judge(it);
+  } catch {
+    return "fails";
+  }
+  return it.effect;
+}
+const read = (...resources) => ({ action: "read", resources });
+// The request for a call that opencode asks about first, as it is written as outside: about `dir`.
+let calls = 0;
+const after = (dir, request) => {
+  const source = { type: "tool", messageID: "msg_1", id: `call_${(calls += 1)}` };
+  return { dir, ...request, sessionID: "ses_1", source };
+};
+const search = (action, path, include) => ({ action, resources: ["word"], metadata: { root: ".", path, include } });
+const grep = (path, include) => search("grep", path, include);
+const glob = (path) => search("glob", path);
+
+async function expect(judge, point, wanted, requests) {
+  for (const [name, request] of Object.entries(requests)) {
+    const { dir, ...its } = request;
+    if (dir !== undefined) {
+      const about = { action: "external_directory", resources: [join(dir, "*")], metadata: undefined };
+      const first = await outcome(judge, { ...its, ...about });
+      if (first !== "ask") throw new Error(`${name}: ${dir} was not asked about`);
+    }
+    const got = await outcome(judge, its);
+    if (got === wanted) continue;
+    failed += 1;
+    console.error(`point ${point}: ${name}: ${got}, not ${wanted}`);
+  }
+}
+
+const server = net.createServer((socket) => socket.resume()).listen(at("sock"));
+try {
+  // Under a name that every node takes for a module: the older ones take a .js file for one only by a package.json.
+  const text = new URL("../src/sessions/driver/opencode/plugin/index.js", import.meta.url);
+  await fs.copyFile(fileURLToPath(text), at("plugin.mjs"));
+  await files(["p/own.txt", "p/sub/f.txt", "p/.env", "p/web/api/x.txt", "p/lib/b/y.txt", "p/sec/c/y.txt"]);
+  await files(["p2/near.txt", "out/secret.txt", "out/dir/s.txt", "out/.env"]);
+  await link(at("out/secret.txt"), "p/file");
+  await link(at("out/dir"), "p/dir");
+  await link("../own.txt", "p/sub/inside");
+  await link(at("p/file"), "p/sub/twice");
+  await link(".env", "p/plain");
+  await link("loop", "p/loop");
+  await link(at("p2"), "p/alike");
+  await link(at("out/secret.txt"), "p/web/AGENTS.md");
+  await link(at("out/secret.txt"), "p/lib/CLAUDE.md");
+  await link("../.env", "p/sec/AGENTS.md");
+  await files(["p/fine/x.txt", "p/inner/f.txt", "out2/f.txt"]);
+  await link(at("p/fine"), "p/inner/alias");
+  await link(at("p/web"), "p/inner/web");
+  await link(at("out/secret.txt"), "p/inner/AGENTS.md");
+  await link("secret.txt", "out/stays");
+  await link(at("p/own.txt"), "out/back");
+  await link(at("p2/near.txt"), "out/leaves");
+  await link(at("p2"), "out/away");
+  await link(at("out"), "ol");
+  await link(at("p"), "second");
+  await link(at("out/dir"), "p/~");
+  await fs.mkdir(at("p/m1:"));
+
+  const { judge, end } = await hook(at("p"), at("p"));
+  await expect(judge, "1, the path from the session's directory", "allow", {
+    "a file": read("own.txt"),
+    "a file by its whole path": read(at("p/sub/f.txt")),
+    "a search with no path": grep(),
+    "a search in a directory": grep("sub"),
+    "a search by a whole path": glob(at("p/sub")),
+    "a listing with no path": glob(),
+  });
+  await expect(judge, "2 and 4, a link that stays inside", "allow", {
+    "a file": read("sub/inside"),
+    "a search": grep("sub/inside"),
+  });
+  await expect(judge, "2 and 4, a link that leads out", "ask", {
+    "a file": read("file"),
+    "a file by its whole path": read(at("p/file")),
+    "through a directory": read("dir/s.txt"),
+    "a directory": read("dir"),
+    "a link to a link": read("sub/twice"),
+    "to a place whose name begins alike": read("alike/near.txt"),
+    "the second of two": read("own.txt", "file"),
+    "a search at a file": grep("file"),
+    "a search at a directory": grep("dir"),
+    "a search by a longer way": grep("sub/../dir"),
+    "a listing": glob("dir"),
+  });
+  await expect(judge, "4, outside, and it stays where the person was asked about", "allow", {
+    "a file": after(at("out"), read(at("out/secret.txt"))),
+    "a file further down": after(at("out"), read(at("out/dir/s.txt"))),
+    "a file that is not there": after(at("out"), read(at("out/none.txt"))),
+    "the directory": after(at("out"), read(at("out"))),
+    "a search in it": after(at("out"), grep(at("out"))),
+    "a link in it that stays": after(at("out"), read(at("out/stays"))),
+    "the directory is a link": after(at("ol"), read(at("ol/secret.txt"))),
+    "a search in one that is a link": after(at("ol"), grep(at("ol"))),
+    "a link in it back into the project": after(at("out"), read(at("out/back"))),
+    "with no directory told": read(at("out/secret.txt")),
+    "a link that stays, with none told": read(at("out/stays")),
+  });
+  await expect(judge, "4, outside, and it leads out of where the person was asked about", "ask", {
+    "a link to a file": after(at("out"), read(at("out/leaves"))),
+    "a search at it": after(at("out"), grep(at("out/leaves"))),
+    "through a linked directory": after(at("out"), read(at("out/away/near.txt"))),
+    "by the directory's second name": after(at("ol"), read(at("ol/leaves"))),
+    "a file whose directory begins alike": after(at("out"), read(at("out2/f.txt"))),
+    "with no directory told": read(at("out/leaves")),
+    "another directory was asked about": after(at("out/dir"), read(at("out/secret.txt"))),
+    "a link in the project, and that question was for elsewhere": after(at("p2"), read("file")),
+  });
+  // Asked about, with the read still to come: opencode asks by itself, and two calls at once, one of a subagent.
+  const about = (request, dir, effect) =>
+    judge({ ...request, action: "external_directory", resources: [`${dir}/*`], effect });
+  const first = { ...after(undefined, grep(at("out/away"))) };
+  const second = { ...first, sessionID: "ses_2", metadata: { root: ".", path: at("ol") } };
+  await about(first, at("out/away"), "ask");
+  await about(second, at("ol"), "allow");
+  await expect(judge, "4, two calls at once", "allow", { "the first": first, "the second": second });
+  // What was asked about counts for that call alone, and once.
+  const once = after(at("out/away"), read(at("out/away/near.txt")));
+  await expect(judge, "4, a linked directory that was asked about", "allow", { "its file": once });
+  const { dir: _, ...again } = once;
+  await expect(judge, "4, a question of an earlier call", "ask", {
+    "the same id": { ...again, resources: [at("out/leaves")] },
+  });
+  // The system's own link: /tmp is /private/tmp on a Mac.
+  await fs.writeFile(shared, "x\n");
+  await expect(judge, "4, /tmp", "allow", {
+    "by /tmp": after("/tmp", read(shared)),
+    "by its real name": after(realpathSync("/tmp"), read(join(realpathSync("/tmp"), basename(shared)))),
+    "asked about by the other name": after(realpathSync("/tmp"), read(shared)),
+    "one that is not there": after("/tmp", read(`${shared}.none`)),
+  });
+  await expect(judge, "4, not a read", "ask", {
+    "another directory": { action: "external_directory", resources: [at("out/*")] },
+    "a command": { action: "shell", resources: ["cat own.txt"] },
+    "an edit": { action: "edit", resources: ["own.txt"] },
+  });
+  await expect(judge, "5, .env by either name", "ask", {
+    "its own": read(".env"),
+    "a link of another name": read("plain"),
+    "a search at that link": grep("plain"),
+    "a search that names it": grep(undefined, ".env"),
+    "one outside": read(at("out/.env")),
+  });
+  await expect(judge, "6, a path that is not there", "allow", {
+    "a file": read("none.txt"),
+    "a directory too": read("none/none.txt"),
+  });
+  await expect(judge, "6, one below a link", "ask", { "a file": read("dir/none.txt") });
+  await expect(judge, "7, what cannot be told", "ask", {
+    "a loop": read("loop"),
+    "a search at a loop": grep("loop"),
+    "a search at nothing": grep("none"),
+    "the home directory": grep("~/x"),
+    "the home directory, and one here is called so": grep("~"),
+    "another machine": grep("m1:/x"),
+    "another machine, and a directory here is called so": grep("m1:"),
+    "a read on another machine": read("m1:/x"),
+  });
+  await expect(judge, "AGENTS.md, one that leads out", "ask", {
+    "beside the file": read("web/x.txt"),
+    "above it": read("web/api/x.txt"),
+    "beside a directory": read("web/api"),
+    "CLAUDE.md": read("lib/b/y.txt"),
+    "one that leads to .env": read("sec/c/y.txt"),
+  });
+  // opencode looks above where a file really is, and not above the link that led to it.
+  await expect(judge, "AGENTS.md, above a link", "allow", { "beside the link": read("inner/alias/x.txt") });
+  await expect(judge, "AGENTS.md, above a link", "ask", {
+    "beside the real file": read("inner/web/x.txt"),
+    "a file beside the link": read("inner/f.txt"),
+  });
+  // opencode takes ".." away by the text, so this is a place in the project, and not beside where the link leads.
+  await expect(judge, "1, .. behind a link", "allow", {
+    "a file": read("dir/../own.txt"),
+    "a search": grep("dir/../sub"),
+    "a search by a whole path": glob(`${at("p/dir")}/../sub`),
+  });
+  // opencode gives none to a search.
+  await expect(judge, "AGENTS.md, a search", "allow", { "below it": grep("web/api") });
+
+  // It fails, or takes too long: never through.
+  const { realpath } = fs;
+  fs.realpath = async () => {
+    throw new Error("broken");
+  };
+  await expect(judge, "7, a look that fails", "ask", { "a read": read("own.txt"), "a search": grep() });
+  fs.realpath = () => {
+    throw new Error("broken at once");
+  };
+  await expect(judge, "7, a look that fails at once", "ask", { "a read": read("own.txt"), "a search": grep() });
+  fs.realpath = () => new Promise(() => {});
+  const began = Date.now();
+  await expect(judge, "7, a look with no end", "ask", { "a read": read("own.txt") });
+  const took = Date.now() - began;
+  if (took < 1900 || took > 10000) {
+    failed += 1;
+    console.error(`point 7: it waited ${took} ms, not about 2 s`);
+  }
+  fs.realpath = realpath;
+  end();
+
+  // A session below its project's root, whose reads reach the whole project, and one in no project.
+  const below = await hook(at("p/sub"), at("p"));
+  await expect(below.judge, "3, the project's directory", "allow", {
+    "above the session's": read("../own.txt"),
+    "a search": grep(".."),
+  });
+  await expect(below.judge, "3, the project's directory", "ask", {
+    "a link above": read("../file"),
+    "a search": grep("../dir"),
+    "beside AGENTS.md": read("../web/api/x.txt"),
+  });
+  below.end();
+  const alone = await hook(at("p"), "/");
+  await expect(alone.judge, "3, no project", "ask", { "a link that leads out": read("file") });
+  await expect(alone.judge, "3, no project", "allow", { "a file": read("own.txt") });
+  alone.end();
+  // The directory itself is reached by a link, and is looked up anew each time.
+  const linked = await hook(at("second"), at("second"));
+  await expect(linked.judge, "3, a directory that is a link", "allow", {
+    "a file": read("own.txt"),
+    "a search": grep("sub"),
+  });
+  await expect(linked.judge, "3, a directory that is a link", "ask", { "a link that leads out": read("file") });
+  await fs.unlink(at("second"));
+  await link(at("out"), "second");
+  await expect(linked.judge, "3, it leads elsewhere now", "allow", { "a file": read("secret.txt") });
+  linked.end();
+} finally {
+  server.close();
+  rmSync(root, { recursive: true, force: true });
+  rmSync(shared, { force: true });
+}
+if (failed) process.exit(1);
+console.log("The plugin asks for each read that leads out of the project.");

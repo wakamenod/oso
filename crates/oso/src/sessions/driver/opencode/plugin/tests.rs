@@ -1,6 +1,7 @@
-//! Tests of the plugin's text and of the file it is written to.
+//! Tests of the plugin's text and of the file it is written to. What its hook asks is checked by
+//! `just opencode-plugin`, which runs the text with node.
 //!
-//! Must not depend on: opencode; no test runs the text.
+//! Must not depend on: opencode; no test here runs the text.
 
 use std::fs;
 use std::io::{self, Write as _};
