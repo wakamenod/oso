@@ -1859,7 +1859,7 @@ As Emacs's `newcomment.el` ([ADR 0224](adr/0224-comment-commands.md)):
   shown, its lines, and point stays. `M-x comment-region` and `M-x uncomment-region` always
   comment or uncomment.
 - The markers are the mode's: `//` (Rust, Go, JavaScript, TypeScript, TSX, C, C++, Swift,
-  Dart, Java, Kotlin, Groovy, PHP), `#` (Ruby, Bash, Python, TOML, YAML, Makefile, Dockerfile, Just), `%` (LaTeX), `;;` (Emacs Lisp), `--` (Lua, SQL), or around each line `/* */` (CSS)
+  Dart, Java, Kotlin, Groovy, Objective-C, PHP), `#` (Ruby, Bash, Python, TOML, YAML, Makefile, Dockerfile, Just), `%` (LaTeX), `;;` (Emacs Lisp), `--` (Lua, SQL), or around each line `/* */` (CSS)
   and `<!-- -->` (HTML, XML, Markdown). In a Vue file each line takes those of its part, a script's, a style's or the template's, and a region its
   first line's ([ADR 0367](adr/0367-vue.md)). So does the HTML around PHP ([ADR 0366](adr/0366-php.md)). They go at the region's least indentation with one space after; uncommenting takes
   the marker and one space. JSON, Fundamental mode and the text buffers have none: "No comment
@@ -1874,7 +1874,7 @@ As Emacs's `electric-pair-mode`, on by default
 
 - `(`, `[` and `{` bring their closer, the cursor between, but not before a letter, digit or
   `_`, nor after `\`. `"` pairs in every mode that pairs but LaTeX; `'` only in TOML, CSS,
-  HTML, XML, Vue, PHP, YAML, C, C++, Go, Java, Kotlin, Groovy, JavaScript, TypeScript, Ruby, Bash, Lua, Dart, Python, Makefile, Dockerfile, Just and SQL, never after a
+  HTML, XML, Vue, PHP, YAML, C, C++, Objective-C, Go, Java, Kotlin, Groovy, JavaScript, TypeScript, Ruby, Bash, Lua, Dart, Python, Makefile, Dockerfile, Just and SQL, never after a
   letter or in a comment; `` ` `` in Markdown, Go, JavaScript, TypeScript, Ruby, Bash, Makefile, Dockerfile and Just, in a Vue file's scripts, in PHP but not the HTML around it, and in a commit's,
   a pull request's and a review's message, a session's composer and a brief. No quote pairs
   inside a string, next to the same quote, or before a letter.
@@ -2036,7 +2036,8 @@ step 3):
   with a name, after modifiers and annotations, `companion object`, and `constructor` and `init`
   with nothing before them; in Groovy `class`, `interface`, `enum`, `trait`, `record` and `@interface`, a method
   with a type, `def` or a modifier before its name, a constructor, and a block that opens at the line's start, as
-  `dependencies {`; in C and C++ a line at the line's start
+  `dependencies {`; in Objective-C `@interface`, `@implementation` and `@protocol`, each to its `@end`, the methods in
+  them, and what C has; in C and C++ a line at the line's start
   that begins with a name, not a
   `namespace`, `extern`, `using` or `template` line, a label, or one ending with `,` or `\`; in
   Ruby `def`, `class` and `module`, after `private` and its kin, ending before the next of its
@@ -2313,7 +2314,7 @@ highlights. A buffer's language is its major mode, from the file's name
 on a visit and on `C-x C-w`, and set by hand with `rust-mode`, `markdown-mode`, `toml-mode`,
 `go-mode`, `typescript-mode`, `tsx-mode`, `javascript-mode`, `html-mode`, `css-mode`,
 `json-mode`, `yaml-mode`, `c-mode`, `cpp-mode`, `ruby-mode`, `bash-mode`, `dart-mode`, `python-mode`, `makefile-mode`,
-`dockerfile-mode`, `just-mode`, `java-mode`, `kotlin-mode`, `groovy-mode`, `xml-mode`, `vue-mode`, `php-mode`, `latex-mode`,
+`dockerfile-mode`, `just-mode`, `java-mode`, `kotlin-mode`, `groovy-mode`, `objc-mode`, `xml-mode`, `vue-mode`, `php-mode`, `latex-mode`,
 `swift-mode` and `fundamental-mode` (`M-x`, no keys),
 which refuse an internal buffer. Go, TypeScript, TSX and JavaScript are highlighted too (ADR
 0147), and HTML, CSS, JSON and YAML (ADR 0157): an HTML page's `<script>` is JavaScript, or
@@ -2331,7 +2332,8 @@ characters constants, and a definition's name a function's or a variable's; an u
 string or comment in Lua runs to the end, as Lua reads it. They have no mode command. LaTeX
 has no highlighting yet: it is there for its language server (ADR 0138). Nor has Vue (`.vue`, [ADR 0367](adr/0367-vue.md)): its keys
 follow the part the cursor is in, which starts and ends at a `<script`, `<style` or `<template` tag at a line's start. PHP (`.php`, `.phtml`, `.phps`, `.php3` to
-`.php8`, and a script whose `#!` line runs `php`; [ADR 0366](adr/0366-php.md)) is highlighted, but for the HTML around it, and in fences tagged `php`, with a `<?php` or without: a heredoc named `SQL`, `HTML`, `JSON`, `CSS`, `JS` or `XML` has that language's colours. Its keys tell PHP from the HTML around it by the nearest `<?` or `?>` before the cursor. Groovy (`.gradle`, `.groovy`,
+`.php8`, and a script whose `#!` line runs `php`; [ADR 0366](adr/0366-php.md)) is highlighted, but for the HTML around it, and in fences tagged `php`, with a `<?php` or without: a heredoc named `SQL`, `HTML`, `JSON`, `CSS`, `JS` or `XML` has that language's colours. Its keys tell PHP from the HTML around it by the nearest `<?` or `?>` before the cursor. Objective-C (`.m`, `.mm`; [ADR 0364](adr/0364-objective-c.md)) has no highlighting yet; a `.m` file
+whose text says that it is another language's, as MATLAB's, is Fundamental. Groovy (`.gradle`, `.groovy`,
 `.gvy`, `.gy`, `.gsh`, `Jenkinsfile`, and a script whose `#!` line runs `groovy`; [ADR 0363](adr/0363-groovy.md)) is highlighted, and in fences tagged `groovy`, `gradle` or `jenkinsfile`:
 a call with a closure or a value after it, as `dependencies {` or `id 'java'`, is a function's name, and the code in a string's `${…}` is code. XML
 ([ADR 0362](adr/0362-xml.md)) is highlighted, and in fences tagged `xml`, `svg`, `plist`, `xsd`, `xsl` or `xslt`: `.xml`, `.plist`, `.storyboard`, `.csproj` and the like have its mode, a file whose name

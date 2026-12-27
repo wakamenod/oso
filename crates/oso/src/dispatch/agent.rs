@@ -568,6 +568,7 @@ fn has_own_keys(mode: Mode) -> bool {
         | Mode::Java
         | Mode::Kotlin
         | Mode::Groovy
+        | Mode::ObjectiveC
         | Mode::Makefile
         | Mode::Dockerfile
         | Mode::Just

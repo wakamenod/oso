@@ -163,6 +163,7 @@ impl Language {
             Mode::Fundamental
             | Mode::Latex
             | Mode::Vue
+            | Mode::ObjectiveC
             | Mode::CopyList
             | Mode::CopyView
             | Mode::Brief
@@ -365,6 +366,7 @@ mod tests {
         for mode in [
             Mode::Latex,
             Mode::Vue,
+            Mode::ObjectiveC,
             Mode::Fundamental,
             Mode::CopyList,
             Mode::CopyView,

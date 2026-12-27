@@ -100,6 +100,11 @@ impl ByLines<'_> {
         {
             return Ok(true);
         }
+        if table == Table::ObjectiveC && blanks == 0 && heads::objc_stands_above(text, line.last) {
+            // One that holds the lines to its fellow goes with no one of them.
+            let text = text.trim_ascii_end();
+            return Ok(!text.ends_with(b"_BEGIN") && !text.ends_with(b"_END"));
+        }
         if table == Table::Python && decorates(text) {
             return Ok(true);
         }

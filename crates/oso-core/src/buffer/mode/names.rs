@@ -148,7 +148,6 @@ impl Mode {
             return Self::Fundamental;
         };
         let is = |known: &str| extension.eq_ignore_ascii_case(known);
-        let any = |known: &[&str]| known.iter().any(|known| is(known));
         if is("rs") {
             Self::Rust
         } else if is("md") || is("markdown") {
@@ -179,10 +178,8 @@ impl Mode {
             Self::Org
         } else if is("diff") || is("patch") || is("rej") {
             Self::Diff
-        } else if is("c") {
-            Self::C
-        } else if any(&CPP_EXTENSIONS) {
-            Self::Cpp
+        } else if let Some(mode) = Self::of_c_extension(extension) {
+            mode
         } else if is("dart") {
             Self::Dart
         } else if is("java") {
@@ -217,6 +214,24 @@ impl Mode {
             Some(Self::Vue)
         } else if any(&PHP_EXTENSIONS) {
             Some(Self::Php)
+        } else {
+            None
+        }
+    }
+
+    /// The mode of a file of C or of a language that has C in it, by its extension.
+    fn of_c_extension(extension: &str) -> Option<Self> {
+        let any = |known: &[&str]| {
+            known
+                .iter()
+                .any(|known| extension.eq_ignore_ascii_case(known))
+        };
+        if any(&["c"]) {
+            Some(Self::C)
+        } else if any(&CPP_EXTENSIONS) {
+            Some(Self::Cpp)
+        } else if any(&super::objc::EXTENSIONS) {
+            Some(Self::ObjectiveC)
         } else {
             None
         }

@@ -7,14 +7,17 @@ use super::{Kind, Table, lex};
 
 mod brackets;
 mod build_files;
+mod c;
 mod groovy;
 mod java;
 mod kotlin;
+mod objc;
 mod php;
 
 use brackets::after_brackets;
 pub(super) use groovy::stands_above as groovy_stands_above;
 pub(super) use kotlin::stands_above as kotlin_stands_above;
+pub(super) use objc::{is_end as objc_is_end, stands_above as objc_stands_above};
 
 /// The first bytes of a line read to match a head. A head indented further is not seen.
 pub(super) const HEAD_MAX: usize = 512;
@@ -38,6 +41,8 @@ pub(super) enum Ends {
     Statement,
     /// After the line of the `\end{…}` that closes this `\begin{…}`.
     Env(Box<[u8]>),
+    /// After the line of its `@end` (ADR 0364).
+    AtEnd,
 }
 
 /// A defun's head.
@@ -86,11 +91,12 @@ pub(super) fn head(table: Table, line: Line<'_>, json_indent: Option<usize>) -> 
         Table::Go => braces(indent == 0 && keyword(text, &[b"func", b"type", b"var", b"const"])),
         Table::Script => braces(script(text)),
         Table::Swift => braces(swift(text)),
-        Table::C => braces(indent == 0 && c(text, line.last)),
+        Table::C => braces(indent == 0 && c::declares(text, line.last)),
         Table::Ruby => ruby(text).then(|| level(indent)),
         Table::Dart => braces(dart(text, line.last)),
         Table::Java => braces(java::declares(text, line.last)),
         Table::Kotlin => braces(kotlin::declares(text)),
+        Table::ObjectiveC => objc::head(text, line.last, indent),
         Table::Groovy => braces(groovy::declares(text, indent)),
         Table::Php => braces(php::declares(text)),
         Table::Python => python(text).then_some(Head {
@@ -407,30 +413,6 @@ fn dart_body_opens(text: &[u8]) -> bool {
         }
     }
     depth == 0 && (parameters || word(b"get"))
-}
-
-/// A declaration at the line's start in C or C++ (ADR 0192): a line that starts with a name
-/// (or a destructor's `~`), as a function's, a type's or a variable's does, but not a
-/// namespace's, a linkage block's, a `template<…>` line before what it declares, a label, or a
-/// line a declaration or a macro goes on past (ending with `,` or `\`).
-fn c(text: &[u8], last: Option<u8>) -> bool {
-    const NOT_HEADS: &[&[u8]] = &[
-        b"namespace",
-        b"extern",
-        b"using",
-        b"template",
-        b"return",
-        b"case",
-        b"default",
-        b"else",
-    ];
-    let starts = text
-        .first()
-        .is_some_and(|&b| b.is_ascii_alphabetic() || b == b'_' || b == b'~' || !b.is_ascii());
-    // `out:`, not `Foo::`.
-    let label = last == Some(b':') && !text.ends_with(b"::");
-    let goes_on = matches!(last, Some(b',' | b'\\'));
-    starts && !keyword(text, NOT_HEADS) && !goes_on && !label
 }
 
 /// A function's declaration (ADR 0228): `function`, `local function` or `global function`. A

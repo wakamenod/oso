@@ -5,6 +5,7 @@
 
 mod above;
 mod build_files;
+mod objc;
 mod python;
 mod sql;
 

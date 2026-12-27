@@ -10,11 +10,11 @@ use crate::editorconfig::{Applied, Properties};
 use crate::indent::{self, Origin, Origins, Settings, Style};
 
 /// Each mode's indentation, as the configuration gives it, and where each property came from.
-pub(in crate::editor) type ModeIndents = [(Mode, Settings, Origins); 30];
+pub(in crate::editor) type ModeIndents = [(Mode, Settings, Origins); 31];
 
 /// The modes with an indentation of their own, in the configuration's order.
 #[cfg(test)]
-pub(in crate::editor) fn compiled_modes() -> [Mode; 30] {
+pub(in crate::editor) fn compiled_modes() -> [Mode; 31] {
     compiled_mode_indents().map(|(mode, ..)| mode)
 }
 
@@ -44,6 +44,7 @@ pub(in crate::editor) fn compiled_mode_indents() -> ModeIndents {
         Mode::Java,
         Mode::Kotlin,
         Mode::Groovy,
+        Mode::ObjectiveC,
         Mode::Makefile,
         Mode::Dockerfile,
         Mode::Just,
@@ -60,7 +61,7 @@ impl Editor {
     /// came from, and gives every buffer of the person's its mode's indent size and style under
     /// what EditorConfig gives it. A buffer's tab width stays the one it was visited with,
     /// which its display map is built with.
-    pub fn set_mode_indents(&mut self, indents: [(Mode, Settings, Origins); 30]) {
+    pub fn set_mode_indents(&mut self, indents: [(Mode, Settings, Origins); 31]) {
         self.mode_indents = indents;
         let ids: Vec<BufferId> = self.buffers().map(|(id, _)| id).collect();
         for id in ids {
@@ -138,7 +139,7 @@ impl Editor {
         set
     }
 
-    /// Gives `id`, if it is still Fundamental, the mode its file gives it by its shebang
+    /// Gives `id`, if it is still Fundamental or has its name's mode, the mode its file gives it by its text
     /// ([`Buffer::file_mode`]), with that mode's indentation, as a load's end and a write under
     /// a new name do (ADR 0192). The tab width stays the one it is shown with, as when a mode is
     /// set by hand. Returns whether the mode changed.
@@ -147,8 +148,10 @@ impl Editor {
             return false;
         };
         let mode = buffer.file_mode();
-        buffer.mode() == Mode::Fundamental
-            && mode != Mode::Fundamental
+        // Its name's mode is no choice of the person's: the text of a `.m` may say another.
+        let by_name = buffer.path().map(Mode::for_path);
+        (buffer.mode() == Mode::Fundamental || by_name == Some(buffer.mode()))
+            && mode != buffer.mode()
             && self.set_buffer_mode(id, mode)
     }
 
