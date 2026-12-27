@@ -85,6 +85,8 @@ cells
 rows
 atlas grid shape theme
 pane
+# `live` holds the frames of a picture that moves, in the GPU's buffers (ADR 0357).
+live
 # `sprite` holds the marks drawn as images and the SVGs they are drawn from (ADR 0231).
 sprite
 

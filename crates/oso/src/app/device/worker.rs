@@ -59,6 +59,9 @@ pub(in crate::app) enum Told {
     /// The picture was saved here, or why not.
     Saved(PathBuf, Result<(), String>),
     Down(Udid, Result<(), String>),
+    /// A frame of the made-up device, which its own thread tells.
+    #[cfg(feature = "dev")]
+    Frame(Udid, super::made_up::Frame),
 }
 
 /// The thread, as the UI thread holds it.

@@ -6,7 +6,8 @@
 //! Must not depend on: the run loop's hooks or the delegates, which call in here.
 //!
 //! - The display link runs on the main run loop, in the common modes, and only from a present
-//!   until the next refresh, or the one after while a float moves: one wake a frame drawn, two
+//!   until the next refresh, or the one after while a float moves, and from a motion asked for
+//!   later: one wake a frame drawn, two
 //!   for a motion's, none while idle.
 //! - The gate opens with no refresh two intervals after a present, or one on the frame clock,
 //!   through the deadline `before_waiting` sets, so a frame owed is never lost.
@@ -61,15 +62,14 @@ impl Refresh {
     /// refresh, or one more to drain a frame queued past its refresh.
     pub(super) fn presented(&self, waited: Duration) {
         self.update(|gate| gate.presented(Instant::now(), waited));
-        if let Some(link) = self.link.get() {
-            link.setPaused(false);
-        }
+        self.run_link_while_waited_for();
     }
 
-    /// A float still moves after the frame just presented: its next frame is due at the second
-    /// refresh from now.
+    /// Something still moves after the last frame presented: its next frame is due at the second
+    /// refresh from that one. If the gate opened since, the display link rests and starts again.
     pub(super) fn motion(&self) {
         self.update(|gate| gate.motion(Instant::now()));
+        self.run_link_while_waited_for();
     }
 
     /// Whether a motion's next frame is due now, said once.
@@ -93,21 +93,19 @@ impl Refresh {
     /// until the next present.
     fn refreshed(&self) {
         self.update(FrameGate::refreshed);
-        self.rest_link_if_open();
+        self.run_link_while_waited_for();
     }
 
     /// The surface is configured again: the next frame may be drawn at once.
     pub(super) fn configured(&self) {
         self.update(FrameGate::configured);
-        self.rest_link_if_open();
+        self.run_link_while_waited_for();
     }
 
-    fn rest_link_if_open(&self) {
-        if let Some(link) = self.link.get()
-            && self.opens_at().is_none()
-            && self.motion_at().is_none()
-        {
-            link.setPaused(true);
+    /// The display link runs while the gate is shut or a motion waits, and rests otherwise.
+    fn run_link_while_waited_for(&self) {
+        if let Some(link) = self.link.get() {
+            link.setPaused(self.opens_at().is_none() && self.motion_at().is_none());
         }
     }
 }

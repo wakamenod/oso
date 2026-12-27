@@ -23,7 +23,8 @@ use std::process::ExitCode;
 
 const USAGE: &str = "\
 usage:
-  perf run --oso PATH [--out FILE] [--quick] [--only lsp|cjk_page|first_colour|opening]
+  perf run --oso PATH [--out FILE] [--quick] [--only lsp|cjk_page|first_colour|moving|opening]
+           [--hertz N] [--halved]
   perf compare BASE NEW [--summary FILE]
   perf build-time [--runs N] [--out FILE]
 
@@ -31,6 +32,8 @@ run         benchmarks the app at PATH, an optimized build with the dev feature;
             --only lsp runs only the phase with a language server attached,
             --only cjk_page only the paging through CJK text,
             --only first_colour only the first screen with colour of large files,
+            --only moving only the typing beside a picture that moves, on a display that
+            refreshes N times a second (60), --halved with a quarter of its pixels,
             --only opening only the typing into M-x as its float opens
 compare     compares two results; a missing BASE passes with a note
 build-time  times the incremental dev build of the tip crate, from the
@@ -81,11 +84,17 @@ fn write_out(report: &report::Report, out: Option<&str>) -> Result<(), String> {
 fn run(args: &[String]) -> Result<ExitCode, String> {
     let exe = option(args, "--oso")?.ok_or("run needs --oso PATH")?;
     let exe = std::path::absolute(exe).map_err(|e| format!("{exe}: {e}"))?;
-    let scale = if args.iter().any(|arg| arg == "--quick") {
+    let mut scale = if args.iter().any(|arg| arg == "--quick") {
         bench::Scale::QUICK
     } else {
         bench::Scale::FULL
     };
+    scale.halved = args.iter().any(|arg| arg == "--halved");
+    if let Some(hertz) = option(args, "--hertz")? {
+        scale.hertz = hertz
+            .parse()
+            .map_err(|_| format!("not a number: {hertz}"))?;
+    }
     let report = match option(args, "--only")? {
         None => bench::run_all(&exe, &scale)?,
         Some(phase) => bench::run_only(&exe, &scale, phase)?,

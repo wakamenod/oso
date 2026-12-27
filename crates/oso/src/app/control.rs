@@ -87,7 +87,7 @@ impl App {
                 let redraw = effects.redraw;
                 self.apply(event_loop, effects);
                 self.key_frame(redraw);
-                Ok(json!({ "keys": count }))
+                Ok(json!({ "keys": count, "in_front": self.terminals.focused }))
             }
             dev::UiOp::OpenFile(path) => self.open_file(path),
             dev::UiOp::TakeTimings => Ok(self.take_timings()),
@@ -123,6 +123,10 @@ impl App {
             dev::UiOp::Clipboard(op) => self.memory_clipboard(op),
             dev::UiOp::Wheel { delta, at } => self.dev_wheel(delta, at),
             op @ dev::UiOp::Mouse { .. } => self.dev_mouse(op),
+            #[cfg(target_os = "macos")]
+            dev::UiOp::MovingPicture { size, moves } => self.dev_moving_picture(size, moves),
+            #[cfg(not(target_os = "macos"))]
+            dev::UiOp::MovingPicture { .. } => Err("moving-picture needs macOS".into()),
             dev::UiOp::Focus(focused) => Ok(self.dev_focus(focused)),
             dev::UiOp::WindowFocus => {
                 self.terminals.focused = true;

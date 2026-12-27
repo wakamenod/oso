@@ -9,7 +9,7 @@ use std::io::Seek;
 use std::time::Instant;
 
 use oso_core::frame::PixelGrid;
-use oso_render::{DeviceFrame, PaneImage};
+use oso_render::{DeviceFrame, PaneImage, Picture as Drawn};
 use oso_view::client::{Answer, Ask};
 
 use super::shown::{Picture, Shown, State};
@@ -20,7 +20,7 @@ use crate::app::images::{REFIT_AFTER, refused_line, whole};
 
 /// The space a device's picture's id is of, beside the views' (`1 << 62`) and the thumbnails'
 /// (`1 << 61`): their slots reach neither bit.
-const DEVICE_IDS: u64 = (1 << 62) | (1 << 61);
+pub(super) const DEVICE_IDS: u64 = (1 << 62) | (1 << 61);
 /// The cells left free at each side of the words on a screen.
 const MARGIN: usize = 1;
 
@@ -188,7 +188,8 @@ fn drawn(
     now: Instant,
 ) -> Option<DeviceDrawn> {
     let frame = DeviceFrame::fitted(area, shown.shape())?;
-    let image = shown.picture.image.clone();
+    let live = shown.picture.live.clone().map(Drawn::Live);
+    let image = live.or_else(|| shown.picture.image.clone().map(Drawn::Still));
     let rows = match image {
         Some(_) => Vec::new(),
         None => {

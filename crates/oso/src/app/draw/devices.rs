@@ -4,7 +4,7 @@
 //! Must not depend on: `simctl`, its thread or the view helper; a frame only reads what the host
 //! gives it.
 
-use oso_render::{DeviceFrame, DeviceView, Face, Pane, PaneContent, PaneImage, Span};
+use oso_render::{DeviceFrame, DeviceView, Face, Pane, PaneContent, Picture, Span};
 
 use super::images::{ImageDrawn, ImageShows};
 use super::tiled::{Part, pane_id};
@@ -12,7 +12,7 @@ use super::tiled::{Part, pane_id};
 /// What the window of a device shows.
 pub(in crate::app) struct DeviceDrawn {
     pub(in crate::app) frame: DeviceFrame,
-    pub(in crate::app) image: Option<PaneImage>,
+    pub(in crate::app) image: Option<Picture>,
     /// The rows over the screen, from the window's first: each its pieces, and whether each is a
     /// key.
     pub(in crate::app) rows: Vec<Vec<(String, bool)>>,
@@ -21,7 +21,13 @@ pub(in crate::app) struct DeviceDrawn {
 impl DeviceDrawn {
     /// The bytes of its picture.
     pub(super) fn bytes(&self) -> u64 {
-        (self.image.as_ref()).map_or(0, |image| image.pixels.len() as u64)
+        (self.image.as_ref()).map_or(0, |image| match image {
+            Picture::Still(image) => image.pixels.len() as u64,
+            Picture::Live(image) => {
+                let (width, height) = image.size();
+                u64::from(width) * u64::from(height) * 4
+            }
+        })
     }
 }
 

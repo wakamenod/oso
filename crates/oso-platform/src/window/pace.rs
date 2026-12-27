@@ -121,8 +121,16 @@ impl FrameGate {
     /// The frame presented at `now` leaves a float moving: its next frame is due one refresh
     /// after the gate opens, so at every second refresh (ADR 0258, "A motion's frames, as
     /// amended"). Any other frame may be drawn as before, and shows the motion as well.
+    ///
+    /// It counts from the last frame presented, also if asked for later, as a device's picture
+    /// asks when it comes: a display that signals counted its refreshes since, and the frame
+    /// clock starts at that frame.
     pub fn motion(&mut self, now: Instant) {
-        self.motion = Some((now, self.turns + 1));
+        let from = match self.refreshes {
+            Refreshes::Signalled => None,
+            Refreshes::Clocked => self.presented,
+        };
+        self.motion = Some((from.unwrap_or(now), self.turns + 1));
     }
 
     /// Whether a motion's next frame is due at `now`. Said once: from then on it is owed as any
@@ -482,6 +490,53 @@ mod tests {
         }
         gate.refreshed();
         assert!(gate.motion_due(at(start, 30)));
+    }
+
+    /// The refreshes, of `count` 10 ms apart, at which a picture that comes every `pace`
+    /// microseconds is drawn: each asks for a frame if none is asked for since the last. The
+    /// display says a refresh only while the gate is shut or a motion waits, as its link rests.
+    fn drawn_as_pictures_come(count: u32, pace: u32) -> Vec<u32> {
+        let start = Instant::now();
+        let mut gate = FrameGate::new(Refreshes::Signalled, MS * 10);
+        gate.presented(start, Duration::ZERO);
+        let (mut drawn, mut came, mut asked) = (Vec::new(), 1, false);
+        for refresh in 1..=count {
+            let now = start + MS * 10 * refresh;
+            while start + Duration::from_micros(1) * pace * came < now {
+                if !std::mem::replace(&mut asked, true) {
+                    gate.motion(start + Duration::from_micros(1) * pace * came);
+                }
+                came += 1;
+            }
+            if gate.opens_at().is_some() || gate.motion_at().is_some() {
+                gate.refreshed();
+            }
+            if gate.motion_due(now) && gate.may_draw(now) {
+                gate.presented(now, Duration::ZERO);
+                asked = false;
+                drawn.push(refresh);
+            }
+        }
+        drawn
+    }
+
+    #[test]
+    fn a_picture_that_comes_after_the_gate_opened_is_drawn_at_the_second_refresh_too() {
+        let every_second: Vec<u32> = (1..=50).map(|frame| frame * 2).collect();
+        assert_eq!(drawn_as_pictures_come(100, 16_667), every_second);
+        // One that comes seldom is drawn at the next refresh.
+        assert_eq!(drawn_as_pictures_come(100, 333_000), [34, 67, 100]);
+    }
+
+    #[test]
+    fn a_motion_on_the_frame_clock_counts_from_the_last_frame() {
+        let start = Instant::now();
+        let mut gate = FrameGate::new(Refreshes::Clocked, MS * 10);
+        gate.presented(start, Duration::ZERO);
+        gate.motion(at(start, 15));
+        assert_eq!(gate.motion_at(), Some(at(start, 20)));
+        gate.motion(at(start, 500));
+        assert!(gate.motion_due(at(start, 500)), "long after it, at once");
     }
 
     #[test]

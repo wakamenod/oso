@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use oso_core::buffer::BufferId;
-use oso_render::PaneImage;
+use oso_render::{LiveImage, PaneImage};
 
 use super::simctl::{Handle, Udid};
 use super::words::{Sentence, key, words};
@@ -50,6 +50,8 @@ pub(super) struct Picture {
     /// The request not answered yet.
     pub(super) waits: Option<u64>,
     pub(super) image: Option<PaneImage>,
+    /// The newest frame of a picture that moves, shown in place of `image`.
+    pub(super) live: Option<LiveImage>,
     /// The size of the still `image` is of, or the last one there was.
     pub(super) size: Option<(u32, u32)>,
 }

@@ -36,6 +36,8 @@ pub struct App {
     spawned_unix_us: u64,
     /// The configuration directory it was given, removed when this is dropped.
     config_home: PathBuf,
+    /// Whether keys are refused once its window is not the front one.
+    only_in_front: bool,
 }
 
 impl App {
@@ -151,7 +153,14 @@ impl App {
             next_id: 1,
             spawned_unix_us,
             config_home,
+            only_in_front: false,
         })
+    }
+
+    /// From now on a key is an error at once if oso's window is not the front one, as another
+    /// program took its place and may hide it.
+    pub fn only_in_front(&mut self) {
+        self.only_in_front = true;
     }
 
     /// Sends one request and returns its result.
@@ -187,8 +196,11 @@ impl App {
 
     /// Sends keys in Emacs notation, without waiting for a frame.
     pub fn send_keys(&mut self, keys: &str) -> Result<(), String> {
-        self.call("send-keys", Some(json!({ "keys": keys })))
-            .map(|_| ())
+        let sent = self.call("send-keys", Some(json!({ "keys": keys })))?;
+        if self.only_in_front && sent["in_front"] != true {
+            return Err("oso's window lost the front: another program took it".to_owned());
+        }
+        Ok(())
     }
 
     /// The app's timings; see `take-timings`.

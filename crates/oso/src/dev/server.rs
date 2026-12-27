@@ -326,6 +326,7 @@ mod tests {
             | UiOp::Wheel { .. }
             | UiOp::Mouse { .. }
             | UiOp::Focus(_)
+            | UiOp::MovingPicture { .. }
             | UiOp::Fold { .. }
             | UiOp::Unfold { .. }
             | UiOp::SetBlocks { .. }

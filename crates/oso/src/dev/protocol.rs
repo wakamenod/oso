@@ -61,6 +61,7 @@ use native_keys::{parse_native_click, parse_native_keys};
 mod clipboard;
 mod folds;
 mod mouse;
+mod moving;
 mod native_keys;
 
 /// A method and its parsed parameters.
@@ -138,6 +139,9 @@ pub enum UiOp {
         /// Command held, as over a terminal's link (ADR 0120, "OSC 52 writes and links").
         command: bool,
     },
+    /// Show a made-up device in the other window, its picture `size` pixels and moving or not, so
+    /// that a benchmark can time keys beside it (ADR 0357).
+    MovingPicture { size: (u32, u32), moves: bool },
     /// Take the keyboard's focus, or lose it, as the window system would say: a display with
     /// no window manager, such as Xvfb, may never give it (ADR 0121's seen sessions).
     Focus(bool),
@@ -245,6 +249,7 @@ pub fn parse(line: &str) -> Result<Request, BadRequest> {
                 .ok_or_else(|| bad(&id, "focus needs a boolean \"focused\"".into()))?,
         ),
         "window-focus" => UiOp::WindowFocus,
+        "moving-picture" => moving::parse(params).map_err(|m| bad(&id, m))?,
         "post-native-click" => parse_native_click(params).map_err(|m| bad(&id, m))?,
         "post-native-keys" => UiOp::PostNative(Native::Keys(
             parse_native_keys(params).map_err(|m| bad(&id, m))?,
