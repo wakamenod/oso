@@ -316,6 +316,7 @@ void N::o() {
 class P : public Q {
 };
 struct F *r;
+typedef struct { NS_ENUM(int, S) { s } t; } T;
 "
         ),
         [
@@ -327,6 +328,7 @@ struct F *r;
             (Namespace, "m", 16, 19),
             (Function, "N::o", 17, 18),
             (Type, "P", 20, 21),
+            (Type, "T", 23, 23),
         ]
     );
 }

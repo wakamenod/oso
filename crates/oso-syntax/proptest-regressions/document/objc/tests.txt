@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc a115392e654bc6762673b55a754ec5e7e549c6bd9a9c6311a8229888dd9398ed # shrinks to batches = [([(10264, 0, "typedef struct {"), (5577, 15, "")], false), ([(10265, 0, "NS_ENUM(int, H) {")], true), ([(5404, 27, "")], false)]

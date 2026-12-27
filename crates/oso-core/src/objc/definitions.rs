@@ -58,7 +58,7 @@ pub enum Read {
 pub struct Definition {
     /// From its line's first word to its end; to the last piece read while it is open.
     pub range: Range<usize>,
-    /// Its name; empty where none was read.
+    /// Its name, in its range, as moving both past an edit needs; empty where none was read.
     pub name: Range<usize>,
     pub kind: Kind,
     /// How many brackets it is in.
@@ -345,9 +345,13 @@ impl<F: FnMut(Definition)> Lines<'_, F> {
                 Macro
             }
             (Macro, _) if is_name => {
-                if let Some(last) = self.open.last_mut().filter(|last| last.kind == Kind::Type) {
+                // One in another type is not followed: its name is not that one's.
+                if let Some(last) = (self.open.last_mut())
+                    .filter(|last| last.kind == Kind::Type && last.read == Read::Head)
+                {
                     last.name = at.clone();
                     last.named = at.len() <= MAX_NAME;
+                    last.range.end = at.end;
                 }
                 Macro
             }
