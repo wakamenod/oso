@@ -16,7 +16,9 @@ use std::sync::mpsc::{self, Receiver, SyncSender};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 
-use oso_core::editor::{ProjectSearchRequest, ProjectSearchRow, ResultLine, ResultSource};
+use oso_core::editor::{
+    ListedText, ProjectSearchRequest, ProjectSearchRow, ResultLine, ResultSource,
+};
 use oso_core::project::{LineQuery, MAX_ROWS, row_text};
 use oso_platform::file_meta::Directory;
 
@@ -344,27 +346,66 @@ impl Searcher {
                     None => return found,
                 }
             };
-        let Some((query, block)) = self.query(search) else {
-            return found;
-        };
-        let mut listing = Listing {
+        let listing = Listing {
             search,
             whole,
             path: Arc::from(&*task.path),
             secret,
             source,
+            every: false,
+            read: 0,
             near: Near::new(whole.hasher()),
             lines: Vec::new(),
         };
+        if let Some((lines, _)) = self.list(listing, reader) {
+            found.lines = lines;
+        }
+        found
+    }
+
+    /// Searches `text`, an open file's, for whole lines, every one that is not empty if nothing is
+    /// asked for.
+    pub(super) fn run_text(&mut self, search: &Search, text: &ListedText) -> Vec<ResultLine> {
+        let Some(whole) = &search.whole else {
+            return Vec::new();
+        };
+        let listing = Listing {
+            search,
+            whole,
+            path: Arc::clone(&text.name),
+            secret: false,
+            source: text.source,
+            every: true,
+            read: 0,
+            near: Near::new(whole.hasher()),
+            lines: Vec::new(),
+        };
+        let Some((lines, read)) = self.list(listing, &mut RopeReader::new(&text.text)) else {
+            return Vec::new();
+        };
+        // A NUL, or a line longer than is read, ends it before the text does.
+        if read < text.text.len() as u64 {
+            search.incomplete.store(true, Ordering::Relaxed);
+        }
+        lines
+    }
+
+    /// The lines `listing` takes of what `reader` gives, and how many bytes were searched.
+    fn list(
+        &mut self,
+        mut listing: Listing<'_>,
+        reader: &mut dyn Read,
+    ) -> Option<(Vec<ResultLine>, u64)> {
+        let search = listing.search;
+        let (query, block) = self.query(search)?;
         let mut watched = Watched::new(reader);
         if !search_file(&mut watched, query, &|| search.live(), &mut listing, block) {
             search.incomplete.store(true, Ordering::Relaxed);
         }
-        found.lines = listing.lines;
         if watched.broken() {
-            found.lines.iter_mut().for_each(ResultLine::seal);
+            listing.lines.iter_mut().for_each(ResultLine::seal);
         }
-        found
+        Some((listing.lines, listing.read))
     }
 
     /// This searcher's own copy of the query of `search`, and its block.
@@ -385,6 +426,10 @@ struct Listing<'a> {
     path: Arc<str>,
     secret: bool,
     source: ResultSource,
+    /// Whether a query of nothing lists every line.
+    every: bool,
+    /// How many bytes were searched.
+    read: u64,
     near: Near<'a>,
     lines: Vec<ResultLine>,
 }
@@ -406,7 +451,12 @@ impl Hit for Listing<'_> {
     }
 
     fn searched(&mut self, block: &[u8], offset: u64) {
+        self.read = offset + block.len() as u64;
         self.near.searched(block, offset, &mut self.lines);
+    }
+
+    fn lists_every_line(&self) -> bool {
+        self.every
     }
 }
 

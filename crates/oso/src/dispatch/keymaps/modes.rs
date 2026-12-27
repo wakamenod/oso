@@ -459,7 +459,8 @@ impl Modes {
         &self.conversations[0]
     }
 
-    /// A project's search's prompt's keys, over completion's (ADR 0368).
+    /// The keys of a prompt that searches a project's files or a buffer's lines, over completion's
+    /// (ADR 0368).
     pub(super) fn searching_files(&self) -> &Keymap {
         &self.results[0]
     }

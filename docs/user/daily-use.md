@@ -574,6 +574,11 @@ first line says so if not everything was searched. A project has one list: the n
 its place. `M-s o` works in the prompt even if you bound `M-s` to a menu; that menu does not open
 while the prompt is open.
 
+`M-s o` in the prompt of `M-s l` does the same for the lines of one file. If you typed nothing, it lists
+every line that is not empty. The list works like a project's, and your changes go to the buffer you
+listed. If the file had unsaved changes before, it is changed but not saved, and oso says so. A buffer
+with no file has no such list, nor has a file that may hold secrets.
+
 ## SQL files
 
 `.sql`, `.ddl`, `.dml`, `.pgsql`, `.psql` and `.mysql` files open in SQL mode. Say in `config.toml` which

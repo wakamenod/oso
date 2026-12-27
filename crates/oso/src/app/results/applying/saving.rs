@@ -56,8 +56,9 @@ impl Saving {
     }
 }
 
-/// What the apply came to, for the echo area.
-pub(super) fn said(outcomes: &Outcomes, changed: &[ResultsChanged]) -> String {
+/// What the apply came to, for the echo area. With `one`, it is of a list of one file's lines, and
+/// says itself why that was not saved.
+pub(super) fn said(outcomes: &Outcomes, changed: &[ResultsChanged], one: bool) -> String {
     let count = |what: fn(&ResultOutcome) -> bool| {
         (outcomes.iter())
             .filter(|(_, outcome)| what(outcome))
@@ -77,7 +78,9 @@ pub(super) fn said(outcomes: &Outcomes, changed: &[ResultsChanged]) -> String {
             s(files)
         )
     };
-    let unsaved = changed.iter().filter(|it| it.unsaved.is_some()).count();
+    let why = (changed.iter()).find_map(|it| it.unsaved.filter(|_| one));
+    let unsaved = changed.iter().filter(|it| it.unsaved.is_some() && !one);
+    let unsaved = unsaved.count();
     let so = if done == 1 {
         "reads so already"
     } else {
@@ -90,6 +93,9 @@ pub(super) fn said(outcomes: &Outcomes, changed: &[ResultsChanged]) -> String {
     }
     if refused + unsaved > 0 {
         said.push_str(", as the list says");
+    }
+    if let Some(why) = why {
+        said.push_str(&format!("; {why}"));
     }
     said
 }
@@ -170,7 +176,8 @@ impl App {
         running.stage = Stage::Writing;
         let (apply, outcomes) = (running.apply.clone(), running.outcomes.clone());
         self.applying.running = Some(running);
-        self.editor.message(said(&outcomes, &changed));
+        self.editor
+            .message(said(&outcomes, &changed, apply.listed_file().is_some()));
         self.on_apply_thread(move || {
             ApplyStep::Written(Box::new(apply.finish(&outcomes, &changed)))
         });

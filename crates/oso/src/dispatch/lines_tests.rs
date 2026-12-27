@@ -5,6 +5,7 @@
 //! Must not depend on: `app`, winit, the renderer or the GPU; these run on every OS with no
 //! window. The search runs here, as the host's thread would.
 
+use oso_core::buffer::Buffer;
 use oso_core::editor::{Editor, LinesEnd};
 
 use super::Dispatcher;
@@ -63,6 +64,29 @@ fn the_search_menus_l_opens_it_and_c_g_leaves_the_cursor() {
     send(&mut d, &mut editor, "C-g");
     assert!(editor.prompt().is_none());
     assert_eq!(editor.window().selections.primary().cursor, 3);
+}
+
+#[test]
+fn m_s_o_lists_a_files_lines_and_says_why_a_buffer_with_no_file_has_no_list() {
+    let (mut d, mut editor) = opened("M-s l");
+    send(&mut d, &mut editor, "M-s o");
+    assert!(editor.prompt().is_some());
+    let said = kept_messages(&editor).pop().unwrap();
+    assert!(said.contains("Only a file's lines can be listed"), "{said}");
+    send(&mut d, &mut editor, "C-g");
+    let mut buffer = Buffer::visiting("/w/notes.md".into());
+    buffer.apply_carried(
+        oso_core::load::decode_all(b"alpha\nbeta\n", oso_core::display_map::TabWidth::default()),
+        oso_core::buffer::FileFacts::default(),
+    );
+    buffer.judge_secret(Some(&["/w/notes.md".into()]));
+    let id = editor.add_buffer(buffer);
+    editor.show(id);
+    send(&mut d, &mut editor, "M-s l b M-s o");
+    assert!(editor.prompt().is_none());
+    assert_eq!(editor.current().1.name(), "*search: notes.md*");
+    let asked = editor.take_results_searches().pop().expect("a search");
+    assert_eq!(asked.input.as_deref(), Some("b"));
 }
 
 #[test]

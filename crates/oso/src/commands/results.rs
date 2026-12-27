@@ -19,7 +19,7 @@ const NOT_SAVED: &str = "A list is no file: C-c C-c applies its changes";
 /// Why `C-x C-q` stays in a list with changes.
 const CHANGED: &str = "Lines were changed; C-c C-c applies the changes, C-c C-k drops them";
 
-/// A command of a list, or of the prompt that makes one.
+/// A command of a list, or of a prompt that makes one.
 const fn person(name: &'static str, doc: &'static str, run: CommandFn) -> Command {
     Command {
         name,
@@ -35,7 +35,7 @@ const fn person(name: &'static str, doc: &'static str, run: CommandFn) -> Comman
 pub const COMMANDS: &[Command] = &[
     person(
         "search-list-results",
-        "Close the prompt of a project's search, and list what it finds in a buffer, *search: NAME*, in this window.\n\nM-s o in project-search's prompt. The project is searched again, and each line found shows whole under its file's path, after its number. A file open with unsaved edits is searched as its buffer has it. A file that may hold secrets shows its lines' numbers and no text. The list is read-only; in it, n and p go by line, M-n and M-p by file, RET goes to a line's place, C-o shows it in another window, g searches again and q hides the list. A project has one list, which its next one takes the place of.",
+        "Close the prompt of a project's search or of a buffer's lines, and list what it finds in a buffer, *search: NAME*, in this window.\n\nM-s o in project-search's prompt and in consult-line's. The project, or the one file, is searched again, and each line found shows whole under its file's path, after its number. A file open with unsaved edits is searched as its buffer has it. A file that may hold secrets shows its lines' numbers and no text. The list is read-only; in it, n and p go by line, M-n and M-p by file, RET goes to a line's place, C-o shows it in another window, g searches again and q hides the list. A project has one list, and so has a file; its next one takes the place of it. In consult-line's prompt, with nothing typed, every line that is not empty is listed; a buffer with no file has no list, nor has a file that may hold secrets.",
         list_results,
     ),
     person(

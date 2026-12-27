@@ -1052,7 +1052,9 @@ The UI thread never blocks on I/O or parsing:
   (`editor/results/page.rs`). It comes back as `UserEvent::ResultsFound`, and the editor puts it in at
   O(1) (glue in `app/results.rs`,
   [ADR 0368](adr/0368-search-results-that-can-be-edited.md)). While its lines are edited
-  (`editor/results/editing.rs`) each has a field, as a listing's names do, and no page is put in.
+  (`editor/results/editing.rs`) each has a field, as a listing's names do, and no page is put in. A list
+  of one open file's lines, which `M-s l`'s prompt makes, hands over that buffer's text alone
+  (`editor/results/file.rs`): `oso-results` reads no file for it, and its changes go to that buffer.
 - Applying a list's changes (`editor/results/applying.rs`, host half `app/results/applying.rs`) opens the
   files unshown, eight at a time, and judges each on the UI thread. A thread, `oso-apply`, finds each
   line's place in a snapshot of its buffer (`editor/results/place.rs`), by the file's stamp and number or

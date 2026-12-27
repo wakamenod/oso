@@ -8,8 +8,8 @@ use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::time::Duration;
 
 use oso_core::buffer::{Buffer, Replacement};
-use oso_core::editor::Editor;
-use oso_core::project::MAX_ROWS;
+use oso_core::editor::{Editor, ResultSource};
+use oso_core::project::{LineQuery, MAX_LINE, MAX_ROWS};
 
 use super::*;
 use crate::grep::tests::{Scratch, leads};
@@ -26,6 +26,31 @@ fn stamp(metadata: &fs::Metadata) -> io::Result<FileStamp> {
 
 /// The page a search of `root` for `input` sends, as its text, if it is not stopped.
 fn listed(root: &Path, input: &str, unsaved: Vec<UnsavedText>, stopped: bool) -> Option<String> {
+    let with = |search: &mut ResultsSearch| search.unsaved = unsaved;
+    listed_with(root, input, stopped, with)
+}
+
+/// The page of the lines of `text`, an open file's, that a search for `input` sends.
+fn listed_text(text: &str, input: &str, stopped: bool) -> Option<String> {
+    // Nothing is there: only the text is read.
+    let with = |search: &mut ResultsSearch| {
+        search.file = Some(ListedText {
+            name: "a.rs".into(),
+            text: Rope::from(text),
+            source: ResultSource::Unknown,
+        });
+        search.query = Arc::new(LineQuery::parse(input));
+        search.input = Some(input.to_owned());
+    };
+    listed_with(Path::new("/nowhere"), "needle", stopped, with)
+}
+
+fn listed_with(
+    root: &Path,
+    input: &str,
+    stopped: bool,
+    with: impl FnOnce(&mut ResultsSearch),
+) -> Option<String> {
     let (send, found) = mpsc::channel();
     let send = Mutex::new(send);
     let grep = Grep::new(None, leads, |_| true).with_results(stamp, move |found| {
@@ -48,7 +73,7 @@ fn listed(root: &Path, input: &str, unsaved: Vec<UnsavedText>, stopped: bool) ->
     editor.match_completion();
     editor.list_search_results().unwrap();
     let mut search = editor.take_results_searches().pop().unwrap();
-    search.unsaved = unsaved;
+    with(&mut search);
     if stopped {
         search.live = Arc::new(AtomicU64::new(search.generation + 1));
     }
@@ -166,6 +191,40 @@ fn a_list_whose_search_another_took_the_place_of_sends_nothing() {
     let scratch = Scratch::new("whole-stopped");
     scratch.file("a.txt", "needle\n");
     assert_eq!(listed(&scratch.0, "needle", Vec::new(), true), None);
+}
+
+#[test]
+fn an_open_files_lines_are_listed_from_its_text_by_their_numbers() {
+    let text = "one\n\n  needle\r\nneedle two\n";
+    assert_eq!(
+        listed_text(text, "needle", false).unwrap(),
+        "2 lines in 1 file for \"needle\" in proj\n\n\
+         a.rs\n    3    needle\n    4  needle two"
+    );
+    // Nothing typed, or only what a line must not hold, lists the lines that are not empty.
+    let all = listed_text(text, "", false).unwrap();
+    assert!(all.starts_with("3 lines in 1 file") && all.contains("    1  one\n"));
+    let without = listed_text(text, "!two", false).unwrap();
+    assert!(without.starts_with("2 lines in 1 file"), "{without}");
+    assert_eq!(listed_text(text, "needle", true), None);
+}
+
+#[test]
+fn a_list_of_a_files_lines_says_so_where_it_leaves_some_out() {
+    let cut = |text: &str, input| {
+        let shown = listed_text(text, input, false).unwrap();
+        let first = shown.lines().next().unwrap().to_owned();
+        (first.ends_with("; not everything was searched"), first)
+    };
+    let (said, first) = cut(&"x\n".repeat(MAX_ROWS + 5), "");
+    assert!(said && first.starts_with("10000 lines"), "{first}");
+    assert!(!cut(&"x\n".repeat(MAX_ROWS), "").0);
+    // What stops a file's search: a NUL, and a line longer than is read.
+    let long = "x".repeat(MAX_LINE + 1);
+    for text in ["needle\na\0needle\n", &format!("needle\n{long}\nneedle\n")] {
+        let (said, first) = cut(text, "needle");
+        assert!(said && first.starts_with("1 line "), "{first}");
+    }
 }
 
 #[test]

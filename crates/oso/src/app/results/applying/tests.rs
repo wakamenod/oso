@@ -149,6 +149,11 @@ fn typed_in_a_list(editor: &mut Editor) -> ResultsApply {
     editor
         .open_project_search("/w".into(), "w", "project-search")
         .unwrap();
+    typed_in_the_searchs_list(editor)
+}
+
+/// The changes of the list of the search whose prompt is open.
+fn typed_in_the_searchs_list(editor: &mut Editor) -> ResultsApply {
     let prompt = editor.prompt().unwrap().buffer();
     let typed = |at: usize, text: &'static str| oso_core::buffer::Replacement {
         range: at..at,
@@ -175,6 +180,35 @@ fn typed_in_a_list(editor: &mut Editor) -> ResultsApply {
 }
 
 #[test]
+fn a_files_own_list_changes_its_buffer_wherever_it_is_or_what_is_at_its_place_still() {
+    // Opened through a link to another directory.
+    let (mut editor, ids) = open(&[("/w/a.rs", "/real/a.rs", 1)]);
+    let target = |buffer| ResultsTarget {
+        buffer,
+        revision: 0,
+        text: Rope::default(),
+        stamp: None,
+        files: vec![0],
+    };
+    let (listed, later) = (target(ids[0]), target(editor.window().buffer()));
+    assert_ne!(listed.buffer, later.buffer);
+    let project = typed_in_a_list(&mut editor);
+    let why = |apply: &ResultsApply, target, place: &str| {
+        refused_by_place(apply, None, (target, Path::new(place)))
+    };
+    assert_eq!(why(&project, &listed, "/real/a.rs"), Some(OUTSIDE));
+    editor.show(ids[0]);
+    editor.open_line_search("consult-line").unwrap();
+    let own = typed_in_the_searchs_list(&mut editor);
+    assert_eq!(why(&own, &listed, "/real/a.rs"), None);
+    // Saved under another name since, it is the same buffer.
+    assert_eq!(why(&own, &listed, "/else/b.rs"), None);
+    // Closed and opened again, by its place.
+    assert_eq!(why(&own, &later, "/real/a.rs"), None);
+    assert_eq!(why(&own, &later, "/w/a.rs"), Some(MOVED));
+}
+
+#[test]
 fn a_buffer_with_unsaved_changes_from_before_is_not_saved() {
     assert_eq!(left_unsaved(false), None);
     assert!(left_unsaved(true).is_some_and(|why| why.contains("unsaved changes before")));
@@ -187,6 +221,7 @@ fn the_message_counts_apart_what_changed_what_read_so_already_and_what_was_refus
         saving::said(
             &outcomes.iter().copied().enumerate().collect::<Outcomes>(),
             &[],
+            false,
         )
     };
     assert_eq!(

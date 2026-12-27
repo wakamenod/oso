@@ -231,24 +231,13 @@ impl Run<'_> {
         let query = &*self.request.query;
         let mut hits = std::mem::take(&mut self.hits);
         hits.clear();
-        let lines = if query.lists_every_line() {
-            let body = block.strip_suffix(b"\n").unwrap_or(block);
-            let mut at = 0;
-            // No more than the rows a search keeps, and one to say there were more.
-            let room = MAX_ROWS.saturating_sub(self.rows) + 1;
-            for (index, line) in body.split(|&byte| byte == b'\n').enumerate() {
-                let text = line.strip_suffix(b"\r").unwrap_or(line);
-                if hits.len() < room
-                    && let Some(first) = query.matches_listed(text)
-                {
-                    hits.push((index, at..at + text.len(), first));
-                }
-                at += line.len() + 1;
+        // No more than the rows a search keeps, and one to say there were more.
+        let room = MAX_ROWS.saturating_sub(self.rows) + 1;
+        let lines = query.find_listed_in_block(block, |hit| {
+            if hits.len() < room {
+                hits.push((hit.line, hit.range, hit.first));
             }
-            block.iter().filter(|&&byte| byte == b'\n').count()
-        } else {
-            query.find_in_block(block, |hit| hits.push((hit.line, hit.range, hit.first)))
-        };
+        });
         let mut more = true;
         for (index, range, first) in hits.drain(..) {
             if !self.hit(row + index, start + range.start, &block[range], first)? {
@@ -473,7 +462,7 @@ impl Editor {
     }
 
     /// Whether the innermost prompt searches a buffer's lines.
-    pub(in crate::editor) fn searches_lines(&self) -> bool {
+    pub fn searches_lines(&self) -> bool {
         self.searches_project() && self.project_search.source.lines().is_some()
     }
 

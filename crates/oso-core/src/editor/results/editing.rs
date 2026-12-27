@@ -210,9 +210,13 @@ impl Editor {
         }
     }
 
-    /// The list of the project at `root`, if it has one.
-    pub(super) fn results_of(&self, root: &std::path::Path) -> Option<BufferId> {
-        let of = |list: &&List| list.root == root && self.buffer(list.buffer).is_some();
+    /// The list of the project at `root`, or of the file named `file` there, if it has one.
+    pub(super) fn results_of(
+        &self,
+        root: &std::path::Path,
+        file: Option<&str>,
+    ) -> Option<BufferId> {
+        let of = |list: &&List| list.is_of(root, file) && self.buffer(list.buffer).is_some();
         (self.results.lists.iter()).find(of).map(|list| list.buffer)
     }
 }
