@@ -1959,6 +1959,10 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
   name a place in a file, warnings too, `RET` opens it, `g` runs again, `C-c C-k` stops the run and `q` closes the window.
 - An error is a place such as `src/a.rs:12:5`. `` C-x ` `` passes over warnings, notes, and files that are not in the project;
   `RET` opens those too. `M-,` goes back.
+- The calls that led to one failure, such as a Python traceback, are one error: `` C-x ` `` goes to the call in your project
+  nearest the failure, and `RET` opens any of them.
+- Some tools name a file with no directory. oso then looks for it among the project's files, and asks you which one if
+  several have that name. It takes the one you picked from then on, until oso ends.
 - One command runs for a project, and 4 in all; a worktree is a project of its own. The same command again stops the one
   before; another one asks.
 - `C-x C-c` and `oso-restart` name a run that goes on, and end it. The last command is forgotten when oso ends.

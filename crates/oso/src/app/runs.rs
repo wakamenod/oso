@@ -10,11 +10,16 @@
 //!   one under the root, links followed: the output is a program's, so it may name anything. What
 //!   the person opens in the run's buffer may lie elsewhere too, as with `C-x C-f`, which is said.
 //! - A path is looked for on a thread of its own, `oso-run-place` (`runs/places.rs`), only when it
-//!   is asked for. It opens only while the window the command ran in still shows what it showed.
+//!   is asked for. It opens only while the window the command ran in still shows what it showed,
+//!   and only the newest look's answer counts. Several files of one name are offered
+//!   (`runs/choose.rs`), never guessed among.
+//! - The calls that led to one failure are one error: `next-error` goes to the call nearest the
+//!   failure whose file is in the project.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
 use oso_core::buffer::BufferId;
 use oso_core::editor::{RunRequest, RunSeverity, RunText, VisitColumn};
@@ -27,10 +32,12 @@ use super::shell_command::{Job, Run};
 use super::{App, UserEvent};
 use crate::commands::runs::{COMPILE, REPLACE};
 
+mod choose;
 mod places;
 pub(super) mod read;
 
-use places::{Base, Want};
+use choose::Choosing;
+use places::{Base, Named, Want};
 
 /// The most runs that go on at once.
 const MAX_RUNS: usize = 4;
@@ -45,6 +52,12 @@ pub(super) struct Runs {
     /// What waits for its question's answer.
     waiting: Option<(Asked, PromptId)>,
     looks: Arc<AtomicUsize>,
+    /// Which look is the newest.
+    newest: Arc<AtomicU64>,
+    /// The files offered for a name that several have, while the person chooses.
+    choosing: Option<Choosing>,
+    /// The file picked for a name with no directory, by its root.
+    picked: HashMap<PathBuf, HashMap<String, PathBuf>>,
 }
 
 /// A command to run.
@@ -72,6 +85,9 @@ pub(crate) struct Looked {
     shown: BufferId,
     run: BufferId,
     want: Want,
+    /// Which look it was, and how many keys had come as it began.
+    look: u64,
+    received: u64,
     found: Option<places::Found>,
 }
 
@@ -108,6 +124,7 @@ impl App {
                     }
                 }
                 RunRequest::Kill { buffer } => self.kill_run(buffer),
+                RunRequest::Pick(picked) => self.run_file_picked(&picked),
                 RunRequest::Show { buffer } => match self.last_run(buffer) {
                     Some(run) => self.show_output(run),
                     None => self.no_run(),
@@ -115,7 +132,7 @@ impl App {
                 RunRequest::Step { buffer, count } => self.step_errors(buffer, count),
                 RunRequest::First { buffer } => self.first_error(buffer),
                 RunRequest::Visit { run, place } => {
-                    self.look_for_place(run, vec![place], Want::This)
+                    self.look_for_place(run, vec![vec![place]], Want::This)
                 }
             }
             self.request_redraw();
@@ -285,8 +302,8 @@ impl App {
         }
         let forward = count >= 0;
         match (at, forward) {
-            (Some(at), true) => errors.retain(|error| *error > at),
-            (Some(at), false) => errors.retain(|error| *error < at),
+            (Some(at), true) => errors.retain(|calls| calls.iter().all(|call| *call > at)),
+            (Some(at), false) => errors.retain(|calls| calls.iter().all(|call| *call < at)),
             (None, true) => {}
             (None, false) => errors.clear(),
         }
@@ -314,12 +331,9 @@ impl App {
         self.look_for_place(run, errors, want);
     }
 
-    /// The errors of the run in `run`, by their numbers among its places.
-    fn errors(&self, run: BufferId) -> Vec<usize> {
-        (self.editor.run_places(run).iter().enumerate())
-            .filter(|(_, place)| place.severity == RunSeverity::Error)
-            .map(|(index, _)| index)
-            .collect()
+    /// The errors of the run in `run`, each the places it may be gone to at.
+    fn errors(&self, run: BufferId) -> Vec<Vec<usize>> {
+        failures(self.editor.run_places(run))
     }
 
     fn no_errors(&mut self, run: BufferId) {
@@ -331,8 +345,9 @@ impl App {
         });
     }
 
-    /// Looks for the files of `places` of the run in `run`, in order, on a thread.
-    fn look_for_place(&mut self, run: BufferId, places: Vec<usize>, want: Want) {
+    /// Looks for the files of `places` of the run in `run`, in order, each the places that one
+    /// error may be gone to at, on a thread.
+    fn look_for_place(&mut self, run: BufferId, places: Vec<Vec<usize>>, want: Want) {
         if places.is_empty() {
             return self.editor.echo(want.none());
         }
@@ -341,10 +356,18 @@ impl App {
         else {
             return;
         };
-        let named: Vec<(usize, String)> = {
+        let named: Vec<Vec<Named>> = {
             let kept = self.editor.run_places(run);
+            let named = |place: usize| {
+                let of = kept.get(place)?;
+                Some(Named {
+                    place,
+                    path: of.path.clone(),
+                    directory: of.directory.clone(),
+                })
+            };
             (places.into_iter())
-                .filter_map(|place| Some((place, kept.get(place)?.path.clone())))
+                .map(|calls| calls.into_iter().filter_map(named).collect())
                 .collect()
         };
         let window = self.editor.window();
@@ -356,17 +379,28 @@ impl App {
         }
         let waker = self.waker.clone();
         let held = Arc::clone(&running);
-        let base = Base { root, directory };
+        let newest = Arc::clone(&self.runs.newest);
+        let look = newest.fetch_add(1, Ordering::AcqRel) + 1;
+        let received = self.dispatcher.received();
+        let base = Base {
+            picked: self.runs.picked.get(&root).cloned().unwrap_or_default(),
+            home: self.editor.home().map(Path::to_path_buf),
+            root,
+            directory,
+        };
         let spawned = std::thread::Builder::new()
             .name("oso-run-place".into())
             .spawn(move || {
-                let found = places::find(&named, &base, want);
+                let stopped = || newest.load(Ordering::Acquire) != look;
+                let found = places::find(&named, &base, want, &stopped);
                 held.fetch_sub(1, Ordering::AcqRel);
                 let _ = waker.send(UserEvent::RunPlace(Looked {
                     window,
                     shown,
                     run,
                     want,
+                    look,
+                    received,
                     found,
                 }));
             });
@@ -381,12 +415,30 @@ impl App {
     /// start again since.
     pub(super) fn run_place_looked(&mut self, looked: Looked) {
         let here = self.editor.window();
-        if here.id() != looked.window || here.buffer() != looked.shown {
+        if here.id() != looked.window
+            || here.buffer() != looked.shown
+            || looked.look != self.runs.newest.load(Ordering::Acquire)
+        {
             return;
         }
         self.request_redraw();
-        let Some(found) = looked.found else {
+        let Some(found) = &looked.found else {
             return self.editor.echo(looked.want.none());
+        };
+        match found.paths.as_slice() {
+            [] => {}
+            [path] => {
+                let path = path.clone();
+                self.go_to_place(&looked, path);
+            }
+            _ => self.offer_files(looked),
+        }
+    }
+
+    /// Goes to the place that `looked` found, in the file at `path`.
+    fn go_to_place(&mut self, looked: &Looked, path: PathBuf) {
+        let Some(found) = &looked.found else {
+            return;
         };
         let place = (self.editor.run_places(looked.run).get(found.place))
             .filter(|place| place.path == found.named)
@@ -399,21 +451,48 @@ impl App {
             self.editor.echo("This file is outside the run's project");
         } else if matches!(looked.want, Want::Error { .. }) {
             let errors = self.errors(looked.run);
-            let nth = errors.partition_point(|error| *error <= found.place);
+            let nth = errors.partition_point(|calls| calls.iter().any(|call| *call <= found.place));
             self.editor.echo(format!("Error {nth} of {}", errors.len()));
         }
         self.editor.leave_run_window();
         let column = VisitColumn::Chars(column.unwrap_or(1) - 1);
         // `M-,` goes back to where the person was.
-        (self.editor).xref_visit(found.path, oso_core::load::UNASKED, line, column);
+        (self.editor).xref_visit(path, oso_core::load::UNASKED, line, column);
         self.serve_files();
     }
+}
+
+/// The errors among `places`, by their numbers there, each the places it may be gone to at, the
+/// best first: the calls that led to one failure, from the one that failed.
+fn failures(places: &[oso_core::editor::RunPlace]) -> Vec<Vec<usize>> {
+    let mut failures: Vec<Vec<usize>> = Vec::new();
+    let mut of = None;
+    for (index, place) in places.iter().enumerate() {
+        if place.severity != RunSeverity::Error {
+            continue;
+        }
+        match failures.last_mut() {
+            Some(calls) if place.trace.is_some() && place.trace == of => {
+                if place.trace.is_some_and(|trace| trace.last) {
+                    calls.insert(0, index);
+                } else {
+                    calls.push(index);
+                }
+            }
+            _ => failures.push(vec![index]),
+        }
+        of = place.trace;
+    }
+    failures
 }
 
 /// How many errors and warnings a run named, as the echo area says after how it ended.
 fn counted(places: &[oso_core::editor::RunPlace]) -> String {
     let of = |severity, one: &str| {
-        let count = places.iter().filter(|p| p.severity == severity).count();
+        let count = match severity {
+            RunSeverity::Error => failures(places).len(),
+            _ => places.iter().filter(|p| p.severity == severity).count(),
+        };
         match count {
             0 => None,
             1 => Some(format!("1 {one}")),

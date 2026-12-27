@@ -105,6 +105,8 @@ fn the_end_counts_errors_and_warnings_and_no_notes() {
         range: None,
         severity,
         path: "a".into(),
+        directory: None,
+        trace: None,
         line: 1,
         column: None,
     };
@@ -113,4 +115,34 @@ fn the_end_counts_errors_and_warnings_and_no_notes() {
     assert_eq!(counted(&[of(RunSeverity::Error)]), " 1 error");
     let warnings = [of(RunSeverity::Warning), of(RunSeverity::Warning)];
     assert_eq!(counted(&warnings), " 2 warnings");
+}
+
+#[test]
+fn a_failure_s_calls_are_one_error_the_one_that_failed_first() {
+    use super::failures;
+    use oso_core::editor::RunTrace;
+    let of = |number: usize, last, severity| RunPlace {
+        range: None,
+        severity,
+        path: "a".into(),
+        directory: None,
+        trace: (number > 0).then_some(RunTrace { number, last }),
+        line: 1,
+        column: None,
+    };
+    let places = [
+        of(0, false, RunSeverity::Error),
+        of(1, true, RunSeverity::Error),
+        of(1, true, RunSeverity::Error),
+        of(0, false, RunSeverity::Note),
+        of(2, false, RunSeverity::Error),
+        of(2, false, RunSeverity::Error),
+        of(0, false, RunSeverity::Error),
+        of(0, false, RunSeverity::Error),
+    ];
+    assert_eq!(
+        failures(&places),
+        [vec![0], vec![2, 1], vec![4, 5], vec![6], vec![7]]
+    );
+    assert_eq!(counted(&places), " 5 errors");
 }

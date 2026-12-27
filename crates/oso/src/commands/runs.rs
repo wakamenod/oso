@@ -20,11 +20,13 @@ use super::shell_command::{PLACE_CELLS, read};
 pub(crate) const COMPILE: &str = "compile";
 /// What `y` to another command's question runs.
 pub(crate) const REPLACE: &str = "compile-stop-running";
+/// The command the prompt of the files that have one name runs.
+pub(crate) const PICK: &str = "compile-pick-file";
 
 pub const COMMANDS: &[Command] = &[
     Command {
         name: COMPILE,
-        doc: "Run a command read in a prompt, such as `just ci`, at the root of this buffer's project, and find the places in files that it names.\n\nIt runs as `$SHELL -c COMMAND` in the background, with no standard input, and its output goes to `*run: NAME*`, shown beside. An empty answer runs the command that ran here last, and `M-p` brings back earlier ones. `next-error` goes to its errors one by one, `recompile` runs it again, and `kill-compilation` stops it. It takes files as they are on disk: save first.\n\nOne run goes on for a project, a worktree having its own, and at most 4 in all. The same command again stops the one before first; another asks. In a session's buffer it runs in the session's directory. Agents never read what it wrote.\n\nWith a prefix argument, such as `C-u`, it runs in this buffer's own directory.",
+        doc: "Run a command read in a prompt, such as `just ci`, at the root of this buffer's project, and find the places in files that it names.\n\nIt runs as `$SHELL -c COMMAND` in the background, with no standard input, and its output goes to `*run: NAME*`, shown beside. An empty answer runs the command that ran here last, and `M-p` brings back earlier ones. `next-error` goes to its errors one by one, one for a failure however many calls led to it, `recompile` runs it again, and `kill-compilation` stops it. It takes files as they are on disk: save first.\n\nOne run goes on for a project, a worktree having its own, and at most 4 in all. The same command again stops the one before first; another asks. In a session's buffer it runs in the session's directory. Agents never read what it wrote.\n\nWith a prefix argument, such as `C-u`, it runs in this buffer's own directory.",
         args: ArgSpec::Text {
             prompt: "Run: ",
             history: "compile",
@@ -39,6 +41,14 @@ pub const COMMANDS: &[Command] = &[
         args: ArgSpec::None,
         reach: Reach::Person,
         run: replace,
+        state: None,
+    },
+    Command {
+        name: PICK,
+        doc: "Open the file picked among those that have the name a run's output gives.\n\nA tool may name a file with no directory. When several of the project's files have that name, `next-error` and `RET` offer them in a prompt whose answer runs this, and the one picked opens at once next time. Run otherwise, it opens nothing.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: pick,
         state: None,
     },
     Command {
@@ -158,6 +168,18 @@ fn compile(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
 
 fn replace(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     ctx.editor.request_run(RunRequest::Replace);
+    Ok(())
+}
+
+/// The file picked in the prompt the host opened: nothing, run otherwise, as only that prompt
+/// gives an answer.
+fn pick(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    super::not_in_prompt(ctx)?;
+    let picked = match ctx.answer() {
+        Some(picked) if !picked.is_empty() => picked.to_owned(),
+        _ => return Err(CommandError::new("No file picked")),
+    };
+    ctx.editor.request_run(RunRequest::Pick(picked));
     Ok(())
 }
 

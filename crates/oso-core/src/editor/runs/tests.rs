@@ -14,6 +14,8 @@ fn place(range: Range<usize>, severity: RunSeverity) -> RunPlace {
         range: Some(range),
         severity,
         path: "a.rs".into(),
+        directory: None,
+        trace: None,
         line: 1,
         column: None,
     }

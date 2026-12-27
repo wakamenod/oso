@@ -37,10 +37,11 @@ fn each_pattern_is_one_the_crate_takes() {
         place,
         arrow,
         absolute,
+        python,
         head,
         after,
     } = Patterns::new();
-    for pattern in [place, arrow, absolute, head, after] {
+    for pattern in [place, arrow, absolute, python, head, after] {
         assert!(pattern.is_some());
     }
 }
