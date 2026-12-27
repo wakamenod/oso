@@ -15,6 +15,7 @@ use serde_json::{Value, json};
 
 use super::{Answer, Ask, EMPTY, Loaded, Missing, read, read_with};
 use crate::sessions::driver::event::Event;
+use crate::sessions::driver::opencode::config::NO_PROJECT_VARIABLES;
 
 const CONVERSATION: &str = "ses_0000000000abcdefABCDEF0001";
 /// Long enough on a busy machine.
@@ -187,7 +188,10 @@ fn it_reads_the_turns_with_nothing_of_the_persons_and_ends() {
     let env = text(&root, "env");
     let empty = format!("OPENCODE_CONFIG_DIR={}", ask.state.join(EMPTY).display());
     assert!(env.lines().any(|line| line == empty), "{env}");
-    assert!(env.contains("OPENCODE_DISABLE_PROJECT_CONFIG=1"), "{env}");
+    for off in NO_PROJECT_VARIABLES {
+        let off = format!("{off}=1");
+        assert!(env.lines().any(|line| line == off), "{env}");
+    }
     assert!(
         !env.lines().any(|line| line.starts_with("OPENCODE_CONFIG=")),
         "{env}"

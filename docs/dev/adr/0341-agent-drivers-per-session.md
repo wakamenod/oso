@@ -397,7 +397,8 @@ no side questions"), and nothing of it is drawn. There is no emulation at first,
   the shell blocks of its commands. A trusted project may already run code by its build; this is the
   same trust.
 - In a space's own directory ([ADR 0176](0176-native-orchestrators.md)) the project's configuration
-  is off (`OPENCODE_CONFIG_PROJECT_DISABLE`) whatever section 5's setting says, as `claude` gets
+  is off (`OPENCODE_CONFIG_PROJECT_DISABLE` and `OPENCODE_DISABLE_PROJECT_CONFIG`, both, as the first
+  counts alone once it is set, even to `0`) whatever section 5's setting says, as `claude` gets
   `--setting-sources=user`. `AGENTS.md` is then not read either, unless oso names it in
   `instructions`. **Until step 9 no opencode session starts there,** and oso gives an opencode
   session no instructions of its own; step 9 passes them by `instructions` (the author, 2026-12-24).
@@ -1202,7 +1203,9 @@ with 2.6.7). The points below are the implementation's.
 
 - **One process works in the conversation, still.** The second one gets `initialize` and `session/load`, never a message, and
   ends with the reading. It has no plugin, MCP server or model, opencode's configuration in it is oso's alone, and
-  whatever it asks is refused. It writes one row into opencode's database: when the project was last used.
+  whatever it asks is refused. Both names of the switch for the project's configuration are set (section 6). A login
+  profile that exports one of these variables itself still outranks oso (section 4). It writes one row into opencode's
+  database: when the project was last used.
 - **It is the program that the one at work runs,** as the system names it, of the process proven by its ID and its start, and
   proven again once the name is read. Another version is not started, as it could change the database under the one at
   work: `--version` says it before, and the answer to `initialize` again.
