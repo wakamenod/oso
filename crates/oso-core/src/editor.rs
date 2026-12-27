@@ -145,7 +145,7 @@ pub use completion::CompletionStyle;
 pub use copies::RecoveryAction;
 pub use crossing::Crossing;
 pub use cursors::{CursorError, Toward};
-pub use devices::DeviceRequest;
+pub use devices::{DEVICE_STILL, DeviceRequest};
 pub use diagnostics::DiagnosticCells;
 pub use dictation::{
     DictationContext, DictationMark, DictationPlaced, DictationRequest, DictationSpan,

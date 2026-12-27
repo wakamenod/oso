@@ -1,0 +1,144 @@
+//! The live pictures on the UI thread (ADR 0357, step 2): which devices' run, by what the windows
+//! show, and what becomes of each frame. It copies no pixel.
+//!
+//! Must not depend on: a helper or a file: the frames' thread starts the helpers and writes the
+//! frames.
+
+use std::time::Instant;
+
+use super::live::{Came, Frames, why};
+use super::picture::live_id;
+use super::shown::{Due, Shown, Watch};
+use super::simctl::Udid;
+use super::worker::Told;
+use super::{App, Done, UserEvent, clock};
+
+/// The frames' thread and what is asked of it.
+#[derive(Default)]
+pub(super) struct Live {
+    /// Started at the first live picture.
+    frames: Option<Frames>,
+    /// How many pictures were started: the last one's number.
+    runs: u64,
+    /// How many frames oso had presented when one was asked for: until it presents another, that
+    /// one is on its way and takes every device's newest picture.
+    asked_at: Option<u64>,
+}
+
+impl Live {
+    /// `shown`'s buffer is gone: its helper ends.
+    pub(super) fn hides(&self, shown: &Shown) {
+        if let (Watch::Runs(_), Some(frames)) = (shown.watch, &self.frames) {
+            frames.hide(shown.udid.clone());
+        }
+    }
+
+    /// No buffer shows a device: the thread ends.
+    pub(super) fn rests(&mut self) {
+        self.frames = None;
+    }
+}
+
+impl App {
+    /// Starts and stops the live pictures, as the windows show their devices now. A window that
+    /// others cover shows nothing.
+    pub(super) fn watch_devices(&mut self, now: Instant) {
+        #[cfg(feature = "dev")]
+        if self.devices.made_up.is_some() {
+            return;
+        }
+        let covered = self.watch.out_of_sight();
+        for at in 0..self.devices.shown.len() {
+            let seen = !covered && self.device_seen(self.devices.shown[at].buffer).0;
+            match self.devices.shown[at].watch_due(seen) {
+                Some(Due::Start) => self.start_live(at, now),
+                Some(Due::Stop) => {
+                    let time = self.editor.utc_offset().and_then(clock);
+                    let shown = &mut self.devices.shown[at];
+                    self.devices.live.hides(shown);
+                    shown.unwatched(time, now);
+                }
+                None => {}
+            }
+        }
+    }
+
+    fn start_live(&mut self, at: usize, now: Instant) {
+        // With no window there is nothing to draw with yet.
+        let Some(view) = &self.view else {
+            return;
+        };
+        let (live, shown) = (&mut self.devices.live, &mut self.devices.shown[at]);
+        let frames = match &live.frames {
+            Some(frames) => frames,
+            None => {
+                let waker = self.waker.clone();
+                let started = Frames::start(move |udid, run, came| {
+                    let _ = waker.send(UserEvent::Device(Done(Told::Live(udid, run, came))));
+                });
+                match started {
+                    Ok(frames) => live.frames.insert(frames),
+                    Err(e) => {
+                        log::warn!("The live pictures' thread could not start: {e}");
+                        shown.watch = Watch::Ended;
+                        return;
+                    }
+                }
+            }
+        };
+        live.runs += 1;
+        let freed = frames.freed();
+        let id = live_id(live.runs, shown.buffer);
+        let buffers = view.render_state.live_frames(id, move || freed.say());
+        frames.show(shown.udid.clone(), live.runs, buffers);
+        shown.watched(live.runs, now);
+    }
+
+    /// Something came of the device's live picture `run`. Whether what the editor knows changed.
+    pub(super) fn device_live(&mut self, udid: &Udid, run: u64, came: Came, now: Instant) -> bool {
+        let time = self.editor.utc_offset().and_then(clock);
+        let Some(shown) = self.devices.of_udid(udid) else {
+            // Its buffer was killed.
+            #[cfg(feature = "dev")]
+            {
+                self.devices.made_up = None;
+            }
+            return false;
+        };
+        match came {
+            Came::Frame(image) => {
+                let buffer = shown.buffer;
+                let Some(changed) = shown.frame(run, image) else {
+                    return false;
+                };
+                if self.device_seen(buffer).0 {
+                    self.ask_for_a_device_frame();
+                }
+                changed
+            }
+            Came::Stopped => {
+                shown.stopped(run, time, now);
+                true
+            }
+            Came::Ended(ended) => {
+                let wanted = shown.live_ended(run, &ended, time, now);
+                if let Some(why) = why(&ended).filter(|_| wanted) {
+                    self.editor.echo(why);
+                }
+                wanted
+            }
+        }
+    }
+
+    /// The newest frames are drawn at the second refresh from the last frame, or with any frame
+    /// before then (ADR 0258). Asked for once, as asking again would put it off.
+    fn ask_for_a_device_frame(&mut self) {
+        let Some(view) = &self.view else {
+            return;
+        };
+        let presented = Some(view.render_state.presented_frames());
+        if std::mem::replace(&mut self.devices.live.asked_at, presented) != presented {
+            view.window.motion_frame();
+        }
+    }
+}

@@ -7108,6 +7108,7 @@ pub oso_core::editor::Status::sessions: alloc::string::String
 pub oso_core::editor::Status::sign: oso_core::editor::WaitSign
 pub oso_core::editor::Status::space: alloc::string::String
 pub oso_core::editor::Status::state: alloc::string::String
+pub oso_core::editor::Status::still: &'static str
 pub oso_core::editor::Status::waits: alloc::string::String
 pub oso_core::editor::Status::warnings: alloc::string::String
 impl oso_core::editor::Status
@@ -7270,6 +7271,7 @@ pub const oso_core::editor::COMPLETION_HISTORY_MODES: usize
 pub const oso_core::editor::COMPLETION_LABEL_MAX: usize
 pub const oso_core::editor::COMPLETION_POPUP_COLUMNS: usize
 pub const oso_core::editor::COMPLETION_POPUP_ROWS: usize
+pub const oso_core::editor::DEVICE_STILL: &str
 pub const oso_core::editor::LISTED_LINE_BYTES: usize
 pub const oso_core::editor::MAX_ASYNC_OUTPUT: usize
 pub const oso_core::editor::MAX_GIT_LOG: usize

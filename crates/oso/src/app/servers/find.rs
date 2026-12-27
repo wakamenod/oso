@@ -28,6 +28,8 @@ mod venv;
 mod xcode;
 
 pub(super) use venv::main_venv;
+#[cfg(target_os = "macos")]
+pub(in crate::app) use xcode::developer_dir;
 pub(super) use xcode::unserved;
 
 /// What an entry says of where its program is.

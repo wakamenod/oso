@@ -1,0 +1,133 @@
+//! oso's fake device helper, for tests only (ADR 0357, step 2): it speaks the device helper's
+//! protocol over its descriptor 3, with a made-up picture, and reaches no simulator. A binary of dev
+//! builds only, so it never ships (`just release-safety`).
+//!
+//! Must not depend on: a framework of Apple's, or oso's side of the protocol's life.
+//!
+//! What it does is the word in the file `device-does` beside it, looked at again and again:
+//!
+//! - `red` and `blue`: an upright picture of that colour, one frame. `turned`: a green one that
+//!   lies on its side.
+//! - `moves`: a frame of another grey each time.
+//! - `off`, `missing`: it says so, and waits for its end. `dies`: it ends at once.
+//!
+//! `device-log` beside it gets a line at each start, `started` with its process ID and arguments.
+
+fn main() {
+    #[cfg(target_os = "macos")]
+    macos::main();
+}
+
+#[cfg(target_os = "macos")]
+mod macos {
+    use std::io::Write;
+    use std::path::Path;
+    use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
+    use std::time::Duration;
+
+    use oso_device::channel::Channel;
+    use oso_device::limits::Layout;
+    use oso_device::message::{Asked, PROTOCOL_VERSION, Told, Words};
+    use oso_platform::control::ControlStream;
+    use oso_platform::shared_map::SharedMapWriter;
+
+    const PACE: Duration = Duration::from_millis(16);
+
+    pub(super) fn main() {
+        let beside = std::env::current_exe().expect("its own path");
+        let args: Vec<String> = std::env::args().skip(1).collect();
+        let log = std::fs::File::options()
+            .create(true)
+            .append(true)
+            .open(beside.with_file_name("device-log"));
+        let line = format!("started {} {}\n", std::process::id(), args.join(" "));
+        let _ = log.and_then(|mut log| log.write_all(line.as_bytes()));
+        let _ = serve(&beside.with_file_name("device-does"));
+    }
+
+    type News = (Asked, Option<std::os::fd::OwnedFd>);
+
+    fn serve(does: &Path) -> std::io::Result<()> {
+        let channel = Channel::new(ControlStream::inherited()?)?;
+        let reader = Channel::new(channel.stream().try_clone()?)?;
+        channel.tell(&Told::Hello {
+            version: PROTOCOL_VERSION,
+        })?;
+        let news = news_of(reader);
+        let mut shown: Option<(Layout, [u8; 4])> = None;
+        let mut memory: Option<(Layout, SharedMapWriter)> = None;
+        let mut free = [true; 3];
+        let mut grey = 0;
+        loop {
+            let word = std::fs::read_to_string(does).unwrap_or_default();
+            let (layout, colour) = match word.trim() {
+                "red" => (Layout::new(300, 650, 1216), [0, 0, 255, 255]),
+                "blue" => (Layout::new(300, 650, 1216), [255, 0, 0, 255]),
+                "turned" => (Layout::new(650, 300, 2624), [0, 255, 0, 255]),
+                "moves" => {
+                    grey = (grey + 1) % 200;
+                    (Layout::new(300, 650, 1216), [grey, grey, grey, 255])
+                }
+                "off" => return last(&channel, &Told::Off, &news),
+                "missing" => {
+                    return last(&channel, &Told::Missing(Words::new("SimScreen")), &news);
+                }
+                _ => return Ok(()),
+            };
+            let layout = layout.ok_or_else(|| std::io::Error::other("a size"))?;
+            if memory.as_ref().is_none_or(|(of, _)| *of != layout) {
+                channel.tell(&Told::Size(layout))?;
+                let map = loop {
+                    match news.recv().map_err(std::io::Error::other)? {
+                        (Asked::Memory { len }, Some(fd)) => {
+                            break SharedMapWriter::open(fd, len as usize)?;
+                        }
+                        // A place of the memory before.
+                        _ => continue,
+                    }
+                };
+                memory = Some((layout, map));
+                (free, shown) = ([true; 3], None);
+            }
+            if let (Some((_, map)), Some(place)) = (&mut memory, (0..3).find(|at| free[*at]))
+                && shown != Some((layout, colour))
+            {
+                let start = place * layout.frame_len();
+                for pixel in map.bytes_mut()[start..start + layout.frame_len()].chunks_exact_mut(4)
+                {
+                    pixel.copy_from_slice(&colour);
+                }
+                free[place] = false;
+                shown = Some((layout, colour));
+                channel.tell(&Told::Frame {
+                    place: u8::try_from(place).map_err(std::io::Error::other)?,
+                })?;
+            }
+            match news.recv_timeout(PACE) {
+                Ok((Asked::Free { place }, _)) => free[usize::from(place)] = true,
+                Ok(_) | Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => return Ok(()),
+            }
+        }
+    }
+
+    /// Says `told`, and waits until oso ends the channel.
+    fn last(channel: &Channel, told: &Told, news: &Receiver<News>) -> std::io::Result<()> {
+        channel.tell(told)?;
+        while news.recv().is_ok() {}
+        Ok(())
+    }
+
+    /// What oso asks, read on a thread, until the channel ends.
+    fn news_of(reader: Channel) -> Receiver<News> {
+        let (say, news) = channel();
+        std::thread::spawn(move || {
+            while let Ok(asked) = reader.asked() {
+                if say.send(asked).is_err() {
+                    return;
+                }
+            }
+        });
+        news
+    }
+}

@@ -43,6 +43,34 @@ pub(in crate::app::servers) fn no_toolchain(path: &Path) -> Option<String> {
     })
 }
 
+/// The developer directory `simctl` takes, as the shims do: the one `DEVELOPER_DIR` names, else the
+/// one chosen, else Xcode's usual one.
+#[cfg(target_os = "macos")]
+pub(in crate::app) fn developer_dir() -> Option<PathBuf> {
+    chosen_dir(
+        env::var_os("DEVELOPER_DIR").as_deref(),
+        Path::new(CHOSEN),
+        Path::new(DEFAULTS[0]),
+    )
+}
+
+#[cfg(target_os = "macos")]
+fn chosen_dir(named: Option<&OsStr>, chosen: &Path, default: &Path) -> Option<PathBuf> {
+    let dir = match named.filter(|dir| !dir.is_empty()) {
+        // It may name the app, as the shims allow.
+        Some(named) => {
+            let inside = Path::new(named).join("Contents/Developer");
+            if inside.is_dir() {
+                inside
+            } else {
+                named.into()
+            }
+        }
+        None => fs::read_link(chosen).unwrap_or_else(|_| default.into()),
+    };
+    (dir.is_absolute() && dir.is_dir()).then_some(dir)
+}
+
 /// Whether the toolchain the shim would take is there: the one `developer_dir` names, else the
 /// one `chosen` links to, and only with neither one of `defaults`.
 pub(super) fn toolchain(developer_dir: Option<&OsStr>, chosen: &Path, defaults: &[&Path]) -> bool {

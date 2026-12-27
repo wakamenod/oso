@@ -138,3 +138,143 @@ fn a_still_from_before_a_shutdown_changes_nothing() {
     shown.took(still(), at("14:26:07"), now);
     assert_eq!(shown.note(), "still 14:26:07");
 }
+
+const SIZE: (u32, u32) = (1206, 2622);
+
+/// A device on, with a still, whose live picture 1 has given a frame.
+fn live(now: Instant) -> Shown {
+    let mut shown = shown();
+    shown.took(still(), at("14:26:05"), now);
+    assert_eq!(shown.watch_due(true), Some(Due::Start));
+    shown.watched(1, now);
+    assert_eq!(shown.watch_due(true), None);
+    assert_eq!(shown.note(), "still 14:26:05", "until its first frame");
+    assert!(shown.due(now + BETWEEN, SEEN), "stills go on until then");
+    assert_eq!(shown.framed_by(1, SIZE), Some(true));
+    shown
+}
+
+#[test]
+fn a_live_device_says_so_and_takes_no_stills() {
+    let now = Instant::now();
+    let mut shown = live(now);
+    assert_eq!(shown.framed_by(1, SIZE), Some(false), "nothing new to say");
+    let says_live = ("live".into(), "iPhone 17 is live.".into());
+    assert_eq!(says(&shown, now), says_live);
+    assert_eq!(shown.shape(), SIZE);
+    // Neither a reload nor `g` asks for a still, and one on its way changes nothing.
+    shown.wanted(now);
+    shown.wanted_again(now);
+    assert_eq!(shown.wakes(now, SEEN), None);
+    shown.took(still(), at("14:26:07"), now);
+    shown.took(Err(Lost::Failed("no screen".into())), None, now);
+    assert_eq!(says(&shown, now), says_live);
+    assert!(shown.picture.file.is_none());
+    // It turns: its shape is the frame's.
+    shown.framed_by(1, (SIZE.1, SIZE.0));
+    assert_eq!(shown.shape(), (SIZE.1, SIZE.0));
+    // But one that says the device is off counts.
+    shown.took(Err(Lost::Off), None, now);
+    assert_eq!(shown.note(), "off");
+    assert_eq!(shown.watch_due(true), Some(Due::Stop));
+}
+
+#[test]
+fn a_hidden_device_has_no_live_picture_and_no_late_frame_of_it() {
+    let now = Instant::now();
+    let mut shown = live(now);
+    assert_eq!(shown.watch_due(false), Some(Due::Stop));
+    shown.unwatched(at("14:27:00"), now);
+    assert_eq!(shown.note(), "still 14:27:00");
+    assert_eq!(shown.framed_by(1, SIZE), None);
+    assert!(!shown.live_ended(1, &Ended::NoBuffer, None, now));
+    assert_eq!(shown.watch_due(false), None);
+    assert_eq!(shown.watch_due(true), Some(Due::Start));
+    shown.watched(2, now);
+    assert_eq!(shown.framed_by(1, SIZE), None, "the run before");
+    assert_eq!(shown.framed_by(2, SIZE), Some(true));
+}
+
+#[test]
+fn a_frame_on_its_way_when_the_device_goes_off_does_not_turn_it_on_again() {
+    let now = Instant::now();
+    let mut shown = live(now);
+    shown.is_off();
+    assert_eq!(shown.framed_by(1, SIZE), None);
+    assert_eq!(shown.note(), "off");
+    assert_eq!(shown.watch_due(true), Some(Due::Stop));
+    // Nor are there words for how its helper ended.
+    assert!(!shown.live_ended(1, &Ended::NoBuffer, None, now));
+    assert_eq!(shown.note(), "off");
+    assert_eq!(shown.watch_due(true), None);
+}
+
+#[test]
+fn a_live_picture_that_stops_leaves_stills_until_it_is_asked_for_again() {
+    let now = Instant::now();
+    let mut shown = live(now);
+    // Its helper starts again: stills go on until its next frame.
+    shown.stopped(1, at("14:27:00"), now);
+    assert_eq!(shown.note(), "still 14:27:00");
+    assert!(shown.due(now, SEEN));
+    assert_eq!(shown.framed_by(1, SIZE), Some(true));
+    let ended = Ended::Helper(End::Mismatch);
+    assert!(shown.live_ended(1, &ended, at("14:28:00"), now));
+    assert_eq!(shown.note(), "still 14:28:00");
+    assert!(shown.due(now, SEEN));
+    for seen in [true, false, true] {
+        assert_eq!(shown.watch_due(seen), None, "not by itself");
+    }
+    shown.wanted(now);
+    assert_eq!(shown.watch_due(true), None, "nor after a reload");
+    shown.wanted_again(now);
+    assert_eq!(shown.watch_due(true), Some(Due::Start));
+}
+
+#[test]
+fn a_device_its_helper_saw_go_off_or_away_is_as_a_still_would_have_said() {
+    let now = Instant::now();
+    for (end, note) in [(End::Off, "off"), (End::Gone, "gone")] {
+        let mut shown = live(now);
+        shown.turned_on = true;
+        shown.takes();
+        assert!(shown.live_ended(1, &Ended::Helper(end), at("14:27:00"), now));
+        assert!(!shown.turned_on);
+        // The still on its way is of before.
+        shown.took(still(), at("14:27:01"), now);
+        assert_eq!(shown.note(), note);
+        assert_eq!(shown.watch_due(true), None);
+        // Turned on again, it is live again.
+        shown.boots(Arc::default(), now);
+        assert_eq!(shown.watch_due(true), None, "not while it boots");
+        shown.booted(Ok(true), now);
+        assert_eq!(shown.watch_due(true), Some(Due::Start));
+    }
+}
+
+#[test]
+fn with_no_helper_stills_come_as_if_there_were_no_live_picture() {
+    let now = Instant::now();
+    let (mut with, mut without) = (shown(), shown());
+    with.wanted(now);
+    without.wanted(now);
+    let same = |with: &Shown, without: &Shown, now: Instant| {
+        assert_eq!(says(with, now), says(without, now));
+        assert_eq!(with.wakes(now, SEEN), without.wakes(now, SEEN));
+        assert_eq!(with.due(now, SEEN), without.due(now, SEEN));
+    };
+    with.watched(1, now);
+    same(&with, &without, now);
+    assert!(with.live_ended(1, &Ended::NoHelper, at("14:26:00"), now));
+    for turn in 0..3 {
+        let now = now + BETWEEN * turn;
+        same(&with, &without, now);
+        for shown in [&mut with, &mut without] {
+            assert!(shown.due(now, SEEN));
+            shown.takes();
+            shown.took(still(), at("14:26:05"), now);
+        }
+        same(&with, &without, now);
+        assert_eq!(with.watch_due(true), None);
+    }
+}

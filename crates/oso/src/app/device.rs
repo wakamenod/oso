@@ -27,6 +27,8 @@ use worker::{Job, Told, Worker};
 
 mod carried;
 mod choose;
+mod frames;
+mod live;
 #[cfg(feature = "dev")]
 mod made_up;
 mod picture;
@@ -53,6 +55,7 @@ pub(in crate::app) struct Devices {
     /// Those oso turned on whose buffer is gone.
     left: Vec<Left>,
     question: Option<Question>,
+    live: frames::Live,
     /// The person agreed to it as they left.
     shut_down_at_exit: bool,
     #[cfg(feature = "dev")]
@@ -112,7 +115,7 @@ impl App {
                 DeviceRequest::Choose(row) => self.choose_device(&row),
                 DeviceRequest::Refresh(buffer) => {
                     if let Some(shown) = self.devices.of_buffer(buffer) {
-                        shown.wanted(Instant::now());
+                        shown.wanted_again(Instant::now());
                     }
                 }
                 DeviceRequest::SavePicture { buffer, path } => self.save_picture(buffer, path),
@@ -144,6 +147,7 @@ impl App {
             .extract_if(.., |shown| editor.buffer(shown.buffer).is_none())
             .collect();
         for shown in killed {
+            devices.live.hides(&shown);
             // Its boot goes on, and nothing waits for it.
             if let Some(boot) = &shown.boot {
                 boot.stop();
@@ -155,6 +159,9 @@ impl App {
                     asked: false,
                 });
             }
+        }
+        if devices.shown.is_empty() {
+            devices.live.rests();
         }
         // `n` or `C-g`: the device stays on, and the exit asks about it once more.
         let open: Vec<PromptId> = (editor.prompts().iter())
@@ -208,6 +215,7 @@ impl App {
             return;
         }
         let now = Instant::now();
+        self.watch_devices(now);
         for at in 0..self.devices.shown.len() {
             let seen = self.device_seen(self.devices.shown[at].buffer);
             if self.devices.shown[at].due(now, seen) {
@@ -273,9 +281,12 @@ impl App {
     pub(super) fn device_told(&mut self, Done(told): Done) {
         let now = Instant::now();
         match told {
-            // Many a second, and it changes nothing the editor knows.
-            #[cfg(feature = "dev")]
-            Told::Frame(udid, frame) => return self.device_frame(&udid, frame),
+            // Many a second, and most change nothing the editor knows.
+            Told::Live(udid, run, came) => {
+                if !self.device_live(&udid, run, came, now) {
+                    return;
+                }
+            }
             Told::Listed(list) => self.devices_listed(list),
             Told::TurnedOn(udid) => match self.devices.of_udid(&udid) {
                 Some(shown) => shown.turned_on = true,

@@ -9,8 +9,10 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use oso_core::buffer::BufferId;
+use oso_core::editor::DEVICE_STILL;
 use oso_render::{LiveImage, PaneImage};
 
+use super::live::{End, Ended};
 use super::simctl::{Handle, Udid};
 use super::words::{Sentence, key, words};
 use super::worker::Lost;
@@ -50,7 +52,8 @@ pub(super) struct Picture {
     /// The request not answered yet.
     pub(super) waits: Option<u64>,
     pub(super) image: Option<PaneImage>,
-    /// The newest frame of a picture that moves, shown in place of `image`.
+    /// The last frame of a live picture, shown in place of `image` until a newer still's pixels
+    /// come.
     pub(super) live: Option<LiveImage>,
     /// The size of the still `image` is of, or the last one there was.
     pub(super) size: Option<(u32, u32)>,
@@ -75,6 +78,27 @@ pub(super) struct Shown {
     pub(super) next: Option<Instant>,
     /// The still on its way is of before the device was shut down here.
     stale: bool,
+    pub(super) watch: Watch,
+    /// Its picture is live: the last thing that came was a frame, and more come as it moves.
+    moving: bool,
+}
+
+/// How its live picture does (ADR 0357, step 2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Watch {
+    /// None runs. One starts once a window shows the device while it is on.
+    Idle,
+    /// The one of this number runs, or starts.
+    Runs(u64),
+    /// It ended, and none starts until the person asks again.
+    Ended,
+}
+
+/// What is due for the live picture.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Due {
+    Start,
+    Stop,
 }
 
 impl Shown {
@@ -91,6 +115,8 @@ impl Shown {
             taking: false,
             next: None,
             stale: false,
+            watch: Watch::Idle,
+            moving: false,
         }
     }
 
@@ -107,6 +133,7 @@ impl Shown {
     /// Its boot is waited for from `now`, stopped by `handle`.
     pub(super) fn boots(&mut self, handle: Arc<Handle>, now: Instant) {
         self.becomes(State::Booting(now));
+        self.ask_again();
         self.boot = Some(handle);
     }
 
@@ -142,9 +169,124 @@ impl Shown {
         self.next.filter(|_| seen == (true, true) && !self.taking)
     }
 
-    /// Asks for a still now: `g`, a hot reload. Not while it boots.
+    /// Asks for a still now, as after a hot reload. Not while it boots, nor while its picture is
+    /// live, which is newer than any still.
     pub(super) fn wanted(&mut self, now: Instant) {
-        if !matches!(self.state, State::Booting(_)) {
+        if !matches!(self.state, State::Booting(_)) && !self.moving {
+            self.next = Some(now);
+        }
+    }
+
+    /// The person asks for its picture: `g`, `device-open`. A live one that ended is tried again.
+    pub(super) fn wanted_again(&mut self, now: Instant) {
+        self.ask_again();
+        self.wanted(now);
+    }
+
+    fn ask_again(&mut self) {
+        if self.watch == Watch::Ended {
+            self.watch = Watch::Idle;
+        }
+    }
+
+    /// What is due for the live picture, with a window that shows the device or not (`seen`): it
+    /// runs while one does and the device is on, or may be, as stills alone may fail.
+    pub(super) fn watch_due(&self, seen: bool) -> Option<Due> {
+        let runs = seen && self.may_be_on();
+        match self.watch {
+            Watch::Idle if runs => Some(Due::Start),
+            Watch::Runs(_) if !runs => Some(Due::Stop),
+            _ => None,
+        }
+    }
+
+    fn may_be_on(&self) -> bool {
+        matches!(self.state, State::On(_) | State::Failed(_))
+    }
+
+    /// Its live picture `run` starts. Stills go on until its first frame; where the last one of
+    /// another run shows, the next still waits, as a frame is there sooner.
+    pub(super) fn watched(&mut self, run: u64, now: Instant) {
+        self.watch = Watch::Runs(run);
+        if self.picture.live.is_some() {
+            self.next = Some(now + BETWEEN);
+        }
+    }
+
+    /// Its live picture is stopped here, at `time`, as the header says it.
+    pub(super) fn unwatched(&mut self, time: Option<String>, now: Instant) {
+        self.watch = Watch::Idle;
+        self.stands(time, now);
+    }
+
+    /// A frame of `run` came. Whether what the buffer says changed; none if the run is over, or
+    /// the device went off with the frame on its way.
+    pub(super) fn frame(&mut self, run: u64, image: LiveImage) -> Option<bool> {
+        let size = image.size();
+        let changed = self.framed_by(run, size)?;
+        self.picture.live = Some(image);
+        Some(changed)
+    }
+
+    /// [`Self::frame`], but for its image.
+    fn framed_by(&mut self, run: u64, size: (u32, u32)) -> Option<bool> {
+        if self.watch != Watch::Runs(run) || !self.may_be_on() {
+            return None;
+        }
+        // No still is newer: what there is of the last one goes.
+        self.picture = Picture {
+            size: Some(size),
+            ..Picture::default()
+        };
+        self.next = None;
+        if !matches!(self.state, State::On(_)) {
+            self.state = State::On(None);
+        }
+        Some(!std::mem::replace(&mut self.moving, true))
+    }
+
+    /// The helper of `run` ended, and another starts.
+    pub(super) fn stopped(&mut self, run: u64, time: Option<String>, now: Instant) {
+        if self.watch == Watch::Runs(run) {
+            self.stands(time, now);
+        }
+    }
+
+    /// `run` ended by itself: whether it was still wanted.
+    pub(super) fn live_ended(
+        &mut self,
+        run: u64,
+        ended: &Ended,
+        time: Option<String>,
+        now: Instant,
+    ) -> bool {
+        if self.watch != Watch::Runs(run) {
+            return false;
+        }
+        match ended {
+            // Nothing runs for a device that is not on; the next starts once it is.
+            Ended::Helper(End::Off) => self.is_off(),
+            Ended::Helper(End::Gone) => self.is_gone(),
+            // It went off here before its helper saw it: nothing is missed.
+            _ if !self.may_be_on() => {
+                self.watch = Watch::Idle;
+                return false;
+            }
+            _ => {
+                self.stands(time, now);
+                self.watch = Watch::Ended;
+                return true;
+            }
+        }
+        self.watch = Watch::Idle;
+        true
+    }
+
+    /// No frame comes any more. The last stays, as a still of `time`, until a newer picture
+    /// comes, and stills go on.
+    fn stands(&mut self, time: Option<String>, now: Instant) {
+        if std::mem::take(&mut self.moving) {
+            self.state = State::On(time);
             self.next = Some(now);
         }
     }
@@ -163,6 +305,10 @@ impl Shown {
         if stale || matches!(self.state, State::Booting(_)) {
             return;
         }
+        // The live picture is newer, and knows more, but for a device that is not on any more.
+        if self.moving && !matches!(still, Err(Lost::Off | Lost::Gone)) {
+            return;
+        }
         match still {
             Ok(file) => {
                 self.state = State::On(time);
@@ -173,10 +319,7 @@ impl Shown {
             }
             Err(Lost::Booting) => self.becomes(State::TurningOn),
             Err(Lost::Off) => self.is_off(),
-            Err(Lost::Gone) => {
-                self.turned_on = false;
-                self.becomes(State::Gone);
-            }
+            Err(Lost::Gone) => self.is_gone(),
             Err(Lost::Failed(why)) => self.becomes(State::Failed(why)),
         }
     }
@@ -189,11 +332,18 @@ impl Shown {
         self.becomes(State::Off);
     }
 
+    fn is_gone(&mut self) {
+        self.turned_on = false;
+        self.stale = self.taking;
+        self.becomes(State::Gone);
+    }
+
     /// Its state is `state` now: the last picture goes, never to be taken for the device as it is,
     /// and no still comes by itself.
     pub(super) fn becomes(&mut self, state: State) {
         self.state = state;
         self.next = None;
+        self.moving = false;
         self.picture = Picture {
             size: self.picture.size,
             ..Picture::default()
@@ -204,8 +354,9 @@ impl Shown {
     pub(super) fn note(&self) -> String {
         match &self.state {
             State::Booting(_) | State::TurningOn => "booting".into(),
-            State::On(None) => "still".into(),
-            State::On(Some(time)) => format!("still {time}"),
+            State::On(_) if self.moving => "live".into(),
+            State::On(None) => DEVICE_STILL.into(),
+            State::On(Some(time)) => format!("{DEVICE_STILL} {time}"),
             State::Off => "off".into(),
             State::Failed(_) => "failed".into(),
             State::Gone => "gone".into(),
@@ -234,7 +385,10 @@ impl Shown {
                 one(format!("{name} is still turning on.")),
                 Sentence::new(key("g").chain(words("looks again."))),
             ],
-            State::On(Some(time)) if self.picture.image.is_some() => {
+            State::On(_) if self.moving => vec![one(format!("{name} is live."))],
+            State::On(Some(time))
+                if self.picture.image.is_some() || self.picture.live.is_some() =>
+            {
                 vec![one(format!("{name} as it was at {time}."))]
             }
             State::On(_) => vec![one(format!("The first picture of {name} is on its way…"))],

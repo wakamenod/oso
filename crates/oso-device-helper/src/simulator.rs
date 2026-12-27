@@ -51,9 +51,6 @@ const DISPLAY: &str = "com.apple.framebuffer.display";
 /// Four bytes a pixel: blue, green, red and alpha (`kCVPixelFormatType_32BGRA`).
 const BGRA: u32 = u32::from_be_bytes(*b"BGRA");
 
-/// How long the end may take before the helper goes without it.
-const PATIENCE: Duration = Duration::from_secs(1);
-
 /// How long the display of a device that is on may take to be there, and how often it is looked
 /// for: a device counts as on a moment before all of it is there.
 const APPEARS: Duration = Duration::from_secs(2);
@@ -152,9 +149,9 @@ struct Simulator {
 // SAFETY: the objects are not bound to a thread: Apple's classes here guard what they hold with
 // queues of their own and give their news on a queue the caller chooses. Three threads use a
 // `Simulator`, never two at once. The one that makes it has it alone until `serve` takes it under
-// its lock: news before that find no screen there. From then on the channel's thread and the news'
-// queue use it, each under that lock, and the channel's thread takes it out under the lock to drop
-// it. If the channel ended first, `serve` never takes it, and the thread that made it drops it,
+// its lock: news before that find no screen there. From then on the thread that does what oso asks
+// and the news' queue use it, each under that lock, and the former takes it out under the lock to
+// drop it. If the channel ended first, `serve` never takes it, and the thread that made it drops it,
 // still alone. Its callbacks hold no part of it that may not cross threads, and its drop takes
 // them back and waits for those under way.
 unsafe impl Send for Simulator {}
@@ -346,11 +343,7 @@ impl Drop for Simulator {
         let Some(listening) = self.listening.take() else {
             return;
         };
-        // The simulator's service may hang: oso is not waiting, but no process is to stay.
-        let _ = std::thread::Builder::new().spawn(|| {
-            std::thread::sleep(PATIENCE);
-            std::process::exit(0);
-        });
+        // The simulator's service may hang here: `serve` does not wait for it.
         autoreleasepool(|_| {
             let unregister = sel!(unregisterScreenCallbacksWithUUID:);
             for display in &self.displays {

@@ -1607,6 +1607,7 @@ dependencies = [
  "miniz_oxide 0.9.1",
  "oso-browser",
  "oso-core",
+ "oso-device",
  "oso-lsp",
  "oso-platform",
  "oso-render",

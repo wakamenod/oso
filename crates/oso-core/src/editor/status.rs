@@ -142,6 +142,9 @@ pub struct Status {
     /// person, which the host draws dim, or nothing (ADR 0118). It comes from the buffer's marks
     /// alone.
     pub waits: String,
+    /// `still` while a device's picture is a still, for its window while it is not selected
+    /// (ADR 0314, as amended), or nothing.
+    pub still: &'static str,
     /// Loading progress, the position, the major mode, the encoding and line endings.
     pub state: String,
     /// The part of [`Self::state`] in a severity's face: a native session's usage (ADR 0165).
@@ -518,13 +521,14 @@ impl Editor {
             (window.buffer() == self.messages_buffer).then(|| buffer.revision());
     }
 
-    /// Writes what goes on for the buffer `id`: its language server, its project's app and run, and
-    /// what waits for the person.
+    /// Writes what goes on for the buffer `id`: its language server, its project's app and run,
+    /// what waits for the person, and that a device shows by a still.
     fn push_work(&self, status: &mut Status, (id, buffer): (BufferId, &Buffer)) {
         push_server(status, buffer);
         push_flutter(status, self.flutter_state_for(buffer), buffer);
         push_run(status, self.run_state_for(id));
         push_waits(&mut status.waits, buffer);
+        status.still = super::devices::still_of(buffer);
     }
 
     /// Writes the name of the space in front, cut, with a gap after it, into `out` when the

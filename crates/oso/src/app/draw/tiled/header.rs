@@ -261,6 +261,8 @@ const SEGMENTS: usize = 15;
 const NOTE_AT: usize = 2;
 /// Where the error and warning counts are among them, which a window not selected keeps.
 const COUNTS_AT: usize = 1;
+/// Where what waits is among them, and `still` for a device's window that is not selected.
+const WAITS_AT: usize = 3;
 /// Where an update of oso's is among them (ADR 0212).
 const UPDATE_AT: usize = 6;
 /// The group each is in (ADR 0326): the state, the position, where the window belongs, the

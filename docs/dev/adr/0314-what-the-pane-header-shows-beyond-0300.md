@@ -6,7 +6,7 @@
   group's order), 0328 (a web page's window has a header row), 0354 (a bold name, and the right group's strengths)
   and 0355 (icons in the header); "A done word, as amended"
   (2026-12-21); "An update's progress, as amended" (2026-12-23); 0300, as amended on 2026-12-25 (the header is higher
-  than its row, and its name larger)
+  than its row, and its name larger); "A device's still, as amended" (2026-12-26)
 - Date: 2026-12-13
 
 ## Context
@@ -262,3 +262,12 @@ narrow row its bar goes first of all, before the encoding, and its percent stays
 position, the last to go before the name is cut. A window not selected never says it. Under
 `window_line = "modeline"` it ends the selected window's modeline, without the bar, so that it moves
 nothing.
+
+## A device's still, as amended
+
+The author, 2026-12-26, from pictures ([ADR 0357](0357-a-device-pane.md), "Step 2, as built"). §1 lets a window not
+selected say only its warnings and counts, so beside the code a device whose picture had stopped looked as one that
+moves. A window that is not selected and shows a device by a still now says `still` at its right, quiet, and not since
+when: a new still comes about every two seconds, and a time that changes beside the code would draw the eye. It says
+nothing while the picture is live, nor `booting`, `off`, `failed` or `gone`, which the window's own text says. In a
+narrow row it goes whole, before the name is cut. Saying `live` too, or nothing as before, were the alternatives.

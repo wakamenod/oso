@@ -18,6 +18,8 @@ pub(super) use data::hash_of;
 mod diagnostics;
 mod documents;
 mod find;
+#[cfg(target_os = "macos")]
+pub(in crate::app) use find::developer_dir;
 mod format;
 mod gate;
 mod hints;

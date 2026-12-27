@@ -132,8 +132,8 @@ nothing. `oso-view` depends on `oso-platform` only; the tip crate and `oso-view-
 ([ADR 0231](adr/0231-images-and-pdfs.md)). `oso-view-helper` holds every image decoder (`image`,
 `moxcms` for a colour profile, `resvg`, and ImageIO through `oso-platform`'s `view-decoders`
 feature, which only it turns on).
-`oso-device` depends on `oso-platform` only, and `oso-device-helper` uses it
-([ADR 0357](adr/0357-a-device-pane.md)); the tip crate does not yet. The helper's `simulator.rs` calls
+`oso-device` depends on `oso-platform` only; the tip crate, on macOS only, and `oso-device-helper`
+use it ([ADR 0357](adr/0357-a-device-pane.md)). The helper's `simulator.rs` calls
 Objective-C itself, the one place outside `oso-platform` that does: it holds a private framework's
 calls, which no other program of oso's is to have. It is built only with the crate's `helper` feature,
 and `crates/oso/tests/architecture` lists the bindings it may declare. These rules, and the allowed layers of
@@ -397,6 +397,15 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   `configuration/hidden.rs` hides the commands and their menu. The commands
   (`commands/flutter.rs`) ask the host through the editor's
   `FlutterRequest`.
+- **The device pane** (`app/device.rs` and `app/device/`, [ADR 0357](adr/0357-a-device-pane.md)) is on macOS only. The
+  thread `oso-devices` (`worker.rs`) does what `simctl` is asked for (`simctl.rs`, `stills.rs`). `shown.rs` decides,
+  with no editor or thread in it, when a still is due, when the live picture runs, and what the header and the text say.
+  `choose.rs` is the prompt, `picture.rs` draws, and `carried.rs` takes the buffers over a restart. The thread
+  `oso-device-frames` (`live.rs`) owns `oso-device`'s `Lives`: it looks for the helper and the Xcode, starts and stops
+  the helpers, and writes each newest frame into a buffer of the GPU's (`oso_render::LiveFrames`). The UI thread
+  (`frames.rs`) gets a handle to it, copies no pixel, and asks for a frame at every second refresh
+  ([ADR 0258](adr/0258-frames-paced-by-the-display.md)). Each start has a number, its run, by which a frame that comes
+  after its device was hidden is known and dropped.
 - **enghi** (`app/enghi.rs`, [ADR 0191](adr/0191-local-tools-and-services.md), step 4) is the
   client of the person's local wiki and GTD server. `app/enghi/api.rs` holds the calls of the first
   milestone and what an answer is taken to say; `app/enghi/route.rs` the pages oso opens. The

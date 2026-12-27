@@ -854,7 +854,8 @@ features beyond the browser (T11).
   wait; 4 MiB is read of a list and 64 KiB of what another call says. Past it, and at oso's exit, oso
   ends its own child's group. A boot goes on in the system's simulator service. oso shuts a device down
   only after a question, and at an exit it does not wait for that. It never erases, creates or deletes
-  one.
+  one. A dev build may name a stand-in for each program, `OSO_DEV_SIMCTL` and `OSO_DEV_DEVICE_HELPER`; a
+  release has neither.
 - What a device shows is outside text, and may be private. A device's name and what `simctl` says are
   cleaned and cut, and reach the prompt, the echo area and the device's buffer, never the log or
   `*Messages*`. The buffer is withheld from agents, and its window is painted over in the picture of oso
@@ -866,13 +867,19 @@ features beyond the browser (T11).
   exit; after a crash, a later start's first still removes those of processes that are gone. `s` writes
   a picture to a new file the person names, never over one or through a link.
 - A device's live picture ([ADR 0357](adr/0357-a-device-pane.md), step 2) comes from a helper of oso's, a
-  process of its own, which `oso-device` starts and speaks to. `oso.app` has the helper beside oso, and
-  nothing asks for it yet. oso trusts nothing it says. It refuses a side over 4,096 pixels, a row shorter than its
+  process of its own, which `oso-device` starts and speaks to. oso looks for it only beside its own
+  executable, where links lead, and starts it only for a device whose buffer the person opened, while a
+  window shows it and oso's window is not covered or minimised, also after a restart. No project, file or
+  agent starts it. It gets the device's UDID, the path of the Xcode that `DEVELOPER_DIR` or `xcode-select`
+  names, the base variables, its channel and no shell. oso trusts nothing it says. It refuses a side over 4,096 pixels, a row shorter than its
   pixels and a frame over 64 MiB before it makes any memory. It makes the memory itself, with no name and a
   size that cannot change, and maps it only to read. Each frame is copied out within its bounds, so a
   helper that breaks its word only makes wrong pixels. Messages are at most 256 bytes, and any that is
   not whole and known ends the helper. It has 5 s to its first frame, and three early ends in a row are
-  the last until the person asks again. It is killed when nobody shows the device any more.
+  the last until the person asks again. It is killed when no such window shows the device any more.
+  The last frame stays in oso's memory until the device's buffer is gone or a newer picture comes. It is
+  never written to disk, and the device's window is painted over in the picture agents may get, as with a
+  still. What the helper gives as a reason is cleaned and cut before the echo area shows it.
 - The device helper itself, `oso-device-helper`, on macOS only, loads one private framework of Apple's,
   CoreSimulator, from `/Library/Developer/PrivateFrameworks`, which only root can write, and nothing from an
   Xcode. No other program of oso's loads or calls it. It is signed with the hardened runtime and no
@@ -882,8 +889,8 @@ features beyond the browser (T11).
   gets a device's UDID, an Xcode's path, its channel and the memory for its frames. It opens no window, sends
   the device no input, uses no network, writes no file and starts no process. Each private call is made only
   after the object was asked for it and its type, so one that a new Xcode changed is a reason in words.
-  Started with no channel it ends at once, before it loads anything. It ends when its channel closes, at the
-  latest 1 s after.
+  Started with no channel it ends at once, before it loads anything. It ends when its channel closes, within
+  half a second, also while a call of the framework's hangs.
 - `flutter run` ([ADR 0343](adr/0343-dart-and-flutter.md)) builds and runs the project's code, so it
   starts only by `flutter-run` (`Reach::Person`), for a trusted project, checked again just before,
   from the same SDK by absolute path, in the package's directory, with no shell and the same

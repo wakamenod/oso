@@ -14,6 +14,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::Duration;
 
+use super::live::Came;
 use super::simctl::{Device, Failed, Handle, Kind, Power, Simctl, Udid};
 use super::stills::Stills;
 use crate::saver::save_new;
@@ -59,9 +60,8 @@ pub(in crate::app) enum Told {
     /// The picture was saved here, or why not.
     Saved(PathBuf, Result<(), String>),
     Down(Udid, Result<(), String>),
-    /// A frame of the made-up device, which its own thread tells.
-    #[cfg(feature = "dev")]
-    Frame(Udid, super::made_up::Frame),
+    /// What came of the device's live picture of this run, which the frames' thread tells.
+    Live(Udid, u64, Came),
 }
 
 /// The thread, as the UI thread holds it.

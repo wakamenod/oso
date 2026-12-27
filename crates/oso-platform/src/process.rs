@@ -25,6 +25,7 @@
 //!   only while that process still has the start it had (ADR 0281).
 //! - [`terminate_parent`] asks this process's own parent to end, only while it is its parent
 //!   (ADR 0151, step 2).
+//! - [`end_now`] ends this process itself, though a thread of it hangs in the system (ADR 0357).
 //! - [`running_from`], on macOS, says whether any process runs a program from a directory, as
 //!   the system names it now: the updater keeps a bundle in use (ADR 0320). It reads the
 //!   process table and signals nothing.
@@ -51,6 +52,8 @@ mod carried;
 mod child;
 #[cfg(target_os = "macos")]
 mod children;
+#[cfg(unix)]
+mod end;
 mod opener;
 #[cfg(unix)]
 mod parent;
@@ -80,6 +83,8 @@ use unix as imp;
 
 pub use carried::Carried;
 pub use child::Child;
+#[cfg(unix)]
+pub use end::end_now;
 pub use opener::{
     External, judge_external, open_external, open_file_in_viewer, open_in_brave, open_link,
     open_link_unlogged, open_loopback_link,
