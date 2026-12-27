@@ -2699,6 +2699,18 @@ pub fn oso_core::editor::GitRequest::eq(&self, &oso_core::editor::GitRequest) ->
 impl core::fmt::Debug for oso_core::editor::GitRequest
 pub fn oso_core::editor::GitRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::GitRequest
+pub enum oso_core::editor::GiveBack
+pub oso_core::editor::GiveBack::All
+pub oso_core::editor::GiveBack::Region
+impl core::clone::Clone for oso_core::editor::GiveBack
+pub fn oso_core::editor::GiveBack::clone(&self) -> oso_core::editor::GiveBack
+impl core::cmp::Eq for oso_core::editor::GiveBack
+impl core::cmp::PartialEq for oso_core::editor::GiveBack
+pub fn oso_core::editor::GiveBack::eq(&self, &oso_core::editor::GiveBack) -> bool
+impl core::fmt::Debug for oso_core::editor::GiveBack
+pub fn oso_core::editor::GiveBack::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::GiveBack
+impl core::marker::StructuralPartialEq for oso_core::editor::GiveBack
 pub enum oso_core::editor::GraphAct
 pub oso_core::editor::GraphAct::Branch
 pub oso_core::editor::GraphAct::Checkout
@@ -5524,6 +5536,14 @@ pub fn oso_core::editor::Editor::end_listing_names(&mut self, oso_core::buffer::
 pub fn oso_core::editor::Editor::listing_names_edited(&self, oso_core::buffer::BufferId) -> alloc::vec::Vec<oso_core::editor::EditedName>
 pub fn oso_core::editor::Editor::listing_names_editing(&self, oso_core::buffer::BufferId) -> bool
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::edit_results(&mut self) -> core::result::Result<(), &'static str>
+pub fn oso_core::editor::Editor::give_back_results(&mut self, oso_core::editor::GiveBack) -> core::result::Result<usize, &'static str>
+pub fn oso_core::editor::Editor::leave_results_editing(&mut self) -> core::result::Result<(), &'static str>
+pub fn oso_core::editor::Editor::results_changed(&self) -> core::result::Result<usize, &'static str>
+pub fn oso_core::editor::Editor::results_changed_cells(&self, oso_core::window::WindowId, &oso_core::window::Screen, &mut alloc::vec::Vec<oso_core::frame::CellRect>)
+pub fn oso_core::editor::Editor::results_editing(&self, oso_core::buffer::BufferId) -> bool
+pub fn oso_core::editor::Editor::results_unapplied(&self) -> impl core::iter::traits::iterator::Iterator<Item = (oso_core::buffer::BufferId, &oso_core::buffer::Buffer)>
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::editorconfig_read(&mut self, &oso_core::editor::ProjectRequest, core::option::Option<oso_core::editorconfig::Applied>) -> bool
 pub fn oso_core::editor::Editor::mode_indent(&self, oso_core::buffer::Mode) -> oso_core::indent::Settings
 pub fn oso_core::editor::Editor::request_editorconfig(&mut self, oso_core::buffer::BufferId)
@@ -6493,6 +6513,7 @@ pub struct oso_core::editor::ResultLine
 impl oso_core::editor::ResultLine
 pub fn oso_core::editor::ResultLine::cost(&self) -> usize
 pub fn oso_core::editor::ResultLine::new(alloc::sync::Arc<str>, usize, &[u8], core::ops::range::Range<usize>, bool) -> Self
+pub fn oso_core::editor::ResultLine::seal(&mut self)
 impl core::clone::Clone for oso_core::editor::ResultLine
 pub fn oso_core::editor::ResultLine::clone(&self) -> oso_core::editor::ResultLine
 pub struct oso_core::editor::ResultVisit

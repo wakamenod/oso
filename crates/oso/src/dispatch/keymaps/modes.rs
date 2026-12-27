@@ -81,7 +81,7 @@ pub(super) struct Modes {
     conversations: [Keymap; 2],
     /// A project's search's prompt's, then its list of results' (ADR 0368). The prompt's is no
     /// mode's, as above: [`Modes::searching_files`].
-    results: [Keymap; 2],
+    results: [Keymap; 3],
     /// The list of what discards kept's own keys (ADR 0127, step 1c).
     git_discarded: Keymap,
     /// A graph's own keys, above the global ones (ADR 0127, step 4).
@@ -206,7 +206,7 @@ impl Modes {
         clippy::too_many_lines,
         reason = "one line for each keymap, so that none is left out"
     )]
-    pub(super) fn all(&self) -> [&Keymap; 62] {
+    pub(super) fn all(&self) -> [&Keymap; 63] {
         let Self {
             copy: [list, copy],
             markdown: [markdown, code_block],
@@ -235,7 +235,7 @@ impl Modes {
             usage,
             side_question,
             conversations: [searching, conversation],
-            results: [searching_files, results],
+            results: [searching_files, results, results_editing],
             git_discarded,
             git_graph,
             git_blame,
@@ -299,6 +299,7 @@ impl Modes {
             conversation,
             searching_files,
             results,
+            results_editing,
             git_discarded,
             git_graph,
             git_blame,
@@ -379,7 +380,8 @@ impl Modes {
             Mode::Pdf => Some(&self.pdf[0]),
             Mode::PdfOutline => Some(&self.pdf[1]),
             Mode::PdfOccur => Some(&self.pdf[2]),
-            Mode::SearchResults => Some(&self.results[1]),
+            // A list whose lines are edited takes letters as typing (ADR 0368).
+            Mode::SearchResults => Some(&self.results[1 + usize::from(buffer.has_fields())]),
             Mode::Help => Some(&self.help),
             // A diff that takes typing takes letters as typing (ADR 0334).
             Mode::Diff => Some(&self.diff[usize::from(buffer.diff_takes_typing())]),

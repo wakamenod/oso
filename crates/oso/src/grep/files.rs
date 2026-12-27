@@ -21,7 +21,7 @@ use oso_core::project::{LineQuery, MAX_ROWS, row_text};
 use oso_platform::file_meta::Directory;
 
 use super::read::search_file;
-use super::whole::{RopeReader, Whole};
+use super::whole::{RopeReader, Watched, Whole};
 
 /// The most searching threads.
 const MAX_SEARCHERS: usize = 8;
@@ -351,8 +351,12 @@ impl Searcher {
             found.lines.push(line);
             true
         };
-        if !search_file(reader, query, &|| search.live(), &mut hit, block) {
+        let mut watched = Watched::new(reader);
+        if !search_file(&mut watched, query, &|| search.live(), &mut hit, block) {
             search.incomplete.store(true, Ordering::Relaxed);
+        }
+        if watched.broken() {
+            found.lines.iter_mut().for_each(ResultLine::seal);
         }
         found
     }

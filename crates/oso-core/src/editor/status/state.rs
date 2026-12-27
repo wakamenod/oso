@@ -136,9 +136,8 @@ pub(super) fn push_state(
             out.push_str(GAP);
         }
     }
-    // A listing whose names are edited says so, as wdired's mode does, and no order.
-    if buffer.mode() == Mode::Directory && buffer.has_fields() {
-        push_mode(out, "Editable Dired", at);
+    if let Some(name) = edited_name(buffer) {
+        push_mode(out, name, at);
         return None;
     }
     push_mode(out, buffer.mode().name(), at);
@@ -198,6 +197,17 @@ pub(super) fn push_region(out: &mut String, window: &Window, buffer: &Buffer) {
     let lines = end.row - start.row + usize::from(end.column > 0 || end.row == start.row);
     let chars = text.offset_to_char(range.end) - text.offset_to_char(range.start);
     let _ = write!(out, "{GAP}{lines}L {chars}c");
+}
+
+/// What a listing whose names are edited says for its mode, as wdired's mode does, and no order; so
+/// does a list of search results (ADR 0368).
+fn edited_name(buffer: &Buffer) -> Option<&'static str> {
+    let name = match buffer.mode() {
+        Mode::Directory => "Editable Dired",
+        Mode::SearchResults => "Editable Search",
+        _ => return None,
+    };
+    buffer.has_fields().then_some(name)
 }
 
 /// Whether a buffer of `mode` says what follows its mode in place of an encoding.

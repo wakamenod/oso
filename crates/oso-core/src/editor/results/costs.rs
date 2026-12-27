@@ -11,6 +11,7 @@ use std::time::Instant;
 
 use super::tests::{asked, page, search_for, searching};
 use super::*;
+use crate::editor::edit_tests::edit;
 use crate::window::ViewSize;
 
 fn ms(started: Instant) -> f64 {
@@ -57,6 +58,36 @@ fn measure(count: usize, bytes: usize) {
     let last = asked(&mut editor);
     let built = page(&last, third);
     editor.results_found(last.buffer, last.generation, built);
+    // Its lines edited: begun, each line changed by one edit of them all, one more letter typed, and
+    // all given back.
+    let started = Instant::now();
+    editor.edit_results().unwrap();
+    let begin = ms(started);
+    let (_, buffer) = editor.current();
+    let ends: Vec<usize> = (0..=buffer.text().max_point().row)
+        .filter(|line| buffer.text().line_len(*line) >= bytes)
+        .map(|line| buffer.text().line_start(line) + buffer.text().line_len(line))
+        .collect();
+    let edits: Vec<_> = ends.iter().map(|&end| edit(end..end, "x")).collect();
+    let started = Instant::now();
+    editor.apply_edits(last.buffer, &edits).unwrap();
+    let all = ms(started);
+    let started = Instant::now();
+    editor
+        .apply_edits(last.buffer, &[edit(ends[0]..ends[0], "y")])
+        .unwrap();
+    let typed = ms(started);
+    let started = Instant::now();
+    assert_eq!(editor.give_back_results(GiveBack::All), Ok(count));
+    let given = ms(started);
+    editor.undo().unwrap();
+    let started = Instant::now();
+    editor.leave_results_editing().unwrap();
+    let left = ms(started);
+    eprintln!(
+        "  edited: begin {begin:.3} ms, change all {all:.3} ms, a letter {typed:.3} ms, give all back {given:.3} ms, \
+         leave {left:.3} ms"
+    );
     eprintln!(
         "{count} lines of {bytes} B: build {build:.1} ms; UI: take in {take:.3} ms, \
          next file {step:.3} ms, take in again {retake:.3} ms, \

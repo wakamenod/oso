@@ -607,6 +607,15 @@ src/main.rs
   ones are there; the cursor then stays on its line, or on the one nearest to it in its file.
 - `RET` and `C-o` on a path go to the file's first line found. `C-o` takes the next window, or splits
   the frame if it has one.
+- `C-c C-p`, `C-x C-q` or `e` edits the lines in place: only their own text takes typing, and the
+  modeline says `Editable Search`. The row of a changed line has the changed line's face behind it, over
+  the current line's band. `C-c C-r` and `C-c C-u` give lines their text back and go on, `C-c C-k` gives
+  all back and ends it, and `C-x C-q` ends it when no line changed; with one changed it says
+  `Lines were changed; C-c C-k drops the changes`.
+- With changes not applied, `g` and `M-s o` say `The list has changes not applied`, `C-x k` and quitting
+  ask, and a restart is refused.
+- `C-x C-s` and `C-x C-w` in an edited list say
+  `The list's changes cannot be saved to the files yet; C-c C-k drops them`.
 
 ### Searching the buffer's lines (`M-s l`)
 

@@ -281,6 +281,10 @@ const SITES_REFUSED: &str = concat!(
 /// Why the agent may not change a review's message before it is sent to it (ADR 0122, Q7).
 const REVIEW_MESSAGE_REFUSED: &str = "a review's message is the person's to send; ask the person";
 
+/// What an agent is told while a list of search results is edited (ADR 0368).
+const RESULTS_REFUSED: &str =
+    "a list of search results being edited is the person's to write; ask the person";
+
 /// Why the agent may not change a brief before the person sends it (ADR 0165).
 const BRIEF_REFUSED: &str = concat!(
     "a brief, a message being composed or a plan being edited is the person's to write; ",
@@ -297,6 +301,10 @@ fn docked_refusal(editor: &Editor, reach: Reach) -> Option<&'static str> {
     // So are a listing's names being edited: `C-c C-c` renames what they say (ADR 0134).
     if editor.listing_names_editing(editor.current().0.buffer()) {
         return Some(NAMES_REFUSED);
+    }
+    // And a list of search results', which are typed into the files they are of (ADR 0368).
+    if editor.results_editing(editor.current().0.buffer()) {
+        return Some(RESULTS_REFUSED);
     }
     match editor.current().1.mode() {
         Mode::Plan => return Some(PLAN_REFUSED),

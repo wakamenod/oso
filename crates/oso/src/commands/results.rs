@@ -1,5 +1,5 @@
 //! A list of search results' commands (ADR 0368): making one of a project's search, going to its
-//! lines' places, and searching again.
+//! lines' places, searching again, and editing its lines.
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the host-owned state,
 //! and the host runs the search and opens the files after it.
@@ -8,6 +8,16 @@
 //! and its lines open files.
 
 use oso_core::command::{ArgSpec, Args, Command, CommandError, CommandFn, Ctx, Reach};
+use oso_core::editor::GiveBack;
+
+/// What the echo area says as the editing begins.
+const EDITING: &str = "Edit the lines; C-c C-k drops the changes";
+
+/// Why a list being edited is not saved.
+const NOT_SAVED: &str = "The list's changes cannot be saved to the files yet; C-c C-k drops them";
+
+/// Why `C-x C-q` stays in a list with changes.
+const CHANGED: &str = "Lines were changed; C-c C-k drops the changes";
 
 /// A command of a list, or of the prompt that makes one.
 const fn person(name: &'static str, doc: &'static str, run: CommandFn) -> Command {
@@ -53,6 +63,36 @@ pub const COMMANDS: &[Command] = &[
         "In a list of search results, search again for what it lists.\n\nThe list stays until the new one is found; the cursor then stays on its line, or on the one nearest to it in its file.",
         again,
     ),
+    person(
+        "search-results-edit",
+        "In a list of search results, edit the found lines.\n\nOnly the lines' own text takes typing: a heading or a number does not, and no line is added, taken away or joined. A line cut short, one of a file that may hold secrets or is not UTF-8, and one holding a carriage return stay as they are. C-c C-r gives the lines in the region their text back, C-c C-u all of them, and C-c C-k all of them and ends the editing; C-x C-q ends it if nothing was changed. No file changes by typing here.",
+        edit,
+    ),
+    person(
+        "search-results-abort",
+        "Give every line of the list being edited its text back, and go back to the list.",
+        |ctx, _| {
+            (ctx.editor.leave_results_editing()).map_err(CommandError::new)?;
+            ctx.editor.message("Changes dropped");
+            ctx.request_redraw();
+            Ok(())
+        },
+    ),
+    person(
+        "search-results-exit",
+        "Go back to the list from editing it, if no line was changed.\n\nWith a line changed it stays, and says which keys end the editing.",
+        exit,
+    ),
+    person(
+        "search-results-give-back",
+        "Give the changed lines the region touches their text back, or without a region those with a cursor, and go on editing.\n\nC-/ takes it back.",
+        |ctx, _| give_back(ctx, GiveBack::Region),
+    ),
+    person(
+        "search-results-give-back-all",
+        "Give every changed line its text back, and go on editing.\n\nC-/ takes it back.",
+        |ctx, _| give_back(ctx, GiveBack::All),
+    ),
 ];
 
 fn list_results(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
@@ -86,6 +126,38 @@ fn again(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     ctx.editor
         .search_results_again()
         .map_err(CommandError::new)?;
+    ctx.request_redraw();
+    Ok(())
+}
+
+fn edit(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ctx.editor.edit_results().map_err(CommandError::new)?;
+    ctx.editor.message(EDITING);
+    ctx.request_redraw();
+    Ok(())
+}
+
+/// Refuses to save a list being edited, as it is no file and its changes go to none yet.
+pub(super) fn not_an_edited_list(ctx: &Ctx<'_>) -> Result<(), CommandError> {
+    if ctx.editor.results_editing(ctx.editor.current().0.buffer()) {
+        return Err(CommandError::new(NOT_SAVED));
+    }
+    Ok(())
+}
+
+fn exit(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    if ctx.editor.results_changed().map_err(CommandError::new)? > 0 {
+        return Err(CommandError::new(CHANGED));
+    }
+    (ctx.editor.leave_results_editing()).map_err(CommandError::new)?;
+    ctx.request_redraw();
+    Ok(())
+}
+
+fn give_back(ctx: &mut Ctx<'_>, which: GiveBack) -> Result<(), CommandError> {
+    let lines = (ctx.editor.give_back_results(which)).map_err(CommandError::new)?;
+    let s = if lines == 1 { "" } else { "s" };
+    ctx.editor.message(format!("Gave back {lines} line{s}"));
     ctx.request_redraw();
     Ok(())
 }

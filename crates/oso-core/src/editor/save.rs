@@ -493,7 +493,9 @@ impl Editor {
     ///
     /// What is at risk, for a question to say. Its answer confirms.
     pub fn confirm_exit(&mut self, confirmed: bool) -> Result<(), ExitRefused> {
-        let modified = self.buffers().filter(|(_, b)| b.is_modified()).count();
+        // A list of search results with changes not applied is internal, and at risk too (ADR 0368).
+        let modified = self.buffers().filter(|(_, b)| b.is_modified()).count()
+            + self.results_unapplied().count();
         let saving = self.buffers().filter(|(_, b)| b.is_saving()).count();
         // The person agreed to lose these buffers as they were, and no other: a buffer modified
         // or edited since the question asks again, even if another's save landed meanwhile, as
@@ -501,6 +503,7 @@ impl Editor {
         let at_risk: Vec<(BufferId, ContentId)> = self
             .buffers()
             .filter(|(_, b)| b.is_modified() || b.is_saving())
+            .chain(self.results_unapplied())
             .map(|(id, b)| (id, b.content_id()))
             .collect();
         let agreed = self

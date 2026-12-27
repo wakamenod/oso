@@ -7,6 +7,7 @@
 //! - A project has one list, `*search: NAME*`, which a later search of it writes again.
 //! - A list is read-only and withheld from agents, as it holds the text of files the person
 //!   searched.
+//! - Its lines can be edited (`results/editing.rs`); it takes no page meanwhile.
 //! - A search has a generation; the host stops one a newer one, or the list's end, took the place
 //!   of, and a page that comes late is dropped.
 //! - A file open with unsaved edits is searched as its buffer has it, so its text goes with the
@@ -25,9 +26,11 @@ use crate::project::LineQuery;
 use crate::rope::Rope;
 use crate::selection::{Selection, SelectionSet};
 use crate::syntax::Highlights;
+pub use editing::GiveBack;
 pub use page::{MAX_RESULT_LINE, MAX_RESULTS_TEXT, ResultLine, ResultsHeading, ResultsPage};
 use page::{ResultPlace, Rows, counted};
 
+mod editing;
 mod page;
 
 /// A file open with edits not saved, as a search reads it: its real place, links followed, or its
@@ -96,6 +99,9 @@ struct List {
     rows: Rows,
     /// Whether a page came yet.
     filled: bool,
+    /// The text and highlights of the page that came last, shared with the buffer until it is
+    /// edited, to put back.
+    found: Option<(Reloaded, Highlights)>,
 }
 
 impl Drop for List {
@@ -114,7 +120,15 @@ impl Editor {
     ///
     /// Why nothing is listed, to say; the prompt stays.
     pub fn list_search_results(&mut self) -> Result<(), &'static str> {
+        // Changes typed in the project's list stay, and the prompt too.
+        let edited = self.searched_root().and_then(|root| self.results_of(root));
+        if edited.is_some_and(|buffer| self.results_differ(buffer)) {
+            return Err(editing::EDITED);
+        }
         let listed = self.take_listed_search()?;
+        if let Some(buffer) = edited {
+            self.stop_results_editing(buffer);
+        }
         self.forget_killed_results();
         let old = (self.results.lists.iter_mut()).find(|list| list.root == listed.root);
         let buffer = if let Some(list) = old {
@@ -124,9 +138,9 @@ impl Editor {
             list.input = listed.input;
             list.query = listed.query;
             list.filled = false;
-            let rows = std::mem::take(&mut list.rows);
+            let old = (std::mem::take(&mut list.rows), list.found.take());
             let buffer = list.buffer;
-            self.free_on_the_worker(Box::new(rows));
+            self.free_on_the_worker(Box::new(old));
             buffer
         } else {
             let buffer = self.add_results_buffer(&listed.name);
@@ -139,6 +153,7 @@ impl Editor {
                 live: Arc::default(),
                 rows: Rows::default(),
                 filled: false,
+                found: None,
             });
             buffer
         };
@@ -170,9 +185,17 @@ impl Editor {
 
     /// Lets go of the lists whose buffer was killed, whose searches stop.
     fn forget_killed_results(&mut self) {
-        let mut lists = std::mem::take(&mut self.results.lists);
-        lists.retain(|list| self.buffer(list.buffer).is_some());
+        let (lists, killed): (Vec<List>, Vec<List>) = std::mem::take(&mut self.results.lists)
+            .into_iter()
+            .partition(|list| self.buffer(list.buffer).is_some());
         self.results.lists = lists;
+        if !killed.is_empty() {
+            // Now, rather than when the worker frees them.
+            for list in &killed {
+                list.live.fetch_add(1, Ordering::Relaxed);
+            }
+            self.free_on_the_worker(Box::new(killed));
+        }
     }
 
     /// Asks the host to search for the list in `buffer`, in place of any search of it that runs.
@@ -243,14 +266,16 @@ impl Editor {
         let list = &mut self.results.lists[at];
         let before = std::mem::replace(&mut list.rows, rows);
         let again = std::mem::replace(&mut list.filled, true);
+        let text_now = text.snapshot.text.clone();
+        let put_back = list.found.replace((text.clone(), highlights.clone()));
         let cursors: Vec<(usize, usize)> = (self.windows.iter().enumerate())
             .filter(|(_, window)| window.buffer() == buffer)
             .map(|(index, window)| {
                 let cursor = window.selections.primary().cursor;
                 let place = before.place(old.offset_to_point(cursor).row);
                 let rows = &self.results.lists[at].rows;
-                let target = (place.and_then(|place| rows.nearest(&place)))
-                    .or_else(|| rows.first())
+                let target = (place.and_then(|place| rows.nearest(&text_now, &place)))
+                    .or_else(|| rows.first(&text_now))
                     .unwrap_or(0);
                 (index, target)
             })
@@ -261,7 +286,7 @@ impl Editor {
             self.windows[window].selections = SelectionSet::new(target);
         }
         self.follow_buffer_windows(buffer);
-        self.free_on_the_worker(Box::new((before, old)));
+        self.free_on_the_worker(Box::new((before, old, put_back)));
         if again && self.window().buffer() == buffer {
             self.message(counted(lines, files));
         }
@@ -284,6 +309,10 @@ impl Editor {
     /// The window shows none.
     pub fn search_results_again(&mut self) -> Result<(), &'static str> {
         let buffer = self.shown_results()?.buffer;
+        if self.results_differ(buffer) {
+            return Err(editing::EDITED);
+        }
+        self.stop_results_editing(buffer);
         self.search_for_list(buffer);
         Ok(())
     }
@@ -352,7 +381,7 @@ impl Editor {
             .selections
             .update(|selection: &mut Selection| {
                 let row = text.offset_to_point(selection.cursor).row;
-                if let Some(start) = list.rows.file_from(row, count) {
+                if let Some(start) = list.rows.file_from(&text, row, count) {
                     selection.cursor = cluster_start(&display, start);
                     selection.goal = None;
                     moved = true;

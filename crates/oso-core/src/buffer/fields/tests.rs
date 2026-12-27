@@ -156,3 +156,30 @@ fn the_nearest_place_is_in_the_name_or_in_the_target() {
     }
     assert_eq!(fields.nearest(&text, 0), None);
 }
+
+#[test]
+fn each_line_s_field_starts_at_its_own_column_and_some_are_given_back_alone() {
+    let mut text = Rope::from("a:1:one\nlong:22:two\n");
+    let fields = Fields::at_columns(&text, [(4, (0, 3, None)), (8, (1, 3, None))]);
+    assert!(fields.holds(&text, &(4..7), "x"));
+    assert!(!fields.holds(&text, &(3..4), ""));
+    assert!(fields.holds(&text, &(16..19), "x"));
+    assert!(!fields.holds(&text, &(15..16), ""));
+    text.replace(16..19, "2");
+    text.replace(4..7, "1");
+    assert!(fields.line_differs(&text, 1));
+    let differences = fields.differences(&text);
+    assert_eq!(differences.len(), 2);
+    assert_eq!(differences[0].back, [(4..5, "one".to_owned())]);
+}
+
+#[test]
+fn only_what_differs_is_given_back() {
+    use super::differing;
+    assert_eq!(differing(5, "aé1漢z", "aé22漢z"), (8..9, "22".into()));
+    assert_eq!(differing(0, "aa", "aaa"), (2..2, "a".into()));
+    assert_eq!(differing(0, "aaa", "aa"), (2..3, String::new()));
+    assert_eq!(differing(0, "", "漢"), (0..0, "漢".into()));
+    // Two characters whose last bytes are alike.
+    assert_eq!(differing(0, "é", "ũ"), (0..2, "ũ".into()));
+}

@@ -70,6 +70,7 @@ fn revert_buffer(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 }
 
 fn save_buffer(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    super::results::not_an_edited_list(ctx)?;
     let buffer = ctx.editor.current().1;
     if ctx.editor.runs_for_agent() && buffer.opened_by_agent() && !ctx.confirmed() {
         // Where the save writes, which a link may have put far from the name: the end of it

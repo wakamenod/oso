@@ -157,6 +157,7 @@ fn write_file_over(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 /// Writes the selected buffer to `path`, asking before it writes over a file found there.
 fn write(ctx: &mut Ctx<'_>, path: PathBuf, over: bool) -> Result<(), CommandError> {
+    super::results::not_an_edited_list(ctx)?;
     match ctx.editor.start_write(path.clone(), over) {
         Ok(edited) => {
             if edited {

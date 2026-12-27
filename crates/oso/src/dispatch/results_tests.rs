@@ -6,13 +6,15 @@
 use std::path::PathBuf;
 
 use oso_core::buffer::Mode;
+use oso_core::command::Reach;
 use oso_core::editor::{Editor, ResultLine, ResultsHeading, ResultsPage};
 use oso_core::menu::ForeignKeys;
 
-use super::Dispatcher;
+use super::agent::Refused;
 use super::menu_tests::{dispatcher, menus, opening};
 use super::motion_tests::send;
 use super::project_tests::{echo, in_oso};
+use super::{Dispatcher, Given};
 
 /// `needle` typed in the prompt of a search of the project.
 fn typed() -> (Dispatcher, Editor) {
@@ -114,4 +116,87 @@ fn a_file_searchs_key_is_not_bound_in_another_prompt() {
     send(&mut d, &mut editor, "C-x b M-s o");
     assert!(editor.prompt().is_some());
     assert!(editor.take_results_searches().is_empty());
+}
+
+#[test]
+fn e_edits_the_lines_letters_type_and_c_x_c_q_stays_with_a_change() {
+    for begin in ["e", "C-c C-p", "C-x C-q"] {
+        let (mut d, mut editor) = typed();
+        send(&mut d, &mut editor, "M-s o");
+        fill(&mut editor);
+        let before = editor.current().1.text().to_string();
+        send(&mut d, &mut editor, begin);
+        assert!(editor.current().1.has_fields(), "{begin}");
+        send(&mut d, &mut editor, "n g");
+        assert_eq!(at_cursor(&editor), "3  nga needle");
+        send(&mut d, &mut editor, "C-x C-q");
+        assert!(editor.current().1.has_fields());
+        assert!(echo(&editor).contains("C-c C-k"));
+        send(&mut d, &mut editor, "C-c C-r");
+        assert_eq!(at_cursor(&editor), "3  a needle");
+        send(&mut d, &mut editor, "C-x C-q");
+        assert!(!editor.current().1.has_fields());
+        // Again, and all given back at once.
+        send(&mut d, &mut editor, begin);
+        send(&mut d, &mut editor, "x M-n y C-c C-u");
+        assert_eq!(editor.current().1.text().to_string(), before);
+        assert!(editor.current().1.has_fields());
+        send(&mut d, &mut editor, "z C-c C-k");
+        assert_eq!(editor.current().1.text().to_string(), before);
+        assert!(!editor.current().1.has_fields());
+    }
+}
+
+#[test]
+fn an_edited_list_holds_a_restart_until_its_changes_are_dropped() {
+    let (mut d, mut editor) = typed();
+    send(&mut d, &mut editor, "M-s o");
+    fill(&mut editor);
+    send(&mut d, &mut editor, "e");
+    assert_eq!(crate::carry::under_way(&editor), None);
+    send(&mut d, &mut editor, "x");
+    assert!(crate::carry::under_way(&editor).is_some_and(|why| why.contains("search results")));
+    send(&mut d, &mut editor, "C-c C-k");
+    assert_eq!(crate::carry::under_way(&editor), None);
+}
+
+#[test]
+fn an_agents_command_is_refused_in_an_edited_list() {
+    let (mut d, mut editor) = typed();
+    send(&mut d, &mut editor, "M-s o");
+    fill(&mut editor);
+    send(&mut d, &mut editor, "e");
+    let mut refused = |name, reach| {
+        d.run_for_agent(&mut editor, name, Given::Nothing, reach)
+            .err()
+            .map(|Refused(why)| why)
+            .unwrap_or_default()
+    };
+    for (name, reach) in [
+        ("forward-char", Reach::Look),
+        ("delete-char", Reach::Change),
+    ] {
+        let why = refused(name, reach);
+        assert!(why.contains("being edited"), "{name}: {why:?}");
+    }
+    let why = refused("search-results-abort", Reach::Change);
+    assert!(why.contains("needs a person"), "{why:?}");
+    assert!(editor.current().1.has_fields());
+}
+
+#[test]
+fn an_edited_list_is_not_saved_and_says_why() {
+    let (mut d, mut editor) = typed();
+    send(&mut d, &mut editor, "M-s o");
+    fill(&mut editor);
+    // With a line changed or not, and by a save or a write to a path.
+    send(&mut d, &mut editor, "e C-x C-s");
+    assert!(echo(&editor).contains("cannot be saved to the files yet"));
+    send(&mut d, &mut editor, "x C-x C-s");
+    assert!(echo(&editor).contains("cannot be saved to the files yet"));
+    let edited = editor.current().1.text().to_string();
+    send(&mut d, &mut editor, "C-x C-w l i s t M-RET");
+    assert!(echo(&editor).contains("cannot be saved to the files yet"));
+    assert!(editor.take_save_jobs().is_empty());
+    assert_eq!(editor.current().1.text().to_string(), edited);
 }

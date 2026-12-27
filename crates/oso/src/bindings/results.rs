@@ -22,12 +22,25 @@ pub const LIST: &[(&str, &str)] = &[
     ("C-o", "search-results-show"),
     ("g", "search-results-again"),
     ("q", "quit-window"),
+    ("C-c C-p", "search-results-edit"),
+    ("C-x C-q", "search-results-edit"),
+    ("e", "search-results-edit"),
+];
+
+/// A list's keys while its lines are edited: the rest are the global ones, so that letters type.
+pub const EDITING: &[(&str, &str)] = &[
+    ("C-c C-k", "search-results-abort"),
+    ("C-x C-q", "search-results-exit"),
+    ("C-c C-u", "search-results-give-back-all"),
+    ("C-c C-r", "search-results-give-back"),
+    ("M-n", "search-results-next-file"),
+    ("M-p", "search-results-previous-file"),
 ];
 
 /// The keymaps of a list of search results (ADR 0368): the project's search's prompt's, over
-/// completion's, and the list's own. Empty for a registry without its commands.
-pub fn results_keymaps(registry: &Registry) -> [Keymap; 2] {
+/// completion's, the list's own, and its own while its lines are edited. Empty for a registry without its commands.
+pub fn results_keymaps(registry: &Registry) -> [Keymap; 3] {
     let keymap = |table: &[(&str, &str)]| Keymap::from_table(registry, table).unwrap_or_default();
     let prompt = [minibuffer::MINIBUFFER, complete::COMPLETION, IN_PROMPT];
-    [keymap(&prompt.concat()), keymap(LIST)]
+    [keymap(&prompt.concat()), keymap(LIST), keymap(EDITING)]
 }

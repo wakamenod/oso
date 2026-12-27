@@ -49,10 +49,16 @@ never goes over a file that changed on disk without a question ([ADR 0059](0059-
 - **Not there:** a key that deletes a found line from its file, as only text is edited; a command that saves all changed
   files, as applying saves them and `C-x s` is there for the rest; settings for saving, for the key that begins, and for
   changing read-only files. A read-only file's line is refused, with the reason.
-- **Shown, but with no field:** a line over 4 KiB, a line with a `\r` inside it, and the lines of a file with invalid UTF-8.
+- **Shown, but with no field:** a line over 4 KiB, a line with a `\r` inside it, and the lines of a file with invalid UTF-8
+  or a NUL.
   A file that may hold secrets gives its path and numbers, and no text.
 - **Query-replace and the keys that add cursors keep to a buffer's fields** (built, #1728). Dired's name editing gains by it.
-- `C-x k`, quitting and a restart ask or wait while changes are not applied.
+- **While changes are not applied,** `C-x k` and quitting ask, a restart is refused, and no search takes the list's place.
+- **`C-c C-k` puts the text from before back whole,** as no undo is kept of it, in under 0.1 ms. `C-c C-u` is one edit that
+  undo takes back, which costs by the lines changed: 7 ms for 1,000 and 70 to 80 ms for 10,000, the most a list holds. That
+  is over a frame, and is left so, as it takes a list with every line changed.
+- **A changed line's row is coloured,** and the modeline says `Editable Search`. How many lines changed is not said
+  (the author, 2026-12-27, from pictures).
 
 ### Finding the place again (the author, 2026-12-26)
 

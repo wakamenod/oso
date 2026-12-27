@@ -5,7 +5,7 @@
 //! The prompt closes with no answer, so its command does not run. Its input goes in its history
 //! by the rules of an answer's.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::Source;
@@ -27,6 +27,11 @@ impl Editor {
     /// buffer's lines.
     pub fn searches_files(&self) -> bool {
         self.searches_project() && matches!(self.project_search.source, Source::Files)
+    }
+
+    /// The root of the project the innermost prompt searches the files of.
+    pub(in crate::editor) fn searched_root(&self) -> Option<&Path> {
+        (self.searches_files()).then_some(self.project_search.root.as_path())
     }
 
     /// Closes the innermost prompt, which searches a project's files, and gives its search. What
