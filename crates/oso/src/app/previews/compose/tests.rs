@@ -174,9 +174,8 @@ fn what_a_drawing_left_waiting_ends_and_nothing_else() {
     use super::super::waiting;
     use oso_platform::process::start_time;
 
-    // Linux tells a start up to a second too early, so one in the drawing's first second would seem to be
-    // from before it, and stay.
-    let leaves = "sleep 1.2; sleep 60 > /dev/null 2>&1 &\necho $! > ../renderer; echo '{\"success\": true}'\n";
+    // At once: Linux tells its start up to a second too early, and that of `android` as much.
+    let leaves = "sleep 60 > /dev/null 2>&1 &\necho $! > ../renderer; echo '{\"success\": true}'\n";
     let project = Project::new("waits", leaves, LIMIT);
     let sleeper = || {
         process::spawn(&Spawn {
