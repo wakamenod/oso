@@ -126,6 +126,13 @@ pub(crate) const FORMAT_EDITS_MAX: usize = 65_536;
 /// largest document sent.
 pub(crate) const FORMAT_BYTES_MAX: usize = 16 << 20;
 
+/// The most inlay hints kept of an answer, those in the lines asked about (ADR 0369).
+pub(crate) const HINTS_MAX: usize = 2000;
+/// The most parts of an inlay hint's label that are read (ADR 0369).
+pub(crate) const HINT_PARTS_MAX: usize = 16;
+/// The most cells of an inlay hint's label, without the blanks beside it (ADR 0369).
+pub(crate) const HINT_CELLS_MAX: usize = 30;
+
 /// The most bytes queued for the writer. Sync cannot drop a message, so past this the
 /// server is stopped (step 3).
 pub const WRITER_QUEUE_BYTES_MAX: usize = 64 << 20;
@@ -138,8 +145,8 @@ pub const KEPT_VERSIONS_MAX: usize = 16;
 
 /// How long `initialize` may take (step 3).
 pub const INITIALIZE_WAIT: Duration = Duration::from_secs(60);
-/// How long a definition or references request may take (step 8), and a code action's
-/// (step 13, Q7).
+/// How long a definition or references request may take (step 8), a code action's (step 13,
+/// Q7), and inlay hints (ADR 0369).
 pub const DEFINITION_WAIT: Duration = Duration::from_secs(10);
 /// How long a rename may take: a server may read the whole workspace for one (step 14, Q7).
 pub const RENAME_WAIT: Duration = Duration::from_secs(30);

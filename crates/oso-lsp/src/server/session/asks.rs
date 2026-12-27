@@ -76,10 +76,12 @@ impl Session {
             }
             return Ok(());
         }
-        // Nor one that does not format (ADR 0192, step 5), or find implementations (ADR 0316).
+        // Nor one that does not format (ADR 0192, step 5), find implementations (ADR 0316), or
+        // give inlay hints (ADR 0369).
         let refused = self
             .format_refused(run, &ask)
-            .or_else(|| implementation_refused(run, &ask));
+            .or_else(|| implementation_refused(run, &ask))
+            .or_else(|| self.hints_refused(run, &ask));
         if let Some(why) = refused {
             self.fail(ask, why.to_owned());
             return Ok(());
@@ -172,6 +174,10 @@ impl Session {
             (AskKind::CodeAction, AskContext::Range { start, end }) => {
                 self.action_params(run, ask, (start, end), (uri, text))?
             }
+            (AskKind::Hints, AskContext::Range { start, end }) => {
+                let place = |offset| position::from_offset(text, offset, run.encoding);
+                protocol::hint_params(uri, place(start), place(end))
+            }
             (AskKind::ExecuteCommand, AskContext::Item { answer, index }) => {
                 self.command_params(run, ask.document, (answer, index))?
             }
@@ -246,6 +252,7 @@ impl Session {
             AskKind::PrepareRename => self.prepared_rename(run, (id, ask), &result, took),
             AskKind::Rename => self.renamed(run, (id, ask), &result, took),
             AskKind::Format => self.formatted(run, (id, ask), &result, took),
+            AskKind::Hints => self.hinted(run, (id, ask), &result, took),
             AskKind::Definition | AskKind::References | AskKind::Implementation => {
                 self.answered_places(run, (id, ask), result, took);
             }

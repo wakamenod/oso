@@ -113,7 +113,7 @@ impl App {
         // The person's `C-M-i` invokes completions; places take no context.
         let context = match kind {
             AskKind::Completion => AskContext::Completion(oso_lsp::protocol::Invoked::Invoked),
-            // Code actions are asked with their range (`actions`); this never asks them.
+            // Code actions and inlay hints are asked with their range; this never asks them.
             AskKind::Definition
             | AskKind::References
             | AskKind::Implementation
@@ -124,7 +124,8 @@ impl App {
             | AskKind::ExecuteCommand
             | AskKind::PrepareRename
             | AskKind::Rename
-            | AskKind::Format => AskContext::None,
+            | AskKind::Format
+            | AskKind::Hints => AskContext::None,
         };
         self.send_ask(index, (at, kind, context), who);
     }

@@ -607,6 +607,7 @@ pub oso_lsp::server::Answered::CodeActions(oso_lsp::server::CodeActions)
 pub oso_lsp::server::Answered::Completion(oso_lsp::server::Completions)
 pub oso_lsp::server::Answered::Executed
 pub oso_lsp::server::Answered::Formatted(oso_lsp::server::OpenEdit)
+pub oso_lsp::server::Answered::Hints(alloc::vec::Vec<oso_core::display_map::hint_map::Hint>)
 pub oso_lsp::server::Answered::Hover(core::option::Option<oso_lsp::protocol::Hover>)
 pub oso_lsp::server::Answered::NotFormatted
 pub oso_lsp::server::Answered::Places(alloc::vec::Vec<oso_lsp::server::Location>)
@@ -661,6 +662,7 @@ pub oso_lsp::server::AskKind::Completion
 pub oso_lsp::server::AskKind::Definition
 pub oso_lsp::server::AskKind::ExecuteCommand
 pub oso_lsp::server::AskKind::Format
+pub oso_lsp::server::AskKind::Hints
 pub oso_lsp::server::AskKind::Hover
 pub oso_lsp::server::AskKind::Implementation
 pub oso_lsp::server::AskKind::PrepareRename
@@ -1004,6 +1006,7 @@ pub oso_lsp::server::Report::build_changed: bool
 pub oso_lsp::server::Report::completing: core::option::Option<oso_lsp::protocol::Completing>
 pub oso_lsp::server::Report::diagnostics: alloc::vec::Vec<oso_lsp::server::Diagnosed>
 pub oso_lsp::server::Report::documents: alloc::vec::Vec<(u64, core::option::Option<oso_lsp::server::Closed>)>
+pub oso_lsp::server::Report::hints_changed: bool
 pub oso_lsp::server::Report::log: alloc::vec::Vec<alloc::string::String>
 pub oso_lsp::server::Report::shown: alloc::vec::Vec<oso_lsp::server::Shown>
 pub oso_lsp::server::Report::state: oso_lsp::server::State

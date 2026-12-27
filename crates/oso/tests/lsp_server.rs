@@ -31,6 +31,8 @@ struct Seen {
     apply_edits: Vec<oso_lsp::server::ApplyEdit>,
     /// How many reports said that a build file changed.
     builds_changed: usize,
+    /// How many reports said that the inlay hints are old.
+    hints_changed: usize,
     dir: PathBuf,
 }
 
@@ -133,6 +135,7 @@ fn started_by(
         completing: None,
         apply_edits: Vec::new(),
         builds_changed: 0,
+        hints_changed: 0,
         dir,
     }
 }
@@ -172,6 +175,7 @@ impl Seen {
         self.answers.extend(report.answers);
         self.apply_edits.extend(report.apply_edits);
         self.builds_changed += usize::from(report.build_changed);
+        self.hints_changed += usize::from(report.hints_changed);
         if report.completing.is_some() {
             self.completing = report.completing;
         }
@@ -700,6 +704,7 @@ fn a_crash_ends_what_the_server_left_in_its_group() {
         completing: None,
         apply_edits: Vec::new(),
         builds_changed: 0,
+        hints_changed: 0,
         dir,
     };
     // What it said last may be read after its end is logged.
@@ -3262,6 +3267,213 @@ fn a_format_cancelled_is_not_answered() {
     seen.until(LIMIT, |seen| seen.logged("stderr: cancel "));
     assert!(seen.logged("cancelled request"), "{:?}", seen.log);
     assert!(seen.answers.is_empty(), "{:?}", seen.answers);
+    seen.server.shut_down();
+}
+
+/// A script whose server gives inlay hints or not (ADR 0369), its answer to
+/// `textDocument/inlayHint` given by `hinted`, in UTF-16.
+fn hint_script(offers: bool, hinted: Value) -> Value {
+    let mut capabilities = json!({
+        "positionEncoding": "utf-16",
+        "textDocumentSync": {"openClose": true, "change": 2, "save": true},
+    });
+    if offers {
+        capabilities["inlayHintProvider"] = json!({});
+    }
+    json!({
+        "rules": [
+            {"method": "initialize", "do": [{"reply": {"capabilities": capabilities}}]},
+            {"method": "textDocument/inlayHint", "do": hinted},
+            {"method": "shutdown", "do": [{"reply": null}]},
+        ],
+        "log_documents": true,
+        "log_answers": true,
+        "encoding": "utf-16",
+    })
+}
+
+/// Asks about the bytes `range` of document 1's revision 7, and gives the ask's serial back.
+fn ask_hints(seen: &mut Seen, serial: u64, range: std::ops::Range<usize>) {
+    seen.server.ask(oso_lsp::server::Ask {
+        serial,
+        document: 1,
+        kind: oso_lsp::server::AskKind::Hints,
+        revision: 7,
+        offset: 0,
+        context: oso_lsp::server::AskContext::Range {
+            start: range.start,
+            end: range.end,
+        },
+    });
+}
+
+/// The next answer, its hints as offsets and texts.
+fn hints_answered(
+    seen: &mut Seen,
+) -> (
+    u64,
+    Result<Vec<(usize, String)>, oso_lsp::server::AskFailure>,
+) {
+    seen.until(LIMIT, |seen| !seen.answers.is_empty());
+    let answer = seen.answers.remove(0);
+    assert_eq!(answer.kind, oso_lsp::server::AskKind::Hints);
+    let hints = answer.outcome.map(|answered| match answered {
+        oso_lsp::server::Answered::Hints(hints) => (hints.into_iter())
+            .map(|hint| (hint.offset, hint.text))
+            .collect(),
+        other => panic!("{other:?}"),
+    });
+    (answer.serial, hints)
+}
+
+fn type_hint(line: u32, character: u32, label: &str) -> Value {
+    json!({"position": {"line": line, "character": character}, "label": label, "kind": 1})
+}
+
+#[test]
+fn hints_are_placed_in_the_text_in_order_and_only_in_the_lines_asked_about() {
+    let dir = scratch("hints");
+    let here = oso_lsp::uri::from_path(&dir.join("a.rs")).unwrap();
+    // In UTF-16: `é` is one unit and two bytes. Not in order, two at one place, one past its
+    // line's end, one past the text, and one in a line not asked about.
+    let hints = json!([
+        type_hint(1, 99, "end"),
+        type_hint(1, 1, "first"),
+        type_hint(0, 1, "above"),
+        type_hint(1, 1, "second"),
+        type_hint(1, 0, "start"),
+        type_hint(99, 0, "past"),
+    ]);
+    let mut seen = started(
+        "hints",
+        &hint_script(true, json!([{"reply": hints}])),
+        open(),
+    );
+    opened(&mut seen, 1, &here, "ab\né = 1\nc\n");
+    ask_hints(&mut seen, 4, 3..10);
+    let (serial, hints) = hints_answered(&mut seen);
+    let want = [(3, "start"), (5, "first"), (5, "second"), (9, "end")];
+    assert_eq!(serial, 4);
+    assert_eq!(
+        hints.unwrap(),
+        want.map(|(offset, text)| (offset, text.to_owned()))
+    );
+    assert!(seen.logged("answered with 4 inlay hints"), "{:?}", seen.log);
+    assert!(!seen.logged("second"), "no label is logged: {:?}", seen.log);
+    seen.server.shut_down();
+}
+
+#[test]
+fn a_server_that_gives_no_hints_is_not_asked_nor_about_a_language_of_some_versions() {
+    use oso_lsp::server::{AskFailure, Needs};
+    let refused = |name: &str, script: &Value, change: &dyn Fn(&mut Start)| {
+        let dir = scratch(name);
+        let here = oso_lsp::uri::from_path(&dir.join("a.rs")).unwrap();
+        let mut seen = started_by(name, script, open(), (Waits::default(), change));
+        opened(&mut seen, 1, &here, "a\n");
+        ask_hints(&mut seen, 1, 0..2);
+        let Err(AskFailure::Other(why)) = hints_answered(&mut seen).1 else {
+            panic!("refused")
+        };
+        assert!(
+            !seen.logged("asked textDocument/inlayHint"),
+            "{:?}",
+            seen.log
+        );
+        seen.server.shut_down();
+        why
+    };
+    let script = hint_script(false, json!([{"reply": []}]));
+    assert_eq!(
+        refused("hints-unoffered", &script, &|_| {}),
+        "it gives no inlay hints"
+    );
+    let mut script = hint_script(true, json!([{"reply": []}]));
+    script["rules"][0]["do"][0]["reply"]["serverInfo"] = json!({"name": "s", "version": "7.1.2"});
+    let needs = |start: &mut Start| {
+        start.needs = Some(Needs {
+            language: "rust",
+            server: "s",
+            from: (7, 1),
+            says: "it needs 7.1",
+            formats: true,
+        });
+    };
+    assert_eq!(
+        refused("hints-needs", &script, &needs),
+        "it gives no inlay hints for this language"
+    );
+}
+
+/// A newer ask cancels the older one, which gets no answer.
+#[test]
+fn a_newer_ask_for_hints_cancels_the_older_one() {
+    let dir = scratch("hints-newer");
+    let here = oso_lsp::uri::from_path(&dir.join("a.rs")).unwrap();
+    let mut script = hint_script(true, json!([{"reply": [type_hint(0, 1, "a")]}]));
+    let first = json!({"method": "textDocument/inlayHint", "nth": 1, "do": [{"hang": true}]});
+    script["rules"].as_array_mut().unwrap().insert(1, first);
+    let mut seen = started("hints-newer", &script, open());
+    opened(&mut seen, 1, &here, "ab\n");
+    ask_hints(&mut seen, 1, 0..3);
+    seen.until(LIMIT, |seen| seen.logged("asked textDocument/inlayHint"));
+    ask_hints(&mut seen, 2, 0..3);
+    assert_eq!(
+        hints_answered(&mut seen),
+        (2, Ok(vec![(1, "a".to_owned())]))
+    );
+    assert!(seen.logged("cancelled request"), "{:?}", seen.log);
+    assert!(seen.answers.is_empty(), "{:?}", seen.answers);
+    seen.server.shut_down();
+}
+
+/// An answer to an ask about a text that an edit changed since is not placed in the text now, and
+/// one that never comes is not waited for.
+#[test]
+fn late_hints_are_not_placed() {
+    use oso_lsp::server::{AskFailure, Change};
+    let dir = scratch("hints-late");
+    let here = oso_lsp::uri::from_path(&dir.join("a.rs")).unwrap();
+    let late = json!([{"sleep_ms": 1500}, {"reply": [type_hint(0, 1, "a")]}]);
+    let mut seen = started("hints-late", &hint_script(true, late), open());
+    opened(&mut seen, 1, &here, "ab\n");
+    ask_hints(&mut seen, 1, 0..3);
+    seen.until(LIMIT, |seen| seen.logged("asked textDocument/inlayHint"));
+    seen.server.change(Change {
+        id: 1,
+        before: oso_core::rope::Rope::from("ab\n"),
+        after: oso_core::rope::Rope::from("xab\n"),
+        splices: None,
+        revision: 8,
+    });
+    let Err(AskFailure::Other(why)) = hints_answered(&mut seen).1 else {
+        panic!("refused")
+    };
+    assert!(why.contains("changed"), "{why}");
+    seen.server.shut_down();
+
+    let script = hint_script(true, json!([{"hang": true}]));
+    let mut seen = started_with("hints-never", &script, open(), SHORT);
+    opened(&mut seen, 1, &here, "ab\n");
+    ask_hints(&mut seen, 1, 0..3);
+    assert_eq!(hints_answered(&mut seen).1, Err(AskFailure::Overdue));
+    seen.server.shut_down();
+}
+
+/// `workspace/inlayHint/refresh` is answered, and the UI is told that its hints are old.
+#[test]
+fn a_refresh_of_hints_is_answered_and_told() {
+    let dir = scratch("hints-refresh");
+    let here = oso_lsp::uri::from_path(&dir.join("a.rs")).unwrap();
+    let refresh = json!([{"request": {"method": "workspace/inlayHint/refresh", "params": null}}, {"reply": []}]);
+    let mut seen = started("hints-refresh", &hint_script(true, refresh), open());
+    opened(&mut seen, 1, &here, "ab\n");
+    assert_eq!(seen.hints_changed, 0);
+    ask_hints(&mut seen, 1, 0..3);
+    assert_eq!(hints_answered(&mut seen).1, Ok(Vec::new()));
+    seen.until(LIMIT, |seen| {
+        seen.hints_changed == 1 && seen.logged("stderr: answer: ")
+    });
     seen.server.shut_down();
 }
 

@@ -2,8 +2,8 @@
 //! and back, step 8): the definitions or references at a byte offset, or the implementations
 //! there (ADR 0316), the completions there
 //! (step 9), the description of what is there (Hover, step 10), the code actions of a range
-//! (step 13), a rename's check of the place and its edit (step 14), and a document's formatting
-//! (ADR 0192, step 5).
+//! (step 13), a rename's check of the place and its edit (step 14), a document's formatting
+//! (ADR 0192, step 5), and the inlay hints of a range (ADR 0369).
 //!
 //! Must not depend on: the session's loop or the pipes; these are the values that cross
 //! between the UI and the session thread.
@@ -11,7 +11,8 @@
 //! - One ask of each kind for each document is in flight; a newer one cancels the older with
 //!   `$/cancelRequest`, and the older gets no answer.
 //! - Each waits at most its kind's wait ([`AskKind::wait`], from the session's
-//!   [`Waits`](super::Waits)): a definition, references, implementations or code actions
+//!   [`Waits`](super::Waits)): a definition, references, implementations, code actions
+//!   or inlay hints
 //!   [`DEFINITION_WAIT`](crate::limits::DEFINITION_WAIT), a completion or a description
 //!   [`COMPLETION_WAIT`](crate::limits::COMPLETION_WAIT), a rename
 //!   [`RENAME_WAIT`](crate::limits::RENAME_WAIT), formatting `FORMAT_WAIT`; a run that ends
@@ -21,6 +22,8 @@
 use std::ops::Range;
 use std::path::PathBuf;
 use std::time::Duration;
+
+use oso_core::display_map::Hint;
 
 use crate::position::{Encoding, Position};
 use crate::protocol::Hover;
@@ -56,6 +59,8 @@ pub enum AskKind {
     /// `textDocument/formatting` of the whole document, with the indentation its context gives
     /// (ADR 0192, step 5).
     Format,
+    /// `textDocument/inlayHint` over a range, asked only of a server that gives them (ADR 0369).
+    Hints,
 }
 
 impl AskKind {
@@ -74,6 +79,7 @@ impl AskKind {
             Self::PrepareRename => "textDocument/prepareRename",
             Self::Rename => "textDocument/rename",
             Self::Format => "textDocument/formatting",
+            Self::Hints => "textDocument/inlayHint",
         }
     }
 
@@ -97,6 +103,7 @@ impl AskKind {
             Self::ExecuteCommand => "command",
             Self::PrepareRename | Self::Rename => "rename",
             Self::Format => "format",
+            Self::Hints => "inlay hints",
         }
     }
 }
@@ -117,8 +124,9 @@ pub struct Ask {
 /// What more an ask says (step 9b): nothing, for definitions, references and implementations;
 /// why completions are asked for; for a resolve, which item or action of which answer, by its
 /// ask's serial and its place in the answer; for code actions, the range asked about, `offset`
-/// the primary cursor still (step 13); or, for formatting, the buffer's indentation: `tab_size`
-/// columns, made of spaces if `spaces` (ADR 0192, step 5). A kind with the wrong context fails.
+/// the primary cursor still (step 13), and for inlay hints, the lines asked about (ADR 0369); or,
+/// for formatting, the buffer's indentation: `tab_size` columns, made of spaces if `spaces` (ADR
+/// 0192, step 5). A kind with the wrong context fails.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum AskContext {
     #[default]
@@ -211,6 +219,10 @@ pub enum Answered {
     /// The server gave no formatting (`null`), as Dart's does for a file with syntax errors
     /// (ADR 0343).
     NotFormatted,
+    /// The inlay hints in the lines asked about (ADR 0369), in bytes of the revision asked about, in
+    /// the order of their offsets, those at one place in the server's order; each cut and cleaned,
+    /// with no control, bidirectional control or invisible character.
+    Hints(Vec<Hint>),
 }
 
 /// What a rename's check of the place said (step 14): the range it would rename, in bytes of the

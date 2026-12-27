@@ -171,6 +171,7 @@ fn initialize_claims_only_what_the_steps_use() {
                 "applyEdit": true,
                 "executeCommand": {},
                 "diagnostics": {"refreshSupport": true},
+                "inlayHint": {"refreshSupport": true},
             },
             "textDocument": {
                 "synchronization": {"didSave": true},
@@ -198,6 +199,7 @@ fn initialize_claims_only_what_the_steps_use() {
                     "resolveSupport": {"properties": ["edit"]},
                 },
                 "rename": {"prepareSupport": true},
+                "inlayHint": {"dynamicRegistration": false},
                 "publishDiagnostics": {
                     "versionSupport": true,
                     "tagSupport": {"valueSet": [1, 2]},
@@ -304,6 +306,7 @@ fn a_servers_requests_get_oso_s_answers() {
         ("window/showMessageRequest", Value::Null),
         // Each document is asked again (ADR 0192, step 4).
         ("workspace/diagnostic/refresh", Value::Null),
+        ("workspace/inlayHint/refresh", Value::Null),
     ] {
         assert_eq!(answer_for(method, &none, section, &options), Ok(expected));
     }
