@@ -203,6 +203,10 @@ fn a_tools_name_is_plain_or_not_said() {
         ("Task", "Agent"),
         ("mcp__github__create_issue", "github:create_issue"),
         ("mcp__a__b__c", "a:b__c"),
+        ("mcp__oso__look", "oso:look"),
+        // Another server's, whose name begins as oso's does.
+        ("mcp__oso__x__look", "mcp__oso__x__look"),
+        ("mcp__oso___look", "mcp__oso___look"),
         ("mcp__a", "mcp__a"),
         ("mcp____b", "tool"),
         ("Ba sh", "tool"),

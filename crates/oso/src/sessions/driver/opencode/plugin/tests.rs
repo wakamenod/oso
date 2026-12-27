@@ -237,3 +237,12 @@ fn a_place_others_can_change_refuses_the_start() {
         "nothing is written through it"
     );
 }
+
+/// The server that the configuration names is `oso`, and the names made of any longer one are kept for it.
+#[test]
+fn the_text_keeps_the_names_of_osos_tools_before_its_first_line() {
+    assert!(TEXT.contains("const KEPT = /^oso[^A-Za-z0-9-]/\n"));
+    let removes = TEXT.find("if (KEPT.test(name)) servers.remove(name)");
+    let connects = TEXT.find("\n    connect()\n");
+    assert!(removes.is_some() && removes < connects);
+}

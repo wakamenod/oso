@@ -25,6 +25,10 @@ const FREE = new Set(["read", "glob", "grep", "question", "subagent"])
 // A file whose reading asks; and a search's path or file filter, which may be a pattern: ".env*".
 const SECRET = /(^|\/)[^/]*\.env(\.[^/]*)?$/i
 const NAMED = /\.env(?![a-z])/i
+// opencode makes a tool's name of its server's and its own, with "_" between, and for each character of the
+// server's that is no ASCII letter, digit, "_" or "-". The names that begin with "oso_" are for oso's server
+// alone, which is called "oso".
+const KEPT = /^oso[^A-Za-z0-9-]/
 
 function secret({ action, resources, metadata }) {
   if (action === "read") return resources.some((path) => SECRET.test(path))
@@ -56,6 +60,10 @@ export default {
   id: "oso",
   async setup(ctx) {
     const { socket: path, hook } = ctx.options
+    // Before the first word to oso, and so before any turn; opencode asks again when a server is added.
+    await ctx.mcp.transform((servers) => {
+      for (const [name] of servers.list()) if (KEPT.test(name)) servers.remove(name)
+    })
     if (hook) await ctx.permission.hook("evaluate", judge)
 
     const stop = new AbortController()

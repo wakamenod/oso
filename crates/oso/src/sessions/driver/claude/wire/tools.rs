@@ -21,7 +21,9 @@ use crate::sessions::driver::event::call::{
 
 /// Call `id` of the tool `name`: its kind, and the MCP server's tool it is, if it is one's.
 pub fn called(id: String, name: String) -> Called {
-    let parts = (name.strip_prefix("mcp__")).and_then(|rest| rest.split_once("__"));
+    let parts = (name.strip_prefix("mcp__"))
+        .and_then(|rest| rest.split_once("__"))
+        .filter(|(server, tool)| *server != "oso" || osos(tool));
     Called {
         id,
         server: parts.map(|(server, tool)| Server {
@@ -31,6 +33,12 @@ pub fn called(id: String, name: String) -> Called {
         kind: kind(&name),
         name,
     }
+}
+
+/// Whether `tool`, what a name has after `mcp__oso__`, can be a tool of oso's channel. None of
+/// oso's begins with `_` or holds `__`: then the server's own name goes on, as `oso__x` does.
+fn osos(tool: &str) -> bool {
+    !tool.starts_with('_') && !tool.contains("__")
 }
 
 /// What the tool `name` does; [`Kind::Other`] for a name not known here.
@@ -47,7 +55,7 @@ pub fn kind(name: &str) -> Kind {
         "ExitPlanMode" => Kind::Plan,
         "TodoWrite" | "TaskCreate" | "TaskUpdate" | "TaskList" | "TaskGet" => Kind::Todo,
         // The name `--mcp-config` gives oso's channel.
-        name if name.starts_with("mcp__oso__") => Kind::Channel,
+        name if name.strip_prefix("mcp__oso__").is_some_and(osos) => Kind::Channel,
         _ => Kind::Other,
     }
 }
