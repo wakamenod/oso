@@ -250,6 +250,21 @@ Built on 2026-12-28, from what cargo 1.96.0 and Go 1.27.1 did on small projects.
   nothing.
 - **Every name is a word of its own,** after `--`, `--test`, `-run` or the like, so none is ever an option.
 
+## Step 4c, as built: what the tests did
+
+Built on 2026-12-28, from what cargo 1.96.0 and Go 1.27.1 wrote on small projects. Nothing reads a run yet.
+
+- **From each run** come the counts of passed, failed and ignored, the first 1,000 failures, and the name of the test if one alone
+  ran. A failure has its program or package, its name, at most 4 KiB of its words, and its place.
+- **cargo's text is read,** as the stable test harness has no JSON: the `test result:` lines give the counts, and the blocks
+  `---- NAME stdout ----` the failures. A test that gave an `Err` has words and no place.
+- **Go's JSON is read a line at a time,** and only the text in it is to be shown. Its control characters are escaped in the
+  JSON, so that text is cleaned again after it is read.
+- **In Go a test with tests in it is counted by those,** unless it failed and none of them did. A package that failed with no test
+  that did, as one that calls `os.Exit`, is a failure by its own name.
+- **A test can write lines that look like a result.** So how the program ended comes first: step 4d never shows a run that
+  failed as passed.
+
 ## Changes to accepted ADRs
 
 Each holds from the step that builds it.

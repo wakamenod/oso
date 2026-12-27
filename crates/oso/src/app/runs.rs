@@ -60,6 +60,11 @@ pub(super) mod read;
     not(test),
     expect(dead_code, reason = "the commands that run tests are step 4d")
 )]
+mod results;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the commands that run tests are step 4d")
+)]
 mod test_command;
 mod unsaved;
 
