@@ -83,8 +83,9 @@ fn failed(drew: &Ended) -> &str {
 #[test]
 fn each_preview_gets_its_own_picture_and_android_plain_arguments() {
     let ids = [format!("{CARD}_Dark_0b45108c"), CARD.to_owned()];
+    // GNU's `stat` first: it knows `-f` too, for something else, and writes before it fails.
     let script = format!(
-        "echo \"$dir $said\" > ../said\nstat -f %Lp \"$out\" >> ../said 2>/dev/null || stat -c %a \"$out\" >> ../said\necho 'Build log'\necho \"{{\\\"success\\\": true, \\\"results\\\": [{}, {}]}}\"\n",
+        "echo \"$dir $said\" > ../said\nstat -c %a \"$out\" >> ../said 2>/dev/null || stat -f %Lp \"$out\" >> ../said\necho 'Build log'\necho \"{{\\\"success\\\": true, \\\"results\\\": [{}, {}]}}\"\n",
         result(&ids[0]),
         result(&ids[1])
     );
@@ -173,7 +174,9 @@ fn what_a_drawing_left_waiting_ends_and_nothing_else() {
     use super::super::waiting;
     use oso_platform::process::start_time;
 
-    let leaves = "sleep 60 > /dev/null 2>&1 &\necho $! > ../renderer; echo '{\"success\": true}'\n";
+    // Linux tells a start up to a second too early, so one in the drawing's first second would seem to be
+    // from before it, and stay.
+    let leaves = "sleep 1.2; sleep 60 > /dev/null 2>&1 &\necho $! > ../renderer; echo '{\"success\": true}'\n";
     let project = Project::new("waits", leaves, LIMIT);
     let sleeper = || {
         process::spawn(&Spawn {
