@@ -219,7 +219,7 @@ The list holds the sessions oso does not host: those Claude Code's registry says
     },
     Command {
         name: "sessions",
-        doc: "Show `*Spaces*` in the side window at the frame's left, or hide it; the selected window stays selected. With a prefix argument, do what `sessions-select` does.
+        doc: "Show `*Spaces*` in the side window at the frame's left, or hide it; the selected window stays selected. `sessions-select` moves into it.
 
 It lists the spaces, their repositories, worktrees and sessions, or the sessions by state (`s`). `C-x o` passes the side window over, and `C-x 1` keeps it. Once hidden, it does not show by itself again until oso restarts.",
         args: ArgSpec::None,
@@ -231,7 +231,7 @@ It lists the spaces, their repositories, worktrees and sessions, or the sessions
         name: "sessions-select",
         doc: "Select `*Spaces*`, showing it first if it is hidden; while it is selected, go back to the tree's window selected last.
 
-`C-c a C-u s` runs it in every buffer, `C-u C-c a s` outside terminals, and `q` in the pane. `sessions` shows or hides the pane without selecting it.",
+`C-c a o` runs it in every buffer, terminals among them, and `q` in the pane. `sessions` shows or hides the pane without selecting it.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: sessions_select,
@@ -329,16 +329,10 @@ Back, the window it was zoomed from shows what the zoomed window showed, where i
     },
 ];
 
-fn sessions(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+fn sessions(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     super::not_in_prompt(ctx)?;
-    // `C-c a s` shows or hides the pane, `C-u C-c a s` selects it (ADR 0140, as amended on
-    // 2026-12-21): hidden, the host sees it gone, and keeps it hidden.
-    let request = if args.raw().is_some() {
-        SessionRequest::ShowList
-    } else {
-        SessionRequest::TogglePane
-    };
-    ctx.editor.request_session(request);
+    // Hidden, the host sees it gone, and keeps it hidden (ADR 0140, as amended).
+    ctx.editor.request_session(SessionRequest::TogglePane);
     Ok(())
 }
 

@@ -67,7 +67,7 @@ fn folded(state: &Value, edge: &str) -> bool {
 /// With two spaces open: a click on the room between them (ADR 0354, step 6) does nothing, and one
 /// on the first pixel below it is on the second one's row, whose fold mark folds and opens it.
 fn clicks_around_the_room(app: &mut App) {
-    app.send_keys("C-c a C-u s");
+    app.send_keys("C-c a o");
     let state = app.wait_for("the list selected", |state| {
         state["buffer"]["name"] == "*Spaces*"
     });

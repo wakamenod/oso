@@ -112,6 +112,8 @@ impl App {
         }
         let effects = self.dispatcher.run_held_completion(&mut self.editor);
         self.apply(event_loop, effects);
+        // The held key was the person's, whatever ended the wait.
+        self.person_may_have_entered();
     }
 
     /// Runs the review menu's keys held until its file's repository was known (ADR 0117), once

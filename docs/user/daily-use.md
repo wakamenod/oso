@@ -1003,7 +1003,8 @@ it oso's own tools through `oso mcp`.
 | `w` | `session-worktree` | Start a session in a new git worktree (see below). |
 | `r` | `session-resume` | Resume the stopped session whose buffer this is. |
 | `a` | `session-adopt` | Bring a session started outside oso into oso. |
-| `s` | `sessions` | Show the `*Spaces*` pane, or hide it; the window you are in keeps the keys. With `C-u` (`C-c a C-u s`), move into the pane, or back from it. |
+| `s` | `sessions` | Show the `*Spaces*` pane, or hide it; the window you are in keeps the keys. |
+| `o` | `sessions-select` | Move into the `*Spaces*` pane, showing it first, or back from it. |
 | `b` | `session-switch` | Show a session, picked by name: the space in front's first, the one you used last first. A session of a space of several repositories names its repository after its space. |
 | `l` | `space-session-switch` | Show a session of the space in front, picked by name, the one you used last first. In a space of several repositories, each row names its session's repository, and typing part of one keeps its sessions. |
 | `n` | `session-next-waiting` | Show the next session that waits for input: the longest waiting of those you have not gone to, then those you left. |
@@ -1070,7 +1071,7 @@ the head's letter with Control, `C-c C-n` for `n`:
 | `C-c a` | The Agents menu, as anywhere. |
 | `C-c C-n`, `C-c C-d` | The session that waited longest, the one done longest. |
 | `C-c C-b`, `C-c C-l` | Show a session, picked by name: of any space, or of the space in front. |
-| `C-c C-p` | Show or hide the `*Spaces*` pane, as `C-c a s` (`s` in the menu); `C-c C-u C-c C-p` or `C-c a C-u s` moves into it, or back. |
+| `C-c C-p` | Show or hide the `*Spaces*` pane, as `C-c a s` (`s` in the menu); `C-c a o` moves into it, or back. |
 | `C-c C-r`, `C-c C-a` | Resume, adopt. |
 | `C-c C-t` | Copy mode: the screen and scrollback frozen into a read-only copy to search and copy from, as in any terminal. `C-c a t` takes this TUI session back to native (`session-switch-mode`). |
 | `C-c C-w` | Start a session in a new worktree of this session's project. |
@@ -1163,12 +1164,11 @@ are drawn as small pictures; the text is still the character, for copying and se
 "text"` in `config.toml` draws the characters instead.
 
 `C-c a s` (or `C-c C-p` in a session's terminal) shows the pane, or hides it to give the frame
-its width back; the window you are in keeps the keys. `C-c a C-u s` moves you into the pane,
-showing it first; pressing it again, or `q`, takes you back to the window you came from.
-`C-u C-c a s` does the same, but not in a terminal, where plain `C-u` goes to the program. While
-the pane has your keys, the row at point has an accent fill and the bar, and the pane's header
-says `q back · TAB fold · ? keys`; otherwise it says `C-c a C-u s to enter`, or the keys you
-bound `sessions` or `sessions-select` to. A click on the pane moves you into it at that row; a second click, or `RET`, acts on the row. A
+its width back; the window you are in keeps the keys. `C-c a o` moves you into the pane,
+showing it first; pressing it again, or `q`, takes you back to the window you came from. It works
+in every buffer, terminals among them. While the pane has your keys, the row at point has an accent fill and the bar, and the pane's header
+says `q back · TAB fold · ? keys`; otherwise it says `C-c a o to enter`, or the keys you
+bound `sessions-select` to. A click on the pane moves you into it at that row; a second click, or `RET`, acts on the row. A
 click on a `▾` or `▸` folds.
 The
 header shows `● N` while sessions are done or ready for review, or their last turn failed. While something waits
@@ -1318,7 +1318,7 @@ for the ones you opened yourself, if a worktree of a space has none; another acc
 missed, and `+` adds it.
 oso also reads them:
 
-- when you enter `*Spaces*`;
+- when you enter `*Spaces*`, by its key, a click or `windmove-*`;
 - when you open the list of `C-c a v`'s `p`;
 - when `worktree-list` or a removal finds a branch merged;
 - after `N c` makes a pull request in one of the space's worktrees;

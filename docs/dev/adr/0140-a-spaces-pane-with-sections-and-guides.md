@@ -1,6 +1,6 @@
 # 0140. A spaces pane with sections and guides
 
-- Status: Accepted, amended by 0143, 0159, 0194, 0254, 0306, 0326 (the bar at point in the accent) and 0354 (ages and counts are faint, and room between spaces); "Waiting rows blink, as amended" (2026-11-21); "`A` on a space's row, as amended" (2026-11-24); "The session shown, as amended" (2026-11-26); "Waiting rows blink"'s fill in the alert's amber, not red, by 0131's "Each state its own colour, as amended" (2026-12-07); "A calm pane, as amended" (2026-12-19; what opens by itself, what a heading says it hides and the front space's name, 2026-12-20; what a session's row says after its name, and its marks to review and done in their colours, 2026-12-21); "`C-c a s` shows and hides, `C-u` enters, as amended" (2026-12-21)
+- Status: Accepted, amended by 0143, 0159, 0194, 0254, 0306, 0326 (the bar at point in the accent) and 0354 (ages and counts are faint, and room between spaces); "Waiting rows blink, as amended" (2026-11-21); "`A` on a space's row, as amended" (2026-11-24); "The session shown, as amended" (2026-11-26); "Waiting rows blink"'s fill in the alert's amber, not red, by 0131's "Each state its own colour, as amended" (2026-12-07); "A calm pane, as amended" (2026-12-19; what opens by itself, what a heading says it hides and the front space's name, 2026-12-20; what a session's row says after its name, and its marks to review and done in their colours, 2026-12-21); "`C-c a s` shows and hides, `C-u` enters, as amended" (2026-12-21); "`C-c a o` enters the pane, as amended" (2026-12-27)
 - Date: 2026-11-16
 
 ## Context
@@ -615,3 +615,36 @@ Each passage stays as written; what holds now follows it.
   `C-c a s` or `C-x 0`.
 - [ADR 0243](0243-a-spaces-pull-requests.md), "when the person enters the pane (`C-c a s`)":
   `C-c a C-u s`.
+
+## `C-c a o` enters the pane, as amended
+
+Amended on 2026-12-27, with the author's choice of that day (the author, 2026-12-27). `C-c a C-u s`
+was too long for a key pressed all day.
+
+- **`C-c a o` enters the pane,** in every buffer, terminals among them, as the Agents menu opens in
+  each: a head of the menu, `go to pane`, that runs `sessions-select`. It shows the pane if it is
+  hidden and selects it; pressed again, it goes back to the tree's window selected last. `q` in the
+  pane still goes back.
+- **`C-u` before `sessions` does nothing more.** `C-c a C-u s`, `C-u C-c a s` and session mode's
+  `C-c C-u C-c C-p` show or hide the pane, as `C-c a s` and `C-c C-p` do.
+- **The header's hint** says `C-c a o to enter`: the keys of `sessions-select` as bound. A key the
+  person bound to `sessions-select` itself is named before the menu's, also when it is longer.
+- **Every way in reads the pull requests that are due** (ADR 0243): `windmove-*`, a click, a jump and
+  any other act of the person's that selects the pane, not the command alone. One place finds it:
+  after each key or click of the person's, the pane is selected and was not before. The limit
+  stays, once in 60 s for each repository, and only trusted repositories are read. What selects the
+  pane otherwise, as an agent's call, a restart or spaces coming back on, reads nothing.
+
+### Changes to accepted ADRs
+
+Each passage stays as written; what holds now follows it.
+
+- This ADR, "`C-c a s` shows and hides, `C-u` enters, as amended": "`C-c a C-u s` does what
+  `C-c a s` did", the prefix argument in "`C-c C-p` in a session follows `sessions`", the keys in
+  "The modeline's hint", "Entering reads pull requests that are due, as before", and the keys that
+  enter in its "Changes to accepted ADRs": as above.
+- [ADR 0143](0143-agent-keys-on-c-c-a-and-an-agents-menu.md), the Agents menu's table: it gains
+  `o`, `sessions-select`, under "Go to". That letter was kept for an overview (`C-c a o`, ADR 0132,
+  and ADR 0136's `C-x a o`), which was not built; if it is, it takes another key.
+- [ADR 0243](0243-a-spaces-pull-requests.md), "when the person enters the pane (`C-c a s`)":
+  `C-c a o`, or any other way in.

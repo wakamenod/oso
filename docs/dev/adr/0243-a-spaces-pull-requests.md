@@ -4,7 +4,8 @@
   (2026-12-20); "The list by state, as amended" (2026-12-20); "Tied without the name, as amended"
   (2026-12-20); "Adding by a name or an address, as amended" (2026-12-20);
   "Past the newest 100, as amended" (2026-12-20); "The list in a float, as amended" (2026-12-20);
-  by 0140's "`C-c a s` shows and hides, `C-u` enters, as amended" (2026-12-21)
+  by 0140's "`C-c a s` shows and hides, `C-u` enters, as amended" (2026-12-21) and
+  "`C-c a o` enters the pane, as amended" (2026-12-27)
 - Date: 2026-12-06
 
 ## Context

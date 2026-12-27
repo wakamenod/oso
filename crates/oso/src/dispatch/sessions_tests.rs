@@ -52,13 +52,15 @@ fn c_c_a_keys_ask_the_host() {
     send(
         &mut d,
         &mut editor,
-        "C-c a s C-u C-c a s C-c a C-u s C-c a n C-c a d C-c a z C-c a e",
+        "C-c a s C-u C-c a s C-c a C-u s C-c a o C-c a n C-c a d C-c a z C-c a e",
     );
     assert_eq!(
         editor.take_session_requests(),
         [
+            // A prefix argument changes nothing (ADR 0140, as amended on 2026-12-27).
             SessionRequest::TogglePane,
-            SessionRequest::ShowList,
+            SessionRequest::TogglePane,
+            SessionRequest::TogglePane,
             SessionRequest::ShowList,
             SessionRequest::NextWaiting,
             SessionRequest::NextDone,
@@ -334,7 +336,7 @@ fn while_spaces_are_off_their_commands_say_so_before_any_prompt_opens() {
     editor.set_spaces_on(false);
     for keys in [
         "C-c a s",
-        "C-u C-c a s",
+        "C-c a o",
         "C-c a j",
         "C-c a O",
         "C-c a S c",

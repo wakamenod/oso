@@ -8,6 +8,16 @@
 use super::App;
 
 impl App {
+    /// oso's window got the focus or lost it.
+    pub(super) fn window_focus_changed(&mut self, focused: bool) {
+        self.terminals.focused = focused;
+        self.note_window_in_front(focused);
+        // Before the next frame, so that focus draws opaque at once (ADR 0257).
+        self.apply_translucency();
+        // The card in use's edge is the focused one only while oso has the focus (ADR 0298).
+        self.request_redraw();
+    }
+
     /// Makes the background translucent while the window is unfocused, at the strength in
     /// force, or opaque while focused. Called at each change of focus, after a look applied the
     /// settings, so that a new strength applies at once while unfocused, and when the window
