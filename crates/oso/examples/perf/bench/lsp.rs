@@ -1,8 +1,8 @@
 //! The phase of the key benchmark with a language server attached (ADR 0138, step 12), against
 //! the dev-only fake server, in a trusted project of its own: typing with the server, with 2000
-//! diagnostics at one cursor and at 1000, while each change brings a report of 2000, and
-//! completion over 5000 items. Every metric is reported only; ADR 0123's way sets thresholds
-//! once there are numbers (the author's choice, 2026-11-17).
+//! diagnostics at one cursor and at 1000, while each change brings a report of 2000, completion
+//! over 5000 items, and typing and moving among inlay hints (ADR 0369). Every metric is reported
+//! only; ADR 0123's way sets thresholds once there are numbers (the author's choice, 2026-11-17).
 //!
 //! Must not depend on: anything but the harness's own pacing and settling, from the module
 //! above, and its temporary directory, which is removed however the phase ends. It spawns
@@ -42,6 +42,13 @@ const ODD_ONE: &str = "value";
 /// it, none closes it.
 const NARROWING: [&str; 6] = ["i", "t", "e", "m", "1", "2"];
 
+/// Moving among lines with inlay hints: each hides those of the line it comes to and shows those
+/// of the line it leaves, and a screen of others comes into view. They balance out.
+const HINTED_KEYS: [&str; 6] = ["C-n", "C-n", "C-v", "C-p", "M-v", "C-p"];
+
+/// What a row with its hint is drawn with, and its text has not.
+const HINT: &str = ": i32";
+
 /// How long the server may take to be ready, or a report to be counted.
 const READY_WITHIN: Duration = Duration::from_secs(30);
 
@@ -57,7 +64,7 @@ const READY_MARK: &str = "proj-lsp  lsp I1  ";
 /// The fake server's file name beside the app.
 const SERVER: &str = "fake-lsp-server";
 
-/// What the server does: the four scripts of the phase.
+/// What the server does: the five scripts of the phase.
 #[derive(Clone, Copy, PartialEq)]
 enum Script {
     /// It answers, and reports only [`READY_MARK`]: plain typing with a server attached.
@@ -68,11 +75,15 @@ enum Script {
     Reporting,
     /// It completes, with [`ITEMS`] items, and reports only [`READY_MARK`].
     Completing,
+    /// It gives an inlay hint for each of the [`LINES`] lines, whichever it is asked about, as some
+    /// servers do, and reports only [`READY_MARK`].
+    Hinting,
 }
 
 /// Typing with a server attached, in new processes, as `lsp_type_*`, `lsp_diag_*`,
-/// `lsp_report_type_p99_ms`, `lsp_complete_ms` and `lsp_narrow_p99_ms`. `runs` and `count` are
-/// at most 2 and 200 (the author's choice, 2026-11-17).
+/// `lsp_report_type_p99_ms`, `lsp_complete_ms`, `lsp_narrow_p99_ms` and `lsp_hint_*`. `runs` and
+/// `count` are at most 2 and 200 (the author's choice, 2026-11-17); the hints take one run of half
+/// the keys, as CI's job has little time left.
 pub(super) fn lsp(
     exe: &Path,
     runs: usize,
@@ -101,6 +112,8 @@ pub(super) fn lsp(
         "lsp_report_type_p99_ms",
         "lsp_complete_ms",
         "lsp_narrow_p99_ms",
+        "lsp_hint_type_p99_ms",
+        "lsp_hint_keys_p99_ms",
     ]
     .into_iter()
     .map(|name| (name, Vec::new()))
@@ -134,6 +147,11 @@ pub(super) fn lsp(
         add("lsp_complete_ms", median(&opened));
         add("lsp_narrow_p99_ms", percentile(&narrowed, 99.0));
     }
+    let (typed, moved) = attached(exe, &server, &dir, &root, Script::Hinting, |app| {
+        hinting(app, (count / 2).max(1), &mut Lcg(1))
+    })?;
+    add("lsp_hint_type_p99_ms", percentile(&typed, 99.0));
+    add("lsp_hint_keys_p99_ms", percentile(&moved, 99.0));
     for (name, values) in by_name {
         report.add(name, values);
     }
@@ -198,6 +216,9 @@ fn rules_for(root: &Path, script: Script) -> Result<Value, String> {
     if script == Script::Completing {
         capabilities["completionProvider"] = json!({});
     }
+    if script == Script::Hinting {
+        capabilities["inlayHintProvider"] = json!({});
+    }
     let mut rules =
         vec![json!({"method": "initialize", "do": [{"reply": {"capabilities": capabilities}}]})];
     // With no version, a report is placed against the text the server was last sent.
@@ -236,6 +257,16 @@ fn rules_for(root: &Path, script: Script) -> Result<Value, String> {
             rules.push(json!({"method": "textDocument/didOpen", "do": [mark]}));
             rules.push(json!({"method": "textDocument/completion", "do": [reply]}));
         }
+        Script::Hinting => {
+            let hints: Vec<Value> = (0..LINES)
+                .map(|line| {
+                    let place = json!({"line": line + 1, "character": 18});
+                    json!({"position": place, "label": HINT, "kind": 1})
+                })
+                .collect();
+            rules.push(json!({"method": "textDocument/didOpen", "do": [mark]}));
+            rules.push(json!({"method": "textDocument/inlayHint", "do": [{"reply": hints}]}));
+        }
     }
     rules.push(json!({"method": "shutdown", "do": [{"reply": null}]}));
     Ok(json!({ "rules": rules }))
@@ -263,7 +294,7 @@ fn diagnostics() -> Vec<Value> {
 /// or the one note that says it is ready.
 fn ready(app: &mut App, script: Script) -> Result<(), String> {
     let part = match script {
-        Script::Quiet | Script::Completing => READY_MARK.to_owned(),
+        Script::Quiet | Script::Completing | Script::Hinting => READY_MARK.to_owned(),
         Script::Diagnosed | Script::Reporting => {
             let each = LINES / 4;
             format!("proj-lsp  lsp E{each} W{each} I{each}  ")
@@ -363,6 +394,36 @@ fn completing(app: &mut App, count: usize, rng: &mut Lcg) -> Result<(Vec<f64>, V
         }
     }
     Ok((opened, narrowed))
+}
+
+/// `C-c t i`, and once the hints show, `count` keys of typing among them, each pause of which asks
+/// for them again, and `count` that move. Fails unless they show after each.
+fn hinting(app: &mut App, count: usize, rng: &mut Lcg) -> Result<(Vec<f64>, Vec<f64>), String> {
+    app.send_keys("C-c t i")?;
+    hints_show(app)?;
+    let typed = typing(app, 1, count, rng)?;
+    hints_show(app)?;
+    paced_keys(app, &HINTED_KEYS, HINTED_KEYS.len() * 2, rng)?;
+    let moved = paced_keys(app, &HINTED_KEYS, count, rng)?;
+    hints_show(app)?;
+    Ok((typed, moved))
+}
+
+/// Waits until a row in view is drawn with a hint.
+fn hints_show(app: &mut App) -> Result<(), String> {
+    let started = Instant::now();
+    loop {
+        let state = app.call("get-state", None)?;
+        let shown = state["text"]["shown"].as_array().map(Vec::as_slice);
+        let mut rows = shown.unwrap_or_default().iter().filter_map(Value::as_str);
+        if rows.any(|row| row.contains(HINT)) {
+            return settle(app).map(|_| ());
+        }
+        if started.elapsed() > READY_WITHIN {
+            return Err(format!("no hint in view within {READY_WITHIN:?}"));
+        }
+        thread::sleep(POLL * 25);
+    }
 }
 
 /// Milliseconds from `sent` until the state shows the popup with its rows.
