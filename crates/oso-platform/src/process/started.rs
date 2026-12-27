@@ -27,6 +27,12 @@ pub(super) fn with_group(pid: u32) -> io::Result<Option<(SystemTime, u32)>> {
     imp::of(pid)
 }
 
+/// When the process `pid` started and the ID of its parent, read together; as [`of`].
+#[cfg(target_os = "macos")]
+pub(super) fn with_parent(pid: u32) -> io::Result<Option<(SystemTime, u32)>> {
+    Ok(imp::read(pid)?.map(|(at, info)| (at, info.pbi_ppid)))
+}
+
 /// An error for a start time the system gave in a form that cannot be read.
 #[cfg(any(target_os = "macos", target_os = "linux", target_os = "android"))]
 fn unreadable(what: &str) -> io::Error {
@@ -39,6 +45,13 @@ mod imp {
     use std::time::{Duration, SystemTime};
 
     pub(super) fn of(pid: u32) -> io::Result<Option<(SystemTime, u32)>> {
+        Ok(read(pid)?.map(|(at, info)| (at, info.pbi_pgid)))
+    }
+
+    /// When the process `pid` started, and what else its record says.
+    pub(in crate::process) fn read(
+        pid: u32,
+    ) -> io::Result<Option<(SystemTime, libc::proc_bsdinfo)>> {
         // 0 names the kernel and no process may have a larger ID: no such process.
         let Some(pid) = libc::c_int::try_from(pid).ok().filter(|&pid| pid > 0) else {
             return Ok(None);
@@ -76,7 +89,7 @@ mod imp {
             + Duration::from_micros(info.pbi_start_tvusec);
         SystemTime::UNIX_EPOCH
             .checked_add(since)
-            .map(|at| Some((at, info.pbi_pgid)))
+            .map(|at| Some((at, info)))
             .ok_or_else(|| super::unreadable("the start time is out of range"))
     }
 }

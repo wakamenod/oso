@@ -86,6 +86,36 @@ impl Carried {
         ))
     }
 
+    /// The children it has now, each proven as it is listed: its start and its parent are read
+    /// together, while this process is proven before and after. One whose own parent has ended is
+    /// nobody's child any more and is not among them. None are named if macOS does not list them,
+    /// which it does not tell apart. Nothing is signalled.
+    ///
+    /// # Errors
+    ///
+    /// `NotFound` once it has ended; `Unsupported` but on macOS; or why its own start cannot be read.
+    pub fn children(&self) -> io::Result<Vec<Self>> {
+        #[cfg(target_os = "macos")]
+        {
+            let gone = || io::Error::new(io::ErrorKind::NotFound, "the process has ended");
+            if !self.runs()? {
+                return Err(gone());
+            }
+            let found = super::children::of(self.pid)?;
+            if !self.runs()? {
+                return Err(gone());
+            }
+            Ok((found.into_iter())
+                .map(|(pid, started)| Self::new(pid, started))
+                .collect())
+        }
+        #[cfg(not(target_os = "macos"))]
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "a process's children are read on macOS only",
+        ))
+    }
+
     /// Sends `signal` to it alone, if it still runs.
     ///
     /// # Errors
@@ -218,6 +248,24 @@ mod tests {
             carried.program().unwrap_err().kind(),
             std::io::ErrorKind::NotFound
         );
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn its_children_are_listed_while_it_is_that_process() {
+        let (mut child, carried) = sleeper();
+        assert_eq!(carried.children().unwrap(), []);
+        let this = std::process::id();
+        let this = Carried::new(this, start_time(this).unwrap().unwrap());
+        assert!(this.children().unwrap().contains(&carried));
+        let other = Carried::new(this.id(), this.started() - Duration::from_secs(3600));
+        let refused = other.children().unwrap_err();
+        assert_eq!(refused.kind(), std::io::ErrorKind::NotFound);
+        child.kill().unwrap();
+        child.wait().unwrap();
+        let refused = carried.children().unwrap_err();
+        assert_eq!(refused.kind(), std::io::ErrorKind::NotFound);
+        assert!(!this.children().unwrap().contains(&carried));
     }
 
     #[test]
