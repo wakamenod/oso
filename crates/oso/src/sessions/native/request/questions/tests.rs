@@ -70,19 +70,25 @@ fn a_question_is_read_whole() {
 
 #[test]
 fn questions_over_a_bound_or_unreadable_are_denied_unasked() {
-    let nine: Vec<String> = (1..=9).map(|n| format!("o{n}")).collect();
-    let nine: Vec<&str> = nine.iter().map(String::as_str).collect();
-    let ten: Vec<&str> = nine.iter().copied().chain(["o10"]).collect();
-    let q = |text: &'static str| (text, &["a", "b"][..]);
-    assert!(read_of(&input(&[q("1"), q("2"), q("3"), q("4")])).is_ok());
-    let five = input(&[q("1"), q("2"), q("3"), q("4"), q("5")]);
-    assert_eq!(read_of(&five), Err(Unasked::Questions(5)));
-    assert!(read_of(&input(&[("x", &nine)])).is_ok());
-    assert_eq!(read_of(&input(&[("x", &ten)])), Err(Unasked::Options(10)));
-    let long = "x".repeat(MAX_ASKED + 1);
-    let long = input(&[("1", &["a"]), (long.as_str(), &["a"])]);
-    assert_eq!(read_of(&long), Err(Unasked::Long));
-    assert!(read_of(&input(&[("x".repeat(MAX_ASKED).as_str(), &["a"])])).is_ok());
+    let names: Vec<String> = (0..=MAX_OPTIONS).map(|n| format!("o{n}")).collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let asks = |count: usize| {
+        let asked: Vec<(&str, &[&str])> = names[..count]
+            .iter()
+            .map(|name| (*name, &["a", "b"][..]))
+            .collect();
+        read_of(&input(&asked))
+    };
+    assert_eq!(asks(MAX_QUESTIONS).unwrap().len(), MAX_QUESTIONS);
+    assert_eq!(asks(MAX_QUESTIONS + 1), Err(Unasked::Questions(33)));
+    let offers = |count: usize| read_of(&input(&[("x", &names[..count])]));
+    assert_eq!(offers(MAX_OPTIONS).unwrap()[0].options.len(), MAX_OPTIONS);
+    assert_eq!(offers(MAX_OPTIONS + 1), Err(Unasked::Options(100)));
+    // None is asked in the person's own words, and a text has no bound but the whole request's.
+    assert_eq!(offers(0).unwrap()[0].options, []);
+    let long = "x".repeat(MAX_INPUT / 2);
+    let asked = read_of(&input(&[(long.as_str(), &[long.as_str()])])).unwrap();
+    assert_eq!((&asked[0].question, &asked[0].options[0].0), (&long, &long));
     assert_eq!(read(None).map(|_| ()), Err(Unasked::Large));
     let unread = [
         json!({}),
@@ -90,7 +96,6 @@ fn questions_over_a_bound_or_unreadable_are_denied_unasked() {
         json!({"questions": "Which?"}),
         json!({"questions": [{"options": [{"label": "a"}]}]}),
         json!({"questions": [{"question": " \n", "options": [{"label": "a"}]}]}),
-        json!({"questions": [{"question": "Q", "options": []}]}),
         json!({"questions": [{"question": "Q", "options": [{"label": ""}]}]}),
         json!({"questions": [{"question": "Q", "options": [{"label": 1}]}]}),
         json!({"questions": [{"question": "Q", "options": [{"label": "a", "description": 2}]}]}),
@@ -190,9 +195,9 @@ fn unasked_says_why_in_osos_words() {
         Unasked::Unread,
         Unasked::Alike,
         Unasked::Joined,
-        Unasked::Questions(5),
-        Unasked::Options(12),
-        Unasked::Long,
+        Unasked::Questions(33),
+        Unasked::Options(100),
+        Unasked::Long(16 << 10),
         Unasked::Tall,
     ]
     .map(Unasked::words);
@@ -203,9 +208,9 @@ fn unasked_says_why_in_osos_words() {
             "oso could not read its questions",
             "two of its questions, or of a question's options, are the same",
             "a question that takes several has a label that holds \", \", which joins them",
-            "it asks 5 questions, more than 4",
-            "a question offers 12 options, more than 9",
-            "a question is over 8 KiB",
+            "it asks 33 questions, more than 32",
+            "a question offers 100 options, more than 99",
+            "one of its texts is over 16 KiB",
             "a question is over 2000 lines",
         ]
     );

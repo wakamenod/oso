@@ -139,10 +139,11 @@ fn a_permission_is_answered_once_and_never_always() {
 fn a_form_is_read_whole_and_answered_by_its_keys() {
     let form = &forms(RECORDED)[0];
     assert_eq!(form.call.as_deref(), Some("call_4"));
-    let keys: Vec<_> = form.fields.iter().map(|field| field.key.as_str()).collect();
+    let fields = form.fields.as_ref().unwrap();
+    let keys: Vec<_> = fields.iter().map(|field| field.key.as_str()).collect();
     assert_eq!(keys, ["q0", "q0_custom"]);
-    assert!(matches!(&form.fields[0].takes, Takes::One(choices) if choices.len() == 2));
-    assert_eq!(form.fields[1].takes, Takes::Text { format: None });
+    assert!(matches!(&fields[0].takes, Takes::One(choices) if choices.len() == 2));
+    assert_eq!(fields[1].takes, Takes::Text { format: None });
     let given = [("q0", "A"), ("other", "B")]
         .map(|(key, value)| (key.to_owned(), Given::Text(value.to_owned())));
     let accepted = json!({ "action": "accept", "content": { "q0": "A" } });
@@ -157,10 +158,11 @@ fn a_form_is_read_whole_and_answered_by_its_keys() {
     );
 
     let form = &forms(PUBLISHED)[0];
-    let required: Vec<_> = form.fields.iter().map(|field| field.required).collect();
+    let fields = form.fields.as_ref().unwrap();
+    let required: Vec<_> = fields.iter().map(|field| field.required).collect();
     assert_eq!(required, [true, false, false, true, false, false]);
     assert!(matches!(
-        &form.fields[0].takes,
+        &fields[0].takes,
         Takes::Many {
             least: Some(1),
             most: None,
@@ -168,8 +170,8 @@ fn a_form_is_read_whole_and_answered_by_its_keys() {
         }
     ));
     let format = Some("email".to_owned());
-    assert_eq!(form.fields[4].takes, Takes::Text { format });
-    assert!(matches!(&form.fields[5].takes, Takes::One(choices) if choices[0].value == "é"));
+    assert_eq!(fields[4].takes, Takes::Text { format });
+    assert!(matches!(&fields[5].takes, Takes::One(choices) if choices[0].value == "é"));
     let given = [
         ("many", Given::Many(vec!["x y".to_owned()])),
         ("count", Given::Integer(-1)),
@@ -187,8 +189,12 @@ fn a_form_is_read_whole_and_answered_by_its_keys() {
 }
 
 #[test]
-fn a_form_with_a_field_that_cannot_be_read_is_refused() {
-    assert!(matches!(form(json!({})), Line::Form(_)));
+fn a_form_with_a_field_that_cannot_be_read_has_none_and_can_be_declined() {
+    let fields = |line| match line {
+        Line::Form(form) => form.fields,
+        line => panic!("{line:?}"),
+    };
+    assert_eq!(fields(form(json!({}))), Some(Vec::new()));
     let long = "x".repeat(MAX_FIELD + 1);
     for field in [
         json!(1),
@@ -199,16 +205,7 @@ fn a_form_with_a_field_that_cannot_be_read_is_refused() {
         json!({ "type": "string", "enum": [long] }),
     ] {
         let line = form(json!({ "a": { "type": "boolean" }, "b": field }));
-        assert!(
-            matches!(
-                line,
-                Line::Unserved {
-                    why: Why::Params,
-                    ..
-                }
-            ),
-            "{field}"
-        );
+        assert_eq!(fields(line), None, "{field}");
     }
     let address = json!({ "mode": "url", "url": "https://example.com", "message": "m" });
     let line = read(&json!({ "id": 1, "method": "elicitation/create", "params": address }));
@@ -241,6 +238,11 @@ fn a_forms_fields_keep_their_order() {
     let Line::Form(form) = parse(line.as_bytes()) else {
         panic!("no form");
     };
-    let read: Vec<_> = form.fields.iter().map(|field| &field.key).collect();
+    let read: Vec<_> = form
+        .fields
+        .iter()
+        .flatten()
+        .map(|field| &field.key)
+        .collect();
     assert_eq!(read, keys);
 }

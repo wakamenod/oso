@@ -3,6 +3,8 @@
 //!
 //! Must not depend on: the app; the tests drive the float as `Held` does.
 
+use oso_core::frame::FrameSize;
+
 use super::{Floated, Held, first, in_view};
 use crate::sessions::driver::event::ask::Choices;
 use crate::sessions::native::request::float::{Says, float};
@@ -164,4 +166,71 @@ fn a_float_that_says_another_thing_forgets_what_was_seen() {
     assert!(!keeps(&picked), "a pick");
     assert!(!keeps(&own), "own words");
     assert!(!keeps(&asking(&["Which one?", "Which 2?"])), "other text");
+}
+
+/// What a key that moves the mark costs in the largest floats: the text made and written whole, and the
+/// view after it. Run by hand, in release.
+#[test]
+#[ignore = "a timing to read, run by hand in release"]
+#[expect(clippy::disallowed_macros, reason = "the timing is printed to be read")]
+fn what_a_key_costs() {
+    use crate::sessions::native::request::measure_tests::times;
+    let call = |questions: usize, options: usize, label: &str, says: &str| -> Picks {
+        let one = |at: usize| Choices {
+            question: format!("Question {at}?"),
+            header: format!("Part {at}"),
+            options: (0..options)
+                .map(|at| (format!("{label} {at}"), says.to_owned()))
+                .collect(),
+            multi: true,
+            others: Vec::new(),
+        };
+        Picks::new((0..questions).map(one).collect())
+    };
+    let long = |text: &str| asking(&[&text.repeat((64 << 10) / text.len())]);
+    let calls = [
+        ("1 of 14", call(1, 14, "Label", "")),
+        (
+            "4 of 9",
+            call(4, 9, "Label", "What it does, in a sentence."),
+        ),
+        (
+            "6 of 12",
+            call(6, 12, "Label", "What it does, in a sentence."),
+        ),
+        (
+            "32 of 9",
+            call(32, 9, "Label", "What it does, in a sentence."),
+        ),
+        ("32 of 30, 1984 lines", call(32, 30, "Label", "It does it.")),
+        ("20 of 99, 2000 lines", call(20, 99, "Label", "")),
+        ("2000 lines of text", asking(&[&"a line\n".repeat(1990)])),
+        ("64 KiB in words", long("some words ")),
+        ("64 KiB of one word", long("x")),
+        ("64 KiB of DEL", long("\u{7f}")),
+        ("64 KiB of marks", long("\u{301}")),
+        ("64 KiB of joined emoji", long("👩‍👩‍👧‍👦")),
+    ];
+    for (what, asked) in calls {
+        for columns in [46, 100] {
+            let mut held = Held::open(asked.clone(), 60);
+            held.editor.set_frame_size(FrameSize { rows: 60, columns });
+            held.show();
+            let mut by = 1;
+            let took = times(|| {
+                if !held.picks.move_spot(by) {
+                    by = -by;
+                    held.picks.move_spot(by);
+                }
+                held.write(true);
+            });
+            let text = float(&held.picks, Says::default(), columns.min(82) - 4);
+            let made = times(|| drop(float(&held.picks, Says::default(), columns.min(82) - 4)));
+            eprintln!(
+                "{what}, {columns} columns: {} rows, {} KiB: a key {took}; its text {made}",
+                text.rows.len(),
+                text.shown.text.len() >> 10,
+            );
+        }
+    }
 }

@@ -5,9 +5,9 @@
 //! as opencode 2.6.7 wrote them (probe 8.0).
 
 use super::*;
-use crate::sessions::driver::acp::MAX_NAME;
+use crate::sessions::driver::acp::fields::MAX_FIELD;
 use crate::sessions::driver::event::ask::{
-    About, Asked, Choices, MAX_ASKED, Of, Part, QuestionAnswer, Shown, Unasked,
+    About, Asked, Choices, MAX_OPTIONS, MAX_QUESTIONS, Of, Part, QuestionAnswer, Shown, Unasked,
 };
 
 /// A question's two fields: `takes` in the first beside its texts, and the person's own words.
@@ -120,26 +120,32 @@ fn a_form_asks_its_questions_in_its_order() {
 #[test]
 fn a_form_that_the_float_cannot_show_says_why() {
     let plain = |takes| form(field(0, "Pick", "Which?", takes));
-    let label = "x".repeat(MAX_NAME + 1);
-    let nine: Vec<String> = (0..10).map(|n| n.to_string()).collect();
-    let nine: Vec<&str> = nine.iter().map(String::as_str).collect();
-    let five = (0..5).flat_map(|at| field(at, "", &format!("{at}?"), one(&["A"])));
+    let many_labels: Vec<String> = (0..=MAX_OPTIONS).map(|n| n.to_string()).collect();
+    let many_labels: Vec<&str> = many_labels.iter().map(String::as_str).collect();
+    let several = |count| (0..count).flat_map(|at| field(at, "", &format!("{at}?"), one(&["A"])));
     let twice = (0..2).flat_map(|at| field(at, "", "Which?", one(&["A"])));
-    let long = "x".repeat(MAX_ASKED + 1);
+    let long = "x".repeat(MAX_FIELD + 1);
+    let titled = json!({ "type": "string", "oneOf": [{ "const": "a", "title": long }] });
     let mut needed = plain(one(&["A"]));
     needed["params"]["requestedSchema"]["required"] = json!(["q0"]);
     let mut bounded = many(&["A", "B"]);
     bounded["maxItems"] = json!(1);
     let cases = [
-        (plain(one(&[])), Unasked::NoOptions),
-        (plain(many(&[])), Unasked::NoOptions),
-        (plain(one(&nine)), Unasked::Options(10)),
-        (form(five), Unasked::Questions(5)),
+        (plain(one(&many_labels)), Unasked::Options(100)),
+        (form(several(33)), Unasked::Questions(33)),
+        (form(several(128)), Unasked::Questions(128)),
+        // More fields than the driver reads.
+        (form(several(129)), Unasked::Unread),
         (form(twice), Unasked::Alike),
         (plain(one(&["A", "A"])), Unasked::Alike),
-        (plain(one(&[&label])), Unasked::Label),
+        (plain(titled), Unasked::Long(MAX_FIELD)),
+        // The value to send back, which is the label too, is read whole or not at all.
+        (plain(one(&[&long])), Unasked::Unread),
         (plain(one(&[" "])), Unasked::Unread),
-        (form(field(0, "", &long, one(&["A"]))), Unasked::Long),
+        (
+            form(field(0, "", &long, one(&["A"]))),
+            Unasked::Long(MAX_FIELD),
+        ),
         (form(field(0, "Pick", " ", one(&["A"]))), Unasked::Unread),
         // Of another shape than the tool's.
         (form(None), Unasked::Unread),
@@ -160,6 +166,57 @@ fn a_form_that_the_float_cannot_show_says_why() {
         assert_eq!(reader.accept("4", &[answer("Which?", &["A"], None)]), None);
         assert!(reader.reject("4").unwrap().contains("decline"));
     }
+}
+
+/// As many as the float has room for, a text as long as one is read, and no option at all.
+#[test]
+fn a_form_at_its_bounds_is_asked_whole() {
+    let labels: Vec<String> = (0..MAX_OPTIONS).map(|n| n.to_string()).collect();
+    let labels: Vec<&str> = labels.iter().map(String::as_str).collect();
+    let fields = (0..MAX_QUESTIONS).flat_map(|at| field(at, "", &format!("{at}?"), one(&["A"])));
+    assert_eq!(questions(&form(fields)).unwrap().len(), MAX_QUESTIONS);
+    let long = "x".repeat(MAX_FIELD);
+    let offers = json!({ "type": "string", "oneOf": [{ "const": "a", "title": long }] });
+    let asked = questions(&form(field(0, "", &long, offers))).unwrap();
+    assert_eq!((&asked[0].question, &asked[0].options[0].0), (&long, &long));
+    let asked = questions(&form(field(0, "", "Which?", many(&labels)))).unwrap();
+    assert_eq!(asked[0].options.len(), MAX_OPTIONS);
+
+    for takes in [one(&[]), many(&[])] {
+        let asks = form(field(0, "", "What name?", takes));
+        assert_eq!(questions(&asks).unwrap()[0].options, []);
+        let mut reader = asking();
+        give(&mut reader, &asks);
+        let line = reader.accept("4", &[answer("What name?", &[], Some("tidy"))]);
+        let line: Value = serde_json::from_str(&line.unwrap()).unwrap();
+        assert_eq!(line["result"]["content"], json!({ "q0_custom": "tidy" }));
+    }
+}
+
+/// One whose fields cannot be read is open until it is declined, and one whose id cannot be sent back is
+/// refused at once, as no answer would reach it.
+#[test]
+fn a_form_that_cannot_be_read_is_declined_and_not_refused() {
+    let unread = form(field(0, "", "Which?", json!({ "type": "later" })));
+    let mut reader = asking();
+    let gave = give(&mut reader, &unread);
+    assert_eq!(gave.reply, Vec::<String>::new());
+    assert_eq!(questions(&unread), Err(Unasked::Unread));
+    assert!(
+        reader
+            .reject("4")
+            .unwrap()
+            .contains(r#""action":"decline""#)
+    );
+
+    let mut unnamed = unread;
+    unnamed["id"] = json!([4]);
+    let mut reader = asking();
+    let line: Value = serde_json::from_str(&give(&mut reader, &unnamed).reply[0]).unwrap();
+    assert_eq!(
+        (&line["id"], &line["error"]["code"]),
+        (&Value::Null, &json!(-32600))
+    );
 }
 
 #[test]

@@ -200,10 +200,11 @@ fn an_answered_row_escapes_its_words() {
 /// question's, however much it is given.
 #[test]
 fn an_answered_row_keeps_its_words_bounded() {
-    let big = "w".repeat(200 << 10);
+    let big = "w".repeat(70 << 10);
     let option = (big.as_str(), big.as_str());
-    let many: Vec<Answered> = (0..8)
-        .map(|_| answer(&big, &big, &[option; 12], &big))
+    let many = std::iter::once(answer("", "q", &[("A", ""); MAX_OPTIONS + 3], "A"));
+    let many: Vec<Answered> = many
+        .chain((0..MAX_QUESTIONS + 3).map(|_| answer(&big, &big, &[option; 2], &big)))
         .collect();
     let mut rows = answered_rows(many);
     rows.toggle(0, None);
@@ -212,7 +213,7 @@ fn an_answered_row_keeps_its_words_bounded() {
     };
     let kept = tools[0].answered.as_deref().unwrap();
     assert_eq!(kept.len(), MAX_QUESTIONS);
-    assert!(kept.iter().all(|asked| asked.options.len() <= MAX_OPTIONS));
+    assert_eq!(kept[0].options.len(), MAX_OPTIONS);
     let asked: usize = (kept.iter())
         .map(|asked| {
             let options: usize = (asked.options.iter()).map(|(l, d)| l.len() + d.len()).sum();

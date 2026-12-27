@@ -13,6 +13,7 @@ use proptest::prelude::*;
 use serde_json::{Map, Value, json};
 
 use super::read;
+use crate::sessions::driver::event::ask::MAX_QUESTIONS;
 use crate::sessions::native::render::Rendered;
 use crate::sessions::native::request::fuzz_tests::{text_of, value};
 use crate::sessions::native::request::line::{self, Keys, line};
@@ -107,7 +108,7 @@ proptest! {
     #[test]
     fn a_calls_questions_block_is_osos_row_alone(input in asks(), place in (1usize..4, 1usize..4), width in 0usize..140) {
         let Ok((picks, block)) = read(Some(&input)) else { return Ok(()) };
-        prop_assert!(picks.asked().len() <= 4);
+        prop_assert!(picks.asked().len() <= MAX_QUESTIONS);
         prop_assert_eq!(block.questions_asked(), Some(picks.asked().len()));
         prop_assert_eq!(block.body(), &Rendered::default());
         let title = block.title(place, width);

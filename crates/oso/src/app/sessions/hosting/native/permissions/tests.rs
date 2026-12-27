@@ -113,24 +113,20 @@ fn questions_are_made_off_the_ui_thread_or_denied_unasked_over_a_bound() {
         panic!("{made_four:?}");
     };
     assert_eq!(asking.picks().asked().len(), 4);
-    let five: Vec<_> = (0..5).map(question).collect();
-    let made_five = made("AskUserQuestion", json!({ "questions": five }));
+    let many: Vec<_> = (0..33).map(question).collect();
+    let made_many = made("AskUserQuestion", json!({ "questions": many }));
     assert!(
-        matches!(made_five, Made::Unasked(Unasked::Questions(5))),
-        "{made_five:?}"
+        matches!(made_many, Made::Unasked(Unasked::Questions(33))),
+        "{made_many:?}"
     );
-    let ten: Vec<_> = (0..10).map(|n| json!({"label": format!("L{n}")})).collect();
-    let made_ten = made(
+    let hundred: Vec<_> = (0..100)
+        .map(|n| json!({"label": format!("L{n}")}))
+        .collect();
+    let made_hundred = made(
         "AskUserQuestion",
-        json!({"questions": [{"question": "Which?", "options": ten}]}),
+        json!({"questions": [{"question": "Which?", "options": hundred}]}),
     );
-    assert!(matches!(made_ten, Made::Unasked(Unasked::Options(10))));
-    let long = "x".repeat(8 << 10 | 1);
-    let made_long = made(
-        "AskUserQuestion",
-        json!({"questions": [{"question": long, "options": [{"label": "A"}]}]}),
-    );
-    assert!(matches!(made_long, Made::Unasked(Unasked::Long)));
+    assert!(matches!(made_hundred, Made::Unasked(Unasked::Options(100))));
     assert!(matches!(
         made("Bash", json!({"command": "ls"})),
         Made::Call(_)
@@ -144,8 +140,11 @@ fn questions_are_made_off_the_ui_thread_or_denied_unasked_over_a_bound() {
         Made::Nothing
     ));
     // The CLI is told why, in oso's words.
-    let said = denial(Denied::Unasked(Unasked::Questions(5)));
-    assert!(said.contains("it asks 5 questions, more than 4"), "{said}");
+    let said = denial(Denied::Unasked(Unasked::Questions(33)));
+    assert!(
+        said.contains("it asks 33 questions, more than 32"),
+        "{said}"
+    );
 }
 
 /// What a call's row says of a request that went unanswered here (ADR 0195, Q3 (a)): a cancel

@@ -447,8 +447,8 @@ impl App {
         let (_, width, drawn) = floated.drawn.as_ref()?;
         let rows = drawn.rows.len();
         if wrote {
-            floated.title = asking.request().block.says(*width);
             let (picks, count) = (asking.picks(), asking.picks().asked().len());
+            floated.title = asking.request().block.titled(picks, *width);
             let answered = picks.answered_count();
             floated.left = (
                 answered,

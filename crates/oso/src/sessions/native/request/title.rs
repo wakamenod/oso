@@ -9,6 +9,7 @@ use oso_core::minibuffer::{cells_of, cut_to};
 
 use super::Block;
 use super::body::Count;
+use super::picks::Picks;
 use crate::sessions::native::render::{Face, Rendered};
 
 /// What a title starts with.
@@ -102,6 +103,17 @@ pub(super) fn said(block: &Block, mark: &str, width: usize) -> String {
     let room = width.saturating_sub(after).max(LEAST_NAME);
     let tool = cut(&block.tool, room);
     cut(&format!("{mark}{tool} {}", block.asks()), width)
+}
+
+/// The first row of the questions' float, which does not scroll: what `block` asks and, of several questions, the number of
+/// the one the mark of `picks` is in. Cut to `width` cells, that number last.
+pub fn titled(block: &Block, picks: &Picks, width: usize) -> String {
+    let at = match picks.spot().question() {
+        Some(question) if picks.asked().len() > 1 => format!(" · at question {}", question + 1),
+        _ => String::new(),
+    };
+    let says = said(block, MARK, width.saturating_sub(cells_of(&at)));
+    cut(&format!("{says}{at}"), width)
 }
 
 /// A row of `left`, and `right` at its `width`'s end, if there is room.

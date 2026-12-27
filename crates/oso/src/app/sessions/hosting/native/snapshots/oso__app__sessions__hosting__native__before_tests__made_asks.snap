@@ -982,7 +982,7 @@ runs: 45 tools
 asks req-a45 about a45 of AskUserQuestion, person only: false, unaskable: false
 its call says the same: Some(true)
 listed: {"answerable":false,"id":"r0","input":null,"input_cut":false,"person_only":"questions and plans are the person's","shown_s":0,"tool":"AskUserQuestion"}
-denied unasked: it asks 5 questions, more than 4
+denied unasked: two of its questions, or of a question's options, are the same
 row 42 changed
   | … ? AskUserQuestion     Which colour?
   ^ 0-4 SessionQuiet, 4-6 SessionIconOther, 6-21 SessionTool, 26-39 SessionQuiet

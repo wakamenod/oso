@@ -16,11 +16,11 @@ use super::call::{Kind, ToolInput};
 use crate::channel::protocol::mode::PermissionMode;
 use crate::channel::protocol::permission::Call;
 
-/// The most questions one call asks: Claude's tool takes 1 to 4.
-pub const MAX_QUESTIONS: usize = 4;
-/// The most options a question offers: Claude's tool takes 2 to 4, and its choices number 1 to 9.
-pub const MAX_OPTIONS: usize = 9;
-/// The most of a question's text, in bytes.
+/// The most questions one call asks: Claude's tool takes 1 to 4, and opencode's names no most.
+pub const MAX_QUESTIONS: usize = 32;
+/// The most options a question offers, or none: Claude's tool takes 2 to 4, and opencode's names no most.
+pub const MAX_OPTIONS: usize = 99;
+/// The most kept of an answer in the row of an answered call, in bytes.
 pub const MAX_ASKED: usize = 8 << 10;
 /// The most of a plan kept, in bytes.
 pub const MAX_PLAN: usize = 64 << 10;
@@ -252,12 +252,8 @@ pub enum Unasked {
     Questions(usize),
     /// A question offers this many options.
     Options(usize),
-    /// A question offers none.
-    NoOptions,
-    /// An option's label is over [`MAX_NAME`](super::MAX_NAME).
-    Label,
-    /// A question's text is over [`MAX_ASKED`].
-    Long,
+    /// One of its texts is over what its driver reads of one, and was cut: this many bytes.
+    Long(usize),
     /// A question's block would be over the lines a block shows.
     Tall,
 }

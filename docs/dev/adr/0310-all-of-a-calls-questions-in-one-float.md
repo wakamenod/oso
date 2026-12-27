@@ -40,7 +40,7 @@ picks, and `q` hides. The chat keeps a one-row summary that brings it back.
 - **The gate:** an answer needs the question read, 500 ms since the input was selected, since
   the block came, since a composition was committed and since oso's window came in front; never
   a macro or a held key's repeat; never the key right after typing (ADR 0182, "The gate").
-- **Bounds:** more than 4 questions or 9 options, or a question over 8 KiB, is denied unasked
+- **Bounds** (widened since, see "Widened, as amended"): more than 4 questions or 9 options, or a question over 8 KiB, is denied unasked
   (ADR 0182, "Bounds").
 - **Until point goes there,** the question has the line alone: `Claude asks   C-c C-j  answers
   it` (ADR 0182).
@@ -86,7 +86,7 @@ an earlier answer once the next question shows.
 - **Claude's text is only after oso's marks,** escaped and on `◌` where it would read as oso's,
   as in the choices today (`request/choices.rs:9-12`). The title and the keys row are oso's
   alone.
-- **The bounds stay ADR 0182's:** at most 4 questions and 9 options each.
+- **The bounds stay ADR 0182's:** at most 4 questions and 9 options each. Widened since, see "Widened, as amended".
 
 ### Keys
 
@@ -341,6 +341,20 @@ What differs from the decision above, or says more:
   to be read. The mark stays on the first option, below the view.
 - **Shown again by `C-c C-j`,** the float starts there as well while that question was not read whole. After that it shows
   the mark's row, as before. The gate does not change.
+
+## Widened, as amended
+
+Amended on 2026-12-27, for the questions of opencode, whose tool has no upper limit (ADR 0341, step 8.3b). It is the same float
+with the same bounds for Claude Code, whose own tool asks 1 to 4 questions of 2 to 4 options, so that nothing changes there.
+
+- **The bounds:** 32 questions, 99 options each, and for the whole call 64 KiB and 2000 lines, as before. A question's text has
+  no bound of its own any more.
+- **A question with no options** is asked. One row, `✎ Write your answer…`, takes the person's own words. Such a call has a
+  `Send` row, also if it is of one question, as no pick could send it.
+- **`1` to `9` stay the digits.** An option past the ninth has no number, and the mark takes it, by `RET` or `SPC`.
+- **The first row says where the mark is,** in a call of several questions: `opencode asks 8 questions · at question 5`. In a narrow
+  float the words before it are cut, not it.
+- **Whole or not at all,** as before. Nothing is folded, however long: each question's rows were all in view before a send.
 
 ## Consequences
 
