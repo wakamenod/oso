@@ -339,6 +339,7 @@ impl Editor {
             if let Some(buffer) = self.buffer_mut(id) {
                 buffer.moved_to(path.clone());
             }
+            self.check_run_text(id);
             // Those that shared the old name, and those that share the new one, are told apart
             // again.
             if let Some(old_base) = old_base {

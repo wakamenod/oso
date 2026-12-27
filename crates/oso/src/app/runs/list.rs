@@ -20,6 +20,7 @@ use oso_core::editor::{ListedAt, RunPlace, RunSeverity, VisitColumn, XrefKind, X
 use oso_core::rope::Rope;
 use oso_core::window::WindowId;
 
+use super::moved::{At, CHANGED};
 use super::places::{self, Found, Want};
 use super::{App, Looked, UserEvent};
 use crate::git::printable;
@@ -43,14 +44,14 @@ pub(super) struct Listing {
     rows: Vec<Row>,
 }
 
-/// A row's place: its number in the run, its path as written, its file, its line, and whether it
-/// is an error's.
+/// A row's place: its number in the run, its path as written, its file, where it is now, and
+/// whether it is an error's.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Row {
     place: usize,
     named: String,
     path: PathBuf,
-    line: usize,
+    at: At,
     error: bool,
 }
 
@@ -83,7 +84,7 @@ impl App {
             return;
         };
         let kept = kept.to_vec();
-        let Some((named, base)) = self.look_from(run, groups) else {
+        let Some((named, base, mut settler)) = self.look_from(run, groups) else {
             return;
         };
         let root = base.root.clone();
@@ -91,15 +92,12 @@ impl App {
             let mut rows = Vec::new();
             let mut cut = false;
             places::each(&named, &base, false, stopped, |number, found| {
-                let Some(place) = kept.get(found.place) else {
-                    return true;
-                };
                 for path in found.paths {
                     rows.push(Row {
                         place: found.place,
                         named: found.named.clone(),
+                        at: settler.settle(found.place, &path),
                         path,
-                        line: place.line,
                         error: number < errors,
                     });
                 }
@@ -111,15 +109,20 @@ impl App {
                 .map(|row| {
                     // Each row has its place: only those kept were taken.
                     let place = &kept[row.place];
+                    let mut text = said(&text, place);
+                    if row.at.changed {
+                        // Before the message, which is often cut at the row's end.
+                        text = format!("{CHANGED} \u{b7} {text}");
+                    }
                     let from_root = row.path.strip_prefix(&base.root).unwrap_or(&row.path);
                     XrefRow {
                         shown: printable(&from_root.to_string_lossy(), MAX_SHOWN).into(),
                         path: row.path.clone(),
-                        line: row.line,
+                        line: row.at.line,
                         at: ListedAt::File {
                             column: column(place),
                         },
-                        text: said(&text, place).into(),
+                        text: text.into(),
                     }
                 })
                 .collect();
@@ -174,7 +177,6 @@ impl App {
         let Some(row) = listing.rows.into_iter().nth(row) else {
             return;
         };
-        let path = row.path.clone();
         let want = if row.error {
             Want::Error {
                 forward: true,
@@ -197,8 +199,9 @@ impl App {
                 paths: vec![row.path],
                 outside: false,
             }),
+            lines: vec![row.at],
         };
-        self.go_to_place(&looked, path);
+        self.go_to_place(&looked, 0);
     }
 }
 

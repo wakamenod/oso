@@ -233,6 +233,7 @@ impl Editor {
             self.apply_edits(source_id, &edits)?;
         }
         if secret && (self.buffer_mut(source_id)).is_some_and(Buffer::treat_as_secret) {
+            self.check_run_text(source_id);
             self.note_secret_shown();
         }
         if let Some(link) = self

@@ -1975,6 +1975,8 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
   `RET` opens those too. `M-,` goes back.
 - The calls that led to one failure, such as a Python traceback, are one error: `` C-x ` `` goes to the call in your project
   nearest the failure, and `RET` opens any of them.
+- After you edit an open file, `` C-x ` `` still goes to the right line. If oso cannot tell where the line is now, as another
+  program changed the file, it goes to the line the run named and says `changed since the run`.
 - Some tools name a file with no directory. oso then looks for it among the project's files, and asks you which one if
   several have that name. It takes the one you picked from then on, until oso ends.
 - `M-g n` and `M-g p` go by the diagnostics again once a run passes, while one goes on, or after you pick one in `M-g d`'s list.

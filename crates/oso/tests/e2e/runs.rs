@@ -265,6 +265,58 @@ fn a_row_picked_is_that_row_and_goes_nowhere_once_the_run_started_again() {
 
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
+fn an_error_is_found_again_after_edits_above_it_and_a_file_that_changed_says_so() {
+    let scratch = Scratch::new("runs-moved");
+    let file = project(&scratch);
+    scratch.write(
+        "shop/out.txt",
+        b"src/a.rs:1:1: error: first\nsrc/a.rs:3:5: error: second\nsrc/b.c:2:3: error: third\n",
+    );
+    let mut app = App::start(Some(&file), scratch.path());
+    app.wait_until_ready();
+    compile(
+        &mut app,
+        &format!("{} SPC {}", typing("cat"), typing("out.txt")),
+    );
+    let told = |app: &mut App, what: &'static str| {
+        app.wait_for(what, |state| state["echo"].to_string().contains(what));
+    };
+    let started = Instant::now();
+    while !app.call("get-state", None)["echo"]
+        .to_string()
+        .contains("Error 1 of 3")
+    {
+        assert!(started.elapsed() < Duration::from_secs(10), "no error");
+        app.send_keys("C-c c 1");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    at(&mut app, "a.rs", 0, 0);
+    // More edits than the buffer's log of them keeps.
+    for _ in 0..40 {
+        app.send_keys("y RET");
+    }
+    app.send_keys("C-x `");
+    at(&mut app, "a.rs", 42, 4);
+    scratch.write("shop/src/b.c", b"int z;\nint a;\nint b\n");
+    app.send_keys("C-x `");
+    told(&mut app, "Error 3 of 3 \u{b7} changed since the run");
+    at(&mut app, "b.c", 1, 2);
+    app.send_keys("C-c c l");
+    let state = app.wait_for("the rows", |state| {
+        state["prompts"][0]["completion"]["count"] == 3
+    });
+    assert_eq!(
+        state["prompts"][0]["completion"]["rows"],
+        serde_json::json!([
+            "src/a.rs:41: error: first",
+            "src/a.rs:43: error: second",
+            "src/b.c:2: changed since the run \u{b7} error: third"
+        ])
+    );
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
 fn another_command_asks_before_it_stops_the_one_that_runs() {
     let scratch = Scratch::new("runs-replace");
     let file = project(&scratch);

@@ -354,6 +354,7 @@ impl App {
                         buffer.note_changed_by(ChangedBy::Outside);
                     }
                 }
+                self.editor.keep_run_text(id);
                 // One asked for is said even if nothing changed.
                 if outcome == ReloadOutcome::Reloaded || asked {
                     self.disk.reloaded.push(name);

@@ -446,6 +446,7 @@ impl Editor {
             }
         }
         // The copy's verdict may have come with its text.
+        self.check_run_text(target);
         self.note_secret_shown();
         self.note_edited(target);
         self.follow_cursor();

@@ -107,7 +107,7 @@ impl App {
         if let Some(name) = places::bare(&named) {
             self.remember_file(&root, name, &path);
         }
-        self.go_to_place(&looked, path);
+        self.go_to_place(&looked, at);
     }
 
     /// Notes that `name` means `path` in the runs of `root`.
