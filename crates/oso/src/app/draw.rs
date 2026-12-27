@@ -163,6 +163,12 @@ impl Cells {
         self.edge_keys.take_pulls(pulls);
     }
 
+    /// Whether a decline of the questions whose float shows ends their agent's turn, which the host gives
+    /// before a frame (ADR 0341).
+    pub(super) fn take_ends_turn(&mut self, ends: bool) {
+        self.edge_keys.take_ends_turn(ends);
+    }
+
     /// Where the code is in the buffer of the description at point, which the host gives before a
     /// frame (ADR 0351).
     pub(super) fn take_described(&mut self, code: &[std::ops::Range<usize>]) {
@@ -496,6 +502,7 @@ impl App {
         view.cells.take_pulls(self.watch.pulls_shown());
         view.cells.take_described(self.described.code());
         let picture = self.hosting.natives.viewer_says();
+        (view.cells).take_ends_turn(self.hosting.natives.decline_ends_turn(&self.editor));
         (view.cells.edge_keys).update(&self.editor, &self.dispatcher, picture);
         let window_size = || view.window.inner_size();
         statuses_into(&self.editor, &mut self.statuses);

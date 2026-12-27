@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 use super::{Answer, By, replied};
 use crate::channel::protocol::permission::{MAX_MESSAGE, MAX_PLAN};
 use crate::sessions::driver::claude::wire;
+use crate::sessions::driver::event::ask::QuestionAnswer;
 use crate::sessions::native::rows::Answered;
 use crate::sessions::tools::answer::{denial, denied_row};
 
@@ -26,14 +27,21 @@ fn written(tool: &str, input: Value, answer: Answer) -> String {
     line.to_owned()
 }
 
-/// The answer `answer` to the question `question`.
-fn answered(question: &str, answer: &str) -> Answered {
-    Answered {
+/// The own words that answer each question.
+fn answers(given: &[(&str, &str)]) -> Answer {
+    let row = |&(question, answer): &(&str, &str)| Answered {
         header: "Scope".to_owned(),
         question: question.to_owned(),
         options: vec![("Workspace".to_owned(), "Every crate".to_owned())],
         answer: answer.to_owned(),
-    }
+    };
+    let told = |&(question, answer): &(&str, &str)| QuestionAnswer {
+        question: question.to_owned(),
+        picked: Vec::new(),
+        own: Some(answer.to_owned()),
+    };
+    let rows = given.iter().map(row).collect();
+    Answer::Answers(rows, given.iter().map(told).collect())
 }
 
 /// A shell call's input.
@@ -86,17 +94,12 @@ fn each_answer() {
         "answers",
         "AskUserQuestion",
         questions(),
-        Answer::Answers(vec![
-            answered("Which \"part\"?", "Workspace, \"all\""),
-            answered("And?", "my own\nwords"),
+        answers(&[
+            ("Which \"part\"?", "Workspace, \"all\""),
+            ("And?", "my own\nwords"),
         ]),
     );
-    say(
-        "no answers",
-        "AskUserQuestion",
-        questions(),
-        Answer::Answers(Vec::new()),
-    );
+    say("no answers", "AskUserQuestion", questions(), answers(&[]));
     say(
         "allow, of questions",
         "AskUserQuestion",
@@ -167,4 +170,52 @@ fn the_longest() {
             r#"{{"response":{{"request_id":"11111111-1111-4111-8111-111111111111","response":{{"behavior":"deny","message":"x{kept}"}},"subtype":"success"}},"type":"control_response"}}"#
         )
     );
+}
+
+/// From the picks in the float to the line: a label or own words with a `, ` in them go as they are, and own
+/// words follow the picks they stand beside.
+#[test]
+fn each_answer_from_its_picks() {
+    use crate::sessions::native::request::picks::Spot;
+    use crate::sessions::native::request::questions;
+
+    let option = |label: &str| json!({ "label": label, "description": format!("About {label}") });
+    let input = json!({ "questions": [
+        { "question": "Where, \"exactly\"?", "header": "Where", "multiSelect": false,
+            "options": [option("Linux, macOS"), option("Windows")] },
+        { "question": "Which?", "header": "", "multiSelect": true,
+            "options": [option("A"), option("B \"é\""), option("C")] },
+    ] });
+    let mut said = String::new();
+    let mut say = |name: &str, picked: &[(usize, usize)], own: &[(usize, &str)]| {
+        let (mut picks, _) = questions::read(Some(&input)).unwrap();
+        for &(question, option) in picked {
+            assert!(picks.mark(Spot::Option { question, option }) || (question, option) == (0, 0));
+            let _ = picks.take();
+        }
+        for &(question, text) in own {
+            assert!(picks.set_own(question, text));
+        }
+        let (rows, given) = (picks.answered(), picks.given());
+        let answers = Answer::Answers(rows.expect("each has one"), given.expect("each has one"));
+        let line = written("AskUserQuestion", input.clone(), answers);
+        let _ = writeln!(said, "== {name}\n{line}");
+    };
+    say(
+        "a label with a comma, and one of several",
+        &[(0, 0), (1, 1)],
+        &[],
+    );
+    say(
+        "several, taken out of order",
+        &[(0, 1), (1, 2), (1, 0)],
+        &[],
+    );
+    say(
+        "own words, in place of a pick and beside picks",
+        &[(0, 1), (1, 1), (1, 0)],
+        &[(0, "neither, \"é\"\nreally"), (1, "D, E")],
+    );
+    say("own words alone", &[], &[(0, "A"), (1, " mine ")]);
+    insta::assert_snapshot!(said);
 }

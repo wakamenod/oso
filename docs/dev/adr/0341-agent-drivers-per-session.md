@@ -1268,6 +1268,30 @@ slash command whose file names one may do. The footer follows what opencode says
 - **Only the name is shown.** opencode describes its agent `plan` as read-only. Its edits are refused, but its shell runs what
   is allowed, so oso leaves the description out and never calls it read-only.
 
+## As built, step 8.3 (2026-12-27)
+
+The questions of opencode's `question` tool, in the float of Claude's (ADR 0310), with its keys and its limits: at most four
+questions, nine options each. Measured with opencode 2.6.7 in a sandbox: the tool comes as a form (`elicitation/create`), and a
+decline ends the turn, with the model told nothing. Claude goes on after one.
+
+- **What is asked is read from the form,** as the answers go to its fields, and not from the call's input. Only the tool's own
+  shape is taken, of a call that the session showed: for each question a field with its options and one for own words. A
+  message other than the tool's own is shown beside the questions.
+- **A form is shown whole or declined.** Too many questions or options, a question with no options, a label over 256 bytes, which
+  oso would have cut, or another shape: a row under the turn says why, and that the turn ended for it. In the turn it would
+  be folded away with it. The float is to be widened in a later step.
+- **Picks and own words go in fields of their own.** oso keeps them apart until the driver writes them. Claude Code's driver joins
+  them by `, `, as before, and what it writes is the same byte for byte. A label with a `, ` is no trouble on opencode.
+- **A decline says what it does:** the keys' row has `C-c C-k decline, end the turn`, second, so that a narrow float keeps it
+  (from 43 columns on), and the call's row says it afterwards. It takes no words, as on Claude: the turn is over, and the
+  composer is there for them.
+- **Every question needs an answer** before a send, as on Claude, though opencode takes a form with some left out.
+- **Only the person answers them,** never an orchestrator. A form that waits is asked again after a crash or a restart, from its
+  host's log, with nothing picked.
+
+Not known: what opencode does with the error it gets for a form that oso cannot read at all, such as one with more than 32
+questions.
+
 ## Changes to accepted ADRs
 
 - **ADR 0165:** "a native session is `claude -p`" becomes "is its driver's process". Q5 holds for

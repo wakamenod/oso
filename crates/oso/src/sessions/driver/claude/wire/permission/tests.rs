@@ -13,7 +13,7 @@ use crate::channel::protocol::permission::{self, Call, MAX_INPUT, MAX_MESSAGE, M
 use crate::sessions::driver::claude::wire::request::{about, acts};
 use crate::sessions::driver::claude::wire::{self, MAX_NAME};
 use crate::sessions::driver::event::Event;
-use crate::sessions::driver::event::ask::{Asked, Reply, Request, Row, With};
+use crate::sessions::driver::event::ask::{Asked, QuestionAnswer, Reply, Request, Row, With};
 
 const ID: &str = "11111111-1111-4111-8111-111111111111";
 
@@ -349,7 +349,13 @@ fn an_allow_gives_a_call_only_what_is_its_own() {
         read(&answer(ID, Reply::Allow { tool, input, with }))["response"]["response"].clone()
     };
     let as_asked = json!({ "behavior": "allow", "updatedInput": input });
-    let answers = || With::Answers(vec![("Q?".to_owned(), "mine".to_owned())]);
+    let answers = || {
+        With::Answers(vec![QuestionAnswer {
+            question: "Q?".to_owned(),
+            picked: Vec::new(),
+            own: Some("mine".to_owned()),
+        }])
+    };
     let plan = |edit: &str, mode| With::Plan {
         edit: Some(edit.to_owned()),
         mode: Some(mode),

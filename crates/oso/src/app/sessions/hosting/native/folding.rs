@@ -8,7 +8,8 @@ use super::attached::Again;
 use super::permissions::{Asking, split};
 use super::pictures::File;
 use super::{
-    Native, composer, control, mode, pictures, pull_create, sent_files, slash, status, suggesting,
+    Native, composer, control, mode, opencode, pictures, pull_create, sent_files, slash, status,
+    suggesting,
 };
 use crate::sessions::driver::event::Event;
 use crate::sessions::native::rows::{Changes, Rows};
@@ -65,7 +66,7 @@ pub(super) struct Folded {
     pub(super) usage_id: Option<u64>,
     /// Its suggestion changed.
     pub(super) suggested: bool,
-    /// The row that says its mode is another than the person chose.
+    /// The row that says its mode is another than the person chose, or why its turn ended.
     pub(super) stray: Option<String>,
     pub(super) follows: Vec<control::Follow>,
 }
@@ -86,7 +87,9 @@ pub(super) fn fold(
         folded.suggested |= suggesting::suggestion_event(native, &event);
         folded.noted |= control::control_event(native, &mut event, &mut folded.follows, resumable);
         folded.noted |= mode::mode_event(native, &event);
-        folded.stray = native.mode.take_stray_row().or(folded.stray);
+        folded.stray = (native.mode.take_stray_row())
+            .or_else(|| opencode::declined_row(native, &event))
+            .or(folded.stray);
         let (changed, ask) = status::status_event(native, &event);
         folded.noted |= changed;
         folded.usage_id = folded.usage_id.or(ask);

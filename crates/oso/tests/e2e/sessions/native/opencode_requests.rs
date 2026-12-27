@@ -1,6 +1,6 @@
 //! What opencode asks the person (ADR 0341, step 6.7), with the fake ACP agent in its place: a call
 //! allowed, one denied with words while another is on its way, one that does not say what would run,
-//! a subagent's, and a form.
+//! a subagent's, and a form that no call asks.
 //!
 //! Must not depend on: the app's internals; what a request says and what may be allowed have their
 //! own tests. No flow runs a real opencode.
@@ -38,12 +38,12 @@ pub(super) fn chose(option: &str) -> Value {
     json!({ "result": { "outcome": { "outcome": "selected", "optionId": option } } })
 }
 
-fn ends(why: &str) -> Value {
+pub(super) fn ends(why: &str) -> Value {
     json!({ "reply": { "stopReason": why } })
 }
 
 /// A session on an agent that does `turns`, one a message, its plugin standing and the first sent.
-fn turns(test: &str, turns: &[Value]) -> (Flow, App) {
+pub(super) fn turns(test: &str, turns: &[Value]) -> (Flow, App) {
     let mut script = script();
     let rules = script["rules"].as_array_mut().unwrap();
     rules.retain(|rule| rule["method"] != "session/prompt");
@@ -75,7 +75,7 @@ pub(super) fn answers(flow: &Flow) -> Vec<Value> {
 }
 
 /// The transcript, once `words` are in it, however its rows break them.
-fn shows(app: &mut App, words: &str) -> Value {
+pub(super) fn shows(app: &mut App, words: &str) -> Value {
     app.send_keys("C-c C-o");
     let flat = |state: &Value| {
         let shown = text(state);
@@ -93,13 +93,13 @@ fn shows(app: &mut App, words: &str) -> Value {
 
 /// The transcript, once the turn is over and folded under its message (ADR 0200), and `words` are in
 /// it with the fold open.
-fn worked(app: &mut App, words: &str) -> Value {
+pub(super) fn worked(app: &mut App, words: &str) -> Value {
     shows(app, "▸ Worked");
     app.send_keys("C-u TAB");
     shows(app, words)
 }
 
-fn exit(mut app: App) {
+pub(super) fn exit(mut app: App) {
     let _ = app.exchange("exit", None);
     app.wait_for_exit();
 }
@@ -132,7 +132,10 @@ fn a_call_of_opencodes_runs_once_allowed_and_a_form_is_declined() {
     send_long(&mut app, &flow, "ask me");
     app.wait_for("the form declined", |_| answers(&flow).len() == 2);
     assert_eq!(answers(&flow)[1]["result"]["action"], "decline");
-    shows(&mut app, "oso declined it");
+    shows(
+        &mut app,
+        "oso declined opencode's question, and its turn ended",
+    );
     exit(app);
 }
 

@@ -13,6 +13,7 @@ pub(crate) mod tests;
 use super::body::MAX_LINES;
 use super::picks::Picks;
 use super::{Block, Request};
+use crate::sessions::driver::event::MAX_NAME;
 use crate::sessions::driver::event::ask::{Choices, MAX_OPTIONS, MAX_QUESTIONS};
 pub use crate::sessions::driver::event::ask::{MAX_ASKED, Unasked};
 use crate::sessions::driver::event::call::MAX_INPUT;
@@ -39,6 +40,8 @@ impl Unasked {
             Self::Options(count) => {
                 format!("a question offers {count} options, more than {MAX_OPTIONS}")
             }
+            Self::NoOptions => "a question has no options to pick from".to_owned(),
+            Self::Label => format!("an option's label is over {MAX_NAME} bytes"),
             Self::Long => format!("a question is over {} KiB", MAX_ASKED >> 10),
             Self::Tall => format!("a question is over {MAX_LINES} lines"),
         }

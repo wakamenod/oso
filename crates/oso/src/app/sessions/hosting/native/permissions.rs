@@ -56,6 +56,7 @@ use crate::sessions::identity::SessionId;
 use crate::sessions::native::asks::{Ask, Asks, Denied, Look, Made, Outcome};
 use crate::sessions::native::request::Subagent;
 
+use crate::sessions::driver::Driver;
 use crate::sessions::driver::event::ask::{self, Row};
 use crate::sessions::driver::event::call::{Kind, ToolInput};
 use crate::sessions::native::rows::Tool;
@@ -69,6 +70,9 @@ use crate::sessions::worker::SessionKey;
 const STOPPED: &str = "Claude Code stopped waiting before you answered";
 /// The same of a session on opencode, which withdraws a message's other requests after a denial.
 const STOPPED_ON_OPENCODE: &str = "opencode stopped waiting before you answered";
+
+/// How oso says that it declined a question of opencode's unasked, which ends the turn; why follows.
+pub(super) const QUESTION_DECLINED: &str = "oso declined opencode's question, and its turn ended";
 
 /// What the CLI is told when the person says no.
 const DENIED: &str = "The person denied this call in oso.";
@@ -460,8 +464,14 @@ impl App {
             _ => return,
         };
         let name = (self.hosting.table.get(ask.key)).map_or_else(String::new, |s| s.name.clone());
-        self.editor
-            .message(format!("A request of session {name} was denied: {row}"));
+        let on_opencode = self.hosting.natives.driver(ask.key) == Some(Driver::Opencode);
+        let said = if on_opencode && ask.kind == Kind::Question {
+            self.declined_unasked(ask.key, &row);
+            format!("Session {name}: {QUESTION_DECLINED}: {row}")
+        } else {
+            format!("A request of session {name} was denied: {row}")
+        };
+        self.editor.message(said);
         if let Some(native) = self.hosting.natives.map.get_mut(&ask.key) {
             let change = native.rows.denied(&ask.call.tool_use_id, &row);
             super::draw(&mut self.editor, native, change);

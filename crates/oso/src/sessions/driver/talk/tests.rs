@@ -180,7 +180,11 @@ fn an_allow_goes_only_as_it_was_asked_and_a_closed_request_gets_no_line() {
     assert_eq!(talk.answer(&id, allow(With::Nothing)), None, "it is closed");
 
     // Whatever cannot be given as it was asked is refused, and never allowed.
-    let edited = With::Answers(vec![("q".into(), "a".into())]);
+    let edited = With::Answers(vec![ask::QuestionAnswer {
+        question: "q".into(),
+        picked: vec!["a".into()],
+        own: None,
+    }]);
     for reply in [
         allow(edited),
         Reply::Deny("no".into()),

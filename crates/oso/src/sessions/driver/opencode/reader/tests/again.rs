@@ -4,10 +4,11 @@
 
 use serde_json::{Value, json};
 
-use super::{ROOT, chunk, give, own, reader};
+use super::{ROOT, call, chunk, give, own, reader};
 use crate::sessions::driver::acp::connection::Sent;
 use crate::sessions::driver::acp::handshake;
 use crate::sessions::driver::event::Event;
+use crate::sessions::driver::event::ask::QuestionAnswer;
 use crate::sessions::driver::opencode::reader::again::{Again, Logged, NotOver};
 use crate::sessions::driver::opencode::reader::{Own, Reader, Told};
 
@@ -112,6 +113,37 @@ fn a_turn_under_way_goes_on() {
         id + 1,
         "no number twice"
     );
+}
+
+/// Questions still open are asked again, and the answer given then goes to their form.
+#[test]
+fn open_questions_are_told_again() {
+    let form = json!({ "id": 0, "method": "elicitation/create", "params": {
+        "mode": "form", "sessionId": ROOT, "toolCallId": "q", "message": "Questions",
+        "requestedSchema": { "type": "object", "required": [], "properties": {
+            "q0": { "type": "string", "title": "Pick", "description": "Which?",
+                "oneOf": [{ "const": "A", "title": "A" }] },
+            "q0_custom": { "type": "string" },
+        } },
+    }});
+    let (mut before, mut log) = open();
+    prompt(&mut before, &mut log, "hello");
+    let named = json!({ "name": "question", "rawInput": {} });
+    log.opencode(&mut before, &own(&call("q", "in_progress", &named)));
+    log.opencode(&mut before, &form);
+    let again = log.again().unwrap();
+    assert_eq!(text(&again), ["wrote hello", "message", "asks 0"]);
+    let answers = [QuestionAnswer {
+        question: "Which?".to_owned(),
+        picked: vec!["A".to_owned()],
+        own: None,
+    }];
+    let mut reader = again.reader;
+    let line = reader.accept("0", &answers).expect("it is open");
+    assert_eq!(Some(&line), before.accept("0", &answers).as_ref());
+    // Answered, they are not asked by the oso after.
+    log.oso(line);
+    assert_eq!(text(&log.again().unwrap()), ["wrote hello", "message"]);
 }
 
 /// Of three requests the one still open is told, and its first id answers it.

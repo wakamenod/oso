@@ -1650,6 +1650,9 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     What asks stays oso's hook and policies, whatever the agent. Its name may be a project's, so the footer shows it
     escaped and cut, behind oso's word `agent`, in the quiet colour, and after the warning of `"own"`. opencode calls
     its agent `plan` read-only, but its shell runs what is allowed: oso shows no description of an agent.
+  - **opencode's questions are answered by the person alone** (step 8.3), in the float of Claude's. They are read from the
+    form that the answer goes to, only of a call that the session showed, and whole or not at all. Their text is the agent's,
+    escaped and kept from oso's rows as Claude's is. An answer goes once, each pick as the form's own value.
   - **A command that the agent detached lives on** after a stop, oso's exit and oso's death.
 - A native session's control layer (ADR 0165, step 2c) writes only `initialize`,
   `interrupt`, `get_usage` (part 3a) and `set_permission_mode` (part 3b), and reads of an

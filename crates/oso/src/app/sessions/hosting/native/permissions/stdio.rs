@@ -24,7 +24,7 @@ use crate::app::App;
 use crate::sessions::driver::Driver;
 use crate::sessions::driver::event::Event as Line;
 use crate::sessions::driver::event::ask::{Reply, Request};
-use crate::sessions::native::asks::{Ask, Form, Given, Process, Refused, RequestId};
+use crate::sessions::native::asks::{Ask, Form, Given, Made, Process, Refused, RequestId};
 use crate::sessions::state::Target;
 use crate::sessions::stream::{Requested, Stream};
 use crate::sessions::worker::SessionKey;
@@ -52,9 +52,16 @@ impl App {
     /// is found, asked and answered; or denied at once (ADR 0195).
     pub(in crate::app) fn native_asked(&mut self, key: SessionKey, requested: Requested) {
         // Its process, as the reader read it: the session's stream may not be here yet.
-        let Requested { asked, made, pid } = requested;
-        if !self.hosting.natives.map.contains_key(&key) {
+        let Requested {
+            asked,
+            mut made,
+            pid,
+        } = requested;
+        let Some(driver) = self.hosting.natives.driver(key) else {
             return;
+        };
+        if let (Made::Questions(asking), Driver::Opencode) = (&mut made, driver) {
+            asking.request_mut().block.asked_by("opencode");
         }
         let from = Process(pid);
         let asks = &mut self.hosting.natives.permissions.asks;
@@ -247,16 +254,15 @@ impl App {
             .is_some_and(|native| native.interrupt.interrupting());
         let connected =
             (self.hosting.natives.map.get(&ask.key)).is_some_and(|native| native.remote.marked());
-        let words = row_words(gone, interrupting, connected).map(|words| {
-            let driver = self.hosting.natives.map.get(&ask.key);
-            match driver.map(|native| native.driver) {
-                Some(Driver::Opencode) if words == STOPPED => STOPPED_ON_OPENCODE,
-                _ => words,
-            }
+        let on_opencode = self.hosting.natives.driver(ask.key) == Some(Driver::Opencode);
+        let words = row_words(gone, interrupting, connected).map(|words| match words {
+            STOPPED if on_opencode => STOPPED_ON_OPENCODE,
+            _ => words,
         });
         if let (Some(_), Some(form)) = (ask.shown, &ask.asked) {
             // oso's words, or the tool's name as the block's title says it.
             let what = match form {
+                Form::Questions(_) if on_opencode => "opencode's question",
                 Form::Questions(_) => "Claude's question",
                 Form::Plan(_) => "Claude's plan",
                 Form::Request(request) => request.block.tool(),

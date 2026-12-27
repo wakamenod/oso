@@ -29,6 +29,7 @@ use super::{read, runs};
 use crate::app::App;
 use crate::app::sessions::hosting::native::NativeSessions;
 use crate::app::sessions::hosting::native::carrier::carrier;
+use crate::sessions::driver::Driver;
 use crate::sessions::native::request::float::{Float, Says, float};
 use crate::sessions::native::request::picks::{Picks, Spot};
 use crate::sessions::worker::SessionKey;
@@ -324,6 +325,18 @@ impl NativeSessions {
             floated.drawn()?.marked.clone(),
             floated.left,
         ))
+    }
+
+    /// Whether the float that shows in `editor` is of questions whose agent ends its turn once they are
+    /// declined: opencode does (probe 8.0), and Claude Code goes on.
+    pub(in crate::app) fn decline_ends_turn(&self, editor: &Editor) -> bool {
+        editor.buffer_float().is_some_and(|id| {
+            let mut of = self
+                .map
+                .values()
+                .filter(|native| native.questions == Some(id));
+            of.any(|native| native.driver == Driver::Opencode)
+        })
     }
 
     /// The bytes where the arrow and the boxes of the questions' float that shows `buffer` start, as
