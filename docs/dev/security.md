@@ -970,6 +970,17 @@ features beyond the browser (T11).
   rights. Opening a `.ts` file is enough, if the project holds a file with an extension that
   package names, `.vue` or another. So trusting a project covers this as it does a `build.rs`.
   `options = { runExternalCode = false }` under `[lsp.servers.typescript]` turns it off.
+- `phpantom_lsp`, PHP's server ([ADR 0366](adr/0366-php.md)), runs the project's own tools by itself: PHPStan
+  seconds after a file is opened, a formatter such as Pint when a format is asked for. They are the project's
+  code, with the person's rights. **The project's `.phpantom.toml` may name any program as a tool's command.** 1.1.0
+  asks nobody, so trusting a PHP project covers all this. An empty command turns a tool off, there or in the
+  person's own `phpantom_lsp/.phpantom.toml`, but the project's file wins over the person's. Only
+  `enabled = false` under `[lsp.servers.phpantom_lsp]` is sure. oso says `workspaceTrusted: true` at the start,
+  for the releases that ask. In a project that is not trusted no server starts, so nothing runs.
+
+  From oso's environment it gets the base variables and `XDG_CONFIG_HOME`, by which it finds the person's file.
+  That variable is a path and holds no setting itself. The tools the server starts get the same variables, and
+  like the server they can read what the person can.
 - A server edits a buffer only by an action the person picked from `C-c C-r`'s list (ADR 0138,
   step 13): its edit is read whole within its bounds, applies only to open buffers still at the
   text the server had as its request went out, never to one that may hold secrets, and names no

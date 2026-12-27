@@ -156,6 +156,7 @@ pub(super) fn builtin() -> Vec<Entry> {
         },
         entry("texlab", &[Mode::Latex], &["texlab"]),
         sourcekit_lsp(),
+        phpantom_lsp(),
         entry("taplo", &[Mode::Toml], &["taplo", "lsp", "stdio"]),
         entry("marksman", &[Mode::Markdown], &["marksman", "server"]),
         Entry {
@@ -295,6 +296,21 @@ fn sourcekit_lsp() -> Entry {
         // It builds a module again only once told that a file of it changed.
         watches: true,
         ..entry("sourcekit-lsp", &[Mode::Swift], &["sourcekit-lsp"])
+    }
+}
+
+/// `phpantom_lsp` for PHP (ADR 0366). It runs the project's own PHPStan and the like by itself, which
+/// security.md says.
+fn phpantom_lsp() -> Entry {
+    Entry {
+        // Where `cargo install` puts it.
+        also_in: AlsoIn::CargoBin,
+        // Where the person's own settings of it are, which can turn those tools off.
+        env: vec!["XDG_CONFIG_HOME".into()],
+        // It starts only for a project the person trusted, so its own question would ask the same
+        // again. 1.1.0 knows neither the question nor the setting.
+        options: Some(json!({"workspaceTrusted": true})),
+        ..entry("phpantom_lsp", &[Mode::Php], &["phpantom_lsp"])
     }
 }
 

@@ -73,6 +73,8 @@ mod org_cycle;
 mod org_indent;
 mod org_modern;
 mod pdfs;
+#[cfg(unix)]
+mod php;
 mod png;
 mod previews;
 mod previews_compose;
