@@ -1,6 +1,6 @@
 # 0128. Orchestration and automations
 
-- Status: Accepted, amended by 0135, 0136, 0162, 0177 and 0302
+- Status: Accepted, amended by 0135, 0136, 0162, 0177, 0302 and 0352
 - Date: 2026-11-13
 
 ## Context

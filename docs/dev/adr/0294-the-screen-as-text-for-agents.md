@@ -1,6 +1,6 @@
 # 0294. The screen as text for agents
 
-- Status: Accepted, amended by 0292
+- Status: Accepted, amended by 0292 and 0352
 - Date: 2026-12-13
 
 ## Context
@@ -50,6 +50,13 @@ windows' rows withheld while a prompt or a composition is open, and an end-to-en
   as `text::refusal` says. The kinds: a web page, a session transcript, a terminal (not let read,
   or reading a password: which is not said), a draft, a buffer that may hold secrets, the
   person's only, and a file still opening.
+
+  *As amended by ADR 0352 (2026-12-27):* one tool gives an agent something of another session's work. `session_report_read` gives
+  **the text of the commands a worker ran, and how each ended**. It gives them only to the current orchestrator of the worker's space
+  and to the session that started the worker. It never gives what a command printed, what the agent or the person wrote, or another
+  tool's call. A command that may hold a secret is withheld whole, and its place is said. `sight::window` does not change: `screen`,
+  the picture, `text` and `state` withhold a transcript from every agent, as before, and a terminal as they did.
+
 - **`sight::hold`** is `refused(Now)` moved here: what the person is in the middle of that the
   windows would show and the state never gives. The picture is refused then, as before.
 - **`sight::modeline`** gives the segments it names: the warnings, the buffer's name, the
