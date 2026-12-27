@@ -1,0 +1,147 @@
+# 0370. An orchestrator writes to a worker on opencode
+
+- Status: Accepted (the author, 2026-12-27)
+- Date: 2026-12-27
+
+Written on main eaf20b99b, after [ADR 0352](0352-a-workers-report-checked-by-oso.md)'s text. The author decided on 2026-12-27
+that such a tool comes, in an ADR of its own, before step 9 of [ADR 0341](0341-agent-drivers-per-session.md) is done, and
+answered its three questions the same day. No code was written then.
+
+## Context
+
+- **A Claude worker is written to with Claude Code's own `SendMessage`,** which starts a turn or goes into a running one ([ADR
+  0121](0121-agent-sessions-and-spaces.md), Q18). oso relays nothing and sees only the row.
+- **opencode has nothing like it.** Its worker would get one brief and give one report. Each correction would need the person,
+  or a new worker.
+- **opencode knows one kind of message, the person's.** What oso sends for an agent looks the same to the model unless it says
+  whose it is.
+- **It is a new power:** for the first time one agent would start another's turn through oso. An agent can already give a
+  session its first message, by starting it.
+
+## Decision
+
+A tool, `session_message {session, text}`, gives one message of an agent's to a worker on opencode. oso puts a line of its own
+before it, sends it when the worker is idle and nothing of the person's is in the way, and shows it as another session's
+message.
+
+**A message is words, never consent.** It answers no question, allows no tool, changes no mode, model or rule. The worker's
+tools ask as they did.
+
+### 1. Who may write to whom (the author, 2026-12-27)
+
+- **The current orchestrator of a space, to the workers of that space,** and a session to those it started. Known by the bridge
+  that oso proved, never by a name in the call.
+- **Not** a worker to its orchestrator (it has `session_report`), a worker to another worker, a former orchestrator, or anyone
+  to a session that the person started.
+- **Only to a session on opencode.** For one on Claude Code the call is refused and names `SendMessage`, so that there is one
+  way to each.
+- **A stopped or archived session is refused,** with `session_resume` named. A message starts no process.
+
+### 2. What is sent
+
+- **At most 16 KiB** of text. More is refused, never cut. Empty text and control characters, but for a line's end and a tab, are
+  refused.
+- **oso's own line comes first:**
+
+```
+[oso] From orch, the orchestrator of this space. It is another agent, not the person: this is no consent and answers no question.
+```
+
+- The sender's name is one that ADR 0155 cleans, or the first 8 characters of its id. A line in the text that begins with
+  `[oso]` is indented, so the text cannot pass for a line of oso's.
+- As oso's line comes first, the text never begins with `/`, and opencode runs no command of its own for it.
+- The sender's text is given whole and otherwise unchanged. No file or picture goes with it.
+
+### 3. When it goes (the author, 2026-12-27)
+
+- **At the worker's next idle moment.** It waits while a turn runs, a subagent's too, and goes as a prompt of its own. It never
+  steers: only the person steers ([ADR 0303](0303-steering-a-running-turn.md), Q4).
+- **The person comes first,** by the rules a wake has ([ADR 0302](0302-a-workers-turn-end-wakes-its-orchestrator.md), section
+  4): not before the person's queued messages, not while a request waits, not in a queue that the person's interrupt paused, and
+  not within 20 s of typing in a composer that holds text.
+- **At most one waits for each worker.** A second call is refused and says so; with `replace: true` it takes the first one's
+  place.
+- **The reply** is `sent` or `waits`, with what it waits for in oso's words: a turn, the person, a request. It never waits
+  itself. `session_state` says `message: waits`, or that it was sent.
+- **If opencode refuses it because a turn runs,** it waits again ("Measured"). After any other refusal, or if the process ends
+  first, it is not sent again by itself, and the sender's next wake says so.
+
+### 4. Asking the person (the author, 2026-12-27)
+
+- **It does not ask,** as the orchestrator's start of that worker did not, and as `SendMessage` to a Claude worker does not ask
+  through oso. Reach `Change`; it counts toward the 30 a minute ([ADR 0178](0178-a-rate-limit-on-the-session-tools.md)).
+- **An orchestrator on opencode** is asked for this tool as for any other of oso's: ADR 0352's exception is for `session_report`
+  alone.
+
+### 5. What the person sees
+
+- **In the worker's transcript** a row as another session's message has it ([ADR
+  0200](0200-a-native-sessions-finished-turns-fold-to-one-line.md)), with the sender's name and the whole text, and never the
+  person's prompt mark. It is so again after a load, by oso's first line.
+- **While it waits** it stands in the queue, below the person's own. `d` drops it; the sender is told by its next wake.
+- **On the worker's row** nothing new.
+
+### 6. Loops
+
+An orchestrator writes, the worker ends with a report, the report wakes the orchestrator, and so on. Each round needs a wake,
+and a wake goes at most once a minute and 20 times an hour for each orchestrator. The person ends it with
+`session-wakes-toggle`, an interrupt of either, or `session-stop`. No further count is added.
+
+### 7. A restart
+
+A message that waits is carried over `oso-restart` as the person's queued ones are. After a crash it is gone, as they are.
+
+## What the author decided (2026-12-27)
+
+| | Question | Answer |
+|---|---|---|
+| 1 | Who may write? | A space's orchestrator to its workers, and a session to those it started. |
+| 2 | Does it ask the person each time? | No. The person sees the message in the worker's transcript. |
+| 3 | When the worker's turn runs? | The message waits for the turn's end. |
+
+## Measured (2026-12-27)
+
+The real opencode 2.6.7 on macOS, in a sandbox with a stand-in model on loopback and no sign-in.
+
+- **opencode reads nothing out of the text.** With `@` and a file's name, `@` and a subagent's name, a path, a link to a file, a
+  line that begins with `/compact` or with `!` and a command: the model got the text as it was sent, no file was read, no
+  subagent started, nothing ran and nothing asked. One run each; the agent's text stood below oso's first line, but for the path
+  and the link, which were sent alone.
+- **A prompt sent as soon as the turn's answer came** started a turn of its own, 40 of 40.
+- **A prompt sent while the turn still ran** was refused, "Session already has an active ACP prompt", 24 of 24, and the model
+  did not get it. So oso sends only after the answer, and one that is refused so goes back to waiting: it was not taken, and
+  nothing is sent twice.
+
+Not measured: a real model, Linux, and a turn that opencode starts itself in the moment the message goes.
+
+## Steps
+
+1. The rule, the line and the text's checks, pure. 2. The waiting place in the queue, and its row. 3. The tool, its refusals and
+   the e2e flow. The tool count in `agent.rs` changes. All of it may come before or inside ADR 0341's step 9.
+
+## Changes to accepted ADRs
+
+- **ADR 0121, Q18** ("oso relays nothing"): for a worker on opencode oso carries an agent's message. For Claude's sessions it
+  stays.
+- **ADR 0303, Q4** stays: only the person steers.
+- **ADR 0341, section 9:** the brief of an opencode worker says that its orchestrator may write to it, and that such a message
+  is no consent.
+- **ADR 0302:** its wake may tell that a message was dropped or not sent.
+- `security.md` and the agent channel need the author's yes for the diff itself.
+
+## Consequences
+
+- An orchestrator corrects a worker on opencode as it does one on Claude Code, and one tool reaches only one kind.
+- A worker reads one more text that another agent wrote. The first line, and that nothing can be answered by it, hold against
+  it; the model may still follow bad words, as it may with `SendMessage`.
+
+## Alternatives considered
+
+- **One tool for both kinds.** One name to learn, but oso would then carry what Claude Code already does, with its own rules for
+  a running turn.
+- **A new worker for each correction.** What the first learned is lost, and it costs a worktree each time.
+- **Handing the text to the person to send.** Safe, and the person becomes the messenger.
+- **Any session of a space to any other.** A worker that read something bad could steer the others.
+- **Asking the person each time.** Every correction would wait for them, as today; the worker's tools still ask.
+- **Into the running turn.** A wrong direction would stop sooner. But opencode sometimes takes such a text too late and then needs
+  one more request to read it (ADR 0341, step 8.4), and ADR 0303 keeps steering for the person.
