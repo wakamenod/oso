@@ -136,6 +136,8 @@ impl Rows {
     #[must_use]
     pub fn steered(&mut self, text: &str, id: &str) -> Option<RowChange> {
         let change = self.wait_for(text, None, true);
+        // An id of opencode's is of one process: the next may give it again.
+        self.sent.read.retain(|read| read != id);
         if let Some(sent) = self.sent.texts.back_mut() {
             sent.steers = Some((id.to_owned(), Steers::First));
         }
@@ -195,6 +197,15 @@ impl Rows {
         self.sent.texts.iter().any(Text::waits_for_its_id)
     }
 
+    /// The answer to the message `id`, sent into a turn, does not say whether it was taken.
+    pub(super) fn steer_unsaid(&mut self, id: &str) {
+        let is_it = |sent: &&mut Text| sent.steers.as_ref().is_some_and(|(its, _)| its == id);
+        if let Some(sent) = self.sent.texts.iter_mut().find(is_it) {
+            sent.ended = true;
+            self.sent.version += 1;
+        }
+    }
+
     /// No turn came for the messages sent into one and not read: they are unconfirmed.
     pub fn steers_given_up(&mut self) {
         for sent in &mut self.sent.texts {
@@ -208,7 +219,7 @@ impl Rows {
     /// Whether one more may be sent into the turn under way: else it would push out the oldest
     /// that waits, which the CLI may still read.
     pub fn may_steer(&self) -> bool {
-        self.sent.texts.len() < MAX_SENT
+        self.sent.texts.len() + self.joined.len() < MAX_SENT
     }
 
     /// Notes that oso sent `text` as the message a session started with, the person's or oso's

@@ -49,13 +49,14 @@ use crate::sessions::driver::event::Event;
 use crate::sessions::driver::event::call::{self, Refused, Server, ToolInput, ToolResult};
 use crate::sessions::driver::event::images::Images;
 use crate::sessions::driver::event::turn::{Compacted, TurnEnded};
-use crate::sessions::driver::event::{Block, BlockKind, MAX_TEXT, Message, Part, Partial};
+use crate::sessions::driver::event::{Block, BlockKind, Message, Part, Partial};
 
 #[cfg(unix)]
 mod above;
 mod calls;
 mod changes;
 mod ends;
+mod joined;
 mod over;
 mod past;
 mod sent;
@@ -64,6 +65,8 @@ mod turns;
 pub use calls::Answered;
 use calls::new_call;
 pub use changes::{Changes, RowChange};
+use changes::{ends, grow};
+pub use joined::Unread;
 pub use sent::Sending;
 use sent::Sent;
 pub use turns::{TurnPictures, Worked};
@@ -88,6 +91,8 @@ pub struct Row {
     pub hidden: bool,
     /// The finished turn whose rows follow it, folded or open: its line ends this row.
     pub worked: Option<Box<Worked>>,
+    /// The person's message joined a turn that ended before it was read: a line under it says so.
+    pub unread: Option<Unread>,
 }
 
 /// What a row shows.
@@ -198,6 +203,8 @@ pub struct Rows {
     calls: HashMap<String, (usize, usize)>,
     /// The texts oso sent that the CLI has not replayed yet, oldest first.
     sent: Sent,
+    /// The rows of those that joined a turn and are not known to be read, by their ids.
+    joined: Vec<(String, usize)>,
     /// Whose the session's first message is, read from its transcript, when an agent's tool
     /// started it.
     started_by: Option<String>,
@@ -246,6 +253,7 @@ impl Rows {
             open: Vec::new(),
             calls: HashMap::new(),
             sent: Sent::default(),
+            joined: Vec::new(),
             started_by: None,
             turn: Vec::new(),
             kept: VecDeque::new(),
@@ -348,6 +356,7 @@ impl Rows {
             Event::Unreadable { bytes } => vec![self.push(Kind::Unreadable(bytes), 0, false)],
             Event::Wrote(text) => self.sent(&text).into_iter().collect(),
             Event::Steered { text, id } => self.steered(&text, &id).into_iter().collect(),
+            Event::Steer(steer) => self.steer(&steer),
             Event::Ready { ready, .. } => self.took(&ready.took),
             Event::Background { .. }
             | Event::TurnStarted
@@ -385,6 +394,7 @@ impl Rows {
             gap,
             hidden: false,
             worked: None,
+            unread: None,
         });
         RowChange::Added(self.rows.len() - 1)
     }
@@ -580,19 +590,4 @@ impl Rows {
         changes.extend(self.end_turn(result, command));
         changes
     }
-}
-
-/// The reply of block `open`, now whole, whose text is `text`: its last line, drawn as written
-/// until it ended, changes, or its table.
-fn ends(open: &Open, text: &str) -> Option<RowChange> {
-    let at = shown::again(text, open.mark, false);
-    (at.from < text.len()).then_some(RowChange::Grew { row: open.row, at })
-}
-
-/// Adds `more` to a streamed text, keeping it within [`MAX_TEXT`]; whether all of it fit.
-fn grow(text: &mut String, more: &str) -> bool {
-    let room = MAX_TEXT.saturating_sub(text.len());
-    let (kept, cut) = super::capped(more, room);
-    text.push_str(kept);
-    !cut
 }

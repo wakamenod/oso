@@ -1299,6 +1299,37 @@ decline ends the turn, with the model told nothing. Claude goes on after one.
 Not known: what opencode does with the error it gets for a form that oso cannot read at all, such as one with more than 32
 questions.
 
+## As built, step 8.4 (2026-12-27)
+
+A message into the running turn, [ADR 0303](0303-steering-a-running-turn.md)'s steering, for a session on opencode.
+Measured with opencode 2.6.7 in a sandbox and a stand-in for the model. Not measured: a real model, Linux, and a subagent's
+output meanwhile.
+
+- **`C-c C-c` steers** where the handshake offers `_session/steering`. `↳` stands until opencode answers `injected`; then the
+  message is the person's row. One waits for its answer at a time, and at most 8 may be unread. Any other is queued, as is a
+  command that opencode lists, which would reach the model as plain words.
+- **`promptRequired`:** no turn took it. It goes first in the queue, once, as the next message.
+- **opencode never says that it was read.** Its messages have ids: the first with an id not seen before the answer has read it
+  (264 of 264). A turn that ended with none left it unread, and opencode keeps it silently for the next prompt.
+- **oso then sends one empty prompt,** which has the model read it (164 of 164). The session stays busy, and nobody is told that
+  it is idle. An empty prompt costs a request and may run a tool, so it goes only where it is certain that the message is unread,
+  and once for each message. In doubt nothing goes: after the message was sent, a call changed, a subagent wrote or runs, a
+  text came with no id, or a compaction ran; the answer came after the turn's end; the turn was opencode's own; any
+  prompt went since, which gave it to the model; or another oso sent the message. Nor does one go after a stop or a failure, while oso restarts or quits, or with a message queued, which
+  brings it along.
+- **A line under the message** says so where it stays unread: `opencode reads this with your next message`, or
+  `opencode may not have read this yet` where that is not certain.
+- **`C-c C-k`** cannot take back what joined: it stays with opencode, with that line, and the composer stays as it is. One
+  with no answer yet waits for it, and goes back to a free composer if no turn took it. `C-u C-c C-c` interrupts and sends its
+  message as the next prompt, which the model gets after the unread ones (60 of 60).
+- **Over a crash or `oso-restart`** the host holds two more lines: the last message sent into a turn, and its answer once it
+  joined, until it was read. That makes 61 at most, of 64. The empty prompt is not held. Its number is made of its message's,
+  far above the others', so that an oso that never saw its line gives that number to no other request. One that no turn took,
+  and that did not go since, is offered to the person and not sent.
+- **A limit:** if opencode's process ends with a message unread, the model gets it with the next prompt all the same (measured
+  once, after a `SIGKILL` and a load), but a load does not show it. Its row stays in this oso; one that resumes the
+  session later has no row of it.
+
 ## Changes to accepted ADRs
 
 - **ADR 0165:** "a native session is `claude -p`" becomes "is its driver's process". Q5 holds for

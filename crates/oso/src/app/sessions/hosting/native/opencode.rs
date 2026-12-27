@@ -12,11 +12,13 @@
 pub(super) mod earlier;
 mod resuming;
 mod setting;
+mod steering;
 #[cfg(unix)]
 mod taking;
 mod turning;
 
 pub(super) use resuming::Cut;
+pub(super) use steering::{able, reads_on};
 pub(super) use turning::holds_ends;
 
 use std::time::Instant;

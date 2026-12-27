@@ -5,7 +5,7 @@
 use super::super::ask;
 use super::super::ask::AnswerKind;
 use super::super::written::Written;
-use super::{Connection, Request, Sent};
+use super::{Connection, PICKED, Request, Sent};
 
 impl Connection {
     /// The oso before wrote `written`, after the lines read so far.
@@ -16,7 +16,9 @@ impl Connection {
                 self.sent.insert(opening.number, Sent::Open);
             }
             Written::Request { number, what, .. } => {
-                self.last = self.last.max(*number);
+                if *number < PICKED {
+                    self.last = self.last.max(*number);
+                }
                 if *what == Sent::Prompt {
                     self.refused = 0;
                 }
@@ -44,9 +46,10 @@ impl Connection {
         }
     }
 
-    /// Whether nothing of oso's waits for an answer but its prompt and a set of an option.
+    /// Whether nothing of oso's waits for an answer but what a running session may: its prompt, a set of an
+    /// option, or a request of the agent's own.
     pub fn settled(&self) -> bool {
-        (self.sent.values()).all(|sent| matches!(sent, Sent::Prompt | Sent::Set))
+        (self.sent.values()).all(|sent| matches!(sent, Sent::Prompt | Sent::Set | Sent::Other))
     }
 }
 

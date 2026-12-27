@@ -66,6 +66,7 @@ impl App {
         };
         if pause {
             native.composing.interrupted();
+            native.composing.steering.stop();
         }
         self.editor.message("Interrupting the turn…");
         self.interrupt_step(key, then);

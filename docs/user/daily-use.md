@@ -2269,8 +2269,13 @@ while you were elsewhere, the echo area says the first sentence of its last repl
 A message you send while Claude is working goes into the turn: Claude reads it after the tool calls it is
 making now, without stopping. Until then it shows after `↳` at the end of the conversation. If the turn
 ends first, the next one starts with it. This needs Claude Code 2.1.358 or later. With an older one,
-in a session on opencode, for a slash command, or while messages of yours are queued, the message is
+for a slash command, or while messages of yours are queued, the message is
 queued instead. `C-u C-u C-c C-c` queues it on purpose.
+
+In a session on opencode a message goes into the turn too, one at a time. If the turn ends before the
+message is read, oso asks opencode once more so that it is; that is one more request to the model. After
+`C-c C-k`, or where oso cannot tell, it does not ask: a line under the message says that
+opencode reads it with your next one.
 
 A queued message waits, grey at the end of the
 conversation, and goes when the turn ends. On a queued message, `RET` takes it back into the

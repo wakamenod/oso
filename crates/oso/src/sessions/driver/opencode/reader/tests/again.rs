@@ -14,7 +14,7 @@ use crate::sessions::driver::opencode::reader::{Own, Reader, Told};
 
 /// A host's log: whose each line is.
 #[derive(Default)]
-pub(super) struct Log(Vec<(bool, String)>);
+pub(super) struct Log(Vec<(bool, String)>, Vec<Told>);
 
 impl Log {
     /// The oso before wrote `line`.
@@ -25,9 +25,16 @@ impl Log {
     /// opencode wrote `line`, which `reader` reads, and writes what it answers by itself.
     pub(super) fn opencode(&mut self, reader: &mut Reader, line: &Value) {
         self.0.push((false, line.to_string()));
-        for reply in give(reader, line).reply {
+        let gave = give(reader, line);
+        self.1 = gave.told;
+        for reply in gave.reply {
             self.oso(reply);
         }
+    }
+
+    /// What opencode's last line told.
+    pub(super) fn gave(&self) -> &[Told] {
+        &self.1
     }
 
     pub(super) fn again(&self) -> Result<Again, NotOver> {

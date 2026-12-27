@@ -102,6 +102,7 @@ mod tests {
             gap: false,
             hidden: false,
             worked: None,
+            unread: None,
         }
     }
 

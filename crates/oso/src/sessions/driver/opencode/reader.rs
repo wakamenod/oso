@@ -31,12 +31,14 @@
 pub mod again;
 mod asks;
 mod calls;
+mod ending;
 mod forms;
 pub(super) mod lanes;
 pub mod loading;
 mod options;
 mod results;
 mod starting;
+mod steering;
 mod taken;
 #[cfg(test)]
 mod tests;
@@ -47,26 +49,21 @@ use serde_json::Value;
 
 use super::begin::{Begin, Why};
 use super::lines::{self, ChildEvent, ChildStatus, Whose};
-use super::plugin::lines as plugin;
-use crate::sessions::driver::acp::connection::{
-    Asked, Connection, Outcome, Refusal, Request, Said, Sent, Turn,
-};
+use crate::sessions::driver::acp::connection::{Asked, Connection, Request, Said, Sent, Turn};
 #[cfg(test)]
 use crate::sessions::driver::acp::parse;
-use crate::sessions::driver::acp::prompt::{Ended, Stop};
 use crate::sessions::driver::acp::tools::{self, ToolCall};
 use crate::sessions::driver::acp::update::{Compaction, Stage, Update};
 use crate::sessions::driver::acp::{Id, Line};
 use crate::sessions::driver::event::session::Ready;
-use crate::sessions::driver::event::turn::{Compacted, Fault, How, Status, TurnEnded};
+use crate::sessions::driver::event::turn::{Compacted, How, Status};
 use crate::sessions::driver::event::{Event, ask};
 use calls::Calls;
 use lanes::{Kind, Lanes};
 use loading::{Loaded, Loading};
+use steering::Steering;
 use taken::Taken;
 
-/// JSON-RPC's code, as ACP has it, for a request that was cancelled.
-const CANCELLED: i64 = -32800;
 /// The most subagents counted as running.
 pub const MAX_CHILDREN: usize = 64;
 
@@ -143,6 +140,8 @@ pub struct Reader {
     lanes: Lanes,
     calls: Calls,
     taken: Taken,
+    /// The messages sent into a turn.
+    steering: Steering,
     /// The subagents that run.
     children: HashSet<String>,
     /// The compaction told of last, once it has ended.
@@ -182,23 +181,6 @@ impl Reader {
     pub fn cancel(&mut self) -> Vec<String> {
         let session = self.session.as_deref();
         session.map_or_else(Vec::new, |session| self.connection.cancel(session))
-    }
-
-    /// The turn that opencode started itself is over, and `how`: what that gives, `cut` if oso
-    /// interrupted it.
-    pub fn over(&mut self, how: plugin::How, cut: bool) -> Vec<Event> {
-        let refused = self.connection.over();
-        self.ends(ended_so(how, cut), refused, None)
-    }
-
-    /// The lines that cancel the turn of a prompt that opencode does not answer, though its turn is
-    /// over: it ended as `how` says, whatever the answer to the cancel is.
-    pub fn free(&mut self, how: plugin::How) -> Vec<String> {
-        if !self.prompted() {
-            return Vec::new();
-        }
-        self.told = Some(ended_so(how, self.connection.turn().cancelled));
-        self.cancel()
     }
 
     /// The open request of this name.
@@ -242,8 +224,9 @@ impl Reader {
         if self.loading.is_some() {
             return self.loads(read, start, turn);
         }
+        let steered = self.steers_heard(&read.said, turn);
         let (events, own) = self.told(read.said, turn);
-        let events = events.into_iter().map(Told::Event);
+        let events = steered.into_iter().chain(events).map(Told::Event);
         let own = own.into_iter().chain(start.map(Own::Start));
         Gave {
             told: events.chain(own.map(Told::Own)).collect(),
@@ -257,6 +240,7 @@ impl Reader {
             Said::Initialized(outcome) => {
                 if let Ok(agent) = outcome {
                     self.version.clone_from(&agent.version.text);
+                    self.steering.takes = lines::steers(agent);
                 }
                 Vec::new()
             }
@@ -496,72 +480,6 @@ impl Reader {
         };
         self.compacted = Some(compaction.id.clone());
         events
-    }
-
-    /// The end of the turn that oso's prompt started, and that oso did `turn` to.
-    fn turn_ended(&mut self, outcome: &Outcome<Ended>, turn: Turn) -> Vec<Event> {
-        let failed = |kind| How::Failed { kind, why: None };
-        let how = match outcome {
-            Ok(ended) => match &ended.why {
-                Stop::Done => How::Done,
-                Stop::Cancelled if turn.cancelled => How::Interrupted,
-                // For a permission refused.
-                Stop::Cancelled => How::Done,
-                Stop::MaxTokens => failed(Fault::TokenLimit),
-                Stop::MaxRequests => failed(Fault::TurnLimit),
-                Stop::Refused => failed(Fault::Refused),
-                Stop::Other(why) => failed(Fault::Other(why.clone())),
-            },
-            Err(Refusal::Failed(failure)) if turn.cancelled && failure.code == Some(CANCELLED) => {
-                How::Interrupted
-            }
-            Err(Refusal::Failed(failure)) => How::Failed {
-                kind: (failure.code).map_or(Fault::Error, |code| Fault::Other(code.to_string())),
-                why: Some(failure.message.text.clone()).filter(|why| !why.is_empty()),
-            },
-            Err(Refusal::Unread) => failed(Fault::Error),
-        };
-        let told = self.told.take();
-        // One that the plugin says is over had its turn, whatever its answer is.
-        let mut events = self.answered(outcome.is_err() && told.is_none());
-        // A host's log has the answer, so that the next oso knows this end again.
-        let name = turn.prompt.map(|number| format!("prompt-{number}"));
-        events.extend(self.ends(told.unwrap_or(how), turn.refused, name));
-        events
-    }
-
-    /// What a turn's end gives, that ended as `how` says and had `denials` of its calls denied, by the
-    /// `name` it has in its process.
-    fn ends(&mut self, how: How, denials: usize, name: Option<String>) -> Vec<Event> {
-        let conversation = self.session.clone().unwrap_or_default();
-        let mut events = self.lanes.end(&conversation);
-        let model = Some(&self.model).filter(|model| !model.is_empty());
-        events.push(Event::TurnEnded {
-            turn: TurnEnded {
-                how,
-                cost_usd: self.cost,
-                denials,
-                conversation,
-                uuid: name,
-                windows: model.cloned().zip(self.window).into_iter().collect(),
-                ..TurnEnded::default()
-            },
-            local: None,
-        });
-        events
-    }
-}
-
-/// How a turn ended that the plugin says ended as `how`: interrupted only if oso `cut` it.
-fn ended_so(how: plugin::How, cut: bool) -> How {
-    match how {
-        plugin::How::Failed => How::Failed {
-            kind: Fault::Error,
-            why: None,
-        },
-        plugin::How::Interrupted | plugin::How::Unsaid if cut => How::Interrupted,
-        // For a permission refused, as an answer's `cancelled` is.
-        plugin::How::Interrupted | plugin::How::Unsaid | plugin::How::Succeeded => How::Done,
     }
 }
 

@@ -63,8 +63,23 @@ impl Stream {
     /// Hands `text` to the writer as the person's message for the turn under way, as
     /// [`Stream::send`] does one for the next (ADR 0303), and gives its id.
     pub fn steer(&self, text: &str) -> Result<String, NotSent> {
-        let id = self.ids.next().ok_or(NotSent::Unable)?;
-        self.made(|| self.talk.steer(text, &id))?;
-        Ok(id)
+        let mut id = None;
+        self.made(|| {
+            let (line, its) = self.talk.steer(text, || self.ids.next())?;
+            id = Some(its);
+            Some(line)
+        })?;
+        id.ok_or(NotSent::Unable)
+    }
+
+    /// Whether opencode says that it takes a message into a turn.
+    pub fn steers(&self) -> bool {
+        self.talk.steers()
+    }
+
+    /// Hands on the empty prompt that has opencode read what joined the last turn unread, as
+    /// [`Talk::read_on`](crate::sessions::driver::talk::Talk::read_on) has it.
+    pub fn read_on(&self) -> Result<(), NotSent> {
+        self.made(|| self.talk.read_on())
     }
 }

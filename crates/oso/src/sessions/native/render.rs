@@ -243,7 +243,12 @@ pub fn render_with(row: &Row, directory: &Path, (width, pictures): (usize, bool)
     let indent = GUIDE.repeat(usize::from(row.depth));
     let follow = format!("{indent}  ");
     match &row.kind {
-        Kind::Prompt(text) => out.said("〉", text, (Face::PromptMark, Face::Said)),
+        Kind::Prompt(text) => {
+            out.said("〉", text, (Face::PromptMark, Face::Said));
+            if let Some(unread) = row.unread {
+                out.put(&format!("  {}\n", unread.words()), Some(Face::Dim));
+            }
+        }
         Kind::Brief { from, text } => {
             // No `〉`: it is not the person's.
             out.put(

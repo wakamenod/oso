@@ -43,6 +43,7 @@ impl Rows {
             gap: false,
             hidden: true,
             worked: None,
+            unread: None,
         };
         self.rows.resize(from + count, free);
         // No turn starts at one.

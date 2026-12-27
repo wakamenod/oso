@@ -2592,7 +2592,10 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   - Steering ([ADR 0303](adr/0303-steering-a-running-turn.md)): only the person's own text
     from the composer, which is withheld from agents, is written while a native turn runs, and
     Claude reads it after the current tool calls. No tool steers; an orchestrator's
-    `SendMessage` already reaches a running turn, framed by the CLI.
+    `SendMessage` already reaches a running turn, framed by the CLI. On opencode a message that its
+    turn left unread is read by an empty prompt of oso's
+    ([ADR 0341](adr/0341-agent-drivers-per-session.md), step 8.4): it holds no text, goes once for
+    each message of the person's, and each call it leads to is judged as any other.
   - A call's questions in one float ([ADR 0310](adr/0310-all-of-a-calls-questions-in-one-float.md),
     accepted, not yet built; until it is, the questions rule above holds): `C-c C-j` alone opens
     it, a buffer withheld from agents that `screen` names but does not show. Picks, by `RET`,

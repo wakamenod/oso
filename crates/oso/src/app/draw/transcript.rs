@@ -521,6 +521,7 @@ mod tests {
             gap: false,
             hidden: false,
             worked: None,
+            unread: None,
         };
         crate::sessions::native::render::render(&row, std::path::Path::new("/w"), 40)
     }

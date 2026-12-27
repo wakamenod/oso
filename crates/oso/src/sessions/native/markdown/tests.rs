@@ -26,6 +26,7 @@ fn reply(text: &str, depth: u8) -> Row {
         gap: false,
         hidden: false,
         worked: None,
+        unread: None,
     }
 }
 
@@ -259,6 +260,7 @@ fn only_a_whole_reply_within_the_limit_is_highlighted() {
         gap: false,
         hidden: false,
         worked: None,
+        unread: None,
     };
     assert_eq!(highlightable(&streaming), None);
     let cut = Row {
@@ -325,6 +327,7 @@ fn plain_is_what_the_row_draws() {
                 gap: depth == 1,
                 hidden: false,
                 worked: None,
+                unread: None,
                 ..reply(text, depth)
             };
             let drawn = tail(&row, LineStart::default(), WIDTH);
@@ -345,6 +348,7 @@ fn plain_is_what_the_row_draws() {
         gap: false,
         hidden: false,
         worked: None,
+        unread: None,
     };
     assert_eq!(plain(&note, WIDTH), None);
 }

@@ -5,18 +5,24 @@
 //!
 //! - Pinned: `initialize` and the last request that opened the session, each with its answer; the last
 //!   options, with the set they answer if it was one; a set that waits; the last list of commands; the last
-//!   prompt, its cancel and its answer; each request of opencode's that waits; and that a subagent runs, for at
+//!   prompt, its cancel and its answer; the last message sent into a turn, and once it joined its answer, until
+//!   the session writes a new message, which has read it; each request of opencode's that waits; and that a subagent runs, for at
 //!   most [`MAX_CHILDREN`]. Together they are fewer than the host pins.
 //! - The log's floor is at the last prompt. That alone does not keep the prompt: a turn that fills the log
 //!   loses its first lines, as a gap. Its answer is held with it, as a prompt whose answer a gap took would
 //!   seem to wait for good.
+//! - **An empty prompt is not pinned, and moves no floor:** it is of the last prompt's turn. If a gap takes it, its
+//!   number is given to no other request (`acp::connection::PICKED`), so its answer is of nothing, and what its
+//!   turn says is read as of a turn that opencode started itself.
+//! - Of more messages that joined unread, only the last is pinned. A gap may take the others, and then the next
+//!   oso does not show them; opencode has them.
 
 use crate::sessions::driver::acp::connection::{MAX_OPEN, Sent};
 use crate::sessions::driver::acp::update::Update;
 use crate::sessions::driver::acp::written::{Written, written};
 use crate::sessions::driver::acp::{Id, Line};
 use crate::sessions::driver::opencode::lines::{
-    CHILD_UPDATE, ChildEvent, ChildStatus, child_update,
+    CHILD_UPDATE, ChildEvent, ChildStatus, Steered, child_update, steered,
 };
 
 /// The most running subagents pinned.
@@ -24,9 +30,9 @@ const MAX_CHILDREN: usize = 16;
 
 /// The most lines held at once.
 ///
-/// Two of the greeting, two of the opening, two of the options, the set that waits, the commands, and three of the
-/// prompt.
-const MAX_HELD: usize = 11 + MAX_OPEN + MAX_CHILDREN;
+/// Two of the greeting, two of the opening, two of the options, the set that waits, the commands, three of the
+/// prompt, and two of a message sent into a turn.
+const MAX_HELD: usize = 13 + MAX_OPEN + MAX_CHILDREN;
 
 // A new line is pinned before an old one is let go, and the host refuses a pin too many.
 const _: () = assert!(MAX_HELD < oso_session_host::limits::MAX_PINS);
@@ -68,6 +74,10 @@ pub(super) struct Holding {
     prompt: Asked,
     /// The cancel of its turn.
     cancel: Option<u64>,
+    /// The last message sent into a turn: until it was read, or no turn took it.
+    steer: Asked,
+    /// The session's message that came last.
+    message: Option<String>,
     /// Where the log's floor is to be.
     floor: u64,
 }
@@ -91,7 +101,27 @@ impl Holding {
                         self.options = [set.line, Some(seq)];
                     }
                 }
+                if self.steer.waits() && Some(self.steer.number) == number {
+                    let joined = (outcome.as_ref()).is_ok_and(|it| steered(it) == Steered::Joined);
+                    self.steer = match joined {
+                        true => Asked {
+                            answer: Some(seq),
+                            ..std::mem::take(&mut self.steer)
+                        },
+                        false => Asked::default(),
+                    };
+                }
                 self.answered(number, seq);
+            }
+            Line::Update(notice)
+                if let Update::Reply(chunk) | Update::Thought(chunk) = &notice.update =>
+            {
+                if chunk.message.is_some() && chunk.message != self.message {
+                    self.message.clone_from(&chunk.message);
+                    if self.steer.answer.is_some() {
+                        self.steer = Asked::default();
+                    }
+                }
             }
             Line::Update(notice) if matches!(notice.update, Update::Options(_)) => {
                 self.options = [None, Some(seq)];
@@ -117,14 +147,17 @@ impl Holding {
     pub(super) fn wrote(&mut self, seq: u64, line: &[u8]) {
         match written(line) {
             Written::Open(opening) => self.opening = Asked::at(opening.number, seq),
-            Written::Request { number, what, .. } => match what {
+            Written::Request { number, what, text } => match what {
                 Sent::Initialize => self.greeting = Asked::at(number, seq),
+                // An empty one, which goes on with the last one's turn.
+                Sent::Prompt if text.is_none() => {}
                 Sent::Prompt => {
                     self.prompt = Asked::at(number, seq);
                     self.cancel = None;
                     self.floor = seq;
                 }
                 Sent::Set => self.set = Asked::at(number, seq),
+                Sent::Other if text.is_some() => self.steer = Asked::at(number, seq),
                 Sent::Open | Sent::Other => {}
             },
             Written::Answer { id, .. } => self.asks.retain(|(open, _)| *open != id),
@@ -158,7 +191,7 @@ impl Holding {
 
     /// The lines to pin, in order.
     pub(super) fn pins(&self) -> Vec<u64> {
-        let mut pins: Vec<u64> = [&self.greeting, &self.opening, &self.prompt]
+        let mut pins: Vec<u64> = [&self.greeting, &self.opening, &self.prompt, &self.steer]
             .into_iter()
             .flat_map(|asked| [asked.line, asked.answer])
             .chain(self.options)

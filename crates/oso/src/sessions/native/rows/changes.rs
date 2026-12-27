@@ -3,7 +3,10 @@
 //!
 //! Must not depend on: threads, files or the UI; plain values.
 
-use crate::sessions::native::shown::LineStart;
+use super::Open;
+use crate::sessions::driver::event::MAX_TEXT;
+use crate::sessions::native::capped;
+use crate::sessions::native::shown::{self, LineStart};
 
 /// What changed with an event.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -64,6 +67,21 @@ impl IntoIterator for Changes {
     fn into_iter(self) -> Self::IntoIter {
         self.0.into_values()
     }
+}
+
+/// The reply of block `open`, now whole, whose text is `text`: its last line, drawn as written
+/// until it ended, changes, or its table.
+pub(super) fn ends(open: &Open, text: &str) -> Option<RowChange> {
+    let at = shown::again(text, open.mark, false);
+    (at.from < text.len()).then_some(RowChange::Grew { row: open.row, at })
+}
+
+/// Adds `more` to a streamed text, keeping it within [`MAX_TEXT`]; whether all of it fit.
+pub(super) fn grow(text: &mut String, more: &str) -> bool {
+    let room = MAX_TEXT.saturating_sub(text.len());
+    let (kept, cut) = capped(more, room);
+    text.push_str(kept);
+    !cut
 }
 
 #[cfg(test)]

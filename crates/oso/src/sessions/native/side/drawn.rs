@@ -128,6 +128,7 @@ fn reply(drawn: &mut Drawn, text: &str, cut: bool, width: usize) {
         gap: false,
         hidden: false,
         worked: None,
+        unread: None,
     };
     let rendered = render(&row, Path::new(""), width);
     let start = drawn.text.len();

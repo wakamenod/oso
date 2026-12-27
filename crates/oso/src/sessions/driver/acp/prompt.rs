@@ -46,6 +46,12 @@ pub fn prompt(request: u64, session: &str, text: &str) -> String {
     request_line(request, "session/prompt", &said(session, text))
 }
 
+/// The line that starts a turn of `session` with no message: the agent goes on with what it has.
+pub fn empty(request: u64, session: &str) -> String {
+    let params = json!({ "sessionId": session, "prompt": [] });
+    request_line(request, "session/prompt", &params)
+}
+
 /// The parameters of a message of the person's.
 pub(in crate::sessions::driver) fn said(session: &str, text: &str) -> Value {
     json!({ "sessionId": session, "prompt": [{ "type": "text", "text": text }] })

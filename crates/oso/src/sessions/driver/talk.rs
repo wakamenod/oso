@@ -125,12 +125,37 @@ impl Talk {
         }
     }
 
-    /// The line of the person's message `text`, with id `id`, for the turn under way, ending in
-    /// `\n`; `None` when the agent takes none then.
-    pub fn steer(&self, text: &str, id: &str) -> Option<String> {
+    /// The line of the person's message `text` for the turn under way, ending in `\n`, and the id by which
+    /// events say what became of it: `id`'s for Claude, the reader's own for opencode. `None` when the
+    /// agent takes none then, or there is no id.
+    pub fn steer(
+        &self,
+        text: &str,
+        id: impl FnOnce() -> Option<String>,
+    ) -> Option<(String, String)> {
         match self {
-            Self::Claude => Some(Lines::Claude.steer(text, id)),
-            Self::Opencode(_) => None,
+            Self::Claude => {
+                let id = id()?;
+                Some((Lines::Claude.steer(text, &id), id))
+            }
+            Self::Opencode(reader) => lock(reader)?.steer(text),
+        }
+    }
+
+    /// Whether opencode says that it takes a message into a turn; Claude's `native::steering` knows of it.
+    pub fn steers(&self) -> bool {
+        match self {
+            Self::Claude => false,
+            Self::Opencode(reader) => lock(reader).is_some_and(|reader| reader.steers()),
+        }
+    }
+
+    /// The line that has opencode read what joined a turn that ended before it was read; `None` unless that is
+    /// certain, and once for each message.
+    pub fn read_on(&self) -> Option<String> {
+        match self {
+            Self::Claude => None,
+            Self::Opencode(reader) => lock(reader)?.read_on(),
         }
     }
 

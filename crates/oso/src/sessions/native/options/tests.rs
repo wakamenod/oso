@@ -266,6 +266,16 @@ fn the_next_agent_is_the_one_after_and_round() {
     assert_eq!(Offered::default().agent(), None);
 }
 
+/// Until opencode lists its commands, any `/word` may be one, and it trims what comes before.
+#[test]
+fn a_command_is_one_opencode_lists() {
+    let mut offered = Offered::default();
+    assert!(offered.runs("/fix it") && !offered.runs("fix it"));
+    offered.event(&commands(&["init"]));
+    assert!(offered.runs("/init") && offered.runs(" \n/init now"));
+    assert!(!offered.runs("/fix it") && !offered.runs("about /init"));
+}
+
 #[test]
 fn an_agent_is_said_once_it_answers_and_its_name_escaped() {
     let mut offered = agents("build", &["build", "plan"]);

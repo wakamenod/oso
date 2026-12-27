@@ -102,6 +102,9 @@ pub enum Event {
     /// As [`Event::Wrote`], one sent into the turn under way, with the id oso gave it (ADR 0303).
     #[cfg_attr(not(unix), allow(dead_code, reason = "hosts run on Unix only"))]
     Steered { text: String, id: String },
+    /// What became of a message sent into the turn under way, where the backend's own answer says it
+    /// (ADR 0303, step 2 on opencode). Claude Code's are read or dropped by id in other events.
+    Steer(Steer),
     /// A line of a known shape that shows nothing, named by its type and subtype.
     Other(String),
     /// A line that cannot be read: its length.
@@ -116,6 +119,23 @@ impl Event {
             _ => &[],
         }
     }
+}
+
+/// What became of a message sent into a turn, by the id its send gave.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Steer {
+    /// The turn has it, and may not have read it.
+    Joined(String),
+    /// No turn took it. `again`: it was so before this oso took the session over, and nothing in the host's log
+    /// says that it was sent since.
+    NotTaken { id: String, again: bool },
+    /// The backend's answer does not say whether it was taken.
+    Unsaid(String),
+    /// One that joined was read.
+    Read(String),
+    /// A turn ended, and one that joined was not read, for certain if `sure`: the backend keeps it for the
+    /// next turn.
+    Unread { id: String, sure: bool },
 }
 
 /// A message of the agent's, whole.

@@ -17,7 +17,12 @@ use super::questions::{in_float, line_asks, pick, question, read_all, send, show
 use super::text;
 
 /// The fields of a question that `asked` and offers `labels`, `several` of them or one.
-fn field(at: usize, asked: &str, labels: &[&str], several: bool) -> [(String, Value); 2] {
+pub(super) fn field(
+    at: usize,
+    asked: &str,
+    labels: &[&str],
+    several: bool,
+) -> [(String, Value); 2] {
     let options: Value = (labels.iter())
         .map(|label| json!({ "const": label, "title": label, "description": "" }))
         .collect();
@@ -35,7 +40,7 @@ fn field(at: usize, asked: &str, labels: &[&str], several: bool) -> [(String, Va
 }
 
 /// The agent's call `id` asks what `fields` say, and does `then` once it is answered.
-fn asks(id: &str, fields: Vec<[(String, Value); 2]>, then: Value) -> [Value; 2] {
+pub(super) fn asks(id: &str, fields: Vec<[(String, Value); 2]>, then: Value) -> [Value; 2] {
     let properties: serde_json::Map<String, Value> = fields.into_iter().flatten().collect();
     let input = json!({ "questions": [{ "question": "What to do?" }] });
     let call = json!({ "sessionUpdate": "tool_call_update", "toolCallId": id,
@@ -49,7 +54,7 @@ fn asks(id: &str, fields: Vec<[(String, Value); 2]>, then: Value) -> [Value; 2] 
 }
 
 /// Call `id` came to `status`.
-fn came(id: &str, status: &str) -> Value {
+pub(super) fn came(id: &str, status: &str) -> Value {
     update(&json!({ "sessionUpdate": "tool_call_update", "toolCallId": id, "status": status }))
 }
 
@@ -64,7 +69,7 @@ fn declined(id: &str) -> Value {
 }
 
 /// Opens the float of the `count` questions that wait, whose title says that opencode asks them.
-fn open(app: &mut App, count: usize) -> Value {
+pub(super) fn open(app: &mut App, count: usize) -> Value {
     app.send_keys("C-c C-o");
     let state = app.wait_for("the questions' line", |state| line_asks(state, count));
     let title = "⚠ opencode asks";

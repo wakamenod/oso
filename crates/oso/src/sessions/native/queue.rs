@@ -130,6 +130,8 @@ pub enum NotSteered {
     Command,
     /// As many as may be sent and not read yet are.
     Unread,
+    /// The agent has not answered whether the last one went into the turn, and takes one at a time.
+    Waits,
     /// The agent takes messages only between turns, or is not known to take them in one.
     Unable,
 }

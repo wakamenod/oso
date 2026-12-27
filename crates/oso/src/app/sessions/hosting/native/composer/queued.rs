@@ -13,7 +13,6 @@ use oso_core::buffer::{Buffer, BufferId, Replacement};
 use oso_core::editor::{Editor, NativeAction};
 use oso_core::window::WindowId;
 
-#[cfg(unix)]
 use super::Composing;
 use crate::app::App;
 use crate::app::sessions::hosting::native::put_tail;
@@ -68,11 +67,15 @@ fn stay_on_row(
     }
 }
 
-#[cfg(unix)]
 impl Composing {
     /// Puts `text`, which an oso before did not send, first in the queue, where it waits for the person.
     pub(in crate::app::sessions::hosting::native) fn offer(&mut self, text: String) {
         self.queue.failed(Some(text));
+    }
+
+    /// Puts `text` first in the queue, to go once the turn is over.
+    pub(in crate::app::sessions::hosting::native) fn ahead(&mut self, text: String) -> Sent {
+        self.queue.ahead(text)
     }
 }
 

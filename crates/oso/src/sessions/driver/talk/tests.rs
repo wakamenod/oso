@@ -238,12 +238,19 @@ fn a_poisoned_reader_is_broken() {
     assert_eq!(talk.answer("n1", Reply::Deny("no".into())), None);
 }
 
-/// Only Claude takes a message into the turn under way yet (ADR 0303).
+/// Claude's takes the id it is given; opencode's makes its own, as its handshake says that it takes one (ADR 0303).
 #[test]
-fn a_steer_is_claudes_alone() {
-    let line = Talk::from(Lines::Claude)
-        .steer("go on", "i")
-        .expect("a line");
-    assert_eq!(line, Lines::Claude.steer("go on", "i"));
-    assert_eq!(open().steer("go on", "i"), None);
+fn a_steer_has_the_id_given_on_claude_alone() {
+    let claude = Talk::from(Lines::Claude);
+    let steer = claude.steer("go on", || Some("i".to_owned()));
+    let line = Lines::Claude.steer("go on", "i");
+    assert_eq!(steer, Some((line, "i".to_owned())));
+    assert_eq!(claude.steer("go on", || None), None);
+    assert_eq!(claude.read_on(), None);
+    let opencode = open();
+    let id = || panic!("it needs none");
+    assert!(opencode.steers() && !claude.steers());
+    let (line, its) = opencode.steer("go on", id).expect("a line");
+    assert!(line.contains("_session/steering"), "{line}");
+    assert_eq!(its, "steer-3");
 }
