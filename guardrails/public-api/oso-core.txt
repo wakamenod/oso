@@ -3973,6 +3973,20 @@ impl core::fmt::Debug for oso_core::editor::RunSeverity
 pub fn oso_core::editor::RunSeverity::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::RunSeverity
 impl core::marker::StructuralPartialEq for oso_core::editor::RunSeverity
+pub enum oso_core::editor::RunState
+pub oso_core::editor::RunState::Failed
+pub oso_core::editor::RunState::Failed::errors: usize
+pub oso_core::editor::RunState::Goes
+pub oso_core::editor::RunState::Goes::seconds: u64
+impl core::clone::Clone for oso_core::editor::RunState
+pub fn oso_core::editor::RunState::clone(&self) -> oso_core::editor::RunState
+impl core::cmp::Eq for oso_core::editor::RunState
+impl core::cmp::PartialEq for oso_core::editor::RunState
+pub fn oso_core::editor::RunState::eq(&self, &oso_core::editor::RunState) -> bool
+impl core::fmt::Debug for oso_core::editor::RunState
+pub fn oso_core::editor::RunState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::RunState
+impl core::marker::StructuralPartialEq for oso_core::editor::RunState
 pub enum oso_core::editor::SaveRefused
 pub oso_core::editor::SaveRefused::AlreadySaving
 pub oso_core::editor::SaveRefused::ChangedOnDisk
@@ -5153,6 +5167,7 @@ pub fn oso_core::editor::Editor::is_project_root(&self, &std::path::Path) -> boo
 pub fn oso_core::editor::Editor::leading_run(&self, oso_core::buffer::BufferId) -> core::option::Option<oso_core::buffer::BufferId>
 pub fn oso_core::editor::Editor::leave_run_window(&mut self)
 pub fn oso_core::editor::Editor::let_run_go(&mut self, oso_core::buffer::BufferId)
+pub fn oso_core::editor::Editor::note_runs_seen(&mut self)
 pub fn oso_core::editor::Editor::request_run(&mut self, oso_core::editor::RunRequest)
 pub fn oso_core::editor::Editor::run_at(&self, oso_core::buffer::BufferId) -> core::option::Option<usize>
 pub fn oso_core::editor::Editor::run_buffer(&self, &std::path::Path) -> core::option::Option<oso_core::buffer::BufferId>
@@ -5163,6 +5178,7 @@ pub fn oso_core::editor::Editor::run_place_at(&self, oso_core::buffer::BufferId,
 pub fn oso_core::editor::Editor::run_place_near(&self, oso_core::buffer::BufferId, usize, bool) -> core::option::Option<usize>
 pub fn oso_core::editor::Editor::run_places(&self, oso_core::buffer::BufferId) -> &[oso_core::editor::RunPlace]
 pub fn oso_core::editor::Editor::run_root(&self, oso_core::buffer::BufferId) -> std::path::PathBuf
+pub fn oso_core::editor::Editor::set_run_state(&mut self, oso_core::buffer::BufferId, core::option::Option<oso_core::editor::RunState>)
 pub fn oso_core::editor::Editor::take_run_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::RunRequest>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::apply_edits(&mut self, oso_core::buffer::BufferId, &[oso_core::buffer::Replacement<'_>]) -> core::result::Result<(), oso_core::buffer::EditError>
@@ -5545,6 +5561,7 @@ pub fn oso_core::editor::Editor::echo_done(&mut self, impl core::convert::Into<a
 pub fn oso_core::editor::Editor::notice(&mut self, impl core::convert::Into<alloc::string::String>)
 pub fn oso_core::editor::Editor::notice_over(&mut self, u64)
 pub fn oso_core::editor::Editor::notice_said(&self) -> core::option::Option<u64>
+pub fn oso_core::editor::Editor::notice_withheld_text(&mut self, impl core::convert::Into<alloc::string::String>)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::draft(&self) -> core::option::Option<(oso_core::editor::ReviewId, &oso_core::editor::DraftFor)>
 pub fn oso_core::editor::Editor::kill_review_comment(&mut self, oso_core::editor::ReviewId, oso_core::review::CommentId) -> core::result::Result<usize, oso_core::review::CommentError>
@@ -7045,6 +7062,8 @@ pub oso_core::editor::Status::project: alloc::string::String
 pub oso_core::editor::Status::region: alloc::string::String
 pub oso_core::editor::Status::replace_asks: bool
 pub oso_core::editor::Status::restricted: &'static str
+pub oso_core::editor::Status::run: alloc::string::String
+pub oso_core::editor::Status::run_failed: bool
 pub oso_core::editor::Status::search: alloc::string::String
 pub oso_core::editor::Status::search_composed: core::option::Option<core::ops::range::Range<usize>>
 pub oso_core::editor::Status::selected: bool

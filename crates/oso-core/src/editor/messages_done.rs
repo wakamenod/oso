@@ -45,12 +45,22 @@ impl Editor {
     ///
     /// 1. No key of the person's caused it: it is not the answer to one, however late, nor to
     ///    what they said to a question.
-    /// 2. It says of no failure, refusal or loss.
+    /// 2. It says of no failure, refusal or loss. The one exception is the end of a run of a
+    ///    project's build or tests ([`Editor::notice_withheld_text`]): the headers keep that it
+    ///    failed in view until the person looks at its output (ADR 0361).
     /// 3. Nothing is lost if it goes unread: what the person must act on shows elsewhere too, as a
     ///    session that needs input does in `*Spaces*`, and it says nothing of secrets or trust, nor
     ///    that the person's text changed.
     pub fn notice(&mut self, text: impl Into<String>) {
         self.say(text.into(), true, Said::Notice);
+    }
+
+    /// Says how what the person started a while ago ended, as [`Editor::notice`] does, but in the
+    /// echo area alone and withheld from the control socket and the agent channel, as
+    /// [`Editor::echo_withheld_text`] is: the end of a run (ADR 0361), the exception to [`Editor::notice`]'s second
+    /// rule. Nothing else may be said so.
+    pub fn notice_withheld_text(&mut self, text: impl Into<String>) {
+        self.echo_alone(text.into(), true, Said::Notice);
     }
 
     /// While the echo line is a notice, [`Editor::notice`], which line of the echo area it is:

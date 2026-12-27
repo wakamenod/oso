@@ -256,16 +256,16 @@ const PER_SEGMENT: usize = SEGMENT_SPANS + 1;
 const SEGMENT_SPANS: usize = 4;
 
 /// The right group's segments.
-const SEGMENTS: usize = 14;
+const SEGMENTS: usize = 15;
 /// Where the note is among them.
 const NOTE_AT: usize = 2;
 /// Where the error and warning counts are among them, which a window not selected keeps.
 const COUNTS_AT: usize = 1;
 /// Where an update of oso's is among them (ADR 0212).
-const UPDATE_AT: usize = 5;
+const UPDATE_AT: usize = 6;
 /// The group each is in (ADR 0326): the state, the position, where the window belongs, the
 /// encoding, what comes after, and a review's key.
-const GROUPS: [u8; SEGMENTS] = [0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 2, 3, 4, 5];
+const GROUPS: [u8; SEGMENTS] = [0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 2, 3, 4, 5];
 
 /// The groups that are looked up, not read: the position, and where the window belongs (ADR 0354).
 const FAINT: [u8; 2] = [1, 2];

@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use oso_core::editor::{Editor, RunPlace, RunSeverity};
 
-use super::counted;
+use super::{counted, is_notice};
 
 use crate::app::shell_command::run::{MAX_PIECE, Shared, ShellEvent, Start, What, run};
 use crate::app::shell_command::text::End;
@@ -145,4 +145,13 @@ fn a_failure_s_calls_are_one_error_the_one_that_failed_first() {
         [vec![0], vec![2, 1], vec![4, 5], vec![6], vec![7]]
     );
     assert_eq!(counted(&places), " 5 errors");
+}
+
+#[test]
+fn the_end_of_a_run_that_no_header_keeps_does_not_go_by_itself() {
+    for end in [End::Code(0), End::Code(2), End::Stopped] {
+        assert!(is_notice(&end), "{end:?}");
+    }
+    assert!(is_notice(&End::Signal("SIGSEGV".to_owned())));
+    assert!(!is_notice(&End::Failed("no shell".to_owned())));
 }

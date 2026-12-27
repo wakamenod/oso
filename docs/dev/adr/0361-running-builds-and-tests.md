@@ -169,6 +169,23 @@ Built on 2026-12-27.
 - **It counts from that line, not from the run's start,** as `just ci` may format files before it fails, and every place
   would say it. The price: a file changed between the tool's look at it and its message is not told.
 
+## Step 2e, as built: how a run does, seen from elsewhere
+
+Built on 2026-12-27, from pictures (the author, 2026-12-27).
+
+- **While a run goes on,** the header of the selected window says `run 0:42`, in the green of what runs. oso wakes for it once
+  a second, only then, and only while its window is in sight.
+- **Once it failed,** the header says `✗ 3 errors`, or `✗ failed` where it named none, in an error's red, until a window shows
+  the run's output or a new run starts. One that ends with its output in view says nothing there. Nor does one that passed,
+  or that the person stopped. A narrow header drops the time before the position, and never the failure.
+  A web page's header has no place for either: it is said again once a window with a file is selected.
+- **Which run:** the one that `` C-x ` `` goes by: that of the buffer's root, else the one started last.
+- **The end is a notice** in the echo area, or a toast: it goes after 5 s in sight, or at the next key (ADR 0301). A notice says
+  of no failure (ADR 0301); this one is the exception, as the header keeps the failure in view. A run
+  that could not start or be read has nothing in a header, so its line stays until the next key.
+- **Agents are told neither** by `state` or `screen`. A picture that an agent takes of oso's window may show what
+  the header shows: a time or a count, with no output and no file name.
+
 ## Changes to accepted ADRs
 
 Each holds from the step that builds it.

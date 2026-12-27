@@ -430,3 +430,47 @@ fn a_restart_asks_while_a_run_goes_on_and_ends_it() {
         state["echo"] == "No run goes on here"
     });
 }
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn the_header_of_another_file_says_how_a_run_does_until_its_output_is_shown() {
+    let scratch = Scratch::new("runs-header");
+    let file = project(&scratch);
+    let make = b"all:\n\t@cat out.txt; while ! test -f go; do sleep 0.1; done; test -f good\n";
+    scratch.write("shop/Makefile", make);
+    let mut app = App::start(Some(&file), scratch.path());
+    app.wait_until_ready();
+    let says = |app: &mut App, what: &str, said: &'static str| {
+        app.wait_for(what, |state| state["modeline"].to_string().contains(said));
+    };
+    compile(&mut app, &typing("make"));
+    app.wait_for("the run's window", |state| {
+        state["windows"]
+            .as_array()
+            .is_some_and(|all| all.len() == 2)
+    });
+    app.send_keys("C-x 1");
+    // With no key and no event, the clock goes on by itself.
+    says(&mut app, "two seconds", "run 0:02");
+    scratch.write("shop/go", b"");
+    // The line that tells the end is withheld, and the state has no modeline beside it.
+    let ended = |app: &mut App| {
+        app.wait_for("the end", |state| state["modeline"].is_null());
+        app.send_keys("C-n");
+    };
+    ended(&mut app);
+    // How many errors is not checked here: some makes add one of their own, in the Makefile.
+    says(&mut app, "the failure, after a key too", "✗ ");
+    app.send_keys("C-c c v");
+    let quiet = |state: &Value| {
+        let modeline = state["modeline"].to_string();
+        state["modeline"].is_string() && !modeline.contains('✗') && !modeline.contains("run 0:")
+    };
+    app.wait_for("its output shown", quiet);
+    app.send_keys("C-x 1");
+    app.wait_for("it was looked at", quiet);
+    scratch.write("shop/good", b"");
+    app.send_keys("C-c c r");
+    ended(&mut app);
+    app.wait_for("a pass says nothing in a header", quiet);
+}
