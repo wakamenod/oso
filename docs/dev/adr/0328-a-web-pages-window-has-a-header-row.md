@@ -4,7 +4,8 @@
 - Amended: 2026-12-23, "An update's progress"; 2026-12-25, by 0300 (the header is higher than its row, so a page has that
   much less besides the row, and its site is 1.2 times as large), and by 0315's "A chip says what waits, as amended" (the chip takes the
   place of `⚠ 2` and `⚠ Agent asks`; its word goes after the downloads' percent, its name before the site, and all of it where `⚠ 2` went);
-  2026-12-26, by 0355 (a globe before whether the page is secure, which goes just before the site)
+  2026-12-26, by 0355 (a globe before whether the page is secure, which goes just before the site);
+  2026-12-27, by 0361 (that a run failed, which goes last of all that can go)
 - Date: 2026-12-20
 
 ## Context

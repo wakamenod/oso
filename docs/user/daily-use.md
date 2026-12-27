@@ -1994,7 +1994,7 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
 - Its output streams into `*run: NAME*` beside, which keeps the last 8 MiB. There `n` and `p` go by the lines that
   name a place in a file, warnings too, `RET` opens it, `g` runs again, `C-c C-k` stops the run and `q` closes the window.
 - While a command runs, the header says how long: `run 0:42`. If it fails, the header says `✗ 3 errors` until you look at the
-  output or run again. A pass is only said once, as it ends.
+  output or run again; a web page's header says that too, without the time. A pass is only said once, as it ends.
 - An error is a place such as `src/a.rs:12:5`. `` C-x ` `` passes over warnings, notes, and files that are not in the project;
   `RET` opens those too. `M-,` goes back.
 - The calls that led to one failure, such as a Python traceback, are one error: `` C-x ` `` goes to the call in your project

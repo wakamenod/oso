@@ -7,7 +7,7 @@
 use oso_core::buffer::{Buffer, PageDownloads, PageKeys, PageLine, PageMark, PageSecurity};
 use oso_core::complete::Candidate;
 use oso_core::editor::{
-    AgentChannel, CompletionStyle, DictationMark, Editor, SessionMarks, Status, WaitSign,
+    AgentChannel, CompletionStyle, DictationMark, Editor, RunState, SessionMarks, Status, WaitSign,
 };
 use oso_core::frame::{FrameSize, WindowLine};
 use oso_core::minibuffer::cells_of;
@@ -534,4 +534,35 @@ fn a_preview_behind_a_prompt_has_the_header_of_what_it_shows() {
     assert_eq!(editor.preview_behind(), Some((id, page)));
     let shown = PageShown::in_window(&editor, id).unwrap();
     assert!(shown.name == NAME && shown.security == PageSecurity::NotSecure);
+}
+
+/// A failed run is said in a page's header too, and not how long one goes on. The page's words and
+/// its site give way for it, and only whether the page is secure outlasts it (ADR 0361).
+#[test]
+fn a_run_s_failure_outlasts_all_but_whether_the_page_is_secure() {
+    let line = line();
+    let mut editor = editor(&line, 20);
+    editor.set_session_marks(SESSIONS);
+    editor.set_wait_sign(WaitSign::new("fix", "plan", 2));
+    let root = std::path::Path::new("/w/a");
+    let run = editor.begin_run(root, root, "make", false);
+    editor.set_run_state(run, Some(RunState::Goes { seconds: 42 }));
+    let goes = status_of(&editor);
+    assert!(!said(&goes, &line, 200).contains("run"));
+    editor.set_run_state(run, Some(RunState::Failed { errors: 3 }));
+    let failed = status_of(&editor);
+    let wide = laid(&failed, &line, 200);
+    let shown = wide.spans.iter().find(|span| span.text == "✗ 3 errors");
+    assert_eq!(shown.map(|span| span.face), Some(Face::EchoError));
+    assert_eq!(said(&failed, &line, 24), "not secure ✗ 3 errors");
+    assert_eq!(said(&failed, &line, 14), "not secure");
+    for columns in 24..=200 {
+        let said = said(&failed, &line, columns);
+        assert!(said.contains("not secure"), "{columns}: {said}");
+        assert!(said.contains("✗ 3 errors"), "{columns}: {said}");
+        assert!(
+            said.contains("docs.example.com") || !said.contains("/a/b"),
+            "{columns}"
+        );
+    }
 }

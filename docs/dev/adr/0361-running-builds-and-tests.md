@@ -178,7 +178,8 @@ Built on 2026-12-27, from pictures (the author, 2026-12-27).
 - **Once it failed,** the header says `✗ 3 errors`, or `✗ failed` where it named none, in an error's red, until a window shows
   the run's output or a new run starts. One that ends with its output in view says nothing there. Nor does one that passed,
   or that the person stopped. A narrow header drops the time before the position, and never the failure.
-  A web page's header has no place for either: it is said again once a window with a file is selected.
+  A web page's header says the failure alone, with no time: its address is of more use (the author, 2026-12-27). The page's
+  own words and its site give way for it, and only whether the page is secure outlasts it.
 - **Which run:** the one that `` C-x ` `` goes by: that of the buffer's root, else the one started last.
 - **The end is a notice** in the echo area, or a toast: it goes after 5 s in sight, or at the next key (ADR 0301). A notice says
   of no failure (ADR 0301); this one is the exception, as the header keeps the failure in view. A run
