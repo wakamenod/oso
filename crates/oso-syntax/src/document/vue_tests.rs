@@ -38,7 +38,12 @@ function go(a: number) { return a < 3 }
 
 /// Every byte of the first `part` of `text` is `highlight`, or plain.
 #[track_caller]
-fn assert_all(document: &Document, text: &str, part: &str, highlight: Option<Highlight>) {
+pub(super) fn assert_all(
+    document: &Document,
+    text: &str,
+    part: &str,
+    highlight: Option<Highlight>,
+) {
     let at = text.find(part).expect("a part of the text");
     for byte in at..at + part.len() {
         assert_eq!(
@@ -76,7 +81,6 @@ fn each_part_has_its_languages_colours() {
             ("template", Function),
             ("div", Function),
             ("v-if", Property),
-            ("\"a < b && c > d\"", String),
             (":class", Property),
             ("@click.prevent", Property),
             ("&amp;", Constant),
@@ -87,11 +91,15 @@ fn each_part_has_its_languages_colours() {
             ("color", Property),
         ],
     );
+    assert_all(&document, VUE, "a < b && c > d", None);
+    assert_all(&document, VUE, "{{ a < b ? ", None);
+    assert_all(&document, VUE, "'x'", Some(String));
+    assert_all(&document, VUE, "\"y\"", Some(String));
     assert_all(
         &document,
         VUE,
-        "{{ a < b ? 'x' : \"y\" }} {{ f<string>(a) }}",
-        None,
+        "string>(a)".split('>').next().unwrap(),
+        Some(Type),
     );
     assert_eq!(names(&document), ["go"]);
 }
@@ -152,7 +160,7 @@ fn an_interfaces_method_in_a_script() {
 /// A fence, one in a quote, whose lines start with `> `, and an Org block have the same colours.
 #[test]
 fn components_in_markdown_and_org() {
-    let code = "<script setup lang=\"ts\">\nconst a: number = 1\n</script>\n<template>\n  <p :b=\"c\">{{ d < e }}</p>\n</template>\n<style>\n.f { color: red }\n</style>\n";
+    let code = "<script setup lang=\"ts\">\nconst a: number = 1\n</script>\n<template>\n  <p :b=\"c(8)\" @d=\"e = 'f' + g\">{{ d < 9 }}</p>\n</template>\n<style>\n.f { color: red }\n</style>\n";
     let quoted: std::string::String = code.lines().map(|line| format!("> {line}\n")).collect();
     for (language, text) in [
         (Language::Markdown, format!("Text.\n\n```vue\n{code}```\n")),
@@ -169,7 +177,10 @@ fn components_in_markdown_and_org() {
                 ("number", Type),
                 ("p", Function),
                 (":b", Property),
-                ("\"c\"", String),
+                ("c", Function),
+                ("8", Constant),
+                ("'f'", String),
+                ("9", Constant),
                 ("color", Property),
             ],
         );
@@ -253,7 +264,7 @@ pub(super) fn found(document: &Document) -> Found {
 
 /// What an edit puts in: whole pieces, so that many texts hold no error; what opens or closes
 /// something of several lines, whose colours change past the edited line; and halves of tags.
-const PIECES: [&str; 28] = [
+const PIECES: [&str; 34] = [
     "",
     "",
     "=",
@@ -282,6 +293,12 @@ const PIECES: [&str; 28] = [
     "\n</template>\n",
     "\n<script src=\"f\" />\n",
     "\u{e9}",
+    "<p :q=\"{ r: 1,\n s: 't' }\"/>",
+    "{{ u /* v\n w */ }}",
+    ":",
+    "@",
+    "'",
+    "<i v-for=\"(x, y) in\n 9\"/>",
 ];
 
 /// A part's tree is told of each edit: without it the parser takes a text of the same length for the
@@ -302,13 +319,19 @@ fn a_part_follows_an_edit_some_lines_above() {
 /// A component of several lines a part, and a tag too, in which most of `PIECES` leave no error
 /// somewhere.
 const EDITED: &str = "<script\n  n\n  o=\"p\"\n>\nlet a = 1\nlet b = /* c */ `d\n`\nfunction e() {\n  return 2\n}\n</script>\n\n\
-     <template>\n  <p>\n    f {{ g\n    < h }}\n  </p>\n  <!-- i -->\n  j\n</template>\n\n\
+     <template>\n  <p>\n    f {{ g\n    < h }}\n  </p>\n  <b\n :a=\"[1,\n 'c']\"\n d=\"e\n 2\"/>\n  <!-- i -->\n  j\n</template>\n\n\
      <style>\n.k { color: red }\n/* l */\n.m { margin: 0 }\n</style>\n";
 
 /// `text`, coloured, then with `new` for the first `old`, coloured again: as when read anew, with `word`
 /// in the first of `colours`, then in the second.
 #[track_caller]
-fn assert_follows(text: &str, old: &str, new: &str, word: &str, colours: [Option<Highlight>; 2]) {
+pub(super) fn assert_follows(
+    text: &str,
+    old: &str,
+    new: &str,
+    word: &str,
+    colours: [Option<Highlight>; 2],
+) {
     let mut document = highlighted(Language::Vue, text);
     assert_all(&document, text, word, colours[0]);
     // The edit is what differs: the lines that stay are not edited.

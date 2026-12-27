@@ -197,10 +197,7 @@ impl Document {
         for (index, text) in texts.into_iter().enumerate() {
             let started = Instant::now();
             let outcome = if text.1 == Language::Vue {
-                // Its parts, one after another; Vue itself has no grammar.
-                super::vue::texts(&self.text, &text.0, Some((captures, at.1)))
-                    .into_iter()
-                    .find_map(|part| self.highlight_text(queries, part, &at, deadline, captures))
+                self.highlight_component(queries, &text.0, &at, deadline, captures)
             } else {
                 self.highlight_text(queries, text, &at, deadline, captures)
             };
@@ -215,7 +212,7 @@ impl Document {
     }
 
     /// Adds the captures of one nested text, as [`Self::highlight_nested`] does.
-    fn highlight_text(
+    pub(super) fn highlight_text(
         &mut self,
         queries: &Queries,
         (ranges, language): NestedText,
@@ -228,16 +225,38 @@ impl Document {
             (reader.nested)(&self.text, &ranges, (piece, layer), captures);
             return None;
         }
+        // Nothing to paint it with: it is not parsed.
+        queries.get(Kind::Highlights(language))?;
+        let Some(nested) = self.parse_nested(language, &ranges, deadline) else {
+            return (Instant::now() >= deadline).then_some(Piece::Stopped);
+        };
+        let text = (ranges, language);
+        self.paint_text(
+            queries,
+            (&nested, &text),
+            &(piece.clone(), layer),
+            deadline,
+            captures,
+        )
+    }
+
+    /// Adds the captures of `nested`, the tree of a nested text, as [`Self::highlight_nested`] does.
+    pub(super) fn paint_text(
+        &self,
+        queries: &Queries,
+        (nested, (ranges, language)): (&Tree, &NestedText),
+        (piece, layer): &(Range<usize>, u8),
+        deadline: Instant,
+        captures: &mut Vec<Capture>,
+    ) -> Option<Piece> {
+        let layer = *layer;
         // Code whose grammar's query did not compile stays plain, as code of a language
         // oso does not parse does (ADR 0147). The hosts' own are compiled before any piece.
-        let prepared = queries.get(Kind::Highlights(language))?;
+        let prepared = queries.get(Kind::Highlights(*language))?;
         let (Some(first), Some(last)) = (ranges.first(), ranges.last()) else {
             return None;
         };
         let range = first.start_byte.max(piece.start)..last.end_byte.min(piece.end);
-        let Some(nested) = self.parse_nested(language, &ranges, deadline) else {
-            return (Instant::now() >= deadline).then_some(Piece::Stopped);
-        };
         let found = |node: Node, pattern, index: u32| {
             let class = prepared.classes.get(index as usize).copied().flatten();
             if class.is_some() || prepared.plain == Some(index) {
@@ -249,7 +268,7 @@ impl Document {
                 });
             }
         };
-        run(&prepared.query, &nested, &self.text, range, deadline, found)
+        run(&prepared.query, nested, &self.text, range, deadline, found)
     }
 
     /// Parses one nested text, in `ranges`, with `language` until `deadline`; `None` if it did
@@ -260,6 +279,28 @@ impl Document {
         ranges: &[tree_sitter::Range],
         deadline: Instant,
     ) -> Option<Tree> {
+        // Before the parser, which borrows the document.
+        let text = self.text.clone();
+        let parser = self.nested_parser(language)?;
+        parser.set_included_ranges(ranges).ok()?;
+        let stopped = Cell::new(false);
+        let mut progress = until::<ParseState>(deadline, &stopped);
+        let stand_ins = match language {
+            Language::MarkdownInline => inline::stand_ins(&text, ranges),
+            _ => Vec::new(),
+        };
+        let mut read = inline::reader(&text, language.tail(), &stand_ins);
+        let options = ParseOptions::new().progress_callback(&mut progress);
+        let tree = parser.parse_with_options(&mut read, None, Some(options));
+        if tree.is_none() {
+            // The next node is another text: nothing of this parse is wanted.
+            parser.reset();
+        }
+        tree
+    }
+
+    /// The parser of nested texts in `language`, made when first met.
+    pub(super) fn nested_parser(&mut self, language: Language) -> Option<&mut Parser> {
         let at = match self.nested.iter().position(|(made, _)| *made == language) {
             Some(at) => at,
             None => {
@@ -269,22 +310,7 @@ impl Document {
                 self.nested.len() - 1
             }
         };
-        let parser = &mut self.nested[at].1;
-        parser.set_included_ranges(ranges).ok()?;
-        let stopped = Cell::new(false);
-        let mut progress = until::<ParseState>(deadline, &stopped);
-        let stand_ins = match language {
-            Language::MarkdownInline => inline::stand_ins(&self.text, ranges),
-            _ => Vec::new(),
-        };
-        let mut read = inline::reader(&self.text, language.tail(), &stand_ins);
-        let options = ParseOptions::new().progress_callback(&mut progress);
-        let tree = parser.parse_with_options(&mut read, None, Some(options));
-        if tree.is_none() {
-            // The next node is another text: nothing of this parse is wanted.
-            parser.reset();
-        }
-        tree
+        self.nested.get_mut(at).map(|(_, parser)| parser)
     }
 
     /// Notes that `piece` was painted again, with other grammars over the blocks of code

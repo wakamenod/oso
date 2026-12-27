@@ -15,21 +15,24 @@ use oso_core::rope::Rope;
 use oso_core::syntax::Highlight;
 use oso_core::vue::{self, Code};
 
-use super::highlight::Piece;
+use super::expressions::{self, Expression};
+use super::highlight::{MIN_PIECE, Piece};
 use super::nested::{NestedText, included};
-use super::parts::{Found, MOST_TREES, Trees, clip, filled, meeting};
+use super::parts::{Found, MOST_TREES, Trees, between, clip, filled, meeting};
 use super::{Document, Parsed, Spent, Stopwatch};
 use crate::language::Language;
 use crate::paint::{Capture, paint};
 use crate::pending::Pending;
 use crate::queries::{Kind, Queries};
 
-/// The languages of `text`'s parts, with where each is, and the parts' tags.
-fn split(text: &Rope) -> (Found, Pending) {
+/// The languages of `text`'s parts, with where each is, the parts' tags, and each `{{ }}`.
+fn split(text: &Rope) -> (Found, Pending, Pending) {
     let whole: String = text.chunks().collect();
     let read = vue::read(&whole);
     let mut tags = Pending::apart();
     tags.add(read.tags);
+    let mut holes = Pending::apart();
+    holes.add(read.holes);
     let mut found = Found::new();
     for (range, code) in read.texts {
         let Some(language) = language(code) else {
@@ -42,7 +45,7 @@ fn split(text: &Rope) -> (Found, Pending) {
             None => {}
         }
     }
-    (found, tags)
+    (found, tags, holes)
 }
 
 impl Document {
@@ -57,8 +60,11 @@ impl Document {
         let spent = match self.running.take() {
             Some((_, spent)) => spent,
             None => {
-                let (found, tags) = split(&self.text);
+                let (found, tags, holes) = split(&self.text);
+                let before = expressions::language(trees.languages());
                 trees.set(&self.text, found, tags);
+                let anew = before != expressions::language(trees.languages());
+                trees.set_holes(holes, anew);
                 Spent::default()
             }
         };
@@ -75,10 +81,45 @@ impl Document {
         let Some(mut trees) = self.parts.take() else {
             return (piece, Piece::Limit);
         };
+        let (piece, mut code) = in_piece(&self.text, &trees, piece);
+        // Many of them cost their colours, not the document's.
+        if self.spent.total() > self.limits.2 / 2 {
+            code.clear();
+        }
+        let language = expressions::language(trees.languages());
+        let kind = Kind::Highlights(language);
+        if !code.is_empty() && !queries.tried(kind) {
+            queries.prepare(kind);
+            self.parts = Some(trees);
+            return (piece, Piece::Compiled);
+        }
         let found = self.paint_parts(queries, &mut trees, &piece, deadline);
+        let mut captures = Vec::new();
+        let stopped = code.iter().find_map(|code| {
+            self.read_expression(queries, (code, language), 0, deadline, &mut captures)
+        });
+        let found = match stopped {
+            Some(stopped) if found.is_ok() => Err(stopped),
+            _ => found,
+        };
         let tags = meeting(trees.tags.ranges(), &piece);
+        let mut blocks = Vec::new();
         let outcome = match found {
             Ok((mut painted, mut defuns)) => {
+                if !captures.is_empty() {
+                    // In place of the colours HTML gives a value.
+                    let code: Vec<_> = code.into_iter().map(|code| code.range).collect();
+                    let html = filled(&piece, std::mem::take(&mut painted));
+                    clip(html, piece.start, &between(&code, &piece), &mut painted);
+                    let runs = paint(&self.text, piece.clone(), captures);
+                    clip(runs, piece.start, &code, &mut painted);
+                    // Kept, so that one that is code no longer, as when it grew past the limit, is
+                    // painted again in all its lines; an edit reaches the whole of a short line itself.
+                    let row = |at| self.text.offset_to_point(at).row;
+                    blocks = code;
+                    blocks
+                        .retain(|code| code.len() >= MIN_PIECE || row(code.start) != row(code.end));
+                }
                 if !tags.is_empty() {
                     let mut captures = Vec::new();
                     for tag in tags {
@@ -90,13 +131,90 @@ impl Document {
                 defuns.sort_by(|a, b| {
                     (a.range.start, b.range.end).cmp(&(b.range.start, a.range.end))
                 });
-                Piece::Done(filled(&piece, painted), Vec::new(), Some(defuns))
+                Piece::Done(filled(&piece, painted), blocks, Some(defuns))
             }
             Err(outcome) => outcome,
         };
         self.parts = Some(trees);
         (piece, outcome)
     }
+
+    /// Adds the captures of the component in `ranges`, a fence's or a block's, as
+    /// [`Self::highlight_nested`] does.
+    pub(super) fn highlight_component(
+        &mut self,
+        queries: &Queries,
+        ranges: &[tree_sitter::Range],
+        at: &(Range<usize>, u8),
+        deadline: Instant,
+        captures: &mut Vec<Capture>,
+    ) -> Option<Piece> {
+        let (texts, holes) = texts(&self.text, ranges, Some((captures, at.1)));
+        let language = expressions::language(texts.iter().map(|(_, language)| *language));
+        let holes = meeting(&holes, &at.0);
+        let mut code: Vec<_> = (holes.iter())
+            .filter_map(|hole| expressions::of_hole(&self.text, hole))
+            .collect();
+        for part in texts {
+            if part.1 == Language::Html {
+                let Some(tree) = self.parse_nested(Language::Html, &part.0, deadline) else {
+                    return (Instant::now() >= deadline).then_some(Piece::Stopped);
+                };
+                let inside = |value: &Range<usize>| {
+                    let next = part.0.partition_point(|range| range.end_byte < value.end);
+                    (part.0.get(next)).is_some_and(|range| range.start_byte <= value.start)
+                };
+                let values = expressions::values(&tree, &at.0);
+                code.extend(
+                    (values.iter().filter(|(_, value)| inside(value))).filter_map(
+                        |(name, value)| expressions::of_directive(&self.text, name, value),
+                    ),
+                );
+                let outcome = self.paint_text(queries, (&tree, &part), at, deadline, captures);
+                if outcome.is_some() {
+                    return outcome;
+                }
+                continue;
+            }
+            let outcome = self.highlight_text(queries, part, at, deadline, captures);
+            if outcome.is_some() {
+                return outcome;
+            }
+        }
+        code.iter().find_map(|code| {
+            // Over the HTML, whose capture of a value has the same span.
+            self.read_expression(queries, (code, language), at.1 + 1, deadline, captures)
+        })
+    }
+}
+
+/// `piece` with all of each `{{ }}` and quoted value it meets, one that a part's tag cuts too, so that they are painted
+/// whole, and the code in it, in order and apart.
+fn in_piece(text: &Rope, trees: &Trees, piece: Range<usize>) -> (Range<usize>, Vec<Expression>) {
+    let holes = meeting(trees.holes.ranges(), &piece);
+    let holes = holes.iter().filter(|hole| hole.len() <= expressions::MOST);
+    let tree = trees.tree(Language::Html);
+    let values = tree.map_or_else(Vec::new, |tree| expressions::values(tree, &piece));
+    let whole = expressions::whole(
+        &piece,
+        holes.clone().chain(values.iter().map(|(_, value)| value)),
+    );
+    // The tree reads on past a part's end; a value is the template's only if all of it is.
+    let html = trees.ranges(Language::Html);
+    let uncut = |value: &Range<usize>| {
+        let next = html.partition_point(|range| range.end < value.end);
+        html.get(next)
+            .is_some_and(|range| range.start <= value.start)
+    };
+    let mut code: Vec<Expression> = holes
+        .filter_map(|hole| expressions::of_hole(text, hole))
+        .collect();
+    code.extend(
+        (values.iter().filter(|(_, value)| uncut(value)))
+            .filter_map(|(name, value)| expressions::of_directive(text, name, value)),
+    );
+    code.sort_unstable_by_key(|code| code.range.start);
+    (whole, code)
 }
 
 /// What the parts in `code` are read as, if oso reads it.
@@ -112,12 +230,13 @@ fn language(code: Code) -> Option<Language> {
 }
 
 /// The texts of the component in `ranges` of `text`, a fence's or a block's, each in the language of
-/// its part; with its tags painted into `captures`, as of `layer`, if there are any to add to.
+/// its part, and each `{{ }}` in it; with its tags painted into `captures`, as of `layer`, if there are any
+/// to add to.
 pub(super) fn texts(
     text: &Rope,
     ranges: &[tree_sitter::Range],
     captures: Option<(&mut Vec<Capture>, u8)>,
-) -> Vec<NestedText> {
+) -> (Vec<NestedText>, Vec<Range<usize>>) {
     // The ranges one after another, and where each starts there.
     let mut whole = String::new();
     let mut starts = Vec::with_capacity(ranges.len());
@@ -158,7 +277,15 @@ pub(super) fn texts(
             None => texts.push((part.collect(), language)),
         }
     }
-    texts
+    // One with a mark of the host's in it, as a quote's `> `, stays plain.
+    let holes = read
+        .holes
+        .iter()
+        .filter_map(|hole| match &in_text(hole)[..] {
+            [one] if one.len() == hole.len() => Some(one.clone()),
+            _ => None,
+        });
+    (texts, holes.collect())
 }
 
 /// The grammar's query that `code`, met in a piece, needs and that no document had compiled yet.
@@ -168,9 +295,16 @@ pub(super) fn untried(text: &Rope, code: &[NestedText], queries: &Queries) -> Op
         (!queries.tried(kind)).then_some(kind)
     };
     code.iter().find_map(|(ranges, language)| match language {
-        Language::Vue => texts(text, ranges, None)
-            .iter()
-            .find_map(|&(_, language)| untried(language)),
+        Language::Vue => {
+            let texts = texts(text, ranges, None).0;
+            let code = expressions::language(texts.iter().map(|(_, language)| *language));
+            let html = texts
+                .iter()
+                .any(|(_, language)| *language == Language::Html);
+            (texts.iter().map(|(_, language)| *language))
+                .chain(html.then_some(code))
+                .find_map(untried)
+        }
         &language => untried(language),
     })
 }
