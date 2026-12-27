@@ -79,6 +79,9 @@ pub(super) struct Modes {
     /// `session-search`'s prompt's, then `*conversation: NAME*`'s (ADR 0145). The prompt's is
     /// no mode's: [`Modes::searching`] gives it to the prompt's layer.
     conversations: [Keymap; 2],
+    /// A project's search's prompt's, then its list of results' (ADR 0368). The prompt's is no
+    /// mode's, as above: [`Modes::searching_files`].
+    results: [Keymap; 2],
     /// The list of what discards kept's own keys (ADR 0127, step 1c).
     git_discarded: Keymap,
     /// A graph's own keys, above the global ones (ADR 0127, step 4).
@@ -170,6 +173,7 @@ impl Modes {
             usage: bindings::usage_keymap(registry),
             side_question: bindings::side_question_keymap(registry),
             conversations: bindings::conversation_keymaps(registry),
+            results: bindings::results_keymaps(registry),
             git_discarded: bindings::git_discarded_keymap(registry),
             git_graph: bindings::git_graph_keymap(registry),
             git_blame: bindings::git_blame_keymap(registry),
@@ -202,7 +206,7 @@ impl Modes {
         clippy::too_many_lines,
         reason = "one line for each keymap, so that none is left out"
     )]
-    pub(super) fn all(&self) -> [&Keymap; 60] {
+    pub(super) fn all(&self) -> [&Keymap; 62] {
         let Self {
             copy: [list, copy],
             markdown: [markdown, code_block],
@@ -231,6 +235,7 @@ impl Modes {
             usage,
             side_question,
             conversations: [searching, conversation],
+            results: [searching_files, results],
             git_discarded,
             git_graph,
             git_blame,
@@ -292,6 +297,8 @@ impl Modes {
             side_question,
             searching,
             conversation,
+            searching_files,
+            results,
             git_discarded,
             git_graph,
             git_blame,
@@ -372,6 +379,7 @@ impl Modes {
             Mode::Pdf => Some(&self.pdf[0]),
             Mode::PdfOutline => Some(&self.pdf[1]),
             Mode::PdfOccur => Some(&self.pdf[2]),
+            Mode::SearchResults => Some(&self.results[1]),
             Mode::Help => Some(&self.help),
             // A diff that takes typing takes letters as typing (ADR 0334).
             Mode::Diff => Some(&self.diff[usize::from(buffer.diff_takes_typing())]),
@@ -446,6 +454,11 @@ impl Modes {
     /// `session-search`'s prompt's keys, over completion's (ADR 0145).
     pub(super) fn searching(&self) -> &Keymap {
         &self.conversations[0]
+    }
+
+    /// A project's search's prompt's keys, over completion's (ADR 0368).
+    pub(super) fn searching_files(&self) -> &Keymap {
+        &self.results[0]
     }
 
     /// A native session's composer's keys, whatever buffer is current (ADR 0170).

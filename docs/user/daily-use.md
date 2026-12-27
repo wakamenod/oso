@@ -509,6 +509,37 @@ search-path = ["~/src"]   # where to look for projects
 search-depth = 2          # how deep below each: 2 finds ~/src/work/app
 ```
 
+## Search a project and keep the results
+
+`M-s r` searches the files of the project as you type. `M-s o` in its prompt closes it and lists what it
+found in a buffer, `*search: NAME*`, in this window:
+
+```text
+3 lines in 2 files for "old_name" in oso
+
+src/app.rs
+   42  let old_name = open(path);
+  107  old_name.close();
+
+src/loader.rs
+    9  use crate::old_name;
+```
+
+| Key | Does |
+|---|---|
+| `n` / `p` | Goes to the next line, or the one before |
+| `M-n` / `M-p` | Goes to the next file, or the one before |
+| `RET` | Goes to the line's place |
+| `C-o` | Shows the place in another window, and stays in the list |
+| `g` | Searches again |
+| `q` | Hides the list |
+
+A file you have open with unsaved edits is searched as you see it, not as it is on disk. A file that
+may hold secrets shows the numbers of its lines and no text. At most 10,000 lines are listed, and the
+first line says so if not everything was searched. A project has one list: the next `M-s o` there takes
+its place. `M-s o` works in the prompt even if you bound `M-s` to a menu; that menu does not open
+while the prompt is open.
+
 ## SQL files
 
 `.sql`, `.ddl`, `.dml`, `.pgsql`, `.psql` and `.mysql` files open in SQL mode. Say in `config.toml` which

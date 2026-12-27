@@ -6,9 +6,13 @@
 //! Must not depend on: the host's window, threads or I/O; the host frees killed buffers
 //! and stops their loads.
 
+mod kept;
+
+pub(super) use kept::kept_as_users;
+
 use super::Editor;
 use super::follow::clip_selections;
-use crate::buffer::{self, Buffer, BufferId, Mode};
+use crate::buffer::{self, Buffer, BufferId};
 use crate::display_map::DisplaySnapshot;
 use crate::selection::{MarkActive, SelectionSet};
 use crate::window::{Place, Window, WindowId};
@@ -563,39 +567,6 @@ impl Editor {
             self.buffers[index].1.set_name(name);
         }
     }
-}
-
-/// Whether `buffer`, though internal, is listed and killed as a person's buffer is: a directory's
-/// listing (ADR 0134), a git status, log, graph or pull request (ADR 0127) or an annotation (ADR
-/// 0209), as Emacs's dired, magit and `vc-annotate` buffers are, a rename's preview (ADR 0138),
-/// what a session's move waits for, whose kill cancels it (ADR 0151), a native session's (ADR
-/// 0165), a web page's text (ADR 0206, B4c), `*Tangle*` (ADR 0228), or a PDF's outline (ADR 0231,
-/// step 5d) or its occur list (step 6c), as pdf-tools' are, or a Flutter run's log (ADR 0343), a
-/// device's picture (ADR 0357), a file's previews (ADR 0360) or a run's output (ADR 0361).
-pub(super) fn kept_as_users(buffer: &Buffer) -> bool {
-    let kept = [
-        Mode::GitDiscarded,
-        Mode::RenamePreview,
-        Mode::SessionMove,
-        Mode::PageText,
-        Mode::Tangle,
-        Mode::PdfOutline,
-        Mode::PdfOccur,
-        Mode::ShellOutput,
-        Mode::Run,
-        Mode::FlutterLog,
-        Mode::Device,
-        Mode::Previews,
-    ];
-    super::listings::is_listing(buffer)
-        || super::git::is_git_status(buffer)
-        || super::git::is_git_log(buffer)
-        || super::git::is_git_graph(buffer)
-        || super::git::is_git_blame(buffer)
-        || super::git::is_git_pr(buffer)
-        || super::git::is_git_issue(buffer)
-        || (buffer.is_internal() && kept.contains(&buffer.mode()))
-        || buffer.is_native_session()
 }
 
 #[cfg(test)]

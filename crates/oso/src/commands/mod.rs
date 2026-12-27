@@ -86,6 +86,7 @@ mod registers;
 mod rename;
 pub(crate) mod replace;
 pub(crate) mod restart;
+mod results;
 pub(crate) mod review;
 pub(crate) mod runs;
 mod save;
@@ -231,6 +232,7 @@ const TABLES: &[&[Command]] = &[
     rename::COMMANDS,
     replace::COMMANDS,
     restart::COMMANDS,
+    results::COMMANDS,
     review::COMMANDS,
     review::COMMENT_COMMANDS,
     review::CONTEXT_COMMANDS,
@@ -590,6 +592,13 @@ mod tests {
         "previous-history-element",
         "project-find-file",
         "project-search",
+        // They list the text of a project's files, and open those files (ADR 0368).
+        "search-list-results",
+        "search-results-again",
+        "search-results-next-file",
+        "search-results-previous-file",
+        "search-results-show",
+        "search-results-visit",
         "project-switch-project",
         // Moving every terminal and session to another binary (ADR 0133).
         "oso-restart",

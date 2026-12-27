@@ -773,6 +773,8 @@ mod rename_tests;
 #[cfg(test)]
 mod replace_tests;
 #[cfg(test)]
+mod results_tests;
+#[cfg(test)]
 mod review_files_tests;
 #[cfg(test)]
 mod review_tests;

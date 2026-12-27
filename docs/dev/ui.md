@@ -578,6 +578,36 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
 - The history, `project-search`, keeps what was typed, not the row, and a search beside a buffer
   that may hold secrets keeps none.
 
+### A list of search results (`M-s o` in a project's search)
+
+[ADR 0368](adr/0368-search-results-that-can-be-edited.md):
+
+```
+3 lines in 2 files for "needle" in oso
+
+src/lib.rs
+    3  fn needle() {
+
+src/main.rs
+   12      needle();
+  140  // needle
+```
+
+- `M-s o` in `Search oso:` closes the float, with what was typed kept in its history, and shows
+  `*search: oso*` in the selected window. It says `Searching…` until the lines are found. With less
+  typed than a search needs, the prompt stays and says so.
+- The first line counts the lines and files, and says `not everything was searched` past a limit or
+  if a file could not be read. It and the numbers are in a git status's detail face, a path is in its
+  headings' face, and the matches are in the match face.
+- Files go by their paths, and a file's lines by their numbers. A number is set to the right in three
+  cells, or as many as the highest takes, so all texts start in one column. Lines do not wrap.
+- A line of up to 4 KiB shows whole, and a longer one in 4 KiB around its first match, with `…`. A
+  line of a file that may hold secrets shows `may hold secrets`.
+- The cursor starts on the first line found. `g` searches again and keeps the old lines until the new
+  ones are there; the cursor then stays on its line, or on the one nearest to it in its file.
+- `RET` and `C-o` on a path go to the file's first line found. `C-o` takes the next window, or splits
+  the frame if it has one.
+
 ### Searching the buffer's lines (`M-s l`)
 
 [ADR 0154](adr/0154-consult-line.md), as consult's `consult-line`:

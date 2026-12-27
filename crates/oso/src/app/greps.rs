@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
 use super::{App, Loop, UserEvent, Waker};
-use crate::grep::{Found, FoundLines, Grep, LineSearcher, Previewed, Previewer};
+use crate::grep::{Found, FoundLines, Grep, LineSearcher, Previewed, Previewer, ResultsFound};
 
 /// Where a root leads, as the loader resolves a path: a root nobody can resolve is none.
 pub(in crate::app) fn leads(root: &Path) -> Option<Vec<PathBuf>> {
@@ -20,9 +20,10 @@ pub(in crate::app) fn leads(root: &Path) -> Option<Vec<PathBuf>> {
 }
 
 /// The searcher for the app, waking the event loop with [`UserEvent::Grepped`], and with
-/// [`UserEvent::LinesFound`] for a buffer's lines.
+/// [`UserEvent::LinesFound`] for a buffer's lines and [`UserEvent::ResultsFound`] for a list's.
 pub(super) fn grep(waker: &Waker) -> Grep {
     let lines = line_searcher(waker);
+    let results = Mutex::new(waker.clone());
     let waker = Mutex::new(waker.clone());
     Grep::new(super::home(), leads, move |found| {
         waker
@@ -31,6 +32,12 @@ pub(super) fn grep(waker: &Waker) -> Grep {
             .send(UserEvent::Grepped(found))
     })
     .with_lines(lines)
+    .with_results(move |found: ResultsFound| {
+        results
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .send(UserEvent::ResultsFound(Box::new(found)))
+    })
 }
 
 /// The searcher of a buffer's lines for the app, waking the event loop with

@@ -163,6 +163,7 @@ pub oso_core::buffer::Mode::ReviewMessage
 pub oso_core::buffer::Mode::Ruby
 pub oso_core::buffer::Mode::Run
 pub oso_core::buffer::Mode::Rust
+pub oso_core::buffer::Mode::SearchResults
 pub oso_core::buffer::Mode::SessionHosts
 pub oso_core::buffer::Mode::SessionMove
 pub oso_core::buffer::Mode::Sessions
@@ -5725,6 +5726,15 @@ pub fn oso_core::editor::Editor::replace_cells(&self, oso_core::window::WindowId
 pub fn oso_core::editor::Editor::replace_exit(&mut self) -> bool
 pub fn oso_core::editor::Editor::replace_may_begin(&self) -> core::result::Result<(), oso_core::editor::ReplaceError>
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::list_search_results(&mut self) -> core::result::Result<(), &'static str>
+pub fn oso_core::editor::Editor::move_by_result_files(&mut self, isize) -> core::result::Result<(), &'static str>
+pub fn oso_core::editor::Editor::result_at_cursor(&self) -> core::result::Result<oso_core::editor::ResultVisit, &'static str>
+pub fn oso_core::editor::Editor::results_found(&mut self, oso_core::buffer::BufferId, u64, oso_core::editor::ResultsPage)
+pub fn oso_core::editor::Editor::search_results_again(&mut self) -> core::result::Result<(), &'static str>
+pub fn oso_core::editor::Editor::show_result(&mut self) -> core::result::Result<(), &'static str>
+pub fn oso_core::editor::Editor::take_result_shows(&mut self) -> alloc::vec::Vec<oso_core::editor::ResultVisit>
+pub fn oso_core::editor::Editor::take_results_searches(&mut self) -> alloc::vec::Vec<oso_core::editor::ResultsSearch>
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::listed_view(&self) -> core::option::Option<oso_core::editor::ListedView<'_>>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::loaded(&mut self, oso_core::buffer::BufferId)
@@ -5921,6 +5931,8 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::search_card(&self) -> core::option::Option<oso_core::frame::CellRect>
 pub fn oso_core::editor::Editor::set_toasts(&mut self, bool)
 pub fn oso_core::editor::Editor::toasts(&self) -> bool
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::searches_files(&self) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::session_text_centred(&self) -> bool
 pub fn oso_core::editor::Editor::session_text_width(&self) -> core::option::Option<usize>
@@ -6477,6 +6489,44 @@ pub fn oso_core::editor::Replace::replaced(&self) -> usize
 pub fn oso_core::editor::Replace::searching(&self) -> bool
 impl core::fmt::Debug for oso_core::editor::Replace
 pub fn oso_core::editor::Replace::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct oso_core::editor::ResultLine
+impl oso_core::editor::ResultLine
+pub fn oso_core::editor::ResultLine::cost(&self) -> usize
+pub fn oso_core::editor::ResultLine::new(alloc::sync::Arc<str>, usize, &[u8], core::ops::range::Range<usize>, bool) -> Self
+impl core::clone::Clone for oso_core::editor::ResultLine
+pub fn oso_core::editor::ResultLine::clone(&self) -> oso_core::editor::ResultLine
+pub struct oso_core::editor::ResultVisit
+pub oso_core::editor::ResultVisit::column: usize
+pub oso_core::editor::ResultVisit::line: usize
+pub oso_core::editor::ResultVisit::path: std::path::PathBuf
+impl core::clone::Clone for oso_core::editor::ResultVisit
+pub fn oso_core::editor::ResultVisit::clone(&self) -> oso_core::editor::ResultVisit
+impl core::cmp::Eq for oso_core::editor::ResultVisit
+impl core::cmp::PartialEq for oso_core::editor::ResultVisit
+pub fn oso_core::editor::ResultVisit::eq(&self, &oso_core::editor::ResultVisit) -> bool
+impl core::fmt::Debug for oso_core::editor::ResultVisit
+pub fn oso_core::editor::ResultVisit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::ResultVisit
+pub struct oso_core::editor::ResultsHeading<'a>
+pub oso_core::editor::ResultsHeading::cut: bool
+pub oso_core::editor::ResultsHeading::input: core::option::Option<&'a str>
+pub oso_core::editor::ResultsHeading::project: &'a str
+pub struct oso_core::editor::ResultsPage
+impl oso_core::editor::ResultsPage
+pub fn oso_core::editor::ResultsPage::new(&oso_core::editor::ResultsHeading<'_>, alloc::vec::Vec<oso_core::editor::ResultLine>, &oso_core::project::LineQuery) -> Self
+impl core::fmt::Debug for oso_core::editor::ResultsPage
+pub fn oso_core::editor::ResultsPage::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct oso_core::editor::ResultsSearch
+pub oso_core::editor::ResultsSearch::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::ResultsSearch::generation: u64
+pub oso_core::editor::ResultsSearch::input: core::option::Option<alloc::string::String>
+pub oso_core::editor::ResultsSearch::live: alloc::sync::Arc<core::sync::atomic::AtomicU64>
+pub oso_core::editor::ResultsSearch::name: alloc::string::String
+pub oso_core::editor::ResultsSearch::query: alloc::sync::Arc<oso_core::project::LineQuery>
+pub oso_core::editor::ResultsSearch::root: std::path::PathBuf
+pub oso_core::editor::ResultsSearch::unsaved: alloc::vec::Vec<oso_core::editor::UnsavedText>
+impl core::fmt::Debug for oso_core::editor::ResultsSearch
+pub fn oso_core::editor::ResultsSearch::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_core::editor::ReviewArea
 pub oso_core::editor::ReviewArea::columns: usize
 pub oso_core::editor::ReviewArea::layout: oso_core::editor::ReviewLayout
@@ -6819,6 +6869,12 @@ impl core::marker::StructuralPartialEq for oso_core::editor::TrimOutcome
 pub struct oso_core::editor::TrimReport
 impl core::fmt::Debug for oso_core::editor::TrimReport
 pub fn oso_core::editor::TrimReport::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct oso_core::editor::UnsavedText
+pub oso_core::editor::UnsavedText::place: std::path::PathBuf
+pub oso_core::editor::UnsavedText::secret: bool
+pub oso_core::editor::UnsavedText::text: oso_core::rope::Rope
+impl core::clone::Clone for oso_core::editor::UnsavedText
+pub fn oso_core::editor::UnsavedText::clone(&self) -> oso_core::editor::UnsavedText
 pub struct oso_core::editor::ViewSample
 impl core::clone::Clone for oso_core::editor::ViewSample
 pub fn oso_core::editor::ViewSample::clone(&self) -> oso_core::editor::ViewSample
@@ -6921,6 +6977,8 @@ pub const oso_core::editor::MAX_MACRO_EVENTS: usize
 pub const oso_core::editor::MAX_MACRO_TEXT: usize
 pub const oso_core::editor::MAX_RECENT_FILES: usize
 pub const oso_core::editor::MAX_RECENT_PATH: usize
+pub const oso_core::editor::MAX_RESULTS_TEXT: usize
+pub const oso_core::editor::MAX_RESULT_LINE: usize
 pub const oso_core::editor::ORG_OUTLINE_LIMIT: usize
 pub const oso_core::editor::SCRATCH: &str
 pub const oso_core::editor::TEXT_SIZE: u16

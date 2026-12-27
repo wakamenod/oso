@@ -1,0 +1,125 @@
+# 0368. Search results that can be edited
+
+- Status: Accepted
+- Date: 2026-12-27
+
+## Context
+
+A project search (`M-s r`, [ADR 0114](0114-projects-trust-finding-files-and-searching-a-project.md)), a buffer's lines
+(`M-s l`, [ADR 0154](0154-consult-line.md)), references and diagnostics
+([ADR 0138](0138-language-servers.md)) each show their places in a float that goes when it closes. To make one change at
+many of them, the person visits each. A rename changes many files, but only for a name a language server knows.
+
+What is there already: name editing in dired gives a buffer fields, the only parts that take typing
+([ADR 0134](0134-a-directory-editor.md)); a rename opens files unshown and changes each buffer in one undo step; a save
+never goes over a file that changed on disk without a question ([ADR 0059](0059-safe-save-and-the-exit-guard.md)).
+
+## Decision
+
+### The list
+
+- **`M-s o` in the search's prompt** closes the float and puts the results in a buffer, `*search: NAME*`, in the selected
+  window. The search runs again for whole lines.
+- **It opens read-only.** `n` `p` go by line, `M-n` `M-p` by file, `RET` visits, `C-o` shows the place in the other window,
+  `g` searches again, `q` hides the list.
+- **A file's lines stand under its heading,** each with its number, and the text of all lines starts in one column
+  (the author, 2026-12-27, from pictures).
+- **A file open with unsaved edits is searched as its buffer has it,** not as on disk. It is told by its real place, so also
+  where the project or the file was opened through a link. A file the search leaves out, as an ignored one, is not listed
+  though it is open, and neither is a buffer whose file is not on disk yet.
+- **The list is made from pairs of a file and a line number,** whoever found them, so that other lists can use it.
+- **A key of a prompt comes before the person's own global keys** (ADR 0108). So `M-s o` works there where `M-s` is bound to
+  a menu; that menu does not open while this prompt is open.
+- **A line shows whole up to 4 KiB,** and a list holds at most 16 MiB of text. Measured in a release build: a page that full
+  is built in 180 ms, off the UI thread, and put in within 0.05 ms, also in place of another as full.
+
+### Editing (the author, 2026-12-26)
+
+| Key | Does |
+|---|---|
+| `C-c C-p`, `C-x C-q`, `e` | Begin editing |
+| `C-c C-c`, `C-x C-s`, `C-c C-e` | Apply the changes, and go back to the list |
+| `C-c C-k` | Give every line back, and go back to the list |
+| `C-x C-q` | Go back to the list if nothing was changed; otherwise say which keys end the editing |
+| `C-c C-u` | Give every line back, and go on editing |
+| `C-c C-r` | Give back the lines the region touches, and go on editing |
+
+- **Only the text of a found line takes typing** (the author, 2026-12-26): not a heading or a number. No line is added,
+  deleted or joined.
+- **Not there:** a key that deletes a found line from its file, as only text is edited; a command that saves all changed
+  files, as applying saves them and `C-x s` is there for the rest; settings for saving, for the key that begins, and for
+  changing read-only files. A read-only file's line is refused, with the reason.
+- **Shown, but with no field:** a line over 4 KiB, a line with a `\r` inside it, and the lines of a file with invalid UTF-8.
+  A file that may hold secrets gives its path and numbers, and no text.
+- **Query-replace and the keys that add cursors keep to a buffer's fields** (built, #1728). Dired's name editing gains by it.
+- `C-x k`, quitting and a restart ask or wait while changes are not applied.
+
+### Finding the place again (the author, 2026-12-26)
+
+- The list remembers each line's text and the lines before and after it. If nothing changed since, the number and the text
+  must agree. If anything did, the three lines must stand in the file **exactly once**; that is the place, whatever its number.
+- Twice, or not at all: the line is refused. A line that already reads as typed counts as done.
+- **Left open:** if someone moved the same three lines to another place in the file, the change goes there.
+
+### Applying (the author, 2026-12-26)
+
+- **Everything is opened, judged and placed before anything changes.** If some lines are refused, one question:
+  `37 of 40 lines can be changed, 3 cannot: apply the 37?` `n` changes nothing and keeps the edits.
+- **Each buffer changes in one undo step.** A last step of the work adds one key in the list that takes all of them back,
+  where nothing was edited since.
+- **The files are saved, but not one that had unsaved edits before.** Those are named. Only the saver there is writes.
+- Refused: a line outside the searched directory, in `.git`, in a file that may hold secrets, through a link to elsewhere, in a
+  file open under two names, or in a file over 64 MiB that is not open. More than 200 files (both guesses, below) are refused before any is opened.
+- The list then says of each line whether it was changed, and why not. A refused line keeps what was typed.
+
+### Other lists (the author, 2026-12-26)
+
+- After `M-s r`: `M-s l`, references, diagnostics, and a run's errors.
+- For the last two a message stands beside the line. How it looks is a step of its own, with pictures.
+  [ADR 0361](0361-running-builds-and-tests.md) does not change: its output is not lines of files.
+
+### Agents
+
+Every command is `Person`, and the buffer is withheld. While it is edited, an agent's commands in it are refused, as in dired's
+name editing.
+
+## Open
+
+Guesses until the step that builds each has measured it:
+
+- the largest file that is opened for a change, 64 MiB (step 4);
+- the most files in one change, 200 (step 4).
+
+## Steps
+
+1. Query-replace and cursors keep to fields. Built (#1728).
+2. The list, read-only.
+3. Editing and giving back.
+4. Applying to buffers.
+5. Saving after it, and `M-s l`.
+6. References.
+7. Diagnostics and a run's errors, after the pictures of their messages.
+8. One key takes all back.
+
+## Changes to accepted ADRs
+
+- [ADR 0114](0114-projects-trust-finding-files-and-searching-a-project.md): the prompt of a project's search has a key of
+  its own, `M-s o`, over completion's. Its search, limits and rules for files that may hold secrets stay, and the list uses
+  them.
+
+## Consequences
+
+- One change in many files needs no language server, and works in a restricted project: it starts no process.
+- The search's text now lives in a buffer, so a new kind of buffer needs its place in the exit check, the restart and the
+  agent channel's rules.
+- An edit over many files leaves many buffers open. Each costs a little at every key (ADR 0062).
+
+## Alternatives considered
+
+- **Editable at once, or always:** one key less, but a letter typed by mistake edits a line.
+- **Refusing every line of a file that changed:** nothing can go wrong, but with agents at work the search and the edits would
+  often be done again.
+- **Changing what can be changed without a question:** a change may be half done before the person sees it.
+- **All or nothing, as a rename:** one bad line stops the rest.
+- **Not saving:** agents, git and tests would not see the change.
+- **The text on disk for an open file:** lines edited since would be refused.

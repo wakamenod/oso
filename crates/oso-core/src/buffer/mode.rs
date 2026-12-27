@@ -234,6 +234,9 @@ pub enum Mode {
     /// them (ADR 0231, step 6c): one match a line, after its page; its keys show the match in the
     /// PDF's window.
     PdfOccur,
+    /// `*search: NAME*`, the lines a project's search found, under their files (ADR 0368), which
+    /// oso writes: `RET` goes to one, `C-o` shows it in another window, `g` searches again.
+    SearchResults,
     /// `*Help*` and `*Lossage*`, which oso writes, as Emacs's help-mode: `q` quits the window,
     /// `SPC` and `DEL` scroll (ADR 0247).
     Help,
@@ -347,6 +350,7 @@ impl Mode {
             Self::Pdf => "PDFView",
             Self::PdfOutline => "PDF Outline",
             Self::PdfOccur => "PDF Occur",
+            Self::SearchResults => "Search",
             Self::Help => "Help",
         }
     }

@@ -82,7 +82,7 @@ pub(super) fn command(d: &Dispatcher, keys: &str, name: &str, stay: Option<Stay>
 ///   say-switches, `s` the submenu `sub`, `x` closes it;
 /// - `sub`: `n` forward-char (stay), `w` say-switches, `- o` the switch `other`, `e`
 ///   end-of-buffer (exit).
-fn menus(d: &Dispatcher, foreign: ForeignKeys) -> (Menus, MenuId) {
+pub(super) fn menus(d: &Dispatcher, foreign: ForeignKeys) -> (Menus, MenuId) {
     let mut menus = Menus::new();
     let test = menus.id("test").unwrap();
     let sub = menus.id("sub").unwrap();

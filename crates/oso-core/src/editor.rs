@@ -103,6 +103,7 @@ mod recent_files;
 mod registers;
 mod reload;
 mod replace;
+mod results;
 mod reviews;
 mod runs;
 mod save;
@@ -188,6 +189,10 @@ pub use prompts::Quit;
 pub use recent_files::{AskedVisit, FirstVisit, MAX_RECENT_FILES, MAX_RECENT_PATH, RecentChanges};
 pub use reload::{Leftover, ReloadOutcome};
 pub use replace::{Replace, ReplaceAnswer, ReplaceError};
+pub use results::{
+    MAX_RESULT_LINE, MAX_RESULTS_TEXT, ResultLine, ResultVisit, ResultsHeading, ResultsPage,
+    ResultsSearch, UnsavedText,
+};
 pub use reviews::*;
 pub use save::*;
 pub use servers::*;
@@ -427,6 +432,8 @@ pub struct Editor {
     devices: devices::Devices,
     /// What is asked of the window of previews, and the file it lists (ADR 0360).
     previews: previews::Previews,
+    /// The lists of a search's results (ADR 0368).
+    results: results::Results,
     /// Shell commands' requests and the buffers they run in (ADR 0261).
     shells: shell_command::Shells,
     /// The runs of commands and the places they wrote (ADR 0361).
@@ -566,6 +573,7 @@ impl Editor {
             tools: tool_requests::ToolRequests::default(),
             devices: devices::Devices::default(),
             previews: previews::Previews::default(),
+            results: results::Results::default(),
             shells: shell_command::Shells::default(),
             runs: runs::Runs::default(),
             browser_requests: Vec::new(),

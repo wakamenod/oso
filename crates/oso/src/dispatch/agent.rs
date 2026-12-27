@@ -483,6 +483,7 @@ fn has_own_keys(mode: Mode) -> bool {
         | Mode::SessionHosts
         | Mode::PdfOutline
         | Mode::PdfOccur
+        | Mode::SearchResults
         | Mode::Review
         | Mode::ReviewFiles
         | Mode::ReviewCommits

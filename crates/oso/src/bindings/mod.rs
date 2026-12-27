@@ -33,6 +33,7 @@ pub use smerge::smerge_keymaps;
 pub(crate) mod device;
 pub(crate) mod flutter;
 pub(crate) mod images;
+pub use images::image_keymaps;
 mod indent;
 mod isearch;
 pub(crate) mod jejeje;
@@ -58,6 +59,8 @@ mod recovery;
 mod registers;
 mod rename;
 mod replace;
+mod results;
+pub use results::results_keymaps;
 mod review;
 pub(crate) mod runs;
 mod save;
@@ -382,12 +385,6 @@ pub fn sessions_keymap(registry: &Registry) -> Keymap {
 /// that bring their own.
 pub fn markdown_keymaps(registry: &Registry) -> [Keymap; 2] {
     (markdown::TABLES).map(|table| Keymap::from_table(registry, table).unwrap_or_default())
-}
-
-/// image-mode's own keymap, above the global one in an image-mode buffer, a picture's file's
-/// shown as text, pdf-view-mode's and a PDF outline's (ADR 0231); empty without their commands.
-pub fn image_keymaps(registry: &Registry) -> [Keymap; 5] {
-    (images::TABLES).map(|table| Keymap::from_table(registry, table).unwrap_or_default())
 }
 
 /// Org's own keymap, above the global one in an Org buffer (ADR 0228). Empty for a registry
