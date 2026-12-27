@@ -10,7 +10,7 @@ use std::time::Instant;
 
 use oso_core::display_map::Block;
 
-use super::picture::{Drawn, Folder, Key, Picture, Shows};
+use super::picture::{Drawn, Folder, Key, NO_PICTURE, Picture, Shows};
 use crate::app::App;
 use crate::app::draw::{Room, ThumbDrawn, block_key, room_of};
 use crate::app::inline_images::InlineSize;
@@ -21,8 +21,6 @@ const OLD_FADED: f32 = 0.6;
 const COLUMN: usize = 1;
 /// The least of the window's height a picture may take; past the window, it scrolls.
 const LEAST: f32 = 0.4;
-/// What is said of a file that holds no picture.
-const NO_PICTURE: &str = "The drawing gave no picture.";
 
 impl App {
     /// The drawing of the preview `key` gave `drawn`, in `folder`.

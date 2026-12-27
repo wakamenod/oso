@@ -68,6 +68,25 @@ pub(super) enum Ended {
     Drew(Vec<(Key, Drawn)>),
 }
 
+/// What is said where there is no picture and no reason.
+pub(super) const NO_PICTURE: &str = "The drawing gave no picture.";
+
+/// What `draws` came to, with the folder it made. If it panics, that is a failed drawing: oso draws one
+/// at a time, and would wait for the end of one it never hears of.
+#[cfg(unix)]
+pub(super) fn fallen_too(
+    draws: impl FnOnce(&mut Option<Arc<Folder>>) -> Ended,
+) -> (Ended, Option<Arc<Folder>>) {
+    let drawn = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let mut folder = None;
+        (draws(&mut folder), folder)
+    }));
+    drawn.unwrap_or_else(|_| {
+        log::error!("the thread of a preview's drawing panicked");
+        (Ended::Failed(NO_PICTURE.into()), None)
+    })
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Picture {
     pub(super) path: PathBuf,

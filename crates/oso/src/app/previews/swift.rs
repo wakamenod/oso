@@ -15,7 +15,7 @@ use super::build::{self, Failed, Handle, Tool};
 use super::build_dir::{BUILDS, BuildDir};
 use super::copies::{self, Not, Wanted};
 use super::drawing::{self, Picture, Run, Tools};
-use super::picture::{Drawn, Ended, Folder, Key};
+use super::picture::{Drawn, Ended, Folder, Key, fallen_too};
 use super::pictures::Pictures;
 use crate::git::TrustedRoot;
 
@@ -76,7 +76,6 @@ pub(super) fn start(
     thread::Builder::new()
         .name("oso-preview-draw".into())
         .spawn(move || {
-            let mut folder = None;
             let tools = Tool::find().and_then(|xcrun| {
                 let state = oso_platform::privacy::state_dir();
                 let state = state.ok_or("oso has no state directory")?;
@@ -86,8 +85,10 @@ pub(super) fn start(
                 Ok(tools) => tools,
                 Err(why) => return ended(Ended::Failed(why), None),
             };
-            let drew = draw(&job, &tools, &place, &theirs, &mut folder);
-            ended(told(job.key, drew), folder);
+            let draws =
+                |folder: &mut _| told(&job.key, draw(&job, &tools, &place, &theirs, folder));
+            let (drew, folder) = fallen_too(draws);
+            ended(drew, folder);
             BUILDS.sweep(&tools.state, SystemTime::now());
         })
         .map_err(|e| format!("The drawing could not start: {e}"))?;
@@ -107,9 +108,9 @@ pub(in crate::app) fn sweep_after_start() {
     }
 }
 
-fn told(key: Key, drew: Result<PathBuf, Failed>) -> Ended {
+fn told(key: &Key, drew: Result<PathBuf, Failed>) -> Ended {
     match drew {
-        Ok(picture) => Ended::Drew(vec![(key, Drawn::Picture(picture))]),
+        Ok(picture) => Ended::Drew(vec![(key.clone(), Drawn::Picture(picture))]),
         Err(Failed::Stopped) => Ended::Stopped,
         Err(Failed::Because(why)) => Ended::Failed(why),
         Err(Failed::Scheme(why)) => Ended::OtherScheme(why),
