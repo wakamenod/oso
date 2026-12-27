@@ -27,7 +27,7 @@ use crate::language::Language;
 use crate::queries::Queries;
 
 /// What the texts are made of: openers and fillers of each grammar.
-const ATOMS: [&str; 113] = [
+const ATOMS: [&str; 117] = [
     "[",
     "a",
     "](",
@@ -141,6 +141,10 @@ const ATOMS: [&str; 113] = [
     "\"${",
     "a()\n@B(return@",
     "```kotlin\n",
+    "\n- (a)",
+    "[a ",
+    "@selector(",
+    "```objc\n",
 ];
 
 /// The stack of the thread the texts are highlighted on: an eighth of the 8 MiB step 4 gives
@@ -168,6 +172,7 @@ fn languages() -> Vec<Language> {
             Language::Xml,
             Language::Groovy,
             Language::Vue,
+            Language::ObjectiveC,
         ])
         .collect()
 }

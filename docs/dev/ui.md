@@ -2096,7 +2096,8 @@ step 3):
   its tables, views, indexes, functions, procedures, triggers and types, each to its `;`
   ([ADR 0348](adr/0348-sql.md)), and XML's the elements with a `name`, `id` or `key`, whatever its prefix, and
   a property list's own keys, each to its end tag ([ADR 0362](adr/0362-xml.md)), and Groovy's types, methods, a build
-  file's blocks and tasks and a Jenkinsfile's stages ([ADR 0363](adr/0363-groovy.md)). The keys go by those, and stop where the lines
+  file's blocks and tasks and a Jenkinsfile's stages ([ADR 0363](adr/0363-groovy.md)), and Objective-C's classes, categories and
+  protocols, their methods, and C's functions and types ([ADR 0364](adr/0364-objective-c.md)). The keys go by those, and stop where the lines
   would; until the first whole report, and in every other mode, by the lines.
 - `M-g i` (`imenu`) lists the buffer's defuns in the centred float, in the buffer's order, with
   the selected one shown in the window behind the float, as `C-.` shows the marks
@@ -2355,7 +2356,8 @@ string or comment in Lua runs to the end, as Lua reads it. They have no mode com
 has no highlighting yet: it is there for its language server (ADR 0138). Vue (`.vue`, [ADR 0367](adr/0367-vue.md)) is highlighted by its parts,
 each in its language, and in fences tagged `vue`, but for what is inside `{{ }}`: after the first 1,000 in a file, they are read as HTML; its keys
 follow the part the cursor is in, which starts and ends at a `<script`, `<style` or `<template` tag at a line's start. PHP (`.php`, `.phtml`, `.phps`, `.php3` to
-`.php8`, and a script whose `#!` line runs `php`; [ADR 0366](adr/0366-php.md)) is highlighted, but for the HTML around it, and in fences tagged `php`, with a `<?php` or without: a heredoc named `SQL`, `HTML`, `JSON`, `CSS`, `JS` or `XML` has that language's colours. Its keys tell PHP from the HTML around it by the nearest `<?` or `?>` before the cursor. Objective-C (`.m`, `.mm`; [ADR 0364](adr/0364-objective-c.md)) has no highlighting yet; a `.m` file
+`.php8`, and a script whose `#!` line runs `php`; [ADR 0366](adr/0366-php.md)) is highlighted, but for the HTML around it, and in fences tagged `php`, with a `<?php` or without: a heredoc named `SQL`, `HTML`, `JSON`, `CSS`, `JS` or `XML` has that language's colours. Its keys tell PHP from the HTML around it by the nearest `<?` or `?>` before the cursor. Objective-C (`.m`, `.mm`; [ADR 0364](adr/0364-objective-c.md)) is highlighted,
+and in fences tagged `objc`, `objective-c` or `objectivec`: what a message says, `[a say: b]`, is a function's name. A `.m` file
 whose text says that it is another language's, as MATLAB's, is Fundamental. Groovy (`.gradle`, `.groovy`,
 `.gvy`, `.gy`, `.gsh`, `Jenkinsfile`, and a script whose `#!` line runs `groovy`; [ADR 0363](adr/0363-groovy.md)) is highlighted, and in fences tagged `groovy`, `gradle` or `jenkinsfile`:
 a call with a closure or a value after it, as `dependencies {` or `id 'java'`, is a function's name, and the code in a string's `${…}` is code. XML

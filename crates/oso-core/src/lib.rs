@@ -33,6 +33,7 @@ pub mod menu;
 pub mod migemo;
 pub mod minibuffer;
 pub mod motion;
+pub mod objc;
 pub mod org;
 pub mod project;
 pub mod review;

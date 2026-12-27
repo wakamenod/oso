@@ -56,6 +56,8 @@ impl Editor {
                 // A name may be a whole type, or hold others: read no more than a row shows.
                 let name = defun.name.start..defun.name.end.min(defun.name.start + ROW_BYTES * 4);
                 let name = text.slice(name).to_string();
+                // Over several lines, as Objective-C's methods are, it reads as on one.
+                let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
                 let row = format!(
                     "{}: {} {}",
                     line_of(defun.range.start),

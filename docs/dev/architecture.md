@@ -1289,7 +1289,8 @@ The UI thread never blocks on I/O or parsing:
   on the worker as an engine with no grammar, and a src block of at most 32 KiB whose language
   word names a grammar with that grammar, through `document/nested` as a Markdown fence is
   (steps 3 and 4). SQL is read so too, by `oso_core::sql` ([ADR 0348](adr/0348-sql.md)), XML by
-  `oso_core::xml` ([ADR 0362](adr/0362-xml.md)) and Groovy by `oso_core::groovy` ([ADR 0363](adr/0363-groovy.md)), one line
+  `oso_core::xml` ([ADR 0362](adr/0362-xml.md)), Groovy by `oso_core::groovy` ([ADR 0363](adr/0363-groovy.md)) and
+  Objective-C by `oso_core::objc` ([ADR 0364](adr/0364-objective-c.md)), one line
   from the state the line before left; the worker keeps that state every 4 KiB, and after an edit
   reads on only until it is the same again. Folding is a later step of ADR 0228. `oso_core::org::tangle` plans a tangle,
   pure; the tip crate's `app/org.rs` asks the person, remembers their yes in
