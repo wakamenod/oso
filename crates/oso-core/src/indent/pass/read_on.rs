@@ -20,8 +20,12 @@ impl<'a, L: Lexer + Clone> Pass<'a, L> {
 
 impl<L: Lexer> Pass<'_, L> {
     /// The start of the line here, without passing it, or none past the budget.
-    pub(in crate::indent) fn head(&mut self, budget: &mut Budget) -> Option<Head> {
-        self.reader.head(budget)
+    pub(in crate::indent) fn head(
+        &mut self,
+        settings: Settings,
+        budget: &mut Budget,
+    ) -> Option<Head> {
+        self.reader.head(settings.tab_width(), budget)
     }
 
     /// Reads on a line at a time, never starting afresh at an anchor, until `done` holds of

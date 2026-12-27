@@ -99,4 +99,18 @@ impl State {
     pub fn read(&mut self, line: &str, piece: impl FnMut(Range<usize>, Token)) {
         Reader::new(self, line, piece).line();
     }
+
+    /// Whether the next line starts inside a block comment.
+    pub(crate) fn is_in_comment(&self) -> bool {
+        self.inside == Inside::Comment && !self.is_in_hole()
+    }
+
+    /// Whether the next line starts inside a string, or in the `${…}` of one.
+    pub(crate) fn is_in_string(&self) -> bool {
+        matches!(self.inside, Inside::String(_)) || self.is_in_hole()
+    }
+
+    fn is_in_hole(&self) -> bool {
+        self.holes.iter().any(Option::is_some)
+    }
 }

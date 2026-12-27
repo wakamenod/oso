@@ -1690,7 +1690,8 @@ read. See [ADR 0019](adr/0019-configuration.md).
   they are, and `RET`, `TAB`, `M-i` and `C-x TAB` keep it
   ([ADR 0349](adr/0349-makefile-dockerfile-and-justfile.md)). SQL's rules go by the pieces
   `oso_core::sql` reads, and `RET` reindents a line it leaves that starts with a clause's word
-  ([ADR 0348](adr/0348-sql.md)); XML's go by those of `oso_core::xml` ([ADR 0362](adr/0362-xml.md)).
+  ([ADR 0348](adr/0348-sql.md)); XML's go by those of `oso_core::xml` ([ADR 0362](adr/0362-xml.md)), and
+  Groovy's by those of `oso_core::groovy` ([ADR 0363](adr/0363-groovy.md)).
 
 ### Persistence
 

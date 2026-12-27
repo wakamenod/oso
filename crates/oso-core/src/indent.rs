@@ -10,15 +10,16 @@
 //! outside any string or comment, at most [`LINE_LOOKBACK`] back from the line; the lines of one
 //! command share one pass, in order, and at most [`COMMAND_READ`] across all of them. Past
 //! either, a new line takes the indentation of the nearest non-blank line before it (in the
-//! languages of brackets and tags, and in Ruby, C, C++, Bash, Dart, Swift, Python, SQL, Java, Kotlin and XML, a level more
+//! languages of brackets and tags, and in Ruby, C, C++, Bash, Dart, Swift, Python, SQL, Java, Kotlin, Groovy and XML, a level more
 //! after an opener and one less before a closer, ADR 0164, ADR 0215, ADR 0343, ADR 0346, ADR 0347,
-//! ADR 0348, ADR 0356, ADR 0359 and ADR 0362), and an existing line keeps its own.
+//! ADR 0348, ADR 0356, ADR 0359, ADR 0362 and ADR 0363), and an existing line keeps its own.
 
 mod bash;
 mod c;
 mod dart;
 mod dockerfile;
 mod fundamental;
+mod groovy;
 mod java;
 mod just;
 mod kotlin;
@@ -342,6 +343,13 @@ pub fn kotlin(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budg
     pass::answers::<kotlin::Kotlin>(rope, settings, lines, budget)
 }
 
+/// The answers of Groovy's rules for `lines`, as [`rust`] (ADR 0363), as Gradle's own examples are
+/// written: all one level in, a block's contents, what a bracket holds and what goes on with a
+/// statement, a `case` one level in from its `switch`, and a line in a string over lines kept.
+pub fn groovy(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget) -> Vec<Answer> {
+    pass::answers::<groovy::Groovy>(rope, settings, lines, budget)
+}
+
 /// The answers of Swift's rules for `lines`, as [`rust`] (ADR 0346): a bracket's contents one
 /// level past its line, a statement that goes on one, a chain's line under the closer or the
 /// chain's line before it, `case` at its `switch`'s column, and a line inside a string kept.
@@ -542,6 +550,8 @@ pub(crate) fn indentation<'a>(
 
 #[cfg(test)]
 mod comment_tests;
+#[cfg(test)]
+mod groovy_tests;
 #[cfg(test)]
 mod java_tests;
 #[cfg(test)]

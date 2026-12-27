@@ -491,7 +491,7 @@ pub(super) fn places(
             let at = rope.line_start(row);
             let mut reached =
                 pass::pass_at::<Python>(rope, settings, at, pass.take(), false, budget)?;
-            let head = reached.head(budget);
+            let head = reached.head(settings, budget);
             let places = head.and_then(|head| reached.lexer.places(head.text()));
             pass = Some(reached);
             places
