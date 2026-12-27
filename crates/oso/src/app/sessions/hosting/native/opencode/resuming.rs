@@ -99,11 +99,14 @@ impl App {
     /// Native session `key`'s start on opencode is over, and it takes messages: a resume's row is said now, as
     /// one that failed before did not resume.
     pub(super) fn opencode_takes_messages(&mut self, key: SessionKey) {
-        let watch =
-            (self.hosting.natives.map.get_mut(&key)).and_then(|native| native.opencode.as_mut());
-        let Some(watch) = watch else {
+        let Some(native) = self.hosting.natives.map.get_mut(&key) else {
             return;
         };
+        let Some(watch) = &mut native.opencode else {
+            return;
+        };
+        let steers = (native.stream.as_ref()).is_some_and(|stream| stream.steers());
+        native.composing.steering.on_opencode(steers);
         watch.clock = None;
         // It is in the host's log now, which says so to the next oso whatever the blob says.
         let first = watch.first.take().is_some();

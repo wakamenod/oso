@@ -106,6 +106,12 @@ impl Turning {
         self.turns.by_plugin(prompted)
     }
 
+    /// Whether something may start a turn of the session's own, or does: a subagent's end, or what still runs
+    /// after an answer.
+    pub(super) fn goes_on(&self) -> bool {
+        self.turns.goes_on()
+    }
+
     /// The person's words go as the next message once the turn under way ends.
     pub(in crate::app::sessions::hosting::native) fn goes_on_with_words(&mut self) {
         self.worded = 2;
@@ -135,7 +141,11 @@ pub(in crate::app::sessions::hosting::native) fn holds_ends(native: &Native) -> 
         return false;
     }
     let (busy, queue) = (native.composing.busy, native.composing.queue());
-    watch.turning.words_go(busy, queue) || watch.turning.turns.goes_on()
+    watch.turning.words_go(busy, queue)
+        || watch.turning.turns.goes_on()
+        || native.composing.steering.reads_on()
+        // A turn may come with a message that opencode has not answered for.
+        || native.composing.steering.deadline().is_some()
 }
 
 impl App {

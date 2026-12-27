@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::sessions::driver::claude::wire::{steered, steering_message, user_message};
+use crate::sessions::driver::event::Steer;
 use crate::sessions::native::render::sending_rows;
 
 fn rows() -> Rows {
@@ -476,4 +477,77 @@ fn a_steer_dropped_unread_says_so() {
     read(&mut rows, &replay_of("Read", "id-3"));
     assert!(sending(&rows).is_empty());
     assert!(shown(&rows).contains("Stopped before claude read it: Two"));
+}
+
+fn steer(rows: &mut Rows, steer: Steer) -> Vec<RowChange> {
+    rows.apply(Event::Steer(steer))
+}
+
+/// On opencode one that joined the turn is the person's row, and a line under it says that it is unread, from a turn's
+/// end until it is read (ADR 0341, step 8.4).
+#[test]
+fn one_that_joined_is_a_row_marked_until_it_is_read() {
+    let id = || "steer-4".to_owned();
+    let mut rows = rows();
+    let _ = rows.steered("Also this", "steer-4");
+    assert_eq!(sending(&rows), "↳ Also this\n");
+    assert_eq!(steer(&mut rows, Steer::Joined(id())), [RowChange::Added(0)]);
+    assert_eq!((sending(&rows), rows.steer_waits()), (String::new(), false));
+    assert_eq!(shown(&rows), "〉Also this\n");
+    let unread = |sure| Steer::Unread { id: id(), sure };
+    assert_eq!(steer(&mut rows, unread(true)), [RowChange::Changed(0)]);
+    let line = |words| format!("〉Also this\n  {words}\n");
+    assert_eq!(
+        shown(&rows),
+        line("opencode reads this with your next message")
+    );
+    assert_eq!(rows.read_on(), [RowChange::Changed(0)]);
+    assert_eq!(shown(&rows), "〉Also this\n");
+    steer(&mut rows, unread(false));
+    assert_eq!(shown(&rows), line("opencode may not have read this yet"));
+    assert_eq!(steer(&mut rows, Steer::Read(id())), [RowChange::Changed(0)]);
+    assert_eq!(shown(&rows), "〉Also this\n");
+    assert_eq!(steer(&mut rows, unread(true)), []);
+}
+
+/// The next process gives its ids from the start again, and says nothing of what the one before had.
+#[test]
+fn the_process_after_gives_the_same_ids_again() {
+    let mut rows = rows();
+    let _ = rows.steered("one", "steer-4");
+    steer(&mut rows, Steer::Joined("steer-4".to_owned()));
+    assert_eq!(rows.process_ended(), [RowChange::Changed(0)]);
+    let _ = rows.steered("two", "steer-4");
+    assert!(rows.steer_waits());
+    steer(&mut rows, Steer::Joined("steer-4".to_owned()));
+    steer(&mut rows, Steer::Read("steer-4".to_owned()));
+    assert_eq!(
+        shown(&rows),
+        "〉one\n  opencode may not have read this yet\n\n〉two\n"
+    );
+}
+
+/// With no word of whether it was taken, it stands as unconfirmed, and is not sent again.
+#[test]
+fn one_opencode_does_not_answer_for_is_unconfirmed() {
+    let mut rows = rows();
+    let _ = rows.steered("Also this", "steer-4");
+    steer(&mut rows, Steer::Unsaid("steer-4".to_owned()));
+    assert!(sending(&rows).starts_with("✗ Also this\n"));
+    assert!(!rows.steer_waits());
+}
+
+/// Those that joined and may be unread count among the most that wait.
+#[test]
+fn at_most_eight_may_be_unread() {
+    let mut rows = rows();
+    for at in 0..8 {
+        assert!(rows.may_steer());
+        let id = format!("steer-{at}");
+        let _ = rows.steered("more", &id);
+        steer(&mut rows, Steer::Joined(id));
+    }
+    assert!(!rows.may_steer());
+    steer(&mut rows, Steer::Read("steer-0".to_owned()));
+    assert!(rows.may_steer());
 }

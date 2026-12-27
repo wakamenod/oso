@@ -6,7 +6,7 @@
 //!
 //! - It takes one from [`OLDEST`] on, as `system/init` says its version, and only if it says that
 //!   it can drop what it has not read ([`CANCELS`]). A version that does not read as three numbers
-//!   takes none: the message is queued, as before.
+//!   takes none: the message is queued, as before. opencode says so in its handshake.
 //! - After a turn that left a message unread, the session counts as busy until the next turn
 //!   starts, at most [`GAP`]: else a queued message would go first.
 
@@ -29,6 +29,10 @@ pub struct Steering {
     told: bool,
     /// The next turn is to start by then.
     by: Option<Instant>,
+    /// The person stopped the turn since the last message was sent into it.
+    stopped: bool,
+    /// The turn under way has only to read what the last one left (ADR 0341, step 8.4).
+    reads_on: bool,
 }
 
 impl Steering {
@@ -38,9 +42,29 @@ impl Steering {
         self.takes = cancels && version(&ready.version).is_some_and(|version| version >= OLDEST);
     }
 
+    /// Whether opencode takes one, as its handshake says; no `Ready` of its does.
+    pub fn on_opencode(&mut self, takes: bool) {
+        self.takes = takes;
+    }
+
+    /// A message goes into the turn.
+    pub fn sent(&mut self) {
+        self.stopped = false;
+    }
+
+    /// The person stopped the turn.
+    pub fn stop(&mut self) {
+        self.stopped = true;
+    }
+
+    /// Whether they did since the last message was sent into it.
+    pub fn stopped(&self) -> bool {
+        self.stopped
+    }
+
     /// The process ended: the next says for itself.
     pub fn process_ended(&mut self) {
-        (self.takes, self.by) = (false, None);
+        (self.takes, self.by, self.reads_on) = (false, None, false);
     }
 
     /// Whether the process takes a message into a turn.
@@ -58,6 +82,16 @@ impl Steering {
     pub fn turn_ended(&mut self, unread: bool, now: Instant) -> bool {
         self.by = unread.then(|| now + GAP);
         unread
+    }
+
+    /// opencode reads on after the turn that ended, as if that went on, if `reads`.
+    pub fn read_on(&mut self, reads: bool) {
+        self.reads_on = reads;
+    }
+
+    /// Whether it does.
+    pub fn reads_on(&self) -> bool {
+        self.reads_on
     }
 
     /// A turn runs.

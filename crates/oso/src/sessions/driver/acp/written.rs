@@ -18,7 +18,8 @@ use super::{Id, MAX_LINE};
 /// What oso wrote.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Written {
-    /// Its request of this number, but one that opens a session, and the person's message in it.
+    /// Its request of this number, but one that opens a session, and the person's message in it: a prompt's,
+    /// or one of the agent's own requests' that takes one as a prompt does.
     Request {
         number: u64,
         what: Sent,
@@ -82,7 +83,8 @@ pub fn written(line: &[u8]) -> Written {
                     directory: string(params, "cwd").unwrap_or_default().to_owned(),
                 });
             }
-            let text = (what == Sent::Prompt).then(|| said(params)).flatten();
+            let takes_one = matches!(what, Sent::Prompt | Sent::Other);
+            let text = takes_one.then(|| said(params)).flatten();
             Written::Request { number, what, text }
         }),
         None => Written::Other,
@@ -100,7 +102,7 @@ fn asks(method: &str) -> Sent {
     }
 }
 
-/// The text of the message that a prompt's `params` hold.
+/// The text of the message that a prompt's `params` hold; `None` for an empty prompt.
 fn said(params: &Map<String, Value>) -> Option<String> {
     let block = params.get("prompt")?.as_array()?.first()?.as_object()?;
     string(block, "text").map(str::to_owned)

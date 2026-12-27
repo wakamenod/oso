@@ -45,6 +45,7 @@ impl Description {
                 gap: false,
                 hidden: false,
                 worked: None,
+                unread: None,
             },
         }
     }

@@ -6,6 +6,7 @@ use super::super::connection::Sent;
 use super::super::handshake::{self, Open};
 use super::super::{Id, Why, options, prompt, refuse};
 use super::{Opening, Written, written};
+use crate::sessions::driver::opencode::lines;
 
 fn read(line: &str) -> Written {
     assert!(line.ends_with('\n'));
@@ -44,6 +45,11 @@ fn each_request_says_what_it_asked() {
         (
             prompt::prompt(5, "s", "two\nlines \"x\""),
             request(5, Sent::Prompt, Some("two\nlines \"x\"")),
+        ),
+        (prompt::empty(6, "s"), request(6, Sent::Prompt, None)),
+        (
+            lines::steer(6, "s", "wait"),
+            request(6, Sent::Other, Some("wait")),
         ),
         (
             options::set(6, "s", "model", "m"),

@@ -26,6 +26,7 @@ fn reply(text: &str) -> Row {
         gap: true,
         hidden: false,
         worked: None,
+        unread: None,
     }
 }
 

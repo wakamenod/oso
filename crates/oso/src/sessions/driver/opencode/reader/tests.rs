@@ -1,6 +1,6 @@
 //! Tests of the common events that opencode's lines give (ADR 0341): over the recorded lines,
 //! and over a few made ones. `asks` has what waits for the person, and how a refusal ends a turn;
-//! `turns` the ends the plugin tells; `taken` when a message is taken; `resuming` a conversation there is already;
+//! `turns` the ends the plugin tells; `taken` when a message is taken; `steering` what became of one sent into a turn; `resuming` a conversation there is already;
 //! `options` what it can be set to; `order` whatever lines come in whatever order.
 //!
 //! Must not depend on: `app`, threads or a process; these tests drive the pure part only.
@@ -12,6 +12,7 @@ mod loading;
 mod options;
 mod order;
 mod resuming;
+mod steering;
 mod taken;
 mod turns;
 
@@ -22,7 +23,9 @@ use crate::sessions::driver::acp::prompt;
 use crate::sessions::driver::acp::tests::RECORDED;
 use crate::sessions::driver::event::call::{Kind as CallKind, ToolResult};
 use crate::sessions::driver::event::images::Source;
+use crate::sessions::driver::event::turn::Fault;
 use crate::sessions::driver::event::{Block, BlockKind, MAX_TEXT, Part, Partial};
+use crate::sessions::driver::opencode::plugin::lines as plugin;
 
 const ROOT: &str = "ses_0000000000abcdefABCDEF0001";
 const CHILD: &str = "ses_0000000000abcdefABCDEF0002";

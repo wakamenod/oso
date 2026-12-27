@@ -243,6 +243,15 @@ impl Offered {
             )
     }
 
+    /// Whether opencode runs `text`, sent as a message, as a command: one it lists, or any while it has not
+    /// listed them. It trims a message first.
+    pub fn runs(&self, text: &str) -> bool {
+        first_word(text.trim_start_matches(ends_word)).is_some_and(|word| match &self.commands {
+            None => true,
+            Some(listed) => listed.iter().any(|command| command.name == word),
+        })
+    }
+
     /// Why `text` is not sent, if it is not.
     pub fn unsent<'a>(&self, text: &'a str) -> Option<Unsent<'a>> {
         let word = first_word(text).filter(|word| CLEARS.contains(word))?;

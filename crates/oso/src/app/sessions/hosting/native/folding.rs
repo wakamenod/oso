@@ -103,11 +103,19 @@ pub(super) fn fold(
             folded.changes.add(change);
         }
         // Its note says that a message sent into the turn waits.
-        folded.noted |= waited != native.rows.steer_waits();
+        let waits = native.rows.steer_waits();
+        folded.noted |= waited != waits;
+        // opencode answered after the turn's end: no turn comes with it.
+        if native.opencode.is_some() && waited && !waits {
+            native.composing.steering.no_turn_comes();
+        }
         // Read after the rows, which know whether a message sent into the turn was read.
-        if let Some(target) = target
-            && !composer::next_turn_comes(native, &target)
-        {
+        let Some(target) = target else {
+            continue;
+        };
+        if let Some(changes) = super::opencode::reads_on(native, &target, resumable) {
+            changes.into_iter().for_each(|it| folded.changes.add(it));
+        } else if !composer::next_turn_comes(native, &target) {
             native.composing.stream_turn(key, &target);
             folded.targets.push(target);
         }

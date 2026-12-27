@@ -2609,7 +2609,8 @@ a switch made with its command stands until that setting changes in the file
   sight, the echo area says `NAME (last reply): …`, the first sentence of its last reply, withheld
   from agents. Sent while a turn runs, a message is written into that turn, where the CLI takes it so
   (ADR 0303): it stands after `↳` at the transcript's end until the CLI says by its id that it was
-  read, and the modeline says `steered`. Else, and with `C-u C-u C-c C-c`, it waits in
+  read, and the modeline says `steered`; on opencode until it answers that the turn has it, and a line under one
+  that a turn left unread says so (ADR 0341, step 8.4). Else, and with `C-u C-u C-c C-c`, it waits in
   oso's queue, at most 20, shown grey at the transcript's end as `Queued (N)` and counted in the
   modeline; the first goes when the turn ends. On a queued row `RET` takes it back into the
   composer, `e` edits it in its place (`C-c C-c` puts it back, `C-c C-k` gives the edit up),
@@ -2625,7 +2626,7 @@ a switch made with its command stands until that setting changes in the file
   (5 s), `SIGINT` and a resume with `--resume` (Windows, which has no `SIGINT`, says so
   instead); the modeline says `interrupting` meanwhile, and the queue pauses until the next
   send. A steered message not read yet is dropped by that request and goes back into the composer, if
-  that is free; else it stands after `✗`, and `M-p` has it. `/` as an empty composer's first character, or `C-c /`, completes over the session's
+  that is free; else it stands after `✗`, and `M-p` has it; opencode keeps one that its turn has. `/` as an empty composer's first character, or `C-c /`, completes over the session's
   slash commands in the minibuffer (step 2d), each with its argument hint and description, and
   puts the one chosen first; a command sent shows as the person's row at once, and `/clear`
   is refused, as oso would not follow its new conversation. `/model` chosen there goes on to a

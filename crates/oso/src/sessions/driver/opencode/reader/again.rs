@@ -8,6 +8,7 @@
 //! - It sends nothing by itself meanwhile. An answer that a line needs, and that the oso before did not
 //!   write, is given at the end: opencode waits for it.
 //! - A request that is not open any more is not told, nor that it closed.
+//! - What joined a turn before and is not known to be read is in doubt here: no prompt goes for it.
 //! - Earlier turns that the oso before loaded are left out: `loading` has a process of its own for them.
 //! - **A gap**, as the host's log drops the oldest lines of a turn that fills it, is no line here. The lines
 //!   that `stream::host::holding` pins are never in one, so that the prompt, its cancel, what is open and the
@@ -15,10 +16,11 @@
 //!   and the number of a request that was answered, which may be used again.
 //! - A start that was not over comes to nothing here: its caller ends the session and resumes it.
 
+use super::super::super::acp::connection::Sent;
 use super::super::super::acp::written::{Written, written};
 use super::super::super::acp::{Id, parse};
 use super::loading::Loading;
-use super::{Gave, Own, Reader, Told};
+use super::{Gave, Own, Reader, Told, steering};
 use crate::sessions::driver::event::Event;
 
 /// One line of a host's log: who wrote it, and its number.
@@ -101,6 +103,8 @@ impl Reader {
             });
         }
         told.retain(|(_, told)| reader.still(told));
+        reader.steering.doubt();
+        steering::not_sent_since(&mut told);
         let reply = reply.into_iter().map(|(_, line)| line).collect();
         Ok(Again {
             reader,
@@ -122,9 +126,27 @@ impl Reader {
                 None
             }
             Written::Request {
+                number,
+                what: Sent::Other,
+                text: Some(text),
+            } => Some(Event::Steered {
+                text: text.clone(),
+                id: self.steering.sent(*number),
+            }),
+            Written::Request {
+                what: Sent::Prompt,
+                text: None,
+                ..
+            } => {
+                // An empty one: it goes once.
+                self.steering.doubt();
+                None
+            }
+            Written::Request {
                 text: Some(text), ..
             } => {
                 self.taken.sent(text);
+                self.steering.doubt();
                 Some(Event::Wrote(text.clone()))
             }
             _ => None,

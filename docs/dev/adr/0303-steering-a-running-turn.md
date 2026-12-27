@@ -244,7 +244,8 @@ on `system/init`, `assistant` and `result` (step 1 saw none on 2.1.346).
   session.
 - **At most 8 messages not read yet.** The next is queued, and the echo area says why.
 - **A picture** cannot be steered yet: the composer writes text alone.
-- **On opencode** a message is queued, as before; steering there is a step of its own.
+- **On opencode** other rules hold, as it takes a message but does not say when it was read:
+  [ADR 0341](0341-agent-drivers-per-session.md), "As built, step 8.4".
 
 ### After a turn that left one unread
 

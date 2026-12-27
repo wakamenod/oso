@@ -40,6 +40,9 @@ use super::{Failure, Id, Line, parse, refuse};
 pub const MAX_SENT: usize = 64;
 /// The most requests of the agent's open at once.
 pub const MAX_OPEN: usize = 32;
+/// The numbers from here on are not counted up: their sender picks them ([`Connection::send_as`]). No
+/// counted one comes near them: at a request a second, a process would take 31 years.
+pub const PICKED: u64 = 1_000_000_000;
 /// The most tool calls remembered.
 pub const MAX_CALLS: usize = 256;
 
@@ -51,7 +54,8 @@ pub enum Sent {
     /// The prompt whose answer ends the turn: one at a time.
     Prompt,
     Set,
-    /// One of the agent's own, whose answer its driver reads.
+    /// One of the agent's own, whose answer its driver reads. oso sends one kind alone, opencode's steering, so a
+    /// reader made again that has one waiting has a running session ([`Connection::settled`]).
     Other,
 }
 
@@ -210,6 +214,20 @@ impl Connection {
     /// number. `None`, with nothing to write, while a prompt waits for its answer and this is
     /// another, or while [`MAX_SENT`] wait.
     pub fn send(&mut self, what: Sent, line: impl FnOnce(u64) -> String) -> Option<(u64, String)> {
+        let number = self.last + 1;
+        let line = self.send_as(number, what, line)?;
+        self.last = number;
+        Some((number, line))
+    }
+
+    /// As [`Connection::send`], under `number`, one from [`PICKED`] on that was not sent before: one that an oso
+    /// made again without its line does not give to another request, whose answer it would else seem.
+    pub fn send_as(
+        &mut self,
+        number: u64,
+        what: Sent,
+        line: impl FnOnce(u64) -> String,
+    ) -> Option<String> {
         let second = what == Sent::Prompt && self.prompted();
         if second || self.sent.len() >= MAX_SENT {
             return None;
@@ -217,9 +235,8 @@ impl Connection {
         if what == Sent::Prompt {
             self.refused = 0;
         }
-        self.last += 1;
-        self.sent.insert(self.last, what);
-        Some((self.last, line(self.last)))
+        self.sent.insert(number, what);
+        Some(line(number))
     }
 
     /// Whether a prompt waits for its answer.

@@ -245,6 +245,7 @@ impl Rows {
     /// open, and a stream taken over that says a call again runs it again ([`Rows::run_again`]).
     pub fn process_ended(&mut self) -> Vec<RowChange> {
         let mut changes = self.close_turn();
+        changes.extend(self.joined_ended());
         changes.sort_by_key(|change| (change.row(), change.rank()));
         changes.dedup_by_key(|change| change.row());
         changes

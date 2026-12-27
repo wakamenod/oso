@@ -39,9 +39,14 @@ impl Taken {
         self.waits = Some(text.to_owned());
     }
 
+    /// Whether message `id` is among the last ones that came.
+    pub(super) fn knows(&self, id: &str) -> bool {
+        self.messages.iter().rev().any(|known| known == id)
+    }
+
     /// Notes message `id`. Whether it was not there before.
     fn message(&mut self, id: &str) -> bool {
-        if self.messages.iter().rev().any(|known| known == id) {
+        if self.knows(id) {
             return false;
         }
         if self.messages.len() >= MAX_MESSAGES {

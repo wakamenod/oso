@@ -14,7 +14,7 @@ use crate::sessions::native::control::Control;
 use crate::sessions::native::queue::{MAX_MESSAGE, NotSteered, Run, Sent, Turn};
 use crate::sessions::state::Target;
 use crate::sessions::stream::NotSent;
-use crate::sessions::worker::{Job, SessionKey};
+use crate::sessions::worker::SessionKey;
 
 /// Which way the person sends the composer's text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,8 +29,10 @@ pub(in crate::app) enum Way {
 
 /// Whether the process of `native` takes `text` into a turn, or why not.
 pub(super) fn able(native: &Native, text: &str) -> Result<(), NotSteered> {
+    if native.opencode.is_some() {
+        return super::super::opencode::able(native, text);
+    }
     let takes = native.composing.steering.takes()
-        && native.opencode.is_none()
         && (native.stream.as_ref()).is_some_and(|stream| stream.gives_ids());
     if !takes {
         return Err(NotSteered::Unable);
@@ -60,7 +62,8 @@ pub(super) fn decided(
             (queue.steer(text, turn, able), why)
         }
         Way::Queue => (queue.send(text, turn), None),
-        Way::Now if native.rows.steer_waits() => {
+        // opencode gives the model what joined the turn before its next prompt.
+        Way::Now if native.opencode.is_none() && native.rows.steer_waits() => {
             let able = able_now(native.control.as_ref(), able);
             (queue.steer_now(text, turn, able), None)
         }
@@ -113,21 +116,19 @@ impl App {
     /// The sessions whose next turn did not come by `now` are idle: what was sent into the last is
     /// unconfirmed, and nothing is sent again by itself.
     pub(in crate::app::sessions::hosting::native) fn steering_due(&mut self, now: Instant) {
+        let idle = Target::Idle { visible: true };
         let mut gave_up = Vec::new();
         for (key, native) in self.hosting.natives.map.iter_mut() {
             if !native.composing.steering.gave_up(now) {
                 continue;
             }
             native.rows.steers_given_up();
-            let idle = Target::Idle { visible: true };
             native.composing.stream_turn(*key, &idle);
             super::super::sending::sync(&mut self.editor, native);
-            if let Some(worker) = &self.sessions {
-                worker.send(Job::Stream(*key, idle));
-            }
             gave_up.push(*key);
         }
         for key in gave_up {
+            self.tell_turn(key, idle);
             self.write_native_note(key);
             self.request_redraw();
         }
@@ -157,6 +158,7 @@ impl App {
         super::super::draw(&mut self.editor, native, change);
         native.spoke = true;
         native.composing.suggestion = None;
+        native.composing.steering.sent();
         true
     }
 
@@ -180,8 +182,8 @@ impl App {
     /// Interrupts the turn of native session `key` for the message just put first in its queue.
     pub(super) fn interrupt_for_queued(&mut self, key: SessionKey) {
         let interrupted = self.native_interrupt(key, false);
-        let waits =
-            (self.hosting.natives.map.get(&key)).is_some_and(|native| native.rows.steer_waits());
+        let waits = (self.hosting.natives.map.get(&key))
+            .is_some_and(|native| native.opencode.is_none() && native.rows.steer_waits());
         if waits {
             // The process starts a turn with those by itself, before the queue's.
             self.editor
@@ -206,6 +208,7 @@ impl App {
         if text.is_empty() {
             return;
         }
+        let program = native.driver.name();
         let back = self.put_dropped_back(key, &text);
         if let Some(native) = self.hosting.natives.map.get_mut(&key) {
             if back {
@@ -219,8 +222,10 @@ impl App {
         }
         self.steering_due(Instant::now());
         self.editor.message(match back {
-            true => "Stopped: what claude had not read is back in the composer",
-            false => "Stopped before claude read your last message: M-p brings it back",
+            true => format!("Stopped: what {program} had not read is back in the composer"),
+            false => {
+                format!("Stopped before {program} read your last message: M-p brings it back")
+            }
         });
         self.write_native_note(key);
         self.request_redraw();
@@ -269,8 +274,14 @@ impl App {
         let native = self.hosting.natives.map.get_mut(&key)?;
         match why? {
             NotSteered::Command => Some("Queued for the turn's end: a command runs between turns"),
+            NotSteered::Unread if native.opencode.is_some() => {
+                Some("Queued for the turn's end: opencode has not read the last 8 messages yet")
+            }
             NotSteered::Unread => {
                 Some("Queued for the turn's end: claude has not read the last 8 messages yet")
+            }
+            NotSteered::Waits => {
+                Some("Queued for the turn's end: opencode still takes your last message")
             }
             NotSteered::Unable if native.opencode.is_none() => (native.composing.steering.tell())
                 .then_some("This claude takes messages only between turns: queued"),

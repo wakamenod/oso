@@ -161,10 +161,65 @@ fn a_set_is_held_with_its_answer() {
     assert_eq!(log.holding.pins(), [1, 2, 3, 4, commands, said]);
 }
 
+fn steer(id: u64) -> String {
+    let text = r#"[{"type":"text","text":"wait"}]"#;
+    format!(
+        r#"{{"id":{id},"method":"_session/steering","params":{{"sessionId":"s","prompt":{text}}}}}"#
+    )
+}
+
+fn steered(id: u64, outcome: &str) -> String {
+    format!(r#"{{"id":{id},"result":{{"outcome":"{outcome}"}}}}"#)
+}
+
+fn reply(message: &str) -> String {
+    let content = r#"{"type":"text","text":"x"}"#;
+    let update = format!(
+        r#"{{"sessionUpdate":"agent_message_chunk","messageId":"{message}","content":{content}}}"#
+    );
+    format!(r#"{{"method":"session/update","params":{{"sessionId":"s","update":{update}}}}}"#)
+}
+
+/// A message sent into a turn is held with its answer until a new message reads it; one that no turn took is
+/// let go, and the next takes the place of the last.
+#[test]
+fn a_message_sent_into_a_turn_is_held_until_it_is_read() {
+    let mut log = open();
+    let turn = log.oso(&prompt(3));
+    log.opencode(&reply("m1"));
+    let first = log.oso(&steer(4));
+    assert_eq!(log.holding.pins(), [1, 2, 3, 4, turn, first]);
+    let joined = log.opencode(&steered(4, "injected"));
+    log.opencode(&reply("m1"));
+    assert_eq!(log.holding.pins(), [1, 2, 3, 4, turn, first, joined]);
+    let second = log.oso(&steer(5));
+    let also = log.opencode(&steered(5, "injected"));
+    assert_eq!(log.holding.pins(), [1, 2, 3, 4, turn, second, also]);
+    log.opencode(&reply("m2"));
+    assert_eq!(log.holding.pins(), [1, 2, 3, 4, turn]);
+    log.oso(&steer(6));
+    log.opencode(&steered(6, "promptRequired"));
+    assert_eq!(log.holding.pins(), [1, 2, 3, 4, turn]);
+}
+
+/// An empty prompt is of the last one's turn: it is not held, and that one stays so.
+#[test]
+fn an_empty_prompt_is_not_held() {
+    let mut log = open();
+    let turn = log.oso(&prompt(3));
+    let answered = log.opencode(&answer(3));
+    log.oso(
+        r#"{"id":1000000004,"method":"session/prompt","params":{"sessionId":"s","prompt":[]}}"#,
+    );
+    log.opencode(&answer(1_000_000_004));
+    assert_eq!(log.holding.pins(), [1, 2, 3, 4, turn, answered]);
+    assert_eq!(log.holding.floor(), turn);
+}
+
 /// Every kind of line held at once: a step that adds one is to change this number, with the host's limit in
 /// sight.
 #[test]
-fn the_most_held_is_59_of_the_hosts_64() {
+fn the_most_held_is_61_of_the_hosts_64() {
     let mut log = open();
     log.opencode(&update("available_commands_update", "availableCommands"));
     log.oso(&set(3));
@@ -176,9 +231,11 @@ fn the_most_held_is_59_of_the_hosts_64() {
         log.opencode(&child(&format!("c{id}"), "running"));
     }
     log.oso(r#"{"method":"session/cancel","params":{"sessionId":"s"}}"#);
+    log.oso(&steer(6));
+    log.opencode(&steered(6, "injected"));
     log.opencode(&answer(5));
-    assert_eq!(log.holding.pins().len(), 59);
-    assert_eq!(super::MAX_HELD, 59);
+    assert_eq!(log.holding.pins().len(), 61);
+    assert_eq!(super::MAX_HELD, 61);
     assert_eq!(oso_session_host::limits::MAX_PINS, 64);
 }
 
