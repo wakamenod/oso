@@ -1,0 +1,142 @@
+//! What a run of tests did (ADR 0361, step 4): how many passed, and each failure with its words and
+//! its place, from cargo's text or Go's JSON.
+//!
+//! Must not depend on: the editor, the file system, threads or processes; these are rules over
+//! text.
+//!
+//! - **A test writes what it likes,** so what is read here is what the tool's output says and no
+//!   proof. A caller goes by how the program ended first: a run that failed is never shown as passed.
+//! - Every list has a bound, and a line costs what it holds, whatever came before it.
+//! - Go's JSON holds text whose control characters are escaped, which the cleaning of the run's
+//!   output passes by: it is cleaned after it is read (`results/go.rs`).
+
+mod cargo;
+mod go;
+
+/// The most failures kept.
+const MAX_FAILURES: usize = 1000;
+
+/// The most bytes kept of a failure's words.
+const MAX_MESSAGE: usize = 4 * 1024;
+
+/// The most bytes of a name: one longer is cut, as it is only shown.
+const MAX_NAME: usize = 1024;
+
+/// A file, as far as the tool tells it, with the line and the column, from 1.
+pub(super) type Place = (String, usize, Option<usize>);
+
+/// A test that failed.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(super) struct Failure {
+    /// The test program or the package it is in, as the tool names it, if it does.
+    pub(super) of: String,
+    pub(super) name: String,
+    /// What it wrote, whole lines, at most [`MAX_MESSAGE`] bytes.
+    pub(super) message: String,
+    pub(super) place: Option<Place>,
+}
+
+/// How a run of tests went, as far as it was read.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(super) struct Results {
+    pub(super) passed: usize,
+    pub(super) failed: usize,
+    pub(super) ignored: usize,
+    /// The first of those that failed.
+    pub(super) failures: Vec<Failure>,
+    /// The test that ran, if it was one alone, whether it passed or failed.
+    pub(super) only: Option<String>,
+}
+
+impl Results {
+    /// Whether no test ran, though the program may have ended well.
+    pub(super) fn none_ran(&self) -> bool {
+        self.passed == 0 && self.failed == 0
+    }
+
+    fn fail(&mut self, failure: Failure) {
+        if self.failures.len() < MAX_FAILURES {
+            self.failures.push(failure);
+        }
+    }
+}
+
+/// Reads the output of a run of tests, whole lines at a time.
+#[derive(Debug)]
+pub(super) enum Reader {
+    Cargo(Box<cargo::Reader>),
+    Go(Box<go::Reader>),
+}
+
+impl Reader {
+    /// For `cargo test`.
+    pub(super) fn cargo() -> Self {
+        Self::Cargo(Box::default())
+    }
+
+    /// For `go test -json` in the directory `at`, whose `go.mod` is of the module `module`.
+    pub(super) fn go(at: &str, module: &str) -> Self {
+        Self::Go(Box::new(go::Reader::new(at, module)))
+    }
+
+    /// Reads `text`, whole cleaned lines, and gives what to show of it.
+    pub(super) fn read(&mut self, text: &str) -> String {
+        match self {
+            Self::Cargo(cargo) => {
+                text.lines().for_each(|line| cargo.line(line));
+                text.to_owned()
+            }
+            Self::Go(go) => {
+                let mut shown = String::new();
+                text.lines().for_each(|line| go.line(line, &mut shown));
+                shown
+            }
+        }
+    }
+
+    /// What was read, once the program ended, and the last of what to show.
+    pub(super) fn finish(self) -> (Results, String) {
+        match self {
+            Self::Cargo(cargo) => (cargo.finish(), String::new()),
+            Self::Go(go) => go.finish(),
+        }
+    }
+}
+
+/// Adds `line` and a line break to `message` as far as [`MAX_MESSAGE`] allows.
+fn add_line(message: &mut String, line: &str) {
+    let room = MAX_MESSAGE.saturating_sub(message.len() + 1);
+    if room > 0 {
+        message.push_str(&line[..line.floor_char_boundary(room.min(line.len()))]);
+        message.push('\n');
+    }
+}
+
+/// `name`, cut at [`MAX_NAME`] bytes.
+fn cut(name: &str) -> &str {
+    &name[..name.floor_char_boundary(MAX_NAME.min(name.len()))]
+}
+
+/// The place that `text` begins with, as `PATH:LINE` or `PATH:LINE:COLUMN`.
+fn place_at(text: &str) -> Option<Place> {
+    let number = |text: &str| {
+        let end = text
+            .find(|c: char| !c.is_ascii_digit())
+            .unwrap_or(text.len());
+        let number = text[..end].parse().ok().filter(|of: &usize| *of > 0)?;
+        Some((number, end))
+    };
+    // The first colon that a number follows: a path may hold others.
+    let (at, line, end) = (text.match_indices(':').take(8))
+        .find_map(|(at, _)| number(&text[at + 1..]).map(|(line, end)| (at, line, at + 1 + end)))
+        .filter(|(at, ..)| (1..=MAX_NAME).contains(at))?;
+    let column = text[end..].strip_prefix(':').and_then(number);
+    Some((
+        text[..at].to_owned(),
+        line,
+        column.map(|(column, _)| column),
+    ))
+}
+
+#[cfg(test)]
+mod tests;

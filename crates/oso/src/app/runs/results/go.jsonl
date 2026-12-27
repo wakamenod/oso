@@ -1,0 +1,45 @@
+{"Action":"start","Package":"ex.com/m"}
+{"Action":"output","Package":"ex.com/m","Output":"?   \tex.com/m\t[no test files]\n"}
+{"Action":"skip","Package":"ex.com/m","Elapsed":0}
+{"Action":"start","Package":"ex.com/m/gone"}
+{"Action":"start","Package":"ex.com/m/sub"}
+{"Action":"run","Package":"ex.com/m/gone","Test":"TestLeaves"}
+{"Action":"output","Package":"ex.com/m/gone","Test":"TestLeaves","Output":"=== RUN   TestLeaves\n","OutputType":"frame"}
+{"Action":"output","Package":"ex.com/m/gone","Output":"FAIL\tex.com/m/gone\t0.378s\n","OutputType":"frame"}
+{"Action":"fail","Package":"ex.com/m/gone","Elapsed":0.38}
+{"Action":"run","Package":"ex.com/m/sub","Test":"TestAdd"}
+{"Action":"output","Package":"ex.com/m/sub","Test":"TestAdd","Output":"=== RUN   TestAdd\n","OutputType":"frame"}
+{"Action":"run","Package":"ex.com/m/sub","Test":"TestAdd/one_two"}
+{"Action":"output","Package":"ex.com/m/sub","Test":"TestAdd/one_two","Output":"=== RUN   TestAdd/one_two\n","OutputType":"frame"}
+{"Action":"output","Package":"ex.com/m/sub","Test":"TestAdd/one_two","Output":"    s_test.go:6: got 1\n","OutputType":"error"}
+{"Action":"output","Package":"ex.com/m/sub","Test":"TestAdd/one_two","Output":"        and more\n","OutputType":"error-continue"}
+{"Action":"output","Package":"ex.com/m/sub","Test":"TestAdd/one_two","Output":"--- FAIL: TestAdd/one_two (0.00s)\n","OutputType":"frame"}
+{"Action":"fail","Package":"ex.com/m/sub","Test":"TestAdd/one_two","Elapsed":0}
+{"Action":"run","Package":"ex.com/m/sub","Test":"TestAdd/ok"}
+{"Action":"output","Package":"ex.com/m/sub","Test":"TestAdd/ok","Output":"=== RUN   TestAdd/ok\n","OutputType":"frame"}
+{"Action":"output","Package":"ex.com/m/sub","Test":"TestAdd/ok","Output":"--- PASS: TestAdd/ok (0.00s)\n","OutputType":"frame"}
+{"Action":"pass","Package":"ex.com/m/sub","Test":"TestAdd/ok","Elapsed":0}
+{"Action":"output","Package":"ex.com/m/sub","Test":"TestAdd","Output":"--- FAIL: TestAdd (0.00s)\n","OutputType":"frame"}
+{"Action":"fail","Package":"ex.com/m/sub","Test":"TestAdd","Elapsed":0}
+{"Action":"run","Package":"ex.com/m/sub","Test":"TestOwn"}
+{"Action":"output","Package":"ex.com/m/sub","Test":"TestOwn","Output":"=== RUN   TestOwn\n","OutputType":"frame"}
+{"Action":"run","Package":"ex.com/m/sub","Test":"TestOwn/fine"}
+{"Action":"output","Package":"ex.com/m/sub","Test":"TestOwn/fine","Output":"=== RUN   TestOwn/fine\n","OutputType":"frame"}
+{"Action":"output","Package":"ex.com/m/sub","Test":"TestOwn/fine","Output":"--- PASS: TestOwn/fine (0.00s)\n","OutputType":"frame"}
+{"Action":"pass","Package":"ex.com/m/sub","Test":"TestOwn/fine","Elapsed":0}
+{"Action":"output","Package":"ex.com/m/sub","Test":"TestOwn","Output":"    s_test.go:9: \u001b[31mred\u001b[0m\n","OutputType":"error"}
+{"Action":"output","Package":"ex.com/m/sub","Test":"TestOwn","Output":"--- FAIL: TestOwn (0.00s)\n","OutputType":"frame"}
+{"Action":"fail","Package":"ex.com/m/sub","Test":"TestOwn","Elapsed":0}
+{"Action":"run","Package":"ex.com/m/sub","Test":"TestPrints"}
+{"Action":"output","Package":"ex.com/m/sub","Test":"TestPrints","Output":"=== RUN   TestPrints\n","OutputType":"frame"}
+{"Action":"output","Package":"ex.com/m/sub","Test":"TestPrints","Output":"no line end{\"Action\":\"pass\",\"Test\":\"Fake\"}\n"}
+{"Action":"output","Package":"ex.com/m/sub","Test":"TestPrints","Output":"--- FAIL: TestPrints (0.00s)\n","OutputType":"frame"}
+{"Action":"fail","Package":"ex.com/m/sub","Test":"TestPrints","Elapsed":0}
+{"Action":"run","Package":"ex.com/m/sub","Test":"TestSkip"}
+{"Action":"output","Package":"ex.com/m/sub","Test":"TestSkip","Output":"=== RUN   TestSkip\n","OutputType":"frame"}
+{"Action":"output","Package":"ex.com/m/sub","Test":"TestSkip","Output":"    s_test.go:11: no\n"}
+{"Action":"output","Package":"ex.com/m/sub","Test":"TestSkip","Output":"--- SKIP: TestSkip (0.00s)\n","OutputType":"frame"}
+{"Action":"skip","Package":"ex.com/m/sub","Test":"TestSkip","Elapsed":0}
+{"Action":"output","Package":"ex.com/m/sub","Output":"FAIL\n","OutputType":"frame"}
+{"Action":"output","Package":"ex.com/m/sub","Output":"FAIL\tex.com/m/sub\t0.668s\n","OutputType":"frame"}
+{"Action":"fail","Package":"ex.com/m/sub","Elapsed":0.67}
