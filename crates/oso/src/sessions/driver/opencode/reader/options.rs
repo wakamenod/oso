@@ -1,5 +1,5 @@
 //! What a session on opencode can be set to and which slash commands it lists, as the reader keeps them
-//! and gives them to all (ADR 0341, step 8.1); and the line that sets one.
+//! and gives them to all (ADR 0341, steps 8.1 and 8.2); and the line that sets one.
 //!
 //! Must not depend on: threads, files, sockets or the UI; it is given lines, and gives events and lines.
 //!
@@ -22,6 +22,7 @@ pub(super) struct Kept {
     options: Options,
     model: Option<String>,
     effort: Option<String>,
+    agent: Option<String>,
     commands: Option<Vec<Command>>,
 }
 
@@ -40,6 +41,7 @@ impl Reader {
         let id = match of {
             Of::Model => self.kept.model.clone(),
             Of::Effort => self.kept.effort.clone(),
+            Of::Agent => self.kept.agent.clone(),
         }?;
         let line = |number| options::set(number, &session, &id, value);
         self.connection.send(Sent::Set, line).map(|(_, line)| line)
@@ -88,7 +90,7 @@ impl Reader {
             self.window = None;
             self.model = value;
         }
-        (self.kept.model, self.kept.effort) = (model, effort);
+        (self.kept.model, self.kept.effort, self.kept.agent) = (model, effort, agent);
         if now == self.kept.options {
             return None;
         }

@@ -15,12 +15,14 @@
 //!   the mode the person's Claude Code settings give it (the author's Q-B2).
 //! - Only the person switches: the command is `Person`, and no agent or channel method sets a
 //!   mode. `bypassPermissions` and `dontAsk` are never sent.
+//! - A session on opencode has agents in the place of modes: `opencode::setting` goes to the next.
 //! - Why a request fell back is logged as the CLI said it, escaped.
 
 use std::time::Instant;
 
 use super::Native;
 use crate::app::App;
+use crate::sessions::driver::Driver;
 use crate::sessions::driver::claude::wire::control::Answer;
 use crate::sessions::driver::event::Event;
 use crate::sessions::driver::request::Request;
@@ -59,8 +61,12 @@ impl App {
         Some(process(native, !self.native_resume_held(key)))
     }
 
-    /// `native-session-cycle-mode`: switches native session `key` to its next mode.
+    /// `native-session-cycle-mode`: switches native session `key` to its next mode, or on opencode to its
+    /// next agent.
     pub(super) fn native_cycle_mode(&mut self, key: SessionKey) {
+        if self.hosting.natives.driver(key) == Some(Driver::Opencode) {
+            return self.next_agent(key);
+        }
         let Some(process) = self.mode_process(key) else {
             return;
         };

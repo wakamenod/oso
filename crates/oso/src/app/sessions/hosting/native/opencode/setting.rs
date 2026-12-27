@@ -1,5 +1,5 @@
-//! A session on opencode set to another model or effort from its composer, and what of its slash commands
-//! is not sent (ADR 0341, step 8.1). The rules and the words are `sessions::native::options`'.
+//! A session on opencode set to another model or effort from its composer, or to its next agent, and what of its slash commands
+//! is not sent (ADR 0341, steps 8.1 and 8.2). The rules and the words are `sessions::native::options`'.
 //!
 //! Must not depend on: key presses, how a frame is drawn, or opencode's lines.
 //!
@@ -11,7 +11,8 @@
 use crate::app::App;
 use crate::sessions::driver::Driver;
 use crate::sessions::driver::event::Event;
-use crate::sessions::native::options::{Offered, Typed, Unsent, name, typed};
+use crate::sessions::driver::event::options::Of;
+use crate::sessions::native::options::{Offered, Unsent, name, typed};
 use crate::sessions::stream::NotSent;
 use crate::sessions::worker::SessionKey;
 
@@ -27,26 +28,43 @@ impl App {
         let Some(typed) = typed(text).filter(|_| on_opencode) else {
             return false;
         };
-        match self.set_on_opencode(key, typed) {
+        let native = self.hosting.natives.map.get(&key);
+        // The text belongs to a message in the queue.
+        if native.is_some_and(|native| native.composing.queue().editing().is_some()) {
+            let of = name(typed.of);
+            self.editor.message(format!(
+                "A /{of} is not queued: send it from the composer once this edit is over"
+            ));
+            return true;
+        }
+        match self.set_on_opencode(key, typed.of, |offered| offered.wanted(typed)) {
             Ok(()) => self.sent_from_composer(key, text),
             Err(why) => self.editor.message(why),
         }
         true
     }
 
-    /// Asks what `typed` says of session `key`; else why not.
-    fn set_on_opencode(&mut self, key: SessionKey, typed: Typed<'_>) -> Result<(), String> {
-        let of = name(typed.of);
+    /// Sets session `key`, on opencode, to its next agent. What is asked shows once opencode answers.
+    pub(in crate::app::sessions::hosting::native) fn next_agent(&mut self, key: SessionKey) {
+        if let Err(why) = self.set_on_opencode(key, Of::Agent, Offered::next_agent) {
+            self.editor.message(why);
+        }
+    }
+
+    /// Asks that session `key` has `setting` as `wanted` says; else why not.
+    fn set_on_opencode(
+        &mut self,
+        key: SessionKey,
+        setting: Of,
+        wanted: impl FnOnce(&Offered) -> Result<String, String>,
+    ) -> Result<(), String> {
+        let of = name(setting);
         let gone = || format!("The session does not run: resume it to change the {of}");
-        // The oso before left it running, and it is still to be found or taken over.
         let awaited = self.native_awaited(key);
         let native = self.hosting.natives.map.get_mut(&key).ok_or_else(gone)?;
-        // The text belongs to a message in the queue.
-        if native.composing.queue().editing().is_some() {
-            return Err(format!(
-                "A /{of} is not queued: send it from the composer once this edit is over"
-            ));
-        }
+        // The oso before left it running, and it is still to be found or taken over. One taken over runs here,
+        // though it is awaited until that oso has gone.
+        let awaited = awaited && native.stream.is_none();
         let watch = native.opencode.as_mut();
         if awaited || watch.as_ref().is_some_and(|watch| watch.starts()) {
             return Err(format!(
@@ -55,13 +73,13 @@ impl App {
         }
         let watch = watch.filter(|watch| !watch.ended).ok_or_else(gone)?;
         let stream = native.stream.as_ref().ok_or_else(gone)?;
-        let value = watch.offered.wanted(typed)?;
+        let value = wanted(&watch.offered)?;
         if stream.setting() {
             return Err("The last change is still being made".into());
         }
-        match stream.set(typed.of, &value) {
+        match stream.set(setting, &value) {
             Ok(()) => {
-                watch.offered.asked(typed.of);
+                watch.offered.asked(setting);
                 Ok(())
             }
             Err(NotSent::Full | NotSent::Unable) => {

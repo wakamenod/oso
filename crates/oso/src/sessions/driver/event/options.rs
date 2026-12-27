@@ -1,5 +1,5 @@
 //! What a session can be set to while it runs, and the slash commands its backend lists, where it says
-//! them as opencode does (ADR 0341, step 8.1). Claude Code gives neither: its models come with the
+//! them as opencode does (ADR 0341, steps 8.1 and 8.2). Claude Code gives neither: its models come with the
 //! answer to `initialize`, and its commands with `Ready`.
 //!
 //! Must not depend on: JSON, a backend's lines, threads or the UI; plain types.
@@ -24,6 +24,7 @@ impl Options {
         match of {
             Of::Model => self.model.as_ref(),
             Of::Effort => self.effort.as_ref(),
+            Of::Agent => self.agent.as_ref(),
         }
     }
 }
@@ -33,6 +34,7 @@ impl Options {
 pub enum Of {
     Model,
     Effort,
+    Agent,
 }
 
 /// One setting: the value in force, and those it can have.

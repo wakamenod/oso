@@ -1617,6 +1617,10 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   - **Completion makes a project's command easier to send.** Its file can hold a shell block that opencode runs with no
     request when the person sends the command (section 5 of the ADR). oso cannot see which commands hold one, so it marks
     none. They are listed only for a session in a project the person trusted, and only the person sends one.
+  - **An agent of opencode's is no permission mode** (step 8.2). `S-TAB` goes through them, and only the person presses it.
+    What asks stays oso's hook and policies, whatever the agent. Its name may be a project's, so the footer shows it
+    escaped and cut, behind oso's word `agent`, in the quiet colour, and after the warning of `"own"`. opencode calls
+    its agent `plan` read-only, but its shell runs what is allowed: oso shows no description of an agent.
   - **A command that the agent detached lives on** after a stop, oso's exit and oso's death.
 - A native session's control layer (ADR 0165, step 2c) writes only `initialize`,
   `interrupt`, `get_usage` (part 3a) and `set_permission_mode` (part 3b), and reads of an

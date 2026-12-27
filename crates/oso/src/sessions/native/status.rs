@@ -148,8 +148,10 @@ impl StatusLine {
                     .model
                     .as_ref()
                     .and_then(|model| model.now.as_deref());
-                // The effort beside it may have changed alone.
-                noted(&mut self.set, now.unwrap_or_default(), Kind::Id) || now.is_some()
+                // The effort beside it, or the agent, may have changed alone.
+                noted(&mut self.set, now.unwrap_or_default(), Kind::Id)
+                    || now.is_some()
+                    || options.agent.is_some()
             }
             Event::Message(answer) if answer.parent.is_none() => {
                 let Some(usage) = &answer.usage else {
