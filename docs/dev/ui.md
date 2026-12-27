@@ -2899,8 +2899,8 @@ a switch made with its command stands until that setting changes in the file
   - The session the tree's window shows has a faint fill and, while the pane is not selected, the
     accent bar at the edge; selected, the row at point has point's fill and the bar.
   - Its header's pill is `Spaces`, with the grouping, and at the right are
-    `C-c a C-u s to enter` (the keys of `sessions`' menu head as bound, ADR 0143, with `C-u`
-    inside the menu, which holds in a terminal too, or those of `sessions-select`) or
+    `C-c a o to enter` (the keys of `sessions-select` as bound, the person's own before the
+    Agents menu's, ADR 0140) or
     `q back · TAB fold · ? keys`.
   - A worktree git makes outside oso shows within a second or two. Sessions run outside oso are
     listed under their worktree, dim and `outside`; those in no project of the tree go in a folded
@@ -2908,9 +2908,10 @@ a switch made with its command stands until that setting changes in the file
     it is shown, the agent channel's commands answer in the echo area only.
   - `C-c a s` (`sessions`): shows the list, not selected, if hidden, and hides it if shown;
     the selected window keeps the keys, or, if the list had them, the tree's window selected
-    last gets them. With `C-u` (`C-c a C-u s`, `sessions-select`, and `q` in the list; in a
-    terminal, `C-u` before `C-c a` goes to the program): shows and selects the list if hidden,
-    selects it if shown, and goes back to the tree's window selected last if it is selected.
+    last gets them. `C-c a o` (`sessions-select`, also `q` in the list), in every buffer:
+    shows and selects the list if hidden, selects it if shown, and goes back to the tree's
+    window selected last if it is selected. However the person enters it, the pull requests
+    that are due are read (ADR 0243).
     Hidden by the person, by `C-c a s` or `C-x 0`, it stays hidden until asked for
     again. `C-x o` skips it, and so does `C-x 0` in another window; a click or
     `windmove-left` reaches it. While it is selected, `C-x 2`, `C-x 3`, `C-x 1`, `M-,`, `M-/`,

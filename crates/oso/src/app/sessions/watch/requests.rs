@@ -138,8 +138,8 @@ impl App {
         None
     }
 
-    /// `C-u C-c a s` (Q1): hidden, it shows and is selected; shown, it is selected; selected,
-    /// the tree's window selected last is (ADR 0140, as amended on 2026-12-21).
+    /// `C-c a o`: hidden, it shows and is selected; shown, it is selected; selected, the tree's
+    /// window selected last is (ADR 0140, as amended on 2026-12-27).
     fn select_sessions_list(&mut self) {
         if !self.sessions_list_shown() {
             self.show_sessions_side();
@@ -153,7 +153,7 @@ impl App {
             self.editor.other_window(1);
         } else {
             self.editor.select_window(side);
-            self.pane_entered();
+            self.person_may_have_entered();
         }
     }
 

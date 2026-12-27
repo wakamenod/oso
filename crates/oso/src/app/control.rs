@@ -42,6 +42,8 @@ impl App {
         let result = self.answer_control(event_loop, op, received, reply, passed);
         self.dispatcher.set_input_from_socket(false);
         if let Some((reply, result)) = result {
+            // A key, a click or a command from the socket stands for the person's.
+            self.person_may_have_entered();
             self.note_remote_questions(newest);
             let _ = reply.send(result);
         }

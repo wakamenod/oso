@@ -156,25 +156,23 @@ impl Dispatcher {
         self.where_is_in(&layers, name, self.hidden_now())
     }
 
-    /// The shortest keys of a menu's head that runs the command named `name`, in the layers
-    /// every buffer has: the keys that open the menu, and the head's key. A prefix argument
-    /// pressed between them reaches the head in a terminal too, where `C-u` before them goes to
-    /// the program (ADR 0140, as amended on 2026-12-21).
-    pub fn menu_head_anywhere(&self, name: &str) -> Option<(String, String)> {
+    /// [`Dispatcher::where_is_anywhere`], but a key the user bound to the command itself is
+    /// named before a shorter one of oso's (ADR 0140, as amended on 2026-12-27).
+    pub fn where_is_users_first(&self, name: &str) -> String {
         let layers = Layers {
             user: self.keymaps.user(),
             ..Layers::global(&self.keymaps.global)
         };
-        let target = self.registry.lookup(name)?;
+        let target = (self.registry.lookup(name)).filter(|_| !self.hidden_now().contains(&name));
         let mut shortest = HashMap::new();
-        for (keys, id) in self.menu_heads(&layers, self.hidden_now()) {
-            if id == target && keys.len() > 1 {
-                keep_shortest(&mut shortest, (), &keys);
-            }
+        if let (Some(user), Some(target)) = (self.keymaps.user(), target) {
+            user.bindings(|keys, id| {
+                if id == target && reaches(&layers, keys, Binding::Command(id)) {
+                    keep_shortest(&mut shortest, (), keys);
+                }
+            });
         }
-        let (_, text) = shortest.remove(&())?;
-        let (menu, head) = text.rsplit_once(' ')?;
-        Some((menu.to_owned(), head.to_owned()))
+        (shortest.remove(&())).map_or_else(|| self.where_is_anywhere(name), |(_, text)| text)
     }
 
     /// [`Dispatcher::where_is`] in the layers a native session's composer has, for the
@@ -430,10 +428,10 @@ mod tests {
         assert_eq!(where_is("no-such-command"), "M-x no-such-command");
         assert_eq!(dispatcher.where_is_anywhere("sessions"), "C-c a s");
         assert_eq!(
-            dispatcher.menu_head_anywhere("sessions"),
-            Some(("C-c a".to_owned(), "s".to_owned()))
+            dispatcher.where_is_users_first("sessions-select"),
+            "C-c a o"
         );
-        assert_eq!(dispatcher.menu_head_anywhere("save-buffer"), None);
+        assert_eq!(dispatcher.where_is_users_first("no-such"), "M-x no-such");
         // A longer key of the user's to the same menu does not win.
         let mut dispatcher = Dispatcher::new();
         let registry = crate::commands::registry();

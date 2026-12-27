@@ -157,6 +157,7 @@ impl App {
         self.drop_syntax();
         // After what may have changed the layout: the resize pointer's areas (ADR 0298).
         self.show_edge_pointer();
+        self.note_pane_selected();
     }
 
     /// A thread sent the event loop something.
@@ -420,12 +421,7 @@ impl App {
         let _busy = self.emergency.busy(phase_of(&event));
         self.begin_logging();
         if let Some(focused) = focus_after(&event) {
-            self.terminals.focused = focused;
-            self.note_window_in_front(focused);
-            // Before the next frame, so that focus draws opaque at once (ADR 0257).
-            self.apply_translucency();
-            // The card in use's edge is the focused one only while oso has the focus (ADR 0298).
-            self.request_redraw();
+            self.window_focus_changed(focused);
         }
         if let Event::Occluded(hidden) = event {
             self.note_window_hidden(hidden);
@@ -516,6 +512,7 @@ impl App {
         if input {
             self.note_browser_input();
         }
+        self.person_may_have_entered();
         self.after_event(event_loop);
         // The loop waits right after a frame, whose marks may have set when they move next.
         if frame {

@@ -475,9 +475,9 @@ impl App {
         }
     }
 
-    /// The person entered the pane (`C-u C-c a s`): each project whose pull requests are due is
-    /// listed again with them (ADR 0243).
-    pub(in crate::app) fn pane_entered(&mut self) {
+    /// The person entered the pane, as `view/entering.rs` finds: each project whose pull requests
+    /// are due is listed again with them (ADR 0243).
+    pub(super) fn pane_entered(&mut self) {
         let roots: Vec<PathBuf> = (self.watch.view.pane.listed.keys())
             .filter(|root| self.pulls_ready(root))
             .cloned()

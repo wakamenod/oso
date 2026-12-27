@@ -71,7 +71,7 @@ fn row_with(state: &Value, text: &str) -> Option<usize> {
 /// `*Spaces*`, its row holding `text` at point once it is there.
 fn point_at_row(app: &mut App, text: &str) {
     if app.state()["buffer"]["name"] != "*Spaces*" {
-        app.send_keys("C-c a C-u s");
+        app.send_keys("C-c a o");
     }
     let state = app.wait_for(&format!("the row with {text}"), |state| {
         state["buffer"]["name"] == "*Spaces*" && row_with(state, text).is_some()
@@ -155,7 +155,7 @@ fn a_worktree_moves_to_the_space_its_branch_names_with_its_session() {
         state["sessions"]["space"] == "billing"
     });
     channel_on(&mut app);
-    app.send_keys("C-c a C-u s");
+    app.send_keys("C-c a o");
     let state = app.wait_for("the repository's space, folded behind", |state| {
         state["buffer"]["name"] == "*Spaces*" && folded_row(state, '▸', "repo").is_some()
     });

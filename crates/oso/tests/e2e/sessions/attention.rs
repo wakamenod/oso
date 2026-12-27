@@ -164,9 +164,9 @@ fn the_side_list_marks_and_notices_follow_a_sessions_state() {
         state_of(state, "proj").as_deref() == Some("idle")
     });
 
-    // `C-c a C-u s` selects the list; `C-c a s` hides it, and it stays hidden (ADR 0140, as
+    // `C-c a o` selects the list; `C-c a s` hides it, and it stays hidden (ADR 0140, as
     // amended on 2026-12-21).
-    app.send_keys("C-c a C-u s");
+    app.send_keys("C-c a o");
     app.wait_for("the list selected", |state| {
         state["buffer"]["name"] == "*Spaces*"
     });
@@ -293,7 +293,7 @@ fn spins(app: &mut App) {
 
 /// `k` on a working session asks; `y` hangs it up, and it is stopped.
 fn stop_asks_first(app: &mut App) {
-    app.send_keys("C-c a C-u s");
+    app.send_keys("C-c a o");
     app.wait_for("the list selected", |state| {
         state["buffer"]["name"] == "*Spaces*"
     });
