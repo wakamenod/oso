@@ -1,5 +1,5 @@
-//! Building an app with the changed copies of its files (ADR 0360, step 6): the one place that
-//! starts `xcodebuild`, on the drawing's thread.
+//! Building an app with the changed copies of its files (ADR 0360, step 6), and the one place that
+//! starts what a SwiftUI drawing needs, on the drawing's thread.
 //!
 //! Must not depend on: the editor or the UI thread, which only stops a build or leaves it.
 //!
@@ -10,7 +10,7 @@
 //!   alone, which a build for a drawing does not change.
 //! - An error is the first one the compiler gave, with the person's own file and line.
 
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -108,6 +108,8 @@ pub(super) struct Tool {
     /// Its first arguments, of a test's: a script.
     first: Vec<OsString>,
     limit: Duration,
+    /// Set over its environment.
+    set: Vec<(&'static str, OsString)>,
 }
 
 impl Tool {
@@ -119,6 +121,17 @@ impl Tool {
             program,
             first: Vec::new(),
             limit: LIMIT,
+            set: Vec::new(),
+        })
+    }
+
+    /// The program at `path`, which has `limit` and its home in `home`.
+    pub(super) fn at(path: &Path, home: &Path, limit: Duration) -> Result<Self, String> {
+        Ok(Self {
+            program: Executable::absolute(path).map_err(|e| e.to_string())?,
+            first: Vec::new(),
+            limit,
+            set: vec![("HOME", home.into()), ("CFFIXED_USER_HOME", home.into())],
         })
     }
 
@@ -129,6 +142,7 @@ impl Tool {
             program: Executable::absolute("/bin/sh").unwrap(),
             first: vec![script.into()],
             limit,
+            set: Vec::new(),
         }
     }
 }
@@ -147,8 +161,8 @@ pub(super) fn build(
         errors.take(piece);
     })?;
     match done {
-        true => Ok(()),
-        false => Err(Failed::Because(errors.said())),
+        Some(0) => Ok(()),
+        _ => Err(Failed::Because(errors.said())),
     }
 }
 
@@ -196,15 +210,15 @@ fn arguments(target: &Target, data: &Path, overlay: &Path) -> Result<Vec<OsStrin
     Ok(args)
 }
 
-/// Runs one of Apple's tools to its end, giving `each` what it writes, and says whether it did
-/// well. All it started has ended by then, or was asked to in vain.
+/// Runs `tool` to its end, giving `each` what it writes, and says its exit code, `None` if a signal
+/// ended it. All it started has ended by then, or was asked to in vain.
 pub(super) fn run(
     tool: &Tool,
     args: &[OsString],
     (dir, trust): (&Path, &TrustedRoot),
     handle: &Handle,
     each: &mut dyn FnMut(&[u8]),
-) -> Result<bool, Failed> {
+) -> Result<Option<i32>, Failed> {
     let name = args.first().map(|name| name.to_string_lossy().into_owned());
     let name = name.unwrap_or_default();
     let not_started = |why: String| Failed::Because(format!("{name} did not start: {why}"));
@@ -262,15 +276,16 @@ pub(super) fn run(
         let why = format!("{name} took over {took} seconds and was ended.");
         return Err(Failed::Because(why));
     }
-    ended
-        .map(|status| status.success())
-        .map_err(Failed::Because)
+    ended.map(|status| status.code()).map_err(Failed::Because)
 }
 
 /// Starts it with `args` in `dir`, for the project `trust` stands for, whose trust is checked just
 /// before: with no shell, in a process group of its own, its input closed.
 fn spawn(tool: &Tool, args: &[OsString], dir: &Path, trust: &TrustedRoot) -> Result<Child, String> {
     let args: Vec<OsString> = tool.first.iter().chain(args).cloned().collect();
+    let set: Vec<(&str, &OsStr)> = (tool.set.iter())
+        .map(|(name, value)| (*name, value.as_os_str()))
+        .collect();
     // The last thing before the start.
     trust.check()?;
     process::spawn(&Spawn {
@@ -284,7 +299,7 @@ fn spawn(tool: &Tool, args: &[OsString], dir: &Path, trust: &TrustedRoot) -> Res
         stderr: Sink::Piped,
         own_process_group: true,
         own_session: false,
-        set: &[],
+        set: &set,
         terminal: None,
         pass_fd: None,
         // They name the project's own.

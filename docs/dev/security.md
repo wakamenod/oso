@@ -921,6 +921,40 @@ features beyond the browser (T11).
   are given, and that process must have started before the log was made. The renderer's comes from
   `preview/daemon.info` in `android`'s home. That process must be in the process group of one of oso's drawings, and have
   started while it ran. Of that file, which holds a password too, only the process ID is kept.
+- **A SwiftUI preview's drawing** ([ADR 0360](adr/0360-previews-beside-the-code.md), step 6; nothing starts it yet)
+  builds the project with the person's Xcode and runs its code on this Mac, with the person's rights. It needs a trusted
+  project, checked again just before each start.
+
+  oso starts `/usr/bin/xcrun` with `xcodebuild`, `swiftc`, `plutil` and `codesign`, and then the copy of the app, each with
+  no shell, no input, the base variables and `DEVELOPER_DIR`. The names of the project and the scheme come from the
+  project, and one that begins with `-` is refused. Each has 10 minutes, and a drawing 10 s. oso
+  itself fetches nothing. **Xcode may fetch the packages the project names,** in the versions of its `Package.resolved`
+  alone (`-disableAutomaticPackageResolution`), and it uses the person's SSH configuration for private ones.
+
+  **What is drawn is a copy of the built app,** with oso's drawing program in the place of its own, so its start code does not
+  run. The copy has an ID of its own and an empty home folder. It is signed for this Mac alone, with no identity and no
+  keychain. An app with a link that leads out of it is refused before anything in the copy is changed.
+
+  - **It has no entitlements.** So the preview of an app that is sandboxed itself runs outside its sandbox, with the
+    person's rights, as a build step's code does (accepted by the author, 2026-12-27).
+  - **Its settings are kept outside oso's folders:** macOS saves them through a service of its own, in the person's real
+    `~/Library/Preferences`, as `<the app's ID>.oso-preview.plist`. So there is one such file for each previewed app that
+    saves settings, and oso does not delete it (accepted by the author, 2026-12-27). The real app's settings are in
+    another file.
+  - **What else macOS may save for it is not known,** such as window state, web data and recent documents.
+
+  oso writes only below `previews/` in its state directory, `0700`. **It deletes there,** without asking: a build folder
+  in `previews/swift` that was not used for 14 days, and the ones unused for longest when there are more than 10; the
+  drawing programs in `previews/program` but the last two; and before each drawing the copy of the app and its home. A
+  folder goes only while oso holds its lock, so never one in use, and only one with a name of oso's kind, never through
+  a link.
+
+  **How it ends:** `C-g`, a closed window, lost trust, oso's exit and the time limits end the build. Its helpers lead process
+  groups of their own, so oso follows the children of what it started, by number and start, and signals each alone after
+  it proved both again. Never by a name, as the person's own Xcode runs the same programs. What a build that ended by
+  itself left running is ended too, also a server that a build step started on purpose. One that lost its parent
+  between two looks is not known, and stays. What the tools write is outside text: an error is cleaned and cut, and at
+  most 64 KiB is kept of what a tool other than the build wrote.
 - A language server starts only for a trusted project, on its own thread: before each start
   and restart, that thread checks again that the trust was not taken back and that the root
   is still the directory trusted, then finds the program. It runs in a process group of its

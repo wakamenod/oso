@@ -59,6 +59,8 @@ mod compose;
 )]
 mod copies;
 #[cfg(target_os = "macos")]
+mod copy;
+#[cfg(target_os = "macos")]
 #[cfg_attr(
     not(test),
     expect(
@@ -66,7 +68,7 @@ mod copies;
         reason = "called once the window draws them (ADR 0360, step 6b)"
     )
 )]
-mod copy;
+mod drawing;
 mod draws;
 #[cfg(target_os = "macos")]
 mod family;
@@ -77,13 +79,6 @@ mod none;
 mod picture;
 mod save;
 #[cfg(target_os = "macos")]
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "called once the window draws them (ADR 0360, step 6b)"
-    )
-)]
 mod shelf;
 mod shown;
 #[cfg(unix)]

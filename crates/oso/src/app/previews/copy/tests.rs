@@ -164,14 +164,6 @@ fn a_provider_keeps_its_type() {
     assert_eq!((out, told), (plain, vec![Err(AVAILABLE)]));
 }
 
-#[test]
-fn the_other_files_lose_their_previews_and_no_line() {
-    let text = "a\n#Preview {\n  x\n}\nb\n#Preview { y }\nc\n";
-    let second = text.rfind('#').unwrap();
-    let out = blanked(text, &[2..18, second..second + 14]);
-    assert_eq!(out, "a\n\n\n\nb\n\nc\n");
-}
-
 /// Whatever is typed, each byte of the file outside the previews stays, and nothing panics.
 #[test]
 fn every_length_of_a_preview_is_read_or_left() {

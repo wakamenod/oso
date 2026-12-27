@@ -56,9 +56,14 @@ impl BuildDir {
         })
     }
 
+    /// The folder all else of this build is in.
+    pub(super) fn path(&self) -> &Path {
+        self.taken.dir.path()
+    }
+
     /// Where Xcode builds.
     pub(super) fn data(&self) -> PathBuf {
-        self.taken.dir.path().join("data")
+        self.path().join("data")
     }
 }
 

@@ -82,20 +82,6 @@ pub(super) fn drawn(
     (out, told)
 }
 
-/// `text` with the `#Preview`s at `ranges` taken out, their lines kept: for the project's other
-/// files, whose macros the compiler then does not expand again.
-pub(super) fn blanked(text: &str, ranges: &[Range<usize>]) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut at = 0;
-    for range in ranges {
-        out.push_str(&text[at..range.start]);
-        out.push_str(&lines_of(&text[range.clone()]));
-        at = range.end;
-    }
-    out.push_str(&text[at..]);
-    out
-}
-
 fn lines_of(text: &str) -> String {
     "\n".repeat(text.bytes().filter(|byte| *byte == b'\n').count())
 }

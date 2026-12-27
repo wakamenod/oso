@@ -1,0 +1,435 @@
+//! Drawing a SwiftUI preview from the built app (ADR 0360, step 6): oso's drawing program, compiled
+//! once for each Xcode, takes the place of the app's own in a copy, which draws one picture and ends.
+//!
+//! Must not depend on: the editor or the UI thread. It runs on the drawing's thread.
+//!
+//! - The app's own start code does not run. The preview's code does, with the person's rights.
+//! - The copy has an ID of its own, so that its settings are not the real app's, and an empty home
+//!   folder. macOS still keeps settings in the person's `~/Library/Preferences`, under that ID.
+//! - **It is signed for this Mac alone,** with the identity [`AD_HOC`], which names none: no
+//!   keychain is asked. There is no setting for another.
+//! - **It has no entitlements.** So the preview of an app that is sandboxed itself draws outside its
+//!   sandbox.
+//! - **Nothing is written through a link that leaves the copy:** `codesign` writes into it too. An app
+//!   with such a link is refused before anything is changed, and links inside it stay.
+//! - The built app itself is only read.
+//! - **The last two drawing programs are kept,** each locked while oso compiles it or takes a copy.
+
+use std::ffi::OsString;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::thread;
+use std::time::{Duration, SystemTime};
+
+use super::build::{Failed, Handle, Tool, run};
+use super::build_dir::BuildDir;
+use super::copy::PROGRAM;
+use super::shelf::{Shelf, Taken};
+use crate::app::servers::hash_of;
+use crate::git::{TrustedRoot, printable};
+use crate::sessions::record::replace_file;
+
+/// `codesign`'s word for a signature with no identity.
+const AD_HOC: &str = "-";
+/// How long a drawing has.
+const LIMIT: Duration = Duration::from_secs(10);
+/// What follows the app's ID in the copy's.
+const OWN_ID: &str = ".oso-preview";
+/// The compiled drawing programs: that of the person's Xcode, and the one before.
+const PROGRAMS: Shelf = Shelf {
+    directory: "previews/program",
+    most: 2,
+    kept: None,
+};
+/// How often one that another oso has is asked for.
+const POLL: Duration = Duration::from_millis(50);
+/// The apps of one build that are looked at.
+const MAX_APPS: usize = 8;
+/// The most files and folders of an app, and the most folders in each other.
+const MAX_ENTRIES: usize = 100_000;
+const MAX_DEPTH: usize = 32;
+/// The most bytes read of what a tool says, and the most characters told.
+const MAX_READ: usize = 64 * 1024;
+const MAX_SAID: usize = 400;
+/// What the drawing program ends with when the app has no such function.
+const NOT_THERE: i32 = 4;
+
+const NO_APP: &str = "The build gave no app for the Mac.";
+const LINKED: &str =
+    "The built app has links that lead out of it: oso does not change a copy of it.";
+const NOT_IN_THE_APP: &str =
+    "The built app does not hold this preview: is its file in the scheme's app?";
+
+/// Apple's tools, and where the drawing programs are kept.
+pub(super) struct Tools {
+    pub(super) xcrun: Tool,
+    pub(super) state: PathBuf,
+}
+
+/// What is drawn.
+pub(super) struct Picture<'a> {
+    /// The preview's function in the built code.
+    pub(super) function: &'a str,
+    /// How many pixels a point has.
+    pub(super) scale: u8,
+    /// The file it is written to, which is not there yet.
+    pub(super) to: &'a Path,
+}
+
+/// Who asks, and how it is stopped.
+#[derive(Clone, Copy)]
+pub(super) struct Run<'a> {
+    pub(super) trust: &'a TrustedRoot,
+    pub(super) handle: &'a Handle,
+}
+
+impl Run<'_> {
+    /// Runs `args` with `tool` in `dir`: its exit code, and the last it wrote.
+    fn tool(
+        self,
+        tool: &Tool,
+        dir: &Path,
+        args: &[OsString],
+    ) -> Result<(Option<i32>, String), Failed> {
+        let mut said = Vec::new();
+        let code = run(tool, args, (dir, self.trust), self.handle, &mut |piece| {
+            said.extend_from_slice(piece);
+            let over = said.len().saturating_sub(MAX_READ);
+            said.drain(..over);
+        })?;
+        Ok((code, String::from_utf8_lossy(&said).into_owned()))
+    }
+
+    /// What one of Apple's tools that must do well wrote.
+    fn apple(self, tools: &Tools, dir: &Path, args: &[OsString]) -> Result<String, Failed> {
+        let (code, said) = self.tool(&tools.xcrun, dir, args)?;
+        if code == Some(0) {
+            return Ok(said);
+        }
+        let name = args.first().map(|name| name.to_string_lossy().into_owned());
+        Err(because(format!(
+            "{} failed: {}",
+            name.unwrap_or_default(),
+            last_line(&said)
+        )))
+    }
+}
+
+/// Draws `picture` from the app that was built in `place`.
+pub(super) fn draw(
+    tools: &Tools,
+    place: &BuildDir,
+    picture: &Picture<'_>,
+    by: Run<'_>,
+) -> Result<(), Failed> {
+    let program = program(tools, place, by)?;
+    let apps = apps(&place.data().join("Build/Products/Debug"));
+    if apps.is_empty() {
+        return Err(because(NO_APP));
+    }
+    for app in apps {
+        let (code, said) = draw_from(&app, &program, tools, (place.path(), picture), by)?;
+        match code {
+            Some(0) => {
+                let whole = fs::symlink_metadata(picture.to).is_ok_and(|found| found.is_file());
+                return match whole {
+                    true => Ok(()),
+                    false => Err(because("The drawing gave no picture.")),
+                };
+            }
+            // Another app of the scheme may have it.
+            Some(NOT_THERE) => {}
+            _ => {
+                return Err(because(format!(
+                    "The preview was not drawn: {}",
+                    last_line(&said)
+                )));
+            }
+        }
+    }
+    Err(because(NOT_IN_THE_APP))
+}
+
+/// A copy in `place` of the drawing program for the person's Xcode, which is compiled if there is
+/// none yet.
+fn program(tools: &Tools, place: &BuildDir, by: Run<'_>) -> Result<PathBuf, Failed> {
+    let failed = |e: io::Error| because(format!("oso's drawing program could not be written: {e}"));
+    let version = by.apple(tools, place.path(), &words(["swiftc", "--version"]))?;
+    let name = hash_of(&format!("{version}\n{PROGRAM}"));
+    let taken = take_program(&tools.state, &name, by)?;
+    let there = taken.dir.path().join("draw");
+    let compiles = !there.is_file();
+    if compiles {
+        compile(tools, &taken, &there, by)?;
+    }
+    let own = place.path().join("draw");
+    match fs::remove_file(&own) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(failed(e)),
+        _ => fs::copy(&there, &own).map_err(failed)?,
+    };
+    drop(taken);
+    if compiles {
+        PROGRAMS.sweep(&tools.state, SystemTime::now());
+    }
+    Ok(own)
+}
+
+/// The folder of the drawing program `name`, once no other oso has it: one that compiles it takes some
+/// seconds.
+fn take_program(state: &Path, name: &str, by: Run<'_>) -> Result<Taken, Failed> {
+    loop {
+        match PROGRAMS.take(state, name, Duration::ZERO) {
+            Err(e) if e.kind() == io::ErrorKind::WouldBlock => {}
+            taken => {
+                return taken.map_err(|e| {
+                    because(format!(
+                        "oso's folder for its drawing program could not be made: {e}"
+                    ))
+                });
+            }
+        }
+        if by.handle.stopped() || by.trust.revoked() {
+            return Err(Failed::Stopped);
+        }
+        thread::sleep(POLL);
+    }
+}
+
+/// Compiles the drawing program in `taken`, to the file `there`.
+fn compile(tools: &Tools, taken: &Taken, there: &Path, by: Run<'_>) -> Result<(), Failed> {
+    let failed = |e: io::Error| because(format!("oso's drawing program could not be written: {e}"));
+    let own = &taken.dir;
+    replace_file(own, "draw.swift", "part", PROGRAM).map_err(failed)?;
+    let mut args = words(["swiftc", "-swift-version", "5", "-O"]);
+    args.extend(words(["-module-cache-path", "modules"]));
+    // Where an app keeps its libraries.
+    let rpath = "@executable_path/../Frameworks";
+    args.extend(words(["-Xlinker", "-rpath", "-Xlinker", rpath]));
+    // Under another name until it is whole.
+    args.extend(words(["-o", "draw.part", "draw.swift"]));
+    by.apple(tools, own.path(), &args)?;
+    // Some hundred MB that only the compiler reads.
+    let _ = fs::remove_dir_all(own.path().join("modules"));
+    fs::rename(own.path().join("draw.part"), there).map_err(failed)
+}
+
+/// An app that was built, and the name of its program, whose code is in a library beside it.
+#[derive(Debug, PartialEq, Eq)]
+struct App {
+    path: PathBuf,
+    program: String,
+}
+
+impl App {
+    fn library(&self) -> String {
+        format!("{}.debug.dylib", self.program)
+    }
+}
+
+/// The apps in `products` that oso can draw from, in order.
+fn apps(products: &Path) -> Vec<App> {
+    let names = |dir: &Path| {
+        let entries = fs::read_dir(dir).into_iter().flatten().flatten();
+        let mut names: Vec<String> = entries
+            .filter_map(|entry| entry.file_name().into_string().ok())
+            .collect();
+        names.sort_unstable();
+        names
+    };
+    (names(products).into_iter())
+        .filter(|name| name.ends_with(".app"))
+        .filter_map(|name| {
+            let path = products.join(name);
+            let library = names(&path.join("Contents/MacOS"));
+            let program = library
+                .iter()
+                .find_map(|name| name.strip_suffix(".debug.dylib"))?;
+            let program = program.to_owned();
+            Some(App { path, program })
+        })
+        .take(MAX_APPS)
+        .collect()
+}
+
+/// Makes the copy of `app` in `folder` and draws from it: the drawing's exit code, and what it said.
+fn draw_from(
+    app: &App,
+    program: &Path,
+    tools: &Tools,
+    (folder, picture): (&Path, &Picture<'_>),
+    by: Run<'_>,
+) -> Result<(Option<i32>, String), Failed> {
+    let failed = |e: io::Error| because(format!("The app could not be copied: {e}"));
+    let (copy, home) = (folder.join("drawn/App.app"), folder.join("home"));
+    for old in [&folder.join("drawn"), &home] {
+        match fs::remove_dir_all(old) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(failed(e)),
+            _ => fs::create_dir(old).map_err(failed)?,
+        }
+    }
+    copy_app(&app.path, &copy, &|| by.handle.stopped()).map_err(failed)?;
+    if by.handle.stopped() {
+        return Err(Failed::Stopped);
+    }
+    if !stays_inside(&copy) || !is_own(&copy) {
+        return Err(because(LINKED));
+    }
+    let code = copy.join("Contents/MacOS");
+    let own = code.join(&app.program);
+    // Not over the old one's bytes, which may be the built app's.
+    fs::remove_file(&own)
+        .and_then(|()| fs::copy(program, &own))
+        .map_err(failed)?;
+
+    let language = give_id(&copy.join("Contents"), tools, by)?;
+    by.apple(tools, folder, &signing(&copy))?;
+
+    let tool = Tool::at(&own, &home, LIMIT).map_err(because)?;
+    let mut args: Vec<OsString> = vec![code.join(app.library()).into(), picture.function.into()];
+    args.extend([picture.to.into(), picture.scale.to_string().into()]);
+    args.extend(["-AppleLanguages".into(), format!("({language})").into()]);
+    by.tool(&tool, folder, &args)
+}
+
+/// Whether every link in the app at `copy` leads to something in it. Any doubt says no.
+fn stays_inside(copy: &Path) -> bool {
+    let Ok(root) = fs::canonicalize(copy) else {
+        return false;
+    };
+    let mut left = vec![root.clone()];
+    while let Some(dir) = left.pop() {
+        let Ok(entries) = fs::read_dir(dir) else {
+            return false;
+        };
+        for entry in entries {
+            let Ok((path, kind)) = entry.and_then(|entry| Ok((entry.path(), entry.file_type()?)))
+            else {
+                return false;
+            };
+            if kind.is_dir() {
+                left.push(path);
+            } else if kind.is_symlink()
+                && !fs::canonicalize(path).is_ok_and(|end| end.starts_with(&root))
+            {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+/// Whether what is changed in the app at `copy` is at its place, and not through a link that
+/// stays inside.
+fn is_own(copy: &Path) -> bool {
+    let kind = |name| fs::symlink_metadata(copy.join(name)).map(|found| found.file_type());
+    kind("Contents").is_ok_and(|kind| kind.is_dir())
+        && kind("Contents/MacOS").is_ok_and(|kind| kind.is_dir())
+        && kind("Contents/Info.plist").is_ok_and(|kind| kind.is_file())
+}
+
+/// Gives the app with `contents` an ID of its own, and says its development language.
+fn give_id(contents: &Path, tools: &Tools, by: Run<'_>) -> Result<String, Failed> {
+    let extract = |key| words(["plutil", "-extract", key, "raw", "-n", "Info.plist"]);
+    let id = by.apple(tools, contents, &extract("CFBundleIdentifier"))?;
+    let id = id.trim();
+    if !is_plain(id) {
+        let id = printable(id, 60);
+        return Err(because(format!(
+            "The app has a bundle ID oso does not use: {id}"
+        )));
+    }
+    let own = format!("{id}{OWN_ID}");
+    let replace = [
+        "plutil",
+        "-replace",
+        "CFBundleIdentifier",
+        "-string",
+        &own,
+        "Info.plist",
+    ];
+    by.apple(tools, contents, &words(replace))?;
+    // An app need not name one.
+    let (code, said) = by.tool(
+        &tools.xcrun,
+        contents,
+        &extract("CFBundleDevelopmentRegion"),
+    )?;
+    let named = Some(said.trim()).filter(|name| code == Some(0) && is_plain(name));
+    Ok(named.unwrap_or("en").to_owned())
+}
+
+/// Whether `name` has nothing in it that a tool would read as something else.
+fn is_plain(name: &str) -> bool {
+    let plain = |b: u8| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_');
+    !name.is_empty() && name.len() <= 200 && !name.starts_with('-') && name.bytes().all(plain)
+}
+
+/// How the app at `copy` is signed: for this Mac alone, with no identity.
+fn signing(copy: &Path) -> Vec<OsString> {
+    let mut args = words(["codesign", "--force", "--deep", "--sign", AD_HOC]);
+    args.push(copy.into());
+    args
+}
+
+/// Copies the app at `from` to `to`, without its extensions, which are other programs. A link stays
+/// a link, and nothing is followed.
+fn copy_app(from: &Path, to: &Path, stop: &dyn Fn() -> bool) -> io::Result<()> {
+    let mut left = MAX_ENTRIES;
+    copy_tree(from, to, (0, &mut left), stop)?;
+    match fs::remove_dir_all(to.join("Contents/PlugIns")) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    }
+}
+
+fn copy_tree(
+    from: &Path,
+    to: &Path,
+    (depth, left): (usize, &mut usize),
+    stop: &dyn Fn() -> bool,
+) -> io::Result<()> {
+    if depth > MAX_DEPTH {
+        return Err(io::Error::other("its folders are too deep"));
+    }
+    fs::create_dir(to)?;
+    for entry in fs::read_dir(from)? {
+        if stop() {
+            return Ok(());
+        }
+        let entry = entry?;
+        *left = (left.checked_sub(1)).ok_or_else(|| io::Error::other("it has too many files"))?;
+        let (kind, its) = (entry.file_type()?, to.join(entry.file_name()));
+        if kind.is_dir() {
+            copy_tree(&entry.path(), &its, (depth + 1, &mut *left), stop)?;
+        } else if kind.is_symlink() {
+            std::os::unix::fs::symlink(fs::read_link(entry.path())?, its)?;
+        } else if kind.is_file() {
+            // The file system shares the bytes until one of the two changes.
+            fs::copy(entry.path(), its)?;
+        }
+    }
+    Ok(())
+}
+
+fn words<const N: usize>(words: [&str; N]) -> Vec<OsString> {
+    words.map(OsString::from).into()
+}
+
+/// The last line of what a program said, without oso's own mark.
+fn last_line(said: &str) -> String {
+    let line = said
+        .lines()
+        .rev()
+        .map(str::trim)
+        .find(|line| !line.is_empty());
+    let line = line.unwrap_or("it said nothing");
+    printable(line.strip_prefix("oso: ").unwrap_or(line), MAX_SAID)
+}
+
+fn because(why: impl Into<String>) -> Failed {
+    Failed::Because(why.into())
+}
+
+#[cfg(test)]
+mod tests;
