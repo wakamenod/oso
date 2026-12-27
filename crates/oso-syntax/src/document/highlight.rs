@@ -397,10 +397,9 @@ impl Document {
         let (piece, nested) = match found {
             Ok((widened, found)) => {
                 // A fence's grammar's query, or an embedded element's, is compiled when one of
-                // it is first met, not with the document's (ADR 0147, ADR 0157), and the piece
-                // is done again. One a call, so that a piece of many languages' code runs past
-                // its slice by one compile at most. Code whose query cannot be compiled stays
-                // plain (`highlight_nested`).
+                // it is first met (ADR 0147, ADR 0157), and the piece is done again. One a call,
+                // so that a piece of many languages' code runs past its slice by one compile at
+                // most. Code whose query cannot be compiled stays plain (`highlight_nested`).
                 let untried = found
                     .code
                     .iter()
@@ -456,6 +455,7 @@ impl Document {
         if let Some(outcome) = outcome {
             return outcome;
         }
+        super::heredoc::uncover(self.language, &nested.code, &mut captures);
         // An injected grammar's captures win over the block grammar's on the same span.
         let inlines = nested
             .inlines

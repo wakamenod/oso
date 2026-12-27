@@ -484,6 +484,8 @@ impl Document {
             | Language::Just
             | Language::Java
             | Language::Kotlin
+            | Language::Php
+            | Language::PhpOnly
             | Language::Org
             | Language::Diff
             | Language::Sql
@@ -559,6 +561,7 @@ mod embedded;
 mod fence;
 mod first_screen;
 mod groovy;
+mod heredoc;
 mod highlight;
 mod inline;
 mod line_reader;
@@ -605,6 +608,8 @@ mod lisp_lua_tests;
 mod make_tests;
 #[cfg(test)]
 mod markdown_tests;
+#[cfg(test)]
+mod php_tests;
 #[cfg(test)]
 mod properties;
 #[cfg(test)]

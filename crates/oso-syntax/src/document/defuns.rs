@@ -8,7 +8,7 @@
 //!   defun that holds the piece is found again with its extent.
 //! - Dart's, Java's and Kotlin's grammars put a definition's annotations in its node, and Swift's its
 //!   attributes: the defun starts after them, on the line its head is on, as one found by its line
-//!   does (ADR 0343, ADR 0346, ADR 0356, ADR 0359). So does Kotlin's after its context parameters.
+//!   does (ADR 0343, ADR 0346, ADR 0356, ADR 0359). So do PHP's after its attributes (ADR 0366). So does Kotlin's after its context parameters.
 //! - `@definition.mark` is no definition: one of the previews a function stands for (ADR 0360).
 //! - A Dockerfile's tree has no node for a stage, only its `FROM` line: where each ends is worked
 //!   out from where the next starts, once all is highlighted (ADR 0349).
@@ -280,12 +280,17 @@ fn after_annotations(node: Node) -> usize {
     }
 }
 
-/// Whether `node` is one of Dart's, Java's or Kotlin's annotations or of Swift's attributes,
+/// Whether `node` is one of Dart's, Java's or Kotlin's annotations or of Swift's or PHP's attributes,
 /// Kotlin's context parameters, or a line of Just's.
 fn is_annotation(node: Node) -> bool {
     matches!(
         node.kind(),
-        "annotation" | "marker_annotation" | "attribute" | "attributes" | "context_receiver"
+        "annotation"
+            | "marker_annotation"
+            | "attribute"
+            | "attributes"
+            | "attribute_list"
+            | "context_receiver"
     )
 }
 

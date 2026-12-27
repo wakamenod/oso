@@ -64,6 +64,10 @@ pub enum Language {
     Java,
     /// Kotlin (`tree-sitter-kotlin-codanna`).
     Kotlin,
+    /// PHP, in a file: the HTML around it is plain (`tree-sitter-php`, built from oso's copy).
+    Php,
+    /// PHP with no `<?php` before it, as most fences have it (`tree-sitter-php`'s second grammar).
+    PhpOnly,
     /// Org (ADR 0228): read by `oso_core::org`'s line parser, with no tree-sitter grammar.
     Org,
     /// A unified diff (ADR 0334): read by `oso_core::diff`'s line reader, with no tree-sitter
@@ -82,7 +86,7 @@ pub enum Language {
 impl Language {
     /// Every language with a tree-sitter grammar, once each: all but [`Self::Org`],
     /// [`Self::Diff`], [`Self::Sql`], [`Self::Xml`] and [`Self::Groovy`].
-    pub(crate) const ALL: [Self; 26] = [
+    pub(crate) const ALL: [Self; 28] = [
         Self::Rust,
         Self::Markdown,
         Self::MarkdownInline,
@@ -109,6 +113,8 @@ impl Language {
         Self::Just,
         Self::Java,
         Self::Kotlin,
+        Self::Php,
+        Self::PhpOnly,
     ];
 
     /// The grammar a buffer in `mode` is parsed with, if any. Markdown's inline grammar is never
@@ -147,6 +153,7 @@ impl Language {
             Mode::Just => Some(Self::Just),
             Mode::Java => Some(Self::Java),
             Mode::Kotlin => Some(Self::Kotlin),
+            Mode::Php => Some(Self::Php),
             Mode::Org => Some(Self::Org),
             Mode::Diff => Some(Self::Diff),
             Mode::Sql => Some(Self::Sql),
@@ -156,7 +163,6 @@ impl Language {
             Mode::Fundamental
             | Mode::Latex
             | Mode::Vue
-            | Mode::Php
             | Mode::CopyList
             | Mode::CopyView
             | Mode::Brief
@@ -243,6 +249,8 @@ impl Language {
             Self::Just => "just",
             Self::Java => "java",
             Self::Kotlin => "kotlin",
+            Self::Php => "php",
+            Self::PhpOnly => "php_only",
             Self::Org => "org",
             Self::Diff => "diff",
             Self::Sql => "sql",
@@ -282,6 +290,8 @@ impl Language {
             Self::Just => codebook_tree_sitter_just::LANGUAGE.into(),
             Self::Java => tree_sitter_java::LANGUAGE.into(),
             Self::Kotlin => tree_sitter_kotlin_codanna::LANGUAGE.into(),
+            Self::Php => tree_sitter_php::LANGUAGE_PHP.into(),
+            Self::PhpOnly => tree_sitter_php::LANGUAGE_PHP_ONLY.into(),
             Self::Org | Self::Diff | Self::Sql | Self::Xml | Self::Groovy => return None,
         })
     }
@@ -322,7 +332,8 @@ mod tests {
     }
 
     #[test]
-    fn java_and_kotlin_have_their_grammars() {
+    fn java_kotlin_and_php_have_their_grammars() {
+        assert_eq!(Language::of(Mode::Php), Some(Language::Php));
         assert_eq!(Language::of(Mode::Java), Some(Language::Java));
         assert_eq!(Language::of(Mode::Kotlin), Some(Language::Kotlin));
     }
@@ -353,7 +364,6 @@ mod tests {
         for mode in [
             Mode::Latex,
             Mode::Vue,
-            Mode::Php,
             Mode::Fundamental,
             Mode::CopyList,
             Mode::CopyView,

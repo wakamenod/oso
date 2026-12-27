@@ -17,6 +17,7 @@ use crate::queries::Queries;
 mod java;
 mod kotlin;
 mod kotlin_previews;
+mod php;
 mod swift_previews;
 mod top_level;
 

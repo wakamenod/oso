@@ -1,6 +1,6 @@
 //! Text another grammar parses inside a host's text: Markdown's inline text and fenced code
 //! (ADR 0111), HTML's `<script>` and `<style>` elements (ADR 0157), the shell
-//! commands of Dockerfiles, Makefiles and Justfiles (ADR 0349), and Org's src blocks (ADR 0228). A
+//! commands of Dockerfiles, Makefiles and Justfiles (ADR 0349), PHP's heredocs (ADR 0366), and Org's src blocks (ADR 0228). A
 //! piece widens to the whole of such text it meets, to one large block of code at most in
 //! Markdown, HTML and Org; each text is parsed on its own
 //! with its grammar and highlighted over the host's captures; and the blocks of code another
@@ -10,7 +10,7 @@
 //! the worker.
 //!
 //! - Which text is such text, and in which language, is each host's rule: [`super::inline`]
-//!   for Markdown, [`super::embedded`] for HTML, [`super::shell`] for the build files, and
+//!   for Markdown, [`super::embedded`] for HTML, [`super::shell`] for the build files, [`super::heredoc`] for PHP, and
 //!   [`super::org`]'s table for Org, which gives byte ranges rather than nodes. This module only follows it.
 //! - A nested text is parsed in its ranges: a node's range less its named children (Markdown's
 //!   block continuations), as Markdown's injection query says, or an Org block's body. It is
@@ -28,7 +28,7 @@ use tree_sitter::{Node, ParseOptions, ParseState, Parser, Tree};
 use super::highlight::{Piece, lines, run};
 use super::shell::{just, recipe};
 use super::slow::Slow;
-use super::{Document, embedded, inline, shell, until};
+use super::{Document, embedded, heredoc, inline, shell, until};
 use crate::edit::point;
 use crate::language::Language;
 use crate::paint::Capture;
@@ -87,6 +87,7 @@ pub(super) fn widen<'tree>(
         Host::Dockerfile => shell::found,
         Host::Make => recipe::found,
         Host::Just => just::found,
+        Host::Php => heredoc::found,
     };
     let mut widened = piece.clone();
     let mut nested = Nested::default();

@@ -87,6 +87,17 @@ fn kotlin_s_interface_and_abstract_functions() {
 }
 
 #[test]
+fn php_s_interface_and_abstract_methods() {
+    let text = "<?php\ninterface ¦S {\n  public function ¦get(string $¦k): string;\n}\n\
+                abstract class B {\n  abstract protected function ¦run();\n  function ¦stop() {}\n}\n\
+                trait T { abstract function ¦go(); }\n";
+    assert_eq!(
+        only(Language::Php, text),
+        [false, true, false, true, false, true]
+    );
+}
+
+#[test]
 fn typescript_s_interface_members_that_are_called() {
     let text = "interface ¦S {\n  ¦get(¦k: string): string;\n  ¦go: (k: string) => void;\n  ¦size: number;\n}\n\
                 type T = { ¦run(): void };\n\

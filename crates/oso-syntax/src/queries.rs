@@ -58,6 +58,8 @@ const DOCKERFILE: &str = include_str!("../queries/dockerfile/highlights.scm");
 const MAKE: &str = include_str!("../queries/make/highlights.scm");
 const JUST: &str = include_str!("../queries/just/highlights.scm");
 const JAVA: &str = include_str!("../queries/java/highlights.scm");
+// A file's and a fence's grammars have the same nodes (ADR 0366).
+const PHP: &str = include_str!("../queries/php/highlights.scm");
 const KOTLIN: &str = include_str!("../queries/kotlin/highlights.scm");
 
 /// Finds, in Markdown's block tree, the text another grammar parses, as the grammar's own
@@ -82,6 +84,9 @@ const JUST_INJECTIONS: &str = "[(recipe_body) (recipe_line) (backtick)] @code";
 /// Finds, in a Makefile's tree, the text a shell runs (ADR 0349): a recipe's line, `$(shell …)`
 /// and the value of `!=`.
 const MAKE_INJECTIONS: &str = "[(shell_text) (shell_command)] @command";
+
+/// Finds, in PHP's tree, the texts whose name may be a language's (ADR 0366).
+const PHP_INJECTIONS: &str = "[(heredoc) (nowdoc)] @code";
 
 // The definitions each grammar's defuns are (ADR 0190, step 7). TypeScript's and TSX's put the
 // typescript part before the part they share with JavaScript, and C++'s the cpp part before the
@@ -109,6 +114,7 @@ const DOCKERFILE_DEFINITIONS: &str = include_str!("../queries/dockerfile/definit
 const MAKE_DEFINITIONS: &str = include_str!("../queries/make/definitions.scm");
 const JUST_DEFINITIONS: &str = include_str!("../queries/just/definitions.scm");
 const JAVA_DEFINITIONS: &str = include_str!("../queries/java/definitions.scm");
+const PHP_DEFINITIONS: &str = include_str!("../queries/php/definitions.scm");
 const KOTLIN_DEFINITIONS: &str = include_str!("../queries/kotlin/definitions.scm");
 
 /// A query once compiled, with the class each of its captures names; or the note that it
@@ -170,11 +176,12 @@ pub(crate) enum Defined {
     Just,
     Java,
     Kotlin,
+    Php,
 }
 
 impl Defined {
     /// Every one, once each.
-    const ALL: [Self; 19] = [
+    const ALL: [Self; 20] = [
         Self::Rust,
         Self::Go,
         Self::JavaScript,
@@ -194,6 +201,7 @@ impl Defined {
         Self::Just,
         Self::Java,
         Self::Kotlin,
+        Self::Php,
     ];
 
     /// The one `language` is, if a query finds its defuns.
@@ -218,6 +226,7 @@ impl Defined {
             Language::Just => Some(Self::Just),
             Language::Java => Some(Self::Java),
             Language::Kotlin => Some(Self::Kotlin),
+            Language::Php => Some(Self::Php),
             Language::Markdown
             | Language::MarkdownInline
             | Language::Toml
@@ -225,6 +234,7 @@ impl Defined {
             | Language::Css
             | Language::Json
             | Language::Yaml
+            | Language::PhpOnly
             | Language::Org
             | Language::Diff
             | Language::Sql
@@ -247,16 +257,19 @@ pub(crate) enum Host {
     Make,
     /// Recipes and backticks (ADR 0349).
     Just,
+    /// Heredocs named for a language (ADR 0366).
+    Php,
 }
 
 impl Host {
     /// Every host, once each.
-    const ALL: [Self; 5] = [
+    const ALL: [Self; 6] = [
         Self::Markdown,
         Self::Html,
         Self::Dockerfile,
         Self::Make,
         Self::Just,
+        Self::Php,
     ];
 
     /// The host `language` is, if its tree holds text other grammars parse.
@@ -267,6 +280,7 @@ impl Host {
             Language::Dockerfile => Some(Self::Dockerfile),
             Language::Make => Some(Self::Make),
             Language::Just => Some(Self::Just),
+            Language::Php => Some(Self::Php),
             Language::Rust
             | Language::MarkdownInline
             | Language::Toml
@@ -288,6 +302,7 @@ impl Host {
             | Language::Python
             | Language::Java
             | Language::Kotlin
+            | Language::PhpOnly
             | Language::Org
             | Language::Diff
             | Language::Sql
@@ -447,6 +462,10 @@ fn slot(kind: Kind) -> Option<usize> {
         Kind::Definitions(Defined::Java) => 47,
         Kind::Highlights(Language::Kotlin) => 48,
         Kind::Definitions(Defined::Kotlin) => 49,
+        Kind::Highlights(Language::Php) => 50,
+        Kind::Highlights(Language::PhpOnly) => 51,
+        Kind::Injections(Host::Php) => 52,
+        Kind::Definitions(Defined::Php) => 53,
         Kind::Highlights(
             Language::Org | Language::Diff | Language::Sql | Language::Xml | Language::Groovy,
         ) => {
@@ -508,6 +527,10 @@ fn source(kind: Kind) -> Option<(tree_sitter::Language, &'static str)> {
         Kind::Definitions(Defined::Java) => (Language::Java, JAVA_DEFINITIONS),
         Kind::Highlights(Language::Kotlin) => (Language::Kotlin, KOTLIN),
         Kind::Definitions(Defined::Kotlin) => (Language::Kotlin, KOTLIN_DEFINITIONS),
+        Kind::Highlights(Language::Php) => (Language::Php, PHP),
+        Kind::Highlights(Language::PhpOnly) => (Language::PhpOnly, PHP),
+        Kind::Injections(Host::Php) => (Language::Php, PHP_INJECTIONS),
+        Kind::Definitions(Defined::Php) => (Language::Php, PHP_DEFINITIONS),
         Kind::Highlights(
             Language::Org | Language::Diff | Language::Sql | Language::Xml | Language::Groovy,
         ) => {

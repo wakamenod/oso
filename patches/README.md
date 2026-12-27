@@ -213,3 +213,23 @@ bytes (`.gitattributes`), never with its line breaks converted.
   none. A release after 1.1.1 that holds that commit carries the change.
 - `cargo audit` does not look this crate up either: check RustSec for `tree-sitter-make` by hand,
   as for tree-sitter-yaml.
+
+## tree-sitter-php 0.26.0
+
+- **Source:** `tree-sitter-php-0.26.0.crate` from crates.io, sha256
+  `1fe289445372ee2671ec665866ea497f0677826bc1ab3221923d45a44c6b79b5` (the checksum crates.io's
+  index gives it), from upstream commit `5c10d02ee7baab9c3dc3b269707bf8376b332b12`
+  (`.cargo_vcs_info.json`). MIT, whose text in `LICENSE` is unchanged. The package's own `Cargo.lock`
+  is kept as published; nothing reads it. Compared on 2026-12-27: every C file and header of the
+  release is byte for byte that of the upstream commit.
+- **oso's changes** ([ADR 0366](../docs/dev/adr/0366-php.md)), marked `oso:` there:
+  - in `common/scanner.h`, at most 4,096 characters of blanks and `//` comments are read ahead for a
+    `?>` after a statement. It read all of them again after each comment: 256 KiB of comments took
+    more than four seconds. A statement with no `;` is an error if more than that many blanks, and no
+    comment, stand before its `?>`. With comments it ends after some of them, not before the first.
+  - in `Cargo.toml`, `cc` 1.2 where the release asks for 1.15, as one `cc` builds every grammar. Its
+    build script is byte for byte that of 0.25.3, which asks for 1.2.
+- **At a bump:** as for tree-sitter-yaml above, and compare the build script with this one before
+  `cc` is changed again.
+- `cargo audit` does not look this crate up either: check RustSec for `tree-sitter-php` by hand, as
+  for tree-sitter-yaml.

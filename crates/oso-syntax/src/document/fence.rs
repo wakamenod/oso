@@ -16,7 +16,7 @@
 //!   `python3` Python's, but not `pycon`, which holds prompts and output (ADR 0347); `dockerfile`,
 //!   `docker` and `containerfile` a Dockerfile's, and `make` and `makefile` a Makefile's (ADR
 //!   0349); `sql`, `sqlite`, `postgresql`, `postgres`, `pgsql`, `psql`, `mysql`, `mariadb` and
-//!   `plpgsql` SQL's (ADR 0348); ignoring ASCII case. An HTML fence's `<script>` and `<style>` stay
+//!   `plpgsql` SQL's (ADR 0348); `php` PHP's (ADR 0366); ignoring ASCII case. An HTML fence's `<script>` and `<style>` stay
 //!   plain, and a Dockerfile's commands and a Makefile's recipes: code embedded in a fence's
 //!   code is not parsed again.
 //!   Any other, and a fence with none, stays plain, as does an indented code block. A fence only
@@ -65,7 +65,21 @@ pub(super) fn injectable<'tree>(text: &Rope, node: Node<'tree>) -> Option<(Node<
             }
         }
     }
-    Some((content?, language?))
+    let (content, language) = (content?, language?);
+    Some((content, php(text, content, language)))
+}
+
+/// PHP's grammar for a file where `content` starts with `<?`, as then it is a file's (ADR 0366): most
+/// PHP in Markdown has no such tag, and that grammar would take it for HTML's text.
+fn php(text: &Rope, content: Node, language: Language) -> Language {
+    let mut start = (text.chunks_in_range(content.byte_range()))
+        .flat_map(str::bytes)
+        .skip_while(u8::is_ascii_whitespace);
+    if language == Language::PhpOnly && start.next() == Some(b'<') && start.next() == Some(b'?') {
+        Language::Php
+    } else {
+        language
+    }
 }
 
 /// The language `node`, an info string's first word, names, if oso injects it.
@@ -102,6 +116,7 @@ fn named(text: &Rope, node: Node) -> Option<Language> {
         b"just" | b"justfile" => Some(Language::Just),
         b"java" => Some(Language::Java),
         b"kotlin" | b"kt" | b"kts" => Some(Language::Kotlin),
+        b"php" => Some(Language::PhpOnly),
         name if super::xml::names(name) => Some(Language::Xml),
         name if super::groovy::names(name) => Some(Language::Groovy),
         name => super::sql::names(name).then_some(Language::Sql),
