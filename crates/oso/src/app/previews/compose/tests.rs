@@ -5,6 +5,7 @@
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 
+use super::super::picture::NO_PICTURE;
 use super::*;
 use crate::saver::tests::Scratch;
 
@@ -72,6 +73,24 @@ fn result(id: &str) -> String {
     format!(
         "{{\\\"methodFqn\\\": \\\"{CARD}\\\", \\\"previewId\\\": \\\"{id}\\\", \\\"imagePath\\\": \\\"$out/{id}.png\\\"}}"
     )
+}
+
+#[test]
+fn a_drawing_that_panicked_is_a_failed_one_and_the_next_is_drawn() {
+    let script = format!(
+        "echo \"{{\\\"success\\\": true, \\\"results\\\": [{}]}}\"\n",
+        result(CARD)
+    );
+    let project = Project::new("compose-fell", &script, LIMIT);
+    let fell = fallen_too(|_| {
+        let _turn = project.place.turn();
+        panic!("a test's")
+    });
+    assert_eq!(fell, (Ended::Failed(NO_PICTURE.into()), None));
+    let (drew, folder) = project.draw(&project.job(&[("Card", Own::Bare)]));
+    let picture = folder.unwrap().0.join(format!("{CARD}.png"));
+    let drawn = vec![(("Card".into(), 0), Drawn::Picture(picture))];
+    assert_eq!(drew, Ended::Drew(drawn));
 }
 
 fn failed(drew: &Ended) -> &str {

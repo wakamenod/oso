@@ -22,7 +22,7 @@ use oso_platform::process::{self, Child, Executable, Sink, Source, Spawn};
 use super::answer;
 use super::draws::Ends;
 use super::names::{self, Own};
-use super::picture::{Drawn, Ended, Folder, Key};
+use super::picture::{Drawn, Ended, Folder, Key, fallen_too};
 use super::pictures::Pictures;
 use super::waiting::{Group, began};
 use crate::git::{Ender, Long, Next, TrustedRoot};
@@ -215,9 +215,11 @@ pub(super) fn start(
         .name("oso-preview-draw".into())
         .spawn(move || {
             let tool = Tool::find(job.trust.path());
-            let mut folder = None;
-            let drew = draw(&job, &tool, &place, &theirs, &mut folder);
-            ended(drew.unwrap_or_else(|failed| failed), folder);
+            let draws = |folder: &mut _| {
+                draw(&job, &tool, &place, &theirs, folder).unwrap_or_else(|failed| failed)
+            };
+            let (drew, folder) = fallen_too(draws);
+            ended(drew, folder);
         })
         .map_err(|e| format!("The drawing could not start: {e}"))?;
     Ok(handle)

@@ -8,6 +8,7 @@ use std::fs;
 use oso_platform::privacy::PrivateDir;
 
 use super::super::draws::Ends;
+use super::super::picture::NO_PICTURE;
 use super::*;
 use crate::saver::tests::Scratch;
 
@@ -88,6 +89,18 @@ impl Project {
     }
 }
 
+#[test]
+fn a_drawing_that_panicked_is_a_failed_one_and_the_next_is_drawn() {
+    let project = Project::new("fell");
+    let fell = fallen_too(|_| {
+        let _turn = project.place.turn.lock();
+        panic!("a test's")
+    });
+    assert_eq!(fell, (Ended::Failed(NO_PICTURE.into()), None));
+    let (drew, folder) = project.draw(&project.job(CARD, 0));
+    assert!(drew.unwrap().is_file() && folder.is_some());
+}
+
 fn because(why: &str) -> Failed {
     Failed::Because(why.into())
 }
@@ -125,7 +138,7 @@ fn what_is_not_drawn_says_why_and_which_scheme_may_do() {
 
     let broken = |said: &str| {
         project.scratch.file("broken", said.as_bytes());
-        told((String::new(), 0), project.draw(&project.job(CARD, 0)).0)
+        told(&(String::new(), 0), project.draw(&project.job(CARD, 0)).0)
     };
     assert_eq!(
         broken("error: no such module 'X'\n"),
@@ -145,6 +158,6 @@ fn one_that_is_stopped_or_not_trusted_starts_nothing() {
     assert_eq!(project.draw(&job).0, Err(Failed::Stopped));
     project.handle.stop();
     let drew = project.draw(&project.job(CARD, 0)).0;
-    assert_eq!(told((String::new(), 0), drew), Ended::Stopped);
+    assert_eq!(told(&(String::new(), 0), drew), Ended::Stopped);
     assert_eq!(project.asked(), "");
 }
