@@ -90,10 +90,10 @@ impl Floated {
     }
 
     /// The float was written as `written`, for `says` at `width`: what was seen of it is forgotten
-    /// if it was stale, or if its rows are not as many as before.
+    /// if it was stale, or if a row says another thing than before. The mark's move changes no row.
     pub(super) fn wrote(&mut self, says: Says, width: usize, written: Float) {
-        let as_many = (self.drawn()).is_some_and(|before| before.rows.len() == written.rows.len());
-        if self.stale || !as_many {
+        let same = (self.drawn()).is_some_and(|before| says_the_same(before, &written));
+        if self.stale || !same {
             self.seen = vec![false; written.rows.len()];
         }
         self.stale = false;
@@ -243,8 +243,9 @@ impl Floated {
         let window = editor.window();
         let cursor = window.selections.primary().cursor;
         let row = editor.shown(window).text().offset_to_point(cursor).row;
-        if drawn.spot_at(row).is_some_and(|spot| picks.mark(spot)) {
-            self.write_again();
+        // It is written again for its mark, and what was seen of it stays, as no row says another thing.
+        if let Some(spot) = drawn.spot_at(row) {
+            picks.mark(spot);
         }
         left
     }
@@ -273,6 +274,14 @@ fn place(rows: usize) -> FloatPlace {
             least: 1,
         },
     }
+}
+
+/// Whether each row of `one` is of what the same row of `other` is, and says the same after its first
+/// column, which holds the mark and nothing else.
+fn says_the_same(one: &Float, other: &Float) -> bool {
+    let mut rows = (one.shown.text.split('\n')).zip(other.shown.text.split('\n'));
+    let after = |row: &'_ str| row.chars().next().map_or(0, char::len_utf8);
+    one.rows == other.rows && rows.all(|(one, other)| one[after(one)..] == other[after(other)..])
 }
 
 /// The byte where row `row` of `text` starts, its end past its last.
