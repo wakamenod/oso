@@ -236,6 +236,7 @@ impl Editor {
         } else {
             None
         };
+        self.note_run_row(selected.is_some() || self.default_taken().is_some());
         if let Some(date) = self.date_answer() {
             return date.and_then(|date| self.give_answer_recording(date.to_string(), None));
         }

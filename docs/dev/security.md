@@ -806,6 +806,17 @@ features beyond the browser (T11).
   so it runs in any project, trusted or not, as `M-!`, `M-&` and a terminal do: by the person's shell, with an `M-&`'s
   environment, no input and no terminal. `compile`, `recompile` and every other command of it are `Person`, and nothing
   runs by itself: not when a file or project opens, nor on a save. The log has the number of arguments alone.
+  **What a project's own files offer to run** (a justfile's recipes, a makefile's targets, `package.json`'s scripts, and the
+  build and tests of cargo, go and swift) is listed in `compile`'s prompt only in a trusted project. In another, no file is
+  read for it. Only regular files whose real path is under the root are read, off the UI thread, to 1 MiB each. A name is at
+  most 100 letters, digits and `_ - . : / @` and never starts with `-`, so it is no option and no variable; others are left
+  out. A row shows just what runs: one of nine programs, found on `PATH` and never in the project, and its words, with no shell.
+  No row that came from a file is chosen until the person moves to it. The project's trust is looked at again just before the
+  program starts, and taking it back stops the run. The same row picked again later, or run by `recompile`, is under the same
+  rules; what the person types or edits is theirs, and goes to their shell in any project. `npm`, `pnpm`, `yarn` and `bun` put
+  the project's own `node_modules/.bin` on the `PATH` of a script. `pnpm`, `yarn` and `bun` may fetch the version of themselves that the
+  project names. What a recipe or a script does is the project's: the row shows its name, not its text.
+
   Before it starts, `y` to a question saves the project's unsaved files, as `C-x s` does; that question too is the person's alone.
 
   **The build runs the project's code with the person's rights,** outside any limit an agent works under. An agent that may

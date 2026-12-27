@@ -15,7 +15,7 @@ use oso_core::buffer::{BufferId, Mode};
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
 use oso_core::complete::Candidate;
 use oso_core::editor::{Editor, RunRequest};
-use oso_core::minibuffer::KeyAnswer;
+use oso_core::minibuffer::{KeyAnswer, PromptId};
 use oso_core::selection::SelectionSet;
 
 use super::shell_command::{PLACE_CELLS, read};
@@ -47,7 +47,7 @@ pub(crate) const LISTED: &str = "run-go-to-listed";
 pub const COMMANDS: &[Command] = &[
     Command {
         name: COMPILE,
-        doc: "Run a command read in a prompt, such as `just ci`, at the root of this buffer's project, and find the places in files that it names.\n\nIt runs as `$SHELL -c COMMAND` in the background, with no standard input, and its output goes to `*run: NAME*`, shown beside. The prompt lists the commands that ran here before, the last one first, which an empty answer runs. What you type runs as you typed it: a row runs only when nothing is typed or you moved to it. `M-p` brings back the commands of every project. `next-error` goes to its errors one by one, one for a failure however many calls led to it, `recompile` runs it again, and `kill-compilation` stops it. It takes files as they are on disk, so if some of the project have unsaved edits it asks once: `y` saves them all and then runs, `n` runs with what is on disk, and `C-g` runs nothing. If a file cannot be saved, nothing runs.\n\nOne run goes on for a project, a worktree having its own, and at most 4 in all. The same command again stops the one before first; another asks. In a session's buffer it runs in the session's directory. Agents never read what it wrote.\n\nWith a prefix argument, such as `C-u`, it runs in this buffer's own directory.",
+        doc: "Run a command read in a prompt, such as `just ci`, at the root of this buffer's project, and find the places in files that it names.\n\nIt runs as `$SHELL -c COMMAND` in the background, with no standard input, and its output goes to `*run: NAME*`, shown beside. The prompt lists the commands that ran here before, the last one first, which an empty answer runs. What you type runs as you typed it: a row runs only when nothing is typed or you moved to it. In a project you trust, the commands its own files name come below: the recipes of a justfile, the targets of a makefile, the scripts of `package.json`, and the build and tests of cargo, go and swift. `M-p` brings back the commands of every project. `next-error` goes to its errors one by one, one for a failure however many calls led to it, `recompile` runs it again, and `kill-compilation` stops it. It takes files as they are on disk, so if some of the project have unsaved edits it asks once: `y` saves them all and then runs, `n` runs with what is on disk, and `C-g` runs nothing. If a file cannot be saved, nothing runs.\n\nOne run goes on for a project, a worktree having its own, and at most 4 in all. The same command again stops the one before first; another asks. In a session's buffer it runs in the session's directory. Agents never read what it wrote.\n\nWith a prefix argument, such as `C-u`, it runs in this buffer's own directory.",
         args: ArgSpec::Text {
             prompt: "Run: ",
             history: "compile",
@@ -227,6 +227,17 @@ pub(crate) fn prompt_rows(editor: &Editor, name: &str) -> Option<Arc<[Candidate]
     })
 }
 
+/// Asks the host for what the project's files offer in `prompt`, if the person trusts the project,
+/// and the prompt lists the last command or there is none: an empty answer runs that one still.
+pub(crate) fn prompt_opened(editor: &mut Editor, prompt: PromptId) {
+    let buffer = editor.tiled().0.buffer();
+    let root = editor.run_root(buffer);
+    let listed = prompt_rows(editor, COMPILE).is_some() || editor.run_command(&root).is_none();
+    if listed && !editor.shows_secret() && editor.is_trusted_root(&root) {
+        editor.request_run(RunRequest::Offer { buffer, prompt });
+    }
+}
+
 fn compile(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     let Some(command) = read(ctx)? else {
         return Ok(());
@@ -236,6 +247,7 @@ fn compile(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
         command,
         here: args.raw().is_some(),
         secret: ctx.answer_secret(),
+        row: ctx.editor.take_run_row(),
     };
     ctx.editor.request_run(request);
     Ok(())

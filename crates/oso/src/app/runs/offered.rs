@@ -1,0 +1,302 @@
+//! The commands that a trusted project's own files offer in `compile`'s prompt (ADR 0361, step 3c):
+//! reading the files on a thread, their rows below the commands that ran before, and which row an
+//! answer is.
+//!
+//! Must not depend on: how a file's names are read (`runs/named.rs`), or how a process starts.
+//!
+//! - Nothing is read in a project that is not trusted. The trust is looked at again as a row is
+//!   taken, and by the run's thread just before it starts the program (`shell_command/run.rs`).
+//! - A row's text is what a person would type at the root, and just what runs: one of a few programs
+//!   and its words, with no shell. Of a file below the root it says `cd DIRECTORY &&` first, which is
+//!   where the program runs.
+//! - The files are those at the root, and in the nearest directory above the buffer's file that has
+//!   one. Only regular files under the root are read, links followed.
+//! - Only a row picked in the list runs as one, and a command picked among those that ran before, or
+//!   the last one that an empty answer takes, is what it was then ([`Ran`]). The text of the answer,
+//!   typed, edited or put there by a key, is the person's own command, which their shell runs.
+//! - A tool finds its own file, so the file read is the one that it would take there.
+
+use std::collections::HashMap;
+use std::ffi::{OsStr, OsString};
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use oso_core::complete::Candidate;
+use oso_core::minibuffer::PromptId;
+use oso_platform::file_meta::open_regular_here;
+
+use super::named::{MAX_BYTES, Reads, is_name, names};
+use super::{App, UserEvent};
+use crate::git::TrustedRoot;
+
+/// The most rows of a project.
+const MAX_ROWS: usize = 200;
+/// The most directories looked in between a buffer's file and the root.
+const MAX_ABOVE: usize = 32;
+/// The most names of a directory looked through for a justfile.
+const MAX_ENTRIES: usize = 10_000;
+
+/// A command that a project's file offers.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Row {
+    /// What the row reads, and the run's buffer says.
+    text: String,
+    /// The file that offers it.
+    file: &'static str,
+    pub(super) program: &'static str,
+    pub(super) words: Vec<String>,
+    /// Where it runs, from the root: what the row says after `cd`.
+    below: String,
+}
+
+impl Row {
+    /// Where it runs, for a run in `base`.
+    pub(super) fn directory(&self, base: &Path) -> PathBuf {
+        if self.below.is_empty() {
+            base.to_path_buf()
+        } else {
+            base.join(&self.below)
+        }
+    }
+}
+
+/// Which of the commands that ran for a root were rows, as they ran last. One picked again among
+/// those that ran before, or run by `recompile`, is then of the same kind: a row never comes back
+/// as text for a shell, nor the person's own command as a row.
+#[derive(Debug, Default)]
+pub(super) struct Ran(HashMap<PathBuf, Vec<Row>>);
+
+impl Ran {
+    /// Notes that `command` ran for `root`, as `row` if it was one. `kept` are the commands that
+    /// `root`'s prompt lists now, and no other row is kept.
+    pub(super) fn note(&mut self, root: &Path, command: &str, row: Option<&Row>, kept: &[String]) {
+        let rows = self.0.entry(root.to_path_buf()).or_default();
+        rows.retain(|before| before.text != command && kept.contains(&before.text));
+        rows.extend(row.cloned());
+        if rows.is_empty() {
+            self.0.remove(root);
+        }
+    }
+
+    /// The row that `command` was when it ran last for `root`, or `None` for the person's own.
+    pub(super) fn of(&self, root: &Path, command: &str) -> Option<&Row> {
+        self.0.get(root)?.iter().find(|row| row.text == command)
+    }
+}
+
+/// The rows offered last, and for which root.
+#[derive(Debug, Default)]
+pub(super) struct Offered {
+    root: PathBuf,
+    rows: Vec<Row>,
+}
+
+/// The rows of `root` for the prompt `prompt`, from their thread.
+#[derive(Debug)]
+pub(crate) struct RowsRead {
+    prompt: PromptId,
+    offered: Offered,
+}
+
+impl App {
+    /// The trust of the project at `root`, if the person trusts it.
+    pub(super) fn run_trust(&self, root: &Path) -> Option<TrustedRoot> {
+        let project = self.trusted_project_of(root)?;
+        TrustedRoot::of(&self.editor, project).filter(|trust| trust.path() == root)
+    }
+
+    /// Reads what the files of `root` offer, from the directory `from`, for the prompt `prompt`,
+    /// if the project is trusted.
+    pub(super) fn offer_commands(&mut self, prompt: PromptId, root: PathBuf, from: PathBuf) {
+        self.runs.offered = Offered::default();
+        let Some(trust) = self.run_trust(&root) else {
+            return;
+        };
+        self.look_on_thread(move |_, _| {
+            let rows = if trust.check().is_ok() {
+                read(&root, &from, std::env::consts::OS)
+            } else {
+                Vec::new()
+            };
+            UserEvent::RunRows(RowsRead {
+                prompt,
+                offered: Offered { root, rows },
+            })
+        });
+    }
+
+    /// The rows of a project came: they show if their prompt is still the innermost.
+    pub(in crate::app) fn run_rows_read(&mut self, read: RowsRead) {
+        let RowsRead { prompt, offered } = read;
+        let open = self.editor.prompt().map(oso_core::minibuffer::Prompt::id) == Some(prompt);
+        if !open || offered.rows.is_empty() || self.run_trust(&offered.root).is_none() {
+            return;
+        }
+        let before = self.editor.run_commands(&offered.root).to_vec();
+        let last = self.editor.run_command(&offered.root).is_some();
+        let earlier = before.iter().map(|text| {
+            let row = self.runs.ran.of(&offered.root, text);
+            Candidate::new(text.as_str(), "", row.map_or("", |row| row.file))
+        });
+        let new = offered
+            .rows
+            .iter()
+            .filter(|row| !before.contains(&row.text));
+        let new = new.map(|row| Candidate::new(row.text.as_str(), "", row.file));
+        let rows: Arc<[Candidate]> = earlier.chain(new).collect();
+        if self.editor.list_under_text(prompt, rows, last) {
+            self.runs.offered = offered;
+            self.request_redraw();
+        }
+    }
+
+    /// The row of the project's files that `command` is, picked in `root`'s prompt or taken by an
+    /// empty answer. One that ran before is what it was then.
+    pub(super) fn row_picked(&self, root: &Path, command: &str) -> Option<Row> {
+        if let Some(row) = self.runs.ran.of(root, command) {
+            return Some(row.clone());
+        }
+        // The person's own. The last command is not always in the list.
+        let last = self.editor.run_command(root).map(|(_, last, _)| last);
+        let mut before = self.editor.run_commands(root).iter().map(String::as_str);
+        if last == Some(command) || before.any(|before| before == command) {
+            return None;
+        }
+        let offered = Some(&self.runs.offered).filter(|offered| offered.root == root)?;
+        (offered.rows.iter())
+            .find(|row| row.text == command)
+            .cloned()
+    }
+}
+
+/// What the files under `root` offer on `system`, those nearest to `from` first.
+fn read(root: &Path, from: &Path, system: &str) -> Vec<Row> {
+    let Ok(real) = root.canonicalize() else {
+        return Vec::new();
+    };
+    let nearer = (from.ancestors().take(MAX_ABOVE))
+        .take_while(|directory| *directory != root && directory.starts_with(root))
+        .find_map(|directory| {
+            let below = directory.strip_prefix(root).ok()?.to_str()?;
+            // Its text goes before the command's, as a person would type it.
+            let rows = is_name(below).then(|| read_in(directory, &real, below, system))?;
+            (!rows.is_empty()).then_some(rows)
+        });
+    let mut rows = nearer.unwrap_or_default();
+    rows.extend(read_in(root, &real, "", system));
+    rows.truncate(MAX_ROWS);
+    rows
+}
+
+/// What the files in `directory` offer, `below` the root, whose real path is `real`.
+fn read_in(directory: &Path, real: &Path, below: &str, system: &str) -> Vec<Row> {
+    let mut rows = Vec::new();
+    let mut add = |file: &'static str, program: &'static str, words: Vec<String>| {
+        let shown = format!("{program} {}", words.join(" "));
+        let text = if below.is_empty() {
+            shown
+        } else {
+            format!("cd {below} && {shown}")
+        };
+        rows.push(Row {
+            text,
+            file,
+            program,
+            words,
+            below: below.to_owned(),
+        });
+    };
+    let read = |file: &OsStr, reads: Reads| {
+        let bytes = bytes_of(&directory.join(file), real).unwrap_or_default();
+        names(reads, &bytes, system)
+    };
+    let there = |file: &str| directory.join(file).symlink_metadata().is_ok();
+    for name in justfile(directory).map_or_else(Vec::new, |file| read(&file, Reads::Justfile)) {
+        add("justfile", "just", vec![name]);
+    }
+    // The first that is there is the one `make` takes, whatever it is.
+    let makefile = (["GNUmakefile", "makefile", "Makefile"].into_iter()).find(|file| there(file));
+    if let Some(file) = makefile {
+        for name in read(OsStr::new(file), Reads::Makefile) {
+            add(file, "make", vec![name]);
+        }
+    }
+    let program = package_program(there);
+    for name in read(OsStr::new("package.json"), Reads::PackageJson) {
+        add("package.json", program, vec!["run".to_owned(), name]);
+    }
+    for (file, program, all) in BUILDS {
+        if inside(&directory.join(file), real).is_some_and(|file| file.is_file()) {
+            for words in *all {
+                add(
+                    file,
+                    program,
+                    words.iter().map(|word| (*word).to_owned()).collect(),
+                );
+            }
+        }
+    }
+    rows
+}
+
+/// The file that `just` takes in `directory`: `justfile` in any case, or `.justfile`. It refuses two,
+/// so there is none then, nor in a directory too large to look through.
+fn justfile(directory: &Path) -> Option<OsString> {
+    let mut found = None;
+    for (seen, entry) in std::fs::read_dir(directory).ok()?.enumerate() {
+        let name = entry.ok()?.file_name();
+        if seen == MAX_ENTRIES {
+            return None;
+        }
+        let is_one =
+            name.eq_ignore_ascii_case("justfile") || name.eq_ignore_ascii_case(".justfile");
+        if is_one && found.replace(name).is_some() {
+            return None;
+        }
+    }
+    found
+}
+
+/// The build and the tests that a file means by being there.
+const BUILDS: &[(&str, &str, &[&[&str]])] = &[
+    ("Cargo.toml", "cargo", &[&["build"], &["test"]]),
+    ("go.mod", "go", &[&["build", "./..."], &["test", "./..."]]),
+    ("Package.swift", "swift", &[&["build"], &["test"]]),
+];
+
+/// The program that runs the scripts beside the lock files that are `there`: `npm`, unless those of
+/// one other alone are.
+fn package_program(there: impl Fn(&str) -> bool) -> &'static str {
+    const LOCKS: &[(&str, &[&str])] = &[
+        ("npm", &["package-lock.json", "npm-shrinkwrap.json"]),
+        ("pnpm", &["pnpm-lock.yaml"]),
+        ("yarn", &["yarn.lock"]),
+        ("bun", &["bun.lock", "bun.lockb"]),
+    ];
+    let mut found = (LOCKS.iter()).filter(|(_, files)| files.iter().any(|file| there(file)));
+    match (found.next(), found.next()) {
+        (Some((program, _)), None) => program,
+        _ => "npm",
+    }
+}
+
+/// The real path of `path`, links followed, if it is under `real`, the root's.
+fn inside(path: &Path, real: &Path) -> Option<PathBuf> {
+    path.canonicalize()
+        .ok()
+        .filter(|path| path.starts_with(real))
+}
+
+/// The bytes of the regular file `path` if it is [`inside`] `real`;
+/// one byte past [`MAX_BYTES`] at most, which no reader takes.
+fn bytes_of(path: &Path, real: &Path) -> Option<Vec<u8>> {
+    let (file, _) = open_regular_here(&inside(path, real)?).ok()??;
+    let mut bytes = Vec::new();
+    let most = u64::try_from(MAX_BYTES).unwrap_or(u64::MAX) + 1;
+    file.take(most).read_to_end(&mut bytes).ok()?;
+    Some(bytes)
+}
+
+#[cfg(all(test, unix))]
+mod tests;

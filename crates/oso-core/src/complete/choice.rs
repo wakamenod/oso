@@ -5,6 +5,16 @@
 
 use super::Candidates;
 
+/// When what is typed is selected until a candidate is moved to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum InputFirst {
+    Never,
+    /// While something is typed.
+    Typed,
+    /// Also while nothing is, so that no candidate is chosen unasked.
+    Always,
+}
+
 /// What was selected: a row by its text, or what is typed, and whether it was moved to.
 #[derive(Debug)]
 pub(crate) struct Choice {
@@ -14,6 +24,26 @@ pub(crate) struct Choice {
 }
 
 impl Candidates {
+    /// Selects what is typed when `first` says so, until a candidate is moved to; for a prompt that
+    /// takes any text.
+    pub(crate) fn prefer_input(&mut self, first: InputFirst) {
+        self.input_first = first;
+        self.on_input = self.typed_first();
+    }
+
+    /// Whether what is typed comes first now, in a prompt that prefers it.
+    pub(super) fn typed_first(&self) -> bool {
+        self.takes_input
+            && self
+                .input
+                .as_deref()
+                .is_some_and(|input| match self.input_first {
+                    InputFirst::Never => false,
+                    InputFirst::Typed => !input.is_empty(),
+                    InputFirst::Always => true,
+                })
+    }
+
     /// Whether what is typed names a directory, as nothing follows its last `/` (ADR 0141).
     pub(super) fn directory_typed(&self) -> bool {
         self.selects_directory

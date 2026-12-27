@@ -13,7 +13,7 @@ use std::sync::Arc;
 use super::Editor;
 use super::migemo::Cache;
 use crate::buffer::Replacement;
-use crate::complete::{Candidate, Candidates, MAX_INPUT_BYTES, ROWS, WORKER_PAST};
+use crate::complete::{Candidate, Candidates, InputFirst, MAX_INPUT_BYTES, ROWS, WORKER_PAST};
 use crate::migemo;
 use crate::minibuffer::{Kind, PromptError, PromptId};
 
@@ -21,6 +21,8 @@ pub(super) use worker::CompletionWork;
 
 #[cfg(test)]
 mod height_tests;
+#[cfg(test)]
+mod under_text_tests;
 mod worker;
 
 /// How a prompt that completes orders its candidates, and what it takes.
@@ -145,6 +147,50 @@ impl Editor {
         let id = self.open_completion_as(label, history, items, style)?;
         self.prefer_typed_input();
         Ok(id)
+    }
+
+    /// Lists `items`, in their order, under the prompt `id`, which reads any text, in place of those
+    /// it has: as [`Editor::open_text_over`] does, or with `choose` false with none selected until it
+    /// is moved to. What was typed and moved to stays. Returns whether they show: only under the
+    /// innermost prompt.
+    pub fn list_under_text(&mut self, id: PromptId, items: Arc<[Candidate]>, choose: bool) -> bool {
+        let table = self.migemo.table();
+        let Some(prompt) = self.prompts.last().filter(|prompt| prompt.id == id) else {
+            return false;
+        };
+        let (Kind::Text {
+            history: Some(history),
+        }
+        | Kind::Complete { history }) = prompt.kind
+        else {
+            return false;
+        };
+        let Some(buffer) = self.buffer(prompt.buffer) else {
+            return false;
+        };
+        let revision = buffer.revision();
+        let text = (buffer.text().len() <= MAX_INPUT_BYTES).then(|| buffer.text().to_string());
+        let mut candidates = Candidates::in_given_order(items);
+        candidates.take_input();
+        candidates.prefer_input(if choose {
+            InputFirst::Typed
+        } else {
+            InputFirst::Always
+        });
+        match text {
+            Some(text) => candidates.set_input_with(&text, table.as_ref()),
+            None => candidates.set_too_long(),
+        }
+        let before = (prompt.completion.as_ref()).and_then(|(before, _)| before.choice());
+        if let Some(before) = before {
+            candidates.keep(&before);
+        }
+        if let Some(prompt) = self.prompts.last_mut() {
+            prompt.kind = Kind::Complete { history };
+            prompt.completion = Some((candidates, revision));
+        }
+        self.relayout_prompt();
+        true
     }
 
     /// Keeps the answer of the prompt `id` out of its history: a control socket request opened
@@ -276,7 +322,7 @@ impl Editor {
     /// With nothing typed, the first candidate is selected, as before.
     pub fn prefer_typed_input(&mut self) {
         if let Some((candidates, _)) = self.completion_mut() {
-            candidates.prefer_input();
+            candidates.prefer_input(InputFirst::Typed);
         }
     }
 

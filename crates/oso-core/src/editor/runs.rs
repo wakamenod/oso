@@ -24,6 +24,7 @@ use std::time::SystemTime;
 use super::Editor;
 use super::shell_command::is_shell_output;
 use crate::buffer::{BufferId, Mode};
+use crate::minibuffer::PromptId;
 use crate::selection::SelectionSet;
 use crate::syntax::Highlight;
 
@@ -47,13 +48,17 @@ const MAX_OUTPUT: usize = super::MAX_ASYNC_OUTPUT;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RunRequest {
     /// `compile`: run `command` for the root of `buffer`, in it, or with `here` in the directory
-    /// that `buffer` stands in. A secret was yanked into it if `secret`.
+    /// that `buffer` stands in. A secret was yanked into it if `secret`. It was picked in the
+    /// prompt's list, or an empty answer stood for it, if `row`, and else is the text of the answer.
     Compile {
         buffer: BufferId,
         command: String,
         here: bool,
         secret: bool,
+        row: bool,
     },
+    /// `compile`'s prompt opened from `buffer`, in a trusted project: list what its files offer.
+    Offer { buffer: BufferId, prompt: PromptId },
     /// `recompile`: run the last command of the root of `buffer` again, or with `edit` read it
     /// in `compile`'s prompt first.
     Again { buffer: BufferId, edit: bool },
@@ -179,6 +184,8 @@ pub(super) struct Runs {
     saving: Vec<unsaved::Saving>,
     /// The commands that ran for each root.
     earlier: Vec<earlier::Earlier>,
+    /// Whether the last answer to a prompt was a row of its list, or its default.
+    from_row: bool,
 }
 
 impl Editor {
@@ -209,6 +216,14 @@ impl Editor {
     /// Whether `root` is a project's, not the directory of a buffer in none.
     pub fn is_project_root(&self, root: &Path) -> bool {
         self.projects.iter().any(|project| project.root() == root)
+    }
+
+    /// Whether `root` is a project's that the person trusts.
+    pub fn is_trusted_root(&self, root: &Path) -> bool {
+        let list = self.trust_list();
+        (self.projects.iter()).any(|project| {
+            project.root() == root && list.is_some_and(|list| project.trusted_by(list))
+        })
     }
 
     /// The buffer of the last run of `root`, if it is still there.

@@ -9,6 +9,8 @@ use std::path::Path;
 use oso_core::editor::{Editor, RunRequest};
 
 use super::motion_tests::{at, send};
+#[cfg(unix)]
+use super::project_tests::in_oso;
 
 fn prompt_label(editor: &Editor) -> Option<String> {
     editor.prompt().map(|prompt| prompt.label().to_owned())
@@ -43,19 +45,20 @@ fn an_empty_answer_runs_the_last_command() {
     let (mut d, mut editor) = at("alpha\n", &[0]);
     let buffer = editor.window().buffer();
     editor.set_buffer_directory(buffer, "/w".into());
-    let asked = |command: &str| RunRequest::Compile {
+    let asked = |row: bool| RunRequest::Compile {
         buffer,
-        command: command.into(),
+        command: "make".into(),
         here: false,
         secret: false,
+        row,
     };
     send(&mut d, &mut editor, "C-x p c RET");
     assert_eq!(editor.take_run_requests(), [], "none yet");
     send(&mut d, &mut editor, "C-x p c m a k e RET");
-    assert_eq!(editor.take_run_requests(), [asked("make")]);
+    assert_eq!(editor.take_run_requests(), [asked(false)]);
     editor.begin_run(Path::new("/w"), Path::new("/w"), "make", false);
     send(&mut d, &mut editor, "C-x p c RET");
-    assert_eq!(editor.take_run_requests(), [asked("make")]);
+    assert_eq!(editor.take_run_requests(), [asked(true)]);
 }
 
 /// The rows that the open prompt lists, or `None` for one with no list.
@@ -80,15 +83,91 @@ fn what_is_typed_runs_and_an_earlier_command_only_once_moved_to() {
         assert_eq!(rows(&editor).unwrap(), ["just ci", "just check"]);
         send(&mut d, &mut editor, keys);
         match &editor.take_run_requests()[..] {
-            [RunRequest::Compile { command, .. }] => command.clone(),
+            [RunRequest::Compile { command, row, .. }] => (command.clone(), *row),
             other => panic!("{other:?}"),
         }
     };
-    assert_eq!(ran("RET"), "just ci");
-    assert_eq!(ran("C-n RET"), "just check");
+    let (row, typed) = (
+        |text: &str| (text.into(), true),
+        |text: &str| (text.into(), false),
+    );
+    assert_eq!(ran("RET"), row("just ci"));
+    assert_eq!(ran("C-n RET"), row("just check"));
     // Both rows match, and neither stands in for it.
-    assert_eq!(ran("j u s t SPC c RET"), "just c");
-    assert_eq!(ran("j u s t SPC c C-n RET"), "just ci");
+    assert_eq!(ran("j u s t SPC c RET"), typed("just c"));
+    assert_eq!(ran("j u s t SPC c C-n RET"), row("just ci"));
+    // The answer's text is the person's own, also when it reads as a row: typed whole, or put
+    // there by a key, edited or not.
+    assert_eq!(ran("j u s t SPC c i RET"), typed("just ci"));
+    assert_eq!(ran("TAB RET"), typed("just ci"));
+    assert_eq!(ran("TAB x RET"), typed("just cix"));
+}
+
+/// While a file that may hold secrets shows, the prompt has no list, and an empty answer still takes
+/// the last command as the one that ran, not as text. What a key puts there is text.
+#[cfg(unix)]
+#[test]
+fn an_empty_answer_with_no_list_is_the_last_command_as_it_ran() {
+    let (mut d, mut editor) = in_oso(Some(""));
+    let buffer = editor.window().buffer();
+    let root = editor.run_root(buffer);
+    editor.begin_run(&root, &root, "cd web && npm run test", false);
+    editor.show(buffer);
+    assert!(editor.shows_secret(), "the file was not looked at yet");
+    let mut ran = |keys: &str| {
+        send(&mut d, &mut editor, "C-x p c");
+        assert_eq!(rows(&editor), None);
+        send(&mut d, &mut editor, keys);
+        match &editor.take_run_requests()[..] {
+            [RunRequest::Compile { command, row, .. }] => (command.clone(), *row),
+            other => panic!("{other:?}"),
+        }
+    };
+    let last = "cd web && npm run test";
+    assert_eq!(ran("RET"), (last.into(), true));
+    assert_eq!(ran("M-n RET"), (last.into(), false));
+    assert_eq!(ran("m a k e RET"), ("make".into(), false));
+}
+
+/// The prompt asks for what the files offer only in a trusted project, with no secret in view, not
+/// with a prefix argument, nor when the last command is one that the prompt cannot list.
+#[cfg(unix)]
+#[test]
+fn what_the_files_offer_is_asked_for_only_in_a_trusted_project() {
+    let (mut d, mut editor) = in_oso(Some(""));
+    let buffer = editor.window().buffer();
+    let root = editor.run_root(buffer);
+    let mut asked = |editor: &mut Editor, keys: &str| {
+        send(&mut d, editor, keys);
+        let prompt = editor.prompt().unwrap().id();
+        send(&mut d, editor, "C-g");
+        match &editor.take_run_requests()[..] {
+            [] => false,
+            [RunRequest::Offer { prompt: of, .. }] => *of == prompt,
+            other => panic!("{other:?}"),
+        }
+    };
+    assert!(!asked(&mut editor, "C-x p c"));
+    let id = editor.tiled().1.project().unwrap();
+    assert!(editor.trust_project(id, false).is_err(), "it asks first");
+    editor.trust_project(id, true).unwrap();
+    assert!(
+        !asked(&mut editor, "C-x p c"),
+        "the file shown may hold secrets yet"
+    );
+    let file = std::path::PathBuf::from("/home/me/src/oso/a.rs");
+    editor
+        .buffer_mut(buffer)
+        .unwrap()
+        .judge_secret(Some(&[file]));
+    assert!(asked(&mut editor, "C-x p c"));
+    assert!(!asked(&mut editor, "C-u C-x p c"));
+    editor.begin_run(&root, &root, "TOKEN=hunter2 make", true);
+    editor.show(buffer);
+    assert!(!asked(&mut editor, "C-x p c"));
+    editor.begin_run(&root, &root, "make", false);
+    editor.show(buffer);
+    assert!(asked(&mut editor, "C-x p c"));
 }
 
 #[test]

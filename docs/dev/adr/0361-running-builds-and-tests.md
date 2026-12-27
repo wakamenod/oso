@@ -219,6 +219,34 @@ Built on 2026-12-27.
 - **No row** is a command that a secret was yanked into, one of several lines, or one over 1 KiB. While a buffer that may hold
   secrets shows, the prompt has no rows, as no history is read then.
 
+## Step 3c, as built: commands from the project's files
+
+Built on 2026-12-28.
+
+- **In a trusted project `compile`'s prompt also lists what the files offer,** below the commands that ran before: the recipes
+  of a justfile that need no argument, a makefile's targets, `package.json`'s scripts, and the build and tests that a
+  `Cargo.toml`, `go.mod` or `Package.swift` means. Each row names its file. At most 200 rows, in the file's order, but
+  `package.json`'s scripts by name.
+- **The files** are those at the root, and before them those in the nearest directory above the buffer's file that offers
+  something. They are read on a thread as the prompt opens. The rows come when they are read, and what was typed or moved to
+  stays.
+- **A row is just what runs:** one of `just`, `make`, `npm`, `pnpm`, `yarn`, `bun`, `cargo`, `go` and `swift`, the one on
+  `PATH` and never the project's, and its words, with no shell. Of a file below the root the row says `cd web && npm run test`,
+  and the program runs in `web`.
+- **With no earlier command no row is selected,** so an empty answer runs nothing that the person did not move to.
+- **Only a row that is picked runs as a row.** The text of the answer is the person's own command, which their shell runs, also
+  when it reads as a row: typed, brought by `M-p` or `TAB`, or edited, as with `C-u recompile`.
+- **A command that ran before comes back as what it was.** `cd web && npm run test`, picked again below or run by `recompile`,
+  starts `npm` in `web` with no shell, from whatever buffer. Typed or edited, a shell reads its `cd` and `&&`. With `C-u` a row
+  runs in the buffer's directory, and one with a `cd` in that directory below it.
+- **The file read is the one that its tool takes:** `make` takes the first of `GNUmakefile`, `makefile` and `Makefile` that is
+  there, even one that it cannot read, and `just` refuses two in one directory. oso then lists nothing (seen with GNU Make 3.81
+  and just 1.52.0).
+- **The trust is looked at** as the files are read, as the rows come, as the command starts, and on the run's thread just before
+  the program starts. `recompile` of a row asks it again. Taking the trust back stops a row's run, not a typed command's.
+- **Left out,** as the rules are not sure of them: a target within a makefile's condition, all of a makefile that sets
+  `.RECIPEPREFIX`, what an included file has, and names of other characters than letters, digits and `_ - . : / @`.
+
 ## Step 4a, as built: the tests in a file
 
 Built on 2026-12-28. Nothing shows it yet.

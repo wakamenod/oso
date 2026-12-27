@@ -285,7 +285,7 @@ impl App {
             compiling,
         } = job;
         let trust = match &what {
-            What::Recipe { trust, .. } => Some(trust.clone()),
+            What::Recipe { trust, .. } | What::Named { trust, .. } => Some(trust.clone()),
             What::Shell(_) => None,
         };
         let id = self.shells.next;

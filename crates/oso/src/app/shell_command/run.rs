@@ -16,8 +16,8 @@
 //!   it, and given whole at its end, with a tick each second meanwhile.
 //! - A run of `compile` (ADR 0361) goes as an `M-&` does; the places its output names are read on
 //!   this thread (`runs::read`) and go on with it, a piece ending where a line does.
-//! - `just` is the one on `PATH`, never the project's, and the project's trust is checked just
-//!   before it starts.
+//! - `just`, and each program that a project's files offer to `compile` (ADR 0361), is the one on
+//!   `PATH`, never the project's, and the project's trust is checked just before it starts.
 //! - Its argument is never logged: the spawn's log line gives only how many there are.
 
 use std::ffi::{OsStr, OsString};
@@ -80,6 +80,13 @@ pub(in crate::app) enum What {
     Recipe {
         name: String,
         file: PathBuf,
+        trust: TrustedRoot,
+    },
+    /// The program `program`, one of oso's own few names, with `words`, which a file of a project
+    /// that the person trusts named (ADR 0361).
+    Named {
+        program: &'static str,
+        words: Vec<String>,
         trust: TrustedRoot,
     },
 }
@@ -254,15 +261,26 @@ fn program(what: &What, shell: Executable) -> Result<(Executable, Vec<OsString>)
     match what {
         What::Shell(command) => Ok((shell, vec!["-c".into(), command.into()])),
         What::Recipe { name, file, trust } => {
-            trust.check()?;
-            let just = match dev_just() {
-                Some(just) => just,
-                None => {
-                    Executable::from_path("just", Some(trust.path())).map_err(|e| e.to_string())?
-                }
-            };
-            Ok((just, recipe_args(file, name)))
+            Ok((trusted_program("just", trust)?, recipe_args(file, name)))
         }
+        What::Named {
+            program,
+            words,
+            trust,
+        } => {
+            let program = trusted_program(program, trust)?;
+            Ok((program, words.iter().map(OsString::from).collect()))
+        }
+    }
+}
+
+/// The program `name` on `PATH`, never one in the project that `trust` stands for, once that is
+/// still trusted.
+fn trusted_program(name: &str, trust: &TrustedRoot) -> Result<Executable, String> {
+    trust.check()?;
+    match dev_just().filter(|_| name == "just") {
+        Some(just) => Ok(just),
+        None => Executable::from_path(name, Some(trust.path())).map_err(|e| e.to_string()),
     }
 }
 
