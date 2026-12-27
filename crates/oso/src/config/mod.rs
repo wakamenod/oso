@@ -92,6 +92,7 @@ pub use outcome::{group_writes_note, outcome};
 pub use paths::expand;
 pub use problems::Problem;
 pub use projects::Projects;
+pub use session_driver::AgentDrivers;
 pub use settings::Settings;
 #[cfg(test)]
 pub use source::FILE_NAME;

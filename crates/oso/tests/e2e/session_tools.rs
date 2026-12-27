@@ -328,7 +328,7 @@ impl Bridge {
 
 /// Starts an instance in `flow`'s repository and a session at its root, and returns the
 /// instance and that session's bridge.
-fn hosted(flow: &Flow) -> (App, Bridge) {
+pub(super) fn hosted(flow: &Flow) -> (App, Bridge) {
     let (app, bridge, _) = hosted_with_readme(flow);
     (app, bridge)
 }

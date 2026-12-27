@@ -14,6 +14,7 @@
 //!   `name`, `repo`, `with_dirs`, `model` and `mode` are optional.
 //! - `session_start`: `{"directory": "/abs/repo", "name": "x", "brief": "…", "repo": "api",
 //!   "with_dirs": ["/abs/web"], "model": "sonnet", "mode": "tui"}`, each optional.
+//! - `driver`, on either start: one of [`DRIVERS`], what the new session runs on.
 //! - `wake`, on either start: one of [`WAKES`], what of the new session's turn ends wake its
 //!   orchestrator (ADR 0302).
 //! - `model`: the new session's `--model`, one word that [`is_model`] takes (ADR 0121, "A
@@ -60,7 +61,7 @@ use super::{MAX_PATH, flag, only, short};
 mod debug;
 mod start;
 
-pub use start::WAKES;
+pub use start::{DRIVERS, WAKES};
 
 /// The methods of this module, as the tools that call them are named.
 pub const METHODS: [&str; 20] = [
@@ -143,10 +144,7 @@ pub enum Call {
         name: Option<String>,
         repo: Option<String>,
         with_dirs: Vec<PathBuf>,
-        /// Its `--model`, which [`is_model`] took.
-        model: Option<String>,
-        /// How it runs, if the call says; else as `[sessions] mode` says.
-        mode: Option<RunMode>,
+        runs: StartsAs,
         /// What of its turn ends wake its orchestrator, one of [`WAKES`] (ADR 0302).
         wake: Option<&'static str>,
     },
@@ -156,10 +154,7 @@ pub enum Call {
         brief: Option<String>,
         repo: Option<String>,
         with_dirs: Vec<PathBuf>,
-        /// Its `--model`, which [`is_model`] took.
-        model: Option<String>,
-        /// How it runs, if the call says; else as `[sessions] mode` says.
-        mode: Option<RunMode>,
+        runs: StartsAs,
         /// What of its turn ends wake its orchestrator, one of [`WAKES`] (ADR 0302).
         wake: Option<&'static str>,
     },
@@ -254,6 +249,17 @@ impl RunMode {
             Self::Tui => "tui",
         }
     }
+}
+
+/// What a call says of how the session it starts runs.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct StartsAs {
+    /// Its `--model`, which [`is_model`] took (ADR 0121, "A start's model, as amended").
+    pub model: Option<String>,
+    /// How it runs, if the call says; else as `[sessions] mode` says.
+    pub mode: Option<RunMode>,
+    /// What it runs on, one of [`DRIVERS`], if the call says; else what its caller runs on (ADR 0341).
+    pub driver: Option<&'static str>,
 }
 
 /// How long the server holds a call's reply for the UI.
@@ -728,7 +734,7 @@ mod tests {
     #[test]
     fn a_model_is_one_word_of_a_models_characters_within_bounds() {
         let model = |call: Call| match call {
-            Call::StartWorktree { model, .. } | Call::Start { model, .. } => model,
+            Call::StartWorktree { runs, .. } | Call::Start { runs, .. } => runs.model,
             _ => None,
         };
         let start = |value: Value| call("session_start", json!({ "model": value }));
@@ -781,7 +787,7 @@ mod tests {
     #[test]
     fn a_mode_is_native_or_tui_and_none_when_not_given() {
         let mode = |call: Call| match call {
-            Call::StartWorktree { mode, .. } | Call::Start { mode, .. } => mode,
+            Call::StartWorktree { runs, .. } | Call::Start { runs, .. } => runs.mode,
             _ => None,
         };
         let start = |value: Value| call("session_start", json!({ "mode": value }));

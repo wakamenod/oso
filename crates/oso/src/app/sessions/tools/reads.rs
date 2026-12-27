@@ -282,6 +282,7 @@ impl App {
             "pinned": session.pinned,
             "archived": session.archived,
             "parent": session.parent.as_ref().map(SessionId::as_str),
+            "driver": session.driver.name(),
             "external": false,
             "you": caller.map(|caller| &caller.id) == Some(&session.id),
         });

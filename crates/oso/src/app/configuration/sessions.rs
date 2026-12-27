@@ -27,6 +27,11 @@ impl super::Configuration {
         self.launched.opencode_own
     }
 
+    /// The drivers agents may start sessions on, `[sessions] agent_drivers`, as oso's start had it.
+    pub(in crate::app) fn agent_drivers(&self) -> crate::config::AgentDrivers {
+        self.launched.agent_drivers
+    }
+
     /// `[sessions] host` in force: whether a new native session starts through a host, true
     /// unless the file says `false` (ADR 0312, step 7b).
     pub(in crate::app) fn session_host(&self) -> bool {

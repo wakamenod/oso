@@ -13,6 +13,7 @@ use super::super::hosting::{Begin, Then};
 use super::asks::{Creating, Plan};
 use super::{Caller, Job, Pending, shown};
 use crate::git::printable;
+use crate::sessions::driver::Driver;
 use crate::sessions::explain::{self, Unasked};
 use crate::sessions::identity::{Origin, SessionId};
 use crate::sessions::tools as rules;
@@ -70,8 +71,7 @@ impl App {
                 parent,
                 origin,
                 reads,
-                model,
-                mode,
+                runs,
             } => {
                 // As the reads stand at the person's `y`.
                 let reads = self.reads_now(reads);
@@ -94,8 +94,7 @@ impl App {
                         parent,
                         origin,
                         reads,
-                        model,
-                        mode,
+                        runs,
                         said,
                     }),
                 );
@@ -176,7 +175,7 @@ impl App {
                 // As the reads stand now, the worktree made.
                 let reads = self.reads_now(creating.reads);
                 let begin = Begin {
-                    driver: None,
+                    driver: creating.runs.driver.and_then(Driver::named),
                     name: creating.name,
                     directory: Some(created.path),
                     brief: Some(created.prompt),
@@ -188,8 +187,8 @@ impl App {
                     space: App::worker_reads(reads),
                     orchestrator_of: None,
                     behind: false,
-                    model: creating.model,
-                    mode: creating.mode,
+                    model: creating.runs.model,
+                    mode: creating.runs.mode,
                 };
                 let then = Then::Tool {
                     pending: creating.pending,
@@ -303,6 +302,7 @@ impl App {
                     // How it runs, which a mode asked may not have been (ADR 0121, "A start's
                     // mode, as amended").
                     "mode": if session.native { "native" } else { "tui" },
+                    "driver": session.driver.name(),
                 });
                 let notes: Vec<&str> = [
                     pending

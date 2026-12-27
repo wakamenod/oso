@@ -12,12 +12,15 @@ use std::path::PathBuf;
 use serde_json::{Map, Value};
 
 use super::{
-    Call, MAX_MODEL, MAX_NAME, MAX_PATH, MAX_WITH_DIRS, RunMode, brief, is_model, only, optional,
-    path, text,
+    Call, MAX_MODEL, MAX_NAME, MAX_PATH, MAX_WITH_DIRS, RunMode, StartsAs, brief, is_model, only,
+    optional, path, text,
 };
 
 /// The names a `wake` takes, the rules', in the order a tool's schema lists them.
 pub const WAKES: [&str; 5] = ["end", "failure", "all", "quiet", "none"];
+
+/// The names a `driver` takes, the drivers' of the sessions module, which a test there checks.
+pub const DRIVERS: [&str; 2] = ["claude", "opencode"];
 
 pub(super) fn parse_start_worktree(params: &Map<String, Value>) -> Result<Call, String> {
     let method = "start_worktree_session";
@@ -33,6 +36,7 @@ pub(super) fn parse_start_worktree(params: &Map<String, Value>) -> Result<Call, 
             "with_dirs",
             "model",
             "mode",
+            "driver",
             "wake",
         ],
     )?;
@@ -43,8 +47,7 @@ pub(super) fn parse_start_worktree(params: &Map<String, Value>) -> Result<Call, 
         name: optional(params, method, "name", MAX_NAME)?,
         repo: optional(params, method, "repo", MAX_NAME)?,
         with_dirs: with_dirs(params, method)?,
-        model: model(params, method)?,
-        mode: mode(params, method)?,
+        runs: runs(params, method)?,
         wake: wake(params, method)?,
     })
 }
@@ -62,6 +65,7 @@ pub(super) fn parse_start(params: &Map<String, Value>) -> Result<Call, String> {
             "with_dirs",
             "model",
             "mode",
+            "driver",
             "wake",
         ],
     )?;
@@ -71,8 +75,7 @@ pub(super) fn parse_start(params: &Map<String, Value>) -> Result<Call, String> {
         brief: brief(params, method)?,
         repo: optional(params, method, "repo", MAX_NAME)?,
         with_dirs: with_dirs(params, method)?,
-        model: model(params, method)?,
-        mode: mode(params, method)?,
+        runs: runs(params, method)?,
         wake: wake(params, method)?,
     })
 }
@@ -111,6 +114,15 @@ fn with_dirs(params: &Map<String, Value>, method: &str) -> Result<Vec<PathBuf>, 
     Ok(dirs)
 }
 
+/// What `method` says of how the session it starts runs.
+fn runs(params: &Map<String, Value>, method: &str) -> Result<StartsAs, String> {
+    Ok(StartsAs {
+        model: model(params, method)?,
+        mode: mode(params, method)?,
+        driver: driver(params, method)?,
+    })
+}
+
 /// `model` of `method`, if given: one that [`is_model`] takes.
 fn model(params: &Map<String, Value>, method: &str) -> Result<Option<String>, String> {
     let model = optional(params, method, "model", MAX_MODEL)?;
@@ -130,6 +142,17 @@ fn mode(params: &Map<String, Value>, method: &str) -> Result<Option<RunMode>, St
         Some(Value::String(text)) if text == "tui" => Ok(Some(RunMode::Tui)),
         Some(_) => Err(format!("{method}'s \"mode\" must be \"native\" or \"tui\"")),
     }
+}
+
+/// `driver` of `method`, if given: one of [`DRIVERS`].
+fn driver(params: &Map<String, Value>, method: &str) -> Result<Option<&'static str>, String> {
+    let named = match params.get("driver") {
+        None | Some(Value::Null) => return Ok(None),
+        Some(named) => named.as_str(),
+    };
+    (DRIVERS.into_iter().find(|driver| Some(*driver) == named))
+        .map(Some)
+        .ok_or_else(|| format!("{method}'s \"driver\" must be \"claude\" or \"opencode\""))
 }
 
 /// `session_wake`'s call: the session, and the rule its turn ends wake its orchestrator by.
@@ -164,7 +187,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::super::{Call, Hold, parse};
-    use super::WAKES;
+    use super::{DRIVERS, WAKES};
 
     fn call(method: &str, value: Value) -> Result<Call, String> {
         let Value::Object(params) = value else {
@@ -195,6 +218,29 @@ mod tests {
         assert!(refused(json!({ "session": "api" })).contains("needs"));
         assert!(refused(json!({ "wake": "end" })).contains("needs"));
         assert!(refused(json!({ "session": "api", "wake": "end", "off": true })).contains("off"));
+    }
+
+    #[test]
+    fn a_start_takes_a_driver() {
+        let driver = |method: &str, value| match call(method, value) {
+            Ok(Call::StartWorktree { runs, .. } | Call::Start { runs, .. }) => runs.driver,
+            other => panic!("{other:?}"),
+        };
+        for name in DRIVERS {
+            let worktree = json!({ "branch": "x", "brief": "b", "driver": name });
+            assert_eq!(driver("start_worktree_session", worktree), Some(name));
+            assert_eq!(
+                driver("session_start", json!({ "driver": name })),
+                Some(name)
+            );
+        }
+        assert_eq!(driver("session_start", json!({})), None);
+        assert_eq!(driver("session_start", json!({ "driver": null })), None);
+        for other in [json!("Claude"), json!("gemini"), json!(""), json!(1)] {
+            let refused = call("session_start", json!({ "driver": other })).unwrap_err();
+            let rule = r#"session_start's "driver" must be "claude" or "opencode""#;
+            assert_eq!(refused, rule);
+        }
     }
 
     #[test]

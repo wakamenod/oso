@@ -14,6 +14,7 @@ use toml::de::DeTable;
 use super::checked::{Unread, read};
 use super::in_force::{InForce, Look};
 use super::problems::Found;
+use super::session_driver::AgentDrivers;
 use super::{Settings, settings, tear_down};
 use crate::sessions::tools::StartLimit;
 
@@ -91,6 +92,8 @@ pub struct LaunchOnly {
     pub removes: bool,
     /// `[sessions] opencode_permissions = "own"`, from a file no group can change (ADR 0341).
     pub opencode_own: bool,
+    /// `[sessions] agent_drivers`, from a file no group can change (ADR 0341).
+    pub agent_drivers: AgentDrivers,
     /// `[browser] agent_read_sites`, from a file no group can change (ADR 0293): what the
     /// person is asked about at the start, if it is wider than what they said `y` to.
     pub read_sites: Vec<String>,
@@ -112,6 +115,11 @@ impl LaunchOnly {
                 .orchestrators_remove_worktrees_without_asking
                 && !group_writes,
             opencode_own: in_force.sessions.drivers.own_permissions && !group_writes,
+            agent_drivers: if group_writes {
+                AgentDrivers::Own
+            } else {
+                in_force.sessions.drivers.for_agents
+            },
             read_sites: if group_writes {
                 Vec::new()
             } else {
@@ -148,6 +156,10 @@ impl LaunchOnly {
             let who = permissions(next.opencode_own);
             changed.push(format!("[sessions] opencode_permissions = {who}"));
         }
+        if self.agent_drivers != next.agent_drivers {
+            let list = next.agent_drivers.spelled();
+            changed.push(format!("[sessions] agent_drivers = {list}"));
+        }
         if self.read_sites != next.read_sites {
             let sites: Vec<String> = (next.read_sites.iter())
                 .map(|site| format!("\"{site}\""))
@@ -175,19 +187,37 @@ pub(super) fn launch_switch(
     launch_value(key, values, spelled, look, name)
 }
 
-/// [`launch_switch`] for a setting whose two values `config.toml` spells as `spelled` does.
-pub(super) fn launch_value(
-    key: &str,
-    (now, then): (bool, bool),
-    spelled: fn(bool) -> &'static str,
+/// `[sessions] agent_drivers` on `look`, by [`launch_value`]'s rules (ADR 0341).
+pub(super) fn agent_drivers(
+    now: &InForce,
+    before: &InForce,
     look: Look,
     name: &str,
-) -> (Option<bool>, Option<String>) {
+) -> (Option<AgentDrivers>, Option<String>) {
+    let listed = |in_force: &InForce| in_force.sessions.drivers.for_agents;
+    launch_value(
+        "[sessions] agent_drivers",
+        (listed(now), listed(before)),
+        AgentDrivers::spelled,
+        look,
+        name,
+    )
+}
+
+/// [`launch_switch`] for a setting whose values `config.toml` spells as `spelled` does. Any but the
+/// default one may widen what agents may do.
+pub(super) fn launch_value<T: Copy + Default + PartialEq>(
+    key: &str,
+    (now, then): (T, T),
+    spelled: fn(T) -> &'static str,
+    look: Look,
+    name: &str,
+) -> (Option<T>, Option<String>) {
     if look.launch {
-        if now && look.group_writes {
+        if now != T::default() && look.group_writes {
             let refused =
                 format!("{name}: {key} not applied: other users in a group can change it");
-            return (Some(false), Some(refused));
+            return (Some(T::default()), Some(refused));
         }
         return (Some(now), None);
     }

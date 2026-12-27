@@ -14,7 +14,10 @@ use oso_core::indent;
 use oso_core::jump::Keys;
 
 use super::Settings;
-use super::launch_only::{AgentStarts, launch_switch, launch_value, permissions, spelled};
+use super::launch_only::{
+    AgentStarts, agent_drivers, launch_switch, launch_value, permissions, spelled,
+};
+use super::session_driver::AgentDrivers;
 
 /// How long a jump reads its string after the last key where `[jump] timeout` says nothing,
 /// as avy's `avy-timeout-seconds`.
@@ -70,6 +73,10 @@ pub struct Changes {
     /// What to say of `[sessions] opencode_permissions`: not applied, or applying from the next
     /// start.
     pub opencode_own_later: Option<String>,
+    /// The drivers agents may start sessions on, from the launch's look only (ADR 0341).
+    pub agent_drivers: Option<AgentDrivers>,
+    /// What to say of `[sessions] agent_drivers`: not applied, or applying from the next start.
+    pub agent_drivers_later: Option<String>,
     /// Whether oso starts with spaces off, from the launch's look only (ADR 0194).
     pub spaces_off: bool,
     /// What to say of a changed `[spaces] enabled`, which applies from the next start.
@@ -447,6 +454,7 @@ impl InForce {
             name,
         );
         let (opencode_own, opencode_own_later) = self.opencode_own(before, look, name);
+        let (agent_drivers, agent_drivers_later) = agent_drivers(self, before, look, name);
         let (read_sites, read_sites_refused) = self.read_sites(before, look, name);
         // The state at oso's start; a later change never switches the frame under the person,
         // and a restart's state carries its own (ADR 0194).
@@ -474,6 +482,8 @@ impl InForce {
             agent_removals_later,
             opencode_own,
             opencode_own_later,
+            agent_drivers,
+            agent_drivers_later,
             spaces_off,
             spaces_later,
             read_sites,
@@ -582,7 +592,7 @@ mod tests {
 
     use super::super::launch_only::LaunchOnly;
     use super::{AgentStarts, Changes, HIDDEN_PAGES, InForce, JUMP_TIMEOUT, JumpInForce, Look};
-    use crate::config::Settings;
+    use crate::config::{AgentDrivers, Settings};
     use crate::sessions::tools::StartLimit;
     use oso_core::frame::WindowLine;
     use std::time::Duration;
@@ -829,6 +839,8 @@ mod tests {
             agent_removals_later: None,
             opencode_own: None,
             opencode_own_later: None,
+            agent_drivers: None,
+            agent_drivers_later: None,
             spaces_off: false,
             spaces_later: None,
             read_sites: None,
@@ -846,6 +858,7 @@ mod tests {
                 agent_restarts: Some(false),
                 agent_removals: Some(false),
                 opencode_own: Some(false),
+                agent_drivers: Some(AgentDrivers::Own),
                 read_sites: Some(Vec::new()),
                 ..none
             }
@@ -1064,6 +1077,42 @@ mod tests {
         assert_eq!(
             of(&own, &ask, group),
             (Some(false), Some(refused.to_owned()))
+        );
+    }
+
+    #[test]
+    fn the_drivers_for_agents_apply_only_from_the_launch_and_never_from_a_group_s_file() {
+        let listed = AgentDrivers::Listed {
+            claude: true,
+            opencode: true,
+        };
+        let own = InForce::compiled(THEMES);
+        let mut both = own.clone();
+        both.sessions.drivers.for_agents = listed;
+        let of = |now: &InForce, before: &InForce, look| {
+            let changes = changes(now, before, look);
+            (changes.agent_drivers, changes.agent_drivers_later)
+        };
+        let key = "config.toml: [sessions] agent_drivers";
+        assert_eq!(of(&both, &own, LAUNCH), (Some(listed), None));
+        let later = format!("{key} = [\"claude\", \"opencode\"] applies from the next start");
+        assert_eq!(of(&both, &own, LATER), (None, Some(later)));
+        let later = format!("{key} = (no list) applies from the next start");
+        assert_eq!(of(&own, &both, LATER), (None, Some(later)));
+        let group = Look {
+            group_writes: true,
+            ..LAUNCH
+        };
+        let refused = format!("{key} not applied: other users in a group can change it");
+        assert_eq!(
+            of(&both, &own, group),
+            (Some(AgentDrivers::Own), Some(refused))
+        );
+        let (none, all) = (LaunchOnly::of(&own, false), LaunchOnly::of(&both, false));
+        assert_eq!(LaunchOnly::of(&both, true), none);
+        assert_eq!(
+            none.changed(&all),
+            ["[sessions] agent_drivers = [\"claude\", \"opencode\"]"]
         );
     }
 

@@ -20,7 +20,8 @@ use super::super::super::App;
 use super::super::hosting::Begin;
 use super::question::details;
 use super::{Caller, Job, Pending, shown};
-use crate::channel::protocol::sessions::RunMode;
+use crate::channel::protocol::sessions::StartsAs;
+use crate::sessions::driver::Driver;
 use crate::sessions::identity::Origin;
 use crate::sessions::identity::SessionId;
 use crate::sessions::tools::{self as rules, Branch, Tool};
@@ -39,10 +40,8 @@ pub(super) enum Plan {
         origin: Origin,
         /// The directories it also reads, as the job checked them, with their trust.
         reads: Vec<(Trust, PathBuf)>,
-        /// Its session's model (ADR 0121, "A start's model, as amended").
-        model: Option<String>,
-        /// How its session runs, if the call said (ADR 0121, "A start's mode, as amended").
-        mode: Option<RunMode>,
+        /// How its session runs, as the call said.
+        runs: StartsAs,
     },
     /// A session to start, and for an orchestrator's call the space's repository whose trust
     /// is asked again before it starts.
@@ -105,14 +104,12 @@ pub(super) enum Then {
         brief: String,
         name: Option<String>,
         base: Option<String>,
-        model: Option<String>,
-        mode: Option<RunMode>,
+        runs: StartsAs,
     },
     Start {
         brief: Option<String>,
         name: Option<String>,
-        model: Option<String>,
-        mode: Option<RunMode>,
+        runs: StartsAs,
     },
     /// An archived session brought back and resumed in its own directory (ADR 0153).
     Resume(super::resume::Resuming),
@@ -127,10 +124,8 @@ pub(in crate::app) struct WorktreeCall {
     pub(in crate::app) name: Option<String>,
     /// The directories it also reads, each with its repository's trust (ADR 0136, step 4b).
     pub(in crate::app) with: Vec<(Trust, PathBuf)>,
-    /// Its session's model, which `is_model` took (ADR 0121, "A start's model, as amended").
-    pub(in crate::app) model: Option<String>,
-    /// How its session runs, if the call said (ADR 0121, "A start's mode, as amended").
-    pub(in crate::app) mode: Option<RunMode>,
+    /// How its session runs, as the call said.
+    pub(in crate::app) runs: StartsAs,
 }
 
 /// `session_start`'s arguments.
@@ -141,10 +136,8 @@ pub(in crate::app) struct StartCall {
     pub(in crate::app) brief: Option<String>,
     /// As [`WorktreeCall::with`].
     pub(in crate::app) with: Vec<(Trust, PathBuf)>,
-    /// As [`WorktreeCall::model`].
-    pub(in crate::app) model: Option<String>,
-    /// As [`WorktreeCall::mode`].
-    pub(in crate::app) mode: Option<RunMode>,
+    /// As [`WorktreeCall::runs`].
+    pub(in crate::app) runs: StartsAs,
 }
 
 /// A worktree being made after the person's `y`.
@@ -156,9 +149,8 @@ pub(in crate::app) struct Creating {
     pub(super) origin: Origin,
     /// The directories its session also reads, with their trust.
     pub(super) reads: Vec<(Trust, PathBuf)>,
-    /// Its session's model and mode.
-    pub(super) model: Option<String>,
-    pub(super) mode: Option<RunMode>,
+    /// How its session runs.
+    pub(super) runs: StartsAs,
     /// What the echo area says once its session starts, for a start without asking.
     pub(super) said: Option<String>,
 }
@@ -185,15 +177,13 @@ impl App {
             brief,
             name,
             with,
-            model,
-            mode,
+            runs,
         } = call;
         let then = Then::Worktree {
             brief,
             name,
             base: base.clone(),
-            model,
-            mode,
+            runs,
         };
         let prepare = Prepare::Worktree {
             branch: branch.clone(),
@@ -218,8 +208,7 @@ impl App {
             name,
             brief,
             with,
-            model,
-            mode,
+            runs,
         } = call;
         // An orchestrator no more starts nothing: the space's directory is no repository.
         if caller.scoped() && caller.acting_at.is_none() {
@@ -232,12 +221,7 @@ impl App {
         // Another directory than the caller's own is looked at by git first, and so is a space's
         // repository an orchestrator names, whose root's identity the job checks on the disk.
         if directory != caller.runs_in || caller.acting_at.is_some() {
-            let then = Then::Start {
-                brief,
-                name,
-                model,
-                mode,
-            };
+            let then = Then::Start { brief, name, runs };
             let prepare = Prepare::Directory(directory);
             return self.tool_prepare(pending, tool, caller, target, (then, prepare, with));
         }
@@ -246,7 +230,7 @@ impl App {
         }
         // The caller's own directory: no git, so a restricted project may host it too.
         let begin = Begin {
-            driver: None,
+            driver: runs.driver.and_then(Driver::named),
             name,
             directory: Some(caller.directory.clone()),
             brief,
@@ -260,8 +244,8 @@ impl App {
             space: None,
             orchestrator_of: None,
             behind: false,
-            model,
-            mode,
+            model: runs.model,
+            mode: runs.mode,
         };
         // Without asking only in a project an open buffer has trusted now: the trust the session
         // began with may have been taken back since (ADR 0135, Q4).
@@ -329,13 +313,7 @@ impl App {
                     with,
                     ..
                 } = preparing;
-                let Then::Start {
-                    brief,
-                    name,
-                    model,
-                    mode,
-                } = then
-                else {
+                let Then::Start { brief, name, runs } = then else {
                     unreachable!("matched above");
                 };
                 let begin = Begin {
@@ -346,8 +324,9 @@ impl App {
                     origin: Origin::Answered,
                     trusted,
                     space: App::worker_reads(with),
-                    model,
-                    mode,
+                    model: runs.model,
+                    mode: runs.mode,
+                    driver: runs.driver.and_then(Driver::named),
                     ..Begin::default()
                 };
                 // Its job, as a worktree's, looked at trust against the record as it is now.
@@ -405,8 +384,7 @@ impl App {
                     brief,
                     name,
                     base,
-                    model,
-                    mode,
+                    runs,
                 },
             ) => {
                 // The person's `n` is kept by the branch git resolved the name to, so that
@@ -430,7 +408,7 @@ impl App {
                 let words = worktree_words(
                     &caller.name,
                     at,
-                    (&brief, model.as_deref(), mode),
+                    (&brief, &runs),
                     &paths,
                     &self.explain_key(),
                 );
@@ -448,7 +426,7 @@ impl App {
                         directory: caller.runs_in.clone(),
                         space: self.space_orchestrated_by(&caller),
                         reads: paths,
-                        wakes: self.wakes_caller(&caller, mode, pending.wake),
+                        wakes: self.wakes_caller(&caller, runs.mode, pending.wake),
                     }),
                 };
                 let plan = Plan::Worktree {
@@ -458,8 +436,7 @@ impl App {
                     parent: caller.id.clone(),
                     origin: Origin::Answered,
                     reads: with,
-                    model,
-                    mode,
+                    runs,
                 };
                 self.ask_or_start(pending, &caller, (target, true), words, plan);
             }
@@ -504,8 +481,12 @@ impl App {
             rules::also_reads(said, &reads),
         );
         let details = rules::also_reads(details, &reads);
-        let (model, mode) = (begin.model.as_deref(), begin.mode);
-        let chosen = |said| rules::with_mode(rules::with_model(said, model), mode);
+        let runs = StartsAs {
+            model: begin.model.clone(),
+            mode: begin.mode,
+            driver: begin.driver.map(Driver::name),
+        };
+        let chosen = |said| rules::with_runs(said, &runs);
         let (label, details, said) = (chosen(label), chosen(details), chosen(said));
         let by = rules::quoted(&caller.name);
         begin.brief = (begin.brief)
@@ -569,13 +550,13 @@ impl App {
 fn worktree_words(
     caller: &str,
     (place, branch, start): (&Path, &str, Branch<'_>),
-    (brief, model, mode): (&str, Option<&str>, Option<RunMode>),
+    (brief, runs): (&str, &StartsAs),
     reads: &[PathBuf],
     explain: &str,
 ) -> Words {
     let (place, lines) = (shown(place), rules::lines(brief));
     let label = rules::worktree_question(caller, &place, branch, start, lines);
-    let chosen = |said| rules::with_mode(rules::with_model(said, model), mode);
+    let chosen = |said| rules::with_runs(said, runs);
     let label = chosen(rules::also_reads(label, reads));
     let said = rules::worktree_started(caller, &place, branch, start, lines, explain);
     let said = chosen(rules::also_reads(said, reads));
