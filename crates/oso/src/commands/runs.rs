@@ -92,6 +92,22 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "next-error-or-diagnostic",
+        doc: "Go to the next error of this project's last run if it failed, else to the next diagnostic.\n\nA run that failed and named an error leads, as `next-error` goes by it, until a run of the project passes or a diagnostic is picked in the list of `lsp-diagnostics`. While a command runs, the diagnostics lead. For them it does what `lsp-next-diagnostic` does. With a numeric argument, go that many errors on; for diagnostics it changes nothing.",
+        args: ArgSpec::Count,
+        reach: Reach::Person,
+        run: next_of_either,
+        state: None,
+    },
+    Command {
+        name: "previous-error-or-diagnostic",
+        doc: "Go to the previous error of this project's last run if it failed, else to the previous diagnostic.\n\nIt chooses between them as `next-error-or-diagnostic` does. With a numeric argument, go that many errors back.",
+        args: ArgSpec::Count,
+        reach: Reach::Person,
+        run: previous_of_either,
+        state: None,
+    },
+    Command {
         name: "first-error",
         doc: "Go to the first error of the last run of this buffer's project, in its file.",
         args: ArgSpec::None,
@@ -204,6 +220,26 @@ fn next_error(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
 fn previous_error(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     let count = args.count().saturating_neg();
     ask(ctx, |buffer| RunRequest::Step { buffer, count })
+}
+
+fn next_of_either(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    if leads(ctx) {
+        return next_error(ctx, args);
+    }
+    super::lsp::to_diagnostic(ctx, true)
+}
+
+fn previous_of_either(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    if leads(ctx) {
+        return previous_error(ctx, args);
+    }
+    super::lsp::to_diagnostic(ctx, false)
+}
+
+/// Whether the last run of the selected window's project failed, and leads.
+fn leads(ctx: &Ctx<'_>) -> bool {
+    let buffer = ctx.editor.window().buffer();
+    ctx.editor.leading_run(buffer).is_some()
 }
 
 fn first_error(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

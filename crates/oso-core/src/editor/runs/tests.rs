@@ -5,6 +5,7 @@
 use std::path::Path;
 
 use super::*;
+use crate::buffer::Buffer;
 use crate::editor::KillRefused;
 use crate::frame::FrameSize;
 use crate::project::{Found, RootIdentity};
@@ -228,4 +229,36 @@ fn text_for_another_buffer_and_roots_past_the_limit_go_nowhere() {
     assert!(editor.runs.kept.len() <= MAX_RUNS);
     assert!(editor.run_command(Path::new("/first")).is_some(), "it runs");
     assert!(editor.run_command(Path::new("/w0")).is_none());
+}
+
+#[test]
+fn a_run_that_failed_leads_in_its_root_until_the_next_or_it_is_let_go() {
+    let mut editor = Editor::with_buffer(Buffer::from_text("t", "t"));
+    let here = editor.window().buffer();
+    editor.set_buffer_directory(here, "/w/a".into());
+    let run = begun(&mut editor, "/w/a");
+    editor.end_run(run, true);
+    assert_eq!(editor.leading_run(here), None, "it named no error");
+    let error = || RunText {
+        text: "a.c:1\n".into(),
+        places: vec![place(0..5, RunSeverity::Error)],
+        words: Vec::new(),
+    };
+    editor.append_run_text(run, error());
+    assert_eq!(editor.leading_run(here), None, "it goes on");
+    editor.end_run(run, true);
+    assert_eq!(editor.leading_run(here), Some(run));
+    assert_eq!(editor.leading_run(run), Some(run), "in its own buffer too");
+    editor.let_run_go(run);
+    assert_eq!(editor.leading_run(here), None);
+    editor.end_run(run, true);
+    let again = begun(&mut editor, "/w/a");
+    assert_eq!(editor.leading_run(here), None, "while it runs again");
+    editor.append_run_text(again, error());
+    editor.end_run(again, false);
+    assert_eq!(editor.leading_run(here), None, "it passed");
+    let other = begun(&mut editor, "/w/b");
+    editor.append_run_text(other, error());
+    editor.end_run(other, true);
+    assert_eq!(editor.leading_run(here), None, "another root's");
 }

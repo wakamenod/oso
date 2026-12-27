@@ -130,6 +130,47 @@ fn a_traceback_is_gone_to_once_and_a_name_that_two_files_have_is_asked_about() {
 
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
+fn m_g_n_goes_by_the_errors_of_a_run_that_failed_until_one_passes() {
+    let scratch = Scratch::new("runs-leads");
+    let file = project(&scratch);
+    scratch.write("shop/Makefile", b"all:\n\t@cat out.txt; test -f good\n");
+    let mut app = App::start(Some(&file), scratch.path());
+    app.wait_until_ready();
+    let echo = |app: &mut App, what: &str, said: &'static str| {
+        app.wait_for(what, |state| state["echo"].to_string().contains(said));
+    };
+    app.send_keys("M-g n");
+    echo(&mut app, "no run and no server", "No diagnostics");
+    compile(&mut app, &typing("make"));
+    // Asked again until the run has ended: until then the keys go by the diagnostics.
+    let started = Instant::now();
+    while app.call("get-state", None)["cursor"]["row"] != 2 {
+        assert!(started.elapsed() < Duration::from_secs(10), "no error");
+        app.send_keys("M-g n");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    at(&mut app, "a.rs", 2, 4);
+    app.send_keys("C-x `");
+    at(&mut app, "b.c", 1, 2);
+    app.send_keys("M-g p");
+    at(&mut app, "a.rs", 2, 4);
+    scratch.write("shop/good", b"");
+    app.send_keys("C-c c r");
+    let started = Instant::now();
+    loop {
+        app.send_keys("M-g n");
+        let state = app.call("get-state", None);
+        if state["echo"].to_string().contains("No diagnostics") {
+            break;
+        }
+        assert!(started.elapsed() < Duration::from_secs(10), "still errors");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    at(&mut app, "a.rs", 2, 4);
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
 fn another_command_asks_before_it_stops_the_one_that_runs() {
     let scratch = Scratch::new("runs-replace");
     let file = project(&scratch);

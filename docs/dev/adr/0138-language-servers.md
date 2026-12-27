@@ -1,6 +1,6 @@
 # 0138. Language servers
 
-- Status: Accepted, amended by 0147, 0157, 0164, 0190, 0192, 0233, 0236, 0238, 0260, 0269, 0295, 0299, 0316, 0326 (the error's red), 0335 (smerge-mode's keys above the `lsp` layer's; faded text on the headers' band), 0343 (Dart's server, from an SDK that a link in the project names), 0346 (Swift's server: its settings, files changed on disk, and binding an Xcode project), 0347 (Python's server, from the project's `.venv` first, and a second one beside it), 0348 (SQL's server, and no built-in entry that connects to a database), 0349 (servers for Justfiles and Dockerfiles, a command oso asks about and runs itself, and places where completion is not asked for), 0350 (one more tool for agents, `outline`, which needs no server), 0351 (how a description's Markdown looks), 0356 (Java's server: directories that oso makes and removes for it, and `jdt:` URIs), 0359 (Kotlin's server: one directory for a project, and an import that oso asks for), 0365 (`M-.` goes on from an interface's method to its implementation) and 0366 (PHP's server, which runs the project's own tools); "A trigger character asks again, as amended" (2026-12-13); "A jump that wraps says the line, as amended" (2026-12-21); "A TypeScript before 7 never runs `tsc --lsp`, as amended" (2026-12-22); "An answer of `diagnostics` has at most 40 KiB of entries, as amended" (2026-12-24)
+- Status: Accepted, amended by 0147, 0157, 0164, 0190, 0192, 0233, 0236, 0238, 0260, 0269, 0295, 0299, 0316, 0326 (the error's red), 0335 (smerge-mode's keys above the `lsp` layer's; faded text on the headers' band), 0343 (Dart's server, from an SDK that a link in the project names), 0346 (Swift's server: its settings, files changed on disk, and binding an Xcode project), 0347 (Python's server, from the project's `.venv` first, and a second one beside it), 0348 (SQL's server, and no built-in entry that connects to a database), 0349 (servers for Justfiles and Dockerfiles, a command oso asks about and runs itself, and places where completion is not asked for), 0350 (one more tool for agents, `outline`, which needs no server), 0351 (how a description's Markdown looks), 0356 (Java's server: directories that oso makes and removes for it, and `jdt:` URIs), 0359 (Kotlin's server: one directory for a project, and an import that oso asks for), 0361 (`M-g n` and `M-g p` go by a failed run's errors), 0365 (`M-.` goes on from an interface's method to its implementation) and 0366 (PHP's server, which runs the project's own tools); "A trigger character asks again, as amended" (2026-12-13); "A jump that wraps says the line, as amended" (2026-12-21); "A TypeScript before 7 never runs `tsc --lsp`, as amended" (2026-12-22); "An answer of `diagnostics` has at most 40 KiB of entries, as amended" (2026-12-24)
 - Date: 2026-11-15
 
 ## Context
@@ -429,7 +429,8 @@ Every bound lives in `oso-lsp`'s `limits`:
   keys do. They were `C-M-n` and `C-M-p`, the author's Flycheck keys, until
   [ADR 0190](0190-emacs-motion-by-expressions-defuns-paragraphs-and-sentences.md) gave those to
   `forward-list` and `backward-list`. They wrap, and say
-  `Wrapped`, as isearch does. `M-g d` (`lsp-diagnostics`) lists the project's diagnostics in the centred float
+  `Wrapped`, as isearch does. Once a project's run failed, they go by that run's errors instead, until it passes or `M-g d`
+  is used ([ADR 0361](0361-running-builds-and-tests.md)). `M-g d` (`lsp-diagnostics`) lists the project's diagnostics in the centred float
   with a preview, as `consult-flymake` does. The buffer's own come first, then the project's by
   file.
 - **Hints (Q16):** a hint gets no underline and no count. It shows at point. A range tagged
@@ -521,7 +522,7 @@ Every bound lives in `oso-lsp`'s `limits`:
   | `M-?` | `lsp-find-references` |
   | `M-,` | `lsp-go-back` |
   | `C-M-,` | `lsp-go-forward` |
-  | `M-g n`, `M-g p`, `M-g M-n`, `M-g M-p` | `lsp-next-diagnostic`, `lsp-previous-diagnostic` (ADR 0190) |
+  | `M-g n`, `M-g p`, `M-g M-n`, `M-g M-p` | `next-error-or-diagnostic`, `previous-error-or-diagnostic` (ADR 0361); before, `lsp-next-diagnostic`, `lsp-previous-diagnostic` (ADR 0190) |
   | `M-g d` | `lsp-diagnostics` |
   | `C-M-i` | `completion-at-point` |
   | `C-c C-d`, `C-h .` | `lsp-describe-at-point` |
@@ -542,7 +543,8 @@ Every bound lives in `oso-lsp`'s `limits`:
 | `lsp-shutdown` | `Person` | manages the person's processes |
 | `M-.`, `M-?`, `M-,`, `C-M-,` | `Look` | moves and opens; asks a running server about a buffer it knows |
 | `lsp-find-implementation` (ADR 0316) | `Look` | as `M-.` |
-| `M-g n`, `M-g p`, `M-g M-n`, `M-g M-p` | `Look` | moves |
+| `M-g n`, `M-g p`, `M-g M-n`, `M-g M-p` (ADR 0361) | `Person` | may go by a run's errors, which are withheld |
+| `lsp-next-diagnostic`, `lsp-previous-diagnostic` | `Look` | moves |
 | `M-g d`, `C-M-i`, `C-c C-d`, `C-h .` | `Person` | an interactive float for the keyboard |
 | `lsp-describe-scroll-up`, `-down`, `-close` (step 10) | `Person` | the description's own keys |
 | `diagnostics` tool on `oso mcp` | read, like `text` | reads the reports oso holds |

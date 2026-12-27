@@ -217,7 +217,7 @@ fn previous_diagnostic(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 /// the end (ADR 0138, Q15); the editor works out where. A jump that wrapped says so at once,
 /// before the diagnostic's line, in one message, so the wrap is never what a cut takes (ADR
 /// 0138, as amended); one that did not leaves the line to the wait at point (Q14).
-fn to_diagnostic(ctx: &mut Ctx<'_>, forward: bool) -> Result<(), CommandError> {
+pub(super) fn to_diagnostic(ctx: &mut Ctx<'_>, forward: bool) -> Result<(), CommandError> {
     super::not_in_prompt(ctx)?;
     let wrapped = ctx
         .editor
@@ -243,6 +243,10 @@ fn diagnostics(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     let Some(hit) = ctx.editor.take_diagnostic_hit() else {
         return Err(CommandError::new("No diagnostic was picked"));
     };
+    // `M-g n` goes by the diagnostics again, not by a failed run's errors (ADR 0361).
+    if let Some(run) = ctx.editor.leading_run(ctx.editor.window().buffer()) {
+        ctx.editor.let_run_go(run);
+    }
     let (path, line, column) = match hit {
         ListedHit::Buffer { id, offset } => {
             let buffer = ctx.editor.buffer(id);
