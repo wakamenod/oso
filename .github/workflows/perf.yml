@@ -90,10 +90,9 @@ jobs:
         # whose other jobs would add noise (ADR 0166).
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    # macOS needs about 48 minutes since the benchmarks passed again on 2026-12-04: a build
-    # of 12 to 16 and the harness about 1.15 times Linux's 27. At 45 it ran out of time on
-    # each run that got a runner (ADR 0046, as amended 2026-12-05).
-    timeout-minutes: ${{ matrix.os == 'macos-latest' && 60 || 45 }}
+    # Linux needs 43 to 48 minutes and macOS 53 to 58. At 45, 7 of 55 Linux jobs ran out of
+    # time in three days (ADR 0046, as amended 2026-12-27).
+    timeout-minutes: ${{ matrix.os == 'macos-latest' && 75 || 60 }}
     permissions:
       contents: read
       # To read the baseline: the artifacts of earlier runs on main.
@@ -104,7 +103,7 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install
       # Saved after a failed run too: a benchmark that fails, as macOS's did for weeks, would
-      # otherwise leave every later run to build from nothing, about 13 minutes of its 45.
+      # otherwise leave every later run to build from nothing, about 13 minutes of its time.
       - uses: Swatinem/rust-cache@v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
