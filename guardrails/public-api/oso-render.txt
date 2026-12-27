@@ -184,6 +184,7 @@ pub oso_render::Face::IconOrange
 pub oso_render::Face::IconRed
 pub oso_render::Face::IconSky
 pub oso_render::Face::IconYellow
+pub oso_render::Face::InlayHint
 pub oso_render::Face::JejejeAc
 pub oso_render::Face::JejejeDetail
 pub oso_render::Face::JejejeRe

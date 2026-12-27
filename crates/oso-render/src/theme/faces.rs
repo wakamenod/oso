@@ -197,6 +197,8 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::OrgBlock => (FgMain, BgOrgBlock),
         // Dim, as Org's quiet labels (ADR 0229).
         Face::FoldPlaceholder => (FgPrompt, BgMain),
+        // As dim, and italic (ADR 0369).
+        Face::InlayHint => (FgPrompt, BgMain),
         Face::SessionThinking => (FgPrompt, BgMain),
         Face::SessionRunning => (FgRunning, BgMain),
         Face::SessionIconRead => (FgIconRead, BgMain),

@@ -75,7 +75,8 @@ impl Look {
             Face::SessionEmphasis
             | Face::SessionThinking
             | Face::OrgEmphasis
-            | Face::SyntaxEmphasis => FontStyle::Italic,
+            | Face::SyntaxEmphasis
+            | Face::InlayHint => FontStyle::Italic,
             _ => FontStyle::Regular,
         };
         Self {
