@@ -7,7 +7,7 @@
 
 use std::time::{Duration, Instant};
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::agent::let_in;
 use super::harness::{App, Scratch};
@@ -451,7 +451,25 @@ fn the_header_of_another_file_says_how_a_run_does_until_its_output_is_shown() {
     });
     app.send_keys("C-x 1");
     // With no key and no event, the clock goes on by itself.
-    says(&mut app, "two seconds", "run 0:02");
+    let state = app.wait_for("two seconds, or an end too early", |state| {
+        state["modeline"].is_null() || state["modeline"].to_string().contains("run 0:02")
+    });
+    if state["modeline"].is_null() {
+        // The withheld line of an end stays until a key, and hides the clock for good.
+        app.send_keys("C-c c v");
+        app.wait_for("the output's window", |state| {
+            state["windows"]
+                .as_array()
+                .is_some_and(|all| all.len() == 2)
+        });
+        app.send_keys("C-x o");
+        let output = app.state();
+        let rows = app.call("get-text", Some(json!({ "start_row": 0, "rows": 40 })));
+        panic!(
+            "the run ended before it was let go on: {}: {rows}",
+            output["buffer"]["name"]
+        );
+    }
     scratch.write("shop/go", b"");
     // The line that tells the end is withheld, and the state has no modeline beside it.
     let ended = |app: &mut App| {
