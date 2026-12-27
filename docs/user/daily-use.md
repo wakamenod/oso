@@ -1965,6 +1965,7 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
 | `C-c c v` | Show what the run wrote |
 | `` C-x ` ``, `C-c c n` | Go to the next error |
 | `C-c c p`, `C-c c 1` | Go to the previous error, or to the first |
+| `C-u RET` in `*run: NAME*` | Choose again between files of one name |
 | `C-c c l` | List the errors and warnings, with a preview, and go to the one you pick |
 | `M-g n`, `M-g p` | After a run that failed, the next or previous error; else the next or previous diagnostic of the language server |
 
@@ -1978,7 +1979,8 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
 - After you edit an open file, `` C-x ` `` still goes to the right line. If oso cannot tell where the line is now, as another
   program changed the file, it goes to the line the run named and says `changed since the run`.
 - Some tools name a file with no directory. oso then looks for it among the project's files, and asks you which one if
-  several have that name. It takes the one you picked from then on, until oso ends.
+  several have that name. It takes the one you picked from then on, until oso ends or you pick
+  another with `C-u RET` on the name in `*run: NAME*`.
 - `M-g n` and `M-g p` go by the diagnostics again once a run passes, while one goes on, or after you pick one in `M-g d`'s list.
 - One command runs for a project, and 4 in all; a worktree is a project of its own. The same command again stops the one
   before; another one asks.

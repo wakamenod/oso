@@ -26,9 +26,12 @@ impl App {
         if places.is_empty() {
             return self.editor.echo(want.none());
         }
-        let Some((named, base, mut settler)) = self.look_from(run, places) else {
+        let Some((named, mut base, mut settler)) = self.look_from(run, places) else {
             return;
         };
+        if want == Want::Again {
+            base.picked.clear();
+        }
         let window = self.editor.window();
         let (window, shown) = (window.id(), window.buffer());
         let received = self.dispatcher.received();

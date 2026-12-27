@@ -6,7 +6,8 @@
 use std::path::Path;
 
 #[cfg(unix)]
-use oso_core::command::{Invocation, Prefix};
+use oso_core::command::Invocation;
+use oso_core::command::Prefix;
 use oso_core::editor::{RunPlace, RunSeverity, RunText};
 
 use super::*;
@@ -152,8 +153,15 @@ fn a_run_s_lines_are_gone_by_and_opened() {
         (Err("No later place".into()), false)
     );
     assert_eq!(run(&mut editor, "compile-goto-error", Args::NONE).0, Ok(()));
-    let visit = RunRequest::Visit { run: id, place: 0 };
-    assert_eq!(editor.take_run_requests(), [visit]);
+    let visit = |again| RunRequest::Visit {
+        run: id,
+        place: 0,
+        again,
+    };
+    assert_eq!(editor.take_run_requests(), [visit(false)]);
+    let prefix = Args::with_prefix(Some(Prefix::Universal(4)));
+    assert_eq!(run(&mut editor, "compile-goto-error", prefix).0, Ok(()));
+    assert_eq!(editor.take_run_requests(), [visit(true)]);
     editor.current_mut().0.selections = SelectionSet::new(text.len());
     let (went, _) = run(&mut editor, "compilation-previous-error", Args::NONE);
     assert_eq!((went, cursor(&editor)), (Ok(()), 7));

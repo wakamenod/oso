@@ -61,8 +61,13 @@ pub enum RunRequest {
     Step { buffer: BufferId, count: isize },
     /// Go to that run's first error.
     First { buffer: BufferId },
-    /// Open the place `place` of the run whose buffer is `run`.
-    Visit { run: BufferId, place: usize },
+    /// Open the place `place` of the run whose buffer is `run`, or with `again` offer the files of
+    /// its name even if one was picked before.
+    Visit {
+        run: BufferId,
+        place: usize,
+        again: bool,
+    },
     /// `run-list-errors`: list the errors and warnings of the last run of the root of `buffer`.
     List { buffer: BufferId },
     /// Go to the row that list took.

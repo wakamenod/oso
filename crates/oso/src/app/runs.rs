@@ -149,8 +149,9 @@ impl App {
                 },
                 RunRequest::Step { buffer, count } => self.step_errors(buffer, count),
                 RunRequest::First { buffer } => self.first_error(buffer),
-                RunRequest::Visit { run, place } => {
-                    self.look_for_place(run, vec![vec![place]], Want::This)
+                RunRequest::Visit { run, place, again } => {
+                    let want = if again { Want::Again } else { Want::This };
+                    self.look_for_place(run, vec![vec![place]], want)
                 }
             }
             self.request_redraw();

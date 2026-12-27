@@ -54,15 +54,22 @@ pub(super) struct Named {
 pub(super) enum Want {
     /// The place the person chose, wherever it is.
     This,
+    /// That place too, with no regard to the file picked for its name before.
+    Again,
     /// The error `count` on, or back, of those whose file is under the root.
     Error { forward: bool, count: usize },
 }
 
 impl Want {
+    /// Whether a file outside the root counts.
+    fn anywhere(self) -> bool {
+        matches!(self, Self::This | Self::Again)
+    }
+
     /// What is said when there is none.
     pub(super) fn none(self) -> &'static str {
         match self {
-            Self::This => "No such file",
+            Self::This | Self::Again => "No such file",
             Self::Error { forward: true, .. } => "No later error in a file of the project",
             Self::Error { forward: false, .. } => "No earlier error in a file of the project",
         }
@@ -94,10 +101,10 @@ pub(super) fn find(
 ) -> Option<Found> {
     let mut last = None;
     let mut left = match want {
-        Want::This => 1,
+        Want::This | Want::Again => 1,
         Want::Error { count, .. } => count,
     };
-    each(failures, base, want == Want::This, stopped, |_, found| {
+    each(failures, base, want.anywhere(), stopped, |_, found| {
         last = Some(found);
         left -= 1;
         left > 0

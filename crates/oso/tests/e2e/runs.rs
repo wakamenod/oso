@@ -127,6 +127,29 @@ fn a_traceback_is_gone_to_once_and_a_name_that_two_files_have_is_asked_about() {
     app.send_keys("C-x `");
     at(&mut app, "same.c", 1, 2);
     app.wait_for("the same one", |state| second(state) && !asks(state));
+    // `C-u RET` in the run's buffer asks again. Left, it changes nothing; the new one is kept.
+    let run_window = |state: &Value| state["buffer"]["name"] == "*run: shop*";
+    let ask_again = |app: &mut App| {
+        app.send_keys("C-x o");
+        app.wait_for("the run's buffer", run_window);
+        app.send_keys("C-u RET");
+        app.wait_for("the files again", asks);
+    };
+    ask_again(&mut app);
+    app.send_keys("C-g");
+    app.wait_for("the run's buffer again", run_window);
+    app.send_keys("RET");
+    at(&mut app, "same.c", 1, 2);
+    app.wait_for("still the second", |state| second(state) && !asks(state));
+    ask_again(&mut app);
+    app.send_keys(&format!("{} RET", typing("one")));
+    let first = |state: &Value| state["text"]["rows"].to_string().contains("first");
+    app.wait_for("the other one", |state| first(state) && !asks(state));
+    app.send_keys("C-c c p");
+    at(&mut app, "b.c", 1, 0);
+    app.send_keys("C-x `");
+    at(&mut app, "same.c<one>", 1, 2);
+    app.wait_for("the new one", |state| first(state) && !asks(state));
 }
 
 #[test]
