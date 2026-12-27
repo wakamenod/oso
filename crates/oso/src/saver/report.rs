@@ -10,6 +10,18 @@ use oso_core::editor::{Editor, SaveRefused};
 
 use super::{SaveError, SaveReport, Unsynced, elsewhere};
 
+impl SaveReport {
+    /// Why nothing was written, if the save failed, in a few words with no path in them.
+    pub fn why(&self) -> Option<&'static str> {
+        Some(match self.outcome.as_ref().err()? {
+            SaveError::Gone => "not saved: the file is gone",
+            SaveError::Conflict(_) => "not saved: the file changed on disk since it was read",
+            SaveError::Elsewhere => "not saved: the path now leads somewhere else",
+            _ => "not saved: *Messages* says why",
+        })
+    }
+}
+
 /// Takes a report in: updates the buffer, and says how it went. Never quotes text.
 pub fn apply(editor: &mut Editor, report: SaveReport) {
     let buffer = report.buffer;
@@ -160,6 +172,9 @@ fn not_saved(error: SaveError, path: &std::path::Display<'_>) -> String {
             "Not saved: the rename was refused, and its access list denies someone deleting it: {e}: {path}"
         ),
         SaveError::Io(e) => format!("Not saved: {e}: {path}"),
+        SaveError::Gone => {
+            format!("Not saved: the file is gone. C-x C-s in its buffer makes it again: {path}")
+        }
         SaveError::Panicked => format!("Not saved: the save failed: {path}"),
         SaveError::IntoConfiguration => format!(
             "Not saved: the agent channel never saves into oso's configuration directory: {path}"

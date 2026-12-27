@@ -229,6 +229,7 @@ fn said(error: &SaveError) -> String {
         SaveError::Io(e) => e.to_string(),
         SaveError::Panicked => "the write panicked".into(),
         SaveError::UnknownLocation
+        | SaveError::Gone
         | SaveError::Exists { .. }
         | SaveError::OpenElsewhere
         | SaveError::IntoConfiguration

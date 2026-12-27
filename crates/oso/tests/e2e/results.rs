@@ -101,10 +101,7 @@ fn changes_reach_the_buffers_and_files_that_went_or_lead_out_are_refused() {
     app.send_keys("C-x C-s");
     app.wait_for("the question again", asked);
     app.send_keys("y");
-    let state = echo_has(
-        &mut app,
-        "Changed 2 lines in 2 buffers, not saved; 4 refused",
-    );
+    let state = echo_has(&mut app, "Changed 2 lines in 2 files; 4 refused");
     for name in [
         "dir.txt",
         "git.txt",
@@ -135,11 +132,14 @@ fn changes_reach_the_buffers_and_files_that_went_or_lead_out_are_refused() {
         let text = text_of(&mut app, name);
         assert!(text.contains('X'), "{name}: {text}");
         assert_eq!(text.replace('X', "").trim_end(), "a needle");
-        assert_eq!(app.state()["buffer"]["modified"], true);
-        assert_eq!(fs::read(at(name)).unwrap(), b"a needle\n");
-        // One undo step.
+        assert_eq!(app.state()["buffer"]["modified"], false);
+        let saved = String::from_utf8(fs::read(at(name)).unwrap()).unwrap();
+        assert_eq!(saved.trim_end(), text.trim_end());
+        // One undo step, which saves nothing.
         app.send_keys("C-z");
-        app.wait_for("the undo", |state| state["buffer"]["modified"] == false);
+        app.wait_for("the undo", |state| state["buffer"]["modified"] == true);
+        assert!(!rows(&mut app).contains('X'));
+        assert_eq!(fs::read_to_string(at(name)).unwrap(), saved);
     }
     assert!(!at("gone.txt").exists());
     for kept in [outside, at(".git/kept")] {
@@ -178,7 +178,7 @@ fn a_file_opened_for_its_changes_starts_its_server_once_it_is_shown() {
     app.wait_until_ready();
     typed_in_each(&mut app, "main", 1);
     app.send_keys("C-c C-c");
-    let state = echo_has(&mut app, "Changed 1 line in 1 buffer, not saved");
+    let state = echo_has(&mut app, "Changed 1 line in 1 file");
     assert!(names(&state).contains(&"main.rs"), "{state}");
 
     // No server's log is there, long after an open would have started one.
@@ -197,4 +197,62 @@ fn a_file_opened_for_its_changes_starts_its_server_once_it_is_shown() {
         fnv(format!("{}\n", text.trim_end()).as_bytes())
     );
     lsp_log_with(&mut app, "main.rs", &hash, 1);
+}
+
+#[cfg(unix)]
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_save_changes_only_the_line_and_leaves_what_was_unsaved_or_is_gone() {
+    let scratch = Scratch::new("results-save");
+    let mine = scratch.write("proj/mine.txt", b"a needle\n");
+    fs::create_dir(scratch.path().join("proj/.git")).unwrap();
+    let bytes: [(&str, &[u8]); 4] = [
+        ("bom", b"\xef\xbb\xbfa needle\nx\n"),
+        ("crlf", b"one\r\na needle\r\n\ttwo\r\n"),
+        ("mixed", b"one\r\na needle\ntwo\r\n"),
+        ("open", b"one\na needle"),
+    ];
+    for (name, bytes) in bytes {
+        scratch.write(&format!("proj/{name}.txt"), bytes);
+    }
+    let gone = scratch.write("proj/gone.txt", b"a needle\n");
+    let mut app = App::start(Some(&mine), scratch.path());
+    app.wait_until_ready();
+    // Two buffers are open: one with a change of the person's, and one whose file then goes.
+    app.open_file(&gone);
+    app.wait_until_ready();
+    app.send_keys(&format!("C-x b {} RET", typing("mine.txt")));
+    app.wait_for("mine", |state| state["buffer"]["name"] == "mine.txt");
+    app.send_keys("M-> m i n e");
+    app.wait_for("the change", |state| state["buffer"]["modified"] == true);
+    typed_in_each(&mut app, "needle", 6);
+    fs::remove_file(&gone).unwrap();
+    app.send_keys("C-c C-c");
+    let state = echo_has(&mut app, "Changed 6 lines in 6 files; 2 not saved");
+    assert!(names(&state).contains(&"gone.txt"), "{state}");
+
+    assert!(!gone.exists(), "a file that is gone was made again");
+    assert_eq!(fs::read(&mine).unwrap(), b"a needle\n");
+    for (name, before) in bytes {
+        let after = fs::read(scratch.path().join(format!("proj/{name}.txt"))).unwrap();
+        let mut without: Vec<u8> = after.iter().copied().filter(|&byte| byte != b'X').collect();
+        assert_eq!(after.len(), without.len() + 1, "{name}: {after:?}");
+        // Every save ends the last line (ADR 0030).
+        if name == "open" {
+            assert_eq!(without.pop(), Some(b'\n'));
+        }
+        assert_eq!(without, before, "{name}");
+    }
+    let started = Instant::now();
+    let mut shown = rows(&mut app);
+    while !shown.contains('✓') && started.elapsed() < Duration::from_secs(20) {
+        thread::sleep(Duration::from_millis(50));
+        shown = rows(&mut app);
+    }
+    for said in [
+        "gone.txt  not saved: the file is gone",
+        "mine.txt  not saved: it had unsaved changes before",
+    ] {
+        assert!(shown.contains(said), "{said}: {shown}");
+    }
 }

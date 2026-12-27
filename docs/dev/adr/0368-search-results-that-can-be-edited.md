@@ -73,7 +73,15 @@ never goes over a file that changed on disk without a question ([ADR 0059](0059-
   `37 of 40 lines can be changed, 3 cannot: apply the 37?` `n` changes nothing and keeps the edits.
 - **Each buffer changes in one undo step.** A last step of the work adds one key in the list that takes all of them back,
   where nothing was edited since.
-- **The files are saved, but not one that had unsaved edits before.** Those are named. Only the saver there is writes.
+- **The files are saved, but not one that had unsaved edits before.** Those are named beside their paths. Only
+  the saver there is writes. All buffers change first, then at most eight are saved at a time. One save that fails stops no
+  other: its buffer keeps the change, and the list says why.
+- **It is the usual save.** It adds a missing line break at the end of a file (ADR 0030) and cleans line ends if the settings
+  say so (ADR 0113), so it can touch lines the list did not. It neither reindents nor formats.
+- **It does not make a file again that is gone,** though every other save does. The person asked for a line in many files, not
+  for that file. This is looked at before the write and right before the rename. The change stays in the buffer, where `C-x C-s`
+  makes the file again.
+- **A file opened only for this is not among the recent files** until a window shows it.
 - Refused: a line outside the searched directory, in `.git`, in a file that may hold secrets, through a link to elsewhere, in a
   file open under two names, or in a file over 64 MiB that is not open. More than 200 files (both guesses, below) are refused before any is opened.
 - **Measured in a release build:** 10,000 changed lines in 200 files take 36 ms on the UI thread in all, and one file at most
@@ -107,7 +115,7 @@ Guesses. Putting the changes in is measured, above; what so many open buffers, a
 2. The list, read-only.
 3. Editing and giving back.
 4. Applying to buffers.
-5. Saving after it, and `M-s l`.
+5. Saving after it; then `M-s l`, apart.
 6. References.
 7. Diagnostics and a run's errors, after the pictures of their messages.
 8. One key takes all back.

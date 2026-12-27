@@ -109,8 +109,9 @@ impl fmt::Debug for TrimReport {
 /// What waits for a scan.
 #[derive(Clone, Debug)]
 pub(super) enum Then {
-    /// A save, which the person agreed may go over a file changed on disk if `over`.
-    Save { over: bool },
+    /// A save, which the person agreed may go over a file changed on disk if `over`,
+    /// and that makes no file that is gone again if `only_if_there` (ADR 0368).
+    Save { over: bool, only_if_there: bool },
     /// A write to a new place (ADR 0087), whose name says whether it is Markdown.
     Write { path: PathBuf, elsewhere: Elsewhere },
     /// `delete-trailing-whitespace`, which saves nothing. Its ranges follow the edits in the
@@ -463,11 +464,14 @@ impl Editor {
                 }
                 Ok(false)
             }
-            Then::Save { over } => {
+            Then::Save {
+                over,
+                only_if_there,
+            } => {
                 if let Some(buffer) = self.buffer_mut(id) {
                     buffer.set_saving(false);
                 }
-                self.save_after_trim(id, over, kept)
+                self.save_after_trim(id, (over, only_if_there), kept)
             }
             Then::Write { path, elsewhere } => {
                 if let Some(buffer) = self.buffer_mut(id) {

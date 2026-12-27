@@ -27,8 +27,8 @@ use crate::rope::Rope;
 use crate::selection::{Selection, SelectionSet};
 use crate::syntax::Highlights;
 pub use applying::{
-    PlacedFile, ResultOutcome, ResultsApplied, ResultsApply, ResultsFile, ResultsRequest,
-    ResultsTarget,
+    PlacedFile, ResultOutcome, ResultsApplied, ResultsApply, ResultsChanged, ResultsFile,
+    ResultsRequest, ResultsTarget,
 };
 pub use editing::GiveBack;
 pub use page::{

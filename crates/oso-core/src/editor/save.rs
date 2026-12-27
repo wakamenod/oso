@@ -13,6 +13,7 @@
 //! asks a question, and the answer runs it again, confirmed (ADR 0072). A buffer whose file
 //! changed on disk asks the same way before a save goes over it.
 
+mod asked;
 mod format;
 mod some;
 
@@ -25,6 +26,7 @@ use super::follow::clip_selections;
 use super::trim::{Then, Trimmed};
 use crate::buffer::{Baseline, Buffer, BufferId, ContentId, FileStamp, ReadOnly, Replacement};
 use crate::rope::Rope;
+use asked::{Asked, Gone};
 
 pub(super) use format::FormatSaves;
 pub use format::FormattedSave;
@@ -75,6 +77,8 @@ pub struct SaveJob {
     /// The buffer is unmodified, so write only if the file has gone from where it was.
     /// Whether it has needs the disk, so the host finds out.
     pub only_if_gone: bool,
+    /// Write nothing if the file is gone, where a save otherwise makes it again (ADR 0368).
+    pub only_if_there: bool,
     /// The text goes to `path`, a new place for the buffer, and not where its file was
     /// (`C-x C-w`, ADR 0087). `baseline` is then `None`: the host works out where `path` leads.
     pub elsewhere: Option<Elsewhere>,
@@ -252,24 +256,32 @@ impl Editor {
     ///
     /// Why the save did not start, [`SaveRefused::NoFile`] for no such buffer. Nothing changes.
     pub fn start_save_of(&mut self, id: BufferId) -> Result<bool, SaveRefused> {
-        self.queue_save_of(id, false, false, false)
+        self.queue_save_of(id, Asked::default())
     }
 
     pub(super) fn queue_save(&mut self, over: bool) -> Result<bool, SaveRefused> {
-        self.queue_save_of(self.window().buffer(), over, true, true)
+        self.queue_save_of(
+            self.window().buffer(),
+            Asked {
+                over,
+                asking: true,
+                reindent: true,
+                only_if_there: false,
+            },
+        )
     }
 
     /// Queues the save of `id`, over a file changed on disk if `over`. Only a save the person
     /// asked for in the selected window, `asking`, takes or leaves the agreement to save over a
     /// changed file, which belongs to the question asked of that buffer. With `reindent`, the
     /// lines `[save] indent` names are reindented first (ADR 0216).
-    fn queue_save_of(
-        &mut self,
-        id: BufferId,
-        over: bool,
-        asking: bool,
-        reindent: bool,
-    ) -> Result<bool, SaveRefused> {
+    fn queue_save_of(&mut self, id: BufferId, asked: Asked) -> Result<bool, SaveRefused> {
+        let Asked {
+            over,
+            asking,
+            reindent,
+            only_if_there,
+        } = asked;
         let persons = !self.runs_for_agent();
         let buffer = self.buffer(id).ok_or(SaveRefused::NoFile)?;
         if let Some(refused) = refusal(buffer, persons) {
@@ -301,23 +313,35 @@ impl Editor {
             // Its text goes back as it was: nothing to reindent or clean.
             (false, Vec::new())
         } else {
-            match self.trim_for_save(id, Then::Save { over }, reindent, None) {
+            match self.trim_for_save(
+                id,
+                Then::Save {
+                    over,
+                    only_if_there,
+                },
+                reindent,
+                None,
+            ) {
                 Trimmed::Done { changed, kept } => (changed, kept),
                 Trimmed::Waiting => return Ok(false),
             }
         };
-        let newline = self.finish_save(id, found, only_if_gone, kept);
+        let gone = Gone {
+            only: only_if_gone,
+            never: only_if_there,
+        };
+        let newline = self.finish_save(id, found, gone, kept);
         Ok(cleaned || newline)
     }
 
     /// Goes on with a save of `id` that waited for whitespace cleanup, as
     /// [`Editor::queue_save`] would have, with the person's agreement to go over a file
-    /// changed on disk if `over`, keeping `kept` edited. Returns whether a final newline went
-    /// in.
+    /// changed on disk if `over`, keeping `kept` edited, and only if the file is there if
+    /// `only_if_there`. Returns whether a final newline went in.
     pub(super) fn save_after_trim(
         &mut self,
         id: BufferId,
-        over: bool,
+        (over, only_if_there): (bool, bool),
         kept: Vec<Range<usize>>,
     ) -> Result<bool, SaveRefused> {
         let buffer = self.buffer(id).ok_or(SaveRefused::NoFile)?;
@@ -330,7 +354,11 @@ impl Editor {
             return Err(SaveRefused::ChangedOnDisk);
         }
         let only_if_gone = !buffer.is_modified();
-        Ok(self.finish_save(id, found, only_if_gone, kept))
+        let gone = Gone {
+            only: only_if_gone,
+            never: only_if_there,
+        };
+        Ok(self.finish_save(id, found, gone, kept))
     }
 
     /// Ensures the final newline of `id`, and queues its job, over `found` if the person
@@ -340,13 +368,13 @@ impl Editor {
         &mut self,
         id: BufferId,
         found: Option<FileStamp>,
-        only_if_gone: bool,
+        gone: Gone,
         kept: Vec<Range<usize>>,
     ) -> bool {
         let line_break = self
             .buffer(id)
             .and_then(missing_final_newline)
-            .filter(|_| !only_if_gone);
+            .filter(|_| !gone.only);
         if let Some(line_break) = line_break {
             self.insert_final_newline(id, line_break);
         }
@@ -368,7 +396,8 @@ impl Editor {
                     }
                     baseline
                 }),
-                only_if_gone,
+                only_if_gone: gone.only,
+                only_if_there: gone.never,
                 elsewhere: None,
             };
             buffer.set_saving(true);

@@ -70,7 +70,7 @@ pub const COMMANDS: &[Command] = &[
     ),
     person(
         "search-results-apply",
-        "Put the lines changed in the list being edited into their files' buffers, and go back to the list.\n\nThe files that are not open are opened, showing nowhere, before anything changes. A line's place is the one it was found at if its file is as it was; else it is where the line and the ones around it stand exactly once. A line that has no such place, or whose file may hold secrets, cannot be edited or leads out of the directory searched, is refused: with some refused and some not, a question comes first. Each buffer's changes are one undo step. The buffers are not saved. The list then says what became of each line; one refused keeps what was typed, to be mended and applied again. C-g stops it while the files open.",
+        "Put the lines changed in the list being edited into their files' buffers, save those, and go back to the list.\n\nThe files that are not open are opened, showing nowhere, before anything changes. A line's place is the one it was found at if its file is as it was; else it is where the line and the ones around it stand exactly once. A line that has no such place, or whose file may hold secrets, cannot be edited or leads out of the directory searched, is refused: with some refused and some not, a question comes first. Each buffer's changes are one undo step. A buffer that had unsaved changes before is not saved, nor is one whose file is gone or changed on disk. The list then says what became of each line and each file not saved; one refused keeps what was typed, to be mended and applied again. C-g stops it while the files open.",
         apply,
     ),
     person(

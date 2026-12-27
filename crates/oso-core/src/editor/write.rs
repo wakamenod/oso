@@ -129,6 +129,7 @@ impl Editor {
                 content: buffer.content_id(),
                 baseline: None,
                 only_if_gone: false,
+                only_if_there: false,
                 elsewhere: Some(elsewhere),
             };
             buffer.set_saving(true);

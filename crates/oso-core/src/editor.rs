@@ -194,8 +194,8 @@ pub use replace::{Replace, ReplaceAnswer, ReplaceError};
 pub use results::{
     GiveBack, LineHash, LineHasher, MAX_RESULT_LINE, MAX_RESULTS_TEXT, Neighbours, PlacedFile,
     ResultLine, ResultOutcome, ResultSource, ResultVisit, ResultsApplied, ResultsApply,
-    ResultsFile, ResultsHeading, ResultsPage, ResultsRequest, ResultsSearch, ResultsTarget,
-    UnsavedText,
+    ResultsChanged, ResultsFile, ResultsHeading, ResultsPage, ResultsRequest, ResultsSearch,
+    ResultsTarget, UnsavedText,
 };
 pub use reviews::*;
 pub use save::*;

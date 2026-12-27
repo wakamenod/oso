@@ -62,6 +62,7 @@ pub(super) fn write(job: &SaveJob, elsewhere: &Elsewhere) -> Result<Option<Writt
             file: elsewhere.over.as_ref().map(|over| over.found),
         }),
         only_if_gone: false,
+        only_if_there: false,
         elsewhere: None,
     };
     let written = prepare(&located).and_then(|prepared| prepared.commit(&located));

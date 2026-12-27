@@ -551,8 +551,14 @@ Some lines cannot be edited: one too long to show whole, one of a file that may 
 UTF-8 text, and one with a carriage return inside. A new search does not take the place of a list with
 changes; `C-x k` and quitting ask first.
 
-`C-c C-c` opens the files that are not open, without showing them, and changes their buffers. It does not
-save them: `C-x s` does. `C-z` in a buffer takes back all of its changes at once.
+`C-c C-c` opens the files that are not open, without showing them, and changes their buffers. Then it
+saves them. `C-z` in a buffer takes back all of its changes at once; save it again after that. What the
+save itself added or cleaned is a step of its own, which the first `C-z` takes back.
+
+The save is the usual one: it adds a missing line break at the end of a file, and cleans the ends of lines
+if `[save]` says so. So it can touch lines you did not change in the list. A file is not saved if it had
+unsaved changes before, if you edited it meanwhile, if it is gone, or if it changed on disk. The list says
+so beside its path, its buffer keeps the change, and you save it yourself.
 
 If a file changed since the search, oso looks for the line again. It changes the line only if it finds it,
 with the lines before and after it, in exactly one place. A line it cannot find so is refused, and so is
