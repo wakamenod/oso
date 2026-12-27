@@ -3,8 +3,9 @@
 //!
 //! Must not depend on: the worker; these call a document directly.
 //!
-//! - Most list a block by hand, so that no clock decides them. The crafted text needs a hundred
-//!   slices or more, on any machine.
+//! - Most list a block by hand, so that no clock decides them. The crafted text needs two seconds or
+//!   more on any machine, and its slices are long, so that a thread the system holds back
+//!   does not fail the others.
 
 use std::time::Duration;
 
@@ -152,7 +153,20 @@ fn the_block_that_took_most_is_to_blame() {
     }
 }
 
-/// A text of Kotlin's that takes its parser over a hundred slices, in the worker's slices.
+/// A slice ten times the worker's, so that few threads are held back for one.
+const SLICE: Duration = Duration::from_millis(200);
+
+/// A thread the system gives three fifths of the wall clock's time. A piece that the slice's end
+/// stopped ran more than half a slice by it, as one that is too slow does. One that came to its end
+/// is too slow only if it waited for more than a slice and a half.
+fn three_fifths() -> Option<Duration> {
+    let now = std::time::SystemTime::now();
+    let since_1970 = now.duration_since(std::time::UNIX_EPOCH).ok()?;
+    Some(since_1970 * 3 / 5)
+}
+
+/// A text of Kotlin's that takes its parser over ten slices: what stops it is that no piece of it
+/// fits one, not the limits on the time in all.
 #[test]
 fn a_crafted_block_leaves_the_rest_its_colours() {
     let slow = "+;".repeat(4 << 10);
@@ -160,10 +174,11 @@ fn a_crafted_block_leaves_the_rest_its_colours() {
         let code = format!("kotlin\n{slow}\n// two");
         let text = text(language).replacen("rust\n// two", &code, 1);
         let mut document = Document::new(language, Rope::from(text.as_str()));
+        document.limits = (LONG, LONG, LONG);
         let mut queries = Queries::new();
         let mut run = |document: &mut Document| {
             (0..10_000)
-                .map(|_| document.highlight(&mut queries, &[], Duration::from_millis(20), wall))
+                .map(|_| document.highlight(&mut queries, &[], SLICE, three_fifths))
                 .find(|done| *done != Highlighted::Paused)
         };
         assert_eq!(run(&mut document), Some(Highlighted::Done), "{language:?}");

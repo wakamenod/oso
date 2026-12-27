@@ -316,14 +316,14 @@ fn run(document: &mut Document) -> Highlighted {
 }
 
 /// The odd texts Kotlin's parser is slow on (ADR 0359): the limits stop each, here far shorter
-/// ones than the worker's. The text stays plain, and an edit starts no new try.
+/// ones than the worker's. The text stays plain, and an edit starts no new try. A busy machine only
+/// stops them sooner. That a fence of such text alone stays plain is `slow`'s test.
 #[test]
 fn the_limits_stop_kotlins_slow_texts() {
     let short = Duration::from_millis(200);
     let stopped = Highlighted::Failed(Failure::TooSlow);
-    let slow = "+;".repeat(4 << 10);
     for text in [
-        slow.clone(),
+        "+;".repeat(4 << 10),
         "a@}".repeat(2 << 10),
         "a()\n@B(return@".repeat(18 << 10),
     ] {
@@ -341,12 +341,6 @@ fn the_limits_stop_kotlins_slow_texts() {
         assert_eq!(highlights.runs(0..text.len()).count(), 1);
         assert_eq!(highlights.at(0), None);
     }
-    // In a fence, that fence alone stays plain: a piece too slow for any slice.
-    let text = format!("# T\n\n```kotlin\n{slow}\n```\n");
-    let mut document = Document::new(Language::Markdown, Rope::from(text.as_str()));
-    assert_eq!(run(&mut document), Highlighted::Done);
-    assert!(document.highlights().at(0).is_some(), "the heading");
-    assert_eq!(document.highlights().at(text.find("+;").unwrap()), None);
 }
 
 /// A run of `$` makes the scanner read on to the end from each (ADR 0359): the parser's own time
