@@ -375,7 +375,8 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   reader: `shell_command/run.rs` starts, reads and stops each on `oso-shell`, and gives its text to `runs/read.rs`, whose
   rules find the places it names. The editor (`oso-core`'s `editor/runs.rs`) keeps each root's last run, its places and
   its buffer; `runs/read/trace.rs` tells which places are the calls of one failure. `runs/places.rs` finds a place's file
-  on `oso-run-place`, only when it is asked for, and `runs/choose.rs` offers several of one name. The commands
+  on `oso-run-place`, only when it is asked for, `runs/choose.rs` offers several of one name, and `runs/list.rs`
+  lists a run's errors in the list of a server's places. The commands
   (`commands/runs.rs`) ask the host through the editor's `RunRequest`.
 - **Flutter** (`app/flutter.rs`, [ADR 0343](adr/0343-dart-and-flutter.md)) finds the SDK
   (`flutter/find.rs`, with `near.rs` for the file's package and a worktree's main repository) and

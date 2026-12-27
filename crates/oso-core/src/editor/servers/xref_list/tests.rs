@@ -281,3 +281,15 @@ fn nothing_of_a_file_that_may_hold_secrets_is_asked_for() {
     assert!(editor.take_preview_request().is_none());
     assert_eq!(editor.window_behind(), None);
 }
+
+#[test]
+fn a_row_is_taken_by_its_number_when_two_read_and_lie_the_same() {
+    let mut editor = listing("x\n", XrefKind::Run);
+    let same = || row("a.c", "/w/oso/a.c", 1, file(VisitColumn::Chars(0)), "no");
+    editor.xref_listed(XrefRows::new(LIST, vec![same(), same(), same()], false));
+    editor.move_completion(2).unwrap();
+    editor.submit_prompt().unwrap();
+    assert_eq!(editor.take_xref_row(), Some(2));
+    assert_eq!(editor.take_xref_row(), None, "once");
+    assert!(editor.take_xref_hit().is_none(), "in place of the place");
+}

@@ -92,15 +92,37 @@ pub(super) fn find(
     want: Want,
     stopped: &dyn Fn() -> bool,
 ) -> Option<Found> {
-    let root = resolved(&base.root)?;
-    let mut looked: HashMap<(&str, Option<&str>), Option<Files>> = HashMap::new();
-    let mut alike = None;
     let mut last = None;
     let mut left = match want {
         Want::This => 1,
         Want::Error { count, .. } => count,
     };
-    for failure in failures {
+    each(failures, base, want == Want::This, stopped, |_, found| {
+        last = Some(found);
+        left -= 1;
+        left > 0
+    });
+    last
+}
+
+/// Gives `take` the files of each of `failures` that has one, with its number among them, until
+/// it says no more: those under the root alone, unless `anywhere`. `stopped` ends the look.
+pub(super) fn each(
+    failures: &[Vec<Named>],
+    base: &Base,
+    anywhere: bool,
+    stopped: &dyn Fn() -> bool,
+    mut take: impl FnMut(usize, Found) -> bool,
+) {
+    let Some(root) = resolved(&base.root) else {
+        return;
+    };
+    let mut looked: HashMap<(&str, Option<&str>), Option<Files>> = HashMap::new();
+    let mut alike = None;
+    for (number, failure) in failures.iter().enumerate() {
+        if stopped() {
+            return;
+        }
         let found = failure.iter().find_map(|named| {
             let key = (named.path.as_str(), named.directory.as_deref());
             let files = (looked.entry(key))
@@ -120,23 +142,19 @@ pub(super) fn find(
                         })
                 })
                 .as_ref()?;
-            (want == Want::This || !files.1).then(|| Found {
+            (anywhere || !files.1).then(|| Found {
                 place: named.place,
                 named: named.path.clone(),
                 paths: files.0.clone(),
                 outside: files.1,
             })
         });
-        let Some(found) = found else {
-            continue;
-        };
-        last = Some(found);
-        left -= 1;
-        if left == 0 {
-            break;
+        if let Some(found) = found
+            && !take(number, found)
+        {
+            return;
         }
     }
-    last
 }
 
 /// The regular file that `named` leads to by the directories, and whether it is outside `root`,

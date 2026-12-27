@@ -3935,6 +3935,9 @@ pub oso_core::editor::RunRequest::First
 pub oso_core::editor::RunRequest::First::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::RunRequest::Kill
 pub oso_core::editor::RunRequest::Kill::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::RunRequest::List
+pub oso_core::editor::RunRequest::List::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::RunRequest::Listed
 pub oso_core::editor::RunRequest::Pick(alloc::string::String)
 pub oso_core::editor::RunRequest::Replace
 pub oso_core::editor::RunRequest::Show
@@ -4491,6 +4494,7 @@ pub enum oso_core::editor::XrefKind
 pub oso_core::editor::XrefKind::Definitions
 pub oso_core::editor::XrefKind::Implementations
 pub oso_core::editor::XrefKind::References
+pub oso_core::editor::XrefKind::Run
 impl core::clone::Clone for oso_core::editor::XrefKind
 pub fn oso_core::editor::XrefKind::clone(&self) -> oso_core::editor::XrefKind
 impl core::cmp::Eq for oso_core::editor::XrefKind
@@ -5150,6 +5154,7 @@ pub fn oso_core::editor::Editor::run_at(&self, oso_core::buffer::BufferId) -> co
 pub fn oso_core::editor::Editor::run_buffer(&self, &std::path::Path) -> core::option::Option<oso_core::buffer::BufferId>
 pub fn oso_core::editor::Editor::run_command(&self, &std::path::Path) -> core::option::Option<(&std::path::Path, &str, bool)>
 pub fn oso_core::editor::Editor::run_for(&self, oso_core::buffer::BufferId) -> core::option::Option<oso_core::buffer::BufferId>
+pub fn oso_core::editor::Editor::run_number(&self, oso_core::buffer::BufferId) -> core::option::Option<u64>
 pub fn oso_core::editor::Editor::run_place_at(&self, oso_core::buffer::BufferId, usize) -> core::option::Option<usize>
 pub fn oso_core::editor::Editor::run_place_near(&self, oso_core::buffer::BufferId, usize, bool) -> core::option::Option<usize>
 pub fn oso_core::editor::Editor::run_places(&self, oso_core::buffer::BufferId) -> &[oso_core::editor::RunPlace]
@@ -5888,6 +5893,7 @@ pub fn oso_core::editor::Editor::take_search_request(&mut self) -> core::option:
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::open_xref_list(&mut self, oso_core::editor::XrefKind, u64, std::path::PathBuf) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::take_xref_hit(&mut self) -> core::option::Option<oso_core::editor::ListedHit>
+pub fn oso_core::editor::Editor::take_xref_row(&mut self) -> core::option::Option<usize>
 pub fn oso_core::editor::Editor::xref_listed(&mut self, oso_core::editor::XrefRows)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::org_check_edit(&mut self, oso_core::editor::OrgEdit) -> core::result::Result<(), alloc::string::String>

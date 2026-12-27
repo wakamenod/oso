@@ -22,6 +22,8 @@ pub(crate) const COMPILE: &str = "compile";
 pub(crate) const REPLACE: &str = "compile-stop-running";
 /// The command the prompt of the files that have one name runs.
 pub(crate) const PICK: &str = "compile-pick-file";
+/// The command the list of a run's errors runs.
+pub(crate) const LISTED: &str = "run-go-to-listed";
 
 pub const COMMANDS: &[Command] = &[
     Command {
@@ -113,6 +115,22 @@ pub const COMMANDS: &[Command] = &[
         args: ArgSpec::None,
         reach: Reach::Person,
         run: first_error,
+        state: None,
+    },
+    Command {
+        name: "run-list-errors",
+        doc: "List the errors and warnings of the last run of this buffer's project, and go to the one picked.\n\nErrors come first, one for a failure, then warnings, each as `path:line: message`, with its file beside. Those whose file is not in the project are left out. A name that several files have gives a row for each. `RET` goes there, and `next-error` goes on from it. In a buffer of a project with no run, it lists the run started last. Agents never see the list.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: list,
+        state: None,
+    },
+    Command {
+        name: LISTED,
+        doc: "Go to the error that the list of `run-list-errors` took.\n\nWhat `RET` in that list runs.",
+        args: ArgSpec::Xref,
+        reach: Reach::Person,
+        run: listed,
         state: None,
     },
     Command {
@@ -210,6 +228,16 @@ fn kill(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn show(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     ask(ctx, |buffer| RunRequest::Show { buffer })
+}
+
+fn list(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ask(ctx, |buffer| RunRequest::List { buffer })
+}
+
+fn listed(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    super::not_in_prompt(ctx)?;
+    ctx.editor.request_run(RunRequest::Listed);
+    Ok(())
 }
 
 fn next_error(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {

@@ -129,6 +129,21 @@ Built on 2026-12-27.
   runs, as the errors of the run before are gone from its buffer by then.
 - `` C-x ` `` goes by the last run whatever leads.
 
+## Step 2d, as built: the list of a run's errors
+
+Built on 2026-12-27.
+
+- **`run-list-errors`** (`C-c c l`) lists the run's errors, one row for a failure, then its warnings, as `PATH:LINE: message`
+  with the file beside, as `M-g d` does. `RET` goes there, and `next-error` goes on from it. Notes have no row, nor has what
+  names no file of the project.
+- **The message** is the rest of the place's line, else the line that heads it, or for a Python traceback the one that ends it.
+- **A name that several files have gives a row for each.** Picking one there is not kept for the name.
+- **A place belongs to its run.** Once the command runs again, a row picked, a file picked for a name, and a look that
+  began before go nowhere, and the echo area says so.
+- **It opens at once** and its rows come from the look's thread, at most 2,000 of them.
+- **Agents are given nothing of it.** The list is the one that shows a server's places, which agents may read while it is open.
+  Each kind of list says in `XrefKind::shown_as` what a reader is told, and a run's says nothing.
+
 ## Changes to accepted ADRs
 
 Each holds from the step that builds it.

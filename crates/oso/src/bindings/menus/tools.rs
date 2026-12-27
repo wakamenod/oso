@@ -25,6 +25,7 @@ pub(super) const RUN: BuiltInMenu = BuiltInMenu {
                 exit("n", "next-error", "next"),
                 exit("p", "previous-error", "previous"),
                 exit("1", "first-error", "first"),
+                exit("l", "run-list-errors", "list\u{2026}"),
             ],
         ),
     ],

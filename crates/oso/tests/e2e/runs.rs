@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
+use super::agent::let_in;
 use super::harness::{App, Scratch};
 use super::typing;
 
@@ -167,6 +168,99 @@ fn m_g_n_goes_by_the_errors_of_a_run_that_failed_until_one_passes() {
         std::thread::sleep(Duration::from_millis(100));
     }
     at(&mut app, "a.rs", 2, 4);
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn the_list_of_a_run_s_errors_goes_to_the_one_picked_and_tells_agents_nothing() {
+    let scratch = Scratch::new("runs-list");
+    let file = project(&scratch);
+    let mut app = App::start(Some(&file), scratch.path());
+    app.wait_until_ready();
+    compile(
+        &mut app,
+        &format!("{} SPC {}", typing("cat"), typing("out.txt")),
+    );
+    let started = Instant::now();
+    while app.call("get-state", None)["cursor"]["row"] != 2 {
+        assert!(started.elapsed() < Duration::from_secs(10), "no error");
+        app.send_keys("C-c c 1");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    let mut agent = let_in(&mut app);
+    app.send_keys("C-c c l");
+    app.wait_for("the list", asks);
+    // What is typed while the rows come narrows them once they are there.
+    app.send_keys(&typing("expected"));
+    let state = app.wait_for("the row and its file beside", |state| {
+        let list = &state["prompts"][0]["completion"];
+        list["count"] == 1 && list["preview_kind"] == "excerpt"
+    });
+    let rows = &state["prompts"][0]["completion"]["rows"];
+    assert_eq!(rows[0], "src/b.c:2: error: expected ';'");
+    // An agent learns that a prompt is open, and nothing of what it lists or shows beside.
+    std::thread::sleep(Duration::from_millis(1200));
+    for method in ["state", "screen"] {
+        let seen = agent.call(method, None).unwrap().to_string();
+        for told in ["src/b.c", "expected", "mismatched", "int b"] {
+            assert!(!seen.contains(told), "{method} tells {told}: {seen}");
+        }
+    }
+    let seen = agent.call("state", None).unwrap();
+    assert_eq!(seen["prompts"].as_array().map(Vec::len), Some(1));
+    app.send_keys("RET");
+    at(&mut app, "b.c", 1, 2);
+    // The run goes on from the one picked.
+    app.send_keys("C-c c p");
+    at(&mut app, "a.rs", 2, 4);
+}
+
+/// Shows errors of one line twice, then goes on until it is told to end, and takes a while to.
+const SLOW: &[u8] = b"trap 'sleep 2; exit 1' TERM\n\
+if [ -f first ]; then echo 'src/b.c:1:1: error: other'; touch second; else\n\
+echo 'src/b.c:2:1: error: early'; echo 'src/b.c:2:5: error: late'; touch first; fi\n\
+sleep 60\n";
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_row_picked_is_that_row_and_goes_nowhere_once_the_run_started_again() {
+    let scratch = Scratch::new("runs-rows");
+    let file = project(&scratch);
+    scratch.write("shop/slow.sh", SLOW);
+    let mut app = App::start(Some(&file), scratch.path());
+    app.wait_until_ready();
+    compile(
+        &mut app,
+        &format!("{} SPC {}", typing("sh"), typing("slow.sh")),
+    );
+    let started = Instant::now();
+    while app.call("get-state", None)["buffer"]["name"] != "b.c" {
+        assert!(started.elapsed() < Duration::from_secs(10), "no error");
+        app.send_keys("C-c c 1");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    at(&mut app, "b.c", 1, 0);
+    let two = |state: &Value| state["prompts"][0]["completion"]["count"] == 2;
+    app.send_keys("C-c c l");
+    app.wait_for("both rows", two);
+    app.send_keys("C-n RET");
+    at(&mut app, "b.c", 1, 4);
+    // The run is told to end and begin again; the list opens on what it wrote before.
+    app.send_keys("C-c c r");
+    app.send_keys("C-c c l");
+    app.wait_for("both rows", two);
+    let second = scratch.path().join("shop/second");
+    let started = Instant::now();
+    while !second.is_file() {
+        assert!(started.elapsed().as_secs() < 15, "it began again");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    app.send_keys("RET");
+    app.wait_for("why it goes nowhere", |state| {
+        state["echo"].to_string().contains("The run started again")
+    });
+    at(&mut app, "b.c", 1, 4);
+    app.send_keys("C-c c k C-c c k");
 }
 
 #[test]

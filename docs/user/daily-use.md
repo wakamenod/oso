@@ -1965,6 +1965,7 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
 | `C-c c v` | Show what the run wrote |
 | `` C-x ` ``, `C-c c n` | Go to the next error |
 | `C-c c p`, `C-c c 1` | Go to the previous error, or to the first |
+| `C-c c l` | List the errors and warnings, with a preview, and go to the one you pick |
 | `M-g n`, `M-g p` | After a run that failed, the next or previous error; else the next or previous diagnostic of the language server |
 
 - The command runs as `M-&`'s does (see [Shell commands](#shell-commands)), on the files as they are on disk: save first.

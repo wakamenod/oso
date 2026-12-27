@@ -57,6 +57,10 @@ pub enum RunRequest {
     First { buffer: BufferId },
     /// Open the place `place` of the run whose buffer is `run`.
     Visit { run: BufferId, place: usize },
+    /// `run-list-errors`: list the errors and warnings of the last run of the root of `buffer`.
+    List { buffer: BufferId },
+    /// Go to the row that list took.
+    Listed,
     /// Open the file picked, as the prompt offered it, of those that a place's name may mean.
     Pick(String),
 }
@@ -113,6 +117,8 @@ pub struct RunText {
 /// The last run of a root.
 #[derive(Debug)]
 struct Run {
+    /// Which run it is of all that began.
+    number: u64,
     root: PathBuf,
     buffer: BufferId,
     directory: PathBuf,
@@ -131,6 +137,8 @@ struct Run {
 pub(super) struct Runs {
     requests: Vec<RunRequest>,
     kept: Vec<Run>,
+    /// How many runs began.
+    begun: u64,
 }
 
 impl Editor {
@@ -211,7 +219,9 @@ impl Editor {
                 self.runs.kept.remove(oldest);
             }
         }
+        self.runs.begun += 1;
         self.runs.kept.push(Run {
+            number: self.runs.begun,
             root: root.to_path_buf(),
             buffer,
             directory: directory.to_path_buf(),
@@ -331,6 +341,13 @@ impl Editor {
         (self.runs.kept.iter())
             .find(|run| run.buffer == id)
             .map_or(&[], |run| &run.places)
+    }
+
+    /// Which run writes in the buffer `id`, of all that began: another once the command runs
+    /// again there, when the numbers of the places before mean others.
+    pub fn run_number(&self, id: BufferId) -> Option<u64> {
+        let run = self.runs.kept.iter().find(|run| run.buffer == id)?;
+        Some(run.number)
     }
 
     /// The place gone to last in the run whose buffer is `id`, by its number in
