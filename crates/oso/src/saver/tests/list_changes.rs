@@ -3,6 +3,8 @@
 //!
 //! Must not depend on: the list itself, or how its changes are placed.
 
+use oso_core::buffer::DiskState;
+
 use super::*;
 
 /// A job as [`job`]'s, of a save that makes no file that is gone again.
@@ -31,6 +33,21 @@ fn a_save_of_a_lists_change_never_makes_a_deleted_file_again() {
     let report = run(late);
     assert!(matches!(report.outcome, Err(SaveError::Gone)), "{report:?}");
     assert_eq!(report.why(), Some("not saved: the file is gone"));
+    // Said by the save, and not again by the look at the file after it.
+    let mut editor = visit(&scratch.file("other.txt", b"old\n"));
+    let id = editor.window().buffer();
+    fs::remove_file(scratch.0.join("other.txt")).unwrap();
+    apply(
+        &mut editor,
+        SaveReport {
+            buffer: id,
+            ..report
+        },
+    );
+    editor.message("the summary");
+    editor.files_seen(&[(id, DiskState::Gone)], true, |_| false);
+    let said = kept_messages(&editor);
+    assert_eq!(said.last().unwrap(), "the summary", "{said:?}");
     assert!(scratch.names().is_empty());
     // Gone while the text was written: looked at again right before the rename.
     let path = scratch.file("notes.txt", b"old\n");

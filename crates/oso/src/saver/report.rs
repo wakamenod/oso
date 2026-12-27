@@ -88,6 +88,9 @@ fn say(editor: &mut Editor, report: SaveReport) -> bool {
             if matches!(error, SaveError::Conflict(_) | SaveError::Elsewhere) {
                 editor.file_changed_on_disk(buffer);
             }
+            if matches!(error, SaveError::Gone) {
+                editor.file_gone_from_disk(buffer);
+            }
             let mut asks = "";
             if let SaveError::Conflict(Some(found)) = error {
                 editor.may_save_over(buffer, found);

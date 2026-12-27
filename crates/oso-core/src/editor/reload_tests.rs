@@ -315,6 +315,26 @@ fn a_file_gone_warns_until_it_is_back() {
 }
 
 #[test]
+fn a_file_a_save_found_gone_is_not_told_again() {
+    let (mut editor, id) = visiting("abc\n");
+    with_baseline(&mut editor, id, 4);
+    type_at(&mut editor, id, 0, "x");
+    editor.start_save_if_there(id).unwrap();
+    // As the host takes in the save's report.
+    editor.save_failed(id);
+    editor.file_gone_from_disk(id);
+    assert_eq!(warnings(&editor), "[deleted on disk] ");
+    editor.message("Changed 6 lines");
+    seen(&mut editor, id, DiskState::Gone);
+    let mut status = Status::default();
+    editor.status_into(editor.window().id(), &mut status);
+    assert_eq!(status.echo, "Changed 6 lines");
+    // Something else put in its place is news.
+    seen(&mut editor, id, DiskState::File(stamp(9)));
+    assert_eq!(warnings(&editor), "[changed on disk] ");
+}
+
+#[test]
 fn a_copy_put_in_for_a_file_gone_is_not_told_again() {
     let (mut editor, id) = visiting("abc\n");
     with_baseline(&mut editor, id, 4);
