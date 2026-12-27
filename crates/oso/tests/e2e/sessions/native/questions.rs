@@ -6,7 +6,8 @@
 //! `C-c C-c` sends every answer at once. The second request, which waited already, keeps point on
 //! its line: its float opens on `C-c C-j`, and it is answered in the person's own words, a digit
 //! among them, from its `Other` row's prompt, then sent by `C-c C-c`. The draft comes back with its
-//! text, the answers go back in the calls' inputs, and the first one's row says them.
+//! text, the answers go back in the calls' inputs, and the first one's row says them. A
+//! question taller than its float opens on its first row, so that `C-v` alone reads all of it.
 //!
 //! Must not depend on: the app's internals. What counts as read, the gate and the float's text have
 //! their own tests.
@@ -270,4 +271,85 @@ fn questions_are_answered_in_their_float_and_in_own_words_over_a_draft() {
     flow.scratch.write("go", b"0");
     let _ = app.exchange("exit", None);
     app.wait_for_exit();
+}
+
+/// A question of about 2,000 bytes, after one of two words if `second`: the float is open, `keys` are
+/// typed, and `C-v` alone then reads all of it, which its start above the view would not let it.
+fn is_read_down(name: &str, second: bool, keys: &[&str]) {
+    let long = "A migration that rewrites every row of the table. ".repeat(40);
+    let one = |text: &str| json!({"question": text, "header": "Plan", "options": [{"label": "Yes"}, {"label": "No"}]});
+    let mut questions = vec![one(&long)];
+    let mut wanted = serde_json::Map::from_iter([(long.clone(), json!("No"))]);
+    if second {
+        questions.insert(0, one("Which one?"));
+        wanted.insert("Which one?".to_owned(), json!("Yes"));
+    }
+    let count = questions.len();
+    let asked = json!({ "questions": questions });
+    let call = json!({"type": "assistant", "message": {"id": "m1", "content": [
+        {"type": "tool_use", "id": "q1", "name": "AskUserQuestion", "input": asked},
+    ]}});
+    let stream = stream();
+    let begins: Vec<&str> = stream.lines().take(2).collect();
+    let stream = format!("{}\n{call}\n", begins.join("\n"));
+    let fake = CARDS_FAKE.replace("wanted=2", "wanted=1");
+    let flow = Flow::with(name, &fake, &stream);
+    flow.scratch.write("ask2", b"");
+    let ask = ask(2, "AskUserQuestion", "q1", &asked);
+    (flow.scratch).write("asks.jsonl", format!("{ask}\n").as_bytes());
+    let mut app = sent(&flow);
+    app.wait_for("the call", |state| {
+        state["buffer"]["name"] == "*claude: proj*" && text(state).contains("AskUserQuestion")
+    });
+    asks(&flow, &mut app, "ask", Keyboard::Plain);
+    app.wait_for("the questions' line", |state| line_asks(state, count));
+    app.send_keys("C-c C-j");
+    app.wait_for("the float", in_float);
+
+    // Each key is typed over a frame that showed the one before, as a digit picks nothing else.
+    let shown = Duration::from_millis(400);
+    for key in keys {
+        thread::sleep(shown);
+        app.send_keys(key);
+    }
+    // Down only, less than a page a frame: never back up to a start that was out of view.
+    for _ in 0..12 {
+        thread::sleep(shown);
+        if question(&app.state())["read"] == json!(vec![true; count]) {
+            break;
+        }
+        app.send_keys("C-v");
+    }
+    read_all(&mut app, count);
+    // The mark was left on its first option: a digit takes the one it numbers once that is in view.
+    send(&mut app, "2");
+    if second {
+        send(&mut app, "C-c C-c");
+    }
+    let answers = flow.wait_for_file("answers");
+    let answer = super::said(answers.lines().next().unwrap());
+    assert_eq!(answer["updatedInput"]["answers"], json!(wanted));
+    let _ = app.exchange("exit", None);
+    app.wait_for_exit();
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_question_taller_than_its_float_is_read_down_from_its_first_row() {
+    is_read_down("native-long-question", false, &[]);
+}
+
+/// The send goes to the question with no answer yet, whose middle was never in view.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_send_shows_a_long_question_with_no_answer_from_its_first_row() {
+    is_read_down("native-long-unanswered", true, &["1", "C-c C-c"]);
+}
+
+/// The first `2` brings the option into view and the next picks it; the send goes to what was not read.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_send_shows_a_long_question_not_read_from_its_first_row() {
+    let keys = ["1", "M-n", "2", "2", "C-c C-c"];
+    is_read_down("native-long-unread", true, &keys);
 }

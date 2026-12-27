@@ -140,7 +140,10 @@ impl App {
             };
             return self.editor.message(edge);
         }
-        self.draw_questions(key);
+        match questions {
+            true => self.draw_question(key),
+            false => self.draw_questions(key),
+        }
     }
 
     /// The picks of session `key` changed: the float is written again.
@@ -238,7 +241,7 @@ impl App {
             if let Some(picks) = self.picks_mut(key) {
                 picks.go_to(question);
             }
-            self.draw_questions(key);
+            self.draw_question(key);
             return self
                 .editor
                 .message(format!("Not sent: \"{name}\" has no answer yet"));
@@ -269,7 +272,7 @@ impl App {
         if let Some(picks) = self.picks_mut(key) {
             picks.go_to(question);
         }
-        self.draw_questions(key);
+        self.draw_question(key);
         self.editor
             .message("Not sent: scroll to read every question first");
         false
