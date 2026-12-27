@@ -216,6 +216,25 @@ fn debug_says_nothing_of_the_input() {
 }
 
 #[test]
+fn a_query_of_nothing_can_list_each_line_that_is_not_empty() {
+    let found = |input: &str, block: &str| {
+        let mut found = Vec::new();
+        let breaks = LineQuery::parse(input).find_listed_in_block(block.as_bytes(), |hit| {
+            found.push((hit.line, block[hit.range].to_owned(), hit.first));
+        });
+        (breaks, found)
+    };
+    let line = |at: usize, text: &str| (at, text.to_owned(), 0..0);
+    let block = "one\r\n\n\r\ntwo\nthree";
+    let all = vec![line(0, "one"), line(3, "two"), line(4, "three")];
+    assert_eq!(found("", block), (4, all));
+    assert_eq!(found("!t", block), (4, vec![line(0, "one")]));
+    assert_eq!(found("", "one\n"), (1, vec![line(0, "one")]));
+    // Any other finds what it does in a block.
+    assert_eq!(found("wo", block), (4, vec![(3, "two".to_owned(), 1..3)]));
+}
+
+#[test]
 fn a_block_tells_its_line_breaks_and_a_pattern_across_lines_costs_one_pass() {
     let query = LineQuery::parse("ee");
     assert_eq!(query.find_in_block(b"aa\nneedle\nx\n", |_| {}), 3);

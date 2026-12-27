@@ -153,12 +153,15 @@ features beyond the browser (T11).
   its name or by its open buffer's verdict, gives its path and lines' numbers, and its text never
   leaves the searching thread. While its lines are edited, an agent's commands there are refused, and
   typing changes no file. A restart does not carry the list, and is refused while it has changes
-  ([ADR 0368](adr/0368-search-results-that-can-be-edited.md)).
+  ([ADR 0368](adr/0368-search-results-that-can-be-edited.md)). A list of one open file's lines, from
+  `M-s l`, reads that buffer's text and no file, and there is none of a file that may hold secrets.
 - Applying a list's changes opens the files no buffer holds, at most 200 and 64 MiB each, changes their
   buffers and saves them, only through the saver there is, as the person's saves. Refused are a file
   outside the searched directory, by its path or by where its links lead, one in a `.git` directory
   there, one that may hold secrets by its name or real place, a read-only one, and one open under another
-  name. Its commands are `Person`. A file opened so starts no language server until a window shows it,
+  name. The list of one open file's lines changes the buffer it was made of, wherever its file is, as the
+  person had it open. If that was killed, its path is opened again and must lead to the same real place.
+  Its commands are `Person`. A file opened so starts no language server until a window shows it,
   also in a trusted project; a server that runs already is told of it, as of any open file. Its save
   writes nothing if the file is gone, where any other save makes it again: this is looked at before the
   write and right before the rename. It goes over no file that changed on disk, and saves no buffer that

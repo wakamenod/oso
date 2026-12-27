@@ -91,6 +91,20 @@ never goes over a file that changed on disk without a question ([ADR 0059](0059-
 - **A file opened only for this starts no language server until a window shows it.** A server that runs already is told of it.
 - What was opened is closed again if it was not changed, unless the person showed it meanwhile.
 
+### The lines of one file (`M-s l`)
+
+- **`M-s o` in `M-s l`'s prompt** closes it and lists the file's lines in `*search: FILE*`, by their numbers from the top.
+  Its keys, editing, applying and saving are those of a project's list. A file has one list; the next takes its place.
+- **Its search reads the buffer's text,** saved or not, and no file.
+- **A change goes to the buffer that was listed,** wherever its file is, also one opened through a link: the person had it open.
+  If that buffer was killed, the file at its path is changed only if it leads to the same real place as before.
+- `g` needs the file open.
+- The author, 2026-12-27:
+  - A buffer with no file has no list, as a list is made of a file and line numbers.
+  - A file that may hold secrets has none either: for one file, numbers alone say nothing.
+  - With unsaved edits from before, the change goes in and the file is not saved, as in every list. The echo area says so and why.
+  - With nothing typed, every line that is not empty is listed, at most 10,000. The first line says so if some are left out.
+
 ### Other lists (the author, 2026-12-26)
 
 - After `M-s r`: `M-s l`, references, diagnostics, and a run's errors.
@@ -115,7 +129,7 @@ Guesses. Putting the changes in is measured, above; what so many open buffers, a
 2. The list, read-only.
 3. Editing and giving back.
 4. Applying to buffers.
-5. Saving after it; then `M-s l`, apart.
+5. Saving after it; then `M-s l`'s lines, apart.
 6. References.
 7. Diagnostics and a run's errors, after the pictures of their messages.
 8. One key takes all back.
@@ -125,6 +139,7 @@ Guesses. Putting the changes in is measured, above; what so many open buffers, a
 - [ADR 0114](0114-projects-trust-finding-files-and-searching-a-project.md): the prompt of a project's search has a key of
   its own, `M-s o`, over completion's. Its search, limits and rules for files that may hold secrets stay, and the list uses
   them.
+- [ADR 0154](0154-consult-line.md): the prompt of a buffer's lines has `M-s o` too.
 
 ## Consequences
 

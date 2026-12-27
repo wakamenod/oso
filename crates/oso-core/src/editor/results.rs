@@ -4,7 +4,8 @@
 //! Must not depend on: `command` or `keymap`, or the host's threads or I/O; the host searches,
 //! builds the page (`results/page.rs`) and hands it over.
 //!
-//! - A project has one list, `*search: NAME*`, which a later search of it writes again.
+//! - A project has one list, `*search: NAME*`, which a later search of it writes again, and so has a
+//!   file whose open buffer's lines were searched (`results/file.rs`).
 //! - A list is read-only and withheld from agents, as it holds the text of files the person
 //!   searched.
 //! - Its lines can be edited (`results/editing.rs`); it takes no page meanwhile.
@@ -31,6 +32,7 @@ pub use applying::{
     ResultsRequest, ResultsTarget,
 };
 pub use editing::GiveBack;
+pub use file::{ListedFile, ListedText};
 pub use page::{
     MAX_RESULT_LINE, MAX_RESULTS_TEXT, ResultLine, ResultSource, ResultsHeading, ResultsPage,
 };
@@ -39,6 +41,7 @@ pub use place::{LineHash, LineHasher, Neighbours};
 
 mod applying;
 mod editing;
+mod file;
 mod page;
 mod place;
 
@@ -62,11 +65,14 @@ pub struct ResultsSearch {
     /// The list's newest search's generation: the host stops once it is another.
     pub live: Arc<AtomicU64>,
     pub root: PathBuf,
-    /// The project's name.
+    /// The project's name, or the file's.
     pub name: String,
     /// What was typed, if it may show.
     pub input: Option<String>,
     pub query: Arc<LineQuery>,
+    /// The one text to search, in place of the files under `root`: an open file's, for a list of its
+    /// lines.
+    pub file: Option<ListedText>,
     pub unsaved: Vec<UnsavedText>,
     /// Hashes the lines around each one found.
     pub hasher: LineHasher,
@@ -108,8 +114,12 @@ pub(super) struct Results {
 
 struct List {
     buffer: BufferId,
+    /// The project's, or the directory of `file`.
     root: PathBuf,
+    /// The project's name, or the file's in `root`.
     name: String,
+    /// The one file it lists the lines of, if it is not a project's.
+    file: Option<ListedFile>,
     input: Option<String>,
     query: Arc<LineQuery>,
     live: Arc<AtomicU64>,
@@ -121,6 +131,14 @@ struct List {
     found: Option<(Reloaded, Highlights)>,
 }
 
+impl List {
+    /// Whether it is the list of the project at `root`, or with `file`, of the file of that name
+    /// there.
+    fn is_of(&self, root: &std::path::Path, file: Option<&str>) -> bool {
+        self.root == root && (self.file.is_some().then_some(self.name.as_str())) == file
+    }
+}
+
 impl Drop for List {
     /// Its search stops.
     fn drop(&mut self) {
@@ -129,16 +147,16 @@ impl Drop for List {
 }
 
 impl Editor {
-    /// Closes the innermost prompt, which searches a project's files, and lists what it finds in
-    /// the project's list, shown in the selected window. The host is asked to search again, for
-    /// whole lines.
+    /// Closes the innermost prompt, which searches a project's files or an open file's lines, and
+    /// lists what it finds in the project's or the file's list, shown in the selected window. The
+    /// host is asked to search again, for whole lines.
     ///
     /// # Errors
     ///
     /// Why nothing is listed, to say; the prompt stays.
     pub fn list_search_results(&mut self) -> Result<(), &'static str> {
-        // Changes typed in the project's list stay, and the prompt too.
-        let edited = self.searched_root().and_then(|root| self.results_of(root));
+        // Changes typed in its list stay, and the prompt too.
+        let edited = (self.searched()).and_then(|(root, file)| self.results_of(root, file));
         if edited.is_some_and(|buffer| self.results_differ(buffer)) {
             return Err(editing::EDITED);
         }
@@ -147,13 +165,15 @@ impl Editor {
             self.stop_results_editing(buffer);
         }
         self.forget_killed_results();
-        let old = (self.results.lists.iter_mut()).find(|list| list.root == listed.root);
+        let of = (listed.file.is_some()).then_some(listed.name.as_str());
+        let old = (self.results.lists.iter_mut()).find(|list| list.is_of(&listed.root, of));
         let buffer = if let Some(list) = old {
             // Its generations go on, so that a page of the search before is not taken for this
             // one's.
             list.name = listed.name;
             list.input = listed.input;
             list.query = listed.query;
+            list.file = listed.file;
             list.filled = false;
             let old = (std::mem::take(&mut list.rows), list.found.take());
             let buffer = list.buffer;
@@ -167,6 +187,7 @@ impl Editor {
                 name: listed.name,
                 input: listed.input,
                 query: listed.query,
+                file: listed.file,
                 live: Arc::default(),
                 rows: Arc::default(),
                 filled: false,
@@ -189,7 +210,7 @@ impl Editor {
         Ok(())
     }
 
-    /// Adds the list of the project named `name`: internal, read-only, not wrapped and withheld
+    /// Adds the list of the project or file named `name`: internal, read-only, not wrapped and withheld
     /// from agents.
     fn add_results_buffer(&mut self, name: &str) -> BufferId {
         let id = self.add_internal_buffer(format!("*search: {name}*"), Mode::SearchResults);
@@ -220,6 +241,15 @@ impl Editor {
         let Some(list) = self.results_list(buffer) else {
             return;
         };
+        let file = list.file.as_ref().and_then(|file| {
+            let open = self.buffer(file.buffer)?;
+            Some(ListedText::of(&list.name, file.buffer, open))
+        });
+        if list.file.is_some() != file.is_some() {
+            return;
+        }
+        // One file's text goes alone.
+        let unsaved = (file.is_none()).then(|| self.unsaved_texts());
         let search = ResultsSearch {
             buffer,
             generation: list.live.fetch_add(1, Ordering::Relaxed) + 1,
@@ -228,7 +258,8 @@ impl Editor {
             name: list.name.clone(),
             input: list.input.clone(),
             query: Arc::clone(&list.query),
-            unsaved: self.unsaved_texts(),
+            file,
+            unsaved: unsaved.unwrap_or_default(),
             hasher: self.results.hasher.clone(),
         };
         let searches = &mut self.results.searches;
@@ -326,11 +357,17 @@ impl Editor {
     ///
     /// # Errors
     ///
-    /// The window shows none.
+    /// The window shows none, or its file is open no longer.
     pub fn search_results_again(&mut self) -> Result<(), &'static str> {
-        let buffer = self.shown_results()?.buffer;
+        let list = self.shown_results()?;
+        let buffer = list.buffer;
         if self.results_differ(buffer) {
             return Err(editing::EDITED);
+        }
+        if let Some((root, name, file)) = self.listed_file_now(list)?
+            && let Some(list) = (self.results.lists.iter_mut()).find(|list| list.buffer == buffer)
+        {
+            (list.root, list.name, list.file) = (root, name, Some(file));
         }
         self.stop_results_editing(buffer);
         self.search_for_list(buffer);
@@ -357,8 +394,12 @@ impl Editor {
             .row;
         let ResultPlace { path, line, column } =
             (list.rows.place(row)).ok_or("No result on this line")?;
+        // An open file may have another path since.
+        let open = (list.file.as_ref())
+            .and_then(|file| self.buffer(file.buffer)?.path())
+            .map(std::path::Path::to_path_buf);
         Ok(ResultVisit {
-            path: list.root.join(&*path),
+            path: open.unwrap_or_else(|| list.root.join(&*path)),
             line,
             column,
         })

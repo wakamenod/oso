@@ -1,5 +1,5 @@
 //! Default key bindings of a list of search results (ADR 0368): the key that makes one of a
-//! project's search, in its prompt, and the list's own.
+//! project's search or of a buffer's lines, in its prompt, and the list's own.
 //!
 //! Must not depend on: `dispatch`, `app` or winit; bindings are data.
 
@@ -8,8 +8,8 @@ use oso_core::keymap::Keymap;
 
 use super::{complete, minibuffer};
 
-/// Key sequences and the commands they run in the prompt of a project's search, over
-/// completion's.
+/// Key sequences and the commands they run in the prompt of a project's search or of a
+/// buffer's lines, over completion's.
 pub const IN_PROMPT: &[(&str, &str)] = &[("M-s o", "search-list-results")];
 
 /// Key sequences and the commands they run in a list of search results only.

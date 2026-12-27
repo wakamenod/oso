@@ -37,6 +37,7 @@ use component::compile;
 use component::{Asked, Component, Kind};
 
 mod component;
+mod listed;
 
 /// The most rows a search keeps; past them it stops, and the count says `10000+` (ADR 0114).
 pub const MAX_ROWS: usize = 10_000;
@@ -325,29 +326,9 @@ impl LineQuery {
         first
     }
 
-    /// Whether it lists every line that holds no excluded component, as it has no other: a
-    /// buffer's line search with no input, or only `!` ones, lists its lines (ADR 0154).
-    pub(crate) fn lists_every_line(&self) -> bool {
-        !self.too_long && self.components.iter().all(|component| component.not)
-    }
-
     /// Whether it is an input too long to search for, which nothing matches.
     pub(crate) fn is_too_long(&self) -> bool {
         self.too_long
-    }
-
-    /// As [`LineQuery::matches_line`], but a query that lists every line
-    /// ([`LineQuery::lists_every_line`]) matches a line that is not empty and holds no excluded
-    /// component, at its start.
-    pub(crate) fn matches_listed(&self, line: &[u8]) -> Option<Range<usize>> {
-        if !self.lists_every_line() {
-            return self.matches_line(line);
-        }
-        let excluded = self
-            .components
-            .iter()
-            .any(|component| component.regex.is_match(line));
-        (!line.is_empty() && !excluded).then_some(0..0)
     }
 
     /// Where the first match of `text`, a whole message of several lines, is, if it matches:

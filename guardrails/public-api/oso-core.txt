@@ -5688,6 +5688,7 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::go_to_line_hit(&mut self) -> bool
 pub fn oso_core::editor::Editor::lines_found(&mut self, u64, alloc::vec::Vec<oso_core::editor::LineRow>, core::option::Option<oso_core::editor::WalkEnd>)
 pub fn oso_core::editor::Editor::open_line_search(&mut self, &'static str) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
+pub fn oso_core::editor::Editor::searches_lines(&self) -> bool
 pub fn oso_core::editor::Editor::take_line_search_request(&mut self) -> core::option::Option<oso_core::editor::LineSearchRequest>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::go_to_listed_definition(&mut self, &str) -> bool
@@ -6338,6 +6339,17 @@ impl oso_core::editor::LineSearchRequest
 pub fn oso_core::editor::LineSearchRequest::run(&self, &mut dyn core::ops::function::FnMut(core::option::Option<oso_core::editor::LineRow>) -> bool) -> oso_core::editor::LinesEnd
 impl core::fmt::Debug for oso_core::editor::LineSearchRequest
 pub fn oso_core::editor::LineSearchRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct oso_core::editor::ListedFile
+pub oso_core::editor::ListedFile::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::ListedFile::place: std::path::PathBuf
+impl core::clone::Clone for oso_core::editor::ListedFile
+pub fn oso_core::editor::ListedFile::clone(&self) -> oso_core::editor::ListedFile
+impl core::cmp::Eq for oso_core::editor::ListedFile
+impl core::cmp::PartialEq for oso_core::editor::ListedFile
+pub fn oso_core::editor::ListedFile::eq(&self, &oso_core::editor::ListedFile) -> bool
+impl core::fmt::Debug for oso_core::editor::ListedFile
+pub fn oso_core::editor::ListedFile::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::ListedFile
 pub struct oso_core::editor::ListedRow<'a>
 pub oso_core::editor::ListedRow::buffer: core::option::Option<oso_core::buffer::BufferId>
 pub oso_core::editor::ListedRow::line: usize
@@ -6346,6 +6358,12 @@ pub oso_core::editor::ListedRow::shown: &'a str
 pub oso_core::editor::ListedRow::text: &'a str
 impl core::fmt::Debug for oso_core::editor::ListedRow<'_>
 pub fn oso_core::editor::ListedRow<'_>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct oso_core::editor::ListedText
+pub oso_core::editor::ListedText::name: alloc::sync::Arc<str>
+pub oso_core::editor::ListedText::source: oso_core::editor::ResultSource
+pub oso_core::editor::ListedText::text: oso_core::rope::Rope
+impl core::clone::Clone for oso_core::editor::ListedText
+pub fn oso_core::editor::ListedText::clone(&self) -> oso_core::editor::ListedText
 pub struct oso_core::editor::ListedView<'a>
 pub oso_core::editor::ListedView::count: usize
 pub oso_core::editor::ListedView::cut: bool
@@ -6674,6 +6692,7 @@ pub fn oso_core::editor::ResultsApply::changes(&self) -> usize
 pub fn oso_core::editor::ResultsApply::files(&self) -> alloc::vec::Vec<oso_core::editor::ResultsFile>
 pub fn oso_core::editor::ResultsApply::finish(&self, &[(usize, oso_core::editor::ResultOutcome)], &[oso_core::editor::ResultsChanged]) -> oso_core::editor::ResultsApplied
 pub fn oso_core::editor::ResultsApply::list(&self) -> oso_core::buffer::BufferId
+pub fn oso_core::editor::ResultsApply::listed_file(&self) -> core::option::Option<&oso_core::editor::ListedFile>
 pub fn oso_core::editor::ResultsApply::place(&self, &oso_core::editor::ResultsTarget) -> oso_core::editor::PlacedFile
 pub fn oso_core::editor::ResultsApply::refuse(&self, usize, &'static str) -> alloc::vec::Vec<(usize, oso_core::editor::ResultOutcome)>
 pub fn oso_core::editor::ResultsApply::root(&self) -> &std::path::Path
@@ -6709,6 +6728,7 @@ impl core::fmt::Debug for oso_core::editor::ResultsPage
 pub fn oso_core::editor::ResultsPage::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_core::editor::ResultsSearch
 pub oso_core::editor::ResultsSearch::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::ResultsSearch::file: core::option::Option<oso_core::editor::ListedText>
 pub oso_core::editor::ResultsSearch::generation: u64
 pub oso_core::editor::ResultsSearch::hasher: oso_core::editor::LineHasher
 pub oso_core::editor::ResultsSearch::input: core::option::Option<alloc::string::String>
@@ -9406,6 +9426,8 @@ pub fn oso_core::project::LineQuery::matches_message(&self, &[u8]) -> core::opti
 pub fn oso_core::project::LineQuery::narrows(&self, &Self) -> bool
 pub fn oso_core::project::LineQuery::parse(&str) -> Self
 pub fn oso_core::project::LineQuery::starts(&self) -> bool
+impl oso_core::project::LineQuery
+pub fn oso_core::project::LineQuery::find_listed_in_block(&self, &[u8], impl core::ops::function::FnMut(oso_core::project::LineHit)) -> usize
 impl core::clone::Clone for oso_core::project::LineQuery
 pub fn oso_core::project::LineQuery::clone(&self) -> oso_core::project::LineQuery
 impl core::fmt::Debug for oso_core::project::LineQuery

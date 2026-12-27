@@ -623,6 +623,13 @@ src/main.rs
   row of its own below it. A file not saved says why beside its path. With a line refused the list
   stays in editing; else it is read-only again.
 - `C-x C-w` in an edited list says `A list is no file: C-c C-c applies its changes`.
+- `M-s o` in `Go to line:` (`M-s l`) lists that file's lines the same way, in `*search: lib.rs*`, under the
+  file's name. With nothing typed it lists every line that is not empty. Its search reads the buffer, so
+  `g` says `The file's buffer was closed: visit the file first` once that was killed. The prompt stays for
+  a buffer with no file (`Only a file's lines can be listed`), and for a file that still loads or may hold
+  secrets.
+- After applying such a list, the echo area says itself why the file was not saved: `Changed 2 lines in 1
+  file; not saved: it had unsaved changes before`.
 
 ### Searching the buffer's lines (`M-s l`)
 

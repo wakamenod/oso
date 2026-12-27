@@ -118,6 +118,7 @@ enum Stage {
 }
 
 const OUTSIDE: &str = "its file is outside the directory searched";
+const MOVED: &str = "its path leads to another file now";
 
 /// Why the file at `path` is refused by its path alone, under the searched directory `root`.
 fn refused_by_path(root: &Path, path: &Path) -> Option<&'static str> {
@@ -206,16 +207,31 @@ fn question_of(outcomes: &Outcomes) -> Option<String> {
     })
 }
 
+/// Why the lines of `target`, whose file is at `place`, links followed, are refused, if they are:
+/// it is outside the directory of `apply`, which leads to `root`. The one file of a list of its
+/// lines is the buffer that was listed, wherever it is, or once that was killed, what is at its
+/// place still.
+fn refused_by_place(
+    apply: &ResultsApply,
+    root: Option<&Path>,
+    (target, place): (&ResultsTarget, &Path),
+) -> Option<&'static str> {
+    if let Some(file) = apply.listed_file() {
+        return (target.buffer != file.buffer && *place != *file.place).then_some(MOVED);
+    }
+    // As the root is spelled, or as its links lead.
+    let roots = [Some(apply.root()), root];
+    let root = (roots.into_iter().flatten()).find(|root| place.starts_with(root));
+    root.map_or(Some(OUTSIDE), |root| refused_by_path(root, place))
+}
+
 /// Places the lines of `targets`, each with the real place of its file, refusing those outside
 /// `apply`'s directory, links followed.
 fn place(apply: &ResultsApply, targets: &[(ResultsTarget, PathBuf)]) -> ApplyStep {
     let root = fs::canonicalize(apply.root()).ok();
     let (mut placed, mut outcomes) = (Vec::new(), Vec::new());
     for (target, place) in targets {
-        // As the root is spelled, or as its links lead.
-        let roots = [Some(apply.root()), root.as_deref()];
-        let root = (roots.into_iter().flatten()).find(|root| place.starts_with(root));
-        match root.map_or(Some(OUTSIDE), |root| refused_by_path(root, place)) {
+        match refused_by_place(apply, root.as_deref(), (target, place)) {
             None => placed.push(apply.place(target)),
             Some(why) => {
                 outcomes.extend(
@@ -301,9 +317,14 @@ impl App {
                 Some((path.to_path_buf(), id))
             })
             .collect();
+        // The buffer whose lines were listed, though its file may have another name since.
+        let listed = (apply.listed_file().map(|file| file.buffer))
+            .filter(|&id| self.editor.buffer(id).is_some());
         let (mut waiting, mut open, mut outcomes) = (VecDeque::new(), Vec::new(), Vec::new());
         for file in files {
-            if let Some(why) = refused_by_path(apply.root(), &file.path) {
+            if let Some(id) = listed {
+                open.push((file.file, file.path, id, false));
+            } else if let Some(why) = refused_by_path(apply.root(), &file.path) {
                 outcomes.extend(apply.refuse(file.file, why));
             } else if let Some(&id) = held.get(&file.path) {
                 open.push((file.file, file.path, id, false));

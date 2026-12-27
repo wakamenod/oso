@@ -7,7 +7,7 @@
 use std::io::Read;
 use std::ops::Range;
 
-use oso_core::project::{BLOCK, LineQuery, MAX_LINE};
+use oso_core::project::{BLOCK, LineHit, LineQuery, MAX_LINE};
 
 /// What takes the matching lines of a file.
 pub(crate) trait Hit {
@@ -18,6 +18,12 @@ pub(crate) trait Hit {
     /// The whole lines of `block`, from `offset` in the file, were searched, and their matching
     /// ones taken.
     fn searched(&mut self, _block: &[u8], _offset: u64) {}
+
+    /// Whether a query of nothing, or of what a line must not hold only, finds every line that is
+    /// not empty.
+    fn lists_every_line(&self) -> bool {
+        false
+    }
 }
 
 impl<F: FnMut(usize, u64, &[u8], Range<usize>) -> bool> Hit for F {
@@ -104,13 +110,19 @@ fn read_blocks(
             },
         };
         let mut more = true;
-        let breaks = query.find_in_block(&block[..searched], |found| {
+        let every = hit.lists_every_line();
+        let take = |found: LineHit| {
             if more {
                 let bytes = &block[found.range.clone()];
                 let offset = start + found.range.start as u64;
                 more = hit.hit(first_line + found.line, offset, bytes, found.first);
             }
-        });
+        };
+        let breaks = if every {
+            query.find_listed_in_block(&block[..searched], take)
+        } else {
+            query.find_in_block(&block[..searched], take)
+        };
         hit.searched(&block[..searched], start);
         if last || !more {
             return true;

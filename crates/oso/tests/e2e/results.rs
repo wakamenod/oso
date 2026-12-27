@@ -19,21 +19,26 @@ use super::{cursor, typing};
 
 /// Lists the lines that hold `query`, and types `X` in the first of each of `files` files.
 fn typed_in_each(app: &mut App, query: &str, files: usize) {
-    app.send_keys("M-s r");
+    listed(app, "M-s r", query, files);
+    app.send_keys("e X");
+    for _ in 1..files {
+        app.send_keys("M-n X");
+    }
+}
+
+/// Lists the `rows` lines that the search `keys` opens finds for `query`.
+fn listed(app: &mut App, keys: &str, query: &str, rows: usize) {
+    app.send_keys(keys);
     app.send_keys(&typing(query));
     app.wait_for("the search", |state| {
         state["prompts"][0]["completion"]["pending"] == false
-            && state["prompts"][0]["completion"]["total"] == files
+            && state["prompts"][0]["completion"]["total"] == rows
     });
     app.send_keys("M-s o");
     app.wait_for("the list", |state| {
         (state["buffer"]["name"].as_str()).is_some_and(|name| name.starts_with("*search: "))
             && cursor(state) == (3, 7)
     });
-    app.send_keys("e X");
-    for _ in 1..files {
-        app.send_keys("M-n X");
-    }
 }
 
 fn echo_has(app: &mut App, part: &str) -> Value {
@@ -255,4 +260,57 @@ fn a_save_changes_only_the_line_and_leaves_what_was_unsaved_or_is_gone() {
     ] {
         assert!(shown.contains(said), "{said}: {shown}");
     }
+}
+
+#[cfg(unix)]
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_files_own_lines_are_listed_and_changed_also_through_a_link() {
+    let scratch = Scratch::new("results-lines");
+    let real = scratch.write("else/real.txt", b"one\na needle\ntwo\nb needle\n");
+    let other = scratch.write("else/other.txt", b"one\na needle\ntwo\nb needle\n");
+    fs::create_dir(scratch.path().join("proj")).unwrap();
+    let link = scratch.path().join("proj/link.txt");
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    let mut app = App::start(Some(&link), scratch.path());
+    app.wait_until_ready();
+
+    listed(&mut app, "M-s l", "needle", 2);
+    let state = app.state();
+    assert_eq!(state["buffer"]["name"], "*search: link.txt*", "{state}");
+    app.send_keys("e X C-n X C-c C-c");
+    echo_has(&mut app, "Changed 2 lines in 1 file");
+    let saved = fs::read_to_string(&real).unwrap();
+    assert_eq!(saved.matches('X').count(), 2, "{saved}");
+    assert_eq!(saved.replace('X', ""), "one\na needle\ntwo\nb needle\n");
+
+    // With a change of the person's in it, the buffer changes and the file does not.
+    text_of(&mut app, "link.txt");
+    app.send_keys("M-> m i n e");
+    app.wait_for("the change", |state| state["buffer"]["modified"] == true);
+    listed(&mut app, "M-s l", "needle", 2);
+    app.send_keys("e Y C-c C-c");
+    echo_has(&mut app, "not saved: it had unsaved changes before");
+    assert_eq!(fs::read_to_string(&real).unwrap(), saved);
+    assert!(text_of(&mut app, "link.txt").contains('Y'));
+    app.send_keys("C-x C-s");
+    app.wait_for("the save", |state| state["buffer"]["modified"] == false);
+    let saved = fs::read_to_string(&real).unwrap();
+    assert!(saved.contains('Y'), "{saved}");
+
+    // Once it was closed, its path must lead where it did.
+    listed(&mut app, "M-s l", "needle", 2);
+    app.send_keys("e Z");
+    app.send_keys(&format!("C-x k {} RET", typing("link.txt")));
+    app.wait_for("the kill", |state| !names(state).contains(&"link.txt"));
+    fs::remove_file(&link).unwrap();
+    std::os::unix::fs::symlink(&other, &link).unwrap();
+    app.send_keys("C-c C-c");
+    echo_has(&mut app, "Nothing changed; 1 refused");
+    fs::remove_file(&link).unwrap();
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    app.send_keys("C-c C-c");
+    echo_has(&mut app, "Changed 1 line in 1 file");
+    assert_eq!(fs::read_to_string(&real).unwrap().matches('Z').count(), 1);
+    assert!(!fs::read_to_string(&other).unwrap().contains('Z'));
 }

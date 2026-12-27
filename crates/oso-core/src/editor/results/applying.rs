@@ -18,6 +18,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use super::super::Editor;
+use super::file::ListedFile;
 use super::page::{ResultSource, ResultsPage, Rows, counted};
 use super::place::{LineHasher, Placed, Sought, line_text, neighbours, places};
 use crate::buffer::{BufferId, Fields, FileStamp, Replacement, differing};
@@ -62,6 +63,8 @@ struct Apply {
     /// The list's revision, to tell whether it was edited since.
     revision: u64,
     root: PathBuf,
+    /// The one file it lists the lines of, if it is not a project's.
+    file: Option<ListedFile>,
     rows: Arc<Rows>,
     /// The list's text as its lines were found, and as it reads now.
     found: Rope,
@@ -147,6 +150,11 @@ impl ResultsApply {
     /// The directory that was searched.
     pub fn root(&self) -> &std::path::Path {
         &self.0.root
+    }
+
+    /// The open file it lists the lines of, if it is not a project's list.
+    pub fn listed_file(&self) -> Option<&ListedFile> {
+        self.0.file.as_ref()
     }
 
     /// How many lines changed.
@@ -391,6 +399,7 @@ impl Editor {
             list: list.buffer,
             revision: buffer.revision(),
             root: list.root.clone(),
+            file: list.file.clone(),
             rows: Arc::clone(&list.rows),
             found: found.snapshot.text.clone(),
             typed: buffer.text().clone(),

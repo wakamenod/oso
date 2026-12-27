@@ -1,5 +1,5 @@
-//! Searching a project's files for a list of results (ADR 0368): whole lines, and a file open with
-//! unsaved edits as its buffer has it.
+//! Searching a project's files, or the text of one open file, for a list of results (ADR 0368):
+//! whole lines, and a file open with unsaved edits as its buffer has it.
 //!
 //! Must not depend on: `app`, winit or the UI thread; the caller supplies the wake-up, and this
 //! reads the files a walk hands it.
@@ -10,6 +10,8 @@
 //!   does once its list's generation has moved on; then it sends nothing.
 //! - The lines found are held to [`MAX_RESULTS_TEXT`] bytes of text in all. The page they make is
 //!   built here, and sent once, whole.
+//! - One open file's lines are searched for in its buffer's text, and no file is read. With nothing
+//!   typed, every line that is not empty is listed.
 //! - The lines of a file that is not UTF-8 or holds a NUL are listed, and may not be edited.
 //! - Nothing here logs what is searched for or found.
 
@@ -25,12 +27,12 @@ use std::thread;
 
 use oso_core::buffer::{BufferId, FileStamp};
 use oso_core::editor::{
-    LineHasher, MAX_RESULTS_TEXT, ProjectSearchRequest, ResultLine, ResultsHeading, ResultsPage,
-    ResultsSearch, UnsavedText,
+    LineHasher, ListedText, MAX_RESULTS_TEXT, ProjectSearchRequest, ResultLine, ResultsHeading,
+    ResultsPage, ResultsSearch, UnsavedText,
 };
 use oso_core::rope::{Chunks, Rope};
 
-use super::files::{Search, searchers};
+use super::files::{Search, Searcher, searchers};
 use super::{Grep, Leads, Outcome, walk_and_search};
 use crate::walk::{holds_home, real_home};
 
@@ -250,25 +252,47 @@ fn page(search: &ResultsSearch, lines: Vec<ResultLine>, cut: bool) -> ResultsPag
     ResultsPage::new(&heading, lines, &search.query)
 }
 
+/// The request of `search`, as a prompt's search has one.
+fn request(search: &ResultsSearch) -> ProjectSearchRequest {
+    ProjectSearchRequest {
+        generation: search.generation,
+        root: search.root.clone(),
+        query: Arc::clone(&search.query),
+        live: Arc::clone(&search.live),
+        narrow: None,
+    }
+}
+
+/// The page of the lines of `file` that `search` finds: `None` if another took its place.
+fn page_of_file(search: &ResultsSearch, file: &ListedText, stamp: Stamp) -> Option<ResultsPage> {
+    let whole = Whole {
+        unsaved: HashMap::new(),
+        taken: AtomicUsize::new(0),
+        hasher: search.hasher.clone(),
+        stamp,
+    };
+    let running = Search::whole(request(search), whole);
+    let lines = Searcher::default().run_text(&running, file);
+    let cut = [&running.full, &running.incomplete];
+    let cut = cut.iter().any(|flag| flag.load(Ordering::Relaxed));
+    (running.newest()).then(|| page(search, lines, cut))
+}
+
 /// Runs `search` and builds its page: `None` if another took its place.
 fn page_of(
     search: &ResultsSearch,
     home: Option<&Path>,
     (leads, stamp): (Leads, Stamp),
 ) -> Option<ResultsPage> {
+    if let Some(file) = &search.file {
+        return page_of_file(search, file, stamp);
+    }
     let home = real_home(home);
     if holds_home(&search.root, home.as_deref()) {
         return Some(page(search, Vec::new(), true));
     }
-    let request = ProjectSearchRequest {
-        generation: search.generation,
-        root: search.root.clone(),
-        query: Arc::clone(&search.query),
-        live: Arc::clone(&search.live),
-        narrow: None,
-    };
     let whole = Whole::new(&search.root, &search.unsaved, search.hasher.clone(), stamp);
-    let running = Arc::new(Search::whole(request, whole));
+    let running = Arc::new(Search::whole(request(search), whole));
     let tasks = searchers();
     let cut = Cell::new(false);
     let outcome = walk_and_search(

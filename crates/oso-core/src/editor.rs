@@ -192,10 +192,10 @@ pub use recent_files::{AskedVisit, FirstVisit, MAX_RECENT_FILES, MAX_RECENT_PATH
 pub use reload::{Leftover, ReloadOutcome};
 pub use replace::{Replace, ReplaceAnswer, ReplaceError};
 pub use results::{
-    GiveBack, LineHash, LineHasher, MAX_RESULT_LINE, MAX_RESULTS_TEXT, Neighbours, PlacedFile,
-    ResultLine, ResultOutcome, ResultSource, ResultVisit, ResultsApplied, ResultsApply,
-    ResultsChanged, ResultsFile, ResultsHeading, ResultsPage, ResultsRequest, ResultsSearch,
-    ResultsTarget, UnsavedText,
+    GiveBack, LineHash, LineHasher, ListedFile, ListedText, MAX_RESULT_LINE, MAX_RESULTS_TEXT,
+    Neighbours, PlacedFile, ResultLine, ResultOutcome, ResultSource, ResultVisit, ResultsApplied,
+    ResultsApply, ResultsChanged, ResultsFile, ResultsHeading, ResultsPage, ResultsRequest,
+    ResultsSearch, ResultsTarget, UnsavedText,
 };
 pub use reviews::*;
 pub use save::*;
