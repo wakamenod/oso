@@ -21,6 +21,7 @@ mod add_repo;
 pub mod answer;
 mod archive;
 pub mod close;
+pub mod drivers;
 mod guard;
 pub mod remove;
 mod rename;
@@ -41,7 +42,7 @@ pub use rename::{Renamable, renamable, rename_clash, rename_note, renamed_said};
 pub use resume::{Resumable, bring_back_question, brought_back, resumable};
 
 use super::identity::Origin;
-use crate::channel::protocol::sessions::RunMode;
+use crate::channel::protocol::sessions::{RunMode, StartsAs};
 
 /// Whether a tool asks the person before it acts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -547,9 +548,19 @@ pub fn also_reads(said: String, dirs: &[std::path::PathBuf]) -> String {
     format!("{said} It also reads {count}: {}.", dirs.join(", "))
 }
 
+/// `said`, a question or what the echo area says of a start, with what its call said of how the new
+/// session `runs`; as it was where it said nothing.
+pub fn with_runs(said: String, runs: &StartsAs) -> String {
+    let said = with_mode(with_model(said, runs.model.as_deref()), runs.mode);
+    match runs.driver {
+        Some(driver) => format!("{said} Driver: {driver}."),
+        None => said,
+    }
+}
+
 /// `said`, a question or what the echo area says of a start, with the model the new session
 /// runs, which `is_model` took (ADR 0121, "A start's model, as amended"); as it was with none.
-pub fn with_model(said: String, model: Option<&str>) -> String {
+fn with_model(said: String, model: Option<&str>) -> String {
     match model {
         Some(model) => format!("{said} Model: {model}."),
         None => said,
@@ -558,7 +569,7 @@ pub fn with_model(said: String, model: Option<&str>) -> String {
 
 /// `said`, a question or what the echo area says of a start, with the mode a tool asked the
 /// new session to run in (ADR 0121, "A start's mode, as amended"); as it was with none.
-pub fn with_mode(said: String, mode: Option<RunMode>) -> String {
+fn with_mode(said: String, mode: Option<RunMode>) -> String {
     match mode {
         Some(mode) => format!("{said} Mode: {}.", mode.name()),
         None => said,
@@ -605,6 +616,18 @@ mod model_tests {
     /// mode, as amended").
     #[test]
     fn a_question_names_the_mode_only_when_one_was_asked() {
+        let runs = super::StartsAs {
+            model: Some("a/b".to_owned()),
+            mode: Some(RunMode::Native),
+            driver: Some("opencode"),
+        };
+        let said = super::with_runs("let it start?".to_owned(), &runs);
+        assert_eq!(
+            said,
+            "let it start? Model: a/b. Mode: native. Driver: opencode."
+        );
+        let said = super::with_runs("let it start?".to_owned(), &super::StartsAs::default());
+        assert_eq!(said, "let it start?");
         let said = super::with_mode("let it start?".to_owned(), None);
         assert_eq!(said, "let it start?");
         let said = super::with_mode("let it start?".to_owned(), Some(RunMode::Tui));

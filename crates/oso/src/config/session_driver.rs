@@ -1,6 +1,7 @@
-//! `[sessions] driver`, `opencode` and `opencode_permissions` (ADR 0341, step 6.5): the backend
-//! new native sessions run on, opencode's program, and who decides what an opencode session asks.
-//! Only a dev build reads them until step 6.9; to a release they are unknown keys.
+//! `[sessions] driver`, `agent_drivers`, `opencode` and `opencode_permissions` (ADR 0341): the
+//! backend new native sessions run on, those an agent may start a session on, opencode's program,
+//! and who decides what an opencode session asks. Only a dev build reads them until step 9.6; to a
+//! release they are unknown keys.
 //!
 //! Must not depend on: `app` or the file system; a plain reading of values.
 
@@ -13,6 +14,31 @@ use super::type_name;
 /// The longest `[sessions] opencode`, in bytes.
 const MAX_PATH: usize = 4096;
 
+/// The drivers an agent's start may run on, `[sessions] agent_drivers`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum AgentDrivers {
+    /// The file has no list: what the agent itself runs on, alone.
+    #[default]
+    Own,
+    /// Those of the list and no other, none where it is empty.
+    Listed { claude: bool, opencode: bool },
+}
+
+impl AgentDrivers {
+    /// As `config.toml` spells it.
+    pub fn spelled(self) -> &'static str {
+        match self {
+            Self::Own => "(no list)",
+            Self::Listed { claude, opencode } => match (claude, opencode) {
+                (true, true) => "[\"claude\", \"opencode\"]",
+                (true, false) => "[\"claude\"]",
+                (false, true) => "[\"opencode\"]",
+                (false, false) => "[]",
+            },
+        }
+    }
+}
+
 /// What `[sessions]` says of drivers.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Drivers {
@@ -24,6 +50,8 @@ pub struct Drivers {
     /// asks, and oso's rules are not laid over it. It widens what an agent may do, so it applies
     /// from oso's start only.
     pub own_permissions: bool,
+    /// `agent_drivers`. It widens what an agent may do, so it applies from oso's start only.
+    pub for_agents: AgentDrivers,
 }
 
 impl Drivers {
@@ -59,10 +87,36 @@ impl Drivers {
             "opencode_permissions" => {
                 self.own_permissions = second(value, key, ["ask", "own"], found);
             }
+            "agent_drivers" => self.for_agents = for_agents(value, found),
             _ => return false,
         }
         true
     }
+}
+
+/// `[sessions] agent_drivers`: a list of drivers' names. Anything else is said, and no list holds.
+fn for_agents(value: &Spanned<DeValue<'_>>, found: &mut Found) -> AgentDrivers {
+    let refuse = |found: &mut Found, at: &Spanned<DeValue<'_>>, what: &str| {
+        let takes = "[sessions] agent_drivers takes a list of \"claude\" and \"opencode\"";
+        found.at(at.span().start, format_args!("{takes}, not {what}"));
+        AgentDrivers::Own
+    };
+    let DeValue::Array(items) = value.get_ref() else {
+        return refuse(found, value, type_name(value.get_ref()));
+    };
+    let (mut claude, mut opencode) = (false, false);
+    for item in items {
+        match item.get_ref() {
+            DeValue::String(name) if name == "claude" => claude = true,
+            DeValue::String(name) if name == "opencode" => opencode = true,
+            DeValue::String(name) => {
+                let named = quoted(cut(name.as_ref())).to_string();
+                return refuse(found, item, &named);
+            }
+            other => return refuse(found, item, type_name(other)),
+        }
+    }
+    AgentDrivers::Listed { claude, opencode }
 }
 
 /// Whether `key`'s value is the second of `takes`; anything but the two is said, and the first
@@ -140,6 +194,42 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "dev")]
+    #[test]
+    fn the_drivers_for_agents_are_a_list_of_names_and_a_bad_one_leaves_no_list() {
+        use super::AgentDrivers::{Listed, Own};
+        let f = Fixture::new();
+        let read = |list: &str| {
+            let loaded = f.parse(&format!("[sessions]\nagent_drivers = {list}\n"));
+            (
+                loaded.settings.sessions.drivers.for_agents,
+                messages(&loaded),
+            )
+        };
+        assert_eq!(super::Drivers::default().for_agents, Own);
+        for (list, claude, opencode) in [
+            ("[]", false, false),
+            ("[\"claude\"]", true, false),
+            ("[\"opencode\"]", false, true),
+            ("[\"claude\", \"opencode\"]", true, true),
+        ] {
+            let listed = Listed { claude, opencode };
+            assert_eq!(read(list), (listed, Vec::new()));
+            assert_eq!(listed.spelled(), list);
+        }
+        for (list, not) in [
+            ("\"opencode\"", "a string"),
+            ("[\"opencode\", \"gemini\"]", "\"gemini\""),
+            ("[\"claude\", 3]", "a number"),
+        ] {
+            let (read, said) = read(list);
+            assert_eq!((read, said.len()), (Own, 1), "{list}");
+            let ends =
+                format!("agent_drivers takes a list of \"claude\" and \"opencode\", not {not}");
+            assert!(said[0].ends_with(&ends), "{}", said[0]);
+        }
+    }
+
     #[cfg(not(feature = "dev"))]
     #[test]
     fn a_release_knows_none_of_them() {
@@ -148,6 +238,7 @@ mod tests {
             "driver = \"opencode\"",
             "opencode = \"/x\"",
             "opencode_permissions = \"own\"",
+            "agent_drivers = [\"opencode\"]",
         ] {
             let loaded = f.parse(&format!("[sessions]\n{line}\n"));
             assert_eq!(messages(&loaded).len(), 1, "{line}");

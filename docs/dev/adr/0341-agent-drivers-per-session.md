@@ -451,7 +451,8 @@ no side questions"), and nothing of it is drawn. There is no emulation at first,
   say so.
 - `start_worktree_session` and `session_start` get an optional `driver`, one of those in `[sessions]
   agent_drivers`; without the list, only the caller's own. `model` is checked by the driver:
-  opencode's is `provider/model`. The mode `tui` with `opencode` is refused at first.
+  opencode's is `provider/model`. The mode `tui` with `opencode` is refused at first. "As built, step
+  9.1" below has the rest.
 - `session_list` and `session_state` say each session's driver.
 - **Reporting back:** by `session_report` (Q7), decided in its own ADR. Step 9 waits for it.
 - **Wakes** ([ADR 0302](0302-a-workers-turn-end-wakes-its-orchestrator.md)) come from `TurnEnded`,
@@ -1428,6 +1429,24 @@ fails, what the hook is told of a path, where a relative one begins and what bec
 a read, from above which directory, and whether `glob` and `grep` follow links.
 
 Not measured: Linux, and a slow network volume.
+
+## As built, step 9.1 (2026-12-27)
+
+The start tools name a driver. No agent starts a session on opencode yet: a call that is right in all else is refused,
+until step 9.2.
+
+- **No `driver` named: the caller's own,** and not what `[sessions] driver` says, which is for the person's starts (the
+  author).
+- **`[sessions] agent_drivers` is a list of `"claude"` and `"opencode"`.** With one, the list alone counts: a caller
+  whose own driver is not in it names one that is, and is told which. An empty list lets agents start no session. It
+  widens what an agent may do, so it applies from oso's start only and never from a file other users in a group can
+  change, as `opencode_permissions` does. Only a dev build reads it, until step 9.6.
+- **Refused before anything is made or asked,** in this order: a driver not listed, the mode `tui` on opencode, a model
+  that is not `provider/model`, and a system other than macOS.
+- **The question the person answers, and what the echo area says of a start without asking, name the driver** when the
+  call did, and whenever it is not Claude Code (the author).
+- `session_list`, `session_state` and a start's reply give `driver` in every build. The tools' schema shows the argument
+  in a dev build alone; a release takes `"claude"`, and refuses `"opencode"` as not listed.
 
 ## Changes to accepted ADRs
 

@@ -62,7 +62,8 @@ pub(in crate::app) struct Begin {
     /// How an agent's tool asked it to run (ADR 0121, "A start's mode, as amended"); `None`
     /// as `[sessions] mode` says.
     pub mode: Option<crate::channel::protocol::sessions::RunMode>,
-    /// What the person chose to run it on; `None` as `[sessions] driver` says (ADR 0341).
+    /// What the person chose to run it on; `None` as `[sessions] driver` says (ADR 0341). What an
+    /// agent's tool starts names it if the call did or it is not Claude Code; `None` is Claude Code.
     pub driver: Option<Driver>,
 }
 

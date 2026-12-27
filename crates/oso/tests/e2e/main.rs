@@ -126,6 +126,7 @@ mod space_wake_tui;
 mod spaces;
 #[cfg(unix)]
 mod sql;
+mod start_drivers;
 mod start_times;
 mod starts;
 mod starts_wait;

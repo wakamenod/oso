@@ -44,6 +44,7 @@ mod answer;
 mod archive;
 mod asks;
 mod close;
+mod drivers;
 mod finish;
 mod gone;
 mod moving;
@@ -366,7 +367,13 @@ impl App {
     }
 
     /// Carries out `call` of `tool`, a start of a session, from `caller`.
-    fn carry_start(&mut self, mut pending: Pending, tool: &Tool, call: Call, caller: Caller) {
+    fn carry_start(&mut self, mut pending: Pending, tool: &Tool, mut call: Call, caller: Caller) {
+        if let Call::StartWorktree { runs, .. } | Call::Start { runs, .. } = &mut call {
+            pending.mode = runs.mode;
+            if let Err(why) = self.settle_driver(&caller, runs) {
+                return pending.answer(Err(why));
+            }
+        }
         match call {
             Call::StartWorktree {
                 branch,
@@ -375,11 +382,9 @@ impl App {
                 name,
                 repo,
                 with_dirs,
-                model,
-                mode,
+                runs,
                 wake,
             } => {
-                pending.mode = mode;
                 if let Err(why) = wake_of(&mut pending, &caller, wake) {
                     return pending.answer(Err(why.into()));
                 }
@@ -393,8 +398,7 @@ impl App {
                     brief,
                     name,
                     with,
-                    model,
-                    mode,
+                    runs,
                 };
                 self.tool_start_worktree(pending, tool, &caller, call);
             }
@@ -404,11 +408,9 @@ impl App {
                 brief,
                 repo,
                 with_dirs,
-                model,
-                mode,
+                runs,
                 wake,
             } => {
-                pending.mode = mode;
                 if let Err(why) = wake_of(&mut pending, &caller, wake) {
                     return pending.answer(Err(why.into()));
                 }
@@ -421,8 +423,7 @@ impl App {
                     name,
                     brief,
                     with,
-                    model,
-                    mode,
+                    runs,
                 };
                 self.tool_session_start(pending, tool, &caller, call);
             }
