@@ -35,6 +35,7 @@ codebook-tree-sitter-just.workspace = true
 tree-sitter-make.workspace = true
 tree-sitter-java.workspace = true
 tree-sitter-kotlin-codanna.workspace = true
+tree-sitter-php.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

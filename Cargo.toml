@@ -189,6 +189,9 @@ tree-sitter-java = "=0.23.5"
 # ADR 0359. The original grammar's repository at its commit d6af96d2e, as another publisher
 # released it. Its external scanner keeps the open strings, at most 512, and a comment's place.
 tree-sitter-kotlin-codanna = "=0.4.0"
+# ADR 0366. Its external scanner keeps the heredocs open, checked against tree-sitter's buffer
+# before each write. Built from oso's copy in `patches/` (see `[patch.crates-io]`).
+tree-sitter-php = "=0.26.0"
 
 # Deflate for the PNG of a picture of the window, for the agent channel (ADR 0259) and the
 # dev socket's screenshot. Pure Rust, forbids `unsafe`.
@@ -239,6 +242,7 @@ tree-sitter-bash = { path = "patches/tree-sitter-bash" }
 tree-sitter-dart = { path = "patches/tree-sitter-dart" }
 tree-sitter-lua = { path = "patches/tree-sitter-lua" }
 tree-sitter-make = { path = "patches/tree-sitter-make" }
+tree-sitter-php = { path = "patches/tree-sitter-php" }
 tree-sitter-python = { path = "patches/tree-sitter-python" }
 tree-sitter-ruby = { path = "patches/tree-sitter-ruby" }
 tree-sitter-swift = { path = "patches/tree-sitter-swift" }

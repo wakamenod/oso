@@ -42,6 +42,7 @@ pub(super) fn is_test(path: &Path, language: Language) -> bool {
         Language::TypeScript | Language::Tsx => {
             ends(&[".test", ".spec"]) || within(&["__tests__", "__mocks__"])
         }
+        Language::Php => within(&["tests", "Tests"]) || ends(&["Test"]),
         Language::Swift => within(&["Tests"]) || ends(&["Tests"]),
         Language::Cpp => within(&["test", "tests"]) || ends(&["_test", "_tests", "_unittest"]),
         _ => false,
@@ -90,6 +91,9 @@ mod tests {
             (Language::Java, "app/src/main/java/test/Disk.java", false),
             (Language::Kotlin, "src/commonTest/kotlin/Fake.kt", true),
             (Language::Kotlin, "src/commonMain/kotlin/Disk.kt", false),
+            (Language::Php, "tests/Fake.php", true),
+            (Language::Php, "src/DiskTest.php", true),
+            (Language::Php, "src/Disk.php", false),
             (Language::TypeScript, "src/disk.spec.ts", true),
             (Language::Tsx, "src/__mocks__/disk.tsx", true),
             (Language::TypeScript, "src/latest.ts", false),

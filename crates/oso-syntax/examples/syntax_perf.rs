@@ -223,6 +223,7 @@ fn language(name: &str) -> Option<(Language, bool)> {
         "just" => (Language::Just, false),
         "java" => (Language::Java, false),
         "kotlin" => (Language::Kotlin, false),
+        "php" => (Language::Php, false),
         "org" => (Language::Org, false),
         "sql" => (Language::Sql, false),
         "xml" => (Language::Xml, false),

@@ -2283,8 +2283,8 @@ common macros and definers at a list's head are keywords, `:keywords`, `nil`, `t
 characters constants, and a definition's name a function's or a variable's; an unclosed long
 string or comment in Lua runs to the end, as Lua reads it. They have no mode command. LaTeX
 has no highlighting yet: it is there for its language server (ADR 0138). Nor has Vue (`.vue`, [ADR 0367](adr/0367-vue.md)): its keys
-follow the part the cursor is in, which starts and ends at a `<script`, `<style` or `<template` tag at a line's start. Nor has PHP (`.php`, `.phtml`, `.phps`, `.php3` to
-`.php8`, and a script whose `#!` line runs `php`; [ADR 0366](adr/0366-php.md)): its keys tell PHP from the HTML around it by the nearest `<?` or `?>` before the cursor. Groovy (`.gradle`, `.groovy`,
+follow the part the cursor is in, which starts and ends at a `<script`, `<style` or `<template` tag at a line's start. PHP (`.php`, `.phtml`, `.phps`, `.php3` to
+`.php8`, and a script whose `#!` line runs `php`; [ADR 0366](adr/0366-php.md)) is highlighted, but for the HTML around it, and in fences tagged `php`, with a `<?php` or without: a heredoc named `SQL`, `HTML`, `JSON`, `CSS`, `JS` or `XML` has that language's colours. Its keys tell PHP from the HTML around it by the nearest `<?` or `?>` before the cursor. Groovy (`.gradle`, `.groovy`,
 `.gvy`, `.gy`, `.gsh`, `Jenkinsfile`, and a script whose `#!` line runs `groovy`; [ADR 0363](adr/0363-groovy.md)) is highlighted, and in fences tagged `groovy`, `gradle` or `jenkinsfile`:
 a call with a closure or a value after it, as `dependencies {` or `id 'java'`, is a function's name, and the code in a string's `${…}` is code. XML
 ([ADR 0362](adr/0362-xml.md)) is highlighted, and in fences tagged `xml`, `svg`, `plist`, `xsd`, `xsl` or `xslt`: `.xml`, `.plist`, `.storyboard`, `.csproj` and the like have its mode, a file whose name

@@ -48,6 +48,8 @@ pub oso_syntax::Language::Make
 pub oso_syntax::Language::Markdown
 pub oso_syntax::Language::MarkdownInline
 pub oso_syntax::Language::Org
+pub oso_syntax::Language::Php
+pub oso_syntax::Language::PhpOnly
 pub oso_syntax::Language::Python
 pub oso_syntax::Language::Ruby
 pub oso_syntax::Language::Rust
