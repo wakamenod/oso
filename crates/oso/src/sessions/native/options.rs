@@ -1,5 +1,5 @@
 //! What a session can be set to while it runs, and its slash commands, where its backend says them in its
-//! own events, as opencode does (ADR 0341, step 8.1): what the composer completes over, what a sent
+//! own events, as opencode does (ADR 0341, steps 8.1 and 8.2): what the composer completes over, what a sent
 //! `/model` or `/effort` comes to, and what is said once a change is over. Claude Code's are `choice`'s
 //! and `slash`'s.
 //!
@@ -9,12 +9,14 @@
 //! - Only a value the backend listed is asked for, as it wrote it. One that is not one word of plain
 //!   characters is not offered, as it could not be typed.
 //! - What is in force is what the backend said last: nothing changes as a change is asked.
+//! - The next agent is the one after that in force, in the backend's order, and round. Only its name is ever
+//!   shown: opencode describes its agent `plan` as read-only, and its shell is not.
 //! - `/clear`, `/new` and `/reset` go only where the backend lists them: it would else give them to the model
 //!   as words, and who types one means a new conversation.
 
 use super::slash::{CLEARS, ends_word, first_word};
 use crate::sessions::driver::event::Event;
-use crate::sessions::driver::event::options::{Command, Of, Options};
+use crate::sessions::driver::event::options::{Choice, Command, Of, Options};
 use crate::sessions::titles::shown;
 
 /// The most bytes of a description that are read to show it: more than [`shown`] leaves.
@@ -156,6 +158,29 @@ impl Offered {
         ))
     }
 
+    /// The agent the person's key goes to: the one after that in force, as the backend lists them, and round.
+    ///
+    /// # Errors
+    ///
+    /// What the person is told in its place.
+    pub fn next_agent(&self) -> Result<String, String> {
+        let Some(agent) = &self.options.agent else {
+            return Err("opencode has not said its agents".into());
+        };
+        let now = agent.now.as_deref();
+        let is_now = |choice: &Choice| Some(&*choice.value) == now;
+        let after = (agent.choices.iter().position(is_now)).map_or(0, |at| at + 1);
+        (agent.choices[after..].iter().chain(&agent.choices[..after]))
+            .find(|choice| !is_now(choice))
+            .map(|choice| choice.value.clone())
+            .ok_or_else(|| "opencode lists no other agent".into())
+    }
+
+    /// The agent in force, escaped, and whether there is another to go to.
+    pub fn agent(&self) -> Option<(String, bool)> {
+        Some((shown(self.now(Of::Agent)?), self.next_agent().is_ok()))
+    }
+
     /// The change `of` was handed on.
     pub fn asked(&mut self, of: Of) {
         let effort = self.now(Of::Effort).map(str::to_owned);
@@ -234,6 +259,7 @@ pub fn name(of: Of) -> &'static str {
     match of {
         Of::Model => "model",
         Of::Effort => "effort",
+        Of::Agent => "agent",
     }
 }
 

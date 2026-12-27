@@ -1,4 +1,4 @@
-//! `/model`, `/effort` and the slash commands of a session on opencode (ADR 0341, step 8.1), with the fake ACP agent
+//! `/model`, `/effort`, the slash commands and the agents of a session on opencode (ADR 0341, steps 8.1 and 8.2), with the fake ACP agent
 //! and its plugin in their place: completion offers what the agent lists, a choice is set at once and never sent
 //! as a message, and the footer shows what the agent says is in force.
 //!
@@ -29,7 +29,16 @@ fn options(model: &str, effort: Option<&str>) -> Value {
     all.extend(
         effort.map(|now| select("effort", "thought_level", now, &["low", "high", "default"])),
     );
+    all.push(select("mode", "mode", "build", &["build", "plan"]));
     json!(all)
+}
+
+/// The first options, with `agent` in force.
+fn answered_by(agent: &str) -> Value {
+    let mut options = options("stand/m", Some("high"));
+    let mode = options.as_array_mut().unwrap().last_mut().unwrap();
+    mode["currentValue"] = json!(agent);
+    json!([{ "reply": { "configOptions": options } }])
 }
 
 /// `script`, whose session lists its options and `commands`, and does `set` at each set in turn.
@@ -228,6 +237,10 @@ fn a_model_for_a_session_that_does_not_run_stays_in_the_composer() {
     app.send_keys("C-c C-c");
     let state = app.wait_for(words, |state| state["echo"] == words);
     assert_eq!(text(&state), "/model stand/m2");
+    next_agent(
+        &mut app,
+        "The session does not run: resume it to change the agent",
+    );
     assert_eq!(sets(&flow), []);
     assert_eq!(read(&flow, "session/prompt").len(), 1);
     let _ = app.exchange("exit", None);
@@ -262,5 +275,64 @@ fn a_set_that_waits_over_a_restart_is_shown_once_answered() {
         footer(state).contains("stand/m2") && !footer(state).contains("high")
     });
     assert_eq!(sets(&flow).len(), 1, "it is not asked again");
+    exits(new);
+}
+
+/// Goes to the next agent, and waits until oso says `words`.
+fn next_agent(app: &mut App, words: &str) -> Value {
+    app.send_keys("S-TAB");
+    app.wait_for(words, |state| state["echo"] == words)
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn the_key_of_the_mode_goes_through_opencodes_agents() {
+    let refused = json!([{ "error": { "code": -32602, "message": "not today" } }]);
+    let set = [answered_by("plan"), answered_by("build"), refused];
+    let script = listing(script(), &["review"], &set);
+    let (flow, mut app) = answered("opencode-agents", &script, FAKE);
+    app.wait_for("the agent", |state| footer(state).contains("agent build"));
+    let state = next_agent(&mut app, "The agent is now plan");
+    assert!(in_composer(&state) && text(&state).is_empty(), "{state}");
+    app.wait_for("the footer", |state| {
+        footer(state).contains("agent plan") && footer(state).ends_with("stand/m high")
+    });
+
+    // From the transcript, and with a turn under way.
+    app.send_keys("C-c C-o");
+    app.wait_for("the transcript", |state| !in_composer(state));
+    send_long(&mut app, &flow, "take long");
+    app.send_keys("C-c C-o");
+    app.wait_for("the transcript", |state| !in_composer(state));
+    next_agent(&mut app, "The agent is now build");
+    let state = next_agent(&mut app, "opencode did not change the agent: not today");
+    assert!(footer(&state).contains("agent build"), "{state}");
+
+    let word = |value: &str| ("mode".to_owned(), value.to_owned());
+    assert_eq!(sets(&flow), [word("plan"), word("build"), word("plan")]);
+    assert_eq!(read(&flow, "session/prompt").len(), 2, "none was a message");
+    let _ = app.exchange("exit", None);
+    app.wait_for_exit();
+}
+
+/// The next oso knows it from the answer that the host held.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn the_agent_chosen_is_shown_after_a_restart() {
+    let set = [answered_by("plan"), answered_by("build")];
+    let script = listing(resumable(), &["review"], &set);
+    let fake = WATCHED.replace("RUN", ENDS);
+    let (flow, mut old) = answered("opencode-agent-restart", &script, &fake);
+    flow.scratch.write("again", b"");
+    next_agent(&mut old, "The agent is now plan");
+
+    let (_old, mut new) = next(&flow, old, Goes::Restart);
+    new.wait_for("the agent", |state| footer(state).contains("agent plan"));
+    // Taken over, it goes on to the next, though the oso before may not have gone.
+    send_long(&mut new, &flow, "go on");
+    new.send_keys("C-c C-o");
+    new.wait_for("the transcript", |state| !in_composer(state));
+    next_agent(&mut new, "The agent is now build");
+    assert_eq!(sets(&flow).len(), 2, "the first is not asked again");
     exits(new);
 }

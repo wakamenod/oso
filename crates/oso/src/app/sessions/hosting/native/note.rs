@@ -159,6 +159,10 @@ impl App {
         if said.runs && native.opencode.as_ref().is_some_and(Watch::own) {
             footer = footer.of_opencodes_own();
         }
+        let agent = (native.opencode.as_ref()).and_then(|watch| watch.offered.agent());
+        if let Some((name, others)) = agent.filter(|_| said.runs) {
+            footer = footer.with_agent(&name, others);
+        }
         let buffer = native.buffer;
         // The note beside the footer is the whole's parts, and changes with the two.
         let same = native.status.footer.as_ref() == Some(&footer)

@@ -70,6 +70,15 @@ fn a_set_names_the_option_by_opencodes_id_and_a_listed_value() {
     assert_eq!(line["params"], params);
 }
 
+#[test]
+fn an_agent_is_set_as_opencodes_mode() {
+    let (mut reader, _) = said();
+    assert_eq!(reader.set(Of::Agent, "auto"), None);
+    let line: Value = serde_json::from_str(&reader.set(Of::Agent, "plan").unwrap()).unwrap();
+    let params = json!({ "sessionId": ROOT, "configId": "mode", "value": "plan" });
+    assert_eq!(line["params"], params);
+}
+
 /// The id and the values are of the same option.
 #[test]
 fn the_first_option_of_a_kind_is_the_one() {

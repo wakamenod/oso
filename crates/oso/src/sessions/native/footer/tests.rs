@@ -300,3 +300,33 @@ fn opencodes_own_permissions_are_said_with_no_key() {
         ]
     );
 }
+
+/// A project names its agents: none is taken for a mode of Claude Code's, whose words say what asks.
+#[test]
+fn an_agent_is_said_behind_osos_word_and_as_no_mode() {
+    for name in ["plan", "auto", "acceptEdits", "bypassPermissions"] {
+        let footer = footer(None).with_agent(name, true);
+        let parts = footer.parts(80, KEY);
+        let words = format!("agent {name}");
+        assert_eq!(
+            (parts.tone, parts.mode, parts.then),
+            (Tone::Quiet, &*words, KEY)
+        );
+    }
+    let alone = footer(None).with_agent("build", false);
+    assert_eq!(alone.parts(80, KEY).then, "", "no key where it is alone");
+    let long = footer(None).with_agent(&"x".repeat(200), true);
+    assert!(cells_of(long.parts(80, "").mode) <= 6 + 24);
+}
+
+/// The warning comes first, so a narrow pane cuts the agent and not the warning.
+#[test]
+fn an_agent_never_takes_the_place_of_opencodes_own_permissions() {
+    let own = footer(None).of_opencodes_own().with_agent("plan", true);
+    for columns in [20, 40, 80] {
+        let parts = own.parts(columns, KEY);
+        assert_eq!(parts.tone, Tone::Alarm);
+        assert_eq!(parts.mode, "⚠ opencode's own permissions · agent plan");
+    }
+    assert_eq!(own.parts(80, KEY).then, KEY);
+}

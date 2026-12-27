@@ -11,6 +11,8 @@
 //!   that no name the stream gives takes that one's place.
 //! - In the composer's float, what the send key does gives way between the key and the model, from
 //!   its end; but a warning, that a send takes nothing, outlasts the model.
+//! - An agent of opencode's (ADR 0341, step 8.2) stands behind oso's own word, in the quiet tone and none of
+//!   a mode's words, whatever its name: a project may call one `auto`.
 //! - A mode not known yet says nothing. One that cannot be shown says so, as an alarm.
 //! - The model is at the right edge, or in the float after the mode, dim, and holds ASCII alone
 //!   (`wire::status_line::readable`). A quiet mode is dim too: what tells its words are their mark
@@ -35,6 +37,8 @@ const APART: usize = 2;
 const STRAYED: &str = " · set by no key here";
 /// Of a session on opencode whose own configuration says what runs unasked (ADR 0341).
 const OPENCODES_OWN: &str = "⚠ opencode's own permissions";
+/// What stands before the name of the agent that answers on opencode, which is not a permission mode.
+const AGENT: &str = "agent ";
 /// What is said while the mode is being changed, in the key's place.
 const CHANGING: &str = " (changing…)";
 
@@ -77,7 +81,7 @@ pub struct Footer {
     strayed: bool,
     changing: bool,
     model: Measured,
-    /// No key switches the mode.
+    /// No key switches the mode, or the agent.
     fixed: bool,
 }
 
@@ -166,6 +170,21 @@ impl Footer {
             tone: Tone::Alarm,
             mode: Measured::new(OPENCODES_OWN.to_owned()),
             fixed: true,
+            ..self
+        }
+    }
+
+    /// It, of a session on opencode that its agent `name` answers, in the place of a mode or after what
+    /// [`Self::of_opencodes_own`] says; `others` if a key goes to another.
+    pub fn with_agent(self, name: &str, others: bool) -> Self {
+        let (kept, cut) = cut_to(name, MOST);
+        let before = match &*self.mode.text {
+            "" => String::new(),
+            own => format!("{own}{BETWEEN}"),
+        };
+        Self {
+            mode: Measured::new(format!("{before}{AGENT}{kept}{cut}")),
+            fixed: !others,
             ..self
         }
     }

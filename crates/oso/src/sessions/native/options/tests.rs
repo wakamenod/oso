@@ -228,3 +228,62 @@ fn a_clear_goes_only_where_it_is_listed() {
         assert_eq!(offered.unsent(text), None, "{text:?}");
     }
 }
+
+/// A session whose agents are `agents`, `now` in force.
+fn agents(now: &str, agents: &[&str]) -> Offered {
+    let mut offered = Offered::default();
+    offered.event(&Event::Options(Box::new(Options {
+        agent: Some(setting(now, agents)),
+        ..Options::default()
+    })));
+    offered
+}
+
+#[test]
+fn the_next_agent_is_the_one_after_and_round() {
+    let three = ["build", "plan", "my own"];
+    for (now, next) in [
+        ("build", "plan"),
+        ("plan", "my own"),
+        ("my own", "build"),
+        // One that it does not list.
+        ("hidden", "build"),
+    ] {
+        assert_eq!(agents(now, &three).next_agent().as_deref(), Ok(next));
+    }
+    assert_eq!(
+        agents("build", &["build"]).next_agent(),
+        Err("opencode lists no other agent".into())
+    );
+    assert_eq!(
+        agents("build", &["build"]).agent(),
+        Some(("build".into(), false))
+    );
+    assert_eq!(
+        Offered::default().next_agent(),
+        Err("opencode has not said its agents".into())
+    );
+    assert_eq!(Offered::default().agent(), None);
+}
+
+#[test]
+fn an_agent_is_said_once_it_answers_and_its_name_escaped() {
+    let mut offered = agents("build", &["build", "plan"]);
+    offered.asked(Of::Agent);
+    assert_eq!(offered.agent(), Some(("build".into(), true)));
+    offered.event(&Event::Options(Box::new(Options {
+        agent: Some(setting("plan", &["build", "plan"])),
+        ..Options::default()
+    })));
+    let said = offered.event(&Event::WasSet { refused: None });
+    assert_eq!(said.as_deref(), Some("The agent is now plan"));
+    offered.asked(Of::Agent);
+    let refused = Some("no\nway".to_owned());
+    let said = offered.event(&Event::WasSet { refused }).unwrap();
+    assert!(
+        said.starts_with("opencode did not change the agent: no") && !said.contains('\n'),
+        "{said}"
+    );
+    let (name, _) = agents("a\u{202e}b\n", &["build"]).agent().unwrap();
+    assert!(!name.contains(['\u{202e}', '\n']), "{name}");
+}

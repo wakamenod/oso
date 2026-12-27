@@ -1252,6 +1252,22 @@ model on, inside the running turn too. Not measured: a real provider's list, and
 - **Over a crash or `oso-restart`** the host holds three more lines: the set that waits, the last answered one beside its
   answer, and the commands. That makes 59 at most, of the 64 a host can hold.
 
+## As built, step 8.2 (2026-12-27)
+
+The agents of a session on opencode, where a session on Claude Code has its permission modes. Measured with opencode 2.6.7
+in a sandbox: a set is answered at once, also during a turn, holds from the next request to the model on, and is kept over
+a resume. Not measured: an agent of a project's own, and whether opencode changes the agent by itself during a turn, as a
+slash command whose file names one may do. The footer follows what opencode says either way.
+
+- **`S-TAB` goes to the next agent** in opencode's order, and round, from the transcript and the composer. It is sent as 8.1's
+  settings are, one at a time with them, and no process ends for it. There is no `/agent`: typed, it goes to the model as
+  words, as any command that opencode does not list.
+- **An agent is no permission mode.** The footer says `agent` and its name, in the quiet colour and with none of a mode's
+  words, as a project may call one `auto`. oso's hook and policies judge every request, whatever the agent. With
+  `opencode_permissions = "own"` the warning stays, and the agent stands after it.
+- **Only the name is shown.** opencode describes its agent `plan` as read-only. Its edits are refused, but its shell runs what
+  is allowed, so oso leaves the description out and never calls it read-only.
+
 ## Changes to accepted ADRs
 
 - **ADR 0165:** "a native session is `claude -p`" becomes "is its driver's process". Q5 holds for
