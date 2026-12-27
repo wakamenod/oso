@@ -84,8 +84,15 @@ the cursor leaves. It counts for every window on the buffer.
 - No `inlayHint/resolve`. A label's tooltip, links, commands and edits are not used.
 - **Only hints of kind type or parameter,** and none that says `{unknown}`.
 - **Hints outside the lines asked about are dropped first,** as gopls answers for the whole file. Of
-  the rest at most 2,000 count. They are sorted, as not every server sends them in order.
-- A label is cut at 30 cells with `…`.
+  the rest the first 2,000 are kept, in the server's order, whether or not that order is by place, and
+  several at one place count one each. Only then are they sorted, those at one place staying in the
+  server's order.
+- A label is a string or at most 16 parts, of which at most 1 KiB is read. Its controls and line breaks
+  become spaces, and its bidirectional controls and invisible characters go. It is cut at 30 cells with
+  `…`, and a blank the server asks for on a side is added after that.
+- An answer is waited for 10 s, as a definition's is: a late one costs nothing on screen.
+- **No hints at first for a language that only some versions of its server read, as `.vue`:** nobody
+  has tried hints there. It can be allowed after a trial.
 
 ### What the servers answered
 

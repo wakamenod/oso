@@ -973,6 +973,10 @@ features beyond the browser (T11).
   It is one change to undo. The command leaves the buffer unsaved, so nothing it wrote reaches
   the disk without the person's save. No edit's text is logged, and the server's error is shown
   unlogged.
+- Inlay hints ([ADR 0369](adr/0369-inlay-hints.md)) are asked only of a server that already runs and
+  has the buffer's text: which lines are asked about is all that is sent besides. A label is the
+  server's text and may quote any file: at most 2,000 of an answer, each at most 30 cells, with its
+  controls as spaces and its bidi and invisible characters gone; it is in no log line.
 - A call to a service on this machine is a run of curl, never a socket of oso's own, through
   one module, `loopback` ([ADR 0191](adr/0191-local-tools-and-services.md), from
   [ADR 0175](adr/0175-dictation-through-typewhisper.md)): curl by absolute path, with only

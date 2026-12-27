@@ -77,9 +77,11 @@ impl Session {
                     Err((code, _)) => format!("asked {method}, answered with error {code}"),
                 });
                 run.send(&protocol::answer(&id, answer))?;
-                // Each document is asked about again (ADR 0192, step 4).
-                if method == "workspace/diagnostic/refresh" {
-                    self.pull_all(run, now);
+                match method.as_str() {
+                    // Each document is asked about again (ADR 0192, step 4).
+                    "workspace/diagnostic/refresh" => self.pull_all(run, now),
+                    "workspace/inlayHint/refresh" => self.reporter.hints_changed(),
+                    _ => {}
                 }
             }
             Incoming::Unanswerable { method } => self
@@ -120,6 +122,7 @@ impl Session {
                 run.pulls.pulling = protocol::pulling(&result);
                 run.formatting = protocol::formatting(&result);
                 run.implementing = protocol::implementing(&result);
+                run.hinting = protocol::hinting(&result);
                 self.reporter.completing(completing);
                 self.judge_language(&result);
                 self.open_documents(run)?;

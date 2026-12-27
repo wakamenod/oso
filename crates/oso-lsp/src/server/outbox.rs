@@ -42,6 +42,7 @@ struct Waiting {
     completing: Option<crate::protocol::Completing>,
     apply_edits: Vec<super::ApplyEdit>,
     build_changed: bool,
+    hints_changed: bool,
 }
 
 /// What a waiting set of diagnostics is of: an open document, or a file.
@@ -67,6 +68,7 @@ impl Default for Waiting {
             completing: None,
             apply_edits: Vec::new(),
             build_changed: false,
+            hints_changed: false,
         }
     }
 }
@@ -100,6 +102,7 @@ impl Outbox {
             completing: waiting.completing.take(),
             apply_edits: mem::take(&mut waiting.apply_edits),
             build_changed: mem::take(&mut waiting.build_changed),
+            hints_changed: mem::take(&mut waiting.hints_changed),
         })
     }
 
@@ -163,6 +166,13 @@ impl Reporter {
     pub(super) fn build_changed(&mut self) {
         self.outbox.with(|waiting| waiting.build_changed = true);
         self.wake_now();
+    }
+
+    /// The server said that its inlay hints are old (ADR 0369). The UI hears at the interval, as a
+    /// server may say so often while it works.
+    pub(super) fn hints_changed(&mut self) {
+        self.outbox.with(|waiting| waiting.hints_changed = true);
+        self.due = true;
     }
 
     /// What the server said of its completions, for the UI (step 9b).

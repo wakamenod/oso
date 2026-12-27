@@ -325,6 +325,9 @@ pub struct Report {
     /// 0356), or oso saw one change for a server that says nothing (ADR 0359): once a run, and once
     /// more after each [`Server::import_again`].
     pub build_changed: bool,
+    /// The server said that its inlay hints are old (ADR 0369), once or more: those shown are to
+    /// be asked for again.
+    pub hints_changed: bool,
 }
 
 /// How long a session waits, for an answer, a stop and a start after a crash: `limits.rs`'s
@@ -377,7 +380,8 @@ impl Waits {
             | AskKind::CodeAction
             | AskKind::ResolveAction
             | AskKind::ExecuteCommand
-            | AskKind::PrepareRename => self.definition,
+            | AskKind::PrepareRename
+            | AskKind::Hints => self.definition,
             AskKind::Completion | AskKind::Resolve | AskKind::Hover => self.completion,
             AskKind::Rename => self.rename,
             AskKind::Format => self.format,

@@ -60,6 +60,8 @@ pub(super) struct Run {
     pub(super) pulls: super::pulls::Pulls,
     /// Whether it formats a document, as `initialize` said (ADR 0192, step 5).
     pub(super) formatting: protocol::Formatting,
+    /// Whether it gives inlay hints, as `initialize` said (ADR 0369).
+    pub(super) hinting: protocol::Hinting,
     /// Whether it finds implementations, as `initialize` said (ADR 0316).
     pub(super) implementing: protocol::Implementing,
     /// The UI was told that a build file changed, since the last command oso ran (ADR 0356).

@@ -39,6 +39,7 @@ fn the_default_waits_are_the_limits_and_a_short_one_is_shown_in_milliseconds() {
     assert_eq!([waits.shutdown, waits.exit], [SHUTDOWN_WAIT, EXIT_WAIT]);
     assert_eq!(waits.restart_delays, RESTART_DELAYS);
     assert_eq!(AskKind::References.wait(), DEFINITION_WAIT);
+    assert_eq!(AskKind::Hints.wait(), DEFINITION_WAIT);
     assert_eq!(AskKind::Hover.wait(), COMPLETION_WAIT);
     assert_eq!(shown_wait(DEFINITION_WAIT), "10 s");
     assert_eq!(shown_wait(Duration::from_millis(300)), "300 ms");
@@ -158,6 +159,26 @@ fn a_start_wakes_at_once_and_progress_waits_for_the_interval() {
     let report = outbox.take().unwrap();
     assert_eq!(report.state, State::Working(Some(20)));
     assert!(outbox.take().is_none(), "taken");
+}
+
+/// A server may say it again and again while it works (ADR 0369).
+#[test]
+fn hints_that_are_old_are_said_once_a_report_at_the_interval() {
+    let (outbox, mut reporter, wakes) = reporter();
+    reporter.state(State::Ready);
+    assert!(!outbox.take().unwrap().hints_changed);
+    let woken = wakes.load(Ordering::SeqCst);
+    reporter.hints_changed();
+    reporter.hints_changed();
+    assert_eq!(wakes.load(Ordering::SeqCst), woken, "not at once");
+    assert_eq!(
+        reporter.flush(Instant::now() + Duration::from_millis(60)),
+        None
+    );
+    assert_eq!(wakes.load(Ordering::SeqCst), woken + 1);
+    assert!(outbox.take().unwrap().hints_changed);
+    reporter.state(State::Working(None));
+    assert!(!outbox.take().unwrap().hints_changed, "taken");
 }
 
 #[test]

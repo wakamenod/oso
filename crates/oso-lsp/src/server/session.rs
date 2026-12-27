@@ -35,6 +35,7 @@ mod edits;
 mod ending;
 mod files;
 mod format;
+mod hints;
 mod importing;
 mod incoming;
 mod language;
@@ -363,6 +364,7 @@ impl Session {
             renaming: crate::protocol::Renaming::default(),
             pulls: pulls::Pulls::default(),
             formatting: crate::protocol::Formatting::default(),
+            hinting: crate::protocol::Hinting::default(),
             implementing: crate::protocol::Implementing::default(),
             build_changed: false,
             importing: importing::Importing::default(),

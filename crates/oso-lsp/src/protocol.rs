@@ -11,6 +11,7 @@ mod actions;
 mod classes;
 mod completion;
 mod formatting;
+mod hints;
 mod hover;
 mod located;
 mod published;
@@ -34,6 +35,7 @@ pub use completion::{
 };
 pub use formatting::{Formatting, formatting};
 pub(crate) use formatting::{formatted, formatting_params};
+pub(crate) use hints::{Hinting, given, hint_params, hinting};
 pub use hover::{Hover, hover};
 pub(crate) use located::{Implementing, implementing};
 pub use located::{Located, located, position_params, references_params};
@@ -235,7 +237,7 @@ pub struct Initialize<'a> {
 /// progress, `workspace/configuration`, saves (step 4), diagnostics with their versions and
 /// tags (step 6), definitions, with links, and references (step 8), completion with no
 /// snippets (step 9), hover (step 10), code actions with edits by document version
-/// (step 13), and pulled diagnostics (ADR 0192, step 4).
+/// (step 13), pulled diagnostics (ADR 0192, step 4), and inlay hints (ADR 0369).
 pub fn initialize_params(start: &Initialize<'_>) -> Value {
     let mut params = json!({
         "processId": std::process::id(),
@@ -258,6 +260,8 @@ pub fn initialize_params(start: &Initialize<'_>) -> Value {
                 "executeCommand": {},
                 // Every document asked again when the server says (ADR 0192, step 4).
                 "diagnostics": {"refreshSupport": true},
+                // The UI told that its hints are old (ADR 0369).
+                "inlayHint": {"refreshSupport": true},
             },
             "textDocument": {
                 "synchronization": {"didSave": true},
@@ -296,6 +300,8 @@ pub fn initialize_params(start: &Initialize<'_>) -> Value {
                 },
                 // A place checked first, and no change annotations (step 14).
                 "rename": {"prepareSupport": true},
+                // Labels whole in the answer, with nothing to resolve (ADR 0369).
+                "inlayHint": {"dynamicRegistration": false},
             },
         },
     });
@@ -422,6 +428,8 @@ pub fn answer_for(
         "window/showMessageRequest" => Ok(Value::Null),
         // The session asks about each document again (ADR 0192, step 4).
         "workspace/diagnostic/refresh" => Ok(Value::Null),
+        // The session tells the UI (ADR 0369).
+        "workspace/inlayHint/refresh" => Ok(Value::Null),
         _ => Err((METHOD_NOT_FOUND, "oso does not have this method")),
     }
 }
