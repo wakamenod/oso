@@ -29,6 +29,7 @@ mod first_colour;
 mod folds;
 mod git_status;
 mod lsp;
+mod moving;
 mod opening;
 mod review;
 mod review_commits;
@@ -100,6 +101,10 @@ pub struct Scale {
     big_keys: usize,
     /// Edits of the core text structures, per file.
     edits: usize,
+    /// How often the display refreshes a second, which a moving picture's frames are held to.
+    pub hertz: u32,
+    /// Whether a moving picture has half the width and height, a quarter of the pixels.
+    pub halved: bool,
 }
 
 impl Scale {
@@ -114,6 +119,8 @@ impl Scale {
         big_runs: 3,
         big_keys: 160,
         edits: 20_000,
+        hertz: 60,
+        halved: false,
     };
 
     /// For trying the harness out: small files and few samples. The numbers
@@ -129,6 +136,8 @@ impl Scale {
         big_runs: 1,
         big_keys: 16,
         edits: 500,
+        hertz: 60,
+        halved: false,
     };
 }
 
@@ -147,7 +156,8 @@ impl Lcg {
 
 /// Runs only the phase named `phase`, to try one out: `lsp`, the typing with a language server
 /// attached, `cjk_page`, the paging through CJK text, `first_colour`, the first screen with
-/// colour of large files, or `opening`, the typing into `M-x` as its float opens.
+/// colour of large files, `opening`, the typing into `M-x` as its float opens, or `moving`, the
+/// typing beside a picture that moves.
 pub fn run_only(exe: &Path, scale: &Scale, phase: &str) -> Result<Report, String> {
     let mut report = Report::new();
     report.commit = commit();
@@ -155,10 +165,11 @@ pub fn run_only(exe: &Path, scale: &Scale, phase: &str) -> Result<Report, String
         "lsp" => lsp::lsp(exe, scale.key_runs, scale.keys, &mut report)?,
         "cjk_page" => cjk_page::cjk_page(exe, scale, &mut report)?,
         "first_colour" => first_colour::first_colour(exe, scale.opens, &mut report)?,
+        "moving" => moving::moving(exe, scale, &mut report)?,
         "opening" => opening::opening(exe, scale.key_runs, scale.keys / 8, &mut report)?,
         _ => {
             return Err(format!(
-                "--only knows `lsp`, `cjk_page`, `first_colour` and `opening`, not `{phase}`"
+                "--only knows `lsp`, `cjk_page`, `first_colour`, `moving` and `opening`, not `{phase}`"
             ));
         }
     }

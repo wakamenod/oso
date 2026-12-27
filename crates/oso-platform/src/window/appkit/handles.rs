@@ -132,8 +132,8 @@ impl Window {
         self.state.refresh.configured();
     }
 
-    /// A float still moves after the frame just presented: its next frame is drawn at the second
-    /// refresh from now, or with any other frame before then (ADR 0258). It slows no other frame.
+    /// Something still moves after the last frame presented: its next is drawn at the second
+    /// refresh from that one, or with any other frame before then (ADR 0258). It slows no other frame.
     pub fn motion_frame(&self) {
         self.state.refresh.motion();
     }

@@ -11,6 +11,12 @@
 //!   up to [`KEPT_UNDRAWN`] in all and [`KEPT_MOST`] of them, the most recently drawn first, so
 //!   that showing one again uploads nothing (ADR 0231, step 4d). A kept texture is used again
 //!   only for the same id and version.
+//! - A picture that moves (ADR 0357, step 2) has one texture for all its frames: a new frame is
+//!   written over the last, by the GPU, from the buffer another thread wrote it in.
+//! - A texture counts as a new version once the copy is recorded, before the frame is submitted.
+//!   That holds as no frame is given up in between: the drawable is there before anything is
+//!   prepared (ADR 0258), and nothing returns from there to the submit. A way out there would
+//!   leave a picture that then goes still at its frame before.
 //! - A mark over a picture, such as a PDF search's match (ADR 0231, step 6b), is one more quad
 //!   of the same texture, so it uploads nothing: its ink and paper take a face's colours.
 
@@ -19,7 +25,8 @@ use std::ops::Range;
 use bytemuck::{Pod, Zeroable};
 use wgpu::util::DeviceExt;
 
-use crate::pane::PaneImage;
+use crate::live::LiveImage;
+use crate::pane::{PaneImage, Picture};
 use crate::shape::{Uniforms, Uploads};
 
 /// The bytes of the textures of pictures no pane drew in a frame that stay on the GPU.
@@ -28,6 +35,9 @@ const KEPT_UNDRAWN: u64 = 64 << 20;
 /// The most textures of pictures no pane drew that stay, however small, so that finding one by
 /// its id stays cheap.
 const KEPT_MOST: usize = 4 * MAX_IMAGES;
+
+/// The format of a picture that moves, which no other picture has.
+const LIVE: wgpu::TextureFormat = wgpu::TextureFormat::Bgra8UnormSrgb;
 
 /// The most pictures a frame draws: a page's snapshot a window, and a list's icons, which a
 /// float shows a row each (ADR 0206).
@@ -82,7 +92,7 @@ impl ImageInstance {
 /// One picture of a frame: which, and where.
 #[derive(Clone)]
 pub(crate) struct ImageDraw {
-    pub(crate) image: PaneImage,
+    pub(crate) image: Picture,
     pub(crate) instance: ImageInstance,
 }
 
@@ -90,6 +100,7 @@ pub(crate) struct ImageDraw {
 struct Kept {
     id: u64,
     version: u64,
+    texture: wgpu::Texture,
     bind_group: wgpu::BindGroup,
     /// Its texture's bytes.
     bytes: u64,
@@ -188,28 +199,22 @@ impl ImageRenderer {
         let largest = device.limits().max_texture_dimension_2d;
         let mut instances = Vec::with_capacity(draws.len());
         for draw in draws.iter().take(MAX_DRAWS) {
-            let image = &draw.image;
-            let length = u64::from(image.width) * u64::from(image.height) * 4;
-            let whole = u64::try_from(image.pixels.len()).ok() == Some(length);
-            let fits = whole
-                && image.width > 0
-                && image.height > 0
-                && image.width <= largest
-                && image.height <= largest;
-            if !fits {
+            let pixels = Pixels::of(&draw.image).filter(|pixels| {
+                (1..=largest).contains(&pixels.width) && (1..=largest).contains(&pixels.height)
+            });
+            let Some(pixels) = pixels else {
                 self.drawn.push(None);
                 instances.push(ImageInstance::zeroed());
                 continue;
-            }
-            let same = |kept: &Kept| (kept.id, kept.version) == (image.id, image.version);
-            let at = match self.kept.iter().position(same) {
-                Some(at) => at,
-                None => {
-                    bytes += length;
-                    self.kept.push(self.upload(device, queue, image));
-                    self.kept.len() - 1
-                }
             };
+            let there = self.kept.iter().position(|kept| pixels.fit(kept));
+            let at = there.unwrap_or_else(|| {
+                self.kept.push(self.texture(device, &pixels));
+                self.kept.len() - 1
+            });
+            if there.is_none() || self.kept[at].version != pixels.version {
+                bytes += pixels.write(queue, uploads.encoder, &mut self.kept[at]);
+            }
             self.kept[at].used = true;
             self.kept[at].drawn_in = self.frame;
             self.drawn.push(Some(at));
@@ -240,33 +245,18 @@ impl ImageRenderer {
         bytes
     }
 
-    /// A texture holding `image`, and its bind group.
-    fn upload(&self, device: &wgpu::Device, queue: &wgpu::Queue, image: &PaneImage) -> Kept {
-        let size = wgpu::Extent3d {
-            width: image.width,
-            height: image.height,
-            depth_or_array_layers: 1,
-        };
+    /// An empty texture for `pixels`, and its bind group.
+    fn texture(&self, device: &wgpu::Device, pixels: &Pixels<'_>) -> Kept {
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("Image"),
-            size,
+            size: pixels.size(),
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Rgba8UnormSrgb,
+            format: pixels.format,
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
         });
-        queue.write_texture(
-            texture.as_image_copy(),
-            &image.pixels,
-            wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(image.width * 4),
-                rows_per_image: Some(image.height),
-            },
-            size,
-        );
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Image Bind Group"),
@@ -283,14 +273,21 @@ impl ImageRenderer {
             ],
         });
         Kept {
-            id: image.id,
-            version: image.version,
+            id: pixels.id,
+            version: pixels.version,
+            texture,
             bind_group,
-            bytes: u64::from(image.width) * u64::from(image.height) * 4,
-            keep: image.keep,
+            bytes: u64::from(pixels.width) * u64::from(pixels.height) * 4,
+            keep: pixels.keep,
             used: true,
             drawn_in: self.frame,
         }
+    }
+
+    /// The textures kept.
+    #[cfg(test)]
+    pub(crate) fn textures(&self) -> Vec<wgpu::Texture> {
+        self.kept.iter().map(|kept| kept.texture.clone()).collect()
     }
 
     /// Draws the pictures `range` of the frame's, in order.
@@ -311,6 +308,109 @@ impl ImageRenderer {
             let instance = u32::try_from(index).unwrap_or(u32::MAX);
             pass.draw(0..4, instance..instance + 1);
         }
+    }
+}
+
+/// A picture's pixels as they go into its texture.
+struct Pixels<'a> {
+    id: u64,
+    version: u64,
+    width: u32,
+    height: u32,
+    format: wgpu::TextureFormat,
+    keep: bool,
+    source: Source<'a>,
+}
+
+/// Where a picture's pixels come from.
+enum Source<'a> {
+    /// Rows with nothing between them, which this thread copies.
+    Rows(&'a [u8]),
+    /// A buffer of the GPU's, which it copies itself.
+    Buffer(&'a LiveImage),
+}
+
+impl<'a> Pixels<'a> {
+    /// `picture`'s, or `None` when its sizes and its pixels do not agree.
+    fn of(picture: &'a Picture) -> Option<Self> {
+        match picture {
+            Picture::Still(image) => Self::still(image),
+            Picture::Live(image) => Some(Self::live(image)),
+        }
+    }
+
+    fn still(image: &'a PaneImage) -> Option<Self> {
+        let length = u64::from(image.width) * u64::from(image.height) * 4;
+        (u64::try_from(image.pixels.len()).ok() == Some(length)).then_some(())?;
+        Some(Self {
+            id: image.id,
+            version: image.version,
+            width: image.width,
+            height: image.height,
+            format: wgpu::TextureFormat::Rgba8UnormSrgb,
+            keep: image.keep,
+            source: Source::Rows(&image.pixels),
+        })
+    }
+
+    fn live(image: &'a LiveImage) -> Self {
+        let (width, height) = image.size();
+        Self {
+            id: image.id(),
+            version: image.version(),
+            width,
+            height,
+            format: LIVE,
+            keep: false,
+            source: Source::Buffer(image),
+        }
+    }
+
+    fn size(&self) -> wgpu::Extent3d {
+        wgpu::Extent3d {
+            width: self.width,
+            height: self.height,
+            depth_or_array_layers: 1,
+        }
+    }
+
+    /// Whether `kept`'s texture is these pixels', or one they may be written over: only a frame
+    /// of a picture that moves is, and only at its size.
+    fn fit(&self, kept: &Kept) -> bool {
+        let is = (kept.id, kept.texture.format()) == (self.id, self.format);
+        is && if self.format == LIVE {
+            (kept.texture.width(), kept.texture.height()) == (self.width, self.height)
+        } else {
+            kept.version == self.version
+        }
+    }
+
+    /// Writes them over what `kept`'s texture holds, and gives the bytes this thread copied.
+    fn write(
+        &self,
+        queue: &wgpu::Queue,
+        encoder: &mut wgpu::CommandEncoder,
+        kept: &mut Kept,
+    ) -> u64 {
+        kept.version = self.version;
+        let rows = match self.source {
+            Source::Rows(rows) => rows,
+            Source::Buffer(image) => {
+                image.copy_to(encoder, &kept.texture);
+                return 0;
+            }
+        };
+        queue.write_texture(
+            kept.texture.as_image_copy(),
+            rows,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(self.width * 4),
+                rows_per_image: Some(self.height),
+            },
+            self.size(),
+        );
+        rows.len() as u64
     }
 }
 

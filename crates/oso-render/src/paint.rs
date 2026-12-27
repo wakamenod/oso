@@ -141,7 +141,8 @@ impl Painter {
     /// most `budget` new glyphs, a scaled line's rows with the scaled text system (ADR 0246).
     /// `alpha` is the background's, which [`Self::encode`] clears at, and the text is dimmed by
     /// it (ADR 0257, ADR 0260). The uploads are recorded into `encoder`, which must be submitted
-    /// before [`Self::recall`] is called. Returns what it did.
+    /// before [`Self::recall`] is called, and always: the pictures' textures count as written
+    /// from here on. Returns what it did.
     pub(crate) fn prepare(
         &mut self,
         (device, queue, encoder): (&wgpu::Device, &wgpu::Queue, &mut wgpu::CommandEncoder),
@@ -275,6 +276,7 @@ mod tests {
     mod images;
     mod inactive;
     mod lift;
+    mod live;
     mod rules;
     mod sized;
     mod translucent;
@@ -367,19 +369,22 @@ mod tests {
             reason = "one device for the whole test binary: a device per test thread crashes the Vulkan loader (ADR 0038)"
         )]
         static GPU: std::sync::OnceLock<(wgpu::Device, wgpu::Queue)> = std::sync::OnceLock::new();
-        GPU.get_or_init(|| {
-            let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
-                backends: wgpu::Backends::all(),
-                flags: wgpu::InstanceFlags::default(),
-                memory_budget_thresholds: Default::default(),
-                backend_options: Default::default(),
-                display: None,
-            });
-            let adapter =
-                block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default()))
-                    .expect("this test needs a GPU");
-            block_on(adapter.request_device(&wgpu::DeviceDescriptor::default())).unwrap()
-        })
+        GPU.get_or_init(another_gpu)
+    }
+
+    /// A device of its own, for a test that loses it. Only where a second one is safe; see
+    /// [`gpu`].
+    fn another_gpu() -> (wgpu::Device, wgpu::Queue) {
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
+            backends: wgpu::Backends::all(),
+            flags: wgpu::InstanceFlags::default(),
+            memory_budget_thresholds: Default::default(),
+            backend_options: Default::default(),
+            display: None,
+        });
+        let adapter = block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default()))
+            .expect("this test needs a GPU");
+        block_on(adapter.request_device(&wgpu::DeviceDescriptor::default())).unwrap()
     }
 
     /// Draws `panes` in `theme` with the glyphs of `system`, on a real device, into a texture

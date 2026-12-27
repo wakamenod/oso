@@ -9,6 +9,7 @@ mod capture;
 mod cells;
 mod grid;
 mod image;
+mod live;
 mod paint;
 mod pane;
 mod rows;
@@ -22,13 +23,14 @@ use atlas::RasterBudget;
 #[cfg(feature = "dev")]
 pub use capture::GpuInfo;
 pub use capture::{Capture, CaptureError, Image};
+pub use live::{LiveFrames, LiveImage, NotWritten};
 use paint::Painter;
 pub use pane::{
     Bands, CursorStyle, DeviceFrame, DeviceView, Edge, EdgeChip, Face, FlashFill, FloatFill,
     GridCell, GridColor, GridCursor, GridCursorShape, GridRow, GridStyle, GridView, ImageMark,
     ImageView, InFloat, Inside, Layer, Lift, MarkedLines, Masked, Pane, PaneContent, PaneId,
-    PaneImage, PaneRows, Panel, Placement, RowPicture, RowTile, Rules, Shown, Span, Sprites,
-    TextMarks, TextView,
+    PaneImage, PaneRows, Panel, Picture, Placement, RowPicture, RowTile, Rules, Shown, Span,
+    Sprites, TextMarks, TextView,
 };
 pub use scene::Origins;
 pub use sprite::{Icon, Sprite};
@@ -367,6 +369,22 @@ impl RenderState {
     /// presented faster than the display showed them (ADR 0258).
     pub fn last_acquire_wait(&self) -> std::time::Duration {
         self.acquire_waited
+    }
+
+    /// The buffers of a picture that moves, whose `id` no other picture has, for the thread that
+    /// writes its frames (ADR 0357). `freed` is called when one is free again, on any thread, the
+    /// UI thread too: it must be short, and must not write a frame.
+    ///
+    /// Who waits for a free buffer, to write the last frame before a picture goes still:
+    ///
+    /// - `freed` must leave something that is remembered, such as a message in a channel. It may
+    ///   be called while [`LiveFrames::write`] is about to say [`NotWritten::NoneFree`], before
+    ///   its caller starts to wait.
+    /// - The wait needs an end, after which the frame is written again. Only a frame of oso's or
+    ///   a `write` takes back what the GPU is done with, so that with nothing drawn any more
+    ///   `freed` is not called.
+    pub fn live_frames(&self, id: u64, freed: impl Fn() + Send + Sync + 'static) -> LiveFrames {
+        LiveFrames::new(&self.device, id, freed)
     }
 
     /// How many frames have been presented. A frame skipped because the

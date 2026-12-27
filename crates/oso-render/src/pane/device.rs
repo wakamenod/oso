@@ -2,9 +2,10 @@
 //! an even black band with a thin grey line around it, the same for every device.
 //!
 //! Must not depend on: `atlas`, `cells`, `grid`, `rows`, `scene`, `shape`, `text` or the
-//! GPU.
+//! GPU, but for the type of a frame it holds.
 
 use super::{PaneImage, Span};
+use crate::live::LiveImage;
 
 /// The band around the screen, and the line around the band, as parts of its short side.
 const BAND: f32 = 0.035;
@@ -14,10 +15,20 @@ const LINE: f32 = 0.006;
 pub struct DeviceView<'a> {
     pub frame: DeviceFrame,
     /// What is on the screen, drawn as large as it; `None` for an empty dark one.
-    pub image: Option<&'a PaneImage>,
+    pub image: Option<&'a Picture>,
     /// Rows over the screen, from the pane's top row and first column, in light colours whatever
     /// the theme: a [`Face::Key`](super::Face::Key)'s in blue, any other's in grey.
     pub words: &'a [&'a [Span<'a>]],
+}
+
+/// A picture as it goes to the GPU: one that stays as it is, or a frame of one that moves. The
+/// renderer writes a newer frame over the last one of its picture and size, so that a picture
+/// that moves makes no texture a frame, and its texture goes after the first frame of oso's that
+/// does not show it.
+#[derive(Clone)]
+pub enum Picture {
+    Still(PaneImage),
+    Live(LiveImage),
 }
 
 /// Where a device's screen and its frame go in a pane.

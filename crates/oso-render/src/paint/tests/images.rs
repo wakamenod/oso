@@ -7,8 +7,9 @@
 use std::sync::Arc;
 
 use super::*;
+use crate::live::LiveFrames;
 use crate::pane::{
-    DeviceFrame, DeviceView, ImageMark, ImageView, PaneImage, PaneRows, Placement, Shown,
+    DeviceFrame, DeviceView, ImageMark, ImageView, PaneImage, PaneRows, Picture, Placement, Shown,
 };
 
 /// Two pixels side by side: red, then blue.
@@ -74,7 +75,7 @@ fn a_devices_picture_has_the_round_corners_of_its_screen() {
         rows: PaneRows::Grid,
         content: PaneContent::Device(DeviceView {
             frame,
-            image: Some(&image),
+            image: Some(&Picture::Still(image)),
             words: &[],
         }),
         ..pane(0, (0, 0, 5, 10), 0, Some(Face::Text), &[])
@@ -87,6 +88,70 @@ fn a_devices_picture_has_the_round_corners_of_its_screen() {
     for corner in [(14, 14), (101, 14)] {
         assert_is(&pixels, corner, PAPER(), "outside the frame's corner");
     }
+}
+
+/// The next frame of a live picture, 2 x 2 pixels, all `bgra`, its rows padded with white.
+fn live(frames: &mut LiveFrames, bgra: [u8; 4]) -> Picture {
+    let row = [bgra, bgra, [255; 4], [255; 4]].concat();
+    let rows = row.repeat(2);
+    // Another test's poll may be about to give the buffer back.
+    let written = std::iter::repeat_with(|| frames.write((2, 2), 16, &rows))
+        .inspect(|written| {
+            if written.is_err() {
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            }
+        })
+        .take(10_000)
+        .find_map(Result::ok);
+    Picture::Live(written.expect("a buffer"))
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_live_pictures_next_frame_is_written_over_the_last_in_one_texture() {
+    let (device, _) = gpu();
+    let mut frames = LiveFrames::new(device, 9, || {});
+    let format = wgpu::TextureFormat::Rgba8Unorm;
+    let (width, height) = (WIDTH as f32, HEIGHT as f32);
+    let mut painter = Painter::new(device, format, width, height, theme());
+    let mut drawn = |image: Option<&Picture>| {
+        let frame = DeviceFrame {
+            screen: [6, 6, 88, 88],
+        };
+        let view = DeviceView {
+            frame,
+            image,
+            words: &[],
+        };
+        let pane = Pane {
+            rows: PaneRows::Grid,
+            content: PaneContent::Device(view),
+            ..pane(0, (0, 0, 5, 10), 0, Some(Face::Text), &[])
+        };
+        let target = (WIDTH, HEIGHT, format);
+        let pixels = render_with(&mut painter, &[pane], &mut Blocks(255), target, 1.0);
+        (pixels, painter.image.textures())
+    };
+    let (red, blue) = ([0, 0, 255, 255], [255, 0, 0, 255]);
+    let (pixels, first) = drawn(Some(&live(&mut frames, red)));
+    for x in [24, 58, 90] {
+        assert_is(
+            &pixels,
+            (x, 60),
+            [1.0, 0.0, 0.0, 1.0],
+            "red, and no padding",
+        );
+    }
+    assert_eq!(first.len(), 1);
+    let next = live(&mut frames, blue);
+    let (pixels, second) = drawn(Some(&next));
+    assert_is(&pixels, (58, 60), [0.0, 0.0, 1.0, 1.0], "the next frame");
+    assert!(first == second, "the same texture");
+    assert!(drawn(None).1.is_empty(), "it goes with its window");
+    let (pixels, _) = drawn(Some(&next));
+    let blue = [0.0, 0.0, 1.0, 1.0];
+    assert_is(&pixels, (58, 60), blue, "again, from the same buffer");
+    assert!(drawn(None).1.is_empty(), "it goes with its window");
 }
 
 #[test]

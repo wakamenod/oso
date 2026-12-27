@@ -12,7 +12,8 @@ use oso_core::frame::{CellRect, PixelRect};
 use super::tiles::{draw_tile, in_tile};
 use super::{Draws, recolour};
 use crate::image::{ImageDraw, ImageInstance, MAX_IMAGES, MAX_MARKS};
-use crate::pane::{Face, ImageMark, ImageView, PaneImage, Placement, Shown, TextView};
+use crate::live::LiveImage;
+use crate::pane::{Face, ImageMark, ImageView, PaneImage, Picture, Placement, Shown, TextView};
 use crate::text::Layout;
 
 /// How far a dimmed picture goes towards the background.
@@ -48,7 +49,7 @@ pub(super) fn draw_image(
     };
     let (fore, back) = recolour::colours(view.recolour, &draws.theme);
     draws.images.push(ImageDraw {
-        image: image.clone(),
+        image: Picture::Still(image.clone()),
         instance: ImageInstance {
             dim,
             fore,
@@ -58,6 +59,26 @@ pub(super) fn draw_image(
     });
     if let Placement::Shown(shown) = view.placement {
         draw_marks(draws, image, view.marks, (rect, shown));
+    }
+}
+
+/// Adds `image`, a frame of a picture that moves, over `region` as `shown` says, if there is
+/// room.
+pub(super) fn draw_live(
+    draws: &mut Draws,
+    image: &LiveImage,
+    shown: Shown,
+    (layout, region): (&Layout, CellRect),
+) {
+    if pictures(draws) >= MAX_IMAGES {
+        return;
+    }
+    let rect = layout.frame_cells(region);
+    if let Some(instance) = rect.and_then(|rect| shown_in(rect, shown)) {
+        draws.images.push(ImageDraw {
+            image: Picture::Live(image.clone()),
+            instance,
+        });
     }
 }
 
@@ -87,7 +108,7 @@ fn draw_marks(
         let paper = draws.theme.background(mark.face);
         let [r, g, b, _] = draws.theme.foreground(mark.face);
         draws.images.push(ImageDraw {
-            image: image.clone(),
+            image: Picture::Still(image.clone()),
             instance: ImageInstance {
                 dim: paper,
                 ink: [r, g, b, 1.0],
@@ -170,7 +191,7 @@ pub(super) fn draw_row_pictures(draws: &mut Draws, view: &TextView<'_>, layout: 
         if let Some(mut instance) = shown_in(rect, shown) {
             instance.back[3] = faded_over(draws.theme.background(Face::Text), picture.faded);
             draws.images.push(ImageDraw {
-                image: picture.image.clone(),
+                image: Picture::Still(picture.image.clone()),
                 instance,
             });
         }
@@ -219,7 +240,7 @@ pub(super) fn draw_icons(
             continue;
         };
         draws.images.push(ImageDraw {
-            image: image.clone(),
+            image: Picture::Still(image.clone()),
             instance,
         });
     }
@@ -382,7 +403,7 @@ mod tests {
     use super::{fitted, part_in, picture_point, placed, shown_area, shown_in, shown_point};
     use crate::image::{ImageInstance, MAX_MARKS};
     use crate::pane::{
-        Face, ImageMark, ImageView, PaneContent, PaneImage, Placement, RowPicture, Shown,
+        Face, ImageMark, ImageView, PaneContent, PaneImage, Picture, Placement, RowPicture, Shown,
     };
     use crate::scene::Scene;
     use crate::scene::tests::{FakeAtlas, LIMITS, build, pane, rect, theme};
@@ -648,7 +669,10 @@ mod tests {
             .iter()
             .zip([Face::SearchCurrent, Face::SearchMatch])
         {
-            assert_eq!(draw.image.id, 7, "the page's own texture");
+            let Picture::Still(image) = &draw.image else {
+                panic!("a page does not move");
+            };
+            assert_eq!(image.id, 7, "the page's own texture");
             assert_eq!(draw.instance.dim, theme().background(face));
             let [r, g, b, _] = theme().foreground(face);
             assert_eq!(draw.instance.ink, [r, g, b, 1.0]);

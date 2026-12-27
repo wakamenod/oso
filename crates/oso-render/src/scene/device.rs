@@ -7,10 +7,10 @@
 use oso_core::frame::{CellRect, PixelRect};
 use oso_platform::text::TextSystem;
 
-use super::image_pane::draw_image;
+use super::image_pane::{draw_image, draw_live};
 use super::lines::draw_lines;
 use super::{Draws, GlyphSource, panel};
-use crate::pane::{DeviceView, Face, ImageView, Placement, Shown};
+use crate::pane::{DeviceFrame, DeviceView, Face, ImageView, Picture, Placement, Shown};
 use crate::rows::Rows;
 use crate::shape::MAX_ROUNDED;
 use crate::text::Layout;
@@ -69,32 +69,8 @@ pub(super) fn draw_device<G: GlyphSource>(
         .flatten();
     let room = MAX_ROUNDED.saturating_sub(draws.rounded.len());
     (draws.rounded).extend(around.into_iter().chain(empty).take(room));
-    if let Some(image) = view.image {
-        let [left, top, width, height] = frame.screen;
-        let shown = Shown {
-            width,
-            height,
-            scroll: (0, 0),
-            turns: 0,
-            flipped: false,
-            inset: (left, top),
-        };
-        let image = ImageView {
-            image,
-            dim: false,
-            placement: Placement::Shown(shown),
-            marks: &[],
-            recolour: None,
-        };
-        let before = draws.images.len();
-        draw_image(draws, &image, layout, region);
-        // A still's corners are square: those that reach past the frame, black by `simctl`'s mask,
-        // are cut.
-        if frame.corners_reach_out() {
-            for drawn in &mut draws.images[before..] {
-                drawn.instance.radius = radius;
-            }
-        }
+    if let Some(picture) = view.image {
+        draw_picture(draws, picture, frame, (layout, region));
     }
     // Undimmed, so that a key's glyphs are told by the colour they are drawn in: the frame's words
     // stay as they are in a window not in use.
@@ -117,16 +93,55 @@ pub(super) fn draw_device<G: GlyphSource>(
     draws.dim.amount = dim;
 }
 
+/// Draws `picture` on `frame`'s screen.
+fn draw_picture(
+    draws: &mut Draws,
+    picture: &Picture,
+    frame: DeviceFrame,
+    (layout, region): (&Layout, CellRect),
+) {
+    let [left, top, width, height] = frame.screen;
+    let shown = Shown {
+        width,
+        height,
+        scroll: (0, 0),
+        turns: 0,
+        flipped: false,
+        inset: (left, top),
+    };
+    let before = draws.images.len();
+    match picture {
+        Picture::Still(image) => {
+            let image = ImageView {
+                image,
+                dim: false,
+                placement: Placement::Shown(shown),
+                marks: &[],
+                recolour: None,
+            };
+            draw_image(draws, &image, layout, region);
+        }
+        Picture::Live(image) => draw_live(draws, image, shown, (layout, region)),
+    }
+    // A picture's corners are square: those that reach past the frame are cut. A still's are
+    // black by `simctl`'s mask, and a live frame's show what is on the screen.
+    if frame.corners_reach_out() {
+        for drawn in &mut draws.images[before..] {
+            drawn.instance.radius = frame.radius();
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{EMPTY, KEYS, LINE, WORDS, colour};
-    use crate::pane::{DeviceFrame, DeviceView, Face, PaneContent, PaneImage, Span};
+    use crate::pane::{DeviceFrame, DeviceView, Face, PaneContent, PaneImage, Picture, Span};
     use crate::scene::Scene;
     use crate::scene::tests::{FakeAtlas, LIMITS, build, pane, rect};
     use crate::theme::themes;
 
     /// A pane of 20 rows of 20 px by 40 cells of 10 and what it draws in the theme at `theme`.
-    fn drawn(theme: usize, image: Option<&PaneImage>, dim: f32) -> Scene {
+    fn drawn(theme: usize, image: Option<&Picture>, dim: f32) -> Scene {
         let words: [&[Span<'_>]; 2] = [
             &[Span {
                 text: "off",
@@ -170,15 +185,15 @@ mod tests {
 
     #[test]
     fn a_picture_fills_the_screen_inside_the_frame() {
-        let image = PaneImage {
+        let still = Picture::Still(PaneImage {
             id: 1,
             version: 1,
             keep: false,
             width: 2,
             height: 4,
             pixels: vec![255; 32].into(),
-        };
-        let scene = drawn(0, Some(&image), 0.0);
+        });
+        let scene = drawn(0, Some(&still), 0.0);
         assert_eq!(scene.rounded().len(), 1, "no empty screen under it");
         let [picture] = scene.images() else {
             panic!("one picture");

@@ -27,6 +27,8 @@ use worker::{Job, Told, Worker};
 
 mod carried;
 mod choose;
+#[cfg(feature = "dev")]
+mod made_up;
 mod picture;
 mod shown;
 mod simctl;
@@ -53,6 +55,8 @@ pub(in crate::app) struct Devices {
     question: Option<Question>,
     /// The person agreed to it as they left.
     shut_down_at_exit: bool,
+    #[cfg(feature = "dev")]
+    made_up: Option<made_up::MadeUp>,
 }
 
 /// A device oso turned on, which no buffer shows any more.
@@ -269,6 +273,9 @@ impl App {
     pub(super) fn device_told(&mut self, Done(told): Done) {
         let now = Instant::now();
         match told {
+            // Many a second, and it changes nothing the editor knows.
+            #[cfg(feature = "dev")]
+            Told::Frame(udid, frame) => return self.device_frame(&udid, frame),
             Told::Listed(list) => self.devices_listed(list),
             Told::TurnedOn(udid) => match self.devices.of_udid(&udid) {
                 Some(shown) => shown.turned_on = true,

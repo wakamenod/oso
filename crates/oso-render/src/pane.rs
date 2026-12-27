@@ -12,7 +12,7 @@ use oso_core::frame::CellRect;
 use oso_core::syntax::Highlights;
 use oso_core::window::Screen;
 
-pub use device::{DeviceFrame, DeviceView};
+pub use device::{DeviceFrame, DeviceView, Picture};
 pub use face::Face;
 pub use lift::Lift;
 pub(crate) use look::Look;

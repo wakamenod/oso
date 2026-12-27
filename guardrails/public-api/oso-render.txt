@@ -451,6 +451,19 @@ impl core::fmt::Debug for oso_render::InFloat
 pub fn oso_render::InFloat::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_render::InFloat
 impl core::marker::StructuralPartialEq for oso_render::InFloat
+pub enum oso_render::NotWritten
+pub oso_render::NotWritten::Gone
+pub oso_render::NotWritten::NoneFree
+pub oso_render::NotWritten::Refused
+impl core::clone::Clone for oso_render::NotWritten
+pub fn oso_render::NotWritten::clone(&self) -> oso_render::NotWritten
+impl core::cmp::Eq for oso_render::NotWritten
+impl core::cmp::PartialEq for oso_render::NotWritten
+pub fn oso_render::NotWritten::eq(&self, &oso_render::NotWritten) -> bool
+impl core::fmt::Debug for oso_render::NotWritten
+pub fn oso_render::NotWritten::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_render::NotWritten
+impl core::marker::StructuralPartialEq for oso_render::NotWritten
 pub enum oso_render::PaneContent<'a>
 pub oso_render::PaneContent::Device(oso_render::DeviceView<'a>)
 pub oso_render::PaneContent::Divider
@@ -484,6 +497,11 @@ pub fn oso_render::PaneRows<'a>::default() -> oso_render::PaneRows<'a>
 impl<'a> core::fmt::Debug for oso_render::PaneRows<'a>
 pub fn oso_render::PaneRows<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'a> core::marker::Copy for oso_render::PaneRows<'a>
+pub enum oso_render::Picture
+pub oso_render::Picture::Live(oso_render::LiveImage)
+pub oso_render::Picture::Still(oso_render::PaneImage)
+impl core::clone::Clone for oso_render::Picture
+pub fn oso_render::Picture::clone(&self) -> oso_render::Picture
 pub enum oso_render::Placement
 pub oso_render::Placement::Shown(oso_render::Shown)
 pub oso_render::Placement::Width
@@ -586,7 +604,7 @@ impl core::marker::Copy for oso_render::DeviceFrame
 impl core::marker::StructuralPartialEq for oso_render::DeviceFrame
 pub struct oso_render::DeviceView<'a>
 pub oso_render::DeviceView::frame: oso_render::DeviceFrame
-pub oso_render::DeviceView::image: core::option::Option<&'a oso_render::PaneImage>
+pub oso_render::DeviceView::image: core::option::Option<&'a oso_render::Picture>
 pub oso_render::DeviceView::words: &'a [&'a [oso_render::Span<'a>]]
 pub struct oso_render::Drawable
 impl core::fmt::Debug for oso_render::Drawable
@@ -799,6 +817,16 @@ impl core::fmt::Debug for oso_render::Lift
 pub fn oso_render::Lift::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_render::Lift
 impl core::marker::StructuralPartialEq for oso_render::Lift
+pub struct oso_render::LiveFrames
+impl oso_render::LiveFrames
+pub fn oso_render::LiveFrames::write(&mut self, (u32, u32), u32, &[u8]) -> core::result::Result<oso_render::LiveImage, oso_render::NotWritten>
+pub struct oso_render::LiveImage(_)
+impl oso_render::LiveImage
+pub fn oso_render::LiveImage::size(&self) -> (u32, u32)
+impl core::clone::Clone for oso_render::LiveImage
+pub fn oso_render::LiveImage::clone(&self) -> oso_render::LiveImage
+impl core::fmt::Debug for oso_render::LiveImage
+pub fn oso_render::LiveImage::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_render::MarkedLines<'a>
 pub oso_render::MarkedLines::lines: &'a [&'a [oso_render::Span<'a>]]
 pub oso_render::MarkedLines::marks: &'a [(usize, usize)]
@@ -867,6 +895,7 @@ pub fn oso_render::RenderState::cell_metrics(&self) -> oso_platform::text::CellM
 pub fn oso_render::RenderState::frame_size(&self) -> oso_core::frame::FrameSize
 pub fn oso_render::RenderState::last_acquire_wait(&self) -> core::time::Duration
 pub fn oso_render::RenderState::last_frame_times(&self) -> oso_render::FrameTimes
+pub fn oso_render::RenderState::live_frames(&self, u64, impl core::ops::function::Fn() + core::marker::Send + core::marker::Sync + 'static) -> oso_render::LiveFrames
 pub async fn oso_render::RenderState::new(alloc::sync::Arc<dyn wgpu::api::surface::DisplayAndWindowHandle>, u32, u32, alloc::boxed::Box<dyn oso_platform::text::TextSystem>, alloc::boxed::Box<dyn oso_platform::text::TextSystem>) -> Self
 pub fn oso_render::RenderState::pixel_grid(&self) -> oso_core::frame::pixels::PixelGrid
 pub fn oso_render::RenderState::presented_frames(&self) -> u64

@@ -212,8 +212,9 @@ of step 1 stays: the frame, the keys, the questions, and `s`, which still saves 
   another size, so the sizes are agreed again, with new memory. The simulator's own picture stays upright then, with the
   app on its side in it, so the helper turns the picture as it copies.
 - **The helper copies each frame at full size** into a place oso gave back, and says which. oso copies it out on the
-  devices' side, not on the UI thread, gives the place back and keeps only the newest. An honest helper so never tears
-  a frame, and a hostile one only gives wrong pixels. Every length is checked at each copy. The GPU scales the frame.
+  devices' side, not on the UI thread, into a buffer of the GPU's, gives the place back and keeps only the newest. An
+  honest helper so never tears a frame, and a hostile one only gives wrong pixels. Every length is checked at each copy.
+  The GPU scales the frame.
 - **oso draws the newest frame at every second refresh** (the author, 2026-12-25), as it draws a float's motion ([ADR
   0258](0258-frames-paced-by-the-display.md), "A motion's frames"): 60 a second at 120 Hz, 50 at 100 Hz and 30 at 60
   Hz. A key's, a terminal's or a worker's frame is drawn when it is now, and takes the newest device frame with it.
@@ -236,9 +237,37 @@ ms.**
   dragged, against the same window with the device still. The median of 5 runs may be 1 ms higher, and no run may pass
   8 ms.
 - Today's costs, from ADR 0258: 2.4 ms on a MacBook at 100 Hz, typing into `M-x`, and 4.6 ms on a Mac mini at 60 Hz.
-- What uploading 12.8 MB costs is not known. If the limit is not kept, the frames are halved again first. A surface
-  shared with the GPU, with no copy, needs more `unsafe` and a Mach port between processes, so it comes back to the
-  author.
+- **Measured on 2026-12-25,** at 100 Hz, beside a made-up device that moves, five runs of 400 keys each. Here the UI
+  thread copied each frame for the GPU:
+
+  | Frame | p99, device still | p99, device moving | More | Longest key |
+  |---|---|---|---|---|
+  | Full size, 12.8 MB | 1.96 ms | 6.35 ms | 4.39 ms | 8.40 ms |
+  | Half as wide and high, 3.2 MB | 1.98 ms | 3.00 ms | 1.02 ms | 4.16 ms |
+
+- **So the copy leaves the UI thread** (the author, 2026-12-25), in place of halving the frames first, as this step said
+  before. The devices' side writes a frame into a buffer of the GPU's that is mapped into oso's memory, and the UI
+  thread only tells the GPU to copy it into the texture. The frames stay at full size, and it needs no `unsafe`.
+- **Three buffers a device:** one drawn, one waiting and one being written. A waiting frame that a newer one replaces
+  gives its buffer back at once. With none free the UI thread waits for nothing: the devices' side writes its newest
+  frame when one is. A row in them is a multiple of 256 bytes long, so that an iPhone 17 takes 40 MB.
+- **Measured so on 2026-12-26,** at full size, again at 100 Hz, five runs of 400 keys each. This is the figure for the
+  limit, and it is kept:
+
+  | Device | p99, median | p99, the worst run | Longest key |
+  |---|---|---|---|
+  | Still | 3.45 ms | 3.56 ms | 4.18 ms |
+  | Moving, 50 frames a second | 3.40 ms | 3.55 ms | 4.24 ms |
+
+- **The still case was slower that day** than on 2026-12-25: 3.45 ms and not 1.96. A second sitting on 2026-12-27
+  looked for the reason. At most two runs a case count. Seven more were left out, as a build ran beside them, and main
+  without this part gave no number: it was built without an answer that the benchmark needs. In the runs that count,
+  the same program as on 2026-12-26 had a p99 of 1.94 and 1.79 ms beside a still device, 1.90 and 2.03 ms beside a moving
+  one, and 1.77 and 1.83 ms beside none. A program from before this part had 1.86 and 1.84 ms beside a still device. So
+  the slowness was probably the Mac's state on 2026-12-26 and not oso's code. That is an inference: the cause is not
+  known.
+- Frames half as wide and high were not needed. A surface shared with the GPU, with no copy, would need more `unsafe`
+  and a Mach port between processes.
 
 **Where the code goes**
 
