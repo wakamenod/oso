@@ -35,7 +35,7 @@ const fn person(name: &'static str, doc: &'static str, run: CommandFn) -> Comman
 pub const COMMANDS: &[Command] = &[
     person(
         "search-list-results",
-        "Close the prompt of a project's search or of a buffer's lines, and list what it finds in a buffer, *search: NAME*, in this window.\n\nM-s o in project-search's prompt and in consult-line's. The project, or the one file, is searched again, and each line found shows whole under its file's path, after its number. A file open with unsaved edits is searched as its buffer has it. A file that may hold secrets shows its lines' numbers and no text. The list is read-only; in it, n and p go by line, M-n and M-p by file, RET goes to a line's place, C-o shows it in another window, g searches again and q hides the list. A project has one list, and so has a file; its next one takes the place of it. In consult-line's prompt, with nothing typed, every line that is not empty is listed; a buffer with no file has no list, nor has a file that may hold secrets.",
+        "Close the prompt of a project's search, of a buffer's lines or of a language server's places, and list what it finds in a buffer, *search: NAME*, in this window.\n\nM-s o in project-search's prompt and in consult-line's. The project, or the one file, is searched again, and each line found shows whole under its file's path, after its number. A file open with unsaved edits is searched as its buffer has it. A file that may hold secrets shows its lines' numbers and no text. The list is read-only; in it, n and p go by line, M-n and M-p by file, RET goes to a line's place, C-o shows it in another window, g searches again and q hides the list. A project has one list, and so has a file; its next one takes the place of it. In consult-line's prompt, with nothing typed, every line that is not empty is listed; a buffer with no file has no list, nor has a file that may hold secrets.\n\nThe references, definitions and implementations a language server found are listed by M-s o in their prompt, in *references: NAME* and so on: the places the input leaves, one line for several on it. The server is not asked again, so g says how to ask it. A place outside the server's root is listed, and a change to it is refused; those in files that may hold secrets are counted and left out.",
         list_results,
     ),
     person(
@@ -60,7 +60,7 @@ pub const COMMANDS: &[Command] = &[
     ),
     person(
         "search-results-again",
-        "In a list of search results, search again for what it lists.\n\nThe list stays until the new one is found; the cursor then stays on its line, or on the one nearest to it in its file.",
+        "In a list of search results, search again for what it lists. A language server's places are not: ask the server again.\n\nThe list stays until the new one is found; the cursor then stays on its line, or on the one nearest to it in its file.",
         again,
     ),
     person(

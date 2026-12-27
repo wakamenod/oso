@@ -579,6 +579,11 @@ every line that is not empty. The list works like a project's, and your changes 
 listed. If the file had unsaved changes before, it is changed but not saved, and oso says so. A buffer
 with no file has no such list, nor has a file that may hold secrets.
 
+`M-s o` also works in the list that `M-?` opens, and in the ones for several definitions or
+implementations. What you typed there decides which places are listed. A place outside the project, such as
+one in a library, is listed too, but a change to it is refused. `g` does not work in this list: use `M-?`
+again.
+
 ## SQL files
 
 `.sql`, `.ddl`, `.dml`, `.pgsql`, `.psql` and `.mysql` files open in SQL mode. Say in `config.toml` which

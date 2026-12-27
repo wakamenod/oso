@@ -628,7 +628,13 @@ src/main.rs
   `g` says `The file's buffer was closed: visit the file first` once that was killed. The prompt stays for
   a buffer with no file (`Only a file's lines can be listed`), and for a file that still loads or may hold
   secrets.
-- After applying such a list, the echo area says itself why the file was not saved: `Changed 2 lines in 1
+- `M-s o` in the float of a language server's places (`M-?`, several definitions or implementations) lists
+  those the input leaves, in `*references: oso*`, `*definitions: oso*` or `*implementations: oso*`. The first
+  line reads `12 lines in 3 files with references in oso`, then if so `; 2 places left out: their files may
+  hold secrets` and `; not every place could be read`. A file outside the server's root stands last, under
+  its whole path, and a change to it is refused. `g` says `Ask the server again with M-? at the name`. While
+  the places have not come the prompt stays and says so.
+- After applying a list of one file's lines, the echo area says itself why the file was not saved: `Changed 2 lines in 1
   file; not saved: it had unsaved changes before`.
 
 ### Searching the buffer's lines (`M-s l`)

@@ -23,6 +23,7 @@ use oso_core::project::{LineQuery, MAX_ROWS, row_text};
 use oso_platform::file_meta::Directory;
 
 use super::near::Near;
+use super::placed::{PlaceAt, Places, Wanted};
 use super::read::{Hit, search_file};
 use super::whole::{RopeReader, Watched, Whole};
 
@@ -353,6 +354,7 @@ impl Searcher {
             secret,
             source,
             every: false,
+            places: None,
             read: 0,
             near: Near::new(whole.hasher()),
             lines: Vec::new(),
@@ -366,21 +368,9 @@ impl Searcher {
     /// Searches `text`, an open file's, for whole lines, every one that is not empty if nothing is
     /// asked for.
     pub(super) fn run_text(&mut self, search: &Search, text: &ListedText) -> Vec<ResultLine> {
-        let Some(whole) = &search.whole else {
-            return Vec::new();
-        };
-        let listing = Listing {
-            search,
-            whole,
-            path: Arc::clone(&text.name),
-            secret: false,
-            source: text.source,
-            every: true,
-            read: 0,
-            near: Near::new(whole.hasher()),
-            lines: Vec::new(),
-        };
-        let Some((lines, read)) = self.list(listing, &mut RopeReader::new(&text.text)) else {
+        let from = (Arc::clone(&text.name), text.source);
+        let mut reader = RopeReader::new(&text.text);
+        let Some((lines, read)) = self.run_every(search, from, None, &mut reader) else {
             return Vec::new();
         };
         // A NUL, or a line longer than is read, ends it before the text does.
@@ -388,6 +378,44 @@ impl Searcher {
             search.incomplete.store(true, Ordering::Relaxed);
         }
         lines
+    }
+
+    /// The whole lines at `places` of what `reader` gives, which is of the file at the path of
+    /// `from`, read from its source.
+    pub(super) fn run_places(
+        &mut self,
+        search: &Search,
+        from: (Arc<str>, ResultSource),
+        places: Vec<PlaceAt>,
+        reader: &mut dyn Read,
+    ) -> Vec<ResultLine> {
+        self.run_every(search, from, Some(Places::new(places)), reader)
+            .map_or_else(Vec::new, |(lines, _)| lines)
+    }
+
+    /// The lines `search` finds of what `reader` gives, or of those the ones at `places`, and how
+    /// many bytes were searched.
+    fn run_every(
+        &mut self,
+        search: &Search,
+        (path, source): (Arc<str>, ResultSource),
+        places: Option<Places>,
+        reader: &mut dyn Read,
+    ) -> Option<(Vec<ResultLine>, u64)> {
+        let whole = search.whole.as_ref()?;
+        let listing = Listing {
+            search,
+            whole,
+            path,
+            secret: false,
+            source,
+            every: true,
+            places,
+            read: 0,
+            near: Near::new(whole.hasher()),
+            lines: Vec::new(),
+        };
+        self.list(listing, reader)
     }
 
     /// The lines `listing` takes of what `reader` gives, and how many bytes were searched.
@@ -428,6 +456,8 @@ struct Listing<'a> {
     source: ResultSource,
     /// Whether a query of nothing lists every line.
     every: bool,
+    /// The places whose lines alone are taken, if it is asked for those.
+    places: Option<Places>,
     /// How many bytes were searched.
     read: u64,
     near: Near<'a>,
@@ -436,6 +466,12 @@ struct Listing<'a> {
 
 impl Hit for Listing<'_> {
     fn hit(&mut self, line: usize, offset: u64, bytes: &[u8], first: Range<usize>) -> bool {
+        let first = match (self.places.as_mut()).map(|places| places.look(line, bytes)) {
+            None => first,
+            Some(Wanted::At(at)) => at,
+            Some(Wanted::No) => return true,
+            Some(Wanted::Over) => return false,
+        };
         if !self.search.take_row() {
             return false;
         }

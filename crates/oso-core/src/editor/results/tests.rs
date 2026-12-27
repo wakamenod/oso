@@ -42,6 +42,7 @@ pub(super) fn page(search: &ResultsSearch, lines: Vec<ResultLine>) -> ResultsPag
         input: search.input.as_deref(),
         project: &search.name,
         cut: false,
+        places: None,
     };
     ResultsPage::new(&heading, lines, &search.query)
 }

@@ -14,6 +14,7 @@
 
 use std::collections::HashMap;
 use std::ops::Range;
+use std::path::Path;
 use std::sync::Arc;
 
 use super::applying::ResultOutcome;
@@ -24,6 +25,12 @@ use crate::load::{Builder, Reloaded};
 use crate::project::{LineQuery, cut_bounds, push_cut};
 use crate::rope::Rope;
 use crate::syntax::{Highlight, Highlights};
+
+mod title;
+
+pub use title::ResultsHeading;
+pub(in crate::editor) use title::counted;
+use title::{printable, title};
 
 /// The most bytes of a line a list shows whole.
 pub const MAX_RESULT_LINE: usize = 4 * 1024;
@@ -181,16 +188,6 @@ fn shown(line: &[u8], first: Range<usize>) -> Box<str> {
     let mut text = String::with_capacity(end - start + 2 * '…'.len_utf8());
     push_cut(&mut text, line, cut_bounds(line, start, end));
     text.into()
-}
-
-/// What a list's first line says of its search.
-pub struct ResultsHeading<'a> {
-    /// What was typed, if it may show.
-    pub input: Option<&'a str>,
-    /// The project's name.
-    pub project: &'a str,
-    /// The search stopped at a limit, or could not read some file.
-    pub cut: bool,
 }
 
 /// Where a line of a list's text leads: its file's path from the root, the line from 1, and the
@@ -453,54 +450,13 @@ impl ResultsPage {
     }
 }
 
-/// Puts `lines` in the order a list shows them.
+/// Puts `lines` in the order a list shows them: by path, those outside its root, whose paths are
+/// whole, last.
 fn in_order(lines: &mut [ResultLine]) {
-    lines.sort_by(|a, b| a.path.cmp(&b.path).then(a.line.cmp(&b.line)));
-}
-
-/// The list's first line.
-fn title(heading: &ResultsHeading<'_>, lines: &[ResultLine]) -> String {
-    let mut files = 0;
-    let mut last: Option<&str> = None;
-    for line in lines {
-        if last != Some(&*line.path) {
-            files += 1;
-            last = Some(&line.path);
-        }
-    }
-    let count = counted(lines.len(), files);
-    let sought = (heading.input).map_or_else(
-        || "what was typed".to_owned(),
-        |input| format!("\"{}\"", printable(input)),
-    );
-    let project = printable(heading.project);
-    let cut = if heading.cut {
-        "; not everything was searched"
-    } else {
-        ""
-    };
-    format!("{count} for {sought} in {project}{cut}")
-}
-
-/// `12 lines in 3 files`.
-pub(in crate::editor) fn counted(lines: usize, files: usize) -> String {
-    if lines == 0 {
-        return "No lines".to_owned();
-    }
-    let s = |count: usize| if count == 1 { "" } else { "s" };
-    format!("{lines} line{} in {files} file{}", s(lines), s(files))
-}
-
-/// `text` with each control character as U+FFFD.
-fn printable(text: &str) -> String {
-    let shown = |c: char| {
-        if c.is_control() {
-            char::REPLACEMENT_CHARACTER
-        } else {
-            c
-        }
-    };
-    text.chars().map(shown).collect()
+    lines.sort_by(|a, b| {
+        let outside = |line: &ResultLine| Path::new(&*line.path).is_absolute();
+        (outside(a), &a.path, a.line).cmp(&(outside(b), &b.path, b.line))
+    });
 }
 
 /// What a list's rows look like: a file's path on a line of its own, after an empty one, and under

@@ -8,8 +8,8 @@ use oso_core::keymap::Keymap;
 
 use super::{complete, minibuffer};
 
-/// Key sequences and the commands they run in the prompt of a project's search or of a
-/// buffer's lines, over completion's.
+/// Key sequences and the commands they run in the prompt of a project's search, of a buffer's
+/// lines or of a language server's places, over completion's.
 pub const IN_PROMPT: &[(&str, &str)] = &[("M-s o", "search-list-results")];
 
 /// Key sequences and the commands they run in a list of search results only.

@@ -280,8 +280,21 @@ impl Editor {
     }
 
     /// What the list of places open lists, if one is.
-    pub(super) fn xrefs_kind(&self) -> Option<XrefKind> {
+    pub(in crate::editor) fn xrefs_kind(&self) -> Option<XrefKind> {
         self.servers.xrefs_of.filter(|_| self.lists_xrefs())
+    }
+
+    /// The server's root of the list of places.
+    pub(in crate::editor) fn xrefs_root(&self) -> &Path {
+        &self.servers.xrefs.root
+    }
+
+    /// The file and the place now of the row `item` of the list of places.
+    pub(in crate::editor) fn xref_hit(&self, item: usize) -> Option<(PathBuf, ListedHit)> {
+        let place = self.servers.xrefs.places.get(item)?;
+        let whole = (place.path.clone(), place.line);
+        let hit = (self.servers.xrefs).hit_of(self, (item, place.at), whole);
+        Some((place.path.clone(), hit))
     }
 
     /// The row `item` of the list of places, for its view.

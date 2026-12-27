@@ -440,8 +440,10 @@ impl Keymaps {
         if editor.searches_conversations() {
             // `session-search` (ADR 0145).
             self.modes.searching()
-        } else if editor.searches_files() || editor.searches_lines() {
-            // `M-s o` in a search of a project or of a buffer's lines (ADR 0368).
+        } else if editor.searches_files() || editor.searches_lines() || editor.lists_server_places()
+        {
+            // `M-s o` in a search of a project or of a buffer's lines, and in a list of a language
+            // server's places (ADR 0368).
             self.modes.searching_files()
         } else if history == crate::commands::agent_sessions::PICK {
             // The float `claude` opens marks and archives sessions (ADR 0333).

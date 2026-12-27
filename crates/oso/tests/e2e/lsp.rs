@@ -1157,7 +1157,7 @@ fn an_agent_reads_the_diagnostics_and_the_counts() {
 /// A project whose `main.rs` the fake server follows, scripted with definitions and references
 /// in it and in `lib/std.rs`, outside any project; the app on `main.rs`, its server following
 /// it, and the file outside's URI.
-fn answering_places(name: &str) -> (Scratch, App, String) {
+pub(super) fn answering_places(name: &str) -> (Scratch, App, String) {
     let scratch = Scratch::new(name);
     set_mode(scratch.path(), 0o700);
     let root = project(&scratch, "proj-lsp", &["main.rs"]);
