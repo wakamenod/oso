@@ -752,6 +752,7 @@ pub fn oso_platform::process::Termination::wait(&self) -> std::io::error::Result
 impl core::fmt::Debug for oso_platform::process::Termination
 pub fn oso_platform::process::Termination::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub fn oso_platform::process::account_shell() -> core::option::Option<std::path::PathBuf>
+pub fn oso_platform::process::end_now(i32) -> never
 pub fn oso_platform::process::judge_external(&std::path::Path) -> std::io::error::Result<oso_platform::process::External>
 pub fn oso_platform::process::may_pass(&str) -> bool
 pub fn oso_platform::process::open_external(&oso_platform::process::External, core::option::Option<&std::path::Path>) -> std::io::error::Result<oso_platform::process::Child>

@@ -1,10 +1,10 @@
-//! Tests of a header's right group: a language server that starts.
+//! Tests of a header's right group: a language server that starts, and a device not selected.
 //!
 //! Must not depend on: the window or the renderer; a status's layout is read.
 
 use oso_core::buffer::Buffer;
 use oso_core::editor::{Editor, ServerFace, Status};
-use oso_core::frame::FrameSize;
+use oso_core::frame::{FrameSize, Way};
 use oso_render::Face;
 
 use super::super::header;
@@ -34,4 +34,44 @@ fn a_server_that_starts_is_fainter_than_one_that_runs() {
     }
     assert!(texts[0].ends_with("  lsp  1:0 "), "{:?}", texts[0]);
     assert!(texts.iter().all(|text| *text == texts[0]), "{texts:?}");
+}
+
+/// Beside the selected text a device says `still`, without its time, and nothing while it is live
+/// (ADR 0314, as amended). Its own window, selected, says all of it.
+#[test]
+fn a_device_not_selected_says_only_that_its_picture_is_a_still() {
+    let mut editor = Editor::with_buffer(Buffer::from_text("main.txt", "text\n"));
+    editor.set_frame_size(FrameSize {
+        rows: 10,
+        columns: 120,
+    });
+    let device = editor.add_device("*device: iPhone 17*", "iPhone 17");
+    let first = editor.window().id();
+    editor.split_window(Way::Across, false).unwrap();
+    let beside = editor.frame().windows()[1].0;
+    editor.select_window(beside);
+    editor.show(device);
+    let laid = |editor: &mut Editor, note: &str, window, columns| {
+        editor.set_mode_note(device, note.to_owned());
+        editor.select_window(window);
+        let mut status = Status::default();
+        editor.drawn_status_into(beside, &mut status);
+        let laid = header(&status, (None, false, None), (columns, None, None));
+        laid.spans.iter().map(|span| span.text).collect::<String>()
+    };
+    let still = laid(&mut editor, "still 14:26:05", first, 40);
+    assert!(still.ends_with("  still "), "{still:?}");
+    assert!(!still.contains("14:26"), "{still:?}");
+    for note in ["live", "booting", "off", "failed", "gone"] {
+        let quiet = laid(&mut editor, note, first, 40);
+        assert!(!quiet.contains(note), "{quiet:?}");
+    }
+    let selected = laid(&mut editor, "still 14:26:05", beside, 60);
+    assert!(selected.ends_with(" still 14:26:05 "), "{selected:?}");
+    // The device's name has the room before it, and the word is never cut.
+    for columns in 10..40 {
+        let narrow = laid(&mut editor, "still 14:26:05", first, columns);
+        let whole = narrow.contains("still") && narrow.contains("iPhone 17");
+        assert!(whole || !narrow.contains(" s"), "{narrow:?}");
+    }
 }

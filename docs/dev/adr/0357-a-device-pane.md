@@ -1,6 +1,6 @@
 # 0357. A device pane: the iOS Simulator in a window
 
-- Status: Accepted (the author, 2026-12-25), step 1 built, step 2 not yet
+- Status: Accepted (the author, 2026-12-25), steps 1 and 2 built, steps 3 to 8 not yet
 - Date: 2026-12-25
 
 ## Context
@@ -276,7 +276,8 @@ ms.**
 - `oso-device-helper`, a new crate that depends on `oso-device` and `oso-platform`. Its one module that calls
   Objective-C has the step's `unsafe`, each block with its `// SAFETY:` comment.
 - `oso-render`: a texture that is written again in place, in BGRA and with padded rows, as the frames come.
-- `oso`: `app/device/live.rs`, which starts, stops and shows.
+- `oso`: `app/device/live.rs`, the thread that starts and stops the helpers and writes the frames, and
+  `app/device/frames.rs`, which says on the UI thread which devices are live and shows what comes.
 - One new third-party crate, `objc2-io-surface`, for the surface a frame is in. The helper also uses `block2` and
   `dispatch2`, which oso was built with already (the author, 2026-12-26). The guard that keeps the system's crates to
   `oso-platform` ([ADR 0038](0038-architecture-guardrails.md)) names the helper's six as the one exception.
@@ -285,7 +286,37 @@ ms.**
 that a hidden device gets no frame, that a refused size makes no memory, that stills come back, and that the helper
 ends with its channel. No test loads a private framework or starts a real simulator.
 
-**Not tried yet,** and tried only with the author's leave: a Developer ID signature, and two devices at once.
+**Not tried yet,** and tried only with the author's leave: two devices at once.
+
+#### Step 2, as built
+
+What the step left open, decided by the author on 2026-12-26, from pictures:
+
+- **What shows is the newest thing that came,** a frame or a still, and the header says which. Stills go on until the
+  first frame, so a helper that is slow or fails leaves no empty screen. While the picture is live none are taken, and
+  `g` does nothing.
+- **Hidden means that no window shows the device, or that oso's own window is covered or minimised.** The helper then
+  ends at once and its memory goes. The last frame stays, 13 MB for an iPhone 17: when the device shows again it is
+  there at once, with `still` and the time it was hidden, until the first new one.
+- **Each end has its own words,** after `No live picture: ` in the echo area:
+
+  | The end | The words |
+  |---|---|
+  | A part is missing | `this Xcode has no …` |
+  | The helper is of another build | `oso was updated, and needs a restart for it` |
+  | It did not start | `its helper did not start: …` |
+  | No Xcode is chosen | `no Xcode is chosen (xcode-select)` |
+  | The GPU has no room | `the graphics card has no room for its frames` |
+  | Three early ends | what it said last, or `no frame came in 5 s`, `its helper ended by itself`, `its helper said what oso does not understand`, `there is no memory for its frames` |
+
+  A device that is off or gone needs none, as the header and the buffer say it. The words come once: hiding and showing
+  the device does not try again. `g`, `M-x device-open` and a boot do.
+- **With no helper beside oso there are no words,** only stills as in step 1, and a line in the log.
+- **Beside the selected text a device says `still`,** without its time, and nothing while it is live. A window not
+  selected said nothing of it before, so a picture that had stopped looked as one that moves ([ADR
+  0314](0314-what-the-pane-header-shows-beyond-0300.md), "A device's still, as amended").
+- **Two copies of a frame are made, none on the UI thread:** out of the shared memory, and into the GPU's buffer.
+  Writing straight into the GPU's buffer would save one, and was left out for a simpler `oso-device`.
 
 ### Steps 3 to 8, in outline
 

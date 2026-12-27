@@ -7,11 +7,12 @@
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel, sync_channel};
 use std::time::{Duration, Instant};
 
-use oso_render::{LiveImage, NotWritten};
+use oso_render::NotWritten;
 use serde_json::json;
 
+use super::live::Came;
 use super::picture::DEVICE_IDS;
-use super::shown::State;
+use super::shown::{State, Watch};
 use super::simctl::Udid;
 use super::worker::Told;
 use super::{App, Done, UserEvent};
@@ -27,22 +28,12 @@ const STEP: usize = 24;
 /// The longest side, as the live picture's limit is.
 const LONGEST: u32 = 4096;
 const UDID: &str = "00000000-0000-0000-0000-000000000000";
+/// Its run: the helpers' begin at 1.
+const RUN: u64 = 0;
 
 /// The made-up device, while its buffer is there: its thread ends when this goes.
 pub(super) struct MadeUp {
     _stop: Sender<()>,
-    /// How many frames oso had presented when one was asked for: until it presents another, that
-    /// one is on its way and takes the newest picture.
-    asked_at: Option<u64>,
-}
-
-/// A frame on its way to the UI thread.
-pub(in crate::app) struct Frame(LiveImage);
-
-impl std::fmt::Debug for Frame {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{:?}", self.0)
-    }
 }
 
 impl App {
@@ -74,6 +65,7 @@ impl App {
         if let Some(shown) = self.devices.of_buffer(buffer) {
             shown.becomes(State::On(None));
             shown.picture.size = Some((width, height));
+            shown.watch = Watch::Runs(RUN);
         }
         let (stop, stopped) = channel();
         let waker = self.waker.clone();
@@ -99,7 +91,7 @@ impl App {
                     };
                     match written {
                         Ok(image) => {
-                            let told = Told::Frame(udid.clone(), Frame(image));
+                            let told = Told::Live(udid.clone(), RUN, Came::Frame(image));
                             waker.send(UserEvent::Device(Done(told)))
                         }
                         Err(why) => {
@@ -110,34 +102,9 @@ impl App {
                 });
             })
             .map_err(|e| e.to_string())?;
-        self.devices.made_up = Some(MadeUp {
-            _stop: stop,
-            asked_at: None,
-        });
+        self.devices.made_up = Some(MadeUp { _stop: stop });
         self.request_redraw();
         Ok(json!({ "buffer": buffer.get() }))
-    }
-
-    /// A frame came: the newest is kept, and drawn at the second refresh from the last frame, or
-    /// with any frame before then (ADR 0258). Asked for once, as asking again would put it off.
-    pub(super) fn device_frame(&mut self, udid: &Udid, Frame(image): Frame) {
-        let Some(buffer) = self.devices.of_udid(udid).map(|shown| {
-            shown.picture.live = Some(image);
-            shown.buffer
-        }) else {
-            // Its buffer was killed.
-            self.devices.made_up = None;
-            return;
-        };
-        let seen = self.device_seen(buffer).0;
-        if let (Some(view), Some(made_up)) = (&self.view, &mut self.devices.made_up)
-            && seen
-        {
-            let presented = Some(view.render_state.presented_frames());
-            if std::mem::replace(&mut made_up.asked_at, presented) != presented {
-                view.window.motion_frame();
-            }
-        }
     }
 }
 

@@ -96,3 +96,30 @@ fn a_server_elsewhere_needs_no_toolchain_of_the_system_s() {
         None
     );
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn the_developer_directory_is_the_named_one_then_the_chosen_then_the_usual() {
+    let root = scratch("developer");
+    let dir = |name: &str| {
+        let dir = root.join(name);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    };
+    let (app, chosen, usual) = (dir("Named.app"), dir("chosen"), dir("usual"));
+    let inside = dir("Named.app/Contents/Developer");
+    let link = root.join("link");
+    let named = |named: &Path| chosen_dir(Some(named.as_os_str()), &link, &usual);
+    assert_eq!(chosen_dir(None, &link, &usual), Some(usual.clone()));
+    std::os::unix::fs::symlink(&chosen, &link).unwrap();
+    assert_eq!(chosen_dir(None, &link, &usual), Some(chosen.clone()));
+    assert_eq!(
+        chosen_dir(Some(OsStr::new("")), &link, &usual),
+        Some(chosen)
+    );
+    assert_eq!(named(&app), Some(inside.clone()));
+    assert_eq!(named(&inside), Some(inside));
+    // One that is not there is not passed over: `simctl` fails with it too.
+    assert_eq!(named(&root.join("none")), None);
+    fs::remove_dir_all(&root).unwrap();
+}

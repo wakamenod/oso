@@ -8,6 +8,7 @@
 use std::io::Seek;
 use std::time::Instant;
 
+use oso_core::buffer::BufferId;
 use oso_core::frame::PixelGrid;
 use oso_render::{DeviceFrame, PaneImage, Picture as Drawn};
 use oso_view::client::{Answer, Ask};
@@ -23,6 +24,14 @@ use crate::app::images::{REFIT_AFTER, refused_line, whole};
 pub(super) const DEVICE_IDS: u64 = (1 << 62) | (1 << 61);
 /// The cells left free at each side of the words on a screen.
 const MARGIN: usize = 1;
+/// Where a live picture's run is in its id, above every buffer's number: each run has a texture
+/// of its own, as its frames are counted anew.
+const RUN_AT: u32 = 40;
+
+/// The id of the live picture `run` of `buffer`'s device.
+pub(super) fn live_id(run: u64, buffer: BufferId) -> u64 {
+    DEVICE_IDS | (run << RUN_AT) | buffer.get()
+}
 
 impl Picture {
     /// What to ask of the last still for a frame whose screen `fits` gives, by the picture's
@@ -162,6 +171,8 @@ impl App {
                     ..
                 }) => {
                     shown.picture.size = shown.picture.coming;
+                    // It is newer than the last frame of a live picture that ended.
+                    shown.picture.live = None;
                     shown.picture.image = Some(PaneImage {
                         id: DEVICE_IDS | shown.buffer.get(),
                         version: self.images.new_version(),

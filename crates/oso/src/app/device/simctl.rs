@@ -149,13 +149,25 @@ pub(super) struct Simctl {
     boot_limit: Duration,
 }
 
+/// A dev build's end-to-end flow's stand-in for `xcrun`, at the path `OSO_DEV_SIMCTL` names.
+#[cfg(feature = "dev")]
+fn dev_program() -> Option<std::path::PathBuf> {
+    std::env::var_os("OSO_DEV_SIMCTL").map(Into::into)
+}
+
+#[cfg(not(feature = "dev"))]
+fn dev_program() -> Option<std::path::PathBuf> {
+    None
+}
+
 impl Simctl {
     /// # Errors
     ///
     /// That `xcrun` is not there.
     pub(super) fn find() -> Result<Self, Failed> {
+        let program = dev_program().unwrap_or_else(|| PROGRAM.into());
         let program =
-            Executable::absolute(PROGRAM).map_err(|e| Failed::NotStarted(e.to_string()))?;
+            Executable::absolute(program).map_err(|e| Failed::NotStarted(e.to_string()))?;
         Ok(Self {
             program,
             first: "simctl".into(),

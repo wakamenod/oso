@@ -11,13 +11,13 @@ use super::help::help_key;
 use super::update::{self, UpdateShown};
 use super::{
     COUNTS_AT, DEFAULT_ENCODING, ENCODING, NOTE, POSITION, PROJECT, REGION, SEGMENT_SPANS,
-    SEGMENTS, SERVER, SPACE, Segment, WAITS, again, blank,
+    SEGMENTS, SERVER, SPACE, Segment, WAITS, WAITS_AT, again, blank,
 };
 
 /// The right group's segments, in their order (ADR 0326), each in its faces and with no blank at
 /// either end: the state, quiet, the position, then where the window belongs, both faint (ADR
 /// 0354), its project and space said once when they have one name. A window not selected keeps only its error and warning counts
-/// (ADR 0314).
+/// and a device's `still` (ADR 0314).
 pub(super) fn right_group<'a>(
     status: &'a Status,
     (help, update): (Option<&'a str>, Option<&'a UpdateShown>),
@@ -46,6 +46,8 @@ pub(super) fn right_group<'a>(
     if !status.selected {
         return std::array::from_fn(|at| match at {
             COUNTS_AT => trimmed([again(&errors), again(&warnings), none(), none()], 0),
+            // It goes whole in a narrow row: a cut word would say nothing.
+            WAITS_AT => one(status.still, plain, WAITS),
             _ => Segment {
                 spans: blank(plain),
                 rank: 0,

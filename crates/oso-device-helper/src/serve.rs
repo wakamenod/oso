@@ -3,25 +3,33 @@
 //!
 //! Must not depend on: how a frame is got. A [`Screen`] gives it, and says when to look again.
 //!
-//! - Two threads come here: the one that reads what oso asks, and the one the [`Screen`] tells its
-//!   news on. Each looks at the screen and does what is due, one at a time. A third gets the screen
-//!   at the start and is gone then.
+//! - Two threads come here: one that does what oso asks, and the one the [`Screen`] tells its news
+//!   on. Each looks at the screen and does what is due, one at a time. A third gets the screen at
+//!   the start and is gone then.
+//! - The channel is read on a thread that calls no [`Screen`] and waits for none of the others, so
+//!   its end is seen also while a call of the screen's hangs.
 //! - News says only that something changed. With no place free nothing is sent, and the next place
 //!   that comes back takes the newest picture: so the last one before a still screen always
 //!   arrives, and those that nobody could take are left out.
 //! - One size is told at a time. While its memory is awaited nothing is written, and what oso
 //!   still frees is of the old memory.
-//! - The helper goes when its channel ends. After it said that the device is off, or why there is
-//!   no picture, it waits for that.
+//! - A thread that cannot start, or panics, ends the channel, with its reason.
+//! - The helper goes when its channel ends, whatever hangs, within [`LEAVE`]. After it said that the
+//!   device is off, or why there is no picture, it waits for that.
 
 use std::io;
 use std::os::fd::OwnedFd;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError, Weak, mpsc};
+use std::time::Duration;
 
 use oso_device::channel::Channel;
 use oso_device::limits::{Layout, PLACES};
 use oso_device::message::{Asked, PROTOCOL_VERSION, Told, Words};
+use oso_platform::control::ControlStream;
 use oso_platform::shared_map::SharedMapWriter;
+
+/// How long the screen has to let go of its device once the channel ended.
+const LEAVE: Duration = Duration::from_millis(500);
 
 /// What a [`Screen`] shows now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -76,13 +84,15 @@ impl News {
     }
 }
 
-/// Serves the oso at the other end of `channel` until that ends. `start` gets the screen, after
-/// the hello, and gives the news on. It may take long, or never end: it has a thread of its own, so
-/// that the end of the channel is seen meanwhile.
+/// Serves the oso at the other end of `channel` until that ends. A thread may still hang in a call
+/// of the screen's then, so the program is to end without waiting for any.
+///
+/// `start` gets the screen, after the hello, and gives the news on. It may take long, or never end:
+/// it has a thread of its own, so that the end of the channel is seen meanwhile.
 ///
 /// # Errors
 ///
-/// If the hello could not be said, or there is no thread.
+/// If the hello could not be said, or there is no thread or it panicked, which oso was told.
 pub fn serve(
     channel: Channel,
     start: impl FnOnce(News) -> Result<Box<dyn Screen>, NoScreen> + Send + 'static,
@@ -98,26 +108,79 @@ pub fn serve(
         memory: None,
         over: false,
     }));
+    let falls = || {
+        Ok::<_, io::Error>(Falls(
+            Arc::downgrade(&serving),
+            reader.stream().try_clone()?,
+        ))
+    };
+    let (its_fall, starts_fall) = (falls()?, falls()?);
     let starts = Arc::downgrade(&serving);
-    std::thread::Builder::new().spawn(move || {
-        let started = start(News(Weak::clone(&starts)));
-        // Without it the channel ended first, and a screen goes as it came.
-        if let Some(serving) = starts.upgrade() {
-            let unused = lock(&serving).starts(started);
-            // Not under the lock either, as at the end.
-            drop(unused);
+    let ((ask, asks), (say_gone, gone)) = (mpsc::channel(), mpsc::channel());
+    let does = std::thread::Builder::new().spawn(move || {
+        let _falls = its_fall;
+        for (asked, fd) in asks {
+            lock(&serving).asked(asked, fd);
         }
-    })?;
-    while let Ok((asked, fd)) = reader.asked() {
-        lock(&serving).asked(asked, fd);
+        let mut ended = lock(&serving);
+        ended.over = true;
+        let screen = ended.screen.take();
+        // Its end may wait for news under way, which waits for the lock: so not under it.
+        drop(ended);
+        drop(screen);
+        let _ = say_gone.send(());
+    });
+    let does = does.and_then(|_| {
+        std::thread::Builder::new().spawn(move || {
+            let _falls = starts_fall;
+            let started = start(News(Weak::clone(&starts)));
+            // Without it the channel ended first, and a screen goes as it came.
+            if let Some(serving) = starts.upgrade() {
+                let unused = lock(&serving).starts(started);
+                // Not under the lock either, as at the end.
+                drop(unused);
+            }
+        })
+    });
+    if let Err(error) = does {
+        // Nothing was said since the hello, so no two are mixed.
+        let why = format!("no thread: {error}");
+        let _ = reader.tell(&Told::Failed(Words::new(&why)));
+        return Err(error);
     }
-    let mut ended = lock(&serving);
-    ended.over = true;
-    let screen = ended.screen.take();
-    // Its end may wait for news under way, which waits for the lock: so not under it.
-    drop(ended);
-    drop(screen);
-    Ok(())
+    // Whatever those threads wait for, the end is seen here.
+    while let Ok(asked) = reader.asked() {
+        // It fails only once the thread is gone, which ends the channel too.
+        let _ = ask.send(asked);
+    }
+    drop(ask);
+    match gone.recv_timeout(LEAVE) {
+        Err(mpsc::RecvTimeoutError::Disconnected) => Err(io::Error::other("a thread fell")),
+        _ => Ok(()),
+    }
+}
+
+/// Held by a thread of [`serve`]'s: if that panics, oso is told, if nothing else is being said, and
+/// the channel ends, and with it the helper.
+struct Falls(Weak<Mutex<Serving>>, ControlStream);
+
+impl Drop for Falls {
+    fn drop(&mut self) {
+        if !std::thread::panicking() {
+            return;
+        }
+        if let Some(serving) = self.0.upgrade() {
+            let free = match serving.try_lock() {
+                Ok(free) => Some(free),
+                Err(TryLockError::Poisoned(free)) => Some(free.into_inner()),
+                Err(TryLockError::WouldBlock) => None,
+            };
+            if let Some(mut serving) = free.filter(|serving| !serving.over) {
+                serving.ends(&Told::Failed(Words::new("a fault in the helper")));
+            }
+        }
+        self.1.shutdown();
+    }
 }
 
 fn lock(serving: &Mutex<Serving>) -> MutexGuard<'_, Serving> {

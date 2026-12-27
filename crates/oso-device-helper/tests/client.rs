@@ -13,6 +13,8 @@ fn main() {
 #[cfg(unix)]
 mod unix {
     use std::ffi::OsStr;
+    use std::io::Write;
+    use std::os::fd::AsFd;
     use std::sync::mpsc::{Receiver, channel};
     use std::sync::{Arc, Mutex};
     use std::time::{Duration, Instant};
@@ -20,8 +22,11 @@ mod unix {
     use oso_device::channel::Channel;
     use oso_device::client::{End, Live, Lives, State};
     use oso_device::limits::Layout;
+    use oso_device::message::{Told, Words};
     use oso_platform::control::ControlStream;
-    use oso_platform::process::{Executable, start_time};
+    use oso_platform::process::{
+        Child, Executable, PassedFd, Sink, Source, Spawn, end_now, spawn, start_time,
+    };
 
     use oso_device_helper::serve::{News, NoScreen, Now, Screen, serve};
 
@@ -40,16 +45,40 @@ mod unix {
                 a_device_that_turns_shows_its_new_size();
                 off_and_missing_reach_oso();
                 the_helper_goes_with_the_last_who_wants_it();
+                the_helper_goes_with_oso_also_while_its_screen_hangs();
+                a_thread_that_panics_ends_the_helper_with_a_reason();
             }
         }
     }
 
     // --- The helper ---
 
-    struct MadeUp(Arc<Mutex<(Now, u32)>>);
+    /// What it shows, and which of its calls never returns, or panics.
+    struct MadeUp(Arc<Mutex<(Now, u32)>>, String, bool);
+
+    impl MadeUp {
+        fn hangs(&self, udid: &str) {
+            if self.1 == udid {
+                loop {
+                    std::thread::park();
+                }
+            }
+        }
+    }
+
+    impl Drop for MadeUp {
+        fn drop(&mut self) {
+            self.hangs("hangs at its end");
+        }
+    }
 
     impl Screen for MadeUp {
         fn now(&mut self) -> Now {
+            self.hangs("hangs");
+            if self.1 == "panics" && std::mem::replace(&mut self.2, true) {
+                // In the thread that does what oso asks: the first look is another's.
+                panic!("made up");
+            }
             self.0.lock().unwrap().0
         }
 
@@ -71,16 +100,16 @@ mod unix {
         assert_eq!(xcode.map(String::as_str), Some("/Xcode"));
         let channel = Channel::new(ControlStream::inherited().unwrap()).unwrap();
         let udid = udid.to_owned();
-        serve(channel, move |news| {
+        let served = serve(channel, move |news| {
             if udid == "missing" {
                 return Err(NoScreen::Missing("SimDevice".into()));
             }
             let shown = Arc::new(Mutex::new((picture(phone()), std::process::id())));
-            let screen = MadeUp(Arc::clone(&shown));
+            let screen = MadeUp(Arc::clone(&shown), udid.clone(), false);
             std::thread::spawn(move || plays(&udid, &shown, &news));
             Ok(Box::new(screen))
-        })
-        .unwrap();
+        });
+        end_now(i32::from(served.is_err()))
     }
 
     /// What the device of this name does.
@@ -199,5 +228,79 @@ mod unix {
             assert!(Instant::now() < until, "the helper runs on");
             std::thread::sleep(Duration::from_millis(5));
         }
+    }
+
+    /// The helper of `udid`, started with no client, and oso's end of its channel, past the hello.
+    fn alone(udid: &str) -> (Child, Channel) {
+        let this = Executable::absolute(std::env::current_exe().unwrap()).unwrap();
+        let (ours, theirs) = ControlStream::pair().unwrap();
+        let child = spawn(&Spawn {
+            executable: &this,
+            args: &[udid.into(), "/Xcode".into()],
+            cwd: None,
+            project: None,
+            inherit: &[],
+            stdin: Source::Closed,
+            stdout: Sink::Null,
+            stderr: Sink::Null,
+            own_process_group: false,
+            own_session: false,
+            set: &[],
+            terminal: None,
+            pass_fd: Some(PassedFd::new(theirs.as_fd())),
+            args_logged: true,
+        })
+        .unwrap();
+        let oso = Channel::new(ours).unwrap();
+        assert!(matches!(told(&oso), Told::Hello { .. }));
+        (child, oso)
+    }
+
+    fn told(oso: &Channel) -> Told {
+        oso.told(Some(Instant::now() + PATIENCE)).unwrap()
+    }
+
+    /// Waits for the helper's own end: how long it took, and whether it was a good one.
+    fn ends(child: &mut Child, udid: &str) -> (Duration, bool) {
+        let since = Instant::now();
+        while !child.exited().unwrap() {
+            if since.elapsed() > PATIENCE {
+                let _ = child.kill();
+                panic!("{udid}: the helper stays behind");
+            }
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        (since.elapsed(), child.wait().unwrap().success())
+    }
+
+    /// oso is killed: its end of the channel closes, and nobody is left to end the helper.
+    fn the_helper_goes_with_oso_also_while_its_screen_hangs() {
+        for udid in ["still", "hangs", "hangs at its end"] {
+            let (mut child, oso) = alone(udid);
+            if udid != "hangs" {
+                assert_eq!(told(&oso), Told::Size(phone()));
+            }
+            // What oso asked last waits for the screen, which may never answer.
+            oso.free(0).unwrap();
+            std::thread::sleep(Duration::from_millis(100));
+            assert!(!child.exited().unwrap(), "{udid}: it waits for oso");
+            drop(oso);
+            let (took, good) = ends(&mut child, udid);
+            let ms = took.as_millis();
+            let _ = writeln!(std::io::stderr(), "{udid}: gone {ms} ms after oso");
+            assert!(good, "{udid}");
+            // Half a second at most, and room for a loaded machine.
+            assert!(took < Duration::from_secs(5), "{udid}: {took:?}");
+        }
+    }
+
+    fn a_thread_that_panics_ends_the_helper_with_a_reason() {
+        let (mut child, oso) = alone("panics");
+        assert_eq!(told(&oso), Told::Size(phone()));
+        oso.free(0).unwrap();
+        // oso's end stays open, and the helper goes by itself.
+        let why = Words::new("a fault in the helper");
+        assert_eq!(told(&oso), Told::Failed(why));
+        assert!(!ends(&mut child, "panics").1, "a bad end");
     }
 }

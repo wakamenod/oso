@@ -892,6 +892,8 @@ release-safety:
     # person's own apps. The SwiftUI previews' stand-in `xcrun` too, as only macOS draws them (ADR 0360).
     if [ "$(uname -s)" = Darwin ]; then
         markers="$markers IsSecureEventInputEnabled OSO_DEV_NO_ACTIVATE OSO_DEV_XCRUN"
+        # And the stand-ins of a device's flows for `simctl` and the device helper (ADR 0357).
+        markers="$markers OSO_DEV_SIMCTL OSO_DEV_DEVICE_HELPER"
     fi
     tree() {
         cargo tree --locked --workspace --target all -e normal,build --prefix none \
@@ -982,7 +984,7 @@ release-safety:
     }
     dev_executables=$(executables -p oso --features dev)
     release_executables=$(executables --workspace --release)
-    for fake in fake-lsp-server fake-typewhisper fake-enghi fake-je fake-flutter fake-acp-agent; do
+    for fake in fake-lsp-server fake-typewhisper fake-enghi fake-je fake-flutter fake-device-helper fake-acp-agent; do
         grep -q "/$fake\$" <<<"$dev_executables" \
             || { echo "error: the dev build made no $fake; fix this check"; exit 1; }
         if grep "/$fake\$" <<<"$release_executables"; then
@@ -1095,7 +1097,7 @@ e2e-remote tests ref="":
         what="$ref at ${rev:0:9}"
     fi
     # cargo test builds the flows' bins too: oso, fake-lsp-server, fake-typewhisper,
-    # fake-enghi, fake-je, fake-flutter and fake-acp-agent.
+    # fake-enghi, fake-je, fake-flutter, fake-device-helper and fake-acp-agent.
     exe=$(cargo test --locked --no-run --manifest-path "$manifest" --target-dir "$PWD/$target" \
             -p oso --features dev --test e2e --message-format=json-render-diagnostics \
         | jq -r 'select(.reason == "compiler-artifact" and .target.name == "e2e" and .profile.test) | .executable // empty' \
@@ -1194,7 +1196,7 @@ e2e-remote tests ref="":
     # fake-acp-agent.
     # Nor has one before ADR 0231's step 3 the view helper, nor one before ADR 0312's step 2 the
     # session host.
-    for fake in fake-enghi fake-je fake-flutter fake-acp-agent oso-view-helper oso-session-host; do
+    for fake in fake-enghi fake-je fake-flutter fake-device-helper fake-acp-agent oso-view-helper oso-session-host; do
         if [ -f "$target/debug/$fake" ]; then bins+=("$target/debug/$fake"); fi
     done
     rsync -q "${bins[@]}" "$host:oso-e2e/$run/bin/"

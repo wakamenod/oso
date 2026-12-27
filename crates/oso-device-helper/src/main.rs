@@ -7,7 +7,8 @@
 //!
 //! - It takes its channel first, its end at descriptor 3, and stops if that is not one (exit 2).
 //! - Its arguments are the device's UDID and the Xcode's developer directory.
-//! - It then says how the device does until oso closes the channel: the library half's `serve`, over its `simulator`.
+//! - It then says how the device does until oso closes the channel: the library half's `serve`, over
+//!   its `simulator`. After that it ends at once, also with a thread that hangs in the framework.
 
 use std::process::ExitCode;
 
@@ -40,8 +41,6 @@ fn run() -> ExitCode {
     let (Some(udid), Some(xcode), None) = (args.next(), args.next(), args.next()) else {
         return ExitCode::from(REFUSED);
     };
-    match serve(channel, move |news| simulator::open(&udid, &xcode, &news)) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(_) => ExitCode::FAILURE,
-    }
+    let served = serve(channel, move |news| simulator::open(&udid, &xcode, &news));
+    oso_platform::process::end_now(i32::from(served.is_err()))
 }

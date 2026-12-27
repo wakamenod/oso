@@ -188,7 +188,7 @@ impl App {
             if !matches!(shown.state, State::On(_)) {
                 shown.becomes(State::On(None));
             }
-            return shown.wanted(now);
+            return shown.wanted_again(now);
         }
         match self.send_device(Job::Boot(device.udid.clone())) {
             Some(handle) => {

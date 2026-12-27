@@ -13,6 +13,10 @@
 use super::Editor;
 use crate::buffer::{Buffer, BufferId, Mode};
 
+/// What a device's note begins with, and its header says beside the selected text, while a still is
+/// its picture: one that moves no more would look as one that does (ADR 0314, as amended).
+pub const DEVICE_STILL: &str = "still";
+
 /// What a command asks of the host for a device.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DeviceRequest {
@@ -102,9 +106,18 @@ pub(super) fn is_device(buffer: &Buffer) -> bool {
     buffer.is_internal() && buffer.mode() == Mode::Device
 }
 
+/// [`DEVICE_STILL`] for a device `buffer` shows by a still, or nothing.
+pub(super) fn still_of(buffer: &Buffer) -> &'static str {
+    if is_device(buffer) && buffer.mode_note().starts_with(DEVICE_STILL) {
+        DEVICE_STILL
+    } else {
+        ""
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::DeviceRequest;
+    use super::{DEVICE_STILL, DeviceRequest};
     use crate::buffer::Mode;
     use crate::editor::{Editor, Status};
 
@@ -141,5 +154,21 @@ mod tests {
         editor.status_into(editor.window().id(), &mut status);
         assert_eq!(status.name_parts(), ("--", "device  iPhone 17 · iOS 26.5"));
         assert_eq!(status.state, "still 14:26:05");
+        assert_eq!(status.still, DEVICE_STILL);
+        for note in ["live", "booting", "off", "failed", "gone"] {
+            editor.set_mode_note(id, note.to_owned());
+            editor.status_into(editor.window().id(), &mut status);
+            assert_eq!((status.still, status.state.as_str()), ("", note));
+        }
+    }
+
+    #[test]
+    fn a_buffer_of_no_device_is_never_a_still() {
+        let mut editor = Editor::default();
+        let id = editor.window().buffer();
+        editor.set_mode_note(id, "still 14:26:05".to_owned());
+        let mut status = Status::default();
+        editor.status_into(editor.window().id(), &mut status);
+        assert_eq!(status.still, "");
     }
 }
