@@ -5901,6 +5901,8 @@ pub fn oso_core::editor::Editor::set_prompt_sites(&mut self, oso_core::minibuffe
 pub fn oso_core::editor::Editor::set_prompt_source(&mut self, oso_core::minibuffer::PromptId, &str, &str)
 pub fn oso_core::editor::Editor::shown_label<'a>(&'a self, &'a oso_core::minibuffer::Prompt) -> &'a str
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::named_tests(&self, oso_core::buffer::BufferId) -> core::option::Option<alloc::vec::Vec<oso_core::editor::NamedTest>>
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::newline(&mut self, &str, usize, bool, usize) -> core::result::Result<bool, oso_core::buffer::EditError>
 pub fn oso_core::editor::Editor::open_line(&mut self, &str, usize, usize) -> core::result::Result<bool, oso_core::buffer::EditError>
 impl oso_core::editor::Editor
@@ -6488,6 +6490,18 @@ pub fn oso_core::editor::NamedPreview::eq(&self, &oso_core::editor::NamedPreview
 impl core::fmt::Debug for oso_core::editor::NamedPreview
 pub fn oso_core::editor::NamedPreview::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::NamedPreview
+pub struct oso_core::editor::NamedTest
+pub oso_core::editor::NamedTest::modules: alloc::vec::Vec<alloc::string::String>
+pub oso_core::editor::NamedTest::name: alloc::string::String
+pub oso_core::editor::NamedTest::range: core::ops::range::Range<usize>
+impl core::clone::Clone for oso_core::editor::NamedTest
+pub fn oso_core::editor::NamedTest::clone(&self) -> oso_core::editor::NamedTest
+impl core::cmp::Eq for oso_core::editor::NamedTest
+impl core::cmp::PartialEq for oso_core::editor::NamedTest
+pub fn oso_core::editor::NamedTest::eq(&self, &oso_core::editor::NamedTest) -> bool
+impl core::fmt::Debug for oso_core::editor::NamedTest
+pub fn oso_core::editor::NamedTest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::NamedTest
 pub struct oso_core::editor::Neighbours
 pub oso_core::editor::Neighbours::after: core::option::Option<oso_core::editor::LineHash>
 pub oso_core::editor::Neighbours::before: core::option::Option<oso_core::editor::LineHash>
@@ -10570,6 +10584,7 @@ pub oso_core::syntax::DefunKind::Method
 pub oso_core::syntax::DefunKind::Module
 pub oso_core::syntax::DefunKind::Preview
 pub oso_core::syntax::DefunKind::Table
+pub oso_core::syntax::DefunKind::Test
 pub oso_core::syntax::DefunKind::Trigger
 pub oso_core::syntax::DefunKind::Type
 pub oso_core::syntax::DefunKind::View

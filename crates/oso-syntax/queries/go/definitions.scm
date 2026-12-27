@@ -26,3 +26,25 @@
     (type_alias
       name: (type_identifier) @name)
   ]) @definition.class
+
+; A test (ADR 0361): a mark beside its function's definition, by the rule of Go's `testing`: a name
+; that goes on after the word with anything but a small letter. Whether the file is one that
+; `go test` reads is told by its name, not here.
+((function_declaration
+  name: (identifier) @name
+  parameters: (parameter_list
+    .
+    (parameter_declaration
+      type: (pointer_type
+        (qualified_type
+          name: (type_identifier) @_type)))
+    .)) @definition.test
+  (#match? @name "^(?:Test|Fuzz)(?:[^\\p{Ll}]|$)")
+  (#any-of? @_type "T" "F"))
+
+((function_declaration
+  name: (identifier) @name
+  parameters: (parameter_list
+    .
+    ")")) @definition.test
+  (#match? @name "^Example(?:[^\\p{Ll}]|$)"))

@@ -219,6 +219,19 @@ Built on 2026-12-27.
 - **No row** is a command that a secret was yanked into, one of several lines, or one over 1 KiB. While a buffer that may hold
   secrets shows, the prompt has no rows, as no history is read then.
 
+## Step 4a, as built: the tests in a file
+
+Built on 2026-12-28. Nothing shows it yet.
+
+- **What says that a function is a test is a mark beside the definitions,** found by the same query on the worker, as a Kotlin preview is
+  ([ADR 0360](0360-previews-beside-the-code.md)): in Rust the attribute, which goes with the next function in its module, and in
+  Go the function. `imenu`, the motions and an agent's outline see nothing new.
+- **Rust:** a function with the attribute `test`, or one that ends in `::test`. It has the modules around it in its file. Its
+  file's own module is not known here. One in a function or an `impl` is none, as the test harness runs none there.
+- **Go:** `TestX` and `FuzzX` with their one parameter, and `ExampleX` with none, by the rule of Go's `testing` package.
+- **Under a `cfg`** it is a test, on or off: whether it is built is the tool's to know. One that a macro makes is not seen.
+- **Of a file** at most 10,000 are given. A name over 255 bytes, or in more than 32 modules, is left out, not cut.
+
 ## Changes to accepted ADRs
 
 Each holds from the step that builds it.

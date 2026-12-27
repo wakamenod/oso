@@ -22,6 +22,18 @@
         name: (identifier) @name)
     ] @definition.method))
 
+; What says that the function after it is a test (ADR 0361): the attribute `test`, or one that ends in
+; `::test`. A mark of its own, not one pattern with the function: such a pattern would miss an edit of
+; the attribute alone, and pass the match limit at a long run of attributes.
+((attribute_item
+  (attribute
+    [
+      (identifier) @_attribute
+      (scoped_identifier
+        name: (identifier) @_attribute)
+    ])) @definition.test
+  (#eq? @_attribute "test"))
+
 (function_item
   name: (identifier) @name) @definition.function
 

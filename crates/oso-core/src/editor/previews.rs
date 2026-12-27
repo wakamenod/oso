@@ -101,7 +101,9 @@ impl Editor {
         let buffer = self.buffer(buffer)?;
         let text = buffer.text();
         let defuns = buffer.defuns()?;
-        let mut marks = defuns.marks().peekable();
+        let mut marks = (defuns.marks())
+            .filter(|mark| mark.kind == DefunKind::Mark)
+            .peekable();
         let mut previews = Vec::new();
         for defun in defuns.iter().filter(|d| d.kind == DefunKind::Preview) {
             if previews.len() >= MAX_PREVIEWS {

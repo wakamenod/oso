@@ -5,7 +5,8 @@
 //! Must not depend on: `compose` or `highlights`; it sees only offsets.
 //!
 //! - What names a preview without being a definition, Kotlin's `@Preview`, is kept apart, in
-//!   [`Defuns::marks`] (ADR 0360): the motions, `imenu` and an agent's outline never see it.
+//!   [`Defuns::marks`] (ADR 0360), and so is what says that a function is a test (ADR 0361): the
+//!   motions, `imenu` and an agent's outline never see them.
 //! - Defuns nest: a method inside an `impl`, a class's methods. Two never share a range.
 //! - It holds at most [`MAX_DEFUNS`]; past them, it holds none for good, and the buffer finds
 //!   defuns by their lines.
@@ -50,6 +51,9 @@ pub enum DefunKind {
     /// One of the previews that a function stands for, Kotlin's `@Preview` (ADR 0360): no
     /// definition, and only among [`Defuns::marks`].
     Mark,
+    /// What says that a function is a test (ADR 0361): no definition either, and only among
+    /// [`Defuns::marks`]. In Rust the attribute before the function, else the function itself.
+    Test,
 }
 
 impl DefunKind {
@@ -71,6 +75,7 @@ impl DefunKind {
             Self::Element => "element",
             Self::Block => "block",
             Self::Preview | Self::Mark => "preview",
+            Self::Test => "test",
         }
     }
 }
@@ -120,7 +125,7 @@ impl Defuns {
         self.defuns.iter()
     }
 
-    /// The marks, by start: each before the definition it belongs to, and none inside another.
+    /// The marks, by start: each before the definition it belongs to, or on it, and none inside another.
     pub fn marks(&self) -> impl Iterator<Item = &Defun> + '_ {
         self.marks.iter()
     }
@@ -159,7 +164,9 @@ impl Defuns {
         if self.overflowed {
             return;
         }
-        let (marks, defuns) = found.into_iter().partition(|d| d.kind == DefunKind::Mark);
+        let (marks, defuns) = found
+            .into_iter()
+            .partition(|d| matches!(d.kind, DefunKind::Mark | DefunKind::Test));
         put(&mut self.defuns, &piece, defuns);
         put(&mut self.marks, &piece, marks);
         if self.defuns.len().max(self.marks.len()) > MAX_DEFUNS {

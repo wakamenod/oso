@@ -573,6 +573,7 @@ pub(crate) fn defun_kind(capture: &str) -> Option<DefunKind> {
         "constant" => DefunKind::Constant,
         "preview" => DefunKind::Preview,
         "mark" => DefunKind::Mark,
+        "test" => DefunKind::Test,
         _ => return None,
     })
 }

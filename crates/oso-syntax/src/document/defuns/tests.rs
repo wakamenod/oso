@@ -521,7 +521,7 @@ fn a_language_no_query_finds_defuns_in_has_none() {
 
 /// Edits `document` with one splice that puts `new` in place of `old_len` bytes at `start`,
 /// and highlights it to the end.
-fn edit(document: &mut Document, start: usize, old_len: usize, new: &str) {
+pub(super) fn edit(document: &mut Document, start: usize, old_len: usize, new: &str) {
     let splice = Splice {
         start,
         old_len,
