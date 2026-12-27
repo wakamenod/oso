@@ -36,6 +36,8 @@ pub enum PreviewRequest {
     Refresh,
     /// The person agreed that the project's are drawn: the `y` of the host's question.
     Draw,
+    /// The person picked the scheme of this name, and agreed with it.
+    Scheme(String),
     /// End the drawing.
     Stop,
     /// Save the chosen one's picture to the new file at this path.

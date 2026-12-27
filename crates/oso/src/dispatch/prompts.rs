@@ -326,9 +326,11 @@ impl Dispatcher {
                         || crate::commands::jejeje::listed_in_given_order(list)
                         || crate::commands::terminal::float::listed_in_given_order(list)
                         || crate::commands::fonts::listed_in_given_order(list)
+                        || crate::commands::previews::lists_schemes(list)
                         || crate::commands::review::listed_in_given_order(list),
                     takes_input: crate::commands::agent_sessions::listed_takes_input(list)
                         || crate::commands::vcs::listed_takes_input(list)
+                        || crate::commands::previews::lists_schemes(list)
                         || crate::commands::review::listed_takes_input(list),
                     ..CompletionStyle::default()
                 };

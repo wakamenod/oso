@@ -9,6 +9,7 @@
 //! - The selection stays in the code. The chosen preview is the one its cursor is in, or in the
 //!   annotations of, else the last one; with the list selected, it is the list's row.
 
+use std::sync::Arc;
 use std::time::Instant;
 
 use oso_core::buffer::{Buffer, BufferId, FileStamp};
@@ -23,51 +24,25 @@ use super::other_window::{ACROSS, other_or_split};
 use choice::Choice;
 use draws::Draws;
 use picture::{Drawings, Shows};
+pub(super) use swift::sweep_after_start;
 #[cfg(not(unix))]
 use {none as compose, none as waiting};
 
 #[cfg(unix)]
 mod answer;
+mod asks;
 #[cfg(target_os = "macos")]
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "called once the window draws them (ADR 0360, step 6b)"
-    )
-)]
 mod build;
 #[cfg(target_os = "macos")]
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "called once the window draws them (ADR 0360, step 6b)"
-    )
-)]
 mod build_dir;
 mod choice;
 #[cfg(unix)]
 mod compose;
 #[cfg(target_os = "macos")]
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "called once the window draws them (ADR 0360, step 6b)"
-    )
-)]
 mod copies;
 #[cfg(target_os = "macos")]
 mod copy;
 #[cfg(target_os = "macos")]
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "called once the window draws them (ADR 0360, step 6b)"
-    )
-)]
 mod drawing;
 mod draws;
 #[cfg(target_os = "macos")]
@@ -77,10 +52,16 @@ mod names;
 #[cfg(not(unix))]
 mod none;
 mod picture;
+#[cfg(unix)]
+mod pictures;
 mod save;
+#[cfg(target_os = "macos")]
+mod scheme;
 #[cfg(target_os = "macos")]
 mod shelf;
 mod shown;
+#[cfg_attr(not(target_os = "macos"), path = "previews/none_swift.rs")]
+mod swift;
 #[cfg(unix)]
 mod waiting;
 
@@ -91,6 +72,7 @@ pub struct Done(What);
 #[derive(Debug)]
 enum What {
     Saved(save::Saved),
+    Looked(asks::Looked),
     Drew(draws::Drew),
 }
 
@@ -110,6 +92,10 @@ struct List {
     /// The file's previews as they were seen last.
     rows: Vec<NamedPreview>,
     choice: Choice,
+    /// What a Swift file is built with, once the person agreed to it.
+    target: Option<Arc<swift::Target>>,
+    /// Why its project cannot be built for a drawing.
+    why_not: Option<String>,
     /// What is known of the file.
     state: lines::State,
     /// The file's revision and its cursor in a window, as they were seen last.
@@ -153,7 +139,8 @@ impl App {
                     self.visit_preview();
                 }
                 PreviewRequest::Refresh => self.draw_or_ask(),
-                PreviewRequest::Draw => self.agree_to_draw(),
+                PreviewRequest::Draw => self.agree_to_draw(None),
+                PreviewRequest::Scheme(scheme) => self.agree_to_draw(Some(&scheme)),
                 PreviewRequest::Stop => self.stop_drawing(),
                 PreviewRequest::SavePicture(path) => self.save_preview(path),
             }
@@ -171,6 +158,7 @@ impl App {
     pub(super) fn preview_done(&mut self, Done(done): Done) {
         match done {
             What::Saved(saved) => self.preview_saved(&saved),
+            What::Looked(looked) => self.preview_looked(looked),
             What::Drew(drew) => self.preview_drew(drew),
         }
     }
@@ -200,6 +188,8 @@ impl App {
             name,
             rows: Vec::new(),
             choice: Choice::default(),
+            target: None,
+            why_not: None,
             state: lines::State::Unknown,
             code: None,
             disk: 0,
@@ -336,10 +326,10 @@ impl App {
         list.old_at = drawing
             .as_ref()
             .and_then(|drawing| drawing.old_at(look.now));
-        let nothing = if look.wanted {
-            Shows::Drawing
-        } else {
-            Shows::Nothing
+        let nothing = match &list.why_not {
+            _ if look.wanted => Shows::Drawing,
+            Some(why) => Shows::Failed(why),
+            None => Shows::Nothing,
         };
         let shows = drawing
             .as_ref()

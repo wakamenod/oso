@@ -663,6 +663,7 @@ mod tests {
         "preview-refresh",
         "preview-save-picture",
         "preview-draw-project",
+        "preview-use-scheme",
         // `je`, which jejeje runs, and the system's opener (ADR 0191).
         "jejeje-browse-problem",
         "jejeje-info",

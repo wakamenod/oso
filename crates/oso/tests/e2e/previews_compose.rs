@@ -20,7 +20,7 @@ use super::starts::{project, record_line};
 
 const RED: [u8; 3] = [255, 0, 0];
 const BLUE: [u8; 3] = [0, 0, 255];
-const SIZE: (u32, u32) = (60, 40);
+pub(super) const SIZE: (u32, u32) = (60, 40);
 
 const CODE: &str =
     "package a\n\n@Preview\n@Composable\nfun Card() {}\n\n@Preview\n@Composable\nfun Other() {}\n";
@@ -117,19 +117,19 @@ impl Flow {
 }
 
 /// The list is shown, and says `words`. It is the selected window's buffer.
-fn list_says(app: &mut App, words: &str) -> Value {
+pub(super) fn list_says(app: &mut App, words: &str) -> Value {
     app.wait_for(words, |state| {
         state["buffer"]["name"] == "*previews*" && state["text"].to_string().contains(words)
     })
 }
 
-fn has_picture(state: &Value) -> bool {
+pub(super) fn has_picture(state: &Value) -> bool {
     (state["text"]["rows"].as_array().into_iter().flatten())
         .any(|row| row["block"].as_u64().is_some_and(|height| height > 0))
 }
 
 /// Waits until the window shows a picture of `colour`, at its full strength.
-fn wait_for_colour(app: &mut App, colour: [u8; 3]) {
+pub(super) fn wait_for_colour(app: &mut App, colour: [u8; 3]) {
     if !PICTURES {
         return;
     }

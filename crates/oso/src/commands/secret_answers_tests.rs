@@ -119,6 +119,10 @@ const REFUSED: &[(&str, &str)] = &[
         "A name holding what may be secret is not written to disk",
     ),
     (
+        "preview-use-scheme",
+        "What may be secret is not given to xcodebuild",
+    ),
+    (
         "swift-use-xcode-project",
         "What may be secret is not given to xcode-build-server",
     ),
@@ -153,6 +157,7 @@ fn asked(editor: &mut Editor) -> bool {
         || !editor.take_server_requests().is_empty()
         || !editor.take_jejeje_requests().is_empty()
         || !editor.take_flutter_requests().is_empty()
+        || !editor.take_preview_requests().is_empty()
         || !editor.take_device_requests().is_empty()
 }
 

@@ -126,7 +126,7 @@ pub(super) fn draw(
     let program = program(tools, place, by)?;
     let apps = apps(&place.data().join("Build/Products/Debug"));
     if apps.is_empty() {
-        return Err(because(NO_APP));
+        return Err(Failed::Scheme(NO_APP.into()));
     }
     for app in apps {
         let (code, said) = draw_from(&app, &program, tools, (place.path(), picture), by)?;
@@ -148,7 +148,7 @@ pub(super) fn draw(
             }
         }
     }
-    Err(because(NOT_IN_THE_APP))
+    Err(Failed::Scheme(NOT_IN_THE_APP.into()))
 }
 
 /// A copy in `place` of the drawing program for the person's Xcode, which is compiled if there is

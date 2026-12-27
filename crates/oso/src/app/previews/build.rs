@@ -13,13 +13,14 @@
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use oso_platform::process::{self, Carried, Child, Executable, Sink, Source, Spawn};
 
 use super::build_dir::BuildDir;
+use super::draws::Ends;
 use super::family::Family;
 use crate::git::{Long, Next, TrustedRoot, printable};
 
@@ -39,6 +40,7 @@ const NOT_RESOLVED: &str = "The project's Package.resolved is missing or does no
      Build the project in Xcode once, which writes it.";
 
 /// What is built.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Target {
     /// The folder of the project or the workspace.
     pub(super) dir: PathBuf,
@@ -53,6 +55,8 @@ pub(super) struct Target {
 pub(super) enum Failed {
     Stopped,
     Because(String),
+    /// Another scheme may do.
+    Scheme(String),
 }
 
 /// How the UI thread ends what a drawing runs.
@@ -62,19 +66,20 @@ pub(super) struct Handle {
     family: Mutex<Option<Family>>,
 }
 
-impl Handle {
-    pub(super) fn stop(&self) {
+impl Ends for Handle {
+    fn stop(&self) {
         self.stopped.store(true, Ordering::SeqCst);
     }
 
-    /// Asks all that runs to end at oso's exit, waiting for nothing.
-    pub(super) fn end(&self) {
+    fn end(&self) {
         self.stop();
         if let Some(family) = &mut *locked(&self.family) {
             family.leave();
         }
     }
+}
 
+impl Handle {
     pub(super) fn stopped(&self) -> bool {
         self.stopped.load(Ordering::SeqCst)
     }
@@ -92,16 +97,6 @@ impl Drop for Handle {
     }
 }
 
-/// The preview's own hold on what is drawn for it. Dropping it, as closing the preview does, stops
-/// that, which the drawing's thread then ends.
-pub(super) struct Running(pub(super) Arc<Handle>);
-
-impl Drop for Running {
-    fn drop(&mut self) {
-        self.0.stop();
-    }
-}
-
 /// What starts Apple's tools.
 pub(super) struct Tool {
     program: Executable,
@@ -115,7 +110,7 @@ pub(super) struct Tool {
 impl Tool {
     /// `xcrun`, which finds the tools of the person's Xcode.
     pub(super) fn find() -> Result<Self, String> {
-        let program = Executable::absolute("/usr/bin/xcrun")
+        let program = xcrun(dev_xcrun())
             .map_err(|e| format!("Apple's developer tools are not there: {e}"))?;
         Ok(Self {
             program,
@@ -147,6 +142,23 @@ impl Tool {
     }
 }
 
+/// What starts Apple's tools: `stand_in` if there is one, and then never the real one, also if the
+/// stand-in cannot be run.
+fn xcrun(stand_in: Option<OsString>) -> std::io::Result<Executable> {
+    Executable::absolute(stand_in.unwrap_or_else(|| "/usr/bin/xcrun".into()))
+}
+
+/// A dev build's end-to-end flow's stand-in, at the absolute path `OSO_DEV_XCRUN` names.
+#[cfg(feature = "dev")]
+fn dev_xcrun() -> Option<OsString> {
+    std::env::var_os("OSO_DEV_XCRUN")
+}
+
+#[cfg(not(feature = "dev"))]
+fn dev_xcrun() -> Option<OsString> {
+    None
+}
+
 /// Builds `target` of the project `trust` stands for in `place`, with the files of `overlay`.
 pub(super) fn build(
     tool: &Tool,
@@ -162,7 +174,7 @@ pub(super) fn build(
     })?;
     match done {
         Some(0) => Ok(()),
-        _ => Err(Failed::Because(errors.said())),
+        _ => Err(errors.failed()),
     }
 }
 
@@ -319,6 +331,7 @@ struct Errors {
     /// The next line says more of `other`.
     goes_on: bool,
     not_for_the_mac: bool,
+    no_scheme: bool,
     not_resolved: bool,
 }
 
@@ -333,6 +346,7 @@ impl Errors {
             other: None,
             goes_on: false,
             not_for_the_mac: false,
+            no_scheme: false,
             not_resolved: false,
         }
     }
@@ -352,6 +366,7 @@ impl Errors {
         let line = String::from_utf8_lossy(&line);
         let line = line.trim_end();
         self.not_for_the_mac |= line.contains("Unable to find a destination matching");
+        self.no_scheme |= line.contains("does not contain a scheme named");
         self.not_resolved |= line.contains("when automatic dependency resolution is disabled");
         if self.goes_on && !line.is_empty() {
             self.goes_on = false;
@@ -378,6 +393,15 @@ impl Errors {
         } else if self.other.is_none() {
             self.other = Some(printable(why, MAX_SAID));
             self.goes_on = why.ends_with(':');
+        }
+    }
+
+    /// How the build failed.
+    fn failed(mut self) -> Failed {
+        self.read_line();
+        match self.not_for_the_mac || self.no_scheme {
+            true => Failed::Scheme(self.said()),
+            false => Failed::Because(self.said()),
         }
     }
 

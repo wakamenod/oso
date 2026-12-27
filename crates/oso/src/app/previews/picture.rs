@@ -52,6 +52,22 @@ pub(in crate::app) enum Drawn {
     Failed(String),
 }
 
+/// What a drawing came to.
+#[derive(Debug, PartialEq, Eq)]
+#[cfg_attr(not(unix), expect(dead_code, reason = "nothing is drawn there"))]
+pub(super) enum Ended {
+    Stopped,
+    /// Why there is no picture of any.
+    Failed(String),
+    /// Why there is none with this scheme, where another may give one.
+    #[cfg_attr(
+        all(unix, not(target_os = "macos")),
+        expect(dead_code, reason = "SwiftUI is drawn on macOS")
+    )]
+    OtherScheme(String),
+    Drew(Vec<(Key, Drawn)>),
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Picture {
     pub(super) path: PathBuf,

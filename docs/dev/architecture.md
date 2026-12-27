@@ -367,10 +367,14 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   The chosen one's picture is a block below the rows, fitted before a frame as an inline image is
   (`previews/shown.rs`) and decoded by the view helper. `previews/picture.rs` keeps the old picture until the new one is
   decoded. `previews/draws.rs` says when one is drawn, on the UI thread: by the person's acts alone, which is why the list
-  is looked at again after the agent channel's turn. `previews/compose.rs` is the one place that starts `android`, on
+  is looked at again after the agent channel's turn. `previews/asks.rs` asks before a project's first drawing. `previews/compose.rs` is the one place that starts `android`, on
   `oso-preview-draw`; `previews/names.rs` names the function and tells its pictures apart, `previews/answer.rs` reads the
   answer, and `previews/waiting.rs` ends Gradle and the renderer, on `oso-preview-end`. The files are in a directory of
-  this process's (`app/process_dir.rs`, which a device's stills use too).
+  this process's (`previews/pictures.rs` over `app/process_dir.rs`, which a device's stills use too).
+  For SwiftUI, `previews/scheme.rs` finds the schemes on `oso-preview-look`, and `previews/swift.rs` draws on
+  `oso-preview-draw`: `copies.rs` and `copy.rs` write the changed copies, `build.rs` is the one place that starts Apple's
+  tools and the app's copy, with `family.rs` to end all they started, and `drawing.rs` makes that copy. `shelf.rs` keeps
+  the build folders, and `oso-preview-sweep` removes old ones 30 s after oso's start.
 - **Runs of builds and tests** (`app/runs.rs`, [ADR 0361](adr/0361-running-builds-and-tests.md)) are `M-&`'s commands with a
   reader: `shell_command/run.rs` starts, reads and stops each on `oso-shell`, and gives its text to `runs/read.rs`, whose
   rules find the places it names. The editor (`oso-core`'s `editor/runs.rs`) keeps each root's last run, its places and

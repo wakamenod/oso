@@ -22,12 +22,22 @@ const fn command(name: &'static str, doc: &'static str, run: CommandFn) -> Comma
 
 /// What the host's question before a project's first drawing runs with `y`.
 pub const DRAW_COMMAND: &str = "preview-draw-project";
+/// The prompt the host opens in its place where a Swift project has several schemes, or none with a
+/// file, and the list it completes over.
+pub const SCHEME_COMMAND: &str = "preview-use-scheme";
+pub const SCHEMES_LIST: &str = "preview-schemes";
+
+/// Whether the prompt over `list` shows its rows as they come, the likeliest first, and takes other
+/// text too: a scheme Xcode made by itself has no file.
+pub(crate) fn lists_schemes(list: &str) -> bool {
+    list == SCHEMES_LIST
+}
 
 /// The commands of the window of previews.
 pub(super) const COMMANDS: &[Command] = &[
     command(
         "preview-open",
-        "List this file's previews in the other window: SwiftUI's in Swift, and in Kotlin each `@Preview` of a function.\n\nIn a trusted project, a Compose preview is drawn with Google's `android` program, which you install yourself. oso asks before a project's first drawing, as that builds the project and runs its code. Then the chosen preview is drawn when you choose it, after each of your saves, and at `g`. What an agent changes only makes the picture old. SwiftUI's previews are listed, not drawn yet.\n\nThe list follows the code as it is typed, and the preview the cursor is in is the chosen one. The selection stays in the code. With one window, that is split, to the right if it has 80 columns or more, else below. In the list, `n` and `p` choose another, `RET` goes to it in the code and `q` closes the window.",
+        "List this file's previews in the other window: SwiftUI's in Swift, and in Kotlin each `@Preview` of a function.\n\nIn a trusted project, a Compose preview is drawn with Google's `android` program, which you install yourself. oso asks before a project's first drawing, as that builds the project and runs its code. On the Mac, a SwiftUI preview is drawn with your Xcode, from a copy of the app that oso builds in a folder of its own. With several schemes, oso asks for one. A Swift package with no Xcode project is listed, not drawn yet.\n\nThe chosen preview is drawn when you choose it, after each of your saves, and at `g`. What an agent changes only makes the picture old.\n\nThe list follows the code as it is typed, and the preview the cursor is in is the chosen one. The selection stays in the code. With one window, that is split, to the right if it has 80 columns or more, else below. In the list, `n` and `p` choose another, `RET` goes to it in the code and `q` closes the window.",
         open,
     ),
     command(
@@ -56,6 +66,18 @@ pub(super) const COMMANDS: &[Command] = &[
         |ctx, _| ask(ctx, PreviewRequest::Draw),
     ),
     Command {
+        name: SCHEME_COMMAND,
+        doc: "Agree that this project's SwiftUI previews are drawn, built with the scheme read in a prompt.\n\nThe prompt opens before a project's first drawing if it has several schemes, or none with a file. The one that `swift-bind-xcode` was given comes first; `M-RET` gives a name as typed. It does nothing when nothing waits.",
+        args: ArgSpec::Listed {
+            list: SCHEMES_LIST,
+            prompt: "Scheme to build (runs its code, may fetch packages): ",
+            history: "preview-scheme",
+        },
+        reach: Reach::Person,
+        run: use_scheme,
+        state: None,
+    },
+    Command {
         name: "preview-save-picture",
         doc: "Save the picture of the chosen preview as a new PNG file, its name read in a prompt.\n\nIt is saved at its own size, as it was drawn. A file there already is never written over.",
         args: ArgSpec::File {
@@ -76,6 +98,12 @@ fn open(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
         ));
     }
     ask(ctx, PreviewRequest::Open)
+}
+
+fn use_scheme(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    super::refuse_secret_answer(ctx, "What may be secret is not given to xcodebuild")?;
+    let scheme = ctx.answer().unwrap_or_default().to_owned();
+    ask(ctx, PreviewRequest::Scheme(scheme))
 }
 
 fn save_picture(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
