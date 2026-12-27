@@ -1,6 +1,6 @@
 # 0046. Performance regression checks
 
-- Status: Accepted, amended by 0081, 0123, 0166 and 0188; "Perf on main: newest head only, and macOS jobs that never ended, as amended" (2026-12-05)
+- Status: Accepted, amended by 0081, 0123, 0166 and 0188; "Perf on main: newest head only, and macOS jobs that never ended, as amended" (2026-12-05); "The benchmarks may take 60 minutes on Linux and 75 on macOS, as amended" (2026-12-27)
 - Date: 2026-11-04
 
 ## Context
@@ -205,3 +205,33 @@ Rejected:
   not set and its other jobs add noise.
 - **Rerunning a job that got no runner from within the run:** a run cannot rerun itself
   while it is going, and it would need a write token beside repository code.
+
+## The benchmarks may take 60 minutes on Linux and 75 on macOS, as amended
+
+Amended on 2026-12-27, the author's choice. It replaces "The macOS benchmarks may take 60 minutes;
+Linux keeps 45" above.
+
+- **Why Linux:** of its 55 jobs on main from 2026-12-24 to 2026-12-26, 7 were cut at 45 minutes, and
+  the other 48 took 44.0 minutes in the middle and 44.9 at most. A job that is cut gives no result,
+  so the next run compares with an older baseline.
+- **Why macOS:** the 33 of its 55 jobs that got a runner took 55.6 minutes in the middle and 58.2 at
+  most, of 60. None was cut yet.
+- **What grew,** in minutes, the middle of the jobs that ended:
+
+  | | Linux, 2026-11-23 | Linux, 2026-12-26 | macOS, 2026-11-23 | macOS, 2026-12-26 |
+  |---|---|---|---|---|
+  | Build | 7.5 | 8.3 | 11.2 | 16.1 |
+  | Phases there on 2026-11-23 | 26.8 | 26.8 | 30.2 | 29.6 |
+  | Phases added since | 0 | 8.0 | 0 | 8.7 |
+  | The whole job | 35.3 | 44.2 | 42.4 | 55.5 |
+
+  So Linux grew by its new phases, and macOS by those and its build. Whether a build is slower for
+  more code or for the runner was not measured; one on Linux took 11.6 minutes, 2.6 more than the
+  build before it with the same cache.
+- **What is left:** about 12 minutes on Linux over the slowest job seen, which would have taken about
+  48, and 17 on macOS.
+
+Rejected:
+
+- **Fewer keys or runs in the phases:** fewer samples make the numbers noisier, and one slow build
+  would use up the time won.
