@@ -3946,6 +3946,7 @@ pub oso_core::editor::RunRequest::Step
 pub oso_core::editor::RunRequest::Step::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::RunRequest::Step::count: isize
 pub oso_core::editor::RunRequest::Visit
+pub oso_core::editor::RunRequest::Visit::again: bool
 pub oso_core::editor::RunRequest::Visit::place: usize
 pub oso_core::editor::RunRequest::Visit::run: oso_core::buffer::BufferId
 impl core::clone::Clone for oso_core::editor::RunRequest

@@ -115,6 +115,8 @@ Apple's make 3.81 and cc wrote on small projects.
 - **Several files of one name are never guessed among.** A prompt offers them, the nearest to the root first, and the one
   picked is taken for that name in that project from then on, in memory. If a key came meanwhile, the echo area says how many
   there are instead. The prompt keeps no history, and agents see that one is open and no more.
+- **`C-u RET`** on such a name in the run's buffer offers the files again, and the new one takes the place of the one picked
+  before. Left with `C-g`, it changes nothing (the author, 2026-12-27).
 
 ## Step 2c, as built: `M-g n` and `M-g p`
 

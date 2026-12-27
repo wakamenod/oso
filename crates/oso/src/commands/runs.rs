@@ -47,7 +47,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: PICK,
-        doc: "Open the file picked among those that have the name a run's output gives.\n\nA tool may name a file with no directory. When several of the project's files have that name, `next-error` and `RET` offer them in a prompt whose answer runs this, and the one picked opens at once next time. Run otherwise, it opens nothing.",
+        doc: "Open the file picked among those that have the name a run's output gives.\n\nA tool may name a file with no directory. When several of the project's files have that name, `next-error` and `RET` offer them in a prompt whose answer runs this, and the one picked opens at once next time. `C-u RET` on the name in the run's output offers them again. Run otherwise, it opens nothing.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: pick,
@@ -71,7 +71,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "run-show",
-        doc: "Show in another window what the last run of this buffer's project wrote.\n\nIt keeps its last 8 MiB, never on disk. There `n` and `p` go by the lines that name a place in a file, `RET` opens it, `g` runs again, `C-c C-k` stops the run, and `q` closes the window, and the run goes on.",
+        doc: "Show in another window what the last run of this buffer's project wrote.\n\nIt keeps its last 8 MiB, never on disk. There `n` and `p` go by the lines that name a place in a file, `RET` opens it, `C-u RET` asks again which of the files of one name it is, `g` runs again, `C-c C-k` stops the run, and `q` closes the window, and the run goes on.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: show,
@@ -135,7 +135,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "compile-goto-error",
-        doc: "Open the file that this line of a run's output names, at its line.\n\nIt takes the place at the cursor, else the line's first. The file opens in another window if there is one, and `next-error` goes on from here. One outside the project opens too, and the echo area says so.",
+        doc: "Open the file that this line of a run's output names, at its line.\n\nIt takes the place at the cursor, else the line's first. The file opens in another window if there is one, and `next-error` goes on from here. One outside the project opens too, and the echo area says so.\n\nWhen several of the project's files have the name, it asks which one, and takes that one from then on. With a prefix argument, such as `C-u`, it asks again, and the new one takes its place.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: goto_error,
@@ -295,11 +295,15 @@ fn run_here(ctx: &Ctx<'_>) -> Result<(BufferId, usize), CommandError> {
     Ok((window.buffer(), window.selections.primary().cursor))
 }
 
-fn goto_error(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+fn goto_error(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     let (run, cursor) = run_here(ctx)?;
     let place = (ctx.editor.run_place_at(run, cursor))
         .ok_or(CommandError::new("This line names no place in a file"))?;
-    ctx.editor.request_run(RunRequest::Visit { run, place });
+    ctx.editor.request_run(RunRequest::Visit {
+        run,
+        place,
+        again: args.raw().is_some(),
+    });
     Ok(())
 }
 
