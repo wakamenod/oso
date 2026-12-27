@@ -93,7 +93,7 @@ impl Document {
         if !self.current {
             return None;
         }
-        let (language, tree) = match (&self.tree, &self.vue) {
+        let (language, tree) = match (&self.tree, &self.parts) {
             (Some(tree), _) => (self.language, tree),
             (None, trees) => trees.as_ref()?.tree_at(offset)?,
         };

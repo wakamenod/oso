@@ -199,7 +199,7 @@ fn lines_that_leave_a_part_too_slow_are_plain() {
     document.limits.1 = limit;
     let done = document.highlight(&mut Queries::new(), &[], LONG, wall);
     assert_eq!(done, Highlighted::Done);
-    let trees = document.vue.as_ref().unwrap();
+    let trees = document.parts.as_ref().unwrap();
     let mut scripts = trees
         .trees()
         .filter(|(language, _)| *language == Language::JavaScript);
@@ -223,7 +223,7 @@ fn a_part_too_slow_to_parse_is_plain_alone() {
     assert_all(&document, &text, "let a", None);
     assert!(
         document
-            .vue
+            .parts
             .as_ref()
             .unwrap()
             .trees()
@@ -233,15 +233,15 @@ fn a_part_too_slow_to_parse_is_plain_alone() {
 
 /// The trees of `document`, or none if one holds an error or is not there.
 fn clean(document: &Document) -> bool {
-    let trees = document.vue.as_ref().expect("a component's trees");
+    let trees = document.parts.as_ref().expect("a component's trees");
     trees
         .trees()
         .all(|(_, tree)| tree.is_some_and(|tree| !tree.root_node().has_error()))
 }
 
-type Found = (Vec<(std::ops::Range<usize>, Option<Highlight>)>, Vec<Defun>);
+pub(super) type Found = (Vec<(std::ops::Range<usize>, Option<Highlight>)>, Vec<Defun>);
 
-fn found(document: &Document) -> Found {
+pub(super) fn found(document: &Document) -> Found {
     let highlights = document.highlights();
     (
         highlights.runs(0..highlights.len()).collect(),
@@ -354,10 +354,15 @@ fn a_tag_of_several_lines_follows_an_edit_in_its_first() {
 }
 
 /// One edit: where, in thousandths of the text, how many bytes go, and what is put in.
-type Drawn = (usize, usize, usize);
+pub(super) type Drawn = (usize, usize, usize);
 
-/// `drawn` as splices of `text`, in order and apart, on characters' boundaries.
-fn splices(text: &str, mut drawn: Vec<Drawn>) -> Vec<(Splice, std::string::String)> {
+/// `drawn` as splices of `text`, each putting in one of `pieces`, in order and apart, on characters'
+/// boundaries.
+pub(super) fn splices(
+    text: &str,
+    pieces: &[&str],
+    mut drawn: Vec<Drawn>,
+) -> Vec<(Splice, std::string::String)> {
     let floor = |at: usize| {
         let mut at = at.min(text.len());
         while !text.is_char_boundary(at) {
@@ -375,7 +380,7 @@ fn splices(text: &str, mut drawn: Vec<Drawn>) -> Vec<(Splice, std::string::Strin
         }
         let end = floor(start + len);
         if (batch.last()).is_none_or(|(last, _)| last.start + last.old_len < start) {
-            let new = PIECES[piece].to_owned();
+            let new = pieces[piece].to_owned();
             let (old_len, new_len) = (end - start, new.len());
             batch.push((
                 Splice {
@@ -411,7 +416,7 @@ proptest! {
         let mut queries = Queries::new();
         let last = batches.len() - 1;
         for (at, (drawn, micros)) in batches.into_iter().zip(slices).enumerate() {
-            let batch = splices(&text.to_string(), drawn);
+            let batch = splices(&text.to_string(), &PIECES, drawn);
             text = apply(&text, &batch);
             let splices: Vec<Splice> = batch.iter().map(|(splice, _)| *splice).collect();
             document.edit(&splices, &text);

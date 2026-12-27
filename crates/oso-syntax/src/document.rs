@@ -22,7 +22,8 @@
 //!   the whole text, which edits do not wait for (`org`, ADR 0228); nor has a unified diff:
 //!   its parse is a pass of `oso_core::diff`'s line reader (`diff`, ADR 0334); nor has SQL: its
 //!   parse reads on from the last state kept before an edit (`line_reader`, ADR 0348); a Vue
-//!   component has a tree for each language of its parts (`vue`, ADR 0367).
+//!   component has a tree for each language of its parts (`vue`, ADR 0367), and PHP one more for
+//!   the HTML around it (`php`, ADR 0366).
 
 use std::cell::Cell;
 use std::ops::ControlFlow;
@@ -97,8 +98,9 @@ pub struct Document {
     /// For a language read line by line, as SQL, the states its reader left along the text, and its
     /// definitions.
     lines: Option<Box<dyn line_reader::Kept>>,
-    /// For a Vue component, the trees of its parts (ADR 0367).
-    vue: Option<vue::Trees>,
+    /// The trees of its parts in other languages: all a Vue component has (ADR 0367), and the HTML
+    /// around PHP (ADR 0366).
+    parts: Option<parts::Trees>,
     /// The text the tree is for once it is current, and the text a parse reads.
     text: Rope,
     /// Whether the tree is for `text` as it is.
@@ -167,7 +169,7 @@ impl Document {
             org: None,
             diff: None,
             lines: None,
-            vue: None,
+            parts: None,
             highlights: Highlights::new(text.len()),
             defuns: Defuns::new(),
             stages: Defuns::new(),
@@ -290,11 +292,11 @@ impl Document {
                 }
             }
         }
-        if let Some(trees) = &mut self.vue {
+        if let Some(trees) = &mut self.parts {
             match input_edits(&self.text, after, splices) {
                 Some(edits) => trees.edit(&edits, splices),
                 None => {
-                    self.vue = None;
+                    self.parts = None;
                     self.lines_checked = false;
                 }
             }
@@ -321,7 +323,7 @@ impl Document {
                     None => {
                         self.tree = None;
                         self.lines = None;
-                        self.vue = None;
+                        self.parts = None;
                         self.text = after;
                         self.current = false;
                     }
@@ -350,6 +352,8 @@ impl Document {
                 self.read_lines(deadline, &watch)
             } else if self.language == Language::Vue {
                 self.read_vue(deadline, watch)
+            } else if self.language == Language::Php {
+                self.read_php(deadline, watch)
             } else {
                 self.parse_until(deadline, &watch)
             };
@@ -423,33 +427,6 @@ impl Document {
         None
     }
 
-    /// Reads a diff in one pass, as [`Self::read_org`] reads Org.
-    fn read_diff(&mut self, watch: &Stopwatch) -> Option<Parsed> {
-        let limit = match self.diff {
-            None => self.limits.0,
-            Some(_) => self.limits.1,
-        };
-        let table = diff::Table::read(&self.text);
-        let mut spent = Spent::default();
-        spent.add(watch);
-        if spent.total() >= limit {
-            return Some(self.fail(Failure::TooSlow));
-        }
-        match &self.diff {
-            Some(old) => {
-                let changed = table
-                    .changed(old)
-                    .into_iter()
-                    .map(|range| highlight::lines(&self.text, range, self.max_piece));
-                self.pending.add(changed.collect::<Vec<_>>());
-            }
-            None => self.pending.all(self.highlights.len()),
-        }
-        self.diff = Some(table);
-        self.current = true;
-        None
-    }
-
     /// Marks what a finished parse changed as to highlight again: the ranges `tree` differs in
     /// from the tree it was parsed from, or all of the text after a parse from nothing. Edits
     /// waiting for the parse came after it, and move those ranges.
@@ -519,7 +496,7 @@ impl Document {
         self.org = None;
         self.diff = None;
         self.lines = None;
-        self.vue = None;
+        self.parts = None;
         self.waiting = None;
         self.running = None;
         self.parser.reset();
@@ -588,6 +565,8 @@ mod long_line;
 mod nested;
 mod objc;
 mod org;
+mod parts;
+mod php;
 mod shell;
 mod slow;
 mod sql;
