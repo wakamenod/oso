@@ -17,6 +17,7 @@ use oso_core::minibuffer::{cells_of, cut_to};
 use oso_core::window::WindowId;
 use oso_render::{Face, Span};
 
+use super::super::modeline::run_face;
 use super::chip::{Chip, place_frame};
 use super::{
     AT_AFTER, AT_BETWEEN, AT_LEAD, AT_MARK, AT_MODE, AT_MODE_GAP, AT_NAME, AT_TRAIL, AT_WARNINGS,
@@ -57,6 +58,8 @@ const LEAST_CUT: usize = 6;
 const LOADING: usize = 0;
 const KEYS: usize = 1;
 const DOWNLOADS: usize = 2;
+/// That a run failed (ADR 0361).
+const FAILURE: usize = 5;
 const ZOOM: usize = 7;
 const SPACE: usize = 11;
 const AFTER: usize = 13;
@@ -99,9 +102,11 @@ enum Step {
     /// The chip of what waits.
     Chip,
     Recording,
+    /// That a run failed, whose notice went by itself: only whether the page is secure outlasts it.
+    Failure,
 }
 
-const ORDER: [Step; 23] = [
+const ORDER: [Step; 24] = [
     Step::Bar,
     Step::Space,
     Step::Path,
@@ -125,6 +130,7 @@ const ORDER: [Step; 23] = [
     Step::NoSite,
     Step::Chip,
     Step::Recording,
+    Step::Failure,
 ];
 
 /// What a page's row holds while it is fitted. A text that may be cut has its cut beside it.
@@ -278,6 +284,7 @@ impl Row<'_> {
             Step::NoSite => self.site = "",
             Step::Chip => self.chip.drop_all(),
             Step::Recording => self.drop_mark(1),
+            Step::Failure => self.drop_segment(FAILURE),
         }
     }
 
@@ -296,7 +303,7 @@ fn word<'a>(text: &'a str, face: Face) -> Segment<'a> {
 }
 
 /// The right group of a selected page: `tail`, what ends its page line, oso's words all, so that
-/// how each is written tells what it is, then `shown`, an update of oso's, the space and
+/// how each is written tells what it is, that a run failed, then `shown`, an update of oso's, the space and
 /// `Def`.
 fn right_group<'a>(
     status: &'a Status,
@@ -323,6 +330,10 @@ fn right_group<'a>(
             segments[at].spans[0].text = &piece[..blank];
             segments[at].spans[1].text = &piece[blank..];
         }
+    }
+    // The failure alone, and no time: the address matters more than that one runs.
+    if status.run_failed {
+        segments[FAILURE] = word(&status.run, run_face(status));
     }
     segments[UPDATE_AT] = update::segment(shown, Face::Prompt);
     segments[SPACE] = word(&status.space, Face::HeaderFaint);
