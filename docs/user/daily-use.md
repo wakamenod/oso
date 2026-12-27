@@ -588,7 +588,7 @@ typescript-language-server for a TypeScript before 7 (the project's in `node_mod
 one on `PATH`) or `tsc --lsp` for TypeScript 7 or a project with none (the project's, or the one
 on `PATH`, unless that one is before 7, when typescript-language-server on `PATH` runs instead; Vue files are below),
 texlab, sourcekit-lsp, taplo, marksman, ruby-lsp, clangd for C and C++, and bash-language-server
-for shell scripts but zsh's, ty and ruff for Python, the Dart SDK's own server, jdtls for Java and kotlin-lsp for Kotlin (all below). One that is not installed is said once. ruby-lsp writes `.ruby-lsp/` into the project and
+for shell scripts but zsh's, ty and ruff for Python, the Dart SDK's own server, jdtls for Java, kotlin-lsp for Kotlin and `phpantom_lsp` for PHP (all below). One that is not installed is said once. ruby-lsp writes `.ruby-lsp/` into the project and
 installs its own gems there with Bundler, which can reach rubygems.org. bash-language-server
 runs ShellCheck and shfmt when they are on `PATH`, and oso says once a project which one is not
 installed. clangd reads the project's `compile_commands.json` (CMake writes one with
@@ -929,6 +929,28 @@ turns it off, and the server's help in Vue files with it:
 [lsp.servers.typescript]
 options = { runExternalCode = false }
 ```
+
+For PHP the server is `phpantom_lsp`, the one on `PATH`, then Cargo's (`cargo install phpantom_lsp --locked` puts it there).
+It needs neither PHP nor Composer. **In a project you trust, opening a PHP file can run the project's own tools:** it
+starts PHPStan by itself, seconds after a file is opened, and a formatter such as Pint when you ask it to format. Its
+release 1.1.0 does not ask first. To turn them off, say so in `.phpantom.toml` at the project's root, or for every
+project in `~/.config/phpantom_lsp/.phpantom.toml`:
+
+```toml
+[phpstan]
+command = ""
+
+[phpcs]
+command = ""
+
+[formatting]
+pint = ""
+php-cs-fixer = ""
+phpcbf = ""
+```
+
+A project's own file wins over yours, and may name another program as a tool's command. `enabled = false` under
+`[lsp.servers.phpantom_lsp]` in oso's configuration is the sure way: no server for PHP at all.
 
 ## Agent sessions
 

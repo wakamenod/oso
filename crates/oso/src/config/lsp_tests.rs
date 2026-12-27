@@ -11,6 +11,7 @@ mod docker;
 mod java;
 mod just;
 mod kotlin;
+mod php;
 mod sql;
 mod swift_python;
 mod vue;
@@ -236,6 +237,7 @@ fn bad_values_are_reported_and_left_out() {
             "typescript",
             "texlab",
             "sourcekit-lsp",
+            "phpantom_lsp",
             "taplo",
             "marksman",
             "ruby-lsp",
