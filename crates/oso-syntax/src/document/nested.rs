@@ -16,6 +16,7 @@
 //!   block continuations), as Markdown's injection query says, or an Org block's body. It is
 //!   read from the rope, and its tree is not kept.
 //! - SQL has no grammar: its reader reads the ranges one after another ([`super::line_reader`]).
+//! - A Vue component is read as its parts, each with its own grammar ([`super::vue`]).
 //! - Children are walked with a `TreeCursor`, never by recursion.
 
 use std::cell::Cell;
@@ -195,7 +196,14 @@ impl Document {
     ) -> Option<Piece> {
         for (index, text) in texts.into_iter().enumerate() {
             let started = Instant::now();
-            let outcome = self.highlight_text(queries, text, &at, deadline, captures);
+            let outcome = if text.1 == Language::Vue {
+                // Its parts, one after another; Vue itself has no grammar.
+                super::vue::texts(&self.text, &text.0, Some((captures, at.1)))
+                    .into_iter()
+                    .find_map(|part| self.highlight_text(queries, part, &at, deadline, captures))
+            } else {
+                self.highlight_text(queries, text, &at, deadline, captures)
+            };
             if let Some(block) = blocks.get(index) {
                 self.slow.ran(block, started);
             }

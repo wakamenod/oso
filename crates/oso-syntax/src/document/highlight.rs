@@ -35,7 +35,7 @@ use tree_sitter::{
 
 use super::first_screen;
 use super::nested::{Nested, own_ranges, widen};
-use super::{Clock, Document, Failure, Parsed, Spent, Stopwatch, until};
+use super::{Clock, Document, Failure, Parsed, Spent, Stopwatch, until, vue};
 use crate::language::Language;
 use crate::paint::{Capture, paint_around};
 use crate::queries::{Defined, Host, Kind, Queries};
@@ -277,7 +277,7 @@ impl Document {
     /// Compiles the queries the document's language needs before any piece, and says whether
     /// they compiled.
     fn prepare(&self, queries: &mut Queries, deadline: Instant) -> Prepare {
-        // Org, a diff and SQL have no query: `org`, `diff` and `line_reader` paint them.
+        // Org, a diff and SQL have no query, and a component's parts have theirs compiled when met.
         if self.language.grammar().is_none() {
             return Prepare::Ready;
         }
@@ -371,6 +371,9 @@ impl Document {
         if let Some(table) = &self.lines {
             return table.paint(&self.text, piece);
         }
+        if self.vue.is_some() {
+            return self.highlight_vue(queries, piece, deadline);
+        }
         // A new handle on the same tree, so that its nodes outlive the borrows of `self`.
         let Some(tree) = self.tree.clone() else {
             return (piece, Piece::Limit);
@@ -400,12 +403,7 @@ impl Document {
                 // it is first met (ADR 0147, ADR 0157), and the piece is done again. One a call,
                 // so that a piece of many languages' code runs past its slice by one compile at
                 // most. Code whose query cannot be compiled stays plain (`highlight_nested`).
-                let untried = found
-                    .code
-                    .iter()
-                    .map(|&(_, language)| Kind::Highlights(language))
-                    .find(|&kind| !queries.tried(kind));
-                if let Some(kind) = untried {
+                if let Some(kind) = vue::untried(&self.text, &found.code, queries) {
                     queries.prepare(kind);
                     return (piece, Piece::Compiled);
                 }
@@ -470,7 +468,7 @@ impl Document {
                 return outcome;
             }
         }
-        let defuns = match self.find_defuns(queries, tree, piece.clone(), deadline) {
+        let defuns = match self.find_defuns(self.language, queries, tree, piece.clone(), deadline) {
             Ok(defuns) => defuns,
             Err(outcome) => return outcome,
         };

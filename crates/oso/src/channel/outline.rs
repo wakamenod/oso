@@ -74,6 +74,7 @@ fn has_definitions(language: Language) -> bool {
             | Language::Sql
             | Language::Xml
             | Language::Groovy
+            | Language::Vue
     )
 }
 

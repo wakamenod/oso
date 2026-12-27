@@ -81,11 +81,15 @@ pub enum Language {
     Xml,
     /// Groovy (ADR 0363): read by `oso_core::groovy`'s reader, with no tree-sitter grammar.
     Groovy,
+    /// A Vue component (ADR 0367): its parts read with the grammars of the languages they are in,
+    /// with no grammar of its own.
+    Vue,
 }
 
 impl Language {
     /// Every language with a tree-sitter grammar, once each: all but [`Self::Org`],
-    /// [`Self::Diff`], [`Self::Sql`], [`Self::Xml`] and [`Self::Groovy`].
+    /// [`Self::Diff`], [`Self::Sql`], [`Self::Xml`], [`Self::Groovy`] and
+    /// [`Self::Vue`].
     pub(crate) const ALL: [Self; 28] = [
         Self::Rust,
         Self::Markdown,
@@ -159,10 +163,10 @@ impl Language {
             Mode::Sql => Some(Self::Sql),
             Mode::Xml => Some(Self::Xml),
             Mode::Groovy => Some(Self::Groovy),
+            Mode::Vue => Some(Self::Vue),
             // LaTeX (ADR 0138) has no grammar yet.
             Mode::Fundamental
             | Mode::Latex
-            | Mode::Vue
             | Mode::ObjectiveC
             | Mode::CopyList
             | Mode::CopyView
@@ -258,12 +262,13 @@ impl Language {
             Self::Sql => "sql",
             Self::Xml => "xml",
             Self::Groovy => "groovy",
+            Self::Vue => "vue",
         }
     }
 
     /// The compiled-in grammar; none for Org, which `oso_core::org` reads, for a diff, which
-    /// `oso_core::diff` reads, nor for SQL, XML and Groovy, which `oso_core::sql`, `oso_core::xml` and
-    /// `oso_core::groovy` read.
+    /// `oso_core::diff` reads, for SQL, XML and Groovy, which `oso_core::sql`, `oso_core::xml` and
+    /// `oso_core::groovy` read, nor for Vue, whose parts have their own.
     pub(crate) fn grammar(self) -> Option<tree_sitter::Language> {
         Some(match self {
             Self::Rust => tree_sitter_rust::LANGUAGE.into(),
@@ -294,7 +299,9 @@ impl Language {
             Self::Kotlin => tree_sitter_kotlin_codanna::LANGUAGE.into(),
             Self::Php => tree_sitter_php::LANGUAGE_PHP.into(),
             Self::PhpOnly => tree_sitter_php::LANGUAGE_PHP_ONLY.into(),
-            Self::Org | Self::Diff | Self::Sql | Self::Xml | Self::Groovy => return None,
+            Self::Org | Self::Diff | Self::Sql | Self::Xml | Self::Groovy | Self::Vue => {
+                return None;
+            }
         })
     }
 
@@ -363,9 +370,9 @@ mod tests {
         assert_eq!(Language::of(Mode::Swift), Some(Language::Swift));
         assert_eq!(Language::of(Mode::Dart), Some(Language::Dart));
         assert_eq!(Language::of(Mode::Python), Some(Language::Python));
+        assert_eq!(Language::of(Mode::Vue), Some(Language::Vue));
         for mode in [
             Mode::Latex,
-            Mode::Vue,
             Mode::ObjectiveC,
             Mode::Fundamental,
             Mode::CopyList,

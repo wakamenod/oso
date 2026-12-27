@@ -10638,6 +10638,56 @@ pub const oso_core::syntax::MAX_BYTES: usize
 pub const oso_core::syntax::MAX_MARKDOWN_BYTES: usize
 pub fn oso_core::syntax::compose(&[oso_core::syntax::Splice], &[oso_core::syntax::Splice]) -> core::option::Option<alloc::vec::Vec<oso_core::syntax::Splice>>
 pub fn oso_core::syntax::is_upright(char) -> bool
+pub mod oso_core::vue
+pub enum oso_core::vue::Block
+pub oso_core::vue::Block::Script
+pub oso_core::vue::Block::Style
+pub oso_core::vue::Block::Template
+impl core::clone::Clone for oso_core::vue::Block
+pub fn oso_core::vue::Block::clone(&self) -> oso_core::vue::Block
+impl core::cmp::Eq for oso_core::vue::Block
+impl core::cmp::PartialEq for oso_core::vue::Block
+pub fn oso_core::vue::Block::eq(&self, &oso_core::vue::Block) -> bool
+impl core::fmt::Debug for oso_core::vue::Block
+pub fn oso_core::vue::Block::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::vue::Block
+impl core::marker::StructuralPartialEq for oso_core::vue::Block
+pub enum oso_core::vue::Code
+pub oso_core::vue::Code::Css
+pub oso_core::vue::Code::Html
+pub oso_core::vue::Code::JavaScript
+pub oso_core::vue::Code::Other
+pub oso_core::vue::Code::Tsx
+pub oso_core::vue::Code::TypeScript
+impl core::clone::Clone for oso_core::vue::Code
+pub fn oso_core::vue::Code::clone(&self) -> oso_core::vue::Code
+impl core::cmp::Eq for oso_core::vue::Code
+impl core::cmp::PartialEq for oso_core::vue::Code
+pub fn oso_core::vue::Code::eq(&self, &oso_core::vue::Code) -> bool
+impl core::fmt::Debug for oso_core::vue::Code
+pub fn oso_core::vue::Code::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::vue::Code
+impl core::marker::StructuralPartialEq for oso_core::vue::Code
+pub struct oso_core::vue::Parts
+pub oso_core::vue::Parts::holes: alloc::vec::Vec<core::ops::range::Range<usize>>
+pub oso_core::vue::Parts::tags: alloc::vec::Vec<core::ops::range::Range<usize>>
+pub oso_core::vue::Parts::texts: alloc::vec::Vec<(core::ops::range::Range<usize>, oso_core::vue::Code)>
+impl core::clone::Clone for oso_core::vue::Parts
+pub fn oso_core::vue::Parts::clone(&self) -> oso_core::vue::Parts
+impl core::cmp::Eq for oso_core::vue::Parts
+impl core::cmp::PartialEq for oso_core::vue::Parts
+pub fn oso_core::vue::Parts::eq(&self, &oso_core::vue::Parts) -> bool
+impl core::default::Default for oso_core::vue::Parts
+pub fn oso_core::vue::Parts::default() -> oso_core::vue::Parts
+impl core::fmt::Debug for oso_core::vue::Parts
+pub fn oso_core::vue::Parts::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::vue::Parts
+pub const oso_core::vue::MOST_HOLES: usize
+pub const oso_core::vue::MOST_TAGS: usize
+pub fn oso_core::vue::attributes(&str) -> impl core::iter::traits::iterator::Iterator<Item = (core::ops::range::Range<usize>, core::option::Option<core::ops::range::Range<usize>>)> + '_
+pub fn oso_core::vue::ends_on_its_line(&[u8]) -> core::option::Option<usize>
+pub fn oso_core::vue::read(&str) -> oso_core::vue::Parts
+pub fn oso_core::vue::tag_at(&[u8]) -> core::option::Option<(oso_core::vue::Block, bool)>
 pub mod oso_core::window
 pub enum oso_core::window::DockSlot
 pub oso_core::window::DockSlot::Composer

@@ -228,6 +228,7 @@ fn language(name: &str) -> Option<(Language, bool)> {
         "sql" => (Language::Sql, false),
         "xml" => (Language::Xml, false),
         "groovy" => (Language::Groovy, false),
+        "vue" => (Language::Vue, false),
         _ => return None,
     })
 }

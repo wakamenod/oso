@@ -5,7 +5,7 @@
 //!
 //! In a component a part starts and ends at a tag at a line's start, as components are written: the nearest such tag
 //! before a place says what the place is in. A line that starts with one is the template's, as all is
-//! that no script or style holds. A tag of the parts that is indented is the template's own.
+//! that no script or style holds. One that ends on the line it starts on holds no other line. A tag of the parts that is indented is the template's own.
 
 mod php;
 
@@ -13,6 +13,7 @@ use super::{ScanError, Syntax, Table, charge};
 use crate::display_map::{DisplaySnapshot, TabPoint};
 use crate::motion::WalkBudget;
 use crate::sum_tree::Bias;
+use crate::vue::{self, Block, NAME_MAX};
 
 /// The furthest back the start of a part is looked for.
 const LOOKBACK: usize = 2 << 20;
@@ -22,28 +23,29 @@ const LOOKBACK: usize = 2 << 20;
 /// their part.
 const SHARE: usize = 64;
 
-/// The bytes after a `<` that tell a part's tag: `/template` and what ends the name.
-const NAME_MAX: usize = 10;
-
 /// What a line that starts with `<` and then `name` starts, or ends if it is `/`, if it is a tag of
 /// the parts.
 fn table_after(name: &[u8]) -> Option<Table> {
-    let (closes, name) = match name.strip_prefix(b"/") {
-        Some(name) => (true, name),
-        None => (false, name),
-    };
-    let parts: [(&[u8], Table); 3] = [
-        (b"script", Table::Script),
-        (b"style", Table::Css),
-        (b"template", Table::Html),
-    ];
-    let (_, table) = parts.into_iter().find(|(tag, _)| {
-        name.strip_prefix(*tag).is_some_and(|rest| {
-            rest.first()
-                .is_none_or(|b| b.is_ascii_whitespace() || matches!(b, b'>' | b'/'))
-        })
-    })?;
-    Some(if closes { Table::Html } else { table })
+    let (block, ends) = vue::tag_at(name)?;
+    Some(match block {
+        Block::Script if !ends => Table::Script,
+        Block::Style if !ends => Table::Css,
+        _ => Table::Html,
+    })
+}
+
+/// Whether the part whose start tag is at `at` ends on that line, so that what follows is not in it.
+fn is_one_line(display: &DisplaySnapshot, at: usize) -> bool {
+    let next = TabPoint::new(display.buffer_point(at).row + 1, 0);
+    let end = display.buffer_point_to_offset(next, Bias::Left);
+    let mut line = Vec::with_capacity(vue::MOST_LINE);
+    for piece in display.text_in(at..end) {
+        line.extend_from_slice(piece.as_bytes());
+        if line.len() >= vue::MOST_LINE {
+            break;
+        }
+    }
+    vue::ends_on_its_line(&line).is_some()
 }
 
 /// The nearest tag of the parts at a line's start before `end`, with the table its part is read by:
@@ -145,6 +147,12 @@ impl Parts {
         let tag = match self.read {
             Some((upto, tag)) if upto <= end => tag_before(display, end, upto, budget)?.or(tag),
             _ => tag_before(display, end, 0, budget)?,
+        };
+        let tag = match tag {
+            Some((at, Table::Script | Table::Css)) if is_one_line(display, at) => {
+                Some((at, Table::Html))
+            }
+            tag => tag,
         };
         self.read = Some((end, tag));
         Ok(match tag {

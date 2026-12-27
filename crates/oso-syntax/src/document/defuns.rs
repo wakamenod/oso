@@ -68,13 +68,14 @@ impl Document {
     /// was stopped.
     pub(super) fn find_defuns(
         &self,
+        language: Language,
         queries: &Queries,
         tree: &Tree,
         piece: Range<usize>,
         deadline: Instant,
     ) -> Result<Option<Vec<Defun>>, Piece> {
         let Some(prepared) =
-            Defined::of(self.language).and_then(|defined| queries.get(Kind::Definitions(defined)))
+            Defined::of(language).and_then(|defined| queries.get(Kind::Definitions(defined)))
         else {
             return Ok(None);
         };

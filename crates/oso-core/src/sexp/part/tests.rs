@@ -88,3 +88,40 @@ fn expressions_are_read_by_the_part_they_are_in() {
     assert_eq!(read(text, "$x"), "$x");
     assert_eq!(read(text, "a-b"), "a-b");
 }
+
+/// A part that ends on the line it starts on holds nothing after it.
+#[test]
+fn a_part_on_one_line_ends_there() {
+    assert_eq!(
+        parts("<script src=\"a>.ts\" />\nb\n<style>c {}</style>\nd\n<style\n/>\ne"),
+        "hhhhhcc"
+    );
+}
+
+proptest::proptest! {
+    /// Each line is in the part that `vue::read`, which colours follow, says.
+    #[test]
+    fn lines_are_in_the_parts_vue_reads(
+        lines in proptest::collection::vec(proptest::sample::select(vec![
+            "<script>", "<script lang=\"ts\"", "<script src='a' />", "<script>a</script>", "</script>", "<style>",
+            "<style>a{}</style> b", "</style>", "<template>", "</template>", " <style>", "a", "{{", "}}", "\">", "",
+        ]), 0..14)
+    ) {
+        let text = lines.join("\n");
+        let read = crate::vue::read(&text);
+        let mut at = 0;
+        for (line, part) in text.split_inclusive('\n').zip(parts(&text).chars()) {
+            // A tag's own line is the template's, and its other lines are the part's.
+            let in_text = read.texts.iter().find(|(range, _)| range.contains(&at));
+            if let Some((_, code)) = in_text.filter(|_| !line.starts_with('<')) {
+                let read = match code {
+                    crate::vue::Code::Html | crate::vue::Code::Other => 'h',
+                    crate::vue::Code::Css => 'c',
+                    _ => 's',
+                };
+                proptest::prop_assert_eq!(read, part, "{:?} in {:?}", line, text);
+            }
+            at += line.len();
+        }
+    }
+}

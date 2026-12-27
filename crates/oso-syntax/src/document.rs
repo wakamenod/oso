@@ -21,7 +21,8 @@
 //! - Org has no tree-sitter grammar: its parse is a pass of `oso_core::org`'s line parser over
 //!   the whole text, which edits do not wait for (`org`, ADR 0228); nor has a unified diff:
 //!   its parse is a pass of `oso_core::diff`'s line reader (`diff`, ADR 0334); nor has SQL: its
-//!   parse reads on from the last state kept before an edit (`line_reader`, ADR 0348).
+//!   parse reads on from the last state kept before an edit (`line_reader`, ADR 0348); a Vue
+//!   component has a tree for each language of its parts (`vue`, ADR 0367).
 
 use std::cell::Cell;
 use std::ops::ControlFlow;
@@ -96,6 +97,8 @@ pub struct Document {
     /// For a language read line by line, as SQL, the states its reader left along the text, and its
     /// definitions.
     lines: Option<Box<dyn line_reader::Kept>>,
+    /// For a Vue component, the trees of its parts (ADR 0367).
+    vue: Option<vue::Trees>,
     /// The text the tree is for once it is current, and the text a parse reads.
     text: Rope,
     /// Whether the tree is for `text` as it is.
@@ -164,6 +167,7 @@ impl Document {
             org: None,
             diff: None,
             lines: None,
+            vue: None,
             highlights: Highlights::new(text.len()),
             defuns: Defuns::new(),
             stages: Defuns::new(),
@@ -286,6 +290,15 @@ impl Document {
                 }
             }
         }
+        if let Some(trees) = &mut self.vue {
+            match input_edits(&self.text, after, splices) {
+                Some(edits) => trees.edit(&edits, splices),
+                None => {
+                    self.vue = None;
+                    self.lines_checked = false;
+                }
+            }
+        }
         self.text = after.clone();
         self.current = false;
     }
@@ -308,6 +321,7 @@ impl Document {
                     None => {
                         self.tree = None;
                         self.lines = None;
+                        self.vue = None;
                         self.text = after;
                         self.current = false;
                     }
@@ -334,6 +348,8 @@ impl Document {
                 self.read_diff(&watch)
             } else if line_reader::of(self.language).is_some() {
                 self.read_lines(deadline, &watch)
+            } else if self.language == Language::Vue {
+                self.read_vue(deadline, watch)
             } else {
                 self.parse_until(deadline, &watch)
             };
@@ -490,7 +506,8 @@ impl Document {
             | Language::Diff
             | Language::Sql
             | Language::Xml
-            | Language::Groovy => MAX_BYTES,
+            | Language::Groovy
+            | Language::Vue => MAX_BYTES,
         }
     }
 
@@ -501,6 +518,7 @@ impl Document {
         self.org = None;
         self.diff = None;
         self.lines = None;
+        self.vue = None;
         self.waiting = None;
         self.running = None;
         self.parser.reset();
@@ -571,6 +589,7 @@ mod org;
 mod shell;
 mod slow;
 mod sql;
+mod vue;
 mod xml;
 
 pub use highlight::Highlighted;
@@ -620,5 +639,7 @@ mod ruby_tests;
 mod swift_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod vue_tests;
 #[cfg(test)]
 mod web_tests;

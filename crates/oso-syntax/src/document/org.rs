@@ -311,19 +311,15 @@ impl Document {
         }
         // A block's grammar's query is compiled when one of it is first met, one a call, as a
         // fence's is (`highlight_piece`).
-        let untried = code
-            .iter()
-            .map(|&(_, language)| crate::queries::Kind::Highlights(language))
-            .find(|&kind| !queries.tried(kind));
-        if let Some(kind) = untried {
+        let texts: Vec<_> = code
+            .into_iter()
+            .map(|(body, language)| (included(&self.text, body), language))
+            .collect();
+        if let Some(kind) = super::vue::untried(&self.text, &texts, queries) {
             queries.prepare(kind);
             return (piece, Piece::Compiled);
         }
         let mut captures = table.captures(&self.text, widened.clone());
-        let texts = code
-            .into_iter()
-            .map(|(body, language)| (included(&self.text, body), language))
-            .collect();
         let at = (widened.clone(), 2);
         if let Some(outcome) =
             self.highlight_nested(queries, (texts, &blocks), at, deadline, &mut captures)

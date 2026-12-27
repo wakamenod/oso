@@ -45,6 +45,7 @@ pub mod sql;
 pub mod sum_tree;
 pub mod syntax;
 mod undo;
+pub mod vue;
 pub mod window;
 pub mod word;
 pub mod xml;

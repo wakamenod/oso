@@ -43,6 +43,11 @@ impl Stopwatch {
         }
     }
 
+    /// One that starts now, on the same clock.
+    pub(in crate::document) fn again(&self) -> Self {
+        Self::start(self.clock)
+    }
+
     /// When it started, on the wall clock, which slices end by.
     pub(in crate::document) fn started(&self) -> Instant {
         self.wall
