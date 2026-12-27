@@ -18,16 +18,15 @@ fn test(modules: &[&str], name: &str) -> NamedTest {
     }
 }
 
-/// The command in `/w`, which has `files`, as its directory and its words.
+/// The command in `/w`, which has `files`, as its directory, written with `/` on Windows too, and its
+/// words.
 fn shown(files: &[&str], file: &str, which: Which<'_>) -> Result<String, Not> {
     let there = |path: &Path| files.iter().any(|file| Path::new("/w").join(file) == path);
     let found = test_command(Path::new("/w"), &Path::new("/w").join(file), which, &there)?;
     let words = found.words.join(" ");
-    Ok(format!(
-        "{}$ {} {words}",
-        found.directory.display(),
-        found.program
-    ))
+    let directory = found.directory.display().to_string();
+    let directory = directory.replace(std::path::MAIN_SEPARATOR, "/");
+    Ok(format!("{directory}$ {} {words}", found.program))
 }
 
 /// A file, whether its test is in a module of the file's, and the commands for that test, which
