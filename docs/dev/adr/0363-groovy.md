@@ -52,13 +52,12 @@ Whether `gvy` knows Gradle's names once it has run the project's build was not t
 2. The reader: colours, outline, and fences and Org blocks tagged `groovy`, `gradle` or `jenkinsfile`.
 3. Indentation.
 
-The icon follows once the author has chosen it.
-
 ## Answers
 
 - **Q3, colours:** a reader of oso's own (the author, 2026-12-26).
 - **Q4, the server:** none built in (the author, 2026-12-26), after the try. One found none of three errors, the other puts a false error in correct code, and both take over 550 MB.
   A small completion of Gradle's own names could come later, if the author misses it.
+- **The icon:** a star's outline in light blue, drawn for oso (the author, 2026-12-27). At the size of a letter, the writing in Devicon's Groovy logo cannot be read.
 
 ## Consequences
 
@@ -66,7 +65,7 @@ The icon follows once the author has chosen it.
 - No errors, completion or jumps in Groovy files. In a trusted Java project `jdtls` still marks a broken `build.gradle` (ADR 0356).
 - What the reader takes a `/` for will be wrong at times, for that line alone. A `/…/` string over lines reads as code, and to moves by expression every one does.
 - A name alone in a string's `${…}` or after its `$` is drawn as plain text, as in Kotlin.
-- `Mode::Groovy`, `sexp::Table::Groovy`, `oso_core::groovy`, `DefunKind::Block` and `Language::Groovy` join the public API.
+- `Mode::Groovy`, `sexp::Table::Groovy`, `oso_core::groovy`, `DefunKind::Block`, `Language::Groovy` and `Icon::Groovy` join the public API.
 
 ## Alternatives considered
 
