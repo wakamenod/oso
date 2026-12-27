@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 
 use super::config::set_mode;
 use super::harness::{App, Scratch};
-use super::lsp::{fnv, lsp_log_with};
+use super::lsp::{fnv, lsp_log_with, modeline_has};
 use super::starts::{project, record_line};
 use super::{cursor, typing};
 
@@ -260,6 +260,26 @@ fn a_save_changes_only_the_line_and_leaves_what_was_unsaved_or_is_gone() {
     ] {
         assert!(shown.contains(said), "{said}: {shown}");
     }
+}
+
+/// One file alone, so that its save's end is the list's too, and the look at the file which that
+/// save asks for comes after the list's message.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_file_found_gone_is_not_told_again_over_what_the_list_said() {
+    let scratch = Scratch::new("results-gone");
+    let gone = scratch.write("proj/gone.txt", b"a needle\n");
+    fs::create_dir(scratch.path().join("proj/.git")).unwrap();
+    let mut app = App::start(Some(&gone), scratch.path());
+    app.wait_until_ready();
+    typed_in_each(&mut app, "needle", 1);
+    fs::remove_file(&gone).unwrap();
+    app.send_keys("C-c C-c");
+    text_of(&mut app, "gone.txt");
+    modeline_has(&mut app, "the file seen gone", "[deleted on disk]");
+    let messages = text_of(&mut app, "*Messages*");
+    let (_, after) = messages.split_once("Changed 1 line in 1 file").unwrap();
+    assert!(!after.contains("is gone from disk"), "{messages}");
 }
 
 #[cfg(unix)]

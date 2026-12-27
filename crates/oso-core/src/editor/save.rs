@@ -24,7 +24,9 @@ use std::path::{Path, PathBuf};
 use super::Editor;
 use super::follow::clip_selections;
 use super::trim::{Then, Trimmed};
-use crate::buffer::{Baseline, Buffer, BufferId, ContentId, FileStamp, ReadOnly, Replacement};
+use crate::buffer::{
+    Baseline, Buffer, BufferId, ContentId, DiskState, FileStamp, ReadOnly, Replacement,
+};
 use crate::rope::Rope;
 use asked::{Asked, Gone};
 
@@ -504,6 +506,14 @@ impl Editor {
     pub fn file_changed_on_disk(&mut self, id: BufferId) {
         if let Some(buffer) = self.buffer_mut(id) {
             buffer.set_changed_on_disk(true);
+        }
+    }
+
+    /// A save of `id` found its file gone, and says so: the modeline warns, and the next look at the
+    /// file, which every save asks for, does not say it again over what is said meanwhile.
+    pub fn file_gone_from_disk(&mut self, id: BufferId) {
+        if let Some(buffer) = self.buffer_mut(id) {
+            let _ = buffer.file_seen(DiskState::Gone);
         }
     }
 
