@@ -293,9 +293,9 @@ fn a_header_has_room_over_its_row_which_is_its_cell_to_the_pointer() {
     let sizes = ([10, 20], [12, 24]);
     let frame = lay_headed(&Splits::new(A), [1000, 600], sizes, CARDS);
     let regions = frame.regions(A).unwrap();
-    // A line of 20 pixels, and the 4 a scaled row has over a cell.
-    assert_eq!(frame.header_room(regions), 24);
-    assert_eq!(regions.origin(), [20, 12 + 8 + 24]);
+    // Three quarters of a line of 20 pixels, and the 4 a scaled row has over a cell.
+    assert_eq!(frame.header_room(regions), 19);
+    assert_eq!(regions.origin(), [20, 12 + 8 + 19]);
     let before = lay(&Splits::new(A), [1000, 600], [10, 20], CARDS);
     let rows = |frame: &FrameLayout| frame.regions(A).unwrap().outer().rows;
     assert_eq!(rows(&before) - rows(&frame), 1, "a row and a bit");
@@ -305,13 +305,13 @@ fn a_header_has_room_over_its_row_which_is_its_cell_to_the_pointer() {
     assert_eq!(at(&frame, 105.0, 43.0), Some((0, 8)));
     assert_eq!(at(&frame, 105.0, 65.0), Some((1, 8)));
     let under = frame.card_under_header(regions).unwrap();
-    assert_eq!((under.x, under.y), (-8.0, -32.0));
+    assert_eq!((under.x, under.y), (-8.0, -27.0));
     assert_eq!(before.card_under_header(before.regions(A).unwrap()), None);
 }
 
 #[test]
 fn a_window_too_low_for_a_header_keeps_its_row_and_has_no_room_over_it() {
-    // One row of 20, its padding and the gaps, and not the 24 a header would have besides.
+    // One row of 20, its padding and the gaps, and not the 19 a header would have besides.
     let sizes = ([10, 20], [12, 24]);
     let mut frame = lay_headed(&Splits::new(A), [1000, 82], sizes, CARDS);
     frame.set_echo_area(false);

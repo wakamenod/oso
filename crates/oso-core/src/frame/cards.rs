@@ -283,13 +283,13 @@ impl FrameLayout {
         }
     }
 
-    /// The physical pixels a header has over its row under cards (ADR 0300, as amended): the
-    /// height of the font's own line, and what a row of the scaled font, its name's, has over a
-    /// cell. None under [`WindowLine::Modeline`], and until the host gives its grid.
+    /// The physical pixels a header has over its row under cards (ADR 0300, as amended): three
+    /// quarters of the height of the font's own line, and what a row of the scaled font, its
+    /// name's, has over a cell. None under [`WindowLine::Modeline`], and until the host gives its grid.
     fn header_px(&self) -> u32 {
         match (self.line, self.cell_sizes()) {
             (WindowLine::Header, Some(([_, cell], [_, scaled]))) => {
-                self.line_height + scaled.saturating_sub(cell)
+                (self.line_height * 3 + 2) / 4 + scaled.saturating_sub(cell)
             }
             _ => 0,
         }

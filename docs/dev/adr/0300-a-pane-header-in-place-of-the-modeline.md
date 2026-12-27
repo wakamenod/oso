@@ -6,7 +6,7 @@
   2026-12-19), 0326 (the right group's order, and an inactive name's colour), 0328 (a page's
   window has a header row, and no chip says its state), 0354 (a bold name, and the right group's
   strengths) and 0355 (icons in the header); "A roomier header with a larger name, as amended"
-  (2026-12-25)
+  (2026-12-25), and its room lowered in "A lower header, as amended" (2026-12-27)
 - Date: 2026-12-13
 
 ## Context
@@ -235,6 +235,20 @@ whole row high", and that the header costs nothing but the modeline's row moved.
   with no pixels between them.
 - **Public API:** `FrameLayout::header_room` and `FrameLayout::card_under_header` in `oso-core`; `PaneRows::OnBaseline` in
   `oso-render`. The name, its pill and the card's edge are in `PaneRows::Boxed`, as a message's toast is (ADR 0301).
+
+## A lower header, as amended
+
+Amended on 2026-12-27 (the author, from numbered pictures, through the orchestrator). This lowers what the author chose
+on 2026-12-25, in the section above: seen in daily use, the pill looked a little too tall.
+
+- **The pill and the header are both 4 points lower.** At 13 points the pill is 23.5 points high, not 27.5, and the
+  header 30, not 34. The name keeps its size, 1.2 times the text's, and the pill its distance from the header's top.
+- **The room over the row** is three quarters of the height of the font's own line, not the whole of it, and as before
+  what a row of the scaled font has over a cell. All of it follows the font's size.
+- **What it gains:** about one window height in four shows one more row of text.
+- **What it costs:** the name has less of its pill's ground above and below it.
+- **Not chosen:** a lower pill in a header as high as before, which leaves a gap under it and gains no row; and pills of
+  21.5 and 19.5 points, which come close to the text's first row.
 
 ## Verification without window runs on the MacBook
 
