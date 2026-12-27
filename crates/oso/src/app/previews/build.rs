@@ -90,10 +90,27 @@ impl Handle {
     }
 }
 
-impl Drop for Handle {
-    /// Only a drawing whose thread fell left something here.
+/// Ends what runs if the thread that runs it falls. What the build started is found below the build
+/// alone, so it is looked for and asked to end at once, while the build still runs. Then it is ended as
+/// after a stop, with `SIGKILL` for what goes on, on a thread of its own, as no later drawing or exit does.
+struct Fallen<'a>(&'a Handle);
+
+impl Drop for Fallen<'_> {
     fn drop(&mut self) {
-        self.end();
+        // There is none after a run that came to its end.
+        let Some(mut family) = locked(&self.0.family).take() else {
+            return;
+        };
+        family.leave();
+        let ends = move || {
+            family.end_rest(Instant::now());
+            while !family.ended(Instant::now()) {
+                thread::sleep(POLL);
+            }
+        };
+        if let Err(e) = (thread::Builder::new().name("oso-preview-end".into())).spawn(ends) {
+            log::error!("what a fallen drawing left was only asked to end: {e}");
+        }
     }
 }
 
@@ -250,6 +267,8 @@ pub(super) fn run(
     let mut long = Long::adopt(child, None).map_err(|e| not_started(e.to_string()))?;
     // None of one that has ended already.
     *locked(&handle.family) = family;
+    // Dropped before `long`, which ends the build itself.
+    let _fallen = Fallen(handle);
     let begun = Instant::now();
     let mut late = false;
     let ended = loop {
