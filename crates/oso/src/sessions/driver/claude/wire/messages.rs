@@ -5,6 +5,7 @@
 
 use serde_json::{Map, Value};
 
+use super::end::end;
 use super::images::images;
 use super::tools::{called, decode};
 use super::{LocalCommand, RateLimit, capped, name, string, text};
@@ -178,12 +179,12 @@ pub(super) fn user(object: &Map<String, Value>) -> Option<Incoming> {
                         let tool_use_id = string(block, "tool_use_id");
                         let parts = block.get("content").and_then(Value::as_array);
                         let images = images(parts.into_iter().flatten(), &tool_use_id);
+                        let error = block.get("is_error").and_then(Value::as_bool);
+                        let error = error.unwrap_or(false);
                         user.results.push(ToolResult {
+                            end: end(object, &tool_use_id, error.then_some(text.as_str())),
                             tool_use_id,
-                            error: block
-                                .get("is_error")
-                                .and_then(Value::as_bool)
-                                .unwrap_or(false),
+                            error,
                             lines: text.lines().count(),
                             text,
                             cut,

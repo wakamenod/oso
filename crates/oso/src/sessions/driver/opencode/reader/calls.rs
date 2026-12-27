@@ -18,8 +18,9 @@ use crate::sessions::driver::acp::fields::Raw;
 use crate::sessions::driver::acp::tools::{Kind as Hint, Status, ToolCall};
 use crate::sessions::driver::event::ask::json;
 use crate::sessions::driver::event::call::{
-    Called, Kind, MAX_DETAIL, MAX_FIELD, Server, ToolInput,
+    Called, Kind, MAX_DETAIL, MAX_FIELD, MAX_PATH, Server, ToolInput,
 };
+use crate::sessions::driver::event::command::Command;
 use crate::sessions::driver::event::incoming::Incoming;
 use crate::sessions::driver::event::{
     Block, BlockKind, Event, MAX_NAME, Message, Part, Partial, Usage,
@@ -227,7 +228,12 @@ impl Call {
             ..ToolInput::default()
         };
         match kind {
-            Kind::Run => input.text = text("command", MAX_FIELD),
+            Kind::Run => {
+                input.text = text("command", MAX_FIELD);
+                let directory = field(value, "cwd").filter(|path| path.len() <= MAX_PATH);
+                input.command = (self.command())
+                    .map(|command| Box::new(Command::new(command, directory.map(str::to_owned))));
+            }
             Kind::Agent => {
                 input.agent = text("agent", MAX_NAME);
                 input.text = text("description", MAX_FIELD);

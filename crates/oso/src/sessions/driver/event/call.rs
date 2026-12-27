@@ -10,6 +10,7 @@
 //! - A kind is a name's alone, and any server can give its tool any name: nothing is allowed by it.
 
 use super::MAX_TEXT;
+use super::command::{Command, End};
 use super::images::Images;
 
 /// The longest input kept whole, as JSON, in bytes.
@@ -81,6 +82,8 @@ pub struct ToolInput {
     pub path: Option<String>,
     /// Its command, pattern, URL, query, skill or description.
     pub text: Option<String>,
+    /// The command it gives a shell, for the record of a worker's commands (ADR 0352).
+    pub command: Option<Box<Command>>,
     /// The pattern in `text` matches what files hold. Unset, it is taken to name paths, which may
     /// lead out of the session's directory.
     pub matches_text: bool,
@@ -120,6 +123,8 @@ pub struct Sent {
 pub struct ToolResult {
     pub tool_use_id: String,
     pub error: bool,
+    /// How the call ended, for one that ran a command (ADR 0352).
+    pub end: End,
     pub text: String,
     /// The text was cut to [`MAX_TEXT`].
     pub cut: bool,

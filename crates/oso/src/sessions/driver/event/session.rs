@@ -19,6 +19,15 @@ pub struct Ready {
     pub took: Box<[String]>,
 }
 
+/// How an agent or a task ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Over {
+    Done,
+    Failed,
+    /// It was stopped, or its backend does not say how it ended.
+    Other,
+}
+
 /// An agent or a task that a tool call started, at work.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Child {
@@ -26,6 +35,6 @@ pub struct Child {
     pub call: Option<String>,
     /// What it is doing now, or what it is for.
     pub doing: Option<String>,
-    /// Whether it is over, however it ended.
-    pub over: bool,
+    /// How it ended, once it is over.
+    pub over: Option<Over>,
 }

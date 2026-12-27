@@ -230,6 +230,7 @@ fn gave(image: Image) -> ToolResult {
     ToolResult {
         tool_use_id: "c1".into(),
         error: false,
+        end: crate::sessions::driver::event::command::End::NoError,
         text: String::new(),
         cut: false,
         lines: 0,

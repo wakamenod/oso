@@ -1,5 +1,5 @@
-//! A worker's report (ADR 0352): what it wrote, read within its limits, and its number. [`reply`] makes
-//! what its orchestrator reads of it.
+//! A worker's report (ADR 0352): what it wrote, read within its limits, and its number. [`record`] holds
+//! the commands it ran, and [`reply`] makes what its orchestrator reads.
 //!
 //! Must not depend on: files, git, threads, the channel, the UI or the app; the caller gives the facts and the
 //! time.
@@ -11,6 +11,7 @@
 // Step 4 of ADR 0352 brings the tools that use it.
 #![cfg_attr(not(test), expect(dead_code, reason = "used once the tools are there"))]
 
+pub mod record;
 pub mod reply;
 
 #[cfg(test)]

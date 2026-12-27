@@ -4,8 +4,10 @@
 
 use serde_json::{Value, json};
 
-use super::{call, childs, give, own, reader, result_of};
+use super::{call, childs, events, give, own, reader, result_of};
 use crate::sessions::driver::acp::fields::MAX_RAW;
+use crate::sessions::driver::event::command::{Command, End};
+use crate::sessions::driver::event::{Block, Event};
 
 /// The end of a command as opencode 2.6.7 gave it, with what it said of the exit status.
 fn ended(status: &str, output: &Value) -> Value {
@@ -100,4 +102,58 @@ fn a_search_that_finds_nothing_is_no_error() {
     assert!(error("other", command("grep x a"), 1));
     let long = format!("grep {} a", "x".repeat(MAX_RAW));
     assert!(error("shell", command(&long), 1));
+}
+
+/// What a call's command was and how it ended, for a worker's record (ADR 0352): the shapes are opencode
+/// 2.6.7's.
+#[test]
+fn a_command_is_given_with_its_directory_and_its_end() {
+    let ran = |input: Value, status: &str, output: Value| {
+        let mut reader = reader();
+        let runs = json!({ "name": "shell", "title": "Run the tests", "kind": "execute", "rawInput": input });
+        let gave = give(&mut reader, &own(&call("c", "in_progress", &runs)));
+        let command = events(&gave).into_iter().find_map(|event| match event {
+            Event::Message(message) => match message.blocks.into_iter().next() {
+                Some(Block::ToolUse { input, .. }) => input.command,
+                _ => None,
+            },
+            _ => None,
+        });
+        let ended = json!({ "rawOutput": output });
+        let result = result_of(&give(&mut reader, &own(&call("c", status, &ended))));
+        (command.map(|command| *command), result.end)
+    };
+    let input = json!({ "command": "just ci", "cwd": "/work" });
+    let command = Command::new("just ci", Some("/work".to_owned()));
+    let metadata = |metadata: Value| json!({ "metadata": metadata });
+    for (status, output, end) in [
+        ("completed", metadata(json!({ "exit": 0 })), End::Status(0)),
+        (
+            "completed",
+            metadata(json!({ "exit": 101 })),
+            End::Status(101),
+        ),
+        (
+            "completed",
+            metadata(json!({ "signal": "SIGKILL" })),
+            End::Signal("SIGKILL".to_owned()),
+        ),
+        (
+            "completed",
+            metadata(json!({ "status": "running" })),
+            End::NotKnown,
+        ),
+        (
+            "failed",
+            metadata(json!({ "interrupted": true })),
+            End::NotKnown,
+        ),
+        ("failed", metadata(json!({})), End::Refused),
+    ] {
+        let expected = (Some(command.clone()), end);
+        assert_eq!(ran(input.clone(), status, output), expected);
+    }
+    // The title is the agent's words, and never stands for a command.
+    let (none, _) = ran(json!({}), "completed", metadata(json!({ "exit": 0 })));
+    assert_eq!(none, None);
 }

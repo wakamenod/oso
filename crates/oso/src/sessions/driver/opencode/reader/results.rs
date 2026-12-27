@@ -7,6 +7,7 @@
 //!   its end would read as removed, and nor does a diff that runs past [`TIME`].
 //! - opencode calls a command that failed `completed`, and says its exit status or a signal's name beside
 //!   it. Any but 0 is an error, but for a search that found nothing (`searches`).
+//! - Where a command ended with an error and no status, a rule or the person refused it (ADR 0352).
 //! - A picture's base64 is decoded here, on the thread that reads the line, up to [`MAX_IMAGE`].
 
 use std::sync::Arc;
@@ -19,11 +20,12 @@ use super::searches::finds_nothing_with_1;
 use crate::carry::base64::unbase64;
 use crate::sessions::driver::acp::fields::{Raw, Text};
 use crate::sessions::driver::acp::tools::{Block, Diff, Picture, Piece, Status, ToolCall};
-use crate::sessions::driver::event::MAX_TEXT;
 use crate::sessions::driver::event::call::{Hunk, MAX_DIFF_BYTES, MAX_DIFF_LINES, ToolResult};
+use crate::sessions::driver::event::command::End;
 use crate::sessions::driver::event::images::{
     Image, Images, KEPT, MAX_IMAGE, MAX_IMAGES, Source, file_name,
 };
+use crate::sessions::driver::event::{MAX_NAME, MAX_TEXT};
 
 /// The most time the diffs of one result take in all.
 const TIME: Duration = Duration::from_millis(200);
@@ -59,9 +61,11 @@ pub(super) fn result(call: &ToolCall, command: Option<&str>) -> ToolResult {
     let patch = patch.hunks;
     let lines = || patch.iter().flat_map(|hunk| &hunk.lines);
     let count = |sign| lines().filter(|line| line.starts_with(sign)).count();
+    let end = end(call, command.is_some());
     ToolResult {
         tool_use_id: call.id.clone(),
-        error: call.status == Some(Status::Failed) || failed(call, command),
+        error: call.status == Some(Status::Failed) || failed(&end, command),
+        end,
         lines: text.lines().count(),
         cut: cut || call.gave.as_ref().is_some_and(|gave| gave.unread > 0),
         text,
@@ -71,21 +75,34 @@ pub(super) fn result(call: &ToolCall, command: Option<&str>) -> ToolResult {
     }
 }
 
-/// Whether the command that `call` ran failed, by what opencode says of its end: a signal's name, or an exit
-/// status. One that went on in the background has neither.
-fn failed(call: &ToolCall, command: Option<&str>) -> bool {
+/// How the command that `call` ran ended, by what opencode says of it: a signal's name, or an exit status. One
+/// that went on in the background, or was interrupted, has neither. `shell`: it is known to be a command.
+fn end(call: &ToolCall, shell: bool) -> End {
     let output = call.output.as_ref().and_then(Raw::value);
-    let Some(end) = output.and_then(|output| output.get("metadata")) else {
-        return false;
-    };
-    let signal = end.get("signal").and_then(Value::as_str);
-    if signal.is_some_and(|name| !name.is_empty()) {
-        return true;
+    let said = |key: &str| output.and_then(|output| output.get("metadata")?.get(key));
+    let signal = said("signal").and_then(Value::as_str);
+    if let Some(name) = signal.filter(|name| !name.is_empty()) {
+        return End::Signal(name[..name.floor_char_boundary(MAX_NAME)].to_owned());
     }
-    match end.get("exit").and_then(Value::as_i64) {
-        None | Some(0) => false,
-        Some(1) => !command.is_some_and(finds_nothing_with_1),
-        Some(_) => true,
+    if let Some(status) = said("exit").and_then(Value::as_i64) {
+        return End::Status(status);
+    }
+    let interrupted = said("interrupted") == Some(&Value::Bool(true));
+    match call.status {
+        Some(Status::Failed) if interrupted => End::NotKnown,
+        Some(Status::Failed) if shell => End::Refused,
+        Some(Status::Failed) => End::Error,
+        _ => End::NotKnown,
+    }
+}
+
+/// Whether `command` failed as it ended so.
+fn failed(end: &End, command: Option<&str>) -> bool {
+    match end {
+        End::Signal(_) => true,
+        End::Status(1) => !command.is_some_and(finds_nothing_with_1),
+        End::Status(status) => *status != 0,
+        _ => false,
     }
 }
 
