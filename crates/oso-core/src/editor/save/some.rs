@@ -66,7 +66,7 @@ pub(in crate::editor) struct SavingSome {
 }
 
 /// Whether there is something of `buffer` to save, and a file to save it to.
-fn to_save(buffer: &Buffer) -> bool {
+pub(in crate::editor) fn to_save(buffer: &Buffer) -> bool {
     buffer.is_modified() && refusal(buffer, false).is_none()
 }
 
@@ -192,8 +192,10 @@ impl Editor {
         started != Err(SaveRefused::ChangedOnDisk)
     }
 
-    /// Notes how the save of `id` ended, if the run started it.
+    /// Notes how the save of `id` ended, if the run started it, or for a command that waits for it
+    /// (ADR 0361).
     pub(super) fn save_some_ended(&mut self, id: BufferId, saved: bool) {
+        self.run_save_ended(id, saved);
         if let Some(run) = &mut self.saving_some
             && let Some(at) = run.running.iter().position(|running| *running == id)
         {

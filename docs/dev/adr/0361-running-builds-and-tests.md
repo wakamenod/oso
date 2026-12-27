@@ -37,6 +37,8 @@ The author chose the recommended answer to each of the eight questions on 2026-1
 - **A person's own entries are in `config.toml`,** `[run.tests.LANGUAGE]` and `[run.projects."ROOT"]`. Nothing in a
   repository is configuration.
 - **It is an argument array, with no shell.** Its placeholders are filled in one pass.
+- **`package.json`'s scripts** run by `npm`, `pnpm`, `yarn` or `bun`, as the lock file beside it says, and the row shows which
+  (the author, 2026-12-27). The last three may fetch the version of themselves that a project names; that was not tried.
 - **A run in which no test ran is said as such,** never as passed. A run that ended with other than 0 is never shown as
   passed.
 
@@ -46,7 +48,8 @@ The author chose the recommended answer to each of the eight questions on 2026-1
   looked at again just before the start.
 - **The first time in each project, for each tool, the command is shown** and `RET` runs it (A).
 - **Nothing runs by itself.**
-- **With unsaved files** oso asks once whether to save them (A).
+- **With unsaved files** oso asks once whether to save them (A): one question for all of them, at each run that finds some (the
+  author, 2026-12-27).
 - The process, its environment, its end and the cleaning of its output are `M-&`'s. The output keeps its last 8 MiB. At most
   1,000 errors, 1,000 other places and 1,000 tests are kept apart from it.
 - **The buffer is withheld from agents,** and no agent starts a run. Whether they may read one is a later question.
@@ -70,8 +73,9 @@ The author chose the recommended answer to each of the eight questions on 2026-1
 1. `compile`, `recompile`, `kill-compilation`, the run's buffer, the general rule for places, `next-error` and the others,
    and the menu.
 2. A rule for each tool, bare names, files that changed, the list with a preview, `M-g n`, the chip and the toast.
-3. Commands from the project's files, trust, the first showing and unsaved files.
-4. Tests of Rust and Go, with the view of the failures.
+3. Commands from the project's files, trust and unsaved files.
+4. Tests of Rust and Go, with the view of the failures, and the first showing: only here does oso first choose a command
+   that the person neither typed nor picked (the author, 2026-12-27).
 5. Python, JavaScript, TypeScript and Ruby.
 6. Dart and Flutter, in place of ADR 0343's step 9.
 7. Swift, Java and Kotlin.
@@ -186,6 +190,22 @@ Built on 2026-12-27, from pictures (the author, 2026-12-27).
   that could not start or be read has nothing in a header, so its line stays until the next key.
 - **Agents are told neither** by `state` or `screen`. A picture that an agent takes of oso's window may show what
   the header shows: a time or a count, with no output and no file name.
+
+## Step 3a, as built: unsaved files
+
+Built on 2026-12-27.
+
+- **Before `compile` and `recompile` start,** oso looks for files of the root with unsaved edits. `Save src/a.rs before the
+  run?`, or `Save 3 unsaved files before the run?`, takes `y`, which saves them all and then runs, `n`, which runs with what is
+  on disk, and `C-g`, which runs nothing (the author, 2026-12-27). So `n` runs a command, with keys of the question's own
+  (ADR 0072).
+- **The files are those of the root's project.** A worktree or a submodule under it is a project of its own, so its files are
+  not asked about. For a directory in no project they are those under it.
+- **The saves are `C-x s`'s:** nothing is formatted, and none goes over a file that changed on disk. If one fails, nothing runs,
+  and the echo area names the file. Those saved stay saved.
+- **A save that goes on already,** as after `C-x C-s`, is waited for with no question.
+- **A run that goes on for the root** is stopped only once the files are settled, so `C-g` at the question leaves it alone.
+  `kill-compilation` lets go of a command that waits.
 
 ## Changes to accepted ADRs
 

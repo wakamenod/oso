@@ -1990,7 +1990,10 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
 | `C-c c l` | List the errors and warnings, with a preview, and go to the one you pick |
 | `M-g n`, `M-g p` | After a run that failed, the next or previous error; else the next or previous diagnostic of the language server |
 
-- The command runs as `M-&`'s does (see [Shell commands](#shell-commands)), on the files as they are on disk: save first.
+- The command runs as `M-&`'s does (see [Shell commands](#shell-commands)), on the files as they are on disk.
+- **With unsaved edits** in files of the project, oso asks once before the run: `y` saves them all and then runs, `n` runs
+  with what is on disk, and `C-g` runs nothing. If a file cannot be saved, nothing runs, and oso says which one. A file
+  that changed on disk is not saved over: `C-x s` asks about it.
 - Its output streams into `*run: NAME*` beside, which keeps the last 8 MiB. There `n` and `p` go by the lines that
   name a place in a file, warnings too, `RET` opens it, `g` runs again, `C-c C-k` stops the run and `q` closes the window.
 - While a command runs, the header says how long: `run 0:42`. If it fails, the header says `✗ 3 errors` until you look at the

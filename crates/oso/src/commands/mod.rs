@@ -546,6 +546,7 @@ mod tests {
         "compile",
         "compile-goto-error",
         "compile-pick-file",
+        "compile-answer-unsaved",
         "next-error-or-diagnostic",
         "run-list-errors",
         "run-go-to-listed",

@@ -6,6 +6,7 @@
 //!
 //! - One run goes on for a root, and at most [`MAX_RUNS`] in all. The same command again stops the
 //!   one before, and starts once that has ended; another asks first.
+//! - The root's unsaved files are asked about before it starts (`runs/unsaved.rs`).
 //! - `next-error` and `previous-error` go to errors alone, past those whose file is not a regular
 //!   one under the root, links followed: the output is a program's, so it may name anything. What
 //!   the person opens in the run's buffer may lie elsewhere too, as with `C-x C-f`, which is said.
@@ -47,12 +48,14 @@ mod look;
 mod moved;
 mod places;
 pub(super) mod read;
+mod unsaved;
 
 use choose::Choosing;
 use list::Listing;
 pub(crate) use list::RunListed;
 use moved::{At, CHANGED};
 use places::Want;
+use unsaved::Held;
 
 /// The most runs that go on at once.
 const MAX_RUNS: usize = 4;
@@ -64,6 +67,8 @@ const STOP_IT: &str = "A run goes on here.  Stop it?";
 pub(super) struct Runs {
     /// What waits for its question's answer.
     waiting: Option<(Asked, PromptId)>,
+    /// What waits for its root's unsaved files.
+    held: Vec<Held>,
     looks: Arc<AtomicUsize>,
     /// Which look is the newest.
     newest: Arc<AtomicU64>,
@@ -140,9 +145,10 @@ impl App {
                 RunRequest::Again { buffer, edit } => self.compile_again(buffer, edit),
                 RunRequest::Replace => {
                     if let Some((asked, _)) = self.runs.waiting.take() {
-                        self.replace_run(asked);
+                        self.run_with_files(asked);
                     }
                 }
+                RunRequest::Unsaved { save } => self.unsaved_answered(save),
                 RunRequest::Kill { buffer } => self.kill_run(buffer),
                 RunRequest::List { buffer } => self.list_errors(buffer),
                 RunRequest::Listed => self.go_to_listed(),
@@ -163,10 +169,11 @@ impl App {
         // `n`, or `C-g`, closed the question with no answer.
         if !answered
             && let Some((_, question)) = &self.runs.waiting
-            && !self.editor.prompts().iter().any(|p| p.id() == *question)
+            && !self.is_open(*question)
         {
             self.runs.waiting = None;
         }
+        self.step_held();
     }
 
     /// The buffer of the run that goes on for `root`, and what is kept of it.
@@ -192,8 +199,7 @@ impl App {
             .run_of(&asked.root)
             .map(|run| run.compiling.as_ref().is_some_and(same))
         {
-            None => self.start_compile(asked),
-            Some(true) => self.replace_run(asked),
+            None | Some(true) => self.run_with_files(asked),
             Some(false) => match self.editor.ask(STOP_IT, REPLACE) {
                 Ok(question) => self.runs.waiting = Some((asked, question)),
                 Err(e) => self.editor.echo(e.to_string()),
@@ -285,8 +291,13 @@ impl App {
     /// `kill-compilation`: stops the run of `buffer`'s root, and at a second, kills it.
     fn kill_run(&mut self, buffer: BufferId) {
         let root = self.editor.run_root(buffer);
+        let held = self.let_held_go(&root);
         let Some(run) = self.run_of(&root) else {
-            return self.editor.echo("No run goes on here");
+            return self.editor.echo(if held {
+                "The run that waited for its files is stopped"
+            } else {
+                "No run goes on here"
+            });
         };
         let again = (run.compiling.as_mut()).is_some_and(|compiling| {
             compiling.then = None;

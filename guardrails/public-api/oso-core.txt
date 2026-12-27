@@ -3948,6 +3948,8 @@ pub oso_core::editor::RunRequest::Show::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::RunRequest::Step
 pub oso_core::editor::RunRequest::Step::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::RunRequest::Step::count: isize
+pub oso_core::editor::RunRequest::Unsaved
+pub oso_core::editor::RunRequest::Unsaved::save: bool
 pub oso_core::editor::RunRequest::Visit
 pub oso_core::editor::RunRequest::Visit::again: bool
 pub oso_core::editor::RunRequest::Visit::place: usize
@@ -6030,6 +6032,10 @@ pub fn oso_core::editor::Editor::set_review_target(&mut self, core::option::Opti
 pub fn oso_core::editor::Editor::set_scope_count(&mut self, oso_core::project::ProjectId, u64, oso_core::editor::ScopeKind, oso_core::editor::Count) -> bool
 pub fn oso_core::editor::Editor::start_scope_counts(&mut self, oso_core::project::ProjectId, &[oso_core::editor::ScopeKind]) -> u64
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::run_saved(&mut self, &std::path::Path) -> core::option::Option<alloc::vec::Vec<oso_core::buffer::BufferId>>
+pub fn oso_core::editor::Editor::run_unsaved(&self, &std::path::Path) -> oso_core::editor::RunUnsaved
+pub fn oso_core::editor::Editor::save_for_run(&mut self, &std::path::Path)
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::save_some_answer(&mut self, oso_core::editor::SaveSomeAnswer)
 pub fn oso_core::editor::Editor::save_some_asked(&mut self, oso_core::minibuffer::PromptId)
 pub fn oso_core::editor::Editor::save_some_begin(&mut self) -> usize
@@ -6889,6 +6895,19 @@ impl core::fmt::Debug for oso_core::editor::RunTrace
 pub fn oso_core::editor::RunTrace::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::RunTrace
 impl core::marker::StructuralPartialEq for oso_core::editor::RunTrace
+pub struct oso_core::editor::RunUnsaved
+pub oso_core::editor::RunUnsaved::files: alloc::vec::Vec<oso_core::buffer::BufferId>
+pub oso_core::editor::RunUnsaved::saving: bool
+impl core::clone::Clone for oso_core::editor::RunUnsaved
+pub fn oso_core::editor::RunUnsaved::clone(&self) -> oso_core::editor::RunUnsaved
+impl core::cmp::Eq for oso_core::editor::RunUnsaved
+impl core::cmp::PartialEq for oso_core::editor::RunUnsaved
+pub fn oso_core::editor::RunUnsaved::eq(&self, &oso_core::editor::RunUnsaved) -> bool
+impl core::default::Default for oso_core::editor::RunUnsaved
+pub fn oso_core::editor::RunUnsaved::default() -> oso_core::editor::RunUnsaved
+impl core::fmt::Debug for oso_core::editor::RunUnsaved
+pub fn oso_core::editor::RunUnsaved::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::RunUnsaved
 pub struct oso_core::editor::SaveJob
 pub oso_core::editor::SaveJob::baseline: core::option::Option<oso_core::buffer::Baseline>
 pub oso_core::editor::SaveJob::bom: bool
