@@ -2,10 +2,10 @@
 // of the built app, and starts it once for each picture. It loads the app's code, draws one preview to a PNG and ends.
 // It shows no window.
 //
-//     draw LIBRARY NUMBER PICTURE SCALE
+//     draw LIBRARY FUNCTION PICTURE SCALE
 //
 // It ends with 0 once the picture is written. Else it says why on its error output, and ends with 3, with 4 if the
-// app has no preview with this number, as one inside `#if os(iOS)`, or with 5 if the preview crashed.
+// app has no such function, as one inside `#if os(iOS)`, or with 5 if the preview crashed.
 import AppKit
 import Metal
 import QuartzCore
@@ -103,11 +103,11 @@ struct Shown: View {
 
 @MainActor func draw() {
     let words = CommandLine.arguments
-    guard words.count == 5, let number = Int(words[2]), let scale = Double(words[4]), (1...4).contains(scale) else {
+    guard words.count == 5, words[2].hasPrefix("oso_preview_"), let scale = Double(words[4]), (1...4).contains(scale) else {
         fail("it was started wrongly")
     }
     guard let app = dlopen(words[1], RTLD_NOW) else { fail(String(cString: dlerror())) }
-    guard let function = dlsym(app, "oso_preview_\(number)") else { fail("the app has no such preview", 4) }
+    guard let function = dlsym(app, words[2]) else { fail("the app has no such preview", 4) }
     typealias Make = @convention(c) (UnsafeMutableRawPointer) -> Void
     NSApplication.shared.setActivationPolicy(.prohibited)
     let light = NSAppearance(named: .aqua)

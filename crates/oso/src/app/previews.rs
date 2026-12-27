@@ -28,6 +28,24 @@ use {none as compose, none as waiting};
 
 #[cfg(unix)]
 mod answer;
+#[cfg(target_os = "macos")]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "called once the window draws them (ADR 0360, step 6b)"
+    )
+)]
+mod build;
+#[cfg(target_os = "macos")]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "called once the window draws them (ADR 0360, step 6b)"
+    )
+)]
+mod build_dir;
 mod choice;
 #[cfg(unix)]
 mod compose;
@@ -36,19 +54,21 @@ mod compose;
     not(test),
     expect(
         dead_code,
-        reason = "its caller comes with the drawing (ADR 0360, step 6b)"
+        reason = "called once the window draws them (ADR 0360, step 6b)"
     )
 )]
-mod copy;
-mod draws;
+mod copies;
 #[cfg(target_os = "macos")]
 #[cfg_attr(
     not(test),
     expect(
         dead_code,
-        reason = "its caller comes with the build (ADR 0360, step 6b)"
+        reason = "called once the window draws them (ADR 0360, step 6b)"
     )
 )]
+mod copy;
+mod draws;
+#[cfg(target_os = "macos")]
 mod family;
 mod lines;
 mod names;
@@ -56,6 +76,15 @@ mod names;
 mod none;
 mod picture;
 mod save;
+#[cfg(target_os = "macos")]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "called once the window draws them (ADR 0360, step 6b)"
+    )
+)]
+mod shelf;
 mod shown;
 #[cfg(unix)]
 mod waiting;

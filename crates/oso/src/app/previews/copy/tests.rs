@@ -25,7 +25,7 @@ fn copy(text: &str) -> (String, String, Vec<Result<(), &'static str>>) {
         });
         plain.push_str(rest);
     }
-    let (out, told) = drawn(&plain, &previews);
+    let (out, told) = drawn(&plain, "ab1", &previews);
     assert_eq!(
         out.matches('\n').count(),
         plain.matches('\n').count(),
@@ -55,7 +55,8 @@ fn a_preview_becomes_a_function_on_its_lines() {
     );
     assert!(!out.contains("#Preview"));
     assert!(
-        out.contains("@_cdecl(\"oso_preview_0\")") && out.contains("@_cdecl(\"oso_preview_1\")")
+        out.contains("@_cdecl(\"oso_preview_ab1_0\")")
+            && out.contains("@_cdecl(\"oso_preview_ab1_1\")")
     );
 }
 
@@ -180,6 +181,7 @@ fn every_length_of_a_preview_is_read_or_left() {
         let text = format!("é{typed}é");
         let (out, told) = drawn(
             &text,
+            "ab1",
             &[Preview {
                 range: 2..2 + end,
                 provider: None,
@@ -192,7 +194,7 @@ fn every_length_of_a_preview_is_read_or_left() {
 
 #[test]
 fn the_program_looks_for_the_functions_by_their_name() {
-    assert!(PROGRAM.contains(&format!("\"{FUNCTION}\\(number)\"")));
+    assert!(PROGRAM.contains(&format!("hasPrefix(\"{FUNCTION}\")")));
 }
 
 #[test]

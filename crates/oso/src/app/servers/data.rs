@@ -333,7 +333,7 @@ fn remove(all: &PrivateDir, name: &OsStr) -> io::Result<bool> {
 const HASH_LETTERS: usize = 32;
 
 /// The name of `root`'s directory: the 128-bit FNV-1a of its bytes, in hexadecimal.
-fn hash_of(root: &str) -> String {
+pub(in crate::app) fn hash_of(root: &str) -> String {
     const BASIS: u128 = 0x6c62_272e_07bb_0142_62b8_2175_6295_c58d;
     const PRIME: u128 = 0x0000_0000_0100_0000_0000_0000_0000_013b;
     let hash = root.bytes().fold(BASIS, |hash, byte| {
