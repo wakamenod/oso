@@ -232,6 +232,24 @@ Built on 2026-12-28. Nothing shows it yet.
 - **Under a `cfg`** it is a test, on or off: whether it is built is the tool's to know. One that a macro makes is not seen.
 - **Of a file** at most 10,000 are given. A name over 255 bytes, or in more than 32 modules, is left out, not cut.
 
+## Step 4b, as built: the command that runs them
+
+Built on 2026-12-28, from what cargo 1.96.0 and Go 1.27.1 did on small projects. Nothing runs it yet.
+
+- **In Rust the file's path tells the program and the module,** in the directory of the nearest `Cargo.toml`: `--lib`,
+  `--bins`, `--bin NAME`, `--test NAME`, `--example NAME` or `--bench NAME`. A module's file below `src/` may belong to
+  `lib.rs` or `main.rs`, so it runs in both where both are there.
+- **At point:** `cargo test --lib -- a::tests::adds --exact`. **A file:** `cargo test --lib -- a::`, which may also run tests
+  whose path has those words elsewhere, as `ba::x`. A list of exact names would leave out the tests that a macro makes. What
+  ran is to be named at the end, by step 4d.
+- **Go:** `go test -json -run ^TestAdd$ ./sub` in the directory of the nearest `go.mod`. A file's tests are named one by one, and
+  over 200 of them run the whole package.
+- **What `run-test-all` runs is left to step 4d.**
+- **Where the path does not tell, there is no command and a reason:** `tests/common/mod.rs`, which several programs may take
+  in, a file outside these directories, and a name that the language does not allow. A `#[path]` is not seen, so its tests match
+  nothing.
+- **Every name is a word of its own,** after `--`, `--test`, `-run` or the like, so none is ever an option.
+
 ## Changes to accepted ADRs
 
 Each holds from the step that builds it.

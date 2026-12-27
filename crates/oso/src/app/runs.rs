@@ -56,6 +56,11 @@ mod moved;
 mod named;
 mod places;
 pub(super) mod read;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the commands that run tests are step 4d")
+)]
+mod test_command;
 mod unsaved;
 
 use choose::Choosing;
