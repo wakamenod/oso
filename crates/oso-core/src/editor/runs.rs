@@ -27,6 +27,7 @@ use crate::buffer::{BufferId, Mode};
 use crate::selection::SelectionSet;
 use crate::syntax::Highlight;
 
+mod earlier;
 mod texts;
 mod unsaved;
 
@@ -174,6 +175,8 @@ pub(super) struct Runs {
     begun: u64,
     /// The saves that runs wait for.
     saving: Vec<unsaved::Saving>,
+    /// The commands that ran for each root.
+    earlier: Vec<earlier::Earlier>,
 }
 
 impl Editor {
@@ -255,6 +258,7 @@ impl Editor {
                 self.runs.kept.remove(oldest);
             }
         }
+        self.note_run_command(root, command, secret);
         self.runs.begun += 1;
         self.runs.kept.push(Run {
             number: self.runs.begun,

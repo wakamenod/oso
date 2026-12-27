@@ -207,6 +207,18 @@ Built on 2026-12-27.
 - **A run that goes on for the root** is stopped only once the files are settled, so `C-g` at the question leaves it alone.
   `kill-compilation` lets go of a command that waits.
 
+## Step 3b, as built: the commands that ran before
+
+Built on 2026-12-27.
+
+- **`compile`'s prompt lists the root's earlier commands,** the newest first, each once: at most 20 of a root, of at most 64
+  roots, in memory alone. `M-p` still walks the commands of every root.
+- **What is typed is the answer,** also while rows match it. A row runs only when nothing is typed, or once it is moved to.
+- **An empty answer still runs the last command,** which is the first row. When the last one cannot be a row, the prompt has no
+  rows and is as before, so that an empty answer never runs an older one in its place.
+- **No row** is a command that a secret was yanked into, one of several lines, or one over 1 KiB. While a buffer that may hold
+  secrets shows, the prompt has no rows, as no history is read then.
+
 ## Changes to accepted ADRs
 
 Each holds from the step that builds it.

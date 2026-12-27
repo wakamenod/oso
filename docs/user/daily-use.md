@@ -1980,7 +1980,7 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
 
 | Key | What it does |
 |---|---|
-| `C-c c c`, `C-x p c` | Run a command; an empty answer runs the last one, `C-u` runs it in the buffer's own directory |
+| `C-c c c`, `C-x p c` | Run a command, typed or picked among those that ran here before; an empty answer runs the last one, `C-u` runs it in the buffer's own directory |
 | `C-c c r` | Run the last command again; with `C-u`, edit it first |
 | `C-c c k` | Stop the run; asked twice, kill it at once |
 | `C-c c v` | Show what the run wrote |
@@ -1991,6 +1991,8 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
 | `M-g n`, `M-g p` | After a run that failed, the next or previous error; else the next or previous diagnostic of the language server |
 
 - The command runs as `M-&`'s does (see [Shell commands](#shell-commands)), on the files as they are on disk.
+- **The prompt lists** the project's last 20 commands, the newest first. What you type runs as you typed it, even while rows
+  match: `C-n` moves to a row. oso forgets them when it ends, and never lists one that you yanked a secret into.
 - **With unsaved edits** in files of the project, oso asks once before the run: `y` saves them all and then runs, `n` runs
   with what is on disk, and `C-g` runs nothing. If a file cannot be saved, nothing runs, and oso says which one. A file
   that changed on disk is not saved over: `C-x s` asks about it.

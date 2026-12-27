@@ -5310,6 +5310,7 @@ pub fn oso_core::editor::Editor::match_completion(&mut self)
 pub fn oso_core::editor::Editor::move_completion(&mut self, isize) -> core::result::Result<(), oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::open_completion(&mut self, impl core::convert::Into<alloc::string::String>, &'static str, alloc::sync::Arc<[oso_core::complete::Candidate]>) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::open_completion_as(&mut self, impl core::convert::Into<alloc::string::String>, &'static str, alloc::sync::Arc<[oso_core::complete::Candidate]>, oso_core::editor::CompletionStyle) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
+pub fn oso_core::editor::Editor::open_text_over(&mut self, impl core::convert::Into<alloc::string::String>, &'static str, alloc::sync::Arc<[oso_core::complete::Candidate]>) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::page_completion(&mut self, isize) -> core::result::Result<(), oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::prefer_typed_input(&mut self)
 pub fn oso_core::editor::Editor::select_completion_end(&mut self, bool) -> core::result::Result<(), oso_core::minibuffer::PromptError>
@@ -6032,6 +6033,8 @@ pub fn oso_core::editor::Editor::set_last_scope(&mut self, oso_core::project::Pr
 pub fn oso_core::editor::Editor::set_review_target(&mut self, core::option::Option<oso_core::project::ProjectId>)
 pub fn oso_core::editor::Editor::set_scope_count(&mut self, oso_core::project::ProjectId, u64, oso_core::editor::ScopeKind, oso_core::editor::Count) -> bool
 pub fn oso_core::editor::Editor::start_scope_counts(&mut self, oso_core::project::ProjectId, &[oso_core::editor::ScopeKind]) -> u64
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::run_commands(&self, &std::path::Path) -> &[alloc::string::String]
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::run_saved(&mut self, &std::path::Path) -> core::option::Option<alloc::vec::Vec<oso_core::buffer::BufferId>>
 pub fn oso_core::editor::Editor::run_unsaved(&self, &std::path::Path) -> oso_core::editor::RunUnsaved
