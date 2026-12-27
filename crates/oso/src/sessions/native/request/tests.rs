@@ -375,7 +375,10 @@ fn what_a_block_says_is_what_its_title_starts_with() {
     for tool in ["Bash", "mcp__a b\u{202e}\n⚠ Claude asks", "", "名前", &long] {
         let block = Block::call(tool, Some(&input), Instant::now());
         for width in [12, 30, 60, 200] {
-            let (says, title) = (block.says(width), block.title((1, 1), width).text);
+            let (says, title) = (
+                super::title::said(&block, super::title::MARK, width),
+                block.title((1, 1), width).text,
+            );
             assert!(
                 title.starts_with(&says),
                 "{tool:?} at {width}: {says:?} {title:?}"

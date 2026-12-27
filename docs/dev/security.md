@@ -1924,7 +1924,7 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     something else went on, no repeat of a held key, and no text an input method commits.
   - **Questions** are asked in the conversation, a call's all in one block (ADR 0182, R2b; ADR
     0310): read whole and made on the socket's thread, and denied unasked, never cut, over 64 KiB
-    of input, 2000 lines of a block, 4 questions, 9 options or 8 KiB of a question, or where two
+    of input, 2000 lines of a block, 32 questions or 99 options, or where two
     questions or two of a question's options are alike, or a label of one that takes several
     holds `, `; the row and the echo area say why in oso's words. They are answered in one float,
     `*questions: NAME*`, which only `C-c C-j` opens, never by itself (ADR 0315): its buffer is

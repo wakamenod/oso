@@ -53,6 +53,9 @@ fn stream() -> String {
     format!("{}\n", lines.join("\n"))
 }
 
+/// Longer than it takes to show a frame of the float after a key.
+const FRAME: Duration = Duration::from_millis(400);
+
 /// Whether point is in the session's questions' float, and it shows. The state's `buffer` is the
 /// tiled window's beneath it; its `float` says which buffer the float shows.
 pub(super) fn in_float(state: &Value) -> bool {
@@ -273,6 +276,21 @@ fn questions_are_answered_in_their_float_and_in_own_words_over_a_draft() {
     app.wait_for_exit();
 }
 
+/// Reads the call's `count` questions with `C-v` alone, less than a page a frame: never back up to a start
+/// that was out of view.
+pub(super) fn read_down(app: &mut App, count: usize) {
+    for _ in 0..40 {
+        // Read only in front, as the person may use the screen.
+        app.call("focus", Some(json!({ "focused": true })));
+        thread::sleep(FRAME);
+        if question(&app.state())["read"] == json!(vec![true; count]) {
+            break;
+        }
+        app.send_keys("C-v");
+    }
+    read_all(app, count);
+}
+
 /// A question of about 2,000 bytes, after one of two words if `second`: the float is open, `keys` are
 /// typed, and `C-v` alone then reads all of it, which its start above the view would not let it.
 fn is_read_down(name: &str, second: bool, keys: &[&str]) {
@@ -307,20 +325,11 @@ fn is_read_down(name: &str, second: bool, keys: &[&str]) {
     app.wait_for("the float", in_float);
 
     // Each key is typed over a frame that showed the one before, as a digit picks nothing else.
-    let shown = Duration::from_millis(400);
     for key in keys {
-        thread::sleep(shown);
+        thread::sleep(FRAME);
         app.send_keys(key);
     }
-    // Down only, less than a page a frame: never back up to a start that was out of view.
-    for _ in 0..12 {
-        thread::sleep(shown);
-        if question(&app.state())["read"] == json!(vec![true; count]) {
-            break;
-        }
-        app.send_keys("C-v");
-    }
-    read_all(&mut app, count);
+    read_down(&mut app, count);
     // The mark was left on its first option: a digit takes the one it numbers once that is in view.
     send(&mut app, "2");
     if second {

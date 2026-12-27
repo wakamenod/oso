@@ -1301,7 +1301,7 @@ decline ends the turn, with the model told nothing. Claude goes on after one.
   host's log, with nothing picked.
 
 Not known: what opencode does with the error it gets for a form that oso cannot read at all, such as one with more than 32
-questions.
+questions. Since step 8.3b it gets a decline.
 
 ## As built, step 8.4 (2026-12-27)
 
@@ -1368,6 +1368,16 @@ Seen with 2.6.7, one run each, with a stand-in model:
   metadata and no exit status. That is no error.
 - **Stopped by the person:** `failed`, with `interrupted: true`. An error, as before.
 - **How a command in the background ends is not known:** nothing was seen of it within 2 s of its end.
+
+## As built, step 8.3b (2026-12-27)
+
+The float is widened (ADR 0310, "Widened, as amended"): 32 questions, 99 options, a question with no options, and long texts. This
+replaces "at most four questions, nine options each" of step 8.3, and its list of what is declined.
+
+- **Still declined:** more than those bounds, a text over 16 KiB, which oso's reader of forms would have cut, or another shape than
+  the tool's.
+- **A form that oso cannot read is declined too,** where its id can be read, and not refused with an error: a decline was measured,
+  so the row under the turn can say what happened and why. Without an id that can be sent back it is still an error.
 
 ## Changes to accepted ADRs
 

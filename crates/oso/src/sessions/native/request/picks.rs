@@ -6,7 +6,8 @@
 //! that sends, before it asks this.
 //!
 //! - The spots are, in order, each question's options and its `Other` row, then `Send`, which a
-//!   call of one single-choice question has none of: there a pick sends.
+//!   call of one single-choice question has none of: there a pick sends. A question may have no
+//!   options, and then its own words are its answer, so such a call has a `Send`.
 //! - Taking an option of a single-choice question replaces its pick and drops its own words, and
 //!   own words drop its pick. Taking an option of a multi one toggles it, and own words are added
 //!   to its picks: neither drops the other.
@@ -59,6 +60,17 @@ pub enum Step {
     Nothing,
 }
 
+/// The first spot of `asked`, the question `question`.
+fn first(asked: &Choices, question: usize) -> Spot {
+    match asked.options.is_empty() {
+        true => Spot::Other(question),
+        false => Spot::Option {
+            question,
+            option: 0,
+        },
+    }
+}
+
 /// A call's questions and what the person picked of them.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Picks {
@@ -72,17 +84,15 @@ pub struct Picks {
 }
 
 impl Picks {
-    /// `asked`, nothing picked, the mark on the first option.
+    /// `asked`, nothing picked, the mark on the first spot.
     pub fn new(asked: Vec<Choices>) -> Self {
         let count = asked.len();
+        let spot = asked.first().map_or(Spot::Send, |asked| first(asked, 0));
         Self {
             asked,
             picked: vec![Vec::new(); count],
             own: vec![None; count],
-            spot: Spot::Option {
-                question: 0,
-                option: 0,
-            },
+            spot,
         }
     }
 
@@ -98,7 +108,7 @@ impl Picks {
 
     /// Whether a pick sends, as there is no `Send`: a call of one single-choice question.
     pub fn sends_on_pick(&self) -> bool {
-        matches!(&self.asked[..], [one] if !one.multi)
+        matches!(&self.asked[..], [one] if !one.multi && !one.options.is_empty())
     }
 
     /// Whether `option` of `question` is picked.
@@ -161,15 +171,8 @@ impl Picks {
 
     /// Moves the mark to the first spot of `question`. Whether it moved.
     pub fn go_to(&mut self, question: usize) -> bool {
-        let first = match self.asked.get(question) {
-            Some(asked) if asked.options.is_empty() => Spot::Other(question),
-            Some(_) => Spot::Option {
-                question,
-                option: 0,
-            },
-            None => return false,
-        };
-        self.go(Some(first))
+        let to = self.asked.get(question).map(|asked| first(asked, question));
+        self.go(to)
     }
 
     fn go(&mut self, to: Option<Spot>) -> bool {

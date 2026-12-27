@@ -214,3 +214,35 @@ fn answers_come_once_every_question_has_one() {
     picks.pick(2);
     assert_eq!(picks.unanswered(), Some(0));
 }
+
+/// The mark starts and lands on the row to write in where a question offers nothing, a digit picks
+/// nothing there, and such a call is sent by its `Send` row.
+#[test]
+fn a_question_with_no_options_takes_own_words_alone() {
+    let mut picks = Picks::new(vec![asked("What name?", &[], false)]);
+    assert_eq!(picks.spots(), [Spot::Other(0), Spot::Send]);
+    assert_eq!(picks.spot(), Spot::Other(0));
+    assert_eq!(picks.pick(1), Step::NoOption(1));
+    assert_eq!(picks.take(), Step::Other(0));
+    assert!(picks.answered().is_none());
+    assert!(picks.set_own(0, "tidy"));
+    assert!(!picks.sends_on_pick() && picks.answered().is_some());
+
+    let mut picks = Picks::new(vec![
+        asked("Which?", &["A", "B"], false),
+        asked("What name?", &[], true),
+    ]);
+    assert!(picks.jump(1));
+    assert_eq!(picks.spot(), Spot::Other(1));
+}
+
+/// An option past the ninth is taken by the mark.
+#[test]
+fn the_mark_takes_an_option_that_no_digit_does() {
+    let labels: Vec<String> = (1..=99).map(|at| at.to_string()).collect();
+    let labels: Vec<&str> = labels.iter().map(String::as_str).collect();
+    let mut picks = Picks::new(vec![asked("Which?", &labels, true)]);
+    assert!(picks.move_spot(98));
+    assert_eq!(picks.take(), Step::Toggled);
+    assert_eq!(picks.answer(0).as_deref(), Some("99"));
+}

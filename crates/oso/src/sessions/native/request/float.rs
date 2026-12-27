@@ -8,7 +8,7 @@
 //!
 //! - Column 0 holds `›` on the row the mark is on, and nothing else. Oso's marks come next: a
 //!   question's rows start with a blank, an option's with its box (`☑`/`☐` where several may be
-//!   taken, `●`/`○` where one), two blanks and its number, `Other`'s with `✎` and `Send`'s with
+//!   taken, `●`/`○` where one), two blanks and its number, if it is one of the first nine, `Other`'s with `✎` and `Send`'s with
 //!   `↵`. A view draws the boxes as images, into the first blank (ADR 0310, as amended), and `›` as
 //!   an arrow, into the blank after it (ADR 0353).
 //! - Claude's text is only after them, wrapped in line with its first column, whole: what would
@@ -45,6 +45,11 @@ pub const MARK: &str = "›";
 const SEVERAL: &str = "(several may be taken)";
 /// What the `Other` row says while it holds no words.
 const OTHER: &str = "Other…";
+/// What the same row says in a question that offers no options.
+const WRITE: &str = "Write your answer…";
+/// The most options with a number: a digit picks the one it numbers, and the others are taken by the
+/// mark alone. What is to pick them otherwise goes here, and in the float's keys.
+const NUMBERED: usize = 9;
 /// What stands before a field a request gives beside what it asks, in oso's face.
 const ALSO: &str = "also ";
 /// What is over the request's own fields.
@@ -401,7 +406,7 @@ impl Writer {
                 (false, false) => '○',
             };
             self.boxes.push(self.shown.text.len() + ' '.len_utf8());
-            self.lead(&format!(" {mark}  {} ", option + 1));
+            self.lead(&format!(" {mark}  {} ", number(option)));
             let rows = wrap(&[Run::theirs(label, None)], lead, lead, self.width);
             self.rows(&rows, lead, of);
             let described = !description.is_empty();
@@ -433,8 +438,12 @@ impl Writer {
                 self.rows(&rows, lead, of);
             }
             None => {
+                let says = match asked.options.is_empty() {
+                    true => WRITE,
+                    false => OTHER,
+                };
                 let rows = wrap(
-                    &[Run::theirs(OTHER, Some(Face::Dim))],
+                    &[Run::theirs(says, Some(Face::Dim))],
                     lead,
                     lead,
                     self.width,
@@ -465,6 +474,15 @@ impl Writer {
         let lead = 1 + cells_of(" ↵ ");
         let rows = wrap(&[Run::osos(&words)], lead, lead, self.width);
         self.rows(&rows, lead, Row::Spot(Spot::Send));
+    }
+}
+
+/// What stands before the option `option`, from 0, for the digit that picks it: a blank for one that
+/// none does.
+fn number(option: usize) -> Cow<'static, str> {
+    match option < NUMBERED {
+        true => Cow::Owned((option + 1).to_string()),
+        false => Cow::Borrowed(" "),
     }
 }
 

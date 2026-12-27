@@ -4,8 +4,9 @@
 //! Must not depend on: threads or the UI; plain functions over a parsed value.
 //!
 //! - Only a form is served, as oso offers nothing else: a request to open an address is refused.
-//! - A form is read whole or refused. A field left out could be one the agent needs, or one
-//!   the person should know is asked.
+//! - A form's fields are read whole or not at all. A field left out could be one the agent needs, or one
+//!   the person should know is asked. One whose fields cannot be read is open all the same, for the
+//!   driver to decline: what an agent does after an error is not known.
 //! - A parsed object does not keep its keys' order, and the order is the order to ask in, so
 //!   the keys are read once more from the line ([`keys`]).
 //! - What the schema asks of a value is read as far as a prompt can help with it; the agent
@@ -14,10 +15,11 @@
 use serde_json::{Map, Value, json};
 
 use super::fields::{List, MAX_FIELD, Text, id, list, string, text};
-use super::{Id, MAX_NAME, name, result_line};
+use super::{Id, name, result_line};
 
-/// The most fields of a form.
-pub const MAX_FIELDS: usize = 64;
+/// The most fields of a form: more than a question's float has room for, so that what is over that can say
+/// how many there are.
+pub const MAX_FIELDS: usize = 256;
 /// The most choices of a field.
 pub const MAX_CHOICES: usize = 256;
 
@@ -30,8 +32,8 @@ pub struct Form {
     /// The tool call that asks, if it says.
     pub call: Option<String>,
     pub message: Text,
-    /// Its fields, in the form's order.
-    pub fields: Vec<Field>,
+    /// Its fields, in the form's order; `None` if they cannot be read.
+    pub fields: Option<Vec<Field>>,
 }
 
 /// A field of a form.
@@ -86,7 +88,7 @@ impl Form {
     /// The line that sends what the person gave, by the fields' keys; a key that is none of
     /// the form's, or a number that is not finite, is left out.
     pub fn accept(&self, given: &[(String, Given)]) -> String {
-        let known = |key: &str| self.fields.iter().any(|field| field.key == key);
+        let known = |key: &str| self.fields.iter().flatten().any(|field| field.key == key);
         let content: Map<String, Value> = (given.iter())
             // JSON has no number that is not finite.
             .filter(|(_, given)| !matches!(given, Given::Number(number) if !number.is_finite()))
@@ -116,12 +118,23 @@ impl Form {
     }
 }
 
-/// The parameters of the form that `line` asks for; `None` for another mode, or a field that
-/// cannot be read.
+/// The parameters of the form that `line` asks for; `None` for another mode.
 pub(super) fn read(request: &Id, params: &Map<String, Value>, line: &[u8]) -> Option<Form> {
     if string(params, "mode") != Some("form") {
         return None;
     }
+    Some(Form {
+        id: request.clone(),
+        session: id(params, "sessionId"),
+        call: id(params, "toolCallId"),
+        message: text(params, "message", MAX_FIELD).unwrap_or_default(),
+        fields: fields(params, line),
+    })
+}
+
+/// The fields of the form that `line` asks for, whose parameters are `params`; `None` if one of them
+/// cannot be read.
+fn fields(params: &Map<String, Value>, line: &[u8]) -> Option<Vec<Field>> {
     let schema = params.get("requestedSchema")?.as_object()?;
     let none = Map::new();
     let properties = match schema.get("properties") {
@@ -140,13 +153,7 @@ pub(super) fn read(request: &Id, params: &Map<String, Value>, line: &[u8]) -> Op
         .collect::<Option<Vec<_>>>()?;
     let keys = keys(line);
     fields.sort_by_key(|field| keys.iter().position(|key| *key == field.key));
-    Some(Form {
-        id: request.clone(),
-        session: id(params, "sessionId"),
-        call: id(params, "toolCallId"),
-        message: text(params, "message", MAX_FIELD).unwrap_or_default(),
-        fields,
-    })
+    Some(fields)
 }
 
 /// Where a form's fields are in its line.
@@ -227,7 +234,7 @@ fn choices(field: &Map<String, Value>, titled: &str) -> Option<Option<Vec<Choice
             let value = string(choice, "const")?;
             Some(Choice {
                 value: sent(value)?,
-                title: text(choice, "title", MAX_NAME).unwrap_or_else(|| shown(value)),
+                title: text(choice, "title", MAX_FIELD).unwrap_or_else(|| shown(value)),
                 description: text(choice, "description", MAX_FIELD).unwrap_or_default(),
             })
         })?;
@@ -257,5 +264,5 @@ fn sent(value: &str) -> Option<String> {
 }
 
 fn shown(value: &str) -> Text {
-    Text::new(value, MAX_NAME)
+    Text::new(value, MAX_FIELD)
 }

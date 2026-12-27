@@ -128,7 +128,7 @@ fn answers(line: &Line) -> Vec<String> {
             answers
         }
         Line::Form(form) => {
-            let fields = form.fields.iter();
+            let fields = form.fields.iter().flatten();
             let given: Vec<_> = fields
                 .map(|field| (field.key.clone(), given(&field.takes)))
                 .collect();
@@ -187,7 +187,9 @@ proptest! {
             }
             Line::Form(form) => {
                 let fields = came["params"]["requestedSchema"]["properties"].as_object();
-                prop_assert_eq!(form.fields.len(), fields.map_or(0, Map::len));
+                if let Some(read) = &form.fields {
+                    prop_assert_eq!(read.len(), fields.map_or(0, Map::len));
+                }
             }
             Line::Update(notice) => {
                 let _ = notice.meta.as_ref().map(lines::retry);

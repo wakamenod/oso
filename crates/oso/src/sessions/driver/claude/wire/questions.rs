@@ -8,8 +8,9 @@
 //!   text, as the CLI looks an answer up by it, two options of the same label, as the answer is
 //!   the label, and a label that holds `, ` of a question that takes several, as the CLI joins
 //!   those taken by it.
-//! - A question is its answer's key, which the CLI looks up whole: one over [`MAX_ASKED`] bytes
-//!   cannot be asked, nor the call it is in (ADR 0180).
+//! - A question is its answer's key, which the CLI looks up whole: it has no bound of its own, as the
+//!   request's input has one.
+//! - A question may offer no option: the person's own words are its answer then.
 //! - The answers give the whole input back, so every other field that holds something is read, of an
 //!   option, a question or the request. Not Claude's own `answers`, nor its `annotations`
 //!   on them, which are never sent.
@@ -17,9 +18,7 @@
 use serde_json::Value;
 
 use super::request::holding;
-use crate::sessions::driver::event::ask::{
-    Choices, MAX_ASKED, MAX_OPTIONS, MAX_QUESTIONS, Of, Part, Unasked,
-};
+use crate::sessions::driver::event::ask::{Choices, MAX_OPTIONS, MAX_QUESTIONS, Of, Part, Unasked};
 use crate::sessions::driver::event::call::MAX_INPUT;
 
 /// The questions of an `AskUserQuestion`'s `input`, whole, or why they are not asked.
@@ -63,9 +62,6 @@ fn one(question: &Value, room: &mut usize) -> Result<Choices, Unasked> {
         _ => Err(Unasked::Unread),
     };
     let asked = text(question, "question", true)?;
-    if asked.len() > MAX_ASKED {
-        return Err(Unasked::Long);
-    }
     let listed = (question.get("options").and_then(Value::as_array)).ok_or(Unasked::Unread)?;
     if listed.len() > MAX_OPTIONS {
         return Err(Unasked::Options(listed.len()));
@@ -93,7 +89,7 @@ fn one(question: &Value, room: &mut usize) -> Result<Choices, Unasked> {
     if multi && options.iter().any(|(label, _)| label.contains(", ")) {
         return Err(Unasked::Joined);
     }
-    if asked.trim().is_empty() || options.is_empty() {
+    if asked.trim().is_empty() {
         return Err(Unasked::Unread);
     }
     Ok(Choices {

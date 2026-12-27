@@ -74,8 +74,8 @@ written.
 - **Bounds:** 64 KiB of input, as a request carries, and 2000 lines of block. A call over either says
   in oso's words how many lines are not shown, or that the input is `not shown at all`; it is
   allowed only unread ("Reading"), and no place says `all read`. Questions over either are denied
-  unasked, as are more than 4 questions or 9 options, and, as before, a question over 8 KiB or one
-  that cannot be read; a label and a description have no bound of their own. A plan over 64 KiB is
+  unasked, as are more than 32 questions or 99 options (ADR 0310, "Widened, as amended"; 4 and 9, and
+  8 KiB a question, until 2026-12-27), and one that cannot be read; no text has a bound of its own. A plan over 64 KiB is
   cut, as before; its block past 2000 lines says how many are not shown, and the plan opened has them.
 - **Ordinary text:** motion, copying, isearch and scrolling as in any row. It is not edited. `TAB`
   and `RET` do nothing on it. The transcript is withheld from agents, so the block is; a test holds
@@ -703,7 +703,7 @@ they land.
   descriptions, and the answer after `→`. oso's numbers and `→` stand four columns in, where a
   call's input does, and in no dim face; Claude's and the person's words three columns further in,
   dim. The call's result, which says the answers again, shows only if it failed.
-- **Kept within the request's bounds:** at most 4 questions of 9 options, 64 KiB of what was asked
+- **Kept within the request's bounds:** at most 32 questions of 99 options, 64 KiB of what was asked
   in all, and each answer cut at 8 KiB, as the person's own words may be longer.
 - **Not kept across a restart:** a session's earlier turns, read from its transcript, show the row
   as before, its first question.

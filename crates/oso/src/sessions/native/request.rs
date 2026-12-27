@@ -255,10 +255,10 @@ impl Block {
         title::title(self, place, width)
     }
 
-    /// The words its title starts with, what asks and what for, cut to `width` cells: a questions'
-    /// float's first row says them too (ADR 0353).
-    pub fn says(&self, width: usize) -> String {
-        title::said(self, title::MARK, width)
+    /// The first row of the questions' float, at the mark of `picks`, cut to `width` cells: the words its
+    /// title starts with, what asks and what for (ADR 0353), and where the mark is.
+    pub fn titled(&self, picks: &picks::Picks, width: usize) -> String {
+        title::titled(self, picks, width)
     }
 
     /// What it asks, in oso's words after the tool's name.

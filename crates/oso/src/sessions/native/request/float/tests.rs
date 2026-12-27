@@ -240,6 +240,66 @@ fn one_single_choice_question_has_no_send_row() {
     assert_eq!(shown.row_of(Spot::Send), None);
 }
 
+/// A question with no options is answered in the person's own words alone, and sent from a row of its
+/// own, as no pick sends it (ADR 0310, as amended).
+#[test]
+fn a_question_with_no_options_has_a_row_to_write_in() {
+    let mut picks = Picks::new(vec![asked("", "What name?", &[], false)]);
+    let shown = float(&picks, Says::default(), 40);
+    assert_eq!(
+        text(&shown),
+        " What name?\n› ✎    Write your answer…\n  ↵ Send · 0 of 1 answered"
+    );
+    picks.set_own(0, "tidy");
+    let shown = float(&picks, Says::default(), 40);
+    assert_eq!(text(&shown), " What name?\n› ✎    tidy\n  ↵ Send 1 answer");
+}
+
+/// The first nine options have the digit that picks them, and those after it none, in line with them.
+#[test]
+fn an_option_past_nine_has_no_number() {
+    let labels: Vec<String> = (1..=11).map(|at| format!("option {at}")).collect();
+    let options: Vec<(&str, &str)> = labels.iter().map(|label| (&**label, "")).collect();
+    let picks = Picks::new(vec![asked("", "Which?", &options, false)]);
+    let shown = float(&picks, Says::default(), 40);
+    let rows: Vec<&str> = text(&shown).lines().skip(9).collect();
+    assert_eq!(
+        rows,
+        [
+            "  ○  9 option 9",
+            "  ○    option 10",
+            "  ○    option 11",
+            "  ✎    Other…",
+        ]
+    );
+}
+
+/// The first row names the question the mark is in, of several, and keeps that where it is cut.
+#[test]
+fn the_title_says_which_question_the_mark_is_in() {
+    use crate::sessions::native::request::Block;
+    let block = |picks: &Picks| {
+        let mut block = Block::questions(picks.asked()).unwrap();
+        block.asked_by("opencode");
+        block
+    };
+    let mut picks = ci();
+    let two = block(&picks);
+    let says = "⚠ opencode asks 2 questions";
+    assert_eq!(two.titled(&picks, 80), format!("{says} · at question 1"));
+    picks.jump(1);
+    assert_eq!(two.titled(&picks, 80), format!("{says} · at question 2"));
+    let cut = two.titled(&picks, 24);
+    assert!(
+        cut.ends_with(" · at question 2") && cells_of(&cut) <= 24,
+        "{cut}"
+    );
+    picks.mark(Spot::Send);
+    assert_eq!(two.titled(&picks, 80), says);
+    let one = Picks::new(vec![asked("", "Which?", &[("A", "")], false)]);
+    assert_eq!(block(&one).titled(&one, 80), "⚠ opencode asks");
+}
+
 #[test]
 fn the_send_row_says_what_is_left() {
     let mut picks = ci();
