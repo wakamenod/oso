@@ -11,7 +11,7 @@ use std::time::Duration;
 use oso_platform::control::{ControlDir, Socket};
 use serde_json::{Value, json};
 
-use super::super::super::harness::{App, output_of, process_exists};
+use super::super::super::harness::{App, emergency_dir, output_of, process_exists};
 use super::super::super::session_hosts::Host;
 use super::super::super::spaces::trust_restricted;
 use super::super::super::worktrees::{asks as prompt_of, keys};
@@ -412,6 +412,42 @@ fn a_name_is_taken(test: &str, goes: Goes) {
     show(&mut new);
     shows(&mut new, "the one before could not be taken over.");
     assert!(gone_within(first, Duration::ZERO), "{first} runs");
+    never_two(&flow, 2);
+    exits(new);
+}
+
+/// (d) As above, and the oso crashed before the record named the conversation, which it writes a moment after opencode
+/// opened it: the host's log names it, so the session resumes there all the same.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_session_whose_old_name_is_taken_resumes_where_only_the_hosts_log_names_its_conversation() {
+    let turn = json!([said("m1", "Done."), { "reply": { "stopReason": "end_turn" } }]);
+    let (flow, mut old) = at_work("ochost-name-unwritten", &turn);
+    shows(&mut old, "Done.");
+    says(&flow, 1, CONVERSATION, "succeeded");
+    fs::remove_file(flow.scratch.path().join("running")).unwrap();
+    let state = emergency_dir(&flow.project);
+    let record = state.parent().unwrap().join("sessions");
+    let named = format!(r#""conversation":"{CONVERSATION}","#);
+    old.wait_for("the record written", |_| {
+        fs::read_to_string(&record).is_ok_and(|text| text.contains(&named))
+    });
+    let named_before = old.pid();
+    let dir = ControlDir::at(flow.runtime.path().join("oso")).unwrap();
+    old.crash();
+    let before = (fs::read_to_string(&record).unwrap()).replacen(&named, "", 1);
+    assert!(!before.contains(CONVERSATION), "{before}");
+    fs::write(&record, before).unwrap();
+    let _stranger = (dir.listen_for_gone(Socket::Session, named_before)).unwrap();
+    let mut new = another(&flow);
+    show(&mut new);
+    shows(&mut new, "the one before could not be taken over.");
+    // The row stands before opencode has read what it is asked: this oso shows none of its turns yet, so they come too.
+    new.wait_for("the load", |_| !read(&flow, "session/load").is_empty());
+    let loaded = read(&flow, "session/load");
+    assert_eq!(loaded.len(), 1, "{loaded:?}");
+    assert_eq!(loaded[0]["params"]["sessionId"], CONVERSATION);
+    assert_eq!(read(&flow, "session/new"), Vec::<Value>::new());
     never_two(&flow, 2);
     exits(new);
 }

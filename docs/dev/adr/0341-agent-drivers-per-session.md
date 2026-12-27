@@ -1187,6 +1187,8 @@ crash and after `oso-restart`. "A session starts in its host" below says which h
   end. It still waits while one starts, so the brief goes first. One with no host ends and resumes as in step 7.3.
 - **Where oso ends an opencode that it cannot take over,** the resume's row says "Resumed in a new opencode: the one before
   could not be taken over.", after a crash and after a restart alike.
+- **The conversation it resumes** is the record's, or, where the record names none, the one the host's log names: the record
+  is written a moment after opencode opened it, and the oso before may have crashed first.
 
 ### The earlier turns
 

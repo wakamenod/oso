@@ -222,7 +222,7 @@ impl Reader {
     }
 
     /// The conversation, once it is known.
-    #[cfg(all(test, unix))]
+    #[cfg(unix)]
     pub fn session(&self) -> Option<&str> {
         self.session.as_deref()
     }

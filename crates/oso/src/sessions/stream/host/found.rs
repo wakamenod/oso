@@ -67,6 +67,8 @@ pub struct Found {
     pub results: Vec<String>,
     /// Of one on opencode, whether a message went to it.
     pub prompted: bool,
+    /// The conversation its host's log names, of one on opencode.
+    pub conversation: Option<String>,
     pub stream: Stream,
     /// What the stream read, until the app opens it.
     pub gate: Gate,
@@ -98,6 +100,9 @@ pub struct Unfinished {
     pub blob: Vec<u8>,
     /// Whether a message went to it.
     pub prompted: bool,
+    /// The conversation its host's log names. The record may have none: the oso before wrote it a moment after
+    /// opencode opened it, and may have crashed first.
+    pub conversation: Option<String>,
     /// Whether its host's log shows that it never opened a conversation.
     pub never_opened: bool,
 }
@@ -142,6 +147,7 @@ impl Hosts {
                     started: found.claude_started,
                     blob: std::mem::take(&mut found.blob),
                     prompted: found.prompted,
+                    conversation: found.conversation.take(),
                     never_opened: false,
                 });
             }
@@ -475,6 +481,7 @@ fn taken(attached: Attached, sessions: &HashSet<String>) -> Result<Looked, Taken
             started: claude_started,
             blob: hello.blob,
             prompted: replay.prompted,
+            conversation: replay.conversation,
             never_opened: replay.never_opened,
         }));
     };
@@ -498,6 +505,7 @@ fn taken(attached: Attached, sessions: &HashSet<String>) -> Result<Looked, Taken
         asked: replay.asked,
         results: replay.results,
         prompted: replay.prompted,
+        conversation: replay.conversation,
         stream,
         gate,
     })))

@@ -33,6 +33,8 @@ pub(super) struct Read {
     pub(super) prompted: bool,
     /// Whether it shows that opencode never opened a conversation.
     pub(super) never_opened: bool,
+    /// The conversation it names, of one on opencode.
+    pub(super) conversation: Option<String>,
     /// What names the end of each turn in it that has one.
     pub(super) results: Vec<String>,
 }
@@ -54,6 +56,7 @@ impl Read {
                     results: replay.results(),
                     prompted: false,
                     never_opened: false,
+                    conversation: None,
                     before: Before::Claude(replay),
                 })
             }
@@ -70,6 +73,9 @@ impl Read {
         });
         let again = Reader::made_again(logged);
         let never_opened = matches!(again, Err(NotOver { never_opened: true }));
+        let conversation = (again.as_ref().ok())
+            .and_then(|again| again.reader.session())
+            .map(str::to_owned);
         let (talk, told, reply) = match again {
             Ok(Again {
                 reader,
@@ -96,6 +102,7 @@ impl Read {
             talk,
             prompted,
             never_opened,
+            conversation,
             before: Before::Opencode(Replayed {
                 lines,
                 told,
