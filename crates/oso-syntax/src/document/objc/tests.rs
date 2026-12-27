@@ -36,7 +36,10 @@ fn definitions(document: &Document) -> Vec<(String, Range<usize>)> {
     let text = document.text.to_string();
     let defuns = document.defuns().iter();
     defuns
-        .map(|one| (text[one.name.clone()].to_owned(), one.range.clone()))
+        .map(|one| {
+            assert!(one.range.start <= one.name.start && one.name.end <= one.range.end);
+            (text[one.name.clone()].to_owned(), one.range.clone())
+        })
         .collect()
 }
 
@@ -147,6 +150,23 @@ fn definitions_in_others_are_found_over_a_long_text() {
     edit(&mut document, end, 5, "");
     settle(&mut document);
     assert_as_fresh(&document);
+}
+
+#[test]
+fn an_enum_in_a_type_does_not_name_it() {
+    let text = format!("{}typedef struct {{NS_ENUM(int, H) {{", long(150));
+    let mut document = highlighted(Language::ObjectiveC, &text);
+    let names = |document: &Document| definitions(document).pop().map(|(name, _)| name);
+    assert_eq!(names(&document).as_deref(), Some("part149:"));
+    // An edit far above moves what is known of the last line.
+    edit(&mut document, 5404, 27, "");
+    settle(&mut document);
+    assert_as_fresh(&document);
+    let end = document.text.len();
+    edit(&mut document, end, 0, "a}} D;");
+    settle(&mut document);
+    assert_as_fresh(&document);
+    assert_eq!(names(&document).as_deref(), Some("D"));
 }
 
 /// What edits put in: what opens and closes things.
