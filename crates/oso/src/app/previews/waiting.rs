@@ -14,7 +14,8 @@
 //!   counts, not its last change, and equal times prove nothing.
 //! - **The renderer is one for all of the person's `android`s,** and a file of theirs names it. It
 //!   is oso's if it is in the process group of a drawing of oso's and started during it: `android`
-//!   leaves it in the group it was started in, whose number stays taken until it has gone.
+//!   leaves it in the group it was started in, whose number stays taken until it has gone. The drawing
+//!   began when the system says that `android` started, as [`began`] says why.
 //! - All of it is looked at again for each signal, and [`Carried`] looks at the start once more just
 //!   before. Gradle leads its group, so what is in it is what it started, and the group gets the
 //!   signal. The renderer gets it alone.
@@ -50,6 +51,18 @@ pub(super) struct Group {
     pub(super) leader: u32,
     pub(super) from: SystemTime,
     pub(super) until: SystemTime,
+}
+
+/// When the drawing began whose `android` is the process `leader`, just started at about `now`.
+///
+/// `started` says when a process did. Linux may say it up to a second too early, so what the drawing
+/// starts at once would seem older than a time from another clock.
+pub(super) fn began(
+    leader: u32,
+    now: SystemTime,
+    started: impl Fn(u32) -> io::Result<Option<SystemTime>>,
+) -> SystemTime {
+    started(leader).ok().flatten().unwrap_or(now)
 }
 
 /// What waits, and whether it leads a group that goes with it.
@@ -206,6 +219,37 @@ mod tests {
         );
         assert!(!ours(&groups, 60, at(110)));
         assert!(!ours(&[], 50, at(110)));
+    }
+
+    #[test]
+    fn a_renderer_started_at_once_is_ended_where_starts_are_told_too_early() {
+        let now = SystemTime::now();
+        let ms = Duration::from_millis;
+        // The drawing 50 starts at `now`, its renderer 51 just after, and 49 was there before.
+        let told = |early: Duration| {
+            move |pid: u32| {
+                let at = match pid {
+                    49 => now - ms(20),
+                    50 => now + ms(1),
+                    _ => now + ms(5),
+                };
+                Ok(Some(at - early))
+            }
+        };
+        for early in [Duration::ZERO, ms(500), ms(999)] {
+            let told = told(early);
+            let group = Group {
+                leader: 50,
+                from: began(50, now, told),
+                until: now + ms(10),
+            };
+            let is_ours = |pid| ours(&[group], 50, told(pid).unwrap().unwrap());
+            assert!(is_ours(51), "{early:?}");
+            assert!(!is_ours(49), "{early:?}");
+        }
+        // One the system says nothing of began when oso started it.
+        assert_eq!(began(50, now, |_| Ok(None)), now);
+        assert_eq!(began(50, now, |_| Err(io::Error::other("not said"))), now);
     }
 
     #[test]

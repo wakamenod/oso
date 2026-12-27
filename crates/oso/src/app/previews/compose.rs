@@ -22,7 +22,7 @@ use oso_platform::process::{self, Child, Executable, Sink, Source, Spawn};
 use super::answer;
 use super::names::{self, Own};
 use super::picture::{Drawn, Folder, Key};
-use super::waiting::Group;
+use super::waiting::{Group, began};
 use crate::app::process_dir::ProcessDir;
 use crate::git::{Ender, Long, Next, TrustedRoot};
 
@@ -287,9 +287,10 @@ fn run(
     place: &Place,
 ) -> Result<String, Ended> {
     let not_started = |why: String| Ended::Failed(format!("`android` did not start: {why}"));
-    let from = SystemTime::now();
+    let now = SystemTime::now();
     let child = spawn(program, args, root, &job.trust).map_err(not_started)?;
     let leader = child.id();
+    let from = began(leader, now, process::start_time);
     let mut long = Long::adopt(child, None).map_err(|e| not_started(e.to_string()))?;
     handle.runs(Some(long.ender()));
     let begun = Instant::now();
