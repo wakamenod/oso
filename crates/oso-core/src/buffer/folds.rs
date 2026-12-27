@@ -117,6 +117,37 @@ impl Buffer {
         self.display.set_hints(lines, hints)
     }
 
+    /// As [`Buffer::set_hints`], with those on the lines `held` kept and not shown.
+    pub(crate) fn set_hints_but(
+        &mut self,
+        lines: Range<usize>,
+        hints: &[crate::display_map::Hint],
+        held: &std::collections::BTreeSet<usize>,
+    ) -> bool {
+        self.display.set_hints_but(lines, hints, held)
+    }
+
+    /// Shows the hints of buffer lines `lines`, or keeps them from showing; see
+    /// `DisplayMap::show_hints`. Whether that changed anything.
+    pub(crate) fn show_hints(&mut self, lines: Range<usize>, shown: bool) -> bool {
+        self.display.show_hints(lines, shown)
+    }
+
+    /// The lines whose hints are kept from showing, in order.
+    pub(crate) fn lines_keeping_hints(&self) -> Vec<usize> {
+        self.display.lines_keeping_hints()
+    }
+
+    /// From the first to the last of `lines` with hints, shown or not.
+    pub(crate) fn lines_with_hints(&self, lines: Range<usize>) -> Option<Range<usize>> {
+        self.display.lines_with_hints(lines)
+    }
+
+    /// Whether any line has hints, shown or not.
+    pub(crate) fn has_hints(&self) -> bool {
+        self.display.has_hints()
+    }
+
     /// Watches its edits for a mode that conceals its markup, or no longer (ADR 0244); see
     /// `DisplayMap::watch_conceals`.
     pub(crate) fn watch_conceals(&mut self, on: bool) {

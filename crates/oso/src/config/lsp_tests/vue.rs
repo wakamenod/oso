@@ -16,7 +16,7 @@ fn vue_goes_to_typescript_7_1_unless_the_person_names_the_modes() {
         ("vue", "typescript", (7, 1))
     );
     assert_eq!(needs.program, "node");
-    assert_eq!(entry.options, Some(json!({"runExternalCode": true})));
+    assert_eq!(entry.options.as_ref().unwrap()["runExternalCode"], true);
     let (lsp, said) = parsed("[lsp.servers.typescript]\ncommand = [\"wrapper\"]\n");
     assert!(said.is_empty(), "{said:?}");
     assert!(lsp.for_mode(Mode::Vue).unwrap().needs.is_some());
@@ -27,6 +27,6 @@ fn vue_goes_to_typescript_7_1_unless_the_person_names_the_modes() {
     // The line security.md and daily-use.md give, which lets no `tsconfig.json` name a program.
     let (lsp, said) = parsed("[lsp.servers.typescript]\noptions = { runExternalCode = false }\n");
     assert!(said.is_empty(), "{said:?}");
-    let options = &lsp.for_mode(Mode::TypeScript).unwrap().options;
-    assert_eq!(*options, Some(json!({"runExternalCode": false})));
+    let options = lsp.for_mode(Mode::TypeScript).unwrap().options.as_ref();
+    assert_eq!(options.unwrap()["runExternalCode"], false);
 }

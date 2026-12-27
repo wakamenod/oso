@@ -238,6 +238,22 @@ fn a_prompt_holds_the_rows_and_says_its_kind_alone() {
     }
 }
 
+/// An inlay hint is no text of the buffer, so the rows are those of the text, closed up, wrapped
+/// where the window wraps them (ADR 0369).
+#[test]
+fn inlay_hints_are_left_out_and_the_gap_is_closed() {
+    let mut editor = editor();
+    let id = editor.window().buffer();
+    let len = editor.buffer(id).unwrap().text().len();
+    let without = text(&editor);
+    let hints = [3, 5, len].map(|offset| oso_core::display_map::Hint {
+        offset,
+        text: ": Hinted ".to_owned(),
+    });
+    assert!(editor.set_hints(id, 0..usize::MAX, &hints));
+    assert_eq!(text(&editor), without);
+}
+
 /// A docked draft is left out altogether, as its size says how much the person wrote
 /// (ADR 0170), and its host's rows are the same however much that is.
 #[test]

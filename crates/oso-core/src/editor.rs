@@ -69,6 +69,7 @@ mod git;
 mod global_marks;
 mod gutter;
 mod hidden;
+mod hints;
 mod images;
 mod indent;
 mod internal_places;
@@ -157,6 +158,7 @@ pub use flutter::{FlutterRequest, FlutterState};
 pub use git::*;
 pub use global_marks::GlobalMarks;
 pub use gutter::Gutter;
+pub use hints::{HintSettings, HintView};
 pub use images::*;
 pub use indent::{CommentAct, CommentError, IndentError, Shift, TableError};
 pub use isearch::{Isearch, MatchCells};
@@ -448,6 +450,8 @@ pub struct Editor {
     views: images::Views,
     /// What Org's visibility commands keep for each buffer, and asked of the host (ADR 0228).
     org_visibilities: org_visibility::OrgVisibilities,
+    /// Where inlay hints show (ADR 0369).
+    hints: hints::HintChoices,
 }
 
 impl Default for Editor {
@@ -582,6 +586,7 @@ impl Editor {
             tangle_requests: Vec::new(),
             views: images::Views::default(),
             org_visibilities: org_visibility::OrgVisibilities::default(),
+            hints: hints::HintChoices::default(),
         };
         let id = editor.add_buffer(buffer);
         editor.windows.push(Window::new(FIRST_WINDOW, id));

@@ -291,7 +291,7 @@ impl Editor {
     }
 
     /// The lines of buffer `id` that hold a cursor of a window on it.
-    fn cursor_lines(&self, id: BufferId) -> BTreeSet<usize> {
+    pub(super) fn cursor_lines(&self, id: BufferId) -> BTreeSet<usize> {
         let Some(text) = self.buffer(id).map(Buffer::text) else {
             return BTreeSet::new();
         };

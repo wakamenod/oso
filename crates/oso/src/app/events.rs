@@ -391,6 +391,7 @@ impl App {
         self.going_on_if_due();
         self.xrefs_if_due();
         self.completion_if_due();
+        self.inlay_hints_if_due();
         self.review_layout_due();
         self.image_refit_due();
         self.image_frame_due();
@@ -553,6 +554,7 @@ impl App {
             self.going_on_deadline(),
             self.xrefs_deadline(),
             self.completion_deadline(),
+            self.inlay_hints_deadline(),
             self.save_format_deadline(),
             self.code_actions_deadline(),
             self.reload_deadline(),

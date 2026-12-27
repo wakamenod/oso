@@ -9,6 +9,7 @@
 //! here. The program is found when its server starts, on the server's thread.
 
 use oso_core::buffer::Mode;
+use oso_core::editor::HintSettings;
 use serde_json::{Map, Number, Value};
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
@@ -20,6 +21,7 @@ use super::settings::switch;
 use super::{table, type_name, unknown};
 
 mod builtin;
+mod hints;
 mod parts;
 
 use builtin::{builtin, entry};
@@ -177,6 +179,8 @@ impl Skips {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Lsp {
     pub start: StartWhen,
+    /// `[lsp.inlay-hints]` (ADR 0369).
+    pub hints: HintSettings,
     pub servers: Vec<Entry>,
 }
 
@@ -184,6 +188,7 @@ impl Default for Lsp {
     fn default() -> Self {
         Self {
             start: StartWhen::default(),
+            hints: HintSettings::default(),
             servers: builtin(),
         }
     }
@@ -265,6 +270,7 @@ pub(super) fn lsp(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Lsp {
                     lsp.start = start;
                 }
             }
+            "inlay-hints" => lsp.hints = hints::inlay_hints(value, found),
             "servers" => changes = servers(value, found),
             other => unknown(found, name.span().start, other, "[lsp]"),
         }

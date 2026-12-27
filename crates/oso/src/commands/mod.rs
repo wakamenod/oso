@@ -51,6 +51,7 @@ pub(crate) mod flutter;
 pub(crate) mod fonts;
 mod format;
 pub(crate) mod help;
+mod hints;
 mod images;
 mod implementation;
 pub(crate) mod indent;
@@ -185,6 +186,7 @@ const TABLES: &[&[Command]] = &[
     files::COMMANDS,
     fonts::COMMANDS,
     help::COMMANDS,
+    hints::COMMANDS,
     images::COMMANDS,
     inline_images::COMMANDS,
     pdfs::COMMANDS,
@@ -1287,6 +1289,8 @@ mod tests {
         "lsp-rename-apply",
         "lsp-rename-cancel",
         "lsp-rename-to",
+        // Hints are for the person's eyes, and an agent's text has none (ADR 0369).
+        "lsp-inlay-hints-mode",
         "lsp-restart",
         // It runs a program, the project's own code (ADR 0349).
         "lsp-run-recipe",

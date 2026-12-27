@@ -280,6 +280,12 @@ impl App {
     /// The server to ask by itself about `buffer`: one that follows it, runs and completes;
     /// nothing is said of none.
     fn completing_server(&self, buffer: BufferId) -> Option<usize> {
+        (self.quietly_asked_server(buffer))
+            .filter(|&index| self.servers.running[index].completing.is_some())
+    }
+
+    /// The server of `buffer`'s mode if it follows it and runs, for what the host asks by itself.
+    pub(super) fn quietly_asked_server(&self, buffer: BufferId) -> Option<usize> {
         let index = self.running_for(buffer)?;
         let running = &self.servers.running[index];
         let open = running
@@ -287,6 +293,6 @@ impl App {
             .get(&buffer)
             .is_some_and(|open| open.closed.is_none());
         let runs = matches!(running.state, State::Ready | State::Working(_));
-        (open && runs && running.completing.is_some()).then_some(index)
+        (open && runs).then_some(index)
     }
 }

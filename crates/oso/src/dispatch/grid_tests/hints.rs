@@ -1,5 +1,5 @@
-//! Text-grid snapshots of inlay hints (ADR 0369): in the line, with the cursor after one at its
-//! place, a match and a region that end at one, a wrapped line and a view scrolled sideways.
+//! Text-grid snapshots of inlay hints (ADR 0369): in the lines without a cursor, a match that
+//! ends at one, a region over some, a wrapped line and a view scrolled sideways.
 //!
 //! Must not depend on: `app`, winit, the renderer or the GPU; these run on every OS with no
 //! window.
@@ -8,35 +8,41 @@ use oso_core::display_map::Hint;
 
 use super::{check_editor, open};
 
-const TEXT: &str = "let n = call(one, two);\nlet total = n;\n";
+const TEXT: &str = "// n\nlet n = call(one, two);\nlet total = n;\n";
 
 fn check(name: &str, size: (usize, usize), steps: &[&str]) {
     let mut editor = open(TEXT.as_bytes(), size);
-    let hints = [(5, ": i32"), (13, "first: "), (18, "last: "), (33, ": i32")];
+    let hints = [
+        (10, ": i32"),
+        (18, "first: "),
+        (23, "last: "),
+        (38, ": i32"),
+    ];
     let hints = hints.map(|(offset, text)| Hint {
         offset,
         text: text.to_owned(),
     });
+    editor.show_hints_everywhere(true);
     let id = editor.window().buffer();
-    assert!(editor.set_hints(id, 0..2, &hints));
+    assert!(editor.set_hints_but_at_cursors(id, 0..3, &hints));
     check_editor(name, TEXT.as_bytes(), editor, steps);
 }
 
 #[test]
-fn the_cursor_steps_over_a_hint_and_a_region_and_a_match_stop_at_one() {
+fn a_line_shows_its_hints_while_no_cursor_is_on_it() {
     let steps = [
         "",
-        "M-f",
-        "M-f C-f",
-        "C-a C-SPC M-f M-f",
-        "C-f C-f C-f C-f",
-        "C-g C-a C-s n",
+        "C-n",
+        "C-n",
+        "M-< C-SPC C-n C-n C-e",
+        "C-g M-< C-s n",
+        "C-s",
     ];
-    check("hints", (3, 46), &steps);
+    check("hints", (4, 46), &steps);
 }
 
 #[test]
 fn a_line_with_hints_wraps_and_scrolls_by_what_shows() {
-    let steps = ["C-e", "C-x x t", "C-a M-f M-f M-f", "C-n"];
-    check("hints_wrapped", (6, 21), &steps);
+    let steps = ["", "C-n", "C-n C-e", "C-x x t", "C-p C-e"];
+    check("hints_wrapped", (9, 12), &steps);
 }
