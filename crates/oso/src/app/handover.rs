@@ -88,6 +88,8 @@ impl App {
         carry::native_windows::add(state, &self.editor, &self.native_transcripts());
         // The wakes that wait, which never refuse it either (ADR 0302, section 8).
         carry::wakes::add(state, &self.wakes_to_carry());
+        // Nor do the messages of agents that wait (ADR 0370, section 7).
+        carry::letters::add(state, &self.letters_to_carry());
         self.tell_exported_ends();
     }
 

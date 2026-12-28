@@ -185,6 +185,11 @@ impl Rows {
             };
             return Some(self.push(kind, 0, true));
         }
+        // Nor is another agent's message (ADR 0370).
+        if let Some(kind) = super::sent::letter(&text) {
+            *first = false;
+            return Some(self.push(kind, 0, true));
+        }
         let from = match std::mem::take(first).then(|| brief::form(start)).flatten() {
             Some(Form::Directory) => Some(self.started_by.take().unwrap_or_else(brief::unknown)),
             Some(Form::Worktree) => self.started_by.take(),

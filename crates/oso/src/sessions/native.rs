@@ -24,6 +24,7 @@
 //!   it is shown (ADR 0186).
 //! - `queue`: the messages the person sent while a turn ran, held until the session is idle
 //!   (step 2).
+//! - `letters`: the one message of another agent's that waits for a worker on opencode (ADR 0370).
 //! - `slash`: the slash commands a session's CLI offers, which run, and which are refused
 //!   (step 2d).
 //! - `control`: whether a session's CLI speaks the control layer, for which requests, and
@@ -64,6 +65,7 @@ pub mod doing;
 pub mod ending;
 pub mod footer;
 pub mod interrupt;
+pub mod letters;
 pub mod links;
 pub mod markdown;
 pub mod marks;

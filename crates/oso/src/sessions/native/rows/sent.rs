@@ -91,6 +91,12 @@ impl Text {
     /// carried has no words of its row.
     fn row(self) -> Kind {
         let text = self.text;
+        // Another agent's message by oso's line too, whoever is said to have sent it (ADR 0370).
+        if self.from.is_none()
+            && let Some(letter) = letter(&text)
+        {
+            return letter;
+        }
         match (self.from, self.wake) {
             (Some(from), _) => Kind::Brief { from, text },
             (None, Some(summary)) => Kind::Wake {
@@ -104,6 +110,15 @@ impl Text {
             (None, None) => Kind::Prompt(text),
         }
     }
+}
+
+/// The row of `text`, a message that oso carried from another agent (ADR 0370), by the line only oso writes first.
+pub(super) fn letter(text: &str) -> Option<Kind> {
+    let (from, body) = crate::sessions::tools::message::read_back(text)?;
+    Some(Kind::Peer {
+        from: Some(from.to_owned()),
+        body: body.to_owned(),
+    })
 }
 
 /// Whether `text` is oso's wake, by the header only oso writes first (ADR 0302).
@@ -227,7 +242,7 @@ impl Rows {
     }
 
     /// Notes that oso sent `text` as the message a session started with, the person's or oso's
-    /// own of their session: as [`Rows::sent`], but it never goes back to the composer.
+    /// own of their session, or as another agent's message (ADR 0370): as [`Rows::sent`], but it never goes back to the composer.
     #[must_use]
     pub fn sent_first(&mut self, text: &str) -> Option<RowChange> {
         self.wait_for(text, None, false)
@@ -249,6 +264,14 @@ impl Rows {
             sent.wake = Some(summary.to_owned());
         }
         change
+    }
+
+    /// `text`, sent last, was refused before the agent read it, and will be sent again: it waits for no replay.
+    pub fn not_taken(&mut self, text: &str) {
+        if let Some(at) = self.sent.texts.iter().rposition(|sent| sent.text == text) {
+            self.sent.texts.remove(at);
+            self.sent.version += 1;
+        }
     }
 
     fn wait_for(&mut self, text: &str, from: Option<String>, persons: bool) -> Option<RowChange> {

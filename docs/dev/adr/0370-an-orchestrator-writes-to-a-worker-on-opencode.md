@@ -66,7 +66,8 @@ tools ask as they did.
 - **The reply** is `sent` or `waits`, with what it waits for in oso's words: a turn, the person, a request. It never waits
   itself. `session_state` says `message: waits`, or that it was sent.
 - **If opencode refuses it because a turn runs,** it waits again ("Measured"). After any other refusal, or if the process ends
-  first, it is not sent again by itself, and the sender's next wake says so.
+  first, it is not sent again by itself, and the sender's next wake says so. A sender that is no
+  orchestrator has no wake; `session_state` says it to any sender, and to the sender alone (the author, 2026-12-28).
 
 ### 4. Asking the person (the author, 2026-12-27)
 
@@ -91,7 +92,8 @@ and a wake goes at most once a minute and 20 times an hour for each orchestrator
 
 ### 7. A restart
 
-A message that waits is carried over `oso-restart` as the person's queued ones are. After a crash it is gone, as they are.
+A message that waits is carried over `oso-restart`, as a wake that waits is (the author, 2026-12-28). The person's own queued
+messages refuse a restart, and an agent's must not. After a crash it is gone, as they are.
 
 ## What the author decided (2026-12-27)
 
@@ -158,3 +160,27 @@ The rules of sections 1 and 2, pure; nothing calls them yet.
 - **A line passes for one of oso's** also in capitals, with characters in it that do not show, and after a line or paragraph
   separator. Each such line is set in by two spaces.
 - **A text of spaces and characters that do not show alone** is empty.
+
+## Part 2, as built (2026-12-28)
+
+The waiting place, its row, the sending and the restart. Nothing puts a message there yet: that is the tool's.
+
+- **What waits is the sender's words alone.** oso's line is made as the message goes, by who the sender is to the worker at that
+  moment.
+- **Who may write is judged as it goes,** not only as the tool was called. If the sender is no longer the orchestrator, say, the
+  message is dropped, and the person reads so in the echo area.
+- **It waits while anything of the worker's process works,** a subagent or a turn of opencode's own among them.
+- **Refused because a turn runs,** it waits again for 2 s at first, twice as long each time, and at most a minute: oso may know
+  nothing of that turn. The refusal itself is a failed turn's row in the transcript.
+- **Its row** in the queue says whose it is and why it waits: `▸ Message from orch · after the turn · d drops it`.
+- **Known again by oso's whole first line,** live and after a load. A message of the person's that begins with that very line shows
+  as another session's too, as one that begins with a wake's first line shows as a wake.
+- **Over `oso-restart`** the state holds the worker's id, the sender's id and the sender's words, never oso's line. The new oso judges
+  them as text from outside, by the rule that the tool's call is judged by, one message for each worker, and makes its line itself.
+  An agent's words now pass through that file, which is as private as it is for the wakes.
+- **Written, and the session failed or ended before it said that it took it,** a message may have been read. Its sender is told so in
+  other words than of one not sent, and oso does not send it again. A turn that ended well counts as one that took it.
+- **It is lost, and never sent twice,** if the new oso is an older one, if the worker does not come back running, or if it had
+  been written and not taken yet as the restart went.
+- **What became of the last message** is known until the next one to that worker, and as long as that oso runs: after a restart
+  nothing is said, rather than that it was sent. Only the session that wrote it is told.

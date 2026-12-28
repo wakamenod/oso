@@ -122,6 +122,13 @@ impl App {
         self.hosting.natives.resuming.awaits(key, id)
     }
 
+    /// Whether native session `key`'s process runs or starts.
+    pub(super) fn native_is_up(&self, key: SessionKey) -> bool {
+        let native = self.hosting.natives.map.get(&key);
+        native
+            .is_some_and(|native| native.stream.is_some() || native.state == NativeState::Starting)
+    }
+
     /// What was sent to each session with no process that is no longer awaited, its queue not
     /// paused yet, waits for the person, as for a session that ended (ADR 0165, step 2). Not
     /// one starting, as the person or a restart resumed it.
@@ -129,10 +136,11 @@ impl App {
         let natives = &self.hosting.natives;
         let held: Vec<SessionKey> = (natives.map.iter())
             .filter(|(key, native)| {
+                let composing = &native.composing;
+                let queued = composing.queued() > 0 && composing.queue().paused().is_none();
                 native.stream.is_none()
                     && native.state != NativeState::Starting
-                    && native.composing.queued() > 0
-                    && native.composing.queue().paused().is_none()
+                    && (queued || composing.letters.waiting().is_some())
                     && !self.native_awaited(**key)
             })
             .map(|(key, _)| *key)
@@ -340,6 +348,7 @@ impl App {
             resuming.drafts = super::drafts::Coming::default();
             self.natives_carried_running_dropped();
             self.leave_hosts();
+            self.letters_carried(Vec::new());
             self.hold_unawaited();
             return;
         }
@@ -369,6 +378,7 @@ impl App {
         }
         // Then those the instance before left to their hosts (ADR 0312, step 5).
         self.attach_hosts_left();
+        self.place_carried_letters();
         // What was sent to one that neither resumes nor is taken over waits for the person.
         self.hold_unawaited();
     }

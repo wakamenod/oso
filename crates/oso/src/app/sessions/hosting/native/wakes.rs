@@ -23,6 +23,7 @@
 //!   keys and flags, no name and no text.
 
 mod carried;
+mod letters;
 mod report;
 mod tui;
 
@@ -34,7 +35,9 @@ use crate::app::App;
 use crate::channel::protocol::sessions::RunMode;
 use crate::sessions::driver::event::Event;
 use crate::sessions::hosted::Hosted;
+use crate::sessions::identity::SessionId;
 use crate::sessions::native::ending::{TurnEnd, TurnWatch};
+use crate::sessions::native::letters::Letter;
 use crate::sessions::native::queue::Run;
 use crate::sessions::spaces::SpaceId;
 use crate::sessions::tools::runs_natively;
@@ -58,6 +61,10 @@ pub(super) struct Waking {
     /// Whether a wake waits on a TUI orchestrator's box or turn, which may change with no
     /// event, as a terminal no window shows takes its screen before the loop waits.
     on_tui: bool,
+    /// When a message of another agent's that waits on the clock may go (ADR 0370).
+    letters: Option<Instant>,
+    /// Those a restart carried, until its sessions are resumed or looked for.
+    carried_letters: Vec<(SessionId, Letter)>,
 }
 
 /// A native session's turn as it goes, and its ends not yet kept.
@@ -390,7 +397,13 @@ impl App {
 
     /// Wakes went off: every waiting wake is dropped, said once.
     fn drop_all_wakes(&mut self) {
-        let waking = std::mem::take(&mut self.hosting.natives.waking);
+        let waking = &mut self.hosting.natives.waking;
+        let kept = Waking {
+            letters: waking.letters,
+            carried_letters: std::mem::take(&mut waking.carried_letters),
+            ..Waking::default()
+        };
+        let waking = std::mem::replace(waking, kept);
         let dropped: usize = (waking.spaces.into_values())
             .map(|mut wakes| wakes.drop_waiting())
             .sum();
@@ -520,9 +533,10 @@ impl App {
         self.request_redraw();
     }
 
-    /// When a wake that waits on the clock may go.
+    /// When a wake, or a message of another agent's, that waits on the clock may go.
     pub(in crate::app) fn wakes_deadline(&self) -> Option<Instant> {
-        self.hosting.natives.waking.retry
+        let waking = &self.hosting.natives.waking;
+        [waking.retry, waking.letters].into_iter().flatten().min()
     }
 
     /// Before the loop waits: a wake that waited on the clock looks again once its time came,
@@ -530,6 +544,7 @@ impl App {
     pub(in crate::app) fn wakes_due(&mut self) {
         let clock = self.wakes_deadline().is_some_and(|at| at <= Instant::now());
         if clock || self.hosting.natives.waking.on_tui {
+            self.send_waiting_letters();
             self.send_waiting_wakes();
         }
     }

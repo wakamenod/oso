@@ -22,12 +22,21 @@ mod tests;
 use std::time::{Duration, Instant};
 
 use super::plugin::lines::How;
+use crate::sessions::driver::event;
 
 /// How long the stream is quiet before a turn that the plugin says is over ends.
 pub const SETTLE: Duration = Duration::from_millis(100);
 /// How long what still runs may be the end of a turn that was answered, or its next turn's start may
 /// take.
 pub const LINGER: Duration = Duration::from_secs(1);
+/// What opencode's error says that refuses a prompt because a turn runs: measured on 2.6.7 (ADR 0370).
+const TURN_RUNS: &str = "already has an active ACP prompt";
+
+/// Whether a turn that ended as `how` never began: opencode refused its prompt, unread, because another ran.
+pub fn refused_for_a_turn(how: &event::turn::How) -> bool {
+    matches!(how, event::turn::How::Failed { why: Some(why), .. } if why.contains(TURN_RUNS))
+}
+
 /// How long a prompt may have no answer once its turn is over.
 pub const UNANSWERED: Duration = Duration::from_secs(2);
 

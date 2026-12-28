@@ -4,7 +4,7 @@
 
 use std::time::{Duration, Instant};
 
-use super::{Do, How, LINGER, SETTLE, Seen, Turns, UNANSWERED};
+use super::{Do, How, LINGER, SETTLE, Seen, Turns, UNANSWERED, refused_for_a_turn};
 
 const TICK: Duration = Duration::from_millis(1);
 const IDLE: Seen = Seen {
@@ -159,6 +159,22 @@ fn a_turn_that_ended_with_no_oso_there_ends() {
     };
     let due = turns.due(unanswered, at + UNANSWERED);
     assert_eq!(due, Some(Do::Free(How::Unsaid)));
+}
+
+/// opencode 2.6.7's own words, as it refused a prompt sent into a turn (ADR 0370, "Measured").
+#[test]
+fn a_prompt_refused_because_a_turn_runs_is_told_from_a_turn_that_failed() {
+    use crate::sessions::driver::event::turn::{Fault, How};
+    let failed = |why: Option<&str>| How::Failed {
+        kind: Fault::Other("-32603".into()),
+        why: why.map(Into::into),
+    };
+    let refused = "Internal error: Session already has an active ACP prompt: ses_0123456789";
+    assert!(refused_for_a_turn(&failed(Some(refused))));
+    for other in [Some("Internal error: no such model"), None] {
+        assert!(!refused_for_a_turn(&failed(other)));
+    }
+    assert!(!refused_for_a_turn(&How::Interrupted));
 }
 
 /// A time that came is over once the turns were looked at, whatever is known then: the loop that waits for it

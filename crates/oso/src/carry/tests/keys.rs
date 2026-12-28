@@ -36,6 +36,7 @@ use super::super::format::PageEntry;
 use super::super::format::device::add as add_devices;
 use super::super::format::icons::{self, IconEntry};
 use super::super::format::page::add as add_pages;
+use super::super::letters::{self, CarriedLetter};
 use super::super::native_carried::{self, CarriedAsk, NativeCarried, Turn};
 use super::super::native_drafts::{self, Draft};
 use super::super::native_windows::{self, Shown};
@@ -324,6 +325,13 @@ fn add_natives(state: &mut Value, editor: &Editor, scratch: BufferId) {
         sent_ago_ms: vec![10_000],
     };
     wakes::add(state, &[space]);
+    // The messages of agents that wait (ADR 0370, section 7).
+    let letter = CarriedLetter {
+        worker: SESSION.to_owned(),
+        from: SESSION.to_owned(),
+        text: "fix".to_owned(),
+    };
+    letters::add(state, &[letter]);
 }
 
 /// Adds a native session carried running (ADR 0281), its six items after the others.
