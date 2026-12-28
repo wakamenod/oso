@@ -14,7 +14,7 @@ use crate::selection::{MarkActive, Selection, SelectionSet};
 
 /// An editor showing `marked` in `mode`: a `|` is a cursor, with its mark at the `[` before it
 /// if there is one; the marks are taken out, and the regions shown if `shown`.
-fn shown_in(mode: Mode, marked: &str, shown: bool) -> (Editor, BufferId) {
+pub(super) fn shown_in(mode: Mode, marked: &str, shown: bool) -> (Editor, BufferId) {
     let mut text = String::new();
     let mut parts = Vec::new();
     let mut mark = None;
@@ -41,12 +41,12 @@ fn shown_in(mode: Mode, marked: &str, shown: bool) -> (Editor, BufferId) {
     (editor, id)
 }
 
-fn text(editor: &Editor, id: BufferId) -> String {
+pub(super) fn text(editor: &Editor, id: BufferId) -> String {
     editor.buffer(id).unwrap().text().to_string()
 }
 
 /// The text with `|` where every cursor is.
-fn marked(editor: &Editor, id: BufferId) -> String {
+pub(super) fn marked(editor: &Editor, id: BufferId) -> String {
     let mut text = text(editor, id);
     let mut cursors: Vec<usize> = (editor.windows[0].selections.iter())
         .map(|selection| selection.cursor)
@@ -464,45 +464,4 @@ fn a_vue_components_parts_comment_with_their_own_markers() {
     assert_eq!(marked(&editor, id), "<script>\nlet a // |b\n</script>\n");
     editor.comment_kill(1).unwrap();
     assert_eq!(text(&editor, id), "<script>\nlet a\n</script>\n");
-}
-
-/// ADR 0366: a line of HTML around PHP takes HTML's markers, and one that starts in PHP takes PHP's.
-#[test]
-fn a_php_files_html_comments_with_its_own_markers() {
-    let all = "<p|></p>\n<?php\nf|();\n?>\n<b|/>\n";
-    let (mut editor, id) = shown_in(Mode::Php, all, false);
-    editor.comment_line(1, LIMIT).unwrap();
-    assert_eq!(
-        text(&editor, id),
-        "<!-- <p></p> -->\n<?php\n// f();\n?>\n<!-- <b/> -->\n"
-    );
-    let commented = "<!-- <p|></p> -->\n<?php\n// f|();\n?>\n<!-- <b|/> -->\n";
-    let (mut editor, id) = shown_in(Mode::Php, commented, false);
-    editor.comment_line(1, LIMIT).unwrap();
-    assert_eq!(text(&editor, id), all.replace('|', ""));
-}
-
-/// One after the code is in what the line ends in, so that it is a comment there.
-#[test]
-fn a_comment_after_php_is_php_s_and_one_after_its_end_is_html_s() {
-    for (before, after) in [
-        ("<?php|", "<?php // |"),
-        ("<?php f();| ?>", "<?php f(); ?> <!-- | -->"),
-        ("<?php\nf|();", "<?php\nf(); // |"),
-        ("<?php\nf|(); ?>", "<?php\nf(); ?> <!-- | -->"),
-        // The one that is there is gone to.
-        ("<?php f|(); // a", "<?php f(); // |a"),
-        ("<a href=\"//b\">|<?php", "<a href=\"//b\"><?php // |"),
-    ] {
-        let (mut editor, id) = shown_in(Mode::Php, before, false);
-        editor.comment_dwim(LIMIT).unwrap();
-        assert_eq!(marked(&editor, id), after, "{before}");
-    }
-    let (mut editor, id) = shown_in(Mode::Php, "<?php f|(); // a", false);
-    editor.comment_kill(1).unwrap();
-    assert_eq!(text(&editor, id), "<?php f();");
-    // The `?>` is the page's, and stays.
-    let (mut editor, id) = shown_in(Mode::Php, "<?php\nf|(); // a ?>", false);
-    editor.comment_kill(1).unwrap();
-    assert_eq!(text(&editor, id), "<?php\nf(); // a ?>");
 }
