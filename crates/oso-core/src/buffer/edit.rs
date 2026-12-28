@@ -5,6 +5,7 @@
 //! Must not depend on: `window`, `editor` or `command`; the editor maps cursors between the two
 //! steps.
 
+use std::mem;
 use std::ops::Range;
 use std::slice;
 
@@ -141,11 +142,12 @@ impl Buffer {
     ) {
         let before = self.content;
         self.content = self.new_content();
-        self.text = staged.text;
+        let old = mem::replace(&mut self.text, staged.text);
         self.display = staged.display;
         self.revision += 1;
         self.edited.follow(&staged.edits);
         self.follow_conflicts(&staged.edits);
+        self.breaks_edited(&staged.edits, &old);
         self.follow_diagnostics(staged.highlighting.batch(), &staged.edits);
         self.highlighting.commit(self.revision, staged.highlighting);
         if self.no_history {

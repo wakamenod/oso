@@ -8,11 +8,13 @@
 use std::mem;
 use std::ops::Range;
 
+use super::breaks::splices;
 use super::edit::Rewrap;
 use super::edited::FollowedLines;
 use super::highlighting::FollowedHighlighting;
 use super::sliced::{Budget, FOLLOW_WORK, GroupApply, work_of};
 use super::{Buffer, EditError};
+use crate::breakpoint::Trail;
 use crate::display_map::{DisplayMap, DisplaySnapshot};
 use crate::rope::Rope;
 use crate::selection::{OffsetEdit, SelectionSet};
@@ -36,6 +38,8 @@ pub(crate) struct StagedCrossing {
     work: usize,
     highlighting: FollowedHighlighting,
     edited: FollowedLines,
+    /// What breakpoints follow, if there are any (ADR 0371).
+    breaks: Option<Trail>,
     /// Whether all of the group has applied.
     ended: bool,
 }
@@ -113,6 +117,7 @@ impl Buffer {
             work: work_of(group.batches().1),
             highlighting: self.follow_highlighting(),
             edited: self.edited.followed(),
+            breaks: self.follow_breaks(),
             ended: false,
         })
     }
@@ -148,6 +153,7 @@ impl Buffer {
         };
         let first = steps.len();
         budget.part += staged.highlighting.composed() * FOLLOW_WORK;
+        budget.part += staged.breaks.as_ref().map_or(0, Trail::len) * FOLLOW_WORK;
         budget.run = staged.edited.len() * FOLLOW_WORK;
         let (batches, counts) = group.batches();
         let ended = staged.apply.go_on(
@@ -161,6 +167,9 @@ impl Buffer {
         );
         for step in &steps[first..] {
             staged.highlighting.follow(step);
+            if let Some(trail) = &mut staged.breaks {
+                trail.push(&splices(step));
+            }
         }
         // Once a run, as a follow may read every edited range.
         for run in staged.apply.take_runs() {
@@ -211,6 +220,7 @@ impl Buffer {
         self.revision += 1;
         self.edited = edited;
         self.follow_diagnostics(highlighting.batch(), &[]);
+        self.breaks_crossed(staged.breaks, &text);
         let highlights = self.highlighting.commit(self.revision, highlighting);
         let (group, evicted) = self.history.cross(staged.direction, crossed);
         self.note_crossing();

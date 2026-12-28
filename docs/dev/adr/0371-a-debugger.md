@@ -116,6 +116,10 @@ The author, 2026-12-28, took the proposal for each of the nine questions.
 8. **An adapter that does not speak over standard streams** gets a private Unix socket of oso's.
 9. **Agents** see and do nothing at first.
 
+**Rust's enums** (the author, 2026-12-28, after the trial below): a small formatter of oso's own shows them, and says "not known"
+wherever it is not sure of the variant. Until a trial has tested it, Rust's values are shown by the toolchain's formatters without
+the one for enums, so an enum shows its variants as raw parts, with none marked as the real one.
+
 The text for `security.md`, each start of a process, and the file for breakpoints go to the author when they are written.
 
 ### Steps

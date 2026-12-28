@@ -1,0 +1,85 @@
+//! A buffer's breakpoints (ADR 0371): set and asked for by row, and following each edit, undo and
+//! reload as it commits.
+//!
+//! Must not depend on: `editor` or `window`, or a debugger; the host asks and tells.
+//!
+//! - A load is no edit: the breakpoints keep their rows, within the text.
+//! - Nothing here is saved, and `Debug` output has no text.
+
+use super::Buffer;
+use super::highlighting::splice_of;
+use crate::breakpoint::{Breakpoints, Trail};
+use crate::rope::Rope;
+use crate::selection::OffsetEdit;
+use crate::syntax::Splice;
+
+#[cfg(test)]
+mod tests;
+
+/// What a buffer knows for a debugger.
+#[derive(Clone, Default)]
+pub(super) struct Breaks {
+    points: Breakpoints,
+}
+
+impl Breaks {
+    /// Whether an edit has anything to move.
+    fn follows(&self) -> bool {
+        !self.points.is_empty()
+    }
+
+    /// A text of `lines` lines came in no edit, all of it if `done`.
+    pub(super) fn loaded(&mut self, lines: usize, done: bool) {
+        if done {
+            self.points.fit(lines);
+        }
+    }
+
+    fn follow(&mut self, trail: &Trail, old: &Rope, new: &Rope) {
+        self.points.follow(trail, old, new);
+    }
+}
+
+impl Buffer {
+    /// The rows of its breakpoints, from 0, in order.
+    pub fn breakpoints(&self) -> &[usize] {
+        self.breaks.points.rows()
+    }
+
+    /// Sets a breakpoint on the line `row`, or takes away the one there. Returns whether one is
+    /// there now; `None` in an internal buffer, past the text, or past 1,000 of them.
+    pub fn toggle_breakpoint(&mut self, row: usize) -> Option<bool> {
+        if self.internal || row >= self.text.line_count() {
+            return None;
+        }
+        self.breaks.points.toggle(row)
+    }
+
+    /// What follows a crossing's steps as they are applied, if anything has to.
+    pub(super) fn follow_breaks(&self) -> Option<Trail> {
+        self.breaks.follows().then(|| Trail::new(self.text.len()))
+    }
+
+    /// The text `old` became the text now by one edit.
+    pub(super) fn breaks_edited(&mut self, step: &[OffsetEdit], old: &Rope) {
+        if self.breaks.follows() {
+            let mut trail = Trail::new(old.len());
+            trail.push(&splices(step));
+            self.breaks.follow(&trail, old, &self.text);
+        }
+    }
+
+    /// The text `old` became the text now by a crossing that `trail` followed. With none, a
+    /// breakpoint was set while it went on, and lines are found by their text alone.
+    pub(super) fn breaks_crossed(&mut self, trail: Option<Trail>, old: &Rope) {
+        if self.breaks.follows() {
+            let trail = trail.unwrap_or_else(|| Trail::whole(old.len(), self.text.len()));
+            self.breaks.follow(&trail, old, &self.text);
+        }
+    }
+}
+
+/// `step` as a batch of splices.
+pub(super) fn splices(step: &[OffsetEdit]) -> Vec<Splice> {
+    step.iter().map(splice_of).collect()
+}
