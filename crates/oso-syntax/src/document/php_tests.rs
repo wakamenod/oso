@@ -277,16 +277,21 @@ fn html_after_the_first_1000_pieces_is_plain() {
 fn html_too_slow_to_parse_leaves_the_code_its_colours() {
     let text = format!("{}<?= 'a' ?>\n", "<b id=\"c\">d</b>\n".repeat(20_000));
     let mut document = Document::new(Language::Php, Rope::from(text.as_str()));
-    // PHP's own parse has all its time, on a slow machine too; the HTML's then has none.
+    // PHP's own parse has all its time, on a slow or loaded machine too, by a clock that stands
+    // still; the HTML's then has none.
+    let still = || Some(Duration::ZERO);
     let slice = Duration::from_millis(1);
     while document.tree.is_none() {
-        assert_eq!(document.parse(slice, wall), Parsed::Paused);
+        assert_eq!(document.parse(slice, still), Parsed::Paused);
     }
     let limit = std::mem::replace(&mut document.limits.0, slice);
     while document.parse(slice, wall) == Parsed::Paused {}
     document.limits.0 = limit;
-    let done = document.highlight(&mut Queries::new(), &[], LONG, wall);
-    assert_eq!(done, Highlighted::Done);
+    let mut queries = Queries::new();
+    let done = (0..100)
+        .map(|_| document.highlight(&mut queries, &[], LONG, still))
+        .find(|done| *done != Highlighted::Paused);
+    assert_eq!(done, Some(Highlighted::Done));
     assert_all(&document, &text, "<b id=\"c\">", None);
     assert_all(&document, &text, "'a'", Some(String));
 }
