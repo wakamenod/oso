@@ -29,13 +29,18 @@ What is said below was read in Laravel 13's public guide and compiler, and in th
 | `@{{ … }}`, `@@name`, `@verbatim … @endverbatim` | text |
 | all else | HTML |
 
-- **Any `@name` is a directive.** One holds what is up to its end only if the end is there: `@endname`, or for `@section` also `@show`, `@stop`, `@append` and `@overwrite`.
+- **Any `@name` is a directive,** but for one before an `=`, as `@click="…"`: an attribute that a script reads. One holds what is up to its end only if the end is there: `@endname`, or for `@section` also `@show`, `@stop`, `@append` and `@overwrite`.
   A `@section` with two arguments has no end.
 - **What has no end yet ends with its line,** so that what is being typed changes nothing after it. A `<?php` goes on to the file's end, as in PHP.
 - **Comments** are `{{-- --}}` in the HTML and `//` in the PHP.
 - **An `@verbatim`** takes HTML's comments, as Blade reads none in it.
 - **Commenting a region** goes by each line, as in PHP (ADR 0366). A line that a piece of PHP starts or ends on, as `@php` alone, stays as it is.
 - **Moves by expression** go over a directive to its end, and over any other piece whole. Inside one, they stay in its PHP.
+- **Colours:** those of HTML and PHP, each in its own place. A directive's name, `@php`, `@verbatim` and `<?php` are keywords, and a `{{-- --}}` is a comment.
+  The braces of an echo and an `@{{ … }}` are plain.
+  - The HTML is one text around the pieces, so `<a href="{{ $url }}">` is one tag. The blocks of PHP are another. The PHP of an echo, a directive or a component's
+    `:name` is read alone, and one longer than 4 KiB stays plain.
+- **The outline** has what gives a name in quotes to what it holds: `@section`, `@push`, `@pushOnce`, `@prepend`, `@prependOnce`, `@fragment`, `@slot`, and `<x-slot>`.
 - **Indentation:** HTML's rules, and one level of four columns for what a directive holds.
 - **`phpantom_lsp` serves it,** as it does PHP, after a try. Only in a trusted project, as every server.
 - **The icon is PHP's** for now.
@@ -56,6 +61,7 @@ All by the author, 2026-12-28.
 - **What a directive holds:** one level in, of four columns.
 - **The server:** `phpantom_lsp`, after a try.
 - **The icon:** PHP's for now.
+- **The braces of an echo:** plain, as in a Vue template (step 2).
 
 ## Consequences
 
@@ -63,7 +69,11 @@ All by the author, 2026-12-28.
 - `@media`, `@supports` and `@container` take no PHP, as they are CSS's in a `<style>`. Another at-rule with a `( … )` right after its name is read as a directive.
 - A `( … )` of more than 8 KiB is read as one with no end.
 - Until step 4 a template has no language server. In PHP mode it had PHP's.
-- Until step 3 a line keeps the indentation of the one before, and until step 2 only the HTML and the `<?php` blocks have colours.
+- Until step 3 a line keeps the indentation of the one before.
+- The first 1,000 pieces of HTML and the first 1,000 blocks of PHP are read, as in PHP files. Those after them are plain; Blade's marks and the short PHP keep their colours.
+- Once highlighting has taken half of its time limit, the short PHP that is left stays plain, as in a Vue component (ADR 0367), and the rest keeps its colours. That takes
+  some 2 MiB of nothing but short directives.
+- A `<script>` or a `<style>` in a template is plain, as in PHP files, and so is a fence tagged `blade` in Markdown.
 - A line that holds a `{{-- --}}` is commented out whole all the same, and comes back by the same key. As for Blade the outer comment ends at the inner one's end,
   what follows that shows on the page. It is the same with `<!-- -->` in HTML.
 - A template is read from its start for each key that asks what a place is in: a typed bracket or quote, a comment and a move. It took 0.5 ms at the end of one of 256 KiB, and 4 ms at 2 MiB; a move over the HTML reads it twice.

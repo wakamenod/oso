@@ -1,9 +1,10 @@
 //! The trees of a document whose parts are in other languages (ADR 0367): one for each language, read
 //! in the ranges its host gives, and what each piece is painted from. A Vue component is such parts
-//! alone (`vue`); a PHP file has them beside its own tree, for the HTML around its code (`php`).
+//! alone (`vue`), and so is a Blade template (`blade`, ADR 0372); a PHP file has them beside its own
+//! tree, for the HTML around its code (`php`).
 //!
 //! Must not depend on: buffers, windows or faces; it sees a rope and splices, and runs only on
-//! the worker. Nor on where a host's parts are, which `vue` and `php` say.
+//! the worker. Nor on where a host's parts are, which `vue`, `blade` and `php` say.
 //!
 //! - A tree's positions are the file's, so an edit moves it as it moves any other, and only what it
 //!   changed is parsed again. All ranges in a language are one tree.
@@ -20,6 +21,7 @@ use oso_core::rope::Rope;
 use oso_core::syntax::{Defun, Highlight, Splice};
 use tree_sitter::{InputEdit, ParseOptions, ParseState, Parser, Tree};
 
+use super::blade::Template;
 use super::highlight::{Piece, lines, run};
 use super::nested::included;
 use super::{Document, Parsed, Spent, Stopwatch, reader, until};
@@ -55,12 +57,14 @@ pub(super) struct Trees {
     pub(super) tags: Pending,
     /// Each `{{ }}` of a component's template, with its braces, as `tags`.
     pub(super) holes: Pending,
+    /// What is in a Blade template; its pieces are in `holes` too.
+    pub(super) template: Template,
     /// The part a parse is at.
     at: usize,
     /// Whether a parse is at the parts, with the host's own tree done; never for a host with none.
     pub(super) beside: bool,
     /// What the edits in tags, the split and the parses changed since the trees were last current.
-    changed: Pending,
+    pub(super) changed: Pending,
     /// The part that took longest in the newest piece, on the wall clock.
     longest: Option<(Duration, usize)>,
 }
@@ -71,6 +75,7 @@ impl Trees {
             parts: Vec::new(),
             tags: Pending::apart(),
             holes: Pending::apart(),
+            template: Template::default(),
             at: 0,
             beside: false,
             changed: Pending::default(),
@@ -100,6 +105,7 @@ impl Trees {
         self.changed.map(splices);
         self.tags.map(splices);
         self.holes.map(splices);
+        self.template.outline.splice(splices);
     }
 
     /// Takes `found` as the languages of `text` with the ranges of each, for a parse from the first,

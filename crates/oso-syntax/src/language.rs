@@ -84,14 +84,17 @@ pub enum Language {
     /// A Vue component (ADR 0367): its parts read with the grammars of the languages they are in,
     /// with no grammar of its own.
     Vue,
+    /// A Blade template (ADR 0372): its HTML and its PHP read with their grammars, and Blade's marks by
+    /// `oso_core::blade`'s reader.
+    Blade,
     /// Objective-C (ADR 0364): read by `oso_core::objc`'s reader, with no tree-sitter grammar.
     ObjectiveC,
 }
 
 impl Language {
     /// Every language with a tree-sitter grammar, once each: all but [`Self::Org`],
-    /// [`Self::Diff`], [`Self::Sql`], [`Self::Xml`], [`Self::Groovy`], [`Self::Vue`] and
-    /// [`Self::ObjectiveC`].
+    /// [`Self::Diff`], [`Self::Sql`], [`Self::Xml`], [`Self::Groovy`], [`Self::Vue`],
+    /// [`Self::Blade`] and [`Self::ObjectiveC`].
     pub(crate) const ALL: [Self; 28] = [
         Self::Rust,
         Self::Markdown,
@@ -159,14 +162,14 @@ impl Language {
             Mode::Just => Some(Self::Just),
             Mode::Java => Some(Self::Java),
             Mode::Kotlin => Some(Self::Kotlin),
-            // A Blade template's own marks have no colours yet (ADR 0372, step 2).
-            Mode::Php | Mode::Blade => Some(Self::Php),
+            Mode::Php => Some(Self::Php),
             Mode::Org => Some(Self::Org),
             Mode::Diff => Some(Self::Diff),
             Mode::Sql => Some(Self::Sql),
             Mode::Xml => Some(Self::Xml),
             Mode::Groovy => Some(Self::Groovy),
             Mode::Vue => Some(Self::Vue),
+            Mode::Blade => Some(Self::Blade),
             Mode::ObjectiveC => Some(Self::ObjectiveC),
             // LaTeX (ADR 0138) has no grammar yet.
             Mode::Fundamental
@@ -268,14 +271,15 @@ impl Language {
             Self::Xml => "xml",
             Self::Groovy => "groovy",
             Self::Vue => "vue",
+            Self::Blade => "blade",
             Self::ObjectiveC => "objective-c",
         }
     }
 
     /// The compiled-in grammar; none for Org, which `oso_core::org` reads, for a diff, which
     /// `oso_core::diff` reads, for SQL, XML, Groovy and Objective-C, which `oso_core::sql`,
-    /// `oso_core::xml`, `oso_core::groovy` and `oso_core::objc` read, nor for Vue, whose parts have
-    /// their own.
+    /// `oso_core::xml`, `oso_core::groovy` and `oso_core::objc` read, nor for Vue and Blade, whose
+    /// parts have their own.
     pub(crate) fn grammar(self) -> Option<tree_sitter::Language> {
         Some(match self {
             Self::Rust => tree_sitter_rust::LANGUAGE.into(),
@@ -312,6 +316,7 @@ impl Language {
             | Self::Xml
             | Self::Groovy
             | Self::Vue
+            | Self::Blade
             | Self::ObjectiveC => return None,
         })
     }
@@ -359,6 +364,14 @@ mod tests {
     }
 
     #[test]
+    fn vue_and_blade_are_read_by_their_parts() {
+        for (mode, language) in [(Mode::Vue, Language::Vue), (Mode::Blade, Language::Blade)] {
+            assert_eq!(Language::of(mode), Some(language));
+            assert!(language.grammar().is_none());
+        }
+    }
+
+    #[test]
     fn only_language_modes_have_a_grammar() {
         assert_eq!(Language::of(Mode::Rust), Some(Language::Rust));
         assert_eq!(Language::of(Mode::Markdown), Some(Language::Markdown));
@@ -381,7 +394,6 @@ mod tests {
         assert_eq!(Language::of(Mode::Swift), Some(Language::Swift));
         assert_eq!(Language::of(Mode::Dart), Some(Language::Dart));
         assert_eq!(Language::of(Mode::Python), Some(Language::Python));
-        assert_eq!(Language::of(Mode::Vue), Some(Language::Vue));
         for mode in [
             Mode::Latex,
             Mode::Fundamental,

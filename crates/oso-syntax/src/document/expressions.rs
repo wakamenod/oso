@@ -1,5 +1,6 @@
 //! The code in a Vue template (ADR 0367, step 4): what is inside `{{ }}` and a directive's value, read by
-//! JavaScript's or TypeScript's grammar and painted over the HTML.
+//! JavaScript's or TypeScript's grammar and painted over the HTML. A Blade template's short pieces of PHP
+//! are read so too (ADR 0372).
 //!
 //! Must not depend on: buffers, windows or faces; it sees a rope and HTML's tree, and runs only on
 //! the worker.
@@ -38,6 +39,11 @@ enum Reads {
     Statements,
     /// What a slot or a loop names: `{ item }` takes `item` out of an object.
     Names,
+    /// PHP: a value, or a call's arguments.
+    Arguments,
+    /// PHP: what a `foreach` goes over, and what a `for` counts.
+    Each,
+    For,
 }
 
 impl Reads {
@@ -47,6 +53,9 @@ impl Reads {
             Self::Value => ("(", "\n)"),
             Self::Statements => ("", ""),
             Self::Names => ("(", "\n) => 0"),
+            Self::Arguments => ("f(", "\n);"),
+            Self::Each => ("foreach (", "\n);"),
+            Self::For => ("for (", "\n);"),
         }
     }
 }
@@ -88,6 +97,21 @@ pub(super) fn of_hole(text: &Rope, hole: &Range<usize>) -> Option<Expression> {
     Some(Expression {
         range: range.clone(),
         parts: vec![(range, Reads::Value)],
+        keyword: None,
+    })
+}
+
+/// The PHP at `range` in a Blade template, in the brackets of the directive `name` or of none; `None` if
+/// it is too long.
+pub(super) fn of_php(name: &str, range: Range<usize>) -> Option<Expression> {
+    let reads = match name {
+        "foreach" | "forelse" => Reads::Each,
+        "for" => Reads::For,
+        _ => Reads::Arguments,
+    };
+    (!range.is_empty() && range.len() <= MOST).then(|| Expression {
+        range: range.clone(),
+        parts: vec![(range, reads)],
         keyword: None,
     })
 }

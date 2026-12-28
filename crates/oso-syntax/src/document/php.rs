@@ -24,7 +24,7 @@ use crate::queries::Queries;
 
 /// The most pieces of HTML read, as each costs HTML's parse a little for every token
 /// ([`oso_core::vue::MOST_HOLES`]).
-const MOST_TEXTS: usize = 1_000;
+pub(super) const MOST_TEXTS: usize = 1_000;
 
 impl Document {
     /// Parses a PHP file, then the HTML around its code, until `deadline`, timed by `watch`, started

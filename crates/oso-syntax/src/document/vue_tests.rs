@@ -332,7 +332,20 @@ pub(super) fn assert_follows(
     word: &str,
     colours: [Option<Highlight>; 2],
 ) {
-    let mut document = highlighted(Language::Vue, text);
+    assert_follows_in(Language::Vue, text, old, new, word, colours);
+}
+
+/// [`assert_follows`] in `language`.
+#[track_caller]
+pub(super) fn assert_follows_in(
+    language: Language,
+    text: &str,
+    old: &str,
+    new: &str,
+    word: &str,
+    colours: [Option<Highlight>; 2],
+) {
+    let mut document = highlighted(language, text);
     assert_all(&document, text, word, colours[0]);
     // The edit is what differs: the lines that stay are not edited.
     let same = (old.bytes().rev().zip(new.bytes().rev()))
@@ -351,7 +364,7 @@ pub(super) fn assert_follows(
     assert_eq!(done, Highlighted::Done);
     let now = now.to_string();
     assert_all(&document, &now, word, colours[1]);
-    assert_eq!(found(&document), found(&highlighted(Language::Vue, &now)));
+    assert_eq!(found(&document), found(&highlighted(language, &now)));
 }
 
 /// An edit in the first line of a tag of several changes the lines below it. No tree has a part's own

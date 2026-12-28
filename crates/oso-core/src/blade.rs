@@ -5,6 +5,7 @@
 //!
 //! - A directive is an `@` with no word character before it and a name, any name, as a project can add
 //!   its own. Its `( … )` may stand after blanks and go over lines, with PHP's strings read whole.
+//!   An `@click="…"`, as some scripts have it, is an attribute.
 //! - `@@name` and `@{{ … }}` are text, and so is all in an `@verbatim`.
 //! - In the start tag of an `<x-…>`, the value of a `:name` holds PHP, but not that of a `::name`.
 //! - What has no end yet is being typed, and ends with its line.
@@ -22,6 +23,17 @@ const MOST_OPEN: usize = 64;
 
 /// The at-rules of CSS that take a `( … )`, so that a `<style>` in a template has no PHP there.
 const AT_RULES: [&str; 3] = ["media", "supports", "container"];
+
+/// The directives that give what they hold a name, in their first argument.
+const NAMING: [&str; 7] = [
+    "section",
+    "push",
+    "pushOnce",
+    "prepend",
+    "prependOnce",
+    "fragment",
+    "slot",
+];
 
 /// What a piece is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -98,6 +110,87 @@ pub fn pairs(text: &str, pieces: &[Piece]) -> Vec<(usize, usize)> {
     }
     found.sort_unstable();
     found
+}
+
+/// What a template names, in order, each with where its name is: the `@section`s and the like, from the
+/// directive to its end, and the `<x-slot>`s. One whose name is not written out is none.
+#[must_use]
+pub fn named(text: &str, pieces: &[Piece]) -> Vec<(Range<usize>, Range<usize>)> {
+    let mut found = Vec::new();
+    let mut ends = vec![None; pieces.len()];
+    for (open, close) in pairs(text, pieces) {
+        ends[open] = Some(pieces[close].range.end);
+    }
+    let mut slots: Vec<(usize, Range<usize>)> = Vec::new();
+    let mut from = 0;
+    for (piece, end) in pieces.iter().zip(ends) {
+        slot_tags(text, from..piece.range.start, &mut slots, &mut found);
+        from = piece.range.end;
+        if piece.kind == Kind::Directive && NAMING.contains(&&text[piece.name.clone()]) {
+            let end = end.unwrap_or(piece.range.end);
+            found.extend(
+                first_string(text, &piece.inner).map(|name| (piece.range.start..end, name)),
+            );
+        }
+    }
+    slot_tags(text, from..text.len(), &mut slots, &mut found);
+    found.sort_unstable_by_key(|(range, _)| (range.start, usize::MAX - range.end));
+    found
+}
+
+/// What the string that `range` of `text` starts with holds, if it is one with nothing to work out.
+fn first_string(text: &str, range: &Range<usize>) -> Option<Range<usize>> {
+    let held = &text[range.clone()];
+    let start = held.len() - held.trim_start().len();
+    let quote = *held.as_bytes().get(start)?;
+    if !matches!(quote, b'"' | b'\'') {
+        return None;
+    }
+    let end = string_end(held.as_bytes(), start, quote)?;
+    let name = &held[start + 1..end];
+    let plain = !name.is_empty() && !name.contains(['$', '\\', '\n']);
+    plain.then(|| range.start + start + 1..range.start + end)
+}
+
+/// Adds the `<x-slot>`s that end in `gap` of `text`, HTML between two pieces, to `found`, and keeps in
+/// `open` where each that has no end yet starts and what it is named.
+fn slot_tags(
+    text: &str,
+    gap: Range<usize>,
+    open: &mut Vec<(usize, Range<usize>)>,
+    found: &mut Vec<(Range<usize>, Range<usize>)>,
+) {
+    let mut at = gap.start;
+    while let Some(next) = text[at..gap.end].find("x-slot") {
+        let (tag, after) = (at + next, at + next + "x-slot".len());
+        at = after;
+        let rest = &text[after..gap.end];
+        let before = &text[gap.start..tag];
+        if before.ends_with("</") {
+            // `</x-slot>` or `</x-slot:name>`.
+            let name = rest
+                .bytes()
+                .take_while(|&b| b != b'>' && b != b'<' && b != b'\n');
+            let end = after + name.count();
+            if let Some((start, name)) = open.pop()
+                && !name.is_empty()
+                && text[end..gap.end].starts_with('>')
+            {
+                found.push((start..end + 1, name));
+            }
+        } else if before.ends_with('<') {
+            // `<x-slot:name>` or `<x-slot name="name">`.
+            let named = (rest.strip_prefix(':').map(|_| 1))
+                .or_else(|| rest.starts_with(" name=\"").then_some(" name=\"".len()));
+            let name = named.map_or(after..after, |skip| {
+                let len = (rest[skip..].bytes())
+                    .take_while(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+                    .count();
+                after + skip..after + skip + len
+            });
+            open.push((tag - 1, name));
+        }
+    }
 }
 
 /// The directives that `name` ends, beside the one its own name says.
@@ -257,6 +350,14 @@ impl Reader<'_> {
         let Some(name) = self.name(from) else {
             return false;
         };
+        // Its modifiers may stand before the `=`: `@click.prevent`, `@update:name`.
+        let more = (self.bytes[name.end..].iter())
+            .take_while(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':'))
+            .count();
+        if self.bytes.get(name.end + more) == Some(&b'=') {
+            self.at = name.end + more;
+            return true;
+        }
         if escaped {
             self.push(Kind::Text, name.end, name, 0..0);
             return true;

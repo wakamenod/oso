@@ -98,7 +98,8 @@ pub struct Document {
     /// For a language read line by line, as SQL, the states its reader left along the text, and its
     /// definitions.
     lines: Option<Box<dyn line_reader::Kept>>,
-    /// The trees of its parts in other languages: all a Vue component has (ADR 0367), and the HTML
+    /// The trees of its parts in other languages: all a Vue component has (ADR 0367), or a Blade
+    /// template (ADR 0372), and the HTML
     /// around PHP (ADR 0366).
     parts: Option<parts::Trees>,
     /// The text the tree is for once it is current, and the text a parse reads.
@@ -352,6 +353,8 @@ impl Document {
                 self.read_lines(deadline, &watch)
             } else if self.language == Language::Vue {
                 self.read_vue(deadline, watch)
+            } else if self.language == Language::Blade {
+                self.read_blade(deadline, watch)
             } else if self.language == Language::Php {
                 self.read_php(deadline, watch)
             } else {
@@ -485,6 +488,7 @@ impl Document {
             | Language::Xml
             | Language::Groovy
             | Language::Vue
+            | Language::Blade
             | Language::ObjectiveC => MAX_BYTES,
         }
     }
@@ -549,6 +553,7 @@ pub(super) fn reader<'text>(
     }
 }
 
+mod blade;
 mod clock;
 mod declared;
 mod defuns;
@@ -577,6 +582,8 @@ mod xml;
 pub use highlight::Highlighted;
 #[cfg(test)]
 mod bash_tests;
+#[cfg(test)]
+mod blade_tests;
 #[cfg(test)]
 mod c_tests;
 #[cfg(test)]
