@@ -22,8 +22,21 @@ pub const CONTENT_VARIABLE: &str = "OPENCODE_CONFIG_CONTENT";
 /// Keeps opencode from updating itself: oso never installs or updates it.
 pub const NO_UPDATE_VARIABLE: &str = "OPENCODE_DISABLE_AUTOUPDATE";
 
-/// The names oso gives values of its own, whatever `[sessions] env` passes.
-pub const SET: [&str; 2] = [CONTENT_VARIABLE, NO_UPDATE_VARIABLE];
+/// opencode's flags, a list with commas, of which the last word on one counts, over every configuration.
+pub const FLAGS_VARIABLE: &str = "OPENCODE_FLAGS";
+
+/// The names oso gives values of its own, whatever `[sessions] env` passes: those of [`variables`], and the
+/// flags, by [`flags`].
+pub const SET: [&str; 3] = [CONTENT_VARIABLE, NO_UPDATE_VARIABLE, FLAGS_VARIABLE];
+
+/// The value of [`FLAGS_VARIABLE`]: `passed`, what the person's environment has of it, and opencode's
+/// experimental `machines` off behind it. With that on a session may work in a directory that the plugin's hook does not know.
+/// A login shell's profile comes later, so the script of `sessions::launch` sets it again.
+pub fn flags(passed: Option<OsString>) -> OsString {
+    let mut flags = passed.unwrap_or_default();
+    flags.push(",-machines");
+    flags
+}
 
 /// Who decides what asks.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -85,7 +98,7 @@ pub struct Parts<'a> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NotUtf8;
 
-/// The variables of [`SET`], with their values.
+/// The variables of [`SET`] but for the flags, with their values.
 ///
 /// # Errors
 ///
@@ -201,9 +214,9 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::{
-        ARGUMENTS, CONTENT_VARIABLE, DIRECTORY_VARIABLE, FILE_VARIABLE, NO_CLAUDE_VARIABLE,
-        NO_MODELS_VARIABLE, NO_PROJECT_VARIABLES, NO_UPDATE_VARIABLE, Parts, Permissions, SET,
-        Tools, reading, variables,
+        ARGUMENTS, CONTENT_VARIABLE, DIRECTORY_VARIABLE, FILE_VARIABLE, FLAGS_VARIABLE,
+        NO_CLAUDE_VARIABLE, NO_MODELS_VARIABLE, NO_PROJECT_VARIABLES, NO_UPDATE_VARIABLE, Parts,
+        Permissions, SET, Tools, flags, reading, variables,
     };
     use crate::sessions::identity::{Origin, SessionId};
 
@@ -345,7 +358,10 @@ mod tests {
         assert_eq!(ARGUMENTS, ["acp"]);
         let made = made(Permissions::Ask);
         let names: Vec<&str> = made.iter().map(|(name, _)| name.as_str()).collect();
-        assert_eq!(names, SET);
+        assert_eq!(names, SET[..2]);
+        assert_eq!(SET[2], FLAGS_VARIABLE);
+        assert_eq!(flags(None), ",-machines");
+        assert_eq!(flags(Some("all".into())), "all,-machines");
         assert_eq!(names, [CONTENT_VARIABLE, NO_UPDATE_VARIABLE]);
         assert_eq!(made[1].1, "1");
     }

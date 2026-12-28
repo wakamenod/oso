@@ -28,13 +28,14 @@ async function files(paths) {
 const link = (to, path) => fs.symlink(to, at(path));
 
 // The hook of the plugin, for a session in `directory` of `project`.
-async function hook(directory, project) {
+async function hook(directory, project, tools = async () => [{ name: "read" }, { name: "shell" }]) {
   let judge;
   const { default: plugin } = await import(pathToFileURL(at("plugin.mjs")));
   const end = await plugin.setup({
     options: { socket: at("sock"), hook: true },
     location: { directory, project: { directory: project } },
     mcp: { transform: async (change) => change({ list: () => [], remove() {} }) },
+    tool: { list: tools },
     permission: { hook: async (_, given) => (judge = given) },
     event: {
       async *subscribe({ signal }) {
@@ -270,6 +271,17 @@ try {
   await expect(alone.judge, "3, no project", "ask", { "a link that leads out": read("file") });
   await expect(alone.judge, "3, no project", "allow", { "a file": read("own.txt") });
   alone.end();
+  // With opencode's `machines` a session's paths may begin where the hook does not know.
+  const moves = async () => [{ name: "read" }, { name: "cd" }];
+  const refuses = async () => {
+    throw new Error("broken");
+  };
+  const never = () => new Promise(() => {});
+  for (const [name, tools] of Object.entries({ "a tool cd": moves, "no list": refuses, "a list with no end": never })) {
+    const other = await hook(at("p"), at("p"), tools);
+    await expect(other.judge, `8, ${name}`, "ask", { "a file": read("own.txt"), "a search": grep() });
+    other.end();
+  }
   // The directory itself is reached by a link, and is looked up anew each time.
   const linked = await hook(at("second"), at("second"));
   await expect(linked.judge, "3, a directory that is a link", "allow", {

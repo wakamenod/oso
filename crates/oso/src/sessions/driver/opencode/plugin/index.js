@@ -48,6 +48,9 @@ const PATHS = new Set(["read", "glob", "grep"])
 // A search's path comes as the agent wrote it, and opencode takes these for the home directory and for another
 // machine, whatever is there by that name.
 const ELSEWHERE = /^~|^[^/]*:/
+// The tool that opencode gives with its experimental `machines`, which oso turns off (OPENCODE_FLAGS). While there is
+// one all the same, a session may work in a directory that nothing here is told, so no path can be judged.
+const MOVES = "cd"
 // What opencode gives the agent, unasked, from the directories above a file that it reads.
 const BESIDE = ["AGENTS.md", "CLAUDE.md"]
 
@@ -131,7 +134,7 @@ async function yes(look) {
   }
 }
 
-async function judge(request, { directory, project }) {
+async function judge(request, { directory, project }, tools) {
   if (request.action === OUTSIDE) remember(request)
   if (request.effect !== "allow") return
   // It stands at "ask" while it looks.
@@ -140,7 +143,11 @@ async function judge(request, { directory, project }) {
   if (PATHS.has(request.action)) {
     const given = outside.get(call(request))
     outside.delete(call(request))
-    if (!(await yes(stays(request, directory, project?.directory, given)))) return
+    const look = async () => {
+      if ((await tools()).some(({ name }) => name === MOVES)) return false
+      return stays(request, directory, project?.directory, given)
+    }
+    if (!(await yes(look()))) return
   }
   request.effect = "allow"
 }
@@ -167,7 +174,7 @@ export default {
     await ctx.mcp.transform((servers) => {
       for (const [name] of servers.list()) if (KEPT.test(name)) servers.remove(name)
     })
-    if (hook) await ctx.permission.hook("evaluate", (request) => judge(request, ctx.location))
+    if (hook) await ctx.permission.hook("evaluate", (request) => judge(request, ctx.location, ctx.tool.list))
 
     const stop = new AbortController()
     let oso // the socket, while there is one: what is said without it is said again by its first lines
