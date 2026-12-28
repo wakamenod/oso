@@ -3396,8 +3396,12 @@ shown there when you go back.
 says "Bookmarked" and the title. A page bookmarked already takes its new title and goes first
 again. The part of the address after `#` is left out, and so is the part after `?` when it
 holds a sign-in code or a signature, such as `code=` or `X-Amz-Signature=`. An agent's page, a
-file's page from `W`, a page opened from a session's reply that is withheld from agents, and an
-address that is not `http:` or `https:` or holds a user or a password are not bookmarked.
+file's page from `W`, and an address that is not `http:` or `https:` or holds a user or a
+password are not bookmarked.
+
+A page opened from a session's reply can be bookmarked too. The page itself stays out of the
+history, but once you open it again from its bookmark it is a page like any other you open: the
+history keeps it, and agents can see its site's name.
 
 `C-c w b` shows your bookmarks in a float, the newest first, a row each with its site's icon,
 as in the list of pages, or its first letter, its title and its address. They are the same in every space. `RET` opens the chosen bookmark in
