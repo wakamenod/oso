@@ -20,6 +20,9 @@ pub(super) struct Starting {
     settled: HashSet<BufferId>,
     /// Who started each running save.
     saves: HashMap<BufferId, Acted>,
+    /// The buffers the person saved while their project was still looked for: no server had them
+    /// yet, so each save is told once the open is settled.
+    early: HashSet<BufferId>,
     /// A load ended, a project was found or the trust record read since opens were settled.
     asked: bool,
     /// What starts once the configuration's first look is done (ADR 0173).
@@ -48,6 +51,22 @@ impl Starting {
     /// taken as the agent's, so that it runs nothing.
     fn save_ended(&mut self, buffer: BufferId) -> Acted {
         self.saves.remove(&buffer).unwrap_or(Acted::Agent)
+    }
+
+    /// A save of `buffer` reached the disk. It is told later only if it is the person's, to the
+    /// file the buffer had, and `looked_for`: the buffer's project is not known yet. Any other
+    /// forgets one that was to be told: after an agent's, a server would check the agent's text.
+    fn saved(&mut self, buffer: BufferId, by: Acted, (same_file, looked_for): (bool, bool)) {
+        if by == Acted::Person && same_file && looked_for {
+            self.early.insert(buffer);
+        } else {
+            self.early.remove(&buffer);
+        }
+    }
+
+    /// Whether a save of `buffer` is still to be told, now that its open is settled: once.
+    fn take_early(&mut self, buffer: BufferId) -> bool {
+        self.early.remove(&buffer)
     }
 }
 
@@ -89,6 +108,7 @@ impl App {
             // starts for it until a window shows it (ADR 0368).
             if self.unshown_since_an_apply(id) && self.would_start_server(id) {
                 self.open_document(id);
+                self.tell_an_early_save(id);
                 continue;
             }
             self.starting.settled.insert(id);
@@ -111,8 +131,23 @@ impl App {
             let runs = self.starts_on_open(id, would, by);
             self.log_held(id, false);
             self.run_starts(id, runs);
+            self.tell_an_early_save(id);
         }
+        // Closed since, or found to be in no project: nothing is told of it.
+        let editor = &self.editor;
+        (self.starting.early).retain(|id| editor.project_looked_for(*id));
         self.mark_servers();
+    }
+
+    /// Tells the servers of the person's save of `id` that ended before its project was found, as
+    /// a list's apply saves a file as soon as it is read (ADR 0368). The document was just opened
+    /// with the text it has now. The project's trust is judged here, as at any save.
+    fn tell_an_early_save(&mut self, id: BufferId) {
+        if self.starting.take_early(id) {
+            let would = self.would_start(id, true);
+            let runs = self.editor.starts_on_save(id, would, Acted::Person);
+            self.run_starts(id, runs);
+        }
     }
 
     /// What runs as `id` opens, as `Editor::starts_on_open` says, with the trust of the
@@ -148,6 +183,11 @@ impl App {
         if failed {
             return by;
         }
+        // A new file is told as made, which only a save told at once can say.
+        let had_file =
+            (self.editor.buffer(id).and_then(|b| b.baseline())).is_some_and(|b| b.file.is_some());
+        let looked_for = had_file && self.editor.project_looked_for(id);
+        self.starting.saved(id, by, (!elsewhere, looked_for));
         let held = self
             .editor
             .buffer(id)
@@ -305,5 +345,28 @@ mod tests {
         assert_eq!(starting.save_ended(unknown), Acted::Agent);
         // An ended save is forgotten: its next end, with no new start, is no one's.
         assert_eq!(starting.save_ended(person), Acted::Agent);
+    }
+
+    #[test]
+    fn a_save_before_the_project_is_known_is_told_once_and_only_the_persons_to_the_same_file() {
+        let mut editor = oso_core::editor::Editor::default();
+        let mut id = || editor.add_buffer(oso_core::buffer::Buffer::new("b"));
+        let (person, agent, known, moved, after) = (id(), id(), id(), id(), id());
+        let mut starting = Starting::default();
+        starting.saved(person, Acted::Person, (true, true));
+        starting.saved(person, Acted::Person, (true, true));
+        assert!(starting.take_early(person));
+        assert!(!starting.take_early(person), "two saves are told once");
+        starting.saved(agent, Acted::Agent, (true, true));
+        starting.saved(known, Acted::Person, (true, false));
+        starting.saved(moved, Acted::Person, (true, true));
+        starting.saved(moved, Acted::Person, (false, true));
+        starting.saved(after, Acted::Person, (true, true));
+        starting.saved(after, Acted::Agent, (true, true));
+        assert!(
+            ![agent, known, moved, after]
+                .map(|id| starting.take_early(id))
+                .contains(&true)
+        );
     }
 }
