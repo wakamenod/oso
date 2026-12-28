@@ -15,17 +15,18 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use oso_core::buffer::BufferId;
+use oso_core::buffer::{Buffer, BufferId};
 use oso_core::complete::Candidate;
 use oso_core::editor::{NamedTest, TestsAsked};
 use oso_core::minibuffer::PromptId;
+use oso_core::rope::Rope;
 
 use super::offered::{Row, bytes_of, inside};
 use super::program::Program;
-use super::python;
 use super::results::TestTool;
 use super::test_command::{Not, TestCommand, Which, test_command};
 use super::{App, Asked, NOT_TRUSTED, UserEvent};
+use super::{python, ruby};
 use crate::commands::runs::COMPILE;
 
 /// What the host keeps of tests.
@@ -69,7 +70,8 @@ pub(crate) struct TestFound {
 
 /// The tests asked for, as their thread takes them.
 enum Wanted {
-    One(NamedTest),
+    /// This one, with the line that it starts on, from 1.
+    One(NamedTest, usize),
     File(Vec<NamedTest>),
     All,
 }
@@ -96,10 +98,15 @@ impl App {
             TestsAsked::File => Wanted::File(tests),
             TestsAsked::AtPoint => {
                 let cursor = self.editor.window().selections.primary().cursor;
-                match at_point(&tests, cursor) {
-                    Some(at) => Wanted::One(tests.swap_remove(at)),
-                    None => return self.last_test_again(root),
-                }
+                let Some(text) = self.editor.buffer(buffer).map(Buffer::text) else {
+                    return;
+                };
+                let Some(at) = at_point(&tests, past_indentation(text, cursor)) else {
+                    return self.last_test_again(root);
+                };
+                let test = tests.swap_remove(at);
+                let line = text.offset_to_point(test.range.start).row + 1;
+                Wanted::One(test, line)
             }
         };
         // All of them can be asked for where no file shows.
@@ -192,7 +199,24 @@ impl App {
 /// Whether oso reads the tests of files as `path`.
 fn has_tests(path: &Path) -> bool {
     let end = path.extension().and_then(|end| end.to_str());
-    matches!(end, Some("rs" | "go" | "py"))
+    matches!(end, Some("rs" | "go" | "py" | "rb"))
+}
+
+/// `cursor`, or where the text of its line begins if only blanks are before that: at the start of a
+/// test's own line, that test is meant and not the one above it.
+fn past_indentation(text: &Rope, cursor: usize) -> usize {
+    let row = text.offset_to_point(cursor).row;
+    let blanks = |range| {
+        let bytes = text.chunks_in_range(range).flat_map(str::bytes);
+        bytes
+            .take_while(|byte| matches!(byte, b' ' | b'\t'))
+            .count()
+    };
+    let start = text.line_start(row);
+    if blanks(start..cursor) < cursor - start {
+        return cursor;
+    }
+    cursor + blanks(cursor..text.line_end(row))
 }
 
 /// Which of `tests`, by where they start, runs for `cursor`: the one that it is in, else the last
@@ -207,33 +231,38 @@ fn at_point(tests: &[NamedTest], cursor: usize) -> Option<usize> {
 fn found(root: &Path, file: &Path, wanted: &Wanted, trusted: &[PathBuf]) -> Result<Row, Not> {
     let real = root.canonicalize().map_err(|_| Not::Package)?;
     let which = match wanted {
-        Wanted::One(test) => Which::One(test),
+        Wanted::One(test, _) => Which::One(test),
         Wanted::File(tests) => Which::File(tests),
         Wanted::All => Which::All,
     };
     let there = |path: &Path| inside(path, &real).is_some_and(|path| path.is_file());
     let unnamed =
         |test: &NamedTest| test.name.is_empty() || test.modules.iter().any(String::is_empty);
-    if matches!(wanted, Wanted::One(test) if unnamed(test)) {
+    if matches!(wanted, Wanted::One(test, _) if unnamed(test)) {
         return Err(if has_tests(file) {
             Not::Unnamed
         } else {
             Not::Language
         });
     }
-    let python = file.extension().is_some_and(|end| end == "py");
-    let command = match test_command(root, file, which, &there) {
-        _ if python => None,
-        // A file of no language's asks for all of a Python project's.
-        Err(Not::Package) if python::is_project(root, &real, file) => None,
-        command => Some(command?),
+    let is_of = |end: &str| file.extension().is_some_and(|of| of == end);
+    let line = match wanted {
+        Wanted::One(_, line) => *line,
+        Wanted::File(_) | Wanted::All => 0,
     };
-    let (command, tests) = match command {
-        Some(command) => {
+    let of_python = || python::command(root, &real, file, which, trusted);
+    let of_ruby = || ruby::command(root, &real, file, which, line);
+    let (command, tests) = match test_command(root, file, which, &there) {
+        _ if is_of("py") => of_python()?,
+        _ if is_of("rb") => of_ruby()?,
+        // A file of no language's asks for all of the project's.
+        Err(Not::Package) if python::is_project(root, &real, file) => of_python()?,
+        Err(Not::Package) if ruby::project(root, &real, file).is_some() => of_ruby()?,
+        command => {
+            let command = command?;
             let tests = tool_of(&command, &real)?;
             (command, tests)
         }
-        None => python::command(root, &real, file, which, trusted)?,
     };
     Row::of_tests(root, command, tests).ok_or(Not::Unclear)
 }
@@ -262,8 +291,10 @@ fn tool_of(command: &TestCommand, real: &Path) -> Result<TestTool, Not> {
 /// What the echo area says of tests for which there is no command.
 fn why(not: Not) -> String {
     let why = match not {
-        Not::Language => "oso runs the tests of Rust, Go and Python files",
-        Not::Package => "No Cargo.toml, go.mod or file of a Python project is above this file",
+        Not::Language => "oso runs the tests of Rust, Go, Python and Ruby files",
+        Not::Package => {
+            "No Cargo.toml, go.mod, or file of a Python or Ruby project is above this file"
+        }
         Not::Tests => "This file has no tests",
         Not::Unclear => {
             "This file's path does not tell which program its tests are in; C-c c c runs a command"

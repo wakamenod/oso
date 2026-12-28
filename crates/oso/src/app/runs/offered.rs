@@ -85,6 +85,8 @@ impl Row {
                 TestTool::Go { .. } => "go.mod",
                 TestTool::Unittest => "unittest",
                 TestTool::Pytest => "pytest",
+                TestTool::Rspec => "rspec",
+                TestTool::Minitest => "minitest",
             },
             program: command.program,
             words: command.words,

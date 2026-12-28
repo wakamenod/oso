@@ -359,6 +359,18 @@ repository's. `security.md` says what is checked of it, and what that does not s
 - **Ended early:** a run that began and told no counts, as after `os._exit(0)`, though it ended with 0.
 - **A test without a known name** (step 5a) runs nothing at the cursor, in any language. oso says so, once it runs that language's tests.
 
+## Step 5c, as built: Ruby's tests
+
+Built on 2026-12-28. `rspec`, `ruby` and `rake` from `PATH`, by `bundle exec` where a `Gemfile.lock` is beside.
+
+- **rspec** runs a `_spec.rb` file, unless its `Gemfile.lock` has no `rspec-core`. An example is picked by its line, `spec/a_spec.rb:5`.
+- **minitest and test-unit:** `ruby -Ilib -Itest FILE`, and for a method `-n ATest#test_a`, as another class of the file may have one of that
+  name. `it "adds"` and `test "adds"` are picked by a pattern of the whole name; one of the same name in another `describe` of the file runs too.
+- **All of them:** `rspec`, or `rake test`. With no `Rakefile`, oso says so.
+- **Ended early:** minitest's run that began and told no counts. rspec writes nothing at all where an example calls `exit!(0)`: `No test ran`.
+- **The cursor before the first letter of a test's own line** is on that test, in every language; it was on the one above.
+- **Not run:** `bin/rails test`, and a class whose tests stand in no file of tests.
+
 ## Changes to accepted ADRs
 
 Each holds from the step that builds it.

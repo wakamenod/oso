@@ -349,7 +349,17 @@ fn a_project_s_own_python_runs_its_tests_until_it_fails_a_check() {
     set_mode(&python, 0o777);
     flow.says_to("C-c c t", "others can change it");
     flow.visit("shop/a.test.js", "it.each([1])(\"adds %i\", () => {});\n");
-    flow.says_to("C-c c t", "oso runs the tests of Rust, Go and Python files");
+    flow.says_to(
+        "C-c c t",
+        "oso runs the tests of Rust, Go, Python and Ruby files",
+    );
+    // A test whose name only running tells is not run, nor the one above it.
+    flow.visit(
+        "shop/a_spec.rb",
+        "describe(\"a\") {\n  it(\"b\") { }\n  it(\"each #{n}\") { }\n}\n",
+    );
+    flow.app.send_keys("C-n C-n");
+    flow.says_to("C-c c t", "This test's name is made as it runs");
     flow.ran(&[words]);
 
     // Taking back the project's trust ends the run that goes on.

@@ -60,6 +60,7 @@ pub(super) mod program;
 mod python;
 pub(super) mod read;
 pub(super) mod results;
+mod ruby;
 mod shown;
 mod test_command;
 mod testing;
