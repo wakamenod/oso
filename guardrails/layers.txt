@@ -24,6 +24,9 @@ oso oso-browser-helper oso-view-helper oso-device-helper
 # the view helper's protocol (ADR 0231). `oso-session-host` is a native session's host, its
 # binary, and the protocol oso speaks to it (ADR 0312). `oso-device` holds the device helper's
 # protocol and oso's side of a live picture (ADR 0357).
+# `oso-dap` is the debug adapter client, over the framing and the JSON reading of `oso-lsp`
+# (ADR 0371).
+oso-dap
 oso-render oso-syntax oso-term oso-lsp oso-browser oso-view oso-session-host oso-device
 oso-core oso-platform
 
@@ -187,6 +190,13 @@ crate
 server
 protocol
 framing json position uri
+limits
+
+[oso-dap]
+# The debug adapter client (ADR 0371): what oso asks (`ask`), what an adapter tells (`answer`), and
+# the outside of both (`message`), within the bounds in `limits`.
+crate
+answer ask message
 limits
 
 [oso-session-host]

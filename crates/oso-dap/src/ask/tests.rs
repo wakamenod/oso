@@ -1,0 +1,158 @@
+//! Each request as it goes out, and what can never go out.
+//!
+//! Must not depend on: a process or a real adapter.
+
+use std::path::absolute;
+
+use super::*;
+
+fn said(ask: &Ask) -> Value {
+    serde_json::from_slice(&ask.body(5)).unwrap()
+}
+
+fn launch() -> Launch {
+    let (program, cwd) = (absolute("prog").unwrap(), absolute("dir").unwrap());
+    Launch::lldb(&program, &["--port".into(), "$(id) `id`".into()], &cwd)
+        .unwrap_or_else(|_| panic!("a name"))
+}
+
+/// Every request there is.
+fn all() -> Vec<Ask> {
+    let file = FileBreakpoints::new(&absolute("a.rs").unwrap(), &[0, 9])
+        .unwrap_or_else(|_| panic!("a name"));
+    vec![
+        Ask::Initialize,
+        Ask::Launch(launch()),
+        Ask::SetBreakpoints(file),
+        Ask::ConfigurationDone,
+        Ask::Threads,
+        Ask::Frames {
+            thread: 1,
+            from: 50,
+        },
+        Ask::Scopes { frame: 2 },
+        Ask::Variables { of: 3, from: 100 },
+        Ask::Continue { thread: 1 },
+        Ask::Next { thread: 1 },
+        Ask::StepIn { thread: 1 },
+        Ask::StepOut { thread: 1 },
+        Ask::Pause { thread: 1 },
+        Ask::Disconnect,
+    ]
+}
+
+#[test]
+fn a_request_has_its_number_its_name_and_its_arguments() {
+    let named: Vec<&str> = all().iter().map(Ask::command).collect();
+    assert_eq!(
+        named,
+        [
+            "initialize",
+            "launch",
+            "setBreakpoints",
+            "configurationDone",
+            "threads",
+            "stackTrace",
+            "scopes",
+            "variables",
+            "continue",
+            "next",
+            "stepIn",
+            "stepOut",
+            "pause",
+            "disconnect"
+        ]
+    );
+    for ask in all() {
+        let said = said(&ask);
+        assert_eq!(
+            (&said["seq"], &said["type"]),
+            (&json!(5), &json!("request"))
+        );
+        assert_eq!(said["command"], ask.command());
+    }
+    let of = |index: usize| said(&all()[index])["arguments"].clone();
+    assert_eq!(
+        of(2)["breakpoints"],
+        json!([{"line": 1}, {"line": 10}]),
+        "from 1"
+    );
+    assert_eq!(of(3), Value::Null);
+    assert_eq!(
+        of(5),
+        json!({"threadId": 1, "startFrame": 50, "levels": FRAMES_MAX})
+    );
+    assert_eq!(of(6), json!({"frameId": 2}));
+    assert_eq!(
+        of(7),
+        json!({"variablesReference": 3, "start": 100, "count": VARIABLES_MAX})
+    );
+    assert_eq!(of(8), json!({"threadId": 1}));
+    assert_eq!(of(13)["terminateDebuggee"], true);
+}
+
+#[test]
+fn oso_claims_nothing_that_lets_an_adapter_start_a_program() {
+    let claimed = said(&Ask::Initialize)["arguments"].clone();
+    assert_eq!(claimed["supportsRunInTerminalRequest"], false);
+    assert_eq!(claimed["supportsStartDebuggingRequest"], false);
+}
+
+#[test]
+fn a_launch_is_the_program_and_osos_own_settings_alone() {
+    let said = said(&Ask::Launch(launch()))["arguments"].clone();
+    let mut names: Vec<&String> = said.as_object().unwrap().keys().collect();
+    names.sort();
+    assert_eq!(
+        names,
+        ["args", "cwd", "initCommands", "program", "stopOnEntry"]
+    );
+    assert_eq!(
+        said["args"],
+        json!(["--port", "$(id) `id`"]),
+        "as typed, for no shell"
+    );
+    let commands = said["initCommands"].as_array().unwrap();
+    assert!(
+        commands
+            .iter()
+            .all(|command| command.as_str().unwrap().starts_with("settings set "))
+    );
+    assert!(commands.contains(&json!(
+        "settings set target.load-script-from-symbol-file false"
+    )));
+}
+
+#[test]
+fn what_goes_on_is_told() {
+    let runs: Vec<&str> = all()
+        .iter()
+        .filter(|ask| ask.runs())
+        .map(Ask::command)
+        .collect();
+    assert_eq!(runs, ["continue", "next", "stepIn", "stepOut"]);
+}
+
+#[test]
+fn a_file_is_named_by_an_absolute_path_and_has_a_bound_of_breakpoints() {
+    let near = Path::new("a.rs");
+    assert!(FileBreakpoints::new(near, &[0]).is_err());
+    assert!(Launch::lldb(near, &[], &absolute("d").unwrap()).is_err());
+    assert!(Launch::lldb(&absolute("p").unwrap(), &[], near).is_err());
+    let far = absolute("a.rs").unwrap();
+    let rows: Vec<u32> = (0..=BREAKPOINTS_MAX as u32).collect();
+    let file = FileBreakpoints::new(&far, &rows).unwrap_or_else(|_| panic!("a name"));
+    assert_eq!(file.rows(), &rows[..BREAKPOINTS_MAX]);
+    let last = FileBreakpoints::new(&far, &[u32::MAX]).unwrap_or_else(|_| panic!("a name"));
+    let said = said(&Ask::SetBreakpoints(last));
+    assert_eq!(said["arguments"]["breakpoints"][0]["line"], 1_u64 << 32);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_path_that_is_no_text_cannot_be_named() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt as _;
+    let path = Path::new(OsStr::from_bytes(b"/a\xff.rs"));
+    assert!(FileBreakpoints::new(path, &[0]).is_err());
+}

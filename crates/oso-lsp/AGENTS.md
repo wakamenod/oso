@@ -35,7 +35,8 @@ or not at all and placed in the text asked about (`protocol/formatting.rs`,
 kept apart from the published one in the same store and bounds, and the two are one set
 (`documents/history.rs`).
 
-- May depend on `oso-core` and `oso-platform` only; only the tip crate depends on it. Module
+- May depend on `oso-core` and `oso-platform` only; only the tip crate depends on it, and `oso-dap`,
+  for `framing`, `json` and their `limits` (ADR 0371). Module
   layers are in `guardrails/layers.txt` (`[oso-lsp]`). No new dependency: JSON is
   `serde_json` through `Value`, with its nesting limit on.
 - Everything a server sends is untrusted. Failures are values, never panics; no `unwrap` or

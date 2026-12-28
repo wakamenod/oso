@@ -1,0 +1,22 @@
+[package]
+name = "oso-dap"
+description = "oso's debug adapter client: the Debug Adapter Protocol's messages and their bounds (ADR 0371)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# Which characters no eye sees, to write them out.
+oso-core.workspace = true
+# The framing and the bounded reading of JSON, which the two protocols share.
+oso-lsp.workspace = true
+# Through `Value` only, as in `oso-lsp`.
+serde_json.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

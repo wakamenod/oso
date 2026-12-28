@@ -1654,6 +1654,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "oso-dap"
+version = "0.1.0"
+dependencies = [
+ "oso-core",
+ "oso-lsp",
+ "proptest",
+ "serde_json",
+]
+
+[[package]]
 name = "oso-device"
 version = "0.1.0"
 dependencies = [

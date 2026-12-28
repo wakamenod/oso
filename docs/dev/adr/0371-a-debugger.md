@@ -1,0 +1,166 @@
+# 0371. A debugger: breakpoints, stepping, variables and the call stack
+
+- Status: Accepted (the author, 2026-12-28)
+- Date: 2026-12-28
+
+## Context
+
+The author asked on 2026-12-26 for a debugger in oso: breakpoints, stepping, variables and the call
+stack, beside the code.
+
+What exists:
+
+- oso speaks to language servers in a crate of its own, `oso-lsp` ([ADR 0138](0138-language-servers.md)): a
+  framed protocol over a child's standard streams, bounded, on threads of its own.
+- oso runs builds and tests ([ADR 0361](0361-running-builds-and-tests.md)). It asks about unsaved files, looks at
+  trust just before a start, and finds a line that a run named after the text has changed.
+- The gutter has a sign column where a server follows the buffer.
+- oso's own dev builds have line tables only ([ADR 0139](0139-line-tables-and-pruning-build-outputs.md)), so a debugger stops in them
+  but shows no variables.
+
+The Debug Adapter Protocol is an open protocol between an editor and a *debug adapter*, a program that drives a
+debugger. Adapters exist for most languages that oso has a mode for. The one for Rust, C, C++,
+Swift and Objective-C, `lldb-dap`, comes with Apple's developer tools and needs no install. An adapter runs code by
+design: it starts the program, can work out expressions in it, and may ask the editor to start others.
+
+## Decision
+
+### What it is
+
+- **oso speaks the Debug Adapter Protocol** to an adapter the person installed. It downloads and installs none.
+- **The first milestone** debugs a program that is already built and that the person names, in Rust, C, C++, Swift
+  and Objective-C: stop at a breakpoint, step, read the stack and the variables, go on, end.
+- Building before the start, a test at the cursor, expressions, and the other languages follow, a step each.
+
+### Starting
+
+- **Only at the person's command, and only in a trusted project,** looked at again on the session's thread just before
+  the start. Taking trust back ends the session. Nothing starts by itself.
+- **No file of a project says what to debug or how.** Settings are the person's own.
+- The program's words are split without a shell, as in [ADR 0343](0343-dart-and-flutter.md), and the program is a
+  regular file under the project's root, links followed.
+- One session a root, two in all. A restart of oso cannot carry one: it is named and asked about, as a run is.
+
+### What an adapter may do
+
+- **oso says that it runs nothing for an adapter:** neither a command in a terminal nor a further session. Every
+  request from an adapter is refused. A step that needs one changes this, in this ADR.
+- **oso sends no expression by itself,** and none as a command for the debugger, which could be a shell's.
+- LLDB is told to take no script from a program's debug information. The person's own `~/.lldbinit` is read.
+- What an adapter sends is outside text: bounded, cleaned as a run's output, and never logged. A path opens by
+  itself only if it is a regular file under the root.
+
+### Breakpoints
+
+- **A breakpoint is a line's.** It follows each edit, undo and reload. A line is known by its first character that is
+  no blank, so a line break put before the code takes the breakpoint along.
+- A line that was replaced goes to the nearest line that reads the same, else as far into the new text. A deleted
+  one gives its breakpoint to the line that stands there.
+- **The program has the text it was built from.** oso keeps that text of each open file with no unsaved edits, and
+  finds a line in it and back by the edits made since. An adapter is sent the line as built, and a stop is shown on the
+  line as it is now.
+- **That text is used only once the file is known to have been it.** Agents and git write files that oso has not seen
+  change yet. The host looks at each file off the UI thread, right before the build begins and right after it ends. Both
+  looks must find the file that oso read or wrote, by its time, size and identity. Else the text is let go: the build may
+  have read either text, also if oso read the file again or saved it meanwhile. Until both looks are in, no line is sent.
+  A file already seen to have changed is not kept at all. The first look comes after the text is kept and before the
+  build's process starts, the second after that process ended; a test holds that order.
+- **What is kept has bounds:** 8 MiB a file, 64 MiB and 1,024 files in all, and 4,096 separate edited places a file, as
+  offsets with no text. A text goes when its file is loaded anew, may hold secrets, or passes the edits' bound.
+- **No line is guessed for the adapter.** A breakpoint is sent only if its line is known in the text built: some of its
+  text outlived every edit, one line was written over it in place, or one line alone reads the same near its place; and the
+  way back from there leads to it again.
+  Any other is shown as not placed, with why: the line is new or changed, too many edits, unsaved edits at the build, a
+  file changed on disk before or during it, a file too large, no room, secrets, or a file that was not open then. The next
+  build places it.
+- All the breakpoints of a file are asked for at once and share one limit of what is read to find replaced lines. Past it
+  a line counts as changed.
+- **A file opened after the build** has no text built from, so its breakpoints are not placed before the next build. A
+  later part may do better, but not by the file's time alone, which a copy or an archive can set back.
+- A stop on a line that is not known now is shown on the nearest, and said to be so.
+- They are the person's, never the project's, and no file in a repository sets one.
+
+### Agents
+
+- Every command is `Person`. The debugger's buffers are withheld from agents as they are made.
+- `state` and `screen` tell no breakpoint, stop or value. A picture for an agent leaves out the marks, and paints over a
+  code window while values stand in it.
+- An agent can still see which file is in view and where its cursor is.
+
+### Where the code goes
+
+- **A new crate, `oso-dap`:** the messages, their bounds, and the session's threads. It uses `oso-core`, `oso-platform`
+  and `oso-lsp`'s framing and JSON reading, and so stands above `oso-lsp`. It has no `unsafe` and no new dependency.
+- **A new private module in `oso-core`, `breakpoint`,** beside `diagnostic`.
+- The commands, the keys and the window are in `oso`.
+
+### Threads and the end
+
+- A session has a thread of its own for its state, one that writes, one that reads, and one for the error stream. The
+  UI thread sends what a key asks and takes ready rows.
+- **The end:** the adapter is asked to end the program; then its input closes and its group gets `SIGTERM`, then
+  `SIGKILL`. What it left running is ended too, once oso has proved that it is the adapter's.
+
+### The author's answers, 2026-12-28
+
+The author, 2026-12-28, took the proposal for each of the nine questions.
+
+1. **The keys:** a menu on `C-c b` that stays open for steps. Neither Emacs's `C-x C-a` keys nor `<f9>` to `<f12>` are bound.
+2. **The stack and the variables** stand in one window beside the code, the stack above.
+3. **The marks:** a dot in the sign column for a breakpoint, and a band and an arrow on the stopped line.
+4. **A stop while the person looks elsewhere** gives a toast, and words in the header until they look. oso does not go there by itself.
+5. **Breakpoints are kept when oso ends,** in a private file of oso's, by path and line, with no text of the file.
+6. **Expressions are worked out only by a key,** never as the cursor rests. A breakpoint's condition counts as typed.
+7. **A Rust project that builds with line tables only** is built with full debug information for the debugger, by a variable
+   for that build alone.
+8. **An adapter that does not speak over standard streams** gets a private Unix socket of oso's.
+9. **Agents** see and do nothing at first.
+
+The text for `security.md`, each start of a process, and the file for breakpoints go to the author when they are written.
+
+### Steps
+
+1. The messages (`oso-dap`), breakpoints that follow edits, the session's threads against a stand-in adapter, the marks and
+   the list, the start and the steps, then the window. Together these are the first milestone.
+2. Rust: build and start, and its values shown well.
+3. A test at the cursor, over ADR 0361's.
+4. Kept breakpoints and the settings.
+5. Expressions and conditions.
+6. Values at the lines' ends.
+7. Go, Python, a program in a terminal of oso's, JavaScript and TypeScript, Dart and Flutter, Swift's tests, Ruby,
+   attaching to a process, Java and Kotlin.
+
+## Consequences
+
+- A debugger runs a project's code with the person's rights, an agent's code too, as a run does. `security.md` says so.
+- macOS may ask for an administrator's password the first time in a login session. oso can neither answer nor hide it.
+- An installed oso cannot be debugged ([ADR 0205](0205-developer-id-signing-and-notarization.md)); a dev build can.
+- A line cut and put back elsewhere does not take its breakpoint along, and an undone deletion leaves it on the line below.
+- **A trial on 2026-12-28,** one run of each case, with `lldb-dap` of Xcode's LLDB 2103.0.37.1 and Rust 1.96.0, on an Apple silicon Mac:
+  - C and Swift showed their variables well. Rust's `String`, `Vec`, `HashMap` and `Option<Box<T>>` did with the toolchain's own formatters,
+    and not without them.
+  - **Those formatters showed some Rust enums as another variant,** as LLDB cuts the numbers that tell the variants apart. No value of an
+    enum is shown through them; the Rust step says what is shown instead.
+  - After a disconnect, a closed input, `SIGTERM` and `SIGKILL`, neither the program nor `debugserver` was left. The programs were small
+    and started no others, so oso still looks for what is left.
+  - macOS asked for a password, as its developer mode was off.
+  - A line can hold two places to stop, as a Swift line with a closure does, so a step may stay on the line.
+- A file written with the same time, size and identity as before is taken for the same, as a save takes it.
+
+## Alternatives considered
+
+- **Driving each debugger by its own command line.** Each has its own output to read, and that changes with versions.
+- **A debugger of oso's own.** Far more code, with rights oso does not have or want.
+- **The protocol inside `oso-lsp`.** No new crate, but a name that says something else, and one crate with two protocols.
+- **The protocol in `oso`.** The tip crate would grow by thousands of lines, and its build with it.
+- **Reading a project's own list of what to debug.** Handy where one exists, but a repository would then say what starts.
+- **Comparing the two texts by lines** to find a line as built, as a run's places are found. It takes a thread and a time
+  limit, and the edits are known already. A run still compares, as it also meets files that were not open.
+- **Sending the nearest line** when the line itself is not known. The program would stop where the person did not ask.
+- **Emacs's own keys, or function keys.** Each step is two chords, or needs `fn` on a laptop.
+- **The window below the code, or none.** Fewer lines of code in view, or a stack that is not.
+- **Going to the stopped line by itself.** The screen would change while the person reads or types.
+- **Values as the cursor rests.** An expression can call a function of the program, so a look could run code.
+- **A system program between oso and a socket.** One more process, and nobody checks who is at the other end.
+- **The stack for agents.** Names of files and functions go out, and it is one more permission to keep.
+- **A breakpoint kept as an offset.** Simple, but a file read again is one edit, which would move every breakpoint in it.

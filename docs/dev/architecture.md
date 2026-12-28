@@ -44,8 +44,12 @@ crates/
 │                   only the tip crate uses it (ADR 0120)
 ├── oso-lsp/        the language server client: framing, bounded JSON,
 │                   `file:` URIs, positions, the protocol of a server's
-│                   life, each server's threads and every bound; only the
-│                   tip crate uses it (ADR 0138)
+│                   life, each server's threads and every bound; the tip
+│                   crate uses it, and oso-dap its framing and JSON
+│                   (ADR 0138)
+├── oso-dap/        the debug adapter client: the protocol's messages and
+│                   their bounds, over oso-lsp's framing and JSON; nothing
+│                   uses it yet (ADR 0371)
 ├── oso-browser/    the browser in a pane: CEF's C API, generated for one
 │                   API version, loading CEF's framework after its checks,
 │                   starting, pumping and ending CEF and its pages,
@@ -119,9 +123,10 @@ dependencies are ([ADR 0157](adr/0157-highlighting-html-css-json-and-yaml.md),
 [ADR 0343](adr/0343-dart-and-flutter.md), [ADR 0346](adr/0346-swift.md),
 [ADR 0347](adr/0347-python.md)). All of its `unsafe` is in
 `engine/ghostty`'s `ffi` and `raw`. `oso-lsp` depends on `oso-core` and `oso-platform`, and only the
-tip crate uses it ([ADR 0138](adr/0138-language-servers.md)): `app/servers.rs` starts one
+tip crate and `oso-dap` use it ([ADR 0138](adr/0138-language-servers.md)): `app/servers.rs` starts one
 server per project root and entry, and the fake server the tests run against is a binary of
-dev builds only. `oso-browser` depends on `oso-platform` only, and only the tip crate and
+dev builds only. `oso-dap` depends on `oso-core` and `oso-lsp`, for its framing and its reading of
+JSON, and only the tip crate is to use it ([ADR 0371](adr/0371-a-debugger.md)). `oso-browser` depends on `oso-platform` only, and only the tip crate and
 `oso-browser-helper` use it, each with its `browser` feature, on macOS
 ([ADR 0206](adr/0206-a-browser-in-a-pane-through-cef.md)). `oso-browser-helper` is the
 executable of the helper apps CEF starts, and `OSO_BROWSER=1 just install` and `just dev-bundle`

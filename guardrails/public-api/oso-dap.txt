@@ -1,0 +1,299 @@
+pub mod oso_dap
+pub mod oso_dap::answer
+pub enum oso_dap::answer::Event
+pub oso_dap::answer::Event::Breakpoint(oso_dap::answer::Placed)
+pub oso_dap::answer::Event::Capabilities(serde_json::value::Value)
+pub oso_dap::answer::Event::Continued
+pub oso_dap::answer::Event::Continued::thread: core::option::Option<i64>
+pub oso_dap::answer::Event::Exited
+pub oso_dap::answer::Event::Exited::code: core::option::Option<i64>
+pub oso_dap::answer::Event::Initialized
+pub oso_dap::answer::Event::Other
+pub oso_dap::answer::Event::Output
+pub oso_dap::answer::Event::Output::kind: oso_dap::answer::OutputKind
+pub oso_dap::answer::Event::Output::text: alloc::string::String
+pub oso_dap::answer::Event::Process
+pub oso_dap::answer::Event::Process::pid: core::option::Option<u32>
+pub oso_dap::answer::Event::Stopped(oso_dap::answer::Stopped)
+pub oso_dap::answer::Event::Terminated
+impl core::clone::Clone for oso_dap::answer::Event
+pub fn oso_dap::answer::Event::clone(&self) -> oso_dap::answer::Event
+impl core::cmp::Eq for oso_dap::answer::Event
+impl core::cmp::PartialEq for oso_dap::answer::Event
+pub fn oso_dap::answer::Event::eq(&self, &oso_dap::answer::Event) -> bool
+impl core::fmt::Debug for oso_dap::answer::Event
+pub fn oso_dap::answer::Event::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_dap::answer::Event
+pub enum oso_dap::answer::OutputKind
+pub oso_dap::answer::OutputKind::Adapter
+pub oso_dap::answer::OutputKind::Program
+pub oso_dap::answer::OutputKind::ProgramErrors
+pub oso_dap::answer::OutputKind::Telemetry
+impl core::clone::Clone for oso_dap::answer::OutputKind
+pub fn oso_dap::answer::OutputKind::clone(&self) -> oso_dap::answer::OutputKind
+impl core::cmp::Eq for oso_dap::answer::OutputKind
+impl core::cmp::PartialEq for oso_dap::answer::OutputKind
+pub fn oso_dap::answer::OutputKind::eq(&self, &oso_dap::answer::OutputKind) -> bool
+impl core::fmt::Debug for oso_dap::answer::OutputKind
+pub fn oso_dap::answer::OutputKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_dap::answer::OutputKind
+impl core::marker::StructuralPartialEq for oso_dap::answer::OutputKind
+pub enum oso_dap::answer::Why
+pub oso_dap::answer::Why::Breakpoint
+pub oso_dap::answer::Why::Entry
+pub oso_dap::answer::Why::Exception
+pub oso_dap::answer::Why::Other
+pub oso_dap::answer::Why::Pause
+pub oso_dap::answer::Why::Step
+impl core::clone::Clone for oso_dap::answer::Why
+pub fn oso_dap::answer::Why::clone(&self) -> oso_dap::answer::Why
+impl core::cmp::Eq for oso_dap::answer::Why
+impl core::cmp::PartialEq for oso_dap::answer::Why
+pub fn oso_dap::answer::Why::eq(&self, &oso_dap::answer::Why) -> bool
+impl core::fmt::Debug for oso_dap::answer::Why
+pub fn oso_dap::answer::Why::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_dap::answer::Why
+impl core::marker::StructuralPartialEq for oso_dap::answer::Why
+pub struct oso_dap::answer::Able
+pub oso_dap::answer::Able::configuration_done: bool
+pub oso_dap::answer::Able::stack_in_parts: bool
+impl oso_dap::answer::Able
+pub fn oso_dap::answer::Able::take(&mut self, &serde_json::value::Value)
+impl core::clone::Clone for oso_dap::answer::Able
+pub fn oso_dap::answer::Able::clone(&self) -> oso_dap::answer::Able
+impl core::cmp::Eq for oso_dap::answer::Able
+impl core::cmp::PartialEq for oso_dap::answer::Able
+pub fn oso_dap::answer::Able::eq(&self, &oso_dap::answer::Able) -> bool
+impl core::default::Default for oso_dap::answer::Able
+pub fn oso_dap::answer::Able::default() -> oso_dap::answer::Able
+impl core::fmt::Debug for oso_dap::answer::Able
+pub fn oso_dap::answer::Able::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_dap::answer::Able
+impl core::marker::StructuralPartialEq for oso_dap::answer::Able
+pub struct oso_dap::answer::Frame
+pub oso_dap::answer::Frame::id: i64
+pub oso_dap::answer::Frame::name: alloc::string::String
+pub oso_dap::answer::Frame::path: core::option::Option<std::path::PathBuf>
+pub oso_dap::answer::Frame::row: core::option::Option<u32>
+impl core::clone::Clone for oso_dap::answer::Frame
+pub fn oso_dap::answer::Frame::clone(&self) -> oso_dap::answer::Frame
+impl core::cmp::Eq for oso_dap::answer::Frame
+impl core::cmp::PartialEq for oso_dap::answer::Frame
+pub fn oso_dap::answer::Frame::eq(&self, &oso_dap::answer::Frame) -> bool
+impl core::fmt::Debug for oso_dap::answer::Frame
+pub fn oso_dap::answer::Frame::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_dap::answer::Frame
+pub struct oso_dap::answer::Frames
+pub oso_dap::answer::Frames::frames: alloc::vec::Vec<oso_dap::answer::Frame>
+pub oso_dap::answer::Frames::total: core::option::Option<u32>
+impl core::clone::Clone for oso_dap::answer::Frames
+pub fn oso_dap::answer::Frames::clone(&self) -> oso_dap::answer::Frames
+impl core::cmp::Eq for oso_dap::answer::Frames
+impl core::cmp::PartialEq for oso_dap::answer::Frames
+pub fn oso_dap::answer::Frames::eq(&self, &oso_dap::answer::Frames) -> bool
+impl core::fmt::Debug for oso_dap::answer::Frames
+pub fn oso_dap::answer::Frames::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_dap::answer::Frames
+pub struct oso_dap::answer::NoList
+impl core::clone::Clone for oso_dap::answer::NoList
+pub fn oso_dap::answer::NoList::clone(&self) -> oso_dap::answer::NoList
+impl core::cmp::Eq for oso_dap::answer::NoList
+impl core::cmp::PartialEq for oso_dap::answer::NoList
+pub fn oso_dap::answer::NoList::eq(&self, &oso_dap::answer::NoList) -> bool
+impl core::fmt::Debug for oso_dap::answer::NoList
+pub fn oso_dap::answer::NoList::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_dap::answer::NoList
+impl core::marker::StructuralPartialEq for oso_dap::answer::NoList
+pub struct oso_dap::answer::Placed
+pub oso_dap::answer::Placed::id: core::option::Option<i64>
+pub oso_dap::answer::Placed::row: core::option::Option<u32>
+pub oso_dap::answer::Placed::verified: bool
+pub oso_dap::answer::Placed::words: core::option::Option<alloc::string::String>
+impl core::clone::Clone for oso_dap::answer::Placed
+pub fn oso_dap::answer::Placed::clone(&self) -> oso_dap::answer::Placed
+impl core::cmp::Eq for oso_dap::answer::Placed
+impl core::cmp::PartialEq for oso_dap::answer::Placed
+pub fn oso_dap::answer::Placed::eq(&self, &oso_dap::answer::Placed) -> bool
+impl core::default::Default for oso_dap::answer::Placed
+pub fn oso_dap::answer::Placed::default() -> oso_dap::answer::Placed
+impl core::fmt::Debug for oso_dap::answer::Placed
+pub fn oso_dap::answer::Placed::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_dap::answer::Placed
+pub struct oso_dap::answer::Scope
+pub oso_dap::answer::Scope::holds: core::option::Option<i64>
+pub oso_dap::answer::Scope::name: alloc::string::String
+pub oso_dap::answer::Scope::slow: bool
+impl core::clone::Clone for oso_dap::answer::Scope
+pub fn oso_dap::answer::Scope::clone(&self) -> oso_dap::answer::Scope
+impl core::cmp::Eq for oso_dap::answer::Scope
+impl core::cmp::PartialEq for oso_dap::answer::Scope
+pub fn oso_dap::answer::Scope::eq(&self, &oso_dap::answer::Scope) -> bool
+impl core::fmt::Debug for oso_dap::answer::Scope
+pub fn oso_dap::answer::Scope::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_dap::answer::Scope
+pub struct oso_dap::answer::Stopped
+pub oso_dap::answer::Stopped::thread: core::option::Option<i64>
+pub oso_dap::answer::Stopped::why: oso_dap::answer::Why
+pub oso_dap::answer::Stopped::words: core::option::Option<alloc::string::String>
+impl core::clone::Clone for oso_dap::answer::Stopped
+pub fn oso_dap::answer::Stopped::clone(&self) -> oso_dap::answer::Stopped
+impl core::cmp::Eq for oso_dap::answer::Stopped
+impl core::cmp::PartialEq for oso_dap::answer::Stopped
+pub fn oso_dap::answer::Stopped::eq(&self, &oso_dap::answer::Stopped) -> bool
+impl core::fmt::Debug for oso_dap::answer::Stopped
+pub fn oso_dap::answer::Stopped::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_dap::answer::Stopped
+pub struct oso_dap::answer::Thread
+pub oso_dap::answer::Thread::id: i64
+pub oso_dap::answer::Thread::name: alloc::string::String
+impl core::clone::Clone for oso_dap::answer::Thread
+pub fn oso_dap::answer::Thread::clone(&self) -> oso_dap::answer::Thread
+impl core::cmp::Eq for oso_dap::answer::Thread
+impl core::cmp::PartialEq for oso_dap::answer::Thread
+pub fn oso_dap::answer::Thread::eq(&self, &oso_dap::answer::Thread) -> bool
+impl core::fmt::Debug for oso_dap::answer::Thread
+pub fn oso_dap::answer::Thread::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_dap::answer::Thread
+pub struct oso_dap::answer::Variable
+pub oso_dap::answer::Variable::holds: core::option::Option<i64>
+pub oso_dap::answer::Variable::kind: core::option::Option<alloc::string::String>
+pub oso_dap::answer::Variable::name: alloc::string::String
+pub oso_dap::answer::Variable::value: alloc::string::String
+impl core::clone::Clone for oso_dap::answer::Variable
+pub fn oso_dap::answer::Variable::clone(&self) -> oso_dap::answer::Variable
+impl core::cmp::Eq for oso_dap::answer::Variable
+impl core::cmp::PartialEq for oso_dap::answer::Variable
+pub fn oso_dap::answer::Variable::eq(&self, &oso_dap::answer::Variable) -> bool
+impl core::fmt::Debug for oso_dap::answer::Variable
+pub fn oso_dap::answer::Variable::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_dap::answer::Variable
+pub struct oso_dap::answer::Variables
+pub oso_dap::answer::Variables::cut: bool
+pub oso_dap::answer::Variables::variables: alloc::vec::Vec<oso_dap::answer::Variable>
+impl core::clone::Clone for oso_dap::answer::Variables
+pub fn oso_dap::answer::Variables::clone(&self) -> oso_dap::answer::Variables
+impl core::cmp::Eq for oso_dap::answer::Variables
+impl core::cmp::PartialEq for oso_dap::answer::Variables
+pub fn oso_dap::answer::Variables::eq(&self, &oso_dap::answer::Variables) -> bool
+impl core::fmt::Debug for oso_dap::answer::Variables
+pub fn oso_dap::answer::Variables::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_dap::answer::Variables
+pub fn oso_dap::answer::event(&str, &serde_json::value::Value) -> oso_dap::answer::Event
+pub fn oso_dap::answer::frames(&serde_json::value::Value) -> core::result::Result<oso_dap::answer::Frames, oso_dap::answer::NoList>
+pub fn oso_dap::answer::placed(&serde_json::value::Value, usize) -> core::result::Result<alloc::vec::Vec<oso_dap::answer::Placed>, oso_dap::answer::NoList>
+pub fn oso_dap::answer::scopes(&serde_json::value::Value) -> core::result::Result<alloc::vec::Vec<oso_dap::answer::Scope>, oso_dap::answer::NoList>
+pub fn oso_dap::answer::threads(&serde_json::value::Value) -> core::result::Result<alloc::vec::Vec<oso_dap::answer::Thread>, oso_dap::answer::NoList>
+pub fn oso_dap::answer::variables(&serde_json::value::Value) -> core::result::Result<oso_dap::answer::Variables, oso_dap::answer::NoList>
+pub mod oso_dap::ask
+pub enum oso_dap::ask::Ask
+pub oso_dap::ask::Ask::ConfigurationDone
+pub oso_dap::ask::Ask::Continue
+pub oso_dap::ask::Ask::Continue::thread: i64
+pub oso_dap::ask::Ask::Disconnect
+pub oso_dap::ask::Ask::Frames
+pub oso_dap::ask::Ask::Frames::from: u32
+pub oso_dap::ask::Ask::Frames::thread: i64
+pub oso_dap::ask::Ask::Initialize
+pub oso_dap::ask::Ask::Launch(oso_dap::ask::Launch)
+pub oso_dap::ask::Ask::Next
+pub oso_dap::ask::Ask::Next::thread: i64
+pub oso_dap::ask::Ask::Pause
+pub oso_dap::ask::Ask::Pause::thread: i64
+pub oso_dap::ask::Ask::Scopes
+pub oso_dap::ask::Ask::Scopes::frame: i64
+pub oso_dap::ask::Ask::SetBreakpoints(oso_dap::ask::FileBreakpoints)
+pub oso_dap::ask::Ask::StepIn
+pub oso_dap::ask::Ask::StepIn::thread: i64
+pub oso_dap::ask::Ask::StepOut
+pub oso_dap::ask::Ask::StepOut::thread: i64
+pub oso_dap::ask::Ask::Threads
+pub oso_dap::ask::Ask::Variables
+pub oso_dap::ask::Ask::Variables::from: u32
+pub oso_dap::ask::Ask::Variables::of: i64
+impl oso_dap::ask::Ask
+pub fn oso_dap::ask::Ask::body(&self, i64) -> alloc::vec::Vec<u8>
+pub const fn oso_dap::ask::Ask::command(&self) -> &'static str
+pub const fn oso_dap::ask::Ask::runs(&self) -> bool
+impl core::clone::Clone for oso_dap::ask::Ask
+pub fn oso_dap::ask::Ask::clone(&self) -> oso_dap::ask::Ask
+impl core::cmp::PartialEq for oso_dap::ask::Ask
+pub fn oso_dap::ask::Ask::eq(&self, &oso_dap::ask::Ask) -> bool
+impl core::marker::StructuralPartialEq for oso_dap::ask::Ask
+pub struct oso_dap::ask::FileBreakpoints
+impl oso_dap::ask::FileBreakpoints
+pub fn oso_dap::ask::FileBreakpoints::new(&std::path::Path, &[u32]) -> core::result::Result<Self, oso_dap::ask::NoSuchName>
+pub fn oso_dap::ask::FileBreakpoints::rows(&self) -> &[u32]
+impl core::clone::Clone for oso_dap::ask::FileBreakpoints
+pub fn oso_dap::ask::FileBreakpoints::clone(&self) -> oso_dap::ask::FileBreakpoints
+impl core::cmp::PartialEq for oso_dap::ask::FileBreakpoints
+pub fn oso_dap::ask::FileBreakpoints::eq(&self, &oso_dap::ask::FileBreakpoints) -> bool
+impl core::marker::StructuralPartialEq for oso_dap::ask::FileBreakpoints
+pub struct oso_dap::ask::Launch(_)
+impl oso_dap::ask::Launch
+pub fn oso_dap::ask::Launch::lldb(&std::path::Path, &[alloc::string::String], &std::path::Path) -> core::result::Result<Self, oso_dap::ask::NoSuchName>
+impl core::clone::Clone for oso_dap::ask::Launch
+pub fn oso_dap::ask::Launch::clone(&self) -> oso_dap::ask::Launch
+impl core::cmp::PartialEq for oso_dap::ask::Launch
+pub fn oso_dap::ask::Launch::eq(&self, &oso_dap::ask::Launch) -> bool
+impl core::marker::StructuralPartialEq for oso_dap::ask::Launch
+pub struct oso_dap::ask::NoSuchName
+impl core::clone::Clone for oso_dap::ask::NoSuchName
+pub fn oso_dap::ask::NoSuchName::clone(&self) -> oso_dap::ask::NoSuchName
+impl core::cmp::Eq for oso_dap::ask::NoSuchName
+impl core::cmp::PartialEq for oso_dap::ask::NoSuchName
+pub fn oso_dap::ask::NoSuchName::eq(&self, &oso_dap::ask::NoSuchName) -> bool
+impl core::fmt::Debug for oso_dap::ask::NoSuchName
+pub fn oso_dap::ask::NoSuchName::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_dap::ask::NoSuchName
+impl core::marker::StructuralPartialEq for oso_dap::ask::NoSuchName
+pub mod oso_dap::limits
+pub const oso_dap::limits::BREAKPOINTS_MAX: usize
+pub const oso_dap::limits::FRAMES_MAX: usize
+pub const oso_dap::limits::NAME_BYTES_MAX: usize
+pub const oso_dap::limits::PATH_BYTES_MAX: usize
+pub const oso_dap::limits::SCOPES_MAX: usize
+pub const oso_dap::limits::THREADS_MAX: usize
+pub const oso_dap::limits::TYPE_BYTES_MAX: usize
+pub const oso_dap::limits::VALUE_BYTES_MAX: usize
+pub const oso_dap::limits::VARIABLES_MAX: usize
+pub const oso_dap::limits::WORDS_BYTES_MAX: usize
+pub const oso_dap::limits::WORD_BYTES_MAX: usize
+pub fn oso_dap::limits::shown(&str, usize) -> alloc::string::String
+pub mod oso_dap::message
+pub enum oso_dap::message::Incoming
+pub oso_dap::message::Incoming::Answer
+pub oso_dap::message::Incoming::Answer::outcome: oso_dap::message::Outcome
+pub oso_dap::message::Incoming::Answer::seq: i64
+pub oso_dap::message::Incoming::Event
+pub oso_dap::message::Incoming::Event::body: serde_json::value::Value
+pub oso_dap::message::Incoming::Event::name: alloc::string::String
+pub oso_dap::message::Incoming::Request
+pub oso_dap::message::Incoming::Request::command: alloc::string::String
+pub oso_dap::message::Incoming::Request::seq: i64
+impl core::clone::Clone for oso_dap::message::Incoming
+pub fn oso_dap::message::Incoming::clone(&self) -> oso_dap::message::Incoming
+impl core::cmp::PartialEq for oso_dap::message::Incoming
+pub fn oso_dap::message::Incoming::eq(&self, &oso_dap::message::Incoming) -> bool
+impl core::marker::StructuralPartialEq for oso_dap::message::Incoming
+pub enum oso_dap::message::Outcome
+pub oso_dap::message::Outcome::Done(serde_json::value::Value)
+pub oso_dap::message::Outcome::Failed(alloc::string::String)
+impl core::clone::Clone for oso_dap::message::Outcome
+pub fn oso_dap::message::Outcome::clone(&self) -> oso_dap::message::Outcome
+impl core::cmp::PartialEq for oso_dap::message::Outcome
+pub fn oso_dap::message::Outcome::eq(&self, &oso_dap::message::Outcome) -> bool
+impl core::marker::StructuralPartialEq for oso_dap::message::Outcome
+pub struct oso_dap::message::NotProtocol
+impl core::clone::Clone for oso_dap::message::NotProtocol
+pub fn oso_dap::message::NotProtocol::clone(&self) -> oso_dap::message::NotProtocol
+impl core::cmp::Eq for oso_dap::message::NotProtocol
+impl core::cmp::PartialEq for oso_dap::message::NotProtocol
+pub fn oso_dap::message::NotProtocol::eq(&self, &oso_dap::message::NotProtocol) -> bool
+impl core::fmt::Debug for oso_dap::message::NotProtocol
+pub fn oso_dap::message::NotProtocol::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for oso_dap::message::NotProtocol
+pub fn oso_dap::message::NotProtocol::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_dap::message::NotProtocol
+impl core::marker::StructuralPartialEq for oso_dap::message::NotProtocol
+pub fn oso_dap::message::classify(serde_json::value::Value) -> core::result::Result<oso_dap::message::Incoming, oso_dap::message::NotProtocol>
+pub fn oso_dap::message::refusal(i64, i64, &str) -> alloc::vec::Vec<u8>
