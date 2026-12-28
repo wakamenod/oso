@@ -128,6 +128,8 @@ struct Of<'a> {
 pub struct Reader {
     connection: Connection,
     directory: String,
+    /// Whether the hook of oso's plugin is on: only then is a note in a request the plugin's.
+    hooked: bool,
     /// How it starts, and whether it may be sent a message.
     begin: Begin,
     /// The conversation, once it is known.
@@ -302,7 +304,7 @@ impl Reader {
         };
         let readable = self.is_ours(&asked).then_some(&asked.ask);
         let Some(mut request) =
-            readable.and_then(|ask| asks::asked(ask).or_else(|| asks::ungiven(ask)))
+            readable.and_then(|ask| asks::asked(ask, self.hooked).or_else(|| asks::ungiven(ask)))
         else {
             return (Vec::new(), Some(Own::Ask(id.name())));
         };
@@ -333,7 +335,7 @@ impl Reader {
     /// `asked` as the person can be asked to allow it; `None` for one that does not say all of what
     /// would run, or that is not readably the session's or a subagent's of it.
     fn asks_wholly(&self, asked: &Asked) -> Option<ask::Asked> {
-        (self.is_ours(asked)).then(|| asks::asked(&asked.ask))?
+        (self.is_ours(asked)).then(|| asks::asked(&asked.ask, self.hooked))?
     }
 
     /// Whether `asked` is readably the session's or a subagent's of it.

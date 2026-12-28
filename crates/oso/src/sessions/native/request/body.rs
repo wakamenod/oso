@@ -176,6 +176,7 @@ pub(super) fn body(
                 body.field(name, value);
             }
             Part::Call => body.say("The call's other fields"),
+            Part::Added { script, input } => body.say(&added(script.as_deref(), *input)),
         }
         body.fields = matches!(part, Part::Field(..));
         // A field's lines say which are its own.
@@ -193,6 +194,24 @@ pub(super) fn body(
         }
     };
     (body.out, body.count, hidden)
+}
+
+/// The words on a tool that oso does not know as the backend's own: the one of the call, or the one that its
+/// `script` calls.
+fn added(script: Option<&str>, input: bool) -> String {
+    let whose = "a plugin or an MCP server may have added it, and it may ask once more by itself";
+    match (script, input) {
+        (None, true) => format!("Not known as opencode's own tool: {whose}"),
+        (None, false) => format!("Not known as opencode's own tool: {whose}. It has no input"),
+        (Some(name), true) => {
+            format!("The script calls {name}, not known as opencode's own: {whose}. Its input:")
+        }
+        (Some(name), false) => {
+            format!(
+                "The script calls {name}, not known as opencode's own: {whose}. It has no input"
+            )
+        }
+    }
 }
 
 /// Whether a call's questions, `asked`, are within [`MAX_LINES`] lines together: each one's header, its

@@ -50,7 +50,7 @@ fn read(lines: &[(Kind, String)]) -> (Read, ControlStream, ControlStream) {
     for (seq, (kind, bytes)) in (1..).zip(lines) {
         line(&mut host, seq, *kind, bytes);
     }
-    let read = Read::of(Driver::Opencode, &mut ours, (1, Vec::new())).unwrap();
+    let read = Read::of(Driver::Opencode, &mut ours, (1, Vec::new()), true).unwrap();
     (read, ours, host)
 }
 

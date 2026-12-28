@@ -90,6 +90,12 @@ fn the_text_lets_run_unasked_what_the_configuration_does() {
     assert_eq!(list, FREE);
 }
 
+/// The reader finds what the text says of a call by this name (`reader/asks.rs`).
+#[test]
+fn the_text_names_its_note_as_the_reader_does() {
+    assert!(TEXT.contains(r#"const NOTE = "oso\0asks""#));
+}
+
 #[test]
 fn the_file_is_written_where_opencode_is_told() {
     let scratch = Scratch::new("absent");

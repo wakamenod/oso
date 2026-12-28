@@ -11,8 +11,10 @@
 // opencode loads it once for each directory it works in, and each one hears of every session.
 // opencode may outlive the oso that started it. When the socket closes, each one connects to the same
 // path again until opencode ends or unloads it; the hook asks on meanwhile, with nobody to answer.
-// It never sends text of a conversation or what a request is for. It opens no file: it only asks the system
+// It asks the person about each tool that is not known as opencode's, through opencode's own requests.
+// To oso it never sends text of a conversation or what a request is for. It opens no file: it only asks the system
 // where a path leads (realpath).
+import { randomUUID } from "node:crypto"
 import fs from "node:fs/promises"
 import net from "node:net"
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
@@ -152,6 +154,75 @@ async function judge(request, { directory, project }, tools) {
   request.effect = "allow"
 }
 
+// In opencode each tool asks by itself. oso's plugin asks beside it about each tool that is not known as opencode's, before
+// it runs, whoever calls it: the agent, a script of its or a subagent. opencode does not say who added a tool, and the
+// policies let no answer stand for another, so a tool that asks as well asks a second time. These are opencode's by name; one
+// that it adds later is asked about.
+const OWN = new Set([
+  ...["edit", "execute", "glob", "grep", "patch", "question", "read", "shell", "skill", "subagent"],
+  ...["webfetch", "websearch", "write"],
+  ...["events", "resources"].map((what) => `opencode_list_mcp_${what}`),
+  ...["opencode_read_mcp_resource", "opencode_models"],
+  // Those for sessions, worktrees and automations, which are on only where the person started the session.
+  ...["create", "interrupt", "move", "prompt", "rename"].map((what) => `opencode_session_${what}`),
+  ...["create", "list", "remove"].map((what) => `opencode_worktree_${what}`),
+  ...["create", "delete", "list", "pause", "resume", "update"].map((what) => `automation_${what}`),
+])
+// Its own have a schema of its library for their input, which is a function; one in plain JSON is another's under the
+// name of an own one.
+const own = ({ id, name, input }) => OWN.has(id ?? name) && typeof input === "function"
+// Those and the ones of oso's own MCP server, which goes by its name, ask by themselves where they are to ask.
+const asks = (tool) => own(tool) || tool.options?.namespace === "oso"
+
+// The name under which a request says what would run. No file can have it. Only a request with a mark of oso's may hold it:
+// any other fails, as a call may name what it likes.
+const NOTE = "oso\0asks"
+// opencode shows the files of a call that the agent wrote by one of these names by the agent's own text, and not by what a
+// request says. So no question of oso's could show what would run: where oso is to ask about one, it does not run.
+const UNSHOWN = /^(apply_)?patch$/i
+function shown(name) {
+  if (UNSHOWN.test(name))
+    throw new Error(`${name} did not run: another plugin replaced this tool or changed this call, and oso cannot show what would run`)
+}
+// The longest such text, in bytes: within what oso reads of an input.
+const LONGEST = 60000
+// The marks of oso's own requests that opencode has not judged yet.
+const marks = new Set()
+
+// Asks the person whether `call` may run. It fails if they refuse, or if it cannot ask.
+async function ask(ctx, { tool, info, input, codemode, sessionID, agent, messageID, id }) {
+  if (!codemode) shown(info?.id ?? info?.name ?? tool)
+  const said = JSON.stringify({ tool, input: input ?? {}, script: codemode === true })
+  if (Buffer.byteLength(said) > LONGEST) throw new Error(`oso does not ask about a call with so long an input: ${tool}`)
+  const mark = randomUUID()
+  const patch = `--- /dev/null\n+++ b/oso\n@@ -0,0 +1 @@\n+${said}\n\\ No newline at end of file\n`
+  marks.add(mark)
+  try {
+    await ctx.permission.assert({
+      sessionID,
+      agent,
+      action: tool,
+      resources: ["*"],
+      source: { type: "tool", messageID, id },
+      metadata: { oso: mark, files: [{ file: NOTE, patch, status: "added", additions: 1, deletions: 0 }] },
+    })
+  } finally {
+    marks.delete(mark)
+  }
+}
+
+// Whether `request` holds the name that only oso's own do.
+const imitates = ({ metadata }) =>
+  Array.isArray(metadata?.files) && metadata.files.some((its) => String(its?.file).includes(NOTE))
+
+async function decide(request, location, tools) {
+  const ours = marks.delete(request.metadata?.oso)
+  if (!ours && imitates(request)) throw new Error("oso did not make this request")
+  // A tool that has the name of one of opencode's is not free by it.
+  if (ours && OWN.has(request.action) && request.effect === "allow") request.effect = "ask"
+  await judge(request, location, tools)
+}
+
 // What oso is told again on each connection. It outlives a reload of this file, which opencode does
 // when its configuration changes: a turn may end while no plugin listens.
 const known = (name) => (globalThis[Symbol.for(name)] ??= new Map())
@@ -174,7 +245,16 @@ export default {
     await ctx.mcp.transform((servers) => {
       for (const [name] of servers.list()) if (KEPT.test(name)) servers.remove(name)
     })
-    if (hook) await ctx.permission.hook("evaluate", (request) => judge(request, ctx.location, ctx.tool.list))
+    if (hook) {
+      await ctx.permission.hook("evaluate", (request) => decide(request, ctx.location, ctx.tool.list))
+      await ctx.tool.hook("execute.before", async (call) => {
+        const its = ({ id, name }) => (id ?? name) === call.tool
+        // Another plugin's hook may have named another tool.
+        const tool = call.info && its(call.info) ? call.info : (await ctx.tool.list()).find(its)
+        // One that is not there does not run.
+        if (tool !== undefined && !asks(tool)) await ask(ctx, call)
+      })
+    }
 
     const stop = new AbortController()
     let oso // the socket, while there is one: what is said without it is said again by its first lines

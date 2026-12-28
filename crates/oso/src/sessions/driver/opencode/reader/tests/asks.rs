@@ -117,6 +117,104 @@ fn a_command_is_told_only_of_opencodes_own_shell() {
     assert_eq!((kind, parts), (CallKind::Run, Some(vec![command])));
 }
 
+/// A request of oso's plugin about the call `tool` with `input`, whose note, where it has one, is `note`.
+fn noted(tool: &str, input: &Value, note: &str) -> Value {
+    let call = json!({ "toolCallId": "c", "name": tool, "rawInput": input, "content": [
+        { "type": "diff", "path": "/work/oso\0asks", "oldText": null, "newText": note },
+    ]});
+    asks(&json!(1), &call)
+}
+
+/// What the request about a call says, `None` for one that may only be denied.
+fn says(line: &Value) -> Option<Vec<Part>> {
+    says_to(reader().hooked(true), line)
+}
+
+fn says_to(mut reader: Reader, line: &Value) -> Option<Vec<Part>> {
+    let gave = give(&mut reader, line);
+    let asked = asked(&gave);
+    match asked.about {
+        About::Call { parts, .. } => {
+            assert!(reader.allow(&asked.request_id).is_some());
+            Some(parts.expect("it is shown"))
+        }
+        About::Ungiven(_) => {
+            assert_eq!(reader.allow(&asked.request_id), None);
+            None
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn a_tool_that_opencode_does_not_have_is_said_to_be_added() {
+    let field = |name: &str, value: &str| Part::Field(name.into(), Shown::Text(value.into()));
+    let added = |script: Option<&str>, input| Part::Added {
+        script: script.map(str::to_owned),
+        input,
+    };
+    let note = r#"{"tool":"db_drop","input":{"name":"a"},"script":false}"#;
+    let shown = says(&noted("db_drop", &json!({ "name": "a" }), note));
+    assert_eq!(shown, Some(vec![added(None, true), field("name", "a")]));
+    let note = r#"{"tool":"db_drop","input":{},"script":false}"#;
+    let shown = says(&noted("db_drop", &json!({}), note));
+    assert_eq!(shown, Some(vec![added(None, false)]));
+    // The script is the call's, and what it calls is the note's.
+    let note = r#"{"tool":"db_drop","input":{"name":"a"},"script":true}"#;
+    let shown = says(&noted("execute", &json!({ "code": "x()" }), note));
+    let parts = vec![
+        field("code", "x()"),
+        added(Some("db_drop"), true),
+        field("name", "a"),
+    ];
+    assert_eq!(shown, Some(parts));
+}
+
+#[test]
+fn a_note_that_cannot_be_read_leaves_only_a_denial() {
+    let input = json!({ "name": "a" });
+    let refused = |note: &str| assert_eq!(says(&noted("db_drop", &input, note)), None, "{note}");
+    refused("");
+    refused("[]");
+    refused(r#"{"tool":"db_drop","input":{}}"#);
+    refused(r#"{"tool":"db_drop","input":[],"script":false}"#);
+    refused(r#"{"tool":"db\ndrop","input":{},"script":false}"#);
+    refused(r#"{"tool":"","input":{},"script":false}"#);
+    // Of another tool than the request's.
+    refused(r#"{"tool":"other","input":{},"script":false}"#);
+    let long = "x".repeat(crate::sessions::driver::acp::MAX_TEXT);
+    refused(&format!(
+        r#"{{"tool":"db_drop","input":{{"a":"{long}"}},"script":false}}"#
+    ));
+    let note = r#"{"tool":"db_drop","input":{},"script":false}"#;
+    let mut two = noted("db_drop", &input, note);
+    let content = two["params"]["toolCall"]["content"].as_array_mut().unwrap();
+    content.push(content[0].clone());
+    assert_eq!(says(&two), None);
+}
+
+/// A call may name a file as oso's plugin names its note.
+#[test]
+fn a_note_that_is_not_the_plugins_leaves_only_a_denial() {
+    let input = json!({ "name": "a" });
+    let alone = noted(
+        "db_drop",
+        &input,
+        r#"{"tool":"db_drop","input":{"name":"a"},"script":false}"#,
+    );
+    assert!(says(&alone).is_some());
+    assert_eq!(says_to(reader(), &alone), None, "the hook is off");
+    let file = json!({ "type": "diff", "path": "/work/a", "oldText": "a", "newText": "b" });
+    for at in [0, 1] {
+        let mut beside = alone.clone();
+        let content = beside["params"]["toolCall"]["content"]
+            .as_array_mut()
+            .unwrap();
+        content.insert(at, file.clone());
+        assert_eq!(says(&beside), None, "beside a file, {at}");
+    }
+}
+
 #[test]
 fn a_request_that_does_not_say_what_would_run_is_never_allowed() {
     let whole = json!({ "toolCallId": "c", "name": "shell", "rawInput": { "command": "ls" } });

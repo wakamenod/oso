@@ -42,7 +42,7 @@ impl Log {
             true => Logged::Oso(seq, line.as_bytes()),
             false => Logged::Opencode(seq, line.as_bytes()),
         });
-        Reader::made_again(lines)
+        Reader::made_again(lines, true)
     }
 }
 

@@ -50,14 +50,18 @@ pub struct NotOver {
 }
 
 impl Reader {
-    /// The reader after `lines`, which name its conversation and directory.
+    /// The reader after `lines`, which name its conversation and directory, of a session `hooked` as [`Reader::hooked`] says.
     ///
     /// # Errors
     ///
     /// Its start was not over, or came to nothing.
-    pub fn made_again<'a>(lines: impl IntoIterator<Item = Logged<'a>>) -> Result<Again, NotOver> {
+    pub fn made_again<'a>(
+        lines: impl IntoIterator<Item = Logged<'a>>,
+        hooked: bool,
+    ) -> Result<Again, NotOver> {
         let mut reader = Self {
             silent: true,
+            hooked,
             ..Self::default()
         };
         let mut told = Vec::new();
