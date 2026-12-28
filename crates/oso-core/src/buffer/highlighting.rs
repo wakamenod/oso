@@ -9,6 +9,7 @@
 use std::collections::VecDeque;
 
 use super::{Buffer, Mode};
+use crate::breakpoint::Unplaced;
 use crate::selection::OffsetEdit;
 use crate::syntax::{Defuns, Highlights, MAX_BYTES, MAX_MARKDOWN_BYTES, Splice, compose};
 
@@ -326,6 +327,9 @@ impl Buffer {
         if !self.followed_now() {
             // No server follows it, or it may hold secrets now: its diagnostics go (ADR 0138).
             self.diagnosed = None;
+        }
+        if self.is_secret() {
+            self.breaks.let_built_go(Unplaced::Secret);
         }
         let keep = self.keeps(self.text.len());
         if !keep.log {

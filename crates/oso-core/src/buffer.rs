@@ -61,9 +61,11 @@ mod trim;
 mod view;
 pub(crate) use trim::{Reads, TooLong, Trim, TrimRules, as_spans, trailing_whitespace};
 
+pub use crate::breakpoint::{LineAt, Unplaced};
 pub use crate::secret::{Verdict, WhyWithheld};
 pub use agent::ChangedBy;
 pub use baseline::{Baseline, DiskState, FileStamp};
+pub(crate) use breaks::BuiltStamp;
 pub use carried::FileFacts;
 pub use copy_marks::CopyMarks;
 #[cfg(test)]
@@ -268,7 +270,7 @@ pub struct Buffer {
     highlighting: highlighting::Highlighting,
     /// What the server that follows it last reported, mapped through the edits since (ADR 0138).
     diagnosed: Option<crate::diagnostic::Diagnostics>,
-    /// Its breakpoints (ADR 0371).
+    /// Its breakpoints, and the text a program was built from (ADR 0371).
     breaks: breaks::Breaks,
     /// The interpreter its first line named once loaded (ADR 0192): see [`Self::interpreter`].
     shebang: Option<&'static str>,

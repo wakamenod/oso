@@ -38,6 +38,7 @@ mod view;
 
 pub use named_tests::NamedTest;
 pub use texts::RunOpen;
+pub(in crate::editor) use texts::in_root;
 pub use unsaved::RunUnsaved;
 pub use view::{RunFailure, RunView};
 
