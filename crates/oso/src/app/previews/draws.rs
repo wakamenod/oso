@@ -30,7 +30,7 @@ const MAX_FAILURES: usize = 3;
 /// 2026-12-26).
 pub(super) const WAITS: Duration = Duration::from_secs(5 * 60);
 
-const NOT_TRUSTED: &str = "Not drawn: the project is not trusted (M-x project-trust, then g)";
+const NOT_TRUSTED: &str = "Not drawn: the project is not trusted (M-x trust-project, then g)";
 const NO_PROJECT: &str = "Not drawn: the file is in no project";
 const NOT_YET: &str = "Not drawn yet · g draws it";
 const NOT_HERE: &str = "Not drawn: oso draws SwiftUI previews on macOS only";
