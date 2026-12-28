@@ -246,6 +246,9 @@ pub struct Prompt {
     pub(crate) date: Option<DateRead>,
     /// It floats at the tiled area's bottom, as its owner asked (ADR 0241, as amended).
     pub(crate) low: bool,
+    /// It reads on the first row of the buffer float it was opened over (ADR 0253, as amended
+    /// on 2026-12-28).
+    pub(crate) in_float: bool,
 }
 
 impl Prompt {

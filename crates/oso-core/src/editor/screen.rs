@@ -201,6 +201,10 @@ impl Editor {
                 .frame
                 .origin_at(self.frame.echo.row, self.frame.echo.column);
         }
+        // One on the buffer float's first row is on the float's.
+        if self.prompt_in_float() {
+            return self.float_origin(self.buffer_float_family());
+        }
         match (self.prompt_family(), self.buffer_float_layout()) {
             // One on a page's ask line is on the page's grid (ADR 0323).
             (Some(family), _) if !self.prompt_on_ask_line() => self.float_origin(family),

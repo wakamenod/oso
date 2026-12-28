@@ -146,6 +146,12 @@ impl Dispatcher {
         self.keymaps.finding
     }
 
+    /// The prompt that narrows the list of the open pages, if one is open, whose keys the list's
+    /// edge names (ADR 0253, as amended on 2026-12-28).
+    pub(crate) fn page_narrowing(&self) -> Option<oso_core::minibuffer::PromptId> {
+        self.keymaps.narrowing
+    }
+
     /// [`Dispatcher::where_is`] in the layers every buffer has, the user's keys over the global
     /// ones, for a hint that holds wherever the person is, as the pane's modeline is (ADR 0143).
     pub fn where_is_anywhere(&self, name: &str) -> String {

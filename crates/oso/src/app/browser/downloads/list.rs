@@ -3,7 +3,8 @@
 //! download, the newest first: its name, its state, its size and percent, and its host. It
 //! shares `*Pages*`' mode and keys: `k` cancels a running download, `RET` on a finished one
 //! opens its directory in Dired with point on the file, `g` writes the list again, `n` and `p`
-//! choose, and `q` closes the float, whose edge names the keys (`draw::edges`).
+//! choose, `C-v` and `M-v` turn a screen (`page_list::screen`), and `q` closes the float, whose
+//! edge names the keys (`draw::edges`).
 //!
 //! Must not depend on: CEF or the threads; the downloads and the editor in, the buffer's text
 //! out.
@@ -21,12 +22,13 @@ use std::ops::Range;
 use oso_core::buffer::{BufferId, Mode};
 use oso_core::editor::{Editor, PageListAct};
 use oso_core::frame::FloatPlace;
-use oso_core::selection::SelectionSet;
 use oso_core::syntax::{Highlight, Highlights};
 
 use super::super::super::App;
 use super::super::names::one_line;
-use super::super::page_list::rows::{cells, padded, scrolled};
+use super::super::page_list::float_size;
+use super::super::page_list::rows::{cells, padded};
+use super::super::page_list::screen::{Line, Screen};
 use super::super::sites::padded_site;
 use super::{Download, Run, size};
 
@@ -55,7 +57,7 @@ pub(in crate::app::browser) struct DownloadList {
 /// How a piece of the text looks: in the faces of `*Pages*`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Look {
-    /// A host.
+    /// A host, and how many rows are hidden.
     Quiet,
     /// A state, and a key.
     Strong,
@@ -154,9 +156,29 @@ impl App {
                 }
                 self.draw_download_list(&rows);
             }
+            PageListAct::NextScreen | PageListAct::PreviousScreen => {
+                let forward = act == PageListAct::NextScreen;
+                self.turn_download_list(&rows, forward);
+            }
+            PageListAct::Narrow => self
+                .editor
+                .message("Only the list of web pages is narrowed"),
         }
         self.request_redraw();
         true
+    }
+
+    /// `C-v` and `M-v`: the rows after those shown if `forward`, else those before.
+    fn turn_download_list(&mut self, rows: &[Row], forward: bool) {
+        let (Some((_, height)), Some(list)) =
+            (float_size(&self.editor), &mut self.browser.download_list)
+        else {
+            return;
+        };
+        let (top, to) = Screen::new(rows.len(), height).turned(list.top, forward);
+        list.top = top;
+        list.chosen = rows.get(to).map(|row| row.id);
+        self.draw_download_list(rows);
     }
 
     /// The download chosen in `*Downloads*`, while its float is in front.
@@ -221,14 +243,14 @@ impl App {
         };
         let at = chosen_index(rows, list.chosen).unwrap_or(0);
         list.chosen = rows.get(at).map(|row| row.id);
-        let shown = height.max(1);
-        list.top = scrolled(list.top.min(rows.len().saturating_sub(1)), at, shown);
-        let drawn = draw(rows, at, list.top, (columns, shown));
+        let screen = Screen::new(rows.len(), height);
+        list.top = screen.settled(list.top, at);
+        let drawn = draw(rows, at, (&screen.lines(list.top), columns));
         let buffer = list.buffer;
         if list.drawn.as_ref() != Some(&drawn) {
             write(&mut self.editor, buffer, &drawn);
         }
-        place_cursor(&mut self.editor, buffer, drawn.cursor);
+        self.editor.set_buffer_float_cursor(buffer, drawn.cursor);
         list.drawn = Some(drawn);
     }
 }
@@ -289,14 +311,23 @@ fn chosen_index(rows: &[Row], chosen: Option<u32>) -> Option<usize> {
     )
 }
 
-/// `rows`, `shown` of them from `top`, with `chosen` marked, in `columns`.
-fn draw(rows: &[Row], chosen: usize, top: usize, (columns, shown): (usize, usize)) -> Drawn {
+/// `lines` of `rows`, with `chosen` marked, in `columns`.
+fn draw(rows: &[Row], chosen: usize, (lines, columns): (&[Line], usize)) -> Drawn {
     let mut out = Drawn::default();
     let widths = widths(rows, columns);
-    for (line, at) in (top..rows.len()).take(shown).enumerate() {
+    for (line, shown) in lines.iter().enumerate() {
         if line > 0 {
             out.text.push('\n');
         }
+        let Some(at) = shown.row() else {
+            let more = shown.more().unwrap_or_default();
+            piece(
+                &mut out,
+                padded(&more, columns).trim_end(),
+                Some(Look::Quiet),
+            );
+            continue;
+        };
         let row = &rows[at];
         let start = out.text.len();
         if at == chosen {
@@ -365,24 +396,6 @@ fn widths(rows: &[Row], columns: usize) -> Widths {
         amount,
         host: room - name,
     }
-}
-
-/// The float's text area while it shows: its columns and rows.
-fn float_size(editor: &Editor) -> Option<(usize, usize)> {
-    let regions = editor.buffer_float_layout()?;
-    Some((regions.inner.columns, regions.inner.rows))
-}
-
-/// Puts the cursor at `at` while the float shows `buffer` and is selected.
-fn place_cursor(editor: &mut Editor, buffer: BufferId, at: usize) {
-    if editor.buffer_float_layout().is_none() || editor.window().buffer() != buffer {
-        return;
-    }
-    if editor.window().selections.primary().cursor == at {
-        return;
-    }
-    editor.current_mut().0.selections = SelectionSet::new(at);
-    editor.follow_cursor();
 }
 
 /// Writes `drawn` into `buffer`, with its looks, in the faces of `*Spaces*`, as `*Pages*`.

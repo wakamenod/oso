@@ -7,8 +7,9 @@
 use oso_core::editor::Editor;
 use oso_core::frame::FrameSize;
 
+use super::super::super::page_list::screen::Screen;
 use super::super::super::pages::Page;
-use super::{Bookmark, Look, chosen_index, delete_question, draw, scrolled, showing};
+use super::{Bookmark, Look, chosen_index, delete_question, draw, showing};
 
 fn row(title: &str, address: &str) -> Bookmark {
     Bookmark {
@@ -23,7 +24,7 @@ fn a_row_shows_its_host_s_letter_its_title_and_its_address() {
         row("Docs", "https://docs.rs/regex"),
         row("Local", "http://127.0.0.1:8765/a"),
     ];
-    let drawn = draw(&rows, 1, 0, (60, 4), &[]);
+    let drawn = draw(&rows, 1, (&Screen::new(2, 4).lines(0), 60), &[]);
     let lines: Vec<&str> = drawn.text.split('\n').collect();
     assert_eq!(lines[0], "D  Docs   https://docs.rs/regex");
     assert_eq!(lines[1], "1  Local  http://127.0.0.1:8765/a");
@@ -39,7 +40,7 @@ fn a_title_loses_its_controls_and_bidi_and_is_cut_to_its_column() {
         "Evil\u{202e}title\nwith a very long tail that goes on",
         "https://example.com/a/very/long/path/indeed",
     )];
-    let drawn = draw(&rows, 0, 0, (40, 1), &[]);
+    let drawn = draw(&rows, 0, (&Screen::new(1, 1).lines(0), 40), &[]);
     let first = drawn.text.split('\n').next().unwrap();
     assert!(!first.contains('\u{202e}') && !first.contains('\n'));
     assert!(first.contains('…'), "{first}");
@@ -52,13 +53,15 @@ fn only_the_rows_that_fit_are_written_and_the_chosen_one_stays_in_view() {
     let rows: Vec<Bookmark> = (0..30)
         .map(|n| row(&format!("T{n}"), &format!("https://e.example/{n}")))
         .collect();
-    let drawn = draw(&rows, 12, 10, (60, 3), &[]);
+    let drawn = draw(&rows, 12, (&Screen::new(30, 5).lines(10), 60), &[]);
     let lines: Vec<&str> = drawn.text.split('\n').collect();
-    assert_eq!(lines.len(), 3);
-    assert!(lines[0].contains("T10") && lines[2].contains("T12"));
-    assert_eq!(scrolled(10, 12, 3), 10);
-    assert_eq!(scrolled(10, 13, 3), 11);
-    assert_eq!(scrolled(10, 4, 3), 4);
+    assert_eq!(lines.len(), 5);
+    assert_eq!((lines[0], lines[4]), ("↑ 10 more rows", "↓ 17 more rows"));
+    assert!(lines[1].contains("T10") && lines[3].contains("T12"));
+    assert!(
+        drawn.text[drawn.cursor..].contains("T12") && !drawn.text[drawn.cursor..].contains("T11")
+    );
+    assert!(drawn.looks.contains(&(0..lines[0].len(), Look::Quiet)));
     assert_eq!(chosen_index(&rows, Some("https://e.example/7")), Some(7));
     assert_eq!(chosen_index(&rows, Some("https://gone/")), Some(0));
     assert_eq!(chosen_index(&[], None), None);
@@ -102,7 +105,12 @@ fn a_row_with_a_picture_leaves_its_letter_s_cells_blank_for_it() {
         height: 1,
         pixels: vec![0, 0, 0, 255].into(),
     });
-    let drawn = draw(&rows, 0, 0, (60, 4), &[Some(picture), None]);
+    let drawn = draw(
+        &rows,
+        0,
+        (&Screen::new(2, 4).lines(0), 60),
+        &[Some(picture), None],
+    );
     let lines: Vec<&str> = drawn.text.split('\n').collect();
     assert_eq!(lines[0], "   Docs   https://docs.rs/regex");
     assert_eq!(lines[1], "1  Local  http://127.0.0.1:8765/a");

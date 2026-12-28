@@ -172,6 +172,13 @@ pub enum PageListAct {
     Close,
     /// Write the list again.
     Refresh,
+    /// Show the rows after those shown, the first of them chosen.
+    NextScreen,
+    /// Show the rows before those shown, the first of them chosen.
+    PreviousScreen,
+    /// Read a part of a title or an address on the list's first row, and list only the rows
+    /// that have it as it is typed.
+    Narrow,
 }
 
 /// What [`BrowserRequest::Edit`] does in a page, as the Edit menu's items do in a browser.

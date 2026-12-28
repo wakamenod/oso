@@ -101,6 +101,8 @@ impl App {
         {
             self.page_draws(&mut cells.pages);
             self.page_list_icons(cells.float_icons());
+            let (count, none) = self.page_list_count();
+            cells.take_list_count(count, none);
             // How far an update of oso's is (ADR 0212).
             cells.update = self.update_shown();
         }

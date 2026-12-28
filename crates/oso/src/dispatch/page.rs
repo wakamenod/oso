@@ -79,6 +79,16 @@ impl Dispatcher {
         self.keymaps.finding = prompt;
     }
 
+    /// The list of the open pages is narrowed by what is typed in `prompt`, or is not (ADR 0253, as
+    /// amended on 2026-12-28): its prompt gets the list's keys.
+    #[cfg_attr(
+        not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")),
+        expect(dead_code, reason = "only a build with the browser lists pages")
+    )]
+    pub(crate) fn set_page_narrowing(&mut self, prompt: Option<oso_core::minibuffer::PromptId>) {
+        self.keymaps.narrowing = prompt;
+    }
+
     /// A web page's question opened in `prompt`, or none is open (B4e): a keyboard macro's
     /// replay never answers it.
     pub(crate) fn set_page_question(&mut self, prompt: Option<oso_core::minibuffer::PromptId>) {
@@ -505,5 +515,64 @@ mod tests {
             [BrowserRequest::FindDone("ab".to_owned())]
         );
         assert!(editor.prompt().is_none());
+    }
+
+    /// The prompt that narrows `*Pages*` has the list's keys over a prompt's: those act in the
+    /// list and leave what is typed, and `C-g` closes the prompt alone (ADR 0253, as amended on
+    /// 2026-12-28).
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    #[test]
+    fn the_prompt_that_narrows_the_list_of_pages_has_the_list_s_keys() {
+        use oso_core::buffer::Mode;
+        use oso_core::editor::{BrowserRequest, PageListAct};
+        use oso_core::frame::{FloatPlace, FrameSize};
+        use oso_core::minibuffer::Kind;
+        let mut d = Dispatcher::new();
+        let mut editor = Editor::default();
+        editor.set_frame_size(FrameSize {
+            rows: 40,
+            columns: 120,
+        });
+        let list = editor.add_internal_buffer("*Pages*", Mode::PageList);
+        editor.set_internal_text(list, "one\ntwo\nthree");
+        (editor.open_buffer_float(list, FloatPlace::CompletionPlace { rows: 20 })).unwrap();
+        for (name, act) in [
+            ("/", PageListAct::Narrow),
+            ("C-v", PageListAct::NextScreen),
+            ("SPC", PageListAct::NextScreen),
+            ("M-v", PageListAct::PreviousScreen),
+            ("DEL", PageListAct::PreviousScreen),
+        ] {
+            let _ = d.handle_key(&mut editor, key(name));
+            let asked = editor.take_browser_requests();
+            assert_eq!(asked, [BrowserRequest::PageList(act)], "{name}");
+        }
+        let prompt = (editor.open_prompt("/ ", Kind::Text { history: None })).unwrap();
+        editor.set_prompt_in_float(prompt);
+        d.set_page_narrowing(Some(prompt));
+        for name in ["k", "n", "SPC", "/", "x", "DEL"] {
+            let _ = d.handle_key(&mut editor, key(name));
+        }
+        assert!(editor.take_browser_requests().is_empty());
+        for (name, act) in [
+            ("RET", PageListAct::Visit),
+            ("C-j", PageListAct::Visit),
+            ("C-k", PageListAct::Close),
+            ("C-n", PageListAct::Next),
+            ("C-p", PageListAct::Previous),
+            ("C-v", PageListAct::NextScreen),
+            ("M-v", PageListAct::PreviousScreen),
+        ] {
+            let _ = d.handle_key(&mut editor, key(name));
+            let asked = editor.take_browser_requests();
+            assert_eq!(asked, [BrowserRequest::PageList(act)], "{name}");
+        }
+        let typed = (editor.prompt().map(|p| p.buffer()))
+            .and_then(|buffer| editor.buffer(buffer))
+            .map(|buffer| buffer.text().to_string());
+        assert_eq!(typed.as_deref(), Some("kn /"));
+        let _ = d.handle_key(&mut editor, key("C-g"));
+        assert!(editor.prompt().is_none());
+        assert_eq!(editor.buffer_float(), Some(list));
     }
 }

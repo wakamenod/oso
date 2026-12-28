@@ -51,6 +51,7 @@ impl Prompt {
             history_key: None,
             date: None,
             low: false,
+            in_float: false,
         }
     }
 }

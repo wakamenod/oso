@@ -3,11 +3,14 @@
 //! float at the completion's place, the side in front's pages, or with `C-u` every page grouped
 //! by side, a row a page buffer, with a stand-in for its icon, its title and its address,
 //! without its user and password; `RET` goes to the chosen page, which the side then owns, `k`
-//! takes it from the side's list or in every page's closes it, `g` writes the list again, and
-//! `q` closes the float.
+//! takes it from the list of the side its row is under, `C-v` and `M-v` turn a screen, `/`
+//! narrows the list as a part of a title or an address is typed (in `narrowing`), `g` writes the
+//! list again, and `q` closes the float.
 //!
 //! Must not depend on: CEF or the threads; the pages and the editor in, the buffer's text out.
 //!
+//! - In the list of every page, a page stands under each side that owns it (ADR 0253, as amended
+//!   on 2026-12-28): a row is a page and a side, which is what stays chosen as the rows change.
 //! - The person's pages first, as `C-x b` orders buffers, the most recently used first, then
 //!   the agents' pages, marked `agent`. A page lent to an agent is marked `lent`; a page shown in
 //!   the window beneath the float `here`, in another window `shown`.
@@ -18,22 +21,24 @@
 //!   float's buffer.
 //! - A title and an address are a site's text (T3): no control, bidi or invisible character, as
 //!   a prompt's label takes them, and each is cut with `…` to its column by the cells oso draws.
-//! - Only the rows shown are written, so a list of 100 pages costs what one of 17 does; the
-//!   list is built again after each event only while its float is open.
+//! - Only the lines shown are written (in `screen`), so a list of 100 pages costs what one of 17
+//!   does; the list is built again after each event only while its float is open.
 
 use oso_core::buffer::{BufferId, Mode};
 use oso_core::editor::{Editor, PageListAct};
 use oso_core::frame::FloatPlace;
-use oso_core::selection::SelectionSet;
 use oso_core::syntax::{Highlight, Highlights};
 use oso_render::PaneImage;
 
 use super::super::App;
-use super::names::without_userinfo;
+use super::names::{one_line, without_userinfo};
 
+mod narrowing;
 pub(super) mod rows;
+pub(super) mod screen;
 
-use rows::{Drawn, Icon, Look, Row, Shown, Size, Whose, draw, lines_of, rows_shown, scrolled};
+use narrowing::Narrowing;
+use rows::{Drawn, Icon, Look, Row, Shown, Whose, draw, screen_of, starts_group};
 
 use crate::sessions::spaces::AreaSide;
 
@@ -41,13 +46,18 @@ use crate::sessions::spaces::AreaSide;
 const NAME: &str = crate::app::draw::edges::PAGES;
 /// The float's rows.
 const ROWS: usize = 20;
+
+/// A row's name: its page buffer and the side it is under.
+type Key = (BufferId, Option<AreaSide>);
+
 /// The list while its float is open.
 #[derive(Debug)]
 pub(super) struct PageList {
     /// `*Pages*`.
     buffer: BufferId,
-    /// The chosen row's page buffer, which stays chosen as the rows change.
-    chosen: Option<BufferId>,
+    /// The chosen row, which stays chosen as the rows change, and its place when last drawn.
+    chosen: Option<Key>,
+    at: usize,
     /// The first page row shown.
     top: usize,
     /// What was written last, to write nothing when it is the same.
@@ -56,6 +66,12 @@ pub(super) struct PageList {
     icons: Vec<Option<Icon>>,
     /// Every page's, grouped by side (ADR 0253, `C-u`), not the side in front's alone.
     all: bool,
+    /// What is typed to narrow it, while its prompt is open.
+    narrowing: Option<Narrowing>,
+    /// How many of its rows are listed while a word narrows it, as its edge says; else empty.
+    count: String,
+    /// Whether that word leaves none.
+    none: bool,
 }
 
 impl App {
@@ -87,14 +103,18 @@ impl App {
         let chosen = (rows.iter())
             .find(|row| row.shown != Shown::Here)
             .or(rows.first())
-            .map(|row| row.buffer);
+            .map(Row::key);
         self.browser.page_list = Some(PageList {
             buffer,
             chosen,
+            at: 0,
             top: 0,
             drawn: None,
             icons: Vec::new(),
             all,
+            narrowing: None,
+            count: String::new(),
+            none: false,
         });
         self.draw_page_list(&rows);
     }
@@ -110,63 +130,106 @@ impl App {
         if self.editor.buffer_float() != Some(list.buffer) {
             return;
         }
-        let all = list.all;
-        let rows = self.page_rows(all);
-        let at = chosen_index(&rows, list.chosen);
-        let chosen = at.and_then(|at| rows.get(at)).map(|row| row.buffer);
+        let rows = self.listed_rows();
+        let Some(list) = &self.browser.page_list else {
+            return;
+        };
+        let at = chosen_index(&rows, list);
         match act {
             PageListAct::Next | PageListAct::Previous => {
-                let Some(at) = at else { return };
-                let to = match act {
+                let to = at.map(|at| match act {
                     PageListAct::Next => (at + 1).min(rows.len() - 1),
                     _ => at.saturating_sub(1),
-                };
-                if let Some(list) = &mut self.browser.page_list {
-                    list.chosen = Some(rows[to].buffer);
-                }
-                self.draw_page_list(&rows);
+                });
+                self.choose_page_row(&rows, to);
             }
-            PageListAct::Visit => {
-                if let Some(buffer) = chosen {
+            PageListAct::NextScreen | PageListAct::PreviousScreen => {
+                let forward = act == PageListAct::NextScreen;
+                self.turn_page_list(&rows, forward);
+            }
+            PageListAct::Visit => match at {
+                Some(at) => {
+                    let buffer = rows[at].buffer;
+                    // The prompt that narrows it closes with its float.
                     self.close_page_list();
                     // Another side's page becomes this one's too (ADR 0253, Q16).
                     self.own_page(buffer, self.front_side());
                     self.go_to_page(buffer);
                 }
-            }
+                None => self.editor.prompt_says("No match"),
+            },
             PageListAct::Close => {
-                let (Some(at), Some(buffer)) = (at, chosen) else {
-                    return;
-                };
-                // The side's list loses it; the list of every page closes it (ADR 0253).
-                if all {
-                    self.editor.kill_buffer(buffer);
-                } else {
-                    self.disown_page(buffer, &self.front_side());
+                if let Some(at) = at {
+                    self.close_page_row(&rows[at]);
+                    let rows = self.listed_rows();
+                    let to = at.min(rows.len().saturating_sub(1));
+                    self.choose_page_row(&rows, Some(to));
+                    if self.page_rows_all().is_empty() {
+                        self.close_page_list();
+                        return self.editor.message("No web pages are open");
+                    }
                 }
-                let rows = self.page_rows(all);
-                if rows.is_empty() {
-                    self.close_page_list();
-                    return self.editor.message("No web pages are open");
-                }
-                if let Some(list) = &mut self.browser.page_list {
-                    list.chosen = rows.get(at.min(rows.len() - 1)).map(|row| row.buffer);
-                }
-                self.draw_page_list(&rows);
             }
             PageListAct::Refresh => {
                 if let Some(list) = &mut self.browser.page_list {
                     list.drawn = None;
                 }
-                let rows = self.page_rows(all);
                 self.draw_page_list(&rows);
             }
+            PageListAct::Narrow => self.narrow_page_list(),
         }
         self.request_redraw();
     }
 
-    /// After each event, while the list is open: its rows written again where a page changed,
-    /// or its buffer taken away once its float closed.
+    /// Chooses row `to` of `rows`, if there is one, and draws the list.
+    fn choose_page_row(&mut self, rows: &[Row], to: Option<usize>) {
+        if let (Some(list), Some(row)) =
+            (&mut self.browser.page_list, to.and_then(|to| rows.get(to)))
+        {
+            list.chosen = Some(row.key());
+        }
+        self.draw_page_list(rows);
+    }
+
+    /// `C-v` and `M-v`: the rows after those shown if `forward`, else those before.
+    fn turn_page_list(&mut self, rows: &[Row], forward: bool) {
+        let (Some((_, height)), Some(list)) =
+            (float_size(&self.editor), &mut self.browser.page_list)
+        else {
+            return;
+        };
+        let starts = |at: usize| starts_group(rows, at);
+        let (top, to) = screen_of(rows, height, &starts).turned(list.top, forward);
+        list.top = top;
+        self.choose_page_row(rows, Some(to));
+    }
+
+    /// `k` on `row`: the list of the side it is under loses the page, and once no side has it, it
+    /// closes, as an agent's page and one under no side do (ADR 0253, as amended on 2026-12-28).
+    /// Says which sides still have it.
+    fn close_page_row(&mut self, row: &Row) {
+        let Some(side) = &row.side else {
+            self.editor.kill_buffer(row.buffer);
+            return;
+        };
+        self.disown_page(row.buffer, side);
+        let left: Vec<String> = {
+            let engine = self.browser.engine.borrow();
+            (engine.pages.iter())
+                .filter(|page| page.buffer == row.buffer && page.agent.is_none() && !page.gone)
+                .flat_map(|page| &page.owners)
+                .map(|owner| one_line(&self.side_name(owner)))
+                .collect()
+        };
+        if !left.is_empty() {
+            let from = one_line(&self.side_name(side));
+            let said = format!("Taken off {from}. Still in {}", left.join(", "));
+            self.editor.echo_withheld_text(said);
+        }
+    }
+
+    /// After each event, while the list is open: its rows written again where a page changed or
+    /// a word narrows it, or its buffer taken away once its float closed.
     pub(super) fn settle_page_list(&mut self) {
         let Some(list) = &self.browser.page_list else {
             return;
@@ -174,7 +237,7 @@ impl App {
         if self.editor.buffer_float() != Some(list.buffer) {
             return self.close_page_list();
         }
-        let rows = self.page_rows(list.all);
+        let rows = self.listed_rows();
         self.draw_page_list(&rows);
     }
 
@@ -196,11 +259,19 @@ impl App {
         }
     }
 
-    /// Closes the list's float, if it shows, and takes its buffer away.
+    /// How many rows a word that narrows the list leaves, `8 of 36 rows`, for its float's edge;
+    /// empty with none typed; and whether it leaves none.
+    pub(in crate::app) fn page_list_count(&self) -> (&str, bool) {
+        (self.browser.page_list.as_ref()).map_or(("", false), |list| (&list.count, list.none))
+    }
+
+    /// Closes the list's float, if it shows, with the prompt that narrows it, and takes its
+    /// buffer away.
     fn close_page_list(&mut self) {
         let Some(list) = self.browser.page_list.take() else {
             return;
         };
+        self.dispatcher.set_page_narrowing(None);
         if self.editor.buffer_float() == Some(list.buffer) {
             self.editor.close_buffer_float();
         }
@@ -253,70 +324,60 @@ impl App {
             .collect()
     }
 
+    /// The rows of the list open, before a word narrows it; none with no list.
+    fn page_rows_all(&self) -> Vec<Row> {
+        (self.browser.page_list.as_ref()).map_or_else(Vec::new, |list| self.page_rows(list.all))
+    }
+
     /// The rows of the open pages the side in front lists, or with `all` of every page, grouped
-    /// by side (ADR 0253): the person's, the most recently used first, then the agents'.
+    /// by side, a page under each side that lists it (ADR 0253, as amended on 2026-12-28): the
+    /// person's, the most recently used first, then the agents'.
     fn page_rows(&self, all: bool) -> Vec<Row> {
         let engine = self.browser.engine.borrow();
         let beneath = self.editor.tiled().0.id();
         let order = self.editor.buffers_by_recency();
-        let sides = self.sides_in_order();
-        let front = &sides[0];
-        let mut pages: Vec<(usize, &super::pages::Page)> = (engine.pages.iter())
-            .filter(|page| !page.gone && self.editor.buffer(page.buffer).is_some())
-            // The calendar's page is in no list (ADR 0253).
-            .filter(|page| !page.calendar)
-            .filter_map(|page| {
-                let group = (sides.iter()).position(|side| self.side_lists(page, side));
-                match (all, group) {
-                    (false, Some(0)) => Some((0, page)),
-                    (false, _) => None,
-                    (true, group) => Some((group.unwrap_or(sides.len()), page)),
-                }
-            })
-            .collect();
-        let rank = |page: &super::pages::Page| {
-            order
-                .iter()
+        let mut sides = self.sides_in_order();
+        if !all {
+            sides.truncate(1);
+        }
+        let names: Vec<String> = sides.iter().map(|side| self.side_name(side)).collect();
+        let mut listed: Vec<((usize, bool, usize), &super::pages::Page)> = Vec::new();
+        // The calendar's page is in no list (ADR 0253).
+        for page in (engine.pages.iter())
+            .filter(|page| !page.gone && !page.calendar)
+            .filter(|page| self.editor.buffer(page.buffer).is_some())
+        {
+            let rank = (order.iter())
                 .position(|id| *id == page.buffer)
-                .unwrap_or(usize::MAX)
-        };
-        pages.sort_by_key(|(group, page)| (*group, page.agent.is_some(), rank(page)));
-        (pages.into_iter())
-            .map(|(group, page)| {
+                .unwrap_or(usize::MAX);
+            let agent = page.agent.is_some();
+            let before = listed.len();
+            let groups = self.sides_listing(page, &sides);
+            listed.extend(groups.map(|group| ((group, agent, rank), page)));
+            if all && listed.len() == before {
+                listed.push(((sides.len(), agent, rank), page));
+            }
+        }
+        listed.sort_by_key(|(place, _)| *place);
+        (listed.into_iter())
+            .map(|((group, ..), page)| {
                 let (address, title) = page.carried();
-                let windows: Vec<_> = (self.editor.windows())
-                    .filter(|window| window.buffer() == page.buffer)
-                    .map(oso_core::window::Window::id)
-                    .collect();
-                let shown = if windows.contains(&beneath) {
-                    Shown::Here
-                } else if windows.is_empty() {
-                    Shown::Nowhere
-                } else {
-                    Shown::Elsewhere
-                };
-                let whose = match (&page.agent, &page.loan) {
-                    (Some(_), _) => Whose::Agent,
-                    (None, Some(_)) => Whose::Lent,
-                    (None, None) if self.read_unlent(page) => Whose::Read,
-                    (None, None) => Whose::Person,
-                };
+                let side = sides.get(group);
                 let also = (page.owners.iter())
-                    .filter(|owner| all && sides.get(group) != Some(*owner))
-                    .filter(|owner| *owner != front || group != 0)
+                    .filter(|owner| all && side != Some(*owner))
                     .map(|owner| self.side_name(owner))
                     .collect();
                 Row {
                     buffer: page.buffer,
                     title: title.to_owned(),
                     address: without_userinfo(address),
-                    whose,
-                    shown,
+                    whose: self.whose_page(page),
+                    shown: self.page_shown(page.buffer, beneath),
                     icon: self.row_icon(page).map(Icon),
+                    side: side.cloned(),
                     group: all.then(|| {
-                        sides
-                            .get(group)
-                            .map_or_else(|| "other".to_owned(), |side| self.side_name(side))
+                        let name = names.get(group).map_or("other", String::as_str);
+                        (group, name.to_owned())
                     }),
                     also,
                     refused: page.id.map(|id| self.refused_words(id)).unwrap_or_default(),
@@ -324,6 +385,30 @@ impl App {
                 }
             })
             .collect()
+    }
+
+    /// Whose `page` is, as its row marks it.
+    fn whose_page(&self, page: &super::pages::Page) -> Whose {
+        match (&page.agent, &page.loan) {
+            (Some(_), _) => Whose::Agent,
+            (None, Some(_)) => Whose::Lent,
+            (None, None) if self.read_unlent(page) => Whose::Read,
+            (None, None) => Whose::Person,
+        }
+    }
+
+    /// Where page `buffer` shows, `beneath` being the window the float is over.
+    fn page_shown(&self, buffer: BufferId, beneath: oso_core::window::WindowId) -> Shown {
+        let mut shown = Shown::Nowhere;
+        for window in self.editor.windows() {
+            if window.buffer() == buffer {
+                if window.id() == beneath {
+                    return Shown::Here;
+                }
+                shown = Shown::Elsewhere;
+            }
+        }
+        shown
     }
 
     /// The sides a list groups pages by, the side in front first, then each open space, spaces
@@ -358,66 +443,61 @@ impl App {
     /// Writes `rows` into `*Pages*` at its float's size, unless that is what was written last;
     /// the cursor goes to the chosen row.
     fn draw_page_list(&mut self, rows: &[Row]) {
-        let Some(size) = float_size(&self.editor) else {
+        let Some((columns, height)) = float_size(&self.editor) else {
             return;
         };
         let Some(list) = &mut self.browser.page_list else {
             return;
         };
-        let at = chosen_index(rows, list.chosen).unwrap_or(0);
-        list.chosen = rows.get(at).map(|row| row.buffer);
-        let shown = rows_shown(rows, size);
-        list.top = scrolled(list.top.min(rows.len().saturating_sub(1)), at, shown);
-        let drawn = draw(rows, at, list.top, size);
+        let at = chosen_index(rows, list);
+        if let Some(at) = at {
+            (list.chosen, list.at) = (Some(rows[at].key()), at);
+        }
+        let at = at.unwrap_or(0);
+        let starts = |at: usize| starts_group(rows, at);
+        let screen = screen_of(rows, height, &starts);
+        list.top = screen.settled(list.top, at);
+        let lines = screen.lines(list.top);
         list.icons.clear();
-        let lines = lines_of(rows, list.top, shown);
-        list.icons.extend(
-            lines
-                .into_iter()
-                .map(|row| row.and_then(|at| rows[at].icon.clone())),
-        );
+        (list.icons).extend((lines.iter()).map(|line| rows[line.row()?].icon.clone()));
+        let filter = list.narrowing.as_ref().and_then(Narrowing::filter);
+        let drawn = draw(rows, at, (&lines, columns), filter);
         let buffer = list.buffer;
         if list.drawn.as_ref() != Some(&drawn) {
             write(&mut self.editor, buffer, &drawn);
         }
-        place_cursor(&mut self.editor, buffer, drawn.cursor);
+        self.editor.set_buffer_float_cursor(buffer, drawn.cursor);
         if let Some(list) = &mut self.browser.page_list {
             list.drawn = Some(drawn);
         }
     }
 }
 
-/// The index of the row of `chosen`, else the first row's, if there is one.
-fn chosen_index(rows: &[Row], chosen: Option<BufferId>) -> Option<usize> {
-    if rows.is_empty() {
-        return None;
-    }
-    Some(
-        chosen
-            .and_then(|buffer| rows.iter().position(|row| row.buffer == buffer))
-            .unwrap_or(0),
-    )
+/// The index of the row `list` has chosen, or once it is gone, of the page's first row under
+/// another side, else of the row in its place, or while a word narrows the list, of the first.
+fn chosen_index(rows: &[Row], list: &PageList) -> Option<usize> {
+    let last = rows.len().checked_sub(1)?;
+    let of = |same: &dyn Fn(&Row, &Key) -> bool| {
+        let chosen = list.chosen.as_ref()?;
+        rows.iter().position(|row| same(row, chosen))
+    };
+    of(&|row, (buffer, side)| row.buffer == *buffer && row.side == *side)
+        .or_else(|| of(&|row, (buffer, _)| row.buffer == *buffer))
+        .or_else(|| {
+            let narrowed = list.narrowing.as_ref().and_then(Narrowing::filter);
+            Some(if narrowed.is_some() {
+                0
+            } else {
+                list.at.min(last)
+            })
+        })
 }
 
-/// The float's text area while it shows.
-fn float_size(editor: &Editor) -> Option<Size> {
-    let regions = editor.buffer_float_layout()?;
-    Some(Size {
-        columns: regions.inner.columns,
-        rows: regions.inner.rows,
-    })
-}
-
-/// Puts the cursor at `at` while the float shows `buffer` and is selected.
-fn place_cursor(editor: &mut Editor, buffer: BufferId, at: usize) {
-    if editor.buffer_float_layout().is_none() || editor.window().buffer() != buffer {
-        return;
-    }
-    if editor.window().selections.primary().cursor == at {
-        return;
-    }
-    editor.current_mut().0.selections = SelectionSet::new(at);
-    editor.follow_cursor();
+/// The columns and the rows of the list float's text, while it is on the screen, also below the
+/// prompt that narrows it.
+pub(super) fn float_size(editor: &Editor) -> Option<(usize, usize)> {
+    let (_, _, regions) = editor.buffer_float_shown()?;
+    Some((regions.inner.columns, regions.inner.rows))
 }
 
 /// Writes `drawn` into `buffer`, with its looks.
@@ -435,6 +515,7 @@ fn highlight(look: Look) -> Highlight {
     match look {
         Look::Quiet => Highlight::SessionQuiet,
         Look::Icon | Look::Group => Highlight::SessionStrong,
+        Look::Found => Highlight::Match,
     }
 }
 

@@ -73,14 +73,14 @@ impl Editor {
             return;
         };
         let (rows, columns) = (layout.input.rows.max(1), layout.input.columns);
-        let on_echo_row = self.prompt_on_echo_row();
+        let one_row = self.prompt_on_echo_row() || self.prompt_in_float();
         self.windows[self.selected].set_size(crate::window::ViewSize::new(rows, columns));
         let Some(prompt) = self.prompt().filter(|prompt| grows(prompt)) else {
             return;
         };
         let id = prompt.buffer;
         if let Some(buffer) = self.buffer_mut(id) {
-            buffer.set_wraps(!on_echo_row);
+            buffer.set_wraps(!one_row);
         }
         self.follow_window(self.selected);
     }

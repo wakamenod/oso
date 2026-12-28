@@ -3,7 +3,8 @@
 //! stand-in for its icon, its title and its address, the newest first. It shares `*Pages*`'s
 //! mode and keys: `RET` opens the chosen bookmark in the side in front's area, or goes to a page
 //! of that side that shows its address already; `k` asks, then deletes it; `g` writes the list
-//! again, `n` and `p` choose, and `q` closes the float, whose edge names the keys (`draw::edges`).
+//! again, `n` and `p` choose, `C-v` and `M-v` turn a screen, and `q` closes the float, whose edge
+//! names the keys (`draw::edges`).
 //!
 //! Must not depend on: CEF or the threads; the bookmarks and the editor in, the buffer's text
 //! out.
@@ -12,7 +13,7 @@
 //!   `one_line`, as `*Pages*`'s, cut with `…` to its column by the cells oso draws.
 //! - `*Bookmarks*` is withheld from agents, and so are the question `k` asks and what the echo
 //!   area says of a bookmark, as they name its title.
-//! - Only the rows shown are written, so a list of 2,000 bookmarks costs what one of 17 does
+//! - Only the lines shown are written (`page_list::screen`), so a list of 2,000 bookmarks costs what one of 17 does
 //!   to write; the list is built again after each event only while its float is open.
 
 use std::ops::Range;
@@ -21,13 +22,14 @@ use oso_core::buffer::{BufferId, Mode};
 use oso_core::editor::{Editor, PageListAct};
 use oso_core::frame::FloatPlace;
 use oso_core::minibuffer::{PromptId, VERBS};
-use oso_core::selection::SelectionSet;
 use oso_core::syntax::{Highlight, Highlights};
 use oso_render::PaneImage;
 
 use super::super::super::App;
 use super::super::names::one_line;
+use super::super::page_list::float_size;
 use super::super::page_list::rows::{Icon, cells, icon_letter, padded};
+use super::super::page_list::screen::{Line, Screen};
 use super::super::pages::Page;
 use super::super::sites::{padded_address, shorter_addresses};
 use super::{Bookmark, NOT_KEPT};
@@ -72,7 +74,7 @@ pub(super) struct Asked {
 /// How a piece of the text looks: in the faces of `*Pages*`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Look {
-    /// An address.
+    /// An address, and how many rows are hidden.
     Quiet,
     /// A row's icon's stand-in, and a key.
     Strong,
@@ -161,9 +163,29 @@ impl App {
                 }
                 self.draw_bookmark_list(&rows);
             }
+            PageListAct::NextScreen | PageListAct::PreviousScreen => {
+                let forward = act == PageListAct::NextScreen;
+                self.turn_bookmark_list(&rows, forward);
+            }
+            PageListAct::Narrow => self
+                .editor
+                .message("Only the list of web pages is narrowed"),
         }
         self.request_redraw();
         true
+    }
+
+    /// `C-v` and `M-v`: the rows after those shown if `forward`, else those before.
+    fn turn_bookmark_list(&mut self, rows: &[Bookmark], forward: bool) {
+        let (Some((_, height)), Some(list)) =
+            (float_size(&self.editor), &mut self.browser.bookmarks.list)
+        else {
+            return;
+        };
+        let (top, to) = Screen::new(rows.len(), height).turned(list.top, forward);
+        list.top = top;
+        list.chosen = rows.get(to).map(|row| row.address.clone());
+        self.draw_bookmark_list(rows);
     }
 
     /// `y` to the question `k` asked: the bookmark goes, if it is still there.
@@ -213,7 +235,7 @@ impl App {
             // The cursor stays on the chosen row, as in `*Pages*`.
             let (buffer, at) = (list.buffer, list.drawn.as_ref().map(|drawn| drawn.cursor));
             if let Some(at) = at {
-                place_cursor(&mut self.editor, buffer, at);
+                self.editor.set_buffer_float_cursor(buffer, at);
             }
             return;
         }
@@ -308,13 +330,13 @@ impl App {
         };
         let at = chosen_index(rows, list.chosen.as_deref()).unwrap_or(0);
         list.chosen = rows.get(at).map(|row| row.address.clone());
-        let shown = height.max(1);
-        list.top = scrolled(list.top.min(rows.len().saturating_sub(1)), at, shown);
-        let top = list.top;
-        let icons: Vec<Option<Icon>> = (rows[top.min(rows.len())..].iter().take(shown))
-            .map(|row| self.address_icon(&row.address).map(Icon))
+        let screen = Screen::new(rows.len(), height);
+        list.top = screen.settled(list.top, at);
+        let lines = screen.lines(list.top);
+        let icons: Vec<Option<Icon>> = (lines.iter())
+            .map(|line| self.address_icon(&rows[line.row()?].address).map(Icon))
             .collect();
-        let drawn = draw(rows, at, top, (columns, shown), &icons);
+        let drawn = draw(rows, at, (&lines, columns), &icons);
         let stamp = self.browser.saved.icons.stamp();
         let Some(list) = &mut self.browser.bookmarks.list else {
             return;
@@ -325,7 +347,7 @@ impl App {
         if list.drawn.as_ref() != Some(&drawn) {
             write(&mut self.editor, buffer, &drawn);
         }
-        place_cursor(&mut self.editor, buffer, drawn.cursor);
+        self.editor.set_buffer_float_cursor(buffer, drawn.cursor);
         if let Some(list) = &mut self.browser.bookmarks.list {
             list.drawn = Some(drawn);
         }
@@ -358,33 +380,28 @@ fn chosen_index(rows: &[Bookmark], chosen: Option<&str>) -> Option<usize> {
     )
 }
 
-/// The first row to show so that `chosen` is in view among `shown` rows, keeping `top` if it
-/// is.
-fn scrolled(top: usize, chosen: usize, shown: usize) -> usize {
-    if chosen < top {
-        chosen
-    } else if chosen >= top + shown {
-        chosen + 1 - shown
-    } else {
-        top
-    }
-}
-
-/// `rows`, `shown` of them from `top`, with `chosen` marked, in `columns`; a
-/// row whose line has a picture in `icons` leaves its icon's cells blank for it.
+/// `lines` of `rows`, with `chosen` marked, in `columns`; a row whose line has a picture in `icons` leaves its icon's cells blank for it.
 fn draw(
     rows: &[Bookmark],
     chosen: usize,
-    top: usize,
-    (columns, shown): (usize, usize),
+    (lines, columns): (&[Line], usize),
     icons: &[Option<Icon>],
 ) -> Drawn {
     let mut out = Drawn::default();
     let (title_width, address_width) = widths(rows, columns);
-    for (line, at) in (top..rows.len()).take(shown).enumerate() {
+    for (line, shown) in lines.iter().enumerate() {
         if line > 0 {
             out.text.push('\n');
         }
+        let Some(at) = shown.row() else {
+            let more = shown.more().unwrap_or_default();
+            piece(
+                &mut out,
+                padded(&more, columns).trim_end(),
+                Some(Look::Quiet),
+            );
+            continue;
+        };
         let row = &rows[at];
         let start = out.text.len();
         if at == chosen {
@@ -443,24 +460,6 @@ fn widths(rows: &[Bookmark], columns: usize) -> (usize, usize) {
     let least = room * TITLE_SHARE / 100;
     let title = titles.min(room.saturating_sub(addresses).max(least));
     (title, room - title)
-}
-
-/// The float's text area while it shows: its columns and rows.
-fn float_size(editor: &Editor) -> Option<(usize, usize)> {
-    let regions = editor.buffer_float_layout()?;
-    Some((regions.inner.columns, regions.inner.rows))
-}
-
-/// Puts the cursor at `at` while the float shows `buffer` and is selected.
-fn place_cursor(editor: &mut Editor, buffer: BufferId, at: usize) {
-    if editor.buffer_float_layout().is_none() || editor.window().buffer() != buffer {
-        return;
-    }
-    if editor.window().selections.primary().cursor == at {
-        return;
-    }
-    editor.current_mut().0.selections = SelectionSet::new(at);
-    editor.follow_cursor();
 }
 
 /// Writes `drawn` into `buffer`, with its looks, in the faces of `*Spaces*`, as `*Pages*`.

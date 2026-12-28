@@ -392,7 +392,8 @@ pub(super) fn panes<'a>(
     } else {
         (regions.outer, layout.anchor, fill(parts))
     };
-    let panel = !editor.prompt_on_echo_row();
+    // One on the buffer float's first row is in that float's panel.
+    let panel = !editor.prompt_on_echo_row() && !editor.prompt_in_float();
     list.extend(panel.then_some(Pane {
         id: PaneId(3),
         region: anchor,

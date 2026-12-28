@@ -9,7 +9,8 @@
 pub mod agent_sessions;
 pub(crate) mod browser;
 pub use browser::{
-    hints_keymap, page_find_keymap, page_keymap, page_list_keymap, page_text_keymap,
+    hints_keymap, page_find_keymap, page_keymap, page_list_keymap, page_narrow_keymap,
+    page_text_keymap,
 };
 pub mod buffer_float;
 mod buffers;

@@ -7,7 +7,8 @@
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
 //!
-//! It shares the floats' layers with a prompt's, which hides it, as do isearch and a menu.
+//! It shares the floats' layers with a prompt's, which hides it, as do isearch and a menu; one on
+//! its own first row (ADR 0253, as amended on 2026-12-28) is drawn there, and its rows below.
 
 use std::ops::Range;
 
@@ -63,11 +64,9 @@ pub(in crate::app::draw) fn buffer_float_panes<'a>(
     if menu_shown {
         return;
     }
-    let Some(regions) = editor.buffer_float_layout() else {
+    let Some((window, buffer, regions)) = editor.buffer_float_shown() else {
         return;
     };
-    // While it shows, its window is the selected one.
-    let (window, buffer) = editor.current();
     let listed = is_list(buffer.mode());
     let bar = (listed && !no_row)
         .then(|| point_bar(window, buffer, screen, &regions))
@@ -370,6 +369,32 @@ mod tests {
         );
         let (other, _) = float_in(Mode::Fundamental);
         assert_eq!(drawn(&other, vec![icon()]), (None, None));
+    }
+
+    /// Under the prompt that narrows it, the list has its bar and its icons a row lower, in the one
+    /// panel there is, and no bar while no page matches (ADR 0253, as amended on 2026-12-28).
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    #[test]
+    fn a_narrowed_list_is_drawn_below_what_is_typed_in_one_panel() {
+        use oso_core::minibuffer::Kind;
+        let (mut editor, id) = float_in(Mode::PageList);
+        let inner = editor.buffer_float_layout().unwrap().inner;
+        let prompt = (editor.open_prompt("/ ", Kind::Text { history: None })).unwrap();
+        editor.set_prompt_in_float(prompt);
+        editor.set_buffer_float_cursor(id, 4);
+        let (icons, bar) = drawn(&editor, vec![icon(), icon()]);
+        assert_eq!(icons.map(|(region, _)| region.row), Some(inner.row + 1));
+        assert_eq!(bar.map(|bar| bar.row), Some(inner.row + 2));
+        let panels = |cells: &mut Cells| {
+            with_panes(&editor, &[], cells, |panes| {
+                let panels = panes.iter().filter_map(|pane| pane.panel.as_ref());
+                (panels.map(|panel| panel.selected.is_some())).collect::<Vec<_>>()
+            })
+        };
+        let mut cells = Cells::default();
+        assert_eq!(panels(&mut cells), [true]);
+        cells.take_list_count("0 of 36 rows", true);
+        assert_eq!(panels(&mut cells), [false]);
     }
 
     /// A space's list of pull requests has a bar on its point's row and no icons, and no bar

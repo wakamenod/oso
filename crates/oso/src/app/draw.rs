@@ -153,6 +153,15 @@ impl Cells {
     pub(super) fn float_icons(&mut self) -> &mut Vec<Option<oso_render::PaneImage>> {
         &mut self.beneath.icons
     }
+
+    /// How many rows a narrowed list in the buffer float has, which the host gives before a frame
+    /// (ADR 0253), empty for any other, and whether it has `none`.
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    pub(super) fn take_list_count(&mut self, count: &str, none: bool) {
+        self.beneath.list_count.clear();
+        self.beneath.list_count.push_str(count);
+        self.beneath.list_empty = none;
+    }
 }
 
 impl Cells {
@@ -244,7 +253,7 @@ pub(super) fn with_frame<R>(
     cells.beneath.fill(editor);
     let as_text = cells.looks.marks_as_text;
     float::question_boxes(editor, natives, as_text, &mut cells.beneath.boxes);
-    cells.beneath.asked.fill(editor, natives);
+    cells.beneath.say_beside(editor, natives);
     let empty = Status::default();
     let status = tiled::tiled_status(editor, statuses).unwrap_or(&empty);
     // A message takes a prompt's echo row until the next key (ADR 0315, Q7).

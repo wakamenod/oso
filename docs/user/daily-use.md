@@ -3298,8 +3298,8 @@ is taken; oso opens nothing it downloads. While some run, the selected page's st
 how many and how far they have come together, `↓2 45%`, or only `↓2` while a size is unknown.
 `C-c w d` or `J` lists this run's downloads, the newest first, with each one's state, size and
 host: `k` cancels a running one, and Chromium deletes its partial file; `RET` on a finished one
-lists its directory in Dired, on the file. `M-x browser-download-cancel` cancels the newest
-running download.
+lists its directory in Dired, on the file. `C-v` and `M-v` show another screen of the list.
+`M-x browser-download-cancel` cancels the newest running download.
 
 A page you used that would lose what you typed, such as a form half filled in, asks before you
 leave it or load it again: `Leave example.com? Changes you made may not be saved.` `y` leaves,
@@ -3314,17 +3314,27 @@ page shows once that load commits.
 A page belongs to the space you opened it in, or to spaces off. `C-c w t`, or `T` or `C-c t`
 on a page, lists this space's pages in a float, a row each with its title and its address, the
 most recently used first. `RET` goes to the chosen page: to the window that shows it, or else
-into the browser area. `n` and `p` choose, `k` takes the chosen page off this space's list, and
-closes it once no other space has it, `g` writes the list again and `q` closes it. Pages an
+into the browser area. `n` and `p` choose, `C-v` or `SPC` shows the next screen of the list and
+`M-v` or `DEL` the one before; the list's first and last lines say how many rows are hidden, as
+`↓ 14 more rows`. `k` takes the chosen page off this space's list, and closes it once no other
+space has it, `g` writes the list again and `q` closes it. Pages an
 agent of this space opened come last, marked `agent`; a page you lent is marked `lent`, and a
 page shown in your window or another one `here` or `shown`. A page that asked for something oso
 refuses, such as notifications or your location, says so after its marks, as `refused:
 location`, cut short when long, until it loads again; the echo area said it once, naming the
 site: `example.com asked for notifications: refused`.
 
+`/` narrows the list as you type: only the pages with every word in their title or their
+address stay, and the float's edge counts them, as `8 of 36 rows`. A word after `!` leaves out
+the pages that have it, and case counts only if you type a capital. `RET` goes to the chosen page,
+`C-n` and `C-p` choose, `C-k` takes the chosen page off the list as `k` does, and `C-g` lists every
+page again.
+
 `C-u C-c w t` lists every page, under a line naming its space: this one first, then each open
-space, `spaces off` and `no space`. A page of more than one says `also` and the others. `RET`
-on another space's page makes it this space's too, and `k` there closes the page everywhere.
+space, `spaces off` and `no space`. A page of more than one is listed under each, and says `also`
+and the others. `RET` on another space's page makes it this space's too, and `k` takes a page off
+the space its row is under; the echo area says which spaces still have it. `C-x k` on a page
+closes it everywhere.
 Closing a space closes the pages only it had, and the echo area says how many; spaces off's
 pages are never closed this way.
 
@@ -3475,8 +3485,8 @@ history keeps it, and agents can see its site's name.
 `C-c w b` shows your bookmarks in a float, the newest first, a row each with its site's icon,
 as in the list of pages, or its first letter, its title and its address. They are the same in every space. `RET` opens the chosen bookmark in
 this space's browser area, or goes to this space's page that shows it already. `k` asks, then
-deletes it. `n` and `p` choose, `g` writes the list again and `q` closes it, as in the list of
-pages.
+deletes it. `n`, `p`, `C-v` and `M-v` choose, `g` writes the list again and `q` closes it, as in
+the list of pages.
 
 oso keeps them in `browser/bookmarks` in its state directory, readable by you alone, at most
 2,000. Two oso instances keep each other's bookmarks: one deleted in either stays deleted. No
