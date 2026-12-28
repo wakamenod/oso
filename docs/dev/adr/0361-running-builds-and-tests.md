@@ -371,6 +371,27 @@ Built on 2026-12-28. `rspec`, `ruby` and `rake` from `PATH`, by `bundle exec` wh
 - **The cursor before the first letter of a test's own line** is on that test, in every language; it was on the one above.
 - **Not run:** `bin/rails test`, and a class whose tests stand in no file of tests.
 
+## Step 5d, as built: Node's own runner
+
+Built on 2026-12-28, for `.js`, `.cjs`, `.mjs`, `.ts`, `.cts` and `.mts` files. `node` from `PATH`, where the nearest `package.json` is.
+
+- **The command:** `node --test --test-reporter=spec "--test-name-pattern=^outer adds$" a.test.js`; the file without the pattern, and all of
+  them without the file.
+- **The `test` script tells the runner.** It must be `node --test`, with files after it at most. With more in it, or with a `pretest`
+  beside it, oso does not know it and names `C-c c c`.
+- **Where the script names files,** one test and one file run. All of them do not, as oso would run others than the script does.
+- **A path is escaped or runs nothing,** and so does a test's name (`docs/dev/security.md`). A path's `\` is a separator on Windows, and
+  a sign that runs nothing elsewhere.
+- **No test ran:** Node tells a file with no test that ran as a test that passed. oso counts it as none. A test that calls
+  `process.exit(0)` looks the same.
+- **A failure's place** is said from the run's directory, and gone to by the whole path that Node's call has. The reader of places takes such
+  a call whole, whatever signs its path holds, also as a `file:` address. An address with a host is no place, and nor is Node's own code.
+- **Limits:** a test whose own name is the whole name asked for runs too. A test made inside another by `t.test` cannot be picked: the
+  one around it runs.
+- **A hostile test can write what the runner writes.** What it wrote before the runner's last counts is dropped. A test's failure can still
+  hold false words and a false place, and a program that goes on writing after the counts can add rows or change the counts. How `node`
+  ended comes first: a run that failed is never shown as passed.
+
 ## Changes to accepted ADRs
 
 Each holds from the step that builds it.

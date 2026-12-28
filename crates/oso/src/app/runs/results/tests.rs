@@ -394,3 +394,19 @@ proptest! {
         }
     }
 }
+
+/// What is read for one tool's calls takes no more, and no less, from another's output.
+#[test]
+fn the_places_of_the_whole_output_are_these() {
+    let all: &[(&str, &[&str])] = &[
+        (
+            CARGO,
+            &["a/src/lib.rs:13", "a/src/lib.rs:5", "a/tests/whole.rs:2"],
+        ),
+        (GO, &["s_test.go:6", "s_test.go:9", "s_test.go:11"]),
+        (EARLY, &["a/src/lib.rs:4"]),
+    ];
+    for (text, places) in all {
+        assert_eq!(super::node_tests::places(text), *places);
+    }
+}

@@ -87,6 +87,7 @@ impl Row {
                 TestTool::Pytest => "pytest",
                 TestTool::Rspec => "rspec",
                 TestTool::Minitest => "minitest",
+                TestTool::Node { .. } => "package.json",
             },
             program: command.program,
             words: command.words,

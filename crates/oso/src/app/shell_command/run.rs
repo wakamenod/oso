@@ -357,14 +357,15 @@ fn recipe_args(file: &Path, name: &str) -> Vec<OsString> {
     vec!["--justfile".into(), file.into(), name.into()]
 }
 
-/// A dev build's end-to-end flow's stand-in for `just` or `cargo`, at the absolute path that
-/// `OSO_DEV_JUST` or `OSO_DEV_CARGO` names, as `PATH` is the platform's own and cannot be given to an
-/// instance.
+/// A dev build's end-to-end flow's stand-in for `just`, `cargo` or `node`, at the absolute path that
+/// `OSO_DEV_JUST`, `OSO_DEV_CARGO` or `OSO_DEV_NODE` names, as `PATH` is the platform's own and cannot
+/// be given to an instance.
 #[cfg(feature = "dev")]
 fn dev_tool(name: &str) -> Option<Executable> {
     let named = match name {
         "just" => "OSO_DEV_JUST",
         "cargo" => "OSO_DEV_CARGO",
+        "node" => "OSO_DEV_NODE",
         _ => return None,
     };
     Executable::absolute(std::env::var_os(named)?).ok()

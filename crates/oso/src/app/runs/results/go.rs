@@ -199,6 +199,7 @@ impl Reader {
             place,
             line,
             early,
+            written: None,
         });
     }
 

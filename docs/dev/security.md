@@ -915,6 +915,17 @@ features beyond the browser (T11).
   also fetch** the version of itself that `Gemfile.lock` names, and missing gems where its settings, also the project's own,
   say so: neither was tried. Options in the project's `.rspec` apply too.
 
+  **Node's tests** run by `node --test` from `PATH`, never one in the project, under the rules for `cargo` and `go` above,
+  and only where the `test` script of the nearest `package.json`, no higher than the project's root, is `node --test` with
+  nothing after it but files. oso reads that script to choose, and never runs it; with more in it, or a `pretest` beside it,
+  oso runs nothing. One that is over 1 MiB, that cannot be read or that leads out of the root is not passed over for one
+  further up: nothing runs. The test files and what they load, `node_modules` too, are the project's code.
+
+  **`node` takes a file's path as a pattern,** and `[id]/a.test.js` runs `i/a.test.js`. oso escapes `[ ] ( )`. A path runs
+  nothing if it has another sign than letters, digits, blanks and `_ - . ~ + @ $`, or if it begins with `-`, which the `node`
+  that runs the file reads as an option even after `--`. A test's name stands in a pattern with its signs escaped, between
+  `^` and `$`; one with a control character runs nothing. This was tried with Node 26.5 on macOS, not on Windows.
+
   Before it starts, `y` to a question saves the project's unsaved files, as `C-x s` does; that question too is the person's alone.
 
   **The build runs the project's code with the person's rights,** outside any limit an agent works under. An agent that may

@@ -1,5 +1,5 @@
 //! What a run of tests did (ADR 0361, step 4): how many passed, and each failure with its words and
-//! its place, from cargo's text, Go's JSON, or what Python's and Ruby's tools write.
+//! its place, from cargo's text, Go's JSON, or what Python's, Ruby's and Node's tools write.
 //!
 //! Must not depend on: the editor, the file system, threads or processes; these are rules over
 //! text.
@@ -15,6 +15,7 @@ use std::sync::Arc;
 mod cargo;
 mod go;
 mod minitest;
+mod node;
 mod pytest;
 mod rspec;
 mod unittest;
@@ -34,6 +35,10 @@ pub(in crate::app) enum TestTool {
     Rspec,
     /// Ruby's minitest, or test-unit.
     Minitest,
+    /// Node's own runner, of the one `file`, from the run's directory, or of all.
+    Node {
+        file: Option<String>,
+    },
 }
 
 impl TestTool {
@@ -45,6 +50,7 @@ impl TestTool {
             Self::Pytest => Reader::Pytest(Box::default()),
             Self::Rspec => Reader::Rspec(Box::default()),
             Self::Minitest => Reader::Minitest(Box::default()),
+            Self::Node { file } => Reader::Node(Box::new(node::Reader::new(file.as_deref()))),
             Self::Go { at, module } => Reader::Go(Box::new(go::Reader::new(at, module))),
         }
     }
@@ -71,6 +77,8 @@ pub(crate) struct Failure {
     /// What it wrote, whole lines, at most [`MAX_MESSAGE`] bytes.
     pub(super) message: String,
     pub(super) place: Option<Place>,
+    /// That file as the output's line of it writes it, where `place` tells it shorter.
+    pub(super) written: Option<String>,
     /// What the line of the output that tells it holds, for that line to be found.
     pub(super) line: String,
     /// Whether it is a test program that ended early, not a test.
@@ -122,6 +130,7 @@ pub(in crate::app) enum Reader {
     Pytest(Box<pytest::Reader>),
     Rspec(Box<rspec::Reader>),
     Minitest(Box<minitest::Reader>),
+    Node(Box<node::Reader>),
 }
 
 impl Reader {
@@ -153,6 +162,10 @@ impl Reader {
                 text.lines().for_each(|line| ruby.line(line));
                 show(text, None);
             }
+            Self::Node(node) => {
+                text.lines().for_each(|line| node.line(line));
+                show(text, None);
+            }
             Self::Go(go) => text.lines().for_each(|line| go.line(line, show)),
         }
     }
@@ -165,6 +178,7 @@ impl Reader {
             Self::Pytest(python) => (python.finish(), String::new()),
             Self::Rspec(ruby) => (ruby.finish(), String::new()),
             Self::Minitest(ruby) => (ruby.finish(), String::new()),
+            Self::Node(node) => (node.finish(), String::new()),
             Self::Go(go) => go.finish(),
         }
     }
@@ -224,6 +238,8 @@ fn place_at(text: &str) -> Option<Place> {
 #[cfg(test)]
 mod tests;
 
+#[cfg(test)]
+mod node_tests;
 #[cfg(test)]
 mod python_tests;
 #[cfg(test)]

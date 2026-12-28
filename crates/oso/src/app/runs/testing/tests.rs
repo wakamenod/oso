@@ -170,7 +170,7 @@ fn a_test_with_no_known_name_runs_nothing_in_any_language() {
         "a.md",
     ] {
         for unnamed in [test("", 0..1), around.clone()] {
-            let runs = [".rs", ".go", ".py", ".rb"]
+            let runs = [".rs", ".go", ".py", ".rb", ".js", ".ts"]
                 .iter()
                 .any(|end| file.ends_with(end));
             let not = if runs { Not::Unnamed } else { Not::Language };

@@ -308,6 +308,24 @@ fn a_program_that_told_no_counts_did_not_pass() {
     assert!(results.failures[0].early);
 }
 
+/// By the places that the output's other reader finds.
+#[test]
+fn each_failure_goes_to_its_line() {
+    for (tool, text) in [
+        (TestTool::Rspec, RSPEC),
+        (TestTool::Rspec, RSPEC_BAD),
+        (TestTool::Minitest, MINITEST),
+        (TestTool::Minitest, RAKE),
+        (TestTool::Minitest, UNIT),
+    ] {
+        let to = super::node_tests::gone_to(&tool, text);
+        assert!(
+            !to.iter().any(|to| to.contains("nowhere")),
+            "{tool:?}: {to:?}"
+        );
+    }
+}
+
 proptest! {
     /// Whatever a test writes, in any script, each reader goes on to the end, within the bounds.
     #[test]
@@ -347,5 +365,36 @@ fn endless_failures_keep_to_the_bounds() {
             of.name.len() <= super::MAX_NAME && of.message.len() <= super::MAX_MESSAGE
         };
         assert!(results.failures.iter().all(bounded));
+    }
+}
+
+/// What is read for one tool's calls takes no more, and no less, from another's output.
+#[test]
+fn the_places_of_the_whole_output_are_these() {
+    let all: &[(&str, &[&str])] = &[
+        (
+            RSPEC,
+            &[
+                "./spec/a_spec.rb:12",
+                "./spec/a_spec.rb:13",
+                "./spec/a_spec.rb:6",
+                "./spec/a_spec.rb:10",
+                "./spec/a_spec.rb:14",
+                "./spec/a_spec.rb:5",
+                "./spec/a_spec.rb:9",
+            ],
+        ),
+        (RSPEC_BAD, &["./spec/bad_spec.rb:1"]),
+        (
+            MINITEST,
+            &["test/a_test.rb:8", "test/a_test.rb:10", "test/a_test.rb:5"],
+        ),
+        (RAKE, &["test/b_test.rb:14", "test/b_test.rb:10"]),
+        (UNIT, &["test/t_test.rb:3"]),
+        (LOAD, &["test/l_test.rb:2"]),
+        (NONE, &[]),
+    ];
+    for (text, places) in all {
+        assert_eq!(super::node_tests::places(text), *places);
     }
 }

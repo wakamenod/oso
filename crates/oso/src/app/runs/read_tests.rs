@@ -16,7 +16,8 @@ fn read(text: &str) -> RunText {
     Reader::default().read(text, &mut out);
     for place in &out.places {
         let shown = &out.text[place.range.clone().unwrap()];
-        assert!(shown.starts_with(&place.path), "{shown:?}");
+        let address = shown.starts_with("file:");
+        assert!(address || shown.starts_with(&place.path), "{shown:?}");
     }
     out
 }
@@ -38,11 +39,73 @@ fn each_pattern_is_one_the_crate_takes() {
         arrow,
         absolute,
         python,
+        call,
+        made,
         head,
         after,
     } = Patterns::new();
-    for pattern in [place, arrow, absolute, python, head, after] {
+    for pattern in [place, arrow, absolute, python, call, made, head, after] {
         assert!(pattern.is_some());
+    }
+}
+
+#[test]
+fn node_s_calls_are_places_whatever_signs_their_paths_hold() {
+    for (call, path) in [
+        ("    at f (/w/[id]/(g)/a b.js:5:10)", "/w/[id]/(g)/a b.js"),
+        ("      at async f (/w/a.js:5:10) {", "/w/a.js"),
+        ("    at /w/a.js:5:10", "/w/a.js"),
+        ("    at f (C:\\w\\a.js:5:10)", "C:\\w\\a.js"),
+        ("test at [id]/a.test.js:5:10", "[id]/a.test.js"),
+    ] {
+        assert_eq!(named(call), one(path, 5, Some(10), Error), "{call}");
+    }
+    for call in [
+        "    at f (node:internal/a:5:10)",
+        "    at node:internal/a:5:10",
+    ] {
+        assert_eq!(named(call), [], "{call}");
+    }
+    let java = "    at a.B.c(B.java:5)";
+    assert_eq!(named(java), one("B.java", 5, None, Error));
+}
+
+/// As modules name their files. One on another computer is never looked for.
+#[test]
+fn a_file_address_is_read_as_the_path_it_means() {
+    let (drive, root) = if cfg!(windows) {
+        ("/C:", r"C:\")
+    } else {
+        ("", "/")
+    };
+    for (written, path) in [
+        ("w/a.mjs", ["w", "a.mjs"]),
+        ("w/a%20b.ts", ["w", "a b.ts"]),
+        ("w/%5Bid%5D.js", ["w", "[id].js"]),
+        ("w/[id].js", ["w", "[id].js"]),
+        ("%E6%97%A5/100%25.js", ["日", "100%.js"]),
+    ] {
+        let path = format!("{root}{}", path.join(std::path::MAIN_SEPARATOR_STR));
+        for call in [
+            format!("    at f (file://{drive}/{written}:5:10)"),
+            format!("    at file://{drive}/{written}:5:10"),
+        ] {
+            assert_eq!(named(&call), one(&path, 5, Some(10), Error), "{call}");
+        }
+    }
+    for written in [
+        "host/w/a.js",
+        "localhost/w/a.js",
+        "/w/a%2Fb.js",
+        "/w/..%2Fb.js",
+        "/w/a%0Ab.js",
+        "/w/%FF.js",
+        "/w/%zz.js",
+        "/w/../a.js",
+        "/w/a.js?x",
+    ] {
+        let call = format!("    at f (file://{written}:5:10)");
+        assert_eq!(named(&call), [], "{call}");
     }
 }
 

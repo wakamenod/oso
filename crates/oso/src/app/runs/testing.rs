@@ -26,7 +26,7 @@ use super::program::Program;
 use super::results::TestTool;
 use super::test_command::{Not, TestCommand, Which, test_command};
 use super::{App, Asked, NOT_TRUSTED, UserEvent};
-use super::{python, ruby};
+use super::{node, python, ruby};
 use crate::commands::runs::COMPILE;
 
 /// What the host keeps of tests.
@@ -199,7 +199,7 @@ impl App {
 /// Whether oso reads the tests of files as `path`.
 fn has_tests(path: &Path) -> bool {
     let end = path.extension().and_then(|end| end.to_str());
-    matches!(end, Some("rs" | "go" | "py" | "rb"))
+    matches!(end, Some("rs" | "go" | "py" | "rb")) || node::is_script(path)
 }
 
 /// `cursor`, or where the text of its line begins if only blanks are before that: at the start of a
@@ -251,13 +251,16 @@ fn found(root: &Path, file: &Path, wanted: &Wanted, trusted: &[PathBuf]) -> Resu
         Wanted::File(_) | Wanted::All => 0,
     };
     let of_python = || python::command(root, &real, file, which, trusted);
+    let of_node = || node::command(root, &real, file, which);
     let of_ruby = || ruby::command(root, &real, file, which, line);
     let (command, tests) = match test_command(root, file, which, &there) {
         _ if is_of("py") => of_python()?,
         _ if is_of("rb") => of_ruby()?,
+        _ if node::is_script(file) => of_node()?,
         // A file of no language's asks for all of the project's.
         Err(Not::Package) if python::is_project(root, &real, file) => of_python()?,
         Err(Not::Package) if ruby::project(root, &real, file).is_some() => of_ruby()?,
+        Err(Not::Package) if node::project(root, file).is_some() => of_node()?,
         command => {
             let command = command?;
             let tests = tool_of(&command, &real)?;
@@ -291,9 +294,9 @@ fn tool_of(command: &TestCommand, real: &Path) -> Result<TestTool, Not> {
 /// What the echo area says of tests for which there is no command.
 fn why(not: Not) -> String {
     let why = match not {
-        Not::Language => "oso runs the tests of Rust, Go, Python and Ruby files",
+        Not::Language => "oso runs the tests of Rust, Go, Python, Ruby and JavaScript files",
         Not::Package => {
-            "No Cargo.toml, go.mod, or file of a Python or Ruby project is above this file"
+            "No Cargo.toml, go.mod, package.json, or file of a Python or Ruby project is above this file"
         }
         Not::Tests => "This file has no tests",
         Not::Unclear => {

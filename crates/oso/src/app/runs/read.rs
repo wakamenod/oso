@@ -9,6 +9,8 @@
 //!   absolute, at the start of a line, with a colon after the numbers.
 //! - **How bad it is** the line says: `PATH:LINE: warning: …`, or for rustc's `-->` the last line
 //!   that began with `error`, `warning`, `note` or `help`. A place no word is told of is an error's.
+//! - Node's calls are places too, whatever signs their paths hold and also as a `file:` address, but none in
+//!   Node itself; and so is where it says a test is, `test at PATH:LINE:COLUMN`.
 //! - Python's `File "PATH", line LINE` is a place too. The calls that led to one failure are told
 //!   as one's (`read/trace.rs`), and with each place goes the directory its tool said it is in.
 //! - Of a line, only its first [`MAX_LINE`] bytes are read. At most [`MAX_FOUND`] of each kind are
@@ -37,6 +39,14 @@ const BUILD_FILES: [&str; 5] = [
     "justfile",
 ];
 
+/// A call of Node's in a file: `at NAME (PATH:LINE:COLUMN)` or `at PATH:LINE:COLUMN`, whose path is
+/// absolute or a `file:` address ([`file_of`]). Whatever reads its calls goes by this one.
+pub(super) const NODE_CALL: &str = concat!(
+    r"^\s*at (?:.*\()?",
+    r"(file://[^:]*(?::[/\\][^:]*)?|(?:[A-Za-z]:)?[/\\][^:]*)",
+    r":([0-9]{1,7}):([0-9]{1,7})\)?",
+);
+
 /// The patterns, made once for a run on its thread; the tests build each.
 #[derive(Debug)]
 struct Patterns {
@@ -48,6 +58,9 @@ struct Patterns {
     absolute: Option<Regex>,
     /// One as Python names it.
     python: Option<Regex>,
+    /// One as Node names a call, and where a test of its runner is made.
+    call: Option<Regex>,
+    made: Option<Regex>,
     /// What a line that says how bad things are begins with, as rustc, cargo and `just` write it.
     head: Option<Regex>,
     /// What follows a place that says how bad it is.
@@ -62,6 +75,8 @@ impl Patterns {
             arrow: pattern(r"^\s*(-->|:::)\s+(\S.*?):([0-9]{1,7})(?::([0-9]{1,7}))?\s*$"),
             absolute: pattern(r"^(/[^:]*):([0-9]{1,7})(?::([0-9]{1,7}))?:"),
             python: pattern(r#"^\s*File "([^"<]+)", line ([0-9]{1,7})\b"#),
+            call: pattern(NODE_CALL),
+            made: pattern(r"^test at ([^:]+):([0-9]{1,7}):([0-9]{1,7})$"),
             head: pattern(r"^(error|warning|note|help)(?:\[[^\]]*\])?:"),
             after: pattern(r"^[:,]?\s*(?i:(?:fatal )?(error)|(warning)|(note|info|help))\b"),
         }
@@ -157,6 +172,15 @@ impl Reader {
             return;
         }
         let patterns = Arc::clone(&self.patterns);
+        for of_node in [&patterns.call, &patterns.made].into_iter().flatten() {
+            if let Some(call) = of_node.captures(line) {
+                self.place(&call, 1, (RunSeverity::Error, of), start, out);
+                return;
+            }
+        }
+        if is_in_node(line) {
+            return;
+        }
         let mut from = 0;
         if let Some(absolute) = self
             .patterns
@@ -217,6 +241,9 @@ impl Reader {
         let (Some(path), Some(line)) = (found.get(first), number(first + 1)) else {
             return;
         };
+        let Some(named) = file_of(path.as_str()) else {
+            return;
+        };
         let (severity, trace) = match of {
             Of::Alone => (severity, None),
             Of::Notes => (RunSeverity::Note, None),
@@ -234,7 +261,7 @@ impl Reader {
         out.places.push(RunPlace {
             range: Some(start + path.start()..start + end),
             severity,
-            path: path.as_str().to_owned(),
+            path: named,
             directory: self.told.directory().or_else(|| self.at.clone()),
             trace,
             line,
@@ -264,6 +291,24 @@ fn names_a_file(path: &str) -> bool {
     !path.starts_with("//")
         && path.contains(char::is_alphabetic)
         && (path.contains(['.', '/']) || BUILD_FILES.contains(&path))
+}
+
+/// The path that `text` names: itself, or that of a `file:` address, its `%5B` read as `[`. `None` for
+/// an address with a host, of another computer, or with what no path has.
+pub(super) fn file_of(text: &str) -> Option<String> {
+    if !text.starts_with("file://") {
+        return Some(text.to_owned());
+    }
+    let path = Some(text).filter(|text| text.starts_with("file:///"))?;
+    let path = oso_lsp::uri::to_path(path)?.into_os_string();
+    let path = path.into_string().ok()?;
+    (!path.contains(char::is_control)).then_some(path)
+}
+
+/// Whether `line` is a call in Node's own code, which is no file.
+fn is_in_node(line: &str) -> bool {
+    (line.trim_start().strip_prefix("at "))
+        .is_some_and(|call| call.starts_with("node:") || call.contains(" (node:"))
 }
 
 /// Takes what lies before `at`, a line's start, out of `text`, with its places.
