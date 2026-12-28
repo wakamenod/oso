@@ -394,6 +394,7 @@ mod looks {
             }),
             brief: None,
             steer_worktrees: false,
+            reports: false,
             check_shared: false,
             space: None,
             model: None,

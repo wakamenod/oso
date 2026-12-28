@@ -7,11 +7,10 @@
 
 use serde_json::{Value, json};
 
-use crate::sessions::driver::event::command::{Command, End, MAX_KEPT, may_hold_secret};
-use crate::sessions::report::record::{MAX_DIRECTORY, MAX_ID, Told, What};
-
-/// The longest name of a signal kept, in bytes.
-const MAX_SIGNAL: usize = 32;
+use crate::sessions::driver::event::command::{Command, MAX_KEPT, may_hold_secret};
+use crate::sessions::report::record::{
+    MAX_DIRECTORY, MAX_ID, Told, What, end as end_value, end_of, within,
+};
 
 /// `told` as a line, with no line break.
 pub(super) fn write(told: &Told) -> String {
@@ -30,21 +29,11 @@ pub(super) fn write(told: &Told) -> String {
             "may_hold_secret": command.may_hold_secret,
             "directory": command.directory,
             "by_subagent": by_subagent,
-            "end": end.as_ref().map(written),
+            "end": end.as_ref().map(end_value),
         }),
     };
     line["at"] = told.at.into();
     line.to_string()
-}
-
-fn written(end: &End) -> Value {
-    match end {
-        End::NoError => json!("no error"),
-        End::Status(status) => json!({ "status": status }),
-        End::Signal(signal) => json!({ "signal": signal }),
-        End::Error => json!("error"),
-        End::NotKnown | End::BeganNotKnown | End::Refused => json!("not known"),
-    }
 }
 
 /// What `line` tells, `None` if it is no line of [`write`]'s.
@@ -65,7 +54,7 @@ pub(super) fn read(line: &str) -> Option<Told> {
             };
             let end = match line.get("end")? {
                 Value::Null => None,
-                end => Some(ended(end)?),
+                end => Some(end_of(end)?),
             };
             What::Command {
                 call: within(line.get("call")?, MAX_ID)?,
@@ -83,30 +72,10 @@ pub(super) fn read(line: &str) -> Option<Told> {
     Some(Told { at, what })
 }
 
-fn within(value: &Value, most: usize) -> Option<String> {
-    (value.as_str())
-        .filter(|text| text.len() <= most)
-        .map(str::to_owned)
-}
-
-fn ended(end: &Value) -> Option<End> {
-    if let Some(status) = end.get("status") {
-        return status.as_i64().map(End::Status);
-    }
-    if let Some(signal) = end.get("signal") {
-        return within(signal, MAX_SIGNAL).map(End::Signal);
-    }
-    match end.as_str()? {
-        "no error" => Some(End::NoError),
-        "error" => Some(End::Error),
-        "not known" => Some(End::NotKnown),
-        _ => None,
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{Command, End, MAX_DIRECTORY, MAX_ID, MAX_KEPT, Told, What, read, write};
+    use super::{Command, MAX_DIRECTORY, MAX_ID, MAX_KEPT, Told, What, read, write};
+    use crate::sessions::driver::event::command::End;
 
     fn command(text: &str, end: Option<End>) -> Told {
         Told {

@@ -118,6 +118,8 @@ pub struct Order {
     /// `[sessions] steer_worktrees`: the session gets the hook that steers Claude away from
     /// its own worktree tools.
     pub steer_worktrees: bool,
+    /// Another session started it: it may file a report unasked (ADR 0352, section 8).
+    pub reports: bool,
     /// Whether to ask first when another live session runs in the directory.
     pub check_shared: bool,
     /// An issue space's orchestrator: what it starts with and what its directory must pass
@@ -728,6 +730,7 @@ mod tests {
             runs: Runs::Terminal(terminal_order(buffer, None)),
             brief: None,
             steer_worktrees: false,
+            reports: false,
             check_shared: false,
             space: None,
             model: None,

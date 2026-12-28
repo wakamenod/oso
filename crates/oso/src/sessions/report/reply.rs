@@ -4,6 +4,8 @@
 //! Must not depend on: files, git's runs, threads, the channel, the UI or the app; plain values in, JSON out.
 //!
 //! - **No text of the worker's stands in `oso`:** a command there is named by its place in the report.
+//! - A branch, a path and a directory in `oso` are names that the worker could have chosen: the tool's description says
+//!   that they are names, and no words of oso's.
 //! - What is not known is said to be, never left out in silence.
 
 use serde_json::{Map, Value, json};
@@ -76,6 +78,14 @@ pub enum Since {
     NotKnown(&'static str),
 }
 
+/// Whether the files are as they were, and what that leaves open.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Compared {
+    pub since: Since,
+    /// So many files that may hold secrets differed from the commit, and were not compared.
+    pub secret: usize,
+}
+
 /// A file that differs from where the branch left its landing branch.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Changed {
@@ -106,7 +116,7 @@ pub const MAX_FILES: usize = 200;
 /// What oso saw, beside the marks.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Facts {
-    pub since: Since,
+    pub since: Compared,
     /// The work tree, or why nothing is known of it.
     pub tree: Result<Tree, &'static str>,
     /// How many of oso's buffers under the worktree are not saved.
@@ -165,7 +175,7 @@ pub struct Ran {
 /// the worker itself, which reads its own report without it.
 pub fn reply(session: &str, report: Option<(&Report, &Facts)>, ran: Option<&Ran>) -> Value {
     let mut all = Map::new();
-    all.insert("session".to_owned(), json!(session));
+    all.insert("session".to_owned(), json!(line(session)));
     match report {
         None => {
             all.insert("report".to_owned(), json!("none filed"));
@@ -183,9 +193,20 @@ pub fn reply(session: &str, report: Option<(&Report, &Facts)>, ran: Option<&Ran>
     Value::Object(all)
 }
 
+/// What `session_report` answers the worker: its report's number, whether that took the place of one nobody had read,
+/// and what oso saw. Nothing wakes its orchestrator yet, which it says.
+pub fn filed(number: u64, replaced_unread: bool, facts: &Facts) -> Value {
+    json!({
+        "number": number,
+        "replaced_unread": replaced_unread,
+        "oso": oso(facts),
+        "orchestrator_told": false,
+    })
+}
+
 fn oso(facts: &Facts) -> Value {
     let mut oso = json!({
-        "since": match &facts.since {
+        "since": match &facts.since.since {
             Since::Unchanged => "unchanged".to_owned(),
             Since::Changed(1) => "changed: 1 file".to_owned(),
             Since::Changed(files) => format!("changed: {files} files"),
@@ -195,6 +216,11 @@ fn oso(facts: &Facts) -> Value {
         "shared": facts.shared,
         "commands": facts.commands.iter().map(checked).collect::<Vec<_>>(),
     });
+    match facts.since.secret {
+        0 => {}
+        1 => oso["not_compared"] = json!("1 file that may hold secrets"),
+        files => oso["not_compared"] = json!(format!("{files} files that may hold secrets")),
+    }
     match &facts.tree {
         Err(why) => oso["head"] = json!(format!("not known: {why}")),
         Ok(tree) => {

@@ -103,6 +103,16 @@ impl App {
         // (ADR 0165, Q8).
         self.kill_native_sessions();
         self.save_sessions();
+        // The workers' reports, written at once with the sessions, in the same time (ADR 0352).
+        let (reports, started) = (self.hosting.flush_reports(), std::time::Instant::now());
+        self.flush_sessions_worker();
+        let left = FLUSH_WAIT.saturating_sub(started.elapsed());
+        if reports.is_some_and(|written| written.recv_timeout(left).is_err()) {
+            log::warn!("the workers' reports were not written within {FLUSH_WAIT:?}");
+        }
+    }
+
+    fn flush_sessions_worker(&self) {
         let Some(worker) = &self.sessions else {
             return;
         };

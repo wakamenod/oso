@@ -171,6 +171,7 @@ impl App {
             runs,
             brief: None,
             steer_worktrees: self.configuration.steer_worktrees(),
+            reports: self.hosting.tells(key),
             check_shared: false,
             space,
             model,

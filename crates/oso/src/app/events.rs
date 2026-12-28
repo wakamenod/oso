@@ -258,6 +258,7 @@ impl App {
             UserEvent::SessionSocket(request) => self.handle_session_socket(request),
             UserEvent::SessionSocketStarted(started) => self.sessions_socket_started(started),
             UserEvent::RanSocketStarted(started) => self.ran_socket_started(started),
+            UserEvent::ReportsRead(read) => self.reports_read(read),
             UserEvent::Sessions(out) => self.sessions_reported(out),
             UserEvent::SessionStart(report) => self.session_start_reported(report),
             UserEvent::NativeSession(key, out) => self.native_reported(key, out),

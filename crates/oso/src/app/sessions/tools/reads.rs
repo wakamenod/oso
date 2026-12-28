@@ -15,6 +15,7 @@ use serde_json::{Value, json};
 
 use super::super::super::App;
 use super::super::hosting::now_ms;
+use super::super::hosting::reports::Last;
 use super::super::worktrees::hosted_state;
 use super::{Caller, Job, Lister, Pending, shown};
 use crate::channel::Reply;
@@ -302,6 +303,10 @@ impl App {
         {
             listed["wakes"] = json!(false);
         }
+        // A worker's last report, by its number alone (ADR 0352).
+        if let Last::Filed(filed) = self.hosting.last_report(&session.id) {
+            listed["report"] = json!({ "number": filed.report.number, "read": filed.report.read });
+        }
         // Its state may be old: its terminal is scrolled back and its live screen could not be
         // read (ADR 0121, Q6 as amended).
         if self.stale_screen(session) {
@@ -475,6 +480,7 @@ impl App {
                 Job::Removing(removing) => {
                     removing.pending.is_some() && removing.started.elapsed() >= JOB_WITHIN
                 }
+                Job::Report(asked) => asked.slow(),
                 Job::Prepared(_) | Job::Creating(_) => false,
             })
             .map(|(&token, _)| token)
@@ -495,6 +501,7 @@ impl App {
                         listing.pending.answer(Ok(reply));
                     }
                 }
+                Some(Job::Report(_)) => self.end_slow_report(token),
                 _ => {}
             }
         }

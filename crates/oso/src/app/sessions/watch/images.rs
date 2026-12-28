@@ -220,8 +220,9 @@ impl App {
         (self.watch.sending.keeper).keep_pictures((root, id), files, done);
     }
 
-    /// Session `id`'s images go, as it was archived or dropped (ADR 0142).
+    /// Session `id`'s images go, as it was archived or dropped (ADR 0142), and its report with them (ADR 0352).
     pub(in crate::app) fn drop_session_images(&mut self, id: SessionId) {
+        self.hosting.drop_report(&id);
         if let Some(root) = images::root() {
             self.watch.sending.keeper.drop_session(root, id);
         }

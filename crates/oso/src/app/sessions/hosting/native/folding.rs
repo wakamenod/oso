@@ -15,6 +15,7 @@ use crate::sessions::driver::event::Event;
 use crate::sessions::native::rows::{Changes, Rows};
 use crate::sessions::native::status::Clock;
 use crate::sessions::native::turns;
+use crate::sessions::report::record::Record;
 use crate::sessions::state::Target;
 use crate::sessions::worker::SessionKey;
 
@@ -83,6 +84,7 @@ pub(super) fn fold(
 ) -> Folded {
     let mut folded = Folded::default();
     for mut event in events {
+        native.ran.hear(&event);
         let new = super::told::watch(native, retold.as_deref_mut(), &event, (seen, clock));
         folded.suggested |= suggesting::suggestion_event(native, &event);
         folded.noted |= control::control_event(native, &mut event, &mut folded.follows, resumable);
@@ -121,4 +123,11 @@ pub(super) fn fold(
         }
     }
     folded
+}
+
+impl super::NativeSessions {
+    /// The record of what native session `key` ran (ADR 0352).
+    pub(in crate::app::sessions::hosting) fn record(&self, key: SessionKey) -> Option<&Record> {
+        self.map.get(&key).map(|native| &native.ran)
+    }
 }

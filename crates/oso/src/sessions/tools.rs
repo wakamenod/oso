@@ -26,6 +26,7 @@ mod guard;
 pub mod remove;
 mod rename;
 pub mod repo;
+pub mod report;
 pub mod restart;
 mod resume;
 pub mod space_new;
@@ -101,7 +102,7 @@ const fn reads(name: &'static str) -> Tool {
 
 /// The tools, the reading ones first. A change here is a change of what an agent may do: the
 /// test below spells the table out, so that review sees it.
-pub const TOOLS: [Tool; 20] = [
+pub const TOOLS: [Tool; 22] = [
     reads("session_list"),
     reads("session_state"),
     // It runs git and `gh` with no question, as the author chose (ADR 0121, step 4).
@@ -111,6 +112,8 @@ pub const TOOLS: [Tool; 20] = [
         outside: false,
         ..reads("space_status")
     },
+    // A worker's, for its orchestrator or who started it (ADR 0352).
+    report::READ,
     // No question once every check holds (Q14). A branch not merged asks the person each time,
     // whatever their configuration, after the job's checks (ADR 0220), and so does a removal
     // of a worktree that holds a session outside the caller's own space (ADR 0221).
@@ -169,14 +172,7 @@ pub const TOOLS: [Tool; 20] = [
     },
     // A session's name in oso's record and its buffer's, no more: metadata only, as ADR 0121's
     // table has it (ADR 0155).
-    Tool {
-        name: "session_rename",
-        reach: Reach::Change,
-        asks: Asks::No,
-        destructive: false,
-        outside: false,
-        starts: false,
-    },
+    rename::TOOL,
     // A space's orchestrator adds a repository to its space, as `space-add-repo` does; one oso
     // does not trust always asks (ADR 0161).
     Tool {
@@ -246,6 +242,8 @@ pub const TOOLS: [Tool; 20] = [
     // A space's orchestrator sets which turn ends of a worker of its space wake it: oso's
     // record only, with no question (ADR 0302, step 3).
     wake::TOOL,
+    // A worker's report of its own work, kept by oso (ADR 0352).
+    report::FILE,
 ];
 
 /// The tool named `name`.

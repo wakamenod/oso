@@ -152,6 +152,7 @@ impl App {
         if past.missing.is_none() {
             native.may_have_gone_on = false;
         }
+        past.tell(&mut native.ran);
         let from = native.rows.rows().len();
         let before = past.before();
         if let Some(before) = &before {

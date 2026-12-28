@@ -18,8 +18,10 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
 
 use oso_platform::control::Peer;
+use serde_json::Value;
 
 use super::hosted::TuiProcess;
+use super::identity::SessionId;
 use super::report::record::Record;
 use super::report::reply::From;
 use super::start::gone::same_start;
@@ -39,11 +41,14 @@ const STRANGERS_WINDOW: Duration = Duration::from_secs(60);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Worker {
     pub key: SessionKey,
+    pub id: SessionId,
     pub process: TuiProcess,
     /// Its session's directory.
     pub home: String,
     /// Its session began with this process, in this oso.
     pub whole: bool,
+    /// Its session is archived, as one may be whose process a restart took over.
+    pub archived: bool,
 }
 
 /// The records, shared with the socket's threads.
@@ -58,9 +63,12 @@ struct Heard {
 
 #[derive(Debug)]
 struct One {
+    id: SessionId,
     /// `None` once it does not run.
     process: Option<TuiProcess>,
     record: Record,
+    /// Its session is archived: nothing of it is written.
+    archived: bool,
     served: usize,
     lines: Rate,
 }
@@ -111,8 +119,10 @@ impl Workers {
                 None => {
                     let record = Record::new(From::Hooks, worker.home.clone(), worker.whole);
                     let one = One {
+                        id: worker.id.clone(),
                         process: Some(worker.process),
                         record,
+                        archived: worker.archived,
                         served: 0,
                         lines: Rate::default(),
                     };
@@ -120,6 +130,40 @@ impl Workers {
                 }
             }
         }
+    }
+
+    /// `earlier` is what a file kept of session `key`, `id`, from before oso started: it goes before what was heard.
+    pub fn earlier(&self, key: SessionKey, id: &SessionId, mut earlier: Record) {
+        let mut heard = self.heard();
+        match heard.of.get_mut(&key) {
+            Some(one) => one.record.follows(earlier),
+            None => {
+                earlier.lost();
+                let one = One {
+                    id: id.clone(),
+                    process: None,
+                    record: earlier,
+                    archived: false,
+                    served: 0,
+                    lines: Rate::default(),
+                };
+                heard.of.insert(key, one);
+            }
+        }
+    }
+
+    /// Whether session `id` is archived, and nothing of it is written then.
+    pub fn archived(&self, id: &SessionId, archived: bool) {
+        for one in self.heard().of.values_mut().filter(|one| one.id == *id) {
+            one.archived = archived;
+        }
+    }
+
+    /// The commands of session `key` as a file keeps them; none of one that is gone or archived.
+    pub fn to_keep(&self, key: SessionKey) -> Option<Value> {
+        let heard = self.heard();
+        let one = heard.of.get(&key).filter(|one| !one.archived)?;
+        Some(one.record.kept())
     }
 
     /// Something of every worker's may have been lost, as with no socket.
@@ -169,10 +213,6 @@ impl Workers {
     }
 
     /// Reads the record of session `key`, if it has one.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the tools of ADR 0352's step 4 read it")
-    )]
     pub fn with<T>(&self, key: SessionKey, read: impl FnOnce(&Record) -> T) -> Option<T> {
         self.heard().of.get(&key).map(|one| read(&one.record))
     }
@@ -195,15 +235,14 @@ pub struct Place {
 }
 
 impl Place {
-    /// Takes the line, `None` if none came whole.
-    pub fn take(mut self, line: Option<&str>) {
-        let Some(told) = line.and_then(line::read) else {
-            return;
-        };
-        if let Some(one) = self.workers.heard().of.get_mut(&self.key) {
-            one.record.told(told);
-        }
+    /// Takes the line, `None` if none came whole. Whose record changed.
+    pub fn take(mut self, line: Option<&str>) -> Option<(SessionKey, SessionId)> {
+        let told = line.and_then(line::read)?;
         self.told = true;
+        let mut heard = self.workers.heard();
+        let one = heard.of.get_mut(&self.key)?;
+        one.record.told(told);
+        Some((self.key, one.id.clone()))
     }
 }
 

@@ -476,3 +476,28 @@ that ask. Until then nothing asks.
   compared with the remote's `main`.
 - **Measured:** the same git runs in this repository, 37 files changed, the machine busy (load 33): 0.26 to 0.28 s, the first time
   0.55 s.
+
+## Step 4, as built (2026-12-28)
+
+The two tools, the file and the rule of section 8. Nothing wakes the orchestrator for a report until step 5: until then the reply to
+the worker says `orchestrator_told: false`, and the tool asks it to say so with `SendMessage`.
+
+- **`not_compared`** stands beside `since` where it holds: how many files that may hold secrets differed from the commit when the
+  report was filed or differ from it now, whichever are more, as `since` says nothing of these. One that was committed before the
+  report and is the same since is not counted, as the tree's id covers it.
+- **The list by which changed files are counted** is in the report's file, so that the number is known after a restart too. Without
+  a list, as past 2,000 files, a change is "not known: oso kept no list of the files to count them by".
+- **A file is at most 2 MiB.** Past that the list is left out first, then the commands.
+- **A conversation read again starts a new record,** also after a restart. It has a gap unless all of it was read. **It has one too
+  if a subagent ran,** as Claude Code keeps what that did in files of its own, which oso does not read here: without the gap a command
+  of the subagent's would be `not found`.
+- **An edit told twice counts once,** as the process that keeps a session over a restart tells its last lines again.
+- **A TUI worker's commands are written 2 s after the first new one,** many at once. What a crash takes lies in the gap that a record
+  read again always has. A command whose start was kept and whose end came after the restart is one command.
+- **A former orchestrator** reads the report of a session that it started itself, as who started it may, and no other's.
+- **A session handed between the native view and the TUI** has a record in each, and the one it runs in now is given: the TUI's then
+  has a gap.
+- **Archived, it goes,** from memory too. If the worker still runs, nothing of it is written until it is brought back;
+  what it filed and ran meanwhile is written then.
+- **As oso ends or restarts,** it waits for the reports' files and the sessions' record together, about a second at most. If the disk takes
+  longer, a report filed in the last moment can be lost although the worker was told its number, and the log says so.

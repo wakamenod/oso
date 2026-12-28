@@ -97,3 +97,24 @@ impl App {
         }
     }
 }
+
+/// Puts a start's `wake` on `pending`, to be set on its session as it starts: only from its
+/// space's current orchestrator (ADR 0302).
+///
+/// # Errors
+///
+/// That the caller is no space's current orchestrator, for the agent.
+pub(super) fn wake_of(
+    pending: &mut Pending,
+    caller: &Caller,
+    wake: Option<&'static str>,
+) -> Result<(), &'static str> {
+    let Some(name) = wake else {
+        return Ok(());
+    };
+    if !caller.orchestrator() {
+        return Err(rules::wake::START_NOT_ORCHESTRATOR);
+    }
+    pending.wake = Rule::parse(name);
+    Ok(())
+}

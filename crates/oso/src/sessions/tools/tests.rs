@@ -32,6 +32,8 @@ fn the_tools_and_their_reach() {
             ("worktree_list", Reach::Look, Asks::No, false, true),
             // Only a hosted session has a space (ADR 0136, step 4).
             ("space_status", Reach::Look, Asks::No, false, false),
+            // Who may read whose is `report::readable`'s to say (ADR 0352).
+            ("session_report_read", Reach::Look, Asks::No, false, false),
             ("worktree_remove", Reach::Change, Asks::No, true, false),
             // They start without asking only as ADR 0135 lets them; nothing else does.
             (
@@ -99,6 +101,8 @@ fn the_tools_and_their_reach() {
             ("space_finish", Reach::Change, Asks::Each, true, false),
             // oso's record only, its own space's workers, counted: no question (ADR 0302).
             ("session_wake", Reach::Change, Asks::No, true, false),
+            // The caller's own report, in oso's record only: no question (ADR 0352, section 8).
+            ("session_report", Reach::Change, Asks::No, true, false),
         ]
     );
     let destructive: Vec<_> = TOOLS

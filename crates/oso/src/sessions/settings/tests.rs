@@ -74,6 +74,7 @@ fn settings_need_a_utf8_path() {
         tells: Some(77),
         remote_control: RemoteControl::Off,
         thought_summaries: true,
+        reports: false,
     };
     assert_eq!(settings(path, &parts), Err(super::SettingsError::NotUtf8));
     assert_eq!(
@@ -167,4 +168,18 @@ fn settings_install_the_hooks_that_tell_of_commands() {
     let steers = json!({ "matcher": "EnterWorktree|Bash", "hooks": [{ "type": "command",
         "command": "'/bin/oso' hook deny-worktree" }] });
     assert_eq!(hooks(true)["PreToolUse"], json!([steers, tells("Bash")]));
+}
+
+/// One tool, named whole, and nothing else is allowed.
+#[test]
+fn settings_allow_a_worker_to_file_its_report() {
+    let parts = Parts {
+        reports: true,
+        ..Parts::default()
+    };
+    let text = settings(Path::new("/bin/oso"), &parts).unwrap().unwrap();
+    assert_eq!(
+        serde_json::from_str::<Value>(&text).unwrap(),
+        json!({"permissions": {"allow": ["mcp__oso__session_report"]}})
+    );
 }

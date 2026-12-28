@@ -7,9 +7,11 @@ use serde_json::{Value, json};
 
 use super::{MAX_ANSWER, MAX_ANSWER_BYTES, MAX_COMMANDS, MAX_EDITS, MAX_GIVEN, Record};
 use crate::sessions::driver::claude::wire::parse;
+use crate::sessions::driver::claude::wire::transcript::Said;
 use crate::sessions::driver::event::call::{Called, Kind, ToolInput};
 use crate::sessions::driver::event::command::{Command, MAX_KEPT};
 use crate::sessions::driver::event::{Block, Event, Message};
+use crate::sessions::native::past::{Missing, Past, Since};
 use crate::sessions::report::reply::{Checked, From, Mark, Text, command};
 use crate::sessions::report::{Claim, Outcome};
 
@@ -378,4 +380,88 @@ fn a_command_that_ran_elsewhere_says_where() {
         [place(0), place(1), place(2)],
         [None, Some("/work/web".to_owned()), None]
     );
+}
+
+/// The host tells the last lines again after a restart, which the file held already.
+#[test]
+fn an_edit_told_again_is_no_later_edit() {
+    let mut record = record();
+    let edit = |record: &mut Record| {
+        calls(
+            record,
+            "e",
+            "Edit",
+            &json!({ "file_path": "/work/a" }),
+            None,
+        );
+        ends(record, "e", None, &none());
+    };
+    edit(&mut record);
+    runs(&mut record, "c", "just ci");
+    ends(&mut record, "c", None, &none());
+    edit(&mut record);
+    assert!(!check(&record, "just ci", Outcome::Passed).edited_after);
+}
+
+/// What a conversation says once it is read again, of `past`'s kind, with one call of `tool`.
+fn read_again(record: &mut Record, id: &str, tool: &str, past: Past) {
+    let line = json!({ "type": "assistant", "message": { "id": "m", "role": "assistant",
+        "content": [{ "type": "tool_use", "id": id, "name": tool, "input": { "command": "ls", "prompt": "x" } }] } });
+    let Event::Message(message) = parse(line.to_string().as_bytes()) else {
+        unreachable!();
+    };
+    let said = vec![Said::Assistant(message)];
+    Past { said, ..past }.tell(record);
+}
+
+#[test]
+fn a_load_starts_a_new_record_and_says_what_it_lacks() {
+    let whole = Past::default;
+    for (tool, past, missing) in [
+        ("Bash", whole(), "not found"),
+        ("Agent", whole(), "not checkable"),
+        (
+            "Bash",
+            Past {
+                cut: true,
+                ..whole()
+            },
+            "not checkable",
+        ),
+        (
+            "Bash",
+            Past {
+                unreadable: 1,
+                ..whole()
+            },
+            "not checkable",
+        ),
+    ] {
+        let mut record = record();
+        runs(&mut record, "old", "just old");
+        record.lost();
+        read_again(&mut record, "a", tool, past);
+        assert_eq!(mark(&record, "just old"), missing, "it is new");
+        assert_eq!(mark(&record, "just ci"), missing);
+    }
+    let mut record = record();
+    runs(&mut record, "old", "just old");
+    let missing = Past::missing(Missing::NotFound);
+    read_again(&mut record, "a", "Bash", missing);
+    assert_eq!(mark(&record, "just old"), "ran, end not known", "kept");
+    assert_eq!(mark(&record, "just ci"), "not checkable");
+}
+
+#[test]
+fn what_followed_goes_on_the_record() {
+    let mut record = record();
+    runs(&mut record, "old", "just old");
+    let after = Past {
+        since: Since::After { last: true },
+        ..Past::default()
+    };
+    read_again(&mut record, "a", "Bash", after);
+    assert_eq!(mark(&record, "just old"), "ran, end not known");
+    assert_eq!(mark(&record, "ls"), "ran, end not known");
+    assert_eq!(mark(&record, "just ci"), "not found");
 }

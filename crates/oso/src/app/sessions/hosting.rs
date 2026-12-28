@@ -39,6 +39,7 @@ mod open_projects;
 mod placing;
 mod ran;
 mod record;
+pub(in crate::app::sessions) mod reports;
 mod resume;
 mod session_trusts;
 mod shared;
@@ -115,6 +116,8 @@ pub(in crate::app) struct Hosting {
     pub(in crate::app) naming: naming::Naming,
     /// What the workers' hooks tell (ADR 0352).
     ran: ran::Ran,
+    /// The workers' reports (ADR 0352).
+    reports: reports::Reports,
     /// The native sessions (ADR 0165).
     pub(in crate::app) natives: NativeSessions,
     /// `*Session Hosts*`, its stop asked, and the hosts left at start (ADR 0312, step 6b).
@@ -184,6 +187,7 @@ impl Hosting {
             moves: Moves::default(),
             naming: naming::Naming::default(),
             ran: ran::Ran::default(),
+            reports: reports::Reports::default(),
             natives: NativeSessions::default(),
             #[cfg(unix)]
             hosts: super::hosts::Hosts::default(),
@@ -351,6 +355,7 @@ impl App {
             runs,
             brief,
             steer_worktrees: self.configuration.steer_worktrees(),
+            reports: self.hosting.tells(key),
             check_shared: begin.check_shared,
             space,
             model: begin.model,

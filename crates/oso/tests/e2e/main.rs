@@ -110,6 +110,7 @@ mod scaled_lines;
 #[cfg(target_os = "macos")]
 mod secure;
 mod session_hosts;
+mod session_report;
 mod session_tools;
 mod sessions;
 mod sessions_tree;

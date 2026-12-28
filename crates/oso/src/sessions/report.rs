@@ -8,15 +8,13 @@
 //! - Nothing is cut silently: a field past its limit refuses the call and names the field.
 //! - A session keeps one report, the newest. Its number says how many it filed.
 
-// Step 4 of ADR 0352 brings the tools that use it.
-#![cfg_attr(not(test), expect(dead_code, reason = "used once the tools are there"))]
-
 pub mod record;
 pub mod reply;
 
 #[cfg(test)]
 mod tests;
 
+use oso_core::date::Date;
 use serde_json::{Map, Value};
 
 /// The most bytes of a report's texts together.
@@ -98,6 +96,22 @@ pub struct Report {
     /// The orchestrator or the person has read it.
     pub read: bool,
     pub words: Words,
+}
+
+/// `seconds` since 1970 as a time in the zone `offset` seconds east of UTC: `2026-12-27T14:02:11+09:00`.
+pub fn time(seconds: i64, offset: i32) -> String {
+    let offset = i64::from(offset) / 60 * 60;
+    let local = seconds.saturating_add(offset);
+    let (day, second) = (local.div_euclid(86_400), local.rem_euclid(86_400));
+    let (hours, minutes) = (offset.abs() / 3600, offset.abs() / 60 % 60);
+    format!(
+        "{}T{:02}:{:02}:{:02}{}{hours:02}:{minutes:02}",
+        Date::from_days(day),
+        second / 3600,
+        second / 60 % 60,
+        second % 60,
+        if offset < 0 { '-' } else { '+' },
+    )
 }
 
 impl Report {

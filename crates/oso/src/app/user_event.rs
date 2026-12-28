@@ -175,6 +175,13 @@ pub enum UserEvent {
     SessionSocketStarted(std::io::Result<crate::channel::Channel>),
     /// The socket of the workers' hooks started, or could not (ADR 0352).
     RanSocketStarted(std::io::Result<crate::channel::Channel>),
+    /// What was kept of these workers' reports was read (ADR 0352).
+    ReportsRead(
+        Vec<(
+            crate::sessions::identity::SessionId,
+            Option<crate::sessions::reports::Filed>,
+        )>,
+    ),
     /// The sessions worker found something (ADR 0121).
     Sessions(crate::sessions::worker::Out),
     /// The image thread kept the clipboard's image for this session, or could not (ADR 0142).

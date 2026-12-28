@@ -141,7 +141,12 @@ fn initializes_without_connecting_and_lists_its_tools() {
     assert_eq!(hint("cancel", "readOnlyHint"), false);
     assert_eq!(hint("cancel", "destructiveHint"), false);
     // The session tools' hints follow their table, which `sessions::tools`' tests check.
-    for read in ["session_list", "session_state", "worktree_list"] {
+    for read in [
+        "session_list",
+        "session_state",
+        "worktree_list",
+        "session_report_read",
+    ] {
         assert_eq!(hint(read, "readOnlyHint"), true, "{read}");
     }
     assert_eq!(hint("worktree_remove", "destructiveHint"), true);
@@ -152,6 +157,8 @@ fn initializes_without_connecting_and_lists_its_tools() {
     assert_eq!(hint("session_answer", "destructiveHint"), false);
     assert_eq!(hint("session_wake", "readOnlyHint"), false);
     assert_eq!(hint("session_wake", "destructiveHint"), false);
+    assert_eq!(hint("session_report", "readOnlyHint"), false);
+    assert_eq!(hint("session_report", "destructiveHint"), false);
     assert_eq!(
         asked.borrow().connects,
         0,

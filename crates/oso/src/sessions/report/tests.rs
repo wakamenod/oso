@@ -5,7 +5,8 @@
 use serde_json::{Value, json};
 
 use super::reply::{
-    Changed, Checked, Command, Facts, From, MAX_FILES, Mark, Ran, Since, Text, Tree, reply,
+    Changed, Checked, Command, Compared, Facts, From, MAX_FILES, Mark, Ran, Since, Text, Tree,
+    reply,
 };
 use super::{
     Claim, MAX_ALL, MAX_COMMAND, MAX_ITEMS, MAX_LEFT, MAX_NOTE, MAX_STOPPED, MAX_SUMMARY, Outcome,
@@ -205,7 +206,10 @@ fn facts() -> Facts {
         ..checked(Mark::Ran(End::Status(101)))
     };
     Facts {
-        since: Since::Changed(2),
+        since: Compared {
+            since: Since::Changed(2),
+            secret: 0,
+        },
         tree: Ok(Tree {
             commit: "4b48529f5".to_owned(),
             branch: Some("fix-login".to_owned()),
@@ -329,7 +333,7 @@ fn osos_part_holds_no_word_of_the_workers() {
 #[test]
 fn what_is_not_known_is_said() {
     let mut facts = facts();
-    facts.since = Since::NotKnown("the project is not trusted");
+    facts.since.since = Since::NotKnown("the project is not trusted");
     facts.tree = Err("the project is not trusted");
     let (report, _) = Report::after(None, words(), "t".to_owned());
     let all = reply("a", Some((&report, &facts)), None);
@@ -340,9 +344,18 @@ fn what_is_not_known_is_said() {
         (Since::Unchanged, "unchanged"),
         (Since::Changed(1), "changed: 1 file"),
     ] {
-        facts.since = since;
+        facts.since.since = since;
         let all = reply("a", Some((&report, &facts)), None);
         assert_eq!(all["oso"]["since"], words);
+    }
+    assert!(all["oso"].get("not_compared").is_none(), "{all}");
+    for (secret, words) in [
+        (1, "1 file that may hold secrets"),
+        (3, "3 files that may hold secrets"),
+    ] {
+        facts.since.secret = secret;
+        let all = reply("a", Some((&report, &facts)), None);
+        assert_eq!(all["oso"]["not_compared"], words);
     }
     let hooks = Ran {
         from: From::Hooks,
@@ -411,4 +424,29 @@ fn what_does_not_show_is_escaped() {
     let all = reply("a", Some((&report, &facts)), None);
     assert_eq!(all["worker"]["summary"], "a\n\tb\\u{202e}c\\u{1b}[31m");
     assert_eq!(all["oso"]["files"][0]["path"], "a\\u{a}b");
+}
+
+#[test]
+fn a_time_has_its_zone() {
+    for (seconds, offset, said) in [
+        (0, 0, "1970-01-01T00:00:00+00:00"),
+        (1_798_347_731, 9 * 3600, "2026-12-27T14:02:11+09:00"),
+        (
+            1_798_347_731,
+            -(3 * 3600 + 1800),
+            "2026-12-27T01:32:11-03:30",
+        ),
+    ] {
+        assert_eq!(super::time(seconds, offset), said);
+    }
+}
+
+#[test]
+fn the_worker_is_told_its_number_and_what_oso_saw() {
+    let said = super::reply::filed(2, true, &facts());
+    assert_eq!(said["number"], 2);
+    assert_eq!(said["replaced_unread"], true);
+    assert_eq!(said["oso"]["since"], "changed: 2 files");
+    assert_eq!(said["orchestrator_told"], false);
+    assert!(!said.to_string().contains("WORKER"), "{said}");
 }
