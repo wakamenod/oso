@@ -261,7 +261,7 @@ impl App {
 
     /// Whether something of native session `key`'s process on opencode works, by the rule that holds its
     /// turns' ends back, and by the plugin's newest word.
-    fn process_works(&self, key: SessionKey) -> bool {
+    pub(in crate::app::sessions::hosting::native) fn process_works(&self, key: SessionKey) -> bool {
         let Some(native) = self.hosting.natives.map.get(&key) else {
             return false;
         };

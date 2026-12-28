@@ -274,6 +274,40 @@ fn oso_s_wake_is_its_own_row_never_the_persons() {
     assert_eq!(shown(&rows), "▸ Woken by oso · fix-login: turn ended.…\n");
 }
 
+/// By the line only oso writes first, live and once the conversation is loaded (ADR 0370).
+#[test]
+fn another_agents_message_is_its_own_row_never_the_persons() {
+    use crate::sessions::driver::claude::wire::transcript::Said;
+    use crate::sessions::tools::message::{Sender, message};
+    let given = message(Sender::Orchestrator, "orch", "0123456789", "Fix\nthat");
+    let its = |rows: &Rows| match &rows.rows()[0].kind {
+        Kind::Peer { from, body } => (from.clone(), body.clone()),
+        other => panic!("{other:?}"),
+    };
+    let expected = (Some("orch".to_owned()), "Fix\nthat".to_owned());
+    let mut rows = rows();
+    assert_eq!(rows.sent_first(&given), None);
+    assert_eq!(sending(&rows), "…@ from orch\n  Fix\n  that\n");
+    assert_eq!(rows.sending_back(), None, "nothing for the composer");
+    read(&mut rows, &replay(&given));
+    assert_eq!(sending(&rows), "");
+    assert_eq!(its(&rows), expected);
+    let mut loaded = Rows::new(PathBuf::from("/w"));
+    let said = Said::Prompt {
+        text: given.clone(),
+        uuid: None,
+        images: Default::default(),
+    };
+    let _ = loaded.past(vec![said], true);
+    assert_eq!(its(&loaded), expected);
+    // Refused before it was read, it waits for no replay and is no failure: it will be sent again.
+    let mut rows = Rows::new(PathBuf::from("/w"));
+    let _ = rows.sent_first(&given);
+    rows.not_taken(&given);
+    read(&mut rows, RESULT);
+    assert_eq!(sending(&rows), "");
+}
+
 /// One sent into the turn under way (ADR 0303) that the turn ended before reading is the next's,
 /// and unconfirmed only once that ended too.
 #[test]

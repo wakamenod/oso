@@ -47,6 +47,7 @@ mod close;
 mod drivers;
 mod finish;
 mod gone;
+mod message;
 mod moving;
 mod pull_add;
 mod question;

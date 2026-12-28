@@ -8,6 +8,7 @@ use std::ops::Range;
 
 use super::{Face, Rendered, one_line};
 use crate::sessions::native::rows::{Rows, Sending};
+use crate::sessions::tools::message::read_back;
 
 /// In its turn, sent into the turn under way (ADR 0303), and once its turn ended: the two columns
 /// `〉` takes, so that nothing moves as the bar comes (ADR 0327).
@@ -39,6 +40,11 @@ pub fn sending_rows(rows: &Rows, program: &str) -> Rendered {
             steers,
             ..
         } = sent;
+        // Another agent's message (ADR 0370): whose it is, by oso's line, and its own words.
+        let (from, text) = match read_back(text) {
+            Some((name, text)) if from.is_none() => (Some(name), text),
+            _ => (from, text),
+        };
         let from_here = out.faces.len();
         let mark = match (ended, steers) {
             (true, _) => UNCONFIRMED,

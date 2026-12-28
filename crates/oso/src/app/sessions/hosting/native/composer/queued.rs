@@ -99,7 +99,8 @@ impl App {
     /// Draws native session `key`'s queue as grey rows at its transcript's end, when they
     /// changed, and says how many wait in its modeline.
     pub(in crate::app::sessions::hosting::native) fn draw_queue(&mut self, key: SessionKey) {
-        let wake = self.wake_row(key);
+        // Another agent's message waits after the person's (ADR 0370), and oso's wake last (ADR 0302).
+        let below = [self.letter_row(key), self.wake_row(key)];
         let on_rows = self.point_on_queue(key);
         self.note_placeholder();
         let keys = (self.hosting.natives.placeholder())
@@ -111,12 +112,11 @@ impl App {
         let width = native.rows.width();
         native.composing.looked = Some((width, on_rows));
         let mut rows = queue_rows(&native.composing.queue, &keys, on_rows, width);
-        // oso's wake waits after the person's messages (ADR 0302).
-        if let Some(wake) = wake {
+        for row in below.into_iter().flatten() {
             if rows.is_empty() {
                 rows.push_str("Queued\n");
             }
-            rows.push_str(&wake);
+            rows.push_str(&row);
         }
         if rows == native.tail.text(Part::Queue).0 {
             self.write_native_note(key);
@@ -251,21 +251,32 @@ impl App {
             .map(|queued| queued.id)
     }
 
-    /// Whether `offset` of native session `key`'s transcript is on the wake's row, which
-    /// stands after the queued messages' rows.
+    /// Whether `offset` of native session `key`'s transcript is on the row of another agent's message,
+    /// which stands after the queued messages' rows.
+    pub(super) fn on_letter_row(&self, key: SessionKey, offset: usize) -> bool {
+        self.letter_row(key).is_some() && self.on_row_below(key, offset, 0)
+    }
+
+    /// As [`App::on_letter_row`], on the wake's row, which stands after that.
     pub(super) fn on_wake_row(&self, key: SessionKey, offset: usize) -> bool {
+        let before = usize::from(self.letter_row(key).is_some());
+        self.wake_row(key).is_some() && self.on_row_below(key, offset, before)
+    }
+
+    /// Whether `offset` is on the row `at`, from 0, of those below the queued messages'.
+    fn on_row_below(&self, key: SessionKey, offset: usize, at: usize) -> bool {
         let Some(native) = self.hosting.natives.map.get(&key) else {
             return false;
         };
         let place = native.part_place(Part::Queue);
-        if !place.contains(&offset) || self.wake_row(key).is_none() {
+        if !place.contains(&offset) {
             return false;
         }
         let Some(text) = self.editor.buffer(native.buffer).map(Buffer::text) else {
             return false;
         };
         let line = text.offset_to_point(offset).row - text.offset_to_point(place.start).row;
-        line == native.composing.queue().waiting().len() + 1
+        line == native.composing.queue().waiting().len() + 1 + at
     }
 
     /// `C-c C-q`: point to the queue's row `at`, from 0, in the transcript.

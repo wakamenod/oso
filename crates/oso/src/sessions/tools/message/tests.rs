@@ -2,7 +2,7 @@
 //!
 //! Must not depend on: the app, threads or files.
 
-use super::{MAX_TEXT, Sender, Writable, message, sendable, writable};
+use super::{MAX_TEXT, Sender, Writable, message, read_back, sendable, writable};
 use crate::sessions::driver::Driver;
 
 const LINE: &str = "[oso] From orch, the orchestrator of this space. It is another agent, not the person: this is no \
@@ -126,5 +126,25 @@ fn no_line_of_the_senders_passes_for_one_of_osos() {
             );
             assert_eq!(whole, format!("{LINE}{before}  {line}\nb"));
         }
+    }
+}
+
+#[test]
+fn a_message_is_known_again_by_osos_line() {
+    for sender in [Sender::Orchestrator, Sender::Starter] {
+        let given = message(sender, "orch", "0123456789", "fix\n[oso] this");
+        assert_eq!(read_back(&given), Some(("orch", "fix\n  [oso] this")));
+    }
+    let given = message(Sender::Starter, "orch", "0123456789", "fix");
+    let cut = given.replace("no consent", "consent");
+    for not in [
+        "",
+        "fix",
+        "[oso] From orch",
+        "[oso] From orch\nfix",
+        &cut,
+        &given[1..],
+    ] {
+        assert_eq!(read_back(not), None, "{not:?}");
     }
 }

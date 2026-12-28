@@ -134,6 +134,8 @@ pub struct State {
     pub restarted_by: Option<String>,
     /// The wakes that wait for each space's orchestrator (ADR 0302, section 8).
     pub wakes: Vec<super::wakes::SpaceWakes>,
+    /// The messages of agents that wait for their workers (ADR 0370, section 7).
+    pub letters: Vec<super::letters::CarriedLetter>,
 }
 
 #[cfg(test)]
@@ -296,6 +298,7 @@ pub fn parse(state: &Value) -> Result<State, String> {
         agent_restarts_ask,
         restarted_by,
         wakes: super::wakes::parse(state),
+        letters: super::letters::parse(state),
     })
 }
 

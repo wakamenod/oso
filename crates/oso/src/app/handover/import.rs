@@ -46,6 +46,7 @@ impl App {
             state.native_carried.clear();
             state.native_windows.clear();
             state.wakes.clear();
+            state.letters.clear();
         }
         let judging = match self.import_state(state) {
             Ok(judging) => judging,
@@ -118,6 +119,7 @@ impl App {
         self.agent_restarts_carried(state.agent_restarts_ask, state.restarted_by.as_deref());
         let remote_off = std::mem::replace(&mut state.native_remote_off, Ok(Vec::new()));
         let wakes = std::mem::take(&mut state.wakes);
+        let letters = std::mem::take(&mut state.letters);
         let histories = state
             .histories
             .iter()
@@ -247,6 +249,7 @@ impl App {
         self.remote_turned_off_carried(remote_off);
         self.natives_carried(native_resumes);
         self.wakes_carried(wakes);
+        self.letters_carried(letters);
         self.natives_carried_running(native_carried);
         if let (Some((text, facts)), Some(buffer)) = (scratch_text, self.editor.buffer_mut(scratch))
         {

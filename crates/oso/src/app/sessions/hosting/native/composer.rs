@@ -45,6 +45,7 @@ use super::NativeSessions;
 use super::interrupting::Interrupted;
 use crate::app::App;
 use crate::app::sessions::withheld_draft;
+use crate::sessions::native::letters::Letters;
 use crate::sessions::native::queue::{MAX_MESSAGE, Queue, Refusal, Sent, Turn};
 use crate::sessions::native::steering::Steering;
 use crate::sessions::state::Target;
@@ -60,6 +61,8 @@ pub(super) struct Composing {
     /// `*compose: NAME*`, once docked.
     pub(super) buffer: Option<BufferId>,
     queue: Queue,
+    /// The message of another agent's to it (ADR 0370).
+    pub(super) letters: Letters,
     /// The messages of the queue's rows as drawn, so that point stays on its own.
     drawn: Vec<u64>,
     /// The width the queue's rows were drawn for, and whether point was on them, so that they are
@@ -87,6 +90,16 @@ pub(super) struct Composing {
     pub(super) doing: Option<crate::sessions::native::doing::Doing>,
     /// Whether its calls under way run, as the last frame had it, and none waits (`doing`).
     pub(super) runs: bool,
+}
+
+/// Whose a message is that oso writes to a session, as its row says.
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Whose<'a> {
+    Person,
+    /// oso's own wake, whose row says this (ADR 0302).
+    Oso(&'a str),
+    /// Another agent's, below oso's line (ADR 0370).
+    Agent,
 }
 
 impl Composing {
@@ -222,6 +235,9 @@ impl App {
             },
             NativeAction::DropQueued if offset.is_some_and(|at| self.on_wake_row(key, at)) => {
                 self.drop_wake(key);
+            }
+            NativeAction::DropQueued if offset.is_some_and(|at| self.on_letter_row(key, at)) => {
+                self.drop_letter(key);
             }
             NativeAction::EditQueued | NativeAction::DropQueued | NativeAction::MoveQueued(_) => {
                 match offset.and_then(|at| self.queued_at(key, at)) {
@@ -363,16 +379,17 @@ impl App {
 
     /// Writes `text` to native session `key` as the person's message. Whether it went.
     fn deliver(&mut self, key: SessionKey, text: &str) -> bool {
-        self.write_message(key, text, None)
+        self.write_message(key, text, Whose::Person)
     }
 
     /// Writes `text`, oso's wake whose row says `summary`, to native session `key` (ADR 0302):
     /// as the person's message goes, but its row is oso's. Whether it went.
     pub(super) fn write_wake(&mut self, key: SessionKey, text: &str, summary: &str) -> bool {
-        self.write_message(key, text, Some(summary))
+        self.write_message(key, text, Whose::Oso(summary))
     }
 
-    fn write_message(&mut self, key: SessionKey, text: &str, wake: Option<&str>) -> bool {
+    /// Writes `text` to native session `key`, its row being `whose`. Whether it went.
+    pub(super) fn write_message(&mut self, key: SessionKey, text: &str, whose: Whose<'_>) -> bool {
         // Every message passes here: one queued before the list named an alias too.
         if self.slash_refused(key, text) {
             return false;
@@ -389,10 +406,11 @@ impl App {
                 native.composing.note_turn(key, true, "oso wrote");
                 // The CLI replays no command it runs: the person's row is shown now (step 2d).
                 // Any other message shows as being sent, until its replay.
-                let change = match (wake, native.commands.runs(text)) {
-                    (Some(summary), _) => native.rows.sent_wake(text, summary),
-                    (None, true) => Some(native.rows.sent_command(text)),
-                    (None, false) => native.rows.sent(text),
+                let change = match (whose, native.commands.runs(text)) {
+                    (Whose::Agent, _) => native.rows.sent_first(text),
+                    (Whose::Oso(summary), _) => native.rows.sent_wake(text, summary),
+                    (Whose::Person, true) => Some(native.rows.sent_command(text)),
+                    (Whose::Person, false) => native.rows.sent(text),
                 };
                 super::draw(&mut self.editor, native, change);
                 // A `/model` or `/effort` is noted once its turn's result says it was taken.
@@ -446,6 +464,7 @@ impl App {
             native.composing.busy = false;
             native.composing.steering.process_ended();
             native.composing.queue.ended();
+            native.composing.letters.ended();
             native.composing.suggestion = None;
         }
         self.draw_queue(key);

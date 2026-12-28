@@ -259,6 +259,8 @@ impl App {
         self.sweep_remote_off();
         // After the sweep: no message goes to a session whose buffer was just killed.
         self.send_waiting_queues();
+        // After the person's: another agent's message to a worker (ADR 0370).
+        self.send_waiting_letters();
         // After the person's: a worker's end wakes its orchestrator (ADR 0302).
         self.send_waiting_wakes();
         // After the wakes: an end whose wake went is told, and its host is told so.

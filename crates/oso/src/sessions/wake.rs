@@ -168,6 +168,26 @@ pub struct Holds {
     pub typed_ago: Option<Duration>,
 }
 
+impl Holds {
+    /// What holds a wake, but for the rates: what is the person's comes first.
+    pub fn why(self) -> Option<Why> {
+        Some(if self.off {
+            Why::Off
+        } else if self.busy {
+            Why::Busy
+        } else if self.persons_queued {
+            Why::PersonsQueued
+        } else if self.request {
+            Why::Request
+        } else if self.paused {
+            Why::Paused
+        } else {
+            let left = TYPING_QUIET.checked_sub(self.typed_ago?)?;
+            return (!left.is_zero()).then_some(Why::Typing(left));
+        })
+    }
+}
+
 /// Whether a wake goes now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Next {
@@ -347,28 +367,10 @@ impl Wakes {
         if !self.due() {
             return Next::Nothing;
         }
-        let why = if holds.off {
-            Why::Off
-        } else if holds.busy {
-            Why::Busy
-        } else if holds.persons_queued {
-            Why::PersonsQueued
-        } else if holds.request {
-            Why::Request
-        } else if holds.paused {
-            Why::Paused
-        } else if let Some(left) = holds
-            .typed_ago
-            .and_then(|ago| TYPING_QUIET.checked_sub(ago))
-            && !left.is_zero()
-        {
-            Why::Typing(left)
-        } else if let Some(left) = self.window_left(now) {
-            left
-        } else {
-            return Next::Go;
-        };
-        Next::Wait(why)
+        match holds.why().or_else(|| self.window_left(now)) {
+            Some(why) => Next::Wait(why),
+            None => Next::Go,
+        }
     }
 
     /// How long the windows hold a wake at `now`, if they do.

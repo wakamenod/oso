@@ -67,6 +67,7 @@ mod order;
 pub mod pair;
 pub mod pieces;
 use internal::{behind_internal, handed_over};
+pub mod letters;
 mod look;
 pub mod native_carried;
 pub mod native_drafts;
