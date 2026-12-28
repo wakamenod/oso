@@ -1,5 +1,5 @@
 //! A worker whose turn ended goes on with a message of its own queue (ADR 0302, section 1, as
-//! amended): that end is held, and wakes once the worker goes on no more, by whatever way that
+//! amended), or with one of another agent's that waits for it (ADR 0370, section 3): that end is held, and wakes once the worker goes on no more, by whatever way that
 //! came.
 //!
 //! Must not depend on: key presses or how a frame is drawn.
@@ -13,6 +13,7 @@
 use super::{Native, Turn};
 use crate::app::App;
 use crate::sessions::identity::SessionId;
+use crate::sessions::native::queue::Queue;
 use crate::sessions::spaces::SpaceId;
 use crate::sessions::worker::SessionKey;
 
@@ -27,17 +28,29 @@ impl Native {
     /// Whether the ends to be kept now are followed by a message that waited: one went, or the next
     /// goes by itself.
     pub(super) fn takes_going_on(&mut self) -> bool {
-        std::mem::take(&mut self.turn.goes_on) || self.composing.queue().goes_by_itself()
+        std::mem::take(&mut self.turn.goes_on) || self.next_goes_by_itself()
+    }
+
+    /// Whether a message waits for it that goes by itself.
+    fn next_goes_by_itself(&self) -> bool {
+        let letter = self.composing.letters.waiting().is_some();
+        next_goes(self.composing.queue(), letter)
     }
 
     /// Whether a turn runs, or comes with no word of the person's.
     pub(super) fn goes_on(&self) -> bool {
         self.stream.is_some()
             && (self.composing.busy
-                || self.composing.queue().goes_by_itself()
+                || self.next_goes_by_itself()
                 // Held on opencode, as its work goes on.
                 || !self.turn.ends.is_empty())
     }
+}
+
+/// Whether a message goes with no word of the person's: the first of the `queue`, or, where that
+/// holds none of theirs and is not paused, another agent's, `letter`.
+fn next_goes(queue: &Queue, letter: bool) -> bool {
+    queue.goes_by_itself() || (letter && queue.is_empty() && queue.paused().is_none())
 }
 
 impl App {
@@ -63,10 +76,12 @@ impl App {
             let key = (self.hosting.table().iter())
                 .find(|session| session.id == id)
                 .map(|session| session.key);
+            let letters = &self.hosting.natives.waking.carried_letters;
+            let carried = letters.iter().any(|(worker, _)| *worker == id);
             // One a restart carries is not here yet.
             if key.is_some_and(|key| {
                 let native = self.hosting.natives.map.get(&key);
-                native.is_some_and(Native::goes_on) || self.native_awaited(key)
+                native.is_some_and(Native::goes_on) || self.native_awaited(key) || carried
             }) {
                 continue;
             }
@@ -79,5 +94,151 @@ impl App {
                 self.draw_wake(at);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Instant;
+
+    use oso_core::buffer::Buffer;
+    use oso_core::editor::Editor;
+
+    use super::super::super::markdown::tests::native;
+    use super::super::watch_turn;
+    use super::{Native, next_goes};
+    use crate::sessions::driver::event::Event;
+    use crate::sessions::driver::event::turn::{Fault, How, TurnEnded};
+    use crate::sessions::identity::SessionId;
+    use crate::sessions::native::letters::{Letter, Next, Outcome, Told};
+    use crate::sessions::native::queue::Queue;
+    use crate::sessions::wake::{Ending, Holds, Rule, State, Wakes};
+
+    fn from() -> SessionId {
+        SessionId::parse("0123abcd-0123-4567-89ab-0123456789ab").unwrap()
+    }
+
+    fn with_letter() -> Native {
+        let mut editor = Editor::with_buffer(Buffer::from_text("*scratch*", ""));
+        let mut native = native(editor.add_native_session_buffer("*opencode: a*"));
+        let letter = Letter {
+            from: from(),
+            text: "Fix it".into(),
+        };
+        native.composing.letters.put(letter, false).unwrap();
+        native
+    }
+
+    /// The message goes, as the app has it go: its turn starts.
+    fn goes(native: &mut Native) {
+        let next = (native.composing.letters).next(Holds::default(), Instant::now(), |letter| {
+            Some(letter.text.clone())
+        });
+        assert!(matches!(next, Next::Write(_)), "{next:?}");
+        native.turn.sent_on();
+    }
+
+    fn ended(how: How) -> Event {
+        Event::TurnEnded {
+            turn: TurnEnded {
+                uuid: Some("prompt-1".into()),
+                how,
+                ..TurnEnded::default()
+            },
+            local: None,
+        }
+    }
+
+    fn failed(why: &str) -> Event {
+        ended(How::Failed {
+            kind: Fault::Error,
+            why: Some(why.into()),
+        })
+    }
+
+    /// The ends to be kept now, and whether the worker goes on after them.
+    fn kept(native: &mut Native) -> (usize, bool) {
+        let goes_on = native.takes_going_on();
+        (std::mem::take(&mut native.turn.ends).len(), goes_on)
+    }
+
+    #[test]
+    fn an_end_before_another_agents_message_is_held_whether_it_waits_or_went() {
+        let mut waits = with_letter();
+        watch_turn(&mut waits, &ended(How::Done), true);
+        assert_eq!(kept(&mut waits), (1, true));
+
+        let mut went = with_letter();
+        watch_turn(&mut went, &ended(How::Done), true);
+        goes(&mut went);
+        assert_eq!(kept(&mut went), (1, true));
+        watch_turn(&mut went, &ended(How::Done), true);
+        went.composing.letters.taken();
+        assert_eq!(kept(&mut went), (1, false), "its own turn was the last");
+    }
+
+    /// Behind a queue that is paused or edited it goes only once the person lets that go on, so nothing
+    /// is held for it.
+    #[test]
+    fn a_message_behind_a_paused_or_an_edited_queue_holds_no_end() {
+        let mut queue = Queue::default();
+        assert!(!next_goes(&queue, false));
+        assert!(next_goes(&queue, true));
+        queue.ahead("use ls".to_owned());
+        assert!(next_goes(&queue, true), "after the person's");
+        let first = queue.waiting().next().unwrap().id;
+        queue.edit(first);
+        assert!(!next_goes(&queue, true), "the person edits theirs");
+        queue.give_up_edit();
+        queue.interrupted();
+        assert!(!next_goes(&queue, true), "paused");
+    }
+
+    /// Refused as a turn runs, it waits again and no turn of its failed; as the session ends it is not sent, and the end
+    /// held before it wakes, once.
+    #[test]
+    fn a_message_that_waits_is_refused_and_never_sent_leaves_one_wake() {
+        let mut native = with_letter();
+        let mut wakes = Wakes::default();
+        watch_turn(&mut native, &ended(How::Done), true);
+        goes(&mut native);
+        assert_eq!(kept(&mut native), (1, true));
+        let ending = Ending {
+            worker: from(),
+            name: "proj".into(),
+            state: State::TurnEnded,
+            took: None,
+            cost_usd: None,
+            reported: None,
+            report: None,
+        };
+        wakes.goes_on(ending, Rule::End, false);
+
+        let refused = failed("Internal error: Session already has an active ACP prompt: ses_1");
+        watch_turn(&mut native, &refused, true);
+        assert_eq!(native.letter_heard(std::slice::from_ref(&refused)), None);
+        assert_eq!(kept(&mut native), (0, true), "no end, and it waits again");
+        assert!(!wakes.due());
+
+        assert_eq!(native.composing.letters.ended(), Some(from()));
+        let told = native.composing.letters.said_to(&from());
+        assert_eq!(told, Some(Told::Over(Outcome::NotSent)));
+        assert!(!native.next_goes_by_itself());
+        wakes.over(&from(), false);
+        let text = wakes.take(Instant::now()).expect("due").text();
+        assert_eq!(text.matches("proj: turn ended").count(), 1, "{text}");
+        assert!(wakes.is_empty());
+    }
+
+    /// Any other failure is one, and so is a refusal of what is no message of another agent's.
+    #[test]
+    fn another_failure_ends_the_turn() {
+        let refused = "Session already has an active ACP prompt";
+        let mut native = with_letter();
+        watch_turn(&mut native, &failed(refused), true);
+        assert_eq!(kept(&mut native).0, 1, "none goes");
+        goes(&mut native);
+        watch_turn(&mut native, &failed("overloaded"), true);
+        assert_eq!(kept(&mut native).0, 1);
     }
 }

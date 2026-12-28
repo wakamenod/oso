@@ -63,6 +63,10 @@ tools ask as they did.
   not within 20 s of typing in a composer that holds text.
 - **At most one waits for each worker.** A second call is refused and says so; with `replace: true` it takes the first one's
   place.
+- **While it waits, the worker goes on:** the end of the turn before it wakes no orchestrator yet, and one wake comes after the
+  last turn, as with a message of the person's (the author, 2026-12-28; ADR 0302, "A worker with a queued message, as
+  amended"). If the message is dropped, or not sent as the session ends, that wake goes then. A message refused because a turn
+  runs was no turn: it does not count as a failed one, and wakes no one.
 - **The reply** is `sent` or `waits`, with what it waits for in oso's words: a turn, the person, a request. It never waits
   itself. `session_state` says `message: waits`, or that it was sent.
 - **If opencode refuses it because a turn runs,** it waits again ("Measured"). After any other refusal, or if the process ends

@@ -25,6 +25,13 @@ use crate::sessions::worker::SessionKey;
 const TARGET: &str = "oso::letters";
 
 impl Native {
+    /// Whether `event` refuses the message that goes because a turn runs: no turn began with it, and it waits again.
+    pub(super) fn letter_refused(&self, event: &Event) -> bool {
+        let refused =
+            matches!(event, Event::TurnEnded { turn, .. } if refused_for_a_turn(&turn.how));
+        refused && self.composing.letters.goes().is_some()
+    }
+
     /// What the stream said, `events`, of the message that goes: it was taken, or refused. Who is to be told that it was not
     /// sent, if it was neither.
     pub(in crate::app::sessions::hosting::native) fn letter_heard(
@@ -184,11 +191,13 @@ impl App {
             }
             Next::Write(given) => {
                 log::debug!(target: TARGET, "a message goes to {key:?}");
-                if !self.write_message(key, &given.0, Whose::Agent)
-                    && let Some(native) = self.hosting.natives.map.get_mut(&key)
-                    && let Some(from) = native.composing.letters.not_written()
-                {
-                    self.tell_letter_lost(key, &from, Outcome::NotSent);
+                let went = self.write_message(key, &given.0, Whose::Agent);
+                if let Some(native) = self.hosting.natives.map.get_mut(&key) {
+                    if went {
+                        native.turn.sent_on();
+                    } else if let Some(from) = native.composing.letters.not_written() {
+                        self.tell_letter_lost(key, &from, Outcome::NotSent);
+                    }
                 }
                 // Its row, also when only the clock brought it.
                 self.request_redraw();
