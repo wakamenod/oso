@@ -36,6 +36,8 @@ mod enghi_dates;
 mod files;
 #[cfg(unix)]
 mod flutter;
+#[cfg(target_os = "macos")]
+mod flutter_simulator;
 mod folds;
 mod git_agent;
 mod git_annotate;

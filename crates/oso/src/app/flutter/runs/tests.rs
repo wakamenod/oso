@@ -5,6 +5,7 @@
 use super::start::{Settled, Wanted, settle};
 use super::*;
 use crate::app::flutter::kept::Chosen;
+use crate::app::flutter::simulators::Simulator;
 use crate::app::flutter::wire::Device;
 
 fn device(id: &str, name: &str) -> Device {
@@ -28,14 +29,14 @@ fn a_kept_device_runs_as_soon_as_it_is_there_and_else_the_choice_opens_at_the_en
     let kept = chosen("a", "Old name");
     let there = [device("b", "B"), device("a", "A")];
     let run = Settled::Run(chosen("a", "A"));
-    assert_eq!(settle(Wanted::Kept(&kept), &there, false), run);
+    assert_eq!(settle(Wanted::Kept(&kept), &there, &[], false), run);
     assert_eq!(
-        settle(Wanted::Kept(&kept), &there[..1], false),
+        settle(Wanted::Kept(&kept), &there[..1], &[], false),
         Settled::Wait
     );
     // The only one there is, but not the one chosen.
     assert_eq!(
-        settle(Wanted::Kept(&kept), &there[..1], true),
+        settle(Wanted::Kept(&kept), &there[..1], &[], true),
         Settled::Choose
     );
 }
@@ -43,7 +44,7 @@ fn a_kept_device_runs_as_soon_as_it_is_there_and_else_the_choice_opens_at_the_en
 #[test]
 fn a_named_device_is_an_id_first_then_a_name() {
     let there = [device("x", "y"), device("y", "Phone")];
-    let run = |named| settle(Wanted::Named(named), &there, true);
+    let run = |named| settle(Wanted::Named(named), &there, &[], true);
     assert_eq!(run("y"), Settled::Run(chosen("y", "Phone")));
     assert_eq!(run("Phone"), Settled::Run(chosen("y", "Phone")));
     assert_eq!(run("Tablet"), Settled::Choose);
@@ -52,11 +53,33 @@ fn a_named_device_is_an_id_first_then_a_name() {
 #[test]
 fn with_none_wanted_only_a_lone_device_runs_once_all_are_told() {
     let there = [device("a", "A"), device("b", "B")];
-    let run = |devices: &[Device], whole| settle(Wanted::Only, devices, whole);
+    let run = |devices: &[Device], whole| settle(Wanted::Only, devices, &[], whole);
     assert_eq!(run(&there[..1], false), Settled::Wait);
     assert_eq!(run(&there[..1], true), Settled::Run(chosen("a", "A")));
     assert_eq!(run(&there, true), Settled::Choose);
     assert_eq!(run(&[], true), Settled::Choose);
+}
+
+#[test]
+fn a_simulator_that_is_not_listed_is_woken_once_all_are_told() {
+    let phone = Simulator {
+        id: "a".into(),
+        name: "A".into(),
+        system: "iOS 26.5".into(),
+        on: false,
+    };
+    let known = std::slice::from_ref(&phone);
+    let kept = chosen("a", "A");
+    let wanted = Wanted::Kept(&kept);
+    let there = [device("b", "B")];
+    assert_eq!(settle(wanted, &there, known, false), Settled::Wait);
+    let wake = Settled::Wake(phone.clone());
+    assert_eq!(settle(wanted, &there, known, true), wake);
+    assert_eq!(settle(Wanted::Named("A"), &there, known, true), wake);
+    // One that Flutter lists runs at once.
+    let listed = [device("a", "A")];
+    let run = Settled::Run(chosen("a", "A"));
+    assert_eq!(settle(wanted, &listed, known, false), run);
 }
 
 #[test]

@@ -23,15 +23,17 @@ use super::starts::{project, record_line};
 use super::typing;
 
 /// A trusted project with a package in `packages/app`, whose link leads to the made-up SDK.
-struct Flow {
-    scratch: Scratch,
+pub(super) struct Flow {
+    pub(super) scratch: Scratch,
     config: PathBuf,
-    file: PathBuf,
-    sdk: PathBuf,
+    pub(super) file: PathBuf,
+    pub(super) sdk: PathBuf,
+    /// More variables oso starts with.
+    pub(super) more: Vec<(&'static str, PathBuf)>,
 }
 
 impl Flow {
-    fn new(name: &str) -> Self {
+    pub(super) fn new(name: &str) -> Self {
         let scratch = Scratch::new(name);
         set_mode(scratch.path(), 0o700);
         let sdk = scratch.path().join("home/fvm/versions/9.9.9");
@@ -58,11 +60,12 @@ impl Flow {
             config,
             file,
             sdk,
+            more: Vec::new(),
         }
     }
 
     /// Starts oso at the package's file, and waits for Flutter's commands.
-    fn start(&self) -> App {
+    pub(super) fn start(&self) -> App {
         let mut app = self.start_at(&self.file);
         app.wait_for("Flutter's commands", |state| !hides_flutter(state));
         app
@@ -71,15 +74,13 @@ impl Flow {
     fn start_at(&self, file: &Path) -> App {
         let home = self.scratch.path().join("home");
         let cache = home.join("fvm");
-        let mut app = App::start_with_file_config_and_env(
-            file,
-            self.scratch.path(),
-            &self.config,
-            &[
-                ("HOME", home.as_os_str()),
-                ("FVM_CACHE_PATH", cache.as_os_str()),
-            ],
-        );
+        let mut set = vec![
+            ("HOME", home.as_os_str()),
+            ("FVM_CACHE_PATH", cache.as_os_str()),
+        ];
+        set.extend(self.more.iter().map(|(name, at)| (*name, at.as_os_str())));
+        let mut app =
+            App::start_with_file_config_and_env(file, self.scratch.path(), &self.config, &set);
         app.wait_until_ready();
         // The project is found off the UI thread, and its trust with it.
         app.wait_for("the trusted project in the modeline", |state| {
@@ -89,7 +90,7 @@ impl Flow {
     }
 
     /// What the fake was asked so far.
-    fn asked(&self) -> String {
+    pub(super) fn asked(&self) -> String {
         fs::read_to_string(self.sdk.join("bin/fake-flutter.log")).unwrap_or_default()
     }
 }
@@ -99,31 +100,32 @@ fn hides_flutter(state: &Value) -> bool {
 }
 
 /// Quits `app` as the person does, its records written.
-fn quit(mut app: App) {
+pub(super) fn quit(mut app: App) {
     let _ = app.exchange("exit", None);
     app.wait_for_exit();
 }
 
-fn label(state: &Value) -> &str {
+pub(super) fn label(state: &Value) -> &str {
     state["prompts"][0]["prompt"].as_str().unwrap_or_default()
 }
 
-fn listed(state: &Value, count: usize) -> bool {
+pub(super) fn listed(state: &Value, count: usize) -> bool {
     let completion = &state["prompts"][0]["completion"];
     completion["pending"] == json!(false)
         && (completion["rows"].as_array()).is_some_and(|rows| rows.len() == count)
 }
 
 /// Opens the prompt, and gives the state once it lists `count` rows and its label is `wanted`.
-fn devices(app: &mut App, count: usize, wanted: &str) -> Value {
+pub(super) fn devices(app: &mut App, count: usize, wanted: &str) -> Value {
     app.send_keys(&format!("M-x {} RET", typing("flutter-select-device")));
     app.wait_for("the devices listed", |state| {
         listed(state, count) && label(state) == wanted
     })
 }
 
-fn echo_is(app: &mut App, wanted: &str) {
-    app.wait_for("the echo area to say so", |state| state["echo"] == wanted);
+pub(super) fn echo_is(app: &mut App, wanted: &str) {
+    let what = format!("{wanted:?} in the echo area");
+    app.wait_for(&what, |state| state["echo"] == wanted);
 }
 
 #[test]
@@ -486,6 +488,6 @@ fn a_restart_names_the_app_that_runs_and_ends_it() {
     assert_eq!(flow.asked().matches("app.stop").count(), 1, "it was asked");
 }
 
-fn windows(state: &Value) -> usize {
+pub(super) fn windows(state: &Value) -> usize {
     state["windows"].as_array().map_or(0, Vec::len)
 }

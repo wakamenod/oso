@@ -23,6 +23,7 @@ use super::places::Base;
 use super::run::{Ended, Handle, Piece, Ran};
 use crate::git::TrustedRoot;
 use start::Starting;
+pub(super) use start::Wanted;
 
 mod start;
 
@@ -301,6 +302,10 @@ impl App {
         {
             return self.editor.echo("The app is not started");
         }
+        if self.stop_simulator_wait_of(root.as_deref()) {
+            return self.editor.echo("The app is not started");
+        }
+        let runs = &mut self.flutter.runs;
         let run = (runs.runs.iter_mut()).find(|run| Some(run.trust.path()) == root.as_deref());
         let Some(run) = run else {
             return self.editor.echo("No Flutter app runs here");

@@ -395,7 +395,8 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   `pipes.rs` reads what it writes. `flutter/daemon.rs` keeps one `flutter daemon` on `oso-flutter`,
   its protocol read by `wire.rs` and `talk.rs`; `devices.rs` is the prompt on the UI thread, filled
   with `give_rows` as the daemon tells; `kept.rs` keeps the choices in `flutter/projects`, on
-  `oso-flutter-kept`. `runs/start.rs` settles the arguments (`arguments.rs`) and the device of
+  `oso-flutter-kept`. `simulators.rs` joins the simulators of `simctl` to these rows by their
+  UDID, and holds the run that waits for one to turn on. `runs/start.rs` settles the arguments (`arguments.rs`) and the device of
   `flutter-run`, and `runs.rs` keeps one app a project root and its log; `run.rs` starts, reads and stops each `flutter run --machine` on a thread of its own,
   `oso-flutter-run`, and `run/heard.rs` turns its lines into text for the log, its errors marked (`run/piece.rs`).
   `places.rs` finds the file a place in the log names, on `oso-flutter-place`. `gets.rs` has `run.rs`
@@ -406,7 +407,7 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
 - **The device pane** (`app/device.rs` and `app/device/`, [ADR 0357](adr/0357-a-device-pane.md)) is on macOS only. The
   thread `oso-devices` (`worker.rs`) does what `simctl` is asked for (`simctl.rs`, `stills.rs`). `shown.rs` decides,
   with no editor or thread in it, when a still is due, when the live picture runs, and what the header and the text say.
-  `choose.rs` is the prompt, `picture.rs` draws, and `carried.rs` takes the buffers over a restart. The thread
+  `choose.rs` is the prompt, `asked.rs` lists and turns on simulators for the Flutter commands, `picture.rs` draws, and `carried.rs` takes the buffers over a restart. The thread
   `oso-device-frames` (`live.rs`) owns `oso-device`'s `Lives`: it looks for the helper and the Xcode, starts and stops
   the helpers, and writes each newest frame into a buffer of the GPU's (`oso_render::LiveFrames`). The UI thread
   (`frames.rs`) gets a handle to it, copies no pixel, and asks for a frame at every second refresh

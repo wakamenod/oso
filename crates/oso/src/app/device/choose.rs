@@ -44,7 +44,7 @@ fn rows(devices: &[Device]) -> Vec<String> {
 }
 
 impl App {
-    fn simulator_candidates(&self) -> Arc<[Candidate]> {
+    pub(super) fn simulator_candidates(&self) -> Arc<[Candidate]> {
         let known = &self.devices.known;
         (rows(known).iter().zip(known))
             .map(|(row, device)| {
@@ -64,9 +64,13 @@ impl App {
         let rows = self.simulator_candidates();
         let known = !rows.is_empty();
         self.editor.set_listed(DEVICES_LIST, rows);
+        let from = self.editor.current().0.buffer();
         let Some(prompt) = self.open_host_prompt(CHOOSE_COMMAND) else {
             return;
         };
+        self.devices.prompt = Some(prompt);
+        self.devices.first = None;
+        self.find_kept_simulator(from);
         if !known {
             self.editor.await_rows(prompt);
         }
@@ -84,10 +88,12 @@ impl App {
             Ok(list) => {
                 let none = list.is_empty();
                 self.devices.known = list;
+                self.order_devices();
                 none.then(|| NONE.to_owned())
             }
             Err(why) => Some(why),
         };
+        self.tell_simulators(why.is_none());
         let rows = self.simulator_candidates();
         self.editor.set_listed(DEVICES_LIST, rows.clone());
         let Some(prompt) = self.devices.choosing.take() else {
@@ -110,21 +116,33 @@ impl App {
         let Some(device) = at.map(|at| self.devices.known[at].clone()) else {
             return self.editor.echo("That device is gone: choose again");
         };
+        if let Err(why) = self.open_device(&device) {
+            self.editor.echo(why);
+        }
+    }
+
+    /// Shows `device` in another window, turning it on if it is off.
+    ///
+    /// # Errors
+    ///
+    /// That there is no room for a window, so nothing was turned on.
+    pub(super) fn open_device(&mut self, device: &Device) -> Result<(), &'static str> {
         let there = (self.devices.of_udid(&device.udid)).map(|shown| shown.buffer);
         // The window first: with no room for one, nothing is turned on.
         let window = match there.filter(|buffer| self.device_seen(*buffer).0) {
             Some(_) => None,
             None => match other_or_split(&mut self.editor, Some(ACROSS)) {
                 Ok(window) => Some(window),
-                Err(_) => return self.editor.echo(NO_ROOM),
+                Err(_) => return Err(NO_ROOM),
             },
         };
-        let buffer = there.unwrap_or_else(|| self.add_device(&device));
+        let buffer = there.unwrap_or_else(|| self.add_device(device));
         if let Some(window) = window {
             self.show_device(window, buffer);
         }
-        self.start_device(&device, buffer);
+        self.start_device(device, buffer);
         self.request_redraw();
+        Ok(())
     }
 
     fn show_device(&mut self, window: WindowId, buffer: BufferId) {
@@ -181,7 +199,8 @@ impl App {
             return;
         };
         // Its boot is waited for already.
-        if shown.boot.is_some() {
+        if let Some(boot) = &shown.boot {
+            shown.again = boot.stopped();
             return;
         }
         if device.power == Power::On {
@@ -190,7 +209,13 @@ impl App {
             }
             return shown.wanted_again(now);
         }
-        match self.send_device(Job::Boot(device.udid.clone())) {
+        self.boot_device(&device.udid, buffer);
+    }
+
+    /// Has `udid` turned on, which `buffer` shows, and waits for it.
+    pub(super) fn boot_device(&mut self, udid: &Udid, buffer: BufferId) {
+        let now = Instant::now();
+        match self.send_device(Job::Boot(udid.clone())) {
             Some(handle) => {
                 if let Some(shown) = self.devices.of_buffer(buffer) {
                     shown.boots(handle, now);

@@ -878,16 +878,19 @@ it fails, and which agents cannot read. `C-u C-c f g` ends one that takes too lo
 
 `M-x flutter-select-device` chooses the device a Flutter package runs on. The prompt lists the
 devices, then the emulators that are not running, and says which device is kept now; an emulator you
-choose is started, and becomes the device once it is up. oso asks the SDK's own `flutter daemon`,
+choose is started, and becomes the device once it is up. On macOS it lists your iOS simulators by name;
+one that is off is turned on beside the code, as by `device-open` below, with no window of Apple's.
+oso asks the SDK's own `flutter daemon`,
 only in a project you trust, and stops it after 10 minutes with no question; an Android emulator it
 started stays open. The choice is kept over restarts, for the package in every worktree of the
 repository, in `flutter/projects` in oso's state directory. `M-x flutter-forget` forgets it, and
 `C-u M-x flutter-forget` forgets every package's.
 
 `M-x flutter-run` runs the app of the file's package, the nearest directory with a `pubspec.yaml`, on
-the device kept for it, else on `[flutter] device`, else on the only one there is. With several, or
-when that one is not there, it asks for the device and runs on what you choose. Only in a project
-you trust.
+the device kept for it, else on `[flutter] device`, else on the simulator that is on in oso, else on the
+only one there is. With several, or when that one is not there, it asks for the device and runs on what
+you choose. If your device is a simulator that is off, oso turns it on beside the code first; `C-g` ends
+the wait, and the app does not run. Only in a project you trust.
 
 - What the tool and the app write goes to `*flutter: PACKAGE*`, its last 8 MiB, never on disk. `M-x
   flutter-show-log` shows it in another window. It also shows by itself, without taking the cursor,
@@ -948,7 +951,8 @@ modes = ["rust", "go"]             # every mode if left out
 
 `M-x device-open` shows a simulator in the other window, in a black frame, and the cursor stays in the
 code. It lists the simulators that Xcode has, those that are on first. One that is off is turned on,
-which takes most of a minute the first time; no window of Apple's opens. With one window, the frame is
+which takes most of a minute the first time; no window of Apple's opens. In a Flutter package, the
+package's own simulator comes first. With one window, the frame is
 split: to the right if it has 80 columns or more, else below.
 
 It is a still picture, about two seconds behind: a new one comes 2 seconds after the last, while a

@@ -72,6 +72,9 @@ pub(super) struct Shown {
     pub(super) picture: Picture,
     /// Stops the wait for its boot.
     pub(super) boot: Option<Arc<Handle>>,
+    /// It was asked for again while the wait for its boot was stopping: that wait's end starts
+    /// another.
+    pub(super) again: bool,
     /// A still is on its way.
     pub(super) taking: bool,
     /// When the next still is due; `None` for no more by themselves.
@@ -116,6 +119,7 @@ impl Shown {
             turned_on: false,
             picture: Picture::default(),
             boot: None,
+            again: false,
             taking: false,
             next: None,
             stale: false,
@@ -169,6 +173,7 @@ impl Shown {
         self.becomes(State::Booting(now));
         self.ask_again();
         self.boot = Some(handle);
+        self.again = false;
     }
 
     /// The wait for its boot ended: with it on, with it still turning on, or with why it did not.

@@ -1,7 +1,8 @@
 //! Flutter and Dart in the app (ADR 0343): which SDK a project's language server comes from
 //! (step 4), Flutter's tool started (`tool`), read (`pipes`) and its protocol (`wire`),
 //! `flutter daemon` (`daemon`, over `talk`), the devices chosen (`devices`) and what is kept for
-//! each package (`kept`, step 6), an app run (`runs`, each on a thread of `run`, step 7) with the
+//! each package (`kept`, step 6), the simulators shared with the device pane (`simulators`, ADR 0357,
+//! step 6), an app run (`runs`, each on a thread of `run`, step 7) with the
 //! arguments given it (`arguments`), the places its log names (`places`), `flutter pub get` (`gets`,
 //! by `run` too), and whether a package was visited (`visited`).
 //! Tests come in a later step.
@@ -19,6 +20,7 @@ mod pipes;
 mod places;
 mod run;
 mod runs;
+pub(super) mod simulators;
 mod talk;
 mod tool;
 mod visited;

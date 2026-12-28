@@ -1,6 +1,6 @@
 # 0357. A device pane: the iOS Simulator in a window
 
-- Status: Accepted (the author, 2026-12-25), steps 1 to 4 built, steps 5 to 8 not yet
+- Status: Accepted (the author, 2026-12-25), steps 1 to 4 and 6 built, steps 5, 7 and 8 not yet
 - Date: 2026-12-25
 
 ## Context
@@ -567,6 +567,41 @@ and the arrow acted out of order; 500 ms after them, both worked. Command-A and 
 not all. A tap on another field did not hold while there was such a text: the focus went back, and a second tap held.
 oso sees neither the text nor the focus. **Not known yet:** how short the gap between keys may be, and how an English
 keyboard acts.
+
+### Step 6: one choice of device with `flutter run`
+
+This amends ADR 0343's choice of a device (the author, 2026-12-29).
+
+**Flutter's id for a simulator is its UDID,** as its source says (read on 2026-12-29), so one choice serves the pane and
+`flutter run`. Flutter lists a simulator only while it is on. For all that are off it has one row, `iOS Simulator`, and
+choosing that opens Device Hub.
+
+- **`flutter-select-device` lists the simulators by their names,** in place of that row: those of iPhones and iPads that
+  Flutter does not list yet, each with its system and `on` or `off`. Two of one name show their systems, and their
+  UDIDs where that is not enough. Flutter's row stays only when `simctl` gives no list, or no simulator is there. Android
+  emulators, real devices, macOS and the web are as before.
+- **One that is off is turned on in the pane,** as by `device-open`: in the other window, with the same limit, and the
+  same question before oso shuts it down. With no room for a window, nothing is turned on. It becomes the package's
+  device once Flutter lists it.
+- **`flutter-run` turns its simulator on without a question** and then runs, if the device kept for the package or named
+  in `[flutter] device` is a simulator that is off. A name that two simulators have is not enough: the choice opens. As
+  for the choice, the person must still be in the buffer they asked from, with nothing else under way; else the echo
+  area says to run again.
+- **A run opens the pane only when it turns a simulator on.** One that is on already is run on, and no window changes.
+- **The device of a run** is the one kept for the package, else `[flutter] device`, else the simulator that is on in the
+  pane if exactly one is, else the only device there is, else the choice. The pane's is used and not kept. `device-open`
+  lists the package's simulator first, and changes no package's device.
+- **Whether a simulator is on, `simctl` says,** not Flutter, which may list one for some seconds after it went off. So a
+  run on a simulator waits for one list of `simctl`'s.
+- **Once the simulator is on,** oso asks `flutter daemon` every 5 s until it lists it, for at most 30 s. After that the
+  echo area says `iPhone 17 is on, but Flutter does not list it`, and nothing runs.
+- **What ends the wait:** `C-g`, killing the device's buffer, `flutter-quit`, another choice for the package, and taking
+  back the project's trust. The app does not run then. The boot itself goes on, as in step 1.
+- **`simctl` is asked for Flutter only** in a trusted project, and only once `flutter daemon` has told of its
+  `iOS Simulator`, which it does if Xcode is there. So a Mac without Xcode gets no call.
+- **Agents:** nothing changes. `flutter-select-device` and `flutter-run` are `Person`.
+
+**Not tried with a real simulator or SDK yet:** that waits for the author.
 
 ### Steps 3 to 8, in outline
 

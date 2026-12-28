@@ -21,6 +21,7 @@ use super::super::daemon::Place;
 use super::super::kept::{Arguments, Chosen, Given};
 use super::super::places::Base;
 use super::super::run::{self, Start, Times, What};
+use super::super::simulators::{self, Simulator, Waking};
 use super::super::wire::Device;
 use super::{MAX_RUNS, Run, RunEvent};
 use crate::app::{App, UserEvent};
@@ -63,11 +64,13 @@ impl Starting {
 
 /// The device a package's app is to run on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Wanted<'a> {
+pub(in crate::app::flutter) enum Wanted<'a> {
     /// The one kept for the package, by its id.
     Kept(&'a Chosen),
     /// `[flutter] device`, an id or a name.
     Named(&'a str),
+    /// The simulator that is on in the device pane.
+    Pane(&'a Simulator),
     /// The only one there is.
     Only,
 }
@@ -76,15 +79,24 @@ pub(super) enum Wanted<'a> {
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum Settled {
     Run(Chosen),
+    /// It is a simulator that Flutter does not list: it is off, or on since a moment ago.
+    Wake(Simulator),
     /// It may still be told of.
     Wait,
     Choose,
 }
 
-/// Settles the device `wanted` among `devices`, `whole` if no more are on their way.
-pub(super) fn settle(wanted: Wanted<'_>, devices: &[Device], whole: bool) -> Settled {
+/// Settles the device `wanted` among `devices` and `simulators`, `whole` if no more are on their
+/// way.
+pub(super) fn settle(
+    wanted: Wanted<'_>,
+    devices: &[Device],
+    simulators: &[Simulator],
+    whole: bool,
+) -> Settled {
     let found = match wanted {
         Wanted::Kept(kept) => devices.iter().find(|device| device.id == kept.id),
+        Wanted::Pane(pane) => devices.iter().find(|device| device.id == pane.id),
         Wanted::Named(named) => (devices.iter().find(|device| device.id == named))
             .or_else(|| devices.iter().find(|device| device.name == named)),
         // Another may still come.
@@ -95,7 +107,10 @@ pub(super) fn settle(wanted: Wanted<'_>, devices: &[Device], whole: bool) -> Set
             id: device.id.clone(),
             name: device.name.clone(),
         }),
-        None if whole => Settled::Choose,
+        None if whole => simulators::meant(wanted, simulators)
+            .map_or(Settled::Choose, |simulator| {
+                Settled::Wake(simulator.clone())
+            }),
         None => Settled::Wait,
     }
 }
@@ -205,10 +220,20 @@ impl App {
             Ask::Open(_) => return,
         }
         let named = self.configuration.flutter().device.as_deref();
-        let wanted = (self.kept_device(&place.package).map(Wanted::Kept))
-            .or(named.map(Wanted::Named))
-            .unwrap_or(Wanted::Only);
-        let settled = settle(wanted, &waiting.devices, waiting.whole);
+        let known = &self.flutter.devices.simulators;
+        let simulators = known.list();
+        let devices: Vec<Device> = (waiting.devices.iter())
+            .filter(|device| known.is_on(device))
+            .cloned()
+            .collect();
+        // One that Flutter runs nothing on, as with no Xcode of its liking, is not meant.
+        let pane = self.simulator_in_pane().filter(|pane| {
+            simulators.iter().any(|of| of.id == pane.id)
+                || devices.iter().any(|device| device.id == pane.id)
+        });
+        let kept = self.kept_device(&place.package);
+        let wanted = simulators::wanted(kept, named, pane.as_ref());
+        let settled = settle(wanted, &devices, simulators, waiting.whole);
         if settled == Settled::Wait {
             return;
         }
@@ -218,9 +243,22 @@ impl App {
         match settled {
             Settled::Wait => {}
             Settled::Run(device) => self.start_app(waiting, device),
+            Settled::Wake(simulator) => {
+                if !self.is_still_at(waiting.buffer) {
+                    let name = simulator.name;
+                    (self.editor).echo(format!("{name} is off: run again with M-x flutter-run"));
+                } else if let Some(place) = waiting.place {
+                    self.wake_simulator(Waking {
+                        simulator,
+                        place,
+                        trust: waiting.trust,
+                        run: Some(waiting.buffer),
+                        keep: false,
+                    });
+                }
+            }
             Settled::Choose => {
-                let there = self.editor.current().0.buffer() == waiting.buffer;
-                if there && self.agent_question_may_open() {
+                if self.is_still_at(waiting.buffer) {
                     self.select_device(waiting.buffer, true);
                 } else {
                     self.editor
@@ -229,6 +267,11 @@ impl App {
             }
         }
         self.request_redraw();
+    }
+
+    /// Whether the person is still in `buffer`, with nothing else under way.
+    fn is_still_at(&self, buffer: BufferId) -> bool {
+        self.editor.current().0.buffer() == buffer && self.agent_question_may_open()
     }
 
     /// Reads the arguments of the run that waits, its package known, in a prompt that holds those
@@ -241,8 +284,7 @@ impl App {
         let Some(place) = &waiting.place else {
             return;
         };
-        let there = self.editor.current().0.buffer() == waiting.buffer;
-        if !(there && self.agent_question_may_open()) {
+        if !self.is_still_at(waiting.buffer) {
             return (self.editor)
                 .echo("The app is not started: ask again with C-u M-x flutter-run");
         }

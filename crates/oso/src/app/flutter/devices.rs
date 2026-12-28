@@ -9,6 +9,7 @@
 //! - What Flutter's tool wrote, a device's name among it, goes to the echo area and the prompt,
 //!   never to `*Messages*` or the log.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use oso_core::buffer::BufferId;
@@ -20,6 +21,7 @@ use super::super::App;
 use super::daemon::{Daemon, Job, Place, Project, Times, Told};
 use super::kept::Chosen;
 use super::near::Near;
+use super::simulators::{Simulator, Simulators, Waking, rows};
 use super::wire::{Device, Emulator};
 use crate::app::UserEvent;
 use crate::commands::flutter::{DEVICE_COMMAND, DEVICES_LIST};
@@ -38,10 +40,20 @@ pub(super) struct Devices {
     /// What was told last, by this daemon or one before.
     devices: Vec<Device>,
     emulators: Vec<Emulator>,
+    /// Both were told, by this daemon.
+    whole: bool,
+    pub(super) simulators: Simulators,
     choosing: Option<Choosing>,
-    launching: Option<Launching>,
+    pub(super) launching: Option<Launching>,
     /// The job that finds the package to forget.
     forgetting: Option<u64>,
+}
+
+impl Devices {
+    /// An emulator on its way up is not waited for any more.
+    pub(super) fn stop_launching(&mut self) {
+        self.launching = None;
+    }
 }
 
 /// A device being chosen.
@@ -56,65 +68,40 @@ struct Choosing {
     run: Option<BufferId>,
 }
 
-/// An emulator on its way up, and the package it is to be the device of.
-struct Launching {
-    number: u64,
-    place: Place,
+/// An emulator on its way up, or a simulator that Flutter is to list, and the package it is for.
+pub(super) struct Launching {
+    pub(super) number: u64,
+    pub(super) place: Place,
+    /// Its project's root.
+    pub(super) root: PathBuf,
     /// As a choice's.
-    run: Option<BufferId>,
+    pub(super) run: Option<BufferId>,
+    /// It becomes the package's device.
+    pub(super) keep: bool,
+    pub(super) simulator: Option<Simulator>,
 }
 
 /// What a row stands for.
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum Pick {
+pub(super) enum Pick {
     Device(Chosen),
-    Emulator { id: String, name: String },
+    /// One that Flutter does not list: it is off, or on since a moment ago.
+    Simulator(Simulator),
+    Emulator {
+        id: String,
+        name: String,
+    },
 }
 
 /// A row of the prompt.
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct Row {
+pub(super) struct Row {
     /// What it reads, which is the prompt's answer: no two read the same.
-    text: String,
-    note: String,
-    pick: Pick,
-}
-
-/// The rows of `devices`, then of the `emulators` that none of them is.
-fn rows(devices: &[Device], emulators: &[Emulator]) -> Vec<Row> {
-    let up = |emulator: &&Emulator| {
-        !(devices.iter()).any(|device| device.emulator.as_deref() == Some(&emulator.id))
-    };
-    let devices = devices.iter().map(|device| Row {
-        text: device.name.clone(),
-        note: device.platform.clone(),
-        pick: Pick::Device(Chosen {
-            id: device.id.clone(),
-            name: device.name.clone(),
-        }),
-    });
-    let emulators = emulators.iter().filter(up).map(|emulator| Row {
-        text: emulator.name.clone(),
-        note: format!("{} emulator, not running", emulator.platform)
-            .trim_start()
-            .to_owned(),
-        pick: Pick::Emulator {
-            id: emulator.id.clone(),
-            name: emulator.name.clone(),
-        },
-    });
-    let mut rows: Vec<Row> = devices.chain(emulators).collect();
-    let names: Vec<String> = rows.iter().map(|row| row.text.clone()).collect();
-    for row in &mut rows {
-        if names.iter().filter(|name| **name == row.text).count() > 1 {
-            let (Pick::Device(Chosen { id, .. }) | Pick::Emulator { id, .. }) = &row.pick;
-            row.text = format!("{}  [{id}]", row.text);
-        }
-    }
-    // A name can still read as another's with its id: the first counts.
-    let mut seen = std::collections::HashSet::new();
-    rows.retain(|row| seen.insert(row.text.clone()));
-    rows
+    pub(super) text: String,
+    pub(super) note: String,
+    /// A simulator's, which tells two of one name apart.
+    pub(super) system: Option<String>,
+    pub(super) pick: Pick,
 }
 
 impl App {
@@ -173,6 +160,7 @@ impl App {
         }
         devices.choosing = None;
         devices.launching = None;
+        devices.simulators.sleep();
         self.flutter.runs.starting_ends();
         if let Some(daemon) = &self.flutter.devices.daemon {
             daemon.send(Job::Stop);
@@ -247,6 +235,7 @@ impl App {
         let served = &mut self.flutter.devices.served;
         served.retain(|root| root.path() != trust.path());
         served.push(trust.clone());
+        self.flutter.devices.simulators.ask_again();
         Some(number)
     }
 
@@ -283,6 +272,7 @@ impl App {
         rows(
             &self.flutter.devices.devices,
             &self.flutter.devices.emulators,
+            &self.flutter.devices.simulators,
         )
     }
 
@@ -316,7 +306,16 @@ impl App {
     fn take_pick(&mut self, pick: Pick, place: Place, trust: &TrustedRoot, run: Option<BufferId>) {
         match pick {
             Pick::Device(device) => self.take_device(&place, device, run),
+            Pick::Simulator(simulator) => self.wake_simulator(Waking {
+                simulator,
+                place,
+                trust: trust.clone(),
+                run,
+                keep: true,
+            }),
             Pick::Emulator { id, name } => {
+                self.flutter.devices.simulators.sleep();
+                let root = trust.path().to_owned();
                 let trust = trust.clone();
                 let number = self.send_flutter(|number| Job::Launch {
                     number,
@@ -324,7 +323,14 @@ impl App {
                     emulator: id,
                 });
                 if let Some(number) = number {
-                    self.flutter.devices.launching = Some(Launching { number, place, run });
+                    self.flutter.devices.launching = Some(Launching {
+                        number,
+                        place,
+                        root,
+                        run,
+                        keep: true,
+                        simulator: None,
+                    });
                     self.editor.echo(format!("Starting {name}…"));
                 }
             }
@@ -336,6 +342,7 @@ impl App {
     fn take_device(&mut self, place: &Place, device: Chosen, run: Option<BufferId>) {
         // The device chosen last is the one: an emulator still on its way is not taken after it.
         self.flutter.devices.launching = None;
+        self.flutter.devices.simulators.sleep();
         let name = device.name.clone();
         let said = if self.keep_device(&place.package, device) {
             if let Some(buffer) = run {
@@ -367,6 +374,8 @@ impl App {
             Told::Placed { number, place } => {
                 self.run_placed(number, &place);
                 self.pub_get_placed(number, &place);
+                #[cfg(target_os = "macos")]
+                self.kept_simulator_placed(number, place.as_ref());
                 self.package_placed(number, place);
             }
             Told::Listed {
@@ -374,11 +383,14 @@ impl App {
                 emulators,
                 whole,
             } => {
-                self.run_devices(devices.as_ref(), whole);
+                self.look_for_simulators(emulators.as_ref());
+                let coming = self.flutter.devices.simulators.coming();
+                self.run_devices(devices.as_ref(), whole && !coming);
                 let known = &mut self.flutter.devices;
+                known.whole = whole;
                 known.devices = devices.unwrap_or(std::mem::take(&mut known.devices));
                 known.emulators = emulators.unwrap_or(std::mem::take(&mut known.emulators));
-                self.fill_device_prompt(whole);
+                self.fill_device_prompt(whole && !coming);
             }
             Told::Up { number, device } => {
                 let launching = &mut self.flutter.devices.launching;
@@ -387,7 +399,11 @@ impl App {
                         id: device.id,
                         name: device.name,
                     };
-                    self.take_device(&launched.place, device, launched.run);
+                    match launched.run {
+                        // Its device is kept or named already.
+                        Some(buffer) if !launched.keep => self.run_flutter(buffer, false),
+                        run => self.take_device(&launched.place, device, run),
+                    }
                 }
             }
             Told::Failed { number, why } => {
@@ -401,6 +417,14 @@ impl App {
             Told::Said(said) => self.editor.echo(said),
         }
         self.request_redraw();
+    }
+
+    /// The simulators came, the last of what a choice or a run waits for.
+    #[cfg(target_os = "macos")]
+    pub(super) fn devices_known(&mut self) {
+        let whole = self.flutter.devices.whole;
+        self.run_devices(None, whole);
+        self.fill_device_prompt(whole);
     }
 
     fn choosing_is(&self, number: u64) -> bool {
