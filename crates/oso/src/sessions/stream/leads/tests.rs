@@ -279,6 +279,55 @@ fn a_row_is_under_the_path_and_not_under_the_same_text() {
     under(shown(&asked), 2);
 }
 
+/// On opencode the path and its row are the first of an edit, however long its change is.
+#[cfg(unix)]
+#[test]
+fn a_long_change_on_opencode_cuts_off_neither_the_path_nor_its_row() {
+    use crate::sessions::driver::event::Event;
+    use crate::sessions::driver::event::ask::Request;
+    use crate::sessions::driver::opencode::reader::{Reader, Told};
+    let scratch = Scratch::new("10");
+    link("../out/plan.md", scratch.project().join("plan.md"));
+    let block = |new: &str| {
+        let mut reader = Reader::new(
+            scratch.project().to_str().unwrap().to_owned(),
+            Some("s".to_owned()),
+        );
+        let line = json!({ "id": 1, "method": "session/request_permission", "params": {
+            "sessionId": "s",
+            "toolCall": { "toolCallId": "c", "name": "edit", "kind": "edit", "rawInput": {
+                "path": "plan.md", "oldString": "old", "newString": new,
+            }},
+            "options": [{ "optionId": "once", "kind": "allow_once", "name": "Once" }],
+        }});
+        let told = reader.read(line.to_string().as_bytes()).told;
+        let asked = told.into_iter().find_map(|told| match told {
+            Told::Event(Event::Request(request)) => match *request {
+                Request::Asked(asked) => Some(asked),
+                _ => None,
+            },
+            _ => None,
+        });
+        let mut requested = Requested::of(asked.expect("it asks"), 1);
+        Looks::new(&scratch.project(), None).add_to(&mut requested);
+        shown(&requested).to_owned()
+    };
+    let out = scratch.0.join("out/plan.md");
+    let row = format!("A link: it leads to {}, outside the project", out.display());
+    for new in ["new", &vec!["new"; 3000].join("\n")] {
+        let block = block(new);
+        let lines: Vec<&str> = block.lines().map(str::trim_start).collect();
+        let at = lines.iter().position(|line| *line == "path plan.md");
+        let at = at.expect("its path");
+        assert_eq!(lines[at + 1], row);
+        assert!(at < 3, "{at}");
+        assert_eq!(
+            lines.last().unwrap().contains("more not shown"),
+            new != "new"
+        );
+    }
+}
+
 /// While a look hangs, each later request is told at once that nothing is known; once it is over, looks go on.
 #[test]
 fn a_look_that_hangs_holds_back_one_request_once() {

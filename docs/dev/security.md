@@ -2055,9 +2055,10 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     that says where it leads and whether that is in the project (ADR 0182, "Where a path leads"): for a read or a
     search only where it leads out. oso looks before the block is shown, off the UI thread, for at most 200 ms, and opens no
     file; where it cannot tell, the row says so. A link may change between the look and the call, a shell command's
-    paths are not looked up, and the target is in no log and no report. A block shows at most 2,000 lines: in a longer
-    one the path and its row may be among the lines not shown, on opencode after a long change, and the block says
-    how many are missing. Its tabs and the spaces ADR 0097 names are marked, whatever the
+    paths are not looked up, and the target is in no log and no report. A block shows at most 2,000 lines, and says how
+    many are missing in a longer one. A file's path and its row stand before the change, on opencode too; only what comes
+    after another long part, as what the agent wrote of a call that was changed, may have its path among those not shown.
+    Its tabs and the spaces ADR 0097 names are marked, whatever the
     setting. `y`
     allows only once every row of it was read: shown whole, none of it under the composer's float or under
     the line, which lies over the transcript right above that float (ADR 0353), wrapped, in a frame that was
