@@ -3,7 +3,7 @@
 //!
 //! Must not depend on: threads or processes; the time is made up.
 
-use std::path::Path;
+use std::path::{PathBuf, absolute};
 
 use serde_json::json;
 
@@ -27,8 +27,13 @@ struct Talk {
     closed: bool,
 }
 
+/// `path`, absolute on Windows too, where it gets a drive.
+fn at(path: &str) -> PathBuf {
+    absolute(path).unwrap()
+}
+
 fn lldb() -> Launch {
-    Launch::lldb(Path::new("/p/prog"), &[], Path::new("/p")).unwrap()
+    Launch::lldb(&at("/p/prog"), &[], &at("/p")).unwrap()
 }
 
 impl Talk {
@@ -106,7 +111,7 @@ impl Talk {
     }
 
     fn breakpoints(&mut self, path: &str, rows: &[u32]) {
-        let file = FileBreakpoints::new(Path::new(path), rows).unwrap();
+        let file = FileBreakpoints::new(&at(path), rows).unwrap();
         self.course.breakpoints(file, self.now);
         self.hear();
     }
@@ -264,7 +269,7 @@ fn breakpoints_go_at_once_while_the_program_runs_and_each_file_s_last_are_kept()
         .filter(|(_, command, _)| command == "setBreakpoints")
         .map(|(.., arguments)| arguments)
         .collect();
-    let only = json!({"source": {"path": "/p/a.c"}, "breakpoints": [{"line": 5}]});
+    let only = json!({"source": {"path": at("/p/a.c")}, "breakpoints": [{"line": 5}]});
     assert_eq!(sent, [&only]);
 
     let mut talk = Talk::running();
@@ -289,7 +294,7 @@ fn files_past_the_bound_are_told() {
         talk.breakpoints(&format!("/p/{file}.c"), &[1]);
     }
     assert!(matches!(&talk.news[..], [News::Placed(file, Err(_))]
-        if file.path() == Path::new(&format!("/p/{FILES_MAX}.c"))));
+        if file.path() == at(&format!("/p/{FILES_MAX}.c"))));
     // One that is known may still change.
     talk.breakpoints("/p/0.c", &[2]);
     assert_eq!(talk.news.len(), 1);

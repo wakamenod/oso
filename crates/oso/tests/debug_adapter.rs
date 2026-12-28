@@ -167,6 +167,8 @@ impl Drop for Seen {
 
 #[test]
 fn a_program_is_started_stopped_looked_at_and_ended() {
+    // With a drive on Windows, where a path without one is not absolute.
+    let source = std::path::absolute("/p/a.c").unwrap();
     let script = json!([
         {"on": "configurationDone", "do": [
             {"reply": null},
@@ -175,14 +177,14 @@ fn a_program_is_started_stopped_looked_at_and_ended() {
             {"event": "stopped", "body": {"reason": "breakpoint", "threadId": 5}}
         ]},
         {"on": "stackTrace", "do": [{"reply": {"stackFrames": [
-            {"id": 1, "name": "main", "line": 4, "source": {"path": "/p/a.c"}}]}}]},
+            {"id": 1, "name": "main", "line": 4, "source": {"path": source}}]}}]},
         {"on": "next", "do": [
             {"event": "stopped", "body": {"reason": "step", "threadId": 5}},
             {"reply": null}
         ]}
     ]);
     let mut seen = started("whole", &script, Waits::default());
-    let file = FileBreakpoints::new(Path::new("/p/a.c"), &[3]).unwrap();
+    let file = FileBreakpoints::new(&source, &[3]).unwrap();
     seen.session.breakpoints(file.clone());
     assert_eq!(seen.stands().number, 1);
     seen.session.order(1, Order::Frames { thread: 5, from: 0 });
