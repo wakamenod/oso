@@ -9,6 +9,7 @@
 //! - The selection stays in the code. The chosen preview is the one its cursor is in, or in the
 //!   annotations of, else the last one; with the list selected, it is the list's row.
 
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -434,6 +435,13 @@ impl App {
         self.editor.go_to_preview(start);
         self.request_redraw();
     }
+}
+
+/// Where `file` really is, links followed. Its project's root is a real place too, and what is found
+/// below it; `path` is as the person opened the file.
+fn real_place(file: &Buffer) -> Option<&Path> {
+    let real = file.baseline().map(|baseline| baseline.location.as_path());
+    real.or(file.path())
 }
 
 /// Where the definition of a preview starts whose annotations, or the comment above them, hold the
