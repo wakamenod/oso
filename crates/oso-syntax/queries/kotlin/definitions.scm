@@ -53,14 +53,26 @@
 (function_declaration (simple_identifier) @name) @definition.function @top
 (function_declaration (simple_identifier) @name) @definition.method
 
-; The properties of a file or a class, not a function's variables.
+; The properties of a file or a class, not a function's variables. A `var` comes before the others,
+; as the earlier pattern wins.
 
+(property_declaration
+  (binding_pattern_kind "var")
+  (variable_declaration . (simple_identifier) @name)) @definition.variable @top
 (property_declaration
   (variable_declaration . (simple_identifier) @name)) @definition.constant @top
 (class_body
   (property_declaration
+    (binding_pattern_kind "var")
+    (variable_declaration . (simple_identifier) @name)) @definition.variable)
+(class_body
+  (property_declaration
     (variable_declaration . (simple_identifier) @name)) @definition.constant)
 (class_body (secondary_constructor "constructor" @name) @definition.method)
+(enum_class_body
+  (property_declaration
+    (binding_pattern_kind "var")
+    (variable_declaration . (simple_identifier) @name)) @definition.variable)
 (enum_class_body
   (property_declaration
     (variable_declaration . (simple_identifier) @name)) @definition.constant)

@@ -2,7 +2,7 @@
 //!
 //! Must not depend on: the worker; these call a document directly.
 
-use oso_core::syntax::DefunKind::{Constant, Function, Interface, Method, Type};
+use oso_core::syntax::DefunKind::{Constant, Function, Interface, Method, Type, Variable};
 
 use super::{defuns, highlighted, named, of};
 use crate::language::Language;
@@ -47,6 +47,44 @@ fn kotlin_types_and_members() {
             (Function, "w"),
             (Function, "main"),
             (Method, "x"),
+        ])
+    );
+}
+
+/// A `var` is a variable in a file, a class, an object, an interface and an enum, whatever stands
+/// before it or after it; a `val` and a `const val` are constants.
+#[test]
+fn a_kotlin_var_is_a_variable() {
+    let text = "const val A = 1\nval b = 1\nvar c = 1\nprivate var d by lazy { 1 }\n\
+                @E lateinit var f: G\nvar <H> List<H>.i: Int\n  get() = 1\n  set(value) {}\n\
+                class J(var no: Int) {\n  var k = 1\n    private set\n  val l = 1\n  \
+                fun m() { var no = 1 }\n  companion object { var n = 1; const val O = 1 }\n}\n\
+                object P { var q = 1 }\n\
+                interface R { var s: Int; val t: Int }\n\
+                enum class U { V; var w = 1; val x = 1 }\n";
+    assert_eq!(
+        named(&highlighted(Language::Kotlin, text)),
+        of(&[
+            (Constant, "A"),
+            (Constant, "b"),
+            (Variable, "c"),
+            (Variable, "d"),
+            (Variable, "f"),
+            (Variable, "i"),
+            (Type, "J"),
+            (Variable, "k"),
+            (Constant, "l"),
+            (Method, "m"),
+            (Variable, "n"),
+            (Constant, "O"),
+            (Type, "P"),
+            (Variable, "q"),
+            (Interface, "R"),
+            (Variable, "s"),
+            (Constant, "t"),
+            (Type, "U"),
+            (Variable, "w"),
+            (Constant, "x"),
         ])
     );
 }

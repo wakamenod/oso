@@ -19,7 +19,12 @@
   name: (symbol) @name) @definition.macro @top
 
 (special_form
-  ["defvar" "defconst"]
+  "defvar"
+  .
+  (symbol) @name) @definition.variable @top
+
+(special_form
+  "defconst"
   .
   (symbol) @name) @definition.constant @top
 
@@ -44,7 +49,14 @@
   (symbol) @_definer
   .
   (symbol) @name
-  (#any-of? @_definer "defcustom" "defvar-local" "defface" "defgroup" "defvar-keymap")) @definition.constant @top
+  (#any-of? @_definer "defcustom" "defvar-local" "defvar-keymap")) @definition.variable @top
+
+(list
+  .
+  (symbol) @_definer
+  .
+  (symbol) @name
+  (#any-of? @_definer "defface" "defgroup")) @definition.constant @top
 
 (list
   .

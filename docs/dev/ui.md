@@ -2181,7 +2181,7 @@ step 3):
   the selected one shown in the window behind the float, as `C-.` shows the marks
   ([ADR 0233](adr/0233-previews-in-the-window-behind-as-the-authors-consult.md)). In the languages above a
   row is the line, the kind (`fn`, `method`, `type`, `interface`, `module`, `impl`, `macro`,
-  `const`, and in SQL `table`, `view`, `index`, `trigger`, in XML `element`, in Groovy `block`, and in Swift and Kotlin `preview`) and the name; elsewhere it is the line and the text of the line a defun starts on.
+  `const`, in Kotlin, Rust and Emacs Lisp `var`, and in SQL `table`, `view`, `index`, `trigger`, in XML `element`, in Groovy `block`, and in Swift and Kotlin `preview`) and the name; elsewhere it is the line and the text of the line a defun starts on.
   `RET` goes there with one cursor and sets the mark where the cursor was. A buffer that may
   hold secrets is never parsed, so it is listed by its lines, and it is never shown behind:
   the selected row says `may hold secrets`.

@@ -10693,6 +10693,7 @@ pub oso_core::syntax::DefunKind::Table
 pub oso_core::syntax::DefunKind::Test
 pub oso_core::syntax::DefunKind::Trigger
 pub oso_core::syntax::DefunKind::Type
+pub oso_core::syntax::DefunKind::Variable
 pub oso_core::syntax::DefunKind::View
 impl oso_core::syntax::DefunKind
 pub fn oso_core::syntax::DefunKind::label(self) -> &'static str

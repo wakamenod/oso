@@ -14,6 +14,7 @@ use super::super::{Document, Highlighted, wall};
 use crate::language::Language;
 use crate::queries::Queries;
 
+mod elisp;
 mod java;
 mod kotlin;
 mod kotlin_previews;
@@ -48,7 +49,9 @@ fn of(pairs: &[(DefunKind, &str)]) -> Vec<(DefunKind, String)> {
         .collect()
 }
 
-use DefunKind::{Constant, Function, Implementation, Interface, Macro, Method, Module, Type};
+use DefunKind::{
+    Constant, Function, Implementation, Interface, Macro, Method, Module, Type, Variable,
+};
 
 #[test]
 fn rust_items_nest_and_an_impls_functions_are_methods() {
@@ -58,6 +61,8 @@ fn rust_items_nest_and_an_impls_functions_are_methods() {
                 mod inner {\n    fn helper() {}\n}\n\
                 macro_rules! twice { () => {} }\n\
                 const MAX: u32 = 1;\n\
+                static NAME: &str = \"\";\n\
+                pub static mut COUNT: u32 = 1;\n\
                 fn main() {}\n";
     let document = highlighted(Language::Rust, text);
     assert_eq!(
@@ -72,6 +77,8 @@ fn rust_items_nest_and_an_impls_functions_are_methods() {
             (Function, "helper"),
             (Macro, "twice"),
             (Constant, "MAX"),
+            (Constant, "NAME"),
+            (Variable, "COUNT"),
             (Function, "main"),
         ])
     );
@@ -271,39 +278,6 @@ fn bash_functions() {
     assert_eq!(head, "build() {\n  ");
     let (_, _, head) = &defuns(&document)[2];
     assert!(head.starts_with("function cle"), "{head:?}");
-}
-
-/// Emacs Lisp's definitions at the top level, functions, macros and variables, by the grammar's
-/// forms and by the common definers; a form inside another, and a call, is none (ADR 0228).
-#[test]
-fn emacs_lisp_definitions() {
-    let text = ";;; init.el\n\
-                (defvar my-count 0)\n\
-                (defconst my-max 9)\n\
-                (defcustom my-name \"x\" \"Doc.\" :type 'string)\n\
-                (defun my/greet (name)\n  (defvar inner)\n  (message name))\n\
-                (defmacro my-with (x) x)\n\
-                (cl-defun keyed (&key a) a)\n\
-                (define-minor-mode my-mode \"Doc.\")\n\
-                (cl-defstruct point x y)\n\
-                (use-package vertico :ensure t)\n\
-                (setq a 1)\n";
-    let document = highlighted(Language::Elisp, text);
-    assert_eq!(
-        named(&document),
-        of(&[
-            (Constant, "my-count"),
-            (Constant, "my-max"),
-            (Constant, "my-name"),
-            (Function, "my/greet"),
-            (Macro, "my-with"),
-            (Function, "keyed"),
-            (Function, "my-mode"),
-            (Type, "point"),
-        ])
-    );
-    let (_, _, head) = &defuns(&document)[3];
-    assert!(head.starts_with("(defun my/gr"), "{head:?}");
 }
 
 /// Lua's functions, declared or assigned, local and in a table, and methods after `:`; a call

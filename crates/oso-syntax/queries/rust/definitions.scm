@@ -67,5 +67,10 @@
 (const_item
   name: (identifier) @name) @definition.constant
 
+; `static mut` before the others, as the earlier pattern wins.
+(static_item
+  (mutable_specifier)
+  name: (identifier) @name) @definition.variable
+
 (static_item
   name: (identifier) @name) @definition.constant
