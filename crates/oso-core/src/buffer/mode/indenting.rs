@@ -144,6 +144,8 @@ impl Mode {
             Self::Css => Some(indent::css),
             Self::Json => Some(indent::json),
             Self::Html => Some(indent::html),
+            // ADR 0366.
+            Self::Php => Some(indent::php),
             // ADR 0367.
             Self::Vue => Some(indent::vue),
             // ADR 0362.
@@ -177,7 +179,7 @@ impl Mode {
             // ADR 0349.
             Self::Dockerfile => Some(indent::dockerfile),
             Self::Just => Some(indent::just),
-            // LaTeX, Emacs Lisp, Lua and PHP have no rules of their own yet: lines keep the one
+            // LaTeX, Emacs Lisp and Lua have no rules of their own yet: lines keep the one
             // before's, as Makefiles' do but for a recipe's TAB (ADR 0349), which the editor's commands keep and put back.
             Self::Fundamental
             | Self::Diff
@@ -189,8 +191,7 @@ impl Mode {
             | Self::Latex
             | Self::Makefile
             | Self::EmacsLisp
-            | Self::Lua
-            | Self::Php => Some(indent::fundamental),
+            | Self::Lua => Some(indent::fundamental),
             Self::CopyList
             | Self::CopyView
             | Self::Worktrees
