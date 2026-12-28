@@ -55,9 +55,24 @@ fn show(app: &mut App, name: &str) {
     app.wait_for(name, |state| state["buffer"]["name"] == name);
 }
 
+/// Waits until the tracker says that the worker does not work: `session-stop` asks while it does, and what shows that a turn
+/// ended comes before the tracker hears of it.
+fn turn_over(app: &mut App) {
+    app.wait_for("the worker's turn over", |state| {
+        let mut sessions = state["sessions"]["sessions"]
+            .as_array()
+            .into_iter()
+            .flatten();
+        sessions
+            .find(|session| session["name"] == wakes::WORKER)
+            .is_some_and(|worker| worker["state"] != "working")
+    });
+}
+
 /// Stops the worker and resumes it: what it is told to read then.
 fn resumed(app: &mut App, dir: &Path) -> Vec<String> {
     show(app, "*opencode: proj*");
+    turn_over(app);
     app.run_command("session-stop", None).unwrap();
     app.wait_for("the session stopped", |state| {
         (state["modeline"].as_str()).is_some_and(|line| line.contains("stopped"))
@@ -380,6 +395,7 @@ fn a_held_end_wakes_as_the_person_drops_the_message() {
 fn a_held_end_wakes_as_the_worker_is_stopped() {
     let spaces = PrivateRoot::new("opencode-held-stop");
     let (flow, mut app) = refused_for_long("opencode-held-stop", &spaces);
+    turn_over(&mut app);
     app.run_command("session-stop", None).unwrap();
     app.wait_for("the session stopped", |state| {
         (state["modeline"].as_str()).is_some_and(|line| line.contains("stopped"))
