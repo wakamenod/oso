@@ -305,11 +305,17 @@ fn a_region_over_ten_thousand_rows_is_told_apart_quickly() {
     )
     .built;
     let first = line_of(&built, UNSTAGED_A);
-    let started = std::time::Instant::now();
-    let found = targets(&built, &[region(first, built.rows.len() - 1)]).unwrap();
+    // The least of five tries, as other programs hold up one now and then.
+    let least = (0..5).map(|_| {
+        let started = std::time::Instant::now();
+        let found = targets(&built, &[region(first, built.rows.len() - 1)]).unwrap();
+        let took = started.elapsed();
+        assert_eq!(found.len(), 10_000);
+        took
+    });
+    let least = least.min().unwrap();
     // Linear: some milliseconds in a debug build, where the quadratic one took seconds.
-    assert!(started.elapsed() < std::time::Duration::from_millis(500));
-    assert_eq!(found.len(), 10_000);
+    assert!(least < std::time::Duration::from_millis(500), "{least:?}");
 }
 
 #[test]

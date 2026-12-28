@@ -10,6 +10,7 @@ use proptest::prelude::*;
 use super::*;
 use crate::display_map::{DisplayMap, TabWidth};
 use crate::rope::Rope;
+use crate::test_time::within;
 
 /// A buffer with its display map, edited as a buffer edits it.
 pub(super) struct Doc {
@@ -437,9 +438,13 @@ proptest! {
 /// meets, so the whole takes well under a second even in a debug build.
 #[test]
 fn many_folds_cost_little_each() {
+    let limit = std::time::Duration::from_secs(5);
+    within(limit, "20,000 folds", fold_and_edit_twenty_thousand);
+}
+
+fn fold_and_edit_twenty_thousand() {
     let text = "* h\nbody\n".repeat(20_000);
     let mut doc = Doc::new(&text);
-    let started = std::time::Instant::now();
     for index in 0..20_000 {
         assert!(doc.map.fold(index * 9 + 3..index * 9 + 8, " ▼"));
     }
@@ -452,5 +457,4 @@ fn many_folds_cost_little_each() {
         snapshot.folds.line_start(10_000, &snapshot.tab_map),
         10_000 * 9 + 100
     );
-    assert!(started.elapsed() < std::time::Duration::from_secs(5));
 }

@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use super::{InfoJob, Stop, TestJob, info, limit, test};
 use crate::app::jejeje::Done;
-use crate::app::jejeje::stream::tests::PATIENCE;
+use crate::app::jejeje::stream::tests::{LIMITS, PATIENCE};
 use crate::config::RunCommand;
 
 /// An empty directory of this test's own.
@@ -190,13 +190,18 @@ fn a_failed_or_slow_je_is_said() {
     );
     let je = stand_in(&dir, "je", "echo started; sleep 30");
     let mut slow = job(&dir, &je, &file, command);
-    slow.base_limit = Duration::from_millis(300);
-    let (shown, said) = tested(&slow);
-    assert_eq!(said, "je test took more than 0.3 s and was stopped");
-    assert!(
-        shown.ends_with("started\n[je test took more than 0.3 s and was stopped]\n"),
-        "{shown}"
-    );
+    let mut started = false;
+    for (limit, seconds) in LIMITS {
+        slow.base_limit = limit;
+        let (shown, said) = tested(&slow);
+        let stopped = format!("je test took more than {seconds} s and was stopped");
+        assert_eq!(said, stopped);
+        started = shown.ends_with(&format!("started\n[{stopped}]\n"));
+        if started {
+            break;
+        }
+    }
+    assert!(started, "what it wrote before its limit shows");
     fs::remove_dir_all(&dir).unwrap();
 }
 

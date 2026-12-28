@@ -8,6 +8,7 @@ use std::ops::Range;
 
 use super::super::{Startup, Visibility};
 use super::*;
+use crate::test_time::within;
 
 const CORPUS: &str = include_str!("corpus.txt");
 
@@ -160,7 +161,7 @@ fn tab_on_an_item_folds_what_emacs_folded_for_every_case_of_the_corpus() {
 /// A list of 100,000 items under one heading: `TAB` on its first item reads the list once and
 /// shows it, folding each child; on its last it reads the list from there up. About a second
 /// for the three in a debug build run alone (ADR 0228, step 10f, has the release times); the
-/// bound leaves room for a loaded machine and still fails a cost that grows with the square.
+/// bounds are far over that and still fail a cost that grows with the square.
 #[test]
 fn a_hundred_thousand_items_cost_little_for_each_tab() {
     let mut text = String::from("* top\n- first\n");
@@ -171,22 +172,23 @@ fn a_hundred_thousand_items_cost_little_for_each_tab() {
     let outline = Outline::new(&rope);
     let first = text.find("- first").unwrap();
     let last = text.rfind("  - item").unwrap();
-    let started = std::time::Instant::now();
-    let folded = cycle_item(&rope, &outline, first, &Hidden::default(), false).expect("an item");
-    assert_eq!(folded.cycle, Some(Cycle::Folded));
-    let hidden = Hidden {
-        outline: folded.folds,
-        other: Vec::new(),
-    };
-    let children = cycle_item(&rope, &outline, first, &hidden, false).expect("an item");
-    assert_eq!(children.cycle, Some(Cycle::Children));
-    assert_eq!(children.folds.len(), 100_000);
-    let first_tabs = started.elapsed();
-    let started = std::time::Instant::now();
-    let folded = cycle_item(&rope, &outline, last, &Hidden::default(), false).expect("an item");
-    assert_eq!(folded.cycle, Some(Cycle::Folded));
-    let last_tab = started.elapsed();
-    assert!(first_tabs + last_tab < std::time::Duration::from_secs(10));
+    let limit = std::time::Duration::from_secs(5);
+    within(limit, "two tabs on the first item", || {
+        let folded =
+            cycle_item(&rope, &outline, first, &Hidden::default(), false).expect("an item");
+        assert_eq!(folded.cycle, Some(Cycle::Folded));
+        let hidden = Hidden {
+            outline: folded.folds,
+            other: Vec::new(),
+        };
+        let children = cycle_item(&rope, &outline, first, &hidden, false).expect("an item");
+        assert_eq!(children.cycle, Some(Cycle::Children));
+        assert_eq!(children.folds.len(), 100_000);
+    });
+    within(limit, "a tab on the last item", || {
+        let folded = cycle_item(&rope, &outline, last, &Hidden::default(), false).expect("an item");
+        assert_eq!(folded.cycle, Some(Cycle::Folded));
+    });
 }
 
 /// A list of 2,000 items, each under the one before, 2 MB with its indentation: `TAB` on the
@@ -199,19 +201,20 @@ fn a_list_nested_two_thousand_deep_costs_little() {
     }
     let rope = Rope::from(text.as_str());
     let outline = Outline::new(&rope);
-    let started = std::time::Instant::now();
-    let folded = cycle_item(&rope, &outline, 6, &Hidden::default(), false).expect("an item");
-    assert_eq!(folded.cycle, Some(Cycle::Folded));
-    let hidden = Hidden {
-        outline: folded.folds,
-        other: Vec::new(),
-    };
-    let children = cycle_item(&rope, &outline, 6, &hidden, false).expect("an item");
-    assert_eq!(children.cycle, Some(Cycle::Children));
-    assert_eq!(
-        children.folds.len(),
-        1,
-        "one child, its own children inside its fold"
-    );
-    assert!(started.elapsed() < std::time::Duration::from_secs(5));
+    let limit = std::time::Duration::from_secs(5);
+    within(limit, "two tabs on the first item", || {
+        let folded = cycle_item(&rope, &outline, 6, &Hidden::default(), false).expect("an item");
+        assert_eq!(folded.cycle, Some(Cycle::Folded));
+        let hidden = Hidden {
+            outline: folded.folds,
+            other: Vec::new(),
+        };
+        let children = cycle_item(&rope, &outline, 6, &hidden, false).expect("an item");
+        assert_eq!(children.cycle, Some(Cycle::Children));
+        assert_eq!(
+            children.folds.len(),
+            1,
+            "one child, its own children inside its fold"
+        );
+    });
 }

@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::thread::sleep;
 use std::time::{Duration, Instant, SystemTime};
 
-use oso_platform::process::{Carried, Executable, Sink, Source, Spawn, spawn, start_time};
+use oso_platform::process::{Carried, Executable, start_time};
 use serde_json::{Value, json};
 
 use super::{Answer, Ask, EMPTY, Loaded, Missing, read, read_with};
@@ -30,7 +30,7 @@ impl Drop for Scratch {
 }
 
 /// A directory with a project, oso's state and `opencode`, a script that says it is `version` and, as `acp`, runs
-/// `acp`. It was started once ([`first_start`]).
+/// `acp`. It was started once, as its version is waited for 5 s alone.
 fn scratch(name: &str, version: &str, acp: &str) -> (Scratch, PathBuf, Ask) {
     let root = std::env::temp_dir().join(format!("oso-earlier-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
@@ -42,11 +42,10 @@ fn scratch(name: &str, version: &str, acp: &str) -> (Scratch, PathBuf, Ask) {
     let program = root.join("opencode");
     let at = root.display();
     let script = format!(
-        "#!/bin/sh\n[ \"$1\" = first ] && exit 0\ncd '{at}' || exit 1\necho \"$$ $*\" >> started\n\
+        "#!/bin/sh\ncd '{at}' || exit 1\necho \"$$ $*\" >> started\n\
          case $1 in --version) {version};; acp) env > env; {acp};; esac\n"
     );
     crate::loopback::script::write(&program, &script);
-    first_start(&program);
     let ask = Ask {
         process: Carried::new(std::process::id(), SystemTime::UNIX_EPOCH),
         version: "2.6.7".to_owned(),
@@ -58,29 +57,6 @@ fn scratch(name: &str, version: &str, acp: &str) -> (Scratch, PathBuf, Ask) {
         state: root.join("state"),
     };
     (Scratch(root), program, ask)
-}
-
-/// Starts `program` once and waits for its end, however long that takes: macOS checks a new program at its first
-/// start, which took over 10 s on a busy Mac, and the version is waited for 5 s alone. It notes nothing.
-fn first_start(program: &Path) {
-    let mut child = spawn(&Spawn {
-        executable: &Executable::absolute(program).unwrap(),
-        args: &["first".into()],
-        cwd: None,
-        project: None,
-        inherit: &[],
-        stdin: Source::Closed,
-        stdout: Sink::Null,
-        stderr: Sink::Null,
-        own_process_group: false,
-        own_session: false,
-        set: &[],
-        terminal: None,
-        pass_fd: None,
-        args_logged: true,
-    })
-    .unwrap();
-    assert!(child.wait().unwrap().success());
 }
 
 /// Whether `reading`, in `root`, comes to nothing because of `why`; if not, how long it took and how far it came.
@@ -205,7 +181,7 @@ fn a_path_that_a_shell_would_read_is_not_read_by_it() {
     let (root, program, ask) = scratch("path", SAYS, &sends());
     let odd = root.0.join("a $(touch pwned) ; touch pwned '");
     fs::rename(&program, &odd).unwrap();
-    first_start(&odd);
+    crate::loopback::script::first_start(&odd);
     assert!(read_with(&odd, &ask, yes, LONG).is_ok());
     assert!(!root.0.join("pwned").exists() && !root.0.join("work/pwned").exists());
 }

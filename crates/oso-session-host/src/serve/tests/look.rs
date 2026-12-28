@@ -75,16 +75,19 @@ fn an_owner_shortens_the_orphan_timeout_and_never_lengthens_it() {
 #[cfg(target_os = "macos")]
 mod proven {
     use std::os::unix::ffi::OsStrExt as _;
+    use std::path::Path;
     use std::time::{Duration, Instant};
 
     use oso_platform::control::{ControlDir, Socket};
+    use oso_platform::process::{Executable, Sink, Source, Spawn, spawn};
 
     use super::super::{
         ORPHAN_MS, PATIENCE, Started, hello, lines, scratch, send, start_cat, start_from,
         start_with, this, written_and_echoed,
     };
     use super::{detach, look_in_versions};
-    use crate::wire::{Claude, Looked, ToHost, VERSIONS, read_frame, write_frame};
+    use crate::attach::{NotAttached, look_in};
+    use crate::wire::{Claude, Looked, Refusal, ToHost, VERSIONS, read_frame, write_frame};
 
     fn look(started: &Started) -> Looked {
         look_in_versions(started, VERSIONS).unwrap()
@@ -147,13 +150,53 @@ mod proven {
     /// oso's own look (`attach::look`) at a real host.
     #[test]
     fn oso_looks_at_a_real_host() {
-        use crate::attach::look_in;
         let mut started = start_cat();
         hello(&mut started.owner);
         let dir = ControlDir::at(started.scratch.join("oso")).unwrap();
-        let looked = look_in(&dir, started.host.id(), VERSIONS, &this()).unwrap();
+        let looked = in_time(|| look_in(&dir, started.host.id(), VERSIONS, &this())).unwrap();
         assert_eq!(looked.session, "session-1");
         assert_eq!(looked.owner, Some(std::process::id()));
+    }
+
+    /// Starts `file`, a copy of this test binary, once with no role, and waits for its end,
+    /// however long that takes: macOS checks a new executable at its first start, which can take
+    /// seconds on a busy machine.
+    fn first_start(file: &Path) {
+        let mut child = spawn(&Spawn {
+            executable: &Executable::absolute(file).unwrap(),
+            args: &[
+                "serve::tests::session_host_role".into(),
+                "--exact".into(),
+                "--ignored".into(),
+            ],
+            cwd: None,
+            project: None,
+            inherit: &[],
+            stdin: Source::Closed,
+            stdout: Sink::Null,
+            stderr: Sink::Null,
+            own_process_group: false,
+            own_session: false,
+            set: &[],
+            terminal: None,
+            pass_fd: None,
+            args_logged: true,
+        })
+        .unwrap();
+        assert!(child.wait().unwrap().success());
+    }
+
+    /// Asks `look` again while a side did not say its frame in time, which a busy machine's proof
+    /// can bring about: that says nothing of the host.
+    fn in_time(look: impl Fn() -> Result<Looked, NotAttached>) -> Result<Looked, NotAttached> {
+        let deadline = Instant::now() + PATIENCE;
+        loop {
+            match look() {
+                Err(NotAttached::Malformed | NotAttached::Refused(Refusal::Malformed))
+                    if Instant::now() < deadline => {}
+                answer => return answer,
+            }
+        }
     }
 
     /// An install beside a host that runs (ADR 0320, as amended): with its file moved aside it
@@ -161,16 +204,16 @@ mod proven {
     /// is not, and oso is told that apart from a process that is no host.
     #[test]
     fn a_host_is_proven_only_while_its_own_file_is_on_disk() {
-        use crate::attach::{NotAttached, look_in};
         let bundle = scratch();
         let (file, aside) = (bundle.join("host"), bundle.join("aside"));
         std::fs::copy(this(), &file).unwrap();
+        first_start(&file);
         let mut started = start_from(&file, "/bin/cat", &[], &[]);
         hello(&mut started.owner);
         // A program renamed in its first milliseconds may be ended (ADR 0320).
         std::thread::sleep(Duration::from_millis(300));
         let dir = ControlDir::at(started.scratch.join("oso")).unwrap();
-        let look = |program| look_in(&dir, started.host.id(), VERSIONS, program);
+        let look = |program| in_time(|| look_in(&dir, started.host.id(), VERSIONS, program));
         assert!(look(&file).is_ok(), "before the install");
 
         std::fs::rename(&file, &aside).unwrap();

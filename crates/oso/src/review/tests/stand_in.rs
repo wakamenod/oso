@@ -45,7 +45,10 @@ impl StandIns {
         let _held = HELD.lock().unwrap_or_else(PoisonError::into_inner);
         let script = self.dir.join(name);
         match fs::read_to_string(&script) {
-            Ok(was) => assert_eq!(was, text, "two scripts named {name}"),
+            Ok(was) => {
+                let same = crate::loopback::script::as_written(text);
+                assert_eq!(was, same, "two scripts named {name}");
+            }
             Err(_) => {
                 crate::loopback::script::write(&script, text);
             }
