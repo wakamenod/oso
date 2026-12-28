@@ -229,6 +229,8 @@ fn opencodes_commands_are_completed_and_a_clear_goes_only_where_it_is_listed() {
 fn a_model_for_a_session_that_does_not_run_stays_in_the_composer() {
     let script = listing(script(), &["review"], &[]);
     let (flow, mut app) = answered("opencode-set-stopped", &script, FAKE);
+    // `session-stop` asks while the session works, and the reply shows before its turn ends.
+    app.wait_for("the turn over", |state| tracked(state) != "working");
     app.run_command("session-stop", None).unwrap();
     app.wait_for("the session stopped", |state| tracked(state) == "stopped");
     let words = "The session does not run: resume it to change the model";

@@ -224,6 +224,8 @@ fn a_restart_that_stays_resumes_the_session_on_opencode_here() {
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_session_on_opencode_being_stopped_says_so() {
     let (flow, mut app) = answered("opencode-stopping", STAYS);
+    // `session-stop` asks while the session works, and the reply shows before its turn ends.
+    app.wait_for("the turn over", |state| tracked(state) != "working");
     app.run_command("session-stop", None).unwrap();
     let state = app.wait_for("the session, stopping", |state| {
         state["composer"]["doing"] == "stopping…"

@@ -153,6 +153,7 @@ fn a_message_no_turn_took_goes_next_once() {
     goes_next(
         "opencode-steer-late",
         &json!([answer, { "sleep_ms": 300 }, ends()]),
+        false,
     );
 }
 
@@ -164,11 +165,13 @@ fn a_message_no_turn_took_goes_at_once_after_the_turn() {
     goes_next(
         "opencode-steer-later",
         &json!([ends(), { "sleep_ms": 1500 }, answer]),
+        true,
     );
 }
 
-/// The message goes once, soon, and the session works all the while.
-fn goes_next(test: &str, steer: &Value) {
+/// The message goes once, soon. The session `works` all the while, or its turn ends first, as before any queued
+/// message: its end and the next turn are told one after the other, so a state between them may say it is done.
+fn goes_next(test: &str, steer: &Value, works: bool) {
     let (flow, mut app) = started(
         test,
         std::slice::from_ref(steer),
@@ -182,7 +185,7 @@ fn goes_next(test: &str, steer: &Value) {
         idle.set(idle.get() || !replied && super::tracked(state) != "working");
         replied
     }));
-    assert!(!idle.get(), "told idle before the message went");
+    assert!(!(works && idle.get()), "told idle before the message went");
     // Before the 5 s after which oso gives up a turn that it waits for.
     assert!(since.elapsed() < Duration::from_secs(4), "{shown}");
     assert!(
