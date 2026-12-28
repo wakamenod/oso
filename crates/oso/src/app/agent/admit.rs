@@ -29,6 +29,8 @@ fn question_waits(editor: &Editor, typing: bool) -> bool {
         || editor.macro_recording()
         || editor.macro_replaying()
         || crate::dispatch::holds_input(editor)
+        // A device has the keys: a question would take the next letters (ADR 0357, step 4).
+        || editor.device_with_keys().is_some()
 }
 
 /// A connection the person let in, as the system named it when it came.
@@ -367,6 +369,18 @@ mod tests {
         editor.macro_call(None).unwrap();
         assert!(question_waits(&editor, false), "while replaying");
         editor.macro_stop(None);
+        assert!(!question_waits(&editor, false));
+    }
+
+    #[test]
+    fn a_question_waits_while_a_device_has_the_keys() {
+        let mut editor = Editor::with_buffer(Buffer::from_text("notes.txt", ""));
+        let id = editor.add_device("*device: iPhone 17*", "iPhone 17");
+        editor.show(id);
+        assert!(!question_waits(&editor, false));
+        editor.give_device_keys();
+        assert!(question_waits(&editor, false));
+        editor.take_device_keys_back();
         assert!(!question_waits(&editor, false));
     }
 

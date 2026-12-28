@@ -23,6 +23,8 @@ mod cursors;
 mod date_prompt;
 #[cfg(target_os = "macos")]
 mod device;
+#[cfg(target_os = "macos")]
+mod device_keys;
 mod dictation;
 mod diff_mode;
 mod dired;

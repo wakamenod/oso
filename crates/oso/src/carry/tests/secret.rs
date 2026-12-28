@@ -279,3 +279,16 @@ fn a_state_holds_no_place_of_the_global_mark_ring() {
     assert!(!line.contains("4321"), "{line}");
     assert!(!line.contains("global"), "{line}");
 }
+
+/// Nothing of who had the keys goes to the next oso, and it does not stop a restart (ADR 0357,
+/// step 4).
+#[test]
+fn a_device_with_the_persons_keys_is_handed_over_as_one_without() {
+    let mut editor = Editor::default();
+    let id = editor.add_device("*device: iPhone 17*", "iPhone 17");
+    editor.show(id);
+    let without = export(&editor, &[], None, None).unwrap();
+    assert!(editor.give_device_keys());
+    let with = export(&editor, &[], None, None).unwrap();
+    assert_eq!(with, without);
+}

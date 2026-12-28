@@ -128,11 +128,29 @@ impl Dispatcher {
         }
     }
 
+    /// Describes `key` if `describe-key` reads, recorded as any key is.
+    pub(super) fn describes(&mut self, editor: &mut Editor, key: KeyPress) -> Option<Effects> {
+        if !self.describing() {
+            return None;
+        }
+        self.macro_key(editor, key);
+        let described = self.as_input(editor, |this, editor| this.describe_takes(editor, key));
+        self.macro_after(editor);
+        Some(described.unwrap_or_default())
+    }
+
     /// Takes `key` while `describe-key` reads: a prefix waits for the next key, and a whole
     /// sequence is described, with nothing run or sent. `None` when it reads none.
-    pub(super) fn describe_takes(&mut self, editor: &mut Editor, key: KeyPress) -> Option<Effects> {
+    fn describe_takes(&mut self, editor: &mut Editor, key: KeyPress) -> Option<Effects> {
         let mut keys = self.describe.reading.take()?;
-        if typing_in_secret(editor) {
+        if self.device_for(editor, key).is_some() {
+            self.resolver.reset();
+            let shown = masked(&[key], true);
+            editor.echo(format!("{shown} goes to the device"));
+            return Some(Effects::default());
+        }
+        // One oso keeps from a device that has the keys is no part of what is typed there.
+        if typing_in_secret(editor) && editor.device_reads_keys().is_none() {
             self.resolver.reset();
             editor.echo(SECRET);
             return Some(Effects::default());

@@ -19,6 +19,7 @@ use oso_core::selection::SelectionSet;
 use oso_core::window::Window;
 
 use super::Dispatcher;
+use super::device::over_a_device;
 use crate::commands::help::{VIEW_LOSSAGE, show_internal};
 
 /// How many keys `*Lossage*` shows, as Emacs's `view-lossage` does.
@@ -173,7 +174,9 @@ pub(super) fn typing_in_secret(editor: &Editor) -> bool {
 impl Dispatcher {
     /// Keeps `key`, which the window or the socket gave, before it is handled.
     pub(super) fn lossage_key(&mut self, editor: &Editor, key: KeyPress) {
-        let kept = if typing_in_secret(editor) {
+        // On a device a password may be typed too early, while oso still has the keys (ADR 0357).
+        let too_early = key.text().is_some() && over_a_device(editor);
+        let kept = if too_early || typing_in_secret(editor) {
             KeptAs::Secret
         } else {
             KeptAs::Key(key)

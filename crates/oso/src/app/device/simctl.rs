@@ -1,14 +1,16 @@
-//! The five calls of `xcrun simctl` (ADR 0357, step 1), on the devices' thread: the list, a boot,
-//! the wait for it, a still and a shutdown, and the one of `xcrun devicectl` (step 3), which turns
-//! a device. Each has a limit, after which its own child ends.
+//! The six calls of `xcrun simctl` (ADR 0357), on the devices' thread: the list, a boot, the wait
+//! for it, a still, a shutdown and a text for a pasteboard (step 4), and the one of `xcrun
+//! devicectl` (step 3), which turns a device. Each has a limit, after which its own child ends.
 //!
 //! Must not depend on: the editor or the UI thread, which only stops a call or ends its group.
 //!
 //! - Every call but the list names its device by its UDID, which is a UUID by its type. `booted`
 //!   is never said, as it can mean another device.
+//! - A text for a pasteboard goes in on standard input, never as an argument, and nothing that call
+//!   writes is kept or said: it could be the text.
 //! - The boot is the system's simulator service's: a wait that ends leaves it going on.
 
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
@@ -29,6 +31,8 @@ const LIMIT: Duration = Duration::from_secs(10);
 const BOOT_LIMIT: Duration = Duration::from_secs(180);
 /// How often a call that says nothing is looked at.
 const POLL: Duration = Duration::from_millis(20);
+/// What a text for a pasteboard is read as.
+const UTF8: (&str, &str) = ("LC_ALL", "en_US.UTF-8");
 /// The most bytes read of a list.
 const MAX_LIST: usize = 4 * 1024 * 1024;
 /// The most bytes kept of what another call says.
@@ -204,8 +208,12 @@ impl Simctl {
     pub(super) fn list(&self, handle: &Handle) -> Result<Vec<Device>, Failed> {
         let args = ["list", "-j", "devices", "available"].map(OsString::from);
         // Its errors apart, so that no warning lands in the middle of the list.
-        let bounds = (self.limit, MAX_LIST);
-        let (status, wrote) = self.run(&args, Sink::Null, bounds, (handle, &mut || {}))?;
+        let call = Call {
+            stderr: Sink::Null,
+            ..Call::new(args.to_vec())
+        };
+        let bounds = (self.limit, Some(MAX_LIST));
+        let (status, wrote) = self.run(call, bounds, (handle, &mut || {}))?;
         if !status {
             return Err(Failed::Said(
                 "simctl gave no list. Is Xcode installed? `xcrun simctl list` in a terminal says why"
@@ -228,8 +236,8 @@ impl Simctl {
         meanwhile: &mut dyn FnMut(),
     ) -> Result<(), Failed> {
         let args = ["bootstatus", udid.as_str()].map(OsString::from);
-        let bounds = (self.boot_limit, MAX_WORDS);
-        judge(self.run(&args, Sink::Stdout, bounds, (handle, meanwhile))?)
+        let bounds = (self.boot_limit, Some(MAX_WORDS));
+        judge(self.run(Call::new(args.to_vec()), bounds, (handle, meanwhile))?)
     }
 
     pub(super) fn shut_down(&self, udid: &Udid, handle: &Handle) -> Result<(), Failed> {
@@ -261,7 +269,11 @@ impl Simctl {
     /// and nothing it says is read.
     pub(super) fn shut_down_alone(&self, udid: &Udid) -> Result<(), Failed> {
         let args = ["shutdown", udid.as_str()].map(OsString::from);
-        self.spawn(&args, Sink::Null, Sink::Null).map(drop)
+        let call = Call {
+            stderr: Sink::Null,
+            ..Call::new(args.to_vec())
+        };
+        self.spawn(&call, Sink::Null).map(drop)
     }
 
     /// Writes what `udid` shows over the file at `into`.
@@ -282,31 +294,57 @@ impl Simctl {
             .map(OsString::from)
             .collect();
         args.push(into.into());
-        self.act_with(&args, self.limit, handle)
+        self.act_with(args, self.limit, handle)
+    }
+
+    /// Puts `text` on `udid`'s pasteboard. Why it did not is said in oso's words alone.
+    pub(super) fn copy(
+        &self,
+        udid: &Udid,
+        text: String,
+        handle: &Handle,
+    ) -> Result<(), &'static str> {
+        let call = Call {
+            input: Some(text.into_bytes()),
+            ..Call::new(["pbcopy", udid.as_str()].map(OsString::from).to_vec())
+        };
+        match self.run(call, (self.limit, None), (handle, &mut || {})) {
+            Ok((true, _)) => Ok(()),
+            Err(Failed::NotStarted(_)) => Err("xcrun could not be started"),
+            Err(Failed::Stopped) => Err("it was stopped"),
+            Err(Failed::TimedOut(_)) => Err("xcrun took too long"),
+            Ok((false, _)) | Err(Failed::Said(_)) => Err("simctl failed"),
+        }
     }
 
     fn act(&self, args: &[&str], limit: Duration, handle: &Handle) -> Result<(), Failed> {
         let args: Vec<OsString> = args.iter().map(OsString::from).collect();
-        self.act_with(&args, limit, handle)
+        self.act_with(args, limit, handle)
     }
 
-    fn act_with(&self, args: &[OsString], limit: Duration, handle: &Handle) -> Result<(), Failed> {
-        judge(self.run(args, Sink::Stdout, (limit, MAX_WORDS), (handle, &mut || {}))?)
+    fn act_with(
+        &self,
+        args: Vec<OsString>,
+        limit: Duration,
+        handle: &Handle,
+    ) -> Result<(), Failed> {
+        let bounds = (limit, Some(MAX_WORDS));
+        judge(self.run(Call::new(args), bounds, (handle, &mut || {}))?)
     }
 
     /// Runs one call to its end: whether it did well, and the first bytes it wrote. One that
-    /// writes over `most` bytes is ended. `meanwhile` is done while it says nothing.
+    /// writes over `most` bytes is ended; with no `most` they are dropped unread. `meanwhile` is
+    /// done while it says nothing.
     fn run(
         &self,
-        args: &[OsString],
-        stderr: Sink,
-        (limit, most): (Duration, usize),
+        call: Call,
+        (limit, most): (Duration, Option<usize>),
         (handle, meanwhile): (&Handle, &mut dyn FnMut()),
     ) -> Result<(bool, Vec<u8>), Failed> {
         if handle.stopped() {
             return Err(Failed::Stopped);
         }
-        let mut long = self.start(args, stderr)?;
+        let mut long = self.start(call)?;
         handle.runs(Some(long.ender()));
         let begun = Instant::now();
         let (mut wrote, mut late, mut over) = (Vec::new(), false, false);
@@ -319,6 +357,9 @@ impl Simctl {
             }
             match long.next(POLL) {
                 Ok(Next::Out(piece)) => {
+                    let Some(most) = most else {
+                        continue;
+                    };
                     let room = most.saturating_sub(wrote.len());
                     if piece.len() > room {
                         over = true;
@@ -342,33 +383,59 @@ impl Simctl {
         }
     }
 
-    fn start(&self, args: &[OsString], stderr: Sink) -> Result<Long, Failed> {
-        let child = self.spawn(args, Sink::Piped, stderr)?;
-        Long::adopt(child, None).map_err(|e| Failed::NotStarted(e.to_string()))
+    fn start(&self, mut call: Call) -> Result<Long, Failed> {
+        let child = self.spawn(&call, Sink::Piped)?;
+        Long::adopt(child, call.input.take()).map_err(|e| Failed::NotStarted(e.to_string()))
     }
 
-    /// Starts the tool with `args`, with no shell, in a process group of its own and at the root.
-    fn spawn(&self, args: &[OsString], stdout: Sink, stderr: Sink) -> Result<Child, Failed> {
+    /// Starts the tool for `call`, with no shell, in a process group of its own and at the root.
+    fn spawn(&self, call: &Call, stdout: Sink) -> Result<Child, Failed> {
         let args: Vec<OsString> = std::iter::once(self.first.clone())
-            .chain(args.iter().cloned())
+            .chain(call.args.iter().cloned())
             .collect();
+        let text = [(UTF8.0, OsStr::new(UTF8.1))];
         process::spawn(&Spawn {
             executable: &self.program,
             args: &args,
             cwd: Some(Path::new("/")),
             project: None,
             inherit: &VARIABLES,
-            stdin: Source::Closed,
+            stdin: match call.input {
+                Some(_) => Source::Piped,
+                None => Source::Closed,
+            },
             stdout,
-            stderr,
+            stderr: call.stderr,
             own_process_group: true,
             own_session: false,
-            set: &[],
+            set: match call.input {
+                Some(_) => &text,
+                None => &[],
+            },
             terminal: None,
             pass_fd: None,
             args_logged: false,
         })
         .map_err(|e| Failed::NotStarted(e.to_string()))
+    }
+}
+
+/// A call of the tool.
+struct Call {
+    args: Vec<OsString>,
+    stderr: Sink,
+    /// The text it reads on its standard input, if it reads any.
+    input: Option<Vec<u8>>,
+}
+
+impl Call {
+    /// One that reads nothing, and whose errors join what it writes.
+    fn new(args: Vec<OsString>) -> Self {
+        Self {
+            args,
+            stderr: Sink::Stdout,
+            input: None,
+        }
     }
 }
 

@@ -62,6 +62,16 @@ impl Buffer {
         }
     }
 
+    /// Counts a device's buffer as one that may hold secrets while the device has the person's keys.
+    pub(crate) fn set_device_keys(&mut self, on: bool) {
+        self.verdict = if on {
+            Verdict::DeviceKeys
+        } else {
+            Verdict::Ordinary
+        };
+        self.recheck_highlighting();
+    }
+
     /// Judges a directory listing as its directory's place says (ADR 0134). Its whole text is
     /// replaced with each listing, with no undo, so a listing that moves to another directory
     /// takes that one's verdict, stricter or not.

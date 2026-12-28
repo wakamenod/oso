@@ -9,13 +9,15 @@
 //!   transcript never are, and a docked window of a withheld buffer is left out altogether, as
 //!   its size says how much the person wrote (ADR 0170).
 //! - [`hold`]: what the person is in the middle of that windows would show and the state never
-//!   gives: a buffer that may hold secrets shown, a prompt, a composition, the kills listed.
+//!   gives: a buffer that may hold secrets shown, a prompt, a composition, the kills listed. A
+//!   device that has the person's keys holds nothing by itself: its window is withheld as at any other
+//!   time, as the person's only, which does not tell who has them (ADR 0357, step 4).
 //! - [`modeline`]: the modeline's segments that may be shown, named one by one; any other,
 //!   and any segment added later, is left out (default deny).
 //! - [`prompt`] and [`echo`]: what of a prompt and of the echo area may be told, as `state`
 //!   tells them.
 
-use oso_core::buffer::{Buffer, BufferId, Mode, WhyWithheld};
+use oso_core::buffer::{Buffer, BufferId, Mode, Verdict, WhyWithheld};
 use oso_core::editor::{Editor, ServerFace, Status};
 use oso_core::minibuffer::Prompt;
 use oso_core::window::Window;
@@ -104,7 +106,9 @@ pub fn buffer_seen(buffer: &Buffer) -> Seen {
     };
     let kind = if buffer.is_terminal() {
         Kind::Terminal
-    } else if buffer.why_withheld() == Some(WhyWithheld::Secret) {
+    } else if buffer.why_withheld() == Some(WhyWithheld::Secret)
+        && buffer.verdict() != Verdict::DeviceKeys
+    {
         Kind::Secret
     } else if buffer.mode() == Mode::Composer {
         Kind::Draft
@@ -126,7 +130,7 @@ pub fn unreadable(buffer: &Buffer) -> bool {
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Now {
     /// A window shows a buffer that may hold secrets, or a key or a preedit is withheld around
-    /// one, as the dev screenshot refuses.
+    /// one. Not a device that has the person's keys, whose window alone is painted over.
     pub secret: bool,
     /// A prompt is open: its typed text shows in previews and matches in the windows.
     pub prompt: bool,
@@ -140,7 +144,7 @@ impl Now {
     /// The editor's now.
     pub fn of(editor: &Editor) -> Self {
         Self {
-            secret: editor.shows_secret() || editor.around_secret(),
+            secret: editor.shows_secret_but_a_devices() || editor.around_secret(),
             prompt: !editor.prompts().is_empty(),
             composing: editor.preedit().is_some(),
             kills: editor.kill_list_open(),

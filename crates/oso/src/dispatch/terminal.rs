@@ -179,12 +179,21 @@ impl Dispatcher {
     }
 
     fn busy_but_for_isearch(&self, editor: &Editor) -> bool {
+        self.waiting.is_some() || self.busy_but_for_a_wait(editor)
+    }
+
+    fn busy_but_for_a_wait(&self, editor: &Editor) -> bool {
         !self.resolver.pending().is_empty()
             || self.prefix.is_some()
-            || self.waiting.is_some()
             || self.menus.is_open()
             || editor.jump().is_some()
             || editor.replace().is_some()
+    }
+
+    /// [`Self::oso_busy`], but not while only the clipboard is awaited, which reads no key: those
+    /// typed meanwhile wait, and then go where they would have.
+    pub(super) fn reads_a_sequence(&self, editor: &Editor) -> bool {
+        editor.isearch().is_some() || self.busy_but_for_a_wait(editor)
     }
 
     /// Sends `text`, an input method's commit or a key's several characters, to the selected

@@ -427,6 +427,7 @@ pub fn oso_core::buffer::Unplaced::fmt(&self, &mut core::fmt::Formatter<'_>) -> 
 impl core::marker::Copy for oso_core::buffer::Unplaced
 impl core::marker::StructuralPartialEq for oso_core::buffer::Unplaced
 pub enum oso_core::buffer::Verdict
+pub oso_core::buffer::Verdict::DeviceKeys
 pub oso_core::buffer::Verdict::EchoOff
 pub oso_core::buffer::Verdict::Ordinary
 pub oso_core::buffer::Verdict::Passphrase
@@ -2435,9 +2436,16 @@ impl core::marker::StructuralPartialEq for oso_core::editor::CursorError
 pub enum oso_core::editor::DeviceRequest
 pub oso_core::editor::DeviceRequest::Choose(alloc::string::String)
 pub oso_core::editor::DeviceRequest::ConfirmShutDown
+pub oso_core::editor::DeviceRequest::HandOver(oso_core::buffer::BufferId)
 pub oso_core::editor::DeviceRequest::Home(oso_core::buffer::BufferId)
+pub oso_core::editor::DeviceRequest::Key
+pub oso_core::editor::DeviceRequest::Key::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::DeviceRequest::Key::key: oso_core::editor::TypedKey
 pub oso_core::editor::DeviceRequest::Lock(oso_core::buffer::BufferId)
 pub oso_core::editor::DeviceRequest::Open
+pub oso_core::editor::DeviceRequest::Paste
+pub oso_core::editor::DeviceRequest::Paste::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::DeviceRequest::Paste::paste: oso_core::editor::Paste
 pub oso_core::editor::DeviceRequest::Refresh(oso_core::buffer::BufferId)
 pub oso_core::editor::DeviceRequest::Rotate(oso_core::buffer::BufferId)
 pub oso_core::editor::DeviceRequest::SavePicture
@@ -5095,11 +5103,19 @@ pub fn oso_core::editor::Editor::buffers_by_recency(&self) -> alloc::vec::Vec<os
 pub fn oso_core::editor::Editor::restore_buffer_order(&mut self, &[oso_core::buffer::BufferId])
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::add_device(&mut self, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> oso_core::buffer::BufferId
+pub fn oso_core::editor::Editor::device_key_quoted(&self) -> bool
+pub fn oso_core::editor::Editor::device_reads_keys(&self) -> core::option::Option<oso_core::buffer::BufferId>
 pub fn oso_core::editor::Editor::device_waits(&self) -> bool
+pub fn oso_core::editor::Editor::device_with_keys(&self) -> core::option::Option<oso_core::buffer::BufferId>
 pub fn oso_core::editor::Editor::devices_turned_on(&self) -> &[alloc::string::String]
+pub fn oso_core::editor::Editor::give_device_keys(&mut self) -> bool
+pub fn oso_core::editor::Editor::quote_device_key(&mut self, bool)
 pub fn oso_core::editor::Editor::request_device(&mut self, oso_core::editor::DeviceRequest)
 pub fn oso_core::editor::Editor::set_device_waits(&mut self, bool)
 pub fn oso_core::editor::Editor::set_devices_turned_on(&mut self, alloc::vec::Vec<alloc::string::String>)
+pub fn oso_core::editor::Editor::settle_device_keys(&mut self) -> bool
+pub fn oso_core::editor::Editor::shows_secret_but_a_devices(&self) -> bool
+pub fn oso_core::editor::Editor::take_device_keys_back(&mut self) -> bool
 pub fn oso_core::editor::Editor::take_device_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::DeviceRequest>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::add_flutter_log(&mut self, impl core::convert::Into<alloc::string::String>) -> oso_core::buffer::BufferId
@@ -6827,6 +6843,17 @@ pub fn oso_core::editor::PageFind::eq(&self, &oso_core::editor::PageFind) -> boo
 impl core::fmt::Debug for oso_core::editor::PageFind
 pub fn oso_core::editor::PageFind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::PageFind
+pub struct oso_core::editor::Paste
+pub oso_core::editor::Paste::secret: bool
+pub oso_core::editor::Paste::text: alloc::string::String
+impl core::clone::Clone for oso_core::editor::Paste
+pub fn oso_core::editor::Paste::clone(&self) -> oso_core::editor::Paste
+impl core::cmp::Eq for oso_core::editor::Paste
+impl core::cmp::PartialEq for oso_core::editor::Paste
+pub fn oso_core::editor::Paste::eq(&self, &oso_core::editor::Paste) -> bool
+impl core::fmt::Debug for oso_core::editor::Paste
+pub fn oso_core::editor::Paste::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::Paste
 pub struct oso_core::editor::Peek
 impl oso_core::editor::Peek
 pub fn oso_core::editor::Peek::buffer(&self) -> oso_core::buffer::BufferId
@@ -7358,6 +7385,7 @@ pub oso_core::editor::Status::agent: &'static str
 pub oso_core::editor::Status::agent_connected: bool
 pub oso_core::editor::Status::composed: core::option::Option<core::ops::range::Range<usize>>
 pub oso_core::editor::Status::counts: oso_core::diagnostic::Counts
+pub oso_core::editor::Status::device_keys: bool
 pub oso_core::editor::Status::dictation: &'static str
 pub oso_core::editor::Status::echo: alloc::string::String
 pub oso_core::editor::Status::echo_error: bool
@@ -7441,6 +7469,16 @@ impl core::marker::StructuralPartialEq for oso_core::editor::TrimOutcome
 pub struct oso_core::editor::TrimReport
 impl core::fmt::Debug for oso_core::editor::TrimReport
 pub fn oso_core::editor::TrimReport::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct oso_core::editor::TypedKey(pub oso_core::key::KeyPress)
+impl core::clone::Clone for oso_core::editor::TypedKey
+pub fn oso_core::editor::TypedKey::clone(&self) -> oso_core::editor::TypedKey
+impl core::cmp::Eq for oso_core::editor::TypedKey
+impl core::cmp::PartialEq for oso_core::editor::TypedKey
+pub fn oso_core::editor::TypedKey::eq(&self, &oso_core::editor::TypedKey) -> bool
+impl core::fmt::Debug for oso_core::editor::TypedKey
+pub fn oso_core::editor::TypedKey::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::TypedKey
+impl core::marker::StructuralPartialEq for oso_core::editor::TypedKey
 pub struct oso_core::editor::UnsavedText
 pub oso_core::editor::UnsavedText::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::UnsavedText::place: std::path::PathBuf
@@ -7548,6 +7586,7 @@ pub const oso_core::editor::COMPLETION_HISTORY_MODES: usize
 pub const oso_core::editor::COMPLETION_LABEL_MAX: usize
 pub const oso_core::editor::COMPLETION_POPUP_COLUMNS: usize
 pub const oso_core::editor::COMPLETION_POPUP_ROWS: usize
+pub const oso_core::editor::DEVICE_KEYS: &str
 pub const oso_core::editor::DEVICE_STILL: &str
 pub const oso_core::editor::LISTED_LINE_BYTES: usize
 pub const oso_core::editor::MAX_ASYNC_OUTPUT: usize
@@ -7559,6 +7598,7 @@ pub const oso_core::editor::MAX_RECENT_PATH: usize
 pub const oso_core::editor::MAX_RESULTS_TEXT: usize
 pub const oso_core::editor::MAX_RESULT_LINE: usize
 pub const oso_core::editor::ORG_OUTLINE_LIMIT: usize
+pub const oso_core::editor::OSO_KEYS: &str
 pub const oso_core::editor::SCRATCH: &str
 pub const oso_core::editor::TEXT_SIZE: u16
 pub const oso_core::editor::TEXT_SIZES: core::ops::range::RangeInclusive<u16>

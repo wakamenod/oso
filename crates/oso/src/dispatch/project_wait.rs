@@ -56,7 +56,7 @@ impl Dispatcher {
                 editor.echo_done("Quit");
                 return Some(redraw);
             }
-            self.hold_key(key);
+            self.hold_key(editor, key);
             return Some(Effects::default());
         }
         if !self.review_menu_waits(editor) || is_cancel(key) || self.menu_quits_on(key) {
@@ -66,7 +66,7 @@ impl Dispatcher {
             place: Place::of(editor),
             held: VecDeque::new(),
         });
-        self.hold_key(key);
+        self.hold_key(editor, key);
         editor.echo("Finding the file's repository\u{2026}");
         Some(redraw)
     }

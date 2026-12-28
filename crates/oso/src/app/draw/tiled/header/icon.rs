@@ -71,7 +71,10 @@ pub(super) fn put(
         return;
     };
     let text = icon.text();
-    let face = on_pill_of(face, selected);
+    let face = match on_pill {
+        Face::HeaderDevice => on_pill,
+        _ => on_pill_of(face, selected),
+    };
     spans[AT_ICON] = Span { text, face };
     spans[AT_ICON_GAP] = Span {
         text: AFTER,

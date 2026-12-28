@@ -194,9 +194,10 @@ impl App {
         self.write_clipboard();
         let mut effects = Effects::default();
         while let Some(from_socket) = self.dispatcher.take_clipboard_request() {
+            let most = self.dispatcher.clipboard_bound();
             match &self.clipboard {
                 Some(clipboard) if may_read(from_socket, is_memory(clipboard)) => {
-                    clipboard.read();
+                    clipboard.read_at_most(most);
                     break;
                 }
                 _ => {

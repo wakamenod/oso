@@ -54,6 +54,9 @@ pub enum Verdict {
     /// A terminal whose program reads a password: its PTY has echo off with line editing on
     /// (ADR 0120, Q17). The host sets it and takes it back as the program does.
     EchoOff,
+    /// A device that has the person's keys (ADR 0357, step 4): oso cannot tell a password typed on
+    /// it from other text.
+    DeviceKeys,
 }
 
 /// Why a buffer's text is withheld, for what a refusal says: the one place that tells a file not
@@ -93,7 +96,8 @@ impl Verdict {
             | Self::Unresolved
             | Self::SecretName
             | Self::Yanked
-            | Self::EchoOff => true,
+            | Self::EchoOff
+            | Self::DeviceKeys => true,
             Self::Passphrase => false,
         }
     }

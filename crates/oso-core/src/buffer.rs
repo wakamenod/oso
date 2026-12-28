@@ -429,7 +429,9 @@ impl Buffer {
     pub fn verdict(&self) -> Verdict {
         match self.verdict {
             // These say more than a yank does, and a passphrase's rules are its own.
-            Verdict::SecretName | Verdict::Passphrase | Verdict::EchoOff => self.verdict,
+            Verdict::SecretName | Verdict::Passphrase | Verdict::EchoOff | Verdict::DeviceKeys => {
+                self.verdict
+            }
             _ if self.yanked_secret => Verdict::Yanked,
             verdict => verdict,
         }

@@ -145,6 +145,8 @@ pub struct Status {
     /// `still` while a device's picture is a still, for its window while it is not selected
     /// (ADR 0314, as amended), or nothing.
     pub still: &'static str,
+    /// What is typed goes to the device the window shows (ADR 0357, step 4).
+    pub device_keys: bool,
     /// Loading progress, the position, the major mode, the encoding and line endings.
     pub state: String,
     /// The part of [`Self::state`] in a severity's face: a native session's usage (ADR 0165).
@@ -529,6 +531,7 @@ impl Editor {
         push_run(status, self.run_state_for(id));
         push_waits(&mut status.waits, buffer);
         status.still = super::devices::still_of(buffer);
+        status.device_keys = super::devices::keys_of(buffer);
     }
 
     /// Writes the name of the space in front, cut, with a gap after it, into `out` when the

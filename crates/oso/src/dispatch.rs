@@ -30,6 +30,7 @@ pub use args::Given;
 pub(crate) use buffers::{picked_kind, size};
 mod clipboard;
 mod describe;
+mod device;
 mod extended;
 mod float_text;
 mod held;
@@ -39,6 +40,7 @@ mod host;
 pub use hold_all::{Cancelled, holds_input};
 pub use key_list::{KeyListEntry, KeyListShown};
 mod jump;
+mod kept;
 mod key_list;
 mod keymaps;
 mod lossage;
@@ -457,8 +459,7 @@ impl Dispatcher {
             self.lossage_held(key);
             return done;
         }
-        if let Some(done) = self.hold_during_all(editor, hold_all::Held::Key(key, self.from_socket))
-        {
+        if let Some(done) = self.hold_during_all(editor, self.for_all(editor, key)) {
             self.lossage_held(key);
             return done;
         }
@@ -466,7 +467,7 @@ impl Dispatcher {
             self.lossage_held(key);
             return done;
         }
-        if self.hold_key(key) {
+        if self.hold_key(editor, key) {
             self.lossage_held(key);
             return Effects::default();
         }
@@ -475,12 +476,11 @@ impl Dispatcher {
             self.lossage_held(key);
             return Effects::default();
         }
-        // `describe-key` reads the sequence and runs nothing, in a terminal too.
-        if self.describing() {
-            self.macro_key(editor, key);
-            let described = self.as_input(editor, |this, editor| this.describe_takes(editor, key));
-            self.macro_after(editor);
-            return described.unwrap_or_default();
+        // `describe-key` reads the sequence and runs nothing, in a terminal or on a device too. A
+        // key for a device is never recorded (ADR 0357, step 4).
+        let described = self.describes(editor, key);
+        if let Some(effects) = described.or_else(|| self.route_to_device(editor, key)) {
+            return effects;
         }
         // A key for a terminal's program is recorded as any key is; one typed at a password
         // prompt drops the recording (ADR 0120, Q17).

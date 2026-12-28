@@ -61,9 +61,14 @@ pub(super) fn right_group<'a>(
         ServerFace::Plain => Face::Prompt,
         ServerFace::Warning => Face::Warning,
     };
+    let note = if status.device_keys {
+        Face::Escape
+    } else {
+        Face::Prompt
+    };
     let [a, toned, c] = split.note.map(|(text, severity)| Span {
         text,
-        face: severity.and_then(severity_face).unwrap_or(Face::Prompt),
+        face: severity.and_then(severity_face).unwrap_or(note),
     });
     let encoding = split.encoding.trim();
     let encoding = if encoding == DEFAULT_ENCODING {

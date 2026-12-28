@@ -476,3 +476,38 @@ pub(super) fn persons(editor: &mut Editor, edit: impl FnOnce(&mut Editor)) {
     editor.end_command();
     editor.note_persons_command();
 }
+
+/// Nothing of it goes to the device (ADR 0357, step 4): in another window its words are typed where it
+/// began, and in the same one, whose place is gone, they are kept as a kill.
+#[test]
+fn words_that_come_due_after_a_device_got_the_keys_never_go_to_it() {
+    for beside in [true, false] {
+        let mut editor = editor("start\n");
+        editor.set_frame_size(crate::frame::FrameSize {
+            rows: 24,
+            columns: 80,
+        });
+        let target = editor.dictation_target().unwrap();
+        if beside {
+            editor
+                .split_window(crate::frame::Way::Across, false)
+                .unwrap();
+            editor.other_window(1);
+            if editor.window().id() == target.window {
+                editor.other_window(1);
+            }
+        }
+        let id = editor.add_device("*device: iPhone 17*", "iPhone 17");
+        editor.show(id);
+        assert!(editor.give_device_keys());
+        let placed = editor.place_dictation(&target, "said ", false);
+        let typed = matches!(placed, DictationPlaced::Typed { .. });
+        assert_eq!(typed, beside, "{placed:?}");
+        let notes = editor.buffer(target.buffer).unwrap().text().to_string();
+        assert_eq!(notes, if beside { "said start\n" } else { "start\n" });
+        assert_eq!(editor.kill_ring().len(), usize::from(!beside));
+        assert!(editor.buffer(id).unwrap().text().is_empty());
+        assert!(editor.take_device_requests().is_empty());
+        assert_eq!(editor.device_with_keys(), Some(id));
+    }
+}

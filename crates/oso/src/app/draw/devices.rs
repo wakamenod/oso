@@ -15,6 +15,8 @@ pub(in crate::app) struct DeviceDrawn {
     pub(in crate::app) image: Option<Picture>,
     /// Where the button holds a finger on it.
     pub(in crate::app) finger: Option<[u32; 2]>,
+    /// What is typed goes to it.
+    pub(in crate::app) ring: bool,
     /// The rows over the screen, from the window's first: each its pieces, and whether each is a
     /// key.
     pub(in crate::app) rows: Vec<Vec<(String, bool)>>,
@@ -78,6 +80,7 @@ pub(super) fn show<'a>(
                 frame: device.frame,
                 image: device.image.as_ref(),
                 finger: device.finger,
+                ring: device.ring,
                 words,
             });
         }

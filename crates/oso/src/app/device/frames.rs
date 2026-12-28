@@ -6,7 +6,7 @@
 
 use std::time::Instant;
 
-use oso_device::message::Button;
+use oso_device::message::{Button, Typed};
 
 use super::live::{Came, Frames, why};
 use super::picture::live_id;
@@ -47,6 +47,20 @@ impl Live {
     pub(super) fn press(&self, udid: Udid, run: u64, button: Button) {
         if let Some(frames) = &self.frames {
             frames.press(udid, run, button);
+        }
+    }
+
+    /// `key`, the one of this number, goes to the device whose picture is `run`.
+    pub(super) fn key(&self, udid: Udid, run: u64, key: Typed, number: u64) {
+        if let Some(frames) = &self.frames {
+            frames.key(udid, run, key, number);
+        }
+    }
+
+    /// The keys that device has not begun are dropped.
+    pub(super) fn forget(&self, udid: Udid, run: u64) {
+        if let Some(frames) = &self.frames {
+            frames.forget(udid, run);
         }
     }
 
@@ -134,6 +148,14 @@ impl App {
                 changed
             }
             Came::Hands(hands) => shown.told_hands(run, hands),
+            Came::Keys(number) => {
+                // Those of another picture were dropped with it.
+                if shown.touchable() == Some(run) {
+                    self.keys_done(number);
+                    self.request_redraw();
+                }
+                false
+            }
             Came::Stopped => {
                 shown.stopped(run, time, now);
                 true

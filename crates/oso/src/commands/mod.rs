@@ -25,6 +25,7 @@ mod defun;
 mod dev_tools;
 #[cfg(target_os = "macos")]
 pub(crate) mod device;
+pub(crate) mod device_keys;
 mod dictation;
 mod diff;
 pub(crate) mod dired;
@@ -672,7 +673,8 @@ mod tests {
         "flutter-use-device",
         "flutter-visit-place",
         // `simctl`, which turns a simulator on and off and shows what is on it, a picture of it
-        // written where the person says, its home and lock buttons, and its turn (ADR 0357).
+        // written where the person says, its home and lock buttons, its turn, and
+        // the person's keys and kills (ADR 0357).
         #[cfg(target_os = "macos")]
         "device-choose",
         #[cfg(target_os = "macos")]
@@ -680,11 +682,15 @@ mod tests {
         #[cfg(target_os = "macos")]
         "device-exit-shut-down",
         #[cfg(target_os = "macos")]
+        "device-hand-over",
+        #[cfg(target_os = "macos")]
         "device-home",
         #[cfg(target_os = "macos")]
         "device-lock",
         #[cfg(target_os = "macos")]
         "device-open",
+        #[cfg(target_os = "macos")]
+        "device-paste",
         #[cfg(target_os = "macos")]
         "device-refresh",
         #[cfg(target_os = "macos")]
@@ -692,9 +698,13 @@ mod tests {
         #[cfg(target_os = "macos")]
         "device-save-picture",
         #[cfg(target_os = "macos")]
+        "device-send-next-key",
+        #[cfg(target_os = "macos")]
         "device-shutdown",
         #[cfg(target_os = "macos")]
         "device-shutdown-confirm",
+        #[cfg(target_os = "macos")]
+        "device-take-back",
         // A file's previews, whose drawing will build and run the project's code (ADR 0360).
         "preview-next",
         "preview-open",

@@ -1,4 +1,4 @@
-//! The device helper's life (ADR 0357, steps 2 and 3): its hello, the size of the frames, the
+//! The device helper's life (ADR 0357, steps 2 to 4): its hello, the size of the frames, the
 //! memory oso gives for them, which places are free, each frame written into one, the finger that
 //! touches the screen, and the end.
 //!
@@ -18,19 +18,23 @@
 //! - A finger that went down comes up, also when oso goes without a word: then it comes up where it
 //!   was last, and the moves that still wait only say where that is. A finger's down or a button
 //!   that still waits then is left out. A move or an end of a finger that is not down is left out.
+//! - A key asked for before oso took the keys back, or before it went, is dropped unless it was
+//!   begun. The thread that reads sees that, so it holds also while a call of the screen's hangs.
+//!   oso is told of each key once this is done with it, pressed or dropped. No key is written
+//!   anywhere.
 //! - A thread that cannot start, or panics, ends the channel, with its reason.
 //! - The helper goes when its channel ends, whatever hangs, within [`LEAVE`]. After it said that the
 //!   device is off, or why there is no picture, it waits for that.
 
 use std::io;
 use std::os::fd::OwnedFd;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError, Weak, mpsc};
 use std::time::Duration;
 
 use oso_device::channel::Channel;
 use oso_device::limits::{Layout, PLACES};
-use oso_device::message::{Asked, Button, Finger, PROTOCOL_VERSION, Point, Told, Words};
+use oso_device::message::{Asked, Button, Finger, PROTOCOL_VERSION, Point, Told, Typed, Words};
 use oso_platform::control::ControlStream;
 use oso_platform::shared_map::SharedMapWriter;
 
@@ -86,6 +90,10 @@ pub trait Screen: Send {
 
     /// Presses `button` and lets it go. It waits for nothing.
     fn press(&mut self, button: Button);
+
+    /// Presses the key with what is held down with it, and lets all of it go. It waits for
+    /// nothing.
+    fn key(&mut self, key: Typed);
 }
 
 /// Tells the helper to look at its screen again. It may be called on any thread, at any time, but
@@ -138,12 +146,17 @@ pub fn serve(
     let ((ask, asks), (say_gone, gone)) = (mpsc::channel(), mpsc::channel());
     let oso_left = Arc::new(AtomicBool::new(false));
     let left = Arc::clone(&oso_left);
+    // How often oso took the keys back, as the channel's reader has seen it.
+    let forgets = Arc::new(AtomicU64::new(0));
+    let forgot = Arc::clone(&forgets);
     let does = std::thread::Builder::new().spawn(move || {
         let _falls = its_fall;
-        for (asked, fd) in asks {
+        for (asked, fd, of) in asks {
             let mut serving = lock(&serving);
             if left.load(Ordering::Relaxed) {
                 serving.late(asked);
+            } else if let Asked::Key(key) = asked {
+                serving.key(key, || forgot.load(Ordering::Acquire) == of);
             } else {
                 serving.asked(asked, fd);
             }
@@ -176,9 +189,12 @@ pub fn serve(
         return Err(error);
     }
     // Whatever those threads wait for, the end is seen here.
-    while let Ok(asked) = reader.asked() {
+    while let Ok((asked, fd)) = reader.asked() {
+        if asked == Asked::Forget {
+            forgets.fetch_add(1, Ordering::Release);
+        }
         // It fails only once the thread is gone, which ends the channel too.
-        let _ = ask.send(asked);
+        let _ = ask.send((asked, fd, forgets.load(Ordering::Relaxed)));
     }
     oso_left.store(true, Ordering::Relaxed);
     drop(ask);
@@ -361,8 +377,9 @@ impl Serving {
                 }
                 return;
             }
-            // The channel gives no memory without its descriptor.
-            (Asked::Memory { .. }, None) => return,
+            // The channel gives no memory without its descriptor. The keys are seen to where they
+            // are read.
+            (Asked::Memory { .. }, None) | (Asked::Key(_) | Asked::Forget, _) => return,
         }
         self.look();
     }
@@ -384,6 +401,17 @@ impl Serving {
             screen.touch(finger, at);
             self.finger = (finger != Finger::Up).then_some(at);
         }
+    }
+
+    /// Presses `key`, if it `counts` still and the device takes it, and is done with it.
+    fn key(&mut self, key: Typed, counts: impl FnOnce() -> bool) {
+        if self.over {
+            return;
+        }
+        if let Some(screen) = self.hand().filter(|_| counts()) {
+            screen.key(key);
+        }
+        self.tell(&Told::Typed);
     }
 
     /// What still waited when oso went. Only the finger that is down is seen to: nothing new

@@ -115,6 +115,13 @@ fn in_buffer(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 fn describe_key(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     super::not_in_prompt(ctx)?;
     // The keys it reads would be the person's typing there (ADR 0150).
+    // On a device that has the keys it only says that they go there, and never which (ADR 0357).
+    let on_a_device =
+        ctx.editor.device_reads_keys().is_some() && !ctx.editor.shows_secret_but_a_devices();
+    if on_a_device {
+        ctx.editor.echo("Describe the following key: ");
+        return Ok(());
+    }
     super::refuse_withheld(ctx.editor.current().1, SECRET)?;
     if ctx.editor.around_secret() {
         return Err(CommandError::new(SECRET));

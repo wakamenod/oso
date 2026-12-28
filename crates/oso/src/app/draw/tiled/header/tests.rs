@@ -14,6 +14,8 @@ use super::{AT_MARK, Header};
 use crate::app::draw::tiled::modeline::statuses_into;
 use crate::app::draw::{Cells, with_panes};
 
+mod device;
+
 fn editor(buffer: Buffer, columns: usize) -> Editor {
     let mut editor = Editor::with_buffer(buffer);
     editor.set_frame_size(FrameSize { rows: 10, columns });

@@ -1,4 +1,4 @@
-//! What oso and the device helper say to each other (ADR 0357, steps 2 and 3), and its bytes.
+//! What oso and the device helper say to each other (ADR 0357, steps 2 to 4), and its bytes.
 //!
 //! Must not depend on: `channel` or `client`; plain data.
 //!
@@ -14,6 +14,9 @@
 //!   memory comes. It says no other size before that.
 //! - oso's touches name a point of the picture as it was sent, turned with the device. The helper
 //!   says with [`Told::Hands`] whether the device takes them; before that oso sends none.
+//! - A key is a whole press in one message, [`Asked::Key`]. The helper answers each with one
+//!   [`Told::Typed`], also one it dropped, so that oso can count those that wait. After
+//!   [`Asked::Forget`] it presses none of those that came before and are not begun.
 //! - Reading takes any bytes: what is not a whole, known message is an error, never a panic.
 
 use crate::limits::{Layout, MAX_WORDS};
@@ -24,7 +27,7 @@ pub const MAX_MESSAGE: usize = 256;
 /// The version of these messages, which [`Told::Hello`] carries. Raise it with any change to a
 /// message's bytes or meaning: an oso and a helper of different builds then part plainly, as
 /// after an install that replaced the helper beside a running oso.
-pub const PROTOCOL_VERSION: u32 = 2;
+pub const PROTOCOL_VERSION: u32 = 3;
 
 /// What the helper tells oso.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,6 +48,8 @@ pub enum Told {
     Failed(Words),
     /// Whether the device takes touches and presses: once that is known, and when it changes.
     Hands(bool),
+    /// It is done with one key more, the oldest: it pressed it, or dropped it.
+    Typed,
 }
 
 /// What a finger does.
@@ -72,6 +77,55 @@ pub enum Button {
     Lock,
 }
 
+/// What is held down with a key, as bits: a [`Typed`]'s modifiers.
+pub const CONTROL: u8 = 1;
+pub const SHIFT: u8 = 2;
+pub const OPTION: u8 = 4;
+pub const COMMAND: u8 = 8;
+
+/// A whole press of a key, with what is held down with it. It may be a letter of a password, so
+/// printing it for debugging says nothing of it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct Typed {
+    code: u8,
+    modifiers: u8,
+}
+
+impl Typed {
+    /// The key of this code, as the HID usage tables number a US keyboard's keys, with these
+    /// modifiers; `None` if oso knows no such key.
+    pub fn new(code: u8, modifiers: u8) -> Option<Self> {
+        // The letters, digits and signs without the one that no US keyboard has and without caps
+        // lock, F1 to F12, Insert to the arrows, and F13 to F24.
+        let known = matches!(code, 4..=49 | 51..=56 | 58..=69 | 73..=82 | 104..=115)
+            && modifiers <= CONTROL | SHIFT | OPTION | COMMAND;
+        known.then_some(Self { code, modifiers })
+    }
+
+    /// Its code.
+    pub fn code(self) -> u8 {
+        self.code
+    }
+
+    /// The codes of what is held down with it, in the order they go down.
+    pub fn held(self) -> impl DoubleEndedIterator<Item = u8> {
+        [
+            (CONTROL, 0xe0),
+            (SHIFT, 0xe1),
+            (OPTION, 0xe2),
+            (COMMAND, 0xe3),
+        ]
+        .into_iter()
+        .filter_map(move |(bit, code)| (self.modifiers & bit != 0).then_some(code))
+    }
+}
+
+impl std::fmt::Debug for Typed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Typed(..)")
+    }
+}
+
 /// What oso asks of the helper.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Asked {
@@ -84,6 +138,10 @@ pub enum Asked {
     Touch { finger: Finger, at: Point },
     /// This button is pressed, and let go again.
     Press(Button),
+    /// This key is pressed, and let go again.
+    Key(Typed),
+    /// The keys are oso's again: of those asked for before, the ones not begun are dropped.
+    Forget,
 }
 
 /// Words of the helper's: at most [`MAX_WORDS`] bytes, with no control character.
@@ -139,6 +197,7 @@ impl Told {
             Self::Missing(words) => (6, words.0.clone().into_bytes()),
             Self::Failed(words) => (7, words.0.clone().into_bytes()),
             Self::Hands(takes) => (8, vec![u8::from(*takes)]),
+            Self::Typed => (9, Vec::new()),
         };
         framed(tag, &fields)
     }
@@ -166,6 +225,7 @@ impl Told {
             6 => Self::Missing(read.words()?),
             7 => Self::Failed(read.words()?),
             8 => Self::Hands(read.one_of([false, true])?),
+            9 => Self::Typed,
             _ => return Err(Error::Unknown),
         };
         read.end()?;
@@ -184,6 +244,8 @@ impl Asked {
                 framed(3, &[finger as u8, left, right, top, bottom])
             }
             Self::Press(button) => framed(4, &[button as u8]),
+            Self::Key(Typed { code, modifiers }) => framed(5, &[code, modifiers]),
+            Self::Forget => framed(6, &[]),
         }
     }
 
@@ -191,7 +253,7 @@ impl Asked {
     ///
     /// # Errors
     ///
-    /// If it is no whole message, or its place, finger or button is none there is.
+    /// If it is no whole message, or its place, finger, button or key is none there is.
     pub fn decode(body: &[u8]) -> Result<Self, Error> {
         let (tag, mut read) = Reader::new(body)?;
         let asked = match tag {
@@ -207,6 +269,11 @@ impl Asked {
                 },
             },
             4 => Self::Press(read.one_of([Button::Home, Button::Lock])?),
+            5 => {
+                let [code, modifiers] = read.take()?;
+                Self::Key(Typed::new(code, modifiers).ok_or(Error::Bounds)?)
+            }
+            6 => Self::Forget,
             _ => return Err(Error::Unknown),
         };
         read.end()?;

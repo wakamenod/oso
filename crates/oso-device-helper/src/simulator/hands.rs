@@ -1,5 +1,5 @@
-//! The hands on a simulator (ADR 0357, step 3): its input service, whether that answers, and the
-//! messages for a finger and a button.
+//! The hands on a simulator (ADR 0357, steps 3 and 4): its input service, whether that answers, and
+//! the messages for a finger, a button and a key.
 //!
 //! Must not depend on: how the service's connection is got, or what oso is told; it says whether
 //! touches are taken, and when to look again.
@@ -19,7 +19,7 @@ use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 
 use dispatch2::{DispatchQueue, DispatchRetained, DispatchTime};
-use oso_device::message::{Button, Finger};
+use oso_device::message::{Button, Finger, Typed};
 
 use super::xpc::{Connection, Message, Object, Xpc};
 
@@ -42,6 +42,8 @@ const SETTLES: Duration = Duration::from_millis(200);
 const FRESH: Duration = Duration::from_secs(1);
 const DRAINS: Duration = Duration::from_millis(200);
 
+/// The message for a key of a keyboard's.
+const KEY: &CStr = c"IndigoKeyboardButtonEvent";
 /// The page of the buttons in the HID usage tables (Consumer), the menu button and the power button.
 const BUTTONS: u64 = 0x0c;
 const HOME: u64 = 0x40;
@@ -159,6 +161,21 @@ impl Hands {
         }
     }
 
+    /// Presses `key` with what is held down with it, and lets all of it go, the other way round.
+    pub(super) fn key(&mut self, key: Typed) {
+        let down = key.held().chain([key.code()]).map(|code| (code, DOWN));
+        let up = [key.code()].into_iter().chain(key.held().rev());
+        for (code, state) in down.chain(up.map(|code| (code, UP))) {
+            self.sends(KEY, |xpc| {
+                Some(
+                    xpc.message()?
+                        .count(c"usageCode", code.into())
+                        .count(c"state", state),
+                )
+            });
+        }
+    }
+
     /// Waits a moment, at the end, until the service has what was sent just now: a finger that comes
     /// up only then must not be lost with the connection.
     pub(super) fn leaves(&mut self) {
@@ -251,7 +268,7 @@ fn later(queue: &DispatchQueue, after: Duration, does: impl FnOnce() + Send + 's
 /// What the service must answer, and does nothing for: the end of the key 0, which is none.
 fn question(xpc: &Xpc) -> Option<Message<'_>> {
     let no_key = xpc.message()?.count(c"usageCode", 0).count(c"state", UP);
-    message(xpc, c"IndigoKeyboardButtonEvent", true, &no_key)
+    message(xpc, KEY, true, &no_key)
 }
 
 fn message<'a>(
@@ -271,7 +288,7 @@ mod tests {
     use std::time::{Duration, Instant};
 
     use dispatch2::DispatchQueue;
-    use oso_device::message::{Button, Finger};
+    use oso_device::message::{Button, COMMAND, Finger, SHIFT, Typed};
 
     use super::super::xpc::{Object, Xpc, peer::Peer};
     use super::{AGAIN, Hands, PATIENCE, SERVICE, TRIES};
@@ -328,6 +345,28 @@ mod tests {
         hands.leaves();
         assert_eq!(peer.said(), question());
         hands.touch(Finger::Down, (0.5, 0.5));
+        assert!(peer.is_quiet());
+    }
+
+    #[test]
+    fn a_key_goes_down_and_up_within_what_is_held_with_it() {
+        let (peer, (mut hands, news)) = (Peer::new(Some(Duration::ZERO)), hands());
+        until(&mut hands, &news, &peer, Some(true));
+        assert_eq!(peer.said(), question());
+        hands.key(Typed::new(4, 0).unwrap());
+        hands.key(Typed::new(25, SHIFT | COMMAND).unwrap());
+        for what in [
+            "0x0 0x4 1",
+            "0x0 0x4 2",
+            "0x0 0xe1 1",
+            "0x0 0xe3 1",
+            "0x0 0x19 1",
+            "0x0 0x19 2",
+            "0x0 0xe3 2",
+            "0x0 0xe1 2",
+        ] {
+            assert_eq!(peer.said(), said("IndigoKeyboardButtonEvent", false, what));
+        }
         assert!(peer.is_quiet());
     }
 

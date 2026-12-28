@@ -27,7 +27,7 @@ use crate::app::images::whole;
 use crate::app::input::{WHEEL_COLUMNS, WHEEL_ROWS};
 
 /// Why a device that is live is not touched, as the echo area says it.
-fn takes_no_touch(name: &str) -> String {
+pub(super) fn takes_no_touch(name: &str) -> String {
     format!("{name} takes no touch: the simulator's input service does not answer")
 }
 

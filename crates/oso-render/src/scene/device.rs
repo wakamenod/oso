@@ -1,6 +1,7 @@
 //! A device's frame, its screen and the words on it (ADR 0357): two rounded boxes, the frame's and
 //! an empty screen's, with the picture over them and the words' glyphs in fixed light colours, as
-//! what is under them is black in every theme. A finger's circle goes over the picture.
+//! what is under them is black in every theme. While what is typed goes to the device, an orange
+//! ring is around the frame. A finger's circle goes over the picture.
 //!
 //! Must not depend on: `text_pane` or `grid_pane`, `paint` or a font backend.
 
@@ -18,7 +19,9 @@ use crate::theme::decode;
 
 mod finger;
 
-/// The colours, in sRGB: the frame, the line around it, an empty screen, its words and its keys.
+/// The colours, in sRGB: the ring, as a header's pill is then, the frame, the line around it, an
+/// empty screen, its words and its keys.
+const RING: [u8; 3] = [0xff, 0x9d, 0x4d];
 const BLACK: [u8; 3] = [0, 0, 0];
 const LINE: [u8; 3] = [0x5c, 0x60, 0x6b];
 const EMPTY: [u8; 3] = [0x0b, 0x0c, 0x10];
@@ -69,8 +72,25 @@ pub(super) fn draw_device<G: GlyphSource>(
     let empty = (view.image.is_none())
         .then(|| panel::framed(screen, (radius, colour(EMPTY)), ([0.0; 4], 0.0), pane))
         .flatten();
+    let ring = (view.ring)
+        .then(|| {
+            let outside = PixelRect {
+                x: body.x - line,
+                y: body.y - line,
+                width: body.width + 2.0 * line,
+                height: body.height + 2.0 * line,
+            };
+            let radius = radius + band + line;
+            panel::framed(
+                outside,
+                (radius, [0.0; 4]),
+                (colour(RING), frame.ring()),
+                pane,
+            )
+        })
+        .flatten();
     let room = MAX_ROUNDED.saturating_sub(draws.rounded.len());
-    (draws.rounded).extend(around.into_iter().chain(empty).take(room));
+    (draws.rounded).extend(around.into_iter().chain(empty).chain(ring).take(room));
     if let Some(picture) = view.image {
         draw_picture(draws, picture, frame, (layout, region));
         if let Some(at) = view.finger {
@@ -139,7 +159,7 @@ fn draw_picture(
 
 #[cfg(test)]
 mod tests {
-    use super::{EMPTY, KEYS, LINE, WORDS, colour};
+    use super::{EMPTY, KEYS, LINE, RING, WORDS, colour};
     use crate::pane::{DeviceFrame, DeviceView, Face, PaneContent, PaneImage, Picture, Span};
     use crate::scene::Scene;
     use crate::scene::tests::{FakeAtlas, LIMITS, build, pane, rect};
@@ -165,6 +185,7 @@ mod tests {
             frame: DeviceFrame::fitted((400, 400), (402, 874)).unwrap(),
             image,
             finger,
+            ring: false,
             words: if image.is_some() { &[] } else { &words },
         };
         let mut device = pane(0, rect(0, 0, 20, 40), 0, PaneContent::Device(view));
@@ -244,5 +265,41 @@ mod tests {
             [y - top, wide - width, high - height],
             [band, 2.0 * band, 2.0 * band]
         );
+    }
+
+    /// The ring is around the frame, inside the room there always is for it, and moves nothing.
+    #[test]
+    fn a_ring_is_just_outside_the_line_and_only_while_it_is_asked_for() {
+        let still = still();
+        let frame = DeviceFrame::fitted((400, 400), (402, 874)).unwrap();
+        let of = |ring| {
+            let view = DeviceView {
+                frame,
+                image: Some(&still),
+                finger: None,
+                ring,
+                words: &[],
+            };
+            let device = pane(0, rect(0, 0, 20, 40), 0, PaneContent::Device(view));
+            let mut scene = Scene::new(LIMITS, themes()[0]);
+            build(&mut scene, &[device], &mut FakeAtlas::default());
+            scene
+        };
+        let (without, with) = (of(false), of(true));
+        assert_eq!(without.images()[0].instance, with.images()[0].instance);
+        let rings = |scene: &Scene| {
+            (scene.rounded().iter())
+                .filter(|one| one.outline == colour(RING))
+                .map(|one| one.rect)
+                .collect::<Vec<_>>()
+        };
+        assert!(rings(&without).is_empty());
+        let [[x, y, width, height]] = rings(&with)[..] else {
+            panic!("one ring");
+        };
+        assert_eq!(with.rounded().len(), without.rounded().len() + 1);
+        let [left, top, wide, high] = without.rounded()[0].rect;
+        assert!(x < left && y < top && x + width > left + wide && y + height > top + high);
+        assert!(x >= 0.0 && y >= 0.0 && height <= 400.0, "{x} {y} {height}");
     }
 }

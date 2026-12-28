@@ -10,18 +10,23 @@
 //!   newest then is written, so the last frame before a still screen always arrives.
 //! - A touch goes to the picture of its run or to none. Of a finger's moves that wait together
 //!   only the last goes, so that a slow helper is not left behind.
+//! - A key goes to the picture of its run too, unless the keys that waited were dropped since it was
+//!   sent, which holds also for those that wait here. Up to which number the helper is done is
+//!   told, and no key.
 //! - Each picture asked for has a number, a `run`, which what is told of it names: what comes
 //!   after its device was hidden is known by it.
 
 use std::ffi::OsString;
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::Duration;
 
 pub(super) use oso_device::client::End;
 use oso_device::client::{Frame, Live, Lives, State, Why};
 use oso_device::limits::FIRST_FRAME;
-use oso_device::message::{Button, Finger, Point};
+use oso_device::message::{Button, Finger, Point, Typed};
 use oso_platform::process::Executable;
 use oso_render::{LiveFrames, LiveImage, NotWritten};
 
@@ -48,6 +53,8 @@ pub(in crate::app) enum Came<I = LiveImage> {
     Frame(I),
     /// Whether its device takes touches, once that is known, and when it changes.
     Hands(Option<bool>),
+    /// The helper is done with the keys up to this number.
+    Keys(u64),
     /// Its helper ended, and starts again.
     Stopped,
     /// It ended, and nothing starts by itself.
@@ -98,6 +105,16 @@ enum Order<I> {
     Hide(Udid),
     Touch(Sent),
     Press(Udid, u64, Button),
+    Key {
+        udid: Udid,
+        run: u64,
+        key: Typed,
+        number: u64,
+        /// How often keys had been dropped when it was sent.
+        of: u64,
+    },
+    /// The keys sent before this are dropped.
+    Forget(Udid, u64),
     /// There is news of a helper, or a buffer is free.
     Look,
     Leave,
@@ -115,7 +132,10 @@ impl Freed {
 }
 
 /// The thread, as the UI thread holds it. The helpers end once this goes.
-pub(super) struct Frames(Sender<Order<LiveImage>>);
+pub(super) struct Frames(Sender<Order<LiveImage>>, Forgets);
+
+/// How often keys that waited were dropped.
+type Forgets = Arc<AtomicU64>;
 
 impl Frames {
     /// Starts the thread, which gives what comes, with its device and run, to `tell`.
@@ -126,10 +146,12 @@ impl Frames {
     pub(super) fn start(tell: impl Fn(Udid, u64, Came) + Send + 'static) -> std::io::Result<Self> {
         let (orders, queue) = channel();
         let news = orders.clone();
+        let forgets = Forgets::default();
+        let forgot = Arc::clone(&forgets);
         std::thread::Builder::new()
             .name("oso-device-frames".into())
-            .spawn(move || Serving::new(helpers(news), Box::new(tell)).run(&queue))?;
-        Ok(Self(orders))
+            .spawn(move || Serving::new(helpers(news), Box::new(tell), forgot).run(&queue))?;
+        Ok(Self(orders, forgets))
     }
 
     pub(super) fn freed(&self) -> Freed {
@@ -154,6 +176,21 @@ impl Frames {
     pub(super) fn press(&self, udid: Udid, run: u64, button: Button) {
         let _ = self.0.send(Order::Press(udid, run, button));
     }
+
+    pub(super) fn key(&self, udid: Udid, run: u64, key: Typed, number: u64) {
+        let _ = self.0.send(Order::Key {
+            udid,
+            run,
+            key,
+            number,
+            of: self.1.load(Ordering::Relaxed),
+        });
+    }
+
+    pub(super) fn forget(&self, udid: Udid, run: u64) {
+        self.1.fetch_add(1, Ordering::Release);
+        let _ = self.0.send(Order::Forget(udid, run));
+    }
 }
 
 impl Drop for Frames {
@@ -173,6 +210,10 @@ trait Pictures {
     fn hands(&self) -> Option<bool>;
     fn touch(&self, finger: Finger, at: Point);
     fn press(&self, button: Button);
+    fn key(&self, key: Typed);
+    /// How many keys the helper that runs is not done with.
+    fn keys_wait(&self) -> u64;
+    fn forget_keys(&self);
 }
 
 impl Pictures for Live {
@@ -200,6 +241,18 @@ impl Pictures for Live {
 
     fn press(&self, button: Button) {
         self.press(button);
+    }
+
+    fn key(&self, key: Typed) {
+        self.key(key);
+    }
+
+    fn keys_wait(&self) -> u64 {
+        self.keys_wait()
+    }
+
+    fn forget_keys(&self) {
+        self.forget_keys();
     }
 }
 
@@ -258,6 +311,8 @@ struct Feed<I> {
     written: Option<u64>,
     /// Whether its device takes touches, as last told.
     hands: Option<bool>,
+    /// The number of the last key that came, and up to which the helper is done, as last told.
+    keys: (u64, u64),
     /// Frames come: its helper was not said to have stopped since the last.
     moving: bool,
 }
@@ -311,13 +366,15 @@ struct Serving<I> {
     start: Start,
     tell: Tell<I>,
     feeds: Vec<Feed<I>>,
+    forgets: Forgets,
 }
 
 impl<I> Serving<I> {
-    fn new(start: Start, tell: Tell<I>) -> Self {
+    fn new(start: Start, tell: Tell<I>, forgets: Forgets) -> Self {
         Self {
             start,
             tell,
+            forgets,
             feeds: Vec::new(),
         }
     }
@@ -352,6 +409,26 @@ impl<I> Serving<I> {
                             feed.pictures.press(button);
                         }
                     }
+                    Order::Key {
+                        udid,
+                        run,
+                        key,
+                        number,
+                        of,
+                    } => {
+                        let counts = self.forgets.load(Ordering::Acquire) == of;
+                        if let Some(feed) = self.feed_mut(&udid, run) {
+                            feed.keys.0 = number;
+                            if counts {
+                                feed.pictures.key(key);
+                            }
+                        }
+                    }
+                    Order::Forget(udid, run) => {
+                        if let Some(feed) = self.feed(&udid, run) {
+                            feed.pictures.forget_keys();
+                        }
+                    }
                     Order::Show { udid, run, write } => self.show(udid, run, write),
                     Order::Hide(udid) => self.feeds.retain(|feed| feed.udid != udid),
                     Order::Look => {}
@@ -375,6 +452,7 @@ impl<I> Serving<I> {
                 write,
                 written: None,
                 hands: None,
+                keys: (0, 0),
                 moving: false,
             }),
             Err(ended) => {
@@ -387,6 +465,10 @@ impl<I> Serving<I> {
     /// The device of this run, if it still shows.
     fn feed(&self, udid: &Udid, run: u64) -> Option<&Feed<I>> {
         (self.feeds.iter()).find(|feed| feed.udid == *udid && feed.run == run)
+    }
+
+    fn feed_mut(&mut self, udid: &Udid, run: u64) -> Option<&mut Feed<I>> {
+        (self.feeds.iter_mut()).find(|feed| feed.udid == *udid && feed.run == run)
     }
 
     fn touch(&self, sent: &Sent) {
@@ -404,15 +486,23 @@ impl<I> Serving<I> {
                 tell(feed.udid.clone(), feed.run, Came::Hands(hands));
             }
             let came = match feed.look() {
-                Look::Nothing => return true,
+                Look::Nothing => None,
                 Look::Waits => {
                     waits = true;
-                    return true;
+                    None
                 }
-                Look::Came(came) => came,
+                Look::Came(came) => Some(came),
             };
-            let goes_on = !matches!(came, Came::Ended(_));
-            tell(feed.udid.clone(), feed.run, came);
+            let goes_on = !matches!(came, Some(Came::Ended(_)));
+            if let Some(came) = came {
+                tell(feed.udid.clone(), feed.run, came);
+            }
+            // After an end, which drops those that waited: they were not pressed.
+            let done = feed.keys.0.saturating_sub(feed.pictures.keys_wait());
+            if goes_on && done > feed.keys.1 {
+                feed.keys.1 = done;
+                tell(feed.udid.clone(), feed.run, Came::Keys(done));
+            }
             goes_on
         });
         waits

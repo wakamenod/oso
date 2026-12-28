@@ -5,7 +5,7 @@
 
 use proptest::prelude::*;
 
-use super::{Asked, Button, Error, Finger, MAX_MESSAGE, Point, Told, Words, body_len};
+use super::{Asked, Button, Error, Finger, MAX_MESSAGE, Point, Told, Typed, Words, body_len};
 use crate::limits::{Layout, MAX_WORDS, PLACES};
 
 fn layout() -> impl Strategy<Value = Layout> {
@@ -25,6 +25,7 @@ fn told() -> impl Strategy<Value = Told> {
         any::<String>().prop_map(|text| Told::Missing(Words::new(&text))),
         any::<String>().prop_map(|text| Told::Failed(Words::new(&text))),
         any::<bool>().prop_map(Told::Hands),
+        Just(Told::Typed),
     ]
 }
 
@@ -41,6 +42,10 @@ fn asked() -> impl Strategy<Value = Asked> {
                 at: Point { x, y },
             }),
         prop::sample::select(vec![Button::Home, Button::Lock]).prop_map(Asked::Press),
+        any::<(u8, u8)>()
+            .prop_filter_map("a key", |(code, held)| Typed::new(code, held % 16))
+            .prop_map(Asked::Key),
+        Just(Asked::Forget),
     ]
 }
 
@@ -102,6 +107,36 @@ fn sizes_and_places_past_the_limits_are_errors() {
     assert_eq!(Asked::decode(&[3, 3, 0, 0, 0, 0]), Err(Error::Bounds));
     assert_eq!(Asked::decode(&[4, 2]), Err(Error::Bounds));
     assert_eq!(Told::decode(&[8, 2]), Err(Error::Bounds));
+}
+
+#[test]
+fn only_the_keys_oso_knows_with_the_modifiers_it_knows_are_read() {
+    let key = |code, held| Asked::decode(&[5, code, held]);
+    for code in [4, 30, 49, 51, 56, 58, 69, 73, 82, 104, 115] {
+        assert!(matches!(key(code, 0), Ok(Asked::Key(_))), "{code}");
+        assert_eq!(key(code, 16), Err(Error::Bounds), "a fifth modifier");
+    }
+    // None, an error of a keyboard's, one no US keyboard has, caps lock, power and a modifier.
+    for code in [0, 1, 3, 50, 57, 70, 83, 102, 103, 116, 0xe0, 0xff] {
+        assert_eq!(key(code, 0), Err(Error::Bounds), "{code}");
+    }
+    assert_eq!(Asked::decode(&[5, 4]), Err(Error::Short));
+    assert_eq!(Asked::decode(&[5, 4, 0, 0]), Err(Error::Long));
+}
+
+#[test]
+fn a_key_printed_for_debugging_says_nothing_of_itself() {
+    let shown = |code, held| format!("{:?}", Asked::Key(Typed::new(code, held).unwrap()));
+    assert_eq!(shown(4, 0), "Key(Typed(..))");
+    assert_eq!(shown(4, 0), shown(39, 15));
+}
+
+#[test]
+fn what_is_held_with_a_key_goes_down_in_one_order() {
+    let held = |bits| Typed::new(4, bits).unwrap().held().collect::<Vec<_>>();
+    assert_eq!(held(0), []);
+    assert_eq!(held(super::COMMAND), [0xe3]);
+    assert_eq!(held(15), [0xe0, 0xe1, 0xe2, 0xe3]);
 }
 
 #[test]

@@ -1,4 +1,4 @@
-//! oso's side of the live pictures (ADR 0357, steps 2 and 3): one [`Live`] a device, however
+//! oso's side of the live pictures (ADR 0357, steps 2 to 4): one [`Live`] a device, however
 //! many ask for it, each with a thread, `oso-device-live`, that starts the helper, checks what it
 //! says, copies its frames out and keeps the newest.
 //!
@@ -15,6 +15,8 @@
 //!   as it is.
 //! - A touch or a press goes to the helper that runs, if it said that the device takes them, and
 //!   is lost otherwise: none is kept for later, when the screen may show something else.
+//! - So does a key. How many the helper is not done with is counted, and starts at none with each
+//!   helper.
 //! - When the last [`Live`] of a device goes, its helper is killed at once, without a wait: the
 //!   thread reaps it. Only one whose device takes touches has [`GRACE`] to end by itself, as a
 //!   finger may be down, or its end be on the way: such a helper lifts it first.
@@ -29,7 +31,7 @@ use oso_platform::process::{Child, Executable, PassedFd, Sink, Source, Spawn, sp
 
 use crate::channel::Channel;
 use crate::limits::{EARLY, EARLY_ENDS, FIRST_FRAME, Layout};
-use crate::message::{Asked, Button, Finger, Point, Words};
+use crate::message::{Asked, Button, Finger, Point, Typed, Words};
 
 mod serve;
 
@@ -212,6 +214,25 @@ impl Live {
         self.0.0.ask(Asked::Press(button))
     }
 
+    /// Presses the key and lets it go, as [`Self::touch`] does its part.
+    pub fn key(&self, key: Typed) -> bool {
+        self.0.0.ask(Asked::Key(key))
+    }
+
+    /// How many keys the helper that runs got and is not done with.
+    pub fn keys_wait(&self) -> u64 {
+        let mut seen = self.0.0.seen();
+        seen.told = false;
+        seen.keys
+    }
+
+    /// Has the helper drop the keys it has not begun, if any wait.
+    pub fn forget_keys(&self) {
+        if self.keys_wait() > 0 {
+            self.0.0.ask(Asked::Forget);
+        }
+    }
+
     /// Tries again after an end, with the frameworks of the Xcode at `xcode`. Nothing while it
     /// has not ended.
     pub fn again(&self, xcode: &OsStr) {
@@ -263,6 +284,8 @@ struct Seen {
     newest: Option<Arc<Frame>>,
     /// Whether the device takes touches, as the helper that runs said.
     hands: Option<bool>,
+    /// How many keys the helper that runs is not done with.
+    keys: u64,
     /// The newest version given, also when its frame is gone.
     version: u64,
     /// News was told, and nobody has looked yet.
@@ -279,6 +302,7 @@ impl Default for Seen {
             state: State::Starting,
             newest: None,
             hands: None,
+            keys: 0,
             version: 0,
             told: false,
             closed: false,
@@ -335,12 +359,17 @@ impl Shared {
         changed
     }
 
-    /// Sends the helper `asked`, if the device takes it. Whether it was sent.
+    /// Sends the helper `asked`, if the device takes it. Whether it was sent. Keys are forgotten
+    /// also by a helper whose device takes none any more, as it may take some again.
     fn ask(&self, asked: Asked) -> bool {
         let stream = {
-            let seen = self.seen();
-            let running = seen.running.as_ref().filter(|_| seen.hands == Some(true));
-            running.and_then(|running| running.stream.try_clone().ok())
+            let mut seen = self.seen();
+            let takes = seen.hands == Some(true) || asked == Asked::Forget;
+            let running = seen.running.as_ref().filter(|_| takes);
+            let stream = running.and_then(|running| running.stream.try_clone().ok());
+            // Counted first, as the helper may be done with it before the write returns.
+            seen.keys += u64::from(stream.is_some() && matches!(asked, Asked::Key(_)));
+            stream
         };
         let Some(channel) = stream.and_then(|stream| Channel::new(stream).ok()) else {
             return false;
@@ -424,6 +453,7 @@ fn turn(shared: &Shared, xcode: &OsStr, started: Instant) -> Turn {
     let (running, closed, touches) = {
         let mut seen = shared.seen();
         let touches = seen.hands.take() == Some(true);
+        seen.keys = 0;
         (seen.running.take(), seen.closed, touches)
     };
     if let Some(mut running) = running {

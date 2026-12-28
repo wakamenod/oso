@@ -573,11 +573,12 @@ pub(super) const SECRET_SHOWN: &str =
     "cannot hand over while a buffer that may hold secrets is shown";
 
 /// Whether a window shows a buffer judged to may hold secrets. A file not judged yet does not
-/// count: it is loading, and its positions are the ones it came in with.
+/// count: it is loading, and its positions are the ones it came in with. Nor does a device that has
+/// the person's keys: nothing of it is handed over, and the next oso has the keys itself (ADR 0357).
 pub(super) fn shows_judged_secret(editor: &Editor) -> bool {
     editor.windows().any(|window| {
         let verdict = editor.shown(window).verdict();
-        verdict.is_withheld() && verdict != Verdict::Unjudged
+        verdict.is_withheld() && !matches!(verdict, Verdict::Unjudged | Verdict::DeviceKeys)
     })
 }
 

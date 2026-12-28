@@ -44,7 +44,8 @@ pub(super) struct WriteJob {
 /// What the front gives a worker.
 enum Job {
     Write(WriteJob),
-    Read,
+    /// Text of at most this many bytes.
+    Read(usize),
     ReadImage,
     HasType(&'static str),
     /// Empty the clipboard if its count is still `count`, the write `id`'s.
@@ -70,7 +71,7 @@ struct Clear {
 /// What reaches the front: from the host, or from a worker of a given generation.
 pub(super) enum Message {
     Write(WriteJob),
-    Read,
+    Read(usize),
     ReadImage,
     HasType(&'static str),
     ClearNow(u64),
@@ -289,10 +290,10 @@ impl Front {
             match message {
                 Message::Write(write) if self.reading.is_some() => self.pending = Some(write),
                 Message::Write(write) => self.send(Job::Write(write)),
-                Message::Read if self.reading.is_some() => {
+                Message::Read(_) if self.reading.is_some() => {
                     report(Event::Read(Contents::NoAnswer));
                 }
-                Message::Read => self.start_read(Job::Read, Reads::Text),
+                Message::Read(max) => self.start_read(Job::Read(max), Reads::Text),
                 Message::ReadImage if self.reading.is_some() => {
                     report(Event::Image(ImageContents::NoAnswer));
                 }
@@ -450,11 +451,11 @@ fn run_worker(
                     cleared: clear_if(&mut *backend, mine.or(count), &mut own, &mut own_clear),
                 }
             }
-            Job::Read => Message::Found {
+            Job::Read(max) => Message::Found {
                 worker,
                 contents: match backend.change_count() {
                     Some(count) if Some(count) == own => Contents::Own,
-                    _ => match backend.read(max_read) {
+                    _ => match backend.read(max.min(max_read)) {
                         Found::Text { text, concealed } => Contents::Text {
                             fingerprint: fingerprint(&text),
                             text,

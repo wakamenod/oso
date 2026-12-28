@@ -877,6 +877,7 @@ pub(crate) mod tests {
             Face::Text => &TEXT,
             Face::Cursor => &[(Face::Cursor, READ)],
             Face::Modeline | Face::HeaderName => &[(Face::Modeline, READ)],
+            Face::HeaderDevice => &[(Face::HeaderDevice, READ)],
             // What is looked up in a header, on the text's background (ADR 0354).
             Face::HeaderFaint => &[(Face::Text, LABEL)],
             Face::ModelineInactive => &[(Face::ModelineInactive, LABEL)],
@@ -1343,6 +1344,7 @@ pub(crate) mod tests {
                 (Face::CompletionNameMatch, Bold, false, false),
                 (Face::RunPlace, Regular, true, false),
                 (Face::InlayHint, Italic, false, false),
+                (Face::HeaderDevice, Bold, false, false),
             ]
         );
     }

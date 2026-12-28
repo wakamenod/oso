@@ -20,6 +20,7 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         // The glyphs on the cursor take the background's colour, on a box of the text's.
         Face::Cursor => (BgMain, FgMain),
         Face::Modeline | Face::HeaderName => (FgMode, BgMode),
+        Face::HeaderDevice => (FgDevice, BgDevice),
         Face::Warning => (Warning, BgMain),
         Face::Preedit => (FgMain, FgMain),
         Face::Float => (FgMain, BgFloat),

@@ -15,7 +15,6 @@
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
 use oso_core::editor::TerminalRequest;
 use oso_core::key::{Key, KeyPress, Modifiers};
-use oso_core::kill::FromClipboard;
 
 mod copy;
 pub(crate) mod float;
@@ -160,34 +159,7 @@ fn send_next_key(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn terminal_yank(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     in_terminal(ctx)?;
-    let unread = match ctx.clipboard() {
-        Some(FromClipboard::Text {
-            text,
-            concealed,
-            fingerprint,
-        }) => {
-            ctx.editor
-                .take_from_clipboard(text.clone(), *concealed, *fingerprint);
-            None
-        }
-        Some(FromClipboard::TooLarge) => Some("Clipboard text too large; pasted the newest kill"),
-        Some(FromClipboard::NoAnswer) => Some("Clipboard not read; pasted the newest kill"),
-        Some(FromClipboard::Own | FromClipboard::Nothing) | None => None,
-    };
-    let ring = ctx.editor.kill_ring();
-    let len = ring.len().max(1);
-    let n = match args.raw() {
-        None | Some(oso_core::command::Prefix::Universal(_)) => 0,
-        Some(prefix) => prefix
-            .value()
-            .saturating_sub(1)
-            .rem_euclid(len.cast_signed())
-            .unsigned_abs(),
-    };
-    let text = ring
-        .get(n)
-        .map(oso_core::kill::KillEntry::joined)
-        .ok_or_else(|| CommandError::new("Kill ring is empty"))?;
+    let (text, _, unread) = super::kill::to_paste(ctx, args)?;
     ctx.editor.request_terminal(TerminalRequest::Paste { text });
     if let Some(unread) = unread {
         ctx.editor.echo(unread);

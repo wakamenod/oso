@@ -62,6 +62,9 @@ pub(super) enum Name {
     /// An orange icon on the selected window's pill (ADR 0355): that brown, lighter in the dark theme,
     /// where it is too faint on the pill's fill.
     HeaderOrange,
+    /// The header's pill of a device that has the person's keys, and what is on it (ADR 0357).
+    BgDevice,
+    FgDevice,
     Shadow,
     /// Whitespace's marks: dim, to notice rather than read.
     FgWhitespace,
@@ -213,6 +216,11 @@ const DUSK_TERMINAL: [u32; 16] = [
     0x8c8fa3, 0xffd6d3, 0xc4ffbc, 0xfff0b0, 0xd6e2ff, 0xfbd6ff, 0xbff8fb, 0xffffff,
 ];
 
+/// The orange of the ring around a device that has the person's keys and of its header's pill, the
+/// same in every theme, as the frame it is around is black in each; and the ink on it.
+const DEVICE: Color = rgb(0xff9d4d);
+const ON_DEVICE: Color = rgb(0x16171b);
+
 /// Near-black, with a high-contrast foreground: the default.
 #[expect(clippy::too_many_lines, reason = "one arm for each colour")]
 pub(super) fn dark(name: Name) -> Color {
@@ -246,6 +254,8 @@ pub(super) fn dark(name: Name) -> Color {
         FgReview => rgb(0xc08cec),
         FgIdle => rgb(0xcc9278),
         HeaderOrange => rgb(0xd9a48c),
+        BgDevice => DEVICE,
+        FgDevice => ON_DEVICE,
         Teal => rgb(0x5ad6ae),
         FgWhitespace => rgb(0x9aa0b8),
         BgTrailing => rgb(0x3a1b22),
@@ -351,6 +361,8 @@ pub(super) fn light(name: Name) -> Color {
         FgInfo => rgb(0x004c99),
         FgReview => rgb(0x6243b0),
         FgIdle | HeaderOrange => rgb(0x70403a),
+        BgDevice => DEVICE,
+        FgDevice => ON_DEVICE,
         Teal => rgb(0x006b52),
         FgWhitespace => rgb(0x5f6577),
         BgTrailing => rgb(0xf5d6d6),
@@ -459,6 +471,8 @@ pub(super) fn dusk(name: Name) -> Color {
         FgInfo => rgb(0xa8dcff),
         FgReview => rgb(0xd4bdfd),
         FgIdle | HeaderOrange => rgb(0xe3c0b4),
+        BgDevice => DEVICE,
+        FgDevice => ON_DEVICE,
         Teal => rgb(0x5fd7af),
         FgWhitespace => rgb(0xa3a7bd),
         BgTrailing => rgb(0x5d3a46),

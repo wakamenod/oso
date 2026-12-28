@@ -1,7 +1,9 @@
 //! A device's own keys, above the global ones (ADR 0357, step 1): `g` takes a new still, `s` saves
 //! one, `k` shuts the device down after a question, and `q` quits its window, and the device
-//! stays on. `h` presses its home button and `l` its lock button, and `o` turns it (step 3). `f`,
-//! `i` and `RET` are kept free for its later steps.
+//! stays on. `h` presses its home button and `l` its lock button, and `o` turns it (step 3).
+//! `i` and `RET` give it the person's keys, `M-v` pastes into it, and `C-q` sends it a key oso keeps
+//! while it has them (step 4); `C-g` takes them back, before any keymap. `f` is kept free for a
+//! later step.
 //!
 //! Must not depend on: `dispatch`, `app` or winit; bindings are data.
 
@@ -13,5 +15,9 @@ pub const KEYS: &[(&str, &str)] = &[
     ("o", "device-rotate"),
     ("s", "device-save-picture"),
     ("k", "device-shutdown"),
+    ("i", "device-hand-over"),
+    ("RET", "device-hand-over"),
+    ("M-v", "device-paste"),
+    ("C-q", "device-send-next-key"),
     ("q", "quit-window"),
 ];

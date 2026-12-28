@@ -67,7 +67,15 @@ pub(super) fn modeline_spans<'a>(
         span(status.dictation, dictation),
         span(&status.sessions[..], Face::SessionDone),
         span(&status.warnings[..], Face::Warning),
-        span(&status.name[..], face),
+        span(
+            &status.name[..],
+            // As a header's pill is orange then (ADR 0357).
+            if status.device_keys {
+                Face::Escape
+            } else {
+                face
+            },
+        ),
         span(&status.project[..], face),
         // Dim, as `Agent` is: what the trust record says, never a name (ADR 0114).
         span(status.restricted, Face::Prompt),

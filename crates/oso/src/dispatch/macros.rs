@@ -122,7 +122,11 @@ impl Dispatcher {
         if let Some(done) = self.hold_during_all(editor, held) {
             return done;
         }
-        if self.hold_text(text, commit) {
+        if self.hold_text(editor, text, commit) {
+            return Effects::default();
+        }
+        // Text for a device is never recorded (ADR 0357, step 4).
+        if self.text_to_device(editor, text) {
             return Effects::default();
         }
         // Text for a terminal's program goes as a key does, and is recorded as text is
