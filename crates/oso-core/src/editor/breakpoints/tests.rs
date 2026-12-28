@@ -4,7 +4,7 @@
 //! Must not depend on: the host's threads or files.
 
 use super::*;
-use crate::buffer::{Baseline, FileStamp};
+use crate::buffer::{Baseline, DiskState, FileStamp};
 use crate::display_map::TabWidth;
 use crate::editor::edit_tests::edit;
 use crate::editor::gutter::Gutter;
@@ -217,4 +217,36 @@ fn a_fold_shows_the_dots_of_what_it_hides_as_one() {
     editor.fit_gutter();
     assert!(editor.fold(id, 3..13, "…"));
     assert_eq!(dots(&editor)[..2], [true, false]);
+}
+
+#[test]
+fn an_adapter_is_asked_for_the_rows_built_and_a_stop_is_shown_on_the_row_now() {
+    let (mut editor, id) = on_a();
+    let (w, a) = (Path::new("/w"), Path::new("/w/a.rs"));
+    cursors(&mut editor, &[8]);
+    editor.toggle_breakpoints().unwrap();
+    assert_eq!(editor.breakpoints_changed(), 1);
+    let sent = editor.breakpoints_as_built(w);
+    assert!(sent[0].1[0].1.is_err(), "no text is kept: {sent:?}");
+    assert_eq!(editor.line_since_built(a, 2), (2, false));
+
+    let seen: Vec<_> = (editor.keep_built_texts(w).into_iter())
+        .map(|file| {
+            let state =
+                DiskState::File(editor.buffer(id).unwrap().baseline().unwrap().file.unwrap());
+            (file, state, state)
+        })
+        .collect();
+    editor.built_files_seen(&seen);
+    editor.apply_edits(id, &[edit(0..0, "new\n")]).unwrap();
+    assert_eq!(rows(&editor, id), [3]);
+    assert_eq!(
+        editor.breakpoints_as_built(w),
+        [(a.to_owned(), vec![(3, Ok(2))])]
+    );
+    assert_eq!(editor.line_since_built(a, 2), (3, false));
+    assert_eq!(editor.line_since_built(Path::new("/w/b.rs"), 2), (2, false));
+    assert!(editor.breakpoints_as_built(Path::new("/v")).is_empty());
+    // An edit moves a breakpoint and sets none.
+    assert_eq!(editor.breakpoints_changed(), 1);
 }

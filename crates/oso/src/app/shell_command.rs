@@ -535,6 +535,9 @@ impl App {
 fn shows_output(editor: &oso_core::editor::Editor, window: &oso_core::window::Window) -> bool {
     (editor.buffer(window.buffer())).is_some_and(|buffer| {
         let of = buffer.mode();
-        matches!(of, Mode::ShellOutput | Mode::Run | Mode::Tests | Mode::Help)
+        matches!(
+            of,
+            Mode::ShellOutput | Mode::Run | Mode::Tests | Mode::DebugOutput | Mode::Help
+        )
     })
 }

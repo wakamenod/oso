@@ -12,7 +12,7 @@ use oso_core::editor::{Editor, TerminalRequest};
 /// The restart's command.
 pub const COMMANDS: &[Command] = &[Command {
     name: "oso-restart",
-    doc: "Move to the oso installed in this one's place, keeping terminals, sessions and unsaved text.\n\nStarts the binary this instance came from, once it is owned by you or root and no one else can change it or a directory above it, and hands it the buffers, the windows, the kill ring, the histories and every running terminal and session. Then this instance exits. If the new one does not start or take over, everything stays here and the terminals read again. A full-screen program's other screen is redrawn by it. A native session's `claude` goes on in the new oso, with its turn, its questions to you and its background work; off Unix, or if the new oso cannot take it over or attach its host, it ends and resumes there; one on opencode always ends and resumes there, once neither it nor a subagent of its has a turn. While git commits or a shell command or a Flutter app runs, it asks first, as that work ends with this instance, and so does a native session's background work where the sessions end; a terminal's session keeps its work. Background work that starts while it waits, in a session you were not asked about, stops the restart, and the echo area says where. While a native session is starting, being interrupted or switched, or waits for an answer to a request oso sent it or to a side question, or while git or a file operation runs, it waits until nothing has for 2 seconds, while what is queued goes as it would, and the echo area names what it waits for; where the sessions end, it waits for their turns and their questions to you too. `C-g` where oso has the keys, `C-x C-c` or `quit-when-idle` cancels the wait.",
+    doc: "Move to the oso installed in this one's place, keeping terminals, sessions and unsaved text.\n\nStarts the binary this instance came from, once it is owned by you or root and no one else can change it or a directory above it, and hands it the buffers, the windows, the kill ring, the histories and every running terminal and session. Then this instance exits. If the new one does not start or take over, everything stays here and the terminals read again. A full-screen program's other screen is redrawn by it. A native session's `claude` goes on in the new oso, with its turn, its questions to you and its background work; off Unix, or if the new oso cannot take it over or attach its host, it ends and resumes there; one on opencode always ends and resumes there, once neither it nor a subagent of its has a turn. While git commits or a shell command or a Flutter app runs or a program is debugged, it asks first, as that work ends with this instance, and so does a native session's background work where the sessions end; a terminal's session keeps its work. Background work that starts while it waits, in a session you were not asked about, stops the restart, and the echo area says where. While a native session is starting, being interrupted or switched, or waits for an answer to a request oso sent it or to a side question, or while git or a file operation runs, it waits until nothing has for 2 seconds, while what is queued goes as it would, and the echo area names what it waits for; where the sessions end, it waits for their turns and their questions to you too. `C-g` where oso has the keys, `C-x C-c` or `quit-when-idle` cancels the wait.",
     args: ArgSpec::None,
     reach: Reach::Person,
     run: restart,
@@ -55,7 +55,7 @@ fn ended(editor: &Editor, carries: bool) -> Vec<BufferId> {
 
 /// What the restart asks first, if anything: git's runs end with this instance, as with
 /// `C-x C-c`, which asks first (ADR 0127, Q7), and so do shell commands, whose pipes have no
-/// screen to carry (ADR 0261), and a Flutter app's (ADR 0343),
+/// screen to carry (ADR 0261), a Flutter app's (ADR 0343), a program under the debugger (ADR 0371),
 /// and a native session's background work where the restart ends its process (ADR 0165, part 4b). A terminal's session is carried, its work running on, as a
 /// native session's is where this build `carries` it (ADR 0281) and the new oso can attach its
 /// host, if it has one (ADR 0312).
@@ -64,6 +64,7 @@ fn question(editor: &Editor, carries: bool) -> Option<String> {
     let background = ended(editor, carries);
     let shells: Vec<_> = editor.shell_runs().collect();
     let apps: Vec<_> = editor.flutter_runs().collect();
+    let debugged: Vec<_> = editor.debug_sessions().collect();
     let names = |ids: &[_]| super::session::names(editor, ids);
     let mut what = Vec::new();
     if !runs.is_empty() {
@@ -74,6 +75,9 @@ fn question(editor: &Editor, carries: bool) -> Option<String> {
     }
     if !apps.is_empty() {
         what.push(format!("a Flutter app runs in {}", names(&apps)));
+    }
+    if !debugged.is_empty() {
+        what.push(format!("a program is debugged in {}", names(&debugged)));
     }
     if !background.is_empty() {
         let named = names(&background);
@@ -104,6 +108,19 @@ mod tests {
             question(&editor, true).as_deref(),
             Some("a Flutter app runs in *flutter: app*; restart anyway?")
         );
+    }
+
+    #[test]
+    fn a_restart_while_a_program_is_debugged_asks_first() {
+        let mut editor = editor("text");
+        let output = editor.add_debug_output(std::path::Path::new("/p/shop"));
+        editor.set_debugging(output, true);
+        assert_eq!(
+            question(&editor, true).as_deref(),
+            Some("a program is debugged in *debug output: shop*; restart anyway?")
+        );
+        editor.set_debugging(output, false);
+        assert_eq!(question(&editor, true), None);
     }
 
     #[test]

@@ -19,14 +19,14 @@ const MAX_COMMAND_SAID: usize = 60;
 
 /// Bytes as they come, made into whole lines to show.
 #[derive(Debug, Default)]
-pub(super) struct Decoder {
+pub(in crate::app) struct Decoder {
     /// A line not ended yet.
     partial: Vec<u8>,
 }
 
 impl Decoder {
     /// The whole lines that `piece` ends, cleaned; a line past [`MAX_LINE`] is given in parts.
-    pub(super) fn feed(&mut self, piece: &[u8]) -> String {
+    pub(in crate::app) fn feed(&mut self, piece: &[u8]) -> String {
         let mut out = log_lines(piece, &mut self.partial);
         if self.partial.len() > MAX_LINE {
             out.push_str(&log_rest(&mut self.partial));
@@ -35,7 +35,7 @@ impl Decoder {
     }
 
     /// The last line, not ended, cleaned and ended.
-    pub(super) fn finish(&mut self) -> String {
+    pub(in crate::app) fn finish(&mut self) -> String {
         broken(log_rest(&mut self.partial))
     }
 }

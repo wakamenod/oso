@@ -86,6 +86,8 @@ impl App {
         self.sync_jejeje();
         // And of Flutter (ADR 0343).
         self.sync_flutter();
+        // And of the debugger, whose build is a run (ADR 0371).
+        self.sync_debugger();
         // And of the devices (ADR 0357).
         #[cfg(target_os = "macos")]
         self.sync_devices();
@@ -201,6 +203,7 @@ impl App {
             UserEvent::DictationLog(text, forgets) => self.show_dictation_log(text, forgets),
             UserEvent::Jejeje(done) => self.jejeje_done(done),
             UserEvent::Flutter(done) => self.flutter_done(done),
+            UserEvent::Debugger(done) => self.debugger_done(done),
             #[cfg(target_os = "macos")]
             UserEvent::Device(done) => self.device_told(done),
             UserEvent::Preview(done) => self.preview_done(done),

@@ -470,7 +470,7 @@ impl Buffer {
     /// terminal's copy (ADR 0203), a web page's text (ADR 0206, B4c), a PDF's occur list (ADR
     /// 0231, step 6c), a space's pull requests (ADR 0243), a
     /// worker's report (ADR 0352), a Flutter app's log (ADR 0343), a
-    /// run's (ADR 0361), a file's previews (ADR 0360) or a server's description (ADR 0138); or a web page's buffer (ADR 0206).
+    /// run's (ADR 0361), a debugged program's output (ADR 0371), a file's previews (ADR 0360) or a server's description (ADR 0138); or a web page's buffer (ADR 0206).
     fn generated(&self) -> bool {
         if self.page || self.described {
             return true;
@@ -504,6 +504,7 @@ impl Buffer {
                     | Mode::SpacePulls
                     | Mode::Report
                     | Mode::FlutterLog
+                    | Mode::DebugOutput
                     | Mode::Run
                     | Mode::Tests
                     | Mode::Previews

@@ -494,15 +494,62 @@ mod left {
             seen.runs();
             let (adapter, program) = (process(&seen, "adapter"), process(&seen, "program"));
             if quits {
-                let began = Instant::now();
-                seen.session.quit();
-                assert!(began.elapsed() < Duration::from_secs(1), "it does not wait");
+                // It answers, and stays: its input closed is nothing to it.
+                Session::quit(&[&seen.session], Duration::from_millis(300));
             }
             drop(seen);
             assert!(gone(adapter), "{name}");
             // Elsewhere the system does not say what the adapter started.
             assert!(gone(program) || !cfg!(target_os = "macos"), "{name}");
         }
+    }
+
+    /// As a debugger does with its program: the stand-in ends it when it is asked to, and leaves it when
+    /// it is signalled while it holds it. The program does not mind `SIGTERM`, so nobody else ends it.
+    #[test]
+    fn a_quit_lets_the_adapter_end_its_program() {
+        let holds = "trap 'exit 1' TERM; set -m; (trap '' TERM; exec sleep 96) & echo $! > program
+            set +m; \"$0\" script.json; kill -9 $!; wait; exit";
+        let mut both: Vec<Seen> = ["holds-1", "holds-2"]
+            .map(|name| started_after(name, holds, &json!([]), Waits::default()))
+            .into();
+        let mut programs = Vec::new();
+        for seen in &mut both {
+            seen.runs();
+            programs.push(process(seen, "program"));
+        }
+        let sessions: Vec<&Session> = both.iter().map(|seen| &seen.session).collect();
+        let began = Instant::now();
+        Session::quit(&sessions, LIMIT);
+        assert!(began.elapsed() < LIMIT, "it waits no longer than it takes");
+        for program in programs {
+            assert!(gone(program));
+        }
+    }
+
+    #[test]
+    fn a_quit_waits_once_for_all_the_adapters_that_do_not_answer() {
+        const WAIT: Duration = Duration::from_secs(4);
+        let script = json!([{"on": "disconnect", "do": []}, {"on": "end", "do": []}]);
+        let mut all: Vec<Seen> = ["mute-1", "mute-2", "mute-3"]
+            .map(|name| started_after(name, "echo $$ > adapter", &script, Waits::default()))
+            .into();
+        let mut adapters = Vec::new();
+        for seen in &mut all {
+            seen.runs();
+            adapters.push(process(seen, "adapter"));
+        }
+        let sessions: Vec<&Session> = all.iter().map(|seen| &seen.session).collect();
+        let began = Instant::now();
+        Session::quit(&sessions, WAIT);
+        let took = began.elapsed();
+        assert!(took >= WAIT && took < WAIT * 2, "{took:?}");
+        for adapter in adapters {
+            assert!(gone(adapter));
+        }
+        let began = Instant::now();
+        Session::quit(&[], LIMIT);
+        assert!(began.elapsed() < LIMIT, "there is nothing to wait for");
     }
 
     #[test]

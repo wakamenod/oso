@@ -8,8 +8,8 @@ use oso_core::buffer::BufferId;
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
 use super::browser;
 use super::{
-    clipboard, conflicts, dictation, diff_visits, enghi, flutter, images, jejeje, migemo, org,
-    previews, reviews, runs, servers, sessions, shell_command, syntax, terminals, vcs, xcode,
+    clipboard, conflicts, debug, dictation, diff_visits, enghi, flutter, images, jejeje, migemo,
+    org, previews, reviews, runs, servers, sessions, shell_command, syntax, terminals, vcs, xcode,
 };
 #[cfg(feature = "dev")]
 use crate::dev;
@@ -66,6 +66,8 @@ pub enum UserEvent {
     Jejeje(jejeje::Done),
     /// Flutter's threads did something (ADR 0343).
     Flutter(flutter::Done),
+    /// What the debugger's threads did (ADR 0371).
+    Debugger(debug::Done),
     /// The devices' thread did something (ADR 0357).
     #[cfg(target_os = "macos")]
     Device(super::device::Done),

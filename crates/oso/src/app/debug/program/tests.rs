@@ -1,0 +1,54 @@
+//! What the person's words name, and which files are a program of the project.
+//!
+//! Must not depend on: a process; no program is started.
+
+use std::os::unix::fs::{PermissionsExt, symlink};
+
+use super::*;
+
+#[test]
+fn a_line_is_split_with_no_shell() {
+    let named = Named::of("target/debug/shop --name 'a b' $HOME").unwrap();
+    assert_eq!(named.program, "target/debug/shop");
+    assert_eq!(named.args, ["--name", "a b", "$HOME"]);
+    for line in ["", "  ", "''", "'shop"] {
+        assert!(Named::of(line).is_err(), "{line:?}");
+    }
+}
+
+#[test]
+fn only_a_program_under_the_root_is_taken() {
+    let dir = std::env::temp_dir().join(format!("oso-debug-program-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let dir = {
+        fs::create_dir_all(dir.join("root/sub")).unwrap();
+        fs::canonicalize(&dir).unwrap()
+    };
+    let root = dir.join("root");
+    for (file, mode) in [
+        ("root/shop", 0o755),
+        ("root/notes", 0o644),
+        ("other", 0o755),
+    ] {
+        fs::write(dir.join(file), "").unwrap();
+        fs::set_permissions(dir.join(file), fs::Permissions::from_mode(mode)).unwrap();
+    }
+    symlink("shop", root.join("near")).unwrap();
+    symlink("../other", root.join("far")).unwrap();
+
+    let shop = look(&root, "shop").unwrap();
+    assert_eq!(shop.path, root.join("shop"));
+    assert_eq!(look(&root, "near"), Ok(shop.clone()));
+    assert_eq!(look(&root, shop.path.to_str().unwrap()), Ok(shop));
+    for (named, why) in [
+        ("gone", "is not there"),
+        ("far", "is outside the project"),
+        ("../other", "is outside the project"),
+        ("/bin/sh", "is outside the project"),
+        ("sub", "is not a file"),
+        ("notes", "is not a program that can be run"),
+    ] {
+        assert_eq!(look(&root, named), Err(format!("{named} {why}")));
+    }
+    fs::remove_dir_all(&dir).unwrap();
+}

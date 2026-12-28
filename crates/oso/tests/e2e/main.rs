@@ -21,6 +21,7 @@ mod config;
 mod crash_record;
 mod cursors;
 mod date_prompt;
+mod debug;
 #[cfg(target_os = "macos")]
 mod device;
 #[cfg(target_os = "macos")]

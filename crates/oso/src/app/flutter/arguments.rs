@@ -21,7 +21,7 @@ const FROM_FILE: &str = "--dart-define-from-file";
 /// # Errors
 ///
 /// For a person, if a quote is not closed or nothing follows a backslash.
-pub(super) fn split(line: &str) -> Result<Vec<String>, &'static str> {
+pub(in crate::app) fn split(line: &str) -> Result<Vec<String>, &'static str> {
     const OPEN: &str = "A quote in the arguments is not closed";
     let mut words = Vec::new();
     let mut word: Option<String> = None;

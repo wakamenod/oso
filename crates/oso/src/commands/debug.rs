@@ -1,16 +1,141 @@
-//! Breakpoints (ADR 0371): `debug-toggle-breakpoint` sets one or takes it away, and
-//! `debug-list-breakpoints` lists a project's.
+//! The debugger (ADR 0371): breakpoints set and listed, a program started after the build before it,
+//! its steps, its output and its end. They only ask: the host runs the build and the debug adapter.
 //!
 //! Must not depend on: processes, the file system or `bindings`.
 //!
-//! - Each is `Person`: no agent sets a breakpoint, or learns of one.
+//! - Each is `Person`: no agent starts, steps or ends a program, sets a breakpoint, or learns of one.
+//! - What may be a secret is given to no program: an adapter tells its arguments on.
 
+use oso_core::buffer::BufferId;
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
+use oso_core::editor::{DebugRequest, DebugStep, Editor};
+use oso_core::minibuffer::KeyAnswer;
+
+use super::shell_command::PLACE_CELLS;
+
+/// The command that reads the program.
+pub(crate) const DEBUG: &str = "debug";
+/// The command that takes the build, from the prompt that the host opens after it.
+pub(crate) const BUILD: &str = "debug-build-first";
+/// What `y` to the question about another session runs.
+pub(crate) const REPLACE: &str = "debug-end-running";
+/// The command that both keys of the question about the program's build run.
+pub(crate) const MADE: &str = "debug-answer-built";
+/// The answers of that question, in the order it shows them.
+pub(crate) const MADE_ANSWERS: &[KeyAnswer] = &[
+    KeyAnswer {
+        key: 'y',
+        chip: " y ",
+        verb: "stop at breakpoints",
+    },
+    KeyAnswer {
+        key: 'n',
+        chip: " n ",
+        verb: "start without them",
+    },
+];
+
+/// What is said of an answer that may hold a secret.
+const SECRET: &str = "What may be secret is not given to a debugger";
 
 pub const COMMANDS: &[Command] = &[
     Command {
+        name: DEBUG,
+        doc: "Run a program of this buffer's project under the debugger: `lldb-dap`, for Rust, C, C++, Objective-C and Swift.\n\nIt asks for the program with its arguments, such as `target/debug/shop --port 0`, which no shell reads, and then for the build that makes it. The build runs first, as `compile` does, and the program starts only if it passed. It stops at the breakpoints that `debug-toggle-breakpoint` set. Where oso did not see the program built, it asks once whether it was built from the files as they are now, as breakpoints would stop at wrong lines otherwise.\n\nOnly in a project you trust, and only a program under its root. The variables of your shell are not passed to it. One goes on for a project, and two in all. Agents never see what it prints or where it stops.",
+        args: ArgSpec::Text {
+            prompt: "Debug: ",
+            history: "debug",
+        },
+        reach: Reach::Person,
+        run: start,
+        state: None,
+    },
+    Command {
+        name: BUILD,
+        doc: "Build the program that waits to be debugged with a command, and then start it.\n\nWhat the second prompt of `debug` runs. An empty answer builds nothing. Run otherwise, it does nothing.",
+        args: ArgSpec::Text {
+            prompt: "Build first with (empty: no build): ",
+            history: "compile",
+        },
+        reach: Reach::Person,
+        run: build,
+        state: None,
+    },
+    Command {
+        name: MADE,
+        doc: "Say whether the program that waits to be debugged was built from the files as they are now.\n\nWhat `y` and `n` to that question do: with `n` it starts, and stops at no breakpoint. Run otherwise, it does nothing.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: made,
+        state: None,
+    },
+    Command {
+        name: REPLACE,
+        doc: "End the program that is debugged in this project, and start the one that waits.\n\nWhat `y` to `debug`'s question runs.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: replace,
+        state: None,
+    },
+    Command {
+        name: "debug-continue",
+        doc: "Have the program under the debugger go on until a breakpoint or its end.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: |ctx, _| go(ctx, DebugStep::Continue),
+        state: None,
+    },
+    Command {
+        name: "debug-next",
+        doc: "Have the program under the debugger go on to the next line, over the calls on this one.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: |ctx, _| go(ctx, DebugStep::Over),
+        state: None,
+    },
+    Command {
+        name: "debug-step",
+        doc: "Have the program under the debugger go on to the next line, into a call on this one.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: |ctx, _| go(ctx, DebugStep::Into),
+        state: None,
+    },
+    Command {
+        name: "debug-finish",
+        doc: "Have the program under the debugger go on until this function returns.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: |ctx, _| go(ctx, DebugStep::Out),
+        state: None,
+    },
+    Command {
+        name: "debug-pause",
+        doc: "Stop the program under the debugger where it is.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: |ctx, _| go(ctx, DebugStep::Pause),
+        state: None,
+    },
+    Command {
+        name: "debug-quit",
+        doc: "End the program under the debugger, and the debugger.\n\nBoth are asked to end, and ended if they do not. Before the start, it gives the start up.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: |ctx, _| ask(ctx, |buffer| DebugRequest::Quit { buffer }),
+        state: None,
+    },
+    Command {
+        name: "debug-show-output",
+        doc: "Show in another window what the program under the debugger printed, or the last one of this buffer's project.\n\nIt keeps its last 8 MiB, never on disk, and agents never read it. `q` closes the window, and the program goes on.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: |ctx, _| ask(ctx, |buffer| DebugRequest::ShowOutput { buffer }),
+        state: None,
+    },
+    Command {
         name: "debug-toggle-breakpoint",
-        doc: "Set a breakpoint on this line, where a debugger is to stop, or take the one here away.\n\nIt shows as a dot at the left of the line, and goes with the line as you edit. With several cursors it sets one on each of their lines that has none, or takes them all away if each has one. A file that you close keeps its breakpoints until oso ends. No command starts a debugger yet.",
+        doc: "Set a breakpoint on this line, where a debugger is to stop, or take the one here away.\n\nIt shows as a dot at the left of the line, and goes with the line as you edit. With several cursors it sets one on each of their lines that has none, or takes them all away if each has one. A file that you close keeps its breakpoints until oso ends.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: toggle,
@@ -25,6 +150,76 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
 ];
+
+/// The label of `debug`'s prompt, which names the project's root.
+pub(crate) fn prompt_label(editor: &Editor, name: &str) -> Option<String> {
+    if name != DEBUG {
+        return None;
+    }
+    let root = editor.run_root(editor.tiled().0.buffer());
+    let shown = super::shown_place(&root, editor.home(), PLACE_CELLS);
+    Some(format!("Debug in {shown}: "))
+}
+
+fn start(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    if cfg!(windows) {
+        return Err(CommandError::new(
+            "The debugger is not supported on Windows yet",
+        ));
+    }
+    let line = answer(ctx)?;
+    if line.trim().is_empty() {
+        return Err(CommandError::new("No program was named"));
+    }
+    let buffer = ctx.editor.tiled().0.buffer();
+    ctx.editor
+        .request_debug(DebugRequest::Start { buffer, line });
+    Ok(())
+}
+
+fn build(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let command = answer(ctx)?;
+    ctx.editor.request_debug(DebugRequest::Build { command });
+    Ok(())
+}
+
+/// What was typed in the prompt, unless it may hold a secret.
+fn answer(ctx: &Ctx<'_>) -> Result<String, CommandError> {
+    if ctx.answer_secret() {
+        return Err(CommandError::new(SECRET));
+    }
+    Ok(ctx.answer().unwrap_or_default().to_owned())
+}
+
+/// The key of the question about the build: nothing, run otherwise.
+fn made(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let made = match ctx.key_char().filter(|_| ctx.confirmed()) {
+        Some('y') => true,
+        Some('n') => false,
+        _ => return Ok(()),
+    };
+    ctx.editor.request_debug(DebugRequest::Made(made));
+    Ok(())
+}
+
+fn replace(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ctx.editor.request_debug(DebugRequest::Replace);
+    Ok(())
+}
+
+fn go(ctx: &mut Ctx<'_>, by: DebugStep) -> Result<(), CommandError> {
+    ask(ctx, |buffer| DebugRequest::Go { buffer, by })
+}
+
+fn ask(
+    ctx: &mut Ctx<'_>,
+    request: impl FnOnce(BufferId) -> DebugRequest,
+) -> Result<(), CommandError> {
+    super::not_in_prompt(ctx)?;
+    let buffer = ctx.editor.window().buffer();
+    ctx.editor.request_debug(request(buffer));
+    Ok(())
+}
 
 fn toggle(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     ctx.editor.toggle_breakpoints().map_err(CommandError::new)?;

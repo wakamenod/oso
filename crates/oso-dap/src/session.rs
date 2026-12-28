@@ -23,7 +23,7 @@ use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{self, Sender};
-use std::thread;
+use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use oso_lsp::framing::{Frame, FrameError};
@@ -242,6 +242,8 @@ pub struct Session {
     events: Sender<Event>,
     outbox: Arc<Outbox>,
     processes: Processes,
+    /// The session's own, over once nothing is left of it.
+    thread: JoinHandle<()>,
 }
 
 impl Session {
@@ -263,13 +265,14 @@ impl Session {
             outbox: Arc::clone(&outbox),
             processes: processes.clone(),
         };
-        thread::Builder::new()
+        let thread = thread::Builder::new()
             .name(format!("oso-debug-{number}"))
             .spawn(move || session.run(gate))?;
         Ok(Self {
             events,
             outbox,
             processes,
+            thread,
         })
     }
 
@@ -295,12 +298,24 @@ impl Session {
         let _ = self.events.send(Event::End);
     }
 
-    /// Ends the session as oso quits: `SIGTERM` now, to the adapter's group and to each process noted
-    /// as started by it, and the adapter's input closed. This waits for none of it; while oso still runs,
-    /// the thread goes on to end what stays.
-    pub fn quit(&self) {
-        let _ = self.events.send(Event::Quit);
-        self.processes.terminate();
+    /// Ends `sessions` as oso quits. All of them are asked at once, as [`Session::end`] asks, and this
+    /// waits until they are over, at most `wait` for all together: a debugger that gets a signal while it
+    /// holds a program can leave it. One that is not over by then gets `SIGTERM`, to the adapter's group
+    /// and to each process noted as started by it, and its input is closed; none of that is waited for.
+    /// While oso still runs, its thread goes on to end what stays.
+    pub fn quit(sessions: &[&Self], wait: Duration) {
+        for session in sessions {
+            session.end();
+        }
+        ending::until(wait, || {
+            sessions.iter().all(|session| session.thread.is_finished())
+        });
+        for session in sessions {
+            if !session.thread.is_finished() {
+                let _ = session.events.send(Event::Quit);
+                session.processes.terminate();
+            }
+        }
     }
 }
 

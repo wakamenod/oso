@@ -17,6 +17,8 @@ oso-platform.workspace = true
 oso-syntax.workspace = true
 # The terminal model: its thread, snapshots and policy (ADR 0120).
 oso-term.workspace = true
+# The debug adapter client: its threads, the protocol and the bounds (ADR 0371).
+oso-dap.workspace = true
 # The language server client: its threads, the protocol and the bounds (ADR 0138).
 oso-lsp.workspace = true
 # The view helper's client: its thread, the protocol and the bounds (ADR 0231). No decoder:
@@ -56,9 +58,6 @@ winit.workspace = true
 
 [dev-dependencies]
 insta.workspace = true
-# The debug adapter client, whose session is tested against the fake adapter below, until the app
-# itself uses it (ADR 0371).
-oso-dap.workspace = true
 proptest.workspace = true
 
 [features]

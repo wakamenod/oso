@@ -149,7 +149,7 @@ pub(crate) struct RowsRead {
 
 impl App {
     /// The trust of the project at `root`, if the person trusts it.
-    pub(super) fn run_trust(&self, root: &Path) -> Option<TrustedRoot> {
+    pub(in crate::app) fn run_trust(&self, root: &Path) -> Option<TrustedRoot> {
         let project = self.trusted_project_of(root)?;
         TrustedRoot::of(&self.editor, project).filter(|trust| trust.path() == root)
     }

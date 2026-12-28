@@ -1,0 +1,324 @@
+//! The debugger in the running app (ADR 0371): `debug` asks for the program and its build, starts it by the
+//! adapter with the breakpoints, goes to the line where it stops, steps, and shows what it printed once it
+//! failed; what the adapter gets of oso's environment and where it runs; and that nothing is left once the
+//! output's buffer is killed or oso quits. The adapter is the dev-only `fake-debug-adapter`, as the
+//! `lldb-dap` of a developer directory of the flow's own: no real debugger and no program is started.
+//!
+//! Must not depend on: the app's internals, or what the tests of the client and the editor check.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use serde_json::{Value, json};
+
+use super::config::set_mode;
+use super::harness::{App, Scratch, bin, process_exists};
+use super::starts::{project, record_line};
+use super::typing;
+
+const SOURCE: &[u8] = b"int main(void) {\n  int a = 1;\n  a += 1;\n  a += 2;\n  return a;\n}\n";
+
+/// A trusted project with a source, plain text so that no language server starts, and a program, and a
+/// developer directory with the fake.
+struct Flow {
+    scratch: Scratch,
+    root: PathBuf,
+    config: PathBuf,
+}
+
+impl Flow {
+    fn new(name: &str) -> Self {
+        let scratch = Scratch::new(name);
+        set_mode(scratch.path(), 0o700);
+        let source = scratch.write("proj-debug/main.txt", SOURCE);
+        let root = project(&scratch, "proj-debug", &[]);
+        let program = scratch.write("proj-debug/prog", b"not started by the fake\n");
+        set_mode(&program, 0o755);
+        let stack = |line: u32| {
+            json!([{"reply": {"stackFrames": [
+                {"id": 1, "name": "add", "line": 9, "source": {"path": "/usr/include/stdio.h"}},
+                {"id": 2, "name": "main", "line": line, "source": {"path": &source}}
+            ]}}])
+        };
+        let script = json!([
+            {"on": "configurationDone", "do": [
+                {"reply": null},
+                {"event": "output", "body": {"category": "stdout", "output": "hello\u{1b}[31m\n"}},
+                {"event": "stopped", "body": {"reason": "breakpoint", "threadId": 5}}
+            ]},
+            {"on": "stackTrace", "nth": 1, "do": stack(3)},
+            {"on": "stackTrace", "nth": 2, "do": stack(4)},
+            {"on": "next", "nth": 1, "do": [{"fail": "not now"}]},
+            {"on": "next", "do": [
+                {"reply": null},
+                {"event": "stopped", "body": {"reason": "step", "threadId": 5}}
+            ]},
+            {"on": "continue", "do": [
+                {"reply": null},
+                {"event": "output", "body": {"category": "stdout", "output": "bye\n"}},
+                {"event": "exited", "body": {"exitCode": 3}},
+                {"event": "terminated"}
+            ]}
+        ]);
+        scratch.write("script.json", script.to_string().as_bytes());
+        let at = scratch.path().display();
+        let fake = bin(env!("CARGO_BIN_EXE_fake-debug-adapter"));
+        let adapter = scratch.write(
+            "dev/usr/bin/lldb-dap",
+            format!(
+                "#!/bin/sh\n/usr/bin/env > '{at}/env'\n/bin/pwd > '{at}/cwd'\necho $$ > '{at}/pid'\n\
+                 exec '{}' '{at}/script.json' 2>> '{at}/asked'\n",
+                fake.display()
+            )
+            .as_bytes(),
+        );
+        set_mode(&adapter, 0o755);
+        let config = scratch.write("conf/config.toml", b"");
+        let record = scratch.write("conf/trusted-projects", record_line(&root).as_bytes());
+        set_mode(&scratch.path().join("conf"), 0o700);
+        set_mode(&config, 0o644);
+        set_mode(&record, 0o600);
+        Self {
+            scratch,
+            root,
+            config,
+        }
+    }
+
+    /// Starts oso at the source, with a breakpoint at its third line, and a token and a session's variables
+    /// in its environment.
+    fn start(&self) -> App {
+        // Without it the app would find a real debugger, which no flow may start.
+        assert!(self.at("dev/usr/bin/lldb-dap").is_file());
+        let dev = self.at("dev");
+        let mut app = App::start_with_file_config_and_env(
+            &self.root.join("main.txt"),
+            self.scratch.path(),
+            &self.config,
+            &[
+                ("DEVELOPER_DIR", dev.as_os_str()),
+                ("GITHUB_TOKEN", "seen-token".as_ref()),
+                ("CLAUDE_CODE_SESSION_ID", "seen-session".as_ref()),
+                ("OSO_SEEN", "seen-own".as_ref()),
+                ("DATABASE_URL", "seen-shell".as_ref()),
+            ],
+        );
+        app.wait_until_ready();
+        app.wait_for("the trusted project in the modeline", |state| {
+            (state["modeline"].as_str()).is_some_and(|line| line.contains("  proj-debug  1:0"))
+        });
+        app.send_keys("C-n C-n");
+        app.send_keys(&format!("M-x {} RET", typing("debug-toggle-breakpoint")));
+        app
+    }
+
+    /// Debugs the program after a build that writes it, and waits until it stands at the breakpoint.
+    fn debug(&self, app: &mut App) {
+        app.send_keys("M-<");
+        app.send_keys(&format!("M-x {} RET", typing("debug")));
+        prompt(app, "Debug");
+        app.send_keys(&format!("{} RET", typing("prog")));
+        prompt(app, "Build first");
+        app.send_keys(&format!("{} SPC {} RET", typing("touch"), typing("prog")));
+        self.stands(app, 2);
+    }
+
+    /// Waits until the cursor is on `row` of the source, where the program stands.
+    fn stands(&self, app: &mut App, row: u64) {
+        app.wait_for("the stop's line", |state| {
+            state["buffer"]["name"] == "main.txt" && state["cursor"]["row"] == row
+        });
+    }
+
+    fn at(&self, name: &str) -> PathBuf {
+        self.scratch.path().join(name)
+    }
+
+    fn read(&self, name: &str) -> String {
+        fs::read_to_string(self.at(name)).unwrap_or_default()
+    }
+
+    /// The arguments of the requests `command` that the fake read.
+    fn asked(&self, command: &str) -> Vec<Value> {
+        let start = format!("asked {command} ");
+        (self.read("asked").lines())
+            .filter_map(|line| serde_json::from_str(line.strip_prefix(&start)?).ok())
+            .collect()
+    }
+
+    fn adapter(&self) -> u32 {
+        self.read("pid").trim().parse().expect("the adapter ran")
+    }
+}
+
+fn prompt(app: &mut App, wanted: &str) {
+    app.wait_for("the prompt", |state| {
+        (state["prompts"][0]["prompt"].as_str()).is_some_and(|label| label.starts_with(wanted))
+    });
+}
+
+fn is_gone(pid: u32) {
+    let started = Instant::now();
+    while process_exists(pid) {
+        assert!(started.elapsed() < Duration::from_secs(20), "it is left");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// Whether the other window shows the programs' output. `state` lists no buffer of oso's own, so the flow
+/// goes there and back.
+fn shows_output(app: &mut App) -> bool {
+    app.send_keys("C-x o");
+    let shows = app.state()["buffer"]["name"] == "*debug output: proj-debug*";
+    app.send_keys("C-x o");
+    shows
+}
+
+fn output_opens(app: &mut App) {
+    let started = Instant::now();
+    while !shows_output(app) {
+        assert!(started.elapsed() < Duration::from_secs(20), "no output");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    // In the build's window, not in one more.
+    assert_eq!(app.state()["windows"].as_array().map(Vec::len), Some(2));
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_program_is_built_stops_at_a_breakpoint_steps_and_its_failure_shows_the_output() {
+    let flow = Flow::new("debug-whole");
+    let mut app = flow.start();
+    flow.debug(&mut app);
+
+    let placed = flow.asked("setBreakpoints");
+    assert_eq!(placed.len(), 1, "{placed:?}");
+    assert_eq!(placed[0]["breakpoints"], json!([{"line": 3}]));
+    let source = fs::canonicalize(flow.root.join("main.txt")).unwrap();
+    assert_eq!(placed[0]["source"]["path"], json!(source));
+    let launch = &flow.asked("launch")[0];
+    let root = fs::canonicalize(&flow.root).unwrap();
+    assert_eq!(launch["program"], json!(root.join("prog")));
+    assert_eq!(launch["cwd"], json!(root));
+    // Nothing of oso's own, of an agent's session or of the person's shell reaches it.
+    let env = flow.read("env");
+    assert!(env.contains("DEVELOPER_DIR="), "{env}");
+    assert!(!env.contains("seen-"), "{env}");
+    assert!(!env.contains("OSO_"), "{env}");
+    let cwd = flow.read("cwd");
+    let cwd = Path::new(cwd.trim());
+    assert!(cwd.ends_with("debug/empty"), "{cwd:?}");
+    assert_eq!(fs::read_dir(cwd).unwrap().count(), 0);
+
+    // A step that the adapter refuses leaves the program where it is, and the next one goes on.
+    app.send_keys(&format!("M-x {} RET", typing("debug-next")));
+    let started = Instant::now();
+    while flow.asked("next").len() < 2 {
+        assert!(started.elapsed() < Duration::from_secs(20), "no step");
+        std::thread::sleep(Duration::from_millis(300));
+        app.send_keys(&format!("M-x {} RET", typing("debug-next")));
+    }
+    flow.stands(&mut app, 3);
+    assert!(!shows_output(&mut app), "it is shown while nothing failed");
+    app.send_keys(&format!("M-x {} RET", typing("debug-continue")));
+    output_opens(&mut app);
+    is_gone(flow.adapter());
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_build_that_fails_starts_nothing() {
+    let flow = Flow::new("debug-build");
+    let mut app = flow.start();
+    app.send_keys(&format!("M-x {} RET", typing("debug")));
+    prompt(&mut app, "Debug");
+    app.send_keys(&format!("{} RET", typing("prog")));
+    prompt(&mut app, "Build first");
+    let command = format!("{} SPC {}", typing("touch"), typing("built;false"));
+    app.send_keys(&format!("{command} RET"));
+    let started = Instant::now();
+    while !flow.root.join("built").exists() {
+        assert!(started.elapsed() < Duration::from_secs(20), "no build");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    // No start waits any more: `debug` asks from its beginning.
+    std::thread::sleep(Duration::from_secs(1));
+    app.send_keys(&format!("M-x {} RET", typing("debug-quit")));
+    app.wait_for("nothing to end", |state| {
+        state["echo"] == "No program is debugged here"
+    });
+    assert!(!flow.at("env").exists(), "the adapter was started");
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_program_ends_with_its_output_s_buffer_and_with_oso() {
+    let flow = Flow::new("debug-ends");
+    let mut app = flow.start();
+    flow.debug(&mut app);
+    let first = flow.adapter();
+    assert!(process_exists(first));
+    app.send_keys(&format!("M-x {} RET", typing("debug-show-output")));
+    output_opens(&mut app);
+    app.send_keys("C-x o C-x k RET");
+    app.wait_for("the question", |state| {
+        (state["prompts"][0]["prompt"].as_str()).is_some_and(|label| label.contains("(y or n)"))
+    });
+    app.send_keys("y");
+    is_gone(first);
+    assert_eq!(flow.asked("disconnect").len(), 1);
+
+    // Back to the code: a stop moves nobody who is elsewhere.
+    app.send_keys("C-x o");
+    flow.debug(&mut app);
+    let second = flow.adapter();
+    assert_ne!(first, second);
+    let _ = app.exchange("exit", None);
+    app.wait_for_exit();
+    // Asked to end its program, not only signalled.
+    assert_eq!(flow.asked("disconnect").len(), 2);
+    is_gone(second);
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn an_unknown_program_gets_no_breakpoint_one_runs_a_project_and_trust_taken_back_ends_it() {
+    let flow = Flow::new("debug-trust");
+    let mut app = flow.start();
+    app.send_keys("M-<");
+    app.send_keys(&format!("M-x {} RET", typing("debug")));
+    prompt(&mut app, "Debug");
+    app.send_keys(&format!("{} RET", typing("prog")));
+    prompt(&mut app, "Build first");
+    // It passes, and did not write the program.
+    app.send_keys(&format!("{} RET", typing("true")));
+    prompt(&mut app, "prog was not written by this build");
+    app.send_keys("n");
+    flow.stands(&mut app, 2);
+    let first = flow.adapter();
+    assert_eq!(flow.asked("setBreakpoints"), Vec::<Value>::new());
+
+    app.send_keys(&format!("M-x {} RET", typing("debug")));
+    prompt(&mut app, "Debug");
+    app.send_keys(&format!("{} RET", typing("prog")));
+    prompt(&mut app, "prog is being debugged here");
+    assert!(process_exists(first));
+    app.send_keys("y");
+    prompt(&mut app, "Build first");
+    is_gone(first);
+    // The command that ran before is filled in: the build is the same.
+    app.send_keys("RET");
+    prompt(&mut app, "prog was not written by this build");
+    app.send_keys("y");
+    let started = Instant::now();
+    while flow.asked("setBreakpoints").is_empty() {
+        assert!(started.elapsed() < Duration::from_secs(20), "none is sent");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let second = flow.adapter();
+    assert_ne!(first, second);
+
+    app.send_keys(&format!("M-x {} RET", typing("untrust-project")));
+    is_gone(second);
+}

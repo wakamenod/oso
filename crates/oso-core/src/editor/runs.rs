@@ -389,7 +389,7 @@ impl Editor {
 
     /// Adds a buffer of `root`'s runs, `*KIND: NAME*`, NAME its last part, with a number when
     /// another root's has that name.
-    fn add_buffer_of_run(&mut self, root: &Path, kind: &str, mode: Mode) -> BufferId {
+    pub(super) fn add_buffer_of_run(&mut self, root: &Path, kind: &str, mode: Mode) -> BufferId {
         let last = root.file_name().unwrap_or(root.as_os_str());
         let last: String = (last.to_string_lossy().chars())
             .filter(|c| !c.is_control())

@@ -88,6 +88,7 @@ impl Editor {
         for row in rows {
             full |= buffer.toggle_breakpoint(row).is_none();
         }
+        self.note_breakpoints_changed();
         if full {
             return Err("The file has 1,000 breakpoints, the most it may have");
         }
