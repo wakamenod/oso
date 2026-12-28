@@ -10,8 +10,9 @@ use std::sync::Arc;
 
 use oso_core::buffer::{Buffer, BufferId, Mode, PageSecurity};
 use oso_core::command::BufferPurpose;
-use oso_core::complete::{Candidate, Picked, PickedKind};
-use oso_core::editor::Editor;
+use oso_core::complete::{Candidate, Picked, PickedKind, WORD_GAP};
+use oso_core::editor::{AreaPage, Editor};
+use oso_core::minibuffer;
 use oso_core::window::Window;
 
 use places::Places;
@@ -20,9 +21,13 @@ mod places;
 
 /// The buffers a prompt read for `purpose` lists, in its order: for showing, as consult-buffer
 /// has them (ADR 0171), those no window shows, the most recent first, then those other windows
-/// show, then the current buffer, so that `RET` goes back to the one before; for killing, the
-/// current first, then those the window showed before, the most recent first, then the rest.
+/// show, then the current buffer, so that `RET` goes back to the one before, or in the browser
+/// area the web pages alone ([`area_candidates`]); for killing, the current first, then those
+/// the window showed before, the most recent first, then the rest.
 pub(super) fn candidates(editor: &Editor, purpose: BufferPurpose) -> Arc<[Candidate]> {
+    if purpose == BufferPurpose::Switch && editor.area_selected() {
+        return area_candidates(editor);
+    }
     let order = match purpose {
         BufferPurpose::Switch => by_visibility(editor),
         BufferPurpose::Kill => by_window(editor),
@@ -63,6 +68,26 @@ fn by_visibility(editor: &Editor) -> Vec<BufferId> {
     hidden.extend(visible);
     hidden.extend(has_current.then_some(current));
     hidden
+}
+
+/// What `C-x b` lists in the browser area (ADR 0234, amended 2026-12-28): the person's web pages,
+/// those of the space in front first, then the others, whose rows name their space. In each
+/// part, as [`by_visibility`] has them, the current page last in its own, so that `RET` never
+/// takes another space's page while this one has no other.
+fn area_candidates(editor: &Editor) -> Arc<[Candidate]> {
+    let pages: HashMap<BufferId, &AreaPage> = (editor.area_pages().iter())
+        .map(|page| (page.buffer, page))
+        .collect();
+    let places = Places::of(editor);
+    let (here, elsewhere): (Vec<_>, Vec<_>) = (by_visibility(editor).into_iter())
+        .filter_map(|id| Some((id, *pages.get(&id)?, editor.buffer(id)?)))
+        .partition(|(_, page, _)| page.elsewhere.is_none());
+    (here.into_iter().chain(elsewhere))
+        .map(|(id, page, buffer)| match &page.elsewhere {
+            None => row(editor, &places, id, buffer),
+            Some(space) => row_of(buffer, page_of(space), None),
+        })
+        .collect()
 }
 
 /// The buffers `C-x k` lists: the current one, those its window showed before, the most recent
@@ -129,13 +154,19 @@ const MODIFIED: &str = "●";
 /// visits no file, and a word where there is more to know. An `&` is matched against its mode
 /// and its file's whole path, after a `*` if it is modified (ADR 0330).
 fn row(editor: &Editor, places: &Places<'_>, id: BufferId, buffer: &Buffer) -> Candidate {
-    let mode = buffer.mode().name();
     let fact = match buffer.path() {
         Some(path) => places.of_directory(path.parent().unwrap_or(path)),
         None => kind(editor, places, id, buffer),
     };
-    let said = match buffer.path() {
-        Some(path) => format!("{mode}  {}", abbreviated(path, editor.home())),
+    let path = (buffer.path()).map(|path| abbreviated(path, editor.home()));
+    row_of(buffer, fact, path)
+}
+
+/// [`row`], with `fact` as what is said after its name, and the path an `&` matches.
+fn row_of(buffer: &Buffer, fact: String, path: Option<String>) -> Candidate {
+    let mode = buffer.mode().name();
+    let said = match path {
+        Some(path) => format!("{mode}  {path}"),
         None if fact == mode => mode.to_owned(),
         None => format!("{mode}  {fact}"),
     };
@@ -188,6 +219,35 @@ fn kind(editor: &Editor, places: &Places<'_>, id: BufferId, buffer: &Buffer) -> 
 /// as this and its word.
 const PAGE: &str = "web page";
 
+/// The most cells of a space's name in a page's row.
+const SPACE_CELLS: usize = 24;
+
+/// What the row of a page that `space` has says it is: `web page · NAME`, its security after it.
+/// A name that could read as that word, or as more than one, is not said, so that no space can be
+/// named to make a page's row read as a secure one's.
+fn page_of(space: &str) -> String {
+    let space = space.trim();
+    let lower = space.to_lowercase();
+    let misread = space.is_empty()
+        || space.contains(WORD_GAP.trim())
+        || (SECURITY_WORDS.iter().chain(&["loading"])).any(|word| lower.starts_with(word));
+    if misread {
+        return format!("{PAGE}{WORD_GAP}another space");
+    }
+    let (cut, more) = minibuffer::cut_to(space, SPACE_CELLS);
+    format!("{PAGE}{WORD_GAP}{cut}{more}")
+}
+
+/// What a page's row says of its security, by [`word`].
+const SECURITY_WORDS: [&str; 6] = [
+    "security not known",
+    "https",
+    "not secure",
+    "certificate refused",
+    "failed",
+    "ended",
+];
+
 /// What there is to know of `buffer` past its place: that it is loading, or whether a page is
 /// secure, which is said for every page, so that none reads as secure by a word left out.
 fn word(buffer: &Buffer) -> &'static str {
@@ -200,14 +260,14 @@ fn word(buffer: &Buffer) -> &'static str {
     let said = buffer
         .page_line()
         .map_or(PageSecurity::Unsaid, |line| line.security);
-    match said {
-        PageSecurity::Unsaid => "security not known",
-        PageSecurity::Https => "https",
-        PageSecurity::NotSecure => "not secure",
-        PageSecurity::CertificateRefused => "certificate refused",
-        PageSecurity::Failed => "failed",
-        PageSecurity::Ended => "ended",
-    }
+    SECURITY_WORDS[match said {
+        PageSecurity::Unsaid => 0,
+        PageSecurity::Https => 1,
+        PageSecurity::NotSecure => 2,
+        PageSecurity::CertificateRefused => 3,
+        PageSecurity::Failed => 4,
+        PageSecurity::Ended => 5,
+    }]
 }
 
 /// A size as `ls -h` writes it: `812`, `1.2k`, `34M`.

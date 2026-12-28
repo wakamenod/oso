@@ -6,7 +6,7 @@
 use oso_core::editor::Editor;
 
 use super::super::pages::Page;
-use super::{popup_owners_of, without_side};
+use super::{pages_by_side, popup_owners_of, without_side};
 use crate::sessions::spaces::{AreaSide, SpaceId};
 
 fn space(n: u8) -> AreaSide {
@@ -53,4 +53,24 @@ fn a_space_s_close_closes_the_pages_it_alone_had() {
     assert_eq!(pages[1].owners, vec![b], "the other side keeps it");
     assert_eq!(pages[2].owners, [AreaSide::Plain], "spaces off's stays");
     assert!(without_side(&mut pages, &AreaSide::Space(SpaceId::from_random([9; 16]))).is_empty());
+}
+
+#[test]
+fn each_page_is_told_once_by_the_first_side_that_has_it_and_an_agent_s_never() {
+    let mut editor = Editor::default();
+    let (front, other, closed) = (space(1), space(2), space(3));
+    let mut pages = vec![
+        page(&mut editor, vec![other.clone(), front.clone()]),
+        page(&mut editor, vec![other.clone()]),
+        page(&mut editor, vec![closed]),
+        page(&mut editor, vec![front.clone()]),
+        page(&mut editor, vec![front.clone()]),
+    ];
+    pages[3].agent = Some(crate::channel::Connection { run: 1, number: 1 });
+    pages[4].calendar = true;
+    let sides = [(front, None), (other, Some("atlas".to_owned()))];
+    let told: Vec<_> = pages_by_side(&pages, &sides).collect();
+    // None has a browser yet, as one saved before a quit.
+    let (both, atlas) = (pages[0].buffer, pages[1].buffer);
+    assert_eq!(told, [(both, None, false), (atlas, Some("atlas"), false)]);
 }

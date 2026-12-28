@@ -22,7 +22,7 @@ use crate::window::{Window, WindowId};
 /// and uses, and whether it was hidden. Empty at first.
 #[derive(Default)]
 pub struct BrowserArea {
-    stack: Option<Stack>,
+    pub(super) stack: Option<Stack>,
 }
 
 impl std::fmt::Debug for BrowserArea {
@@ -88,6 +88,8 @@ impl Editor {
         if let Some(stack) = &mut old.stack {
             stack.hidden = !showed;
         }
+        // Told for the side that left.
+        self.area.pages.clear();
         self.drop_dead_pages();
         let shows = (self.area.stack.as_mut()).is_some_and(|stack| {
             let shows = !stack.hidden;

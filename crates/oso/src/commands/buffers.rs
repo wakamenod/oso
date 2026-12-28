@@ -4,7 +4,7 @@
 //! host-owned state and does not know its keys.
 
 use oso_core::command::{ArgSpec, Args, BufferPurpose, Command, CommandError, Ctx, Reach};
-use oso_core::editor::KillRefused;
+use oso_core::editor::{BrowserRequest, KillRefused};
 use oso_core::minibuffer;
 use oso_core::window::Window;
 
@@ -15,7 +15,7 @@ const NAME_CELLS: usize = 40;
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "switch-to-buffer",
-        doc: "Show a buffer, read with completion: those no window shows first, the most recently used first, then those other windows show, then this one.\n\nRecent files no buffer visits are listed after the buffers, and open as `C-x C-r` opens them. A name that matches neither makes an empty buffer with no file; `M-RET` makes it when another matches.",
+        doc: "Show a buffer, read with completion: those no window shows first, the most recently used first, then those other windows show, then this one.\n\nRecent files no buffer visits are listed after the buffers, and open as `C-x C-r` opens them. A name that matches neither makes an empty buffer with no file; `M-RET` makes it when another matches.\n\nIn the browser area it lists web pages only: this space's first, then the others', each named with its space. One chosen shows there, and is this space's too from then on.",
         args: ArgSpec::Buffer {
             prompt: "Switch to buffer:",
             history: "buffer",
@@ -27,7 +27,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "kill-buffer",
-        doc: "Kill a buffer, read with completion, the current one first.\n\nOne with unsaved text asks first. `*Messages*` and the other internal buffers are kept, and a buffer being saved is kept until that ends.",
+        doc: "Kill a buffer, read with completion, the current one first.\n\nOne with unsaved text asks first. `*Messages*` and the other internal buffers are kept, and a buffer being saved is kept until that ends. A web page's windows in the browser area stay, and show the page they showed before, else this space's page used last; with none, they close.",
         args: ArgSpec::Buffer {
             prompt: "Kill buffer:",
             history: "buffer",
@@ -74,6 +74,9 @@ pub const COMMANDS: &[Command] = &[
 fn switch_to_buffer(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     super::not_in_prompt(ctx)?;
     let name = ctx.answer().unwrap_or_default().to_owned();
+    if ctx.editor.area_selected() && !ctx.editor.runs_for_agent() {
+        return show_page(ctx, &name);
+    }
     // A recent file listed after the buffers is opened (ADR 0148). The agent channel shows a
     // buffer by its name and never comes here (ADR 0094); were it to, it opens nothing.
     if !ctx.editor.runs_for_agent()
@@ -86,6 +89,23 @@ fn switch_to_buffer(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     ctx.editor
         .switch_to_named(&name)
         .map_err(CommandError::new)?;
+    ctx.request_redraw();
+    Ok(())
+}
+
+/// Shows the web page `name` in the browser area's selected window, as its `C-x b` lists pages
+/// alone (ADR 0234, amended 2026-12-28); another space's becomes this one's too (ADR 0253).
+fn show_page(ctx: &mut Ctx<'_>, name: &str) -> Result<(), CommandError> {
+    let page = (ctx.editor.buffer_named(name))
+        .filter(|id| (ctx.editor.buffer(*id)).is_some_and(oso_core::buffer::Buffer::is_page));
+    // Gone or renamed for another site since the list was made.
+    let page = page.ok_or_else(|| CommandError::new("No such page"))?;
+    let elsewhere = (ctx.editor.area_pages().iter())
+        .any(|told| told.buffer == page && told.elsewhere.is_some());
+    if elsewhere {
+        ctx.editor.request_browser(BrowserRequest::OwnPage(page));
+    }
+    ctx.editor.show(page);
     ctx.request_redraw();
     Ok(())
 }

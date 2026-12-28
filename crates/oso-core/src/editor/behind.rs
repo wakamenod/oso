@@ -120,7 +120,23 @@ impl Editor {
         }
         let id = stand_in.window.id();
         let laid_out = self.regions(id) == Some(&stand_in.under);
-        (self.windows[self.tree_index()].id() == id && laid_out).then_some(stand_in)
+        let plain = !stand_in.excerpt && stand_in.at.is_none() && stand_in.insertion.is_none();
+        let index = if plain {
+            self.behind_index(stand_in.window.buffer())
+        } else {
+            self.tree_index()
+        };
+        (self.windows[index].id() == id && laid_out).then_some(stand_in)
+    }
+
+    /// The position of the window that would show `buffer` after `RET`, as [`Editor::show`]
+    /// picks it: the browser area's selected one for a page (ADR 0234), else the tree's.
+    pub(super) fn behind_index(&self, buffer: BufferId) -> usize {
+        if self.area_selected() && self.buffer(buffer).is_some_and(Buffer::is_page) {
+            self.tiled_index()
+        } else {
+            self.tree_index()
+        }
     }
 
     /// Whether the innermost prompt previews behind its float, as `C-x b`'s does.
@@ -181,11 +197,11 @@ impl Editor {
             .filter(|stand_in| stand_in.prompt == prompt && !stand_in.excerpt)
             .filter(|stand_in| stand_in.at.is_none())
             .map(|stand_in| stand_in.window.buffer());
-        let own = self.windows[index].buffer();
-        let target = wanted
-            .or(kept)
-            .filter(|id| *id != own && self.safe_behind(*id));
-        let Some(target) = target else {
+        let target = (wanted.or(kept)).filter(|id| self.safe_behind(*id));
+        let Some((target, index)) = target
+            .map(|id| (id, self.behind_index(id)))
+            .filter(|(id, index)| *id != self.windows[*index].buffer())
+        else {
             self.behind.stand_in = None;
             return;
         };

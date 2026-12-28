@@ -12,8 +12,10 @@
 
 use oso_browser::PageId;
 use oso_core::buffer::BufferId;
+use oso_core::editor::AreaPage;
 
 use super::super::App;
+use super::names::one_line;
 use super::pages::Page;
 use crate::sessions::spaces::{AreaSide, SpaceId};
 
@@ -72,6 +74,54 @@ impl App {
         }
     }
 
+    /// Last after each event, as a switch of spaces makes the editor forget them: tells the
+    /// editor the person's pages, and which space has each, for `C-x b` in the browser area and a
+    /// kill there (ADR 0234, amended 2026-12-28). None is copied while they are as told last.
+    pub(in crate::app) fn tell_area_pages(&mut self) {
+        let sides: Vec<(AreaSide, Option<String>)> = (self.sides_in_order().into_iter())
+            .enumerate()
+            .map(|(at, side)| {
+                let name = (at > 0).then(|| one_line(&self.side_name(&side)));
+                (side, name)
+            })
+            .collect();
+        let told = {
+            let engine = self.browser.engine.borrow();
+            let now = || pages_by_side(&engine.pages, &sides);
+            let same = now().eq((self.editor.area_pages().iter())
+                .map(|page| (page.buffer, page.elsewhere.as_deref(), page.opened)));
+            (!same).then(|| {
+                now()
+                    .map(|(buffer, elsewhere, opened)| AreaPage {
+                        buffer,
+                        elsewhere: elsewhere.map(str::to_owned),
+                        opened,
+                    })
+                    .collect()
+            })
+        };
+        if let Some(pages) = told {
+            self.editor.set_area_pages(pages);
+        }
+    }
+
+    /// The person killed page `killed`: the windows that showed it in the areas out of the
+    /// frame show another page of their side's (ADR 0234, amended 2026-12-28).
+    pub(super) fn refill_away_areas(&mut self, killed: BufferId) {
+        let engine = self.browser.engine.borrow();
+        self.watch
+            .spaces_mut()
+            .refill_areas(&self.editor, killed, |side| {
+                pages_by_side(&engine.pages, &[(side.clone(), None)])
+                    .map(|(buffer, _, opened)| AreaPage {
+                        buffer,
+                        elsewhere: None,
+                        opened,
+                    })
+                    .collect()
+            });
+    }
+
     /// Takes page `buffer` from `side`'s list, as `k` there does: its windows in the frame's
     /// area close, and once no side owns it, it closes, as a kill of its buffer does. An
     /// agent's page closes.
@@ -123,6 +173,27 @@ impl App {
             }
         }
     }
+}
+
+/// The person's pages of `pages` that one of `sides` has, each once, with the name beside the
+/// first that has it, and whether it was opened since oso started: no agent's own page, nor the
+/// calendar's, which no side has.
+fn pages_by_side<'a>(
+    pages: &'a [Page],
+    sides: &'a [(AreaSide, Option<String>)],
+) -> impl Iterator<Item = (BufferId, Option<&'a str>, bool)> {
+    (pages.iter())
+        .filter(|page| !page.gone && page.agent.is_none() && !page.calendar)
+        .filter_map(|page| {
+            let (_, name) = (sides.iter()).find(|(side, _)| page.owners.contains(side))?;
+            Some((page.buffer, name.as_deref(), was_opened(page)))
+        })
+}
+
+/// Whether `page` was opened since oso started, though closed since while hidden: one saved before
+/// a quit is not, until it is shown (ADR 0253).
+fn was_opened(page: &Page) -> bool {
+    page.id.is_some() || page.discarded || page.ended.is_some()
 }
 
 /// The owners of a new window of a page that `owners` own, with `front` in front: `front` if

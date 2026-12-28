@@ -91,6 +91,12 @@ pub(super) fn shown_text(text: &str) -> String {
         .to_owned()
 }
 
+/// [`shown_text`], with no bidi or invisible character either, as `*Pages*` shows a site's text.
+pub(super) fn shown_plain(text: &str) -> String {
+    let plain: String = text.chars().filter(|&c| !is_invisible(c)).collect();
+    shown_text(&plain)
+}
+
 /// `address` as a page's buffer and the list of pages show it: without the user and the password
 /// before its host, which nothing of oso shows, as the modeline does not: `http://user:pw@host/`
 /// is `http://host/`, and a `blob:` address's inner one too. An address that [`may_be_cut`] in

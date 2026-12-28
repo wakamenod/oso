@@ -112,8 +112,7 @@ impl App {
         // The outlines Org's visibility commands asked for, of buffers too large to read
         // here (ADR 0228, step 10).
         self.sync_org_outlines();
-        // What commands asked of the browser: its updater, an install, CEF, and its pages'
-        // places after a resize (ADR 0206).
+        // What commands asked of the browser, and its pages' places after a resize (ADR 0206).
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         self.sync_browser();
         // What the person's events changed is looked at before the agent channel's turn, so
@@ -158,6 +157,8 @@ impl App {
         // After what may have changed the layout: the resize pointer's areas (ADR 0298).
         self.show_edge_pointer();
         self.note_pane_selected();
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        self.tell_area_pages();
     }
 
     /// A thread sent the event loop something.

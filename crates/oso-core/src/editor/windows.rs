@@ -31,7 +31,7 @@ mod toward;
 mod winner;
 
 pub(super) use area::Area;
-pub use area::{AreaLayout, AreaShare, BrowserArea, Placed};
+pub use area::{AreaLayout, AreaPage, AreaShare, BrowserArea, Placed};
 pub use pop_up::PopUp;
 pub(super) use winner::Layouts;
 pub use winner::NoLayout;
