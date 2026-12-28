@@ -884,7 +884,7 @@ pub(crate) mod tests {
             Face::Divider => &[(Face::Text, MARK)],
             // A failed message's mark and its toast's edge, never words: WCAG's floor for graphics,
             // which dusk's fuller red needs (ADR 0301). Words in this face would need `LABEL`.
-            Face::EchoError => &[(Face::Text, MARK)],
+            Face::EchoError | Face::Breakpoint => &[(Face::Text, MARK)],
             // What leads to more keys in the key list, a label on a list's surface (ADR 0117).
             // A menu's keys are on its default head's band too.
             Face::KeyListKey => &[(LIST[0], LABEL), (LIST[1], LABEL)],

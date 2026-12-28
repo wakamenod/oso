@@ -89,6 +89,7 @@ impl core::marker::Copy for oso_render::Edge
 impl core::marker::StructuralPartialEq for oso_render::Edge
 pub enum oso_render::Face
 pub oso_render::Face::Boxed
+pub oso_render::Face::Breakpoint
 pub oso_render::Face::CalendarDefault
 pub oso_render::Face::CalendarSelected
 pub oso_render::Face::CalendarToday
@@ -467,6 +468,9 @@ impl core::marker::StructuralPartialEq for oso_render::NotWritten
 pub enum oso_render::PaneContent<'a>
 pub oso_render::PaneContent::Device(oso_render::DeviceView<'a>)
 pub oso_render::PaneContent::Divider
+pub oso_render::PaneContent::Dots
+pub oso_render::PaneContent::Dots::bars: &'a [core::option::Option<oso_render::Face>]
+pub oso_render::PaneContent::Dots::dots: &'a [core::option::Option<oso_render::Face>]
 pub oso_render::PaneContent::Edge(oso_render::Face)
 pub oso_render::PaneContent::Grid(oso_render::GridView<'a>)
 pub oso_render::PaneContent::Icons(&'a [core::option::Option<oso_render::PaneImage>])

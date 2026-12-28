@@ -2,7 +2,8 @@
 //! make it, laying the frame out again when that changes, and the numbers and signs of the rows
 //! in view, built each frame as the modeline's text is. The sign column, one cell at the
 //! gutter's left, is there while a language server follows the buffer, before its first report
-//! too, so the text does not move when one comes (ADR 0138, Q13). A review buffer's gutter shows
+//! too, so the text does not move when one comes (ADR 0138, Q13), and in a buffer with a
+//! breakpoint (ADR 0371). A review buffer's gutter shows
 //! the files' line numbers, not its own, whether line numbers are on or not (ADR 0199): both
 //! sides' in the unified stream, a pane's own side's in a pane. A transcript's gutter is the
 //! margin that centres its text (ADR 0327, "The text's place, as amended"), and shows nothing.
@@ -22,7 +23,7 @@ use crate::display_map::DisplaySnapshot;
 use crate::frame;
 use crate::frame::WindowRegions;
 use crate::review::{Rows, Side};
-use crate::window::{Screen, Window, WindowId};
+use crate::window::{Screen, ScreenRow, Window, WindowId};
 
 /// What a docked window's gutter shows on its text's first row: the composer's mark.
 const COMPOSER_MARK: &str = "› ";
@@ -47,8 +48,11 @@ pub struct Gutter {
     text: String,
     rows: Vec<(Range<usize>, bool)>,
     signs: Vec<Option<Severity>>,
+    breakpoints: Vec<bool>,
     /// The lines in view on which diagnostics start, and their severities.
     starts: Vec<(usize, Severity)>,
+    /// The lines in view with a breakpoint, or whose fold hides one, in order.
+    broken: Vec<usize>,
 }
 
 impl Gutter {
@@ -65,6 +69,12 @@ impl Gutter {
     /// sign column, which then is its first cell.
     pub fn signs(&self) -> &[Option<Severity>] {
         &self.signs
+    }
+
+    /// Whether each row has a breakpoint, as [`Gutter::signs`]: on a line's first row, for the line
+    /// and what a fold hides in it (ADR 0371).
+    pub fn breakpoints(&self) -> &[bool] {
+        &self.breakpoints
     }
 }
 
@@ -177,11 +187,12 @@ impl Editor {
         self.sign_columns(window) + self.number_columns(window).max(numbers)
     }
 
-    /// The sign column's cell while a language server follows `window`'s buffer (ADR 0138), or
-    /// none.
+    /// The sign column's cell while a language server follows `window`'s buffer (ADR 0138) or it has
+    /// a breakpoint (ADR 0371), or none.
     fn sign_columns(&self, window: &Window) -> usize {
         let buffer = self.shown(window);
-        usize::from(buffer.server().is_some() && !buffer.is_terminal())
+        let shows = buffer.server().is_some() || !buffer.breakpoints().is_empty();
+        usize::from(shows && !buffer.is_terminal())
     }
 
     /// The columns of `window`'s line numbers: none with line numbers off, in a terminal or in
@@ -300,6 +311,7 @@ impl Editor {
         gutter.text.clear();
         gutter.rows.clear();
         gutter.signs.clear();
+        gutter.breakpoints.clear();
         let Some((window, buffer, regions)) = found else {
             return;
         };
@@ -342,6 +354,11 @@ impl Editor {
             let view = (screen, regions.text.rows);
             starts_in_view(diagnostics, &display, view, &mut gutter.starts);
         }
+        gutter.broken.clear();
+        if signs > 0 && drawn.is_none() {
+            let shown = screen.in_view(regions.text.rows);
+            breakpoints_in_view(buffer, &display, shown, &mut gutter.broken);
+        }
         for row in screen.in_view(regions.text.rows) {
             let start = gutter.text.len();
             // A row's number is its buffer line's, as Emacs numbers a folded heading's row and
@@ -370,9 +387,34 @@ impl Editor {
                     .then(|| line_sign(&gutter.starts, row.line))
                     .flatten();
                 gutter.signs.push(sign);
+                let broken = row.starts_line() && gutter.broken.binary_search(&row.line).is_ok();
+                gutter.breakpoints.push(broken);
             }
         }
     }
+}
+
+/// The lines of `shown`, rows of `display`, that have a breakpoint of `buffer`'s, or hide one in a
+/// fold, in order, into `out`.
+fn breakpoints_in_view(
+    buffer: &Buffer,
+    display: &DisplaySnapshot,
+    shown: &[ScreenRow],
+    out: &mut Vec<usize>,
+) {
+    let (Some(first), Some(last)) = (shown.first(), shown.last()) else {
+        return;
+    };
+    let row_of = |offset| display.buffer_point(offset).row;
+    let rows = buffer.breakpoints();
+    let from = rows.partition_point(|row| *row < row_of(first.start));
+    let to = rows.partition_point(|row| *row <= row_of(last.end));
+    let text = buffer.text();
+    out.extend(rows[from..to.max(from)].iter().map(|row| {
+        let start = text.line_start(*row);
+        display.offset_to_display_point(start).row
+    }));
+    out.dedup();
 }
 
 #[cfg(test)]

@@ -242,7 +242,8 @@ fn text_rows(
     editor.drawn_screen_of(id, screen);
     let mut gutter = Gutter::default();
     editor.drawn_gutter_into(id, screen, &mut gutter);
-    let gutters: Vec<String> = gutter_rows(&gutter, regions.gutter.columns);
+    let served = buffer.server().is_some();
+    let gutters: Vec<String> = gutter_rows(&gutter, regions.gutter.columns, served);
     // A completion's preview is drawn as a preedit (ADR 0238); a composition holds the rows.
     let preedit = (editor.completion_preview()).filter(|_| screen.preedit().is_some());
     let splice_at = screen.preedit().map(|(at, _)| at);
@@ -263,9 +264,10 @@ fn text_rows(
     }
 }
 
-/// Each row's gutter as drawn: its sign, `E`, `W` or `I`, while a server follows the buffer,
-/// then its number, in the gutter's `columns`.
-fn gutter_rows(gutter: &Gutter, columns: usize) -> Vec<String> {
+/// Each row's gutter as drawn: its sign, `E`, `W` or `I`, while a server follows the buffer
+/// (`served`), then its number, in the gutter's `columns`. A column that is there for breakpoints
+/// alone is left out, as no agent learns of them (ADR 0371).
+fn gutter_rows(gutter: &Gutter, columns: usize, served: bool) -> Vec<String> {
     if columns == 0 {
         return Vec::new();
     }
@@ -276,6 +278,7 @@ fn gutter_rows(gutter: &Gutter, columns: usize) -> Vec<String> {
         .enumerate()
         .map(|(index, (text, _))| {
             let sign = match signs.get(index) {
+                Some(_) if !served => "",
                 None => "",
                 Some(Some(oso_core::diagnostic::Severity::Error)) => "E",
                 Some(Some(oso_core::diagnostic::Severity::Warning)) => "W",

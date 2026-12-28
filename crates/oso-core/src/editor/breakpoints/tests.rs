@@ -1,0 +1,220 @@
+//! Tests of setting breakpoints at the cursors, of a closed file's, and of a project's list of them
+//! (ADR 0371).
+//!
+//! Must not depend on: the host's threads or files.
+
+use super::*;
+use crate::buffer::{Baseline, FileStamp};
+use crate::display_map::TabWidth;
+use crate::editor::edit_tests::edit;
+use crate::editor::gutter::Gutter;
+use crate::load::decode_all;
+use crate::selection::{Selection, SelectionSet};
+use crate::window::ViewSize;
+
+const CODE: &str = "one\ntwo\nthree\nfour\n";
+
+fn visiting(path: &str, place: &str, text: &str) -> Buffer {
+    let mut buffer = Buffer::visiting(path.into());
+    load(&mut buffer, place, text);
+    buffer
+}
+
+fn load(buffer: &mut Buffer, place: &str, text: &str) {
+    buffer.apply_load(decode_all(text.as_bytes(), TabWidth::default()));
+    buffer.judge_secret(Some(&[PathBuf::from(place)]));
+    buffer.set_baseline(Baseline {
+        location: place.into(),
+        file: Some(FileStamp {
+            modified: std::time::SystemTime::UNIX_EPOCH,
+            len: text.len() as u64,
+            mode: 0o644,
+            identity: None,
+        }),
+    });
+}
+
+/// An editor on `/w/a.rs`, 4 rows high.
+fn on_a() -> (Editor, BufferId) {
+    let mut editor = Editor::with_buffer(visiting("/w/a.rs", "/w/a.rs", CODE));
+    editor.set_view_size(ViewSize::new(4, 20));
+    let id = editor.window().buffer();
+    (editor, id)
+}
+
+/// Puts a cursor at each of `offsets`.
+fn cursors(editor: &mut Editor, offsets: &[usize]) {
+    let set =
+        SelectionSet::from_parts(offsets.iter().map(|at| Selection::at(*at)).collect(), 0).unwrap();
+    editor.current_mut().0.selections = set;
+}
+
+fn rows(editor: &Editor, id: BufferId) -> Vec<usize> {
+    editor.buffer(id).unwrap().breakpoints().to_vec()
+}
+
+fn dots(editor: &Editor) -> Vec<bool> {
+    let mut gutter = Gutter::default();
+    editor.gutter_into(editor.tiled().0.id(), &editor.screen_now(), &mut gutter);
+    gutter.breakpoints().to_vec()
+}
+
+/// The names of the files listed, and their lines.
+fn lines(places: &ListedPlaces) -> Vec<(&str, Vec<usize>)> {
+    (places.files.iter())
+        .map(|file| (&*file.name, file.at.iter().map(|(line, _)| *line).collect()))
+        .collect()
+}
+
+#[test]
+fn a_breakpoint_is_set_on_each_cursor_s_line_that_has_none_and_then_all_go() {
+    let (mut editor, id) = on_a();
+    cursors(&mut editor, &[5]);
+    editor.toggle_breakpoints().unwrap();
+    assert_eq!(rows(&editor, id), [1]);
+    // Two on line 1, one on line 2, one on line 3.
+    cursors(&mut editor, &[0, 2, 5, 9]);
+    editor.toggle_breakpoints().unwrap();
+    assert_eq!(rows(&editor, id), [0, 1, 2]);
+    editor.toggle_breakpoints().unwrap();
+    assert!(rows(&editor, id).is_empty());
+}
+
+#[test]
+fn only_a_loaded_file_takes_one() {
+    let mut editor = Editor::with_buffer(Buffer::from_text("t", CODE));
+    assert!(editor.toggle_breakpoints().is_err());
+    let loading = editor.add_buffer(Buffer::visiting("/w/b.rs".into()));
+    editor.show(loading);
+    assert!(editor.toggle_breakpoints().is_err());
+    let internal = editor.add_internal_buffer("*x*", crate::buffer::Mode::Fundamental);
+    editor.show(internal);
+    assert!(editor.toggle_breakpoints().is_err());
+}
+
+#[test]
+fn the_sign_column_comes_with_the_first_breakpoint_and_goes_with_the_last() {
+    let (mut editor, id) = on_a();
+    assert_eq!(editor.tiled_regions().gutter.columns, 0);
+    assert!(dots(&editor).is_empty());
+    cursors(&mut editor, &[5]);
+    editor.toggle_breakpoints().unwrap();
+    assert!(editor.fit_gutter());
+    assert_eq!(editor.tiled_regions().gutter.columns, 1);
+    assert_eq!(dots(&editor), [false, true, false, false]);
+    editor.apply_edits(id, &[edit(0..0, "zero\n")]).unwrap();
+    assert_eq!(dots(&editor), [false, false, true, false]);
+    assert_eq!(rows(&editor, id), [2]);
+    editor.toggle_breakpoints().unwrap();
+    assert!(editor.fit_gutter());
+    assert_eq!(editor.tiled_regions().gutter.columns, 0);
+}
+
+#[test]
+fn a_dot_is_on_a_wrapped_line_s_first_row() {
+    let text = "word word word word word word\nk\n";
+    let mut editor = Editor::with_buffer(visiting("/w/a.rs", "/w/a.rs", text));
+    editor.set_view_size(ViewSize::new(4, 20));
+    let id = editor.window().buffer();
+    editor.toggle_breakpoints().unwrap();
+    editor.fit_gutter();
+    assert!(editor.set_wraps(id, true));
+    crate::editor::wrap_tests::settle(&mut editor);
+    assert_eq!(dots(&editor)[..3], [true, false, false]);
+}
+
+#[test]
+fn a_closed_file_s_come_back_as_it_loads_within_its_text() {
+    let (mut editor, id) = on_a();
+    cursors(&mut editor, &[0, 15]);
+    editor.toggle_breakpoints().unwrap();
+    editor.kill_buffer(id);
+    assert_eq!(
+        lines(&editor.breakpoint_places(Path::new("/w"))),
+        [("a.rs", vec![1, 4])]
+    );
+    let id = editor.add_buffer(Buffer::visiting("/w/a.rs".into()));
+    editor.loaded(id);
+    assert!(rows(&editor, id).is_empty(), "nothing is loaded yet");
+    load(editor.buffer_mut(id).unwrap(), "/w/a.rs", "one\ntwo");
+    editor.loaded(id);
+    assert_eq!(rows(&editor, id), [0, 1]);
+    assert_eq!(
+        lines(&editor.breakpoint_places(Path::new("/w"))),
+        [("a.rs", vec![1, 2])]
+    );
+}
+
+#[test]
+fn the_files_closed_first_are_forgotten_past_the_most() {
+    let mut closed = ClosedBreakpoints::default();
+    for n in 0..=MAX_CLOSED {
+        let path = format!("/w/{n}.rs");
+        let mut buffer = visiting(&path, &path, CODE);
+        buffer.toggle_breakpoint(1);
+        closed.keep(&buffer);
+        closed.keep(&buffer);
+    }
+    assert_eq!(closed.0.len(), MAX_CLOSED);
+    assert_eq!(closed.take(Path::new("/w/0.rs")), None);
+    assert_eq!(closed.take(Path::new("/w/1.rs")), Some(vec![1]));
+}
+
+#[test]
+fn a_project_s_are_listed_by_path_open_ones_first_and_secrets_counted() {
+    let (mut editor, a) = on_a();
+    let mut add = |path: &str, place: &str| {
+        let mut buffer = visiting(path, place, CODE);
+        buffer.toggle_breakpoint(2);
+        editor.add_buffer(buffer)
+    };
+    let closed = add("/w/0.rs", "/w/0.rs");
+    add("/v/b.rs", "/v/b.rs");
+    add("/w/.env", "/w/.env");
+    // Typed as another path, but there.
+    add("/link/c.rs", "/w/c.rs");
+    editor.kill_buffer(closed);
+    editor.show(a);
+    editor.toggle_breakpoints().unwrap();
+    let places = editor.breakpoint_places(Path::new("/w"));
+    let wanted = [
+        ("/link/c.rs", vec![3]),
+        ("a.rs", vec![1]),
+        ("0.rs", vec![3]),
+    ];
+    assert_eq!(lines(&places), wanted);
+    assert_eq!(places.left_out, 1);
+    assert!(places.files[1].open.is_some() && places.files[2].open.is_none());
+}
+
+#[test]
+fn the_list_opens_in_a_buffer_agents_do_not_read_and_is_made_again() {
+    let (mut editor, a) = on_a();
+    assert!(editor.list_breakpoints().is_err(), "none yet");
+    editor.toggle_breakpoints().unwrap();
+    editor.list_breakpoints().unwrap();
+    let (_, list) = editor.current();
+    assert!(list.name().starts_with("*breakpoints: "), "{}", list.name());
+    assert!(list.withheld_from_agents());
+    let asked = |editor: &mut Editor| {
+        let search = editor.take_results_searches().pop().unwrap();
+        lines(&search.places.unwrap()).len()
+    };
+    assert_eq!(asked(&mut editor), 1);
+    let list = editor.window().buffer();
+    editor.show(a);
+    editor.toggle_breakpoints().unwrap();
+    editor.show(list);
+    editor.search_results_again().unwrap();
+    assert_eq!(asked(&mut editor), 0, "an empty list");
+}
+
+#[test]
+fn a_fold_shows_the_dots_of_what_it_hides_as_one() {
+    let (mut editor, id) = on_a();
+    cursors(&mut editor, &[5, 9]);
+    editor.toggle_breakpoints().unwrap();
+    editor.fit_gutter();
+    assert!(editor.fold(id, 3..13, "…"));
+    assert_eq!(dots(&editor)[..2], [true, false]);
+}

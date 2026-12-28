@@ -503,6 +503,7 @@ fn draw_pane<G: GlyphSource>(
         | PaneContent::Edge(_)
         | PaneContent::Pill(_)
         | PaneContent::Signs(_)
+        | PaneContent::Dots { .. }
         | PaneContent::Rule { .. }
         | PaneContent::Icons(_) => draw_shapes(draws, pane, &unscrolled, metrics),
         PaneContent::Image(view) => draw_image(draws, view, &unscrolled, pane.region),

@@ -291,6 +291,12 @@ pub enum PaneContent<'a> {
     /// of a cell wide at its left and the row's full height, or nothing (ADR 0138). A row past
     /// the list has none.
     Signs(&'a [Option<Face>]),
+    /// A column of bars as [`PaneContent::Signs`], with a dot over them in some rows: a disc in the
+    /// middle of the row's cell, in the face's foreground, so that the bar shows beside it (ADR 0371).
+    Dots {
+        bars: &'a [Option<Face>],
+        dots: &'a [Option<Face>],
+    },
     /// A thin line along the pane's middle, on whole pixels, in `ink`'s foreground, from its left edge
     /// to its right, with `above`'s background over it and `below`'s under it: one of a composer's,
     /// half a row from its text (ADR 0170). It has no text. A pane of one row of lines below it may keep

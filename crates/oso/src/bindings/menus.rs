@@ -31,6 +31,7 @@ pub const MENU_KEYS: &[(&str, &str)] = &[
     ("C-c j", "jejeje"),
     ("C-c f", "flutter"),
     ("C-c c", "run"),
+    ("C-c b", "debug"),
 ];
 
 /// One head of a built-in menu: its keys, command (or switch's or menu's name), label, whether
@@ -410,7 +411,7 @@ const AGENTS: BuiltInMenu = BuiltInMenu {
 };
 
 /// The built-in menus, in the order their ids are given.
-const BUILT_IN: [&BuiltInMenu; 23] = [
+const BUILT_IN: [&BuiltInMenu; 24] = [
     &TOGGLES,
     &WINDOWS,
     &JUMPS,
@@ -434,6 +435,7 @@ const BUILT_IN: [&BuiltInMenu; 23] = [
     &vcs::GRAPH_FILTER,
     &tools::FLUTTER,
     &tools::RUN,
+    &tools::DEBUG,
 ];
 
 /// The built-in menus of a build with the browser (ADR 0253, ADR 0313), after the others, so

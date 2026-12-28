@@ -99,6 +99,12 @@ impl Breakpoints {
         self.tidy();
     }
 
+    /// Sets them on `rows`, in order, each taken to a line of a text of `lines` lines.
+    pub(crate) fn set(&mut self, rows: Vec<usize>, lines: usize) {
+        self.rows = rows;
+        self.fit(lines);
+    }
+
     /// Takes each to a line of a text of `lines` lines, for a text that came in no edit.
     pub(crate) fn fit(&mut self, lines: usize) {
         for row in &mut self.rows {

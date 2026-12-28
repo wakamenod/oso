@@ -72,6 +72,7 @@ impl Editor {
         // All in and judged ordinary, a file whose name gives no mode takes its shebang's
         // (ADR 0192).
         self.take_file_mode(id);
+        self.breakpoints_come_back(id);
         // A search's row asked to go to its line once it has come (ADR 0114).
         self.go_to_visit_place(id);
         self.refill_wraps();

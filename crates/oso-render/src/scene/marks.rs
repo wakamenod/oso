@@ -1,6 +1,6 @@
 //! What a language server's diagnostics draw (ADR 0138): a wavy line under a range in its
 //! severity's colour, a line through deprecated code, faded text where code is unnecessary,
-//! and a sign column's bars in the gutter.
+//! and a sign column's bars in the gutter; and the dots of breakpoints there (ADR 0371).
 //!
 //! Must not depend on: `capture`, `paint` or a font backend.
 //!
@@ -21,9 +21,9 @@ use oso_platform::text::CellMetrics;
 
 use super::boxes::{line_under, through};
 use super::highlight::RowCells;
-use super::{Draws, line_width};
+use super::{Draws, line_width, panel};
 use crate::pane::{Face, TextMarks};
-use crate::shape::{MAX_WAVES, Wave};
+use crate::shape::{MAX_ROUNDED, MAX_WAVES, Wave};
 use crate::text::Layout;
 
 /// Where one row's text is faded: in the faded cells, but where it keeps [`Face::Text`]'s
@@ -147,6 +147,36 @@ pub(super) fn draw_signs(
             rect.filter(|_| region.columns > 0),
             draws.theme.foreground(*face),
         );
+    }
+}
+
+/// Draws a column's dots from `region`'s top row, as [`draw_signs`] places its bars: each a disc
+/// seven eighths of its cell wide, on whole pixels, in the middle of its row, while there is room.
+pub(super) fn draw_dots(
+    draws: &mut Draws,
+    dots: &[Option<Face>],
+    (layout, screen): (&Layout, Option<&Screen>),
+    region: CellRect,
+) {
+    if region.columns == 0 {
+        return;
+    }
+    let shown = screen.map_or(region.rows, |screen| screen.in_view(region.rows).len());
+    for (row, face) in dots.iter().enumerate().take(shown) {
+        let cell = CellRect {
+            row: region.row + row,
+            column: region.column,
+            rows: 1,
+            columns: 1,
+        };
+        let Some((face, rect)) = face.zip(layout.cells_px(screen, cell)) else {
+            continue;
+        };
+        if draws.rounded.len() >= MAX_ROUNDED {
+            return;
+        }
+        let fill = draws.theme.foreground(face);
+        draws.rounded.extend(panel::dot(rect, fill));
     }
 }
 

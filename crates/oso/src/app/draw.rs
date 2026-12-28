@@ -228,6 +228,12 @@ pub(super) fn with_frame<R>(
 ) -> R {
     let menu_shown = cells.menu.update(editor, open_menu);
     tiled::fill(editor, (bands, terminals), &mut cells.windows);
+    if cells.looks.for_agent {
+        cells
+            .windows
+            .iter_mut()
+            .for_each(tiled::WindowCells::hide_breakpoints);
+    }
     tiled::changes::fill(editor, &cells.statuses, &mut cells.windows);
     tiled::signs::fill(editor, natives, &mut cells.windows);
     let hosted = (bands, terminals);
@@ -1144,6 +1150,7 @@ mod tests {
                         PaneContent::Device(_) => "device".to_owned(),
                         PaneContent::Icons(icons) => format!("icons {}", icons.len()),
                         PaneContent::Signs(signs) => format!("signs {signs:?}"),
+                        PaneContent::Dots { bars, dots } => format!("signs {bars:?} dots {dots:?}"),
                     };
                     (pane.id, pane.region, pane.background, what)
                 })
@@ -1695,6 +1702,33 @@ mod tests {
         assert!(buffer.take_diagnostics(revision, set));
         editor.fit_gutter();
         editor
+    }
+
+    /// The dots of breakpoints are over the bars, and in no frame an agent sees (ADR 0371).
+    #[test]
+    fn breakpoints_are_dots_over_the_signs_and_an_agent_sees_none() {
+        let mut editor = with_diagnostics();
+        let buffer = editor.current().0.buffer();
+        editor.buffer_mut(buffer).unwrap().toggle_breakpoint(1);
+        editor.fit_gutter();
+        let window = editor.tiled().0.id();
+        let column = |cells: &mut Cells| {
+            with_panes(&editor, &statuses(&editor), cells, |panes| {
+                let id = tiled::pane_id(window, tiled::Part::Signs);
+                let signs = panes.iter().find(|pane| pane.id == id).unwrap();
+                match &signs.content {
+                    PaneContent::Dots { bars, dots } => (bars[..2].to_vec(), dots[..2].to_vec()),
+                    PaneContent::Signs(bars) => (bars[..2].to_vec(), Vec::new()),
+                    _ => panic!("signs"),
+                }
+            })
+        };
+        let bars = vec![Some(Face::DiagnosticError), Some(Face::DiagnosticWarning)];
+        let dots = vec![None, Some(Face::Breakpoint)];
+        assert_eq!(column(&mut Cells::default()), (bars.clone(), dots));
+        let mut cells = Cells::default();
+        cells.looks.for_agent = true;
+        assert_eq!(column(&mut cells), (bars, Vec::new()));
     }
 
     #[test]

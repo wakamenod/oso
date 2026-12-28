@@ -58,18 +58,18 @@ impl App {
         rect: Option<PixelRect>,
         as_presented: bool,
     ) -> Result<Capture, String> {
-        self.capture_frame_with(rect, as_presented, |_| ())
+        self.capture_frame_with(rect, (as_presented, false), |_| ())
             .map(|(capture, ())| capture)
             .map_err(|e| e.to_string())
     }
 
     /// As [`Self::capture_frame`], with what `look` makes of the frame's panes, which it sees
     /// before the capture: the pane list is the window's own, so the painter keeps what it
-    /// cached of each pane (ADR 0259).
+    /// cached of each pane (ADR 0259). A picture `for_agent` has no breakpoints (ADR 0371).
     pub(in crate::app) fn capture_frame_with<T>(
         &mut self,
         rect: Option<PixelRect>,
-        as_presented: bool,
+        (as_presented, for_agent): (bool, bool),
         look: impl FnOnce(&[Pane<'_>]) -> T,
     ) -> Result<(Capture, T), NotCaptured> {
         if self.view.is_none() {
@@ -80,6 +80,7 @@ impl App {
         // 0298). The flash's beat is left out, and the window is taken as focused, so a capture
         // is the same whether it has the focus or not (ADR 0260).
         cells.looks = Looks::of(&self.configuration, None, true);
+        cells.looks.for_agent = for_agent;
         // A done word whose while is over is in no capture either (ADR 0301, as amended).
         cells.looks.done_over = self.done_word.is_over(std::time::Instant::now());
         cells.take_prefix(&self.dispatcher, &self.editor);

@@ -2325,6 +2325,10 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     (never the sessions' counts, the space's name, a page's words or a terminal's title); a
     prompt says its kind, and its label only for a question the agent caused; the echo area
     is withheld as `state` withholds it.
+  - **No breakpoint is told** ([ADR 0371](adr/0371-a-debugger.md)): their commands are `Person`, `state` and the screen as
+    text leave them out, a picture for an agent is drawn without their dots, and their list withholds its text. An agent
+    can guess that a file has one, not where: in a file with no language server the text is a cell narrower while it has
+    one, and a list's buffer is named as any other.
   - The dev socket's screenshots, restart handoff, timings and hot reload stay dev-only. A
     release build's handoff runs only from the person's `oso-restart`, or a hosted session's
     `restart` tool that the person's `y` or `[sessions] agents_restart_without_asking` allows

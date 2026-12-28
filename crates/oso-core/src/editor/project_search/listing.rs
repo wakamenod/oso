@@ -29,6 +29,25 @@ pub(in crate::editor) struct Listed {
     pub(in crate::editor) places: Option<ListedPlaces>,
 }
 
+impl Listed {
+    /// `places` at `root`, narrowed by `input`, which were found with no search.
+    pub(in crate::editor) fn of_places(
+        root: PathBuf,
+        input: Option<String>,
+        places: ListedPlaces,
+    ) -> Self {
+        let name = root.file_name().unwrap_or(root.as_os_str());
+        Self {
+            name: name.to_string_lossy().into_owned(),
+            root,
+            input,
+            query: Arc::new(LineQuery::parse("")),
+            file: None,
+            places: Some(places),
+        }
+    }
+}
+
 impl Editor {
     /// Whether the innermost prompt searches a project's files, rather than conversations or a
     /// buffer's lines.
@@ -118,16 +137,7 @@ impl Editor {
             .and_then(|prompt| self.buffer(prompt.buffer))
             .filter(|typed| kind == PlacesKind::Diagnostics && !typed.is_secret());
         let typed = typed.map(|typed| typed.text().to_string());
-        let name = root.file_name().unwrap_or(root.as_os_str());
-        let name = name.to_string_lossy().into_owned();
         self.close_innermost();
-        Ok(Listed {
-            root,
-            name,
-            input: typed,
-            query: Arc::new(LineQuery::parse("")),
-            file: None,
-            places: Some(places),
-        })
+        Ok(Listed::of_places(root, typed, places))
     }
 }

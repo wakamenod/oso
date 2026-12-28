@@ -6,7 +6,7 @@
 use crate::pane::Face;
 
 /// Every face, in the order of [`index`], so that a theme keeps a table of them.
-pub(super) const FACES: [Face; 234] = [
+pub(super) const FACES: [Face; 235] = [
     Face::Text,
     Face::Escape,
     Face::Boxed,
@@ -241,6 +241,7 @@ pub(super) const FACES: [Face; 234] = [
     Face::HeaderIconOrange,
     Face::RunPlace,
     Face::InlayHint,
+    Face::Breakpoint,
 ];
 
 /// Where `face` is in [`FACES`]. A match with no wildcard, so that a new face does not
@@ -485,5 +486,6 @@ pub(super) const fn index(face: Face) -> usize {
         Face::HeaderIconOrange => 231,
         Face::RunPlace => 232,
         Face::InlayHint => 233,
+        Face::Breakpoint => 234,
     }
 }

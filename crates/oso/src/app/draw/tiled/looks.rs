@@ -28,6 +28,8 @@ pub(in crate::app) struct Looks {
     /// The echo line's done word has shown its while, so it is drawn nowhere until the next
     /// (ADR 0301, as amended).
     pub(in crate::app) done_over: bool,
+    /// The frame is a picture for an agent, which shows no breakpoint (ADR 0371).
+    pub(in crate::app) for_agent: bool,
 }
 
 impl Looks {
@@ -48,6 +50,7 @@ impl Looks {
             toasts: configuration.toasts(),
             focused,
             done_over: false,
+            for_agent: false,
         }
     }
 }

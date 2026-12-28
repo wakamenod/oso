@@ -16,15 +16,14 @@
 //! cursor, which is the window's that keys go to ([`Editor::window`]).
 
 use oso_core::buffer::{BufferId, Mode};
-use oso_core::diagnostic::Severity;
 use oso_core::editor::{
     DiagnosticCells, Editor, Gutter, JumpCells, MatchCells, ReviewCells, Status,
 };
 use oso_core::frame::{CellRect, WindowRegions};
 use oso_core::window::{Screen, WindowId};
 use oso_render::{
-    Bands, CursorStyle, Face, FlashFill, GridRow, GridView, Layer, Lift, Pane, PaneContent,
-    PaneRows, Rules, Span, TextMarks, TextView,
+    Bands, CursorStyle, FlashFill, GridRow, GridView, Layer, Lift, Pane, PaneContent, PaneRows,
+    Rules, Span, TextMarks, TextView,
 };
 
 use super::request::RequestFills;
@@ -36,6 +35,7 @@ use crate::terminal::hosted::Terminals;
 
 mod behind;
 pub(in crate::app) mod changes;
+mod column;
 pub(super) mod composer;
 pub(super) mod copy_float;
 mod copy_looks;
@@ -57,6 +57,7 @@ use looks::sprites;
 pub(in crate::app) use modeline::{statuses_into, tiled_status};
 
 pub(super) use behind::Behind;
+use column::severity_face;
 use composer::{layers_of, panel_pane};
 pub(super) use header::done::{may_show as header_may_say_done, says_done};
 pub(in crate::app) use header::server::Start;
@@ -99,7 +100,7 @@ pub(super) struct WindowCells {
     /// The band each gutter row carries in a review's two panes (ADR 0201).
     bands: Vec<Option<numbers::Band>>,
     diagnostics: DiagnosticCells,
-    signs: Vec<Option<Face>>,
+    signs: column::SignColumn,
     /// The bytes of `*Spaces*`' marks drawn as images, in a window that shows it (ADR 0231).
     marks: Vec<usize>,
     status: changes::Shown,
@@ -107,6 +108,11 @@ pub(super) struct WindowCells {
 }
 
 impl WindowCells {
+    /// Shows no breakpoint in a frame an agent sees (ADR 0371).
+    pub(super) fn hide_breakpoints(&mut self) {
+        self.signs.hide_breakpoints();
+    }
+
     /// Fills in what the window `id` draws now; `bands` are `*Spaces*`' (ADR 0140).
     fn fill(&mut self, editor: &Editor, (bands, terms): (&SpaceBands, &Terminals), id: WindowId) {
         // `C-x b` previews behind its float in this window (ADR 0232): its stand-in's rows and
@@ -151,10 +157,7 @@ impl WindowCells {
         // A conflict's markers are faded, as unnecessary code is (ADR 0335).
         (self.diagnostics.unnecessary).extend_from_slice(&self.review.markers);
         self.copy.fill((editor, terms), (id, screen));
-        self.signs.clear();
-        let signs = self.gutter.signs().iter();
-        self.signs
-            .extend(signs.map(|sign| sign.and_then(severity_face)));
+        self.signs.fill(&self.gutter);
         self.band.clear();
         self.band.extend(editor.current_line_cells(id, screen));
         self.pane
@@ -190,17 +193,6 @@ pub(super) fn selected_screen<'a>(editor: &Editor, cells: &'a [WindowCells]) -> 
     let windows = editor.frame().windows();
     let index = windows.iter().position(|(id, _)| *id == selected)?;
     cells.get(index).map(|cells| &cells.screen)
-}
-
-/// The face a diagnostic of `severity` is drawn in, its line, its sign and its count: none for
-/// a hint (ADR 0138, Q16).
-pub(super) fn severity_face(severity: Severity) -> Option<Face> {
-    match severity {
-        Severity::Error => Some(Face::DiagnosticError),
-        Severity::Warning => Some(Face::DiagnosticWarning),
-        Severity::Information => Some(Face::DiagnosticInfo),
-        Severity::Hint => None,
-    }
 }
 
 /// Room for what a frame lists of the tiled windows, empty between frames, which each frame
@@ -461,12 +453,17 @@ fn gutter_panes<'a>(
             continue;
         }
         let regions = &drawn_regions(editor, *id, regions);
-        // The sign column at the gutter's left, while a server follows the buffer (ADR 0138).
+        // The sign column at the gutter's left, while a server follows the buffer (ADR 0138)
+        // or it has a breakpoint (ADR 0371).
         let (signs, numbers) = numbers::split_gutter(regions.gutter, !cells.signs.is_empty());
         if let Some(signs) = signs {
-            let content = PaneContent::Signs(&cells.signs);
             let its = (pane_id(*id, Part::Signs), layers_of(editor, *id)[0]);
-            list.push(pane(its, (signs, &cells.screen), None, content));
+            list.push(pane(
+                its,
+                (signs, &cells.screen),
+                None,
+                cells.signs.content(),
+            ));
         }
         // `*Spaces*`' bar, over the text, as the pane has no gutter, and so no sign column.
         if let Some((edge, bars)) = cells.pane.bar(regions.text) {

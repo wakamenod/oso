@@ -43,6 +43,7 @@ mod apply;
 mod auto_pair;
 mod behind;
 mod block_band;
+mod breakpoints;
 mod browser;
 mod buffer_float;
 mod built;
@@ -172,6 +173,7 @@ pub use listings::{
     RowState,
 };
 pub use macros::{MAX_MACRO_EVENTS, MAX_MACRO_TEXT, MacroError, MacroEvent};
+pub(crate) use messages::MESSAGES;
 pub use messages::row_text;
 pub use messages_kept::KeptEcho;
 pub use migemo::PageFind;
@@ -226,9 +228,6 @@ const FIRST_WINDOW: WindowId = WindowId::new(0);
 
 /// The name of the buffer shown when no file is open.
 pub const SCRATCH: &str = "*scratch*";
-
-/// The name of the internal buffer that keeps every message.
-pub(crate) const MESSAGES: &str = "*Messages*";
 
 /// All editor state that commands read and change.
 ///
@@ -357,6 +356,7 @@ pub struct Editor {
     kills: kill::Kills,
     /// The global mark ring (ADR 0190).
     global_marks: GlobalMarks,
+    closed_breakpoints: breakpoints::ClosedBreakpoints,
     /// The fenced code blocks open in edit buffers (ADR 0286).
     code_blocks: code_block::CodeBlocks,
     /// Text and places kept under a character (ADR 0288).
@@ -536,6 +536,7 @@ impl Editor {
             saving_some: None,
             kills: kill::Kills::default(),
             global_marks: GlobalMarks::default(),
+            closed_breakpoints: breakpoints::ClosedBreakpoints::default(),
             code_blocks: code_block::CodeBlocks::default(),
             registers: registers::Registers::default(),
             agent: agent::Agent::default(),

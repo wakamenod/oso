@@ -377,3 +377,30 @@ fn how_a_run_does_is_not_told() {
         }
     }
 }
+
+/// No agent learns of a breakpoint (ADR 0371): neither its mark nor the column for it is told.
+#[test]
+fn a_breakpoint_is_not_told() {
+    let mut editor = Editor::with_buffer(Buffer::from_text("a.rs", "fn main() {\n}\n"));
+    editor.set_frame_size(FrameSize {
+        rows: 12,
+        columns: 60,
+    });
+    editor.set_visual_aids(VisualAids {
+        line_numbers: true,
+        ..VisualAids::default()
+    });
+    let id = editor.current().0.buffer();
+    let told = |editor: &Editor| {
+        let mut state = crate::channel::state::state(editor, None, 0, (&|_| None, None));
+        state.as_object_mut().unwrap().remove("version");
+        (text(editor), state)
+    };
+    let before = told(&editor);
+    let width = editor.tiled_regions().text.columns;
+    let set = editor.buffer_mut(id).unwrap().toggle_breakpoint(0);
+    assert_eq!(set, Some(true));
+    assert!(editor.fit_gutter());
+    assert_eq!(editor.tiled_regions().text.columns, width - 1);
+    assert_eq!(told(&editor), before);
+}
