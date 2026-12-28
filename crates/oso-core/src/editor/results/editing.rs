@@ -16,7 +16,7 @@ use std::sync::atomic::Ordering;
 
 use super::super::Editor;
 use super::{List, ListOf};
-use crate::buffer::{Buffer, BufferId, Mode, Replacement};
+use crate::buffer::{Buffer, BufferId, Fields, Mode, Replacement};
 use crate::frame::CellRect;
 use crate::window::{Screen, WindowId};
 
@@ -208,6 +208,20 @@ impl Editor {
             buffer.set_fields(None);
             buffer.mark_saved(buffer.content_id());
         }
+    }
+
+    /// Has the list in `id` take no typing: it has fields, but none that takes some.
+    pub(super) fn hold_list(&mut self, id: BufferId) {
+        if let Some(buffer) = self.buffer_mut(id) {
+            let none = Fields::at_columns(buffer.text(), std::iter::empty());
+            buffer.set_fields(Some(none));
+        }
+    }
+
+    /// Whether the list in `id` is still at `revision`, and still has the fields of an edited one.
+    pub(super) fn results_unmoved(&self, id: BufferId, revision: u64) -> bool {
+        self.results_editing(id)
+            && (self.buffer(id)).is_some_and(|list| list.revision() == revision)
     }
 
     /// The list of `of` at `root`, if it has one.

@@ -50,8 +50,8 @@ pub(super) struct Crossings {
     no_time: bool,
 }
 
-/// An undo or a redo under way in the selected window's buffer, a slice at a time
-/// (ADR 0119).
+/// An undo or a redo under way in a buffer, the selected window's unless
+/// [`Editor::undo_in`] began it, a slice at a time (ADR 0119).
 pub struct Crossing {
     buffer: BufferId,
     /// The window selected as it began, which gets the cursors the step returns to.
@@ -248,6 +248,24 @@ impl Editor {
         }
     }
 
+    /// Undoes `count` steps of `id` at once, whichever windows show it. Nothing happens for 0.
+    ///
+    /// # Errors
+    ///
+    /// As [`Editor::begin_crossing`]'s; the steps before one that failed stay undone.
+    pub(super) fn undo_in(&mut self, id: BufferId, count: usize) -> Result<(), EditError> {
+        let Some(left) = count.checked_sub(1) else {
+            return Ok(());
+        };
+        self.cancel_crossing();
+        self.crossing.under_way = Some(self.next_step(id, Direction::Undo, left)?);
+        loop {
+            if let Some(result) = self.go_on_crossing() {
+                return result;
+            }
+        }
+    }
+
     /// The next step of `id`'s history to cross `direction`, with `left` more after it.
     fn next_step(
         &self,
@@ -320,8 +338,8 @@ impl Editor {
             .windows
             .iter()
             .filter(|window| window.buffer() == crossing.buffer);
+        // Those that show it as it began, the selected one too if it did.
         if selected.id() != crossing.window
-            || selected.buffer() != crossing.buffer
             || !showing
                 .map(|window| window.id())
                 .eq(crossing.windows.iter().map(|followed| followed.id))

@@ -566,6 +566,11 @@ one of a file that is gone, read-only, or a link to a file outside the directory
 are refused, oso asks before it changes the others. The list then marks each changed line with `✓` and
 each refused one with `!` and the reason. A refused line keeps what you typed, so you can apply it again.
 
+`C-c C-z` in the list takes back everything its last `C-c C-c` changed, in all the files, and saves them
+again. A file that you or an agent edited since stays as it is, and the list says so; undo that edit and
+press `C-c C-z` again. Only the last apply that changed something is taken back. It works until you list anew, with `g` for example, or close the files' buffers. A
+redo in a file brings its change back.
+
 One change takes at most 200 files. `C-g` stops it while the files are opening.
 
 A file you have open with unsaved edits is searched as you see it, not as it is on disk. A file that

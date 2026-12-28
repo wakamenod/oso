@@ -205,6 +205,11 @@ fn each_key_that_applies_asks_for_the_changes_and_a_write_to_a_path_is_refused()
         };
         assert_eq!(apply.files().len(), 1, "{keys}");
     }
+    // Whether there is anything to take back, the host says, which knows of an apply that runs.
+    send(&mut d, &mut editor, "C-c C-z");
+    let list = editor.current().0.buffer();
+    let asked = editor.take_results_requests();
+    assert!(matches!(asked[..], [ResultsRequest::TakeBack(of)] if of == list));
     let edited = editor.current().1.text().to_string();
     send(&mut d, &mut editor, "C-x C-w l i s t M-RET");
     assert!(echo(&editor).contains("C-c C-c applies its changes"));

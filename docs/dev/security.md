@@ -172,7 +172,8 @@ features beyond the browser (T11).
   also in a trusted project; a server that runs already is told of it, as of any open file. Its save
   writes nothing if the file is gone, where any other save makes it again: this is looked at before the
   write and right before the rename. It goes over no file that changed on disk, and saves no buffer that
-  had unsaved changes before (ADR 0368).
+  had unsaved changes before (ADR 0368). Taking an apply back opens no file: it undoes the buffers that hold
+  what the apply left in them, and saves through the same saver, by the same rules, those the apply saved.
 - Trust is stored in `trusted-projects` in oso's configuration directory, by
   the root's path and identity, never inside the repository: on macOS its
   volume's UUID and its inode, which a restart of the machine keeps, on Linux

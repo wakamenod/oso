@@ -75,9 +75,18 @@ pub const COMMANDS: &[Command] = &[
     ),
     person(
         "search-results-apply-confirm",
-        "Apply those of a list's changes that can be applied, as the question before it asks.\n\nThe question search-results-apply opens when some lines are refused runs it with y; it does nothing when no change waits.",
+        "Apply those of a list's changes that can be applied, or take back those that can be, as the question before it asks.\n\nThe question search-results-apply and search-results-take-back open when some lines are refused runs it with y; it does nothing when no change waits.",
         |ctx, _| {
             ctx.editor.request_results(ResultsRequest::Confirm);
+            Ok(())
+        },
+    ),
+    person(
+        "search-results-take-back",
+        "Take back all that the last apply of this list changed, in every file, and save those the apply saved.\n\nA file edited since, or whose buffer was closed, stays as it is; if there are some of those, a question comes before anything changes, and the list then names them. C-z in one of the files does the same for it alone, and a redo there brings the change back. Making the list anew with g or M-s o forgets the apply.",
+        |ctx, _| {
+            (ctx.editor.request_taking_back()).map_err(CommandError::new)?;
+            ctx.request_redraw();
             Ok(())
         },
     ),
@@ -98,12 +107,12 @@ pub const COMMANDS: &[Command] = &[
     ),
     person(
         "search-results-give-back",
-        "Give the changed lines the region touches their text back, or without a region those with a cursor, and go on editing.\n\nC-/ takes it back.",
+        "Give the changed lines the region touches their text back, or without a region those with a cursor, and go on editing.\n\nC-z takes it back.",
         |ctx, _| give_back(ctx, GiveBack::Region),
     ),
     person(
         "search-results-give-back-all",
-        "Give every changed line its text back, and go on editing.\n\nC-/ takes it back.",
+        "Give every changed line its text back, and go on editing.\n\nC-z takes it back.",
         |ctx, _| give_back(ctx, GiveBack::All),
     ),
 ];

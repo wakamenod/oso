@@ -1078,7 +1078,9 @@ The UI thread never blocks on I/O or parsing:
   line's place in a snapshot of its buffer (`editor/results/place.rs`), by the file's stamp and number or
   by keyed hashes of the lines around it. The UI thread then changes one buffer a turn of the loop, the
   saver saves them, eight at a time (`app/results/applying/saving.rs`), and `oso-apply` builds the list
-  again ([ADR 0368](adr/0368-search-results-that-can-be-edited.md)).
+  again ([ADR 0368](adr/0368-search-results-that-can-be-edited.md)). A list keeps which state each buffer was in
+  before and after its last apply (`editor/results/taking_back.rs`); taking that back goes through the same steps, from the
+  question on (`app/results/applying/job.rs`).
 - `consult-line`'s search of a buffer's lines (`M-s l`) is a third source of that prompt
   (`editor/project_search/lines.rs`): each changed input hands a snapshot of the buffer's text,
   a rope's O(1) clone, with the query to `oso-lines` (`grep/lines.rs`, glue in `app/greps.rs`),

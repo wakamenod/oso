@@ -56,9 +56,35 @@ impl Saving {
     }
 }
 
-/// What the apply came to, for the echo area. With `one`, it is of a list of one file's lines, and
-/// says itself why that was not saved.
-pub(super) fn said(outcomes: &Outcomes, changed: &[ResultsChanged], one: bool) -> String {
+/// The words that tell what an apply came to, or taking one back.
+pub(super) struct Said {
+    /// Before how many lines, and with none.
+    done: &'static str,
+    nothing: &'static str,
+    /// It is of a list of one file's lines, and says itself why that was not saved.
+    one: bool,
+}
+
+impl Said {
+    pub(super) const TAKEN_BACK: Self = Self {
+        done: "Took back",
+        nothing: "Nothing taken back",
+        one: false,
+    };
+
+    /// With `one`, of a list of one file's lines.
+    pub(super) const fn applied(one: bool) -> Self {
+        Self {
+            done: "Changed",
+            nothing: "Nothing changed",
+            one,
+        }
+    }
+}
+
+/// What the apply came to, for the echo area.
+pub(super) fn said(outcomes: &Outcomes, changed: &[ResultsChanged], words: &Said) -> String {
+    let one = words.one;
     let count = |what: fn(&ResultOutcome) -> bool| {
         (outcomes.iter())
             .filter(|(_, outcome)| what(outcome))
@@ -70,10 +96,11 @@ pub(super) fn said(outcomes: &Outcomes, changed: &[ResultsChanged], one: bool) -
     let refused = count(|outcome| outcome.refused().is_some());
     let files = changed.len();
     let mut said = if lines == 0 {
-        "Nothing changed".to_owned()
+        words.nothing.to_owned()
     } else {
         format!(
-            "Changed {lines} line{} in {files} file{}",
+            "{} {lines} line{} in {files} file{}",
+            words.done,
             s(lines),
             s(files)
         )
@@ -141,6 +168,10 @@ impl App {
         while let Some(at) = saving.next() {
             let changed = &mut saving.changed[at];
             let id = changed.placed.buffer;
+            // Taken back to what its file holds.
+            if (editor.buffer(id)).is_some_and(|buffer| !buffer.is_modified()) {
+                continue;
+            }
             if (editor.buffer(id)).is_none_or(|buffer| buffer.revision() != changed.revision) {
                 changed.unsaved = Some(EDITED);
                 continue;
@@ -174,13 +205,10 @@ impl App {
         }
         let changed = std::mem::take(&mut saving.changed);
         running.stage = Stage::Writing;
-        let (apply, outcomes) = (running.apply.clone(), running.outcomes.clone());
+        let (job, outcomes) = (running.job.clone(), running.outcomes.clone());
         self.applying.running = Some(running);
-        self.editor
-            .message(said(&outcomes, &changed, apply.listed_file().is_some()));
-        self.on_apply_thread(move || {
-            ApplyStep::Written(Box::new(apply.finish(&outcomes, &changed)))
-        });
+        self.editor.message(said(&outcomes, &changed, &job.words()));
+        self.on_apply_thread(move || ApplyStep::Written(Box::new(job.finish(&outcomes, &changed))));
         self.request_redraw();
     }
 }

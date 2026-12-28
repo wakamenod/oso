@@ -407,6 +407,13 @@ impl History {
         }
     }
 
+    /// How many undos bring back the state `content`, if one of the next `most` does.
+    pub(crate) fn undos_to(&self, content: ContentId, most: usize) -> Option<usize> {
+        (self.undo.iter().rev().take(most))
+            .position(|group| group.target.content == content)
+            .map(|at| at + 1)
+    }
+
     /// Moves the group crossed to the other stack, as `crossed`, and returns the one it
     /// replaces, for the caller to free.
     pub(crate) fn cross(

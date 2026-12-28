@@ -199,7 +199,7 @@ pub use results::{
     MAX_RESULT_LINE, MAX_RESULTS_TEXT, Neighbours, PlacedFile, PlacesKind, PlacesOfFile,
     ResultLine, ResultOutcome, ResultSource, ResultVisit, ResultsApplied, ResultsApply,
     ResultsChanged, ResultsFile, ResultsHeading, ResultsPage, ResultsRequest, ResultsSearch,
-    ResultsTarget, UnsavedText, WithheldFile,
+    ResultsTakeBack, ResultsTarget, UnsavedText, WithheldFile,
 };
 pub use reviews::*;
 pub use save::*;

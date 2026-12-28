@@ -43,6 +43,8 @@ use page::{ResultPlace, Rows, counted};
 pub use place::{LineHash, LineHasher, Neighbours};
 pub(super) use places::PlaceHit;
 pub use places::{ListedPlaces, PlacesKind, PlacesOfFile, WithheldFile};
+use taking_back::Applied;
+pub use taking_back::ResultsTakeBack;
 
 mod applying;
 mod editing;
@@ -50,6 +52,7 @@ mod file;
 mod page;
 mod place;
 mod places;
+mod taking_back;
 
 /// A file open with edits not saved, as a search reads it: its real place, links followed, or its
 /// path if that is not known; its buffer and the revision of its text; its text; and whether it may
@@ -141,6 +144,8 @@ struct List {
     /// The text and highlights of the page that came last, shared with the buffer until it is
     /// edited, to put back.
     found: Option<(Reloaded, Highlights)>,
+    /// What its last apply changed, until the list is made anew.
+    applied: Applied,
 }
 
 /// What a list under a root is of.
@@ -224,6 +229,7 @@ impl Editor {
                 rows: Arc::default(),
                 filled: false,
                 found: None,
+                applied: Applied::default(),
             });
             buffer
         };
@@ -296,6 +302,9 @@ impl Editor {
             unsaved: unsaved.unwrap_or_default(),
             hasher: self.results.hasher.clone(),
         };
+        if let Some(list) = (self.results.lists.iter_mut()).find(|list| list.buffer == buffer) {
+            list.applied = Applied::default();
+        }
         self.results.again.take_if(|(waits, _)| *waits == buffer);
         let searches = &mut self.results.searches;
         searches.retain(|other| other.buffer != buffer);
