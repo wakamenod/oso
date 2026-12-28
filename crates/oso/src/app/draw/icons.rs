@@ -55,7 +55,8 @@ pub(in crate::app) fn of_file(path: &str) -> (Icon, Face) {
         Mode::Html => (Icon::Html, Face::IconOrange),
         Mode::Xml => (Icon::Xml, Face::IconBlue),
         Mode::Vue => (Icon::Vue, Face::IconGreen),
-        Mode::Php => (Icon::Php, Face::IconMagenta),
+        // Blade's is PHP's for now (ADR 0372).
+        Mode::Php | Mode::Blade => (Icon::Php, Face::IconMagenta),
         Mode::Css => (Icon::Css, Face::IconBlue),
         Mode::C => (Icon::C, Face::IconBlue),
         Mode::Cpp => (Icon::Cpp, Face::IconBlue),
@@ -106,6 +107,7 @@ mod tests {
         assert_eq!(icon("Info.plist"), Icon::Xml);
         assert_eq!(icon("App.vue"), Icon::Vue);
         assert_eq!(icon("index.php"), Icon::Php);
+        assert_eq!(icon("home.blade.php"), Icon::Php);
         assert_eq!(icon("Chart.SVELTE"), Icon::Svelte);
         // Two buffers of one file name (ADR 0088).
         assert_eq!(icon("mod.rs<forecast>"), Icon::Rust);

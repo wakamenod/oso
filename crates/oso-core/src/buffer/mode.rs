@@ -48,6 +48,8 @@ pub enum Mode {
     Vue,
     /// PHP (ADR 0366), alone or in the HTML it writes.
     Php,
+    /// A Blade template (ADR 0372): HTML with Laravel's directives, and PHP in them.
+    Blade,
     /// CSS (ADR 0157).
     Css,
     /// JSON, comments allowed (ADR 0157).
@@ -284,6 +286,7 @@ impl Mode {
             Self::Xml => "XML",
             Self::Vue => "Vue",
             Self::Php => "PHP",
+            Self::Blade => "Blade",
             Self::Css => "CSS",
             Self::Json => "JSON",
             Self::Yaml => "YAML",
@@ -587,8 +590,11 @@ mod tests {
             ("/p/OLD.PHP5", Mode::Php),
             ("/p/view.phtml", Mode::Php),
             ("/p/a.phps", Mode::Php),
-            // A template of Laravel's, until it has a mode of its own.
-            ("/p/home.blade.php", Mode::Php),
+            // A template of Laravel's (ADR 0372).
+            ("/p/home.blade.php", Mode::Blade),
+            ("/p/HOME.Blade.PHP", Mode::Blade),
+            ("/p/blade.php", Mode::Php),
+            ("/p/a.blade.phtml", Mode::Php),
             ("/p/a.php.orig", Mode::Fundamental),
             ("/p/a.php9", Mode::Fundamental),
             ("/p/config.inc", Mode::Fundamental),
@@ -598,6 +604,8 @@ mod tests {
             assert_eq!(mode(path), expected, "{path}");
         }
         assert_eq!(Mode::Php.name(), "PHP");
+        assert_eq!(Mode::Blade.name(), "Blade");
+        assert_eq!(Mode::Blade.default_indent(), Mode::Php.default_indent());
         assert_eq!(Mode::Php.default_indent(), Mode::Java.default_indent());
     }
 

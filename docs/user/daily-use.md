@@ -295,7 +295,7 @@ Case follows Unicode, so `ß` becomes `SS`. Japanese has no case and does not ch
 several cursors, each changes its own word or region, and one `C-z` undoes all of them.
 
 Comments use the language's own markers: `//`, `#` or `%`, and in CSS, HTML, XML and Markdown `/* */`
-or `<!-- -->` around each line. In a Vue file they are those of the part the line is in: the template, a script or a style. In a PHP file they are `//` in PHP and `<!-- -->` in the HTML around it, and a line with a `<?php` alone stays as it is. PHP inside `<!-- -->` still runs: only what it writes is hidden in the page. They go at the region's least indentation, with a space after.
+or `<!-- -->` around each line. In a Vue file they are those of the part the line is in: the template, a script or a style. In a PHP file they are `//` in PHP and `<!-- -->` in the HTML around it, and a line with a `<?php` alone stays as it is. PHP inside `<!-- -->` still runs: only what it writes is hidden in the page. In a Blade template they are `{{-- --}}`, which never reaches the page and stops the PHP in it, and `//` in PHP; a line with `@php` or `@endphp` alone stays as it is. They go at the region's least indentation, with a space after.
 A new comment after code goes one space after it. JSON and plain text have no comments, so `M-;`
 says so and changes nothing.
 

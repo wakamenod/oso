@@ -1,5 +1,5 @@
 //! Commenting and uncommenting the lines of a region (ADR 0224): which markers each line takes, and the
-//! edits. In PHP each line goes by what is on it (ADR 0366); elsewhere all take the first line's.
+//! edits. In PHP and Blade each line goes by what is on it (ADR 0366, ADR 0372); elsewhere all take the first line's.
 //!
 //! Must not depend on: `command` or `keymap`; it reads a buffer.
 
@@ -30,7 +30,7 @@ fn marked(
     parts: &mut Parts,
 ) -> Result<Vec<Marked>, CommentError> {
     let mut read = |at| reading(buffer, display, own, at, parts).ok_or(CommentError::TooLarge);
-    let php = buffer.mode() == Mode::Php;
+    let php = matches!(buffer.mode(), Mode::Php | Mode::Blade);
     let mut first = None;
     if let (false, Some(lead)) = (php, leads.first()) {
         first = Some(read(lead.start)?.0);
@@ -48,7 +48,16 @@ fn marked(
         let (markers, start) = read(lead.start)?;
         let html = start.table() == Table::Html;
         let (after, end) = read(lead.text_end)?;
-        if html && end.table() != Table::Html {
+        if buffer.mode() == Mode::Blade {
+            // One where a piece starts or ends stays: its mark would be in one and its text in the other.
+            if start.same_part(&end) {
+                lines.push(Marked {
+                    lead: *lead,
+                    markers,
+                    inline: false,
+                });
+            }
+        } else if html && end.table() != Table::Html {
             // The line opens PHP and does not end it: a `-->` after it would be code.
             lines.extend(after_tag(buffer.text(), *lead).map(|lead| Marked {
                 lead,

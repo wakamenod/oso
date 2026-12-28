@@ -56,6 +56,7 @@ every_mode!(
     Latex,
     Vue,
     Php,
+    Blade,
     ObjectiveC,
     CopyList,
     CopyView,

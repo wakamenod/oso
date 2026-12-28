@@ -159,7 +159,8 @@ impl Language {
             Mode::Just => Some(Self::Just),
             Mode::Java => Some(Self::Java),
             Mode::Kotlin => Some(Self::Kotlin),
-            Mode::Php => Some(Self::Php),
+            // A Blade template's own marks have no colours yet (ADR 0372, step 2).
+            Mode::Php | Mode::Blade => Some(Self::Php),
             Mode::Org => Some(Self::Org),
             Mode::Diff => Some(Self::Diff),
             Mode::Sql => Some(Self::Sql),

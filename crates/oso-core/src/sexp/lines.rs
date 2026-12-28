@@ -26,10 +26,11 @@ pub(super) struct LexAhead<'a> {
 
 impl<'a> LexAhead<'a> {
     /// From the start of the line that holds `from`, or from `from` if that line is longer
-    /// than [`LINE_MAX`] before it.
+    /// than [`LINE_MAX`] before it. Only the text in `bounds` is read.
     pub(super) fn new(
         display: &'a DisplaySnapshot,
         table: Table,
+        bounds: Range<usize>,
         from: usize,
         budget: &mut WalkBudget,
     ) -> Result<Self, ScanError> {
@@ -41,13 +42,13 @@ impl<'a> LexAhead<'a> {
                     long = false;
                     break 'back;
                 }
-                if from - start == LINE_MAX {
+                if from - start == LINE_MAX || start == bounds.start {
                     break 'back;
                 }
                 start -= 1;
             }
         }
-        if start == 0 {
+        if start == bounds.start {
             long = false;
         }
         if long {
@@ -56,7 +57,7 @@ impl<'a> LexAhead<'a> {
         charge(budget, from - start)?;
         Ok(Self {
             table,
-            pieces: Box::new(display.text_in(start..display.len())),
+            pieces: Box::new(display.text_in(start..bounds.end)),
             piece: &[],
             at: start,
             long,
@@ -131,6 +132,8 @@ pub(super) struct LexBehind<'a> {
     piece: &'a [u8],
     /// Where the next line read ends.
     at: usize,
+    /// Where the text it may read starts.
+    floor: usize,
     /// Whether a line break was read that ends the next line.
     newline: bool,
     line: Vec<u8>,
@@ -138,12 +141,19 @@ pub(super) struct LexBehind<'a> {
 }
 
 impl<'a> LexBehind<'a> {
-    pub(super) fn new(display: &'a DisplaySnapshot, table: Table, to: usize) -> Self {
+    /// From `to` back, reading only the text in `bounds`.
+    pub(super) fn new(
+        display: &'a DisplaySnapshot,
+        table: Table,
+        bounds: Range<usize>,
+        to: usize,
+    ) -> Self {
         Self {
             table,
             pieces: Box::new(display.text_before(to)),
             piece: &[],
             at: to,
+            floor: bounds.start,
             newline: false,
             line: Vec::new(),
             runs: Vec::new(),
@@ -175,6 +185,9 @@ impl<'a> LexBehind<'a> {
             self.newline = false;
         }
         'line: loop {
+            if self.at == self.floor {
+                break;
+            }
             if self.piece.is_empty() {
                 match self.pieces.next() {
                     Some(piece) => self.piece = piece.as_bytes(),
@@ -182,7 +195,9 @@ impl<'a> LexBehind<'a> {
                 }
                 continue;
             }
-            while let Some((&b, rest)) = self.piece.split_last() {
+            while self.at > self.floor
+                && let Some((&b, rest)) = self.piece.split_last()
+            {
                 self.piece = rest;
                 if b == b'\n' {
                     self.newline = true;

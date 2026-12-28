@@ -24,6 +24,7 @@ fn each_mode_command_sets_the_current_buffers_mode_and_says_so() {
         ("xml-mode", Mode::Xml),
         ("vue-mode", Mode::Vue),
         ("php-mode", Mode::Php),
+        ("blade-mode", Mode::Blade),
         ("css-mode", Mode::Css),
         ("json-mode", Mode::Json),
         ("yaml-mode", Mode::Yaml),

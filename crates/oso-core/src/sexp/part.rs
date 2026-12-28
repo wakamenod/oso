@@ -1,5 +1,6 @@
 //! Which part of a file of several languages a place is in, each read with its own language's table: a
-//! Vue component's template, script or style (ADR 0367), or PHP and the HTML around it (`php`).
+//! Vue component's template, script or style (ADR 0367), PHP and the HTML around it (`php`), or a piece of
+//! a Blade template (`blade`).
 //!
 //! Must not depend on: `editor`, `window` or `command`; it reads a display snapshot backward.
 //!
@@ -7,7 +8,10 @@
 //! before a place says what the place is in. A line that starts with one is the template's, as all is
 //! that no script or style holds. One that ends on the line it starts on holds no other line. A tag of the parts that is indented is the template's own.
 
+mod blade;
 mod php;
+
+pub(super) use blade::{Mark, marks};
 
 use super::{ScanError, Syntax, Table, charge};
 use crate::display_map::{DisplaySnapshot, TabPoint};
@@ -120,6 +124,8 @@ fn tag_before(
 pub(crate) struct Parts {
     /// Up to where the text was read, in a component a line's start, and the nearest tag before it.
     read: Option<(usize, Option<(usize, Table)>)>,
+    /// A Blade template's pieces, once read.
+    blade: Option<Vec<crate::blade::Piece>>,
     budget: WalkBudget,
 }
 
@@ -128,6 +134,7 @@ impl Parts {
     pub(crate) fn new() -> Self {
         Self {
             read: None,
+            blade: None,
             budget: WalkBudget::new(),
         }
     }
@@ -164,8 +171,8 @@ impl Parts {
 
 impl<'a> Syntax<'a> {
     /// The same text, read with the table of the part that holds `offset`: in a Vue component the
-    /// template's, a script's or a style's (ADR 0367), in PHP its own or HTML's (ADR 0366), and in any
-    /// other text its own.
+    /// template's, a script's or a style's (ADR 0367), in PHP its own or HTML's (ADR 0366), in a Blade
+    /// template PHP's, no further than the piece that holds it, or HTML's (ADR 0372), and in any other text its own.
     ///
     /// # Errors
     ///
@@ -177,6 +184,7 @@ impl<'a> Syntax<'a> {
     ) -> Result<Syntax<'a>, ScanError> {
         let mut parts = Parts {
             read: None,
+            blade: None,
             budget: *budget,
         };
         let read = self.at_with(offset, &mut parts);
@@ -192,10 +200,18 @@ impl<'a> Syntax<'a> {
     ) -> Result<Syntax<'a>, ScanError> {
         let table = match self.table {
             Table::Vue => parts.vue(self.display, offset)?,
+            // The PHP of a piece of a template is read as far as that.
+            Table::Php if self.within.is_some() => return Ok(*self),
             Table::Php => parts.php(self.display, offset)?,
+            Table::Blade => return parts.blade(self, offset),
             _ => return Ok(*self),
         };
         Ok(Self { table, ..*self })
+    }
+
+    /// Whether `other` reads the same part of the text: the same piece of a Blade template, or its HTML.
+    pub(crate) fn same_part(&self, other: &Self) -> bool {
+        self.table == other.table && self.within == other.within
     }
 
     /// The table the text is read with.

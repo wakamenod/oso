@@ -137,6 +137,8 @@ fn markers_of(buffer: &Buffer) -> Result<Markers, CommentError> {
         Mode::Css => ("/*", "*/"),
         // A Vue component's script and style have their own (ADR 0367): `part::reading`.
         Mode::Html | Mode::Xml | Mode::Vue | Mode::Markdown => ("<!--", "-->"),
+        // The PHP in it has PHP's (ADR 0372).
+        Mode::Blade => ("{{--", "--}}"),
         _ => return Err(CommentError::NoSyntax),
     };
     Ok(Markers { start, end })
@@ -527,6 +529,8 @@ fn blank_columns(buffer: &Buffer, leads: &[Lead]) -> Vec<Option<usize>> {
         .collect()
 }
 
+#[cfg(test)]
+mod blade_tests;
 #[cfg(test)]
 mod php_tests;
 #[cfg(test)]

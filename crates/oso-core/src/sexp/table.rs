@@ -57,6 +57,10 @@ pub enum Table {
     Vue,
     /// PHP (ADR 0366), and the HTML around it, which [`super::Syntax::at`] tells apart.
     Php,
+    /// A Blade template (ADR 0372): PHP or [`Table::BladeHtml`], which [`super::Syntax::at`] tells apart.
+    Blade,
+    /// The HTML of a Blade template, with its directives and echoes as one expression each.
+    BladeHtml,
 }
 
 impl Table {
@@ -97,6 +101,7 @@ impl Table {
             Mode::Sql => Self::Sql,
             Mode::Vue => Self::Vue,
             Mode::Php => Self::Php,
+            Mode::Blade => Self::Blade,
             Mode::Fundamental
             | Mode::Org
             | Mode::Diff

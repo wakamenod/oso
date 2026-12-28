@@ -22,11 +22,12 @@ impl Quotes {
     };
 
     /// Those a cursor pairs where the text reads by `table`: in a Vue component a template and a
-    /// style have no backticks (ADR 0367), nor has the HTML around PHP (ADR 0366).
+    /// style have no backticks (ADR 0367), nor has the HTML around PHP (ADR 0366)
+    /// or in a Blade template (ADR 0372).
     pub(super) fn in_part(self, mode: Mode, table: Table) -> Self {
         let quoted = match mode {
             Mode::Vue => table == Table::Script,
-            Mode::Php => table == Table::Php,
+            Mode::Php | Mode::Blade => table == Table::Php,
             _ => true,
         };
         Self {
@@ -91,8 +92,8 @@ pub(super) fn quotes(mode: Mode) -> Option<Quotes> {
         | Mode::Just => Some(backticks),
         // Backticks in its scripts alone (ADR 0367): `Quotes::in_part`.
         Mode::Vue => Some(backticks),
-        // They run a command in PHP (ADR 0366), and are text around it.
-        Mode::Php => Some(backticks),
+        // They run a command in PHP (ADR 0366), a template's too (ADR 0372), and are text around it.
+        Mode::Php | Mode::Blade => Some(backticks),
         // A plan is Markdown (ADR 0165, part 3d).
         Mode::Markdown | Mode::Plan => Some(markdown),
         // Messages that GitHub or Claude read as Markdown (ADR 0218, amended 2026-12-03).
