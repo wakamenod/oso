@@ -361,9 +361,10 @@ fn a_project_s_own_python_runs_its_tests_until_it_fails_a_check() {
          self.fail()\nAssertionError: None\n\n{line}\nRan 1 test in 0.000s\n\nFAILED (failures=1)\n"
     );
     flow.scratch.write("failed", failed.as_bytes());
+    // The trap first: once `asked` is there, the test may end the run.
     let script = format!(
-        "#!/bin/sh\necho \"$*\" >> '{at}/asked'\n\
-         trap \"echo >> '{at}/stopped'; exit 1\" TERM\n\
+        "#!/bin/sh\ntrap \"echo >> '{at}/stopped'; exit 1\" TERM\n\
+         echo \"$*\" >> '{at}/asked'\n\
          while [ -e '{at}/hold' ]; do sleep 0.1; done\ncat '{at}/failed'\nexit 1\n"
     );
     let python = (flow.scratch).write("shop/.venv/bin/python", script.as_bytes());

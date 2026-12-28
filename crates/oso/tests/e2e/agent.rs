@@ -950,13 +950,22 @@ fn an_agents_save_that_waits_for_a_whitespace_scan_replies_once_written() {
     for _ in 0..5 {
         insert(&mut agent, &"x \n".repeat(20_000));
     }
+    let cleaned = format!("{}end\n", "x\n".repeat(100_000)).into_bytes();
+    let asked = Instant::now();
     let saved = agent.run("save-buffer", None, "change").unwrap();
-    assert_eq!(saved["saved"], true, "{saved}");
-    assert_eq!(
-        std::fs::read(&notes).unwrap(),
-        format!("{}end\n", "x\n".repeat(100_000)).into_bytes(),
-        "written as cleaned"
-    );
+    // It replies once written, or, on a machine slow enough that the save goes on past the 8 s
+    // the channel waits, says so then and not before; the file is written after.
+    if saved["saving"] == true {
+        assert!(asked.elapsed() >= Duration::from_secs(8), "{saved}");
+        while std::fs::read(&notes).unwrap() != cleaned {
+            assert!(asked.elapsed() < Duration::from_secs(60), "never written");
+            thread::sleep(Duration::from_millis(50));
+        }
+    } else {
+        assert_eq!(saved["saved"], true, "{saved}");
+        let written = std::fs::read(&notes).unwrap();
+        assert!(written == cleaned, "written as cleaned before the reply");
+    }
 }
 
 #[test]

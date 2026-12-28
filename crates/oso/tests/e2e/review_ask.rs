@@ -265,16 +265,28 @@ fn sized_below(app: &mut App, session: &str) {
 }
 
 /// Asks `question` with `Q` on the review's first added line, and gives the state whose echo
-/// says so: the session's turn ends soon, and what says that takes the echo's place.
+/// says so: the session's turn ends soon, and what says that takes the echo's place. Where oso
+/// has not judged the session's screen yet, as soon after a restart, it sends nothing and says to
+/// send again in a moment, which this does.
 fn ask(app: &mut App, question: &str) -> Value {
-    app.send_keys("M-< n C-n Q");
-    app.wait_for("the question's prompt", |state| {
-        super::worktrees::asks(state).is_some_and(|prompt| prompt.starts_with("Ask about this"))
-    });
-    app.send_keys(&format!("{} RET", typing(question)));
-    wait_saying(app, "the question asked", |state| {
-        echo(state).starts_with("Asked ")
-    })
+    let unjudged = |state: &Value| echo(state).contains("'s screen is not judged yet; send again");
+    let started = Instant::now();
+    loop {
+        app.send_keys("M-< n C-n Q");
+        app.wait_for("the question's prompt", |state| {
+            super::worktrees::asks(state).is_some_and(|prompt| prompt.starts_with("Ask about this"))
+        });
+        app.send_keys(&format!("{} RET", typing(question)));
+        let state = wait_saying(app, "the question asked", |state| {
+            echo(state).starts_with("Asked ") || unjudged(state)
+        });
+        if !unjudged(&state) {
+            return state;
+        }
+        let late = started.elapsed() > Duration::from_secs(30);
+        assert!(!late, "never judged: {:?}", echo(&state));
+        std::thread::sleep(Duration::from_millis(100));
+    }
 }
 
 #[test]
