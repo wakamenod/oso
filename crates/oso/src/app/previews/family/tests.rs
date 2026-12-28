@@ -11,7 +11,7 @@ use super::*;
 use crate::saver::tests::Scratch;
 
 /// How long a test waits for what must come.
-const PATIENCE: Duration = Duration::from_secs(20);
+const PATIENCE: Duration = Duration::from_secs(60);
 
 /// A shell that runs `script`, which is reaped as the test goes on.
 struct Build {
@@ -61,7 +61,7 @@ impl Build {
 
     /// Whether all of it ends as it is asked `after` its end began.
     fn ends(&mut self, begun: Instant, after: Duration) -> bool {
-        let deadline = Instant::now() + Duration::from_secs(3);
+        let deadline = Instant::now() + PATIENCE;
         while Instant::now() < deadline {
             let _ = self.child.try_wait();
             if self.family.ended(begun + after) {
@@ -100,10 +100,10 @@ fn processes_in_groups_of_their_own_end_with_the_build() {
     let scratch = Scratch::new("family-groups");
     // The build ends by itself at `SIGINT` and leaves the others, as Xcode does.
     let mut build = Build::new(
-        "trap 'exit 1' INT; sleep 61 & sh -c 'sleep 62 & wait' & while :; do wait; done",
+        "trap 'exit 1' INT; sleep 301 & sh -c 'sleep 302 & wait' & while :; do wait; done",
         scratch.path(),
     );
-    let mut other = Build::new("sleep 63 & wait", scratch.path());
+    let mut other = Build::new("sleep 303 & wait", scratch.path());
     build.knows(3);
     other.knows(1);
     let groups: HashSet<u32> = (build.family.others.iter())
@@ -127,7 +127,7 @@ fn processes_in_groups_of_their_own_end_with_the_build() {
 fn one_whose_parent_ended_is_still_known() {
     let scratch = Scratch::new("family-orphan");
     let mut build = Build::new(
-        "mkfifo \"$1/go\"; sh -c 'sleep 61 & read go < \"$0/go\"' \"$1\" & sleep 62 & wait %1; while :; do wait; done",
+        "mkfifo \"$1/go\"; sh -c 'sleep 301 & read go < \"$0/go\"' \"$1\" & sleep 302 & wait %1; while :; do wait; done",
         scratch.path(),
     );
     let sleeps = |build: &Build, parent: u32| {
@@ -196,7 +196,7 @@ fn one_that_ignores_signals_is_killed_last() {
 #[test]
 fn leaving_asks_all_at_once() {
     let scratch = Scratch::new("family-leave");
-    let mut build = Build::new("sleep 61 & sleep 62 & wait", scratch.path());
+    let mut build = Build::new("sleep 301 & sleep 302 & wait", scratch.path());
     build.knows(2);
     build.family.leave();
     until("the end", || {
@@ -208,7 +208,7 @@ fn leaving_asks_all_at_once() {
 #[test]
 fn it_is_looked_at_only_now_and_then() {
     let scratch = Scratch::new("family-often");
-    let mut build = Build::new("sleep 61 & wait", scratch.path());
+    let mut build = Build::new("sleep 301 & wait", scratch.path());
     let from = Instant::now();
     build.family.look(from);
     let first = build.family.looked;

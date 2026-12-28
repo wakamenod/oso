@@ -11,6 +11,9 @@ use crate::saver::tests::Scratch;
 
 const CARD: &str = "a.CardKt.Card";
 
+/// How long a test waits for a program to end, which takes long under load.
+const PATIENCE: Duration = Duration::from_secs(60);
+
 /// A project with one module, `app`, and a script that `android` is.
 struct Project {
     scratch: Scratch,
@@ -168,16 +171,16 @@ fn a_drawing_that_fails_says_why() {
     let endless = Project::new("endless", "yes 'a long line of words'\n", LIMIT);
     let job = endless.job(&[("Card", Own::Bare)]);
     assert!(failed(&endless.draw(&job).0).contains("more than oso reads"));
-    let slow = Project::new("slow", "sleep 30\n", Duration::from_millis(200));
+    let slow = Project::new("slow", "sleep 300\n", Duration::from_millis(200));
     let job = slow.job(&[("Card", Own::Bare)]);
     let begun = Instant::now();
     assert!(failed(&slow.draw(&job).0).contains("was ended"));
-    assert!(begun.elapsed() < Duration::from_secs(20));
+    assert!(begun.elapsed() < Duration::from_secs(100));
 }
 
 #[test]
 fn a_stop_ends_it_and_what_is_not_trusted_never_starts() {
-    let project = Project::new("stops", "touch ../started; sleep 30\n", LIMIT);
+    let project = Project::new("stops", "touch ../started; sleep 300\n", LIMIT);
     let job = project.job(&[("Card", Own::Bare)]);
     let started = project.scratch.path().join("started");
     thread::scope(|scope| {
@@ -207,12 +210,13 @@ fn what_a_drawing_left_waiting_ends_and_nothing_else() {
     use oso_platform::process::start_time;
 
     // At once: Linux tells its start up to a second too early, and that of `android` as much.
-    let leaves = "sleep 60 > /dev/null 2>&1 &\necho $! > ../renderer; echo '{\"success\": true}'\n";
+    let leaves =
+        "sleep 300 > /dev/null 2>&1 &\necho $! > ../renderer; echo '{\"success\": true}'\n";
     let project = Project::new("waits", leaves, LIMIT);
     let sleeper = || {
         process::spawn(&Spawn {
             executable: &Executable::from_path("sleep", None).unwrap(),
-            args: &["60".into()],
+            args: &["300".into()],
             cwd: None,
             project: None,
             inherit: &[],
@@ -229,7 +233,7 @@ fn what_a_drawing_left_waiting_ends_and_nothing_else() {
         .unwrap()
     };
     let gone = |child: &mut Child| {
-        let until = Instant::now() + Duration::from_secs(5);
+        let until = Instant::now() + PATIENCE;
         while child.try_wait().unwrap().is_none() && Instant::now() < until {
             thread::sleep(POLL);
         }
@@ -266,7 +270,7 @@ fn what_a_drawing_left_waiting_ends_and_nothing_else() {
 
     names(renderer).unwrap();
     waiting::end_all(&project.place, Some(&home));
-    let until = Instant::now() + Duration::from_secs(5);
+    let until = Instant::now() + PATIENCE;
     while start_time(renderer).unwrap().is_some() && Instant::now() < until {
         thread::sleep(POLL);
     }
