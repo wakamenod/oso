@@ -300,17 +300,21 @@ smoke_zip() {
     echo "$smoke/$1/oso.zip"
 }
 
+# How long a run that should end may take. Each case starts programs just unpacked, and macOS checks a
+# new one at its first start, which takes many seconds on a busy machine: the limit is there only
+# for one that hangs, whose own case has 1.
+patience=60
 smoke_run() {
     OSO_SMOKE_TEST_LEAK=1 TMPDIR=$smoke/tmp "$here/app-bundle.sh" smoke-with "$@"
 }
 
 smoke_app whole plain >/dev/null
 zip=$(smoke_zip whole)
-pass "smoke: a whole app starts, with descriptor 3 open in the caller" smoke_run "$zip" 10 3</dev/null
+pass "smoke: a whole app starts, with descriptor 3 open in the caller" smoke_run "$zip" "$patience" 3</dev/null
 pass "smoke: the scratch directory is gone after a pass" \
     bash -c "[ -z \"\$(ls -A '$smoke/tmp')\" ]"
 pass "smoke: a whole app passes under the system's bash" \
-    env OSO_SMOKE_TEST_LEAK=1 TMPDIR="$smoke/tmp" /bin/bash "$here/app-bundle.sh" smoke-with "$zip" 10
+    env OSO_SMOKE_TEST_LEAK=1 TMPDIR="$smoke/tmp" /bin/bash "$here/app-bundle.sh" smoke-with "$zip" "$patience"
 refuse "smoke: the limit is a number" "the limit is a number" smoke_run "$zip" 0
 
 for need in Contents/Resources/cef-version \
@@ -321,16 +325,16 @@ for need in Contents/Resources/cef-version \
     app=$(smoke_app "missing-${need//[^A-Za-z]/}" plain)
     rm "$app/$need"
     refuse "smoke: an app with no $need" "oso.app has no $need" \
-        smoke_run "$(smoke_zip "missing-${need//[^A-Za-z]/}")" 10
+        smoke_run "$(smoke_zip "missing-${need//[^A-Za-z]/}")" "$patience"
 done
 
 app=$(smoke_app gone-missing NEEDS_GONE)
 refuse "smoke: a library named by @rpath and not shipped" \
     "Contents/MacOS/oso needs @rpath/libgone.dylib, which is not in the app" \
-    smoke_run "$(smoke_zip gone-missing)" 10
+    smoke_run "$(smoke_zip gone-missing)" "$patience"
 app=$(smoke_app gone-shipped NEEDS_GONE)
 cp "$smoke/bin/libgone.dylib" "$app/Contents/Frameworks/libgone.dylib"
-pass "smoke: a library named by @rpath and shipped" smoke_run "$(smoke_zip gone-shipped)" 10
+pass "smoke: a library named by @rpath and shipped" smoke_run "$(smoke_zip gone-shipped)" "$patience"
 app=$(smoke_app gone-absolute NEEDS_GONE)
 cp "$smoke/bin/libgone.dylib" "$app/Contents/Frameworks/libgone.dylib"
 install_name_tool -change @rpath/libgone.dylib /opt/homebrew/lib/libgone.dylib \
@@ -338,7 +342,7 @@ install_name_tool -change @rpath/libgone.dylib /opt/homebrew/lib/libgone.dylib \
 codesign --force --sign - "$app/Contents/MacOS/oso" 2>/dev/null
 refuse "smoke: a library by an absolute path outside the system" \
     "needs /opt/homebrew/lib/libgone.dylib, which is neither the system's nor in the app" \
-    smoke_run "$(smoke_zip gone-absolute)" 10
+    smoke_run "$(smoke_zip gone-absolute)" "$patience"
 
 # A helper app's executable, whose name ends in `)`, which otool alone would read as an
 # archive's member: its libraries are checked too.
@@ -347,29 +351,29 @@ renderer="$app/Contents/Frameworks/oso Helper (Renderer).app/Contents/MacOS/oso 
 cp "$smoke/bin/NEEDS_GONE" "$renderer"
 refuse "smoke: a helper app's library not shipped" \
     "oso Helper (Renderer) needs @rpath/libgone.dylib, which is not in the app" \
-    smoke_run "$(smoke_zip gone-renderer)" 10
+    smoke_run "$(smoke_zip gone-renderer)" "$patience"
 
 smoke_app help-fails HELP_STATUS=1 >/dev/null
 refuse "smoke: oso --help that fails" "oso --help ended with status 1" \
-    smoke_run "$(smoke_zip help-fails)" 10
+    smoke_run "$(smoke_zip help-fails)" "$patience"
 smoke_app crash CRASH >/dev/null
 refuse "smoke: oso that crashes, with what it said" "was ended by signal 6; its error output began:
-stand-in: crashing" smoke_run "$(smoke_zip crash)" 10
+stand-in: crashing" smoke_run "$(smoke_zip crash)" "$patience"
 smoke_app hang HANG >/dev/null
 refuse "smoke: oso that hangs" "oso --help ran past the limit and was stopped" \
     smoke_run "$(smoke_zip hang)" 1
 smoke_app view plain VIEW_STATUS=0 >/dev/null
 refuse "smoke: a view helper that does not stop for want of its channel" \
-    "oso-view-helper with no channel ended with status 0" smoke_run "$(smoke_zip view)" 10
+    "oso-view-helper with no channel ended with status 0" smoke_run "$(smoke_zip view)" "$patience"
 smoke_app host plain plain HOST_STATUS=0 >/dev/null
 refuse "smoke: a session host that does not stop for want of its channel" \
-    "oso-session-host with no channel ended with status 0" smoke_run "$(smoke_zip host)" 10
+    "oso-session-host with no channel ended with status 0" smoke_run "$(smoke_zip host)" "$patience"
 smoke_app device plain plain plain DEVICE_STATUS=0 >/dev/null
 refuse "smoke: a device helper that does not stop for want of its channel" \
-    "oso-device-helper with no channel ended with status 0" smoke_run "$(smoke_zip device)" 10
+    "oso-device-helper with no channel ended with status 0" smoke_run "$(smoke_zip device)" "$patience"
 smoke_app writes WRITES_HOME >/dev/null
 refuse "smoke: oso that writes into its home" "the runs wrote into the scratch home folder" \
-    smoke_run "$(smoke_zip writes)" 10
+    smoke_run "$(smoke_zip writes)" "$patience"
 pass "smoke: the scratch directory is gone after a failure" \
     bash -c "[ -z \"\$(ls -A '$smoke/tmp')\" ]"
 
@@ -378,6 +382,6 @@ ditto "$smoke/whole/oso.app" "$smoke/two/in/oso.app"
 printf 'x\n' > "$smoke/two/in/extra"
 ditto -c -k --norsrc --noextattr --noqtn --noacl "$smoke/two/in" "$smoke/two/two.zip"
 refuse "smoke: a zip with more than oso.app" "holds more than oso.app" \
-    smoke_run "$smoke/two/two.zip" 10
+    smoke_run "$smoke/two/two.zip" "$patience"
 
 exit "$failed"
