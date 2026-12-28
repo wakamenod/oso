@@ -1791,6 +1791,15 @@ As in HTML, two spaces a level unless EditorConfig or `[modes.xml]` says otherwi
   it opens on. A new line in a text goes one level in.
 - What a property list's `<plist>` holds goes at its own column.
 
+## Indentation in Vue
+
+As in HTML, two spaces a level unless EditorConfig or `[modes.vue]` says otherwise, but for this ([ADR 0367](adr/0367-vue.md)):
+
+- A script's and a style's lines start at their tag's column, and the template's go one level in.
+- A directive's value and a `{{ }}` over several lines go one level in from the line they start on, by TypeScript's
+  rules. Another attribute's value keeps its lines.
+- A part with a name of its own, as `<i18n>`, or in a language oso does not read, as Pug, keeps its lines.
+
 ## Indentation in Java
 
 As the language server's formatter writes at its default settings, four spaces a level unless

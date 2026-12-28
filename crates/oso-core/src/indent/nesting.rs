@@ -18,14 +18,18 @@
 //!   label sits one level in from its `switch` in JavaScript, the lines after it one more, as
 //!   Prettier writes; in Go a label sits with its `switch`, as gofmt writes.
 //! - HTML: a void element, a `/>` and a comment open nothing; `<script>`'s text is read as
-//!   JavaScript and `<style>`'s as CSS, one level in from their tag's line.
+//!   JavaScript and `<style>`'s as CSS, one level in from their tag's line. In a Vue component they
+//!   start at their tag's column (`vue`).
 
+mod languages;
 mod scan;
+mod vue;
 
 use std::marker::PhantomData;
 
 use super::pass::{Head, Lexer, starts_with_word};
 use super::{Answer, Settings};
+pub(super) use languages::{Css, Go, Html, JavaScript, Json, TypeScript, Vue};
 
 /// What a lexer reads its text as.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,6 +47,8 @@ pub(super) enum Dialect {
 /// A language: its dialect and the lines that are anchors in it, at column 0.
 pub(super) trait Language {
     const DIALECT: Dialect;
+    /// Whether it is HTML as a Vue component has it (`vue`).
+    const VUE: bool = false;
 
     fn is_anchor(line: &[u8]) -> bool;
 }
@@ -88,6 +94,9 @@ enum Kind {
     StartTag(Element),
     /// An element's content.
     Tag(Element),
+    /// A Vue directive's value, closed by this quote, and a `{{ }}`: code both.
+    Value(u8),
+    Hole,
 }
 
 impl Kind {
@@ -159,6 +168,8 @@ pub(super) struct Nesting<F> {
     /// Whether a regular expression failed to close on the line at hand: every later `/` on
     /// it divides, so that no line is read more than twice.
     no_regex: bool,
+    /// What a Vue component's start tag at hand says.
+    tag: vue::StartTag,
     flavor: PhantomData<F>,
 }
 
@@ -194,6 +205,7 @@ impl<F: Language> Lexer for Nesting<F> {
             previous: None,
             before: Before::Start,
             no_regex: false,
+            tag: vue::StartTag::default(),
             flavor: PhantomData,
         }
     }
@@ -212,7 +224,7 @@ impl<F: Language> Lexer for Nesting<F> {
     fn after_line_before(settings: Settings, line: &[u8], column: usize, head: &[u8]) -> usize {
         let size = settings.indent_size();
         let mut column = column;
-        if opens(F::DIALECT, line) {
+        if opens(F::DIALECT, line) && !(F::VUE && vue::is_code_tag(line)) {
             column = column.saturating_add(size);
         }
         if closes(F::DIALECT, head) {
@@ -240,6 +252,9 @@ impl<F: Language> Lexer for Nesting<F> {
         self.last_indent = indent;
         self.opens_at = indent;
         let head = &bytes[start..];
+        if self.leaves_hole(head) {
+            self.end_raw();
+        }
         if self.inside == Inside::Code && self.deeper == 0 && self.in_code() {
             let label = self.is_label(head);
             if label && let Some(open) = self.open.last_mut() {
@@ -270,6 +285,11 @@ impl<F: Language> Lexer for Nesting<F> {
     }
 
     fn answer(&self, head: &Head, new: bool) -> Option<Answer> {
+        if F::VUE
+            && let Some(column) = self.vue_column(head.text())
+        {
+            return Some(Answer::Column(column));
+        }
         match self.inside {
             Inside::Code => {}
             Inside::Quoted(_) | Inside::Verbatim => return Some(Answer::Keep),
@@ -290,7 +310,7 @@ impl<F: Language> Lexer for Nesting<F> {
         if self.has_tags() && text.starts_with(b"</") {
             // The element the end tag names, which closes what is open inside it; or the
             // innermost, for a name the line's start does not hold whole.
-            let name = tag_name(&text[2..], F::DIALECT == Dialect::Html);
+            let name = tag_name(&text[2..], F::DIALECT == Dialect::Html && !F::VUE);
             let tags = || {
                 self.open
                     .iter()
@@ -307,7 +327,10 @@ impl<F: Language> Lexer for Nesting<F> {
         {
             return Some(Answer::Column(open.indent));
         }
-        let base = top.map_or(0, |open| open.indent.saturating_add(size));
+        // A Vue component's scripts and styles are not indented.
+        let edge = F::VUE && self.open.len() == 1 && self.in_code();
+        let size_in = if edge { 0 } else { size };
+        let base = top.map_or(0, |open| open.indent.saturating_add(size_in));
         if !self.in_code() {
             return Some(Answer::Column(base));
         }
@@ -335,10 +358,11 @@ impl<F: Language> Nesting<F> {
     /// Whether a line here starts in code, not in an element's text or a start tag.
     fn in_code(&self) -> bool {
         match self.open.last().map(|open| open.kind) {
-            Some(Kind::Brace | Kind::Paren | Kind::Bracket | Kind::Template) => true,
+            Some(kind) if kind.is_bracket() => true,
+            Some(Kind::Value(_) | Kind::Hole) => true,
             // Until its end tag, which is read as HTML.
             Some(Kind::Tag(Element::Script | Element::Style)) => self.dialect != Dialect::Html,
-            Some(Kind::Tag(_) | Kind::StartTag(_)) => false,
+            Some(_) => false,
             None => self.dialect != Dialect::Html,
         }
     }
@@ -410,107 +434,6 @@ impl<F: Language> Nesting<F> {
             Some(open) => open.statement = indent,
             None => self.statement = indent,
         }
-    }
-}
-
-/// CSS: anchors are the rules and at-rules that start at column 0.
-pub(super) struct Css;
-
-impl Language for Css {
-    const DIALECT: Dialect = Dialect::Css;
-
-    fn is_anchor(line: &[u8]) -> bool {
-        matches!(
-            line.first(),
-            Some(b'a'..=b'z' | b'A'..=b'Z' | b'.' | b'#' | b'@' | b':' | b'[' | b'}' | b'&')
-        )
-    }
-}
-
-/// JSON: the document's own bracket at column 0 is its only anchor.
-pub(super) struct Json;
-
-impl Language for Json {
-    const DIALECT: Dialect = Dialect::Json;
-
-    fn is_anchor(line: &[u8]) -> bool {
-        matches!(line.first(), Some(b'{' | b'['))
-    }
-}
-
-/// The words a JavaScript or TypeScript line starts with at column 0 that make it an anchor,
-/// beside `@` and `}`.
-const SCRIPT_WORDS: [&[u8]; 14] = [
-    b"import",
-    b"export",
-    b"function",
-    b"class",
-    b"const",
-    b"let",
-    b"var",
-    b"interface",
-    b"type",
-    b"enum",
-    b"declare",
-    b"namespace",
-    b"async",
-    b"abstract",
-];
-
-fn is_script_anchor(line: &[u8]) -> bool {
-    match line.first() {
-        Some(b'}' | b'@') => true,
-        Some(b'a'..=b'v') => SCRIPT_WORDS.iter().any(|word| starts_with_word(line, word)),
-        _ => false,
-    }
-}
-
-/// TypeScript, with no JSX.
-pub(super) struct TypeScript;
-
-impl Language for TypeScript {
-    const DIALECT: Dialect = Dialect::Script { jsx: false };
-
-    fn is_anchor(line: &[u8]) -> bool {
-        is_script_anchor(line)
-    }
-}
-
-/// JavaScript and TSX, with JSX.
-pub(super) struct JavaScript;
-
-impl Language for JavaScript {
-    const DIALECT: Dialect = Dialect::Script { jsx: true };
-
-    fn is_anchor(line: &[u8]) -> bool {
-        is_script_anchor(line)
-    }
-}
-
-/// The words a Go line starts with at column 0 that make it an anchor, beside `}` and `)`.
-const GO_WORDS: [&[u8]; 6] = [b"func", b"type", b"var", b"const", b"import", b"package"];
-
-/// Go.
-pub(super) struct Go;
-
-impl Language for Go {
-    const DIALECT: Dialect = Dialect::Go;
-
-    fn is_anchor(line: &[u8]) -> bool {
-        matches!(line.first(), Some(b'}' | b')'))
-            || GO_WORDS.iter().any(|word| starts_with_word(line, word))
-    }
-}
-
-/// HTML: an element's tag, an end tag or a doctype at column 0 is an anchor.
-pub(super) struct Html;
-
-impl Language for Html {
-    const DIALECT: Dialect = Dialect::Html;
-
-    fn is_anchor(line: &[u8]) -> bool {
-        line.first() == Some(&b'<')
-            && matches!(line.get(1), Some(b'a'..=b'z' | b'A'..=b'Z' | b'/' | b'!'))
     }
 }
 
