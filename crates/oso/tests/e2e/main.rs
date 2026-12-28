@@ -148,6 +148,8 @@ mod worktree_move;
 mod worktree_resume;
 mod worktrees;
 mod wrap;
+#[cfg(unix)]
+mod xml;
 mod yank_pop;
 
 use std::fmt::Write as _;

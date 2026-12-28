@@ -1077,6 +1077,12 @@ features beyond the browser (T11).
   From oso's environment it gets the base variables and `XDG_CONFIG_HOME`, by which it finds the person's file.
   That variable is a path and holds no setting itself. The tools the server starts get the same variables, and
   like the server they can read what the person can.
+- lemminx, XML's server ([ADR 0362](adr/0362-xml.md)), starts for a trusted project alone, from `PATH`, never from the
+  project, with the base variables alone. **oso starts it so that it fetches nothing:** with its downloads
+  (`downloadExternalResources.enabled`) and external entities off, and with a proxy for `http` and `https` that leads
+  nowhere, for this computer's own addresses too. When 0.31.0 was tried so on macOS, it fetched nothing. A person who
+  names their own `command` gives up those arguments. It reads any file of this user that an XML file names as its schema,
+  DTD or catalog, and keeps its own files in `~/.lemminx`.
 - A server edits a buffer only by an action the person picked from `C-c C-r`'s list (ADR 0138,
   step 13): its edit is read whole within its bounds, applies only to open buffers still at the
   text the server had as its request went out, never to one that may hold secrets, and names no

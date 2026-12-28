@@ -130,6 +130,7 @@ pub(super) fn builtin() -> Vec<Entry> {
         entry("texlab", &[Mode::Latex], &["texlab"]),
         sourcekit_lsp(),
         phpantom_lsp(),
+        lemminx(),
         entry("taplo", &[Mode::Toml], &["taplo", "lsp", "stdio"]),
         entry("marksman", &[Mode::Markdown], &["marksman", "server"]),
         Entry {
@@ -346,6 +347,32 @@ fn phpantom_lsp() -> Entry {
         // again. 1.1.0 knows neither the question nor the setting.
         options: Some(json!({"workspaceTrusted": true})),
         ..entry("phpantom_lsp", &[Mode::Php], &["phpantom_lsp"])
+    }
+}
+
+/// lemminx for XML (ADR 0362), which fetches nothing: its downloads are off, and its proxy leads
+/// nowhere, for this computer's own addresses too.
+fn lemminx() -> Entry {
+    Entry {
+        section: Some("xml".into()),
+        settings_by_section: true,
+        options: Some(json!({
+            "downloadExternalResources": {"enabled": false},
+            "validation": {"resolveExternalEntities": false},
+            "useCache": true,
+        })),
+        ..entry(
+            "lemminx",
+            &[Mode::Xml],
+            &[
+                "lemminx",
+                "-Dhttp.proxyHost=127.0.0.1",
+                "-Dhttp.proxyPort=9",
+                "-Dhttps.proxyHost=127.0.0.1",
+                "-Dhttps.proxyPort=9",
+                "-Dhttp.nonProxyHosts=",
+            ],
+        )
     }
 }
 
