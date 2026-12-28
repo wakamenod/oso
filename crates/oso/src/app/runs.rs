@@ -54,6 +54,7 @@ mod list;
 mod look;
 mod moved;
 mod named;
+mod node;
 mod offered;
 mod places;
 pub(super) mod program;

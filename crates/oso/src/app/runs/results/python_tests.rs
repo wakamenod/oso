@@ -436,6 +436,23 @@ fn a_test_with_an_error_and_a_failure_among_its_cases_failed_once() {
     assert_eq!(results.failures.len(), 4);
 }
 
+/// By the places that the output's other reader finds.
+#[test]
+fn each_failure_goes_to_its_line() {
+    for (tool, text) in [
+        (TestTool::Unittest, UNITTEST),
+        (TestTool::Unittest, UNITTEST_IMPORT),
+        (TestTool::Pytest, PYTEST),
+        (TestTool::Pytest, PYTEST_B),
+    ] {
+        let to = super::node_tests::gone_to(&tool, text);
+        assert!(
+            !to.iter().any(|to| to.contains("nowhere")),
+            "{tool:?}: {to:?}"
+        );
+    }
+}
+
 proptest! {
     /// Whatever a test writes, in any script, each reader goes on to the end.
     #[test]
@@ -459,5 +476,58 @@ proptest! {
         for tool in [TestTool::Unittest, TestTool::Pytest] {
             read(&tool, &text);
         }
+    }
+}
+
+/// What is read for one tool's calls takes no more, and no less, from another's output.
+#[test]
+fn the_places_of_the_whole_output_are_these() {
+    let all: &[(&str, &[&str])] = &[
+        (
+            UNITTEST,
+            &[
+                "/w/tests/test_a.py:14",
+                "/w/tests/test_a.py:4",
+                "/w/tests/test_a.py:11",
+                "/w/tests/test_a.py:27",
+                "/w/tests/test_a.py:27",
+                "/usr/lib/python3.15/asyncio/runners.py:128",
+                "/usr/lib/python3.15/asyncio/base_events.py:724",
+                "/w/tests/test_a.py:31",
+            ],
+        ),
+        (
+            UNITTEST_IMPORT,
+            &[
+                "/usr/lib/python3.15/unittest/loader.py:141",
+                "/w/tests/deep/test_b.py:1",
+            ],
+        ),
+        (UNITTEST_EXIT, &[]),
+        (UNITTEST_ONE, &[]),
+        (
+            PYTEST,
+            &[
+                "tests/test_a.py:18",
+                "tests/test_a.py:11",
+                "tests/test_a.py:14",
+                "tests/test_a.py:4",
+                "tests/test_a.py:33",
+                "tests/test_a.py:33",
+                "tests/test_a.py:38",
+            ],
+        ),
+        (
+            PYTEST_B,
+            &[
+                "/usr/lib/python3.15/importlib/__init__.py:88",
+                "tests/test_b.py:1",
+            ],
+        ),
+        (PYTEST_EXIT, &[]),
+        (PYTEST_NONE, &[]),
+    ];
+    for (text, places) in all {
+        assert_eq!(super::node_tests::places(text), *places);
     }
 }

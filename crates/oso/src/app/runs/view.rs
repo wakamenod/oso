@@ -168,6 +168,7 @@ fn numbers(places: &[RunPlace]) -> HashMap<(String, usize), usize> {
 
 fn number(failure: &Failure, numbers: &HashMap<(String, usize), usize>) -> Option<usize> {
     let (path, line, _) = failure.place.as_ref()?;
+    let path = failure.written.as_ref().unwrap_or(path);
     numbers.get(&(path.clone(), *line)).copied()
 }
 

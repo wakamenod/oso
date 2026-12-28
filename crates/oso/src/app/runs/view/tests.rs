@@ -28,7 +28,7 @@ fn failure(name: &str, place: Option<(&str, usize)>, message: &str) -> Failure {
         message: message.into(),
         place: place.map(|(path, line)| (path.into(), line, None)),
         line: format!("---- {name} "),
-        early: false,
+        ..Failure::default()
     }
 }
 

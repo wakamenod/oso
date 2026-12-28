@@ -73,7 +73,12 @@ impl Flow {
         );
         let cargo = scratch.write("bin/cargo", script.as_bytes());
         set_mode(&cargo, 0o755);
-        let set = [("OSO_DEV_CARGO", cargo.as_os_str())];
+        // The flow with Node's tests writes it.
+        let node = scratch.path().join("bin/node");
+        let set = [
+            ("OSO_DEV_CARGO", cargo.as_os_str()),
+            ("OSO_DEV_NODE", node.as_os_str()),
+        ];
         let mut app = App::start_with_file_config_and_env(&file, scratch.path(), &config, &set);
         app.wait_until_ready();
         app.wait_for("the file's project", |state| {
@@ -300,6 +305,44 @@ fn no_test_runs_in_a_project_that_is_not_trusted() {
     assert!(!flow.asked.exists());
 }
 
+/// Node names a test's file from the run's directory and its calls by whole paths: the failure is said
+/// by the first, and `RET` goes to the second.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_failure_of_node_s_runner_is_gone_to_where_it_failed() {
+    let mut flow = Flow::new("run-tests-node", true);
+    let at = flow.scratch.path().display().to_string();
+    let failed = format!(
+        "\u{25b6} sums\n  \u{2716} adds (1ms)\n\u{2716} sums (2ms)\n\u{2139} tests 1\n\u{2139} pass 0\n\u{2139} fail 1\n\n\
+         \u{2716} failing tests:\n\ntest at [id]/a.test.js:2:3\n\u{2716} adds (1ms)\n  \
+         AssertionError [ERR_ASSERTION]: 1 == 2\n      \
+         at TestContext.<anonymous> ({at}/shop/js/[id]/a.test.js:3:12)\n      \
+         at Test.run (node:internal/test_runner/test:1382:25)\n"
+    );
+    flow.scratch.write("failed", failed.as_bytes());
+    let script = format!("#!/bin/sh\necho \"$*\" >> '{at}/asked'\ncat '{at}/failed'\nexit 1\n");
+    let node = flow.scratch.write("bin/node", script.as_bytes());
+    set_mode(&node, 0o755);
+    (flow.scratch).write(
+        "shop/js/package.json",
+        br#"{"scripts": {"test": "node --test"}}"#,
+    );
+    flow.visit(
+        "shop/js/[id]/a.test.js",
+        "describe(\"sums\", () => {\n  it(\"adds\", () => {\n    assert.equal(1, 2);\n  });\n});\n",
+    );
+    let words = "node --test '--test-reporter=spec' '[[]id[]]/a.test.js'";
+    flow.shows("C-c c f", &format!("cd js && {words}"));
+    flow.app.send_keys("RET");
+    flow.ran(&["--test --test-reporter=spec [[]id[]]/a.test.js"]);
+    flow.app
+        .wait_for("the run's window", |state| windows(state) == 2);
+    flow.app.send_keys("C-x o");
+    flow.at("the failure", TESTS, 3);
+    flow.app.send_keys("RET");
+    flow.at("the line that failed", "a.test.js", 2);
+}
+
 const PYTHON: &str = "import unittest\n\nclass Adds(unittest.TestCase):\n    def test_a(self):\n        self.fail()\n";
 
 /// A project's own Python runs its tests, by the path that the prompt shows; once it fails a check,
@@ -348,11 +391,20 @@ fn a_project_s_own_python_runs_its_tests_until_it_fails_a_check() {
 
     set_mode(&python, 0o777);
     flow.says_to("C-c c t", "others can change it");
-    flow.visit("shop/a.test.js", "it.each([1])(\"adds %i\", () => {});\n");
+    flow.visit("shop/a.test.tsx", "it.each([1])(\"adds %i\", () => {});\n");
     flow.says_to(
         "C-c c t",
-        "oso runs the tests of Rust, Go, Python and Ruby files",
+        "oso runs the tests of Rust, Go, Python, Ruby and JavaScript files",
     );
+    // Node's: only where the test script is its runner, and the file's name is no pattern.
+    let package = |script: &str| format!("{{\"scripts\": {{\"test\": \"{script}\"}}}}");
+    (flow.scratch).write("shop/js/package.json", package("vitest run").as_bytes());
+    flow.visit("shop/js/[id]/a.test.js", "it(\"adds (1)\", () => {});\n");
+    flow.says_to("C-c c t", "oso does not know this test script");
+    (flow.scratch).write("shop/js/package.json", package("node --test").as_bytes());
+    let node = r"node --test '--test-reporter=spec' '--test-name-pattern=^adds \(1\)$' '[[]id[]]/a.test.js'";
+    flow.shows("C-u C-c c t", &format!("cd js && {node}"));
+    flow.app.send_keys("C-g");
     // A test whose name only running tells is not run, nor the one above it.
     flow.visit(
         "shop/a_spec.rb",
