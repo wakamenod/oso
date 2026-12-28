@@ -150,10 +150,7 @@ pub use crossing::Crossing;
 pub use cursors::{CursorError, Toward};
 pub use devices::{DEVICE_STILL, DeviceRequest};
 pub use diagnostics::DiagnosticCells;
-pub use dictation::{
-    DictationContext, DictationMark, DictationPlaced, DictationRequest, DictationSpan,
-    DictationTarget,
-};
+pub use dictation::*;
 pub use enghi::{EnghiRequest, TaskListAct};
 pub use file_preview::{Excerpt, FilePreviewRead, FilePreviewRequest, PreviewAt};
 pub use files::Looked;
@@ -168,10 +165,7 @@ pub use isearch::{Isearch, MatchCells};
 pub use jejeje::JejejeRequest;
 pub use jump::{Chose, JumpActionError, JumpCells, LabelCells};
 pub use kill::{ClipboardWrite, YankError};
-pub use listings::{
-    EditedName, Listing, ListingOrder, ListingRequest, ListingShown, NameField, RowKind, RowMark,
-    RowState,
-};
+pub use listings::*;
 pub use macros::{MAX_MACRO_EVENTS, MAX_MACRO_TEXT, MacroError, MacroEvent};
 pub(crate) use messages::MESSAGES;
 pub use messages::row_text;
@@ -183,10 +177,7 @@ pub use org_visibility::{
 pub use pairs::NoPair;
 pub use peek::Peek;
 pub use registers::RegisterError;
-pub use runs::{
-    NamedTest, RunFailure, RunOpen, RunPlace, RunRequest, RunSeverity, RunState, RunText, RunTrace,
-    RunUnsaved, RunView, RunWords, TestsAsked,
-};
+pub use runs::*;
 pub use shell_command::{MAX_ASYNC_OUTPUT, PlacesLost, ShellCommandRequest, ShellPlaces};
 pub use tangle::TangleRequest;
 // A project's search and a search of conversations (ADR 0114, ADR 0145).
@@ -198,13 +189,7 @@ pub use prompts::Quit;
 pub use recent_files::{AskedVisit, FirstVisit, MAX_RECENT_FILES, MAX_RECENT_PATH, RecentChanges};
 pub use reload::{Leftover, ReloadOutcome};
 pub use replace::{Replace, ReplaceAnswer, ReplaceError};
-pub use results::{
-    GiveBack, LineHash, LineHasher, ListedFile, ListedMessage, ListedPlaces, ListedText,
-    MAX_RESULT_LINE, MAX_RESULTS_TEXT, Neighbours, PlacedFile, PlacesKind, PlacesOfFile,
-    ResultLine, ResultOutcome, ResultSource, ResultVisit, ResultsApplied, ResultsApply,
-    ResultsChanged, ResultsFile, ResultsHeading, ResultsPage, ResultsRequest, ResultsSearch,
-    ResultsTakeBack, ResultsTarget, UnsavedText, WithheldFile,
-};
+pub use results::*;
 pub use reviews::*;
 pub use save::*;
 pub use servers::*;
@@ -218,10 +203,7 @@ pub use themes::NoSuchTheme;
 use trim::TRIM_ON_THE_UI_THREAD;
 pub use trim::{TrimId, TrimJob, TrimOutcome, TrimReport};
 pub use walks::{NotInProject, WalkEnd, WalkRequest};
-pub use windows::{
-    AreaLayout, AreaPage, AreaShare, BrowserArea, CannotResize, NoLayout, NoWindow, Placed, PopUp,
-    SoleWindow,
-};
+pub use windows::*;
 pub use yank_pop::YankPopError;
 
 /// The name of the window an editor starts with; the next takes 1.
