@@ -25,6 +25,12 @@ pub(super) fn git(home: &Path, cwd: &Path, args: &[&str]) -> Vec<u8> {
         "user.email=t@t",
         "-c",
         "commit.gpgsign=false",
+        // No maintenance left running after git returns: a commit starts it in the background, and
+        // its lock comes and goes in `.git` while a test looks there.
+        "-c",
+        "gc.auto=0",
+        "-c",
+        "maintenance.auto=false",
     ]
     .map(OsString::from)
     .to_vec();
@@ -108,7 +114,9 @@ fn made() -> &'static Made {
             &dir,
             &["init", "-q", "--bare", bare.to_str().unwrap()],
         );
-        in_root(&["push", "-q", bare.to_str().unwrap(), "main"]);
+        // The git that takes the push starts it too, and gets none of this git's configuration.
+        let takes = "--receive-pack=git -c receive.autogc=false receive-pack";
+        in_root(&["push", "-q", takes, bare.to_str().unwrap(), "main"]);
         let main = String::from_utf8(in_root(&["rev-parse", "main"])).unwrap();
         let made = Made {
             repository: read_tree(&root),
