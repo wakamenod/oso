@@ -1788,11 +1788,11 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
       opencode lists a tool `cd` all the same, no read runs unasked. A later version that has it under other names is not covered
       (looked at again with each new version).
   - **A tool that oso does not know as opencode's own asks before it runs,** by oso's plugin, whoever calls it: the agent, a
-    script or a subagent. In opencode each tool asks by itself, and oso's plugin asks beside it. One that asks by itself asks
-    twice, an MCP server's too. With no answer it does not run.
-    - It does not cover a plugin's tool that replaces one of opencode's and keeps its schema, or that takes the name of oso's own
-      server, nor what a plugin does outside a tool's call: it is code in opencode's process, which only a trusted project or the
-      person's own configuration brings.
+    script or a subagent. In opencode each tool asks by itself, and oso's plugin asks beside it. An MCP server's asks by itself,
+    and a plugin's that does so too asks twice. With no answer it does not run.
+    - It does not cover a plugin's tool that replaces one of opencode's and keeps its schema, or that takes the name of a
+      connected MCP server, nor what a plugin does outside a tool's call: it is code in opencode's process, which only a trusted
+      project or the person's own configuration brings.
     - What oso's plugin says of a call goes in opencode's request under a name that no file can have. The plugin refuses any other
       request that holds it, and oso takes it only while the hook is on, alone in its request; the person can only deny any other.
     - A `patch` that another plugin replaced or changed is refused with no question, as opencode shows it by the agent's own text.

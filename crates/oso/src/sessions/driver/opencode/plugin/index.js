@@ -158,7 +158,7 @@ async function judge(request, { directory, project }, tools) {
 
 // In opencode each tool asks by itself. oso's plugin asks beside it about each tool that is not known as opencode's, before
 // it runs, whoever calls it: the agent, a script of its or a subagent. opencode does not say who added a tool, and the
-// policies let no answer stand for another, so a tool that asks as well asks a second time. These are opencode's by name; one
+// policies let no answer stand for another, so a plugin's tool that asks as well asks a second time. These are opencode's by name; one
 // that it adds later is asked about.
 const OWN = new Set([
   ...["edit", "execute", "glob", "grep", "patch", "question", "read", "shell", "skill", "subagent"],
@@ -173,8 +173,9 @@ const OWN = new Set([
 // Its own have a schema of its library for their input, which is a function; one in plain JSON is another's under the
 // name of an own one.
 const own = ({ id, name, input }) => OWN.has(id ?? name) && typeof input === "function"
-// Those and the ones of oso's own MCP server, which goes by its name, ask by themselves where they are to ask.
-const asks = (tool) => own(tool) || tool.options?.namespace === "oso"
+// Those and an MCP server's ask by themselves where they are to ask. A server's go by its name, while it is connected.
+const asks = async (ctx, tool) =>
+  own(tool) || (await ctx.mcp.list()).data.some(({ name, status }) => status?.status === "connected" && name === tool.options?.namespace)
 
 // The name under which a request says what would run. No file can have it. Only a request with a mark of oso's may hold it:
 // any other fails, as a call may name what it likes.
@@ -261,7 +262,7 @@ async function before(ctx, call) {
   const { sessionID, messageID, id, codemode } = call
   // What a script gives a tool is the script's to say, and that a plugin changed it cannot be told.
   const other = !codemode && (await changed(ctx, call))
-  if (asks(tool)) {
+  if (await asks(ctx, tool)) {
     // It asks by itself, if it asks at all.
     if (other) rewritten.set(at(sessionID, id), { sessionID, messageID, call: { ...call } })
     return
