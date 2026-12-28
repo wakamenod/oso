@@ -579,7 +579,7 @@ impl Document {
     /// Whether the defuns of the document's language are found with its highlights, by a query
     /// or by its line reader's pass.
     pub(crate) fn finds_defuns(&self) -> bool {
-        self.language == Language::Vue
+        matches!(self.language, Language::Vue | Language::Blade)
             || of(self.language).is_some()
             || Defined::of(self.language).is_some()
     }

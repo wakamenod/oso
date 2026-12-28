@@ -31,6 +31,7 @@ pub fn oso_core::blade::Piece::eq(&self, &oso_core::blade::Piece) -> bool
 impl core::fmt::Debug for oso_core::blade::Piece
 pub fn oso_core::blade::Piece::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::blade::Piece
+pub fn oso_core::blade::named(&str, &[oso_core::blade::Piece]) -> alloc::vec::Vec<(core::ops::range::Range<usize>, core::ops::range::Range<usize>)>
 pub fn oso_core::blade::pairs(&str, &[oso_core::blade::Piece]) -> alloc::vec::Vec<(usize, usize)>
 pub fn oso_core::blade::pieces(&str) -> alloc::vec::Vec<oso_core::blade::Piece>
 pub mod oso_core::buffer

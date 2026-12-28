@@ -352,9 +352,8 @@ impl Document {
         Some(cut(&self.text, range.start..end, self.max_piece))
     }
 
-    /// Runs the queries over `piece` until `deadline`, and says what range they ran over: in
-    /// Markdown, `piece` widened to whole inline nodes and fences, in HTML to whole `<script>`
-    /// and `<style>` elements, and in Org to whole src blocks, one large block at most.
+    /// Runs the queries over `piece` until `deadline`, and says what range they ran over: `piece`, widened
+    /// to whole inline nodes, fences, `<script>`s, `<style>`s and src blocks, one large block at most.
     pub(super) fn highlight_piece(
         &mut self,
         queries: &mut Queries,
@@ -371,8 +370,10 @@ impl Document {
         if let Some(table) = &self.lines {
             return table.paint(&self.text, piece);
         }
-        if self.language == Language::Vue {
-            return self.highlight_vue(queries, piece, deadline);
+        match self.language {
+            Language::Vue => return self.highlight_vue(queries, piece, deadline),
+            Language::Blade => return self.highlight_blade(queries, piece, deadline),
+            _ => {}
         }
         // A new handle on the same tree, so that its nodes outlive the borrows of `self`.
         let Some(tree) = self.tree.clone() else {

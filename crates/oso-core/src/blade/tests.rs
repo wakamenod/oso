@@ -122,6 +122,37 @@ fn a_directive_goes_with_its_end() {
     );
 }
 
+#[test]
+fn an_attribute_of_a_script_is_no_directive() {
+    assert_eq!(
+        read("<a @click=\"b\" @keydown.window.escape='c' @update:d=e @if($f) @checked($g)>"),
+        ["dif|$f", "dchecked|$g"]
+    );
+}
+
+#[test]
+fn sections_and_slots_have_names() {
+    let text = "@section('a', 'b') @section(\"c\") <x-slot:d>@push('e')\n@endpush</x-slot> @show @section($f) @endsection \
+                <x-slot name=\"g\" class=\"{{ $h }}\"></x-slot:g> @slot('i$') @fragment('j') @if('k') @endif <x-slot></x-slot>";
+    let found: Vec<_> = (named(text, &pieces(text)).into_iter())
+        .map(|(range, name)| (&text[name], &text[range]))
+        .collect();
+    assert_eq!(
+        found,
+        [
+            ("a", "@section('a', 'b')"),
+            (
+                "c",
+                "@section(\"c\") <x-slot:d>@push('e')\n@endpush</x-slot> @show"
+            ),
+            ("d", "<x-slot:d>@push('e')\n@endpush</x-slot>"),
+            ("e", "@push('e')\n@endpush"),
+            ("g", "<x-slot name=\"g\" class=\"{{ $h }}\"></x-slot:g>"),
+            ("j", "@fragment('j')"),
+        ]
+    );
+}
+
 /// A template made to be slow costs what its length does.
 #[test]
 fn what_never_ends_is_read_once() {
@@ -146,6 +177,11 @@ fn what_never_ends_is_read_once() {
         "@endif ",
         "@if(1) ",
         "@section @show ",
+        "@section('a') ",
+        "<x-slot",
+        "<x-slot:a",
+        "</x-slot",
+        "<x-slot></x-slot ",
         "(",
         "\"",
         "{{\n{!!\n",
@@ -157,7 +193,7 @@ fn what_never_ends_is_read_once() {
         for end in ["", "@endif", "}}", "\n"] {
             let text = part.repeat((512 << 10) / part.len()) + end;
             let start = std::time::Instant::now();
-            let _ = pairs(&text, &pieces(&text));
+            let _ = named(&text, &pieces(&text));
             slowest = slowest.max((start.elapsed(), &part[..part.len().min(12)]));
         }
     }

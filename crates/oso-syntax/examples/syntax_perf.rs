@@ -229,6 +229,7 @@ fn language(name: &str) -> Option<(Language, bool)> {
         "xml" => (Language::Xml, false),
         "groovy" => (Language::Groovy, false),
         "vue" => (Language::Vue, false),
+        "blade" => (Language::Blade, false),
         "objc" => (Language::ObjectiveC, false),
         _ => return None,
     })
