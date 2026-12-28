@@ -2214,6 +2214,43 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   ([ADR 0121](adr/0121-agent-sessions-and-spaces.md)); no hook reports a session's state.
   The hook is `oso hook deny-worktree`: it reads at most 64 KiB of standard input, starts
   nothing, and allows what it cannot read. It steers Claude, and is no boundary.
+- **A worker in Claude Code's own interface tells oso of its commands through hooks**
+  ([ADR 0352](adr/0352-a-workers-report-checked-by-oso.md), section 5). A session that another session
+  started, and no other, is passed three more with `--settings`, around `Bash` and after an edit. Each runs
+  `oso hook ran --pid PID` in the background, so it denies nothing and changes no call.
+  - **What it sends:** the call's id, the time, the command's text cut to 2 KiB and its length, its directory,
+    whether a subagent made it, and how it ended; of an edit, only that there was one. Never what a command
+    printed: of an error it reads the status in the first line. It reads at most 8 MiB of standard input, writes
+    no file and starts nothing.
+  - **Where it sends it:** to `<pid>-ran.sock` in the private directory, a third socket a release build listens on
+    without the person's command, while such a worker runs or starts. It answers nothing: it closes.
+  - **Who is heard is judged before a byte is read,** by the system's word on the process that connected: it runs
+    oso's own program, and its parent is the `claude` of a worker that runs now, by id and start. The hook names
+    no session, so it can speak for no other worker. Another program under a worker's `claude` is refused and leaves
+    that worker's record a gap: on Linux, where a program is told by its file, that is every hook once oso was
+    replaced on disk as it runs. A hook waits until oso has its line, 2 s at most, so that oso
+    can read its parent.
+  - **It is a worker's own word, and no boundary.** A worker's shell can run the same hook with `exec` and tell of
+    commands that never ran. The record says `from: "hooks"`, no state comes from it, and it gives no permission.
+  - **The id and the start are read just after the connection, not with it.** If the hook ended and its id was used
+    again meanwhile, oso judges the new process. That one is refused, unless it too is a hook of a worker: then the
+    line counts as that worker's, a false entry in its record. If `claude` ended and its id was used again, the
+    start differs, and the hook is refused.
+  - **If `claude` ends before its hook is judged,** the hook has another parent, as Claude Code does
+    not wait for it. It is closed as a stranger and its line is lost. Nothing in the record shows
+    that, so of hooks oso never says that a list is whole.
+  - **Limits:** 64 lines served at once, 16 of one worker; 1 s for a line of at most 32 KiB; 2,000 lines of one
+    worker in 10 s. What goes past one is dropped, and that worker's record has a gap for good: a command it does not
+    hold is then `not checkable`, never `not seen`. One worker's flood takes no place of another's.
+  - **Any process of the same user can take every record its worth,** though not change one. Strangers take no
+    place, but each is accepted and judged in turn, and while many wait the system may refuse a hook. So more than 600
+    in a minute give every worker's record a gap. That fails to the safe side: oso then says less, and never that a
+    command did not run.
+  - **A text that may hold a secret is kept in oso's memory, and never given.** The hook judges the whole text before
+    it cuts it, and oso judges what came again. Withheld whole are: a name such as `TOKEN` or `PASSWORD` given a value;
+    `Authorization:` or `Bearer` with a value; an address with a password; the shape of a known key; a private key; a
+    here-document; the name of a file that may hold secrets; and any text over 256 KiB. The answer has the entry with
+    its end and `withheld: "may hold a secret"` in the text's place.
 - Remote Control is off in every native session that neither the person's Claude Code settings
   nor the person connect
   ([ADR 0165](adr/0165-native-claude-sessions-the-route.md), as amended,

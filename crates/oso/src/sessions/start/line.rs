@@ -64,6 +64,8 @@ pub(super) fn launch_of(
         &oso,
         &settings::Parts {
             steer_worktrees: order.steer_worktrees,
+            tells: matches!(&order.runs, Runs::Terminal(terminal) if terminal.tells)
+                .then(std::process::id),
             remote_control: order.runs.remote_control(),
             thought_summaries: order.runs.native(),
         },

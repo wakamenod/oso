@@ -28,6 +28,7 @@
 
 pub mod control;
 mod end;
+pub mod hooks;
 pub mod images;
 mod messages;
 pub mod peer;

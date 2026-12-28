@@ -33,6 +33,9 @@ pub mod talk;
 #[cfg(test)]
 mod tests;
 
+/// What Claude Code gives a hook, read (ADR 0352).
+pub use claude::wire::hooks;
+
 use claude::wire;
 use claude::wire::remote::{Asked, Enable};
 use event::Event;

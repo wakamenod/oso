@@ -84,6 +84,7 @@ pub mod oneshot;
 pub mod past;
 pub mod paths;
 pub mod prompt_history;
+pub mod ran;
 pub mod recap;
 pub mod record;
 pub mod registry;

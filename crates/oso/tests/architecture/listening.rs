@@ -13,7 +13,9 @@
 //! - Only the app's agent module starts the agent channel, `channel::start`, from the
 //!   person's command, in `app/agent/admit.rs`; and only the app's native sessions start the
 //!   sessions' socket, `channel::start_sessions`, while a native session runs or starts, in
-//!   `app/sessions/hosting/native/permissions.rs` (ADR 0165, step 2).
+//!   `app/sessions/hosting/native/permissions.rs` (ADR 0165, step 2); and only the app's hosted
+//!   sessions start the hooks' socket, `channel::start_ran`, while a worker in Claude Code's own
+//!   interface runs or starts, in `app/sessions/hosting/ran.rs` (ADR 0352, section 5).
 
 use crate::lexer::{Tok, Token, test_item_lines, tokenize};
 use crate::parallel;
@@ -21,7 +23,8 @@ use crate::parallel;
 /// The places that may listen, clean and write: the dev tooling, behind the `dev` feature,
 /// and the agent channel, which listens only once the person runs its start command
 /// (ADR 0085), and on the sessions' socket only while a native session runs or starts, for its
-/// bridge's permission questions (ADR 0165, step 2); and a native session's host, which
+/// bridge's permission questions (ADR 0165, step 2), and on the hooks' socket only while a worker
+/// in Claude Code's own interface does (ADR 0352, section 5); and a native session's host, which
 /// listens on its own socket while its `claude` runs, for oso alone (ADR 0312). Adding one
 /// needs an ADR.
 pub const ALLOWED: [&str; 3] = [
@@ -42,14 +45,22 @@ pub const STARTS_THE_CHANNEL: &str = "crates/oso/src/app/agent/admit.rs";
 pub const STARTS_THE_SESSIONS_SOCKET: &str =
     "crates/oso/src/app/sessions/hosting/native/permissions.rs";
 
+/// The one place that starts the hooks' socket, as such a worker starts (ADR 0352, section 5).
+pub const STARTS_THE_HOOKS_SOCKET: &str = "crates/oso/src/app/sessions/hosting/ran.rs";
+
 /// Each start of the channel's module, by the function's name, the one place that may call it,
 /// and what it starts.
-const STARTS: [(&str, &str, &str); 2] = [
+const STARTS: [(&str, &str, &str); 3] = [
     ("start", STARTS_THE_CHANNEL, "the agent channel (ADR 0085)"),
     (
         "start_sessions",
         STARTS_THE_SESSIONS_SOCKET,
         "the sessions' socket (ADR 0165)",
+    ),
+    (
+        "start_ran",
+        STARTS_THE_HOOKS_SOCKET,
+        "the hooks' socket (ADR 0352)",
     ),
 ];
 
@@ -168,8 +179,8 @@ pub fn names(tokens: &[Token]) -> Vec<usize> {
 #[cfg(test)]
 mod tests {
     use super::{
-        ALLOWED, CLIENTS, STARTS_THE_CHANNEL, STARTS_THE_SESSIONS_SOCKET, TRANSPORT, names,
-        problems, uses,
+        ALLOWED, CLIENTS, STARTS_THE_CHANNEL, STARTS_THE_HOOKS_SOCKET, STARTS_THE_SESSIONS_SOCKET,
+        TRANSPORT, names, problems, uses,
     };
     use crate::lexer::tokenize;
 
@@ -177,6 +188,7 @@ mod tests {
     const STARTS: &str = "fn start_agent_channel() {\n    channel::start(run, send);\n}\n";
     const STARTS_SOCKET: &str =
         "fn start_sessions_socket() {\n    channel::start_sessions(run, send);\n}\n";
+    const STARTS_HOOKS: &str = "fn start_ran_socket() {\n    channel::start_ran(judge);\n}\n";
 
     /// The allowed place, using one, the one start of the channel, and `others`.
     fn files(others: &[(&str, &str)]) -> Vec<(String, String)> {
@@ -187,6 +199,7 @@ mod tests {
                 STARTS_THE_SESSIONS_SOCKET.to_owned(),
                 STARTS_SOCKET.to_owned(),
             ),
+            (STARTS_THE_HOOKS_SOCKET.to_owned(), STARTS_HOOKS.to_owned()),
         ];
         files.extend(
             others
@@ -269,6 +282,19 @@ mod tests {
         assert_eq!(elsewhere.len(), 1, "{elsewhere:?}");
         assert!(
             elsewhere[0].contains("starts the sessions' socket"),
+            "{elsewhere:?}"
+        );
+        let mut none = files(&[]);
+        none.remove(2);
+        assert!(problems(&none).iter().any(|p| p.contains("not 0 times")));
+    }
+
+    #[test]
+    fn only_the_hosted_sessions_start_the_hooks_socket_and_only_once() {
+        let elsewhere = problems(&files(&[("crates/oso/src/app/agent.rs", STARTS_HOOKS)]));
+        assert_eq!(elsewhere.len(), 1, "{elsewhere:?}");
+        assert!(
+            elsewhere[0].contains("starts the hooks' socket"),
             "{elsewhere:?}"
         );
         let mut none = files(&[]);

@@ -118,7 +118,7 @@ impl ControlDir {
 
     /// Listens on `socket` for this process. For the dev socket, files left by
     /// an earlier process with the same ID are removed first; for the agent
-    /// channel, the sessions' socket and a session's host's, only its own socket. Other stale
+    /// channel, the sessions' socket, a session's host's and the hooks', only its own socket. Other stale
     /// files are left to [`Self::remove_stale`], which may block.
     pub fn listen(&self, socket: Socket) -> io::Result<ControlListener> {
         self.listen_as(socket, std::process::id())
@@ -134,7 +134,7 @@ impl ControlDir {
                 only: None,
             }),
             // This process's own listener may be there: it is never unlinked.
-            Socket::Agent | Socket::Session | Socket::Host
+            Socket::Agent | Socket::Session | Socket::Host | Socket::Ran
                 if UnixStream::connect(&path).is_ok() =>
             {
                 return Err(io::Error::new(
@@ -142,7 +142,7 @@ impl ControlDir {
                     format!("{} is listening already", path.display()),
                 ));
             }
-            Socket::Agent | Socket::Session | Socket::Host => {
+            Socket::Agent | Socket::Session | Socket::Host | Socket::Ran => {
                 let _ = fs::remove_file(&path);
             }
         }
@@ -152,7 +152,7 @@ impl ControlDir {
         // Only this listener's guard removes this socket: by the file it bound, not its name.
         let only = match socket {
             Socket::Dev => None,
-            Socket::Agent | Socket::Session | Socket::Host => {
+            Socket::Agent | Socket::Session | Socket::Host | Socket::Ran => {
                 let meta = fs::symlink_metadata(&path)?;
                 Some(Only {
                     name,
@@ -406,8 +406,8 @@ impl Drop for CleanupGuard {
             return;
         };
         // The agent channel's socket and the sessions' have guards of their own.
-        let kept =
-            [Socket::Agent, Socket::Session, Socket::Host].map(|socket| socket.file_name(self.pid));
+        let kept = [Socket::Agent, Socket::Session, Socket::Host, Socket::Ran]
+            .map(|socket| socket.file_name(self.pid));
         for entry in entries.flatten() {
             if let Some(name) = entry.file_name().to_str()
                 && owner_pid(name) == Some(self.pid)
@@ -1061,6 +1061,18 @@ mod tests {
         assert_eq!(dir.pids(Socket::Host).unwrap(), [9, 12]);
         assert_eq!(dir.pids(Socket::Agent).unwrap(), [10]);
         assert!(dir.pids(Socket::Session).unwrap().is_empty());
+    }
+
+    /// Another oso's sweep takes no socket that hooks tell at (ADR 0352), if it is that oso's only one.
+    #[test]
+    fn a_hooks_socket_that_listens_is_kept_and_a_gone_one_swept() {
+        let scratch = Scratch::new();
+        let dir = ControlDir::at(scratch.join("c")).unwrap();
+        let live = UnixListener::bind(dir.path().join("9-ran.sock")).unwrap();
+        drop(UnixListener::bind(dir.path().join("7-ran.sock")).unwrap());
+        dir.remove_stale();
+        assert_eq!(dir.file_names().unwrap(), ["9-ran.sock"]);
+        drop(live);
     }
 
     /// A session's host cannot remove its own socket: its sandbox writes nothing (ADR 0312).

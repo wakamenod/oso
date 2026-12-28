@@ -1971,6 +1971,12 @@ Full details are in [`security.md`](security.md).
     file (`loader/agent.rs`), reads it from disk, parses it and writes the rows
     (`channel/outline.rs`). One at a time, 8 waiting, within 8 s; a second thread starts only
     while the first hangs.
+  - `<pid>-ran.sock` (`channel::start_ran`, `channel/ran.rs`) hears the hooks of the workers in Claude Code's own
+    interface, while one runs or starts ([ADR 0352](adr/0352-a-workers-report-checked-by-oso.md), section 5).
+    `sessions/settings.rs` passes the hooks, `sessions/ran/hook.rs` is `oso hook ran`, and
+    `sessions::driver::claude::wire::hooks` reads what Claude Code gives it. `sessions/ran.rs` judges each caller on the
+    thread that accepts and keeps each worker's record (`sessions::report::record`), which a thread a line feeds; the UI
+    thread is not woken. `app/sessions/hosting/ran.rs` says which workers run.
   - The same server serves `<pid>-session.sock` (`channel::start_sessions`,
     `server::Policy::Sessions`) while a native session runs or starts
     ([ADR 0165](adr/0165-native-claude-sessions-the-route.md), step 2): only a native

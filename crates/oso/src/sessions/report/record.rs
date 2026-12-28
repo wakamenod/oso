@@ -9,6 +9,8 @@
 //!   as that would call an honest worker a liar.
 //! - A command matches only one whose whole text is the same, but for the space around it.
 
+mod told;
+
 use std::collections::VecDeque;
 
 use super::reply::{self, Checked, From, Mark, Ran, Text};
@@ -17,6 +19,7 @@ use crate::sessions::driver::event::call::{Called, Kind, ToolInput, ToolResult};
 use crate::sessions::driver::event::command::{Command, End, MAX_KEPT};
 use crate::sessions::driver::event::session::Over;
 use crate::sessions::driver::event::{Block, Event};
+pub use told::{MAX_DIRECTORY, MAX_ID, Told, What};
 
 /// The most commands kept.
 pub const MAX_COMMANDS: usize = 512;
@@ -28,7 +31,8 @@ pub const MAX_ANSWER_BYTES: usize = 64 << 10;
 /// The most of a command's text one answer gives, in bytes.
 pub const MAX_GIVEN: usize = 1024;
 
-/// A worker's commands, the oldest first.
+/// A worker's commands, the oldest first. A conversation loaded again starts a new one: told twice, its edits
+/// would count as made after every command.
 #[derive(Debug)]
 pub struct Record {
     from: From,
@@ -43,6 +47,10 @@ pub struct Record {
     edits: VecDeque<String>,
     /// How many commands had begun when a tool last edited a file.
     edited: Option<u64>,
+    /// When a tool last edited a file, by its hook's clock.
+    edited_at: Option<u64>,
+    /// Whether a hook told anything. None may ever: the person's settings can turn hooks off.
+    heard: bool,
 }
 
 /// A command of the record.
@@ -56,6 +64,8 @@ struct Entry {
     end: Option<End>,
     /// Its end was an error, as its backend's reader has it: a search that ended with 1 was not.
     error: bool,
+    /// When it began, by its hook's clock; 0 from a stream, which is in order.
+    at: u64,
 }
 
 impl Record {
@@ -69,6 +79,8 @@ impl Record {
             count: 0,
             edits: VecDeque::new(),
             edited: None,
+            edited_at: None,
+            heard: false,
         }
     }
 
@@ -105,7 +117,7 @@ impl Record {
     fn began(&mut self, call: &Called, input: &ToolInput, by_subagent: bool) {
         match (&input.command, call.kind) {
             (Some(command), _) => {
-                // One told again, as a session loaded once more does.
+                // One that comes twice is one command.
                 if self.find(&call.id).is_some() {
                     return;
                 }
@@ -120,6 +132,7 @@ impl Record {
                     by_subagent,
                     end: None,
                     error: false,
+                    at: 0,
                 });
             }
             // Its input was too long to read, so what it ran is not known.
@@ -208,7 +221,8 @@ impl Record {
         Checked {
             differs,
             // One made while it ran counts, as what it read may be from before.
-            edited_after: self.edited.is_some_and(|edited| edited >= entry.number)
+            edited_after: (self.edited.is_some_and(|edited| edited >= entry.number)
+                || self.edited_at.is_some_and(|edited| edited >= entry.at))
                 && end != End::Refused,
             by_subagent: entry.by_subagent,
             directory: self.elsewhere(entry),
@@ -221,6 +235,7 @@ impl Record {
         match self.from {
             _ if self.gap || self.gone() > 0 => Mark::NotCheckable,
             From::Stream => Mark::NotFound,
+            From::Hooks if !self.heard => Mark::NotCheckable,
             From::Hooks => Mark::NotSeen,
         }
     }
