@@ -226,14 +226,13 @@ impl Bookmarks {
     }
 }
 
-/// Why a page is not bookmarked, if it is not.
+/// Why a page is not bookmarked, if it is not. One opened from text withheld from agents is
+/// (the author, 2026-12-28).
 fn refusal(page: &super::pages::Page) -> Option<&'static str> {
     if page.agent.is_some() {
         Some("An agent's page is not bookmarked")
     } else if page.file.is_some() {
         Some("A file's page is not bookmarked")
-    } else if page.withheld {
-        Some("A page opened from text withheld from agents is not bookmarked")
     } else {
         None
     }

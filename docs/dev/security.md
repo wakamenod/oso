@@ -537,10 +537,14 @@ features beyond the browser (T11).
   private (`0600`) and hold the `http:` and `https:` addresses the person bookmarked with `D`,
   their titles and when, and a deleted address with when, for 90 days: at most 2,000 and 2 MiB,
   never an address with a user or a password, nor its fragment, nor its query when a parameter
-  is named as a credential (the rule of `browser/pages` above), nor an agent's page, a file's
-  page or one opened from withheld text. A file it could not read is never replaced. The agent
-  channel never reads it, `*Bookmarks*` is withheld from agents, and so are the echo of `D`
-  and `k`'s question, which name a title. Nothing is sent anywhere.
+  is named as a credential (the rule of `browser/pages` above), nor an agent's page or a file's
+  page. A file it could not read is never replaced. The agent channel never reads it,
+  `*Bookmarks*` is withheld from agents, and so are the echo of `D` and `k`'s question, which
+  name a title. Nothing is sent anywhere. A page opened from text withheld from agents may be
+  bookmarked (the author, 2026-12-28), and the bookmark does not say that it was. Opened again
+  from its bookmark, it is a page the person opened, no longer one from withheld text: the
+  history and `browser/pages` keep it, its buffer's name gives agents its host, and on a site of
+  `[browser] agent_read_sites` they may read it.
 - The hosts' icons (ADR 0253, "Icons"), `browser/icons` in oso's state directory, are private
   (`0600`) and hold sites' pixels by host: only the hosts that a saved page or a bookmark names,
   and their parents, at most 600 and 4 MiB, each icon at most 32 pixels a side, so the file

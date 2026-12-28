@@ -249,11 +249,14 @@ only, beside `C-c t`, `C-c a` and `C-c j` (Q1):
 - **`D` on a page** (`browser-bookmark-page`) adds its address and title to the bookmarks, the
   newest first. An address already there gets the page's title and moves first. The echo area
   says "Bookmarked TITLE".
-- **Refused:** an agent's page, a file page (`W`), a page opened from withheld text (ADR 0198,
-  as the history leaves those out), and an address that is not `http:` or `https:`, has a user
-  or a password, or is over 2 KiB. The fragment is dropped, as the history drops it (Q10), and
-  the query when a parameter is named as a credential, as `browser/pages` drops it ("Tokens in
-  an address").
+- **Refused:** an agent's page, a file page (`W`), and an address that is not `http:` or
+  `https:`, has a user or a password, or is over 2 KiB. *Amended (the author, 2026-12-28):* a
+  page opened from withheld text (ADR 0198) was refused too, as the history leaves those out; it
+  is now bookmarked as any page of the person's. The history and `browser/pages` still leave that
+  page out, and the echo stays withheld. Opened again from its bookmark, the address is one the
+  person opened, so its page is as any other of theirs. The fragment is dropped, as the history
+  drops it (Q10), and the query when a parameter is named as a credential, as `browser/pages`
+  drops it ("Tokens in an address").
 - **The file:** `browser/bookmarks` under the state directory, mode `0600`, one JSON object a
   line: `address`, `title` (as the modeline shows it, at most 256 bytes) and `added`, a Unix
   time. At most 2,000 bookmarks and 2 MiB. A thread reads it at the browser's start, as the

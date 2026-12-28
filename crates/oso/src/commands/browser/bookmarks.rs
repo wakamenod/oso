@@ -17,7 +17,7 @@ pub const DELETE_YES: &str = "browser-bookmark-delete-confirmed";
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "browser-bookmark-page",
-        doc: "Bookmark the selected web page: its address, without the part after #, and its title go first in the bookmarks, which C-c w b lists. A page bookmarked already takes its new title and goes first.\n\nRefused for an agent's page, a file's page, a page opened from text withheld from agents, and an address that is not http: or https:, has a user or a password, or is over 2 KiB. The bookmarks are kept in browser/bookmarks under the state directory, readable by you alone. D on a page.",
+        doc: "Bookmark the selected web page: its address, without the part after #, and its title go first in the bookmarks, which C-c w b lists. A page bookmarked already takes its new title and goes first.\n\nRefused for an agent's page, a file's page, and an address that is not http: or https:, has a user or a password, or is over 2 KiB. The bookmarks are kept in browser/bookmarks under the state directory, readable by you alone. D on a page.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: bookmark_page,

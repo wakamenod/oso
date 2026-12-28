@@ -313,7 +313,7 @@ fn the_thread_writes_bookmarks_and_deletions_and_a_new_start_reads_them() {
 }
 
 #[test]
-fn an_agent_s_a_file_s_and_a_withheld_page_are_refused() {
+fn an_agent_s_and_a_file_s_page_are_refused_and_a_withheld_one_is_not() {
     let mut editor = Editor::default();
     let mut page = |edit: fn(&mut super::super::pages::Page)| {
         let buffer = editor.add_page_buffer("*web*");
@@ -327,5 +327,13 @@ fn an_agent_s_a_file_s_and_a_withheld_page_are_refused() {
         page(|page| page.agent = Some(crate::channel::Connection { run: 1, number: 1 })).is_some()
     );
     assert!(page(|page| page.file = Some("file:///tmp/a.html".into())).is_some());
-    assert!(page(|page| page.withheld = true).is_some());
+    assert_eq!(page(|page| page.withheld = true), None);
+    // `W` opens a file's page withheld: it is refused as a file's all the same.
+    assert!(
+        page(|page| {
+            page.withheld = true;
+            page.file = Some("file:///tmp/a.html".into());
+        })
+        .is_some()
+    );
 }
