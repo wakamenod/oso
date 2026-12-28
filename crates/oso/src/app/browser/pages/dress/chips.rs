@@ -6,6 +6,8 @@
 //!
 //! - A chip has a cell's width of fill at each end, or a message's box its own room (ADR 0301, as
 //!   amended), and its corners are rounded by half a row.
+//! - Each glyph is in the cells of its cluster, as on oso's grid (`cells`), so a row takes the
+//!   cells its panel has for it, whatever the font's advance is in pixels.
 //! - The ask line's chip places each piece of its text at its own cell, so that its cursor's box
 //!   and its composition's underlines are where the input method is told they are (ADR 0323).
 //! - A coverage glyph is blended over the fill in sRGB, as the renderer blends text; a colour
@@ -14,6 +16,8 @@
 use std::ops::Range;
 
 use oso_platform::text::{CellMetrics, FontStyle, GlyphFormat, TextSystem};
+
+mod cells;
 
 /// A run of a chip's text, in one colour, sRGB bytes, and one style.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -80,23 +84,18 @@ pub(super) fn paint_panel(
         rgba: [fill[0], fill[1], fill[2], 255].repeat((width * height) as usize),
     };
     outline(&mut picture, edge);
-    let room = (width - 2 * pad) as f32 + 0.5;
+    let room = ((width - 2 * pad) as f32 / metrics.width.max(1.0)) as usize;
     let mut glyphs = Vec::new();
     for (index, runs) in rows.iter().enumerate() {
         let baseline = metrics.ascent + (down + index as u32 * row_height) as f32;
-        let mut pen = 0.0_f32;
+        let mut column = 0;
         for run in runs.iter().filter(|run| !run.text.is_empty()) {
-            system.shape(run.text, run.style, &mut glyphs);
-            let start = pen;
-            for glyph in &glyphs {
-                pen = pen.max(start + glyph.x + glyph.advance);
-                if start + glyph.x + glyph.advance > room {
-                    continue;
-                }
+            column = cells::place(system, (run.text, run.style), column, &mut glyphs);
+            for glyph in glyphs.iter().filter(|glyph| glyph.cells.end <= room) {
                 let Some(bitmap) = system.rasterize(glyph.key) else {
                     continue;
                 };
-                let left = pad as f32 + start + glyph.x;
+                let left = pad as f32 + glyph.x;
                 let x = left.round() as i64 + i64::from(bitmap.left);
                 let y = (baseline - glyph.y).round() as i64 - i64::from(bitmap.top);
                 put(&mut picture, &bitmap, (x, y), &(0..i64::MAX), run.colour);
@@ -142,13 +141,12 @@ pub(super) fn paint_line(
     let mut glyphs = Vec::new();
     let mut texts = |picture: &mut Picture, clip: &Range<i64>, over: Option<[u8; 3]>| {
         for (column, text, colour, style) in &line.texts {
-            system.shape(text, *style, &mut glyphs);
+            cells::place(system, (text, *style), *column, &mut glyphs);
             for glyph in &glyphs {
                 let Some(bitmap) = system.rasterize(glyph.key) else {
                     continue;
                 };
-                let left = *column as f32 * metrics.width + glyph.x;
-                let x = left.round() as i64 + i64::from(bitmap.left);
+                let x = glyph.x.round() as i64 + i64::from(bitmap.left);
                 let y = (metrics.ascent - glyph.y).round() as i64 - i64::from(bitmap.top);
                 put(picture, &bitmap, (x, y), clip, over.unwrap_or(*colour));
             }
@@ -447,5 +445,96 @@ mod tests {
         assert_eq!(pixel(&picture, 8 * 8, 8), opaque(INK));
         assert_eq!(pixel(&picture, 8 * 8 + 4, 0), opaque(EDGE));
         assert!(paint_line(&mut Blocks, &line, (FILL, EDGE), (16, 16)).is_none());
+    }
+
+    /// The pixels of row `row`'s cell `cell` in `picture`, its text in `inside` with cells
+    /// `width` x `height`, that are not the fill.
+    fn inked(
+        picture: &super::Picture,
+        inside: u32,
+        [width, height]: [u32; 2],
+        at: [u32; 2],
+    ) -> usize {
+        let [row, cell] = at;
+        let (left, top) = (inside + cell * width, inside + row * height);
+        (top..top + height)
+            .flat_map(|y| (left..left + width).map(move |x| (x, y)))
+            .filter(|&(x, y)| pixel(picture, x, y)[..3] != FILL)
+            .count()
+    }
+
+    /// Every letter of a message is in its own cell and none is left out, at any font size and
+    /// scale, though the font's advance is not a whole number of pixels: in Latin, in Japanese, and
+    /// after an error's mark (ADR 0301, ADR 0323).
+    #[test]
+    fn a_messages_letters_are_all_drawn_in_their_cells_at_any_size_and_scale() {
+        const INSIDE: u32 = 12;
+        let latin = "Apageopenedfromtextwithheldfromagentsisnotbookmarked";
+        let japanese = "\u{3042}\u{6f22}".repeat(13);
+        let mut lost = Vec::new();
+        for tenths in (80..=240).step_by(5) {
+            for scale in [1.0, 1.25, 1.5, 2.0] {
+                let font = crate::text::Font::new(None, tenths, None, scale);
+                let (base, mut scaled, _) = crate::text::load_both(&font);
+                let metrics = scaled.metrics();
+                let cell = [metrics.width as u32, metrics.height as u32];
+                let run = |text, style| Run {
+                    text,
+                    colour: INK,
+                    style,
+                };
+                let rows = [
+                    vec![run(latin, FontStyle::Regular)],
+                    vec![run(&japanese, FontStyle::Regular)],
+                    vec![
+                        run("✕ ", FontStyle::Regular),
+                        run(&latin[2..], FontStyle::Regular),
+                    ],
+                ];
+                let size = (
+                    52 * cell[0] + 2 * INSIDE,
+                    rows.len() as u32 * cell[1] + 2 * INSIDE,
+                );
+                let look = Look {
+                    inside: [INSIDE; 2],
+                    ..Look::on_cells(base.metrics())
+                };
+                let picture = paint_panel(&mut *scaled, &rows, (FILL, FILL), size, look).unwrap();
+                for row in 0..3 {
+                    // The space after the mark draws nothing.
+                    for at in (0..52).filter(|&at| (row, at) != (2, 1)) {
+                        if inked(&picture, INSIDE, cell, [row, at]) == 0 {
+                            lost.push((tenths, scale, row, at));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(lost.is_empty(), "{} cells empty: {lost:?}", lost.len());
+    }
+
+    /// A long answer's letters stay in the cells its cursor's box is counted in.
+    #[test]
+    fn an_ask_lines_letters_are_all_in_their_cells_at_any_size_and_scale() {
+        for tenths in (80..=240).step_by(5) {
+            for scale in [1.0, 1.25, 1.5, 2.0] {
+                let font = crate::text::Font::new(None, tenths, None, scale);
+                let (mut base, _, _) = crate::text::load_both(&font);
+                let metrics = base.metrics();
+                let cell = [metrics.width as u32, metrics.height as u32];
+                let line = Line {
+                    fills: Vec::new(),
+                    texts: vec![(0, "n".repeat(60) + " n", INK, FontStyle::Regular)],
+                    caret: None,
+                    composed: None,
+                };
+                let size = (64 * cell[0], cell[1]);
+                let picture = paint_line(&mut *base, &line, (FILL, FILL), size).unwrap();
+                let empty: Vec<u32> = (0..64)
+                    .filter(|&at| inked(&picture, 0, cell, [0, at]) == 0)
+                    .collect();
+                assert_eq!(empty, [60, 62, 63], "{tenths} tenths at {scale}");
+            }
+        }
     }
 }
