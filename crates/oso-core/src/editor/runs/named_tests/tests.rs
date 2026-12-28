@@ -182,6 +182,13 @@ fn what_a_call_says_is_known_only_where_reading_tells_it() {
         ("`a $b #c`", "a $b #c"),
         ("'${a}'", "${a}"),
         ("Shop::Sum", "Shop::Sum"),
+        ("r", "r"),
+        // Dart's.
+        (r"r'a\d+ ${b}$'", r"a\d+ ${b}$"),
+        ("\"it's \"\n    'one ' r'\\name'", r"it's one \name"),
+        ("'''it's '''", "it's "),
+        (r#"r"""a "\" b""""#, r#"a "\" b"#),
+        ("'' 'a'", "a"),
     ] {
         assert_eq!(said(name).as_deref(), Some(what), "{name}");
     }
@@ -195,6 +202,12 @@ fn what_a_call_says_is_known_only_where_reading_tells_it() {
         r"'a\nb'",
         r"'a\'",
         &long,
+        "'a' b",
+        "'a' /* b */ 'c'",
+        r"'a' 'b\n'",
+        "'''\na'''",
+        "'''a''",
+        "r'a",
     ] {
         assert_eq!(said(name), None, "{name}");
     }

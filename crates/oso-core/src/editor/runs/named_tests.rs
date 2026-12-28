@@ -134,29 +134,57 @@ impl<'a, I: Iterator<Item = &'a Defun>> Functions<'a, I> {
     }
 }
 
-/// What the name at `range` says as the code runs: a literal's text, or the name of a constant.
-/// `None` where only running tells it.
+/// What the name at `range` says as the code runs: a literal's text, or that of several side by side,
+/// or the name of a constant. `None` where only running tells it.
 fn said(text: &Rope, range: &Range<usize>) -> Option<String> {
     if range.is_empty() || range.len() > MAX_NAME {
         return None;
     }
     let name = text.slice(range.clone()).to_string();
-    let Some(quote) = name.chars().next().filter(|c| "\"'`".contains(*c)) else {
+    if !name.strip_prefix('r').unwrap_or(&name).starts_with(QUOTES) {
         return Some(name);
-    };
-    let inner = name.strip_prefix(quote)?.strip_suffix(quote)?;
+    }
     let mut said = String::new();
-    let mut chars = inner.chars().peekable();
-    while let Some(c) = chars.next() {
-        match c {
-            // `\'` is the quote; what a letter after it stands for differs by language.
-            '\\' => said.push(chars.next().filter(char::is_ascii_punctuation)?),
-            // `${…}` and `#{…}` are filled in as it runs.
-            '$' | '#' if quote != '\'' && chars.peek() == Some(&'{') => return None,
-            c => said.push(c),
-        }
+    let mut rest = name.as_str();
+    while !rest.is_empty() {
+        rest = literal(rest, &mut said)?.trim_start();
     }
     (!said.is_empty()).then_some(said)
+}
+
+const QUOTES: [char; 3] = ['"', '\'', '`'];
+
+/// Puts what the literal that `text` starts with says in `said`, and gives what stands after it. With
+/// an `r` before it, or in three quotes, it is Dart's.
+fn literal<'a>(text: &'a str, said: &mut String) -> Option<&'a str> {
+    let raw = text.strip_prefix('r');
+    let text = raw.unwrap_or(text);
+    let quote = text.chars().next().filter(|c| QUOTES.contains(c))?;
+    let three = quote.to_string().repeat(3);
+    let close = if text.starts_with(&three) {
+        &three
+    } else {
+        &three[..1]
+    };
+    let mut rest = text.strip_prefix(close)?;
+    loop {
+        if let Some(after) = rest.strip_prefix(close) {
+            return Some(after);
+        }
+        let mut chars = rest.chars();
+        match chars.next()? {
+            // `\'` is the quote; what a letter after it stands for differs by language.
+            '\\' if raw.is_none() => said.push(chars.next().filter(char::is_ascii_punctuation)?),
+            // `${…}` and `#{…}` are filled in as it runs. A Dart string with code in it has no name.
+            '$' | '#' if raw.is_none() && quote != '\'' && chars.as_str().starts_with('{') => {
+                return None;
+            }
+            // Dart leaves out a first line that is blank.
+            '\n' | '\r' if close.len() == 3 => return None,
+            c => said.push(c),
+        }
+        rest = chars.as_str();
+    }
 }
 
 #[cfg(test)]

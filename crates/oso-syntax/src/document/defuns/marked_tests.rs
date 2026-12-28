@@ -187,6 +187,95 @@ fn a_test_of_javascript_and_typescript_is_a_call_with_its_suites() {
     assert_eq!(tests(&document), ["other::b"]);
 }
 
+const DART: &str = r##"
+import 'package:test/test.dart';
+
+void main() {
+  setUp(() {});
+  test('adds', () {});
+  test("it\'s $1", () async {
+    test('inside', () {});
+  }, skip: true);
+  group('outer', () {
+    group("inner's", () {
+      testWidgets('deep', (tester) async {
+        await tester.tap(find.text('no'));
+      });
+    });
+    test('of a line that goes on '
+        'in another', () => expect(1, 1));
+    test(r'^a\d$', timeout: long, () {});
+    test("""three 'quotes'""", run);
+    test('$name', () {});
+    test("n ${n + 1}", () {});
+    test('a' 'b $c', () {});
+    test('costs \$5', () {});
+    test('a\nb', () {});
+    test("""
+on a line of its own""", () {});
+    test(name, () {});
+    test('a' + b, () {});
+  });
+  group(Shop, () {
+    test('sums', () {});
+  });
+  for (final n in [1, 2]) test('$n', () {});
+  // test('commented', () {});
+  final text = "test('no', () {});";
+  page.test('c', () {});
+  tester('d', () {});
+  test('no function');
+}
+"##;
+
+/// A name that oso does not read, as one with code in it, is one with no name, never a wrong one.
+#[test]
+fn a_dart_test_is_a_call_with_its_groups_and_a_name_that_is_read_right_or_not_at_all() {
+    let found = [
+        "adds",
+        "it's $1",
+        "inside",
+        "outer::inner's::deep",
+        "outer::of a line that goes on in another",
+        r"outer::^a\d$",
+        "outer::three 'quotes'",
+        "outer::",
+        "outer::",
+        "outer::",
+        "outer::costs $5",
+        "outer::",
+        "outer::",
+        "outer::",
+        "outer::",
+        "::sums",
+        "",
+    ];
+    let mut document = highlighted(Language::Dart, DART);
+    assert_eq!(tests(&document), found);
+    let defuns: Vec<_> = (document.defuns().iter())
+        .map(|defun| &DART[defun.name.clone()])
+        .collect();
+    assert_eq!(defuns, ["main"]);
+    // An edit puts code in a name, and takes it out.
+    after(&mut document, "'sums'", "'sums $n'");
+    assert_eq!(tests(&document)[15], "::");
+    after(&mut document, "'sums $n'", "'adds'");
+    assert_eq!(tests(&document)[15], "::adds");
+}
+
+/// A string of very many parts costs each piece of the text it is in a look at a few of them.
+#[test]
+fn a_dart_string_without_end_is_no_name_and_is_not_read_through() {
+    let long = r"\$ ".repeat(10_000);
+    let many = "'a' ".repeat(2_000);
+    let text = format!(
+        "void main() {{\n  test('{long}', () {{}});\n  test({many}, () {{}});\n  test('b', () {{}});\n}}\n"
+    );
+    let started = Instant::now();
+    assert_eq!(tests(&highlighted(Language::Dart, &text)), ["", "", "b"]);
+    assert!(started.elapsed().as_secs() < 20, "{:?}", started.elapsed());
+}
+
 /// As a generated file may hold them: read within the limits, each once.
 #[test]
 fn many_tests_in_one_suite_are_all_read() {

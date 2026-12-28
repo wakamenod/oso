@@ -15,9 +15,9 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use oso_core::buffer::{Buffer, BufferId};
+use oso_core::buffer::{Buffer, BufferId, Mode};
 use oso_core::complete::Candidate;
-use oso_core::editor::{NamedTest, TestsAsked};
+use oso_core::editor::{Editor, NamedTest, TestsAsked};
 use oso_core::minibuffer::PromptId;
 use oso_core::rope::Rope;
 
@@ -85,7 +85,7 @@ impl App {
             return self.editor.echo(NOT_TRUSTED);
         };
         let path = (self.editor.buffer(buffer)).and_then(|of| of.path().map(Path::to_path_buf));
-        let known = self.editor.named_tests(buffer);
+        let known = known_tests(&self.editor, buffer);
         let has_tests = path.as_deref().is_some_and(has_tests);
         if which != TestsAsked::All && has_tests && known.is_none() {
             return self
@@ -195,6 +195,14 @@ impl App {
             self.runs.testing.shown = None;
         }
     }
+}
+
+/// The tests in `buffer` that a command can be for. Dart's are found, but nothing runs them yet (ADR 0361,
+/// step 6): its files are as those with none.
+fn known_tests(editor: &Editor, buffer: BufferId) -> Option<Vec<NamedTest>> {
+    let known = editor.named_tests(buffer)?;
+    let is_dart = (editor.buffer(buffer)).is_some_and(|of| of.mode() == Mode::Dart);
+    Some(if is_dart { Vec::new() } else { known })
 }
 
 /// Whether oso reads the tests of files as `path`.
