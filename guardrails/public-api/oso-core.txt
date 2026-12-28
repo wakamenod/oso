@@ -6648,6 +6648,7 @@ impl core::fmt::Debug for oso_core::editor::NamedPreview
 pub fn oso_core::editor::NamedPreview::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::NamedPreview
 pub struct oso_core::editor::NamedTest
+pub oso_core::editor::NamedTest::call: bool
 pub oso_core::editor::NamedTest::modules: alloc::vec::Vec<alloc::string::String>
 pub oso_core::editor::NamedTest::name: alloc::string::String
 pub oso_core::editor::NamedTest::range: core::ops::range::Range<usize>
@@ -10782,6 +10783,7 @@ pub fn oso_core::rope::TextSummary::add_summary(&mut self, &Self)
 pub mod oso_core::syntax
 pub enum oso_core::syntax::DefunKind
 pub oso_core::syntax::DefunKind::Block
+pub oso_core::syntax::DefunKind::Case
 pub oso_core::syntax::DefunKind::Constant
 pub oso_core::syntax::DefunKind::Element
 pub oso_core::syntax::DefunKind::Function
@@ -10793,6 +10795,7 @@ pub oso_core::syntax::DefunKind::Mark
 pub oso_core::syntax::DefunKind::Method
 pub oso_core::syntax::DefunKind::Module
 pub oso_core::syntax::DefunKind::Preview
+pub oso_core::syntax::DefunKind::Suite
 pub oso_core::syntax::DefunKind::Table
 pub oso_core::syntax::DefunKind::Test
 pub oso_core::syntax::DefunKind::Trigger

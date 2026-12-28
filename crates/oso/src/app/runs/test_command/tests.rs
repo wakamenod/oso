@@ -15,6 +15,7 @@ fn test(modules: &[&str], name: &str) -> NamedTest {
         name: name.to_owned(),
         modules: modules.iter().map(|name| (*name).to_owned()).collect(),
         range: 0..1,
+        call: false,
     }
 }
 

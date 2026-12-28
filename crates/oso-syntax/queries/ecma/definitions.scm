@@ -37,3 +37,109 @@
       name: (identifier) @name
       value: [(arrow_function) (function_expression)]))
 ] @definition.function
+
+; A test (ADR 0361), as a mark: a call with a name and a function, or one that holds some. Its name is
+; its literal's. One with a name that is made as it runs, as those of `it.each`, has none.
+((call_expression
+  function: [
+    (identifier) @_test
+    (member_expression
+      object: (identifier) @_test
+      property: (property_identifier) @_how)
+  ]
+  arguments: (arguments
+    .
+    [
+      (string)
+      (template_string)
+    ] @name
+    .
+    (_))) @definition.case
+  (#any-of? @_test "test" "it")
+  (#any-of? @_how "only" "skip" "concurrent" "sequential" "failing" "fails"))
+
+((call_expression
+  function: [
+    (identifier) @_test
+    (member_expression
+      object: (identifier) @_test
+      property: (property_identifier) @_how)
+  ]
+  arguments: (arguments
+    .
+    (_)
+    [
+      (arrow_function)
+      (function_expression)
+    ])) @definition.case
+  (#any-of? @_test "test" "it")
+  (#any-of? @_how "only" "skip" "concurrent" "sequential" "failing" "fails"))
+
+((call_expression
+  function: (call_expression
+    function: (member_expression
+      object: [
+        (identifier) @_test
+        (member_expression
+          object: (identifier) @_test)
+      ]
+      property: (property_identifier) @_each))
+  arguments: (arguments
+    .
+    (_)
+    .
+    (_))) @definition.case
+  (#any-of? @_test "test" "it")
+  (#eq? @_each "each"))
+
+((call_expression
+  function: [
+    (identifier) @_suite
+    (member_expression
+      object: (identifier) @_suite
+      property: (property_identifier) @_how)
+  ]
+  arguments: (arguments
+    .
+    [
+      (string)
+      (template_string)
+    ] @name
+    .
+    (_))) @definition.suite
+  (#any-of? @_suite "describe" "suite")
+  (#any-of? @_how "only" "skip" "concurrent" "sequential" "failing" "fails"))
+
+((call_expression
+  function: [
+    (identifier) @_suite
+    (member_expression
+      object: (identifier) @_suite
+      property: (property_identifier) @_how)
+  ]
+  arguments: (arguments
+    .
+    (_)
+    [
+      (arrow_function)
+      (function_expression)
+    ])) @definition.suite
+  (#any-of? @_suite "describe" "suite")
+  (#any-of? @_how "only" "skip" "concurrent" "sequential" "failing" "fails"))
+
+((call_expression
+  function: (call_expression
+    function: (member_expression
+      object: [
+        (identifier) @_suite
+        (member_expression
+          object: (identifier) @_suite)
+      ]
+      property: (property_identifier) @_each))
+  arguments: (arguments
+    .
+    (_)
+    .
+    (_))) @definition.suite
+  (#any-of? @_suite "describe" "suite")
+  (#eq? @_each "each"))

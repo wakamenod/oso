@@ -1,4 +1,4 @@
-//! Tests of the tests that Rust's and Go's definitions queries mark (ADR 0361).
+//! Tests of the tests that the definitions queries mark (ADR 0361).
 //!
 //! Must not depend on: the worker; these call a document directly.
 
@@ -17,7 +17,8 @@ use crate::language::Language;
 fn tests(document: &Document) -> Vec<String> {
     let text = document.text.to_string();
     let defuns = document.defuns();
-    assert!((defuns.iter()).all(|defun| defun.kind != DefunKind::Test));
+    let marks = [DefunKind::Test, DefunKind::Case, DefunKind::Suite];
+    assert!((defuns.iter()).all(|defun| !marks.contains(&defun.kind)));
     let mut buffer = Buffer::from_text("a", &text);
     // A mode whose text is parsed; which one it is does not matter here.
     buffer.set_mode(Mode::Rust);
@@ -106,5 +107,97 @@ fn a_long_run_of_attributes_is_read_within_the_limits() {
     let document = highlighted(Language::Rust, &text);
     assert_eq!(document.defuns().iter().count(), 2);
     assert_eq!(tests(&document), ["last"]);
+    assert!(started.elapsed().as_secs() < 20, "{:?}", started.elapsed());
+}
+
+#[test]
+fn a_python_test_has_its_classes_and_starts_at_its_decorators() {
+    let text = "def test_top(): pass\nasync def test_waits(): pass\ndef helper(): pass\n\
+                class TestA(Base):\n    def test_in(self): pass\n    def setUp(self): pass\n\
+                \x20   @mark.skip(reason='x')\n    @other\n    def test_marked(self):\n        def test_no(): pass\n\
+                \x20   class Inner:\n        def test_deep(self): pass\n\
+                def contest(): pass\ns = 'def test_text(): pass'\n# def test_comment(): pass\n";
+    let document = highlighted(Language::Python, text);
+    let found = [
+        "test_top",
+        "test_waits",
+        "TestA::test_in",
+        "TestA::test_marked",
+        "TestA::Inner::test_deep",
+    ];
+    assert_eq!(tests(&document), found);
+    let at = text.find("@mark").unwrap();
+    assert!((document.defuns().marks()).any(|mark| mark.range.start == at));
+}
+
+/// A test whose name only running tells is one with no name, never left out.
+#[test]
+fn a_ruby_test_is_a_method_or_a_call_with_a_block() {
+    let text = "class ATest < Minitest::Test\n  def test_ok; end\n  def testing; end\n  test \"with words\" do\n  end\n  \
+                test NAME do\n  end\nend\nRSpec.describe Shop::Sum do\n  it \"adds\" do\n  end\n  it 'isn\\'t' do\n  end\n  \
+                context \"when #{odd}\" do\n    specify { is_expected }\n    it(\"each #{n}\") { }\n  end\n  \
+                it \"is later\"\n  page.it(\"no\") { }\nend\ntest \"no block\"\n";
+    let found = [
+        "ATest::test_ok",
+        "with words",
+        "",
+        "Shop::Sum::adds",
+        "Shop::Sum::isn't",
+        "Shop::Sum::::",
+        "Shop::Sum::::",
+    ];
+    assert_eq!(tests(&highlighted(Language::Ruby, text)), found);
+}
+
+const SPEC: &str = "test('adds', () => {});\ntest(\"it\\'s\", async function () {});\n\
+    describe('outer', () => {\n  describe(`inner`, () => { it('deep', () => {}); });\n  \
+    it.only('alone', () => {});\n  it(`n ${n}`, () => {});\n  it(name, () => {});\n  \
+    it.each([1, 2])('is %i', (n) => {});\n  it.each`a | b`('is $a', () => {});\n  it('named', run);\n});\n\
+    describe.each([1])('of %i', () => { test.skip('x', () => {}); });\n\
+    it('last', { skip: true }, () => {});\n\
+    it.todo('later');\ntest('no function');\n/a/.test('b', c);\npage.test('c', () => {});\ntesting('d', () => {});\n";
+
+#[test]
+fn a_test_of_javascript_and_typescript_is_a_call_with_its_suites() {
+    let found = [
+        "adds",
+        "it's",
+        "outer::inner::deep",
+        "outer::alone",
+        "outer::",
+        "outer::",
+        "outer::",
+        "outer::",
+        "outer::named",
+        "::x",
+        "last",
+    ];
+    for language in [Language::JavaScript, Language::TypeScript, Language::Tsx] {
+        assert_eq!(tests(&highlighted(language, SPEC)), found, "{language:?}");
+    }
+    // Typed as a text comes in, and one that an edit makes or unmakes.
+    let mut document = highlighted(
+        Language::TypeScript,
+        "describe('a', () => {\n  it('b', () => {});\n});\n",
+    );
+    after(&mut document, "it(", "its(");
+    assert_eq!(tests(&document), [""; 0]);
+    after(&mut document, "its(", "it(");
+    after(&mut document, "'a'", "'other'");
+    assert_eq!(tests(&document), ["other::b"]);
+}
+
+/// As a generated file may hold them: read within the limits, each once.
+#[test]
+fn many_tests_in_one_suite_are_all_read() {
+    let calls: String = (0..3_000)
+        .map(|n| format!("  it('t{n}', () => {{ f({n}); }});\n"))
+        .collect();
+    let started = Instant::now();
+    let document = highlighted(
+        Language::JavaScript,
+        &format!("describe('all', () => {{\n{calls}}});\n"),
+    );
+    assert_eq!(tests(&document).len(), 3_000);
     assert!(started.elapsed().as_secs() < 20, "{:?}", started.elapsed());
 }

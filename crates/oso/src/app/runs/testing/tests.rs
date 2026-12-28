@@ -17,6 +17,7 @@ fn test(name: &str, range: std::ops::Range<usize>) -> NamedTest {
         name: name.into(),
         modules: Vec::new(),
         range,
+        call: false,
     }
 }
 

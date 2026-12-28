@@ -8,7 +8,9 @@ use super::{MAX_MODULES, MAX_NAME, MAX_TESTS, tests_of};
 use crate::buffer::{Buffer, Mode};
 use crate::editor::Editor;
 use crate::rope::Rope;
-use crate::syntax::DefunKind::{Function, Implementation, Mark, Module, Test};
+use crate::syntax::DefunKind::{
+    Case, Function, Implementation, Mark, Method, Module, Suite, Test, Type,
+};
 use crate::syntax::{Defun, DefunKind, Defuns, Highlights};
 
 fn defun(range: Range<usize>, name: Range<usize>, kind: DefunKind) -> Defun {
@@ -137,4 +139,63 @@ fn a_buffer_has_them_once_its_definitions_are_known() {
     let editor = Editor::with_buffer(buffer);
     let tests = editor.named_tests(id(&editor)).unwrap();
     assert_eq!((tests.len(), tests[0].range.clone()), (1, 0..text.len()));
+}
+
+#[test]
+fn a_method_in_a_class_is_a_test_and_a_call_is_one_by_itself() {
+    let text = "class A: def test_a def b";
+    let found = vec![
+        part(text, text, "A", Type),
+        part(text, "def test_a", "test_a", Method),
+        part(text, "def test_a", "test_a", Test),
+        part(text, "def b", "b", Method),
+    ];
+    assert_eq!(named(text, found), ["A::test_a"]);
+
+    let text = "d('s', it('a') it(b)) it('c')";
+    let nameless = |text: &str, call: &str| {
+        let start = text.find(call).unwrap();
+        defun(start..start + call.len(), start..start, Case)
+    };
+    let found = vec![
+        part(text, "d('s', it('a') it(b))", "'s'", Suite),
+        part(text, "it('a')", "'a'", Case),
+        nameless(text, "it(b)"),
+        part(text, "it('c')", "'c'", Case),
+    ];
+    let tests = tests_of(&Rope::from(text), &defuns(text, found.clone()));
+    assert!(tests.iter().all(|test| test.call));
+    assert_eq!(tests[1].range, found[2].range);
+    assert_eq!(named(text, found), ["s::a", "s::", "c"]);
+}
+
+#[test]
+fn what_a_call_says_is_known_only_where_reading_tells_it() {
+    let said = |name: &str| {
+        let text = Rope::from(name);
+        super::said(&text, &(0..name.len()))
+    };
+    for (name, what) in [
+        ("'a b'", "a b"),
+        (r"'it\'s'", "it's"),
+        (r#""a \\ b""#, r"a \ b"),
+        ("`a $b #c`", "a $b #c"),
+        ("'${a}'", "${a}"),
+        ("Shop::Sum", "Shop::Sum"),
+    ] {
+        assert_eq!(said(name).as_deref(), Some(what), "{name}");
+    }
+    let long = format!("'{}'", "x".repeat(MAX_NAME));
+    for name in [
+        "",
+        "''",
+        "'",
+        "`a ${b}`",
+        "\"a #{b}\"",
+        r"'a\nb'",
+        r"'a\'",
+        &long,
+    ] {
+        assert_eq!(said(name), None, "{name}");
+    }
 }
