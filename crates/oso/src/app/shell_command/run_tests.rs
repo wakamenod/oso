@@ -8,9 +8,10 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use super::{
-    Control, MAX_PIECE, MAX_SYNC_OUTPUT, Shared, ShellEvent, Start, TestTool, What, recipe_args,
-    run,
+    Control, MAX_PIECE, MAX_SYNC_OUTPUT, Program, Shared, ShellEvent, Start, TestTool, What,
+    recipe_args, run,
 };
+use crate::app::runs::program::Python;
 use crate::app::shell_command::text::End;
 use crate::git::TrustedRoot;
 use crate::terminal::shell;
@@ -180,10 +181,11 @@ fn a_named_program_gets_its_words_with_no_shell_and_only_while_trusted() {
     let trust = TrustedRoot::for_tests(base.clone());
     let named = |trust: &TrustedRoot| Start {
         what: What::Named {
-            program: "echo",
+            program: Program::Named("echo"),
             words: vec!["$HOME;".to_owned(), "a b".to_owned()],
             tests: None,
             trust: trust.clone(),
+            trusted: Vec::new(),
         },
         directory: base.clone(),
         ..start("", true)
@@ -207,13 +209,14 @@ fn a_run_of_tests_is_read_as_it_is_shown() {
 {"Action":"fail","Package":"ex.com/m/sub","Test":"T"}"#;
     let start = Start {
         what: What::Named {
-            program: "echo",
+            program: Program::Named("echo"),
             words: vec![event.to_owned()],
             tests: Some(TestTool::Go {
                 at: "/w".into(),
                 module: "ex.com/m".into(),
             }),
             trust: TrustedRoot::for_tests(base.clone()),
+            trusted: Vec::new(),
         },
         directory: base,
         read: true,
@@ -245,4 +248,52 @@ fn a_run_of_tests_is_read_as_it_is_shown() {
     assert_eq!(shown, "    s_test.go:6: no\n");
     assert_eq!(places[0].directory.as_deref(), Some("/w/sub"));
     assert_eq!(told.unwrap().failed(), 1);
+}
+
+/// A project's Python runs by the path of its link, by which it finds its environment, and is checked
+/// at the start: one that fails the check does not run, nor another in its place.
+#[test]
+fn a_project_s_python_starts_by_its_link_and_only_if_it_passes_the_check() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+    let base = std::env::temp_dir().canonicalize().unwrap();
+    let base = base.join(format!("oso-run-python-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let (root, bin) = (base.join("w"), base.join("w/.venv/bin"));
+    std::fs::create_dir_all(&bin).unwrap();
+    std::fs::write(root.join(".venv/pyvenv.cfg"), "").unwrap();
+    let real = base.join("python3");
+    std::fs::write(&real, "#!/bin/sh\necho \"$0 $*\"\n").unwrap();
+    symlink(&real, bin.join("python")).unwrap();
+    let mode = |path: &Path, mode| {
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+    };
+    for path in [&base, &root, &root.join(".venv"), &bin, &real] {
+        mode(path, 0o755);
+    }
+    mode(&root.join(".venv/pyvenv.cfg"), 0o644);
+    let asked = Start {
+        what: What::Named {
+            program: Program::Python(Python::Own),
+            words: vec!["-m".into(), "pytest".into()],
+            tests: None,
+            trust: TrustedRoot::for_tests(root.clone()),
+            trusted: Vec::new(),
+        },
+        directory: root.clone(),
+        ..start("", true)
+    };
+    let (text, end, _, _) = ran(&asked, None);
+    let link = bin.join("python");
+    assert_eq!(
+        (text, end),
+        (format!("{} -m pytest\n", link.display()), End::Code(0))
+    );
+    mode(&real, 0o777);
+    let (text, end, _, _) = ran(&asked, None);
+    let _ = std::fs::remove_dir_all(&base);
+    assert_eq!(text, "");
+    assert!(
+        matches!(&end, End::Failed(why) if why.contains("others can change it")),
+        "{end:?}"
+    );
 }

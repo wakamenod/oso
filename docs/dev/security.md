@@ -878,6 +878,36 @@ features beyond the browser (T11).
   read for the counts, the names and the places that the echo area and `*tests: NAME*` say. A test can fake them, so a run whose
   program failed is never said to have passed. `*tests: NAME*` is withheld from agents, as the output is.
 
+  **Python's tests** run by the project's own environment, `.venv/bin/python` in the root, with `-m pytest` or `-m unittest`:
+  a second program that **trusting a Python project lets it choose.** The prompt of the first time shows that path, and not
+  where the link leads. With nothing at `.venv` it is `python3` from `PATH`; for a worktree, see below. A `.venv` that is
+  there and fails a check is not passed over: oso says why, and nothing runs. The run's thread checks, by owners and modes
+  alone, right before each start and not only at the first prompt:
+
+  - `.venv` and its `bin` are directories in the root and no links, and `pyvenv.cfg` is a regular file under the root. They
+    and the link `python` are this user's, and only this user or root can change them or the way to them.
+  - The link may lead out of the root, as it mostly does, to the Python that the environment was made with. There it must be
+    a regular file that can run, this user's or root's, and not every user may change it or the way to it. A directory like
+    `/tmp`, where each entry stays its owner's, passes.
+  - **That a group may write there is accepted,** as Homebrew's own directory is its group's, `admin`, to write: a stricter
+    rule would refuse its Python. Inside the root it is refused. A program from `PATH` has no such check at all.
+
+  **What this does not stop:** a trusted project, or an agent that can write in it, can lead the link to any program of this
+  user or root, which then gets those words. It could put the same in a test, which runs anyway. A change made between the
+  check and the start, moments later, is not caught either. Access lists are not read, so one that lets another user write is
+  not seen.
+
+  **On Windows** oso reads no owners, so every `.venv` fails the check: where one is there, oso says so and nothing runs, not
+  `python3` from `PATH` either. That runs only where none is there.
+
+  **A worktree with nothing at `.venv`** runs its tests by its main repository's, under the same checks in that directory.
+  Both must be trusted, and the main repository must record the worktree back; that is looked at again before each start. If
+  it is not trusted, does not record the worktree back, or has a `.venv` that fails a check, oso says why and nothing runs.
+  In the first two cases oso does not look for a `.venv` there, so nothing runs also where there is none. Only where a
+  trusted one that records the worktree back has none either is it `python3` from `PATH`. The prompt shows the whole path of
+  the main repository's `python`. The packages there may be another branch's. Taking back the worktree's trust stops the run;
+  taking back the main repository's stops the next start.
+
   Before it starts, `y` to a question saves the project's unsaved files, as `C-x s` does; that question too is the person's alone.
 
   **The build runs the project's code with the person's rights,** outside any limit an agent works under. An agent that may

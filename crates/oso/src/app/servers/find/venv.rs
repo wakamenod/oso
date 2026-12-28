@@ -1,6 +1,7 @@
 //! The Python environment a server is given in a worktree that has none (ADR 0347, Q4): the main
 //! repository's `.venv`, by `VIRTUAL_ENV`. The caller finds the main repository, trusted and
-//! recording the worktree back.
+//! recording the worktree back. And the interpreter of a project's own environment, for a run of its
+//! tests (ADR 0361, step 5).
 //!
 //! Must not depend on: the UI thread or the editor; this looks at metadata alone, and reads and
 //! runs nothing in an environment.
@@ -8,6 +9,9 @@
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
+
+use oso_platform::privacy::{Writers, is_this_users, who_can_change};
+use oso_platform::process::Executable;
 
 use super::{Kind, judge};
 
@@ -56,6 +60,52 @@ fn checked(main: &Path) -> Result<PathBuf, String> {
     // ty tells the person that it failed to load the project when given one without.
     judge(&main, ".venv/pyvenv.cfg", Kind::File).map_err(|why| format!("its pyvenv.cfg: {why}"))?;
     Ok(venv)
+}
+
+/// The interpreter of the environment at `root`, an existing one, by its link's own path: Python finds
+/// the environment by the `pyvenv.cfg` beside the link. Or why it may not run, for a person.
+///
+/// `.venv` and its `bin` are directories and no links, and with the `pyvenv.cfg` and the link itself
+/// this user's, which no one else can change. The link mostly leads out of the root, to the Python
+/// it was made with: there a regular file is taken that only this user, root or a group may
+/// change, and the way to it, as Homebrew's own directory is its group's to write.
+/// `whose` it is begins the reason, as "the project's".
+pub(in crate::app) fn interpreter(root: &Path, whose: &str) -> Result<Executable, String> {
+    let inner = |why: String| format!("{whose} {VENV} is not used: {why}");
+    checked(root).map_err(inner)?;
+    let root = fs::canonicalize(root).map_err(|_| inner("its root cannot be read".into()))?;
+    let bin = root.join(VENV).join("bin");
+    for directory in [&root.join(VENV), &bin] {
+        if !fs::symlink_metadata(directory).is_ok_and(|of| of.is_dir()) {
+            return Err(inner(format!("{} is no directory", directory.display())));
+        }
+    }
+    judge(&root, ".venv/bin", Kind::Directory).map_err(|why| inner(format!("its bin: {why}")))?;
+    let link = bin.join("python");
+    let python = |why: &str| inner(format!("its python: {why}"));
+    let own = fs::symlink_metadata(&link).map_err(|_| python("it is not there"))?;
+    if !is_this_users(&own) {
+        return Err(python("another user owns it"));
+    }
+    let target = fs::canonicalize(&link).map_err(|_| python("it leads nowhere"))?;
+    let judged = who_can_change(&link).map_err(|_| python("it cannot be read"))?;
+    if !judged.metadata.is_file() {
+        return Err(python("it is not a regular file"));
+    }
+    let most = if target.starts_with(&root) {
+        Writers::Nobody
+    } else {
+        Writers::Group
+    };
+    if judged.file.max(judged.way) > most {
+        return Err(python("others can change it, or the way to it"));
+    }
+    Executable::absolute(link).map_err(|_| python("it cannot be run"))
+}
+
+/// Whether something is at `.venv` in `root`, or may be: one that cannot be looked at counts.
+pub(in crate::app) fn has_venv(root: &Path) -> bool {
+    !missing(&root.join(VENV))
 }
 
 /// Whether nothing is at `path`, a link that leads nowhere counting as something.

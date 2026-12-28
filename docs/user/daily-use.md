@@ -2054,10 +2054,13 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
   match: `C-n` moves to a row. oso forgets them when it ends, and never lists one that you yanked a secret into.
 - **In a project you trust,** the commands that its files name come below: the recipes of a `justfile`, the targets of a
   `Makefile`, the scripts of `package.json`, and the build and tests of cargo, go and swift. The row is just what runs.
-- **Tests** run by `cargo test` and `go test`, only in a project you trust. The first time in a project oso shows the command, and
+- **Tests** of Rust, Go and Python run by those languages' own tools, only in a project you trust. The first time in a project oso shows the command, and
   `RET` runs it; `C-u C-c c t` always shows it. With no test at the cursor or above it, the test command that ran last runs
   again, so you can mend the code and press `C-c c t` there. The end says what ran: `a::tests::adds passed`, `2 failed, 14 passed`
   or `No test ran: 1 ignored`. In Rust a file's tests are those whose path has the file's module, so those of `ba::x` run with `a`'s.
+- **Python's tests** run by `pytest` if the project's `.venv` has it, else by `unittest`. The Python is `.venv/bin/python` in the
+  project's root, or `python3` from `PATH` where there is no `.venv`. If others can change it, oso says so and runs nothing.
+  A worktree with no `.venv` uses its main repository's, which you must trust too: **the packages there may be another branch's.**
 - **When tests end,** `*tests: NAME*` takes the output's place: how many failed and passed, and of each test that failed its name,
   its place and the first 8 lines of why. There `n` and `p` go by the tests, and the code beside follows; `RET` goes to the code,
   `o` shows the whole output at that test, and `o` again comes back, `g` runs the tests again, and `q` closes the window and puts

@@ -87,6 +87,36 @@ impl Flow {
         }
     }
 
+    /// Writes `text` to the file `path`, and visits it.
+    fn visit(&mut self, path: &str, text: &str) {
+        let file = self.scratch.write(path, text.as_bytes());
+        let keys: Vec<String> = (file.to_str().unwrap().chars()).map(String::from).collect();
+        self.app
+            .send_keys(&format!("C-x C-f C-a C-k {} RET", keys.join(" ")));
+        let name = file.file_name().unwrap().to_str().unwrap().to_owned();
+        self.app.wait_for("the file and its project", |state| {
+            let project = (state["modeline"].as_str()).is_some_and(|line| line.contains("shop"));
+            state["buffer"]["name"] == *name && project
+        });
+    }
+
+    /// Sends `keys` until oso says `words`: the tests of a file are found on a thread, and a language
+    /// server may say something of its own.
+    fn says_to(&mut self, keys: &str, words: &str) {
+        let started = Instant::now();
+        loop {
+            self.app.send_keys(keys);
+            let state = self.app.wait_for("words", |state| {
+                state["echo"].as_str().is_some_and(|echo| !echo.is_empty())
+            });
+            if state["echo"].to_string().contains(words) {
+                return;
+            }
+            assert!(started.elapsed() < Duration::from_secs(20), "{state}");
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+
     /// Waits until the cursor is on `row` of the buffer `name`.
     fn at(&mut self, what: &str, name: &str, row: u64) {
         self.app.wait_for(what, |state| {
@@ -268,4 +298,71 @@ fn no_test_runs_in_a_project_that_is_not_trusted() {
         });
     }
     assert!(!flow.asked.exists());
+}
+
+const PYTHON: &str = "import unittest\n\nclass Adds(unittest.TestCase):\n    def test_a(self):\n        self.fail()\n";
+
+/// A project's own Python runs its tests, by the path that the prompt shows; once it fails a check,
+/// oso says why and no other runs in its place.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_project_s_own_python_runs_its_tests_until_it_fails_a_check() {
+    let mut flow = Flow::new("run-tests-python", true);
+    let at = flow.scratch.path().display().to_string();
+    flow.scratch.write("shop/.venv/pyvenv.cfg", b"");
+    let rule = "=".repeat(70);
+    let line = "-".repeat(70);
+    let failed = format!(
+        "test_a (t.test_a.Adds.test_a) ... FAIL\n\n{rule}\nFAIL: test_a (t.test_a.Adds.test_a)\n{line}\n\
+         Traceback (most recent call last):\n  File \"{at}/shop/t/test_a.py\", line 5, in test_a\n    \
+         self.fail()\nAssertionError: None\n\n{line}\nRan 1 test in 0.000s\n\nFAILED (failures=1)\n"
+    );
+    flow.scratch.write("failed", failed.as_bytes());
+    let script = format!(
+        "#!/bin/sh\necho \"$*\" >> '{at}/asked'\n\
+         trap \"echo >> '{at}/stopped'; exit 1\" TERM\n\
+         while [ -e '{at}/hold' ]; do sleep 0.1; done\ncat '{at}/failed'\nexit 1\n"
+    );
+    let python = (flow.scratch).write("shop/.venv/bin/python", script.as_bytes());
+    for path in [
+        "shop",
+        "shop/.venv",
+        "shop/.venv/bin",
+        "shop/.venv/bin/python",
+    ] {
+        set_mode(&flow.scratch.path().join(path), 0o755);
+    }
+    set_mode(&flow.scratch.path().join("shop/.venv/pyvenv.cfg"), 0o644);
+    flow.visit("shop/t/test_a.py", PYTHON);
+    let words = "-m unittest -v t.test_a.Adds.test_a";
+    flow.app.send_keys("M->");
+    flow.shows("C-c c t", &format!(".venv/bin/python {words}"));
+    flow.app.send_keys("RET");
+    flow.ran(&[words]);
+    flow.app
+        .wait_for("the run's window", |state| windows(state) == 2);
+    flow.app.send_keys("C-x o");
+    flow.at("the failure", TESTS, 3);
+    flow.app.send_keys("RET");
+    flow.at("the test's own line", "test_a.py", 4);
+
+    set_mode(&python, 0o777);
+    flow.says_to("C-c c t", "others can change it");
+    flow.visit("shop/a.test.js", "it.each([1])(\"adds %i\", () => {});\n");
+    flow.says_to("C-c c t", "oso runs the tests of Rust, Go and Python files");
+    flow.ran(&[words]);
+
+    // Taking back the project's trust ends the run that goes on.
+    set_mode(&python, 0o755);
+    flow.scratch.write("hold", b"");
+    flow.visit("shop/t/test_a.py", PYTHON);
+    flow.app.send_keys("M-> C-c c t");
+    flow.ran(&[words, words]);
+    let record = flow.scratch.write("conf/trusted-projects", b"");
+    set_mode(&record, 0o600);
+    let started = Instant::now();
+    while !flow.scratch.path().join("stopped").exists() {
+        assert!(started.elapsed() < Duration::from_secs(20), "it runs still");
+        std::thread::sleep(Duration::from_millis(50));
+    }
 }

@@ -90,7 +90,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "run-test-at-point",
-        doc: "Run the test at the cursor, of a Rust or Go file: with `cargo test` or `go test`.\n\nWith the cursor in no test, the one above it runs, and with none above, the test command that ran last in this project. What ran is named as it ends. An ignored test does not run, and oso says so.\n\noso finds the command by reading the project's files, so it runs only in a project you trust. The first time in a project the command shows in a prompt, and `RET` runs it. With a prefix argument, such as `C-u`, it always shows first. `recompile` runs it again, and `next-error` goes to the failures.",
+        doc: "Run the test at the cursor, of a Rust, Go or Python file.\n\n`cargo test` or `go test` runs it, or the `.venv/bin/python` of the project: with `pytest` if that has it, else with `unittest`.\n\nWith the cursor in no test, the one above it runs, and with none above, the test command that ran last in this project. What ran is named as it ends. An ignored test does not run, and oso says so.\n\noso finds the command by reading the project's files, so it runs only in a project you trust. The first time in a project the command shows in a prompt, and `RET` runs it. With a prefix argument, such as `C-u`, it always shows first. `recompile` runs it again, and `next-error` goes to the failures.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: test_at_point,
@@ -98,7 +98,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "run-test-file",
-        doc: "Run the tests of this file, a Rust or a Go one.\n\nIn Rust the tests of the file's module run, those of the modules in it too, and of another module whose path ends in the same words: `a::` also runs `ba::x`. As `run-test-at-point`, it runs only in a project you trust, and shows the command the first time.",
+        doc: "Run the tests of this file, a Rust, Go or Python one.\n\nIn Rust the tests of the file's module run, those of the modules in it too, and of another module whose path ends in the same words: `a::` also runs `ba::x`. As `run-test-at-point`, it runs only in a project you trust, and shows the command the first time.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: test_file,
@@ -106,7 +106,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "run-test-all",
-        doc: "Run all of the tests of this file's project: of the whole Cargo workspace, or of the Go module.\n\nA test program that fails does not keep the others from running. As `run-test-at-point`, it runs only in a project you trust, and shows the command the first time.",
+        doc: "Run all of the tests of this file's project: of the whole Cargo workspace, of the Go module, or of the Python project.\n\nA test program that fails does not keep the others from running. As `run-test-at-point`, it runs only in a project you trust, and shows the command the first time.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: test_all,
