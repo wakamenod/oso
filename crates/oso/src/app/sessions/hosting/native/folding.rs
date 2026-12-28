@@ -120,6 +120,8 @@ pub(super) fn fold(
         } else if !composer::next_turn_comes(native, &target) {
             native.composing.stream_turn(key, &target);
             folded.targets.push(target);
+        } else {
+            native.turn.sent_on();
         }
     }
     folded

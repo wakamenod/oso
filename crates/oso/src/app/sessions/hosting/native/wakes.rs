@@ -18,11 +18,14 @@
 //! - It goes after the person's: never while a turn runs or the orchestrator is not running,
 //!   while the person's messages wait, a request waits on the person, the queue is paused, or
 //!   the person typed in the last 20 s into a composer that holds text.
+//! - An end that went well while the worker's own queue goes on is held (`going_on`): one wake
+//!   comes, after the last turn.
 //! - The `all` barrier counts the workers whose turn runs, native or TUI.
 //! - The log says, at debug under its own target, what each end came to and why a wake waits:
 //!   keys and flags, no name and no text.
 
 mod carried;
+mod going_on;
 mod letters;
 mod report;
 mod tui;
@@ -74,6 +77,8 @@ pub(super) struct Turn {
     pub(super) ends: Vec<TurnEnd>,
     /// A turn ended by the person's interrupt since the last look: only a report it left is told.
     persons: bool,
+    /// A message that waited started the next turn after the last of `ends`.
+    goes_on: bool,
 }
 
 /// Gives `native`'s turn `event`, before its rows take it: the end it says waits to be kept,
@@ -83,6 +88,7 @@ pub(super) fn watch_turn(native: &mut Native, event: &Event, new: bool) {
     if let Some(end) = native.turn.watch.event(event)
         && new
     {
+        native.turn.goes_on = false;
         if native.interrupt.interrupting() {
             native.turn.persons = true;
             return;
@@ -113,15 +119,19 @@ impl App {
     /// orchestrator.
     pub(in crate::app) fn keep_turn_ends(&mut self) {
         self.list_reports_of_ended();
-        let ended: Vec<(SessionKey, Vec<TurnEnd>)> = (self.hosting.natives.map.iter_mut())
+        let ended: Vec<(SessionKey, Vec<TurnEnd>, bool)> = (self.hosting.natives.map.iter_mut())
             .filter(|(_, native)| {
                 !native.turn.ends.is_empty() && !super::opencode::holds_ends(native)
             })
-            .map(|(key, native)| (*key, std::mem::take(&mut native.turn.ends)))
+            .map(|(key, native)| {
+                let goes_on = native.takes_going_on();
+                (*key, std::mem::take(&mut native.turn.ends), goes_on)
+            })
             .collect();
-        for (key, ends) in ended {
+        for (key, ends, goes_on) in ended {
             for end in ends {
-                self.keep_end(key, end.state, (end.took, end.cost_usd), Some(&end.sent_to));
+                let numbers = (end.took, end.cost_usd);
+                self.keep_end(key, end.state, numbers, Some(&end.sent_to), goes_on);
             }
         }
     }
@@ -139,7 +149,7 @@ impl App {
         self.keep_turn_ends();
         if failed {
             let state = State::Failed(Failure::ProcessEnded(status));
-            self.keep_end(key, state, (None, None), None);
+            self.keep_end(key, state, (None, None), None, false);
         }
         self.wake_worker_gone(key);
     }
@@ -150,6 +160,7 @@ impl App {
         state: State,
         (took, cost_usd): (Option<Duration>, Option<f64>),
         sent_to: Option<&[String]>,
+        goes_on: bool,
     ) {
         let Some(configured) = self.configuration.wake_rule() else {
             return;
@@ -176,10 +187,13 @@ impl App {
             report: self.hosting.new_report(&worker.id),
         };
         let (id, left) = (worker.id.clone(), ending.report);
-        let all = rule == Rule::All && self.workers_working(at, key);
+        let all = rule == Rule::All && self.workers_working(at, Some(key));
         let waking = &mut self.hosting.natives.waking;
         let wakes = waking.spaces.entry(space).or_default();
-        let kept = wakes.ended(ending, rule, all);
+        let kept = match goes_on {
+            true => wakes.goes_on(ending, rule, all),
+            false => wakes.ended(ending, rule, all),
+        };
         let told = left.is_some_and(|number| wakes.tells(&id, number));
         log::debug!(target: TARGET, "session {key:?} ended in space {at}: {kept:?}");
         if told {
@@ -197,7 +211,7 @@ impl App {
         let Some((at, space)) = self.wake_space_of(worker) else {
             return;
         };
-        let working = self.workers_working(at, key);
+        let working = self.workers_working(at, Some(key));
         if let Some(wakes) = self.hosting.natives.waking.spaces.get_mut(&space) {
             wakes.all_changed(working);
             self.draw_wake(at);
@@ -276,22 +290,11 @@ impl App {
             .collect()
     }
 
-    /// Whether a worker of space `at` other than `key`, native or TUI, is in a turn.
-    fn workers_working(&self, at: usize, key: SessionKey) -> bool {
-        (self.hosting.table().iter())
-            .filter(|session| session.key != key)
-            .filter(|session| self.wake_space_of(session).is_some_and(|(of, _)| of == at))
-            .any(|session| {
-                (self.hosting.natives.map.get(&session.key))
-                    .is_some_and(|native| native.composing.busy)
-                    || self.tui_working(session.key)
-            })
-    }
-
     /// After each event, once the person's queues went: each space's wake that is due goes to
     /// its running orchestrator, native or TUI, if nothing holds it.
     pub(super) fn send_waiting_wakes(&mut self) {
         self.keep_turn_ends();
+        self.let_go_ended();
         self.hosting.natives.waking.on_tui = false;
         if self.hosting.natives.waking.spaces.is_empty() {
             return;

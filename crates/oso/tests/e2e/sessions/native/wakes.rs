@@ -4,7 +4,8 @@
 //! worker it starts runs natively in a worktree and ends its turn when the flow says, after a
 //! `SendMessage` to the orchestrator. The orchestrator's input gets exactly one wake, oso's own
 //! note, and only after the person's queued message went; with `[sessions] wakes = false` it
-//! gets none.
+//! gets none. A worker whose own queue goes on wakes no one until its last turn ended, or it is
+//! gone.
 //!
 //! Must not depend on: the app's internals, or what the rules decide, which have their own
 //! tests. Driven by the control socket and the fakes alone; no real key event is posted.
@@ -107,7 +108,12 @@ pub(super) fn select(app: &mut crate::harness::App, name: &str) {
 
 /// Sends `message` from the orchestrator's composer: as its turn runs, it is queued.
 fn compose(app: &mut crate::harness::App, message: &str) {
-    select(app, ORCHESTRATOR);
+    compose_in(app, ORCHESTRATOR, message);
+}
+
+/// Sends `message` from the composer of the session whose transcript is `transcript`.
+fn compose_in(app: &mut crate::harness::App, transcript: &str, message: &str) {
+    select(app, transcript);
     app.send_keys("i");
     app.wait_for("the composer", in_composer);
     app.send_keys(&keys(message));
@@ -249,4 +255,169 @@ fn no_wake_goes_while_wakes_are_off() {
     flow.scratch.write("go", b"0");
     let _ = app.exchange("exit", None);
     app.wait_for_exit();
+}
+
+/// The fake whose worker goes on after its first turn: it logs that it read its next message `N`,
+/// from 1, as `next.N`, and ends that turn after 7 s once the flow writes `more.N`. In such a turn
+/// its process ends with the code the flow writes to `leave`, and `SIGINT` ends both, as the CLI's
+/// does.
+fn goes_on() -> String {
+    let first = "\"duration_ms\":4000}\\n'\n";
+    assert!(FAKE.contains(first));
+    let next = r#"  trap 'printf "{\"type\":\"result\",\"subtype\":\"error_during_execution\",\"is_error\":true,\"terminal_reason\":\"aborted_streaming\"}\n"; exit 0' INT
+  k=0
+  while IFS= read -r line; do
+    case "$line" in *'"type":"user"'*) ;; *) continue ;; esac
+    k=$((k+1))
+    printf '%s\n' "$line" | sed 's/"type":"user"/"isReplay":true,"type":"user"/'
+    : > "$dir/next.$k"
+    while [ ! -f "$dir/more.$k" ]; do
+      [ -d "$dir" ] || exit 0
+      [ -s "$dir/leave" ] && exit "$(cat "$dir/leave")"
+      sleep 0.1
+    done
+    printf '{"type":"result","subtype":"success","duration_ms":7000}\n'
+  done
+"#;
+    FAKE.replace(first, &format!("{first}{next}"))
+}
+
+/// Waits until the worker reads its next message `n`, and sees that its orchestrator is sent
+/// nothing.
+fn goes_on_with(flow: &Flow, n: usize) {
+    let next = flow.scratch.path().join(format!("next.{n}"));
+    let deadline = Instant::now() + DEADLINE;
+    while !next.exists() {
+        assert!(Instant::now() < deadline, "its queued message did not go");
+        thread::sleep(Duration::from_millis(100));
+    }
+    thread::sleep(Duration::from_secs(2));
+    assert_eq!(sent(flow), Vec::<String>::new(), "it goes on");
+}
+
+/// A worker with `messages` of the person's in its queue, whose first turn ended and whose next
+/// runs, and its orchestrator, which was sent nothing.
+fn going_on(flow: &Flow, spaces: &PrivateRoot, messages: &[&str]) -> crate::harness::App {
+    let (mut app, mut bridge) = orchestrated(flow, spaces);
+    start_worker(flow, &mut app, &mut bridge);
+    for (at, message) in messages.iter().enumerate() {
+        compose_in(&mut app, &worker(), message);
+        let queued = format!("Queued ({})", at + 1);
+        app.wait_for(&queued, |state| joined(state).contains(&queued));
+    }
+    flow.scratch.write("work", b"");
+    goes_on_with(flow, 1);
+    app
+}
+
+/// The worker's transcript.
+fn worker() -> String {
+    format!("*claude: {WORKER}*")
+}
+
+/// The orchestrator is sent one wake, which holds each of `says`, and no other; then the flow ends.
+fn one_wake(flow: &Flow, app: &mut crate::harness::App, says: &[&str]) {
+    let told = &sent_until(flow, 1)[0];
+    for say in says {
+        assert!(told.contains(say), "{say}: {told}");
+    }
+    thread::sleep(Duration::from_secs(3));
+    assert_eq!(sent(flow).len(), 1, "exactly one wake");
+    select(app, ORCHESTRATOR);
+    let shown = joined(&app.state());
+    assert!(!shown.contains("d drops it"), "another waits:\n{shown}");
+    flow.scratch.write("go", b"0");
+    let _ = app.exchange("exit", None);
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_worker_with_queued_messages_wakes_its_orchestrator_once_after_its_last_turn() {
+    let spaces = PrivateRoot::new("native-wakes-queue");
+    let flow = flow_of("native-wakes-queue", &spaces, "", &goes_on());
+    let mut app = going_on(&flow, &spaces, &["And the tests", "And the docs"]);
+    select(&mut app, ORCHESTRATOR);
+    shows(&mut app, "To tell with the next wake");
+
+    flow.scratch.write("more.1", b"");
+    goes_on_with(&flow, 2);
+    flow.scratch.write("more.2", b"");
+    let says = [
+        "proj: turn ended after 7s",
+        "the last of 3 ends this note tells",
+    ];
+    one_wake(&flow, &mut app, &says);
+    app.wait_for_exit();
+}
+
+/// The interrupt pauses the queue, with the last message in it.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_held_wake_goes_as_the_workers_queue_is_paused() {
+    let spaces = PrivateRoot::new("native-wakes-paused");
+    let flow = flow_of("native-wakes-paused", &spaces, "", &goes_on());
+    let mut app = going_on(&flow, &spaces, &["And the tests", "And the docs"]);
+    select(&mut app, &worker());
+    app.send_keys("i");
+    app.wait_for("the composer", in_composer);
+    app.send_keys("C-c C-k");
+    let told = &sent_until(&flow, 1)[0];
+    assert!(told.contains("proj: turn ended after 4s"), "{told}");
+    select(&mut app, &worker());
+    app.wait_for("its queue, paused", |state| {
+        joined(state).contains("Queued (1)")
+    });
+    one_wake(&flow, &mut app, &["proj: turn ended after 4s"]);
+    app.wait_for_exit();
+}
+
+/// A clean exit wakes no one of itself: what comes is the end that was held.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_held_wake_goes_as_the_worker_leaves_in_the_turn_it_waited_for() {
+    let spaces = PrivateRoot::new("native-wakes-left");
+    let flow = flow_of("native-wakes-left", &spaces, "", &goes_on());
+    let mut app = going_on(&flow, &spaces, &["And the tests"]);
+    flow.scratch.write("leave", b"0");
+    one_wake(&flow, &mut app, &["proj: turn ended after 4s"]);
+    app.wait_for_exit();
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_worker_whose_process_dies_with_an_end_held_wakes_once() {
+    let spaces = PrivateRoot::new("native-wakes-died");
+    let flow = flow_of("native-wakes-died", &spaces, "", &goes_on());
+    let mut app = going_on(&flow, &spaces, &["And the tests"]);
+    flow.scratch.write("leave", b"3");
+    one_wake(&flow, &mut app, &["the last of 2 ends this note tells"]);
+    app.wait_for_exit();
+}
+
+/// The worker's process lives on in its host, in the turn its end waits for. The orchestrator was
+/// spoken to, as one that never was has no conversation to come back with.
+// Hosts run on macOS only for now (ADR 0312, step 8).
+#[cfg(target_os = "macos")]
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_held_end_stays_held_over_a_restart() {
+    let spaces = PrivateRoot::new("native-wakes-carried");
+    let flow = flow_of("native-wakes-carried", &spaces, "", &goes_on());
+    let mut old = going_on(&flow, &spaces, &["And the tests"]);
+    compose(&mut old, "Hello");
+    assert!(sent_until(&flow, 1)[0].contains("Hello"));
+    let mut gone = Vec::new();
+    let mut app = super::hosted_told_once::restarted(&flow, old, &mut gone);
+    thread::sleep(Duration::from_secs(3));
+    assert_eq!(sent(&flow).len(), 1, "it goes on still");
+
+    flow.scratch.write("more.1", b"");
+    let told = &sent_until(&flow, 2)[1];
+    assert!(told.contains("proj: turn ended after 7s"), "{told}");
+    let both = "the last of 2 ends this note tells";
+    assert!(told.contains(both), "{told}");
+    thread::sleep(Duration::from_secs(3));
+    assert_eq!(sent(&flow).len(), 2, "exactly one wake");
+    flow.scratch.write("go", b"0");
+    let _ = app.exchange("exit", None);
 }

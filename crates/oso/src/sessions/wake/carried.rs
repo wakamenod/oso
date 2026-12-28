@@ -21,6 +21,8 @@ pub struct Waiting {
     pub wakes: bool,
     /// Its rule is `all`, and some worker with that rule still worked.
     pub barrier: bool,
+    /// Its worker went on with a message that had waited.
+    pub goes_on: bool,
 }
 
 /// An orchestrator's wakes, as a restart carries them.
@@ -51,6 +53,7 @@ impl Wakes {
                     ends: entry.ends,
                     wakes: entry.wakes,
                     barrier: entry.barrier,
+                    goes_on: entry.goes_on,
                 })
                 .collect(),
             more: self.more,
@@ -80,6 +83,7 @@ impl Wakes {
                 ends: kept.ends.max(1),
                 wakes: kept.wakes,
                 barrier: kept.barrier && !kept.wakes,
+                goes_on: kept.goes_on && !kept.wakes,
             });
         }
         let mut sent: Vec<Instant> = (carried.sent_ago.into_iter())
@@ -155,6 +159,7 @@ mod tests {
             ends: 0,
             wakes: true,
             barrier: true,
+            goes_on: true,
         };
         let mut waiting: Vec<Waiting> = (0..=u8::try_from(MAX_WORKERS).unwrap()).map(one).collect();
         waiting.push(one(0));
@@ -169,7 +174,11 @@ mod tests {
         };
         let back = Wakes::from_carried(carried, now);
         assert_eq!(back.waiting.len(), MAX_WORKERS);
-        assert!(back.waiting.iter().all(|e| e.ends == 1 && !e.barrier));
+        assert!(
+            back.waiting
+                .iter()
+                .all(|e| e.ends == 1 && !e.barrier && !e.goes_on)
+        );
         assert!(!back.more_wakes, "no more ends, none wakes");
         assert_eq!(back.sent.len(), IN_AN_HOUR);
         assert!(back.sent.iter().all(|at| now.duration_since(*at) < HOUR));

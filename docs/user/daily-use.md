@@ -2171,7 +2171,9 @@ note of its own, so the orchestrator can go on: which workers ended or failed, h
 what that turn cost, whether they sent it a `SendMessage`, and the number of a new report they left. No word a worker wrote is in it. The
 note waits until the orchestrator's turn ended, your queued messages went, no request waits on
 you, the queue is not paused, and you have not typed into its composer for 20 seconds while it
-holds text; and it goes at most once a minute and 20 times an hour. It shows in the transcript as
+holds text; and it goes at most once a minute and 20 times an hour. While a message of yours waits
+in the worker's own queue, the end of its turn sends no note: one comes after its last turn, or at
+once if a turn fails. It shows in the transcript as
 `▸ Woken by oso`, never as your message; while it waits it stands under the queue, and `d` on it
 drops it. `wake` chooses which ends wake it: `end`, each one; `failure`, the default, only a failed one or
 one that left a new report, and the others are told to no one; `all`, once every worker with `all` has ended;

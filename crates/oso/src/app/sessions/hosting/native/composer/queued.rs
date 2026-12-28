@@ -207,6 +207,8 @@ impl App {
             self.editor.refill_wraps();
             if !self.deliver(key, &text) {
                 self.not_sent(key, Some(text));
+            } else if let Some(native) = self.hosting.natives.map.get_mut(&key) {
+                native.turn.sent_on();
             }
             self.draw_queue(key);
             if self

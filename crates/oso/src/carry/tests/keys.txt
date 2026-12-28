@@ -60,9 +60,10 @@ visual_aids: current_line flash line_numbers whitespace
 # letters guards nothing, with no bump: an older reader ignores it, and those messages are lost
 # (ADR 0370, section 7).
 # wakes guards nothing, with no bump: an older reader ignores it, and those ends wake no one
-# (ADR 0302, section 8).
+# (ADR 0302, section 8). wakes[].ends[].goes_on, with no bump: an older build has that end wake no one by
+# itself, and tells it with the worker's next.
 wakes[]: ends more more_wakes sent_ago_ms space
-wakes[].ends[]: barrier cost_usd ends exit name report reported resets state took_ms wakes worker
+wakes[].ends[]: barrier cost_usd ends exit goes_on name report reported resets state took_ms wakes worker
 windows[]: buffer mark_active mark_ring primary scroll selections
 windows[].scroll: left start
 windows[].selections[]: cursor goal mark

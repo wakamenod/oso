@@ -35,7 +35,7 @@ impl App {
             return;
         }
         if !self.hosting.natives.waking.interrupted.remove(&key) {
-            self.keep_end(key, State::TurnEnded, (None, None), None);
+            self.keep_end(key, State::TurnEnded, (None, None), None, false);
         } else {
             self.list_report(key);
         }

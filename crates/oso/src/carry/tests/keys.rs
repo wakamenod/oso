@@ -316,6 +316,7 @@ fn add_natives(state: &mut Value, editor: &Editor, scratch: BufferId) {
         ends: 1,
         wakes: true,
         barrier: false,
+        goes_on: false,
     };
     let space = SpaceWakes {
         space: "0123456789abcdef0123456789abcdef".to_owned(),
