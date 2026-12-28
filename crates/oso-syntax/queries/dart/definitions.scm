@@ -83,3 +83,40 @@
     (factory_constructor_signature "factory" . name: (identifier) @name)
     (redirecting_factory_constructor_signature "factory" . name: (identifier) @name)
   ]) @definition.method
+
+; A test (ADR 0361), as a mark: a call with a name and what it runs, or one that holds some. Its name
+; is its literal's. One with a name that is made as it runs has none.
+
+((call_expression
+  function: (identifier) @_test
+  arguments: (arguments
+    .
+    (string_literal) @name
+    .
+    (_))) @definition.case
+  (#any-of? @_test "test" "testWidgets"))
+
+((call_expression
+  function: (identifier) @_test
+  arguments: (arguments
+    .
+    (_)
+    (function_expression))) @definition.case
+  (#any-of? @_test "test" "testWidgets"))
+
+((call_expression
+  function: (identifier) @_suite
+  arguments: (arguments
+    .
+    (string_literal) @name
+    .
+    (_))) @definition.suite
+  (#eq? @_suite "group"))
+
+((call_expression
+  function: (identifier) @_suite
+  arguments: (arguments
+    .
+    (_)
+    (function_expression))) @definition.suite
+  (#eq? @_suite "group"))

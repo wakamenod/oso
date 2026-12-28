@@ -42,6 +42,9 @@ const MOST_NODES: usize = 1000;
 /// How many lines above the next stage are looked at for where a stage ends.
 const MOST_ABOVE: usize = 100;
 
+/// The most parts of a Dart string that are looked at for code: a name is shorter than that.
+const MOST_PARTS: usize = 512;
+
 impl Document {
     /// Gives a Dockerfile's stages their ends, once all of the text is highlighted: each lasts to
     /// the last line before the next that is not blank nor in the comment just above it, as one
@@ -168,7 +171,8 @@ fn first_byte(text: &Rope, row: usize) -> Option<u8> {
 }
 
 /// What `node` says as a name: a string's is what stands between its quotes (ADR 0360), which
-/// Kotlin's grammar leaves out of the tree.
+/// Kotlin's grammar leaves out of the tree. Dart's is the string as written, or nothing where code
+/// is in it: a `$name` is, in quotes of either kind.
 fn name_in(node: Node) -> Range<usize> {
     let (first, last) = (
         node.child(0),
@@ -178,10 +182,32 @@ fn name_in(node: Node) -> Range<usize> {
         ("line_string_literal", Some((open, close))) => {
             open.end_byte()..close.start_byte().max(open.end_byte())
         }
+        ("string_literal", Some((first, _))) if first.kind().contains("string_literal") => {
+            if is_filled_in(node) {
+                node.start_byte()..node.start_byte()
+            } else {
+                node.byte_range()
+            }
+        }
         ("string_literal", Some((first, last))) => first.start_byte()..last.end_byte(),
         ("string_literal", None) => node.start_byte()..node.start_byte(),
         _ => node.byte_range(),
     }
+}
+
+/// Whether code is in the Dart string `node`, one literal or several side by side, or may be: one of
+/// very many parts is not read to its end.
+fn is_filled_in(node: Node) -> bool {
+    let mut parts = 0;
+    let mut literals = node.walk();
+    node.children(&mut literals).any(|literal| {
+        let mut inside = literal.walk();
+        parts += 1;
+        literal.children(&mut inside).any(|part| {
+            parts += 1;
+            parts > MOST_PARTS || part.kind() == "template_substitution"
+        }) || parts > MOST_PARTS
+    })
 }
 
 /// Where `node` ends: a Makefile's rule or `define` with the last thing in it, and not the line

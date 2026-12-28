@@ -407,6 +407,16 @@ Built on 2026-12-29, for the files of step 5d and `.jsx` and `.tsx`. The author,
 - **Ended early:** jest, where a test calls `process.exit(0)`. vitest tells that as a failure.
 - **The one test asked for is named at the end,** as `sums adds passed`, also for pytest, Ruby and Node, which do not tell its name.
 
+## Step 6a, as built: the tests in a Dart file
+
+Built on 2026-12-29. Nothing runs them yet, and in a Dart file the keys for tests do what they did.
+
+- **Marks beside the definitions,** as for JavaScript: a call of `test` or `testWidgets`, with the calls of `group` around it.
+- **A name is what its literal says,** also a raw one, one in three quotes on one line, and several side by side.
+- **One that oso does not read has no name,** and is known to be there: with `$name` or `${…}` in it, with an escape such as `\n`, over
+  lines in three quotes, or no literal at all.
+- **Not seen:** a computed name with a function named elsewhere, a call through an import's prefix, as `t.test`, and tests that another function makes.
+
 ## Changes to accepted ADRs
 
 Each holds from the step that builds it.
