@@ -622,6 +622,11 @@ src/main.rs
   line has `✓` at its row's start. A refused one has `!`, keeps what was typed, and has the reason on a
   row of its own below it. A file not saved says why beside its path. With a line refused the list
   stays in editing; else it is read-only again.
+- `C-c C-z` takes back what the list's last apply changed, in every file, and saves them again. The echo area says
+  `Took back 3 lines in 2 files`. If some cannot be: `2 of 3 lines can be taken back, 1 cannot: take the 2 lines back?` A
+  line not taken back has `!` and its reason, such as `its file was edited since the change`, and the list stays
+  read-only. With changes not applied it says `The list has changes not applied`, and while an apply still saves
+  `The changes are still being saved`.
 - `C-x C-w` in an edited list says `A list is no file: C-c C-c applies its changes`.
 - `M-s o` in `Go to line:` (`M-s l`) lists that file's lines the same way, in `*search: lib.rs*`, under the
   file's name. With nothing typed it lists every line that is not empty. Its search reads the buffer, so

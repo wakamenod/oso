@@ -3778,6 +3778,7 @@ pub enum oso_core::editor::ResultsRequest
 pub oso_core::editor::ResultsRequest::Apply(oso_core::editor::ResultsApply)
 pub oso_core::editor::ResultsRequest::Cancel
 pub oso_core::editor::ResultsRequest::Confirm
+pub oso_core::editor::ResultsRequest::TakeBack(oso_core::buffer::BufferId)
 impl core::fmt::Debug for oso_core::editor::ResultsRequest
 pub fn oso_core::editor::ResultsRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum oso_core::editor::ReviewChoice
@@ -5803,6 +5804,13 @@ pub fn oso_core::editor::Editor::set_hints_but_at_cursors(&mut self, oso_core::b
 pub fn oso_core::editor::Editor::show_hints_everywhere(&mut self, bool)
 pub fn oso_core::editor::Editor::show_hints_in(&mut self, oso_core::buffer::BufferId, bool)
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::hold_results_to_take_back(&mut self, &oso_core::editor::ResultsTakeBack) -> bool
+pub fn oso_core::editor::Editor::judge_taking_back(&self, &oso_core::editor::ResultsTakeBack) -> alloc::vec::Vec<oso_core::editor::PlacedFile>
+pub fn oso_core::editor::Editor::release_results_taken_back(&mut self, &oso_core::editor::ResultsTakeBack)
+pub fn oso_core::editor::Editor::request_taking_back(&mut self) -> core::result::Result<(), &'static str>
+pub fn oso_core::editor::Editor::results_taken_back(&mut self, &oso_core::editor::ResultsTakeBack, oso_core::editor::ResultsApplied)
+pub fn oso_core::editor::Editor::results_to_take_back(&self, oso_core::buffer::BufferId) -> core::result::Result<oso_core::editor::ResultsTakeBack, &'static str>
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::image_links(&self, oso_core::buffer::BufferId, core::ops::range::Range<usize>) -> alloc::vec::Vec<oso_core::editor::ImageLink>
 pub fn oso_core::editor::Editor::inline_images(&self, oso_core::buffer::BufferId) -> bool
 pub fn oso_core::editor::Editor::take_image_lines(&mut self, oso_core::buffer::BufferId) -> alloc::vec::Vec<core::ops::range::Range<usize>>
@@ -6678,6 +6686,8 @@ pub oso_core::editor::PlacedFile::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::PlacedFile::outcomes: alloc::vec::Vec<(usize, oso_core::editor::ResultOutcome)>
 impl oso_core::editor::PlacedFile
 pub fn oso_core::editor::PlacedFile::changes(&self) -> bool
+impl oso_core::editor::PlacedFile
+pub fn oso_core::editor::PlacedFile::was_saved(&self) -> core::option::Option<bool>
 pub struct oso_core::editor::PlacesOfFile
 pub oso_core::editor::PlacesOfFile::at: alloc::vec::Vec<(usize, oso_core::editor::VisitColumn)>
 pub oso_core::editor::PlacesOfFile::name: alloc::sync::Arc<str>
@@ -6857,6 +6867,13 @@ pub oso_core::editor::ResultsSearch::root: std::path::PathBuf
 pub oso_core::editor::ResultsSearch::unsaved: alloc::vec::Vec<oso_core::editor::UnsavedText>
 impl core::fmt::Debug for oso_core::editor::ResultsSearch
 pub fn oso_core::editor::ResultsSearch::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct oso_core::editor::ResultsTakeBack(_)
+impl oso_core::editor::ResultsTakeBack
+pub fn oso_core::editor::ResultsTakeBack::finish(&self, &[(usize, oso_core::editor::ResultOutcome)], &[oso_core::editor::ResultsChanged]) -> oso_core::editor::ResultsApplied
+impl core::clone::Clone for oso_core::editor::ResultsTakeBack
+pub fn oso_core::editor::ResultsTakeBack::clone(&self) -> oso_core::editor::ResultsTakeBack
+impl core::fmt::Debug for oso_core::editor::ResultsTakeBack
+pub fn oso_core::editor::ResultsTakeBack::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_core::editor::ResultsTarget
 pub oso_core::editor::ResultsTarget::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::ResultsTarget::files: alloc::vec::Vec<usize>

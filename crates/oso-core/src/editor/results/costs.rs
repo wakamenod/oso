@@ -166,6 +166,44 @@ fn measure_applying(files: usize, per: usize) {
         "{files} files, {per} lines of each: UI: ask {ask:.3} ms, change one file {most:.3} ms at most, \
          all {sum:.1} ms, take in {taken:.3} ms; off it: place {place:.1} ms, finish {finish:.1} ms"
     );
+    measure_taking_back(&mut editor);
+}
+
+/// Takes back what the list's apply changed, and prints what each part took.
+fn measure_taking_back(editor: &mut Editor) {
+    let list = editor.window().buffer();
+    let started = Instant::now();
+    let back = editor.results_to_take_back(list).unwrap();
+    let placed = editor.judge_taking_back(&back);
+    assert!(editor.hold_results_to_take_back(&back));
+    let judge = ms(started);
+    let (mut most, mut sum) = (0.0_f64, 0.0);
+    let (mut outcomes, mut changed) = (Vec::new(), Vec::new());
+    for mut placed in placed {
+        let started = Instant::now();
+        let after = editor.apply_results_to(&mut placed);
+        let took = ms(started);
+        most = most.max(took);
+        sum += took;
+        outcomes.extend(placed.outcomes.iter().copied());
+        let (revision, text) = after.unwrap();
+        changed.push(ResultsChanged {
+            placed,
+            revision,
+            text,
+            unsaved: None,
+        });
+    }
+    let started = Instant::now();
+    let applied = back.finish(&outcomes, &changed);
+    let finish = ms(started);
+    let started = Instant::now();
+    editor.results_taken_back(&back, applied);
+    let taken = ms(started);
+    eprintln!(
+        "  taken back: UI: judge {judge:.3} ms, one file {most:.3} ms at most, all {sum:.1} ms, \
+         take in {taken:.3} ms; off it: finish {finish:.1} ms"
+    );
 }
 
 #[test]

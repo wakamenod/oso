@@ -10,6 +10,8 @@ use oso_core::editor::{
 };
 use oso_core::rope::Rope;
 
+use super::job::question_of;
+use super::saving::Said;
 use super::*;
 
 /// An editor with a buffer for each of `files`: its path, where that leads and its inode.
@@ -80,13 +82,21 @@ fn a_link_leads_to_the_buffer_of_its_file_and_another_name_of_it_is_refused() {
 fn a_question_comes_only_when_some_can_be_changed_and_some_cannot() {
     let (yes, no) = (ResultOutcome::Changed, ResultOutcome::Refused("why"));
     let asked = |outcomes: &[ResultOutcome]| {
-        question_of(&outcomes.iter().copied().enumerate().collect::<Outcomes>())
+        question_of(
+            &outcomes.iter().copied().enumerate().collect::<Outcomes>(),
+            false,
+        )
     };
     assert_eq!(asked(&[yes, ResultOutcome::Done]), None);
     assert_eq!(asked(&[no, no]), None);
     assert_eq!(
         asked(&[yes, no, yes]).as_deref(),
         Some("2 of 3 lines can be changed, 1 cannot: apply the 2 lines?")
+    );
+    let back = question_of(&vec![(0, yes), (1, no)], true);
+    assert_eq!(
+        back.as_deref(),
+        Some("1 of 2 lines can be taken back, 1 cannot: take the 1 line back?")
     );
 }
 
@@ -138,13 +148,41 @@ fn a_step_of_an_apply_that_was_stopped_is_not_the_next_ones() {
     let (mut editor, _) = open(&[("/w/a.rs", "/w/a.rs", 1)]);
     applying.begun = 2;
     applying.running = Some(Running {
-        apply: typed_in_a_list(&mut editor),
+        job: Job::Apply(typed_in_a_list(&mut editor)),
         outcomes: Vec::new(),
         opened: Vec::new(),
         stage: Stage::Placing,
     });
     assert!(!applying.takes(1));
     assert!(applying.takes(2));
+}
+
+#[test]
+fn an_apply_that_asks_or_saves_is_said_to_and_nothing_else_begins() {
+    let (mut editor, _) = open(&[("/w/a.rs", "/w/a.rs", 1)]);
+    let mut applying = Applying::default();
+    assert_eq!(applying.busy(), None);
+    let job = Job::Apply(typed_in_a_list(&mut editor));
+    let question = editor.ask("Apply?", "search-results-apply-confirm");
+    for (stage, why) in [
+        (Stage::Placing, "being applied"),
+        (
+            Stage::Asking(question.unwrap(), Vec::new()),
+            "answer it first",
+        ),
+        (Stage::Saving(Saving::default()), "still being saved"),
+    ] {
+        applying.running = Some(Running {
+            job: job.clone(),
+            outcomes: Vec::new(),
+            opened: Vec::new(),
+            stage,
+        });
+        assert!(
+            applying.busy().is_some_and(|said| said.contains(why)),
+            "{why}"
+        );
+    }
 }
 
 /// The changes of a list of one line of `/w/a.rs`, in which `x` was typed.
@@ -225,7 +263,7 @@ fn the_message_counts_apart_what_changed_what_read_so_already_and_what_was_refus
         saving::said(
             &outcomes.iter().copied().enumerate().collect::<Outcomes>(),
             &[],
-            false,
+            &Said::applied(false),
         )
     };
     assert_eq!(
@@ -238,6 +276,15 @@ fn the_message_counts_apart_what_changed_what_read_so_already_and_what_was_refus
         "Nothing changed; 1 reads so already; 1 refused, as the list says"
     );
     assert_eq!(said(&[Changed]), "Changed 1 line in 0 files");
+    let back = |outcomes: &[ResultOutcome]| {
+        let outcomes: Outcomes = outcomes.iter().copied().enumerate().collect();
+        saving::said(&outcomes, &[], &Said::TAKEN_BACK)
+    };
+    assert_eq!(back(&[Changed, Changed]), "Took back 2 lines in 0 files");
+    assert_eq!(
+        back(&[Refused("why")]),
+        "Nothing taken back; 1 refused, as the list says"
+    );
 }
 
 #[test]

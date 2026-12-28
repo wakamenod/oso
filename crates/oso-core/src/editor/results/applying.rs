@@ -19,9 +19,10 @@ use std::sync::Arc;
 
 use super::super::Editor;
 use super::file::ListedFile;
-use super::page::{ResultSource, ResultsPage, Rows, counted};
+use super::page::{ResultLine, ResultSource, ResultsPage, Rows, counted};
 use super::place::{LineHasher, Placed, Sought, line_text, neighbours, places};
-use crate::buffer::{BufferId, Fields, FileStamp, Replacement, differing};
+use super::taking_back::{Applied, AppliedIn};
+use crate::buffer::{Buffer, BufferId, ContentId, Fields, FileStamp, Replacement, differing};
 use crate::project::LineQuery;
 use crate::rope::Rope;
 
@@ -89,6 +90,8 @@ pub enum ResultsRequest {
     Apply(ResultsApply),
     /// The `y` of the question about lines refused.
     Confirm,
+    /// Takes back what the last apply of the list in this buffer changed.
+    TakeBack(BufferId),
     /// `C-g` while it waits for its files.
     Cancel,
 }
@@ -115,20 +118,26 @@ pub struct ResultsTarget {
 /// Where the lines of a [`ResultsTarget`] stand, and the edits that change them.
 pub struct PlacedFile {
     pub buffer: BufferId,
-    revision: u64,
-    files: Vec<usize>,
+    pub(super) revision: u64,
+    pub(super) files: Vec<usize>,
     edits: Vec<(Range<usize>, String)>,
     /// What each changed line comes to, by its index.
     pub outcomes: Vec<(usize, ResultOutcome)>,
     /// The line of the text, from 0, that each of its lines stands on.
-    landed: Vec<(usize, usize)>,
+    pub(super) landed: Vec<(usize, usize)>,
+    /// What the buffer held before its changes went in.
+    pub(super) before: Option<ContentId>,
+    /// What an apply did to it, if this takes that back.
+    pub(super) back: Option<AppliedIn>,
 }
 
 /// The list after an apply, for [`Editor::results_applied`].
 pub struct ResultsApplied {
-    page: ResultsPage,
+    pub(super) page: ResultsPage,
     /// What was typed in each line refused, to put back.
-    typed: Vec<(Range<usize>, String)>,
+    pub(super) typed: Vec<(Range<usize>, String)>,
+    /// What can be taken back now: `None` if no buffer changed, and what could be still can.
+    pub(super) applied: Option<Applied>,
 }
 
 /// A buffer an apply changed, once it was saved or not.
@@ -198,6 +207,8 @@ impl ResultsApply {
             edits: Vec::new(),
             outcomes: Vec::new(),
             landed: Vec::new(),
+            before: None,
+            back: None,
         };
         // What each line of the text is to read, by the first changed line that stands there.
         let mut wanted: HashMap<usize, (String, Vec<usize>, bool)> = HashMap::new();
@@ -284,31 +295,7 @@ impl ResultsApply {
         let mut lines = rows.lines(found);
         let mut notes = HashMap::new();
         for changed in changed {
-            let ResultsChanged {
-                placed,
-                revision,
-                text,
-                unsaved,
-            } = changed;
-            if let Some(why) = unsaved {
-                let paths = placed.files.iter().filter_map(|&file| rows.file(file));
-                notes.extend(paths.map(|(path, _)| (Arc::clone(path), *why)));
-            }
-            let landed: HashSet<usize> = placed.landed.iter().map(|(index, _)| *index).collect();
-            // Its numbers hold for all of a file's lines, or for none.
-            let all = |file: &usize| {
-                rows.whole_lines_of(*file)
-                    .all(|index| landed.contains(&index))
-            };
-            let known: Vec<usize> = placed.files.iter().copied().filter(all).collect();
-            for &(index, row) in &placed.landed {
-                let source = if known.contains(&rows.file_of(index)) {
-                    ResultSource::Buffer(placed.buffer, *revision)
-                } else {
-                    ResultSource::Unknown
-                };
-                lines[index].landed(row + 1, source, neighbours(text, hasher, row));
-            }
+            settle(rows, hasher, (&mut lines, &mut notes), changed);
         }
         let (mut went, mut done, mut refused, mut files) = (0, 0, 0, HashSet::new());
         for &(index, outcome) in outcomes {
@@ -343,6 +330,7 @@ impl ResultsApply {
                 title.push_str(&format!(", {count} {what}"));
             }
         }
+        let applied = (!changed.is_empty()).then(|| Applied::of(changed, &lines));
         let page = ResultsPage::titled(&title, lines, &notes, &self.0.query);
         let text = &page.text.snapshot.text;
         let typed = (page.rows.typed(text).into_iter())
@@ -351,7 +339,46 @@ impl ResultsApply {
                 differing(range.start, &now, typed)
             })
             .collect();
-        ResultsApplied { page, typed }
+        ResultsApplied {
+            page,
+            typed,
+            applied,
+        }
+    }
+}
+
+/// Gives the lines of `rows` that stand in the buffer of `changed` their places there now, and notes
+/// by its files' paths why it was not saved.
+pub(super) fn settle(
+    rows: &Rows,
+    hasher: &LineHasher,
+    (lines, notes): (&mut [ResultLine], &mut HashMap<Arc<str>, &'static str>),
+    changed: &ResultsChanged,
+) {
+    let ResultsChanged {
+        placed,
+        revision,
+        text,
+        unsaved,
+    } = changed;
+    if let Some(why) = unsaved {
+        let paths = placed.files.iter().filter_map(|&file| rows.file(file));
+        notes.extend(paths.map(|(path, _)| (Arc::clone(path), *why)));
+    }
+    let landed: HashSet<usize> = placed.landed.iter().map(|(index, _)| *index).collect();
+    // Its numbers hold for all of a file's lines, or for none.
+    let all = |file: &usize| {
+        rows.whole_lines_of(*file)
+            .all(|index| landed.contains(&index))
+    };
+    let known: Vec<usize> = placed.files.iter().copied().filter(all).collect();
+    for &(index, row) in &placed.landed {
+        let source = if known.contains(&rows.file_of(index)) {
+            ResultSource::Buffer(placed.buffer, *revision)
+        } else {
+            ResultSource::Unknown
+        };
+        lines[index].landed(row + 1, source, neighbours(text, hasher, row));
     }
 }
 
@@ -364,7 +391,7 @@ pub(super) fn fields_of(rows: &Rows, text: &Rope) -> Fields {
 
 impl PlacedFile {
     /// Refuses its changes, as `why` says, once its lines were placed.
-    fn refused(&mut self, why: &'static str) {
+    pub(super) fn refused(&mut self, why: &'static str) {
         self.edits.clear();
         for (_, outcome) in &mut self.outcomes {
             if *outcome == ResultOutcome::Changed {
@@ -376,6 +403,28 @@ impl PlacedFile {
     /// Whether it changes its buffer.
     pub fn changes(&self) -> bool {
         !self.edits.is_empty()
+    }
+
+    /// One that takes back what an apply did, `back`, in the list's `files`, whose lines `landed` and
+    /// among them `changed`.
+    pub(super) fn back(
+        back: AppliedIn,
+        files: Vec<usize>,
+        landed: Vec<(usize, usize)>,
+        changed: &[usize],
+    ) -> Self {
+        Self {
+            buffer: back.buffer,
+            revision: back.revision,
+            files,
+            edits: Vec::new(),
+            outcomes: (changed.iter())
+                .map(|&index| (index, ResultOutcome::Changed))
+                .collect(),
+            landed,
+            before: None,
+            back: Some(back),
+        }
     }
 }
 
@@ -422,7 +471,7 @@ impl Editor {
     /// The apply ended with the list not written again: it takes typing as before
     /// [`Editor::hold_results`], if it was held.
     pub fn release_results(&mut self, apply: &ResultsApply) {
-        if !self.results_unmoved(apply) {
+        if !self.results_unmoved(apply.0.list, apply.0.revision) {
             return;
         }
         let Apply {
@@ -438,27 +487,22 @@ impl Editor {
     /// [`Editor::results_applied`], as what was typed meanwhile would be of lines that move. `false`
     /// if it was edited or ended since, so that nothing may be applied.
     pub fn hold_results(&mut self, apply: &ResultsApply) -> bool {
-        let unmoved = self.results_unmoved(apply);
-        if unmoved && let Some(buffer) = self.buffer_mut(apply.0.list) {
-            // Fields, but none that takes typing.
-            let none = Fields::at_columns(buffer.text(), std::iter::empty());
-            buffer.set_fields(Some(none));
+        let unmoved = self.results_unmoved(apply.0.list, apply.0.revision);
+        if unmoved {
+            self.hold_list(apply.0.list);
         }
         unmoved
-    }
-
-    /// Whether the list `apply` is of reads as it did, and is still being edited.
-    fn results_unmoved(&self, apply: &ResultsApply) -> bool {
-        self.results_editing(apply.0.list)
-            && self
-                .buffer(apply.0.list)
-                .is_some_and(|list| list.revision() == apply.0.revision)
     }
 
     /// Changes the buffer of `placed`, as one undo step, unless it cannot be edited or is at another
     /// revision than its lines were placed in: then they are refused. Returns its revision and text
     /// after, if it changed.
+    ///
+    /// One that takes an apply back undoes it instead, if its buffer still holds what that left.
     pub fn apply_results_to(&mut self, placed: &mut PlacedFile) -> Option<(u64, Rope)> {
+        if placed.back.is_some() {
+            return self.take_back_in(placed);
+        }
         let there = (self.buffer(placed.buffer)).is_some_and(|buffer| {
             buffer.revision() == placed.revision
                 && buffer.read_only().is_none()
@@ -477,6 +521,7 @@ impl Editor {
                 text,
             })
             .collect();
+        placed.before = (self.buffer(placed.buffer)).map(Buffer::content_id);
         self.begin_undo_group();
         self.keep_undo_step_apart();
         let applied = self.apply_edits(placed.buffer, &edits);
@@ -493,16 +538,29 @@ impl Editor {
     /// is read-only again, or if some lines were refused, still being edited, with what was typed
     /// in them.
     pub fn results_applied(&mut self, apply: &ResultsApply, applied: ResultsApplied) {
-        let id = apply.0.list;
+        self.put_applied(apply.0.list, apply.0.revision, applied);
+    }
+
+    /// Shows `applied` in the list in `id`, unless that is no longer at `revision`.
+    pub(super) fn put_applied(&mut self, id: BufferId, revision: u64, applied: ResultsApplied) {
         let at = (self.results.lists.iter()).position(|list| list.buffer == id);
-        let Some(at) = at.filter(|_| self.results_unmoved(apply)) else {
+        let Some(at) = at.filter(|_| self.results_unmoved(id, revision)) else {
             return self.free_on_the_worker(Box::new(applied));
         };
-        let ResultsApplied { page, typed } = applied;
+        let ResultsApplied {
+            page,
+            typed,
+            applied,
+        } = applied;
+        let applied = applied.map(|applied| applied.left_in(self));
         let old = self.buffer(id).map(|buffer| buffer.text().clone());
         self.stop_results_editing(id);
         let text = page.text.snapshot.text.clone();
         let list = &mut self.results.lists[at];
+        // With no buffer changed no line got another number, so the indexes kept still hold.
+        if let Some(applied) = applied {
+            list.applied = applied;
+        }
         let before = std::mem::replace(&mut list.rows, Arc::new(page.rows));
         let found = (list.found).replace((page.text.clone(), page.highlights.clone()));
         let rows = Arc::clone(&list.rows);

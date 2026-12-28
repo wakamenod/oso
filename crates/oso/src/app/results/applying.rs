@@ -9,8 +9,10 @@
 //!   asked, if some lines are refused. A refusal is a line's or a file's, not the whole apply's.
 //! - A file opened for it shows nowhere, and starts no language server until a window shows it. It
 //!   is closed again if it was not changed, unless the person showed it meanwhile.
-//! - One apply runs at a time; `C-g` stops it until its first buffer changes.
+//! - One apply runs at a time; `C-g` stops it until its first buffer changes. Taking one back goes
+//!   through the same steps, but for the opening (`job`).
 
+mod job;
 mod saving;
 
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -27,6 +29,7 @@ use oso_core::minibuffer::PromptId;
 
 use super::super::loads::opened::{Held, found_elsewhere, held_elsewhere};
 use super::super::{App, UserEvent};
+use job::Job;
 use saving::{Saving, left_unsaved};
 
 /// The most files with changed lines in one apply: each stays open, and costs a little at every key
@@ -94,7 +97,7 @@ impl Applying {
 }
 
 struct Running {
-    apply: ResultsApply,
+    job: Job,
     outcomes: Outcomes,
     /// The buffers opened for it that the person has not shown.
     opened: Vec<BufferId>,
@@ -194,19 +197,6 @@ fn group(targets: &mut Vec<(ResultsTarget, PathBuf)>, target: ResultsTarget, pla
     }
 }
 
-/// The question before a change of only some lines.
-fn question_of(outcomes: &Outcomes) -> Option<String> {
-    let all = outcomes.len();
-    let refused = (outcomes.iter())
-        .filter(|(_, outcome)| outcome.refused().is_some())
-        .count();
-    let can = all - refused;
-    (refused > 0 && can > 0).then(|| {
-        let s = if can == 1 { "" } else { "s" };
-        format!("{can} of {all} lines can be changed, {refused} cannot: apply the {can} line{s}?")
-    })
-}
-
 /// Why the lines of `target`, whose file is at `place`, links followed, are refused, if they are:
 /// it is outside the directory of `apply`, which leads to `root`. The one file of a list of its
 /// lines is the buffer that was listed, wherever it is, or once that was killed, what is at its
@@ -257,6 +247,7 @@ impl App {
             match request {
                 ResultsRequest::Apply(apply) => self.begin_applying(apply),
                 ResultsRequest::Confirm => self.confirm_applying(),
+                ResultsRequest::TakeBack(list) => self.begin_taking_back(list),
                 ResultsRequest::Cancel => self.stop_applying("Stopped: nothing changed"),
             }
         }
@@ -295,8 +286,8 @@ impl App {
 
     fn begin_applying(&mut self, apply: ResultsApply) {
         self.request_redraw();
-        if self.applying.running.is_some() {
-            return self.editor.message("Changes are being applied already");
+        if let Some(why) = self.applying.busy() {
+            return self.editor.message(why);
         }
         if self.server_edit_waits() {
             return self
@@ -334,7 +325,7 @@ impl App {
         }
         self.applying.begun += 1;
         self.applying.running = Some(Running {
-            apply,
+            job: Job::Apply(apply),
             outcomes,
             opened: Vec::new(),
             stage: Stage::Opening { waiting, open },
@@ -346,7 +337,9 @@ impl App {
         let Some(mut running) = self.applying.running.take() else {
             return;
         };
-        let Stage::Opening { waiting, open } = &mut running.stage else {
+        let (Stage::Opening { waiting, open }, Job::Apply(apply)) =
+            (&mut running.stage, &running.job)
+        else {
             self.applying.running = Some(running);
             return;
         };
@@ -364,7 +357,7 @@ impl App {
                 now += 1;
             } else {
                 let why = "its file could not be opened";
-                running.outcomes.extend(running.apply.refuse(file, why));
+                running.outcomes.extend(apply.refuse(file, why));
             }
         }
         if now > 0 {
@@ -372,9 +365,9 @@ impl App {
             return;
         }
         let open = std::mem::take(open);
-        let targets = self.targets_of(&running.apply, open, &mut running.outcomes);
+        let apply = apply.clone();
+        let targets = self.targets_of(&apply, open, &mut running.outcomes);
         running.stage = Stage::Placing;
-        let apply = running.apply.clone();
         self.applying.running = Some(running);
         self.on_apply_thread(move || place(&apply, &targets));
     }
@@ -441,7 +434,7 @@ impl App {
             ApplyStep::Turn => self.change_next(),
             ApplyStep::Written(applied) => {
                 if let Some(running) = self.applying.running.take() {
-                    self.editor.results_applied(&running.apply, *applied);
+                    running.job.show(&mut self.editor, *applied);
                 }
             }
             ApplyStep::Failed => self.applying_failed(),
@@ -463,7 +456,7 @@ impl App {
                 .iter()
                 .flat_map(|placed| placed.outcomes.iter().copied()),
         );
-        let Some(question) = question_of(&all) else {
+        let Some(question) = running.job.question(&all) else {
             return self.begin_changing(placed);
         };
         match self.editor.ask(question, "search-results-apply-confirm") {
@@ -497,8 +490,8 @@ impl App {
         let Some(running) = self.applying.running.as_mut() else {
             return;
         };
-        if !self.editor.hold_results(&running.apply) {
-            return self.stop_applying("The list was edited meanwhile: nothing changed");
+        if !running.job.hold(&mut self.editor) {
+            return self.stop_applying("The list changed meanwhile: nothing else did");
         }
         running.stage = Stage::Changing {
             waiting: placed.into(),
@@ -515,8 +508,11 @@ impl App {
             return;
         };
         if let Some(mut placed) = waiting.pop_front() {
-            let had_unsaved =
-                (self.editor.buffer(placed.buffer)).is_some_and(|buffer| buffer.is_modified());
+            // What is taken back is saved again if the apply saved it.
+            let had_unsaved = placed.was_saved().map_or_else(
+                || (self.editor.buffer(placed.buffer)).is_some_and(|buffer| buffer.is_modified()),
+                |saved| !saved,
+            );
             let after = self.editor.apply_results_to(&mut placed);
             running.outcomes.extend(placed.outcomes.iter().copied());
             if let Some((revision, text)) = after {
@@ -560,7 +556,7 @@ impl App {
     fn applying_failed(&mut self) {
         self.close_opened();
         if let Some(running) = self.applying.running.take() {
-            self.editor.release_results(&running.apply);
+            running.job.release(&mut self.editor);
             self.editor.error("The changes could not all be applied");
         }
     }

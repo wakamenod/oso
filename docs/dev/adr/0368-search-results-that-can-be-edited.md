@@ -71,8 +71,7 @@ never goes over a file that changed on disk without a question ([ADR 0059](0059-
 
 - **Everything is opened, judged and placed before anything changes.** If some lines are refused, one question:
   `37 of 40 lines can be changed, 3 cannot: apply the 37?` `n` changes nothing and keeps the edits.
-- **Each buffer changes in one undo step.** A last step of the work adds one key in the list that takes all of them back,
-  where nothing was edited since.
+- **Each buffer changes in one undo step.** One key in the list takes all of them back, where nothing was edited since (step 8).
 - **The files are saved, but not one that had unsaved edits before.** Those are named beside their paths. Only
   the saver there is writes. All buffers change first, then at most eight are saved at a time. One save that fails stops no
   other: its buffer keeps the change, and the list says why.
@@ -90,6 +89,25 @@ never goes over a file that changed on disk without a question ([ADR 0059](0059-
   in editing, so that it can be mended and applied again.
 - **A file opened only for this starts no language server until a window shows it.** A server that runs already is told of it.
 - What was opened is closed again if it was not changed, unless the person showed it meanwhile.
+
+### Taking an apply back
+
+- **`C-c C-z` in a list takes back all that its last apply changed** (the key: the author, 2026-12-28), in every file, and saves
+  again those the apply saved. It asks once only if some lines cannot be, as an apply does. While changes typed since are not
+  applied it is refused.
+- **A buffer is taken back only if it holds what the apply and its save left in it.** Each is judged at the start, for the
+  question, and again right before its turn. One edited since, closed, being saved, read-only or past the undo's limit stays as
+  it is, and the list says why beside its lines. An edit since that was undone is no edit.
+- **It is an undo, to a state and not by a step,** as a save may add steps of its own. A redo in a file brings its change back.
+  The list keeps only the states' numbers. Making the list anew forgets them, and the next apply that changes a buffer takes
+  their place; one that changes none leaves them.
+- **What was typed is gone from the list** (the author, 2026-12-28), which then reads as the files do.
+- **It opens and closes no file.** A buffer that the apply opened stays open, as the apply leaves it.
+- **The save is the usual one,** so a line break it added at a file's end, or a line end it cleaned, it adds or cleans again.
+- While an apply asks, changes or saves, the key says so and does nothing.
+- **Measured in a release build, on a busy machine:** 10,000 lines in 200 files take 43 to 45 ms on the UI thread in all, one
+  file at most 0.5 ms, with a turn of the loop between two. One file with 2,000 changed lines takes 8 to 10 ms at once, as its
+  undo is not cut into slices here, which `C-z` does ([ADR 0119](0119-undoing-large-steps-in-slices.md)).
 
 ### The lines of one file (`M-s l`)
 

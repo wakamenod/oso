@@ -127,6 +127,7 @@ const COMMANDS: &[Group] = &[
             ("search-results-edit", "edit lines"),
             ("search-results-apply", "apply edits"),
             ("search-results-abort", "drop edits"),
+            ("search-results-take-back", "take back the last apply"),
             ("search-results-exit", "stop editing"),
             ("search-results-give-back-all", "give back all lines"),
             ("search-results-give-back", "give back these lines"),

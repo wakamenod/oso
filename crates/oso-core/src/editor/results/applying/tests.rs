@@ -59,14 +59,19 @@ fn list(editor: &Editor) -> String {
 }
 
 /// Puts `with` in place of `what`, where the buffer `id` has it first.
-fn replace(editor: &mut Editor, id: BufferId, what: &str, with: &str) {
+pub(in crate::editor::results) fn replace(
+    editor: &mut Editor,
+    id: BufferId,
+    what: &str,
+    with: &str,
+) {
     let at = text(editor, id).find(what).unwrap();
     editor
         .apply_edits(id, &[edit(at..at + what.len(), with)])
         .unwrap();
 }
 
-fn type_in_list(editor: &mut Editor, what: &str, with: &str) {
+pub(in crate::editor::results) fn type_in_list(editor: &mut Editor, what: &str, with: &str) {
     let id = editor.window().buffer();
     // Past the first line, which says what was searched for.
     let shown = list(editor);
@@ -84,7 +89,7 @@ fn apply_with(editor: &mut Editor, ids: &[BufferId], between: impl FnOnce(&mut E
 }
 
 /// Applies them, with `saved` run for each buffer changed, as its save.
-fn apply_saved(
+pub(in crate::editor::results) fn apply_saved(
     editor: &mut Editor,
     ids: &[BufferId],
     saved: impl FnMut(&mut Editor, &mut ResultsChanged),

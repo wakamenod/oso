@@ -481,3 +481,54 @@ fn a_runs_errors_are_listed_with_its_words_and_changed() {
     let c = fs::read_to_string(scratch.path().join("shop/src/b.c")).unwrap();
     assert_eq!(c, "int a;\nint b;\n");
 }
+
+/// `C-c C-z` puts back what an apply changed, on disk too, but for a file edited since, which is
+/// told and stays.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn an_apply_is_taken_back_in_every_file_not_edited_since() {
+    let scratch = Scratch::new("results-taken-back");
+    let start = scratch.write("proj/start.md", b"start\n");
+    fs::create_dir(scratch.path().join("proj/.git")).unwrap();
+    let files = ["a", "b", "c"].map(|name| {
+        let before = format!("first {name}\na needle\n");
+        scratch.write(&format!("proj/{name}.txt"), before.as_bytes())
+    });
+    let read = |at: usize| fs::read_to_string(&files[at]).unwrap();
+    let mut app = App::start(Some(&start), scratch.path());
+    app.wait_until_ready();
+    typed_in_each(&mut app, "needle", 3);
+    app.send_keys("C-c C-c");
+    echo_has(&mut app, "Changed 3 lines in 3 files");
+    for (at, name) in ["a", "b", "c"].iter().enumerate() {
+        assert_eq!(read(at), format!("first {name}\nXa needle\n"));
+    }
+
+    app.send_keys(&format!("C-x b {} RET", typing("c.txt")));
+    app.wait_for("c.txt", |state| state["buffer"]["name"] == "c.txt");
+    app.send_keys("Z C-x b RET");
+    app.wait_for("the list again", |state| {
+        state["buffer"]["name"] == "*search: proj*"
+    });
+    app.send_keys("C-c C-z");
+    app.wait_for("the question", |state| {
+        (state["prompts"][0]["prompt"].as_str())
+            .is_some_and(|prompt| prompt.contains("2 of 3 lines can be taken back, 1 cannot"))
+    });
+    app.send_keys("y");
+    let state = echo_has(&mut app, "Took back 2 lines in 2 files; 1 refused");
+    // What the apply opened stays open.
+    assert!(names(&state).contains(&"a.txt"), "{state}");
+    assert_eq!(read(0), "first a\na needle\n");
+    assert_eq!(read(1), "first b\na needle\n");
+    assert_eq!(
+        read(2),
+        "first c\nXa needle\n",
+        "with no save of what was typed"
+    );
+    let started = Instant::now();
+    while !rows(&mut app).contains("its file was edited since the change") {
+        assert!(started.elapsed() < Duration::from_secs(10), "no reason");
+        thread::sleep(Duration::from_millis(50));
+    }
+}

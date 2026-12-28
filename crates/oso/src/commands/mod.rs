@@ -638,6 +638,7 @@ mod tests {
         "search-results-next-file",
         "search-results-previous-file",
         "search-results-show",
+        "search-results-take-back",
         "search-results-visit",
         "project-switch-project",
         // Moving every terminal and session to another binary (ADR 0133).

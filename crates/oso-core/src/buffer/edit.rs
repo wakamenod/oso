@@ -169,6 +169,11 @@ impl Buffer {
         })
     }
 
+    /// How many undos bring back the state `content`, if one of the next `most` does.
+    pub(crate) fn undos_to(&self, content: ContentId, most: usize) -> Option<usize> {
+        self.history.undos_to(content, most)
+    }
+
     /// Whether a command that starts with cursors `selections` may join the
     /// newest undo group.
     pub(crate) fn can_join_undo(&self, selections: Option<&SelectionSet>) -> bool {

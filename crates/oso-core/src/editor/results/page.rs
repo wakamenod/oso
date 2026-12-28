@@ -13,6 +13,7 @@
 //! - A control character in a path or in what was searched for shows as U+FFFD, so that neither
 //!   makes a line of the list.
 
+use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::ops::Range;
 use std::path::Path;
@@ -181,6 +182,11 @@ impl ResultLine {
             ResultOutcome::Refused(_) => self.typed = Some(typed),
             ResultOutcome::Changed | ResultOutcome::Done => self.text = Some(typed),
         }
+    }
+
+    /// It reads as it does still, as `why` says.
+    pub(super) fn stays(&mut self, why: &'static str) {
+        self.outcome = Some(ResultOutcome::Refused(why));
     }
 
     /// It reads `text` now, which may differ from what was found or typed by what a save cleaned.
@@ -483,10 +489,19 @@ impl ResultsPage {
 /// Puts `lines` in the order a list shows them: by path, those outside its root, whose paths are
 /// whole, last.
 fn in_order(lines: &mut [ResultLine]) {
-    lines.sort_by(|a, b| {
-        let outside = |line: &ResultLine| Path::new(&*line.path).is_absolute();
-        (outside(a), &a.path, a.line).cmp(&(outside(b), &b.path, b.line))
-    });
+    lines.sort_by(by_place);
+}
+
+fn by_place(a: &ResultLine, b: &ResultLine) -> Ordering {
+    let outside = |line: &ResultLine| Path::new(&*line.path).is_absolute();
+    (outside(a), &a.path, a.line).cmp(&(outside(b), &b.path, b.line))
+}
+
+/// The indexes of `lines` in the order a list shows them.
+pub(super) fn order_of(lines: &[ResultLine]) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..lines.len()).collect();
+    order.sort_by(|&a, &b| by_place(&lines[a], &lines[b]));
+    order
 }
 
 /// What a list's rows look like: a file's path on a line of its own, after an empty one, and under
