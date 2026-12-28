@@ -12,9 +12,10 @@ use crate::saver::tests::Scratch;
 const CLASS: &str = "package a\n@Preview annotation class A\n";
 const LONG: Duration = Duration::from_secs(300);
 
-fn names(root: &Path, found: &super::Found) -> Vec<String> {
+/// The files with annotation classes, as paths: their text has another separator on Windows.
+fn names<'a>(root: &Path, found: &'a super::Found) -> Vec<&'a Path> {
     (found.files.keys())
-        .map(|path| path.strip_prefix(root).unwrap().display().to_string())
+        .map(|path| path.strip_prefix(root).unwrap())
         .collect()
 }
 
@@ -41,7 +42,7 @@ fn the_projects_annotation_classes_are_found() {
     let found = all(root, &|| false).unwrap();
     assert_eq!(
         names(root, &found),
-        [Path::new("app/A.kt"), Path::new("app/B.kt")].map(|path| path.display().to_string())
+        [Path::new("app/A.kt"), Path::new("app/B.kt")]
     );
     assert!(!found.cut);
     assert!(all(root, &|| true).is_none());
