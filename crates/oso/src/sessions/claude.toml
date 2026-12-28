@@ -9,6 +9,12 @@
 #
 # A `recap` finds the line `*Spaces*` shows under a session: the dialog's question. A session
 # with no recap shows its title. It reads the rule's region, or `recap_region`, from the bottom up.
+#
+# A narrow pane wraps a dialog's question and footer between two words, as `screens/resume-picker.txt`
+# shows of one footer. So a dialog's rule knows them on one row, or, as its second choice in `any`,
+# with breaks between the words (`\s+`) and held to its place: a footer ends the screen, a question
+# stands right above `1. Yes`. Text that quotes a dialog above a prompt box is then none. The second
+# choices have no `\b`: over a whole region that is not ASCII it takes several times as long.
 
 version = 1
 
@@ -20,9 +26,12 @@ state = "needs_input"
 reason = "plan"
 priority = 950
 region = "after_last_rule"
-contains = ["would you like to proceed?"]
+contains = ["plan"]
 line_regex = ['^\s*(?:❯\s*)?1\.\s+Yes\b']
-any = [{ contains = ["plan"] }]
+any = [
+    { contains = ["would you like to proceed?"] },
+    { regex = ['(?i)\swould\s+you\s+like\s+to\s+proceed\?\s*\n\s*(?:❯\s*)?1\.\s+Yes[\s,]'] },
+]
 recap = '^\s*(Plan:\s*\S.*)$'
 recap_region = "bottom(40)"
 
@@ -33,7 +42,14 @@ reason = "permission"
 priority = 940
 region = "after_last_rule"
 contains = ["esc to cancel"]
-line_regex = ['(?i)^\s*do you want to\b.*\?\s*$', '^\s*(?:❯\s*)?1\.\s+Yes\b']
+line_regex = ['^\s*(?:❯\s*)?1\.\s+Yes\b']
+any = [
+    { line_regex = ['(?i)^\s*do you want to\b.*\?\s*$'] },
+    { regex = [
+        '(?im)^\s*do\s+you\s+want\s+to\s(?:[^\n]*\n){0,4}?[^\n]*\?\s*\n\s*(?:❯\s*)?1\.\s+Yes[\s,]',
+        '(?i)\n\s*esc\s+to\s+cancel(?:\s[^\n⏺❯]*)?(?:\n[^\n⏺❯]*){0,2}\z',
+    ] },
+]
 recap = '(?i)^\s*(do you want to\b.*\?)\s*$'
 
 [[rule]]
@@ -43,8 +59,11 @@ reason = "elicitation"
 priority = 930
 region = "after_last_rule"
 contains = ["esc to cancel"]
-line_regex = ['(?i)^\s*MCP server .+ requests your input\s*$']
 any = [{ line_regex = ['^\s*(?:❯\s*)?Accept\b'] }, { line_regex = ['^\s*(?:❯\s*)?Decline\b'] }]
+all = [{ any = [
+    { line_regex = ['(?i)^\s*MCP server .+ requests your input\s*$'] },
+    { regex = ['(?i)\A\s*MCP\s+server\s(?:[^\n]*\n){0,3}?[^\n]*\srequests\s+your\s+input\s*\n'] },
+] }]
 recap = '(?i)^\s*(MCP server .+ requests your input)\s*$'
 
 [[rule]]
@@ -54,7 +73,10 @@ reason = "question"
 priority = 920
 region = "after_last_rule"
 contains = ["chat about this"]
-line_regex = ['(?i)^\s*enter to select\b.*\besc to cancel\s*$']
+any = [
+    { line_regex = ['(?i)^\s*enter to select\b.*\besc to cancel\s*$'] },
+    { regex = ['(?im)^\s*enter\s+to\s+select\s+·\s(?:[^\n]*\n){0,4}?[^\n]*·\s+esc\s+to\s+cancel\s*\z'] },
+]
 recap = '^\s*([^❯\s].*\?)\s*$'
 recap_region = "prompt_box"
 
@@ -80,7 +102,10 @@ state = "needs_input"
 reason = "dialog"
 priority = 910
 region = "after_last_rule"
-line_regex = ['(?i)^\s*enter to select\s+·\s+\S.*\bto navigate\s+·\s+esc to cancel\s*$']
+any = [
+    { line_regex = ['(?i)^\s*enter to select\s+·\s+\S.*\bto navigate\s+·\s+esc to cancel\s*$'] },
+    { regex = ['(?im)^\s*enter\s+to\s+select\s+·\s+\S(?:[^\n]*\n){0,3}?[^\n]*\sto\s+navigate\s+·\s+esc\s+to\s+cancel\s*\z'] },
+]
 recap = '^\s*([^❯\s].*\?)\s*$'
 
 [[rule]]
@@ -89,7 +114,11 @@ state = "needs_input"
 reason = "dialog"
 priority = 900
 region = "after_last_rule"
-line_regex = ['(?i)^\s*enter to confirm\s+·\s+esc to (?:cancel|reject)\s*$', '^\s*❯\s+\S']
+line_regex = ['^\s*❯\s+\S']
+any = [
+    { line_regex = ['(?i)^\s*enter to confirm\s+·\s+esc to (?:cancel|reject)\s*$'] },
+    { regex = ['(?im)^\s*enter\s+to\s+confirm\s+·\s+esc\s+to\s+(?:cancel|reject)\s*\z'] },
+]
 recap = '^\s*([^❯\s].*\?)\s*$'
 
 # Onboarding's first step, before the first prompt, with a new configuration directory: the theme
@@ -111,14 +140,16 @@ not = [{ line_regex = ['^\s*─{3,}'] }]
 recap = '^\s*(Choose the text style that looks best with your terminal)\s*$'
 
 # The transcript viewer (ctrl+o) hides a dialog that waits behind it, and says so in its footer,
-# the screen's last row. It does not say which dialog.
+# below the screen's last rule. It does not say which dialog. The footer is over 90 columns long, and
+# wrapped, its first words are not in the last row: so the rule reads all that is below the rule, and
+# the footer must begin there and end the screen, with none of the TUI's `⏺` or `❯` in its rows.
 [[rule]]
 name = "transcript-viewer-dialog"
 state = "needs_input"
 reason = "dialog"
 priority = 890
-region = "bottom(1)"
-line_regex = ['^\s*dialog waiting · Showing detailed transcript · ctrl\+o']
+region = "after_last_rule"
+regex = ['\A\s*dialog\s+waiting\s+·\s+Showing\s+detailed\s+transcript\s+·\s+ctrl\+o\s[^\n⏺❯]*(?:\n[^\n⏺❯]*){0,4}\z']
 
 # Full-screen views: keep the state they were opened in.
 
