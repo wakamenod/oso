@@ -14,6 +14,7 @@
 //!   browser reads them, strings and comments of the script too.
 
 use super::super::pass::{MAX_DEPTH, is_word_byte, starts_with_word};
+use super::vue::Closer;
 use super::{Before, Dialect, Element, Inside, Kind, Language, Name, Nesting, Open};
 use super::{is_void, tag_name_len};
 
@@ -68,8 +69,9 @@ impl<F: Language> Nesting<F> {
         self.no_regex = false;
         while at < bytes.len() {
             if raw_end == Some(at) {
-                self.end_raw();
+                at += self.end_raw();
                 raw_end = None;
+                continue;
             }
             let limit = raw_end.unwrap_or(bytes.len());
             let line = &bytes[..limit];
@@ -103,6 +105,15 @@ impl<F: Language> Nesting<F> {
         if F::DIALECT != Dialect::Html {
             return None;
         }
+        if F::VUE
+            && let Some(closer) = self.closer()
+        {
+            let rest = bytes.get(from..)?;
+            let found = rest
+                .windows(closer.len())
+                .position(|found| closer.matches(found));
+            return found.map(|found| from + found);
+        }
         match self.dialect {
             Dialect::Script { .. } => find_ignoring_case(bytes, from, b"</script"),
             Dialect::Css => find_ignoring_case(bytes, from, b"</style"),
@@ -110,21 +121,22 @@ impl<F: Language> Nesting<F> {
         }
     }
 
-    /// Ends a script or style: what it left open closes, and its end tag is read as HTML.
-    fn end_raw(&mut self) {
-        let raw = self
-            .open
-            .iter()
-            .rposition(|open| matches!(open.kind, Kind::Tag(Element::Script | Element::Style)));
+    /// Ends a script or style: what it left open closes, and its end tag is read as HTML. A Vue
+    /// component's value or `{{ }}` closes too: returns how many bytes that takes.
+    pub(super) fn end_raw(&mut self) -> usize {
+        let raw = self.open.iter().rposition(|open| open.kind.is_raw());
+        let mut closer = 0;
         if let Some(raw) = raw {
-            self.open.truncate(raw + 1);
+            closer = Closer::of(self.open[raw].kind).map_or(0, Closer::len);
+            self.open.truncate(raw + usize::from(closer == 0));
         }
         self.deeper = 0;
         self.dialect = Dialect::Html;
         self.inside = Inside::Code;
+        closer
     }
 
-    fn push(&mut self, kind: Kind, indent: usize, name: Name) {
+    pub(super) fn push(&mut self, kind: Kind, indent: usize, name: Name) {
         if self.deeper > 0 || self.open.len() == MAX_DEPTH {
             self.deeper = self.deeper.saturating_add(1);
             return;
@@ -314,6 +326,7 @@ impl<F: Language> Nesting<F> {
     fn text(&mut self, line: &[u8], at: usize, (indent, column): (usize, usize)) -> usize {
         let html = self.dialect == Dialect::Html;
         match line[at] {
+            b'{' if F::VUE && html && line.get(at + 1) == Some(&b'{') => self.hole(at, indent),
             b'<' if html && line[at..].starts_with(b"<!--") => {
                 self.inside = Inside::Comment { column, html: true };
                 at + 4
@@ -348,6 +361,7 @@ impl<F: Language> Nesting<F> {
         let (name, end) = self.name(line, at + 1);
         let element = if self.dialect == Dialect::Html {
             match name.as_bytes() {
+                name if F::VUE => self.vue_element(name),
                 b"script" => Element::Script,
                 b"style" => Element::Style,
                 b"pre" | b"textarea" => Element::Verbatim,
@@ -363,7 +377,8 @@ impl<F: Language> Nesting<F> {
 
     /// The name of a tag that starts at `at`, in HTML lowercased, and where it ends.
     fn name(&self, line: &[u8], at: usize) -> (Name, usize) {
-        let (name, len) = tag_name_len(&line[at..], self.dialect == Dialect::Html);
+        let html = self.dialect == Dialect::Html && !F::VUE;
+        let (name, len) = tag_name_len(&line[at..], html);
         (name, at + len)
     }
 
@@ -398,6 +413,12 @@ impl<F: Language> Nesting<F> {
 
     /// Reads a start tag's attributes from `at`, as far as its `>` or `/>`.
     fn start_tag(&mut self, line: &[u8], at: usize) -> usize {
+        if F::VUE
+            && self.dialect == Dialect::Html
+            && let Some(end) = self.vue_attribute(line, at)
+        {
+            return end;
+        }
         match line[at] {
             quote @ (b'"' | b'\'') => {
                 self.inside = Inside::Quoted(quote);
@@ -424,19 +445,25 @@ impl<F: Language> Nesting<F> {
 
     /// A start tag's `>`: its element's content starts, as the element says.
     fn content(&mut self) {
+        let one = self.open.len() == 1;
         let Some(open) = self.open.last_mut() else {
             return;
         };
-        let Kind::StartTag(element) = open.kind else {
+        let Kind::StartTag(mut element) = open.kind else {
             return;
         };
+        if F::VUE && one {
+            element = self.tag.content_of(element);
+        }
         open.kind = Kind::Tag(element);
         match element {
             Element::Void => {
                 self.open.pop();
             }
             Element::Script => {
-                self.dialect = Dialect::Script { jsx: false };
+                self.dialect = Dialect::Script {
+                    jsx: self.tag.is_jsx(),
+                };
                 self.before = Before::Start;
             }
             Element::Style => self.dialect = Dialect::Css,

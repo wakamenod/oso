@@ -14,7 +14,7 @@ use crate::display_map::TabWidth;
 use crate::rope::Rope;
 
 /// Two spaces a level, as Prettier writes.
-fn two() -> Settings {
+pub(super) fn two() -> Settings {
     Settings::new(2, Style::Spaces, 8).unwrap()
 }
 
@@ -46,18 +46,18 @@ fn misindented(rules: Rules, settings: Settings, text: &str) -> Vec<(usize, usiz
 }
 
 #[track_caller]
-fn fixed(rules: Rules, settings: Settings, text: &str) {
+pub(super) fn fixed(rules: Rules, settings: Settings, text: &str) {
     assert_eq!(misindented(rules, settings, text), [], "{text}");
 }
 
 /// The answer for a new line at `offset` of `text`.
-fn new_line(rules: Rules, settings: Settings, text: &str, offset: usize) -> Answer {
+pub(super) fn new_line(rules: Rules, settings: Settings, text: &str, offset: usize) -> Answer {
     let rope = Rope::from(text);
     rules(&rope, settings, &[Line::New(offset)], &mut Budget::new())[0]
 }
 
 /// The answer for row `row` of `text`.
-fn row(rules: Rules, settings: Settings, text: &str, row: usize) -> Answer {
+pub(super) fn row(rules: Rules, settings: Settings, text: &str, row: usize) -> Answer {
     let rope = Rope::from(text);
     rules(&rope, settings, &[Line::Row(row)], &mut Budget::new())[0]
 }

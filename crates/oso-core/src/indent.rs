@@ -258,6 +258,12 @@ pub fn html(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget
     pass::answers::<nesting::Nesting<nesting::Html>>(rope, settings, lines, budget)
 }
 
+/// The answers of a Vue component's rules for `lines`, as [`html`] (ADR 0367): its scripts and styles
+/// start at their tag's column, and a directive's value and a `{{ }}` go by [`typescript`]'s rules.
+pub fn vue(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget) -> Vec<Answer> {
+    pass::answers::<nesting::Nesting<nesting::Vue>>(rope, settings, lines, budget)
+}
+
 /// The answers of XML's rules for `lines`, as [`html`] (ADR 0362): an attribute's line lined up with
 /// the first one on its tag's line, and a line of text kept, as its blanks may be data.
 pub fn xml(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget) -> Vec<Answer> {
@@ -505,6 +511,8 @@ mod ruby_tests;
 mod rust_tests;
 #[cfg(test)]
 mod sql_tests;
+#[cfg(test)]
+mod vue_tests;
 #[cfg(test)]
 mod xml_tests;
 pub(crate) use bash::starts_with_closing_word as bash_starts_with_closing_word;

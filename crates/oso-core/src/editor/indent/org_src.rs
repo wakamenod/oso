@@ -57,6 +57,7 @@ pub(in crate::editor) fn src_mode(word: Option<&str>) -> Mode {
         "tsx" => Mode::Tsx,
         "yaml" => Mode::Yaml,
         "html" => Mode::Html,
+        "vue" => Mode::Vue,
         "css" => Mode::Css,
         "c" => Mode::C,
         "c++" | "cpp" => Mode::Cpp,
