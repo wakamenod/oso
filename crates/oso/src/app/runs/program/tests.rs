@@ -7,7 +7,7 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-use super::Python;
+use super::{Package, Program, Python};
 
 /// A main repository and a worktree of it, as git leaves them.
 struct Trees {
@@ -146,4 +146,59 @@ fn a_python_that_changed_since_its_command_was_made_does_not_start() {
             .unwrap_err()
             .contains("others can change it")
     );
+}
+
+/// Its links are followed, and what they lead to must be the project's own; it is looked at again as it
+/// starts.
+#[test]
+fn a_package_s_program_runs_only_where_it_passes_the_check() {
+    let trees = Trees::new("package");
+    let root = &trees.tree;
+    let bin = root.join("node_modules/.bin");
+    let program = root.join("node_modules/vitest/vitest.mjs");
+    fs::create_dir_all(&bin).unwrap();
+    fs::create_dir_all(program.parent().unwrap()).unwrap();
+    fs::create_dir_all(root.join("a/b")).unwrap();
+    fs::write(&program, "").unwrap();
+    for path in [
+        &root.join("node_modules"),
+        &bin,
+        program.parent().unwrap(),
+        &program,
+    ] {
+        mode(path, 0o755);
+    }
+    let of = || Package::of(root, &root.join("a/b"), "vitest");
+    assert_eq!(of(), None);
+    let link = bin.join("vitest");
+    std::os::unix::fs::symlink("../vitest/vitest.mjs", &link).unwrap();
+    let package = of().unwrap();
+    assert_eq!(package.executable(root).unwrap().path(), program);
+    let typed = Program::Package(package.clone());
+    assert_eq!(typed.typed(2), "../../node_modules/.bin/vitest");
+    assert_eq!(typed.to_string(), "node_modules/.bin/vitest");
+
+    let why = |says: &str| {
+        let why = package.executable(root).unwrap_err();
+        assert!(
+            why.starts_with("node_modules/.bin/vitest is not used: "),
+            "{why}"
+        );
+        assert!(why.contains(says), "{why}");
+    };
+    for path in [&program, &bin] {
+        mode(path, 0o775);
+        why("others can change it");
+        mode(path, 0o755);
+    }
+    // What leads out of the project is refused, not passed over.
+    let outside = trees.base.join("vitest");
+    fs::write(&outside, "").unwrap();
+    mode(&outside, 0o755);
+    fs::remove_file(&link).unwrap();
+    std::os::unix::fs::symlink(&outside, &link).unwrap();
+    assert_eq!(of().as_ref(), Some(&package));
+    why("leads outside the project");
+    fs::remove_file(&link).unwrap();
+    why("not there");
 }

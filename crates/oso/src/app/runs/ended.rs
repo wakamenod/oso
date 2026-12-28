@@ -67,7 +67,15 @@ fn counts(results: &Results) -> String {
         .filter(|(count, _)| *count > 0)
         .map(|(count, what)| format!("{count} {what}"))
         .collect();
-    said.join(", ")
+    said.join(", ") + &files_ran(results)
+}
+
+/// `; 3 files ran`, where one was asked for: the counts are not that one's alone.
+pub(super) fn files_ran(results: &Results) -> String {
+    match results.files {
+        0 => String::new(),
+        files => format!("; {files} files ran"),
+    }
 }
 
 /// `name`, or its end where it is long: that is the test's own name, after its modules.

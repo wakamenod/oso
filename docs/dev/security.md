@@ -926,6 +926,24 @@ features beyond the browser (T11).
   that runs the file reads as an option even after `--`. A test's name stands in a pattern with its signs escaped, between
   `^` and `$`; one with a control character runs nothing. This was tried with Node 26.5 on macOS, not on Windows.
 
+  **vitest's and jest's tests** run by the project's own `node_modules/.bin/vitest` and `node_modules/.bin/jest`: a third
+  program that **trusting a project lets it choose.** One runs only where the `test` script of the nearest `package.json` is
+  `vitest`, `vitest run`, `vitest --run` or `jest` alone, with no `pretest` beside it, by the same reading as for Node's. It is
+  the one in the nearest `node_modules/.bin` from there up to the project's root, never above it nor from `PATH`, and the
+  prompt of the first time shows its path. It is checked as the command is made, and right before each start by the run's thread, as a language server there: its
+  links must lead to a regular file under the root, this user's, and no one else, a group neither, may change it, a directory
+  or a link on the way. One that fails is not passed over: oso says why, and nothing runs. So it is with a store of packages
+  outside the root, and with every one on Windows, where oso reads no owners. A worktree takes none from its main repository.
+
+  **What this does not stop:** the file is a script that starts `node` from `PATH`, and it loads the rest of `node_modules`
+  and the project's settings, such as `vitest.config.ts`, which are code. oso checks none of that: it is the project's code,
+  as its tests are. A change between the check and the start is not caught.
+
+  **vitest takes a file by a part of its path,** so another file of the project whose path holds this one runs too, and the end
+  says how many did. A path runs nothing if it has another sign than letters, digits, blanks and `_ - . ~ + @ $ , = ! % & ; ' ( ) [ ] { }`;
+  one that begins with `-` gets `./` before it. A test's name stands in a pattern as for Node. This was tried with vitest
+  5.1.2 and jest 30.5.2 on macOS.
+
   Before it starts, `y` to a question saves the project's unsaved files, as `C-x s` does; that question too is the person's alone.
 
   **The build runs the project's code with the person's rights,** outside any limit an agent works under. An agent that may

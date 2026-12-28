@@ -2094,8 +2094,10 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
   A worktree with no `.venv` uses its main repository's, which you must trust too: **the packages there may be another branch's.**
 - **Ruby's tests** run by `rspec` for a `_spec.rb` file, else by `ruby` and, for all of them, `rake test`; with a `Gemfile.lock`, by
   `bundle exec`. Rails' own `bin/rails test` is not used.
-- **JavaScript's and TypeScript's tests** run by Node's own runner, where the `test` script of `package.json` is `node --test`. With
-  more in the script, oso says that it does not know it, and `C-c c c` runs it. If the script names files, `C-c c a` runs nothing.
+- **JavaScript's and TypeScript's tests** run by what the `test` script of `package.json` names: `node --test`, `vitest` or `jest`. With
+  more in the script, oso says that it does not know it, and `C-c c c` runs it. If it is `node --test` with files, `C-c c a` runs
+  nothing. vitest and jest are the project's own, in `node_modules/.bin`; if others can change one, oso says so and runs nothing.
+  **vitest also runs other files whose path holds this file's path,** as `sub/a.test.js` for `a.test.js`; the end says how many files ran.
 - **A test whose name is made as it runs,** such as `it "each #{n}"`, is not run at the cursor: oso says so, and `C-c c f` runs the file.
 - **When tests end,** `*tests: NAME*` takes the output's place: how many failed and passed, and of each test that failed its name,
   its place and the first 8 lines of why. There `n` and `p` go by the tests, and the code beside follows; `RET` goes to the code,

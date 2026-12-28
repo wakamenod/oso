@@ -392,6 +392,21 @@ Built on 2026-12-28, for `.js`, `.cjs`, `.mjs`, `.ts`, `.cts` and `.mts` files. 
   hold false words and a false place, and a program that goes on writing after the counts can add rows or change the counts. How `node`
   ended comes first: a run that failed is never shown as passed.
 
+## Step 5e, as built: vitest and jest
+
+Built on 2026-12-29, for the files of step 5d and `.jsx` and `.tsx`. The author, 2026-12-28: a run may use `node_modules/.bin/vitest` and
+`node_modules/.bin/jest` of a trusted project. `security.md` says what is checked of them, and what that does not stop.
+
+- **The `test` script tells which:** `vitest`, `vitest run`, `vitest --run` or `jest`, and nothing more. oso adds `run`, as vitest would watch.
+- **The program** is the nearest from the `package.json` up to the root, as a script of the package would find it. With none, oso says so.
+- **vitest:** `vitest run --reporter=default a.test.js -t "^outer(?: >)? adds$"`; vitest 5 joins the names with ` > `, an older one with a blank.
+  **It takes a file by a part of its path,** so `sub/a.test.js` runs with `a.test.js`. The end then says `3 files ran`.
+- **jest:** `jest --runTestsByPath a.test.js -t "^outer adds$"`. It does not tell `Adds` from `adds`, so both run.
+- **A failure's place** is the first call in the test's own file. jest writes a path wrong after a directory such as `(g)`, and oso mends it.
+  A file that was not loaded has no place, as the calls told are in the tool itself.
+- **Ended early:** jest, where a test calls `process.exit(0)`. vitest tells that as a failure.
+- **The one test asked for is named at the end,** as `sums adds passed`, also for pytest, Ruby and Node, which do not tell its name.
+
 ## Changes to accepted ADRs
 
 Each holds from the step that builds it.

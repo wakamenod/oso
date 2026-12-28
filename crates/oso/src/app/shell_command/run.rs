@@ -91,7 +91,7 @@ pub(in crate::app) enum What {
         file: PathBuf,
         trust: TrustedRoot,
     },
-    /// The program `program`, one of oso's own few names or the project's Python, with `words`, which a file of a project
+    /// The program `program`, one of oso's own few names or the project's Python, vitest or jest, with `words`, which a file of a project
     /// that the person trusts named (ADR 0361).
     Named {
         program: Program,
@@ -332,6 +332,7 @@ fn program(what: &What, shell: Executable) -> Result<(Executable, Vec<OsString>)
             trust.check()?;
             let program = match program {
                 Program::Named(name) => trusted_program(name, trust)?,
+                Program::Package(package) => package.executable(trust.path())?,
                 Program::Python(python) => match python.executable(trust.path(), trusted)? {
                     Some(program) => program,
                     None => trusted_program(PYTHON, trust)?,

@@ -10,7 +10,8 @@
 //! - **How bad it is** the line says: `PATH:LINE: warning: …`, or for rustc's `-->` the last line
 //!   that began with `error`, `warning`, `note` or `help`. A place no word is told of is an error's.
 //! - Node's calls are places too, whatever signs their paths hold and also as a `file:` address, but none in
-//!   Node itself; and so is where it says a test is, `test at PATH:LINE:COLUMN`.
+//!   Node itself; and so is where it says a test is, `test at PATH:LINE:COLUMN`. jest's and vitest's are read
+//!   by the rules that the readers of their results go by ([`JEST_CALL`], [`vitest_call`]).
 //! - Python's `File "PATH", line LINE` is a place too. The calls that led to one failure are told
 //!   as one's (`read/trace.rs`), and with each place goes the directory its tool said it is in.
 //! - Of a line, only its first [`MAX_LINE`] bytes are read. At most [`MAX_FOUND`] of each kind are
@@ -47,6 +48,41 @@ pub(super) const NODE_CALL: &str = concat!(
     r":([0-9]{1,7}):([0-9]{1,7})\)?",
 );
 
+/// A call as jest writes it, in a file below the run's directory: `at NAME (a b/[id].test.js:5:13)`.
+pub(super) const JEST_CALL: &str = concat!(
+    r"^\s+at (?:(?:async )?|[^()]* \()",
+    r"([^():]*[./][^():]*):([0-9]{1,7}):([0-9]{1,7})\)?$",
+);
+
+/// Where in `line` a call as vitest writes it, ` ❯ NAME PATH:5:13`, has its path, with the line and the
+/// column. A path with blanks is known only if it is `file`, whose failure is told.
+pub(super) fn vitest_call(line: &str, file: &str) -> Option<(Range<usize>, usize, usize)> {
+    let mark = " ❯ ";
+    let call = line.strip_prefix(mark)?;
+    let number = |text: &str| {
+        let digits = (1..=7).contains(&text.len()) && text.bytes().all(|b| b.is_ascii_digit());
+        digits.then(|| text.parse().ok()).flatten()
+    };
+    let (call, column) = call.rsplit_once(':')?;
+    let (call, row) = call.rsplit_once(':')?;
+    let own = (call.strip_suffix(file))
+        .filter(|before| !file.is_empty() && (before.is_empty() || before.ends_with(' ')));
+    let from = own.map_or_else(|| call.rfind(' ').map_or(0, |at| at + 1), str::len);
+    let path = &call[from..];
+    let place = (
+        mark.len() + from..mark.len() + call.len(),
+        number(row)?,
+        number(column)?,
+    );
+    names_a_file(path).then_some(place)
+}
+
+/// The file whose failure a line of vitest's tells, ` FAIL  FILE > NAME`.
+pub(super) fn vitest_file(line: &str) -> Option<&str> {
+    let (file, _) = line.strip_prefix(" FAIL  ")?.split_once(" > ")?;
+    Some(file)
+}
+
 /// The patterns, made once for a run on its thread; the tests build each.
 #[derive(Debug)]
 struct Patterns {
@@ -61,6 +97,8 @@ struct Patterns {
     /// One as Node names a call, and where a test of its runner is made.
     call: Option<Regex>,
     made: Option<Regex>,
+    /// One as jest names a call.
+    jest: Option<Regex>,
     /// What a line that says how bad things are begins with, as rustc, cargo and `just` write it.
     head: Option<Regex>,
     /// What follows a place that says how bad it is.
@@ -77,6 +115,7 @@ impl Patterns {
             python: pattern(r#"^\s*File "([^"<]+)", line ([0-9]{1,7})\b"#),
             call: pattern(NODE_CALL),
             made: pattern(r"^test at ([^:]+):([0-9]{1,7}):([0-9]{1,7})$"),
+            jest: pattern(JEST_CALL),
             head: pattern(r"^(error|warning|note|help)(?:\[[^\]]*\])?:"),
             after: pattern(r"^[:,]?\s*(?i:(?:fatal )?(error)|(warning)|(note|info|help))\b"),
         }
@@ -92,6 +131,8 @@ pub(in crate::app) struct Reader {
     told: Told,
     /// The directory that the lines are from, where the tool's machine form tells it.
     at: Option<Arc<str>>,
+    /// The file whose failure vitest tells.
+    file: String,
     errors: usize,
     others: usize,
     words: usize,
@@ -104,6 +145,7 @@ impl Default for Reader {
             last: RunSeverity::Error,
             told: Told::default(),
             at: None,
+            file: String::new(),
             errors: 0,
             others: 0,
             words: 0,
@@ -153,6 +195,9 @@ impl Reader {
             self.place(&python, 1, (RunSeverity::Error, of), start, out);
             return;
         }
+        if let Some(file) = vitest_file(line) {
+            file.clone_into(&mut self.file);
+        }
         // Most lines name none.
         if !line.contains(':') {
             return;
@@ -171,14 +216,7 @@ impl Reader {
             self.place(&arrow, 2, (bad, Of::Alone), start, out);
             return;
         }
-        let patterns = Arc::clone(&self.patterns);
-        for of_node in [&patterns.call, &patterns.made].into_iter().flatten() {
-            if let Some(call) = of_node.captures(line) {
-                self.place(&call, 1, (RunSeverity::Error, of), start, out);
-                return;
-            }
-        }
-        if is_in_node(line) {
+        if self.script_s(line, of, start, out) {
             return;
         }
         let mut from = 0;
@@ -190,6 +228,7 @@ impl Reader {
         {
             from = self.found(line, &absolute, of, start, out);
         }
+        let patterns = Arc::clone(&self.patterns);
         let Some(place) = patterns.place.as_ref() else {
             return;
         };
@@ -198,6 +237,38 @@ impl Reader {
                 self.found(&line[from..], &found, of, start + from, out);
             }
         }
+    }
+
+    /// Adds the place that `line` names if Node, jest or vitest wrote it so, and says whether it is
+    /// read: one of Node's own code names none.
+    fn script_s(&mut self, line: &str, of: Of, start: usize, out: &mut RunText) -> bool {
+        let patterns = Arc::clone(&self.patterns);
+        for of_node in [&patterns.call, &patterns.made, &patterns.jest]
+            .into_iter()
+            .flatten()
+        {
+            if let Some(call) = of_node.captures(line) {
+                self.place(&call, 1, (RunSeverity::Error, of), start, out);
+                return true;
+            }
+        }
+        if is_in_node(line) {
+            return true;
+        }
+        if let Some((path, row, column)) = vitest_call(line, &self.file) {
+            let end = path.end + format!(":{row}:{column}").len();
+            let named = line[path.clone()].to_owned();
+            let at = start + path.start..start + end.min(line.len());
+            self.put(
+                named,
+                at,
+                (row, Some(column)),
+                (RunSeverity::Error, of),
+                out,
+            );
+            return true;
+        }
+        false
     }
 
     /// Adds the place `found` in `line`, as bad as what follows it says; where it ends.
@@ -244,6 +315,20 @@ impl Reader {
         let Some(named) = file_of(path.as_str()) else {
             return;
         };
+        let end = (found.get(first + 2).or(found.get(first + 1))).map_or(path.end(), |of| of.end());
+        let at = start + path.start()..start + end;
+        self.put(named, at, (line, number(first + 2)), (severity, of), out);
+    }
+
+    /// Adds the place in the file `path`, which the output names at `at`.
+    fn put(
+        &mut self,
+        path: String,
+        at: Range<usize>,
+        (line, column): (usize, Option<usize>),
+        (severity, of): (RunSeverity, Of),
+        out: &mut RunText,
+    ) {
         let (severity, trace) = match of {
             Of::Alone => (severity, None),
             Of::Notes => (RunSeverity::Note, None),
@@ -257,15 +342,14 @@ impl Reader {
             return;
         }
         *count += 1;
-        let end = (found.get(first + 2).or(found.get(first + 1))).map_or(path.end(), |of| of.end());
         out.places.push(RunPlace {
-            range: Some(start + path.start()..start + end),
+            range: Some(at),
             severity,
-            path: named,
+            path,
             directory: self.told.directory().or_else(|| self.at.clone()),
             trace,
             line,
-            column: number(first + 2),
+            column,
         });
     }
 
@@ -297,6 +381,11 @@ fn names_a_file(path: &str) -> bool {
 /// an address with a host, of another computer, or with what no path has.
 pub(super) fn file_of(text: &str) -> Option<String> {
     if !text.starts_with("file://") {
+        // jest writes `/w/(g)/a.js` as `/w/(g)../../a.js`, with as many as the run's directory is deep.
+        if let Some((before, after)) = text.rsplit_once(")../") {
+            let after = after.trim_start_matches("../");
+            return Some(format!("{before})/{after}"));
+        }
         return Some(text.to_owned());
     }
     let path = Some(text).filter(|text| text.starts_with("file:///"))?;

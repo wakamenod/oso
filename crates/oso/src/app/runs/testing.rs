@@ -267,7 +267,26 @@ fn found(root: &Path, file: &Path, wanted: &Wanted, trusted: &[PathBuf]) -> Resu
             (command, tests)
         }
     };
-    Row::of_tests(root, command, tests).ok_or(Not::Unclear)
+    let one = match wanted {
+        Wanted::One(test, _) => Some(named(test, &tests)),
+        Wanted::File(_) | Wanted::All => None,
+    };
+    let mut row = Row::of_tests(root, command, tests).ok_or(Not::Unclear)?;
+    row.one = one;
+    Ok(row)
+}
+
+/// `test`, with what is around it, as `tool` or a person would say it.
+fn named(test: &NamedTest, tool: &TestTool) -> String {
+    let between = match tool {
+        TestTool::Pytest => "::",
+        TestTool::Minitest if !test.call => "#",
+        _ => " ",
+    };
+    let names: Vec<&str> = (test.modules.iter().chain([&test.name]))
+        .map(String::as_str)
+        .collect();
+    names.join(between)
 }
 
 /// What reads the output of `command`.

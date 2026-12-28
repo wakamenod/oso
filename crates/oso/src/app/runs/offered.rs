@@ -51,6 +51,8 @@ pub(super) struct Row {
     pub(super) words: Vec<String>,
     /// The tool whose tests it runs, if they are read.
     pub(super) tests: Option<TestTool>,
+    /// The one test that it runs, for a person, if one was asked for.
+    pub(super) one: Option<String>,
     /// Where it runs, from the root: what the row says after `cd`.
     below: String,
 }
@@ -87,11 +89,12 @@ impl Row {
                 TestTool::Pytest => "pytest",
                 TestTool::Rspec => "rspec",
                 TestTool::Minitest => "minitest",
-                TestTool::Node { .. } => "package.json",
+                TestTool::Node { .. } | TestTool::Vitest { .. } | TestTool::Jest => "package.json",
             },
             program: command.program,
             words: command.words,
             tests: Some(tests),
+            one: None,
             below: below.to_owned(),
         })
     }
@@ -254,6 +257,7 @@ fn read_in(directory: &Path, real: &Path, below: &str, system: &str) -> Vec<Row>
             program: Program::Named(program),
             words,
             tests: None,
+            one: None,
             below: below.to_owned(),
         });
     };

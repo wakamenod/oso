@@ -1,5 +1,5 @@
 //! What a run of tests did (ADR 0361, step 4): how many passed, and each failure with its words and
-//! its place, from cargo's text, Go's JSON, or what Python's, Ruby's and Node's tools write.
+//! its place, from cargo's text, Go's JSON, or what Python's, Ruby's and JavaScript's tools write.
 //!
 //! Must not depend on: the editor, the file system, threads or processes; these are rules over
 //! text.
@@ -14,11 +14,13 @@ use std::sync::Arc;
 
 mod cargo;
 mod go;
+mod jest;
 mod minitest;
 mod node;
 mod pytest;
 mod rspec;
 mod unittest;
+mod vitest;
 
 /// The tool whose tests a command runs, by what tells its output from another's.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -39,6 +41,11 @@ pub(in crate::app) enum TestTool {
     Node {
         file: Option<String>,
     },
+    /// vitest, for `one` file or for all.
+    Vitest {
+        one: bool,
+    },
+    Jest,
 }
 
 impl TestTool {
@@ -51,6 +58,8 @@ impl TestTool {
             Self::Rspec => Reader::Rspec(Box::default()),
             Self::Minitest => Reader::Minitest(Box::default()),
             Self::Node { file } => Reader::Node(Box::new(node::Reader::new(file.as_deref()))),
+            Self::Vitest { one } => Reader::Vitest(Box::new(vitest::Reader::new(*one))),
+            Self::Jest => Reader::Jest(Box::default()),
             Self::Go { at, module } => Reader::Go(Box::new(go::Reader::new(at, module))),
         }
     }
@@ -95,6 +104,8 @@ pub(crate) struct Results {
     pub(super) early: usize,
     /// How many packages were not built, whose errors tell why.
     pub(super) unbuilt: usize,
+    /// How many files ran, if one was asked for and the tool took others with it.
+    pub(super) files: usize,
     /// The first of those that failed.
     pub(super) failures: Vec<Failure>,
     /// The test that ran, if it was one alone, whether it passed or failed.
@@ -114,6 +125,16 @@ impl Results {
         self.passed == 0 && self.failed == 0 && self.early == 0
     }
 
+    /// These, with `one`, the test asked for, as the one that ran, if one alone did and the tool does not
+    /// tell its name.
+    pub(super) fn of_one(mut self, one: Option<&str>) -> Self {
+        let alone = self.passed + self.failed == 1 && self.early + self.unbuilt + self.files == 0;
+        if self.only.is_none() && alone {
+            self.only = one.map(str::to_owned);
+        }
+        self
+    }
+
     fn fail(&mut self, failure: Failure) {
         if self.failures.len() < MAX_FAILURES {
             self.failures.push(failure);
@@ -131,6 +152,8 @@ pub(in crate::app) enum Reader {
     Rspec(Box<rspec::Reader>),
     Minitest(Box<minitest::Reader>),
     Node(Box<node::Reader>),
+    Vitest(Box<vitest::Reader>),
+    Jest(Box<jest::Reader>),
 }
 
 impl Reader {
@@ -166,6 +189,14 @@ impl Reader {
                 text.lines().for_each(|line| node.line(line));
                 show(text, None);
             }
+            Self::Vitest(vitest) => {
+                text.lines().for_each(|line| vitest.line(line));
+                show(text, None);
+            }
+            Self::Jest(jest) => {
+                text.lines().for_each(|line| jest.line(line));
+                show(text, None);
+            }
             Self::Go(go) => text.lines().for_each(|line| go.line(line, show)),
         }
     }
@@ -179,6 +210,8 @@ impl Reader {
             Self::Rspec(ruby) => (ruby.finish(), String::new()),
             Self::Minitest(ruby) => (ruby.finish(), String::new()),
             Self::Node(node) => (node.finish(), String::new()),
+            Self::Vitest(vitest) => (vitest.finish(), String::new()),
+            Self::Jest(jest) => (jest.finish(), String::new()),
             Self::Go(go) => go.finish(),
         }
     }
@@ -196,6 +229,11 @@ fn add_line(message: &mut String, line: &str) {
 /// `name`, cut at [`MAX_NAME`] bytes.
 fn cut(name: &str) -> &str {
     &name[..name.floor_char_boundary(MAX_NAME.min(name.len()))]
+}
+
+/// Whether `path` is of a package that the project uses: no place of a failure.
+fn is_of_others(path: &str) -> bool {
+    path.split(['/', '\\']).any(|part| part == "node_modules")
 }
 
 /// How many `text` says of `what`, as `1 example` or `7 examples` does.
@@ -244,3 +282,5 @@ mod node_tests;
 mod python_tests;
 #[cfg(test)]
 mod ruby_tests;
+#[cfg(test)]
+mod script_tests;
