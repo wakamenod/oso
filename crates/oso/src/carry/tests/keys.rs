@@ -311,6 +311,7 @@ fn add_natives(state: &mut Value, editor: &Editor, scratch: BufferId) {
         took_ms: Some(42_000),
         cost_usd: Some(0.31),
         reported: Some(true),
+        report: Some(2),
         ends: 1,
         wakes: true,
         barrier: false,

@@ -85,6 +85,25 @@ impl Hosting {
         self.reports.of.insert(id.clone(), known);
     }
 
+    /// The number of session `id`'s report if nobody read it and no wake told of it.
+    pub(in crate::app) fn new_report(&self, id: &SessionId) -> Option<u64> {
+        match self.reports.last(id) {
+            Last::Filed(filed) if !filed.told && !filed.report.read => Some(filed.report.number),
+            _ => None,
+        }
+    }
+
+    /// A wake tells, or will tell, of session `id`'s report.
+    pub(in crate::app) fn report_told(&mut self, id: &SessionId) {
+        if let Last::Filed(filed) = self.reports.last(id) {
+            let filed = Filed {
+                told: true,
+                ..filed.clone()
+            };
+            self.keep_report(id, filed);
+        }
+    }
+
     fn archived(&self, id: &SessionId) -> bool {
         (self.table.iter()).any(|session| session.id == *id && session.archived)
     }

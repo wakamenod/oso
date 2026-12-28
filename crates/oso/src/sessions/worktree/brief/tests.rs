@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use proptest::prelude::*;
 
 use super::{
-    BriefError, Form, Handoff, Header, MAX_BRIEF, compose, for_claude, form, size, started,
+    Back, BriefError, Form, Handoff, Header, MAX_BRIEF, compose, for_claude, form, size, started,
 };
 
 fn header() -> Header<'static> {
@@ -79,7 +79,7 @@ fn with_a_name_and_every_fact() {
         plans: &plans,
         uncommitted: &uncommitted,
         touched: &touched,
-        wakes: false,
+        back: Back::Message,
     };
     let expected = format!(
         "{HEAD}\n\
@@ -114,13 +114,30 @@ fn a_name_without_facts() {
     );
 }
 
+/// A worker an orchestrator started, whose report oso tells of (ADR 0352, section 9).
+#[test]
+fn a_worker_whose_orchestrator_is_woken_is_asked_for_a_report() {
+    let handoff = Handoff {
+        name: Some("lead"),
+        back: Back::Report,
+        ..Handoff::default()
+    };
+    let text = compose(&header(), Some(&handoff), "b").unwrap();
+    assert_eq!(
+        text,
+        format!(
+            "{HEAD}\nThis work was handed to you by session lead. When you finish or cannot go on, file a report with the oso tool session_report, then end your turn: oso tells lead. Use SendMessage only for a question that cannot wait. If session_report fails, report back with SendMessage (to: lead) instead: what you finished, what is left, and anything in oso or the environment that stopped you.\n\nb"
+        )
+    );
+}
+
 /// A worker whose turn's end wakes the session that handed it the work ends its turn when its
 /// report fails, as oso tells that session (ADR 0302, section 7).
 #[test]
 fn a_report_that_fails_ends_the_turn_when_oso_wakes_the_sender() {
     let handoff = Handoff {
         name: Some("lead"),
-        wakes: true,
+        back: Back::MessageAndWake,
         ..Handoff::default()
     };
     let text = compose(&header(), Some(&handoff), "b").unwrap();
@@ -202,7 +219,7 @@ fn facts_are_dropped_until_it_fits() {
         plans: &plans,
         uncommitted: &uncommitted,
         touched: &touched,
-        wakes: false,
+        back: Back::Message,
     };
     let full = compose(&header(), Some(&handoff), "b").unwrap();
     let excess = 30 * 21;
@@ -230,7 +247,7 @@ fn every_fact_may_go() {
         plans: &plans,
         uncommitted: &uncommitted,
         touched: &touched,
-        wakes: false,
+        back: Back::Message,
     };
     let bare = compose(
         &header(),
@@ -272,7 +289,7 @@ proptest! {
             plans: &touched,
             uncommitted: &lines,
             touched: &touched,
-            wakes: false,
+            back: Back::Message,
         };
         let brief = format!("{brief}{}", "z".repeat(pad));
         if let Ok(text) = compose(&header(), Some(&handoff), &brief) {

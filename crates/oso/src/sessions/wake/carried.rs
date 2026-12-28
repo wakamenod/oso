@@ -113,6 +113,7 @@ mod tests {
             took: Some(Duration::from_secs(42)),
             cost_usd: Some(0.31),
             reported: Some(false),
+            report: None,
         }
     }
 

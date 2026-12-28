@@ -47,6 +47,7 @@ fn filed(number: u64) -> Filed {
         },
         tree: Err("oso could not read it as the report was filed"),
         files: None,
+        told: false,
     }
 }
 

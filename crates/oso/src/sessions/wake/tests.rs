@@ -23,6 +23,7 @@ fn end(n: u8, name: &str, state: State) -> Ending {
         took: None,
         cost_usd: None,
         reported: None,
+        report: None,
     }
 }
 
@@ -355,4 +356,92 @@ fn the_summary_names_what_waits() {
         wakes.summary(),
         "fix-login ended, docs-pass failed, tidy ended"
     );
+}
+
+fn left(n: u8, name: &str, report: u64) -> Ending {
+    Ending {
+        report: Some(report),
+        ..ended(n, name)
+    }
+}
+
+/// ADR 0352, section 6: a new report wakes under `failure` too; `quiet` lists it, and `none` says nothing.
+#[test]
+fn a_turn_that_left_a_report_wakes_by_each_rule_but_quiet_and_none() {
+    let came = |rule: Rule| Wakes::default().ended(left(1, "fix-login", 2), rule, false);
+    for rule in Rule::EVERY {
+        assert_eq!(rule.wakes_on_a_report(), came(rule) == Kept::Wakes);
+    }
+    assert_eq!(came(Rule::Quiet), Kept::Listed);
+    assert_eq!(came(Rule::None), Kept::Ignored);
+    let mut wakes = Wakes::default();
+    let all = wakes.ended(left(1, "fix-login", 2), Rule::All, true);
+    assert_eq!(all, Kept::Listed, "it waits for the others of `all`");
+}
+
+/// The next end of the same worker, with no new report, does not hide the one that waits to be told.
+#[test]
+fn a_report_that_waits_stays_with_the_workers_later_end() {
+    let mut wakes = Wakes::default();
+    wakes.ended(left(1, "fix-login", 2), Rule::Failure, false);
+    wakes.ended(failed(1, "fix-login"), Rule::Failure, false);
+    let note = wakes.take(Instant::now()).unwrap().text();
+    assert!(note.contains("failed"), "{note}");
+    assert!(note.contains("it left report 2"), "{note}");
+}
+
+/// A turn the person ended wakes no one: its report goes with the next wake, and an end that waits stays as it was.
+#[test]
+fn a_report_of_a_turn_the_person_ended_is_listed_and_wakes_no_one() {
+    let mut wakes = Wakes::default();
+    wakes.listed(left(1, "fix-login", 2));
+    assert!(!wakes.due());
+    assert_eq!(wakes.len(), 1);
+    wakes.ended(failed(2, "docs-pass"), Rule::Failure, false);
+    wakes.listed(left(2, "docs-pass", 5));
+    let note = wakes.take(Instant::now()).unwrap().text();
+    assert!(
+        note.contains("fix-login: turn ended; it left report 2"),
+        "{note}"
+    );
+    assert!(note.contains("docs-pass: failed"), "{note}");
+    assert!(note.contains("it left report 5"), "{note}");
+}
+
+/// A worker past the most is only counted in the note, which gives no number: its report waits for a later end.
+#[test]
+fn a_report_of_a_worker_past_the_most_is_told_by_a_later_end() {
+    let most = u8::try_from(MAX_WORKERS).expect("small");
+    let late = most + 1;
+    for of_the_person in [false, true] {
+        let mut wakes = Wakes::default();
+        let end = |wakes: &mut Wakes| match of_the_person {
+            true => wakes.listed(left(late, "late", 2)),
+            false => _ = wakes.ended(left(late, "late", 2), Rule::Failure, false),
+        };
+        for n in 0..most {
+            wakes.ended(failed(n, &format!("w{n}")), Rule::Failure, false);
+        }
+        end(&mut wakes);
+        assert!(!wakes.tells(&id(late), 2));
+        assert!(
+            !wakes
+                .take(Instant::now())
+                .unwrap()
+                .text()
+                .contains("report 2")
+        );
+        end(&mut wakes);
+        assert!(wakes.tells(&id(late), 2));
+    }
+}
+
+#[test]
+fn only_the_report_that_the_note_names_is_told() {
+    let mut wakes = Wakes::default();
+    wakes.ended(left(1, "fix-login", 2), Rule::Failure, false);
+    // The rule was changed meanwhile: the older report is told, the newer is not.
+    wakes.ended(left(1, "fix-login", 3), Rule::None, false);
+    assert!(wakes.tells(&id(1), 2));
+    assert!(!wakes.tells(&id(1), 3));
 }

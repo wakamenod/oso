@@ -265,11 +265,16 @@ impl App {
             },
         };
         let facts = self.report_facts(of, &written.words.commands, since, tree.clone());
-        let answer = reply::filed(written.number, replaced_unread, &facts);
+        let answer = reply::filed(
+            written.number,
+            (replaced_unread, self.report_wakes(of.key)),
+            &facts,
+        );
         let filed = Filed {
             report: written,
             tree,
             files,
+            told: false,
         };
         self.hosting.keep_report(&of.id, filed);
         answer

@@ -2759,7 +2759,8 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     the TUI's is taken to be the same.
   - A wake ([ADR 0302](adr/0302-a-workers-turn-end-wakes-its-orchestrator.md)) is oso's own
     note to a space's orchestrator that its workers' turns ended, which `sessions::wake` alone
-    makes: cleaned session names, states from a fixed list, times and costs, never a word a
+    makes: cleaned session names, states from a fixed list, times, costs and the number oso gave a
+    worker's report ([ADR 0352](adr/0352-a-workers-report-checked-by-oso.md)), never a word a
     worker wrote, as the model reads it as a user message. A worker's words still come only as
     the CLI's framed `SendMessage`, and no transcript text reaches an agent. It goes only while
     the orchestrator is idle, after the person's queued messages and requests; into a terminal

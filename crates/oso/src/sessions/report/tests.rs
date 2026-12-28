@@ -443,7 +443,7 @@ fn a_time_has_its_zone() {
 
 #[test]
 fn the_worker_is_told_its_number_and_what_oso_saw() {
-    let said = super::reply::filed(2, true, &facts());
+    let said = super::reply::filed(2, (true, false), &facts());
     assert_eq!(said["number"], 2);
     assert_eq!(said["replaced_unread"], true);
     assert_eq!(said["oso"]["since"], "changed: 2 files");

@@ -50,6 +50,8 @@ pub struct Filed {
     pub tree: Result<Tree, &'static str>,
     /// What a later look at the files is compared with, if they were read.
     pub files: Option<Files>,
+    /// A wake told its orchestrator of it, or will.
+    pub told: bool,
 }
 
 /// What one session's file holds.

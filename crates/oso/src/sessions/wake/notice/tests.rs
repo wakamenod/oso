@@ -22,6 +22,7 @@ fn ending(n: u8, name: &str, state: State) -> Ending {
         took: None,
         cost_usd: None,
         reported: None,
+        report: None,
     }
 }
 
@@ -31,6 +32,7 @@ fn the_adrs_example() {
         took: Some(Duration::from_secs(252)),
         cost_usd: Some(0.31),
         reported: Some(true),
+        report: None,
         ..ending(1, "fix-login", State::TurnEnded)
     };
     let limit = State::Failed(Failure::UsageLimit(Some(ClockTime {
@@ -39,6 +41,7 @@ fn the_adrs_example() {
     })));
     let docs = Ending {
         reported: Some(false),
+        report: None,
         ..ending(2, "docs-pass", limit)
     };
     let notice = Notice::new(vec![(fix, 1), (docs, 1)], 0);
@@ -133,6 +136,7 @@ fn the_escape_leaves_it_as_it_is() {
                 took: Some(Duration::from_secs(5)),
                 cost_usd: Some(0.001),
                 reported: Some(true),
+                report: None,
                 ..ending(1, "w.1", State::TurnEnded)
             },
             3,
@@ -155,6 +159,7 @@ fn the_line_keeps_within_its_bytes() {
                     took: Some(Duration::from_secs(4000)),
                     cost_usd: Some(12.5),
                     reported: Some(false),
+                    report: None,
                     ..ending(n, &format!("{}-{n}", "w".repeat(40)), State::TurnEnded)
                 },
                 2,
@@ -182,4 +187,27 @@ fn durations_and_costs() {
     assert_eq!(dollars(0.004), "under $0.01");
     assert_eq!(dollars(f64::NAN), "cost unknown");
     assert_eq!(dollars(-1.0), "cost unknown");
+}
+
+#[test]
+fn a_report_is_told_by_its_number_alone() {
+    let mut fix = ending(1, "fix-login", State::TurnEnded);
+    fix.took = Some(Duration::from_secs(252));
+    fix.report = Some(2);
+    let told = |fix: &Ending| super::item(fix, 1, "; ");
+    let left = "it left report 2: read it with session_report_read";
+    assert_eq!(
+        told(&fix),
+        format!("fix-login: turn ended after 4m12s; {left}")
+    );
+    fix.reported = Some(false);
+    assert_eq!(
+        told(&fix),
+        format!("fix-login: turn ended after 4m12s; {left}")
+    );
+    fix.reported = Some(true);
+    assert_eq!(
+        told(&fix),
+        format!("fix-login: turn ended after 4m12s; it sent you a SendMessage this turn; {left}")
+    );
 }

@@ -4,7 +4,9 @@
 //! `git_agent`'s does; run with `-p`, it is a native worker or orchestrator, as the native
 //! wakes' flow has them. A native worker's end is typed into the idle TUI orchestrator as one
 //! line, oso's own, only once its input box is empty, then submitted once the box shows the
-//! line alone; a TUI worker's end goes to the native orchestrator's standard input.
+//! line alone; a TUI worker's end goes to the native orchestrator's standard input. A worker's report wakes its
+//! orchestrator once, as its turn ends, also by the default rule, by which an end that went well wakes no one
+//! (ADR 0352, step 5).
 //!
 //! Must not depend on: the app's internals, or what the rules decide, which have their own
 //! tests. Driven by the control socket and the fakes alone; no real key event is posted.
@@ -22,7 +24,7 @@ use super::session_tools::{Bridge, Run, answer as agent_answer, print, run_in, t
 use super::spaces::{PrivateRoot, answer, space};
 use super::worktrees::{DEADLINE, Flow, keys, terminal};
 
-/// The fake. With `-p` in a worktree it is a native worker: past its brief, once the flow
+/// The fake. With `-p` in a worktree it is a native worker, which runs `bridge.PID` as the orchestrator does: past its brief, once the flow
 /// writes `work`, it calls `SendMessage` to `fix-login`, which goes, and ends its turn after
 /// 4 s. With `-p` elsewhere it is a native orchestrator, as the native wakes' flow has it: it
 /// runs the script the flow writes to `bridge.PID` as its child, its stdin the FIFO `in.PID`,
@@ -36,6 +38,14 @@ printf '%s\0' "$(pwd -P)" "$@" > "$dir/tmp.$$"
 mkfifo "$dir/in.$$"
 mv "$dir/tmp.$$" "$dir/run.$$"
 if [ "$1" = "-p" ]; then
+  (
+    while [ ! -f "$dir/bridge.$$" ]; do
+      [ -d "$dir" ] || exit 0
+      [ -f "$dir/go" ] && exit 0
+      sleep 0.1
+    done
+    exec sh "$dir/bridge.$$" < "$dir/in.$$" > "$dir/out.$$" 2> "$dir/err.$$"
+  ) &
   case "$(pwd -P)" in
   */.claude/worktrees/*)
     while IFS= read -r first; do
@@ -47,14 +57,6 @@ if [ "$1" = "-p" ]; then
     printf '{"type":"result","subtype":"success","duration_ms":4000}\n'
     ;;
   *)
-    (
-      while [ ! -f "$dir/bridge.$$" ]; do
-        [ -d "$dir" ] || exit 0
-        [ -f "$dir/go" ] && exit 0
-        sleep 0.1
-      done
-      exec sh "$dir/bridge.$$" < "$dir/in.$$" > "$dir/out.$$" 2> "$dir/err.$$"
-    ) &
     n=0
     while IFS= read -r line; do
       case "$line" in *'"type":"user"'*) ;; *) continue ;; esac
@@ -233,10 +235,23 @@ fn orchestrated(flow: &Flow, spaces: &PrivateRoot) -> (App, Run, Bridge) {
 /// Its rule is `end`, as a turn that ended well wakes no one by the default `failure` (ADR
 /// 0302, as amended).
 fn start_worker(flow: &Flow, app: &mut App, bridge: &mut Bridge, mode: &str) -> Run {
-    let call = json!({
+    start_worker_by(flow, app, bridge, (mode, Some("end")))
+}
+
+/// As [`start_worker`], with the rule `wake`, or the default one.
+fn start_worker_by(
+    flow: &Flow,
+    app: &mut App,
+    bridge: &mut Bridge,
+    (mode, wake): (&str, Option<&str>),
+) -> Run {
+    let mut call = json!({
         "branch": "fix/login", "brief": "Fix the login error.", "repo": "repo", "name": WORKER,
-        "mode": mode, "wake": "end",
+        "mode": mode,
     });
+    if let Some(wake) = wake {
+        call["wake"] = json!(wake);
+    }
     let id = bridge.call("start_worktree_session", call);
     agent_answer(app, bridge, "y");
     let (started, error) = bridge.result(id);
@@ -338,4 +353,73 @@ fn a_tui_workers_turn_end_wakes_a_native_orchestrator() {
     flow.scratch.write("go", b"0");
     let _ = app.exchange("exit", None);
     app.wait_for_exit();
+}
+
+/// An orchestrator on its own native view, and a worker of its in `mode` with the default rule, which files a report.
+fn with_a_report(test: &str, mode: &str) -> (Flow, PrivateRoot, App, Run, (Bridge, Bridge)) {
+    let spaces = PrivateRoot::new(test);
+    let config = format!("\n[spaces]\nroot = \"{}\"\n", spaces.0.display());
+    let flow = Flow::with_fake(test, &config, FAKE);
+    // Sessions run natively, unless a start says otherwise.
+    let file = flow.scratch.path().join("config.toml");
+    let written = fs::read_to_string(&file).unwrap();
+    fs::write(&file, written.replace("mode = \"tui\"\n", "")).unwrap();
+    let (mut app, _, mut bridge) = orchestrated(&flow, &spaces);
+    let worker = start_worker_by(&flow, &mut app, &mut bridge, (mode, None));
+    let mut own = Bridge::start(&flow, &worker);
+    let report = json!({ "status": "done", "summary": "THE WORKERS WORDS", "commands": [] });
+    let (filed, error) = own.tool_when_free("session_report", &report);
+    assert!(!error, "{filed}");
+    assert_eq!(filed["orchestrator_told"], true, "{filed}");
+    (flow, spaces, app, worker, (bridge, own))
+}
+
+/// The one wake of a report, and the report as the orchestrator then reads it.
+fn told_once(flow: &Flow, app: &mut App, orchestrator: &mut Bridge) {
+    let sent = sent_until(flow, 1);
+    assert!(sent[0].contains("proj: turn ended"), "{sent:?}");
+    let left = "it left report 1: read it with session_report_read";
+    assert!(sent[0].contains(left), "{sent:?}");
+    assert!(!sent[0].contains("THE WORKERS WORDS"), "{sent:?}");
+    let (read, error) =
+        orchestrator.tool_when_free("session_report_read", &json!({ "session": WORKER }));
+    assert!(!error, "{read}");
+    assert_eq!(read["worker"]["summary"], "THE WORKERS WORDS", "{read}");
+    thread::sleep(Duration::from_secs(2));
+    assert_eq!(sent_until(flow, 1).len(), 1, "exactly one wake");
+
+    flow.scratch.write("go", b"0");
+    let _ = app.exchange("exit", None);
+    app.wait_for_exit();
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_native_workers_report_wakes_its_orchestrator_once_as_its_turn_ends() {
+    let (flow, _spaces, mut app, _, (mut bridge, _own)) =
+        with_a_report("space-wake-report", "native");
+    // Filed, but its turn runs on: nothing is told yet.
+    thread::sleep(Duration::from_secs(2));
+    assert!(sent_until(&flow, 0).is_empty());
+    flow.scratch.write("work", b"");
+    told_once(&flow, &mut app, &mut bridge);
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_tui_workers_report_wakes_its_orchestrator_once_as_its_turn_ends() {
+    let (flow, _spaces, mut app, worker, (mut bridge, _own)) =
+        with_a_report("space-wake-report-tui", "tui");
+    let brief = worker
+        .args
+        .iter()
+        .find(|arg| arg.contains("session_report,"));
+    let brief = brief.expect("the brief asks for a report");
+    assert!(
+        brief.contains("then end your turn: oso tells fix-login."),
+        "{brief}"
+    );
+    select(&mut app, WORKER);
+    turn(&mut app, &flow, &worker, WORKER);
+    told_once(&flow, &mut app, &mut bridge);
 }

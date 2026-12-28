@@ -69,10 +69,21 @@ pub struct Handoff<'a> {
     pub uncommitted: &'a [String],
     /// The files it touched recently.
     pub touched: &'a [PathBuf],
-    /// oso wakes it at the new session's turn's end, one that ended well too (ADR 0302,
-    /// section 7, as amended): the report-back line says to end the turn anyway when
-    /// `SendMessage` fails.
-    pub wakes: bool,
+    /// How the new session reports back to it.
+    pub back: Back,
+}
+
+/// How a worktree session reports back to the one that started it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Back {
+    /// With `SendMessage`, sent again where it finds no session.
+    #[default]
+    Message,
+    /// With `SendMessage`, and oso wakes it at the new session's turn's end, one that ended well too: where the
+    /// message fails, the turn ends anyway (ADR 0302, section 7, as amended).
+    MessageAndWake,
+    /// With `session_report`, for which oso wakes it (ADR 0352, section 9).
+    Report,
 }
 
 /// Why a brief cannot be sent.
@@ -267,19 +278,25 @@ pub fn compose(
         && let Some(name) = handoff.name
     {
         let name = clean(name);
-        let retry = match handoff.wakes {
-            true => format!(
-                "If SendMessage fails, end your turn anyway: oso tells {name} that your turn ended."
+        let (what, start) = (
+            "what you finished, what is left, and anything in oso or the environment that stopped you",
+            format!("\nThis work was handed to you by session {name}"),
+        );
+        head.push_str(&match handoff.back {
+            Back::Message => format!(
+                "{start}; report back with SendMessage (to: {name}): {what}. If SendMessage finds no {name}, oso may be \
+                 restarting it: send again in a minute."
             ),
-            false => format!(
-                "If SendMessage finds no {name}, oso may be restarting it: send again in a minute."
+            Back::MessageAndWake => format!(
+                "{start}; report back with SendMessage (to: {name}): {what}. If SendMessage fails, end your turn anyway: \
+                 oso tells {name} that your turn ended."
             ),
-        };
-        head.push_str(&format!(
-            "\nThis work was handed to you by session {name}; report back with SendMessage (to: {name}): \
-             what you finished, what is left, and anything in oso or the environment that stopped you. \
-             {retry}"
-        ));
+            Back::Report => format!(
+                "{start}. When you finish or cannot go on, file a report with the oso tool session_report, then end your \
+                 turn: oso tells {name}. Use SendMessage only for a question that cannot wait. If session_report \
+                 fails, report back with SendMessage (to: {name}) instead: {what}."
+            ),
+        });
     }
     // The header and the facts are text oso composed from names and paths others chose: escaped
     // as all such text is (ADR 0121, "An agent's brief, as amended"); the brief after them is

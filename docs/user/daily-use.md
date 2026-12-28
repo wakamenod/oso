@@ -2138,13 +2138,13 @@ the mode it ran in when you resume it or move it into a space, and a TUI session
 
 When a worker a space's orchestrator started ends its turn, oso tells the orchestrator in one
 note of its own, so the orchestrator can go on: which workers ended or failed, how long they took,
-what that turn cost and whether they sent it a `SendMessage`. No word a worker wrote is in it. The
+what that turn cost, whether they sent it a `SendMessage`, and the number of a new report they left. No word a worker wrote is in it. The
 note waits until the orchestrator's turn ended, your queued messages went, no request waits on
 you, the queue is not paused, and you have not typed into its composer for 20 seconds while it
 holds text; and it goes at most once a minute and 20 times an hour. It shows in the transcript as
 `▸ Woken by oso`, never as your message; while it waits it stands under the queue, and `d` on it
-drops it. `wake` chooses which ends wake it: `end`, each one; `failure`, only a failed one, the
-default, and the others are told to no one; `all`, once every worker with `all` has ended;
+drops it. `wake` chooses which ends wake it: `end`, each one; `failure`, the default, only a failed one or
+one that left a new report, and the others are told to no one; `all`, once every worker with `all` has ended;
 `quiet`, none, but each is listed in the next note; `none`, nothing. `wakes = false` turns it off, and drops a note that waits. For one worker, `M-x
 session-wake` on its row of `*Spaces*` or in its buffer gives it its own rule, one of the five;
 for one orchestrator, `M-x session-wakes-toggle` turns its wakes off, dropping a note that waits,
