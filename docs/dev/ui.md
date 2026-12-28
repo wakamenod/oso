@@ -1108,7 +1108,7 @@ to run: M-x trust-project".
   instead, and stage as a whole.
 - `s` stages and `u` unstages what each cursor is on: a section's files, a file, or a hunk alone;
   a region stages each heading it holds. `S` stages every unstaged change of tracked files,
-  `U` unstages every staged one. A write to the index has no time limit, and `C-g` stops it; it
+  `C-u S` also every untracked file listed, and `U` unstages every staged one. A write to the index has no time limit, and `C-g` stops it; it
   is refused while a commit runs. `$` shows the log of git's runs. A region inside a hunk
   stages or unstages only the lines it holds (step 1c). A hunk git no longer accepts is
   refused, which reads the status again and says so. A hunk's changed lines mark the words that

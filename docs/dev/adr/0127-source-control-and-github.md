@@ -532,6 +532,11 @@ agent, after ADR 0122's step 12. The plan's questions were answered (a) each:
   files and `U` to unstage every staged one (magit's), `RET` to visit the file at the line a
   hunk's line shows (a removed line, where it was), `q` (`quit-window`) and `?` (`*Git keys*`).
   `TAB` on a hunk hides its file's hunks; hunks do not fold one by one.
+  - `C-u S` stages every untracked file too, as magit's `S` with a prefix argument (the author, 2026-12-28); `S` alone
+    does not change. It is `s` on both headings at once: the files the status read, so none that git ignores and none
+    made since, also those past the 10,000 a section shows, which its heading counts. Unmerged paths stay as they are,
+    as with `S`. A repository or a worktree inside this one goes in as a link to its commit. A file git cannot read, or
+    a repository with no commit, stops it before anything is staged, and the echo area says why.
 - **`d` and `=` review what point is in** (`git-review`, `Person`; the author, 2026-12-20): on a
   commit or a stash that commit, in the unstaged section the unstaged changes, in the staged section
   the staged ones, whether on its heading, a file or a hunk, and anywhere else every uncommitted

@@ -2753,6 +2753,7 @@ pub oso_core::editor::GitRequest::Stage::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::GitRequest::Stage::lines: alloc::vec::Vec<oso_core::editor::GitLines>
 pub oso_core::editor::GitRequest::StageAll
 pub oso_core::editor::GitRequest::StageAll::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::GitRequest::StageAll::untracked: bool
 pub oso_core::editor::GitRequest::Stash
 pub oso_core::editor::GitRequest::Stash::action: oso_core::editor::StashAction
 pub oso_core::editor::GitRequest::Stash::buffer: oso_core::buffer::BufferId

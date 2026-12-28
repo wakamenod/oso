@@ -534,6 +534,7 @@ fn the_thread_runs_nothing_for_a_revoked_root_and_takes_a_batch_as_one() {
     assert!(why.contains("no longer trusted"), "{why}");
 }
 
+mod all;
 mod discard;
 mod guards;
 mod lock;

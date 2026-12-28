@@ -137,7 +137,10 @@ fn the_commands_ask_the_host_with_the_cursors_lines() {
                 buffer: id,
                 lines: vec![here]
             },
-            GitRequest::StageAll { buffer: id },
+            GitRequest::StageAll {
+                buffer: id,
+                untracked: false
+            },
             GitRequest::UnstageAll { buffer: id },
             GitRequest::Visit {
                 buffer: id,
@@ -146,6 +149,23 @@ fn the_commands_ask_the_host_with_the_cursors_lines() {
             },
         ]
     );
+}
+
+#[test]
+fn stage_all_takes_the_untracked_files_with_a_prefix_alone() {
+    let (mut editor, id) = shown(8);
+    let universal = Args::with_prefix(Some(Prefix::Universal(4)));
+    for (args, untracked) in [(Args::NONE, false), (universal, true)] {
+        let (result, _) = run(&mut editor, "git-stage-all", args);
+        assert!(result.is_ok());
+        assert_eq!(
+            editor.take_git_requests(),
+            [GitRequest::StageAll {
+                buffer: id,
+                untracked
+            }]
+        );
+    }
 }
 
 #[test]
