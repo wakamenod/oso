@@ -2,9 +2,12 @@
 //!
 //! Must not depend on: `buffer` or `editor`.
 
+use std::time::Duration;
+
 use proptest::prelude::*;
 
 use super::*;
+use crate::test_time::within;
 
 /// The pieces of `text`, each as its kind's letter and what it holds.
 fn read(text: &str) -> Vec<String> {
@@ -163,6 +166,7 @@ fn what_never_ends_is_read_once() {
         "{!!",
         "{{{",
         "{{--",
+        "{{--\n",
         "@a(",
         "@a('",
         "@php",
@@ -188,16 +192,15 @@ fn what_never_ends_is_read_once() {
         "@a(\n",
         &quotes,
     ];
-    let mut slowest = (std::time::Duration::ZERO, "");
     for part in parts {
         for end in ["", "@endif", "}}", "\n"] {
             let text = part.repeat((512 << 10) / part.len()) + end;
-            let start = std::time::Instant::now();
-            let _ = named(&text, &pieces(&text));
-            slowest = slowest.max((start.elapsed(), &part[..part.len().min(12)]));
+            let case = (&part[..part.len().min(12)], end);
+            within(Duration::from_millis(500), case, || {
+                named(&text, &pieces(&text))
+            });
         }
     }
-    assert!(slowest.0.as_millis() < 500, "{slowest:?}");
 }
 
 proptest! {

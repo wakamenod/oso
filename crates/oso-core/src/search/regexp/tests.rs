@@ -19,6 +19,7 @@ use crate::decode::InvalidBytes;
 use crate::migemo;
 use crate::rope::Rope;
 use crate::search::{Found, Needle};
+use crate::test_time;
 
 /// Every match of `pattern` in `text`, from its start, as `!` would take them.
 /// A time a test's search never reaches.
@@ -263,27 +264,28 @@ fn a_migemo_needle_on_a_long_line_reads_no_further_than_the_limit() {
     text.push_str("か\n");
     let rope = Rope::from(text.as_str());
     let snapshot = (&rope, &InvalidBytes::new());
-    let started = std::time::Instant::now();
-    let (mut out, mut line) = (Vec::new(), super::LineRoom::default());
-    let room = (Some(later()), &mut line);
-    needle.matches_in(
-        snapshot,
-        &[0..rope.len()],
-        (16, 1024 * 1024),
-        room,
-        &mut out,
-    );
-    assert!(out.is_empty());
-    // A span within the limit is read.
-    needle.matches_in(
-        snapshot,
-        &[rope.len() - 64..rope.len()],
-        (16, 1024 * 1024),
-        (Some(later()), &mut line),
-        &mut out,
-    );
-    assert_eq!(out.len(), 1);
-    assert!(started.elapsed() < std::time::Duration::from_millis(100));
+    let limit = std::time::Duration::from_millis(100);
+    test_time::within(limit, "a line of 8 MiB", || {
+        let (mut out, mut line) = (Vec::new(), super::LineRoom::default());
+        let room = (Some(later()), &mut line);
+        needle.matches_in(
+            snapshot,
+            &[0..rope.len()],
+            (16, 1024 * 1024),
+            room,
+            &mut out,
+        );
+        assert!(out.is_empty());
+        // A span within the limit is read.
+        needle.matches_in(
+            snapshot,
+            &[rope.len() - 64..rope.len()],
+            (16, 1024 * 1024),
+            (Some(later()), &mut line),
+            &mut out,
+        );
+        assert_eq!(out.len(), 1);
+    });
 }
 
 #[test]

@@ -3,13 +3,14 @@
 //!
 //! Must not depend on: `buffer` or `editor`; they run on ropes alone.
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use proptest::prelude::*;
 
 use super::nesting_tests::{fixed, new_line, row};
 use super::{Answer, Budget, Line, Settings, php};
 use crate::rope::Rope;
+use crate::test_time::within;
 
 fn four() -> Settings {
     Settings::default()
@@ -334,12 +335,11 @@ fn crafted_lines_stay_cheap() {
                 piece.repeat(30_000 / piece.len())
             );
             let rope = Rope::from(text.as_str());
-            let started = Instant::now();
-            let answers = php(&rope, four(), &[Line::New(text.len())], &mut Budget::new());
-            let took = started.elapsed();
-            assert_eq!(answers.len(), 1);
             // Linear, a few milliseconds in a debug build.
-            assert!(took < Duration::from_millis(250), "{piece:?}: {took:?}");
+            let answers = within(Duration::from_millis(250), piece, || {
+                php(&rope, four(), &[Line::New(text.len())], &mut Budget::new())
+            });
+            assert_eq!(answers.len(), 1);
         }
     }
 }

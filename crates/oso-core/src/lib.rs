@@ -47,6 +47,8 @@ pub mod sexp;
 pub mod sql;
 pub mod sum_tree;
 pub mod syntax;
+#[cfg(test)]
+mod test_time;
 mod undo;
 pub mod vue;
 pub mod window;

@@ -6,7 +6,7 @@
 
 use std::cell::Cell;
 use std::ops::Range;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use proptest::prelude::*;
 
@@ -16,6 +16,7 @@ use super::{
 };
 use crate::rope::Rope;
 use crate::search::{Found, Limits};
+use crate::test_time::within;
 
 fn regexp(pattern: &str) -> Regexp {
     compile_isearch(pattern, true, On::Key).unwrap()
@@ -87,11 +88,11 @@ fn a_pattern_too_large_or_heavy_for_a_key_is_the_worker_s() {
         "[!-\u{10FFFF}]",
         &r"[\s\S]".repeat(170),
     ] {
-        let started = Instant::now();
-        let compiled = compile_isearch(pattern, true, On::Key);
-        assert_eq!(compiled.err(), Some(CompileError::ForWorker), "{pattern}");
         // Told apart before compiling, or by a compile that fails for size early.
-        assert!(started.elapsed().as_millis() < 100, "{pattern}");
+        let compiled = within(Duration::from_millis(100), pattern, || {
+            compile_isearch(pattern, true, On::Key)
+        });
+        assert_eq!(compiled.err(), Some(CompileError::ForWorker), "{pattern}");
     }
     // One large class, an escaped backslash before a `p`, or classes that fold quickly, a
     // key takes.

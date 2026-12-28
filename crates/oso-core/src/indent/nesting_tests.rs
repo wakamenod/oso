@@ -4,6 +4,8 @@
 //!
 //! Must not depend on: `buffer` or `editor`; they run on ropes alone.
 
+use std::time::Duration;
+
 use super::pass::measure;
 use super::tests::Rules;
 use super::{
@@ -12,6 +14,7 @@ use super::{
 };
 use crate::display_map::TabWidth;
 use crate::rope::Rope;
+use crate::test_time::within;
 
 /// Two spaces a level, as Prettier writes.
 pub(super) fn two() -> Settings {
@@ -319,12 +322,11 @@ fn crafted_lines_cost_their_length() {
     ];
     for (rules, text) in cases {
         let rope = Rope::from(text);
-        let started = std::time::Instant::now();
-        let answers = rules(&rope, two(), &[Line::New(rope.len())], &mut Budget::new());
-        let took = started.elapsed();
-        assert_eq!(answers.len(), 1);
         // Linear, this takes well under a millisecond even in a debug build; the square of
         // 60 KB took seconds.
-        assert!(took < std::time::Duration::from_millis(250), "{took:?}");
+        let answers = within(Duration::from_millis(250), &text[text.len() - 24..], || {
+            rules(&rope, two(), &[Line::New(rope.len())], &mut Budget::new())
+        });
+        assert_eq!(answers.len(), 1);
     }
 }

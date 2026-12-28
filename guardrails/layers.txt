@@ -52,7 +52,8 @@ display_map syntax org diff conflict sql xml groovy vue objc blade
 # `date` holds date arithmetic and a date prompt's input (ADR 0193).
 complete date decode editorconfig key project review rope secret
 # `migemo` turns a romaji string into a pattern (ADR 0116), for `search`, `complete` and `project`.
-migemo sum_tree
+# `test_time` holds the time limit that tests of any module use (ADR 0038); it is built for tests only.
+migemo sum_tree test_time
 
 [oso-platform]
 # `notify` asks for the person's attention for agent sessions (ADR 0121).

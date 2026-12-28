@@ -4,12 +4,13 @@
 //!
 //! Must not depend on: `buffer` or `editor`; they run on ropes alone.
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use super::tests::{misindented, new_lines, reindented};
 use super::{Answer, Budget, Line, Settings, kotlin};
 use crate::display_map::TabWidth;
 use crate::rope::Rope;
+use crate::test_time::within;
 
 #[track_caller]
 fn fixed(text: &str) {
@@ -317,12 +318,11 @@ fn crafted_lines_cost_their_length() {
     ] {
         let text = format!("val x = 1\n{}\n", piece.repeat(60_000 / piece.len()));
         let rope = Rope::from(text.as_str());
-        let started = Instant::now();
         let line = [Line::New(rope.len())];
-        let answers = kotlin(&rope, Settings::default(), &line, &mut Budget::new());
-        let took = started.elapsed();
+        let answers = within(Duration::from_millis(250), piece, || {
+            kotlin(&rope, Settings::default(), &line, &mut Budget::new())
+        });
         assert_eq!(answers.len(), 1);
-        assert!(took < Duration::from_millis(250), "{piece:?}: {took:?}");
     }
 }
 
