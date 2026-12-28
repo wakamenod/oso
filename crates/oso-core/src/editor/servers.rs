@@ -29,7 +29,7 @@ use crate::diagnostic::Diagnostic;
 /// Where on a line a server's place is: the host turns the server's encoding into one.
 pub use super::visits::VisitColumn;
 pub use code_actions::CodeActionItem;
-pub use diagnostics_list::{DiagnosticRow, DiagnosticRows, DiagnosticsRequest};
+pub use diagnostics_list::{DiagnosticRow, DiagnosticRows, DiagnosticsInput, DiagnosticsRequest};
 pub use hover::HoverShown;
 pub use jumps::AskAt;
 pub use listed::{ListedAt, ListedHit};

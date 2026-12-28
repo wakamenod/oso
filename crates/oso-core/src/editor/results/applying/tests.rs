@@ -10,6 +10,14 @@ use crate::editor::{ResultLine, ResultsSearch};
 
 /// The files `files` in buffers, and a list of their lines that hold `needle`, being edited.
 pub(in crate::editor::results) fn listed(files: &[(&str, &str)]) -> (Editor, Vec<BufferId>) {
+    listed_as(files, |_| {})
+}
+
+/// The same, each line as `with` makes it.
+pub(in crate::editor::results) fn listed_as(
+    files: &[(&str, &str)],
+    with: impl Fn(&mut ResultLine),
+) -> (Editor, Vec<BufferId>) {
     let mut editor = searching("needle");
     editor.list_search_results().unwrap();
     let search = asked(&mut editor);
@@ -20,6 +28,7 @@ pub(in crate::editor::results) fn listed(files: &[(&str, &str)]) -> (Editor, Vec
     for ((path, _), &id) in files.iter().zip(&ids) {
         lines.extend(found(&editor, &search, path, id));
     }
+    lines.iter_mut().for_each(with);
     let page = page(&search, lines);
     editor.results_found(search.buffer, search.generation, page);
     editor.edit_results().unwrap();
@@ -131,6 +140,11 @@ fn run_apply(
 
 fn apply(editor: &mut Editor, ids: &[BufferId]) {
     apply_with(editor, ids, |_| {});
+}
+
+/// Applies the changes of the list to the files in the buffers `ids`.
+pub(in crate::editor::results) fn applied(editor: &mut Editor, ids: &[BufferId]) {
+    apply(editor, ids);
 }
 
 #[test]

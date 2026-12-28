@@ -1053,13 +1053,11 @@ fn a_description_shows_at_point_scrolls_and_goes_with_the_next_key() {
     });
 }
 
-/// `M-g d` lists the project's diagnostics, the current buffer's first, then a file no buffer
-/// holds, whose row previews its place read from the file; `RET` visits it at that place.
+/// A project whose `main.rs` the fake server follows; it reports an error in it and a warning in
+/// `lib.rs`, which no buffer holds, and none in that any more once it is told of a save.
 #[cfg(unix)]
-#[test]
-#[ignore = "opens windows; run with `just e2e`"]
-fn diagnostics_are_listed_previewed_and_gone_to() {
-    let scratch = Scratch::new("lsp-diagnostics-list");
+pub(super) fn reporting(name: &str) -> (Scratch, App) {
+    let scratch = Scratch::new(name);
     set_mode(scratch.path(), 0o700);
     let root = project(&scratch, "proj-lsp", &["main.rs"]);
     scratch.write(
@@ -1089,6 +1087,9 @@ fn diagnostics_are_listed_previewed_and_gone_to() {
                 ],
             }}},
         ]},
+        {"method": "textDocument/didSave", "nth": 1, "do": [
+            {"notify": {"method": "textDocument/publishDiagnostics", "params": {"uri": lib, "diagnostics": []}}},
+        ]},
         {"method": "shutdown", "do": [{"reply": null}]},
     ]);
     let config = config(&scratch, &rules);
@@ -1102,7 +1103,16 @@ fn diagnostics_are_listed_previewed_and_gone_to() {
     );
     app.wait_until_ready();
     modeline_has(&mut app, "the counts", "proj-lsp  lsp E1  ");
+    (scratch, app)
+}
 
+/// `M-g d` lists the project's diagnostics, the current buffer's first, then a file no buffer
+/// holds, whose row previews its place read from the file; `RET` visits it at that place.
+#[cfg(unix)]
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn diagnostics_are_listed_previewed_and_gone_to() {
+    let (_scratch, mut app) = reporting("lsp-diagnostics-list");
     app.send_keys("M-g d");
     let state = app.wait_for("the rows", |state| {
         state["prompts"][0]["completion"]["count"] == 2

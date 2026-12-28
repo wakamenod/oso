@@ -69,6 +69,7 @@ fn open_row(editor: &Editor, text: &str, line: usize) -> XrefRow {
             revision,
         },
         text: format!("x{line} := f{line}()").into(),
+        said: None,
     }
 }
 
@@ -148,6 +149,7 @@ fn a_row_of_a_file_that_may_hold_secrets_or_of_a_withheld_buffer_gives_its_place
             column: VisitColumn::Utf16(0),
         },
         text: "".into(),
+        said: None,
     };
     let rows = vec![open_row(&editor, &text, 10), env];
     references(&mut editor, rows, 1);
@@ -222,6 +224,7 @@ fn file_row(line: usize) -> XrefRow {
             column: VisitColumn::Utf16(1),
         },
         text: format!("y{line}").into(),
+        said: None,
     }
 }
 
@@ -311,6 +314,7 @@ fn a_run_s_errors_are_no_list_an_agent_is_given() {
             column: VisitColumn::Chars(0),
         },
         text: "error: a token".into(),
+        said: None,
     };
     editor.xref_listed(XrefRows::new(3, vec![row], false));
     let state = state(&editor, None, 0, (&|_| None, Some("gopls")));

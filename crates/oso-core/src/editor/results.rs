@@ -6,7 +6,8 @@
 //!
 //! - A project has one list, `*search: NAME*`, which a later search of it writes again, and so has a
 //!   file whose open buffer's lines were searched (`results/file.rs`). A language server's root has
-//!   one for each kind of its places, `*references: NAME*` (`results/places.rs`).
+//!   one for each kind of its places, `*references: NAME*`, and so has a project's diagnostics and a
+//!   run's errors (`results/places.rs`).
 //! - A list is read-only and withheld from agents, as it holds the text of files the person
 //!   searched.
 //! - Its lines can be edited (`results/editing.rs`); it takes no page meanwhile.
@@ -19,7 +20,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use super::{Editor, XrefKind};
+use super::Editor;
 use crate::buffer::{BufferId, Mode};
 use crate::display_map::TabWidth;
 use crate::load::{Reloaded, decode_all};
@@ -35,11 +36,13 @@ pub use applying::{
 pub use editing::GiveBack;
 pub use file::{ListedFile, ListedText};
 pub use page::{
-    MAX_RESULT_LINE, MAX_RESULTS_TEXT, ResultLine, ResultSource, ResultsHeading, ResultsPage,
+    ListedMessage, MAX_RESULT_LINE, MAX_RESULTS_TEXT, ResultLine, ResultSource, ResultsHeading,
+    ResultsPage,
 };
 use page::{ResultPlace, Rows, counted};
 pub use place::{LineHash, LineHasher, Neighbours};
-pub use places::{ListedPlaces, PlacesOfFile, WithheldFile};
+pub(super) use places::PlaceHit;
+pub use places::{ListedPlaces, PlacesKind, PlacesOfFile, WithheldFile};
 
 mod applying;
 mod editing;
@@ -76,7 +79,7 @@ pub struct ResultsSearch {
     /// The one text to search, in place of the files under `root`: an open file's, for a list of its
     /// lines.
     pub file: Option<ListedText>,
-    /// The lines to read, in place of a search: a language server's places.
+    /// The lines to read, in place of a search: those at a language server's places, or a run's.
     pub places: Option<ListedPlaces>,
     pub unsaved: Vec<UnsavedText>,
     /// Hashes the lines around each one found.
@@ -115,6 +118,8 @@ pub(super) struct Results {
     /// What the commands of an apply asked.
     requests: Vec<ResultsRequest>,
     hasher: LineHasher,
+    /// The list that waits for its diagnostics again, and the request they answer.
+    again: Option<(BufferId, u64)>,
 }
 
 struct List {
@@ -125,8 +130,8 @@ struct List {
     name: String,
     /// The one file it lists the lines of, if it is not a project's.
     file: Option<ListedFile>,
-    /// What it lists, if that is a language server's places.
-    places: Option<XrefKind>,
+    /// What it lists, if that is places.
+    places: Option<PlacesKind>,
     input: Option<String>,
     query: Arc<LineQuery>,
     live: Arc<AtomicU64>,
@@ -144,8 +149,7 @@ pub(super) enum ListOf<'a> {
     Project,
     /// The lines of the file of this name.
     File(&'a str),
-    /// A language server's places.
-    Places(XrefKind),
+    Places(PlacesKind),
 }
 
 impl List {
@@ -207,7 +211,7 @@ impl Editor {
             buffer
         } else {
             let buffer =
-                self.add_results_buffer(kind.map_or("search", XrefKind::listed_as), &listed.name);
+                self.add_results_buffer(kind.map_or("search", PlacesKind::listed_as), &listed.name);
             self.results.lists.push(List {
                 buffer,
                 root: listed.root,
@@ -292,6 +296,7 @@ impl Editor {
             unsaved: unsaved.unwrap_or_default(),
             hasher: self.results.hasher.clone(),
         };
+        self.results.again.take_if(|(waits, _)| *waits == buffer);
         let searches = &mut self.results.searches;
         searches.retain(|other| other.buffer != buffer);
         searches.push(search);
@@ -388,7 +393,7 @@ impl Editor {
     /// # Errors
     ///
     /// The window shows none, its file is open no longer, or it lists a language server's places,
-    /// which only the server can tell again.
+    /// or a run's errors, which only the server or a run can tell again.
     pub fn search_results_again(&mut self) -> Result<(), &'static str> {
         let list = self.shown_results()?;
         let buffer = list.buffer;
@@ -396,7 +401,11 @@ impl Editor {
             return Err(editing::EDITED);
         }
         if let Some(kind) = list.places {
-            return Err(kind.not_again());
+            if let Some(why) = kind.not_again() {
+                return Err(why);
+            }
+            self.stop_results_editing(buffer);
+            return self.list_diagnostics_again(buffer);
         }
         if let Some((root, name, file)) = self.listed_file_now(list)?
             && let Some(list) = (self.results.lists.iter_mut()).find(|list| list.buffer == buffer)

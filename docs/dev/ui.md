@@ -634,6 +634,27 @@ src/main.rs
   hold secrets` and `; not every place could be read`. A file outside the server's root stands last, under
   its whole path, and a change to it is refused. `g` says `Ask the server again with M-? at the name`. While
   the places have not come the prompt stays and says so.
+- `M-s o` in the list of diagnostics (`M-g d`) or of a run's errors (`C-c c l`) does the same in
+  `*diagnostics: oso*` and `*errors: oso*`, with what is said of a line under it:
+
+  ```
+  2 lines in 2 files with diagnostics in oso
+
+  src/lib.rs
+      3  pub fn unused() {}
+         warning: unused function
+
+  src/main.rs
+     12  let x: u8 = "a";
+         error: mismatched types
+         warning: unused variable
+  ```
+
+  A message is in the colour of its severity (the faces of the marks on a line), starts where the texts do, shows its
+  first line and takes no typing. The sixth and later ones are `and 3 more`, in the numbers' face. A line refused has
+  its reason after them. An empty line, or one past the file's end, shows its number alone and cannot be edited.
+  `g` in the diagnostics lists those the servers report now, narrowed as before; in a run's errors it says
+  `Run again for its errors`.
 - After applying a list of one file's lines, the echo area says itself why the file was not saved: `Changed 2 lines in 1
   file; not saved: it had unsaved changes before`.
 

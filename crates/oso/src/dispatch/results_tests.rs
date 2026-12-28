@@ -213,11 +213,11 @@ fn each_key_that_applies_asks_for_the_changes_and_a_write_to_a_path_is_refused()
 }
 
 #[test]
-fn m_s_o_lists_a_servers_places_and_a_runs_errors_stay_in_their_prompt() {
+fn m_s_o_lists_a_servers_places_and_a_runs_errors() {
     for (kind, name) in [
-        (XrefKind::References, Some("*references: oso*")),
-        (XrefKind::Implementations, Some("*implementations: oso*")),
-        (XrefKind::Run, None),
+        (XrefKind::References, "*references: oso*"),
+        (XrefKind::Implementations, "*implementations: oso*"),
+        (XrefKind::Run, "*errors: oso*"),
     ] {
         let (mut d, mut editor) = in_oso(None);
         d.list_xrefs(&mut editor, kind, 1, PathBuf::from("/w/oso"));
@@ -229,12 +229,11 @@ fn m_s_o_lists_a_servers_places_and_a_runs_errors_stay_in_their_prompt() {
                 column: VisitColumn::Utf8(0),
             },
             text: "text".into(),
+            said: None,
         };
         editor.xref_listed(XrefRows::new(1, vec![row], false));
         send(&mut d, &mut editor, "M-s o");
-        assert_eq!(editor.prompt().is_none(), name.is_some());
-        if let Some(name) = name {
-            assert_eq!(editor.current().1.name(), name);
-        }
+        assert!(editor.prompt().is_none());
+        assert_eq!(editor.current().1.name(), name);
     }
 }

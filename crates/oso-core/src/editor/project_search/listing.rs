@@ -12,19 +12,20 @@ use std::sync::Arc;
 use super::Source;
 use crate::buffer::Buffer;
 use crate::editor::Editor;
-use crate::editor::results::{ListOf, ListedFile, ListedPlaces};
+use crate::editor::results::{ListOf, ListedFile, ListedPlaces, PlacesKind};
 use crate::project::LineQuery;
 
 /// A search taken out of its prompt.
 pub(in crate::editor) struct Listed {
     pub(in crate::editor) root: PathBuf,
     pub(in crate::editor) name: String,
-    /// What was typed: `None` if it came from a buffer that may hold secrets.
+    /// What was typed, by which diagnostics listed again are narrowed too: `None` if it came from a
+    /// buffer that may hold secrets.
     pub(in crate::editor) input: Option<String>,
     pub(in crate::editor) query: Arc<LineQuery>,
     /// The open file searched, in a list of one file's lines.
     pub(in crate::editor) file: Option<ListedFile>,
-    /// A language server's places, which are read and not searched for.
+    /// Places, which are read and not searched for.
     pub(in crate::editor) places: Option<ListedPlaces>,
 }
 
@@ -57,7 +58,7 @@ impl Editor {
     ///
     /// Why there is none to give: the prompt stays.
     pub(in crate::editor) fn take_listed_search(&mut self) -> Result<Listed, &'static str> {
-        if self.lists_server_places() {
+        if self.may_list_places() {
             return self.take_listed_places();
         }
         let lines = (self.project_search.source.lines()).map(|lines| lines.buffer);
@@ -106,20 +107,24 @@ impl Editor {
         })
     }
 
-    /// The same for the innermost prompt's places of a language server. Nothing is recorded.
+    /// The same for the innermost prompt's places. Nothing is recorded.
     fn take_listed_places(&mut self) -> Result<Listed, &'static str> {
         // What was typed last is matched.
         self.match_completion();
         let (root, kind) = self.places_shown().ok_or("No places to list")?;
         let places = self.places_to_list(root, kind)?;
         let root = root.to_path_buf();
+        let typed = (self.prompts.last())
+            .and_then(|prompt| self.buffer(prompt.buffer))
+            .filter(|typed| kind == PlacesKind::Diagnostics && !typed.is_secret());
+        let typed = typed.map(|typed| typed.text().to_string());
         let name = root.file_name().unwrap_or(root.as_os_str());
         let name = name.to_string_lossy().into_owned();
         self.close_innermost();
         Ok(Listed {
             root,
             name,
-            input: None,
+            input: typed,
             query: Arc::new(LineQuery::parse("")),
             file: None,
             places: Some(places),

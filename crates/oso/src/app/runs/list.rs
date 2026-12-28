@@ -13,9 +13,10 @@
 //!   when the numbers of its places mean others.
 //! - At most [`MAX_ROWS`] rows are listed.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use oso_core::buffer::BufferId;
+use oso_core::diagnostic::Severity;
 use oso_core::editor::{ListedAt, RunPlace, RunSeverity, VisitColumn, XrefKind, XrefRow, XrefRows};
 use oso_core::rope::Rope;
 use oso_core::window::WindowId;
@@ -63,6 +64,30 @@ pub(crate) struct RunListed {
     shown: XrefRows,
 }
 
+/// `row`, of `place` in the run's `text`, as the list under `root` shows it.
+fn shown_row(row: &Row, place: &RunPlace, text: &Rope, root: &Path) -> XrefRow {
+    let mut text = said(text, place);
+    if row.at.changed {
+        // Before the message, which is often cut at the row's end.
+        text = format!("{CHANGED} \u{b7} {text}");
+    }
+    let from_root = row.path.strip_prefix(root).unwrap_or(&row.path);
+    XrefRow {
+        shown: printable(&from_root.to_string_lossy(), MAX_SHOWN).into(),
+        path: row.path.clone(),
+        line: row.at.line,
+        at: ListedAt::File {
+            column: column(place),
+        },
+        text: text.into(),
+        said: Some(if row.error {
+            Severity::Error
+        } else {
+            Severity::Warning
+        }),
+    }
+}
+
 impl App {
     /// `run-list-errors`: opens the list for the last run of the root of `buffer`.
     pub(super) fn list_errors(&mut self, buffer: BufferId) {
@@ -106,25 +131,8 @@ impl App {
             });
             rows.truncate(MAX_ROWS);
             let shown = (rows.iter())
-                .map(|row| {
-                    // Each row has its place: only those kept were taken.
-                    let place = &kept[row.place];
-                    let mut text = said(&text, place);
-                    if row.at.changed {
-                        // Before the message, which is often cut at the row's end.
-                        text = format!("{CHANGED} \u{b7} {text}");
-                    }
-                    let from_root = row.path.strip_prefix(&base.root).unwrap_or(&row.path);
-                    XrefRow {
-                        shown: printable(&from_root.to_string_lossy(), MAX_SHOWN).into(),
-                        path: row.path.clone(),
-                        line: row.at.line,
-                        at: ListedAt::File {
-                            column: column(place),
-                        },
-                        text: text.into(),
-                    }
-                })
+                // Each row has its place: only those kept were taken.
+                .map(|row| shown_row(row, &kept[row.place], &text, &base.root))
                 .collect();
             UserEvent::RunListed(RunListed {
                 look,

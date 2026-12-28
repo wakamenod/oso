@@ -1070,7 +1070,9 @@ The UI thread never blocks on I/O or parsing:
   (`editor/results/file.rs`): `oso-results` reads no file for it, and its changes go to that buffer. A list
   of a language server's places (`editor/results/places.rs`) hands over the places of the float's rows, each
   file with its buffer's text if it is open. `oso-results` reads the other files, each once
-  (`grep/placed.rs`), as the float's rows are read, and walks nothing.
+  (`grep/placed.rs`), as the float's rows are read, and walks nothing. The diagnostics' and a run's rows give their places the same
+  way, with their messages, which `editor/results/page/messages.rs` alone lays out. `g` in the diagnostics asks for the
+  float's rows with no float (`DiagnosticsRequest`), and the thread that makes them narrows them.
 - Applying a list's changes (`editor/results/applying.rs`, host half `app/results/applying.rs`) opens the
   files unshown, eight at a time, and judges each on the UI thread. A thread, `oso-apply`, finds each
   line's place in a snapshot of its buffer (`editor/results/place.rs`), by the file's stamp and number or

@@ -22,7 +22,7 @@ use crate::migemo;
 use folded::Folded;
 
 pub(crate) use job::{
-    Build, Built, Matched, Matching, Merge, Report, WORKER_PAST, listed, matched_part,
+    Build, Built, Matched, Matching, Merge, Report, WORKER_PAST, left_by, listed, matched_part,
 };
 pub use job::{CompletionJob, CompletionReport};
 pub use path::{Name, NameKind, typed_form};

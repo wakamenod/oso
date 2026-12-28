@@ -3,7 +3,7 @@
 //! Must not depend on: the editor's state, or the host's threads or I/O.
 
 use super::ResultLine;
-use crate::editor::XrefKind;
+use crate::editor::results::PlacesKind;
 
 /// What a list's first line says of its search.
 pub struct ResultsHeading<'a> {
@@ -13,9 +13,9 @@ pub struct ResultsHeading<'a> {
     pub project: &'a str,
     /// The search stopped at a limit, or could not read some file.
     pub cut: bool,
-    /// The language server's places it lists, and how many of them were left out as their files may
+    /// The places it lists, and how many of them were left out as their files may
     /// hold secrets.
-    pub places: Option<(XrefKind, usize)>,
+    pub places: Option<(PlacesKind, usize)>,
 }
 
 /// The list's first line.

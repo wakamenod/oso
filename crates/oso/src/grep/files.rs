@@ -380,17 +380,17 @@ impl Searcher {
         lines
     }
 
-    /// The whole lines at `places` of what `reader` gives, which is of the file at the path of
-    /// `from`, read from its source.
+    /// The whole lines at `places` of what `reader` gives, `len` bytes of the file at the path of
+    /// `from`, read from its source; and whether it went as far as the last of them.
     pub(super) fn run_places(
         &mut self,
         search: &Search,
         from: (Arc<str>, ResultSource),
         places: Vec<PlaceAt>,
-        reader: &mut dyn Read,
-    ) -> Vec<ResultLine> {
+        (reader, len): (&mut dyn Read, u64),
+    ) -> (Vec<ResultLine>, bool) {
         self.run_every(search, from, Some(Places::new(places)), reader)
-            .map_or_else(Vec::new, |(lines, _)| lines)
+            .map_or_else(Default::default, |(lines, read)| (lines, read >= len))
     }
 
     /// The lines `search` finds of what `reader` gives, or of those the ones at `places`, and how
@@ -458,7 +458,7 @@ struct Listing<'a> {
     every: bool,
     /// The places whose lines alone are taken, if it is asked for those.
     places: Option<Places>,
-    /// How many bytes were searched.
+    /// How many bytes were searched, or all once no place is left.
     read: u64,
     near: Near<'a>,
     lines: Vec<ResultLine>,
@@ -470,7 +470,10 @@ impl Hit for Listing<'_> {
             None => first,
             Some(Wanted::At(at)) => at,
             Some(Wanted::No) => return true,
-            Some(Wanted::Over) => return false,
+            Some(Wanted::Over) => {
+                self.read = u64::MAX;
+                return false;
+            }
         };
         if !self.search.take_row() {
             return false;
@@ -487,7 +490,7 @@ impl Hit for Listing<'_> {
     }
 
     fn searched(&mut self, block: &[u8], offset: u64) {
-        self.read = offset + block.len() as u64;
+        self.read = self.read.max(offset + block.len() as u64);
         self.near.searched(block, offset, &mut self.lines);
     }
 
