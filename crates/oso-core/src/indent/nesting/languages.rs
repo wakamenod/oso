@@ -119,3 +119,15 @@ impl Language for Vue {
             .is_some_and(|after| crate::vue::tag_at(after).is_some())
     }
 }
+
+/// The HTML of a Blade template (ADR 0372), with its Blade taken out by [`super::super::blade`].
+pub(in crate::indent) struct Template;
+
+impl Language for Template {
+    const DIALECT: Dialect = Dialect::Html;
+    const BLADE: bool = true;
+
+    fn is_anchor(line: &[u8]) -> bool {
+        Html::is_anchor(line)
+    }
+}

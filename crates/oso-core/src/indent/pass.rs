@@ -43,6 +43,12 @@ pub(super) trait Lexer: Sized {
     /// that could end one (ADR 0215).
     fn starts_at_anchor(&mut self) {}
 
+    /// Reads what the rules must know of the text past `from`, the anchor a pass starts at, within a limit of its
+    /// own; `before` is the lexer of the pass this one takes over from, whose knowledge it may take.
+    fn look_ahead(&mut self, rope: &Rope, from: usize, before: Option<&mut Self>) {
+        let _ = (rope, from, before);
+    }
+
     /// Whether any line is an anchor; with none, only the buffer's start is, and no line
     /// looks back for one.
     const HAS_ANCHORS: bool = true;
@@ -473,8 +479,9 @@ pub(super) fn pass_at<'a, L: Lexer>(
     };
     let mut pass = match (anchor, carried) {
         (Some(anchor), Some(pass)) if anchor <= pass.reader.at => pass,
-        (Some(anchor), _) => {
+        (Some(anchor), mut carried) => {
             let mut lexer = L::fresh(settings);
+            lexer.look_ahead(rope, anchor, carried.as_mut().map(|pass| &mut pass.lexer));
             if anchor > 0 {
                 lexer.starts_at_anchor();
             }

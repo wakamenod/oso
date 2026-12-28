@@ -10,11 +10,12 @@
 //! outside any string or comment, at most [`LINE_LOOKBACK`] back from the line; the lines of one
 //! command share one pass, in order, and at most [`COMMAND_READ`] across all of them. Past
 //! either, a new line takes the indentation of the nearest non-blank line before it (in the
-//! languages of brackets and tags, and in Ruby, C, C++, Bash, Dart, Swift, Python, SQL, Java, Kotlin, Groovy, Objective-C and XML, a level more
+//! languages of brackets and tags, and in Blade, Ruby, C, C++, Bash, Dart, Swift, Python, SQL, Java, Kotlin, Groovy, Objective-C and XML, a level more
 //! after an opener and one less before a closer, ADR 0164, ADR 0215, ADR 0343, ADR 0346, ADR 0347,
-//! ADR 0348, ADR 0356, ADR 0359, ADR 0362, ADR 0363 and ADR 0364), and an existing line keeps its own.
+//! ADR 0348, ADR 0356, ADR 0359, ADR 0362, ADR 0363, ADR 0364 and ADR 0372), and an existing line keeps its own.
 
 mod bash;
+mod blade;
 mod c;
 mod dart;
 mod dockerfile;
@@ -265,6 +266,12 @@ pub fn php(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget)
     pass::answers::<php::Php>(rope, settings, lines, budget)
 }
 
+/// The answers of a Blade template's rules for `lines`, as [`html`] (ADR 0372): one level for what a directive
+/// holds, and [`php`]'s rules in what is PHP.
+pub fn blade(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget) -> Vec<Answer> {
+    pass::answers::<blade::Blade>(rope, settings, lines, budget)
+}
+
 /// The answers of a Vue component's rules for `lines`, as [`html`] (ADR 0367): its scripts and styles
 /// start at their tag's column, and a directive's value and a `{{ }}` go by [`typescript`]'s rules.
 pub fn vue(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget) -> Vec<Answer> {
@@ -501,6 +508,8 @@ pub fn fundamental(
 #[cfg(test)]
 mod bash_tests;
 #[cfg(test)]
+mod blade_tests;
+#[cfg(test)]
 mod c_tests;
 #[cfg(test)]
 mod dart_tests;
@@ -525,6 +534,7 @@ mod vue_tests;
 #[cfg(test)]
 mod xml_tests;
 pub(crate) use bash::starts_with_closing_word as bash_starts_with_closing_word;
+pub(crate) use blade::starts_with_closing_word as blade_starts_with_closing_word;
 pub(crate) use just::Place as JustPlace;
 pub(crate) use makefile::{
     MakeLine, MakePlace, is_rule as is_make_rule, places as makefile_places,

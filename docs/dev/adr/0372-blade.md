@@ -42,6 +42,12 @@ What is said below was read in Laravel 13's public guide and compiler, and in th
     `:name` is read alone, and one longer than 4 KiB stays plain.
 - **The outline** has what gives a name in quotes to what it holds: `@section`, `@push`, `@pushOnce`, `@prepend`, `@prependOnce`, `@fragment`, `@slot`, and `<x-slot>`.
 - **Indentation:** HTML's rules, and one level of four columns for what a directive holds.
+  - An `@else` and its kin, a `@forelse`'s `@empty` and the end go to the directive's column. A `@case` goes one level in from its `@switch`, and its lines one more.
+  - An `@section`, `@push`, `@prepend` or `@slot` with a second argument holds nothing. A project's own directive holds lines if an `@end` of its name is in the 256 KiB
+    after where the reading starts.
+  - The PHP that goes on past its line, in an echo, a `( … )`, a component's `:name` or an `@php`, goes by PHP's rules (ADR 0366), from the line it starts on.
+  - An element that a branch opens and does not close, as in `@if ($link) <a> @endif`, moves nothing after the branch, and an end tag in a branch closes nothing from before it.
+  - `RET` after an end, an `@else` or a `@case` puts that line in its place first, as in Ruby (ADR 0215).
 - **`phpantom_lsp` serves it,** as it does PHP, after a try. Only in a trusted project, as every server.
 - **The icon is PHP's** for now.
 
@@ -62,6 +68,7 @@ All by the author, 2026-12-28.
 - **The server:** `phpantom_lsp`, after a try.
 - **The icon:** PHP's for now.
 - **The braces of an echo:** plain, as in a Vue template (step 2).
+- **An element that one branch opens and does not close:** the lines after the `@endif` do not move (step 3).
 
 ## Consequences
 
@@ -69,7 +76,8 @@ All by the author, 2026-12-28.
 - `@media`, `@supports` and `@container` take no PHP, as they are CSS's in a `<style>`. Another at-rule with a `( … )` right after its name is read as a directive.
 - A `( … )` of more than 8 KiB is read as one with no end.
 - Until step 4 a template has no language server. In PHP mode it had PHP's.
-- Until step 3 a line keeps the indentation of the one before.
+- A line in an `@verbatim` goes by HTML's rules. The lines of a `{{-- --}}` keep their indentation, and so do those of a `<pre>`, directives among them.
+- A directive with no end yet holds what follows it, so an `indent-region` over a template that is half written moves the lines after it.
 - The first 1,000 pieces of HTML and the first 1,000 blocks of PHP are read, as in PHP files. Those after them are plain; Blade's marks and the short PHP keep their colours.
 - Once highlighting has taken half of its time limit, the short PHP that is left stays plain, as in a Vue component (ADR 0367), and the rest keeps its colours. That takes
   some 2 MiB of nothing but short directives.
@@ -78,7 +86,7 @@ All by the author, 2026-12-28.
   what follows that shows on the page. It is the same with `<!-- -->` in HTML.
 - A template is read from its start for each key that asks what a place is in: a typed bracket or quote, a comment and a move. It took 0.5 ms at the end of one of 256 KiB, and 4 ms at 2 MiB; a move over the HTML reads it twice.
 - A template of more than 2 MiB has no comments or moves: the command says it is too much.
-- `Mode::Blade`, `sexp::Table::Blade`, `sexp::Table::BladeHtml` and the module `oso_core::blade` join the public API.
+- `Mode::Blade`, `sexp::Table::Blade`, `sexp::Table::BladeHtml`, `indent::blade` and the module `oso_core::blade` join the public API.
 
 ## Alternatives considered
 

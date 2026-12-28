@@ -136,7 +136,7 @@ impl<F: Language> Nesting<F> {
         if self.dialect == Dialect::Html {
             return None;
         }
-        let raw = self.open.iter().rfind(|open| open.kind.is_raw())?;
+        let raw = self.open.iter().rfind(|open| open.is_raw())?;
         Closer::of(raw.kind)
     }
 

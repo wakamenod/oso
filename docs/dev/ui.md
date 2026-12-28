@@ -1823,6 +1823,17 @@ By PSR-12 and its successor PER, four spaces a level unless EditorConfig or `[mo
 - The code of a `<?php` starts at the column of the line the tag is on.
 - The HTML around it, and the lines of a string or a heredoc, keep their indentation, when a save indents the whole file too.
 
+## Indentation in Blade
+
+As in HTML, four spaces a level unless EditorConfig or `[modes.blade]` says otherwise, but for this ([ADR 0372](adr/0372-blade.md)):
+
+- What a directive holds goes one level in, up to its end. An `@else` and its kin go to the directive's column, and a `@case` one level in from its `@switch`, its lines one more.
+- A project's own directive holds lines if its `@end…` is in the text.
+- An element that a branch opens or closes alone, as in `@if ($link) <a> @endif`, moves nothing outside the branch.
+- PHP over several lines goes by PHP's rules, from the line that its `{{`, `(`, `:name="` or `@php` is on.
+- `RET` after an `@endif`, an `@else` or their kin puts that line in its place first.
+- The lines of a `{{-- --}}`, a `<pre>`, and an attribute that is not PHP keep their indentation.
+
 ## Indentation in Java
 
 As the language server's formatter writes at its default settings, four spaces a level unless
