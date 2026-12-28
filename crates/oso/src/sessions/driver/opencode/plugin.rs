@@ -18,7 +18,7 @@ use oso_platform::privacy::{PrivateDir, has_one_name, is_this_users, others_can_
 /// The plugin. The author approves each change of it by its SHA-256, [`SHA256`].
 const TEXT: &str = include_str!("plugin/index.js");
 /// [`TEXT`]'s SHA-256, which a test holds it to.
-const SHA256: &str = "e50c992efee14fdaf4413fe8af31b8bb78572f56b8f02f86637f554a0725d564";
+const SHA256: &str = "2296aa99091d49f57a125f9811b1f282720e7f933421150a695edd0076308906";
 /// How much of [`SHA256`] names the directory.
 const NAME: usize = 16;
 /// The directory of the plugins' directories, in oso's state directory.

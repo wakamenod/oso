@@ -34,16 +34,22 @@ fn caller(test: &str, script: &Value) -> (Flow, App, Bridge) {
 fn caller_with(test: &str, script: &Value, env: &[(&str, &OsStr)]) -> (Flow, App, Bridge) {
     let more = "agent_drivers = [\"claude\", \"opencode\"]\nopencode_permissions = \"own\"\n";
     let flow = Flow::with_fake(test, more, session_tools::FAKE);
+    with_opencode(&flow, script);
+    let (app, bridge) = hosted_with(&flow, env);
+    (flow, app, bridge)
+}
+
+/// Has `flow`'s sessions on opencode run the fake agent, which does what `script` says.
+pub(super) fn with_opencode(flow: &Flow, script: &Value) {
     let dir = flow.scratch.path().display().to_string();
     let fake = (FAKE.replace("DIR", &dir)).replace("AGENT", env!("CARGO_BIN_EXE_fake-acp-agent"));
     let fake = flow.scratch.write("fake-opencode", fake.as_bytes());
     fs::set_permissions(&fake, fs::Permissions::from_mode(0o700)).unwrap();
     let config = fs::read_to_string(flow.scratch.path().join("config.toml")).unwrap();
-    let ours = format!("opencode = \"{}\"\n", fake.display());
-    (flow.scratch).write("config.toml", (config + &ours).as_bytes());
+    let ours = format!("[sessions]\nopencode = \"{}\"\n", fake.display());
+    let config = config.replacen("[sessions]\n", &ours, 1);
+    (flow.scratch).write("config.toml", config.as_bytes());
     (flow.scratch).write("script.json", script.to_string().as_bytes());
-    let (app, bridge) = hosted_with(&flow, env);
-    (flow, app, bridge)
 }
 
 /// The configuration the last process was started with has oso's rules, and none of opencode's own tools

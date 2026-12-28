@@ -15,6 +15,9 @@ use crate::sessions::start::NativeOrder;
 use crate::sessions::start::opencode::refused_on;
 use crate::sessions::worker::SessionKey;
 
+/// Over in a moment, unlike the rest.
+const LOOKS: &str = "oso still looks for its host";
+
 /// What the end of a process on opencode cut off.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(in crate::app::sessions::hosting::native) struct Cut {
@@ -39,7 +42,7 @@ impl Cut {
 }
 
 impl App {
-    /// Whether opencode can go on with `session`, which does not run.
+    /// Whether opencode can go on with `session`, which does not run and has its buffer.
     ///
     /// # Errors
     ///
@@ -48,29 +51,57 @@ impl App {
         &self,
         session: &Hosted,
     ) -> Result<(), String> {
-        let not = |why: &str| Err(format!("Session {} does not resume: {why}", session.name));
+        match self.no_resume_on_opencode(session, false) {
+            Some(why) => Err(format!("Session {} does not resume: {why}", session.name)),
+            None => Ok(()),
+        }
+    }
+
+    /// Whether an agent's `session_resume` can have opencode go on with `session`, which does not run: looked
+    /// at before the person is asked. One archived without its buffer gets a new one first, so what only a
+    /// buffer holds is looked at then.
+    ///
+    /// # Errors
+    ///
+    /// Why not, for the agent.
+    pub(in crate::app::sessions) fn agent_resumable_on_opencode(
+        &self,
+        session: &Hosted,
+    ) -> Result<(), String> {
+        let open = (session.buffer).is_some_and(|buffer| self.editor.buffer(buffer).is_some());
+        match self.no_resume_on_opencode(session, session.archived && !open) {
+            Some(LOOKS) => Err(format!(
+                "that session does not resume yet: {LOOKS}; try again in a moment"
+            )),
+            Some(why) => Err(format!("that session does not resume: {why}")),
+            None => Ok(()),
+        }
+    }
+
+    /// Why opencode cannot go on with `session`, `closed` when its buffer comes back first.
+    fn no_resume_on_opencode(&self, session: &Hosted, closed: bool) -> Option<&'static str> {
         if let Some(why) = refused_on(std::env::consts::OS) {
-            return not(why);
+            return Some(why);
         }
         // A start there would run under the space's rules, which are for Claude Code's line.
         if self.is_space_directory(&session.directory) {
-            return not("a session on opencode runs in no space's directory");
+            return Some("a session on opencode runs in no space's directory");
         }
         // A terminal's resume is Claude Code's.
-        if !self.hosting.natives.has(session.key) {
-            return not("oso has no transcript of it");
+        if !closed && !self.hosting.natives.has(session.key) {
+            return Some("oso has no transcript of it");
         }
         let resuming = &self.hosting.natives.resuming;
         if resuming.holds_back(session.key) {
-            return not("oso still looks for its host");
+            return Some(LOOKS);
         }
         if resuming.attaching.still_ends(session.key) {
-            return not("its opencode has not ended yet");
+            return Some("its opencode has not ended yet");
         }
         if session.conversation.is_none() {
-            return not("opencode never opened it, so there is nothing to go on with");
+            return Some("opencode never opened it, so there is nothing to go on with");
         }
-        Ok(())
+        None
     }
 
     /// Has `order`, of native session `key` that resumes, run on opencode where the session does: under

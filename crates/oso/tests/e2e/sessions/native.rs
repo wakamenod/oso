@@ -659,6 +659,8 @@ mod not_started;
 #[cfg(target_os = "macos")]
 mod opencode;
 #[cfg(target_os = "macos")]
+mod opencode_agent_resume;
+#[cfg(target_os = "macos")]
 mod opencode_earlier;
 #[cfg(target_os = "macos")]
 mod opencode_hosted;
@@ -674,6 +676,8 @@ mod opencode_requests;
 mod opencode_restart;
 #[cfg(target_os = "macos")]
 mod opencode_resume;
+#[cfg(target_os = "macos")]
+mod opencode_space;
 #[cfg(target_os = "macos")]
 mod opencode_started;
 #[cfg(target_os = "macos")]

@@ -13,6 +13,8 @@
 //! - **A resume** (step 7.1) opens the conversation there is already, by a load where its earlier turns are
 //!   to be shown (step 7.2), writes it nothing, and starts under what gates it now. Claude Code's registry of
 //!   live sessions knows none of opencode's, so it is not asked.
+//! - **A worker of a space's** (step 9.4) reads the directories its start named unasked, those that passed the checks
+//!   Claude Code's pass.
 //! - What gates a native session gates it too, looked at again just before (`still_gated`).
 
 #[cfg(unix)]
@@ -91,7 +93,8 @@ pub fn refused_on(os: &str) -> Option<&'static str> {
 }
 
 /// The program that starts session `id` as `order` says, in `shell`, and the variables oso sets
-/// for it. The plugin's file is made ready first, in oso's state directory.
+/// for it, `gated` by a space or not, with the directories it also `reads`, each checked just now. The
+/// plugin's file is made ready first, in oso's state directory.
 ///
 /// # Errors
 ///
@@ -101,7 +104,7 @@ pub(super) fn launch_of(
     opencode: &Opencode,
     id: &SessionId,
     shell: &Executable,
-    gated: bool,
+    (gated, reads): (bool, &[PathBuf]),
 ) -> Result<(Launch, Vec<(String, OsString)>), String> {
     let failed = |why: &str| format!("The session did not start: {why}");
     if let Some(why) = refused_on(std::env::consts::OS) {
@@ -113,7 +116,8 @@ pub(super) fn launch_of(
         Kind::Resume(_) => opencode.conversation.is_some(),
         Kind::Fork(_) => false,
     };
-    if !kind || order.space.is_some() || gated {
+    let in_space = (order.space.as_ref()).is_some_and(|space| space.in_space_directory);
+    if !kind || in_space || gated {
         return Err(failed(
             "on opencode, oso only starts a session or resumes one, outside a space's directory",
         ));
@@ -136,6 +140,7 @@ pub(super) fn launch_of(
         socket: &socket,
         permissions: opencode.permissions,
         tools: opencode.tools,
+        reads,
     })
     .map_err(|_| failed("a path oso gives opencode is not UTF-8"))?;
     let args = ARGUMENTS.map(OsString::from).to_vec();

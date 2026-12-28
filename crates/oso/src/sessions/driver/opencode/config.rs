@@ -5,7 +5,7 @@
 //! Must not depend on: `app`, threads, the file system or processes; plain functions over values.
 
 use std::ffi::OsString;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
@@ -106,6 +106,9 @@ pub struct Parts<'a> {
     pub permissions: Permissions,
     /// Heard only where oso decides what asks.
     pub tools: Tools,
+    /// The directories it also reads unasked, by their real paths (step 9.4). Heard only where oso decides
+    /// what asks.
+    pub reads: &'a [PathBuf],
 }
 
 /// A path that JSON cannot hold.
@@ -199,7 +202,12 @@ fn content(parts: &Parts<'_>) -> Result<String, NotUtf8> {
         "experimental": { "location_idle_timeout": false },
     });
     if hook {
-        config["policies"] = policies();
+        let reads = (parts.reads.iter()).map(|dir| text(dir));
+        let reads = reads.collect::<Result<Vec<String>, NotUtf8>>()?;
+        config["policies"] = policies(&reads);
+        if !reads.is_empty() {
+            config["plugins"][0]["options"]["reads"] = reads.into();
+        }
     }
     if hook && parts.tools == Tools::Off {
         let off = TOOLS.map(|name| Value::from(format!("-{name}")));
@@ -211,19 +219,22 @@ fn content(parts: &Parts<'_>) -> Result<String, NotUtf8> {
     Ok(config.to_string())
 }
 
-/// Nothing is allowed unasked but [`FREE`], and no approval is saved or used.
-fn policies() -> Value {
+/// Nothing is allowed unasked but [`FREE`], and what the plugin's hook lets through below `reads`: a policy
+/// takes a path as a pattern and as it is written, so it alone would allow more. No approval is saved or used.
+fn policies(reads: &[String]) -> Value {
     let rule = |action: &str, resource: &str, effect: &str| json!({ "action": action, "resource": resource, "effect": effect });
     let auto = "experimental.tool.auto";
     let mut rules = vec![rule(auto, "*", "deny")];
     rules.extend(FREE.map(|name| rule(auto, &format!("{name}:*"), "allow")));
+    let outside = |dir: &String| rule(auto, &format!("external_directory:{dir}/*"), "allow");
+    rules.extend(reads.iter().map(outside));
     rules.push(rule("experimental.permission.save", "*", "deny"));
     Value::Array(rules)
 }
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
+    use std::path::{Path, PathBuf};
 
     use serde_json::{Value, json};
 
@@ -271,6 +282,15 @@ mod tests {
 
     /// The variables of a session whose permissions are `permissions`, with `tools`.
     fn made_with(permissions: Permissions, tools: Tools) -> Vec<(String, std::ffi::OsString)> {
+        made_reading(permissions, tools, &[])
+    }
+
+    /// As [`made_with`], with the directories it also `reads`.
+    fn made_reading(
+        permissions: Permissions,
+        tools: Tools,
+        reads: &[PathBuf],
+    ) -> Vec<(String, std::ffi::OsString)> {
         let session = SessionId::from_random([7; 16]);
         variables(&Parts {
             oso: Path::new("/opt/oso \"x\"/oso"),
@@ -280,6 +300,7 @@ mod tests {
             socket: Path::new("/run/oso.sock"),
             permissions,
             tools,
+            reads,
         })
         .unwrap()
     }
@@ -352,6 +373,31 @@ mod tests {
         assert_eq!(read(Permissions::Own), whole(false), "the person's own");
     }
 
+    /// The policy lets the question pass and the plugin's hook judges it: neither alone does.
+    #[test]
+    fn the_directories_it_also_reads_are_told_to_the_policies_and_to_the_hook() {
+        let reads = [PathBuf::from("/src/back"), PathBuf::from("/src/a b[1]")];
+        let read = |permissions| -> Value {
+            let made = made_reading(permissions, Tools::On, &reads);
+            serde_json::from_str(made[0].1.to_str().unwrap()).unwrap()
+        };
+        let mut expected = content(Permissions::Ask);
+        expected["plugins"][0]["options"]["reads"] = json!(["/src/back", "/src/a b[1]"]);
+        let rules = expected["policies"].as_array_mut().unwrap();
+        let last = rules.pop().unwrap();
+        assert_eq!(last["action"], "experimental.permission.save");
+        rules.extend(["/src/back", "/src/a b[1]"].map(|dir| {
+            json!({
+                "action": "experimental.tool.auto",
+                "resource": format!("external_directory:{dir}/*"),
+                "effect": "allow",
+            })
+        }));
+        rules.push(last);
+        assert_eq!(read(Permissions::Ask), expected);
+        assert_eq!(read(Permissions::Own), whole(false), "the person's own");
+    }
+
     /// At a start and at each resume, whatever the setting was before.
     #[test]
     fn the_persons_own_rules_hold_only_where_the_person_started_the_session() {
@@ -415,8 +461,10 @@ mod tests {
             socket: Path::new("/socket"),
             permissions: Permissions::Ask,
             tools: Tools::On,
+            reads: &[],
         };
         assert!(variables(&good).is_ok());
+        let odd_read = [PathBuf::from(odd)];
         for parts in [
             Parts { oso: odd, ..good },
             Parts {
@@ -425,6 +473,10 @@ mod tests {
             },
             Parts {
                 socket: odd,
+                ..good
+            },
+            Parts {
+                reads: &odd_read,
                 ..good
             },
         ] {

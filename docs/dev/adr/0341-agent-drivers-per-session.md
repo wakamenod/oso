@@ -1098,7 +1098,7 @@ The turns that opencode starts itself show as turns, and an interrupt reaches th
   to the person, and oso puts no words into their message (the author). A new oso does not know of either.
 - **A conversation that moved to another directory is not resumed.** opencode refuses it in the first one and names the
   other, which the transcript then shows; oso does not follow, as trust was given for the first.
-- **Only the person resumes one.** An agent's `session_resume` refuses it, as what an agent starts stays on Claude Code.
+- **Only the person resumes one,** until step 9.3. An agent's `session_resume` refuses it, as what an agent starts stays on Claude Code.
 - **Not in a space's own directory,** whose rules are for Claude Code's line, and on macOS alone, as every start.
 - **Claude Code's registry of live sessions is not asked,** as it knows none of opencode's. opencode refuses no second
   process on one conversation, so one open in its own program is not seen.
@@ -1523,21 +1523,17 @@ until step 9.2.
 
 ## As built, step 9.2 (2026-12-28)
 
-An agent's start runs on opencode, in a project. Not yet: a session that a space's orchestrator starts (step 9.4, with
-the directories it reads and the wakes), an orchestrator on opencode (9.5), and an agent's `session_resume` (9.3).
+An agent's start runs on opencode, in a project. A session that a space's orchestrator starts came with step 9.4.
+An agent's `session_resume` came with step 9.3. Not yet: an orchestrator on opencode (9.5).
 
-- **A worktree the person makes from a session** follows `[sessions] driver`, as their other starts do. One made from a
-  session of a space that has, or had, an orchestrator stays on Claude Code until step 9.4, and `*Brief*` says so.
+- **A worktree the person makes from a session** follows `[sessions] driver`, as their other starts do.
 - **oso's rules always hold for a session an agent started,** also on the person's `y`. `opencode_permissions = "own"`
   counts only where the person started the session (the author), by its record, at its start and at each resume; what the
   setting was before does not count. A worktree the person makes from a session is the person's, so there it counts
   (the author, 2026-12-28), though its brief carries facts of that session's, which may be an agent's worker under oso's rules.
-- **Refused before the person is asked,** after what step 9.1 refuses: a start from a session of a space that has, or had, an orchestrator,
-  a worker's too, or in such a space's directory; one that names no mode where
+- **Refused before the person is asked,** after what step 9.1 refuses: one that names no mode where
   `[sessions] mode` is the terminal (the author, 2026-12-28); one with no brief; and one in a directory that is not the root
   of a trusted project that is open.
-- **A space with no orchestrator refuses nothing.** oso gives every repository a session runs in a space of its own, so a
-  refusal for each space would leave no start on opencode.
 - **A worktree's brief is made for one driver,** before its session starts, and the session starts on no other: a brief
   made for opencode would reach Claude Code without its escape.
 - **No escape in a brief for opencode.** Claude Code's would reach the agent as text, and a space before a `/` does not hold
@@ -1556,6 +1552,46 @@ the directories it reads and the wakes), an orchestrator on opencode (9.5), and 
 - `messaging_name` is null for a session on opencode, as no `SendMessage` reaches it.
 - **What a person should know:** such a session asks for every command and edit, and no one but the person can answer. Its brief may
   name the starter's transcript and plans, which are outside the project, so each read of them asks.
+
+## As built, step 9.3 (2026-12-28)
+
+A space's orchestrator resumes a stopped session on opencode of its space (the author, question 1), by ADR 0153's rules.
+Until then only the person did.
+
+- **Only where the person lets it use opencode:** the list of `[sessions] agent_drivers`, or with none its own driver, as for a
+  start. Sessions on Claude Code stay as they were.
+- **What keeps opencode from going on with it is said before the person is asked,** and looked at again at their `y`: a system
+  other than macOS, a space's own directory, no transcript in oso, an opencode that has not ended yet, a session that opencode
+  never opened, and a host that oso still looks for. For one that is archived without its buffer, the transcript is looked at once
+  it is back.
+- **Whose rules hold does not change with who resumes it** (the author): it goes by who started it. Where opencode's own
+  hold, by `opencode_permissions = "own"`, the call always asks, also where agents start without asking.
+- **The question says** "It runs on opencode.", and then "It runs under opencode's own rules." where they hold.
+- **oso sends it nothing,** and opencode goes on with nothing by itself, as step 7.1 measured. The orchestrator is not told that a
+  turn was cut off: the transcript says so to the person.
+
+## As built, step 9.4 (2026-12-28)
+
+A space's worker runs on opencode: one its orchestrator starts, one another of its sessions starts, and a worktree the person
+makes from one. The orchestrator stays on Claude Code (step 9.5).
+
+- **A worker reads the directories its start names unasked** (the author, question 3). They are those that Claude Code would
+  get with `--add-dir`: each a trusted repository of the space or a worktree of one, checked again with git just before the
+  start; one that fails is left out, and said.
+- **It takes two words to opencode, and neither alone does it.** A policy lets opencode's question for the directory pass; it
+  takes the path as a pattern and as it is written. The plugin's hook then lets through only what leads, by its real path, into
+  one of the directories, and only while that one is still where oso found it. ACP's `additionalDirectories` changes nothing in
+  opencode 2.6.7.
+- **The read itself is judged as one in the project is:** a link that leads out asks, and so does `.env` by name. Writes, edits
+  and commands there ask.
+- **At a resume the directories are looked up again** in the space as it is then, so one whose trust the person took back is
+  not given. A process that runs keeps what it was started with.
+- **The brief names them** as "You can also read: A, B.", without the words for Claude Code's working directories.
+- **Its turn's end wakes the orchestrator** as another worker's does (ADR 0302), and its report is `session_report`'s (ADR 0352).
+- **Only the person answers what it asks.** The orchestrator's rules (ADR 0186) answer nothing of opencode's.
+- Measured with opencode 2.6.7, a stand-in model and one run of each case: also for subagents, which opencode ran in the
+  background each time, and after `session/load` and `session/resume`. Not measured: a subagent in the foreground, a subagent's
+  own subagent, and a file that becomes a link between the look and the read.
 
 ## Changes to accepted ADRs
 

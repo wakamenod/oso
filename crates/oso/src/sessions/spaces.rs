@@ -361,12 +361,6 @@ impl Spaces {
             .max_by_key(|root| root.components().count())
     }
 
-    /// The open space [`Self::join`] finds for `place` with no listing of git's, joining none.
-    pub fn joined_at(&self, place: &Path) -> Option<&Stored> {
-        let at = (self.holding(place)).or_else(|| self.with_member(self.above(place)?))?;
-        self.stored(at)
-    }
-
     /// The space a session that runs at `place` and names no space joins, by the rule in this
     /// module's words. `repo` is the repository `place` is a worktree of, where git listed it,
     /// and the worktree is then held by the space; else the deepest repository of an open space
@@ -591,7 +585,5 @@ impl Spaces {
     }
 }
 
-#[cfg(test)]
-mod joined_tests;
 #[cfg(test)]
 mod tests;

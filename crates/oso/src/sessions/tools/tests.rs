@@ -15,6 +15,7 @@ use super::{
 };
 use crate::sessions::identity::Origin;
 
+mod opencode;
 mod quoting;
 
 /// What each tool may do, spelled out: a change to the table shows here in review.

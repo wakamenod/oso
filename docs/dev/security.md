@@ -1814,6 +1814,12 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
       ends `OPENCODE_FLAGS` with `-machines`, after the login shell's profile, and starts nothing where that cannot be set. While
       opencode lists a tool `cd` all the same, no read runs unasked. A later version that has it under other names is not covered
       (looked at again with each new version).
+    - **A space's worker also reads the directories its start named, unasked:** each a trusted repository of the space or a
+      worktree of one, checked again just before the start. That holds for every file in them but `.env` read by name; a
+      search with no filter can show a line of one, and a file that holds a key is read like any other. A link that leads out of
+      them asks, and so does a directory that moved or became a link since the start. Writes, edits and commands there ask. What
+      was given holds until opencode ends, also if the person takes the trust back meanwhile; the next resume does not give it
+      again. An `AGENTS.md` in such a directory can reach the model unasked.
   - **A tool that oso does not know as opencode's own asks before it runs,** by oso's plugin, whoever calls it: the agent, a
     script or a subagent. In opencode each tool asks by itself, and oso's plugin asks beside it. An MCP server's asks by itself,
     and a plugin's that does so too asks twice. With no answer it does not run.
@@ -2380,6 +2386,10 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     archived again. With no buffer of its project open, it goes without asking only in a
     repository of the space, or a worktree the space holds, that oso trusts by path and
     identity and whose directory git confirms, as `session_start` has it looked at.
+    One on opencode ([ADR 0341](adr/0341-agent-drivers-per-session.md), step 9.3) is taken only where the person lets the
+    orchestrator use opencode, by `[sessions] agent_drivers`. It keeps the rules it has by who started it. Where those are
+    opencode's own (`opencode_permissions = "own"`, for a session the person started), the call always asks, and the question
+    says so. oso sends it nothing, so nothing runs in it until the person writes, or another agent that may.
   - A space's orchestrator's `space_add_repo`
     ([ADR 0161](adr/0161-an-orchestrator-adds-a-repository-to-its-space.md)) adds a
     repository's main checkout to its own space, under every check of `space-add-repo`, the
@@ -2682,8 +2692,7 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   `[sessions] opencode`; only a dev build reads its settings, which are the person's, never a project's.
   What an agent's start runs on is the agent's own driver, or one of `[sessions] agent_drivers`, read at
   oso's start only and never from a file other users in a group can change. An agent's start on opencode
-  runs only in a trusted project that is open, and until step 9.4 neither from nor in a space that has, or
-  had, an orchestrator.
+  runs only in a trusted project that is open.
   `opencode_permissions = "own"`, which lets opencode's own configuration decide what asks, applies
   from oso's next start only, never from a file a group can change, and an agent's restart
   question names it. It never counts for a session an agent started, also on the person's `y`: oso's
