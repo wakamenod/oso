@@ -48,6 +48,20 @@ pub enum Permissions {
     Own,
 }
 
+impl Permissions {
+    /// Of a session that started as `origin` says, by its record, `own` being whether the person's
+    /// setting has opencode's own configuration decide: that counts only where the person started it,
+    /// a worktree made from another session too. An agent's start keeps oso's rules, one that the
+    /// person allowed as well (ADR 0341, step 9.2).
+    pub fn of(origin: Origin, own: bool) -> Self {
+        if own && origin == Origin::Person {
+            Self::Own
+        } else {
+            Self::Ask
+        }
+    }
+}
+
 /// What may run unasked. The plugin's text has the same list, as a test checks.
 pub const FREE: [&str; 5] = ["read", "glob", "grep", "question", "subagent"];
 
@@ -336,6 +350,27 @@ mod tests {
         ]);
         assert_eq!(read(Permissions::Ask), expected);
         assert_eq!(read(Permissions::Own), whole(false), "the person's own");
+    }
+
+    /// At a start and at each resume, whatever the setting was before.
+    #[test]
+    fn the_persons_own_rules_hold_only_where_the_person_started_the_session() {
+        assert_eq!(Permissions::of(Origin::Person, true), Permissions::Own);
+        for origin in [
+            Origin::Person,
+            Origin::Answered,
+            Origin::Unasked,
+            Origin::Unknown,
+        ] {
+            assert_eq!(Permissions::of(origin, false), Permissions::Ask);
+            if origin != Origin::Person {
+                assert_eq!(
+                    Permissions::of(origin, true),
+                    Permissions::Ask,
+                    "{origin:?}"
+                );
+            }
+        }
     }
 
     #[test]

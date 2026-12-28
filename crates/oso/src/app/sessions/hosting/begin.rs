@@ -17,11 +17,16 @@ use crate::sessions::hosted::New;
 use crate::sessions::identity::{Origin, SessionId};
 use crate::sessions::spaces::SpaceId;
 use crate::sessions::start::{NativeOrder, Ready, Started};
+use crate::sessions::tools::drivers as rules;
 use crate::sessions::worker::SessionKey;
 
 /// Why a session on opencode does not start where none runs natively.
 pub(super) const ONLY_TRUSTED: &str = "A session on opencode starts only natively, at the root of a trusted project that is open, \
      outside a space's directory; [sessions] driver = \"claude\" starts Claude Code";
+
+/// Why a session does not start on another driver than its worktree's brief was made for.
+const OTHER_BRIEF: &str =
+    "The session did not start: its brief was made for another agent than it would run on";
 
 /// What a new session starts with. Its default is the person's start, by a key.
 #[derive(Debug, Clone)]
@@ -65,6 +70,9 @@ pub(in crate::app) struct Begin {
     /// What the person chose to run it on; `None` as `[sessions] driver` says (ADR 0341). What an
     /// agent's tool starts names it if the call did or it is not Claude Code; `None` is Claude Code.
     pub driver: Option<Driver>,
+    /// What its brief was made for, where that is so before it starts: a worktree's, whose words and
+    /// escapes are its driver's. It starts on no other.
+    pub made_for: Option<Driver>,
 }
 
 impl Default for Begin {
@@ -84,35 +92,42 @@ impl Default for Begin {
             model: None,
             mode: None,
             driver: None,
+            made_for: None,
         }
     }
 }
 
 impl Begin {
-    /// Its brief as the session is given it: an agent's is text oso was given, not the
-    /// person's, escaped once, here, on both routes (`sessions::send::for_claude`; ADR 0121,
-    /// "An agent's brief, as amended"). The person's own, from `*Brief*`, goes as typed; one
-    /// oso composed for the person's start escapes itself (an orchestrator's successor's).
-    pub(in crate::app) fn brief_to_send(&self) -> Option<String> {
+    /// Its brief as a session on `driver` is given it: for Claude Code an agent's, text oso was
+    /// given and not the person's, is escaped once, here, on both routes
+    /// (`sessions::send::for_claude`; ADR 0121, "An agent's brief, as amended"). opencode would show
+    /// the agent that escape as text; what holds there is that oso's own words come first, which
+    /// `sessions::worktree::brief` makes of every brief of an agent's (ADR 0341). The person's own, from
+    /// `*Brief*`, goes as typed; one oso composed for the person's start escapes itself (an
+    /// orchestrator's successor's).
+    pub(in crate::app) fn brief_to_send(&self, driver: Driver) -> Option<String> {
         let brief = self.brief.as_deref()?;
-        Some(match self.origin {
-            Origin::Person => brief.to_owned(),
+        Some(match (self.origin, driver) {
+            (Origin::Person, _) | (_, Driver::Opencode) => brief.to_owned(),
             _ => crate::sessions::send::for_claude(brief, None).into_owned(),
         })
     }
 
-    /// Whether it runs on opencode, `first` being whether `[sessions] driver` says so: only one the
-    /// person makes by a key, a worktree's too. An agent's start and a space's stay on Claude Code (ADR
-    /// 0341), whose escape is the only one [`Begin::brief_to_send`] knows; so does one that has a parent, a
-    /// worktree's made from a session, as opencode has no way to report back to it before step 9.
+    /// Whether it runs on opencode, `first` being whether `[sessions] driver` says so, which is for the
+    /// person's starts alone: an agent's that names no driver is Claude Code's. A space's stay on Claude
+    /// Code before step 9.4 (ADR 0341).
     fn on_opencode(&self, first: bool) -> bool {
-        let persons = self.origin == Origin::Person && self.parent.is_none();
         let plain = self.space.is_none() && self.orchestrator_of.is_none();
         let chosen = match self.driver {
             Some(driver) => driver == Driver::Opencode,
-            None => first,
+            None => first && self.origin == Origin::Person,
         };
-        persons && plain && chosen
+        plain && chosen
+    }
+
+    /// Whether its brief was made for another driver than `runs`.
+    fn made_for_another(&self, runs: Driver) -> bool {
+        self.made_for.is_some_and(|made| made != runs)
     }
 }
 
@@ -259,13 +274,18 @@ impl App {
         begin.on_opencode(self.configuration.opencode_first())
     }
 
-    /// What a worktree the person makes now by a key runs on, `from_session` or from none, or why its session
-    /// would not start: said before the worktree is made.
-    pub(in crate::app) fn worktree_driver(
-        &self,
-        from_session: bool,
-    ) -> Result<Driver, &'static str> {
-        if from_session || !self.configuration.opencode_first() {
+    /// What `begin` is to run on, as [`Begin::on_opencode`] says.
+    pub(super) fn driver_wanted(&self, begin: &Begin) -> Driver {
+        match self.wants_opencode(begin) {
+            true => Driver::Opencode,
+            false => Driver::Claude,
+        }
+    }
+
+    /// What a worktree the person makes now by a key runs on, `for_space` where it is made from a session
+    /// of a space that has, or had, an orchestrator, or why its session would not start: said before the worktree is made.
+    pub(in crate::app) fn worktree_driver(&self, for_space: bool) -> Result<Driver, &'static str> {
+        if for_space || !self.configuration.opencode_first() {
             return Ok(Driver::Claude);
         }
         match crate::sessions::start::opencode::refused_on(std::env::consts::OS) {
@@ -275,10 +295,31 @@ impl App {
         }
     }
 
-    /// Refuses `begin` where it is to run on opencode, which this system has none of.
+    /// Why `begin`, an agent's start in a directory that exists, would not run on opencode as it is to:
+    /// said to the agent before the person is asked. `None` for one that would, or is not to.
+    pub(in crate::app) fn opencode_refuses(&self, begin: &Begin) -> Option<&'static str> {
+        let directory = begin
+            .directory
+            .as_deref()
+            .filter(|_| self.wants_opencode(begin))?;
+        if !super::native::has_brief(begin.brief.as_deref()) {
+            return Some(rules::NO_BRIEF);
+        }
+        if self.at_orchestrated_space(directory) {
+            return Some(rules::FOR_SPACE);
+        }
+        let project = self.project_at_root(directory);
+        (!self.native_start(begin, directory, project, false)).then_some(rules::NOT_TRUSTED)
+    }
+
+    /// Refuses `begin` where it is to run on opencode, which this system has none of, or on another driver
+    /// than its brief was made for.
     pub(super) fn runs_here(&self, begin: &Begin) -> Result<(), NotBegun> {
         match crate::sessions::start::opencode::refused_on(std::env::consts::OS) {
             Some(why) if self.wants_opencode(begin) => Err(NotBegun::Refused(why)),
+            _ if begin.made_for_another(self.driver_wanted(begin)) => {
+                Err(NotBegun::Refused(OTHER_BRIEF))
+            }
             _ => Ok(()),
         }
     }
@@ -327,39 +368,83 @@ impl App {
 mod tests {
     use super::*;
 
-    /// Each brief oso escapes is for Claude Code, whatever driver is asked for: opencode would run
-    /// one that starts with `/` for all its escape.
+    /// The escape is Claude Code's, and only for a brief that is not the person's own.
     #[test]
-    fn no_brief_that_is_not_the_persons_own_goes_to_opencode() {
-        let begin = |origin| Begin {
-            brief: Some("/init".to_owned()),
-            origin,
-            driver: Some(Driver::Opencode),
-            ..Begin::default()
+    fn a_brief_is_escaped_for_claude_code_alone() {
+        let send = |origin, driver| {
+            let brief = Some("/init @a".to_owned());
+            let begin = Begin {
+                brief,
+                origin,
+                ..Begin::default()
+            };
+            begin.brief_to_send(driver).unwrap()
         };
-        assert!(begin(Origin::Person).on_opencode(false));
+        assert_eq!(send(Origin::Person, Driver::Claude), "/init @a");
+        assert_eq!(send(Origin::Person, Driver::Opencode), "/init @a");
         for origin in [Origin::Answered, Origin::Unasked, Origin::Unknown] {
-            let begin = begin(origin);
-            assert_eq!(begin.brief_to_send().as_deref(), Some(" /init"));
-            assert!(!begin.on_opencode(true), "{origin:?}");
+            assert_eq!(send(origin, Driver::Claude), " /init \\@a");
+            assert_eq!(send(origin, Driver::Opencode), "/init @a");
         }
     }
 
-    /// A worktree the person makes goes where their sessions do, but one made from a session, which it
-    /// reports back to, and any an agent makes.
+    /// `[sessions] driver` is for the person's starts, a worktree made from a session too; an agent's
+    /// start names its own.
     #[test]
-    fn only_the_persons_worktree_from_no_session_goes_to_opencode() {
-        let begin = |origin, parent: Option<SessionId>| Begin {
-            worktree: true,
+    fn the_setting_is_for_the_persons_starts_and_an_agents_names_its_driver() {
+        let begin = |origin, driver, parent: Option<SessionId>| Begin {
             origin,
+            driver,
             parent,
             ..Begin::default()
         };
-        assert!(begin(Origin::Person, None).on_opencode(true));
-        assert!(!begin(Origin::Person, None).on_opencode(false));
-        assert!(!begin(Origin::Person, Some(SessionId::from_random([1; 16]))).on_opencode(true));
-        for origin in [Origin::Answered, Origin::Unasked, Origin::Unknown] {
-            assert!(!begin(origin, None).on_opencode(true), "{origin:?}");
+        let from = || Some(SessionId::from_random([1; 16]));
+        for parent in [None, from()] {
+            let begin = begin(Origin::Person, None, parent);
+            assert!(begin.on_opencode(true));
+            assert!(!begin.on_opencode(false));
         }
+        for origin in [Origin::Answered, Origin::Unasked, Origin::Unknown] {
+            assert!(!begin(origin, None, from()).on_opencode(true), "{origin:?}");
+            assert!(begin(origin, Some(Driver::Opencode), from()).on_opencode(false));
+            assert!(!begin(origin, Some(Driver::Claude), from()).on_opencode(true));
+        }
+    }
+
+    #[test]
+    fn a_spaces_sessions_stay_on_claude_code() {
+        let begin = Begin {
+            driver: Some(Driver::Opencode),
+            orchestrator_of: Some(SpaceId::from_random([2; 16])),
+            ..Begin::default()
+        };
+        assert!(!begin.on_opencode(true));
+    }
+
+    /// A worktree's brief is made before its session starts: were that one to run on the other driver
+    /// after all, its words and escapes would be the wrong ones.
+    #[test]
+    fn a_brief_made_for_one_driver_starts_on_no_other() {
+        let begin = |made_for, orchestrator_of| Begin {
+            driver: made_for,
+            made_for,
+            orchestrator_of,
+            ..Begin::default()
+        };
+        let runs = |begin: &Begin| match begin.on_opencode(true) {
+            true => Driver::Opencode,
+            false => Driver::Claude,
+        };
+        for driver in [Driver::Claude, Driver::Opencode] {
+            let begin = begin(Some(driver), None);
+            assert!(!begin.made_for_another(runs(&begin)), "{driver:?}");
+        }
+        // A space's stays on Claude Code, whatever it names.
+        let space = || Some(SpaceId::from_random([2; 16]));
+        let of_space = begin(Some(Driver::Opencode), space());
+        assert!(of_space.made_for_another(runs(&of_space)));
+        // One with no brief made before says nothing.
+        let none = begin(None, space());
+        assert!(!none.made_for_another(runs(&none)));
     }
 }

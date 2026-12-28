@@ -12,7 +12,7 @@ use crate::app::App;
 use crate::git::TrustedRoot;
 use crate::sessions::identity::SessionId;
 use crate::sessions::spaces::Member;
-use crate::sessions::spaces::stored::now_ms;
+use crate::sessions::spaces::stored::{Stored, now_ms};
 use crate::sessions::start::SpaceStart;
 use crate::sessions::tools::repo;
 use crate::sessions::worker::SessionKey;
@@ -201,6 +201,24 @@ impl App {
             .and_then(|id| self.hosting.table.iter().find(|session| session.id == *id))
             .and_then(|session| self.space_of_session(session));
         (self.watch.spaces_mut()).hold_made_worktree(asker, path, main, now_ms());
+    }
+
+    /// Whether session `id` is one of a space that has, or had, an orchestrator: that one, or any other.
+    pub(in crate::app) fn of_orchestrated_space(&self, id: &SessionId) -> bool {
+        let led = |stored: &Stored| {
+            stored.orchestrator.as_ref() == Some(id) || stored.earlier.contains(id)
+        };
+        let spaces = self.watch.spaces();
+        let session = self.hosting.table.iter().find(|session| session.id == *id);
+        (0..spaces.iter().count()).any(|at| spaces.stored(at).is_some_and(led))
+            || (session.and_then(|session| self.space_of_session(session)))
+                .and_then(|at| spaces.stored(at))
+                .is_some_and(Stored::had_orchestrator)
+    }
+
+    /// Whether a session at `place` would join a space that has, or had, an orchestrator.
+    pub(in crate::app) fn at_orchestrated_space(&self, place: &Path) -> bool {
+        (self.watch.spaces().joined_at(place)).is_some_and(Stored::had_orchestrator)
     }
 
     /// The name of the space session `id` orchestrates, for its workers' briefs.

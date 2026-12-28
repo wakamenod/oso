@@ -1,8 +1,7 @@
 //! A worktree the person makes by a key, whose session runs on opencode (ADR 0341, step 6.9), with the
 //! fake ACP agent in its place.
 //!
-//! Must not depend on: the app's internals. What an agent makes stays on Claude Code, which has its own
-//! tests.
+//! Must not depend on: the app's internals. What an agent makes has its own flows.
 
 use std::fs;
 
@@ -26,7 +25,7 @@ fn brief(app: &mut super::super::super::harness::App, branch: &str) -> String {
 
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
-fn the_persons_worktree_runs_on_opencode_but_one_made_from_a_session_does_not() {
+fn the_persons_worktree_runs_on_opencode_and_so_does_one_made_from_a_session() {
     let agent = env!("CARGO_BIN_EXE_fake-acp-agent");
     let fake = FAKE.replace("AGENT", agent);
     let flow = Flow::with_fake("opencode-worktree", "driver = \"opencode\"\n", &fake);
@@ -65,13 +64,25 @@ fn the_persons_worktree_runs_on_opencode_but_one_made_from_a_session_does_not() 
     assert!(first.ends_with("Fix the parser"), "{first}");
     assert!(!first.contains("SendMessage"), "{first}");
 
-    // One made from that session reports back to it, which only Claude Code can: said before it is sent.
+    // One made from that session does too, and is told whose work it takes over: no agent started it, so it files no report.
     let said = brief(&mut app, "e2e-next");
-    assert!(
-        said.contains("on Claude Code, as it reports back"),
-        "{said}"
-    );
-    app.send_keys("C-c C-k");
+    assert!(said.contains("starts its session on opencode"), "{said}");
+    app.send_keys(&keys("Fix the lexer"));
+    app.send_keys("C-c C-c");
+    app.wait_for("the next worktree's session", |state| {
+        state["buffer"]["name"] == "*opencode: e2e-next*"
+    });
+    // Each process starts the file of what it read anew.
+    app.wait_for("its brief", |_| {
+        read_in(&dir, "session/prompt").iter().any(|prompt| {
+            let text = prompt["params"]["prompt"][0]["text"].as_str();
+            text.is_some_and(|text| {
+                text.contains("This work was handed to you by session \"e2e-work\".")
+                    && !text.contains("session_report")
+                    && text.ends_with("Fix the lexer")
+            })
+        })
+    });
     let _ = app.exchange("exit", None);
     app.wait_for_exit();
 }

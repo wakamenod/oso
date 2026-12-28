@@ -352,6 +352,21 @@ impl Spaces {
         self.places().of(path)
     }
 
+    /// The deepest repository of an open space above `place`.
+    fn above(&self, place: &Path) -> Option<&Path> {
+        self.open()
+            .flat_map(|at| self.spaces[at].stored.members.iter())
+            .map(|member| member.root.as_path())
+            .filter(|root| place.starts_with(root) && !same(root, place))
+            .max_by_key(|root| root.components().count())
+    }
+
+    /// The open space [`Self::join`] finds for `place` with no listing of git's, joining none.
+    pub fn joined_at(&self, place: &Path) -> Option<&Stored> {
+        let at = (self.holding(place)).or_else(|| self.with_member(self.above(place)?))?;
+        self.stored(at)
+    }
+
     /// The space a session that runs at `place` and names no space joins, by the rule in this
     /// module's words. `repo` is the repository `place` is a worktree of, where git listed it,
     /// and the worktree is then held by the space; else the deepest repository of an open space
@@ -364,20 +379,12 @@ impl Spaces {
         if let Some(at) = self.holding(place) {
             return Some(at);
         }
-        let above = || {
-            self.open()
-                .flat_map(|at| self.spaces[at].stored.members.iter())
-                .map(|member| member.root.as_path())
-                .filter(|root| place.starts_with(root) && !same(root, place))
-                .max_by_key(|root| root.components().count())
-                .map(Path::to_path_buf)
-        };
         // Only a place git listed is held as a worktree: one found by the path alone may be a
         // directory of the repository, or another repository inside it.
         let worktree = repo.is_some();
         let repo = repo
             .map(Path::to_path_buf)
-            .or_else(above)
+            .or_else(|| self.above(place).map(Path::to_path_buf))
             .unwrap_or_else(|| place.to_path_buf());
         let at = match self.with_member(&repo) {
             Some(at) => at,
@@ -584,5 +591,7 @@ impl Spaces {
     }
 }
 
+#[cfg(test)]
+mod joined_tests;
 #[cfg(test)]
 mod tests;

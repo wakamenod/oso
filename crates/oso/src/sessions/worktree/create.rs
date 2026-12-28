@@ -32,6 +32,7 @@ use super::transcript;
 use crate::git::Git;
 use crate::git::{MAX_SHORT, check_revision};
 use crate::project::ours;
+use crate::sessions::driver::Driver;
 
 /// The most lines of the starting session's uncommitted changes the brief names.
 const MAX_UNCOMMITTED: usize = 200;
@@ -51,6 +52,10 @@ pub struct Handover {
     pub reads: Vec<PathBuf>,
     /// How the new session reports back to it, which the brief's line says.
     pub back: Back,
+    /// The person makes the worktree, not its agent, so its session files no report (ADR 0352, section 1).
+    pub by_person: bool,
+    /// What it runs on.
+    pub driver: Driver,
 }
 
 /// What to make.
@@ -67,6 +72,8 @@ pub struct Order {
     /// The directory whose `HEAD` a new branch with no base starts at: the main checkout's if
     /// none, else an agent's own (ADR 0121, step 6).
     pub start_at: Option<PathBuf>,
+    /// What the new session runs on, for its brief.
+    pub driver: Driver,
 }
 
 /// What a step reached, for the echo area while the job runs.
@@ -91,6 +98,8 @@ pub struct Created {
     pub include_note: Option<String>,
     /// The session's first prompt: the brief with its header and facts.
     pub prompt: String,
+    /// What `prompt` was made for.
+    pub driver: Driver,
 }
 
 /// The local branch `branch`'s state, once its name is checked.
@@ -144,6 +153,7 @@ pub(super) fn create_with(
             .from
             .as_ref()
             .map_or(&[][..], |from| from.reads.as_slice()),
+        driver: order.driver,
     };
     let facts = order.from.as_ref().map(|from| Facts::gather(repo, from));
     let handoff = facts.as_ref().map(Facts::handoff);
@@ -177,6 +187,7 @@ pub(super) fn create_with(
         copied,
         include_note,
         prompt,
+        driver: order.driver,
     })
 }
 
@@ -426,6 +437,8 @@ struct Facts {
     uncommitted: Vec<String>,
     touched: Vec<PathBuf>,
     back: Back,
+    by_person: bool,
+    driver: Driver,
 }
 
 impl Facts {
@@ -465,6 +478,8 @@ impl Facts {
             uncommitted,
             touched,
             back: from.back,
+            by_person: from.by_person,
+            driver: from.driver,
         }
     }
 
@@ -477,6 +492,8 @@ impl Facts {
             uncommitted: &self.uncommitted,
             touched: &self.touched,
             back: self.back,
+            by_person: self.by_person,
+            driver: self.driver,
         }
     }
 }

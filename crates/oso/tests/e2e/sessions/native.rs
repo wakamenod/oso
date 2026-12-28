@@ -675,6 +675,8 @@ mod opencode_restart;
 #[cfg(target_os = "macos")]
 mod opencode_resume;
 #[cfg(target_os = "macos")]
+mod opencode_started;
+#[cfg(target_os = "macos")]
 mod opencode_steer;
 #[cfg(target_os = "macos")]
 mod opencode_taken;

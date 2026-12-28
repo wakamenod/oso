@@ -176,6 +176,7 @@ impl App {
                 let reads = self.reads_now(creating.reads);
                 let begin = Begin {
                     driver: creating.runs.driver.and_then(Driver::named),
+                    made_for: Some(created.driver),
                     name: creating.name,
                     directory: Some(created.path),
                     brief: Some(created.prompt),

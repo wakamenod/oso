@@ -20,6 +20,7 @@ use super::super::worktrees::hosted_state;
 use super::{Caller, Job, Lister, Pending, shown};
 use crate::channel::Reply;
 use crate::channel::protocol::sessions::JOB_ANSWER_WITHIN;
+use crate::sessions::driver::Driver;
 use crate::sessions::hosted::{Hosted, Run};
 use crate::sessions::identity::SessionId;
 use crate::sessions::spaces::SpaceId;
@@ -274,7 +275,8 @@ impl App {
             // What Claude Code's SendMessage and ListAgents know its claude by: the registry's
             // name while it runs, else the `--name` its next start or resume gives it, which a
             // rename changes at once (ADR 0155); the CLI may suffix a duplicate.
-            "messaging_name": self.messaging_name(session),
+            // No `SendMessage` reaches a session on opencode.
+            "messaging_name": (session.driver == Driver::Claude).then(|| self.messaging_name(session)),
             "directory": shown(&session.directory),
             "project": session.root.as_deref().map(shown),
             "space": self.watch.space_slug(session.key),

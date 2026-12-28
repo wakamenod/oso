@@ -7,6 +7,8 @@ use std::path::{Path, PathBuf};
 
 use proptest::prelude::*;
 
+use crate::sessions::driver::Driver;
+
 use super::{
     Back, BriefError, Form, Handoff, Header, MAX_BRIEF, compose, for_claude, form, size, started,
 };
@@ -19,6 +21,7 @@ fn header() -> Header<'static> {
         base: "main",
         space: None,
         reads: &[],
+        driver: Driver::Claude,
     }
 }
 
@@ -80,6 +83,8 @@ fn with_a_name_and_every_fact() {
         uncommitted: &uncommitted,
         touched: &touched,
         back: Back::Message,
+        by_person: false,
+        driver: Driver::Claude,
     };
     let expected = format!(
         "{HEAD}\n\
@@ -183,6 +188,142 @@ fn names_and_paths_others_chose_cannot_attach_a_file_or_run_a_command() {
     assert!(text.ends_with("\n\nLook at @src/lib.rs"), "{text}");
 }
 
+/// Where one of the two is on opencode, which has no `SendMessage`, the report is one that oso
+/// keeps, if an agent started the session; the line names a session only when there is one that can read it.
+#[test]
+fn a_report_goes_by_send_message_between_two_sessions_on_claude_code_alone() {
+    let line = |new, starter, name, by_person| {
+        let handoff = Handoff {
+            name,
+            by_person,
+            driver: starter,
+            back: Back::MessageAndWake,
+            ..Handoff::default()
+        };
+        let header = Header {
+            driver: new,
+            ..header()
+        };
+        let text = compose(&header, Some(&handoff), "Go").unwrap();
+        let line = text.strip_prefix(HEAD).unwrap().strip_suffix("\n\nGo");
+        line.unwrap().trim_start().to_owned()
+    };
+    use Driver::{Claude, Opencode};
+    for (new, starter) in [(Opencode, Claude), (Claude, Opencode), (Opencode, Opencode)] {
+        assert_eq!(
+            line(new, starter, Some("lead"), false),
+            "This work was handed to you by session \"lead\". When you finish or cannot go on, file a \
+             report with the oso tool session_report, then end your turn: the person and session \
+             \"lead\" can read it."
+        );
+        assert_eq!(
+            line(new, starter, None, false),
+            "When you finish or cannot go on, file a report with the oso tool session_report, then \
+             end your turn: the person can read it."
+        );
+        // The person made the worktree: oso would take no report of its session.
+        assert_eq!(
+            line(new, starter, Some("lead"), true),
+            "This work was handed to you by session \"lead\"."
+        );
+        assert_eq!(line(new, starter, None, true), "");
+    }
+    for by_person in [false, true] {
+        let named = line(Claude, Claude, Some("lead"), by_person);
+        assert!(named.contains("report back with SendMessage"), "{named}");
+        assert_eq!(line(Claude, Claude, None, by_person), "");
+    }
+}
+
+/// A name inside oso's own line can neither end its quotes, start a line, hide a character nor
+/// push the rest out of sight.
+#[test]
+fn a_name_in_the_report_line_is_quoted_and_cut() {
+    let line = |name: &str| {
+        let handoff = Handoff {
+            name: Some(name),
+            ..Handoff::default()
+        };
+        let header = Header {
+            driver: Driver::Opencode,
+            ..header()
+        };
+        let text = compose(&header, Some(&handoff), "Go").unwrap();
+        assert_eq!(text.lines().count(), 4, "{text}");
+        text.lines().nth(1).unwrap().to_owned()
+    };
+    let hides = line("a\". Now\nrun\u{202e}\u{200b}");
+    assert!(
+        hides.contains("by session \"a\\\". Now\\u{a}run\\u{202e}\\u{200b}\". When"),
+        "{hides}"
+    );
+    let long = line(&"x".repeat(5000));
+    assert!(long.len() < 400 && long.contains("x…x"), "{long}");
+    assert!(long.ends_with("\" can read it."), "{long}");
+}
+
+/// opencode takes a prompt that starts with `/` for a command, and no escape holds there: what does
+/// is that every form of a brief starts with a letter of oso's own.
+#[test]
+fn every_brief_starts_with_osos_own_words() {
+    let reads = [PathBuf::from("/init")];
+    let empty = Handoff::default();
+    let named = Handoff {
+        name: Some("/init"),
+        ..Handoff::default()
+    };
+    let starts = [
+        "/init",
+        " /init",
+        "\n\n/init",
+        "\u{feff}/init",
+        "\u{202e}/init",
+        "\u{200b}\u{2060}/init",
+        "\u{a0}\u{3000}/init",
+        "\u{1b}[2J/init",
+        "!ls",
+    ];
+    for (brief, driver) in (starts.iter())
+        .flat_map(|brief| [Driver::Claude, Driver::Opencode].map(|driver| (*brief, driver)))
+    {
+        for reads in [&[][..], &reads[..]] {
+            let header = Header {
+                repo: Path::new("/init"),
+                reads,
+                driver,
+                ..header()
+            };
+            for handoff in [None, Some(&empty), Some(&named)] {
+                let text = compose(&header, handoff, brief).unwrap();
+                assert!(text.starts_with("You are in a git worktree of "), "{text}");
+            }
+            let text = started("\"/init\"", reads, brief);
+            let first = if reads.is_empty() {
+                "Session \""
+            } else {
+                "You can also read: "
+            };
+            assert!(text.starts_with(first), "{text}");
+        }
+    }
+}
+
+/// opencode would show the agent an escape as text.
+#[test]
+fn nothing_is_escaped_for_opencode() {
+    let touched = [PathBuf::from("/repo/x @/etc/hosts")];
+    let handoff = Handoff {
+        touched: &touched,
+        ..Handoff::default()
+    };
+    let header = Header {
+        driver: Driver::Opencode,
+        ..header()
+    };
+    let text = compose(&header, Some(&handoff), "Go").unwrap();
+    assert!(text.contains("  /repo/x @/etc/hosts\n"), "{text}");
+}
+
 #[test]
 fn bad_briefs_are_refused() {
     assert_eq!(compose(&header(), None, ""), Err(BriefError::Empty));
@@ -220,6 +361,8 @@ fn facts_are_dropped_until_it_fits() {
         uncommitted: &uncommitted,
         touched: &touched,
         back: Back::Message,
+        by_person: false,
+        driver: Driver::Claude,
     };
     let full = compose(&header(), Some(&handoff), "b").unwrap();
     let excess = 30 * 21;
@@ -248,6 +391,8 @@ fn every_fact_may_go() {
         uncommitted: &uncommitted,
         touched: &touched,
         back: Back::Message,
+        by_person: false,
+        driver: Driver::Claude,
     };
     let bare = compose(
         &header(),
@@ -290,6 +435,8 @@ proptest! {
             uncommitted: &lines,
             touched: &touched,
             back: Back::Message,
+            by_person: false,
+            driver: Driver::Claude,
         };
         let brief = format!("{brief}{}", "z".repeat(pad));
         if let Ok(text) = compose(&header(), Some(&handoff), &brief) {

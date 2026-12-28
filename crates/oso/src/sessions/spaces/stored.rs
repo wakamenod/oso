@@ -188,6 +188,12 @@ impl Stored {
         was
     }
 
+    /// Whether it has, or had, an orchestrator. Most have none: every repository a session runs in has a
+    /// space of its own.
+    pub fn had_orchestrator(&self) -> bool {
+        self.orchestrator.is_some() || !self.earlier.is_empty()
+    }
+
     /// What the person sees it called: its display name, else its slug (ADR 0159).
     pub fn label(&self) -> &str {
         if self.display.is_empty() {

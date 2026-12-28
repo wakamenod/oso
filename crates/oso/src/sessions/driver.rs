@@ -45,9 +45,10 @@ use request::Request;
 use serde_json::Value;
 
 /// The driver a session runs on: what makes and reads each of its lines.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Driver {
     /// Claude Code's `claude -p`.
+    #[default]
     Claude,
     /// opencode's `opencode acp`.
     Opencode,

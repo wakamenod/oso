@@ -231,6 +231,7 @@ impl App {
         // The caller's own directory: no git, so a restricted project may host it too.
         let begin = Begin {
             driver: runs.driver.and_then(Driver::named),
+            made_for: None,
             name,
             directory: Some(caller.directory.clone()),
             brief,
@@ -418,6 +419,7 @@ impl App {
                     branch,
                     base,
                     start_at: Some(caller.directory.clone()),
+                    driver: runs.driver.and_then(Driver::named).unwrap_or_default(),
                     brief,
                     from: Some(Handover {
                         name: caller.runs.then(|| caller.name.clone()),
@@ -427,6 +429,8 @@ impl App {
                         space: self.space_orchestrated_by(&caller),
                         reads: paths,
                         back: self.reports_to(&caller, pending.wake),
+                        by_person: false,
+                        driver: self.driver_of_caller(&caller),
                     }),
                 };
                 let plan = Plan::Worktree {
@@ -451,6 +455,9 @@ impl App {
         (target, trusted): (String, bool),
         begin: Begin,
     ) {
+        if let Some(why) = self.opencode_refuses(&begin) {
+            return pending.answer(Err(why.into()));
+        }
         let mut begin = begin;
         let directory = begin.directory.clone().unwrap_or_default();
         // Another session than the caller's own runs there.
