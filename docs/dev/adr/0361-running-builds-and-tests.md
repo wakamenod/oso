@@ -293,6 +293,27 @@ Built on 2026-12-28, from what cargo 1.96.0 and Go 1.27.1 wrote on small project
 - **A test can write lines that look like a result.** So how the program ended comes first: step 4d never shows a run that
   failed as passed.
 
+## Step 4d, as built: running them
+
+Built on 2026-12-28.
+
+- **`run-test-at-point`, `run-test-file` and `run-test-all`** are on `t`, `f` and `a` of the menu *Run*. All are `Person`, and run
+  only in a trusted project, by step 3c's rules for a row: a program and its words, no shell, the trust looked at just before.
+- **The first time for each project and tool** `compile`'s prompt shows the command, alone and selected: `RET` runs it, and what is
+  typed in its place is the person's own command. That is kept until oso ends. With `C-u` it always shows.
+- **With the cursor in no test** the one above it runs. With none above, the project's last test command runs again.
+- **All, in Rust,** is `cargo test --workspace --no-fail-fast`, in Go `go test -json ./...`, from any file: the nearest `Cargo.toml` or
+  `go.mod` above it says which.
+- **An ignored test does not run,** at the cursor too.
+- **The end says what ran:** `a::tests::adds passed` for one alone, else `2 failed, 14 passed, 1 ignored`, or `No test ran: 1 ignored`. How the
+  program ended comes first. Where it failed and no failure was read, as when it does not build, the end is said as any command's,
+  with its errors. A Go package that was not built is said so.
+- **A test program that ended early is no pass:** `1 program ended early, 14 passed`, and the header says `✗ failed`, also where the
+  tool ends with 0, as cargo does after `exit(0)` in a test. Of cargo's text it is a `running 2 tests` with no `test result:` before
+  the next program or the end. A harness of the project's own that writes no such line is not judged, and a test can write one itself.
+- **Go's output shows as text, not as JSON,** and a file that it names without a directory is looked for in the package's own first.
+- **The window** opens at the start, as a typed command's. Opening it at the first failure comes with the view of the failures.
+
 ## Changes to accepted ADRs
 
 Each holds from the step that builds it.

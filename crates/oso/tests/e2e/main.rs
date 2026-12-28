@@ -104,6 +104,7 @@ mod row_cursor;
 mod row_heights;
 mod row_scroll;
 mod run_files;
+mod run_tests;
 mod runs;
 mod scaled_lines;
 #[cfg(target_os = "macos")]

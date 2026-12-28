@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use proptest::prelude::*;
 
-use super::{MAX_FAILURES, MAX_MESSAGE, Reader, Results};
+use super::{MAX_FAILURES, MAX_MESSAGE, Reader, Results, TestTool};
 
 const CARGO: &str = "\
 \x20    Running unittests src/lib.rs (target/debug/deps/a_pkg-30965865c73c839d)
@@ -73,15 +73,29 @@ error: test failed, to rerun pass `--test whole`
 /// itself, words in colour, words that look like an event, and a program that a test ended.
 const GO: &str = include_str!("go.jsonl");
 
+fn go_tool() -> TestTool {
+    TestTool::Go {
+        at: "/w".into(),
+        module: "ex.com/m".into(),
+    }
+}
+
+/// Reads `text`, and gives what is to show.
+fn read(reader: &mut Reader, text: &str) -> String {
+    let mut shown = String::new();
+    reader.read(text, &mut |piece, _| shown.push_str(piece));
+    shown
+}
+
 fn cargo(text: &str) -> Results {
-    let mut reader = Reader::cargo();
-    assert_eq!(reader.read(text), text);
+    let mut reader = TestTool::Cargo.reader();
+    assert_eq!(read(&mut reader, text), text);
     reader.finish().0
 }
 
 fn go(text: &str) -> (Results, String) {
-    let mut reader = Reader::go("/w", "ex.com/m");
-    let mut shown = reader.read(text);
+    let mut reader = go_tool().reader();
+    let mut shown = read(&mut reader, text);
     let (results, rest) = reader.finish();
     shown.push_str(&rest);
     (results, shown)
@@ -133,6 +147,87 @@ fn one_test_alone_is_named_and_none_is_said() {
     assert!(cargo("error: no library targets found in package `c`\n").none_ran());
 }
 
+/// What cargo 1.96.0 wrote for `--workspace --no-fail-fast`: a failed test, a test that aborted, and one
+/// that called `exit(0)`, which cargo takes as passed.
+const EARLY: &str = "\
+\x20    Running unittests src/lib.rs (target/debug/deps/a-42583058014c561e)
+
+running 2 tests
+test ok ... ok
+test adds ... FAILED
+
+failures:
+
+---- adds stdout ----
+
+thread 'adds' (70733223) panicked at a/src/lib.rs:4:11:
+assertion `left == right` failed
+  left: 1
+ right: 2
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    adds
+
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p a --lib`
+     Running tests/whole.rs (target/debug/deps/whole-b964e2e70abe094f)
+
+running 2 tests
+error: test failed, to rerun pass `-p a --test whole`
+
+Caused by:
+  process didn't exit successfully: `/w/target/debug/deps/whole-b964e2e70abe094f` (signal: 6, SIGABRT: process abort signal)
+     Running unittests src/lib.rs (target/debug/deps/c-1c144a1dd63b9586)
+
+running 1 test
+   Doc-tests a
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+";
+
+#[test]
+fn a_program_with_no_result_of_its_tests_ended_early() {
+    let results = cargo(EARLY);
+    assert_eq!((results.passed, results.failed, results.early), (1, 1, 2));
+    let words = "assertion `left == right` failed\n  left: 1\n right: 2";
+    let told = [
+        format!("src/lib.rs|adds|{words}|a/src/lib.rs:4:11"),
+        "|tests/whole.rs||".to_owned(),
+        "|src/lib.rs||".to_owned(),
+    ];
+    assert_eq!(failures(&results), told);
+    // The last one of all, and doc tests.
+    let results = cargo("   Doc-tests a\n\nrunning 3 tests\ntest a.rs - x (line 1) ... ok\n");
+    assert_eq!(failures(&results), ["|the doc tests of a||"]);
+    assert_eq!(results.early, 1);
+}
+
+/// Neither a list of tests, nor a harness of the project's own, nor a test that writes the line itself
+/// before its program's result.
+#[test]
+fn no_other_program_is_taken_for_one_that_ended_early() {
+    let running = "     Running tests/own.rs (target/debug/deps/own-1)\n";
+    let result = "test result: ok. 1 passed; 0 failed; 0 ignored\n";
+    for text in [
+        "a::adds: test\na::sums: test\n\n2 tests, 0 benchmarks\n".to_owned(),
+        "all of my checks passed\n".to_owned(),
+        "running all tests\nrunning  tests\nrunning 3 tests of mine\n".to_owned(),
+        format!("\nrunning 1 test\nrunning 3 tests\ntest a ... ok\n\n{result}"),
+        format!("\nrunning 1 test\n\n{result}\nrunning 2 tests\n\n{result}"),
+    ] {
+        let results = cargo(&format!(
+            "{running}{text}{running}\nrunning 1 test\n\n{result}"
+        ));
+        assert_eq!((results.early, results.failures.len()), (0, 0), "{text}");
+    }
+}
+
 #[test]
 fn what_a_test_wrote_in_its_block_is_no_other_result() {
     let text = "failures:\n\n---- a stdout ----\ntest b ... ok\ntest result: ok. 9 passed; 0 failed\n\
@@ -150,6 +245,7 @@ fn go_s_events_tell_the_innermost_failures_in_their_package_s_directory() {
     let (results, shown) = go(GO);
     // `TestAdd` and `TestOwn` have tests in them: the first failed by one, the second by itself.
     assert_eq!((results.passed, results.failed, results.ignored), (2, 3, 1));
+    assert!(!results.none_ran());
     let fake = "no line end{\"Action\":\"pass\",\"Test\":\"Fake\"}";
     assert_eq!(
         failures(&results),
@@ -165,6 +261,19 @@ fn go_s_events_tell_the_innermost_failures_in_their_package_s_directory() {
     assert!(shown.contains("\n    s_test.go:9: red\n"), "{shown}");
     assert!(!shown.contains(|c: char| c.is_control() && c != '\n' && c != '\t'));
     assert!(!shown.contains("\"Package\""));
+}
+
+/// A failure's line names its file alone, so what shows goes with the directory it is in.
+#[test]
+fn go_s_words_go_with_their_package_s_directory() {
+    let mut told = Vec::new();
+    let mut reader = go_tool().reader();
+    reader.read(GO, &mut |piece, at| {
+        if piece.contains("s_test.go") {
+            told.push(at.map(ToString::to_string));
+        }
+    });
+    assert_eq!(told, vec![Some("/w/sub".to_owned()); 3]);
 }
 
 #[test]
@@ -183,6 +292,7 @@ flag provided but not defined: -x
 {"Action":"fail","Package":"ex.com/m"}
 "##;
     let (results, shown) = go(text);
+    assert_eq!((results.failed, results.unbuilt, results.early), (1, 1, 0));
     let words = "panic: oh\n\t/go/src/testing/testing.go:2123 +0x1a0\n\t/w/p_test.go:9 +0x34";
     let expected = format!("ex.com/m|TestP|{words}|/w/p_test.go:9");
     assert_eq!(failures(&results), [expected], "a build has no test");
@@ -253,7 +363,7 @@ proptest! {
         picks in prop::collection::vec((0..12_usize, "\\PC{0,12}"), 0..40), at in 0..40_usize,
     ) {
         let forms = ["failures:", "---- X stdout ----", "test X ... ok", "test result: X", "X",
-            "thread 'X' panicked at X:1:", "     Running X (", "note: test did not panic as expected at X"];
+            "thread 'X' panicked at X:1:", "     Running X (", "running 2 tests", "note: test did not panic as expected at X"];
         let line = |(form, text): &(usize, String)| match form {
             0..8 => forms[*form].replace('X', text),
             form => {
@@ -264,10 +374,10 @@ proptest! {
         };
         let lines: Vec<String> = picks.iter().map(|pick| line(pick) + "\n").collect();
         let (first, second) = lines.split_at(at.min(lines.len()));
-        for new in [Reader::cargo, || Reader::go("/w", "ex.com/m")] {
-            let (mut whole, mut parts) = (new(), new());
-            let shown = whole.read(&lines.concat());
-            let cut = parts.read(&first.concat()) + &parts.read(&second.concat());
+        for tool in [TestTool::Cargo, go_tool()] {
+            let (mut whole, mut parts) = (tool.reader(), tool.reader());
+            let shown = read(&mut whole, &lines.concat());
+            let cut = read(&mut parts, &first.concat()) + &read(&mut parts, &second.concat());
             prop_assert_eq!(shown, cut);
             prop_assert_eq!(whole.finish(), parts.finish());
         }

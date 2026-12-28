@@ -3964,6 +3964,10 @@ pub oso_core::editor::RunRequest::Show::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::RunRequest::Step
 pub oso_core::editor::RunRequest::Step::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::RunRequest::Step::count: isize
+pub oso_core::editor::RunRequest::Test
+pub oso_core::editor::RunRequest::Test::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::RunRequest::Test::show: bool
+pub oso_core::editor::RunRequest::Test::which: oso_core::editor::TestsAsked
 pub oso_core::editor::RunRequest::Unsaved
 pub oso_core::editor::RunRequest::Unsaved::save: bool
 pub oso_core::editor::RunRequest::Visit
@@ -4442,6 +4446,19 @@ pub fn oso_core::editor::TerminalRequest::eq(&self, &oso_core::editor::TerminalR
 impl core::fmt::Debug for oso_core::editor::TerminalRequest
 pub fn oso_core::editor::TerminalRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::TerminalRequest
+pub enum oso_core::editor::TestsAsked
+pub oso_core::editor::TestsAsked::All
+pub oso_core::editor::TestsAsked::AtPoint
+pub oso_core::editor::TestsAsked::File
+impl core::clone::Clone for oso_core::editor::TestsAsked
+pub fn oso_core::editor::TestsAsked::clone(&self) -> oso_core::editor::TestsAsked
+impl core::cmp::Eq for oso_core::editor::TestsAsked
+impl core::cmp::PartialEq for oso_core::editor::TestsAsked
+pub fn oso_core::editor::TestsAsked::eq(&self, &oso_core::editor::TestsAsked) -> bool
+impl core::fmt::Debug for oso_core::editor::TestsAsked
+pub fn oso_core::editor::TestsAsked::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::TestsAsked
+impl core::marker::StructuralPartialEq for oso_core::editor::TestsAsked
 pub enum oso_core::editor::Toward
 pub oso_core::editor::Toward::Next
 pub oso_core::editor::Toward::Previous

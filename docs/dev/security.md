@@ -840,6 +840,16 @@ features beyond the browser (T11).
   the project's own `node_modules/.bin` on the `PATH` of a script. `pnpm`, `yarn` and `bun` may fetch the version of themselves that the
   project names. What a recipe or a script does is the project's: the row shows its name, not its text.
 
+  **Tests** (`run-test-at-point`, `run-test-file`, `run-test-all`) are under the same rules: only in a trusted project, looked at
+  before anything is read and again just before the start, with no shell, and `cargo` or `go` from `PATH`, never the project's. oso
+  makes the command from the path of the file, the names of the tests in it, and which of `Cargo.toml`, `go.mod`, `lib.rs` and
+  `main.rs` are there, links out of the root left out. A name is an argument of its own, holds only what the language allows in one, and
+  is never an option or a pattern of its own. The first time for each project and tool the command is shown in `compile`'s prompt,
+  selected, and `RET` runs it; that is forgotten as oso ends. A test is the project's code. `cargo` and `go` may also fetch crates,
+  modules, and the version of themselves that `rust-toolchain.toml` or `go.mod` names: that was not tried. What a test wrote is
+  read for the counts and the names that the echo area says, which it can fake, so a run whose program failed is never said to have
+  passed.
+
   Before it starts, `y` to a question saves the project's unsaved files, as `C-x s` does; that question too is the person's alone.
 
   **The build runs the project's code with the person's rights,** outside any limit an agent works under. An agent that may

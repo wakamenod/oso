@@ -380,7 +380,12 @@ impl App {
                 sync.echoed = now;
                 self.request_redraw();
             }
-            ShellEvent::Ended { run, end, text } => {
+            ShellEvent::Ended {
+                run,
+                end,
+                text,
+                results,
+            } => {
                 let Some(at) = self.shells.runs.iter().position(|r| r.id == run) else {
                     return;
                 };
@@ -388,7 +393,9 @@ impl App {
                 self.editor.set_shell_running(run.buffer, false);
                 match (run.sync.take(), run.compiling.take()) {
                     (Some(sync), _) => self.shell_command_ended(&run, sync, &end, &text.text),
-                    (None, Some(compiling)) => self.compile_ended(&run, compiling, &end, text),
+                    (None, Some(compiling)) => {
+                        self.compile_ended(&run, compiling, &end, (text, results))
+                    }
                     (None, None) => self.async_shell_command_ended(&run, &end, &text.text),
                 }
                 self.revert_listings_of(&run.directory);

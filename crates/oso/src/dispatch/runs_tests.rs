@@ -6,6 +6,8 @@
 
 use std::path::Path;
 
+#[cfg(unix)]
+use oso_core::complete::Candidate;
 use oso_core::editor::{Editor, RunRequest};
 
 use super::motion_tests::{at, send};
@@ -127,6 +129,41 @@ fn an_empty_answer_with_no_list_is_the_last_command_as_it_ran() {
     assert_eq!(ran("RET"), (last.into(), true));
     assert_eq!(ran("M-n RET"), (last.into(), false));
     assert_eq!(ran("m a k e RET"), ("make".into(), false));
+}
+
+/// The one row that shows a command for tests is what an empty answer runs, not the last command, also
+/// while a file that may hold secrets shows.
+#[cfg(unix)]
+#[test]
+fn a_row_shown_alone_is_what_an_empty_answer_runs() {
+    let (mut d, mut editor) = in_oso(Some(""));
+    let buffer = editor.window().buffer();
+    let root = editor.run_root(buffer);
+    editor.begin_run(&root, &root, "make", false);
+    editor.show(buffer);
+    assert!(editor.shows_secret(), "the file was not looked at yet");
+    for (keys, command, row) in [
+        ("RET", "cargo test --lib", true),
+        ("m a k e RET", "make", false),
+    ] {
+        send(&mut d, &mut editor, "C-x p c");
+        let prompt = editor.prompt().unwrap().id();
+        let shown = Candidate::new("cargo test --lib", "", "Cargo.toml");
+        assert!(editor.list_under_text(prompt, [shown].into(), true));
+        send(&mut d, &mut editor, keys);
+        match &editor.take_run_requests()[..] {
+            [
+                RunRequest::Compile {
+                    command: ran,
+                    row: of,
+                    ..
+                },
+            ] => {
+                assert_eq!((ran.as_str(), *of), (command, row));
+            }
+            other => panic!("{other:?}"),
+        }
+    }
 }
 
 /// The prompt asks for what the files offer only in a trusted project, with no secret in view, not

@@ -81,6 +81,8 @@ pub enum UserEvent {
     RunListed(runs::RunListed),
     /// What a project's files offer to run was read (ADR 0361).
     RunRows(runs::RowsRead),
+    /// The command for the tests asked for was looked for (ADR 0361).
+    RunTests(runs::TestFound),
     /// enghi's thread carried out a command's request (ADR 0191).
     Enghi(enghi::Done),
     /// The tangle's thread planned or wrote, or the Org files that tangle unasked were read

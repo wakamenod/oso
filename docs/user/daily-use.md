@@ -1993,6 +1993,8 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
 | Key | What it does |
 |---|---|
 | `C-c c c`, `C-x p c` | Run a command, typed or picked among those that ran here before; an empty answer runs the last one, `C-u` runs it in the buffer's own directory |
+| `C-c c t` | Run the test at the cursor, or the one above it, in a Rust or Go file |
+| `C-c c f`, `C-c c a` | Run the tests of the file, or all of them |
 | `C-c c r` | Run the last command again; with `C-u`, edit it first |
 | `C-c c k` | Stop the run; asked twice, kill it at once |
 | `C-c c v` | Show what the run wrote |
@@ -2007,6 +2009,10 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
   match: `C-n` moves to a row. oso forgets them when it ends, and never lists one that you yanked a secret into.
 - **In a project you trust,** the commands that its files name come below: the recipes of a `justfile`, the targets of a
   `Makefile`, the scripts of `package.json`, and the build and tests of cargo, go and swift. The row is just what runs.
+- **Tests** run by `cargo test` and `go test`, only in a project you trust. The first time in a project oso shows the command, and
+  `RET` runs it; `C-u C-c c t` always shows it. With no test at the cursor or above it, the test command that ran last runs
+  again, so you can mend the code and press `C-c c t` there. The end says what ran: `a::tests::adds passed`, `2 failed, 14 passed`
+  or `No test ran: 1 ignored`. In Rust a file's tests are those whose path has the file's module, so those of `ba::x` run with `a`'s.
 - **With unsaved edits** in files of the project, oso asks once before the run: `y` saves them all and then runs, `n` runs
   with what is on disk, and `C-g` runs nothing. If a file cannot be saved, nothing runs, and oso says which one. A file
   that changed on disk is not saved over: `C-x s` asks about it.

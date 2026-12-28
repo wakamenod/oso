@@ -59,6 +59,13 @@ pub enum RunRequest {
     },
     /// `compile`'s prompt opened from `buffer`, in a trusted project: list what its files offer.
     Offer { buffer: BufferId, prompt: PromptId },
+    /// Run tests: `which`, from the file of `buffer`. With `show` the command shows in `compile`'s
+    /// prompt first, as it does the first time in a project.
+    Test {
+        buffer: BufferId,
+        which: TestsAsked,
+        show: bool,
+    },
     /// `recompile`: run the last command of the root of `buffer` again, or with `edit` read it
     /// in `compile`'s prompt first.
     Again { buffer: BufferId, edit: bool },
@@ -88,6 +95,17 @@ pub enum RunRequest {
     Listed,
     /// Open the file picked, as the prompt offered it, of those that a place's name may mean.
     Pick(String),
+}
+
+/// Which tests a command asks to run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TestsAsked {
+    /// The one at the cursor.
+    AtPoint,
+    /// Those of the file.
+    File,
+    /// All of the project's.
+    All,
 }
 
 /// How bad what a run said of a place is.

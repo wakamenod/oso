@@ -31,7 +31,9 @@ use oso_core::editor::RunText;
 use oso_platform::process::{self, Executable, Sink, Source, Spawn};
 
 use super::text::{Decoder, End};
+use crate::app::runs::Results;
 use crate::app::runs::read::{Reader, split_front};
+use crate::app::runs::results::{self, TestTool};
 use crate::app::{UserEvent, Waker};
 use crate::git::{Ender, Long, Next, TrustedRoot};
 use crate::terminal::hosted::find_shell;
@@ -69,7 +71,13 @@ pub(crate) enum ShellEvent {
     /// `M-!` has run for `seconds`.
     Tick { run: u64, seconds: u64 },
     /// It ended: how, and the output not given yet, `M-!`'s whole.
-    Ended { run: u64, end: End, text: RunText },
+    /// With how its tests did, for a run of them.
+    Ended {
+        run: u64,
+        end: End,
+        text: RunText,
+        results: Option<Results>,
+    },
 }
 
 /// What a thread runs.
@@ -87,6 +95,8 @@ pub(in crate::app) enum What {
     Named {
         program: &'static str,
         words: Vec<String>,
+        /// The tool whose tests it runs, by which its output is read.
+        tests: Option<TestTool>,
         trust: TrustedRoot,
     },
 }
@@ -145,6 +155,7 @@ pub(in crate::app) fn run(
                 run,
                 end: End::Failed(why),
                 text: RunText::default(),
+                results: None,
             });
             return;
         }
@@ -156,7 +167,7 @@ pub(in crate::app) fn run(
             long.kill();
         }
     }
-    let (status, mut text, cut) = read(&mut long, start, controls, shared, send);
+    let (status, (mut text, results), cut) = read(&mut long, start, controls, shared, send);
     // What waits goes first, a piece at a time, so that no piece is past the limit.
     while start.streamed && text.text.len() > MAX_PIECE {
         send_piece(run, &mut text, shared, send);
@@ -167,7 +178,12 @@ pub(in crate::app) fn run(
         Ok(_) if long.stopped() => End::Stopped,
         Ok(status) => ended(status),
     };
-    send(ShellEvent::Ended { run, end, text });
+    send(ShellEvent::Ended {
+        run,
+        end,
+        text,
+        results,
+    });
 }
 
 /// Reads what `long` writes until it ends, as `controls` ask: how it ended, the output not
@@ -178,17 +194,17 @@ fn read(
     controls: &Receiver<Control>,
     shared: &Shared,
     send: Send<'_>,
-) -> (Result<std::process::ExitStatus, String>, RunText, bool) {
+) -> (
+    Result<std::process::ExitStatus, String>,
+    (RunText, Option<Results>),
+    bool,
+) {
     let run = start.run;
     let started = Instant::now();
     let mut ticked = 0;
     let mut decoder = Decoder::default();
     let mut text = RunText::default();
-    let mut reader = start.read.then(Reader::default);
-    let mut add = |text: &mut RunText, piece: &str| match &mut reader {
-        Some(reader) => reader.read(piece, text),
-        None => text.text.push_str(piece),
-    };
+    let mut reading = Reading::of(start);
     let mut kept = 0usize;
     let mut cut = false;
     let mut last_sent = Instant::now();
@@ -224,7 +240,7 @@ fn read(
                     MAX_SYNC_OUTPUT.saturating_sub(kept).min(piece.len())
                 };
                 kept += room;
-                add(&mut text, &decoder.feed(&piece[..room]));
+                reading.add(&mut text, &decoder.feed(&piece[..room]));
                 if room < piece.len() {
                     cut = true;
                     long.stop();
@@ -235,8 +251,48 @@ fn read(
             Err(e) => break Err(e.to_string()),
         }
     };
-    add(&mut text, &decoder.finish());
-    (status, text, cut)
+    reading.add(&mut text, &decoder.finish());
+    let results = reading.finish(&mut text);
+    (status, (text, results), cut)
+}
+
+/// What reads a command's output as it comes: a run's for its places, and one of tests for them too.
+struct Reading {
+    places: Option<Reader>,
+    tests: Option<results::Reader>,
+}
+
+impl Reading {
+    fn of(start: &Start) -> Self {
+        let tests = match &start.what {
+            What::Named { tests, .. } => tests.as_ref(),
+            What::Shell(_) | What::Recipe { .. } => None,
+        };
+        Self {
+            places: start.read.then(Reader::default),
+            tests: tests.map(TestTool::reader),
+        }
+    }
+
+    /// Adds `piece`, whole cleaned lines, to `text`, as it is to be shown.
+    fn add(&mut self, text: &mut RunText, piece: &str) {
+        let places = &mut self.places;
+        let mut show = |piece: &str, at: Option<&Arc<str>>| match places {
+            Some(places) => places.read_in(piece, at, text),
+            None => text.text.push_str(piece),
+        };
+        match &mut self.tests {
+            Some(tests) => tests.read(piece, &mut show),
+            None => show(piece, None),
+        }
+    }
+
+    /// How the tests did, with what is left to show added to `text`.
+    fn finish(mut self, text: &mut RunText) -> Option<Results> {
+        let (results, rest) = self.tests.take()?.finish();
+        self.add(text, &rest);
+        Some(results)
+    }
 }
 
 /// Hands on the front of `text`, at most [`MAX_PIECE`] bytes of it, whole lines unless one is
@@ -267,6 +323,7 @@ fn program(what: &What, shell: Executable) -> Result<(Executable, Vec<OsString>)
             program,
             words,
             trust,
+            tests: _,
         } => {
             let program = trusted_program(program, trust)?;
             Ok((program, words.iter().map(OsString::from).collect()))
@@ -278,8 +335,8 @@ fn program(what: &What, shell: Executable) -> Result<(Executable, Vec<OsString>)
 /// still trusted.
 fn trusted_program(name: &str, trust: &TrustedRoot) -> Result<Executable, String> {
     trust.check()?;
-    match dev_just().filter(|_| name == "just") {
-        Some(just) => Ok(just),
+    match dev_tool(name) {
+        Some(tool) => Ok(tool),
         None => Executable::from_path(name, Some(trust.path())).map_err(|e| e.to_string()),
     }
 }
@@ -289,15 +346,21 @@ fn recipe_args(file: &Path, name: &str) -> Vec<OsString> {
     vec!["--justfile".into(), file.into(), name.into()]
 }
 
-/// A dev build's end-to-end flow's stand-in `just`, at the absolute path `OSO_DEV_JUST` names, as
-/// `PATH` is the platform's own and cannot be given to an instance.
+/// A dev build's end-to-end flow's stand-in for `just` or `cargo`, at the absolute path that
+/// `OSO_DEV_JUST` or `OSO_DEV_CARGO` names, as `PATH` is the platform's own and cannot be given to an
+/// instance.
 #[cfg(feature = "dev")]
-fn dev_just() -> Option<Executable> {
-    Executable::absolute(std::env::var_os("OSO_DEV_JUST")?).ok()
+fn dev_tool(name: &str) -> Option<Executable> {
+    let named = match name {
+        "just" => "OSO_DEV_JUST",
+        "cargo" => "OSO_DEV_CARGO",
+        _ => return None,
+    };
+    Executable::absolute(std::env::var_os(named)?).ok()
 }
 
 #[cfg(not(feature = "dev"))]
-fn dev_just() -> Option<Executable> {
+fn dev_tool(_: &str) -> Option<Executable> {
     None
 }
 

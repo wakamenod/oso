@@ -10,8 +10,31 @@
 //! - Go's JSON holds text whose control characters are escaped, which the cleaning of the run's
 //!   output passes by: it is cleaned after it is read (`results/go.rs`).
 
+use std::sync::Arc;
+
 mod cargo;
 mod go;
+
+/// The tool whose tests a command runs, by what tells its output from another's.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(in crate::app) enum TestTool {
+    Cargo,
+    /// Go's, in the directory `at`, whose `go.mod` is of the module `module`.
+    Go {
+        at: String,
+        module: String,
+    },
+}
+
+impl TestTool {
+    /// What reads the output of a run of it.
+    pub(in crate::app) fn reader(&self) -> Reader {
+        match self {
+            Self::Cargo => Reader::Cargo(Box::default()),
+            Self::Go { at, module } => Reader::Go(Box::new(go::Reader::new(at, module))),
+        }
+    }
+}
 
 /// The most failures kept.
 const MAX_FAILURES: usize = 1000;
@@ -23,11 +46,11 @@ const MAX_MESSAGE: usize = 4 * 1024;
 const MAX_NAME: usize = 1024;
 
 /// A file, as far as the tool tells it, with the line and the column, from 1.
-pub(super) type Place = (String, usize, Option<usize>);
+pub(crate) type Place = (String, usize, Option<usize>);
 
 /// A test that failed.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(super) struct Failure {
+pub(crate) struct Failure {
     /// The test program or the package it is in, as the tool names it, if it does.
     pub(super) of: String,
     pub(super) name: String,
@@ -38,10 +61,14 @@ pub(super) struct Failure {
 
 /// How a run of tests went, as far as it was read.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(super) struct Results {
+pub(crate) struct Results {
     pub(super) passed: usize,
     pub(super) failed: usize,
     pub(super) ignored: usize,
+    /// How many test programs ended before their tests did, with none that failed as far as told.
+    pub(super) early: usize,
+    /// How many packages were not built, whose errors tell why.
+    pub(super) unbuilt: usize,
     /// The first of those that failed.
     pub(super) failures: Vec<Failure>,
     /// The test that ran, if it was one alone, whether it passed or failed.
@@ -49,9 +76,16 @@ pub(super) struct Results {
 }
 
 impl Results {
-    /// Whether no test ran, though the program may have ended well.
+    /// How many tests failed.
+    #[cfg(all(test, unix))]
+    pub(in crate::app) fn failed(&self) -> usize {
+        self.failed
+    }
+
+    /// Whether no test ran, though the program may have ended well. A program that ended early is
+    /// a failure, though no test of it failed.
     pub(super) fn none_ran(&self) -> bool {
-        self.passed == 0 && self.failed == 0
+        self.passed == 0 && self.failed == 0 && self.early == 0
     }
 
     fn fail(&mut self, failure: Failure) {
@@ -63,39 +97,30 @@ impl Results {
 
 /// Reads the output of a run of tests, whole lines at a time.
 #[derive(Debug)]
-pub(super) enum Reader {
+pub(in crate::app) enum Reader {
     Cargo(Box<cargo::Reader>),
     Go(Box<go::Reader>),
 }
 
 impl Reader {
-    /// For `cargo test`.
-    pub(super) fn cargo() -> Self {
-        Self::Cargo(Box::default())
-    }
-
-    /// For `go test -json` in the directory `at`, whose `go.mod` is of the module `module`.
-    pub(super) fn go(at: &str, module: &str) -> Self {
-        Self::Go(Box::new(go::Reader::new(at, module)))
-    }
-
-    /// Reads `text`, whole cleaned lines, and gives what to show of it.
-    pub(super) fn read(&mut self, text: &str) -> String {
+    /// Reads `text`, whole cleaned lines, and gives `show` what to show of it, each piece with the
+    /// directory that the paths in it are from, if the tool tells it.
+    pub(in crate::app) fn read(
+        &mut self,
+        text: &str,
+        show: &mut dyn FnMut(&str, Option<&Arc<str>>),
+    ) {
         match self {
             Self::Cargo(cargo) => {
                 text.lines().for_each(|line| cargo.line(line));
-                text.to_owned()
+                show(text, None);
             }
-            Self::Go(go) => {
-                let mut shown = String::new();
-                text.lines().for_each(|line| go.line(line, &mut shown));
-                shown
-            }
+            Self::Go(go) => text.lines().for_each(|line| go.line(line, show)),
         }
     }
 
     /// What was read, once the program ended, and the last of what to show.
-    pub(super) fn finish(self) -> (Results, String) {
+    pub(in crate::app) fn finish(self) -> (Results, String) {
         match self {
             Self::Cargo(cargo) => (cargo.finish(), String::new()),
             Self::Go(go) => go.finish(),

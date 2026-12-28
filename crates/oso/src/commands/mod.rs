@@ -580,6 +580,9 @@ mod tests {
         "previous-error",
         "recompile",
         "run-show",
+        "run-test-all",
+        "run-test-at-point",
+        "run-test-file",
         // Who may drive the editor.
         "agent-channel-allow",
         "agent-channel-start",

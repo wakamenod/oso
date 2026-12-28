@@ -20,6 +20,14 @@ pub(super) const RUN: BuiltInMenu = BuiltInMenu {
             ],
         ),
         (
+            "Tests",
+            &[
+                exit("t", "run-test-at-point", "at point"),
+                exit("f", "run-test-file", "file"),
+                exit("a", "run-test-all", "all"),
+            ],
+        ),
+        (
             "Errors",
             &[
                 exit("n", "next-error", "next"),

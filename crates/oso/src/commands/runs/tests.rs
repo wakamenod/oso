@@ -8,7 +8,7 @@ use std::path::Path;
 #[cfg(unix)]
 use oso_core::command::Invocation;
 use oso_core::command::Prefix;
-use oso_core::editor::{RunPlace, RunSeverity, RunText};
+use oso_core::editor::{RunPlace, RunSeverity, RunText, TestsAsked};
 
 use super::*;
 use crate::commands::tests::{cursor, editor, run};
@@ -63,6 +63,33 @@ fn the_other_commands_ask_the_host() {
             "recompile",
             Args::numeric(4),
             RunRequest::Again { buffer, edit: true },
+        ),
+        (
+            "run-test-at-point",
+            Args::NONE,
+            RunRequest::Test {
+                buffer,
+                which: TestsAsked::AtPoint,
+                show: false,
+            },
+        ),
+        (
+            "run-test-file",
+            Args::numeric(4),
+            RunRequest::Test {
+                buffer,
+                which: TestsAsked::File,
+                show: true,
+            },
+        ),
+        (
+            "run-test-all",
+            Args::NONE,
+            RunRequest::Test {
+                buffer,
+                which: TestsAsked::All,
+                show: false,
+            },
         ),
         ("kill-compilation", Args::NONE, RunRequest::Kill { buffer }),
         ("run-show", Args::NONE, RunRequest::Show { buffer }),

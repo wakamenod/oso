@@ -75,6 +75,8 @@ pub(in crate::app) struct Reader {
     /// How bad what the last line that said so is.
     last: RunSeverity,
     told: Told,
+    /// The directory that the lines are from, where the tool's machine form tells it.
+    at: Option<Arc<str>>,
     errors: usize,
     others: usize,
     words: usize,
@@ -86,6 +88,7 @@ impl Default for Reader {
             patterns: Arc::new(Patterns::new()),
             last: RunSeverity::Error,
             told: Told::default(),
+            at: None,
             errors: 0,
             others: 0,
             words: 0,
@@ -94,6 +97,12 @@ impl Default for Reader {
 }
 
 impl Reader {
+    /// Adds `text` as [`Self::read`] does, whose paths are from the directory `at`, if one is told.
+    pub(in crate::app) fn read_in(&mut self, text: &str, at: Option<&Arc<str>>, out: &mut RunText) {
+        self.at = at.cloned();
+        self.read(text, out);
+    }
+
     /// Adds `text`, whole lines, to `out`, with what they name.
     pub(in crate::app) fn read(&mut self, text: &str, out: &mut RunText) {
         let mut start = out.text.len();
@@ -226,7 +235,7 @@ impl Reader {
             range: Some(start + path.start()..start + end),
             severity,
             path: path.as_str().to_owned(),
-            directory: self.told.directory(),
+            directory: self.told.directory().or_else(|| self.at.clone()),
             trace,
             line,
             column: number(first + 2),

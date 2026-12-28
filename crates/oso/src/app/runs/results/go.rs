@@ -11,6 +11,7 @@
 //! - A failure's text names its file with no directory. The package's path tells it.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use serde_json::Value;
 
@@ -28,7 +29,7 @@ const MAX_WORDS: usize = 8 * 1024 * 1024;
 type Key = (String, String);
 
 #[derive(Debug, Default)]
-pub(in crate::app::runs) struct Reader {
+pub(in crate::app) struct Reader {
     /// The module's directory and its path in imports.
     at: String,
     module: String,
@@ -43,6 +44,8 @@ pub(in crate::app::runs) struct Reader {
     ran: usize,
     last: String,
     results: Results,
+    /// The package shown last, and its directory.
+    directory: Option<(String, Arc<str>)>,
     /// A line shown that has not ended.
     partial: Vec<u8>,
 }
@@ -56,17 +59,15 @@ impl Reader {
         }
     }
 
-    /// Reads `line`, and adds to `shown` what to show of it.
-    pub(super) fn line(&mut self, line: &str, shown: &mut String) {
+    /// Reads `line`, and gives `show` what to show of it, with the directory of its package.
+    pub(super) fn line(&mut self, line: &str, show: &mut dyn FnMut(&str, Option<&Arc<str>>)) {
         let event: Option<Value> = (line.starts_with('{'))
             .then(|| serde_json::from_str(line).ok())
             .flatten();
         let Some(event) = event.filter(|event| event["Action"].is_string()) else {
             // Go's own words, as of a flag that it does not know.
-            shown.push_str(&log_rest(&mut self.partial));
-            shown.push_str(line);
-            shown.push('\n');
-            return;
+            let rest = log_rest(&mut self.partial);
+            return show(&format!("{rest}{line}\n"), None);
         };
         let field = |name: &str| event[name].as_str().unwrap_or_default();
         let (package, test) = (cut(field("Package")), cut(field("Test")));
@@ -74,7 +75,11 @@ impl Reader {
         match field("Action") {
             "output" | "build-output" => {
                 let output = field("Output");
-                shown.push_str(&log_lines(output.as_bytes(), &mut self.partial));
+                let shown = log_lines(output.as_bytes(), &mut self.partial);
+                if !shown.is_empty() {
+                    self.enter(package);
+                    show(&shown, self.directory.as_ref().map(|(_, at)| at));
+                }
                 if !package.is_empty() && !is_frame(output) {
                     self.add(key, output);
                 }
@@ -104,6 +109,21 @@ impl Reader {
             }
             _ => {}
         }
+    }
+
+    /// Notes the directory of `package`, where its tests' words are from.
+    fn enter(&mut self, package: &str) {
+        if self.directory.as_ref().is_some_and(|(of, _)| of == package) {
+            return;
+        }
+        self.directory = (self.directory_of(package)).map(|at| (package.to_owned(), at.into()));
+    }
+
+    /// The directory of `package`, if it is one of the module's.
+    fn directory_of(&self, package: &str) -> Option<String> {
+        let below = package.strip_prefix(&*self.module)?;
+        let whole = below.is_empty() || below.starts_with('/');
+        (whole && !package.is_empty()).then(|| format!("{}{below}", self.at))
     }
 
     fn ended(&mut self, test: &str) {
@@ -151,11 +171,15 @@ impl Reader {
             }
             self.failed.remove(&key)
         };
+        if not_built && key.1.is_empty() {
+            self.results.unbuilt += 1;
+        }
         if told {
             return;
         }
         let place = self.place(&key.0, &words);
         let (of, name) = if key.1.is_empty() {
+            self.results.early += 1;
             (String::new(), key.0)
         } else {
             self.results.failed += 1;
@@ -173,11 +197,7 @@ impl Reader {
     /// The first place in `words` that is in the directory of `package`: `s_test.go:6: …`, by its
     /// name alone, or a panic's call, by the whole path.
     fn place(&self, package: &str, words: &str) -> Option<Place> {
-        let below = package.strip_prefix(&*self.module)?;
-        if !(below.is_empty() || below.starts_with('/')) {
-            return None;
-        }
-        let directory = format!("{}{below}/", self.at);
+        let directory = self.directory_of(package)? + "/";
         words.lines().find_map(|line| {
             let (path, line, column) = place_at(line.trim_start())?;
             let name = path.strip_prefix(&*directory).unwrap_or(&path);
