@@ -201,11 +201,6 @@ pub enum Report {
     /// repository sends [`Report::Listed`] with an error instead.
     ListEnded { token: u64 },
     /// What oso sees of a worker's files (ADR 0352, section 3).
-    // Step 4 of ADR 0352 brings what asks.
-    #[cfg_attr(
-        not(all(test, unix)),
-        expect(dead_code, reason = "used once the tools are there")
-    )]
     Files { token: u64, read: Read },
     /// What an agent's session tool needs to know before the person is asked (ADR 0121,
     /// step 6).

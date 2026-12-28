@@ -9,6 +9,8 @@
 //!   as that would call an honest worker a liar.
 //! - A command matches only one whose whole text is the same, but for the space around it.
 
+mod kept;
+mod past;
 mod told;
 
 use std::collections::VecDeque;
@@ -17,13 +19,16 @@ use super::reply::{self, Checked, From, Mark, Ran, Text};
 use super::{Claim, Outcome};
 use crate::sessions::driver::event::call::{Called, Kind, ToolInput, ToolResult};
 use crate::sessions::driver::event::command::{Command, End, MAX_KEPT};
+use crate::sessions::driver::event::incoming::Incoming;
 use crate::sessions::driver::event::session::Over;
-use crate::sessions::driver::event::{Block, Event};
+use crate::sessions::driver::event::{Block, Event, Message};
+pub use kept::{end, end_of, within};
+pub use past::Again;
 pub use told::{MAX_DIRECTORY, MAX_ID, Told, What};
 
 /// The most commands kept.
 pub const MAX_COMMANDS: usize = 512;
-/// The most edits that began and have not ended.
+/// The most edits that began and have not ended, and the most that ended whose ids are kept.
 const MAX_EDITS: usize = 256;
 /// The most commands of one answer, and the most bytes of them as JSON.
 pub const MAX_ANSWER: usize = 100;
@@ -31,8 +36,8 @@ pub const MAX_ANSWER_BYTES: usize = 64 << 10;
 /// The most of a command's text one answer gives, in bytes.
 pub const MAX_GIVEN: usize = 1024;
 
-/// A worker's commands, the oldest first. A conversation loaded again starts a new one: told twice, its edits
-/// would count as made after every command.
+/// A worker's commands, the oldest first. A conversation loaded again starts a new one, as what was heard
+/// before is in it.
 #[derive(Debug)]
 pub struct Record {
     from: From,
@@ -45,6 +50,8 @@ pub struct Record {
     count: u64,
     /// The ids of the calls that edit and have not ended, the oldest first.
     edits: VecDeque<String>,
+    /// The ids of the last that ended: one told again, as by a host after a restart, is no new edit.
+    edits_done: VecDeque<String>,
     /// How many commands had begun when a tool last edited a file.
     edited: Option<u64>,
     /// When a tool last edited a file, by its hook's clock.
@@ -68,6 +75,13 @@ struct Entry {
     at: u64,
 }
 
+/// Of a session that oso heard nothing of.
+impl Default for Record {
+    fn default() -> Self {
+        Self::new(From::Hooks, String::new(), false)
+    }
+}
+
 impl Record {
     /// An empty one of a session in the directory `home`; `whole` if it starts as the session does.
     pub fn new(from: From, home: String, whole: bool) -> Self {
@@ -78,6 +92,7 @@ impl Record {
             commands: VecDeque::new(),
             count: 0,
             edits: VecDeque::new(),
+            edits_done: VecDeque::new(),
             edited: None,
             edited_at: None,
             heard: false,
@@ -92,25 +107,29 @@ impl Record {
     /// Keeps what `event` says of commands and edits.
     pub fn hear(&mut self, event: &Event) {
         match event {
-            Event::Message(message) => {
-                for block in &message.blocks {
-                    if let Block::ToolUse { call, input } = block {
-                        self.began(call, input, message.parent.is_some());
-                    }
-                }
-            }
+            Event::Message(message) => self.message(message),
             Event::Denied(refused) => self.refused(&refused.tool_use_id),
-            Event::User { message, .. } => {
-                for result in &message.results {
-                    self.ended(result);
-                }
-            }
+            Event::User { message, .. } => self.results(message),
             Event::Child(child) => {
                 if let (Some(call), Some(over)) = (&child.call, child.over) {
                     self.ended_behind(call, over);
                 }
             }
             _ => {}
+        }
+    }
+
+    fn message(&mut self, message: &Message) {
+        for block in &message.blocks {
+            if let Block::ToolUse { call, input } = block {
+                self.began(call, input, message.parent.is_some());
+            }
+        }
+    }
+
+    fn results(&mut self, message: &Incoming) {
+        for result in &message.results {
+            self.ended(result);
         }
     }
 
@@ -137,7 +156,9 @@ impl Record {
             }
             // Its input was too long to read, so what it ran is not known.
             (None, Kind::Run) if input.cut => self.gap = true,
-            (None, Kind::Edit) if !self.edits.contains(&call.id) => {
+            (None, Kind::Edit)
+                if !self.edits.contains(&call.id) && !self.edits_done.contains(&call.id) =>
+            {
                 if self.edits.len() >= MAX_EDITS {
                     // What becomes of the oldest is no longer heard: taken as done.
                     self.edits.pop_front();
@@ -158,7 +179,12 @@ impl Record {
 
     fn ended(&mut self, result: &ToolResult) {
         if let Some(at) = (self.edits.iter()).position(|edit| *edit == result.tool_use_id) {
-            self.edits.remove(at);
+            if let Some(edit) = self.edits.remove(at) {
+                if self.edits_done.len() >= MAX_EDITS {
+                    self.edits_done.pop_front();
+                }
+                self.edits_done.push_back(edit);
+            }
             // One that failed may have written a part.
             if result.end != End::Refused {
                 self.edited = Some(self.count);

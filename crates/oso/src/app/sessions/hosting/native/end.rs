@@ -248,6 +248,7 @@ impl App {
     /// turn that ended out of sight is recapped (part 3f), and what a restart left stopped is said.
     pub(in crate::app) fn sync_native_sessions(&mut self) {
         self.sync_sessions_socket();
+        self.sync_reports();
         self.sync_ran();
         self.sync_opencode();
         self.sweep_killed_natives();

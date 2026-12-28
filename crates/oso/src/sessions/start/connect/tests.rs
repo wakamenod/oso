@@ -298,6 +298,7 @@ fn order(scratch: &Scratch, remote: Leave, trusted: Option<TrustedRoot>) -> Orde
         runs: native_with(remote),
         brief: None,
         steer_worktrees: false,
+        reports: false,
         check_shared: false,
         space: None,
         model: None,

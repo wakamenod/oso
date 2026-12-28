@@ -31,6 +31,7 @@ pub(super) fn listed_tools() -> Vec<&'static str> {
             "session_state",
             "worktree_list",
             "space_status",
+            "session_report_read",
         ],
         browser(&["browser_pages", "browser_read", "browser_screenshot"]),
         vec![
@@ -54,6 +55,7 @@ pub(super) fn listed_tools() -> Vec<&'static str> {
             "space_pull_add",
             "space_finish",
             "session_wake",
+            "session_report",
         ],
         browser(&[
             "browser_open",

@@ -285,7 +285,7 @@ impl App {
                 self.apply(event_loop, effects);
             }
             Report::Tree { root, result } => self.tree_listed(root, result),
-            // Nothing asks yet: step 4 of ADR 0352 brings the tools that do.
+            // Of a worker's report whose call waits no more (ADR 0352).
             Report::Files { .. } => {}
             Report::Step { token, step } => self.worktree_step(token, step),
             Report::Created { token, result } => self.worktree_created(token, result),

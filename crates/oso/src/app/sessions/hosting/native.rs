@@ -53,6 +53,7 @@ mod adding;
 mod adopt;
 mod attached;
 mod buffer;
+use buffer::has_brief;
 mod carrier;
 mod compacting;
 mod composer;
@@ -282,6 +283,8 @@ struct Native {
     side: crate::sessions::native::side::Side,
     /// Its turn as it goes, and the ends that may wake (ADR 0302).
     turn: wakes::Turn,
+    /// The commands it ran (ADR 0352).
+    ran: crate::sessions::report::record::Record,
 }
 
 impl Native {
@@ -594,9 +597,4 @@ impl App {
         // A call the session asks about may have shown.
         self.sync_permissions();
     }
-}
-
-/// Whether `brief` says anything: a blank one is none, and starts nothing natively on its own.
-pub(super) fn has_brief(brief: Option<&str>) -> bool {
-    brief.is_some_and(|brief| !brief.trim().is_empty())
 }

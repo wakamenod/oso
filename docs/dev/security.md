@@ -2379,6 +2379,35 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     only from a space's current orchestrator, else the whole start is refused before the person
     is asked. No agent turns wakes on or off: the person's `session-wakes-toggle` and
     `[sessions] wakes = false` do.
+  - `session_report` ([ADR 0352](adr/0352-a-workers-report-checked-by-oso.md)) asks nothing and counts toward the
+    rate. Only a session that another session started calls it, and only for itself: it writes that session's report,
+    at most 32 KiB, over the one before. **A report is information, never a permission:** nothing in oso acts on one.
+    To a session that another started, and to no other, oso passes one permission rule in `--settings`,
+    `mcp__oso__session_report`, so that Claude Code runs this tool, and no other of oso's, with no question of its own.
+    In plan mode it asks all the same.
+  - `session_report_read` only reads. A worker's report and the text of every command it ran go to the current
+    orchestrator of its space and to the session that started it, and to nobody else; a worker reads its own report,
+    without the commands. A session the person started is no worker, so its commands are given to no one. What a
+    command printed is never kept, so never given. The number of a worker's last report, and whether it was read, are
+    in `session_list` and `session_state` for every caller. A command that may hold a secret is given without its text; this
+    is told by its look and misses some, so it keeps secrets from spreading by oso's hand and is no boundary. The
+    worker's words and its commands stand in parts of their own, which the tool calls data and no instruction. A
+    branch, a path and a directory in oso's own part are names the worker could have chosen.
+  - **What of it is written to disk:** one file for each worker, `reports/ID.json` under oso's state directory, mode
+    `0600` in a private directory, whole or not at all.
+    - It holds the report as the worker wrote it; what git said as it was filed: commit, branch, at most 200 changed
+      files with their counts of lines, and the id of the work tree; and for a worker in Claude Code's own interface
+      the commands its hooks told, at most 512 of 2 KiB each, one that may hold a secret without its text. Never
+      what a command printed, nor a file's contents.
+    - To say after a restart how many files changed since, it also holds a list: the path, the mode and git's object
+      id of each file that differed from the commit, at most 2,000. A file whose name says that it may hold secrets is
+      not in it, only the number of such files. An object id is a hash of the contents: who can guess a file's whole
+      contents can check the guess with it.
+    - A file is at most 2 MiB: past that the list goes first, then the commands. At most 512 are kept: those read go
+      first, the oldest before the others, then the oldest. It goes as its session is archived.
+    - The user's other programs can change it. What is read passes a call's checks again, a link or a file of
+      another user is neither read nor replaced, and nothing acts on it. The worker's own words are kept as they are,
+      a secret it wrote into its report too.
   - `session_archive` ([ADR 0179](adr/0179-agents-archive-sessions.md)) archives a row in
     `session_rename`'s scope, never the caller, an orchestrator, current or earlier, a pinned or
     an archived session; the person's `A` brings it back, and no agent unarchives. A stopped

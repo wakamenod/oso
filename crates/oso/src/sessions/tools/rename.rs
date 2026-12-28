@@ -3,7 +3,19 @@
 //!
 //! Must not depend on: the app or threads; the rules are plain data and functions.
 
-use super::quoted;
+use oso_core::command::Reach;
+
+use super::{Asks, Tool, quoted};
+
+/// `session_rename`'s rules: a name in oso's record and a buffer's, with no question.
+pub const TOOL: Tool = Tool {
+    name: "session_rename",
+    reach: Reach::Change,
+    asks: Asks::No,
+    destructive: false,
+    outside: false,
+    starts: false,
+};
 
 /// What a rename knows of the session it would rename and of who asks (ADR 0155).
 #[derive(Clone, Copy, Debug, Default)]

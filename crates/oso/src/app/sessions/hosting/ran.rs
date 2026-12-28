@@ -11,10 +11,10 @@ use std::collections::HashSet;
 use std::time::Instant;
 
 use super::Hosting;
+use super::reports::started_by_another;
 use crate::app::{App, UserEvent};
 use crate::channel::{self, Channel};
-use crate::sessions::hosted::{Hosted, Run};
-use crate::sessions::identity::Origin;
+use crate::sessions::hosted::Run;
 use crate::sessions::ran::{Worker, Workers};
 use crate::sessions::worker::SessionKey;
 
@@ -40,6 +40,10 @@ enum Socket {
 }
 
 impl Ran {
+    pub(super) fn workers(&self) -> &Workers {
+        &self.workers
+    }
+
     /// Session `key` is a new one, whose record is whole from its first command on.
     pub(super) fn begins(&mut self, key: SessionKey) {
         self.new.insert(key);
@@ -63,9 +67,11 @@ impl Hosting {
             .filter_map(|session| {
                 Some(Worker {
                     key: session.key,
+                    id: session.id.clone(),
                     process: session.tui_process?,
                     home: session.directory.to_string_lossy().into_owned(),
                     whole: self.ran.new.contains(&session.key),
+                    archived: session.archived,
                 })
             })
             .collect()
@@ -101,6 +107,7 @@ impl App {
 
     fn start_ran_socket(&mut self) {
         let workers = self.hosting.ran.workers.clone();
+        let hears = self.hosting.hears();
         let waker = self.waker.clone();
         let spawned = std::thread::Builder::new()
             .name("oso-ran-socket-start".into())
@@ -108,7 +115,12 @@ impl App {
                 let started = channel::start_ran(move |caller| {
                     let place =
                         workers.judge(&caller.peer, caller.parent_started, Instant::now())?;
-                    Some(Box::new(move |line: Option<&str>| place.take(line)) as channel::ran::Take)
+                    let (hears, workers) = (hears.clone(), workers.clone());
+                    Some(Box::new(move |line: Option<&str>| {
+                        if let (Some((key, id)), Some(hears)) = (place.take(line), hears) {
+                            hears.heard(id, move || workers.to_keep(key));
+                        }
+                    }) as channel::ran::Take)
                 });
                 waker.send(UserEvent::RanSocketStarted(started));
             });
@@ -136,19 +148,15 @@ impl App {
     }
 }
 
-fn started_by_another(session: &Hosted) -> bool {
-    session.parent.is_some() && session.origin != Origin::Person
-}
-
 #[cfg(test)]
 mod tests {
     use std::path::Path;
     use std::time::SystemTime;
 
-    use super::{Hosting, Origin, Run, SessionKey};
+    use super::{Hosting, Run, SessionKey};
     use crate::sessions::driver::Driver;
     use crate::sessions::hosted::{New, TuiProcess};
-    use crate::sessions::identity::SessionId;
+    use crate::sessions::identity::{Origin, SessionId};
 
     fn id(n: u8) -> SessionId {
         SessionId::from_random([n; 16])

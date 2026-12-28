@@ -5,7 +5,6 @@
 //! reports are made by hand.
 
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::path::PathBuf;
 use std::rc::Rc;
 
@@ -88,7 +87,7 @@ pub(in crate::app::sessions::hosting::native) fn native(buffer: BufferId) -> Nat
         ended: None,
         result: None,
         result_of: None,
-        calls: HashMap::new(),
+        calls: Default::default(),
         pictures: Default::default(),
         signs: Default::default(),
         composing: Composing::starting(false),
@@ -119,6 +118,7 @@ pub(in crate::app::sessions::hosting::native) fn native(buffer: BufferId) -> Nat
         earlier: Default::default(),
         side: Default::default(),
         turn: Default::default(),
+        ran: Default::default(),
     }
 }
 

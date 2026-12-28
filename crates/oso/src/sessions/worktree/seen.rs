@@ -12,6 +12,8 @@
 //! - `HEAD` is read before and after, and all of it again if it moved; moved twice, nothing is known.
 //! - Each run has the runner's 10 s.
 
+mod kept;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::{OsStr, OsString};
 use std::io::Read as _;
@@ -25,7 +27,7 @@ use super::forecast::{alternate, clear_left, target};
 use super::git::Repo;
 use super::patch::fresh_dir;
 use crate::git::{Git, GitError, Id, MAX_SHORT, trim_line};
-use crate::sessions::report::reply::{Changed, MAX_FILES, Since, Tree};
+use crate::sessions::report::reply::{Changed, Compared, MAX_FILES, Since, Tree};
 use crate::vcs::status::parse_numstat;
 
 /// The directory under oso's state directory where a read's index and objects go.
@@ -44,7 +46,7 @@ const NOT_OURS: &str = "its directory is no worktree of the project";
 const NO_COMMIT: &str = "no commit is checked out";
 const NO_PLACE: &str = "oso could not make its own copy of the index";
 const CHANGING: &str = "the work tree was changing";
-const TOO_MANY: &str = "too many files differ to count them";
+const NO_LIST: &str = "oso kept no list of the files to count them by";
 const GONE: &str = "the commit it was filed at is gone";
 
 /// Whose files are read.
@@ -64,9 +66,22 @@ pub struct Files {
     tree: String,
     /// The commit that was checked out.
     commit: String,
-    /// Each file that differed from it, with its mode and its object's id; none past [`MAX_KEPT`].
-    differ: Option<BTreeMap<String, String>>,
+    /// Each file that differed from it, with its mode and its object's id; none past [`MAX_KEPT`],
+    /// or where a file kept none.
+    differ: Option<Differ>,
+    /// How many files that may hold secrets differed from the commit and were left out.
+    secret: usize,
 }
+
+impl Files {
+    /// How many files that may hold secrets were left out.
+    pub fn secret(&self) -> usize {
+        self.secret
+    }
+}
+
+/// Files by path, each with its mode and its object's id.
+type Differ = BTreeMap<String, String>;
 
 /// What a report is filed with.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -87,7 +102,8 @@ pub fn look(
 ) -> Result<Seen, &'static str> {
     steady(place, |own, head| {
         let (compared_with, base) = base(place.repo, facts, landing, own.git, head);
-        let mut secret = own.secret.clone();
+        let (differ, left_out) = own.differ(&head.commit)?;
+        let mut secret = left_out.clone();
         let mut files = Vec::new();
         for (path, lines) in own.against(&base)? {
             if own.may_hold_secrets(&path) {
@@ -112,39 +128,46 @@ pub fn look(
             files: Files {
                 tree: own.tree.clone(),
                 commit: head.commit.clone(),
-                differ: own.differ(&head.commit)?,
+                differ,
+                secret: left_out.len(),
             },
         })
     })
 }
 
-/// Whether the files at `place` are still as they were `then`.
-pub fn since(place: Place<'_>, then: &Files) -> Since {
+/// Whether the files at `place` are still as they were `then`, and how many that may hold secrets were not compared:
+/// those that differ from the commit, then or now, whichever are more.
+pub fn since(place: Place<'_>, then: &Files) -> Compared {
     let found = steady(place, |own, _| {
         if own.tree == then.tree {
-            return Ok(Since::Unchanged);
+            return Ok((Since::Unchanged, own.secret.len()));
         }
         match own.git.resolve(&then.commit, "commit") {
             Ok(Some(_)) => {}
             Ok(None) => return Err(GONE),
             Err(e) => return Err(why(&e)),
         }
-        let now = own.differ(&then.commit)?;
+        let (now, left_out) = own.differ(&then.commit)?;
         let (Some(then), Some(now)) = (&then.differ, &now) else {
-            return Err(TOO_MANY);
+            return Err(NO_LIST);
         };
         let changed = (then
             .iter()
             .filter(|(path, what)| now.get(*path) != Some(what)))
         .count()
             + now.keys().filter(|path| !then.contains_key(*path)).count();
-        // Only a file that may hold secrets differs: it is left out here as everywhere.
-        Ok(match changed {
+        // With none, only a file that may hold secrets differs.
+        let since = match changed {
             0 => Since::Unchanged,
             files => Since::Changed(files),
-        })
+        };
+        Ok((since, left_out.len()))
     });
-    found.unwrap_or_else(Since::NotKnown)
+    let (since, secret) = found.unwrap_or_else(|why| (Since::NotKnown(why), 0));
+    Compared {
+        since,
+        secret: secret.max(then.secret),
+    }
 }
 
 /// What is checked out.
@@ -319,22 +342,20 @@ impl<'a> Own<'a> {
         Ok(files)
     }
 
-    /// The files that differ from `commit`, with each one's mode and object id, none of them secret; `None` past
-    /// [`MAX_KEPT`].
-    fn differ(&self, commit: &str) -> Result<Option<BTreeMap<String, String>>, &'static str> {
+    /// The files that differ from `commit`, with each one's mode and object id, `None` past [`MAX_KEPT`]; and apart,
+    /// the names of those that may hold secrets.
+    fn differ(&self, commit: &str) -> Result<(Option<Differ>, BTreeSet<String>), &'static str> {
         let out = self.diff("--raw", commit)?;
         let mut parts = out.split(|&b| b == 0);
-        let mut files = BTreeMap::new();
+        let (mut files, mut secret) = (Some(Differ::new()), self.secret.clone());
         while let Some(fields) = parts.next() {
             if fields.is_empty() {
                 continue;
             }
             let path = String::from_utf8_lossy(parts.next().ok_or("git failed")?).into_owned();
             if self.may_hold_secrets(&path) {
+                secret.insert(path);
                 continue;
-            }
-            if files.len() == MAX_KEPT {
-                return Ok(None);
             }
             // `:OLD_MODE NEW_MODE OLD_ID NEW_ID STATUS`
             let fields = String::from_utf8_lossy(fields);
@@ -342,9 +363,13 @@ impl<'a> Own<'a> {
             let (Some(mode), Some(id)) = (fields.next(), fields.nth(1)) else {
                 return Err("git failed");
             };
-            files.insert(path, format!("{mode} {id}"));
+            let what = format!("{mode} {id}");
+            files = files.filter(|files| files.len() < MAX_KEPT);
+            if let Some(files) = &mut files {
+                files.insert(path, what);
+            }
         }
-        Ok(Some(files))
+        Ok((files, secret))
     }
 
     fn diff(&self, form: &str, commit: &str) -> Result<Vec<u8>, &'static str> {

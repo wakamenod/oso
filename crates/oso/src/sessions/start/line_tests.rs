@@ -76,10 +76,19 @@ fn line(
     (steer_worktrees, gated): (bool, bool),
     model: Option<&str>,
 ) -> Vec<String> {
+    let order = Order {
+        steer_worktrees,
+        model: model.map(str::to_owned),
+        ..order(kind, runs)
+    };
+    arguments(&order, gated)
+}
+
+/// A start of `kind` in `runs`, by the person.
+fn order(kind: Kind, runs: Runs) -> Order {
     // Not a POSIX shell, so `claude` runs directly: any executable file stands in for both.
     let exe = std::env::current_exe().unwrap();
-    let shell = Executable::absolute(&exe).unwrap();
-    let order = Order {
+    Order {
         token: 1,
         kind,
         name: "test".to_owned(),
@@ -91,13 +100,19 @@ fn line(
         claude: Some(exe),
         runs,
         brief: None,
-        steer_worktrees,
+        steer_worktrees: false,
+        reports: false,
         check_shared: false,
         space: None,
-        model: model.map(str::to_owned),
+        model: None,
         find_project: false,
-    };
-    let launch = launch_of(&order, &id(1), &shell, &Extra::default(), gated).unwrap();
+    }
+}
+
+/// The arguments that `order` starts with.
+fn arguments(order: &Order, gated: bool) -> Vec<String> {
+    let shell = Executable::absolute(std::env::current_exe().unwrap()).unwrap();
+    let launch = launch_of(order, &id(1), &shell, &Extra::default(), gated).unwrap();
     (launch.args.iter())
         .map(|arg| arg.to_str().unwrap().to_owned())
         .collect()
@@ -216,6 +231,27 @@ fn a_terminal_that_tells_of_its_commands_has_the_hooks_for_this_oso() {
             let own = format!(" hook ran --pid {}", std::process::id());
             assert!(hook["command"].as_str().unwrap().ends_with(&own), "{said}");
             assert_eq!(hook["async"], true);
+        }
+    }
+}
+
+/// Native or in a terminal, and again as it is resumed: one tool of oso's, for a session that another session started.
+#[test]
+fn only_a_session_another_started_may_file_a_report_unasked() {
+    for kind in kinds() {
+        for runs in [native, || terminal(None)] {
+            for reports in [false, true] {
+                let order = Order {
+                    reports,
+                    ..order(kind.clone(), runs())
+                };
+                let args = arguments(&order, false);
+                let settings = args.iter().find_map(|arg| arg.strip_prefix("--settings="));
+                let said = settings.map_or(Value::Null, |text| serde_json::from_str(text).unwrap());
+                let rule = serde_json::json!({ "allow": ["mcp__oso__session_report"] });
+                let wanted = if reports { rule } else { Value::Null };
+                assert_eq!(said["permissions"], wanted, "{kind:?} {said}");
+            }
         }
     }
 }

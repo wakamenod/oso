@@ -11,7 +11,7 @@ use super::super::jobs::{Read, Report};
 use super::super::seen::{self, Files, Place, Seen};
 use super::Scratch;
 use super::jobs::{jobs, next, trust};
-use crate::sessions::report::reply::{Changed, Since};
+use crate::sessions::report::reply::{Changed, Compared, Since};
 
 fn look(s: &Scratch, directory: &Path) -> Result<Seen, &'static str> {
     let repo = s.repo();
@@ -25,6 +25,12 @@ fn look(s: &Scratch, directory: &Path) -> Result<Seen, &'static str> {
 }
 
 fn since(s: &Scratch, directory: &Path, then: &Files) -> Since {
+    let Compared { since, secret } = compared(s, directory, then);
+    assert_eq!(secret, 0);
+    since
+}
+
+fn compared(s: &Scratch, directory: &Path, then: &Files) -> Compared {
     let repo = s.repo();
     let state = s.dir.join("seen-state");
     let place = Place {
@@ -124,11 +130,22 @@ fn a_file_that_may_hold_secrets_is_counted_and_never_named_or_added() {
     let again = look(&s, &made).unwrap();
     assert_eq!(again.tree.files, vec![text("b.txt", 2, 0)]);
     assert_eq!((again.tree.secret, again.tree.uncommitted), (2, 2));
-    assert_eq!(since(&s, &made, &seen.files), Since::Unchanged);
-    // Committed too.
+    let unchanged = |secret| Compared {
+        since: Since::Unchanged,
+        secret,
+    };
+    assert_eq!(compared(&s, &made, &seen.files), unchanged(2));
+    // Committed too, and then put back as they were at the first report.
     s.git_in(&made, &["add", "-f", "conf"]);
     s.git_in(&made, &["commit", "-q", "-m", "keys"]);
-    assert_eq!(since(&s, &made, &seen.files), Since::Unchanged);
+    assert_eq!(compared(&s, &made, &seen.files), unchanged(2));
+    s.git_in(&made, &["reset", "-q", "--hard", "HEAD~1"]);
+    assert_eq!(compared(&s, &made, &seen.files), unchanged(0));
+    assert_eq!(
+        compared(&s, &made, &again.files),
+        unchanged(2),
+        "counted at the filing"
+    );
     assert!(!format!("{again:?}").contains("id_"), "{again:?}");
 }
 
@@ -214,7 +231,10 @@ fn what_is_not_known_is_said_with_why() {
         directory: &made,
         state: &state,
     };
-    assert!(matches!(seen::since(place, &then), Since::NotKnown(_)));
+    assert!(matches!(
+        seen::since(place, &then).since,
+        Since::NotKnown(_)
+    ));
     s.git_in(&made, &["checkout", "-q", "--orphan", "empty"]);
     assert_eq!(
         since(&s, &made, &then),
@@ -248,7 +268,10 @@ fn a_job_reads_only_a_trusted_project() {
             report,
             Report::Files {
                 token: 2,
-                read: Read::Since(Since::Unchanged)
+                read: Read::Since(Compared {
+                    since: Since::Unchanged,
+                    secret: 0
+                })
             }
         ),
         "{report:?}"
@@ -273,7 +296,10 @@ fn a_job_reads_only_a_trusted_project() {
             report,
             Report::Files {
                 token: 4,
-                read: Read::Since(Since::NotKnown(_))
+                read: Read::Since(Compared {
+                    since: Since::NotKnown(_),
+                    ..
+                })
             }
         ),
         "{report:?}"

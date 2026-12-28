@@ -58,6 +58,7 @@
 //! - `wake`: when a worker's turn ends, the note oso writes to its space's orchestrator, and
 //!   when it goes (ADR 0302).
 //! - `report`: a worker's report, its limits, and what its orchestrator reads of it (ADR 0352).
+//! - `reports`: the file each is kept in.
 //! - `paths`: whether a path a session named is on another computer, and where it leads,
 //!   link by link (ADR 0198); `sent_files`: the files a `SendUserFile` call sends the person,
 //!   checked and read on a thread of its own (ADR 0318).
@@ -90,6 +91,7 @@ pub mod record;
 pub mod registry;
 pub mod registry_look;
 pub mod report;
+pub mod reports;
 pub mod ringing;
 pub mod rules;
 pub mod screen;

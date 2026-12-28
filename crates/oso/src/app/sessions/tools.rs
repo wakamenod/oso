@@ -53,6 +53,7 @@ mod question;
 mod reads;
 mod remove;
 mod rename;
+mod report;
 mod restart;
 mod resume;
 mod space;
@@ -60,6 +61,7 @@ pub(in crate::app) mod space_new;
 mod starting;
 mod trust;
 mod wake;
+use wake::wake_of;
 
 pub(in crate::app) use add_repo::AddLook;
 pub(in crate::app) use question::Question;
@@ -158,6 +160,8 @@ enum Job {
     Creating(asks::Creating),
     Listing(Listing),
     Removing(remove::Removing),
+    /// What git says of a worker's files, for its report (ADR 0352).
+    Report(Box<report::Asked>),
 }
 
 impl Job {
@@ -167,6 +171,7 @@ impl Job {
             Self::Creating(creating) => creating.pending.connection,
             Self::Listing(listing) => listing.pending.connection,
             Self::Removing(removing) => removing.connection,
+            Self::Report(asked) => asked.connection(),
         }
     }
 }
@@ -311,11 +316,12 @@ impl App {
             (
                 call @ (Call::Resume { .. } | Call::Rename { .. } | Call::Archive { .. }),
                 Some(caller),
-            ) => {
-                self.carry_on_session(pending, &tool, call, &caller);
-            }
+            ) => self.carry_on_session(pending, &tool, call, &caller),
             (call @ Call::Wake { .. }, Some(caller)) => {
                 self.carry_on_session(pending, &tool, call, &caller);
+            }
+            (call @ (Call::Report { .. } | Call::ReportRead { .. }), Some(caller)) => {
+                self.carry_report(pending, &tool, call, &caller);
             }
             (Call::SpaceAddRepo { path }, Some(caller)) => {
                 self.tool_space_add_repo(pending, &tool, &caller, path);
@@ -512,7 +518,8 @@ impl App {
             | Report::Forecast { token, .. }
             | Report::ListEnded { token }
             | Report::Removed { token, .. }
-            | Report::Checked { token, .. } => *token,
+            | Report::Checked { token, .. }
+            | Report::Files { token, .. } => *token,
             Report::Branches { .. }
             | Report::Clear { .. }
             | Report::Tree { .. }
@@ -524,8 +531,7 @@ impl App {
             | Report::GithubOf { .. }
             | Report::MergedPull { .. }
             | Report::Pulls { .. }
-            | Report::WorkMerged { .. }
-            | Report::Files { .. } => {
+            | Report::WorkMerged { .. } => {
                 return Some(report);
             }
         };
@@ -553,6 +559,7 @@ impl App {
             Job::Creating(creating) => self.tool_creating(token, creating, report),
             Job::Listing(listing) => self.tool_listing(token, listing, report),
             Job::Removing(removing) => self.tool_removed(removing, report),
+            Job::Report(asked) => self.tool_report_seen(*asked, report),
         }
         None
     }
@@ -577,25 +584,4 @@ impl App {
 /// A path as a tool's reply gives it.
 fn shown(path: &Path) -> String {
     path.display().to_string()
-}
-
-/// Puts a start's `wake` on `pending`, to be set on its session as it starts: only from its
-/// space's current orchestrator (ADR 0302).
-///
-/// # Errors
-///
-/// That the caller is no space's current orchestrator, for the agent.
-fn wake_of(
-    pending: &mut Pending,
-    caller: &Caller,
-    wake: Option<&'static str>,
-) -> Result<(), &'static str> {
-    let Some(name) = wake else {
-        return Ok(());
-    };
-    if !caller.orchestrator() {
-        return Err(rules::wake::START_NOT_ORCHESTRATOR);
-    }
-    pending.wake = crate::sessions::wake::Rule::parse(name);
-    Ok(())
 }

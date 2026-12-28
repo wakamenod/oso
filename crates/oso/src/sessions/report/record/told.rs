@@ -53,7 +53,7 @@ impl Record {
         }
     }
 
-    fn told_command(
+    pub(super) fn told_command(
         &mut self,
         at: u64,
         call: String,
@@ -117,7 +117,7 @@ impl Record {
 }
 
 impl Entry {
-    fn ends(&mut self, end: Option<End>) {
+    pub(super) fn ends(&mut self, end: Option<End>) {
         self.error = matches!(&end, Some(End::Error | End::Signal(_)))
             || matches!(end, Some(End::Status(status)) if status != 0);
         self.end = end;

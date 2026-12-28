@@ -50,6 +50,10 @@
 //!   for, by the name the person sees or its slug (ADR 0275).
 //! - `session_wake`: `{"session": "ID or name", "wake": "failure"}`, the rule a worker of the
 //!   caller's space wakes its orchestrator by (ADR 0302).
+//! - `session_report`: `{"status": "done", "summary": "…", …}`, the caller's report of its work, whose fields the
+//!   sessions module reads (ADR 0352).
+//! - `session_report_read`: `{"session": "ID or name", "before": 41}`, a worker's report and the commands it ran, those
+//!   before a number if `before` is given (ADR 0352).
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -64,7 +68,7 @@ mod start;
 pub use start::{DRIVERS, WAKES};
 
 /// The methods of this module, as the tools that call them are named.
-pub const METHODS: [&str; 20] = [
+pub const METHODS: [&str; 22] = [
     "session_list",
     "session_state",
     "worktree_list",
@@ -85,6 +89,8 @@ pub const METHODS: [&str; 20] = [
     "space_pull_add",
     "space_finish",
     "session_wake",
+    "session_report",
+    "session_report_read",
 ];
 
 /// The longest brief a session takes, in bytes, as the person's `*Brief*` (ADR 0121).
@@ -230,6 +236,15 @@ pub enum Call {
         session: String,
         wake: &'static str,
     },
+    /// The caller's report, its fields as they came (ADR 0352).
+    Report {
+        fields: Map<String, Value>,
+    },
+    /// A worker's report, by its id or its name, with the commands before the number `before` (ADR 0352).
+    ReportRead {
+        session: String,
+        before: Option<u64>,
+    },
 }
 
 /// How a session a tool starts runs (ADR 0121, "A start's mode, as amended").
@@ -300,6 +315,8 @@ impl Call {
             Self::SpacePullAdd { .. } => "space_pull_add",
             Self::SpaceFinish { .. } => "space_finish",
             Self::Wake { .. } => "session_wake",
+            Self::Report { .. } => "session_report",
+            Self::ReportRead { .. } => "session_report_read",
         }
     }
 
@@ -316,9 +333,12 @@ impl Call {
             | Self::Answer { .. }
             | Self::SpaceClose { .. } => Hold::Usual,
             // An add waits for one `gh pr view` on the worktree jobs (ADR 0275).
-            Self::WorktreeList { .. } | Self::WorktreeRemove { .. } | Self::SpacePullAdd { .. } => {
-                Hold::Job(JOB_REPLY_WITHIN)
-            }
+            // A report waits for git on them (ADR 0352).
+            Self::WorktreeList { .. }
+            | Self::WorktreeRemove { .. }
+            | Self::SpacePullAdd { .. }
+            | Self::Report { .. }
+            | Self::ReportRead { .. } => Hold::Job(JOB_REPLY_WITHIN),
             // An archive that stops a session may ask (ADR 0179), and so may a restart (ADR
             // 0230); a finish waits for the person's answer, then for what it does (ADR 0275).
             Self::StartWorktree { .. }
@@ -402,6 +422,19 @@ pub fn parse(method: &str, params: &Map<String, Value>) -> Option<Result<Call, S
             .and_then(|()| text(params, method, "space", MAX_SPACE_LABEL))
             .map(|space| Call::SpaceFinish { space }),
         "session_wake" => start::parse_wake(params),
+        "session_report" => Ok(Call::Report {
+            fields: params.clone(),
+        }),
+        "session_report_read" => only(params, method, &["session", "before"]).and_then(|()| {
+            let before = match params.get("before") {
+                None | Some(Value::Null) => None,
+                Some(before) => Some(before.as_u64().ok_or("\"before\" is a command's number")?),
+            };
+            Ok(Call::ReportRead {
+                session: text(params, method, "session", MAX_NAME)?,
+                before,
+            })
+        }),
         _ => return None,
     })
 }
@@ -571,6 +604,8 @@ mod tests {
             call("space_pull_add", json!({ "repo": "api", "number": 12 })),
             call("space_finish", json!({ "space": "fix-login" })),
             call("session_wake", json!({ "session": "api", "wake": "end" })),
+            call("session_report", json!({ "status": "done" })),
+            call("session_report_read", json!({ "session": "api" })),
         ];
         assert_eq!(calls.len(), METHODS.len());
         for (call, method) in calls.into_iter().zip(METHODS) {
@@ -1025,6 +1060,34 @@ mod tests {
             json!({ "repo": "api", "number": 12, "title": "x" }),
         ] {
             assert!(call("space_pull_add", bad.clone()).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_report_is_handed_on_as_it_came_and_a_read_names_its_session() {
+        let fields = json!({ "status": "done", "more": [1] });
+        let Ok(Call::Report { fields: given }) = call("session_report", fields.clone()) else {
+            panic!("no report");
+        };
+        assert_eq!(Value::Object(given), fields);
+        let read = |params| call("session_report_read", params);
+        assert!(matches!(
+            read(json!({ "session": "api" })),
+            Ok(Call::ReportRead { before: None, .. })
+        ));
+        assert!(matches!(
+            read(json!({ "session": "api", "before": 41 })),
+            Ok(Call::ReportRead {
+                before: Some(41),
+                ..
+            })
+        ));
+        for wrong in [
+            json!({}),
+            json!({ "session": "api", "before": "41" }),
+            json!({ "session": "api", "after": 1 }),
+        ] {
+            assert!(read(wrong).is_err());
         }
     }
 }

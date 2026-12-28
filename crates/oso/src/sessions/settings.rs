@@ -27,6 +27,10 @@ const AT_STARTUP: &str = "remoteControlAtStartup";
 /// with no text. Its summary costs nothing more: the thinking is billed alike, shown or not.
 const THOUGHT_SUMMARIES: &str = "showThinkingSummaries";
 
+/// The one tool of oso's that a worker calls with no question, as Claude Code names it. In plan mode it asks all the
+/// same.
+const REPORT: &str = "mcp__oso__session_report";
+
 /// How long Claude Code gives a hook that tells of a command, in seconds; it gives up sooner itself.
 const TELLS_WITHIN: u32 = 10;
 
@@ -51,6 +55,8 @@ pub struct Parts {
     pub steer_worktrees: bool,
     /// The process id of the oso that hears of the session's commands (ADR 0352): install those hooks.
     pub tells: Option<u32>,
+    /// Another session started it: its tool that files a report runs unasked (ADR 0352, section 8).
+    pub reports: bool,
     pub remote_control: RemoteControl,
     /// A native session's: its thoughts come with their summaries' text.
     pub thought_summaries: bool,
@@ -76,7 +82,7 @@ impl std::error::Error for SettingsError {}
 /// The `--settings` JSON for `parts`, `None` when no part is on. With `steer_worktrees`, a
 /// `PreToolUse` hook for `EnterWorktree` and `Bash` that runs `oso` (quoted for a POSIX shell)
 /// with [`HOOK`]. With `tells`, hooks in the background around `Bash`, and after an edit, that
-/// run `oso` with [`ran::HOOK`] and tell that oso. With Remote Control off, `disableRemoteControl` is
+/// run `oso` with [`ran::HOOK`] and tell that oso. With `reports`, one rule that allows [`REPORT`]. With Remote Control off, `disableRemoteControl` is
 /// true. With `thought_summaries`, `showThinkingSummaries` is true.
 ///
 /// # Errors
@@ -109,6 +115,9 @@ pub fn settings(oso: &Path, parts: &Parts) -> Result<Option<String>, SettingsErr
     }
     if !hooks.is_empty() {
         settings.insert("hooks".to_owned(), Value::Object(hooks));
+    }
+    if parts.reports {
+        settings.insert("permissions".to_owned(), json!({ "allow": [REPORT] }));
     }
     match parts.remote_control {
         RemoteControl::Own => None,

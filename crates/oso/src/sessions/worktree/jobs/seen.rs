@@ -7,31 +7,30 @@
 use std::path::PathBuf;
 
 use super::{Jobs, Report, Trust};
-use crate::sessions::report::reply::Since;
+use crate::sessions::report::reply::{Compared, Since};
 use crate::sessions::worktree::facts::RepoFacts;
 use crate::sessions::worktree::seen::{self, Files, Place, Seen};
 
 /// Why nothing is known where a job's repository was not opened.
 const NOT_READ: &str = "the project is not trusted, or is no repository oso can read";
 
+/// The answer where the files were not looked at.
+fn not_read() -> Compared {
+    Compared {
+        since: Since::NotKnown(NOT_READ),
+        secret: 0,
+    }
+}
+
 /// What a job read of a worker's files.
 #[derive(Debug)]
-#[cfg_attr(
-    not(all(test, unix)),
-    expect(dead_code, reason = "used once the tools are there")
-)]
 pub enum Read {
     /// As the report is filed, or why nothing is known.
     Seen(Result<Seen, &'static str>),
     /// Whether they are as they were then.
-    Since(Since),
+    Since(Compared),
 }
 
-// Step 4 of ADR 0352 brings the tools that ask.
-#[cfg_attr(
-    not(all(test, unix)),
-    expect(dead_code, reason = "used once the tools are there")
-)]
 impl Jobs {
     /// Reads the work tree at `directory`, a session's, as its report is filed.
     pub fn see(&self, token: u64, trust: Trust, directory: PathBuf) {
@@ -70,7 +69,7 @@ impl Jobs {
             trust,
             true,
             move |_, repo, send| {
-                let since = state.as_deref().map_or(Since::NotKnown(NOT_READ), |state| {
+                let since = state.as_deref().map_or_else(not_read, |state| {
                     let place = Place {
                         repo,
                         directory: &directory,
@@ -85,7 +84,7 @@ impl Jobs {
             },
             move |_| Report::Files {
                 token,
-                read: Read::Since(Since::NotKnown(NOT_READ)),
+                read: Read::Since(not_read()),
             },
         );
     }

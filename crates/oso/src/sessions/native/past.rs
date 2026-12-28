@@ -33,6 +33,7 @@ use crate::sessions::driver::claude::wire::transcript::{self, Said, Shows};
 use crate::sessions::driver::event::Event;
 use crate::sessions::driver::opencode::reader::loading::Loaded;
 use crate::sessions::identity::SessionId;
+use crate::sessions::report::record::{Again, Record};
 
 /// What a start asks of a session's transcript: its conversation `id`, and the ids of the
 /// rows' newest messages, the newest first, that what is read follows; none for all of it.
@@ -300,6 +301,24 @@ impl fmt::Debug for Past {
 }
 
 impl Past {
+    /// Tells `record`, the session's, that the conversation was read again, and the commands and edits in it.
+    pub fn tell(&self, record: &mut Record) {
+        let lost = self.cut || self.unreadable > 0;
+        record.read_again(match self.since {
+            _ if self.missing.is_some() => Again::None,
+            Since::After { .. } => Again::Followed { lost },
+            _ if lost => Again::Part,
+            _ => Again::All,
+        });
+        for said in &self.said {
+            match said {
+                Said::Assistant(message) => record.past_message(message),
+                Said::User(message) => record.past_results(message),
+                _ => {}
+            }
+        }
+    }
+
     /// None shown, as `missing` says.
     pub fn missing(missing: Missing) -> Self {
         Self {

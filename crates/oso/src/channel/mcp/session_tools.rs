@@ -12,6 +12,9 @@ use super::super::protocol::sessions::{
 };
 use super::tools::tool;
 
+mod report;
+use report::file as report_file;
+
 /// The channel's method of the session tool `name`, which is named the same, and the
 /// arguments it takes; `None` if `name` is no session tool.
 pub(super) fn method(name: &str) -> Option<(&'static str, &'static [&'static str])> {
@@ -57,6 +60,8 @@ pub(super) fn method(name: &str) -> Option<(&'static str, &'static [&'static str
         "space_pull_add" => &["repo", "number"],
         "space_finish" => &["space"],
         "session_wake" => &["session", "wake"],
+        "session_report" => &["status", "summary", "commands", "left", "stopped"],
+        "session_report_read" => &["session", "before"],
         _ => return None,
     };
     let method = METHODS.into_iter().find(|method| *method == name)?;
@@ -104,6 +109,7 @@ pub(super) fn reading() -> Vec<Value> {
             true,
             false,
         ),
+        report::read(),
     ]
 }
 
@@ -157,6 +163,22 @@ fn with_driver(mut properties: Value) -> Value {
     }
     properties
 }
+
+/// The tools that act and have a function of their own, in the order they are given.
+const REST: [fn() -> Value; 12] = [
+    resume,
+    rename,
+    add_repo,
+    archive,
+    answer,
+    close,
+    restart,
+    space_new,
+    pull_add,
+    finish,
+    wake,
+    report_file,
+];
 
 /// The session tools that act.
 pub(super) fn acting() -> Vec<Value> {
@@ -229,11 +251,7 @@ pub(super) fn acting() -> Vec<Value> {
             false,
         ),
     ];
-    let rest = [
-        resume, rename, add_repo, archive, answer, close, restart, space_new, pull_add, finish,
-        wake,
-    ];
-    tools.extend(rest.map(|tool| tool()));
+    tools.extend(REST.map(|tool| tool()));
     tools
 }
 

@@ -12,7 +12,7 @@ use oso_core::editor::Editor;
 
 use super::note::NativeState;
 use super::widths::Widths;
-use super::{Native, composer, draw, has_brief, interrupting, markdown, status, todo};
+use super::{Native, composer, draw, interrupting, markdown, status, todo};
 use crate::app::{App, UserEvent};
 use crate::sessions::driver::Driver;
 use crate::sessions::hosted::Run;
@@ -25,6 +25,8 @@ use crate::sessions::native::remote::Remote;
 use crate::sessions::native::rows::Rows;
 use crate::sessions::native::slash::SlashCommands;
 use crate::sessions::native::tail::Tail;
+use crate::sessions::report::record::Record;
+use crate::sessions::report::reply::From;
 use crate::sessions::start::NativeOrder;
 use crate::sessions::start::connect::{self, Connect};
 use crate::sessions::worker::SessionKey;
@@ -200,6 +202,9 @@ impl App {
         let called = self.session_buffer_name(key, driver, name);
         let buffer = new_transcript(&mut self.editor, called);
         self.mark_session_buffer(key, buffer);
+        // Whole if it begins with its first message here: another reads its earlier turns, or never hears of them.
+        let home = directory.to_string_lossy().into_owned();
+        let ran = Record::new(From::Stream, home, first.is_some());
         let mut rows = Rows::new(directory);
         // The first that waits: it passes none over.
         let _ = match first {
@@ -258,6 +263,7 @@ impl App {
             earlier: Default::default(),
             side: Default::default(),
             turn: Default::default(),
+            ran,
         };
         self.hosting.natives.map.insert(key, native);
         // Its composer, docked under it (ADR 0170).
@@ -296,6 +302,11 @@ impl App {
             session.run = Run::Stopped;
         }
     }
+}
+
+/// Whether `brief` says anything: a blank one is none, and starts nothing natively on its own.
+pub(super) fn has_brief(brief: Option<&str>) -> bool {
+    brief.is_some_and(|brief| !brief.trim().is_empty())
 }
 
 #[cfg(test)]
