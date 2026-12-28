@@ -68,6 +68,9 @@ impl<F: Language> Nesting<F> {
         let mut raw_end = self.raw_end(bytes, 0);
         self.no_regex = false;
         while at < bytes.len() {
+            if F::BLADE {
+                self.marks(at);
+            }
             if raw_end == Some(at) {
                 at += self.end_raw();
                 raw_end = None;
@@ -97,6 +100,9 @@ impl<F: Language> Nesting<F> {
         if raw_end == Some(bytes.len()) {
             self.end_raw();
         }
+        if F::BLADE {
+            self.marks(usize::MAX);
+        }
         operator
     }
 
@@ -124,7 +130,7 @@ impl<F: Language> Nesting<F> {
     /// Ends a script or style: what it left open closes, and its end tag is read as HTML. A Vue
     /// component's value or `{{ }}` closes too: returns how many bytes that takes.
     pub(super) fn end_raw(&mut self) -> usize {
-        let raw = self.open.iter().rposition(|open| open.kind.is_raw());
+        let raw = self.open.iter().rposition(Open::is_raw);
         let mut closer = 0;
         if let Some(raw) = raw {
             closer = Closer::of(self.open[raw].kind).map_or(0, Closer::len);
@@ -151,6 +157,7 @@ impl<F: Language> Nesting<F> {
             indent,
             statement: indent,
             cases: false,
+            directive: false,
             name,
             names,
         });
@@ -161,7 +168,7 @@ impl<F: Language> Nesting<F> {
     fn pop_bracket(&mut self) {
         if self.deeper > 0 {
             self.deeper -= 1;
-        } else if self.open.last().is_some_and(|open| open.kind.is_bracket()) {
+        } else if (self.open.last()).is_some_and(|open| open.kind.is_bracket() && !open.directive) {
             self.open.pop();
         }
     }
@@ -314,6 +321,10 @@ impl<F: Language> Nesting<F> {
         while let Some(end) = find_ignoring_case(line, from, b"</") {
             let rest = &line[end + 2..];
             if rest.len() >= name.len && rest[..name.len].eq_ignore_ascii_case(name.as_bytes()) {
+                if F::BLADE {
+                    // Those of the text, which do nothing in it.
+                    self.marks(end);
+                }
                 self.inside = Inside::Code;
                 return end;
             }
@@ -394,6 +405,9 @@ impl<F: Language> Nesting<F> {
             self.deeper -= 1;
             return end;
         }
+        if F::BLADE && self.closes_loose(name) {
+            return end;
+        }
         let open = self
             .open
             .last()
@@ -404,8 +418,8 @@ impl<F: Language> Nesting<F> {
         let from = self.open.len().saturating_sub(TAG_SEARCH);
         let element = self.open[from..]
             .iter()
-            .rposition(|open| matches!(open.kind, Kind::Tag(_)) && open.name == name);
-        if let Some(element) = element {
+            .rposition(|open| open.is_element() && open.name == name);
+        if let Some(element) = element.filter(|&element| !self.leaves_directive(from + element)) {
             self.open.truncate(from + element);
         }
         end

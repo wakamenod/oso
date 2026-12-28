@@ -12,8 +12,13 @@
 //! - A pass costs what the text's length does: nothing is read more than a few times, but for the first
 //!   `MOST_OPEN` `( … )` with no end, of which no more than `MOST_ARGUMENTS` each are.
 
+mod names;
+
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::ops::Range;
+
+pub(crate) use names::{Role, ends, own_end};
 
 /// The longest `( … )` of a directive that is looked through for its end.
 const MOST_ARGUMENTS: usize = 8 << 10;
@@ -85,31 +90,40 @@ pub fn pieces(text: &str) -> Vec<Piece> {
 /// its `@endif`. One with no end holds nothing, so a name that is not Laravel's needs no list.
 #[must_use]
 pub fn pairs(text: &str, pieces: &[Piece]) -> Vec<(usize, usize)> {
-    let mut open: Vec<(&str, usize)> = Vec::new();
+    let mut open: Vec<(Cow<'_, str>, usize)> = Vec::new();
     // Where each name stands in `open`, the last one last.
-    let mut places: HashMap<&str, Vec<usize>> = HashMap::new();
+    let mut places: HashMap<Cow<'_, str>, Vec<usize>> = HashMap::new();
     let mut found = Vec::new();
     for (index, piece) in pieces.iter().enumerate() {
         if piece.kind != Kind::Directive {
             continue;
         }
-        let name = &text[piece.name.clone()];
+        let name = lowercase(&text[piece.name.clone()]);
         let own = name.strip_prefix("end");
-        let openers = ends(name).iter().copied().chain(own);
+        let openers = names::others_ended(&name).iter().copied().chain(own);
         let place = (openers.filter_map(|name| places.get(name)?.last().copied())).max();
         if let Some(place) = place {
             found.push((open[place].1, index));
             // What was opened inside it has no end.
             for (name, _) in open.drain(place..) {
-                places.get_mut(name).and_then(Vec::pop);
+                places.get_mut(&name).and_then(Vec::pop);
             }
         } else if !(name == "section" && piece.several) {
-            places.entry(name).or_default().push(open.len());
+            places.entry(name.clone()).or_default().push(open.len());
             open.push((name, index));
         }
     }
     found.sort_unstable();
     found
+}
+
+/// `name` as names compare, which ignore case.
+fn lowercase(name: &str) -> Cow<'_, str> {
+    if name.bytes().any(|b| b.is_ascii_uppercase()) {
+        Cow::Owned(name.to_ascii_lowercase())
+    } else {
+        Cow::Borrowed(name)
+    }
 }
 
 /// What a template names, in order, each with where its name is: the `@section`s and the like, from the
@@ -190,15 +204,6 @@ fn slot_tags(
             });
             open.push((tag - 1, name));
         }
-    }
-}
-
-/// The directives that `name` ends, beside the one its own name says.
-fn ends(name: &str) -> &'static [&'static str] {
-    match name {
-        "endif" => &["hasSection", "sectionMissing", "hasStack"],
-        "show" | "stop" | "append" | "overwrite" => &["section"],
-        _ => &[],
     }
 }
 
@@ -347,14 +352,11 @@ impl Reader<'_> {
         }
         let escaped = rest.first() == Some(&b'@');
         let from = self.at + 1 + usize::from(escaped);
-        let Some(name) = self.name(from) else {
+        let Some(len) = name_len(&self.bytes[from..]) else {
             return false;
         };
-        // Its modifiers may stand before the `=`: `@click.prevent`, `@update:name`.
-        let more = (self.bytes[name.end..].iter())
-            .take_while(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':'))
-            .count();
-        if self.bytes.get(name.end + more) == Some(&b'=') {
+        let name = from..from + len;
+        if let Some(more) = modifiers(&self.bytes[name.end..]) {
             self.at = name.end + more;
             return true;
         }
@@ -365,31 +367,13 @@ impl Reader<'_> {
         self.directive(name)
     }
 
-    /// The name of a directive at `from`: letters, digits and `_`, with at most one `::` in it.
-    fn name(&self, from: usize) -> Option<Range<usize>> {
-        let word = |from: usize| {
-            let rest = self.bytes[from..].iter();
-            from + rest
-                .take_while(|b| b.is_ascii_alphanumeric() || **b == b'_')
-                .count()
-        };
-        let mut end = word(from);
-        if end == from {
-            return None;
-        }
-        if self.bytes[end..].starts_with(b"::") && word(end + 2) > end + 2 {
-            end = word(end + 2);
-        }
-        Some(from..end)
-    }
-
     fn directive(&mut self, name: Range<usize>) -> bool {
         let word = &self.text[name.clone()];
         let blanks = (self.bytes[name.end..].iter())
             .take_while(|b| matches!(b, b' ' | b'\t'))
             .count();
         let paren = name.end + blanks;
-        let called = self.bytes.get(paren) == Some(&b'(') && !AT_RULES.contains(&word);
+        let called = self.bytes.get(paren) == Some(&b'(') && !is_at_rule(word.as_bytes());
         let block = match word {
             "verbatim" => Some((Kind::Text, "@endverbatim")),
             "php" if !called => Some((Kind::Php, "@endphp")),
@@ -492,6 +476,36 @@ impl Reader<'_> {
         self.at = equals + 1;
         self.closed(Kind::Value, 1, closer)
     }
+}
+
+/// How long the name of a directive that `text` starts with is: letters, digits and `_`, with at most one
+/// `::` in it.
+pub(crate) fn name_len(text: &[u8]) -> Option<usize> {
+    let word = |text: &[u8]| {
+        text.iter()
+            .take_while(|b| b.is_ascii_alphanumeric() || **b == b'_')
+            .count()
+    };
+    let first = word(text);
+    if first == 0 {
+        return None;
+    }
+    let second = text[first..].strip_prefix(b"::").map_or(0, word);
+    Some(first + if second > 0 { 2 + second } else { 0 })
+}
+
+/// How long the modifiers after an `@name` are, if an `=` follows them: it is an attribute then, as
+/// `@click.prevent="…"` or `@update:name="…"`.
+pub(crate) fn modifiers(after: &[u8]) -> Option<usize> {
+    let more = (after.iter())
+        .take_while(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b':'))
+        .count();
+    (after.get(more) == Some(&b'=')).then_some(more)
+}
+
+/// Whether `name` is an at-rule of CSS that takes a `( … )`.
+pub(crate) fn is_at_rule(name: &[u8]) -> bool {
+    AT_RULES.iter().any(|rule| rule.as_bytes() == name)
 }
 
 /// Where the string opened by the quote at `at` closes, if it does.

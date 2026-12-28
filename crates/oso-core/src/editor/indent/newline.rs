@@ -298,8 +298,8 @@ impl Editor {
 }
 
 /// The most bytes read at a line's start for the closing word it starts with: longer than
-/// the longest, `ensure`, and what may follow it.
-const CLOSING_WORD: usize = 8;
+/// the longest, Blade's `@endsectionMissing` cut where it is told, and what may follow it.
+const CLOSING_WORD: usize = 16;
 
 /// What `RET` inserts at the cursor `at`, given where it is, the answer for the empty line
 /// between brackets if it is between them, and the answer for the last new line.
@@ -413,6 +413,7 @@ pub(super) fn spots(rope: &Rope, cursors: &[usize], mode: Mode) -> Vec<Break> {
             }
             Mode::Json => pair(&[(b'{', b'}'), (b'[', b']')]),
             Mode::Html => tag_pair(rope, start, range.clone(), true),
+            Mode::Blade => pair(&brackets) || tag_pair(rope, start, range.clone(), true),
             Mode::Xml => tag_pair(rope, start, range.clone(), false),
             Mode::Toml => pair(&[(b'[', b']')]),
             _ => false,

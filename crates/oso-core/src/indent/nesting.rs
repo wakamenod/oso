@@ -19,8 +19,9 @@
 //!   Prettier writes; in Go a label sits with its `switch`, as gofmt writes.
 //! - HTML: a void element, a `/>` and a comment open nothing; `<script>`'s text is read as
 //!   JavaScript and `<style>`'s as CSS, one level in from their tag's line. In a Vue component they
-//!   start at their tag's column (`vue`).
+//!   start at their tag's column (`vue`). In a Blade template a directive holds lines too (`blade`).
 
+mod blade;
 mod languages;
 mod scan;
 mod vue;
@@ -29,7 +30,8 @@ use std::marker::PhantomData;
 
 use super::pass::{Head, Lexer, starts_with_word};
 use super::{Answer, Settings};
-pub(super) use languages::{Css, Go, Html, JavaScript, Json, TypeScript, Vue};
+pub(super) use blade::{Mark, Opener};
+pub(super) use languages::{Css, Go, Html, JavaScript, Json, Template, TypeScript, Vue};
 
 /// What a lexer reads its text as.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,6 +51,8 @@ pub(super) trait Language {
     const DIALECT: Dialect;
     /// Whether it is HTML as a Vue component has it (`vue`).
     const VUE: bool = false;
+    /// Whether it is the HTML of a Blade template (`blade`).
+    const BLADE: bool = false;
 
     fn is_anchor(line: &[u8]) -> bool;
 }
@@ -134,10 +138,23 @@ struct Open {
     statement: usize,
     /// Whether a `case` label came directly inside it: it is a `switch`'s body.
     cases: bool,
+    /// Whether it is a Blade directive, by `name`: its `kind` is then that of what it stands in.
+    directive: bool,
     name: Name,
     /// A bit for the name of each element open here and below, so that an end tag that
     /// names none of them is told without a search.
     names: u64,
+}
+
+impl Open {
+    /// Where a line that starts with a closing bracket goes: where the bracket is, but in a directive, which
+    /// it does not close, as any line of it, a level of `size` in.
+    fn closer_column(size: usize) -> impl Fn(&Self) -> usize {
+        move |open| {
+            open.indent
+                .saturating_add(if open.directive { size } else { 0 })
+        }
+    }
 }
 
 /// The operators a JavaScript line that goes on with a statement starts with, a space after:
@@ -170,6 +187,8 @@ pub(super) struct Nesting<F> {
     no_regex: bool,
     /// What a Vue component's start tag at hand says.
     tag: vue::StartTag,
+    /// What a Blade template's directives do.
+    blade: blade::Directives,
     flavor: PhantomData<F>,
 }
 
@@ -206,6 +225,7 @@ impl<F: Language> Lexer for Nesting<F> {
             before: Before::Start,
             no_regex: false,
             tag: vue::StartTag::default(),
+            blade: blade::Directives::default(),
             flavor: PhantomData,
         }
     }
@@ -242,7 +262,85 @@ impl<F: Language> Lexer for Nesting<F> {
     }
 
     fn line(&mut self, text: &str, indent: usize) {
-        let bytes = text.as_bytes();
+        self.read(text.as_bytes(), indent);
+    }
+
+    fn answer(&self, head: &Head, new: bool) -> Option<Answer> {
+        if F::VUE
+            && let Some(column) = self.vue_column(head.text())
+        {
+            return Some(Answer::Column(column));
+        }
+        match self.inside {
+            Inside::Code => {}
+            Inside::Quoted(_) | Inside::Verbatim => return Some(Answer::Keep),
+            Inside::Comment { column, html } => {
+                let stars = (!html).then_some(column);
+                return Some(head.in_comment(new, stars, self.last_indent));
+            }
+        }
+        if self.deeper > 0 {
+            return None;
+        }
+        let text = head.text();
+        let size = self.settings.indent_size();
+        let top = self.open.last();
+        if self.in_code() && matches!(text.first(), Some(b'}' | b')' | b']')) {
+            return Some(Answer::Column(top.map_or(0, Open::closer_column(size))));
+        }
+        if self.has_tags() && text.starts_with(b"</") {
+            // The element the end tag names, which closes what is open inside it; or the
+            // innermost, for a name the line's start does not hold whole.
+            let name = tag_name(&text[2..], F::DIALECT == Dialect::Html && !F::VUE);
+            let tags = || {
+                self.open
+                    .iter()
+                    .rev()
+                    .filter(|open| matches!(open.kind, Kind::Tag(_)))
+            };
+            let element = tags()
+                .find(|open| open.name == name)
+                .or_else(|| tags().next());
+            return Some(Answer::Column(element.map_or(0, |open| open.indent)));
+        }
+        if let Some(open) =
+            top.filter(|open| matches!(open.kind, Kind::StartTag(_)) && !open.directive)
+            && (text.starts_with(b">") || text.starts_with(b"/>"))
+        {
+            return Some(Answer::Column(open.indent));
+        }
+        // A Vue component's scripts and styles are not indented.
+        let edge = F::VUE && self.open.len() == 1 && self.in_code();
+        let size_in = if edge { 0 } else { size };
+        let base = match top {
+            // After a `@case`, as after a `case`; the lines between the first and the `@switch` go with it.
+            Some(open) if open.directive && open.cases => open.indent.saturating_add(2 * size),
+            _ => top.map_or(0, |open| open.indent.saturating_add(size_in)),
+        };
+        if !self.in_code() {
+            return Some(Answer::Column(base));
+        }
+        let column = if self.is_label(text) {
+            match self.dialect {
+                Dialect::Go => top.map_or(0, |open| open.indent),
+                _ => base,
+            }
+        } else if self.continues(text) {
+            self.statement_here().saturating_add(size)
+        } else if top.is_some_and(|open| open.cases && !open.directive)
+            && self.dialect != Dialect::Go
+        {
+            base.saturating_add(size)
+        } else {
+            base
+        };
+        Some(Answer::Column(column))
+    }
+}
+
+impl<F: Language> Nesting<F> {
+    /// Reads a line, `bytes` without its line break, indented to `indent`.
+    pub(super) fn read(&mut self, bytes: &[u8], indent: usize) {
         let start = bytes
             .iter()
             .position(|byte| !matches!(byte, b' ' | b'\t' | b'\r'));
@@ -284,73 +382,6 @@ impl<F: Language> Lexer for Nesting<F> {
         }
     }
 
-    fn answer(&self, head: &Head, new: bool) -> Option<Answer> {
-        if F::VUE
-            && let Some(column) = self.vue_column(head.text())
-        {
-            return Some(Answer::Column(column));
-        }
-        match self.inside {
-            Inside::Code => {}
-            Inside::Quoted(_) | Inside::Verbatim => return Some(Answer::Keep),
-            Inside::Comment { column, html } => {
-                let stars = (!html).then_some(column);
-                return Some(head.in_comment(new, stars, self.last_indent));
-            }
-        }
-        if self.deeper > 0 {
-            return None;
-        }
-        let text = head.text();
-        let size = self.settings.indent_size();
-        let top = self.open.last();
-        if self.in_code() && matches!(text.first(), Some(b'}' | b')' | b']')) {
-            return Some(Answer::Column(top.map_or(0, |open| open.indent)));
-        }
-        if self.has_tags() && text.starts_with(b"</") {
-            // The element the end tag names, which closes what is open inside it; or the
-            // innermost, for a name the line's start does not hold whole.
-            let name = tag_name(&text[2..], F::DIALECT == Dialect::Html && !F::VUE);
-            let tags = || {
-                self.open
-                    .iter()
-                    .rev()
-                    .filter(|open| matches!(open.kind, Kind::Tag(_)))
-            };
-            let element = tags()
-                .find(|open| open.name == name)
-                .or_else(|| tags().next());
-            return Some(Answer::Column(element.map_or(0, |open| open.indent)));
-        }
-        if let Some(open) = top.filter(|open| matches!(open.kind, Kind::StartTag(_)))
-            && (text.starts_with(b">") || text.starts_with(b"/>"))
-        {
-            return Some(Answer::Column(open.indent));
-        }
-        // A Vue component's scripts and styles are not indented.
-        let edge = F::VUE && self.open.len() == 1 && self.in_code();
-        let size_in = if edge { 0 } else { size };
-        let base = top.map_or(0, |open| open.indent.saturating_add(size_in));
-        if !self.in_code() {
-            return Some(Answer::Column(base));
-        }
-        let column = if self.is_label(text) {
-            match self.dialect {
-                Dialect::Go => top.map_or(0, |open| open.indent),
-                _ => base,
-            }
-        } else if self.continues(text) {
-            self.statement_here().saturating_add(size)
-        } else if top.is_some_and(|open| open.cases) && self.dialect != Dialect::Go {
-            base.saturating_add(size)
-        } else {
-            base
-        };
-        Some(Answer::Column(column))
-    }
-}
-
-impl<F: Language> Nesting<F> {
     fn depth(&self) -> usize {
         self.open.len().saturating_add(self.deeper)
     }

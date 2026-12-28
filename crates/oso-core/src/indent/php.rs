@@ -280,21 +280,7 @@ impl Lexer for Php {
     }
 
     fn line(&mut self, text: &str, indent: usize) {
-        let bytes = text.as_bytes();
-        let start = bytes
-            .iter()
-            .position(|byte| !matches!(byte, b' ' | b'\t' | b'\r'));
-        let Some(start) = start else {
-            return;
-        };
-        if std::mem::take(&mut self.unsure) && !bytes[start..].starts_with(b"<?") {
-            self.inside = Inside::Code;
-        }
-        self.last_indent = indent;
-        if matches!(self.inside, Inside::Html | Inside::Code) {
-            self.opens_at = indent;
-        }
-        self.lex(bytes, start, indent);
+        self.read(text.as_bytes(), indent);
     }
 
     fn answer(&self, head: &Head, new: bool) -> Option<Answer> {
@@ -314,6 +300,33 @@ impl Lexer for Php {
 }
 
 impl Php {
+    /// The rules in a piece of code of its own, whose lines go to `indent`: a Blade template's (ADR 0372).
+    pub(super) fn piece(settings: Settings, indent: usize) -> Self {
+        Self {
+            inside: Inside::Code,
+            open: vec![Open::new(Kind::Piece, indent)],
+            ..Self::fresh(settings)
+        }
+    }
+
+    /// Reads a line, `bytes` without its line break, indented to `indent`.
+    pub(super) fn read(&mut self, bytes: &[u8], indent: usize) {
+        let start = bytes
+            .iter()
+            .position(|byte| !matches!(byte, b' ' | b'\t' | b'\r'));
+        let Some(start) = start else {
+            return;
+        };
+        if std::mem::take(&mut self.unsure) && !bytes[start..].starts_with(b"<?") {
+            self.inside = Inside::Code;
+        }
+        self.last_indent = indent;
+        if matches!(self.inside, Inside::Html | Inside::Code) {
+            self.opens_at = indent;
+        }
+        self.lex(bytes, start, indent);
+    }
+
     /// What is open around the piece of PHP at hand, past what the HTML before it left: where an
     /// `endif` looks for its own.
     fn around(&self) -> usize {

@@ -225,3 +225,11 @@ proptest! {
         }
     }
 }
+
+/// Laravel's own ends differ from their openers in case: `@pushOnce` and `@endPushOnce`.
+#[test]
+fn an_end_goes_to_its_opener_whatever_the_case() {
+    let text = "@pushOnce('a') @If(b) @endif @endPushOnce @pushIf(c, 'd') @endPushIf";
+    let pieces = pieces(text);
+    assert_eq!(pairs(text, &pieces), [(0, 3), (1, 2), (4, 5)]);
+}

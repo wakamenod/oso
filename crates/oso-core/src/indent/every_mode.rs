@@ -1,6 +1,6 @@
 //! Every mode's rules and its answer past the budget, for the tests that run them all (ADR
 //! 0115, ADR 0164, ADR 0215, ADR 0343, ADR 0346, ADR 0347, ADR 0348, ADR 0349, ADR 0356, ADR 0359,
-//! ADR 0362, ADR 0363, ADR 0364).
+//! ADR 0362, ADR 0363, ADR 0364, ADR 0372).
 //!
 //! Must not depend on: `buffer` or `editor`; the tests run on ropes alone.
 
@@ -8,14 +8,14 @@ use super::nesting::{Css, Go, Html, JavaScript, Json, Nesting, TypeScript, Vue};
 use super::pass::fallback;
 use super::tests::Rules;
 use super::{
-    Answer, Budget, Line, Settings, bash, c, cpp, css, dart, dockerfile, fundamental, go, groovy,
-    html, java, javascript, json, just, kotlin, markdown, objc, php, python, ruby, rust, sql,
-    swift, toml, typescript, vue, xml, yaml,
+    Answer, Budget, Line, Settings, bash, blade, c, cpp, css, dart, dockerfile, fundamental, go,
+    groovy, html, java, javascript, json, just, kotlin, markdown, objc, php, python, ruby, rust,
+    sql, swift, toml, typescript, vue, xml, yaml,
 };
 use crate::rope::Rope;
 
 /// Every mode's rules, once each, YAML's last.
-pub(super) const ALL_RULES: [Rules; 28] = [
+pub(super) const ALL_RULES: [Rules; 29] = [
     rust,
     ruby,
     c,
@@ -39,6 +39,7 @@ pub(super) const ALL_RULES: [Rules; 28] = [
     json,
     html,
     vue,
+    blade,
     xml,
     javascript,
     typescript,
@@ -49,7 +50,7 @@ pub(super) const ALL_RULES: [Rules; 28] = [
 /// The answer past the budget of the rules of [`ALL_RULES`], in the same order. YAML's
 /// is Fundamental's: a new line copies the nearest non-blank line's indentation.
 pub(super) type Fallback = fn(&Rope, Settings, Line, &mut Budget) -> Answer;
-pub(super) const FALLBACKS: [Fallback; 28] = [
+pub(super) const FALLBACKS: [Fallback; 29] = [
     fallback::<super::rust::Rust>,
     fallback::<super::ruby::Ruby>,
     fallback::<super::c::C<false>>,
@@ -73,6 +74,7 @@ pub(super) const FALLBACKS: [Fallback; 28] = [
     fallback::<Nesting<Json>>,
     fallback::<Nesting<Html>>,
     fallback::<Nesting<Vue>>,
+    fallback::<super::blade::Blade>,
     fallback::<super::xml::Xml>,
     fallback::<Nesting<JavaScript>>,
     fallback::<Nesting<TypeScript>>,
