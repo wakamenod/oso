@@ -30,6 +30,7 @@ mod actions;
 mod apply;
 mod asks;
 mod classes;
+mod codes;
 mod commands;
 mod edits;
 mod ending;
@@ -388,6 +389,7 @@ impl Session {
             trigger_file: start.trigger_file.as_deref(),
             shows_classes: start.shows_classes == Some(ClassText::Contents),
         });
+        self.say_codes_left_out();
         // A queue that is empty takes it.
         let _ = run.request(Asked::Initialize, "initialize", params, INITIALIZE_WAIT);
         Ok(run)

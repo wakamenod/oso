@@ -207,7 +207,7 @@ impl Session {
     /// the rest is kept, and goes to the UI: an open document's as its set, any other's as it
     /// is kept (6b), with those the store's bounds let go.
     fn published(&mut self, run: &mut Run, params: &Value) {
-        let Some(report) = protocol::published(params) else {
+        let Some(report) = protocol::published(params, |uri| self.codes_left_out_at(uri)) else {
             self.reporter
                 .log("a diagnostics report that does not read".into());
             return;

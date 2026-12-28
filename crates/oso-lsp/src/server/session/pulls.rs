@@ -316,7 +316,7 @@ impl Session {
                 return;
             }
         };
-        let Some(answer) = protocol::pulled(&result) else {
+        let Some(answer) = protocol::pulled(&result, self.codes_left_out_of(pull.document)) else {
             self.reporter.log(format!(
                 "request {id} answered with diagnostics that do not read"
             ));

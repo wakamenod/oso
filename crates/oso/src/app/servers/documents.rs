@@ -47,6 +47,7 @@ impl Open {
             id: id.get(),
             uri,
             language_id: language.to_owned(),
+            mode: self.mode,
             text: self.text.clone(),
             revision: self.revision,
         });
@@ -332,6 +333,7 @@ impl App {
             id: id.get(),
             uri,
             language_id: language.to_owned(),
+            mode,
             text: text.clone(),
             revision,
         });

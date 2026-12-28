@@ -77,9 +77,9 @@ pub(crate) enum Pulled {
 
 /// A pull's answer, `None` if it does not read: a `full` one needs its `items`, an
 /// `unchanged` one its `resultId`. The items are read as `publishDiagnostics`' are, within the
-/// same bounds; related documents are not read, as oso does not claim them. A `resultId` past
-/// [`RESULT_ID_BYTES_MAX`] is none.
-pub(crate) fn pulled(result: &Value) -> Option<Pulled> {
+/// same bounds, those of a code in `left_out` left out; related documents are not read, as oso
+/// does not claim them. A `resultId` past [`RESULT_ID_BYTES_MAX`] is none.
+pub(crate) fn pulled(result: &Value, left_out: &[String]) -> Option<Pulled> {
     let result_id = (result.get("resultId"))
         .and_then(Value::as_str)
         .filter(|id| id.len() <= RESULT_ID_BYTES_MAX)
@@ -87,7 +87,7 @@ pub(crate) fn pulled(result: &Value) -> Option<Pulled> {
     match result.get("kind")?.as_str()? {
         "full" => Some(Pulled::Full {
             result_id,
-            diagnostics: bounded(result.get("items")?.as_array()?),
+            diagnostics: bounded(result.get("items")?.as_array()?, left_out),
         }),
         "unchanged" => Some(Pulled::Unchanged {
             result_id: result_id?,

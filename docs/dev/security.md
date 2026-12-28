@@ -1147,13 +1147,19 @@ features beyond the browser (T11).
   rights. Opening a `.ts` file is enough, if the project holds a file with an extension that
   package names, `.vue` or another. So trusting a project covers this as it does a `build.rs`.
   `options = { runExternalCode = false }` under `[lsp.servers.typescript]` turns it off.
-- `phpantom_lsp`, PHP's server ([ADR 0366](adr/0366-php.md)), runs the project's own tools by itself: PHPStan
+- `phpantom_lsp`, PHP's and Blade's server ([ADR 0366](adr/0366-php.md), [ADR 0372](adr/0372-blade.md)), runs the project's own tools by itself: PHPStan
   seconds after a file is opened, a formatter such as Pint when a format is asked for. They are the project's
   code, with the person's rights. **The project's `.phpantom.toml` may name any program as a tool's command.** 1.1.0
   asks nobody, so trusting a PHP project covers all this. An empty command turns a tool off, there or in the
   person's own `phpantom_lsp/.phpantom.toml`, but the project's file wins over the person's. Only
   `enabled = false` under `[lsp.servers.phpantom_lsp]` is sure. oso says `workspaceTrusted: true` at the start,
   for the releases that ask. In a project that is not trusted no server starts, so nothing runs.
+
+  It does so for a Blade template too: PHPStan ran each time one was opened and saved. For text not saved yet the server
+  writes a `.phpantom-….php` beside the file for a short while, and gives PHPStan that. oso leaves the server's
+  `unknown_variable` out in templates. Which codes are left out is oso's own table and the `leave-out` of the person's
+  `config.toml`; nothing in a project changes that. The project's `.phpantom.toml` can hide the server's
+  diagnostics by itself, as before. `*LSP*` names what oso leaves out.
 
   From oso's environment it gets the base variables and `XDG_CONFIG_HOME`, by which it finds the person's file.
   That variable is a path and holds no setting itself. The tools the server starts get the same variables, and

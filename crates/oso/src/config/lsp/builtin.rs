@@ -65,6 +65,7 @@ pub(super) fn entry(name: &str, modes: &[Mode], command: &[&str]) -> Entry {
         shows_classes: None,
         beside: false,
         needs: None,
+        leaves_out: Vec::new(),
     }
 }
 
@@ -335,8 +336,8 @@ fn sourcekit_lsp() -> Entry {
     }
 }
 
-/// `phpantom_lsp` for PHP (ADR 0366). It runs the project's own PHPStan and the like by itself, which
-/// security.md says.
+/// `phpantom_lsp` for PHP (ADR 0366) and Blade (ADR 0372). It runs the project's own PHPStan and
+/// the like by itself, which security.md says.
 fn phpantom_lsp() -> Entry {
     Entry {
         // Where `cargo install` puts it.
@@ -346,7 +347,10 @@ fn phpantom_lsp() -> Entry {
         // It starts only for a project the person trusted, so its own question would ask the same
         // again. 1.1.0 knows neither the question nor the setting.
         options: Some(json!({"workspaceTrusted": true})),
-        ..entry("phpantom_lsp", &[Mode::Php], &["phpantom_lsp"])
+        // An error on each variable that may be missing, as in `{{ $a ?? 'b' }}` or an `@isset`: a
+        // template's come from outside it.
+        leaves_out: vec![(Mode::Blade, vec!["unknown_variable".into()])],
+        ..entry("phpantom_lsp", &[Mode::Php, Mode::Blade], &["phpantom_lsp"])
     }
 }
 

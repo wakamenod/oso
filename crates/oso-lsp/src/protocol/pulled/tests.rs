@@ -11,6 +11,11 @@ use serde_json::json;
 use super::*;
 use crate::limits::{DIAGNOSTICS_MAX, RESULT_ID_BYTES_MAX};
 
+/// An answer read with nothing left out.
+fn read(result: &Value) -> Option<Pulled> {
+    pulled(result, &[])
+}
+
 fn item(severity: i64) -> Value {
     json!({
         "range": {"start": {"line": 0, "character": 1}, "end": {"line": 0, "character": 2}},
@@ -66,7 +71,7 @@ fn a_pull_names_the_document_its_identifier_and_the_last_result() {
 
 #[test]
 fn a_full_answer_reads_its_result_id_and_items_and_an_unchanged_one_its_result_id() {
-    let full = pulled(&json!({"kind": "full", "resultId": "3", "items": [item(2), item(1)]}));
+    let full = read(&json!({"kind": "full", "resultId": "3", "items": [item(2), item(1)]}));
     let Some(Pulled::Full {
         result_id,
         diagnostics,
@@ -78,29 +83,29 @@ fn a_full_answer_reads_its_result_id_and_items_and_an_unchanged_one_its_result_i
     assert_eq!(diagnostics.len(), 2);
     assert_eq!(diagnostics[0].severity, Severity::Warning);
     assert_eq!(
-        pulled(&json!({"kind": "full", "items": []})),
+        read(&json!({"kind": "full", "items": []})),
         Some(Pulled::Full {
             result_id: None,
             diagnostics: Vec::new(),
         })
     );
     assert_eq!(
-        pulled(&json!({"kind": "unchanged", "resultId": "3"})),
+        read(&json!({"kind": "unchanged", "resultId": "3"})),
         Some(Pulled::Unchanged {
             result_id: "3".into()
         })
     );
-    assert_eq!(pulled(&json!({"kind": "unchanged"})), None, "it names none");
-    assert_eq!(pulled(&json!({"kind": "full"})), None, "no items");
-    assert_eq!(pulled(&json!({"kind": "partial", "items": []})), None);
-    assert_eq!(pulled(&Value::Null), None);
+    assert_eq!(read(&json!({"kind": "unchanged"})), None, "it names none");
+    assert_eq!(read(&json!({"kind": "full"})), None, "no items");
+    assert_eq!(read(&json!({"kind": "partial", "items": []})), None);
+    assert_eq!(read(&Value::Null), None);
 }
 
 #[test]
 fn a_full_answer_keeps_the_most_severe_within_the_bound() {
     let mut items: Vec<Value> = (0..DIAGNOSTICS_MAX).map(|_| item(3)).collect();
     items.push(item(1));
-    let Some(Pulled::Full { diagnostics, .. }) = pulled(&json!({"kind": "full", "items": items}))
+    let Some(Pulled::Full { diagnostics, .. }) = read(&json!({"kind": "full", "items": items}))
     else {
         panic!("a full answer");
     };
@@ -119,7 +124,7 @@ fn a_full_answer_keeps_the_most_severe_within_the_bound() {
 fn a_result_id_past_its_bound_is_none() {
     let at = "r".repeat(RESULT_ID_BYTES_MAX);
     let past = "r".repeat(RESULT_ID_BYTES_MAX + 1);
-    let id_of = |id: &str| match pulled(&json!({"kind": "full", "resultId": id, "items": []})) {
+    let id_of = |id: &str| match read(&json!({"kind": "full", "resultId": id, "items": []})) {
         Some(Pulled::Full { result_id, .. }) => result_id,
         other => panic!("{other:?}"),
     };
@@ -130,7 +135,7 @@ fn a_result_id_past_its_bound_is_none() {
         "never cut: a cut one names another result"
     );
     assert_eq!(
-        pulled(&json!({"kind": "unchanged", "resultId": past})),
+        read(&json!({"kind": "unchanged", "resultId": past})),
         None,
         "an unchanged answer with no id oso keeps does not read"
     );
@@ -197,10 +202,10 @@ fn any_json() -> impl Strategy<Value = Value> {
 proptest! {
     #[test]
     fn fuzz(value in any_json()) {
-        let _ = pulled(&value);
+        let _ = read(&value);
         let _ = pulling(&value);
         let _ = retriggered(&value);
-        let _ = pulled(&json!({"kind": "full", "items": [value.clone()]}));
-        let _ = pulled(&json!({"kind": "unchanged", "resultId": value}));
+        let _ = read(&json!({"kind": "full", "items": [value.clone()]}));
+        let _ = read(&json!({"kind": "unchanged", "resultId": value}));
     }
 }

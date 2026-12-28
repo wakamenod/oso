@@ -42,6 +42,7 @@ pub(super) fn start_of(
         shows_classes: entry.shows_classes,
         imports_by: entry.imports_by,
         needs: entry.needs.map(|needs| needs.of),
+        leaves_out: entry.leaves_out.clone(),
     }
 }
 

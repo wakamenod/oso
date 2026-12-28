@@ -2567,12 +2567,13 @@ oso gives it a directory of its own, as Java's, but one for a project. A start m
 
 ## PHP's server is `phpantom_lsp`, as amended
 
-Amended by [ADR 0366](0366-php.md) (the author, 2026-12-26), its step 5. The table (Which servers) gains a
+Amended by [ADR 0366](0366-php.md) (the author, 2026-12-26), its step 5, and by [ADR 0372](0372-blade.md) (the author,
+2026-12-28), its step 4. The table (Which servers) gains a
 row:
 
 | Modes | Server | Found | Settings oso sends |
 |---|---|---|---|
-| PHP | `phpantom_lsp` | `PATH`, then Cargo's `bin` | `workspaceTrusted = true` |
+| PHP, Blade | `phpantom_lsp` | `PATH`, then Cargo's `bin` | `workspaceTrusted = true`; in Blade its `unknown_variable` is left out |
 
 It runs the project's own PHPStan and the like by itself, as `security.md` says. It is never taken from the project.
 
