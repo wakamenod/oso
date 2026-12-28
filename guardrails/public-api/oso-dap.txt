@@ -426,7 +426,7 @@ impl oso_dap::session::Session
 pub fn oso_dap::session::Session::breakpoints(&self, oso_dap::ask::FileBreakpoints)
 pub fn oso_dap::session::Session::end(&self)
 pub fn oso_dap::session::Session::order(&self, u64, oso_dap::session::Order)
-pub fn oso_dap::session::Session::quit(&self)
+pub fn oso_dap::session::Session::quit(&[&Self], core::time::Duration)
 pub fn oso_dap::session::Session::start(usize, oso_dap::session::Gate, oso_dap::session::Wake, oso_dap::session::Waits) -> std::io::error::Result<Self>
 pub fn oso_dap::session::Session::take_report(&self) -> core::option::Option<oso_dap::session::Report>
 impl core::ops::drop::Drop for oso_dap::session::Session

@@ -2529,6 +2529,11 @@ bar of a diagnostic there, whose left edge stays in view. A fold's line has the 
 fold has one. A file with no language server gets the column with its first breakpoint, and loses it
 with its last ([ADR 0371](adr/0371-a-debugger.md)).
 
+`C-c b` is the debugger's menu; its steps (`n`, `s`, `f`, `c`, `z`) leave it open. `debug` asks in the minibuffer for the program
+and then for its build. A stop moves the cursor to its line if the selected window shows a file of the project and no prompt
+is open; else the echo area alone says it. The program's output is a buffer of its own, `*debug output: NAME*`, which opens by itself
+only when the program failed, in the window of the build's output if there is one.
+
 None of these is remembered across starts. Each starts as `[aids]` in `config.toml` says, and
 a switch made with its command stands until that setting changes in the file
 ([ADR 0108](adr/0108-the-user-configuration-file.md)).

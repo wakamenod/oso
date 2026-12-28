@@ -163,6 +163,22 @@ fn apps_running(editor: &Editor, apps: &[BufferId]) -> Option<String> {
     }
 }
 
+/// What quitting says of the programs under the debugger whose outputs are `debugged`, which end with oso
+/// (ADR 0371).
+fn debugged(editor: &Editor, debugged: &[BufferId]) -> Option<String> {
+    match debugged.len() {
+        0 => None,
+        1 => Some(format!(
+            "1 program is debugged in {}",
+            names(editor, debugged)
+        )),
+        n => Some(format!(
+            "{n} programs are debugged in {}",
+            names(editor, debugged)
+        )),
+    }
+}
+
 fn save_buffers_kill_terminal(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     // An exit that waited for the terminals asks again, and waits again only on `w`; a
     // restart that waited for the native sessions is cancelled (ADR 0165, part 4b).
@@ -172,6 +188,8 @@ fn save_buffers_kill_terminal(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandE
     let runs: Vec<BufferId> = ctx.editor.git_runs().collect();
     let shells: Vec<BufferId> = ctx.editor.shell_runs().collect();
     let apps: Vec<BufferId> = ctx.editor.flutter_runs().collect();
+    // `w` does not wait for these: a program at a breakpoint never ends by itself.
+    let programs: Vec<BufferId> = ctx.editor.debug_sessions().collect();
     // Comments of the person's not sent yet are lost with the editor when their review could
     // not be saved, and a draft always (ADR 0122, step 6), and work and programs in terminals
     // end with it (ADR 0120,
@@ -203,6 +221,7 @@ fn save_buffers_kill_terminal(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandE
     }
     lost.extend(shells_running(ctx.editor, &shells));
     lost.extend(apps_running(ctx.editor, &apps));
+    lost.extend(debugged(ctx.editor, &programs));
     let work = [&turns, &jobs, &runs, &shells, &apps]
         .into_iter()
         .any(|ends| !ends.is_empty());
@@ -660,6 +679,18 @@ mod tests {
         assert_eq!(
             label(&mut editor),
             "2 Flutter apps run in *flutter: a*, *flutter: b*; exit anyway? (y, n or w)"
+        );
+    }
+
+    #[test]
+    fn an_exit_names_the_programs_that_are_debugged() {
+        let mut editor = editor("");
+        let output = editor.add_debug_output(std::path::Path::new("/p/shop"));
+        editor.set_debugging(output, true);
+        (run(&mut editor, "save-buffers-kill-terminal", Args::NONE).0).unwrap();
+        assert_eq!(
+            editor.prompt().unwrap().label(),
+            "1 program is debugged in *debug output: shop*; exit anyway? (y or n)"
         );
     }
 

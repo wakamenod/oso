@@ -26,6 +26,8 @@ mod tool;
 mod visited;
 mod wire;
 
+pub(super) use arguments::split;
+
 use super::App;
 
 /// Flutter's state in the app.

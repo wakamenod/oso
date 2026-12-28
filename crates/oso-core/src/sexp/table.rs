@@ -143,6 +143,7 @@ impl Table {
             | Mode::Run
             | Mode::Tests
             | Mode::FlutterLog
+            | Mode::DebugOutput
             | Mode::Device
             | Mode::Previews
             | Mode::Jejeje

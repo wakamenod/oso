@@ -3,7 +3,7 @@
 //!
 //! Must not depend on: `dispatch`, `app` or winit; menus are data.
 
-use super::{BuiltInMenu, exit};
+use super::{BuiltInMenu, exit, stay};
 
 /// Runs (ADR 0361), on `C-c c`: running a command, and going to its errors.
 pub(super) const RUN: BuiltInMenu = BuiltInMenu {
@@ -40,17 +40,38 @@ pub(super) const RUN: BuiltInMenu = BuiltInMenu {
     describe: None,
 };
 
-/// The debugger's (ADR 0371), on `C-c b`: its breakpoints.
+/// The debugger's (ADR 0371), on `C-c b`: a program's steps, its start and end, and its
+/// breakpoints.
 pub(super) const DEBUG: BuiltInMenu = BuiltInMenu {
     name: "debug",
     title: "Debug",
-    groups: &[(
-        "Breakpoints",
-        &[
-            exit("b", "debug-toggle-breakpoint", "toggle here"),
-            exit("l", "debug-list-breakpoints", "list"),
-        ],
-    )],
+    groups: &[
+        (
+            "Step",
+            &[
+                stay("n", "debug-next", "next line"),
+                stay("s", "debug-step", "into the call"),
+                stay("f", "debug-finish", "out of it"),
+                stay("c", "debug-continue", "continue"),
+                stay("z", "debug-pause", "pause"),
+            ],
+        ),
+        (
+            "Program",
+            &[
+                exit("d", "debug", "start\u{2026}"),
+                exit("k", "debug-quit", "quit"),
+                exit("o", "debug-show-output", "output"),
+            ],
+        ),
+        (
+            "Breakpoints",
+            &[
+                exit("b", "debug-toggle-breakpoint", "toggle here"),
+                exit("l", "debug-list-breakpoints", "list"),
+            ],
+        ),
+    ],
     describe: None,
 };
 

@@ -5,8 +5,9 @@
 //! whose `n` gives the names back; and the question at an exit about the devices oso turned on,
 //! whose `n` leaves them on and exits (ADR 0357). A question with keys of its own (ADR 0072,
 //! "Questions with keys of their own, as amended") runs its command on every key, `n` too, so
-//! `ask_keyed` has its callers named as well: `C-x s`, and the question about unsaved files
-//! before a run (ADR 0361).
+//! `ask_keyed` has its callers named as well: `C-x s`, the question about unsaved files
+//! before a run (ADR 0361), and whether a program to be debugged was built from the files as they are,
+//! whose `n` starts it with no breakpoint (ADR 0371).
 //!
 //! Must not depend on: the file system or the other checks; it sees only tokens.
 //!
@@ -42,10 +43,11 @@ pub const CALLERS: [&str; 5] = [
 
 /// Where [`KEYED_ASKER`] is defined, and its callers. Another needs the author's word and an
 /// ADR.
-pub const KEYED: [&str; 3] = [
+pub const KEYED: [&str; 4] = [
     "crates/oso-core/src/editor/prompts/keyed.rs",
     "crates/oso/src/commands/save_some.rs",
     "crates/oso/src/app/runs/unsaved.rs",
+    "crates/oso/src/app/debug/start.rs",
 ];
 
 /// The way of asking a question with keys of its own.
@@ -190,6 +192,7 @@ mod tests {
             ),
             ("crates/oso/src/commands/save_some.rs", ask),
             ("crates/oso/src/app/runs/unsaved.rs", ask),
+            ("crates/oso/src/app/debug/start.rs", ask),
         ];
         assert_eq!(keyed_problems(&files(&list)), Vec::<String>::new());
         list.push(("crates/oso/src/commands/restart.rs", ask));
@@ -199,7 +202,7 @@ mod tests {
             found[0].starts_with("crates/oso/src/commands/restart.rs:1:"),
             "{found:?}"
         );
-        assert_eq!(keyed_problems(&files(&list[..2])).len(), 1);
+        assert_eq!(keyed_problems(&files(&list[..3])).len(), 1);
     }
 
     const TASK_LIST: &str =

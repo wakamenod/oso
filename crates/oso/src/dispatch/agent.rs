@@ -514,6 +514,7 @@ fn has_own_keys(mode: Mode) -> bool {
         | Mode::Run
         | Mode::Tests
         | Mode::FlutterLog
+        | Mode::DebugOutput
         | Mode::Device
         | Mode::Previews
         | Mode::Jejeje

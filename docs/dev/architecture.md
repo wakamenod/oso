@@ -49,8 +49,8 @@ crates/
 │                   (ADR 0138)
 ├── oso-dap/        the debug adapter client: the protocol's messages and
 │                   their bounds, over oso-lsp's framing and JSON, and a
-│                   session's threads and its end; nothing but tests
-│                   uses it yet (ADR 0371)
+│                   session's threads and its end; the tip crate uses it
+│                   (ADR 0371)
 ├── oso-browser/    the browser in a pane: CEF's C API, generated for one
 │                   API version, loading CEF's framework after its checks,
 │                   starting, pumping and ending CEF and its pages,
@@ -127,7 +127,7 @@ dependencies are ([ADR 0157](adr/0157-highlighting-html-css-json-and-yaml.md),
 tip crate and `oso-dap` use it ([ADR 0138](adr/0138-language-servers.md)): `app/servers.rs` starts one
 server per project root and entry, and the fake server the tests run against is a binary of
 dev builds only. `oso-dap` depends on `oso-core`, on `oso-platform` for the adapter's process, and on `oso-lsp` for its framing and its reading of
-JSON, and only the tip crate is to use it ([ADR 0371](adr/0371-a-debugger.md)). `oso-browser` depends on `oso-platform` only, and only the tip crate and
+JSON, and only the tip crate uses it ([ADR 0371](adr/0371-a-debugger.md)): `app/debug.rs` starts one session per project root, two in all. `oso-browser` depends on `oso-platform` only, and only the tip crate and
 `oso-browser-helper` use it, each with its `browser` feature, on macOS
 ([ADR 0206](adr/0206-a-browser-in-a-pane-through-cef.md)). `oso-browser-helper` is the
 executable of the helper apps CEF starts, and `OSO_BROWSER=1 just install` and `just dev-bundle`
@@ -1085,6 +1085,10 @@ The UI thread never blocks on I/O or parsing:
   way, with their messages, which `editor/results/page/messages.rs` alone lays out. So do the breakpoints of a project
   (`editor/breakpoints.rs`, [ADR 0371](adr/0371-a-debugger.md)). `g` in the diagnostics asks for the
   float's rows with no float (`DiagnosticsRequest`), and the thread that makes them narrows them.
+- The debugger (`app/debug.rs`, [ADR 0371](adr/0371-a-debugger.md)) goes on as runs do: commands leave requests in the editor,
+  and the host takes them after each event. A start waits for its prompts, its build and the looks at the disk, one at a time
+  (`app/debug/start.rs`); the build is a run whose end the start is told of (`app/runs/debugged.rs`). The looks are made on a
+  thread, `oso-debug-look`, as is the one at the file of a stop. The session's own threads are `oso-dap`'s.
 - Applying a list's changes (`editor/results/applying.rs`, host half `app/results/applying.rs`) opens the
   files unshown, eight at a time, and judges each on the UI thread. A thread, `oso-apply`, finds each
   line's place in a snapshot of its buffer (`editor/results/place.rs`), by the file's stamp and number or

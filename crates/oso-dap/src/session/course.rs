@@ -241,7 +241,7 @@ impl Course {
         }
     }
 
-    /// oso quits: the signals are sent, so the adapter is asked for nothing.
+    /// oso quits and waits no longer: the signals are sent, so the adapter is asked for nothing more.
     pub(super) fn quit(&mut self) {
         if !self.ending() {
             self.state = State::Ending(Over::Asked);

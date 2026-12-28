@@ -27,6 +27,7 @@ pub(in crate::editor) fn kept_as_users(buffer: &Buffer) -> bool {
         Mode::Run,
         Mode::Tests,
         Mode::FlutterLog,
+        Mode::DebugOutput,
         Mode::Device,
         Mode::Previews,
     ];

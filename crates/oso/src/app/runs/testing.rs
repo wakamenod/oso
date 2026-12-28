@@ -150,6 +150,7 @@ impl App {
             root,
             secret: false,
             row: Some(row),
+            debug: None,
         });
     }
 

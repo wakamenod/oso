@@ -35,7 +35,7 @@ const INTERVAL: Duration = Duration::from_secs(1);
 const INTERVAL: Duration = Duration::from_millis(50);
 
 /// What a look at a visited path found. The device and inode go in the stamp.
-fn state_of(look: io::Result<Metadata>) -> DiskState {
+pub(crate) fn state_of(look: io::Result<Metadata>) -> DiskState {
     match look {
         Ok(metadata) if !metadata.is_file() => DiskState::NotAFile,
         Ok(metadata) => stamp_of(&metadata).map_or(DiskState::Unknown, DiskState::File),

@@ -143,6 +143,7 @@ pub oso_core::buffer::Mode::CopyView
 pub oso_core::buffer::Mode::Cpp
 pub oso_core::buffer::Mode::Css
 pub oso_core::buffer::Mode::Dart
+pub oso_core::buffer::Mode::DebugOutput
 pub oso_core::buffer::Mode::Device
 pub oso_core::buffer::Mode::Diff
 pub oso_core::buffer::Mode::Directory
@@ -2433,6 +2434,44 @@ impl core::fmt::Display for oso_core::editor::CursorError
 pub fn oso_core::editor::CursorError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::CursorError
 impl core::marker::StructuralPartialEq for oso_core::editor::CursorError
+pub enum oso_core::editor::DebugRequest
+pub oso_core::editor::DebugRequest::Build
+pub oso_core::editor::DebugRequest::Build::command: alloc::string::String
+pub oso_core::editor::DebugRequest::Go
+pub oso_core::editor::DebugRequest::Go::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::DebugRequest::Go::by: oso_core::editor::DebugStep
+pub oso_core::editor::DebugRequest::Made(bool)
+pub oso_core::editor::DebugRequest::Quit
+pub oso_core::editor::DebugRequest::Quit::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::DebugRequest::Replace
+pub oso_core::editor::DebugRequest::ShowOutput
+pub oso_core::editor::DebugRequest::ShowOutput::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::DebugRequest::Start
+pub oso_core::editor::DebugRequest::Start::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::DebugRequest::Start::line: alloc::string::String
+impl core::clone::Clone for oso_core::editor::DebugRequest
+pub fn oso_core::editor::DebugRequest::clone(&self) -> oso_core::editor::DebugRequest
+impl core::cmp::Eq for oso_core::editor::DebugRequest
+impl core::cmp::PartialEq for oso_core::editor::DebugRequest
+pub fn oso_core::editor::DebugRequest::eq(&self, &oso_core::editor::DebugRequest) -> bool
+impl core::fmt::Debug for oso_core::editor::DebugRequest
+pub fn oso_core::editor::DebugRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::DebugRequest
+pub enum oso_core::editor::DebugStep
+pub oso_core::editor::DebugStep::Continue
+pub oso_core::editor::DebugStep::Into
+pub oso_core::editor::DebugStep::Out
+pub oso_core::editor::DebugStep::Over
+pub oso_core::editor::DebugStep::Pause
+impl core::clone::Clone for oso_core::editor::DebugStep
+pub fn oso_core::editor::DebugStep::clone(&self) -> oso_core::editor::DebugStep
+impl core::cmp::Eq for oso_core::editor::DebugStep
+impl core::cmp::PartialEq for oso_core::editor::DebugStep
+pub fn oso_core::editor::DebugStep::eq(&self, &oso_core::editor::DebugStep) -> bool
+impl core::fmt::Debug for oso_core::editor::DebugStep
+pub fn oso_core::editor::DebugStep::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::DebugStep
+impl core::marker::StructuralPartialEq for oso_core::editor::DebugStep
 pub enum oso_core::editor::DeviceRequest
 pub oso_core::editor::DeviceRequest::Choose(alloc::string::String)
 pub oso_core::editor::DeviceRequest::ConfirmShutDown
@@ -5102,6 +5141,17 @@ pub fn oso_core::editor::Editor::add_buffer(&mut self, oso_core::buffer::Buffer)
 pub fn oso_core::editor::Editor::buffers_by_recency(&self) -> alloc::vec::Vec<oso_core::buffer::BufferId>
 pub fn oso_core::editor::Editor::restore_buffer_order(&mut self, &[oso_core::buffer::BufferId])
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::add_debug_output(&mut self, &std::path::Path) -> oso_core::buffer::BufferId
+pub fn oso_core::editor::Editor::append_debug_output(&mut self, oso_core::buffer::BufferId, &str)
+pub fn oso_core::editor::Editor::breakpoints_as_built(&self, &std::path::Path) -> alloc::vec::Vec<(std::path::PathBuf, alloc::vec::Vec<oso_core::editor::BuiltRow>)>
+pub fn oso_core::editor::Editor::breakpoints_changed(&self) -> u64
+pub fn oso_core::editor::Editor::debug_sessions(&self) -> impl core::iter::traits::iterator::Iterator<Item = oso_core::buffer::BufferId> + '_
+pub fn oso_core::editor::Editor::empty_debug_output(&mut self, oso_core::buffer::BufferId)
+pub fn oso_core::editor::Editor::line_since_built(&self, &std::path::Path, usize) -> (usize, bool)
+pub fn oso_core::editor::Editor::request_debug(&mut self, oso_core::editor::DebugRequest)
+pub fn oso_core::editor::Editor::set_debugging(&mut self, oso_core::buffer::BufferId, bool)
+pub fn oso_core::editor::Editor::take_debug_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::DebugRequest>
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::add_device(&mut self, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> oso_core::buffer::BufferId
 pub fn oso_core::editor::Editor::device_key_quoted(&self) -> bool
 pub fn oso_core::editor::Editor::device_reads_keys(&self) -> core::option::Option<oso_core::buffer::BufferId>
@@ -7647,6 +7697,7 @@ pub fn oso_core::editor::completion_label_kept(&str) -> bool
 pub fn oso_core::editor::completion_mode_kept(&str) -> bool
 pub fn oso_core::editor::google_previews(&str) -> core::option::Option<&'static [&'static str]>
 pub fn oso_core::editor::row_text(&str) -> alloc::string::String
+pub type oso_core::editor::BuiltRow = (usize, core::result::Result<usize, oso_core::buffer::Unplaced>)
 pub type oso_core::editor::LineMoves<'a> = &'a dyn core::ops::function::Fn(&[u8], oso_core::review::Side, u32) -> core::option::Option<u32>
 pub type oso_core::editor::OwnPreviews = std::collections::hash::map::HashMap<alloc::string::String, alloc::vec::Vec<core::option::Option<alloc::string::String>>>
 pub type oso_core::editor::RunWords = (core::ops::range::Range<usize>, oso_core::editor::RunSeverity)

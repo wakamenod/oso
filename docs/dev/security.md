@@ -222,6 +222,7 @@ features beyond the browser (T11).
 | Terminal (explicit user action) | yes | yes |
 | Finding and searching the project's files (in-process) | yes | yes |
 | Language servers | no | yes |
+| Debugger | no | yes |
 | Formatters, format on save | no | yes |
 | Git write operations (commit, push, rebase; hooks run) | no | yes |
 | Agent review (the `git` CLI; no hooks or monitor, clean filters run) | no | yes |
@@ -830,8 +831,24 @@ features beyond the browser (T11).
   A recipe marked `[confirm]` does not run: that is `just`'s own refusal when its input is closed, seen with
   1.52.0. Untrusting the project ends a recipe that runs, as `C-x k` in its buffer does; what the recipe did
   before stays. The log has the number of arguments alone, and what the recipe wrote is withheld from agents.
-- **A debugging session** ([ADR 0371](adr/0371-a-debugger.md)) starts a debug adapter that the person installed. `oso-dap`
-  can do this now, but no command does yet: the text on what starts, when and in which project comes with that command.
+- **A debugging session** ([ADR 0371](adr/0371-a-debugger.md)) starts a debug adapter that the person installed, and the adapter
+  starts the person's program. **The program runs with the person's rights,** what an agent wrote in it too, as in a run.
+  - **It starts only at the person's command, and only in a trusted project,** which is looked at again just before the start.
+    Nothing starts by itself, and nothing in a repository says what to debug: no `launch.json` is read. The build before it is a
+    run (below), with the command that the person sees in the prompt. Where oso did not see the program built, it sends
+    breakpoints only once the person says that it was built from the files as they are.
+  - **The adapter is `lldb-dap`** from the chosen developer directory or the Command Line Tools, else from `PATH` without the
+    project. It is found by metadata, and nothing is run to find it. It runs in an empty directory of oso's, made private and
+    refused if it is a link, another's or holds anything; the program runs in the root. The program is a regular file under the
+    root, links followed, looked at just before the start. Its words are split with no shell.
+  - **Neither gets a variable of the person's shell, of oso or of an agent's session:** the process module's list and
+    `DEVELOPER_DIR` are all there is.
+  - **LLDB** takes no script from a program's debug information, and downloads none. The person's own `~/.lldbinit` is read.
+    oso sends no expression.
+  - **What the program prints and where it stops is told to no agent:** the output's buffer is withheld, and so is what the
+    echo area says of it. A stop moves the cursor, which an agent can see. A path that the adapter names opens by itself only
+    if it is a regular file under the root.
+  - **macOS may ask for an administrator's password** the first time in a login session. oso neither sees nor answers that.
   - **A gate of the caller's is asked on the session's thread just before the start.** One that says no, or an end asked for
     by then, starts nothing. The adapter is never started again by itself. It gets the process module's environment and a
     group of its own. The log has the number of its arguments alone.
@@ -847,8 +864,10 @@ features beyond the browser (T11).
     process noted that is still there gets `SIGTERM`, 5 s, and `SIGKILL`: the program, whose group is another, and what it
     started. An adapter that floods or breaks the protocol is ended the same way; after one that died, what it left is.
     A process whose parent ended before oso looked is not found, and stays.
-  - **When oso quits or restarts,** `SIGTERM` goes at once to the adapter's group and to each process of its that is found
-    then, and oso does not wait. No session is carried over a restart. **A program that ignores `SIGTERM` can stay.**
+  - **When oso quits or restarts,** each adapter is asked to end its program, as when the person ends the session, and oso
+    waits for them at most 1 s, all together. What is left then gets `SIGTERM`, the adapter's group and each process of its
+    that is found, and oso does not wait for that. So past that second **a program that ignores `SIGTERM` can stay.** No
+    session is carried over a restart.
   - **When oso crashes or is killed,** oso can end nothing. The system closes the adapter's input, and it is left to the
     adapter to end the program. In a trial of 2026-12-28, Apple's `lldb-dap` did so with a program that stood at a
     breakpoint; one that ran was not tried. An adapter that ignores its closed input stays, and so does the program. The next

@@ -24,7 +24,7 @@ const PLACE_CELLS: usize = 40;
 
 /// A command that waits for its root's files.
 pub(super) struct Held {
-    asked: Asked,
+    pub(super) asked: Asked,
     waits: Waits,
 }
 
@@ -125,7 +125,7 @@ impl App {
         }
     }
 
-    pub(super) fn is_open(&self, question: PromptId) -> bool {
+    pub(in crate::app) fn is_open(&self, question: PromptId) -> bool {
         (self.editor.prompts().iter()).any(|prompt| prompt.id() == question)
     }
 }

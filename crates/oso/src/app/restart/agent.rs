@@ -71,6 +71,8 @@ impl App {
         let shells: Vec<BufferId> = self.editor.shell_runs().collect();
         // A Flutter app too (ADR 0343).
         let apps: Vec<BufferId> = self.editor.flutter_runs().collect();
+        // And a program under the debugger (ADR 0371).
+        let debugged: Vec<BufferId> = self.editor.debug_sessions().collect();
         let mut said = Vec::new();
         if !runs.is_empty() {
             said.push(format!("git's runs in {}", names(&runs)));
@@ -80,6 +82,9 @@ impl App {
         }
         if !apps.is_empty() {
             said.push(format!("Flutter apps in {}", names(&apps)));
+        }
+        if !debugged.is_empty() {
+            said.push(format!("programs debugged in {}", names(&debugged)));
         }
         if !background.is_empty() {
             said.push(format!("background work in {}", names(&background)));

@@ -28,7 +28,7 @@ const POLL: Duration = Duration::from_millis(10);
 /// debugger ended, which takes it along.
 const GRACE: Duration = Duration::from_millis(250);
 
-/// The adapter's process and those noted as started by it, shared so that a quit can end them at once.
+/// The adapter's process and those noted as started by it, shared so that a quit can signal them.
 #[derive(Clone, Default)]
 pub(super) struct Processes(Arc<Mutex<Known>>);
 
@@ -82,7 +82,8 @@ impl Processes {
         }
     }
 
-    /// Asks the adapter's group, and each process that it started, to end, with no wait, as oso quits.
+    /// Asks the adapter's group, and each process that it started, to end, with no wait, as oso quits and the
+    /// session was not over in time.
     pub(super) fn terminate(&self) {
         self.look();
         let mut known = self.known();
@@ -163,7 +164,7 @@ impl Processes {
 }
 
 /// Waits at most `wait` until `done`; whether it is.
-fn until(wait: Duration, mut done: impl FnMut() -> bool) -> bool {
+pub(super) fn until(wait: Duration, mut done: impl FnMut() -> bool) -> bool {
     let deadline = Instant::now() + wait;
     loop {
         if done() {

@@ -55,7 +55,7 @@ mod editorconfig;
 mod error;
 mod identity;
 mod resolve;
-mod watch;
+pub(crate) mod watch;
 
 pub use agent::{NotForTheAgent, open_for_the_agent};
 pub use editorconfig::{EditorConfigFound, EditorConfigReader, Home, Visit};

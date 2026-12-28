@@ -49,6 +49,7 @@ use crate::commands::runs::{COMPILE, REPLACE};
 
 mod choose;
 mod clock;
+mod debugged;
 mod ended;
 mod list;
 mod look;
@@ -126,6 +127,8 @@ pub(super) struct Asked {
     /// The row of the project's files that it is: a program that runs with no shell, and only
     /// while the project is trusted.
     row: Option<Row>,
+    /// The start of a debugging session that it is the build of (ADR 0371).
+    debug: Option<u64>,
 }
 
 /// What `shell_command` keeps of a run that goes on.
@@ -187,6 +190,7 @@ impl App {
                         command,
                         secret,
                         row,
+                        debug: None,
                     });
                 }
                 RunRequest::Test {
@@ -281,14 +285,13 @@ impl App {
     }
 
     /// Starts `asked` in its root's buffer, and shows it beside.
-    fn start_compile(&mut self, asked: Asked) {
-        let going = self
-            .shells
-            .runs
-            .iter()
-            .filter(|run| run.compiling.is_some());
+    pub(super) fn start_compile(&mut self, asked: Asked) {
+        let going = (self.shells.runs.iter()).filter(|run| run.compiling.is_some());
         if going.count() >= MAX_RUNS {
             return self.editor.echo(format!("{MAX_RUNS} runs go on"));
+        }
+        if (asked.debug).is_some_and(|start| !self.debug_build_begins(&asked, start)) {
+            return;
         }
         let what = match &asked.row {
             None => What::Shell(asked.command.clone()),
@@ -324,6 +327,7 @@ impl App {
             command,
             secret,
             row,
+            debug: _,
         } = &asked;
         let output = (self.editor).begin_run(root, directory, command, *secret);
         let kept = self.editor.run_commands(root);
@@ -353,6 +357,7 @@ impl App {
             secret,
             root: root.clone(),
             row: self.runs.ran.of(&root, command).cloned(),
+            debug: None,
         });
         match last {
             Some(asked) if !edit => self.compile(asked),
@@ -428,6 +433,9 @@ impl App {
             _ => RunState::Failed { errors },
         });
         self.editor.set_run_state(run.buffer, state);
+        if let Some(start) = of.asked.debug {
+            self.debug_build_ended(start, matches!(end, End::Code(0)) && !early);
+        }
         // A buffer the person killed ends its run, and what was to follow it.
         if let Some(then) = &of.then
             && self.editor.buffer(run.buffer).is_some()

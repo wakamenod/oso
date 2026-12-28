@@ -28,9 +28,9 @@ design: it starts the program, can work out expressions in it, and may ask the e
 ### What it is
 
 - **oso speaks the Debug Adapter Protocol** to an adapter the person installed. It downloads and installs none.
-- **The first milestone** debugs a program that is already built and that the person names, in Rust, C, C++, Swift
+- **The first milestone** debugs a program that the person names, with the command that builds it, in Rust, C, C++, Swift
   and Objective-C: stop at a breakpoint, step, read the stack and the variables, go on, end.
-- Building before the start, a test at the cursor, expressions, and the other languages follow, a step each.
+- A build that oso finds by itself, a test at the cursor, expressions, and the other languages follow, a step each.
 
 ### Starting
 
@@ -65,6 +65,13 @@ design: it starts the program, can work out expressions in it, and may ask the e
   have read either text, also if oso read the file again or saved it meanwhile. Until both looks are in, no line is sent.
   A file already seen to have changed is not kept at all. The first look comes after the text is kept and before the
   build's process starts, the second after that process ended; a test holds that order.
+- **The build before the start belongs to the first milestone** (the author, 2026-12-28), not to the Rust step alone: without
+  the two looks no breakpoint could be sent. `debug` asks for it with the program, and the program starts only if it passed.
+  oso looks at the program file before and after it. The texts are used if the build wrote the file, or if it is a file known
+  from an earlier start and the sources with breakpoints are as they were then.
+- **Else the person's word stands for the looks** (the author, 2026-12-28): oso asks once whether the program was built from the
+  files as they are now, also when no build was given. With "no" the program
+  starts too, and no breakpoint is sent, so both keys of this question run something ([ADR 0072](0072-floating-windows-the-minibuffer-and-questions.md)).
 - **What is kept has bounds:** 8 MiB a file, 64 MiB and 1,024 files in all, and 4,096 separate edited places a file, as
   offsets with no text. A text goes when its file is loaded anew, may hold secrets, or passes the edits' bound.
 - **No line is guessed for the adapter.** A breakpoint is sent only if its line is known in the text built: some of its
@@ -100,6 +107,8 @@ design: it starts the program, can work out expressions in it, and may ask the e
   UI thread sends what a key asks and takes ready rows.
 - **The end:** the adapter is asked to end the program; then its input closes and its group gets `SIGTERM`, then
   `SIGKILL`. What it left running is ended too, once oso has proved that it is the adapter's.
+- **A quit of oso ends a session the same way** (the author, 2026-12-29) and waits for it at most 1 s, for all sessions together.
+  What is left then is signalled, with no more waiting. With no session the exit waits for nothing.
 
 ### The author's answers, 2026-12-28
 
@@ -125,8 +134,8 @@ The text for `security.md`, each start of a process, and the file for breakpoint
 ### Steps
 
 1. The messages (`oso-dap`), breakpoints that follow edits, the session's threads against a stand-in adapter, the marks and
-   the list, the start and the steps, then the window. Together these are the first milestone.
-2. Rust: build and start, and its values shown well.
+   the list, the start with the build the person names and the steps, then the window. Together these are the first milestone.
+2. Rust: the build and the program found by oso, and its values shown well.
 3. A test at the cursor, over ADR 0361's.
 4. Kept breakpoints and the settings.
 5. Expressions and conditions.
@@ -149,6 +158,11 @@ The text for `security.md`, each start of a process, and the file for breakpoint
     and started no others, so oso still looks for what is left.
   - macOS asked for a password, as its developer mode was off.
   - A line can hold two places to stop, as a Swift line with a closure does, so a step may stay on the line.
+- **A second trial, on 2026-12-29,** by oso itself with a small C program: steps, the program's own end and `debug-quit` left nothing.
+  A quit of oso, which then signalled the adapter, `debugserver` and the program at once, left the program's entry, dead
+  but never waited for, twice in two cases. At a breakpoint the program also died of the breakpoint, with a crash report. That the
+  debugger was gone before it let go of the program is read from oso's code, not proven, so a quit now asks first.
+- An exit during a debugging session can take a second longer.
 - A file written with the same time, size and identity as before is taken for the same, as a save takes it.
 
 ## Alternatives considered

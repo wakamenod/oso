@@ -283,10 +283,12 @@ impl App {
         // A test under way ends with its group, waiting at most 300 ms (ADR 0191).
         exit.step(Step::Jejeje, || self.leave_jejeje());
         // Flutter's daemon is asked to end, with no wait (ADR 0343), and so are a preview's drawing
-        // and the tools that wait for the next (ADR 0360). The devices the person agreed
+        // and the tools that wait for the next (ADR 0360). A debugger is asked to end its program,
+        // waiting at most 1 s if there is one (ADR 0371). The devices the person agreed
         // to shut down begin to, and their thread ends, waiting at most 300 ms (ADR 0357).
         exit.step(Step::Flutter, || {
             self.leave_flutter();
+            self.leave_debugger();
             self.leave_previews();
             #[cfg(target_os = "macos")]
             self.leave_devices();

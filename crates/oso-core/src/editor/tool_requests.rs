@@ -8,6 +8,7 @@ use std::path::PathBuf;
 
 use crate::buffer::BufferId;
 
+use super::debugging::Debugging;
 use super::{EnghiRequest, FlutterRequest, FlutterState, JejejeRequest};
 
 /// The requests of each tool, oldest first.
@@ -15,6 +16,7 @@ use super::{EnghiRequest, FlutterRequest, FlutterState, JejejeRequest};
 pub(super) struct ToolRequests {
     pub(super) jejeje: Vec<JejejeRequest>,
     pub(super) enghi: Vec<EnghiRequest>,
+    pub(super) debugging: Debugging,
     pub(super) flutter: Vec<FlutterRequest>,
     /// The logs of the Flutter apps that run, in the order they began.
     pub(super) flutter_runs: Vec<BufferId>,

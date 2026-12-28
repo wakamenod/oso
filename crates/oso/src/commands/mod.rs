@@ -19,7 +19,7 @@ mod case;
 mod comment;
 mod complete;
 mod cursors;
-mod debug;
+pub(crate) mod debug;
 mod defun;
 #[cfg(feature = "dev")]
 mod dev_tools;
@@ -405,6 +405,7 @@ pub(crate) fn prompt_label(
 ) -> Option<String> {
     shell_command::prompt_label(editor, name)
         .or_else(|| runs::prompt_label(editor, name, prefix))
+        .or_else(|| debug::prompt_label(editor, name))
         .or_else(|| agent_sessions::pull_prompt_label(editor, name))
 }
 
@@ -589,6 +590,17 @@ mod tests {
         "run-test-file",
         "run-toggle-output",
         // Where a debugger stops is the person's, and no agent learns of it (ADR 0371).
+        "debug",
+        "debug-answer-built",
+        "debug-build-first",
+        "debug-continue",
+        "debug-end-running",
+        "debug-finish",
+        "debug-next",
+        "debug-pause",
+        "debug-quit",
+        "debug-show-output",
+        "debug-step",
         "debug-toggle-breakpoint",
         "debug-list-breakpoints",
         // Who may drive the editor.

@@ -2132,9 +2132,28 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
 - Agents never start a run through oso, nor read what it wrote. A run has your rights: what an agent wrote runs as your
   own code does.
 
-## Breakpoints
+## Debugging a program
 
-The debugger is being built: you can set breakpoints now, but not start a program under it yet.
+oso runs a program under a debugger, stops it at your breakpoints and steps through it: Rust, C, C++, Swift and
+Objective-C, on macOS and Linux. It uses the `lldb-dap` that comes with Xcode, its Command Line Tools or LLDB, and installs
+nothing.
+
+- `C-c b` opens the debugger's menu. `d` asks for the program, such as `target/debug/shop --port 80`, and then for the command
+  that builds it. The last command you ran for the project is filled in. The program starts once the build passed.
+- **The project must be trusted** (`M-x trust-project`), and the program a file in it.
+- If the build did not write the program, oso asks once whether it was built from the files as they are now. With `n` it
+  starts, but stops at no breakpoint.
+- When the program stops, the cursor goes to the line, if you are in a file of the project then. `n` goes to the next line, `s`
+  into the call, `f` out of it, `c` on to the next stop, and `z` stops a program that runs. The menu stays open for these.
+- `o` shows what the program printed. It opens by itself only when the program failed. `k` ends the program, and so does
+  killing that buffer.
+- **The variables of your shell are not passed to the program.** One that needs `DATABASE_URL`, say, does not find it.
+- A breakpoint that cannot be placed is named in the output, with why. The next build places it.
+- One program runs for a project, and two in all. `C-x C-c` and `oso-restart` name one that is debugged, and end it.
+- macOS may ask for an administrator's password the first time. That is macOS, not oso.
+- Agents never start, step or read a program under the debugger. The program has your rights, as a run does.
+
+## Breakpoints
 
 - `C-c b b` sets a breakpoint on the cursor's line, or takes it away. With several cursors it sets one on each line, or
   takes all away if each line has one. A red dot beside the line shows it.

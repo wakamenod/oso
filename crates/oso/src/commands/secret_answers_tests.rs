@@ -103,6 +103,11 @@ const REFUSED: &[(&str, &str)] = &[
         "jejeje-prepare-query",
         "What may be secret is not given to je",
     ),
+    ("debug", "What may be secret is not given to a debugger"),
+    (
+        "debug-build-first",
+        "What may be secret is not given to a debugger",
+    ),
     (
         "flutter-use-device",
         "What may be secret is not given to flutter",
@@ -157,6 +162,7 @@ fn asked(editor: &mut Editor) -> bool {
         || !editor.take_server_requests().is_empty()
         || !editor.take_jejeje_requests().is_empty()
         || !editor.take_flutter_requests().is_empty()
+        || !editor.take_debug_requests().is_empty()
         || !editor.take_preview_requests().is_empty()
         || !editor.take_device_requests().is_empty()
 }

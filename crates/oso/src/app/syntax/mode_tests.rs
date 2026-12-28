@@ -92,6 +92,7 @@ every_mode!(
     GitLog,
     ShellOutput,
     FlutterLog,
+    DebugOutput,
     Device,
     Previews,
     Jejeje,

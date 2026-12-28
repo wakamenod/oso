@@ -26,6 +26,7 @@ mod conflicts;
 #[cfg(feature = "dev")]
 mod control;
 mod copies;
+mod debug;
 #[cfg(target_os = "macos")]
 mod device;
 mod dictation;
@@ -174,6 +175,8 @@ pub struct App {
     jejeje: jejeje::Jejeje,
     /// Flutter: what is kept for each package (ADR 0343).
     flutter: flutter::Flutter,
+    /// The programs under the debugger (ADR 0371).
+    debugger: debug::Debugger,
     /// The devices shown, and those oso turned on (ADR 0357).
     #[cfg(target_os = "macos")]
     devices: device::Devices,
@@ -402,6 +405,7 @@ impl App {
             dictations: dictation::Dictations::default(),
             jejeje: jejeje::Jejeje::default(),
             flutter: flutter::Flutter::default(),
+            debugger: debug::Debugger::default(),
             #[cfg(target_os = "macos")]
             devices: device::Devices::default(),
             previews: previews::Previews::default(),
