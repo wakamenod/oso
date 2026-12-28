@@ -25,7 +25,7 @@ use oso_core::minibuffer::cut_to;
 
 use super::subagent::{MAX_TASK, TASK};
 use crate::review::diff::hunks;
-use crate::sessions::driver::event::ask::{Choices, Part, Shown};
+use crate::sessions::driver::event::ask::{Choices, Leads, Part, Shown};
 use crate::sessions::driver::event::call::MAX_INPUT;
 use crate::sessions::native::render::{Face, Rendered};
 
@@ -161,6 +161,7 @@ pub(super) fn body(
                 body.text(INDENT, &quoted(path), None);
             }
             Part::File(path) => body.text(INDENT, path, None),
+            Part::Leads(leads) => body.say(&leads_to(leads)),
             Part::Nth(at, of) => body.say(&format!("Change {at} of {of}")),
             Part::Change { old, new } => {
                 body.head(body.fields, "The change");
@@ -197,6 +198,32 @@ pub(super) fn body(
         }
     };
     (body.out, body.count, hidden)
+}
+
+/// The words on where a path leads. A path that could be read on into oso's words, or that a display
+/// would not show as it is, is JSON.
+fn leads_to(leads: &Leads) -> String {
+    let shown = |path: &str| {
+        let plain = |c: char| !(c.is_control() || c.is_whitespace() || matches!(c, ',' | '"'));
+        match path.chars().all(|c| plain(c) || c == ' ') && path.trim() == path && !joins(path) {
+            true => path.to_owned(),
+            false => quoted(path),
+        }
+    };
+    match leads {
+        Leads::To(to) => match &to.project {
+            Some(path) => format!("A link: it leads to {}, in the project", shown(path)),
+            None => format!(
+                "A link: it leads to {}, outside the project",
+                shown(&to.path)
+            ),
+        },
+        Leads::Nowhere(to) => format!(
+            "A link that leads nowhere: a write makes {}",
+            shown(to.project.as_ref().unwrap_or(&to.path))
+        ),
+        Leads::Unknown => "Where this path leads could not be looked up".to_owned(),
+    }
 }
 
 /// The words on a tool that oso does not know as the backend's own: the one of the call, or the one that its

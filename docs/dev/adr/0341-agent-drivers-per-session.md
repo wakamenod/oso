@@ -1430,6 +1430,8 @@ a read, from above which directory, and whether `glob` and `grep` follow links.
 
 Not measured: Linux, and a slow network volume.
 
+The question that the person then gets says where the link leads (ADR 0182, "Where a path leads"; the author, 2026-12-28).
+
 ## opencode's `machines` is off in oso's sessions (2026-12-27)
 
 With its experimental `machines`, which a configuration or `OPENCODE_FLAGS` turns on, opencode pairs with other computers and

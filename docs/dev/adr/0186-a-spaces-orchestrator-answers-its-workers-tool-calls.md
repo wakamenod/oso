@@ -5,7 +5,7 @@
   answer's route, `requires_user_interaction`, 2026-11-29), 0182 (questions in the conversation,
   judged by their tool, R2b, 2026-11-29) and 0327 (the words on a denied call's row, 2026-12-20);
   amended by 0341 (the rules may name kinds of tools too, and a tool's name goes on meaning that
-  one tool, 2026-12-23)
+  one tool, 2026-12-23); "Links" added (the author, 2026-12-28)
 - Date: 2026-11-27
 
 ## Context
@@ -101,8 +101,19 @@ ligatures, fullwidth ASCII) are taken as that ASCII, any other character beyond 
 ASCII case is ignored, and a name is judged both whole and as Windows reads it, a stream after
 `:` and trailing dots and spaces cut; a Windows short name (`GIT~1`) counts as reserved.
 
-**These checks are lexical and best-effort, not a boundary.** A link inside the worker's
-directory may lead out of it; a command can spell a name or a command in ways no pattern reads (a
+**Links** (added, the author, 2026-12-28). oso looks up where a request's paths lead before it shows it
+([ADR 0182](0182-a-native-sessions-requests-in-its-conversation.md), "Where a path leads"), and the rules judge that too:
+
+- **One that leads out of the worker's directory,** or into its `.git`, `.claude` or `.mcp.json`, is the person's alone to allow,
+  as such a path is when it is written so. This is judged after reason 6.
+- **So is one that could not be looked up.**
+- **One that leads to a name of a secret** (reason 3) has its input withheld.
+- **The listing says where they lead:** `leads_to`, each such path with its target, or `null` where that is not known. The field is there
+  only where a path leads elsewhere than it says and the input is listed.
+
+A deny works as before.
+
+**These checks are best-effort, not a boundary.** A link may change between the look and the call; a command can spell a name or a command in ways no pattern reads (a
 variable, a `?` glob, an encoding, `eval`, an interpreter's `-c`); a search of the whole
 directory reaches files with secret names that its tool does not skip; and a value that is a
 secret but names no file is listed. Once the person lists Bash, the orchestrator's judgment

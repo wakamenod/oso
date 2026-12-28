@@ -2045,7 +2045,13 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     highlights say so that only oso's code gives. A subagent's call says so in the title, by the parent
     its message in the stream names, and the block's first row is then the task its agent was given, Claude's
     text: after oso's `for the task: `, on one line whatever it holds, cut at 200 cells with `…`, and read
-    before `y` as every row is (ADR 0353). Its tabs and the spaces ADR 0097 names are marked, whatever the
+    before `y` as every row is (ADR 0353). A path that is a link, or goes through one, has a row of oso's under it
+    that says where it leads and whether that is in the project (ADR 0182, "Where a path leads"): for a read or a
+    search only where it leads out. oso looks before the block is shown, off the UI thread, for at most 200 ms, and opens no
+    file; where it cannot tell, the row says so. A link may change between the look and the call, a shell command's
+    paths are not looked up, and the target is in no log and no report. A block shows at most 2,000 lines: in a longer
+    one the path and its row may be among the lines not shown, on opencode after a long change, and the block says
+    how many are missing. Its tabs and the spaces ADR 0097 names are marked, whatever the
     setting. `y`
     allows only once every row of it was read: shown whole, none of it under the composer's float or under
     the line, which lies over the transcript right above that float (ADR 0353), wrapped, in a frame that was
@@ -2090,8 +2096,11 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     only add to them, case ignored, in any reading of its quotes, continuations and empty
     expansions. Names are judged as the disk may fold them
     (ASCII case, letters macOS and Windows fold to ASCII, Windows' trailing dots, streams and
-    short names), so a spelling only catches more. These checks are lexical and best-effort, not
-    a boundary: a link in the worker's directory may lead out, and a command may spell a name
+    short names), so a spelling only catches more. A path that is a link, or goes through one, is judged
+    by where it leads too: one that leads out of the worker's directory or into those three, and one
+    that could not be looked up, stays the person's to allow, and one that leads to a name of a secret
+    has its input withheld. The listing says where a link leads. These checks are best-effort, not
+    a boundary: a link may change after the look, and a command may spell a name
     or a command no pattern reads. Once Bash is listed, the orchestrator's judgment is the
     guard. It answers with `session_answer`, an agent-reach tool counted in the 30-a-minute
     limit: only as its space's current orchestrator, judged at the call, never a worker or

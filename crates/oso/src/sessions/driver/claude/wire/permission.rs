@@ -18,7 +18,7 @@
 
 use serde_json::{Map, Value};
 
-use super::request::{about, acts};
+use super::request::{about, acts, paths};
 use crate::channel::protocol::permission;
 use crate::sessions::driver::event::ask::{Asked, Reply, Request, Row, With};
 
@@ -63,10 +63,13 @@ pub fn request(mut object: Map<String, Value>) -> Option<Request> {
         Err(why) => return Some(Request::Unreadable { request_id, why }),
     };
     call.input = permission::within(&input, permission::MAX_INPUT).then(|| input.clone());
+    let about = about(&call.tool_name, call.input.as_ref());
+    let paths = (call.input.as_ref()).map(|input| paths(&call.tool_name, input, &about));
     Some(Request::Asked(Asked {
         request_id,
-        about: about(&call.tool_name, call.input.as_ref()),
+        about,
         acts: (call.input.as_ref()).map(|input| Box::new(acts(&call.tool_name, input))),
+        paths: Box::new(paths.unwrap_or_default()),
         row: Row::ByActs,
         call,
         input,

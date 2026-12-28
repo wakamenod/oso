@@ -263,12 +263,9 @@ pub enum UserEvent {
     RemoteLooked(sessions::RemoteLooked),
     /// A native session's stream read events, or its process ended (ADR 0165).
     NativeSession(SessionKey, crate::sessions::stream::Out),
-    /// A native session carried running over `oso-restart` was taken over, its stream here, or
-    /// why not (ADR 0281).
-    NativeAdopted(
-        SessionKey,
-        Box<Result<crate::sessions::stream::Stream, String>>,
-    ),
+    /// A native session carried running over `oso-restart` was taken over, its stream here with the
+    /// requests that were open, or why not (ADR 0281).
+    NativeAdopted(SessionKey, Box<crate::sessions::stream::Adopted>),
     /// A native session's earlier turns were read by a second opencode, or why not: the reading's number
     /// (ADR 0341, step 7.4).
     #[cfg(unix)]

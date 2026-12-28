@@ -5,8 +5,8 @@
 //! Must not depend on: the app, the file system or the clock; plain functions over a request, what
 //! its driver read of it, the worker's directory and the person's rules.
 //!
-//! - Every check is lexical and best-effort, never a boundary: a link inside the worker's
-//!   directory may lead out of it, and a Bash command may spell a name or a command in ways no
+//! - Every check is best-effort, never a boundary. A path is judged by its text, and by where the
+//!   stream found that it leads, which may change before the call runs; a Bash command may spell a name or a command in ways no
 //!   check reads (a variable, a glob, an encoding). Once the person lists Bash, the
 //!   orchestrator's judgment is the guard.
 //! - A name is judged as the disk may read it, so that a spelling that differs only there
@@ -15,11 +15,12 @@
 //!   reads a name, trailing dots and spaces and a stream after `:` are cut.
 //! - A secret is judged before the person's rules, so that a request naming one is listed with
 //!   no input whatever the rules say.
-//! - The kinds of tools the person may list are `kinds`'.
+//! - The kinds of tools the person may list are `kinds`', and where a call's links lead is `links`'.
 //! - The input's fields are the driver's to know ([`Acts`], ADR 0341). Its JSON is looked in here only
 //!   for a secret, in every string and key, and to be listed.
 
 mod kinds;
+mod links;
 
 pub use kinds::{KIND_PREFIX, Listed};
 
@@ -154,6 +155,10 @@ pub enum PersonOnly {
     Secret,
     /// It names a path outside the worker's directory, or in `.git`, `.claude` or `.mcp.json`.
     Outside,
+    /// A path of it is a link that leads to such a place.
+    LeadsOutside,
+    /// Where a path of it leads could not be looked up.
+    Unlooked,
     /// Its command matches a deny pattern.
     Denied,
 }
@@ -174,6 +179,10 @@ impl PersonOnly {
             Self::Outside => {
                 "it names a path outside the worker's directory, or in .git, .claude or .mcp.json"
             }
+            Self::LeadsOutside => {
+                "its path is a link that leads outside the worker's directory, or into .git, .claude or .mcp.json"
+            }
+            Self::Unlooked => "where its path leads could not be looked up",
             Self::Denied => "its command matches orchestrator-answers-deny",
         }
     }
@@ -247,6 +256,9 @@ pub fn eligible(request: Judged<'_>, directory: &Path, rules: &Rules) -> Result<
     if reaches_outside(acts, directory) {
         return Err(PersonOnly::Outside);
     }
+    if let Some(why) = links::outside(acts) {
+        return Err(why);
+    }
     if command.is_some_and(|command| denied(command, directory, rules)) {
         return Err(PersonOnly::Denied);
     }
@@ -267,7 +279,7 @@ pub fn listing(
     let verdict = eligible(request, directory, rules);
     let (whole, cut) = listed(request.call.input.as_ref(), MAX_LISTED);
     let withheld = matches!(verdict, Err(PersonOnly::Asks | PersonOnly::Secret));
-    json!({
+    let mut listed = json!({
         "id": id.to_string(),
         "tool": request.call.tool_name,
         "input": whole.filter(|_| !withheld),
@@ -275,7 +287,9 @@ pub fn listing(
         "shown_s": shown_s,
         "answerable": verdict.is_ok(),
         "person_only": verdict.err().map(PersonOnly::says),
-    })
+    });
+    links::list(&mut listed, request.acts);
+    listed
 }
 
 /// Whether a reply may say what a request of `verdict` works on: not a question's, a plan's, a secret's, nor
@@ -327,6 +341,7 @@ fn names_secret(input: &Value, acts: &Acts) -> bool {
     let words =
         |leaf: &&str| secret_name(leaf) || (tokens(leaf).iter()).any(|word| secret_name(word));
     strings.iter().any(words)
+        || links::targets(acts).any(secret_name)
         || globs.any(glob_may_be_secret)
         || (acts.command.as_deref())
             .is_some_and(|command| (tokens(command).iter()).any(|token| secret_name(token)))
@@ -563,5 +578,7 @@ fn own_as_dot(command: &str, own: &str) -> String {
 mod bash_tests;
 #[cfg(test)]
 mod kind_tests;
+#[cfg(test)]
+mod link_tests;
 #[cfg(test)]
 mod tests;

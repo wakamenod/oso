@@ -28,11 +28,7 @@ impl super::Adopting {
             remote: None,
             driver: None,
         };
-        let under_way = super::UnderWay {
-            resume,
-            process,
-            asks: Vec::new(),
-        };
+        let under_way = super::UnderWay { resume, process };
         Self {
             under_way: std::collections::HashMap::from([(key, under_way)]),
             ..Self::default()

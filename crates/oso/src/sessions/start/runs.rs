@@ -13,7 +13,7 @@ use oso_term::Terminal;
 use super::super::driver::Lines;
 use super::super::launch::{self, Launch};
 use super::super::past;
-use super::super::stream::{Out, Stream};
+use super::super::stream::{Out, Stream, leads};
 use super::opencode;
 use super::{NativeOrder, Runs, SPAWN_WAIT, Started};
 
@@ -100,7 +100,7 @@ fn start_native(
         .collect();
     #[cfg(unix)]
     let blob = start_blob(&set, &given, None);
-    let mut out = given.out;
+    let mut out = leads::looking(directory, project, given.out);
     #[cfg(unix)]
     let hosted = through_host(
         launch,

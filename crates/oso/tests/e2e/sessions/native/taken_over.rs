@@ -23,7 +23,7 @@ use super::super::super::harness::App;
 use super::modes::{footer_says, send};
 use super::request::{self, Keyboard};
 use super::restart::{idle_with_no_host, session_id, show_transcript, transcript_says};
-use super::{Flow, can_use_tool, in_composer, joined};
+use super::{Flow, can_use_tool, in_composer, joined, tracked};
 
 /// The session's process the state carries. `DIR` is the flow's scratch directory.
 const CARRIED_FAKE: &str = r#"#!/bin/sh
@@ -37,6 +37,9 @@ while [ ! -f "$dir/adopted.go" ]; do sleep 0.1; done
 
 /// The open ask's request id.
 const ASK: &str = "req-7";
+
+/// What the call it is about would do: change a file through a link that leads out of the project.
+const EDIT: &str = r#"{"file_path":"plan.md","old_string":"old","new_string":"new"}"#;
 
 /// `SIGTERM`'s number, the same on every Unix oso runs on.
 const SIGTERM: i32 = 15;
@@ -133,7 +136,7 @@ fn hand_over(old: &mut App, new: &mut App, id: &str, child: &Child, fds: Option<
         }
     }
     // The ask's line, as the CLI wrote it, is one more item.
-    let ask = can_use_tool(7, "Bash", "t9", &json!({ "command": "make" }));
+    let ask = can_use_tool(7, "Edit", "t9", &serde_json::from_str(EDIT).unwrap());
     let item = items.len();
     let piece = json!({ "export": state["export"], "item": item, "offset": 0, "text": ask });
     new.call("import-text", Some(piece));
@@ -170,6 +173,8 @@ fn two_instances(test: &str) -> (Flow, App, App, String, Child, Vec<OwnedFd>) {
     let (flow, old) = idle_with_no_host(test, None);
     let id = session_id(&flow);
     transcript(&flow, &id);
+    let out = flow.scratch.write("out.md", b"old\n");
+    std::os::unix::fs::symlink(out, flow.project.join("plan.md")).unwrap();
     let (child, fds) = carried_process(&flow);
     let home = flow.scratch.path().join("home");
     let set = [("HOME", home.as_os_str()), flow.runtime.variable()];
@@ -194,7 +199,7 @@ fn transcript(flow: &Flow, id: &str) {
         r#"{{"parentUuid":null,"isSidechain":false,"promptSource":"sdk","cwd":{cwd},"sessionId":"{id}","type":"user","message":{{"role":"user","content":"one"}},"uuid":"u1"}}"#
     );
     let call = format!(
-        r#"{{"parentUuid":"u1","isSidechain":false,"cwd":{cwd},"sessionId":"{id}","type":"assistant","message":{{"id":"m8","role":"assistant","content":[{{"type":"tool_use","id":"t9","name":"Bash","input":{{"command":"make"}}}}]}},"uuid":"a1"}}"#
+        r#"{{"parentUuid":"u1","isSidechain":false,"cwd":{cwd},"sessionId":"{id}","type":"assistant","message":{{"id":"m8","role":"assistant","content":[{{"type":"tool_use","id":"t9","name":"Edit","input":{EDIT}}}]}},"uuid":"a1"}}"#
     );
     fs::write(dir.join(format!("{id}.jsonl")), format!("{user}\n{call}\n")).unwrap();
 }
@@ -258,6 +263,9 @@ fn a_running_session_goes_on_in_the_new_instance_with_its_own_process() {
     // The open ask is asked again, and its answer goes to the same process.
     request::keyboard(&mut new, Keyboard::Japanese);
     request::request(&mut new, "the carried ask");
+    // Made as a live one is: with where its path leads (ADR 0182).
+    let shown = |state: &Value| joined(state).matches("out.md, outside the project").count();
+    new.wait_for("the ask, once", |state| shown(state) == 1);
     request::go(&mut new);
     request::allow(&mut new);
     let answer: Value = serde_json::from_str(&wait_read(&flow, ASK)).unwrap();
@@ -266,6 +274,8 @@ fn a_running_session_goes_on_in_the_new_instance_with_its_own_process() {
         answer["response"]["response"]["behavior"], "allow",
         "{answer}"
     );
+    new.wait_for("no request", |state| state["request"].is_null());
+    assert_eq!(read_with(&flow, ASK).len(), 1, "answered once");
     // Its row had the mode's place while it waited.
     footer_says(&mut new, "▶▶ accept edits on");
 
@@ -302,6 +312,25 @@ fn a_running_session_goes_on_in_the_new_instance_with_its_own_process() {
         &mut new,
         "claude ended: it came over oso-restart, so how is not known.",
     );
+    let _ = new.exchange("exit", None);
+}
+
+/// The process ends while the new instance takes it over, or right after: its open ask went with it.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn an_open_ask_goes_with_a_process_that_ends_as_it_is_taken_over() {
+    let (flow, mut old, mut new, id, mut child, fds) = two_instances("native-taken-over-ends");
+    hand_over(&mut old, &mut new, &id, &child, Some(fds));
+    flow.scratch.write("adopted.go", b"");
+    flow.scratch.write("adopted.say", b"");
+    child.wait().unwrap();
+    new.wait_for("it ended", |state| tracked(state) == "stopped");
+    for _ in 0..10 {
+        let state = new.state();
+        assert!(state["request"].is_null(), "asked for nobody: {state}");
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    assert!(read_with(&flow, ASK).is_empty(), "answered by nobody");
     let _ = new.exchange("exit", None);
 }
 

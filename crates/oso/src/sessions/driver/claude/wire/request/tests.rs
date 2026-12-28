@@ -223,3 +223,55 @@ fn a_text_that_reads_as_another_value_is_json() {
     ];
     assert_eq!(parts("X", &input).unwrap(), expected);
 }
+
+/// Each path a call names has the part that shows it, whatever else has its text or its name: none is without
+/// one while any part is shown.
+#[test]
+fn a_path_has_the_part_that_shows_it() {
+    for tool in [
+        "Edit",
+        "MultiEdit",
+        "Write",
+        "NotebookEdit",
+        "Read",
+        "Grep",
+        "mcp__a__b",
+    ] {
+        let same = "src";
+        let input = json!({
+            "a": same, "content": same, "description": same, "file_path": same, "glob": same,
+            "edits": [
+                {"file_path": same, "path": same, "notebook_path": same, "old_string": "a", "new_string": "b"},
+                {"path": same, "old_string": "a", "new_string": "b"},
+            ],
+            "new_string": same, "notebook_path": same, "old_string": same, "path": same, "pattern": same,
+        });
+        let about = about(tool, Some(&input));
+        let About::Call {
+            parts: Some(parts), ..
+        } = &about
+        else {
+            panic!("{tool}: {about:?}");
+        };
+        let named = paths(tool, &input, &about).named;
+        assert_eq!(named.len(), PATH_FIELDS.len());
+        // Past the last change's own fields, but for the file that is shown first.
+        let own = parts
+            .iter()
+            .rposition(|part| matches!(part, Part::Change { .. } | Part::Call));
+        for (named, field) in named.iter().zip(PATH_FIELDS) {
+            let at = named.part.unwrap_or_else(|| panic!("{tool}: {field}"));
+            match &parts[at] {
+                Part::File(_) => assert_eq!(at, 0, "{tool}: {field}"),
+                Part::Field(name, _) => {
+                    assert_eq!(name, field, "{tool}");
+                    assert!(own.is_none_or(|own| at > own), "{tool}: {field}");
+                }
+                part => panic!("{tool}: {field}: {part:?}"),
+            }
+        }
+    }
+    let large = json!({ "file_path": "a", "content": "x".repeat(MAX_INPUT) });
+    let about = about("Write", Some(&large));
+    assert_eq!(paths("Write", &large, &about).named[0].part, None);
+}

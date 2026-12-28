@@ -42,7 +42,7 @@ use crate::sessions::native::interrupt::Interrupt;
 use crate::sessions::native::mode::ModeState;
 use crate::sessions::native::remote::Remote;
 use crate::sessions::start::connect::Place;
-use crate::sessions::stream::{self, Pipes, Stream};
+use crate::sessions::stream::{self, Out, Pipes, Stream, leads};
 use crate::sessions::worker::SessionKey;
 
 /// The note a session carried over a restart shows, after its earlier turns: with its pipes,
@@ -143,7 +143,6 @@ impl NativeSessions {
 struct UnderWay {
     resume: NativeResume,
     process: oso_platform::process::Carried,
-    asks: Vec<String>,
 }
 
 impl App {
@@ -266,7 +265,7 @@ impl App {
             sent,
             rest,
         } = carried;
-        let Some(past) = self.taking_over(key, &entry, CARRIED, [init, control], asks) else {
+        let Some(past) = self.taking_over(key, &entry, CARRIED, [init, control]) else {
             return;
         };
         self.carried_lines(key, todo.as_deref(), &sent, &entry.steers);
@@ -276,7 +275,8 @@ impl App {
             .adopting
             .repeats
             .insert(key, None);
-        let directory = (self.hosting.table.get(key)).map(|session| session.directory.clone());
+        let places = (self.hosting.table.get(key))
+            .map(|session| (session.directory.clone(), session.root.clone()));
         let (waker, adopted) = (self.waker.clone(), self.waker.clone());
         let mut deliver: stream::Deliver = Box::new(move |out| {
             waker.send(crate::app::UserEvent::NativeSession(key, out));
@@ -284,12 +284,19 @@ impl App {
         let started = std::thread::Builder::new()
             .name("oso-native-adopt".into())
             .spawn(move || {
-                if let (Some(ask), Some(directory)) = (&past, &directory) {
+                if let (Some(ask), Some((directory, _))) = (&past, &places) {
                     let past = crate::sessions::past::read(ask, directory);
-                    deliver(stream::Out::Past(Box::new(past)));
+                    deliver(Out::Past(Box::new(past)));
+                }
+                // Each request that was open shows again, made as a live one is (ADR 0195).
+                let asked = leads::asked_again(LINES, &asks, process.id(), places.as_ref());
+                if let Some((directory, root)) = &places {
+                    deliver = leads::looking(directory, root.as_deref(), deliver);
                 }
                 let stream = adopt(process, pipes, rest, deliver);
-                adopted.send(crate::app::UserEvent::NativeAdopted(key, Box::new(stream)));
+                // With the stream, so that neither the session's end nor a cancel comes before them.
+                let taken = Box::new(stream.map(|stream| (stream, asked)));
+                adopted.send(crate::app::UserEvent::NativeAdopted(key, taken));
             });
         if started.is_err() {
             self.native_adopted(key, Err("its thread did not start".into()));
@@ -298,7 +305,7 @@ impl App {
 
     /// Takes session `key`'s state over as `entry` says, its `claude` running on, and says
     /// `note` where it begins, the CLI's `lines` (`system/init`, then its answer to
-    /// `initialize`) read again first; its open `asks` are made again once its stream is here.
+    /// `initialize`) read again first.
     /// What its earlier turns are to be read as, if they are; `None` if no buffer shows it.
     pub(super) fn taking_over(
         &mut self,
@@ -306,7 +313,6 @@ impl App {
         entry: &NativeCarried,
         note: &str,
         lines: [Option<String>; 2],
-        asks: Vec<String>,
     ) -> Option<Option<crate::sessions::native::past::PastAsk>> {
         let buffer = (self.hosting.natives.map.get(&key)).map(|native| native.buffer)?;
         // Its bridge asks the person's permission there (ADR 0165, step 2), and its oso tools
@@ -348,7 +354,6 @@ impl App {
         let under_way = UnderWay {
             resume: entry.resume.clone(),
             process: oso_platform::process::Carried::new(pid, entry.process.started),
-            asks,
         };
         (self.hosting.natives.resuming.adopting.under_way).insert(key, under_way);
         Some(past)
@@ -417,32 +422,24 @@ impl App {
         self.native_note_changed(key);
     }
 
-    /// Native session `key`'s stream was taken over, or why not.
-    pub(in crate::app) fn native_adopted(
-        &mut self,
-        key: SessionKey,
-        stream: Result<Stream, String>,
-    ) {
+    /// Native session `key`'s stream was taken over, with the requests that were open, or why not.
+    pub(in crate::app) fn native_adopted(&mut self, key: SessionKey, stream: stream::Adopted) {
         // Taken over from its host or not, it is awaited no longer.
         self.hosting.natives.resuming.attaching.awaited(key);
         let Some(under_way) = (self.hosting.natives.resuming.adopting.under_way).remove(&key)
         else {
-            if let Ok(stream) = stream {
+            if let Ok((stream, _)) = stream {
                 stream.stop();
             }
             return;
         };
         let runs = (self.hosting.table.get(key)).is_some_and(|session| session.runs());
         match stream {
-            Ok(stream) if runs && self.hosting.natives.map.contains_key(&key) => {
-                let pid = stream.pid();
+            Ok((stream, asked)) if runs && self.hosting.natives.map.contains_key(&key) => {
                 if let Some(native) = self.hosting.natives.map.get_mut(&key) {
                     native.stream = Some(stream);
                 }
-                // Each request that was open shows again, made as a live one is (ADR 0195).
-                let asked = (under_way.asks.iter())
-                    .filter_map(|line| stream::asked(LINES, line.as_bytes(), pid?));
-                for requested in asked.collect::<Vec<_>>() {
+                for requested in asked {
                     self.native_asked(key, requested);
                 }
                 // A host keeps what the next oso needs again (ADR 0312, step 4b).
@@ -450,7 +447,7 @@ impl App {
                 self.request_redraw();
             }
             // It ended meanwhile, and said so.
-            Ok(stream) => stream.stop(),
+            Ok((stream, _)) => stream.stop(),
             Err(why) => {
                 self.hosting.natives.resuming.adopting.repeats.remove(&key);
                 self.hosting.natives.resuming.attaching.ended(key);

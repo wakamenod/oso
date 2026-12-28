@@ -16,8 +16,8 @@ use crate::sessions::driver::acp::fields::{MAX_FIELD, Text};
 use crate::sessions::driver::acp::form::{Choice, Field, Form, Given, Takes};
 use crate::sessions::driver::event::Event;
 use crate::sessions::driver::event::ask::{
-    About, Asked, Choices, MAX_OPTIONS, MAX_QUESTIONS, Of, Part, QuestionAnswer, Request, Row,
-    Shown, Unasked,
+    About, Asked, Choices, MAX_OPTIONS, MAX_QUESTIONS, Of, Part, Paths, QuestionAnswer, Request,
+    Row, Shown, Unasked,
 };
 use crate::sessions::driver::event::call::MAX_INPUT;
 
@@ -67,6 +67,7 @@ fn asked(form: &Form) -> Option<Asked> {
         call: permission::parse(named.as_object()?).ok()?,
         about: About::Questions(questions(form)),
         acts: None,
+        paths: Box::new(Paths::default()),
         // The form is what is answered, and its call's input is not looked at.
         row: Row::Compared { same: true },
         input: serde_json::Value::Null,

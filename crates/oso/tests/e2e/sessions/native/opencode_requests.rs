@@ -44,6 +44,11 @@ pub(super) fn ends(why: &str) -> Value {
 
 /// A session on an agent that does `turns`, one a message, its plugin standing and the first sent.
 pub(super) fn turns(test: &str, turns: &[Value]) -> (Flow, App) {
+    turns_after(test, turns, |_| {})
+}
+
+/// As [`turns`], with `before` done once the session's project is there, before the first turn.
+pub(super) fn turns_after(test: &str, turns: &[Value], before: impl FnOnce(&Flow)) -> (Flow, App) {
     let mut script = script();
     let rules = script["rules"].as_array_mut().unwrap();
     rules.retain(|rule| rule["method"] != "session/prompt");
@@ -51,6 +56,7 @@ pub(super) fn turns(test: &str, turns: &[Value]) -> (Flow, App) {
         rules.push(json!({ "method": "session/prompt", "nth": at + 1, "do": steps }));
     }
     let (flow, app) = started_with(test, &script);
+    before(&flow);
     flow.scratch.write("plug", b"");
     (flow, app)
 }
