@@ -25,6 +25,8 @@ use crate::sessions::driver::event::call::Kind;
 /// The name, as of a changed file, under which oso's plugin says in a request what would run. No file has it, but a
 /// call may name it: the plugin refuses each request with it that is not its own.
 const NOTE: &str = "oso\0asks";
+/// The field by which each of opencode's tools names its file or directory.
+const PATH: &str = "path";
 /// The longest name of a tool in a note, in bytes.
 const MAX_TOOL: usize = 256;
 
@@ -198,8 +200,8 @@ pub(super) fn asked(ask: &Ask, changed: Option<&Run>, hooked: bool) -> Option<As
 fn paths(ask: &Ask, parts: &[Part]) -> Paths {
     let named = (parts.iter().enumerate()).filter_map(|(at, part)| {
         let path = match part {
-            Part::Field(name, Shown::Text(path)) if name == "path" => path.clone(),
-            Part::Field(name, Shown::Json(path)) if name == "path" => {
+            Part::Field(name, Shown::Text(path)) if name == PATH => path.clone(),
+            Part::Field(name, Shown::Json(path)) if name == PATH => {
                 serde_json::from_str(path).ok()?
             }
             _ => return None,
@@ -247,8 +249,12 @@ fn parts(tool: &str, input: &Map<String, Value>) -> Vec<Part> {
     command.into_iter().chain(others).collect()
 }
 
+/// Every field of `input`, its path first: a block shows only so many lines, and which file it is about is not
+/// to be cut off by a long change.
 fn fields(input: &Map<String, Value>) -> impl Iterator<Item = Part> {
-    (input.iter()).map(|(name, value)| Part::Field(name.clone(), shown(value)))
+    let others = input.iter().filter(|(name, _)| *name != PATH);
+    (input.get_key_value(PATH).into_iter().chain(others))
+        .map(|(name, value)| Part::Field(name.clone(), shown(value)))
 }
 
 fn shown(value: &Value) -> Shown {

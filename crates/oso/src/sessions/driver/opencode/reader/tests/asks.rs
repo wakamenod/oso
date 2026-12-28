@@ -78,7 +78,7 @@ fn a_request_names_its_files_as_shown_and_whole() {
     // The second reads as a number, and is shown as JSON.
     for (at, path) in ["a.rs", "5"].into_iter().enumerate() {
         let asked = asked(&give(&mut reader, &asks(&json!(at), &named(path))));
-        let part = Some(2);
+        let part = Some(0);
         let path = path.to_owned();
         assert_eq!(asked.paths.named, [ask::Named { path, part }]);
         assert_eq!(asked.paths.whole, ["/work/a.rs"]);
@@ -106,6 +106,48 @@ fn a_path_is_told_from_another_field_with_its_text() {
     assert_eq!(path, "src");
     let shown = Shown::Text("src".to_owned());
     assert_eq!(parts[part.unwrap()], Part::Field("path".to_owned(), shown));
+}
+
+/// The path stands before the other fields, of what would run and of what the agent wrote, and each is told
+/// with its own place.
+#[test]
+fn a_path_stands_before_the_other_fields() {
+    let input = |path: &str| json!({ "newString": "b", "oldString": "a", "path": path });
+    let shown = |path: &str| {
+        [
+            text("path", path),
+            text("newString", "b"),
+            text("oldString", "a"),
+        ]
+    };
+    let mut reader = reader().hooked(true);
+    let is = ["changed", "known"];
+    let line = noted("edit", &input("a.rs"), &note("edit", &input("b.rs"), &is));
+    let asked = asked(&give(&mut reader, &line));
+    let About::Call { parts, .. } = asked.about else {
+        panic!("{:?}", asked.about);
+    };
+    let mut all = vec![changed(None, true)];
+    all.extend(shown("b.rs"));
+    all.push(Part::Wrote { input: true });
+    all.extend(shown("a.rs"));
+    assert_eq!(parts, Some(all));
+    let named = [("b.rs", 1), ("a.rs", 5)].map(|(path, part)| ask::Named {
+        path: path.to_owned(),
+        part: Some(part),
+    });
+    assert_eq!(asked.paths.named, named);
+    // A command stays the first of all.
+    let call = json!({ "command": "ls", "path": "a", "background": true });
+    let line = asks(
+        &json!(2),
+        &json!({ "toolCallId": "d", "name": "shell", "rawInput": call }),
+    );
+    let parts = says(&line).unwrap();
+    assert_eq!(
+        parts[..2],
+        [Part::Command("ls".to_owned()), text("path", "a")]
+    );
 }
 
 /// A call's row keeps what it was given first, so a request is about it only with the same input.

@@ -104,8 +104,10 @@ A path that leads where it says has none; `/tmp`, `/var` and `/etc` on macOS, wh
   starts with `~`, which may mean the home directory.
 - **The project** is the session's project, or its directory where it has none.
 - **The path is whole,** and JSON where it could be read on into oso's words. It is in no log and no report.
-- **In a long block** the path and its row may be among the lines not shown: a block shows at most 2,000 lines, and
-  opencode's fields have the path after the change. The block says how many lines are missing.
+- **On opencode the path stands before the other fields** (the author, 2026-12-28), with its row right under it, so that a
+  long change does not cut them off: a block shows at most 2,000 lines, and says how many are missing. Where a call was
+  changed, what would run and what the agent wrote each have their own path and row, and those of what the agent wrote may
+  still be among the lines not shown, as they come after a whole input. So may those of a tool that a long script calls.
 - **What it cannot promise:** a link may change between the look and the call. The row changes neither what asks nor what an
   answer of the person's does; what an orchestrator may answer is ADR 0186's ("Links").
 
