@@ -66,7 +66,7 @@ fn plain(name: &str) -> bool {
 }
 
 /// The lines of `head` outside its block comments, without its line comments.
-fn lines(head: &str) -> impl Iterator<Item = &str> {
+pub(super) fn lines(head: &str) -> impl Iterator<Item = &str> {
     let mut depth = 0_usize;
     head.lines().filter_map(move |line| {
         let was = depth;
@@ -83,7 +83,8 @@ fn lines(head: &str) -> impl Iterator<Item = &str> {
     })
 }
 
-fn package(head: &str) -> Option<&str> {
+/// The package a file that starts with `head` says it is in.
+pub(super) fn package(head: &str) -> Option<&str> {
     let line = lines(head).find_map(|line| line.strip_prefix("package "))?;
     Some(line.trim().trim_end_matches(';').trim())
 }
@@ -291,5 +292,26 @@ mod tests {
             matched("f", &names, &["f", "f_2c432f2f"]),
             [Some(1), Some(0)]
         );
+    }
+
+    /// The ids `android` gave on 2026-12-28 for annotations of a project's own. Two with no name, or
+    /// of one name, differ in the hash alone, so neither is told.
+    #[test]
+    fn the_previews_of_a_projects_own_annotation_are_told_by_their_names() {
+        let ids = [
+            "A_Dark_d19fbf1f",
+            "A_Large_b5a263b1",
+            "A_Light_b29dc7a7",
+            "A_Outer_79fbd1c1",
+            "A_Small_0c132466",
+        ];
+        let names = ["Small", "Large", "Light", "Dark", "Outer"].map(name);
+        let places = [Some(4), Some(1), Some(2), Some(0), Some(3)];
+        assert_eq!(matched("A", &names, &ids), places);
+        let nameless = ["B_459bcdf2", "B_f8255ab1"];
+        assert_eq!(matched("B", &[Unnamed, Unnamed], &nameless), [None, None]);
+        let twice = ["E_Small_0c132466", "E_Small_7f8c3f8b"];
+        let small = [name("Small"), name("Small")];
+        assert_eq!(matched("E", &small, &twice), [None, None]);
     }
 }

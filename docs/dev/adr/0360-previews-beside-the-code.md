@@ -52,8 +52,19 @@ Step 4 first landed with one row for each function.
   - The names of their previews are a table in oso, from version 1.7.6 of Google's library. `android` names its pictures by
     them. A row whose name no picture has says so.
   - Two of one name with one picture between them are the same preview, and both rows show it.
-  - An annotation of the project's own comes in a later change, and one from another library after it (the author,
-    2026-12-28).
+  - An annotation from another library comes in a later change (the author, 2026-12-28).
+- **An annotation of the project's own** that has such annotations on it stands for their previews (the author, 2026-12-28).
+  Each is a row, as with Google's, and `RET` goes to the function's annotation.
+  - oso reads the file itself first, and the project's other `.kt` files only if a function has an annotation that can be
+    the project's. It reads them once, on a thread, and keeps what it found in memory. After a save it reads that file
+    again, and after `g` all.
+  - This is done in a restricted project too, as a search is: oso reads text, writes nothing and runs nothing.
+  - A name means what Kotlin takes it for: what the file imports by that name, else the file's package's, else that of
+    a package imported whole. So a project's own `PreviewLightDark` is its own. If two files define the same name in one
+    package, it stands for nothing.
+  - The limits: 20,000 `.kt` files, 200 of them parsed, 5 seconds, and 1,000 annotation classes with 5,000 annotations
+    kept, half as many classes of one file; the window says so where one of these is met. A file over 1 MiB is not read.
+    An annotation that is more than 8 deep, has more than 50 previews or takes too many steps stands for nothing.
 - The cursor on a preview's annotations chooses it, in Swift too.
 
 ### The window

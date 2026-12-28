@@ -21,6 +21,8 @@ const STALE: &str = "old: the code changed · g draws it";
 /// What stands over the reason that there is no picture, and the most rows of it.
 const FAILED: &str = "Not drawn";
 const REASON_ROWS: usize = 12;
+/// What stands below the rows if not all of the project was looked through.
+const CUT: &str = "The project is large: some of its own annotations may be missing";
 /// What a preview with no name is called.
 const NO_NAME: &str = "—";
 
@@ -28,6 +30,9 @@ const NO_NAME: &str = "—";
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum State {
     Known,
+    /// Known, but the project is looked through for more of them, or was not looked through whole.
+    Searched,
+    Cut,
     /// Its definitions were not reported, or are not read.
     Unknown,
     /// Its buffer is gone.
@@ -80,13 +85,17 @@ pub(super) fn page(
         faces: Vec::new(),
     };
     let said = match state {
-        State::Known if rows.is_empty() => format!("No previews in {name}"),
-        State::Known => String::new(),
+        State::Searched if rows.is_empty() => format!("Looking for the previews of {name}…"),
+        State::Known | State::Cut if rows.is_empty() => format!("No previews in {name}"),
+        State::Known | State::Searched | State::Cut => String::new(),
         State::Unknown => format!("The previews of {name} are not known"),
         State::Closed => format!("{name} is closed"),
     };
     if !said.is_empty() {
         page.push(&format!(" {said}"), Some(Highlight::SessionFaint));
+        if state == State::Cut {
+            page.push(&format!("\n {CUT}"), Some(Highlight::SessionFaint));
+        }
         return page;
     }
     // The last column stays free, so that no row wraps.
@@ -113,6 +122,9 @@ pub(super) fn page(
         }
     }
     let faint = Some(Highlight::SessionFaint);
+    if state == State::Cut {
+        page.push(&format!(" {CUT}\n"), faint);
+    }
     match shows {
         Shows::Nothing => {
             page.push("\n", None);

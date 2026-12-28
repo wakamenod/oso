@@ -6,10 +6,12 @@
 //!
 //! - The previews are the definitions the worker reported: nothing is parsed here, and a buffer
 //!   that may hold secrets has none.
-//! - An annotation of Google's that stands for several previews has a row for each: [`GOOGLES`].
+//! - An annotation that stands for several previews has a row for each: Google's ([`GOOGLES`]), and
+//!   the project's own, which the host looks for ([`OwnPreviews`]).
 //! - The list's buffer is internal, read-only and withheld from agents, and is killed as a
 //!   person's buffer is.
 
+use std::collections::{BTreeSet, HashMap};
 use std::ops::Range;
 
 use super::Editor;
@@ -20,6 +22,10 @@ use crate::syntax::{Defun, DefunKind, Highlights};
 
 /// The most previews of a file.
 const MAX_PREVIEWS: usize = 500;
+
+/// The most annotations of a file's functions that are read for the project's own: a file is read
+/// again as it changes, on the UI thread.
+const MAX_ANNOTATIONS: usize = 4_000;
 
 /// The most bytes read of a preview's name.
 const NAME_BYTES: usize = 200;
@@ -44,6 +50,18 @@ const GOOGLES: [(&str, &[&str]); 4] = [
         &["85%", "100%", "115%", "130%", "150%", "180%", "200%"],
     ),
 ];
+
+/// The names of the previews that Google's annotation `name` stands for.
+pub fn google_previews(name: &str) -> Option<&'static [&'static str]> {
+    (GOOGLES.iter())
+        .find(|(googles, _)| *googles == name)
+        .map(|(_, names)| *names)
+}
+
+/// What the project's own annotations stand for, by their names as the file writes them: the name
+/// of each preview, `None` for one with no name that oso can read. One of them comes before
+/// Google's of its name.
+pub type OwnPreviews = HashMap<String, Vec<Option<String>>>;
 
 /// What a command asks of the host for the window of previews.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -121,15 +139,24 @@ impl Editor {
 
     /// The previews in `buffer`, in its order, as its grammar found them last; `None` where no
     /// definitions are known: before the first report, and in one that may hold secrets.
-    pub fn named_previews(&self, buffer: BufferId) -> Option<Vec<NamedPreview>> {
+    /// The project's `own` annotations count too.
+    pub fn named_previews(&self, buffer: BufferId, own: &OwnPreviews) -> Option<Vec<NamedPreview>> {
         let buffer = self.buffer(buffer)?;
         let text = buffer.text();
         let defuns = buffer.defuns()?;
+        let mut annotations = 0;
         let mut marks = (defuns.marks())
-            .filter(|mark| mark.kind == DefunKind::Mark)
+            .filter(|mark| match mark.kind {
+                DefunKind::Mark => true,
+                DefunKind::Annotation if !own.is_empty() && annotations < MAX_ANNOTATIONS => {
+                    annotations += 1;
+                    true
+                }
+                _ => false,
+            })
             .peekable();
         let mut previews = Vec::new();
-        for defun in defuns.iter().filter(|d| d.kind == DefunKind::Preview) {
+        for defun in defuns.iter().filter(|d| can_be_one(d, own)) {
             if previews.len() >= MAX_PREVIEWS {
                 break;
             }
@@ -137,15 +164,33 @@ impl Editor {
             while let Some(mark) = marks.next_if(|mark| mark.range.end <= defun.range.start) {
                 // One whose function the grammar lost for a moment is not the next one's.
                 if defuns.after(mark.range.start) == Some(defun) {
-                    previews.extend(of_mark(text, mark, defun));
+                    previews.extend(of_mark(text, mark, defun, own));
                 }
             }
-            if previews.len() == before {
+            if previews.len() == before && defun.kind == DefunKind::Preview {
                 previews.push(named(text, defun, defun));
             }
         }
         previews.truncate(MAX_PREVIEWS);
         Some(previews)
+    }
+
+    /// The names of the annotations of `buffer`'s functions, as it writes them: of the first
+    /// [`MAX_ANNOTATIONS`].
+    pub fn function_annotations(&self, buffer: BufferId) -> BTreeSet<String> {
+        let Some((text, defuns)) =
+            (self.buffer(buffer)).and_then(|buffer| Some((buffer.text(), buffer.defuns()?)))
+        else {
+            return BTreeSet::new();
+        };
+        (defuns.marks())
+            .filter(|mark| matches!(mark.kind, DefunKind::Mark | DefunKind::Annotation))
+            .filter(|mark| {
+                (defuns.after(mark.range.start)).is_some_and(|its| its.kind != DefunKind::Type)
+            })
+            .take(MAX_ANNOTATIONS)
+            .map(|mark| annotation_name(text, mark))
+            .collect()
     }
 
     /// Adds the buffer that lists previews: internal, read-only and withheld from agents. Shown
@@ -200,27 +245,49 @@ impl Editor {
     }
 }
 
+/// Whether `defun` can have a preview: one, or a function if the project has annotations of its `own`.
+fn can_be_one(defun: &Defun, own: &OwnPreviews) -> bool {
+    let function = matches!(defun.kind, DefunKind::Function | DefunKind::Method);
+    defun.kind == DefunKind::Preview || function && !own.is_empty()
+}
+
 /// The previews that the annotation `mark` stands for, of the definition `defun`.
-fn of_mark(text: &Rope, mark: &Defun, defun: &Defun) -> Vec<NamedPreview> {
-    let one = named(text, mark, defun);
+fn of_mark(text: &Rope, mark: &Defun, defun: &Defun, own: &OwnPreviews) -> Vec<NamedPreview> {
+    let written = annotation_name(text, mark);
+    let called = written.rsplit('.').next().unwrap_or_default();
+    let names: Vec<Option<&str>> = match (own.get(&written), google_previews(called)) {
+        (Some(names), _) => names.iter().map(Option::as_deref).collect(),
+        (None, Some(names)) => names.iter().copied().map(Some).collect(),
+        (None, None) if mark.kind == DefunKind::Mark => return vec![named(text, mark, defun)],
+        (None, None) => return Vec::new(),
+    };
+    let nameless = Defun {
+        name: mark.range.start..mark.range.start,
+        ..mark.clone()
+    };
+    let one = named(text, &nameless, defun);
+    (names.into_iter())
+        .map(|name| match name {
+            Some(name) => NamedPreview {
+                name: format!("{} · {}", one.function, super::messages::row_text(name)),
+                own: Some(name.to_owned()),
+                ..one.clone()
+            },
+            None => one.clone(),
+        })
+        .collect()
+}
+
+/// The name of the annotation `mark` as it is written, with its package if that is.
+fn annotation_name(text: &Rope, mark: &Defun) -> String {
     let end = mark.range.end.min(mark.range.start + NAME_BYTES);
     let annotation = text.slice(mark.range.start..end).to_string();
-    let part = |c: char| c.is_alphanumeric() || matches!(c, '_' | '.');
-    let whole = annotation
+    let part = |c: char| c.is_alphanumeric() || matches!(c, '_' | '.' | '`');
+    let name = annotation
         .trim_start_matches('@')
         .split(|c| !part(c))
         .next();
-    let called = whole.and_then(|whole| whole.rsplit('.').next());
-    let Some((_, names)) = GOOGLES.iter().find(|(name, _)| Some(*name) == called) else {
-        return vec![one];
-    };
-    (names.iter())
-        .map(|name| NamedPreview {
-            name: format!("{} · {name}", one.function),
-            own: Some((*name).to_owned()),
-            ..one.clone()
-        })
-        .collect()
+    name.unwrap_or_default().replace('`', "")
 }
 
 /// The preview that `own` is, of the definition `defun`: by its own name, else by the definition's.

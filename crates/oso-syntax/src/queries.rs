@@ -580,6 +580,7 @@ pub(crate) fn defun_kind(capture: &str) -> Option<DefunKind> {
         "variable" => DefunKind::Variable,
         "preview" => DefunKind::Preview,
         "mark" => DefunKind::Mark,
+        "annotation" => DefunKind::Annotation,
         "test" => DefunKind::Test,
         "case" => DefunKind::Case,
         "suite" => DefunKind::Suite,

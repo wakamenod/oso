@@ -17,6 +17,7 @@ use oso_core::display_map::Block;
 use oso_core::editor::{NamedPreview, PreviewRequest};
 use oso_core::motion::WalkBudget;
 use oso_core::sexp::{self, Syntax, Table};
+use oso_core::syntax::Defuns;
 use oso_core::window::WindowId;
 
 use super::App;
@@ -53,6 +54,8 @@ mod lines;
 mod names;
 #[cfg(not(unix))]
 mod none;
+mod own;
+mod owns;
 mod picture;
 #[cfg(unix)]
 mod pictures;
@@ -61,6 +64,7 @@ mod quick;
 mod save;
 #[cfg(target_os = "macos")]
 mod scheme;
+mod search;
 #[cfg(target_os = "macos")]
 mod shelf;
 mod shown;
@@ -81,6 +85,7 @@ enum What {
     Looked(asks::Looked),
     Drew(draws::Drew),
     Quick(draws::Quick),
+    Searched(owns::Searched),
 }
 
 /// The list, once `preview-open` was run.
@@ -96,9 +101,13 @@ struct List {
     of: BufferId,
     /// The file's name, for when it is gone.
     name: String,
-    /// The file's previews as they were seen last.
+    /// The file's previews as they were seen last, and what they were read from: its revision, its
+    /// definitions, the project's own annotations, and whether it was saved.
     rows: Vec<NamedPreview>,
+    rows_of: Option<(u64, Defuns, u64, bool)>,
     choice: Choice,
+    /// The project's own annotations that the file's functions have.
+    owns: owns::Owns,
     /// What a Swift file is built with, once the person agreed to it.
     target: Option<Arc<swift::Target>>,
     /// Why its project cannot be built for a drawing.
@@ -145,7 +154,12 @@ impl App {
                     self.note_previews(true);
                     self.visit_preview();
                 }
-                PreviewRequest::Refresh => self.draw_or_ask(),
+                PreviewRequest::Refresh => {
+                    if let Some(list) = &mut self.previews.list {
+                        list.owns.look_again();
+                    }
+                    self.draw_or_ask();
+                }
                 PreviewRequest::Draw => self.agree_to_draw(None),
                 PreviewRequest::Scheme(scheme) => self.agree_to_draw(Some(&scheme)),
                 PreviewRequest::Stop => self.stop_drawing(),
@@ -168,6 +182,7 @@ impl App {
             What::Looked(looked) => self.preview_looked(looked),
             What::Drew(drew) => self.preview_drew(drew),
             What::Quick(quick) => self.preview_quick(quick),
+            What::Searched(searched) => self.owns_searched(searched),
         }
     }
 
@@ -195,7 +210,9 @@ impl App {
             of,
             name,
             rows: Vec::new(),
+            rows_of: None,
             choice: Choice::default(),
+            owns: owns::Owns::default(),
             target: None,
             why_not: None,
             state: lines::State::Unknown,
@@ -218,6 +235,7 @@ impl App {
     /// Lets go of the list and of its pictures.
     fn forget_previews(&mut self) {
         if let Some(mut list) = self.previews.list.take() {
+            list.owns.stop();
             self.forget_pictures(list.drawings.clear());
             self.stop_drawing();
         }
@@ -248,6 +266,10 @@ impl App {
         // A window that just opened is not laid out yet, and is no hidden one.
         let seen = there.is_some_and(|there| self.editor.windows().any(|w| w.buffer() == there));
         self.sync_drawing(seen);
+        match &mut self.previews.list {
+            Some(list) if !seen => list.owns.stop(),
+            _ => self.sync_owns(),
+        }
         if let Some(columns) = there.and_then(|buffer| self.columns_of(buffer)) {
             if self.choose_by_cursor() && person {
                 self.preview_chosen();
@@ -264,13 +286,27 @@ impl App {
             return false;
         };
         let file = editor.buffer(list.of);
-        list.state = match (file, editor.named_previews(list.of)) {
+        let of = file.and_then(|file| {
+            let saved = !file.is_modified();
+            let version = list.owns.version();
+            Some((file.revision(), file.defuns()?.clone(), version, saved))
+        });
+        list.state = match (file, of) {
             (None, _) => lines::State::Closed,
             (Some(_), None) => lines::State::Unknown,
-            (Some(file), Some(rows)) => {
-                list.choice.follow(&list.rows, &rows, !file.is_modified());
-                list.rows = rows;
-                lines::State::Known
+            (Some(file), Some(of)) => {
+                if list.rows_of.as_ref() != Some(&of) {
+                    let rows = editor.named_previews(list.of, &list.owns.previews);
+                    let rows = rows.unwrap_or_default();
+                    (list.choice).follow(&list.rows, &rows, !file.is_modified());
+                    list.rows = rows;
+                    list.rows_of = Some(of);
+                }
+                match list.owns.searches() {
+                    true => lines::State::Searched,
+                    false if list.owns.cut() => lines::State::Cut,
+                    false => lines::State::Known,
+                }
             }
         };
         if let Some(file) = file {

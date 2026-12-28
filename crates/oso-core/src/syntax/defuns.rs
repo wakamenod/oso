@@ -54,6 +54,9 @@ pub enum DefunKind {
     /// One of the previews that a function stands for, Kotlin's `@Preview` (ADR 0360): no
     /// definition, and only among [`Defuns::marks`].
     Mark,
+    /// Another annotation of a Kotlin function or annotation class, which can stand for previews if
+    /// the project says so (ADR 0360): no definition either, and only among [`Defuns::marks`].
+    Annotation,
     /// What says that a function is a test (ADR 0361): no definition either, and only among
     /// [`Defuns::marks`]. In Rust the attribute before the function, else the function itself.
     Test,
@@ -83,7 +86,7 @@ impl DefunKind {
             Self::Trigger => "trigger",
             Self::Element => "element",
             Self::Block => "block",
-            Self::Preview | Self::Mark => "preview",
+            Self::Preview | Self::Mark | Self::Annotation => "preview",
             Self::Test | Self::Case => "test",
             Self::Suite => "suite",
         }
@@ -176,8 +179,8 @@ impl Defuns {
             return;
         }
         let (marks, defuns) = found.into_iter().partition(|d| {
-            use DefunKind::{Case, Mark, Suite, Test};
-            matches!(d.kind, Mark | Test | Case | Suite)
+            use DefunKind::{Annotation, Case, Mark, Suite, Test};
+            matches!(d.kind, Mark | Annotation | Test | Case | Suite)
         });
         put(&mut self.defuns, &piece, defuns);
         put(&mut self.marks, &piece, marks);

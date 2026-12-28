@@ -2,7 +2,7 @@
 //!
 //! Must not depend on: the worker; these call a document directly.
 
-use oso_core::syntax::DefunKind::{Function, Mark, Method, Preview, Type};
+use oso_core::syntax::DefunKind::{Annotation, Function, Mark, Method, Preview, Type};
 
 use super::{defuns, highlighted, named, of};
 use crate::language::Language;
@@ -56,7 +56,8 @@ fn kotlin_previews() {
 }
 
 /// Each `@Preview` of a function is a mark, by its first argument or the one called `name` if that is
-/// a string, and by none else. Google's four are marks with no name. No other annotation is one, and no mark is a definition.
+/// a string, and by none else. Google's four are marks with no name. So are those of an annotation class. No
+/// other annotation is one, and no mark is a definition.
 #[test]
 fn each_kotlin_preview_annotation_is_a_mark() {
     let text = "@Preview fun A() {}\n\
@@ -71,17 +72,41 @@ fn each_kotlin_preview_annotation_is_a_mark() {
                 // @Preview(\"no\") fun I() {}\n";
     let document = highlighted(Language::Kotlin, text);
     let marks: Vec<_> = (document.defuns().marks())
+        .filter(|mark| mark.kind == Mark)
         .map(|mark| {
-            assert_eq!(mark.kind, Mark);
             assert!(text[mark.range.clone()].starts_with('@'));
             &text[mark.name.clone()]
         })
         .collect();
     let b = ["a", "b, c", "d"];
     let (c, d) = (["", "", "", ""], ["", "raw", "名 \\\"x\\\" $y"]);
-    let expected: Vec<&str> = [&[""][..], &b, &c, &d, &["in"], &[""]].concat();
+    let expected: Vec<&str> = [&[""][..], &b, &c, &d, &["in"], &["", "no"]].concat();
     assert_eq!(marks, expected);
     assert!(document.defuns().iter().all(|defun| defun.kind != Mark));
+}
+
+/// Any other annotation of a function or an annotation class is kept apart too, and none of a class,
+/// a property or a parameter.
+#[test]
+fn another_annotation_of_a_function_or_an_annotation_class_is_kept() {
+    let text = "@Cards @Preview @a.b.Dark(1) @Composable fun A() {}\n\
+                @Kept internal annotation class B\n@No class C { @In fun d() {} }\n\
+                @No val e = 1\nfun f(@No p: Int) {}\n";
+    let document = highlighted(Language::Kotlin, text);
+    let kept: Vec<_> = (document.defuns().marks())
+        .filter(|mark| mark.kind == Annotation)
+        .map(|mark| &text[mark.range.clone()])
+        .collect();
+    assert_eq!(
+        kept,
+        ["@Cards", "@a.b.Dark(1)", "@Composable", "@Kept", "@In"]
+    );
+    assert!(
+        document
+            .defuns()
+            .iter()
+            .all(|defun| defun.kind != Annotation)
+    );
 }
 
 /// A preview starts at its function's head, as any definition with annotations does.

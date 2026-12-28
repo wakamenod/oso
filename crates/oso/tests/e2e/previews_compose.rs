@@ -286,3 +286,48 @@ fn the_light_and_the_dark_preview_are_two_rows_drawn_at_once() {
     wait_for_colour(&mut app, RED);
     assert_eq!(flow.log().len(), 1);
 }
+
+/// The project's own annotation, defined in another file, is a row for each preview it stands for.
+#[test]
+#[ignore = "opens a window; run with `just e2e`"]
+fn a_projects_own_annotation_is_two_rows_drawn_at_once() {
+    let flow = Flow::new("previews-own", true);
+    let code = "package a\n\nimport a.look.Themes\n\n@Themes\n@Composable\nfun Card() {}\n";
+    fs::write(&flow.file, code).unwrap();
+    let themes = "package a.look\n\n@Preview(name = \"Light\")\n@Preview(name = \"Dark\")\nannotation class Themes\n";
+    flow.scratch
+        .write("proj-compose/app/src/Themes.kt", themes.as_bytes());
+    flow.mode("both");
+    let mut app = flow.start("  proj-compose  ");
+    app.run_command("preview-open", None).unwrap();
+    app.send_keys("y C-x o");
+    let state = list_says(&mut app, "Card · Light");
+    assert!(state["text"].to_string().contains("Card · Dark"), "{state}");
+    wait_for_colour(&mut app, RED);
+    app.send_keys("n");
+    wait_for_colour(&mut app, BLUE);
+    assert_eq!(flow.log().len(), 1);
+}
+
+/// In a project that is not trusted the own annotations are found too, a changed one after `g`, and
+/// nothing is started.
+#[test]
+#[ignore = "opens a window; run with `just e2e`"]
+fn own_annotations_are_listed_in_a_project_that_is_not_trusted() {
+    let flow = Flow::new("previews-own-restricted", false);
+    let code = "package a\n\n@Themes\n@Composable\nfun Card() {}\n";
+    fs::write(&flow.file, code).unwrap();
+    let themes = |name: &str| {
+        let text = format!("package a\n\n@Preview(name = \"{name}\")\nannotation class Themes\n");
+        (flow.scratch).write("proj-compose/app/src/Themes.kt", text.as_bytes());
+    };
+    themes("Day");
+    let mut app = flow.start("  proj-compose  restricted  ");
+    app.run_command("preview-open", None).unwrap();
+    app.send_keys("C-x o");
+    list_says(&mut app, "Card · Day");
+    themes("Night");
+    app.send_keys("g");
+    list_says(&mut app, "Card · Night");
+    assert!(flow.log().is_empty());
+}

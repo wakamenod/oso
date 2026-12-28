@@ -181,7 +181,7 @@ pub use runs::*;
 pub use shell_command::{MAX_ASYNC_OUTPUT, PlacesLost, ShellCommandRequest, ShellPlaces};
 pub use tangle::TangleRequest;
 // A project's search and a search of conversations (ADR 0114, ADR 0145).
-pub use previews::{NamedPreview, PreviewRequest};
+pub use previews::{NamedPreview, OwnPreviews, PreviewRequest, google_previews};
 pub use project_list::ProjectScanRequest;
 pub use project_search::*;
 pub use projects::{ProjectRequest, TrustRefused};
