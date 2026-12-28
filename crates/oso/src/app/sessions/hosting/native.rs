@@ -550,6 +550,7 @@ impl App {
             suggested,
             stray,
             follows,
+            lost,
         } = folding::fold((key, native), retold, events, (seen, clock), resumable);
         let buffer = native.buffer;
         let changed = !changes.is_empty();
@@ -565,6 +566,7 @@ impl App {
         for target in targets {
             self.tell_turn(key, target);
         }
+        self.letter_lost(key, lost);
         for follow in follows {
             self.follow(key, follow);
         }

@@ -1,23 +1,28 @@
 //! A space's worker on opencode (ADR 0341, step 9.4), with the fake ACP agent in its place and a fake
 //! Claude Code as the space's orchestrator: the directories its start named are told to opencode, and not
 //! again at a resume once the person took the trust back; its turn's end wakes a native orchestrator, which writes
-//! to it (ADR 0370).
+//! to it (ADR 0370); and an end before that message wakes no one until the message's own turn ended, also when
+//! opencode refuses the message first, or oso restarts while it waits (ADR 0302).
 //!
 //! Must not depend on: the app's internals. What opencode then asks is the plugin's own check.
 
 use std::fs;
 use std::path::Path;
+use std::thread;
+use std::time::Duration;
 
 use serde_json::{Value, json};
 
 use super::super::super::harness::App;
-use super::super::super::session_tools::{self, answer};
+use super::super::super::session_tools::{self, Bridge, answer};
 use super::super::super::space_tools;
 use super::super::super::spaces::{PrivateRoot, trust_restricted};
 use super::super::super::worktrees::{Flow, keys};
-use super::opencode::{read_in, script};
-use super::opencode_started::with_opencode;
-use super::wakes;
+use super::opencode::{CONVERSATION, read_in, script};
+use super::opencode_requests::{asks, chose, ends, shell};
+use super::opencode_resume::line;
+use super::opencode_started::{answer_request_of, with_opencode};
+use super::{hosted_told_once, wakes};
 
 /// Agents may start sessions on either driver.
 const BOTH: &str = "agent_drivers = [\"claude\", \"opencode\"]\n";
@@ -187,4 +192,197 @@ fn an_orchestrator_writes_to_its_worker_on_opencode() {
          consent and answers no question.\nAlso run the tests."
     );
     flow.exit_with(0);
+}
+
+/// A turn that asks the person, as call `id`, and ends once it is allowed.
+fn until_allowed(id: &str) -> Value {
+    json!([asks(
+        id,
+        &shell("make lint"),
+        &json!([{ "answer": chose("once"), "do": [ends("end_turn")] }])
+    )])
+}
+
+/// opencode's refusal of a prompt while a turn runs, as measured on 2.6.7 (ADR 0370).
+fn refuses() -> Value {
+    let why = format!("Internal error: Session already has an active ACP prompt: {CONVERSATION}");
+    json!([{ "error": { "code": -32603, "message": why } }])
+}
+
+/// An orchestrator, which was sent nothing, and its worker on opencode, shown, whose prompts do `turns` in their
+/// order. The first runs until the person allows it, and a message of the orchestrator's waits for its end.
+fn written_to(test: &str, spaces: &PrivateRoot, turns: &[Value]) -> (Flow, App) {
+    let flow = wakes::flow_of(test, spaces, BOTH, wakes::FAKE);
+    let mut script = script();
+    let rules = script["rules"].as_array_mut().unwrap();
+    rules.retain(|rule| rule["method"] != "session/prompt");
+    for (at, steps) in turns.iter().enumerate() {
+        rules.push(json!({ "method": "session/prompt", "nth": at + 1, "do": steps }));
+    }
+    with_opencode(&flow, &script);
+    let (mut app, mut bridge) = wakes::orchestrated(&flow, spaces);
+    let id = bridge.call(
+        "start_worktree_session",
+        json!({ "branch": "fix/login", "brief": "Fix it.", "repo": "repo", "name": wakes::WORKER,
+            "driver": "opencode", "wake": "end" }),
+    );
+    // Its plugin connects to the next oso too, as the real one does.
+    flow.scratch.write("again", b"");
+    flow.scratch.write("plug", b"");
+    answer(&mut app, &bridge, "y");
+    let (started, error) = bridge.result(id);
+    assert!(!error, "{started}");
+    prompted(&mut app, &flow, 1);
+    waits(&mut bridge);
+    show(&mut app, "*opencode: proj*");
+    (flow, app)
+}
+
+/// The orchestrator writes to its worker, whose turn runs.
+fn waits(bridge: &mut Bridge) {
+    let message = json!({ "session": wakes::WORKER, "text": "Also run the tests." });
+    let (kept, error) = bridge.tool_when_free("session_message", &message);
+    assert!(!error && kept["state"] == "waits", "{kept}");
+}
+
+/// Waits until the worker was given `count` prompts.
+fn prompted(app: &mut App, flow: &Flow, count: usize) {
+    app.wait_for(&format!("prompt {count}"), |_| {
+        read_in(flow.scratch.path(), "session/prompt").len() >= count
+    });
+}
+
+/// The orchestrator, sent `before` messages so far, is sent one wake, of the worker's two turns and of no failure.
+fn one_wake_of_two(flow: &Flow, before: usize) {
+    let sent = wakes::sent_until(flow, before + 1);
+    let told = &sent[before];
+    assert!(told.contains("proj: turn ended"), "{told}");
+    let both = "the last of 2 ends this note tells";
+    assert!(told.contains(both) && !told.contains("fail"), "{told}");
+    thread::sleep(Duration::from_secs(3));
+    assert_eq!(wakes::sent(flow).len(), before + 1, "exactly one wake");
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn an_end_before_the_orchestrators_message_wakes_it_once_after_the_messages_turn() {
+    let spaces = PrivateRoot::new("opencode-held");
+    let turns = [until_allowed("c1"), until_allowed("c2")];
+    let (flow, mut app) = written_to("opencode-held", &spaces, &turns);
+    answer_request_of(&mut app, wakes::WORKER);
+    prompted(&mut app, &flow, 2);
+    thread::sleep(Duration::from_secs(3));
+    assert_eq!(wakes::sent(&flow), Vec::<String>::new(), "it goes on");
+
+    answer_request_of(&mut app, wakes::WORKER);
+    one_wake_of_two(&flow, 0);
+    flow.exit_with(0);
+}
+
+/// The refusal is no failed turn, which would wake at once.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_message_that_opencode_refuses_wakes_no_one_and_goes_again() {
+    let spaces = PrivateRoot::new("opencode-refuses");
+    let turns = [until_allowed("c1"), refuses(), until_allowed("c2")];
+    let (flow, mut app) = written_to("opencode-refuses", &spaces, &turns);
+    answer_request_of(&mut app, wakes::WORKER);
+    prompted(&mut app, &flow, 3);
+    thread::sleep(Duration::from_secs(3));
+    assert_eq!(wakes::sent(&flow), Vec::<String>::new(), "it goes on");
+    let prompts = read_in(flow.scratch.path(), "session/prompt");
+    assert_eq!(
+        prompts[1]["params"]["prompt"], prompts[2]["params"]["prompt"],
+        "the same message"
+    );
+
+    answer_request_of(&mut app, wakes::WORKER);
+    one_wake_of_two(&flow, 0);
+    flow.exit_with(0);
+}
+
+/// Refused three times, the message waits 8 s more, and oso restarts in that time: the new one holds the end for
+/// the message that it was handed. The orchestrator was spoken to, as one that never was has no conversation to
+/// come back with.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_held_end_waits_over_a_restart_for_the_message_it_carries() {
+    let spaces = PrivateRoot::new("opencode-held-over");
+    let refused = refuses();
+    let turns = [
+        until_allowed("c1"),
+        refused.clone(),
+        refused.clone(),
+        refused,
+        until_allowed("c2"),
+    ];
+    let (flow, mut old) = written_to("opencode-held-over", &spaces, &turns);
+    wakes::compose(&mut old, "Hello");
+    assert!(wakes::sent_until(&flow, 1)[0].contains("Hello"));
+    show(&mut old, "*opencode: proj*");
+    answer_request_of(&mut old, wakes::WORKER);
+    prompted(&mut old, &flow, 4);
+    let mut gone = Vec::new();
+    let mut app = hosted_told_once::restarted(&flow, old, &mut gone);
+    prompted(&mut app, &flow, 5);
+    thread::sleep(Duration::from_secs(3));
+    assert_eq!(wakes::sent(&flow).len(), 1, "it goes on still");
+
+    show(&mut app, "*opencode: proj*");
+    answer_request_of(&mut app, wakes::WORKER);
+    one_wake_of_two(&flow, 1);
+    flow.exit_with(0);
+    let _ = app.exchange("exit", None);
+}
+
+/// A worker whose first turn ended and whose message opencode refuses each time, shown: it waits 8 s more, and its
+/// orchestrator was sent nothing.
+fn refused_for_long(test: &str, spaces: &PrivateRoot) -> (Flow, App) {
+    let mut turns = vec![until_allowed("c1")];
+    turns.resize(9, refuses());
+    let (flow, mut app) = written_to(test, spaces, &turns);
+    answer_request_of(&mut app, wakes::WORKER);
+    prompted(&mut app, &flow, 4);
+    assert_eq!(wakes::sent(&flow), Vec::<String>::new(), "it goes on");
+    // The answered request may have left another window selected.
+    show(&mut app, "*opencode: proj*");
+    app.wait_for("the message, refused", |state| {
+        line(state).contains("d drops it")
+    });
+    (flow, app)
+}
+
+/// The orchestrator is sent one wake, of the one turn that the worker had.
+fn one_wake_of_one(flow: &Flow) {
+    let told = &wakes::sent_until(flow, 1)[0];
+    assert!(told.contains("proj: turn ended"), "{told}");
+    assert!(
+        !told.contains("ends this note tells") && !told.contains("proj: failed"),
+        "{told}"
+    );
+    thread::sleep(Duration::from_secs(3));
+    assert_eq!(wakes::sent(flow).len(), 1, "exactly one wake");
+    flow.exit_with(0);
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_held_end_wakes_as_the_person_drops_the_message() {
+    let spaces = PrivateRoot::new("opencode-held-drop");
+    let (flow, mut app) = refused_for_long("opencode-held-drop", &spaces);
+    app.send_keys(&format!("M-< C-s {} RET d", keys("drops it")));
+    app.wait_for("the drop", |state| !line(state).contains("d drops it"));
+    one_wake_of_one(&flow);
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_held_end_wakes_as_the_worker_is_stopped() {
+    let spaces = PrivateRoot::new("opencode-held-stop");
+    let (flow, mut app) = refused_for_long("opencode-held-stop", &spaces);
+    app.run_command("session-stop", None).unwrap();
+    app.wait_for("the session stopped", |state| {
+        (state["modeline"].as_str()).is_some_and(|line| line.contains("stopped"))
+    });
+    one_wake_of_one(&flow);
 }

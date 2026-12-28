@@ -7,11 +7,13 @@
 use super::attached::Again;
 use super::permissions::{Asking, split};
 use super::pictures::File;
+use super::wakes::Heard;
 use super::{
     Native, composer, control, mode, opencode, pictures, pull_create, sent_files, slash, status,
     suggesting,
 };
 use crate::sessions::driver::event::Event;
+use crate::sessions::identity::SessionId;
 use crate::sessions::native::rows::{Changes, Rows};
 use crate::sessions::native::status::Clock;
 use crate::sessions::native::turns;
@@ -70,6 +72,8 @@ pub(super) struct Folded {
     /// The row that says its mode is another than the person chose, or why its turn ended.
     pub(super) stray: Option<String>,
     pub(super) follows: Vec<control::Follow>,
+    /// Who wrote the message of another agent's that was lost with its turn (ADR 0370).
+    pub(super) lost: Option<SessionId>,
 }
 
 /// Folds `events` into session `key`, `native`: its rows and all that is kept beside them.
@@ -85,7 +89,13 @@ pub(super) fn fold(
     let mut folded = Folded::default();
     for mut event in events {
         native.ran.hear(&event);
-        let new = super::told::watch(native, retold.as_deref_mut(), &event, (seen, clock));
+        let heard = native.letter_heard(&event);
+        let refused = heard == Heard::Refused;
+        if let Heard::Lost(from) = heard {
+            folded.lost = Some(from);
+        }
+        let at = (seen, clock);
+        let new = super::told::watch(native, retold.as_deref_mut(), &event, refused, at);
         folded.suggested |= suggesting::suggestion_event(native, &event);
         folded.noted |= control::control_event(native, &mut event, &mut folded.follows, resumable);
         folded.noted |= mode::mode_event(native, &event);

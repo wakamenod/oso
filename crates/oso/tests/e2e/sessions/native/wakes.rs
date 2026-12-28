@@ -107,7 +107,7 @@ pub(super) fn select(app: &mut crate::harness::App, name: &str) {
 }
 
 /// Sends `message` from the orchestrator's composer: as its turn runs, it is queued.
-fn compose(app: &mut crate::harness::App, message: &str) {
+pub(super) fn compose(app: &mut crate::harness::App, message: &str) {
     compose_in(app, ORCHESTRATOR, message);
 }
 
