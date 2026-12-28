@@ -160,3 +160,51 @@ fn a_turn_that_ended_with_no_oso_there_ends() {
     let due = turns.due(unanswered, at + UNANSWERED);
     assert_eq!(due, Some(Do::Free(How::Unsaid)));
 }
+
+/// A time that came is over once the turns were looked at, whatever is known then: the loop that waits for it
+/// would never rest otherwise. Every order of four things that can be heard or seen, and every look after it.
+#[test]
+fn no_time_that_came_stays() {
+    let seen = [false, true].into_iter().flat_map(|prompted| {
+        let of = move |(runs, others)| Seen {
+            prompted,
+            runs,
+            others,
+        };
+        [(false, false), (false, true), (true, false), (true, true)].map(of)
+    });
+    let seen: Vec<Seen> = seen.collect();
+    // The first four are heard, the others are looks.
+    let (heard, all) = (4, 4 + seen.len());
+    let mut waited = 0;
+    for order in 0..all.pow(4) {
+        let mut turns = Turns::default();
+        let mut now = Instant::now();
+        for step in 0..4 {
+            now += SETTLE;
+            match order / all.pow(step) % all {
+                0 => drop(turns.started(true)),
+                1 => drop(turns.started(false)),
+                2 => turns.ended(How::Succeeded, true, now),
+                3 => turns.ended(How::Succeeded, false, now),
+                look => drop(turns.due(seen[look - heard], now)),
+            }
+        }
+        let Some(by) = turns.deadline() else {
+            continue;
+        };
+        waited += 1;
+        for seen in &seen {
+            let mut turns = Turns {
+                state: turns.state,
+                others: turns.others,
+            };
+            let _ = turns.due(*seen, by);
+            assert!(
+                turns.deadline().is_none_or(|next| next > by),
+                "{order} {seen:?}"
+            );
+        }
+    }
+    assert!(waited > 1_000, "{waited}");
+}

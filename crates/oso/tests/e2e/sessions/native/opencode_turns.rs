@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use super::super::super::harness::App;
+use super::super::super::worktrees::keys;
 use super::opencode::{CONVERSATION, read, script, send_long, started_with, update};
 use super::{Flow, text, tracked};
 
@@ -122,6 +123,61 @@ fn a_message_waits_for_a_turn_opencode_started_itself_and_goes_once_it_ends() {
     });
     assert_eq!(told(&flow), Vec::<Value>::new());
     exit(app);
+}
+
+/// A turn of opencode's own is over once nothing more came of it for a moment, which is a time alone: no event
+/// says it. So nothing is asked of the app meanwhile, and another file is shown, as a frame of the session's
+/// moving mark would be an event too.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_turn_of_its_own_ends_when_its_time_comes_and_no_event_does() {
+    let mut script = script();
+    let rules = script["rules"].as_array_mut().unwrap();
+    rules.retain(|rule| rule["method"] != "session/prompt");
+    for nth in 1..=4 {
+        let said = update(&json!({ "sessionUpdate": "agent_message_chunk",
+            "messageId": format!("m{nth}"),
+            "content": { "type": "text", "text": format!("Answer {nth}.") } }));
+        rules.push(json!({ "method": "session/prompt", "nth": nth,
+            "do": [said, { "reply": { "stopReason": "end_turn" } }] }));
+    }
+    let (flow, mut app) = started_with("opencode-times", &script);
+    flow.scratch.write("plug", b"");
+    for round in 1..=3 {
+        app.wait_for("the message answered", |state| {
+            text(state).contains(&format!("Answer {round}.")) && tracked(state) != "working"
+        });
+        says(&flow, 2 * round - 1, CONVERSATION, "started");
+        app.wait_for("its own turn", |state| tracked(state) == "working");
+        app.send_keys("i");
+        app.wait_for("the composer", super::in_composer);
+        app.send_keys("n e x t");
+        app.send_keys("C-c C-c");
+        app.wait_for("the message queued", |state| {
+            state["echo"].to_string().contains("Queued as 1")
+        });
+        show(&mut app, "notes.md");
+        // What the move itself brings comes within a second.
+        std::thread::sleep(Duration::from_secs(2));
+        says(&flow, 2 * round, CONVERSATION, "succeeded");
+        let since = Instant::now();
+        while read(&flow, "session/prompt").len() == round {
+            let waited = since.elapsed();
+            assert!(
+                waited < Duration::from_secs(10),
+                "end {round} brought no message"
+            );
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        show(&mut app, "*opencode: proj*");
+    }
+    exit(app);
+}
+
+/// Shows buffer `name` where the session was.
+fn show(app: &mut App, name: &str) {
+    app.send_keys(&format!("C-x b {} RET", keys(name)));
+    app.wait_for(name, |state| state["buffer"]["name"] == name);
 }
 
 #[test]
