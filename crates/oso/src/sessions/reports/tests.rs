@@ -243,13 +243,18 @@ fn the_keeper_keeps_a_report_and_the_commands_apart() {
     assert_eq!(now[0].1.as_ref().unwrap().filed, Some(filed(2, false)));
     assert_eq!(now[1], (id(2), None));
     drop((keeper, hears));
-    let file = || super::read(&state.0, &id(1)).unwrap().unwrap();
+    // The keeper's thread still writes: a file opened just before it is replaced has no name left, and is refused.
     let end = std::time::Instant::now() + Duration::from_secs(20);
-    while file().commands.is_none() && std::time::Instant::now() < end {
+    let last = loop {
+        let last = read(&state.0, &id(1));
+        let written = matches!(&last, Ok(Some(kept)) if kept.commands.is_some());
+        if written || std::time::Instant::now() >= end {
+            break last;
+        }
         std::thread::sleep(Duration::from_millis(5));
-    }
+    };
     assert_eq!(
-        file(),
+        last.unwrap().unwrap(),
         Kept {
             filed: Some(filed(2, false)),
             commands: Some(commands)
