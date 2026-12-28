@@ -51,18 +51,24 @@ impl Choice {
         self.kept = Some(Kept { name, nth, row: at });
     }
 
-    /// Chooses the one that holds the cursor, if any does. Else, where `inside` is in a definition:
+    /// Chooses the one that holds the cursor, if any does: of several that share an annotation, the
+    /// chosen one stays, and else the first is chosen. Else, where `inside` is in a definition:
     /// of the previews it has, the chosen one stays, and else the first is chosen.
     pub(super) fn enter(&mut self, rows: &[NamedPreview], cursor: usize, inside: usize) {
         let own = |row: &NamedPreview| (row.start..row.end).contains(&cursor);
-        if let Some(at) = rows.iter().rposition(own) {
-            return self.take(rows, at);
+        if let Some(row) = rows.iter().rfind(|row| own(row)) {
+            let its = |other: &NamedPreview| (other.start, other.end) == (row.start, row.end);
+            return self.stay_or_first(rows, its);
         }
         let Some(held) = rows.iter().rfind(|row| row.definition.contains(&inside)) else {
             return;
         };
-        let its = |row: &NamedPreview| row.definition == held.definition;
-        if !self.at.and_then(|at| rows.get(at)).is_some_and(its)
+        self.stay_or_first(rows, |row| row.definition == held.definition);
+    }
+
+    /// The chosen one stays if it is one of `its`; else the first of them is chosen.
+    fn stay_or_first(&mut self, rows: &[NamedPreview], its: impl Fn(&NamedPreview) -> bool) {
+        if !self.at.and_then(|at| rows.get(at)).is_some_and(&its)
             && let Some(at) = rows.iter().position(its)
         {
             self.take(rows, at);
@@ -114,7 +120,7 @@ mod tests {
                 end: at * 40 + 30,
                 definition: at * 40..at * 40 + 30,
                 function: (*name).to_owned(),
-                named: false,
+                own: None,
             })
             .collect()
     }
@@ -155,6 +161,22 @@ mod tests {
         assert_eq!(choice.at(), Some(2), "and on another annotation of it");
         choice.enter(&all, 5, 5);
         assert_eq!(choice.at(), Some(0));
+    }
+
+    /// The rows of `@PreviewLightDark` share an annotation too.
+    #[test]
+    fn of_an_annotations_previews_the_first_is_chosen_or_the_chosen_stays() {
+        let mut all = rows(&["other", "light", "dark"]);
+        for row in &mut all[1..] {
+            (row.start, row.end, row.definition) = (40, 70, 80..200);
+        }
+        let mut choice = Choice::default();
+        choice.take(&all, 0);
+        choice.enter(&all, 50, 80);
+        assert_eq!(choice.at(), Some(1), "its first");
+        choice.step(&all, true);
+        choice.enter(&all, 51, 80);
+        assert_eq!(choice.at(), Some(2), "the chosen one stays");
     }
 
     #[test]

@@ -8,8 +8,8 @@ use super::{defuns, highlighted, named, of};
 use crate::language::Language;
 
 /// A function with `@Preview` is a preview, by its own name, with or without arguments, after or
-/// before other annotations, qualified, in a class, and once with several of them. A function with
-/// another annotation is what it was, and so is a class with `@Preview`.
+/// before other annotations, qualified, in a class, and once with several of them. So is one with
+/// one of Google's four that stand for several. A function with another annotation is what it was, and so is a class with `@Preview`.
 #[test]
 fn kotlin_previews() {
     let text = "package a\n\
@@ -23,6 +23,8 @@ fn kotlin_previews() {
                 class C { @Preview @Composable fun Six() {} }\n\
                 @Composable fun Card() {}\n\
                 @PreviewLightDark @Composable fun Seven() {}\n\
+                @a.b.PreviewFontScale() fun Ten() {}\n@PreviewDynamicColors fun Eleven() {}\n\
+                @PreviewScreenSizes fun Twelve() {}\n@PreviewMine fun Thirteen() {}\n\
                 @Preview.Other fun Eight() {}\n\
                 fun Nine(@Preview p: Int) {}\n\
                 @Preview annotation class Themes\n\
@@ -41,7 +43,11 @@ fn kotlin_previews() {
             (Type, "C"),
             (Preview, "Six"),
             (Function, "Card"),
-            (Function, "Seven"),
+            (Preview, "Seven"),
+            (Preview, "Ten"),
+            (Preview, "Eleven"),
+            (Preview, "Twelve"),
+            (Function, "Thirteen"),
             (Function, "Eight"),
             (Function, "Nine"),
             (Type, "Themes"),
@@ -50,7 +56,7 @@ fn kotlin_previews() {
 }
 
 /// Each `@Preview` of a function is a mark, by its first argument or the one called `name` if that is
-/// a string, and by none else. No other annotation is one, and no mark is a definition.
+/// a string, and by none else. Google's four are marks with no name. No other annotation is one, and no mark is a definition.
 #[test]
 fn each_kotlin_preview_annotation_is_a_mark() {
     let text = "@Preview fun A() {}\n\
@@ -60,7 +66,7 @@ fn each_kotlin_preview_annotation_is_a_mark() {
                 fun C() {}\n\
                 @Preview(name = \"\") @Preview(name = \"\"\"raw\"\"\") @Preview(name = \"名 \\\"x\\\" $y\") fun D() {}\n\
                 class E { @Preview(\"in\") fun F() {} }\n\
-                @PreviewLightDark @Composable fun G() {}\n\
+                @PreviewLightDark @PreviewMine @Composable fun G() {}\n\
                 @Preview(\"no\") annotation class Themes\nfun H(@Preview(\"no\") p: Int) {}\n\
                 // @Preview(\"no\") fun I() {}\n";
     let document = highlighted(Language::Kotlin, text);
@@ -73,7 +79,7 @@ fn each_kotlin_preview_annotation_is_a_mark() {
         .collect();
     let b = ["a", "b, c", "d"];
     let (c, d) = (["", "", "", ""], ["", "raw", "名 \\\"x\\\" $y"]);
-    let expected: Vec<&str> = [&[""][..], &b, &c, &d, &["in"]].concat();
+    let expected: Vec<&str> = [&[""][..], &b, &c, &d, &["in"], &[""]].concat();
     assert_eq!(marks, expected);
     assert!(document.defuns().iter().all(|defun| defun.kind != Mark));
 }

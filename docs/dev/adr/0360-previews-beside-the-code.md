@@ -46,8 +46,14 @@ Step 4 first landed with one row for each function.
   and an agent's outline are as before; the `@Preview`s are marks beside the definitions, which only the list reads.
 - **In the function,** the cursor on a `@Preview` chooses that one. Elsewhere in it, its chosen one stays, else its first
   is chosen.
-- **Only `@Preview` itself counts,** also as a qualified name. An annotation that stands for several previews, such as
-  `@PreviewLightDark` or one of the project's own, comes in a later change (the author, 2026-12-26).
+- **`@Preview` counts, and Google's four annotations that stand for several previews** (the author, 2026-12-28):
+  `@PreviewLightDark`, `@PreviewDynamicColors`, `@PreviewScreenSizes` and `@PreviewFontScale`, all also as a qualified name.
+  Each of their previews is a row, as `ProfileCard · Light`, with one picture at a time.
+  - The names of their previews are a table in oso, from version 1.7.6 of Google's library. `android` names its pictures by
+    them. A row whose name no picture has says so.
+  - Two of one name with one picture between them are the same preview, and both rows show it.
+  - An annotation of the project's own comes in a later change, and one from another library after it (the author,
+    2026-12-28).
 - The cursor on a preview's annotations chooses it, in Swift too.
 
 ### The window

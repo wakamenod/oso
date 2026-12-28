@@ -123,20 +123,25 @@ pub(super) fn matched(function: &str, names: &[Own], ids: &[&str]) -> Vec<Option
         if *name == Own::Unnamed {
             continue;
         }
-        // Two of one name cannot be told apart.
-        let twins = names.iter().filter(|other| *other == name).count();
+        // Two of one name cannot be told apart. If they are the same preview, `android` gives one
+        // picture, which is that of both.
+        if found[at].is_some() {
+            continue;
+        }
         let its = |id: usize| match name {
             Own::Name(name) => own_name(function, ids[id]) == Some(name),
             Own::Bare => ids[id] == function,
             Own::Unnamed => false,
         };
         let mut of = left.iter().copied().filter(|&id| its(id));
-        if let (1, Some(id), None) = (twins, of.next(), of.next()) {
-            found[at] = Some(id);
-        }
-        if found[at].is_some() {
-            left.retain(|&id| Some(id) != found[at]);
-            open.retain(|&other| other != at);
+        if let (Some(id), None) = (of.next(), of.next()) {
+            left.retain(|&other| other != id);
+            open.retain(|&other| names[other] != *name);
+            for (other, place) in found.iter_mut().enumerate() {
+                if names[other] == *name {
+                    *place = Some(id);
+                }
+            }
         }
     }
     // Such as one whose name `android` leaves out of its id.
@@ -144,6 +149,12 @@ pub(super) fn matched(function: &str, names: &[Own], ids: &[&str]) -> Vec<Option
         found[*at] = Some(*id);
     }
     found
+}
+
+/// Whether `android` gave `function` a picture of this `name` among `ids`.
+#[cfg(any(unix, test))]
+pub(super) fn is_given(function: &str, name: &str, ids: &[&str]) -> bool {
+    ids.iter().any(|id| own_name(function, id) == Some(name))
 }
 
 /// The name in `id`, between its function's and its hash.
@@ -249,8 +260,28 @@ mod tests {
             [None, Some(0)]
         );
         assert_eq!(matched("f", &[Bare], &[]), [None]);
-        // Two bare ones are the same picture, and are given once.
-        assert_eq!(matched("f", &[Bare, Bare], &["f"]), [None, None]);
+    }
+
+    /// The ids of the trial of 2026-12-28: `@Preview(name = "Light")` above `@PreviewLightDark`.
+    #[test]
+    fn two_that_are_the_same_preview_share_its_one_picture() {
+        let ids = ["f_Dark_d19fbf1f", "f_Light_b29dc7a7"];
+        let names = [name("Light"), name("Light"), name("Dark")];
+        assert_eq!(matched("f", &names, &ids), [Some(1), Some(1), Some(0)]);
+        assert_eq!(matched("f", &[Bare, Bare], &["f"]), [Some(0), Some(0)]);
+    }
+
+    /// The names of Google's annotations, as `android` gave them on 2026-12-28.
+    #[test]
+    fn googles_names_are_read_whole() {
+        let ids = [
+            "f_Phone - Landscape_43e84ea8",
+            "f_Phone_69f9ee8f",
+            "f_100%_d8fdc6a2",
+        ];
+        let names = [name("Phone"), name("Phone - Landscape"), name("100%")];
+        assert_eq!(matched("f", &names, &ids), [Some(1), Some(0), Some(2)]);
+        assert!(is_given("f", "Phone", &ids) && !is_given("f", "Tablet", &ids));
     }
 
     #[test]

@@ -53,7 +53,7 @@ fn the_previews_are_rows_with_their_names_and_lines() {
             end: at + "#Preview { A() }".len(),
             definition: at..at + "#Preview { A() }".len(),
             function: String::new(),
-            named: false,
+            own: None,
         }
     );
 }
@@ -108,9 +108,65 @@ fn a_functions_marks_are_rows_of_their_own() {
     assert_eq!(rows[0].definition, find("fun F() {}"));
     assert_eq!(rows[1].definition, rows[0].definition);
     let of: Vec<_> = (rows.iter())
-        .map(|row| (row.function.as_str(), row.named))
+        .map(|row| (row.function.as_str(), row.own.as_deref()))
         .collect();
-    assert_eq!(of, [("F", true), ("F", true), ("G", false), ("I", false)]);
+    let named = [("F", Some("a")), ("F", Some("b")), ("G", None), ("I", None)];
+    assert_eq!(of, named);
+}
+
+/// An annotation of Google's has a row for each preview it stands for, by its function's name and its
+/// own, all on the annotation's line. One whose name only starts the same has one row.
+#[test]
+fn googles_annotations_are_a_row_for_each_of_their_previews() {
+    let rows_of = |annotation: &str| {
+        let text = format!("{annotation}\nfun F() {{}}\n");
+        let mut buffer = Buffer::from_text("A.kt", &text);
+        buffer.set_mode(Mode::Kotlin);
+        let mark = Defun {
+            range: 0..annotation.len(),
+            name: 0..0,
+            kind: DefunKind::Mark,
+        };
+        let start = annotation.len() + 1;
+        let function = Defun {
+            range: start..start + "fun F() {}".len(),
+            name: start + 4..start + 5,
+            kind: DefunKind::Preview,
+        };
+        let mut defuns = Defuns::new();
+        defuns.replace(0..text.len(), vec![mark, function]);
+        let revision = buffer.revision();
+        assert!(buffer.take_highlights(revision, Highlights::new(text.len())));
+        assert!(buffer.take_defuns(revision, defuns));
+        let editor = Editor::with_buffer(buffer);
+        editor.named_previews(editor.window().buffer()).unwrap()
+    };
+    for annotation in [
+        "@PreviewLightDark",
+        "@a.b.PreviewLightDark",
+        "@PreviewLightDark()",
+    ] {
+        let rows = rows_of(annotation);
+        let said: Vec<_> = (rows.iter())
+            .map(|row| (row.name.as_str(), row.own.as_deref(), row.line))
+            .collect();
+        let both = [
+            ("F · Light", Some("Light"), 1),
+            ("F · Dark", Some("Dark"), 1),
+        ];
+        assert_eq!(said, both, "{annotation}");
+        assert!((rows.iter()).all(|row| (row.start..row.end) == (0..annotation.len())));
+    }
+    for (annotation, count) in [
+        ("@PreviewDynamicColors", 4),
+        ("@PreviewScreenSizes", 5),
+        ("@PreviewFontScale", 7),
+        ("@Preview", 1),
+        ("@PreviewLightDarkMine", 1),
+        ("@PreviewLightDark.Other", 1),
+    ] {
+        assert_eq!(rows_of(annotation).len(), count, "{annotation}");
+    }
 }
 
 #[test]

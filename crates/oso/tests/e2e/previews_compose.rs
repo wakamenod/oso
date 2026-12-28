@@ -26,13 +26,16 @@ const CODE: &str =
     "package a\n\n@Preview\n@Composable\nfun Card() {}\n\n@Preview\n@Composable\nfun Other() {}\n";
 
 /// `android`: a line in `log` for each start, then what `mode` says: a slow one, a build that
-/// fails, or a picture, blue once the code says so.
+/// fails, the two pictures of `@PreviewLightDark`, or a picture, blue once the code says so.
 const ANDROID: &str = r#"#!/bin/sh
 here=$(dirname "$0"); while [ $# -gt 0 ]; do case $1 in --fqn) of=$2;; --output) out=$2;; esac; shift; done
 echo "$of $$" >> "$here/log"
 case $(cat "$here/mode") in
 slow) sleep 60; echo late >> "$here/log";;
 broken) echo "e: file:///x/Card.kt:5:1 Unresolved reference"; echo '{"success": false, "globalError": "exit code 1", "results": []}'; exit 1;;
+both) cp "$here/red.bmp" "$here/blue.bmp" "$out"
+result() { echo "{\"methodFqn\": \"$of\", \"previewId\": \"${of}_$1\", \"imagePath\": \"$out/$2.bmp\"}"; }
+echo "{\"success\": true, \"results\": [$(result Dark_d19fbf1f blue), $(result Light_b29dc7a7 red)]}"; exit;;
 esac
 colour=red; grep -q blue app/src/Card.kt && colour=blue
 cp "$here/$colour.bmp" "$out/$of.bmp"
@@ -259,4 +262,27 @@ fn a_project_that_is_not_trusted_draws_nothing_and_asks_nothing() {
     app.send_keys("C-x o C-x C-s C-x o n");
     std::thread::sleep(Duration::from_millis(600));
     assert!(flow.log().is_empty());
+}
+
+/// `@PreviewLightDark` is two rows, with one picture at a time. Both are drawn at once, so that the
+/// second one needs no start of its own.
+#[test]
+#[ignore = "opens a window; run with `just e2e`"]
+fn the_light_and_the_dark_preview_are_two_rows_drawn_at_once() {
+    let flow = Flow::new("previews-light-dark", true);
+    let code = "package a\n\n@PreviewLightDark\n@Composable\nfun Card() {}\n";
+    fs::write(&flow.file, code).unwrap();
+    flow.mode("both");
+    let mut app = flow.start("  proj-compose  ");
+    app.run_command("preview-open", None).unwrap();
+    app.send_keys("y C-x o");
+    let state = list_says(&mut app, "Card · Light");
+    assert!(state["text"].to_string().contains("Card · Dark"), "{state}");
+    assert!(flow.wait_for_starts(1).starts_with("a.CardKt.Card "));
+    wait_for_colour(&mut app, RED);
+    app.send_keys("n");
+    wait_for_colour(&mut app, BLUE);
+    app.send_keys("p");
+    wait_for_colour(&mut app, RED);
+    assert_eq!(flow.log().len(), 1);
 }

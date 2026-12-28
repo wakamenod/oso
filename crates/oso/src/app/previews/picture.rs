@@ -42,7 +42,7 @@ impl Drop for Folder {
 }
 
 /// What a drawing gave.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::app) enum Drawn {
     /// A picture, in a file no other drawing wrote.
     #[cfg_attr(

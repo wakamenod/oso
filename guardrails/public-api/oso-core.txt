@@ -6672,7 +6672,7 @@ pub oso_core::editor::NamedPreview::end: usize
 pub oso_core::editor::NamedPreview::function: alloc::string::String
 pub oso_core::editor::NamedPreview::line: usize
 pub oso_core::editor::NamedPreview::name: alloc::string::String
-pub oso_core::editor::NamedPreview::named: bool
+pub oso_core::editor::NamedPreview::own: core::option::Option<alloc::string::String>
 pub oso_core::editor::NamedPreview::start: usize
 impl core::clone::Clone for oso_core::editor::NamedPreview
 pub fn oso_core::editor::NamedPreview::clone(&self) -> oso_core::editor::NamedPreview
