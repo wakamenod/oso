@@ -106,6 +106,7 @@ fn a_list_of_references_gives_its_rows_split_and_no_preview() {
             revision,
         },
         text: format!("x{line} := f{line}()").into(),
+        said: None,
     };
     let elsewhere = XrefRow {
         shown: "~/b.go".into(),
@@ -115,6 +116,7 @@ fn a_list_of_references_gives_its_rows_split_and_no_preview() {
             column: VisitColumn::Utf16(1),
         },
         text: "".into(),
+        said: None,
     };
     let rows = vec![open(10), open(40), elsewhere];
     editor.xref_listed(XrefRows::new(3, rows, false));

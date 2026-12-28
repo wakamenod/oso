@@ -3463,6 +3463,18 @@ impl core::fmt::Debug for oso_core::editor::Placed
 pub fn oso_core::editor::Placed::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::Placed
 impl core::marker::StructuralPartialEq for oso_core::editor::Placed
+pub enum oso_core::editor::PlacesKind
+pub oso_core::editor::PlacesKind::Diagnostics
+pub oso_core::editor::PlacesKind::Xrefs(oso_core::editor::XrefKind)
+impl core::clone::Clone for oso_core::editor::PlacesKind
+pub fn oso_core::editor::PlacesKind::clone(&self) -> oso_core::editor::PlacesKind
+impl core::cmp::Eq for oso_core::editor::PlacesKind
+impl core::cmp::PartialEq for oso_core::editor::PlacesKind
+pub fn oso_core::editor::PlacesKind::eq(&self, &oso_core::editor::PlacesKind) -> bool
+impl core::fmt::Debug for oso_core::editor::PlacesKind
+pub fn oso_core::editor::PlacesKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::PlacesKind
+impl core::marker::StructuralPartialEq for oso_core::editor::PlacesKind
 pub enum oso_core::editor::PlacesLost
 pub oso_core::editor::PlacesLost::Gone
 pub oso_core::editor::PlacesLost::ReadOnly
@@ -4862,13 +4874,20 @@ impl core::fmt::Debug for oso_core::editor::DiagnosticRow
 pub fn oso_core::editor::DiagnosticRow::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_core::editor::DiagnosticRows
 impl oso_core::editor::DiagnosticRows
+pub fn oso_core::editor::DiagnosticRows::narrowed(self, &oso_core::editor::DiagnosticsInput) -> Self
 pub fn oso_core::editor::DiagnosticRows::new(u64, alloc::vec::Vec<oso_core::editor::DiagnosticRow>, core::option::Option<usize>, bool) -> Self
 impl core::fmt::Debug for oso_core::editor::DiagnosticRows
 pub fn oso_core::editor::DiagnosticRows::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct oso_core::editor::DiagnosticsInput
+impl core::clone::Clone for oso_core::editor::DiagnosticsInput
+pub fn oso_core::editor::DiagnosticsInput::clone(&self) -> oso_core::editor::DiagnosticsInput
+impl core::fmt::Debug for oso_core::editor::DiagnosticsInput
+pub fn oso_core::editor::DiagnosticsInput::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_core::editor::DiagnosticsRequest
 pub oso_core::editor::DiagnosticsRequest::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::DiagnosticsRequest::cursor: usize
 pub oso_core::editor::DiagnosticsRequest::generation: u64
+pub oso_core::editor::DiagnosticsRequest::input: core::option::Option<oso_core::editor::DiagnosticsInput>
 pub oso_core::editor::DiagnosticsRequest::root: std::path::PathBuf
 impl core::clone::Clone for oso_core::editor::DiagnosticsRequest
 pub fn oso_core::editor::DiagnosticsRequest::clone(&self) -> oso_core::editor::DiagnosticsRequest
@@ -5858,8 +5877,6 @@ pub fn oso_core::editor::Editor::take_results_searches(&mut self) -> alloc::vec:
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::listed_view(&self) -> core::option::Option<oso_core::editor::ListedView<'_>>
 impl oso_core::editor::Editor
-pub fn oso_core::editor::Editor::lists_server_places(&self) -> bool
-impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::loaded(&mut self, oso_core::buffer::BufferId)
 pub fn oso_core::editor::Editor::refill_wraps(&mut self)
 pub fn oso_core::editor::Editor::set_wraps(&mut self, oso_core::buffer::BufferId, bool) -> bool
@@ -5885,6 +5902,8 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::markdown_align_table(&mut self) -> core::result::Result<(), oso_core::editor::TableError>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::markdown_insert_list_item(&mut self, &str, usize) -> core::result::Result<(), oso_core::editor::IndentError>
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::may_list_places(&self) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::may_write_over(&mut self, oso_core::buffer::BufferId, std::path::PathBuf, oso_core::buffer::FileStamp, std::path::PathBuf)
 pub fn oso_core::editor::Editor::start_write(&mut self, std::path::PathBuf, bool) -> core::result::Result<bool, oso_core::editor::SaveRefused>
@@ -6389,9 +6408,23 @@ pub fn oso_core::editor::ListedFile::eq(&self, &oso_core::editor::ListedFile) ->
 impl core::fmt::Debug for oso_core::editor::ListedFile
 pub fn oso_core::editor::ListedFile::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::ListedFile
+pub struct oso_core::editor::ListedMessage
+impl oso_core::editor::ListedMessage
+pub fn oso_core::editor::ListedMessage::new(oso_core::diagnostic::Severity, &str) -> core::option::Option<Self>
+impl core::clone::Clone for oso_core::editor::ListedMessage
+pub fn oso_core::editor::ListedMessage::clone(&self) -> oso_core::editor::ListedMessage
+impl core::cmp::Eq for oso_core::editor::ListedMessage
+impl core::cmp::PartialEq for oso_core::editor::ListedMessage
+pub fn oso_core::editor::ListedMessage::eq(&self, &oso_core::editor::ListedMessage) -> bool
+impl core::fmt::Debug for oso_core::editor::ListedMessage
+pub fn oso_core::editor::ListedMessage::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for oso_core::editor::ListedMessage
+pub fn oso_core::editor::ListedMessage::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::StructuralPartialEq for oso_core::editor::ListedMessage
 pub struct oso_core::editor::ListedPlaces
+pub oso_core::editor::ListedPlaces::cut: bool
 pub oso_core::editor::ListedPlaces::files: alloc::vec::Vec<oso_core::editor::PlacesOfFile>
-pub oso_core::editor::ListedPlaces::kind: oso_core::editor::XrefKind
+pub oso_core::editor::ListedPlaces::kind: oso_core::editor::PlacesKind
 pub oso_core::editor::ListedPlaces::left_out: usize
 pub oso_core::editor::ListedPlaces::withheld: alloc::vec::Vec<oso_core::editor::WithheldFile>
 impl core::fmt::Debug for oso_core::editor::ListedPlaces
@@ -6633,6 +6666,7 @@ pub oso_core::editor::PlacesOfFile::at: alloc::vec::Vec<(usize, oso_core::editor
 pub oso_core::editor::PlacesOfFile::name: alloc::sync::Arc<str>
 pub oso_core::editor::PlacesOfFile::open: core::option::Option<oso_core::editor::ListedText>
 pub oso_core::editor::PlacesOfFile::path: std::path::PathBuf
+pub oso_core::editor::PlacesOfFile::said: alloc::vec::Vec<(usize, oso_core::editor::ListedMessage)>
 pub struct oso_core::editor::PopUp
 impl core::fmt::Debug for oso_core::editor::PopUp
 pub fn oso_core::editor::PopUp::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
@@ -6729,8 +6763,10 @@ pub struct oso_core::editor::ResultLine
 impl oso_core::editor::ResultLine
 pub fn oso_core::editor::ResultLine::cost(&self) -> usize
 pub fn oso_core::editor::ResultLine::followed_by(&mut self, oso_core::editor::LineHash)
+pub fn oso_core::editor::ResultLine::is_said(&mut self, alloc::vec::Vec<oso_core::editor::ListedMessage>)
 pub fn oso_core::editor::ResultLine::neighbours(&self) -> oso_core::editor::Neighbours
 pub fn oso_core::editor::ResultLine::new(alloc::sync::Arc<str>, usize, &[u8], core::ops::range::Range<usize>, bool) -> Self
+pub fn oso_core::editor::ResultLine::number(&self) -> usize
 pub fn oso_core::editor::ResultLine::read_from(&mut self, oso_core::editor::ResultSource)
 pub fn oso_core::editor::ResultLine::seal(&mut self)
 pub fn oso_core::editor::ResultLine::stands_between(&mut self, oso_core::editor::Neighbours)
@@ -6783,7 +6819,7 @@ impl core::marker::StructuralPartialEq for oso_core::editor::ResultsFile
 pub struct oso_core::editor::ResultsHeading<'a>
 pub oso_core::editor::ResultsHeading::cut: bool
 pub oso_core::editor::ResultsHeading::input: core::option::Option<&'a str>
-pub oso_core::editor::ResultsHeading::places: core::option::Option<(oso_core::editor::XrefKind, usize)>
+pub oso_core::editor::ResultsHeading::places: core::option::Option<(oso_core::editor::PlacesKind, usize)>
 pub oso_core::editor::ResultsHeading::project: &'a str
 pub struct oso_core::editor::ResultsPage
 impl oso_core::editor::ResultsPage
@@ -7283,6 +7319,7 @@ pub struct oso_core::editor::XrefRow
 pub oso_core::editor::XrefRow::at: oso_core::editor::ListedAt
 pub oso_core::editor::XrefRow::line: usize
 pub oso_core::editor::XrefRow::path: std::path::PathBuf
+pub oso_core::editor::XrefRow::said: core::option::Option<oso_core::diagnostic::Severity>
 pub oso_core::editor::XrefRow::shown: alloc::boxed::Box<str>
 pub oso_core::editor::XrefRow::text: alloc::boxed::Box<str>
 impl core::fmt::Debug for oso_core::editor::XrefRow
@@ -10707,6 +10744,9 @@ pub oso_core::syntax::Highlight::JejejeWa
 pub oso_core::syntax::Highlight::KeyChip
 pub oso_core::syntax::Highlight::Keyword
 pub oso_core::syntax::Highlight::Link
+pub oso_core::syntax::Highlight::ListedError
+pub oso_core::syntax::Highlight::ListedInformation
+pub oso_core::syntax::Highlight::ListedWarning
 pub oso_core::syntax::Highlight::Macro
 pub oso_core::syntax::Highlight::Markup
 pub oso_core::syntax::Highlight::Match

@@ -235,6 +235,7 @@ fn m_question_asks_for_references_and_ret_in_the_list_of_places_goes_to_the_row(
             column: VisitColumn::Utf16(2),
         },
         text: "x".into(),
+        said: None,
     };
     editor.xref_listed(XrefRows::new(3, vec![row(4), row(9)], false));
     send(&mut d, &mut editor, "C-n RET");

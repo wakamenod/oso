@@ -21,12 +21,14 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::buffer::{Buffer, BufferId};
-use crate::complete::{Candidate, WORKER_PAST};
+use crate::complete::{Candidate, WORKER_PAST, left_by};
 use crate::diagnostic::{Severity, first_line};
 use crate::editor::file_preview::{Lister, PreviewAt, Wanted};
+use crate::editor::results::{ListedMessage, PlaceHit};
 use crate::editor::{CompletionStyle, Editor, Preview};
+use crate::migemo::Table;
 use crate::minibuffer::{PromptError, PromptId};
-use crate::project::MAX_ROW_BYTES as ROW_MESSAGE_BYTES;
+use crate::project::{MAX_ROW_BYTES as ROW_MESSAGE_BYTES, MAX_ROWS};
 
 use super::listed::{Listed, ListedAt, ListedHit, RowParts, file_column};
 
@@ -42,6 +44,22 @@ pub struct DiagnosticsRequest {
     pub buffer: BufferId,
     /// Where its primary cursor was: the first of its diagnostics at or after it is selected.
     pub cursor: usize,
+    /// What narrows the rows, for a list in a buffer, which has no prompt to do it.
+    pub input: Option<DiagnosticsInput>,
+}
+
+/// What was typed in a list of diagnostics, to narrow its rows again as it did. `Debug` says nothing
+/// of it.
+#[derive(Clone)]
+pub struct DiagnosticsInput {
+    typed: String,
+    table: Option<Table>,
+}
+
+impl fmt::Debug for DiagnosticsInput {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("DiagnosticsInput").finish_non_exhaustive()
+    }
 }
 
 impl fmt::Debug for DiagnosticsRequest {
@@ -80,6 +98,7 @@ pub(in crate::editor) struct RowPlace {
     text: usize,
     line: usize,
     at: ListedAt,
+    severity: Severity,
 }
 
 /// The rows of a list of diagnostics, made into candidates where the host builds them, so the
@@ -90,6 +109,8 @@ pub struct DiagnosticRows {
     places: Vec<RowPlace>,
     selected: Option<usize>,
     cut: bool,
+    /// Those an input left, by their indexes, if one narrowed them.
+    left: Option<Arc<[u32]>>,
 }
 
 impl fmt::Debug for DiagnosticRows {
@@ -146,6 +167,7 @@ impl DiagnosticRows {
                     text: starts,
                     line: row.line,
                     at: row.at,
+                    severity: row.severity,
                 });
                 Candidate::new(text, "", annotation)
             })
@@ -156,8 +178,65 @@ impl DiagnosticRows {
             places,
             selected,
             cut,
+            left: None,
         }
     }
+
+    /// Those that `input` leaves, as a prompt narrows them. O(n) in the rows' texts, so the host
+    /// asks for it where it makes them.
+    #[must_use]
+    pub fn narrowed(mut self, input: &DiagnosticsInput) -> Self {
+        let left = left_by(&self.items, &input.typed, input.table.as_ref());
+        self.left = Some(left);
+        self
+    }
+
+    pub(in crate::editor) fn generation(&self) -> u64 {
+        self.generation
+    }
+
+    /// Whether the host left some out.
+    pub(in crate::editor) fn cut(&self) -> bool {
+        self.cut
+    }
+
+    /// Where those left lead in `editor`, under `root`, one more than a list takes at most, and what
+    /// is to be freed on the worker.
+    pub(in crate::editor) fn hits(
+        self,
+        editor: &Editor,
+        root: &Path,
+    ) -> (Vec<PlaceHit>, Box<dyn Send>) {
+        let mut listed = Listed::default();
+        listed.places = self.places;
+        listed.root = root.to_path_buf();
+        let count = self
+            .left
+            .as_ref()
+            .map_or(self.items.len(), |left| left.len());
+        let hits = (0..count.min(MAX_ROWS + 1))
+            .filter_map(|at| {
+                let item = (self.left.as_ref()).map_or(at, |left| left[at] as usize);
+                hit_of_row(&listed, editor, item, self.items[item].text())
+            })
+            .collect();
+        (hits, Box::new((self.items, listed.places)))
+    }
+}
+
+/// The file and the place now of the row `item` of `listed`, whose candidate reads `text`, and what
+/// it says.
+fn hit_of_row(
+    listed: &Listed<RowPlace>,
+    editor: &Editor,
+    item: usize,
+    text: &str,
+) -> Option<PlaceHit> {
+    let place = listed.places.get(item)?;
+    let path = listed.root.join(text.get(..place.path)?);
+    let hit = listed.hit_of(editor, (item, place.at), (path.clone(), place.line));
+    let said = ListedMessage::new(place.severity, text.get(place.text..)?);
+    Some((path, hit, said))
 }
 
 /// What the list of diagnostics keeps beside its rows: the list's own, and the rows to build,
@@ -213,9 +292,46 @@ impl Editor {
             root: root.clone(),
             buffer,
             cursor,
+            input: None,
         });
         self.servers.list.listed.open(id, generation, root);
         Ok(id)
+    }
+
+    /// Asks the host for the rows of `root` with no prompt, for the list in `buffer`, narrowed by
+    /// what was `typed` in the float it came from: the request's generation, or `None` while a
+    /// prompt lists some.
+    pub(in crate::editor) fn ask_diagnostics_again(
+        &mut self,
+        root: PathBuf,
+        buffer: BufferId,
+        typed: String,
+    ) -> Option<u64> {
+        let table = self.migemo.table();
+        let list = &mut self.servers.list;
+        if list.listed.prompt.is_some() {
+            return None;
+        }
+        list.listed.generation += 1;
+        list.request = Some(DiagnosticsRequest {
+            generation: list.listed.generation,
+            root,
+            buffer,
+            cursor: 0,
+            input: (!typed.is_empty()).then_some(DiagnosticsInput { typed, table }),
+        });
+        Some(list.listed.generation)
+    }
+
+    /// The root of the list of diagnostics.
+    pub(in crate::editor) fn diagnostics_root(&self) -> &Path {
+        &self.servers.list.listed.root
+    }
+
+    /// The file and the place now of the row `item` of the list of diagnostics, whose candidate
+    /// reads `text`, and what it says.
+    pub(in crate::editor) fn diagnostic_hit(&self, item: usize, text: &str) -> Option<PlaceHit> {
+        hit_of_row(&self.servers.list.listed, self, item, text)
     }
 
     /// The rows the host should build, once.
@@ -227,6 +343,10 @@ impl Editor {
     /// list open now.
     pub fn diagnostics_listed(&mut self, rows: DiagnosticRows) {
         let Some(id) = self.servers.list.listed.waiting_for(rows.generation) else {
+            // For a list in a buffer, or for none any more.
+            let Some(rows) = self.diagnostics_came_again(rows) else {
+                return;
+            };
             if rows.items.len() > WORKER_PAST {
                 self.free_on_the_worker(Box::new(rows));
             }

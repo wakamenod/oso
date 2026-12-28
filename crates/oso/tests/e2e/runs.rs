@@ -20,7 +20,7 @@ error: lost\n  --> /no/such/gone.rs:1:1\n\
 error[E0308]: mismatched types\n  --> src/a.rs:3:5\n\
 src/b.c:2:3: error: expected ';'\n";
 
-fn project(scratch: &Scratch) -> std::path::PathBuf {
+pub(super) fn project(scratch: &Scratch) -> std::path::PathBuf {
     let file = scratch.write("shop/src/a.rs", b"one\ntwo\n    three\nfour\n");
     scratch.write("shop/src/b.c", b"int a;\nint b\n");
     scratch.write("shop/out.txt", OUTPUT);
@@ -33,7 +33,7 @@ fn asks(state: &Value) -> bool {
 }
 
 /// Runs `keys` by `C-x p c`, once the prompt is open.
-fn compile(app: &mut App, keys: &str) {
+pub(super) fn compile(app: &mut App, keys: &str) {
     app.send_keys("C-x p c");
     app.wait_for("the prompt", asks);
     app.send_keys(keys);

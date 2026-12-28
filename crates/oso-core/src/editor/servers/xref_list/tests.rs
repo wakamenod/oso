@@ -57,6 +57,7 @@ fn row(shown: &str, path: &str, line: usize, at: ListedAt, text: &str) -> XrefRo
         line,
         at,
         text: text.into(),
+        said: None,
     }
 }
 

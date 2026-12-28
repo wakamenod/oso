@@ -5,7 +5,8 @@
 
 use oso_core::buffer::{Baseline, FileStamp};
 use oso_core::editor::{
-    ListedAt, ResultLine, ResultsHeading, ResultsPage, VisitColumn, XrefKind, XrefRow, XrefRows,
+    ListedAt, PlacesKind, ResultLine, ResultsHeading, ResultsPage, VisitColumn, XrefKind, XrefRow,
+    XrefRows,
 };
 use oso_core::rope::Rope;
 
@@ -252,6 +253,7 @@ fn a_servers_place_outside_its_root_is_refused_open_or_not_and_where_links_lead(
         line: 1,
         at: ListedAt::File { column },
         text: "text".into(),
+        said: None,
     };
     editor.xref_listed(XrefRows::new(1, vec![row], false));
     editor.list_search_results().unwrap();
@@ -260,7 +262,7 @@ fn a_servers_place_outside_its_root_is_refused_open_or_not_and_where_links_lead(
         input: None,
         project: "w",
         cut: false,
-        places: Some((XrefKind::References, 0)),
+        places: Some((PlacesKind::Xrefs(XrefKind::References), 0)),
     };
     let line = ResultLine::new("/lib/std.rs".into(), 1, b"text", 0..0, false);
     let page = ResultsPage::new(&heading, vec![line], &search.query);

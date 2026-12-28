@@ -109,7 +109,7 @@ never goes over a file that changed on disk without a question ([ADR 0059](0059-
 
 - **`M-s o` in the float of a language server's places** closes it and lists them in a buffer, one for each server's root and
   kind: `*references: NAME*`, `*definitions: NAME*`, `*implementations: NAME*` (the author, 2026-12-27). The next takes its
-  place. Its keys, editing, applying and saving are those of a project's list. A run's errors have no such list yet.
+  place. Its keys, editing, applying and saving are those of a project's list.
 - **The places are those the float's input leaves** (the author, 2026-12-27), moved by the edits of their buffers since. Several
   on one line are one line.
 - **Each line is read again, whole,** as a row of the float is cut at 256 bytes and has no leading blanks: an open file's from its
@@ -123,10 +123,27 @@ never goes over a file that changed on disk without a question ([ADR 0059](0059-
 - A file that may hold secrets, also under another name of one an open buffer withholds, gives no line. The first line says how
   many places were left out.
 
+### Diagnostics and a run's errors
+
+- **`M-s o` in the float of `M-g d` or `C-c c l`** closes it and lists its places, as a language server's: `*diagnostics: NAME*`
+  and `*errors: NAME*`, for the diagnostics' directory and the run's. All the rules of "References" hold, apart from `g`'s.
+- **What is said of a line stands on rows of its own under it** (the author, 2026-12-28, from pictures), from the column the
+  texts start at, in the colour a diagnostic of its severity has, before the reason of a line refused. `RET` on it goes to its
+  line. It is in no field: it takes no typing, and no kill or yank goes over it.
+- **A line has one row for each message,** the first line of it, at most 512 bytes, a control character shown as U+FFFD, and the
+  same one once. After five it says how many more there are.
+- **A message is as safe as its file:** it may quote the file's text, so a file left out as it may hold secrets takes its
+  messages with it.
+- **A line that is empty, or past the file's end by now, is listed for its message,** with no text to edit: an error often
+  points past the last line.
+- **`g` lists the diagnostics the servers report now,** narrowed by what was typed in the float, with no float open. It asks no
+  server, and the old lines stay until they are there. For a run's errors it says `Run again for its errors`.
+- **After an apply the messages stay** as they were when the list was made: the servers and the next run say what is left.
+
 ### Other lists (the author, 2026-12-26)
 
 - After `M-s r`: `M-s l`, references, diagnostics, and a run's errors.
-- For the last two a message stands beside the line. How it looks is a step of its own, with pictures.
+- For the last two what is said of a line is listed with it, as "Diagnostics and a run's errors" says.
   [ADR 0361](0361-running-builds-and-tests.md) does not change: its output is not lines of files.
 
 ### Agents

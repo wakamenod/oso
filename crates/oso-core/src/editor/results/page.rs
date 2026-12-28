@@ -9,6 +9,7 @@
 //! - What a row looks like is said in [`Layout`] alone.
 //! - A line shows whole up to [`MAX_RESULT_LINE`] bytes, and a longer one around its match, with
 //!   `…` where some is left out. A line of a file that may hold secrets has no text.
+//! - What a server or a run says of a line stands under it (`page/messages.rs`).
 //! - A control character in a path or in what was searched for shows as U+FFFD, so that neither
 //!   makes a line of the list.
 
@@ -26,8 +27,10 @@ use crate::project::{LineQuery, cut_bounds, push_cut};
 use crate::rope::Rope;
 use crate::syntax::{Highlight, Highlights};
 
+mod messages;
 mod title;
 
+pub use messages::ListedMessage;
 pub use title::ResultsHeading;
 pub(in crate::editor) use title::counted;
 use title::{printable, title};
@@ -35,7 +38,8 @@ use title::{printable, title};
 /// The most bytes of a line a list shows whole.
 pub const MAX_RESULT_LINE: usize = 4 * 1024;
 
-/// The most bytes of lines one list takes.
+/// The most bytes of lines one list takes. Messages are not counted: each place brings one at most, so
+/// they are about 5 MiB more.
 pub const MAX_RESULTS_TEXT: usize = 16 * 1024 * 1024;
 
 /// How many bytes before its match a cut line starts.
@@ -74,6 +78,7 @@ pub struct ResultLine {
     outcome: Option<ResultOutcome>,
     /// What was typed in it, if it was refused.
     typed: Option<Box<str>>,
+    said: Arc<[ListedMessage]>,
 }
 
 impl ResultLine {
@@ -109,6 +114,7 @@ impl ResultLine {
             near: Neighbours::default(),
             outcome: None,
             typed: None,
+            said: Arc::default(),
             text: (!secret).then(|| shown(bytes, start..end)),
         }
         .judged(bytes)
@@ -120,6 +126,19 @@ impl ResultLine {
         self.whole = (self.text.as_ref())
             .is_some_and(|text| text.as_bytes() == bytes && !bytes.contains(&b'\r'));
         self
+    }
+
+    /// Its number in its file, from 1.
+    pub fn number(&self) -> usize {
+        self.line
+    }
+
+    /// `messages` are said of it, each shown once. A line with no text shows none, as they may quote
+    /// it.
+    pub fn is_said(&mut self, messages: Vec<ListedMessage>) {
+        if self.text.is_some() {
+            self.said = messages::kept(messages);
+        }
     }
 
     /// It may not be edited, as its file, which is not UTF-8, cannot be saved.
@@ -216,6 +235,9 @@ struct Row {
     near: Neighbours,
     /// What was typed in it when an apply refused it.
     typed: Option<Box<str>>,
+    said: Arc<[ListedMessage]>,
+    /// How many lines of the text under it say that.
+    under: usize,
 }
 
 impl Row {
@@ -237,12 +259,13 @@ pub(in crate::editor) struct Rows {
 }
 
 impl Rows {
-    /// Where the text's line `at` leads: a file's heading to its first line found.
+    /// Where the text's line `at` leads: a file's heading to its first line found, and what is said
+    /// of a line to that line.
     pub(in crate::editor) fn place(&self, at: usize) -> Option<ResultPlace> {
-        let next = self.rows.partition_point(|row| row.at < at);
+        let next = self.rows.partition_point(|row| row.at + row.under < at);
         let row = self.rows.get(next)?;
         let (path, heading) = self.files.get(row.file)?;
-        (row.at == at || *heading == at).then(|| ResultPlace {
+        (row.at <= at || *heading == at).then(|| ResultPlace {
             path: Arc::clone(path),
             line: row.line,
             column: row.column,
@@ -351,6 +374,7 @@ impl Rows {
                 near: row.near,
                 outcome: None,
                 typed: None,
+                said: Arc::clone(&row.said),
             })
             .collect()
     }
@@ -425,6 +449,8 @@ impl ResultsPage {
                 column: line.column,
                 near: line.near,
                 typed: line.typed.take(),
+                said: Arc::clone(&line.said),
+                under: 0,
             });
             match &line.text {
                 Some(text) => {
@@ -432,6 +458,10 @@ impl ResultsPage {
                     out.push_marked(text, &found);
                 }
                 None => out.push(WITHHELD, Some(Highlight::GitDetail)),
+            }
+            let under = messages::under(&mut out, &line.said, layout.texts());
+            if let Some(row) = rows.rows.last_mut() {
+                row.under = under;
             }
             if let Some(ResultOutcome::Refused(why)) = line.outcome {
                 layout.reason(&mut out, why);
@@ -474,6 +504,11 @@ impl Layout {
         }
     }
 
+    /// The column all texts start at.
+    fn texts(&self) -> usize {
+        self.number + 4
+    }
+
     /// Begins the file at `path`: the text's line it is on.
     fn begin_file(&self, out: &mut Writer, path: &str) -> usize {
         out.push("\n\n", None);
@@ -501,7 +536,7 @@ impl Layout {
     /// Says under a line why it was not changed, from the column the texts start at.
     fn reason(&self, out: &mut Writer, why: &str) {
         out.push("\n", None);
-        let said = format!("{:width$}{why}", "", width = self.number + 4);
+        let said = format!("{:width$}{why}", "", width = self.texts());
         out.push(&said, Some(Highlight::DiffRemoved));
     }
 }

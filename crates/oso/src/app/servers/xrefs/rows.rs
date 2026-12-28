@@ -140,6 +140,7 @@ pub(super) fn build(
                             revision: *revision,
                         },
                         text: read,
+                        said: None,
                     }
                 }
                 Spot::File { line, column, .. } => {
@@ -152,6 +153,7 @@ pub(super) fn build(
                         line: *line,
                         at: ListedAt::File { column: *column },
                         text: read,
+                        said: None,
                     }
                 }
             }

@@ -198,6 +198,9 @@ impl Face {
             // Drawn as a completion's matched characters: a highlight colours text alone, and
             // the search's faces colour what is behind it.
             Highlight::Match => Self::CompletionMatch,
+            Highlight::ListedError => Self::DiagnosticError,
+            Highlight::ListedWarning => Self::DiagnosticWarning,
+            Highlight::ListedInformation => Self::DiagnosticInfo,
         }
     }
 

@@ -292,6 +292,11 @@ pub enum Highlight {
     /// 0231, step 6c), drawn in the colour of a completion's matched characters. Only the host
     /// gives it; no parser does.
     Match,
+    /// What a server or a run says of a line in a list of places (ADR 0368, step 7), by how severe it
+    /// is, in the colours a diagnostic has. Only the host's lists give these three; no parser does.
+    ListedError,
+    ListedWarning,
+    ListedInformation,
     /// One of a terminal's 16 colors, 0 to 15, in a terminal's copy (ADR 0203, step 3): drawn in
     /// the theme's `terminal-color-N`. Only the host gives these; no parser does.
     Terminal(u8),

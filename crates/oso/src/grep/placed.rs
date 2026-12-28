@@ -8,9 +8,11 @@
 //! - An open file is read from its buffer's text, any other as the rows of the places are: from the
 //!   root, or its own directory outside it, following no link, and never one that may hold secrets
 //!   by a name or by an open buffer that withholds the same file.
+//! - A line that something is said of has its messages; one that is empty, or past the file's end now,
+//!   is listed for them too, with no text to edit.
 //! - A file larger than [`SCAN_MAX`] is not read, nor one past [`READ_MAX`] bytes in all.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::Read;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
@@ -19,7 +21,8 @@ use std::sync::atomic::Ordering;
 
 use oso_core::decode::BOM;
 use oso_core::editor::{
-    ListedPlaces, PlacesOfFile, ResultLine, ResultSource, ResultsPage, ResultsSearch, VisitColumn,
+    ListedMessage, ListedPlaces, PlacesOfFile, ResultLine, ResultSource, ResultsPage,
+    ResultsSearch, VisitColumn,
 };
 
 use super::Leads;
@@ -140,8 +143,9 @@ impl<'a> Reader<'a> {
         if let Some(open) = &file.open {
             let mut reader = RopeReader::new(&open.text);
             let from = (name, open.source);
-            let lines = (self.searcher).run_places(self.search, from, file.at.clone(), &mut reader);
-            return Some(Taken::Lines(lines));
+            let reader = (&mut reader as &mut dyn Read, open.text.len() as u64);
+            let taken = (self.searcher).run_places(self.search, from, file.at.clone(), reader);
+            return Some(told(taken, file, open.source));
         }
         let mut withheld = self.places.withheld.iter();
         if withheld.any(|other| other.path == file.path) {
@@ -174,10 +178,39 @@ impl<'a> Reader<'a> {
         let source = (self.stamp)(&metadata).map_or(ResultSource::Unknown, ResultSource::File);
         let mut reader = opened.take(most);
         let from = (name, source);
-        let lines = (self.searcher).run_places(search, from, file.at.clone(), &mut reader);
+        let whole = (&mut reader as &mut dyn Read, metadata.len());
+        let taken = (self.searcher).run_places(search, from, file.at.clone(), whole);
         self.left -= most - reader.limit();
-        Some(Taken::Lines(lines))
+        Some(told(taken, file, source))
     }
+}
+
+/// The lines taken of `file`, read from `source`, with what is said of each. If it was read as far
+/// as the last place, a line not among them is empty or past its end.
+fn told(
+    (mut lines, reached): (Vec<ResultLine>, bool),
+    file: &PlacesOfFile,
+    source: ResultSource,
+) -> Taken {
+    let mut said: BTreeMap<usize, Vec<ListedMessage>> = BTreeMap::new();
+    for (line, message) in &file.said {
+        said.entry(*line).or_default().push(message.clone());
+    }
+    for line in &mut lines {
+        if let Some(messages) = said.remove(&line.number()) {
+            line.is_said(messages);
+        }
+    }
+    if reached {
+        lines.extend(said.into_iter().map(|(number, messages)| {
+            let mut line = ResultLine::new(Arc::clone(&file.name), number, b"", 0..0, false);
+            line.seal();
+            line.read_from(source);
+            line.is_said(messages);
+            line
+        }));
+    }
+    Taken::Lines(lines)
 }
 
 /// The page of the lines at `places`, which `search` lists: `None` if another took its place.
@@ -199,7 +232,7 @@ pub(super) fn page_of_places(
         left: READ_MAX,
         searcher: Searcher::default(),
     };
-    let (mut lines, mut left_out, mut cut) = (Vec::new(), places.left_out, false);
+    let (mut lines, mut left_out, mut cut) = (Vec::new(), places.left_out, places.cut);
     for file in &places.files {
         match reader.take(file)? {
             Taken::Lines(taken) => {

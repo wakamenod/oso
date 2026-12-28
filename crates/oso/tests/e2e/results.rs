@@ -11,11 +11,12 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
+use super::agent::let_in;
 use super::config::set_mode;
 use super::harness::{App, Scratch};
-use super::lsp::{answering_places, fnv, lsp_log_with, modeline_has};
+use super::lsp::{answering_places, fnv, lsp_log_with, modeline_has, reporting};
 use super::starts::{project, record_line};
-use super::{cursor, typing};
+use super::{cursor, runs, typing};
 
 /// Lists the lines that hold `query`, and types `X` in the first of each of `files` files.
 fn typed_in_each(app: &mut App, query: &str, files: usize) {
@@ -385,4 +386,98 @@ fn references_are_listed_and_changed_and_one_outside_the_root_is_refused() {
     echo_has(&mut app, "Nothing changed; 1 refused");
     assert_eq!(fs::read_to_string(&outside).unwrap(), before);
     assert!(!text_of(&mut app, "std.rs").contains('X'));
+}
+
+/// `M-s o` in the list of diagnostics lists their lines with each message under its line; one
+/// changed there is saved, and `g` lists what the server reports now.
+#[cfg(unix)]
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn diagnostics_are_listed_with_their_messages_changed_and_listed_again() {
+    let (scratch, mut app) = reporting("results-diagnostics");
+    let lib = scratch.path().join("proj-lsp/src/lib.rs");
+    app.send_keys("M-g d");
+    app.wait_for("the diagnostics", |state| {
+        state["prompts"][0]["completion"]["count"] == 2
+    });
+    app.send_keys("M-s o");
+    app.wait_for("the list", |state| {
+        state["buffer"]["name"] == "*diagnostics: proj-lsp*" && state["cursor"]["row"] == 3
+    });
+    let list = rows(&mut app);
+    let title = "2 lines in 2 files with diagnostics in proj-lsp";
+    assert!(list.starts_with(title), "{list}");
+    let said = "    3  pub fn unused() {}\n       warning: unused function";
+    assert!(list.contains("\n       error: mismatched types"), "{list}");
+    assert!(list.contains(said), "{list}");
+
+    // Files go by their paths, so `lib.rs` is first.
+    app.send_keys("e X C-c C-c");
+    echo_has(&mut app, "Changed 1 line in 1 file");
+    let changed = "// one\n// two\nXpub fn unused() {}\n";
+    assert_eq!(fs::read_to_string(&lib).unwrap(), changed);
+    let list = rows(&mut app);
+    assert!(list.contains("warning: unused function"), "{list}");
+
+    let started = Instant::now();
+    while !rows(&mut app).starts_with("1 line in 1 file with diagnostics in proj-lsp") {
+        assert!(started.elapsed() < Duration::from_secs(10), "the old list");
+        app.send_keys("g");
+        thread::sleep(Duration::from_millis(100));
+    }
+    let list = rows(&mut app);
+    assert!(
+        !list.contains("lib.rs") && list.contains("mismatched"),
+        "{list}"
+    );
+}
+
+/// A run's errors are listed the same way, and an agent is told nothing of the list.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_runs_errors_are_listed_with_its_words_and_changed() {
+    let scratch = Scratch::new("results-runs");
+    let file = runs::project(&scratch);
+    let mut app = App::start(Some(&file), scratch.path());
+    app.wait_until_ready();
+    let keys = format!("{} SPC {}", typing("cat"), typing("out.txt"));
+    runs::compile(&mut app, &keys);
+    let started = Instant::now();
+    while app.call("get-state", None)["cursor"]["row"] != 2 {
+        assert!(started.elapsed() < Duration::from_secs(10), "no error");
+        app.send_keys("C-c c 1");
+        thread::sleep(Duration::from_millis(100));
+    }
+    let mut agent = let_in(&mut app);
+    app.send_keys("C-c c l");
+    app.wait_for("the errors", |state| {
+        state["prompts"][0]["completion"]["count"] == 3
+    });
+    app.send_keys("M-s o");
+    app.wait_for("the list", |state| {
+        state["buffer"]["name"] == "*errors: shop*" && state["cursor"]["row"] == 3
+    });
+    let list = rows(&mut app);
+    assert!(
+        list.starts_with("3 lines in 2 files with errors in shop"),
+        "{list}"
+    );
+    assert!(list.contains("    3      three\n       "), "{list}");
+    assert!(
+        list.contains("    2  int b\n       error: expected ';'"),
+        "{list}"
+    );
+    thread::sleep(Duration::from_millis(1200));
+    for method in ["state", "screen"] {
+        let seen = agent.call(method, None).unwrap().to_string();
+        for told in ["src/b.c", "expected", "mismatched", "int b"] {
+            assert!(!seen.contains(told), "{method} tells {told}: {seen}");
+        }
+    }
+    app.send_keys("g");
+    echo_has(&mut app, "Run again for its errors");
+    app.send_keys("e M-n C-e ; C-c C-c");
+    echo_has(&mut app, "Changed 1 line in 1 file");
+    let c = fs::read_to_string(scratch.path().join("shop/src/b.c")).unwrap();
+    assert_eq!(c, "int a;\nint b;\n");
 }

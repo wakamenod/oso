@@ -117,6 +117,13 @@ pub(crate) fn match_over(
     })
 }
 
+/// The `items`, by their indexes in the order given, that a prompt with `input` typed shows.
+pub(crate) fn left_by(items: &[Candidate], input: &str, table: Option<&Table>) -> Arc<[u32]> {
+    let order: Vec<u32> = (0..items.len()).map(offset_u32).collect();
+    let input = (matched_part(input, false), table);
+    match_over(items, &order, None, input, &|| false).map_or_else(Arc::default, |all| all.matches)
+}
+
 /// `items` in the order they show: first those in `history`, newest first, then the shorter,
 /// then by their text (ADR 0076). `None` if `stop` says so first.
 pub(crate) fn order_of<'a>(

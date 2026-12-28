@@ -584,6 +584,11 @@ implementations. What you typed there decides which places are listed. A place o
 one in a library, is listed too, but a change to it is refused. `g` does not work in this list: use `M-?`
 again.
 
+The diagnostics (`M-g d`) and the errors of a run (`C-c c l`) can be listed with `M-s o` too. Each line has
+its messages under it, in their colour, and you edit the line and not the message. So you can mend several
+errors in one buffer and apply them all with `C-c C-c`. The messages stay until you list them again: `g` lists
+the diagnostics the servers report now, and for a run's errors, run again and press `C-c c l`.
+
 ## SQL files
 
 `.sql`, `.ddl`, `.dml`, `.pgsql`, `.psql` and `.mysql` files open in SQL mode. Say in `config.toml` which

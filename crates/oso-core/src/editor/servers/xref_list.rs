@@ -25,7 +25,9 @@ use std::sync::Arc;
 
 use crate::buffer::{Buffer, BufferId};
 use crate::complete::{Candidate, WORKER_PAST};
+use crate::diagnostic::Severity;
 use crate::editor::file_preview::{Lister, PreviewAt, Wanted};
+use crate::editor::results::{ListedMessage, PlaceHit};
 use crate::editor::{CompletionStyle, Editor, Preview};
 use crate::minibuffer::{PromptError, PromptId};
 
@@ -78,6 +80,8 @@ pub struct XrefRow {
     pub line: usize,
     pub at: ListedAt,
     pub text: Box<str>,
+    /// The text is what a run said of the place, this severe, and not the line's.
+    pub said: Option<Severity>,
 }
 
 impl fmt::Debug for XrefRow {
@@ -95,6 +99,7 @@ pub(in crate::editor) struct XrefPlace {
     path: PathBuf,
     line: usize,
     at: ListedAt,
+    said: Option<Severity>,
 }
 
 /// The rows of a list of places, made into candidates where the host builds them, so the UI
@@ -134,6 +139,7 @@ impl XrefRows {
                     path: row.path,
                     line: row.line,
                     at: row.at,
+                    said: row.said,
                 });
                 Candidate::new(text, "", "")
             })
@@ -289,12 +295,15 @@ impl Editor {
         &self.servers.xrefs.root
     }
 
-    /// The file and the place now of the row `item` of the list of places.
-    pub(in crate::editor) fn xref_hit(&self, item: usize) -> Option<(PathBuf, ListedHit)> {
+    /// The file and the place now of the row `item` of the list of places, whose candidate reads
+    /// `text`, and what a run said of it.
+    pub(in crate::editor) fn xref_hit(&self, item: usize, text: &str) -> Option<PlaceHit> {
         let place = self.servers.xrefs.places.get(item)?;
         let whole = (place.path.clone(), place.line);
         let hit = (self.servers.xrefs).hit_of(self, (item, place.at), whole);
-        Some((place.path.clone(), hit))
+        let said = place.said.zip(text.get(place.text..));
+        let said = said.and_then(|(severity, text)| ListedMessage::new(severity, text));
+        Some((place.path.clone(), hit, said))
     }
 
     /// The row `item` of the list of places, for its view.

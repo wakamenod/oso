@@ -9,6 +9,7 @@ use std::sync::{Mutex, mpsc};
 use std::time::Duration;
 
 use oso_core::buffer::{Baseline, Buffer};
+use oso_core::diagnostic::Severity;
 use oso_core::editor::{
     Editor, LineHasher, ListedAt, Neighbours, ProjectSearchRequest, XrefKind, XrefRow, XrefRows,
 };
@@ -29,11 +30,11 @@ fn taken(text: &[u8], places: &[PlaceAt], hasher: &LineHasher) -> (Vec<ResultLin
     };
     let whole = Whole::alone(hasher.clone(), |_| Err(io::Error::other("no file here")));
     let search = Search::whole(request, whole);
-    let lines = Searcher::default().run_places(
+    let (lines, _) = Searcher::default().run_places(
         &search,
         (Arc::from("a.rs"), ResultSource::Unknown),
         places.to_vec(),
-        &mut &text[..],
+        (&mut &text[..], text.len() as u64),
     );
     (lines, search.incomplete.load(Ordering::Relaxed))
 }
@@ -107,7 +108,13 @@ fn a_place_at_a_blocks_end_has_the_line_after_it() {
 }
 
 /// The list of `rows`, each a path and a line, of a server at `root`, as the host fills it.
-fn listed(mut editor: Editor, root: &Path, rows: &[(PathBuf, usize)]) -> String {
+fn listed(editor: Editor, root: &Path, rows: &[(PathBuf, usize)]) -> String {
+    listed_as(editor, root, rows, XrefKind::References)
+}
+
+/// The same of `kind`: a run says `it broke N` of each place, on line `N`.
+fn listed_as(mut editor: Editor, root: &Path, rows: &[(PathBuf, usize)], kind: XrefKind) -> String {
+    let said = (kind == XrefKind::Run).then_some(Severity::Error);
     let rows = (rows.iter())
         .map(|(path, line)| XrefRow {
             shown: "shown".into(),
@@ -116,10 +123,14 @@ fn listed(mut editor: Editor, root: &Path, rows: &[(PathBuf, usize)]) -> String 
             at: ListedAt::File {
                 column: VisitColumn::Utf16(0),
             },
-            text: "cut".into(),
+            text: if said.is_some() {
+                format!("it broke {line}").into()
+            } else {
+                "cut".into()
+            },
+            said,
         })
         .collect();
-    let kind = XrefKind::References;
     editor.open_xref_list(kind, 1, root.to_path_buf()).unwrap();
     editor.xref_listed(XrefRows::new(1, rows, false));
     editor.list_search_results().unwrap();
@@ -177,6 +188,41 @@ fn a_servers_places_are_read_whole_also_outside_the_root_and_never_from_a_secret
     assert!(page.contains("pub fn it() {}"), "{page}");
     assert!(
         !page.contains("KEY") && !page.contains("secret here"),
+        "{page}"
+    );
+}
+
+#[test]
+fn what_a_run_says_is_under_its_lines_an_empty_one_or_one_past_the_end_too() {
+    let scratch = Scratch::new("placed-said");
+    scratch.file("proj/a.rs", "one\n\nthree\nfour\n");
+    scratch.file("proj/.env", "KEY=1\n");
+    let root = scratch.0.join("proj");
+    let rows: Vec<(PathBuf, usize)> = [
+        ("a.rs", 2),
+        ("a.rs", 3),
+        ("a.rs", 3),
+        ("a.rs", 9),
+        (".env", 1),
+    ]
+    .map(|(name, line)| (root.join(name), line))
+    .to_vec();
+    let editor = || Editor::with_buffer(Buffer::from_text("t", ""));
+    let page = listed_as(editor(), &root, &rows, XrefKind::Run);
+    assert_eq!(
+        page,
+        "3 lines in 1 file with errors in proj; 1 place left out: its file may hold secrets\n\n\
+         a.rs\n    2  \n       it broke 2\n    3  three\n       it broke 3\n    9  \n       \
+         it broke 9"
+    );
+    // With no more places after it, the reading stops, and an empty line is still told.
+    let page = listed_as(editor(), &root, &rows[..1], XrefKind::Run);
+    assert!(page.ends_with("a.rs\n    2  \n       it broke 2"), "{page}");
+    // Past a NUL nothing is known of a line.
+    scratch.file("proj/b", "one\0\ntwo\n");
+    let page = listed_as(editor(), &root, &[(root.join("b"), 2)], XrefKind::Run);
+    assert!(
+        page.starts_with("No lines with errors in proj; not every place"),
         "{page}"
     );
 }

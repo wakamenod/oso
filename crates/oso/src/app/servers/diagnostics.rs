@@ -148,6 +148,7 @@ impl App {
             open,
             files,
         };
+        let input = request.input;
         // A newer list stops the build of an older one.
         let live = Arc::clone(&self.servers.listing);
         live.store(request.generation, Ordering::Relaxed);
@@ -161,6 +162,10 @@ impl App {
                 // The snapshot's sets and reports are freed here too.
                 drop(snapshot);
                 if let Some(built) = built {
+                    let built = match &input {
+                        Some(input) => built.narrowed(input),
+                        None => built,
+                    };
                     waker.send(UserEvent::DiagnosticsListed(built));
                 }
             });

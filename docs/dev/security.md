@@ -158,7 +158,10 @@ features beyond the browser (T11).
   of a language server's places reads their files as the float's rows do, from no root that is or
   holds the home directory and following no link, and leaves out those that may hold secrets by a name or by an open buffer
   that withholds the same file. A place outside the server's root can be listed; a change to it is refused by
-  the host when it is applied, as any outside a list's directory.
+  the host when it is applied, as any outside a list's directory. The lists of diagnostics and of a run's errors keep these rules too.
+  Their messages are a server's or a program's text and may quote the file's: a message goes where its
+  line goes, so none is shown of a file left out, control characters are shown as U+FFFD, and each is cut to
+  its first line and 512 bytes. They take no typing and reach no file.
 - Applying a list's changes opens the files no buffer holds, at most 200 and 64 MiB each, changes their
   buffers and saves them, only through the saver there is, as the person's saves. Refused are a file
   outside the searched directory, by its path or by where its links lead, one in a `.git` directory
