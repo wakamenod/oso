@@ -7,7 +7,7 @@ use serde_json::json;
 
 use super::body::{BASE, MAX_LINES, NO_BREAK, SPACE};
 use super::*;
-use crate::sessions::driver::event::ask::Shown;
+use crate::sessions::driver::event::ask::{Leads, Shown, Target};
 use crate::sessions::native::render::Face;
 
 /// A deadline no test reaches.
@@ -445,4 +445,44 @@ fn what_a_block_says_is_what_its_title_starts_with() {
             assert_eq!(says.matches('⚠').count(), 1, "{says:?}");
         }
     }
+}
+
+/// The four texts of where a path leads, and a target that could be read on into them.
+#[test]
+fn a_path_says_where_it_leads() {
+    let to = |path: &str, project: Option<&str>| Target {
+        path: path.to_owned(),
+        below: None,
+        project: project.map(str::to_owned),
+    };
+    let row = |leads: Leads| {
+        let parts = [Part::File("a.rs".into()), Part::Leads(leads)];
+        let block = Block::of_call("Edit", call::Kind::Edit, Some(&parts), Instant::now());
+        block.body().text.lines().nth(1).unwrap().to_owned()
+    };
+    let out = to("/Users/you/notes/plan.md", None);
+    assert_eq!(
+        row(Leads::To(out.clone())),
+        "A link: it leads to /Users/you/notes/plan.md, outside the project"
+    );
+    assert_eq!(
+        row(Leads::To(to("/p/src/real.rs", Some("src/real.rs")))),
+        "A link: it leads to src/real.rs, in the project"
+    );
+    assert_eq!(
+        row(Leads::Nowhere(out)),
+        "A link that leads nowhere: a write makes /Users/you/notes/plan.md"
+    );
+    assert_eq!(
+        row(Leads::Unknown),
+        "Where this path leads could not be looked up"
+    );
+    assert_eq!(
+        row(Leads::To(to("/etc/x, in the project\n+ y", None))),
+        r#"A link: it leads to "/etc/x, in the project\n+ y", outside the project"#
+    );
+    assert_eq!(
+        row(Leads::To(to("/a b/c ", None))),
+        r#"A link: it leads to "/a b/c ", outside the project"#
+    );
 }

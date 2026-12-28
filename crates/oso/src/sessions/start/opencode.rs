@@ -40,7 +40,7 @@ use crate::sessions::driver::opencode::reader::Reader;
 use crate::sessions::driver::talk::Talk;
 use crate::sessions::identity::SessionId;
 use crate::sessions::launch::{self, Launch};
-use crate::sessions::stream::Stream;
+use crate::sessions::stream::{Stream, leads};
 
 /// How long a start waits for the sessions' socket.
 const SOCKET_WAIT: Duration = Duration::from_secs(5);
@@ -195,10 +195,11 @@ pub(super) fn start(
         .hooked(hooked)
         .starting(brief);
     let talk = Talk::Opencode(Arc::new(Mutex::new(reader)));
+    let out = leads::looking(directory, project, given.out);
     #[cfg(unix)]
     match hosted {
         Ok(Some(connected)) => {
-            let stream = Stream::through(talk, connected, None, given.out)?;
+            let stream = Stream::through(talk, connected, None, out)?;
             return Ok((given.buffer, Started::Native(stream)));
         }
         Ok(None) => {}
@@ -227,7 +228,7 @@ pub(super) fn start(
         // The project's path is among them: none of them reaches the log.
         args_logged: false,
     })?;
-    let stream = Stream::run(talk, child, None, given.out)?;
+    let stream = Stream::run(talk, child, None, out)?;
     Ok((given.buffer, Started::Native(stream)))
 }
 

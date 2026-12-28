@@ -21,7 +21,7 @@ use crate::carry::terminals::CarriedBridge;
 use crate::sessions::driver::Driver;
 use crate::sessions::hosted::Run;
 use crate::sessions::stream::host::{self, found};
-use crate::sessions::stream::{self, Out};
+use crate::sessions::stream::{self, Out, leads};
 use crate::sessions::worker::SessionKey;
 
 /// How long, after a restart, a host whose connection to the instance before has not closed
@@ -240,7 +240,7 @@ impl App {
         let on_opencode = found.stream.driver() == Driver::Opencode;
         // Before the note, which stands where what it says here begins.
         let free = on_opencode.then(|| self.keep_rows_above(key)).flatten();
-        let Some(past) = self.taking_over(key, &entry, &note, [None, None], Vec::new()) else {
+        let Some(past) = self.taking_over(key, &entry, &note, [None, None]) else {
             found.stream.kill();
             return None;
         };
@@ -283,7 +283,8 @@ impl App {
         stream: stream::Stream,
         gate: found::Gate,
     ) {
-        let directory = (self.hosting.table.get(key)).map(|session| session.directory.clone());
+        let places = (self.hosting.table.get(key))
+            .map(|session| (session.directory.clone(), session.root.clone()));
         let (waker, adopted) = (self.waker.clone(), self.waker.clone());
         let mut deliver: stream::Deliver = Box::new(move |out| {
             waker.send(UserEvent::NativeSession(key, out));
@@ -291,15 +292,21 @@ impl App {
         let started = std::thread::Builder::new()
             .name("oso-native-attach-past".into())
             .spawn(move || {
-                if let (Some(ask), Some(directory)) = (&past, &directory) {
+                if let (Some(ask), Some((directory, _))) = (&past, &places) {
                     let past = crate::sessions::past::read(ask, directory);
                     deliver(Out::Past(Box::new(past)));
                 }
                 if let Some(delay) = host::past_delay() {
                     std::thread::sleep(delay);
                 }
+                if let Some((directory, root)) = &places {
+                    deliver = leads::looking(directory, root.as_deref(), deliver);
+                }
                 gate.open(deliver);
-                adopted.send(UserEvent::NativeAdopted(key, Box::new(Ok(stream))));
+                adopted.send(UserEvent::NativeAdopted(
+                    key,
+                    Box::new(Ok((stream, Vec::new()))),
+                ));
             });
         if started.is_err() {
             self.native_adopted(key, Err("its thread did not start".into()));

@@ -650,6 +650,8 @@ mod image;
 mod interrupt;
 mod jump;
 mod links;
+#[cfg(target_os = "macos")]
+mod links_asked;
 mod markdown;
 mod model;
 mod modes;

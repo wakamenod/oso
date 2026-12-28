@@ -66,6 +66,48 @@ fn a_request_shows_its_call_first_and_all_it_would_run_with() {
     assert_eq!(reader.allow(&asked.request_id), None, "answered once");
 }
 
+/// What a request names is its `path`, as shown, and the whole paths beside it say which file is meant.
+#[test]
+fn a_request_names_its_files_as_shown_and_whole() {
+    let mut reader = reader();
+    let named = |path: &str| {
+        json!({ "toolCallId": "c", "name": "edit", "kind": "edit",
+            "locations": [{ "path": "/work/a.rs" }],
+            "rawInput": { "path": path, "oldString": "/work/b.rs", "newString": "" } })
+    };
+    // The second reads as a number, and is shown as JSON.
+    for (at, path) in ["a.rs", "5"].into_iter().enumerate() {
+        let asked = asked(&give(&mut reader, &asks(&json!(at), &named(path))));
+        let part = Some(2);
+        let path = path.to_owned();
+        assert_eq!(asked.paths.named, [ask::Named { path, part }]);
+        assert_eq!(asked.paths.whole, ["/work/a.rs"]);
+    }
+    let asked = asked(&give(&mut reader, &shell(9)));
+    assert_eq!(*asked.paths, ask::Paths::default());
+}
+
+/// The part of a path is the field `path`, though one before it has the same text.
+#[test]
+fn a_path_is_told_from_another_field_with_its_text() {
+    let mut reader = reader();
+    let call = json!({ "toolCallId": "c", "name": "grep", "kind": "search",
+        "rawInput": { "glob": "src", "include": "src", "path": "src", "pattern": "src" } });
+    let asked = asked(&give(&mut reader, &asks(&json!(1), &call)));
+    let About::Call {
+        parts: Some(parts), ..
+    } = &asked.about
+    else {
+        panic!("{:?}", asked.about);
+    };
+    let [ask::Named { path, part }] = &asked.paths.named[..] else {
+        panic!("{:?}", asked.paths);
+    };
+    assert_eq!(path, "src");
+    let shown = Shown::Text("src".to_owned());
+    assert_eq!(parts[part.unwrap()], Part::Field("path".to_owned(), shown));
+}
+
 /// A call's row keeps what it was given first, so a request is about it only with the same input.
 #[test]
 fn a_request_is_the_calls_only_with_the_input_its_row_shows() {

@@ -19,7 +19,7 @@ use crate::channel::protocol::permission;
 use crate::sessions::driver::acp::ask::Ask;
 use crate::sessions::driver::acp::fields::Raw;
 use crate::sessions::driver::acp::tools::Piece;
-use crate::sessions::driver::event::ask::{About, Asked, Part, Row, Shown};
+use crate::sessions::driver::event::ask::{About, Asked, Named, Part, Paths, Row, Shown};
 use crate::sessions::driver::event::call::Kind;
 
 /// The name, as of a changed file, under which oso's plugin says in a request what would run. No file has it, but a
@@ -177,6 +177,7 @@ pub(super) fn asked(ask: &Ask, changed: Option<&Run>, hooked: bool) -> Option<As
     let parts = shown_of(ask, &call.tool_name, input.as_object()?, changed, hooked)?;
     Some(Asked {
         request_id: ask.id.name(),
+        paths: Box::new(paths(ask, &parts)),
         about: About::Call {
             kind,
             parts: Some(parts),
@@ -193,6 +194,26 @@ pub(super) fn asked(ask: &Ask, changed: Option<&Run>, hooked: bool) -> Option<As
     })
 }
 
+/// The files and directories that `parts`, all that `ask` shows, name, and those the request says it is about.
+fn paths(ask: &Ask, parts: &[Part]) -> Paths {
+    let named = (parts.iter().enumerate()).filter_map(|(at, part)| {
+        let path = match part {
+            Part::Field(name, Shown::Text(path)) if name == "path" => path.clone(),
+            Part::Field(name, Shown::Json(path)) if name == "path" => {
+                serde_json::from_str(path).ok()?
+            }
+            _ => return None,
+        };
+        let part = Some(at);
+        Some(Named { path, part })
+    });
+    let places = (ask.call.places.iter()).flat_map(|places| &places.read);
+    Paths {
+        named: named.collect(),
+        whole: places.map(|place| place.path.text.clone()).collect(),
+    }
+}
+
 /// `ask` as one the person may only deny, for a request that does not say wholly what would run;
 /// `None` for one whose call has no name or id that a label could show.
 pub(super) fn ungiven(ask: &Ask) -> Option<Asked> {
@@ -205,6 +226,7 @@ pub(super) fn ungiven(ask: &Ask) -> Option<Asked> {
         request_id: ask.id.name(),
         about: About::Ungiven(kind(&call.tool_name, ask.call.kind.as_ref())),
         acts: None,
+        paths: Box::new(Paths::default()),
         // It has no input to compare.
         row: Row::Compared { same: true },
         call,

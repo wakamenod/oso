@@ -13,7 +13,9 @@ use crate::channel::protocol::permission::{self, Call, MAX_INPUT, MAX_MESSAGE, M
 use crate::sessions::driver::claude::wire::request::{about, acts};
 use crate::sessions::driver::claude::wire::{self, MAX_NAME};
 use crate::sessions::driver::event::Event;
-use crate::sessions::driver::event::ask::{Asked, QuestionAnswer, Reply, Request, Row, With};
+use crate::sessions::driver::event::ask::{
+    Asked, Paths, QuestionAnswer, Reply, Request, Row, With,
+};
 
 const ID: &str = "11111111-1111-4111-8111-111111111111";
 
@@ -68,6 +70,7 @@ fn a_can_use_tool_reads_its_call_and_nothing_of_the_clis_words() {
             },
             about: about("Bash", Some(&bash()["input"])),
             acts: Some(Box::new(acts("Bash", &bash()["input"]))),
+            paths: Box::new(Paths::default()),
             row: Row::ByActs,
             input: bash()["input"].clone(),
             person_only: false,

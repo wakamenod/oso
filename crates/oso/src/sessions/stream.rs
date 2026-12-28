@@ -176,6 +176,9 @@ pub fn asked(driver: Lines, line: &[u8], pid: u32) -> Option<Requested> {
     }
 }
 
+/// A stream taken over, with the requests that were open, or why it was not.
+pub type Adopted = Result<(Stream, Vec<Requested>), String>;
+
 /// What a native session's threads hand their reports to.
 pub type Deliver = Box<dyn FnMut(Out) + Send>;
 
@@ -572,6 +575,7 @@ mod batch;
 pub(crate) mod host;
 mod ids;
 mod kept;
+pub mod leads;
 mod pause;
 mod process;
 mod read;

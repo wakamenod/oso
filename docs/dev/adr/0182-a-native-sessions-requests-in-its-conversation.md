@@ -1,6 +1,6 @@
 # 0182. A native session's requests in its conversation
 
-- Status: Accepted, amended by 0170 ("The line", 2026-11-24) and 0186 ("Ordinary text", 2026-11-27) and 0195 (a cancel closes a request, "The route", 2026-11-29), 0308 (the line under the composer's float), 0309 ("The line"'s words where point is not, 2026-12-13) and 0310 (a call's questions in one float, with free picks and one gated send, 2026-12-13) and 0315 (point no longer moves to the line by itself; digits pick a choice) and 0308, "A request in the row" (the line's place and words, and a question's block, 2026-12-19); "Reading" says each thing that can lie over a row, and holds for a plan on its card, ahead of R3 (2026-12-20), and for the other fields of its request (2026-12-24); amended by 0353 ("The block"'s title and place, "The line"'s place, "Plans", and a plan's table in "Reading", 2026-12-24); amended by 0315's "A going takes no wait, as amended" (2026-12-25): "Point" 5 and each "The gate" wait only for what came by itself or changed, and the author takes back that a row is read by 500 ms in view ("Reading"): the first presented frame that shows it reads it
+- Status: Accepted, amended by 0170 ("The line", 2026-11-24) and 0186 ("Ordinary text", 2026-11-27) and 0195 (a cancel closes a request, "The route", 2026-11-29), 0308 (the line under the composer's float), 0309 ("The line"'s words where point is not, 2026-12-13) and 0310 (a call's questions in one float, with free picks and one gated send, 2026-12-13) and 0315 (point no longer moves to the line by itself; digits pick a choice) and 0308, "A request in the row" (the line's place and words, and a question's block, 2026-12-19); "Reading" says each thing that can lie over a row, and holds for a plan on its card, ahead of R3 (2026-12-20), and for the other fields of its request (2026-12-24); amended by 0353 ("The block"'s title and place, "The line"'s place, "Plans", and a plan's table in "Reading", 2026-12-24); amended by 0315's "A going takes no wait, as amended" (2026-12-25): "Point" 5 and each "The gate" wait only for what came by itself or changed, and the author takes back that a row is read by 500 ms in view ("Reading"): the first presented frame that shows it reads it; "Where a path leads" added (the author, 2026-12-28)
 - Date: 2026-11-24
 
 ## Context
@@ -81,6 +81,35 @@ written.
   and `RET` do nothing on it. The transcript is withheld from agents, so the block is; a test holds
   that no agent reads it. A request's tool and input are listed to its space's orchestrator
   alone, by [ADR 0186](0186-a-spaces-orchestrator-answers-its-workers-tool-calls.md)'s rules.
+
+### Where a path leads
+
+*Added (the author, 2026-12-28).* A path that is a link, or goes through one, names another file than the person reads.
+A row in oso's words, right under the path, then says which:
+
+- `A link: it leads to /Users/you/notes/plan.md, outside the project`
+- `A link: it leads to src/real.rs, in the project`: only for a change, as it lands in another file than the one named
+- `A link that leads nowhere: a write makes /Users/you/new.txt`
+- `Where this path leads could not be looked up`
+
+A path that leads where it says has none; `/tmp`, `/var` and `/etc` on macOS, which are links themselves, count as where they lead.
+
+- **For calls that read, search or change files,** on Claude Code and on opencode. A shell command's paths are not looked up,
+  as oso does not read commands, nor are those inside the text of a patch.
+- **Before the block is shown, never after,** as its text does not change once it is there. A request waits for its look for at
+  most 200 ms, on the thread that hands it on. Each session has one thread for its looks. While that one hangs, as on a volume
+  that does not answer, each further request is told at once that nothing is known.
+- **A relative path** starts at the session's directory, and `..` is taken away by the text. Where opencode's request gives the
+  whole path too, and it is another, the row says that it could not be looked up. So it does for a path of Claude Code's that
+  starts with `~`, which may mean the home directory.
+- **The project** is the session's project, or its directory where it has none.
+- **The path is whole,** and JSON where it could be read on into oso's words. It is in no log and no report.
+- **In a long block** the path and its row may be among the lines not shown: a block shows at most 2,000 lines, and
+  opencode's fields have the path after the change. The block says how many lines are missing.
+- **What it cannot promise:** a link may change between the look and the call. The row changes neither what asks nor what an
+  answer of the person's does; what an orchestrator may answer is ADR 0186's ("Links").
+
+After `oso-restart` a request that was open is made again, with its look, on the thread that takes the session over.
 
 ### The line
 

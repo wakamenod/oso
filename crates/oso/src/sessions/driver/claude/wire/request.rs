@@ -14,7 +14,7 @@ use serde_json::{Map, Value};
 use super::plan::plan;
 use super::questions::questions;
 use super::tools::{decode, fits, indented, kind};
-use crate::sessions::driver::event::ask::{About, Acts, Part, Place, Shown, Unasked};
+use crate::sessions::driver::event::ask::{About, Acts, Named, Part, Paths, Place, Shown, Unasked};
 use crate::sessions::driver::event::call::{Kind, MAX_INPUT};
 
 /// The most line breaks of a value that is indented, as JSON.
@@ -82,7 +82,37 @@ pub fn acts(tool: &str, input: &Value) -> Acts {
             .then(|| input.get("command").and_then(text))
             .flatten(),
         places,
+        leads: Vec::new(),
         input: decode(tool, Some(input)),
+    }
+}
+
+/// The files and directories a call of `tool` with `input` names, each with the part of `about` that shows it.
+pub fn paths(tool: &str, input: &Value, about: &About) -> Paths {
+    let parts = match about {
+        About::Call { parts, .. } => parts.as_deref(),
+        _ => None,
+    };
+    let part = |field: &str| {
+        let file = matches!(
+            (tool, field),
+            ("Edit" | "MultiEdit" | "Write", "file_path") | ("NotebookEdit", "notebook_path")
+        );
+        // The call's own fields come after those of its changes, which may have the same names.
+        parts?.iter().rposition(|part| match part {
+            Part::File(_) => file,
+            Part::Field(name, _) => !file && name == field,
+            _ => false,
+        })
+    };
+    let named = |&field: &&str| {
+        let path = input.get(field)?.as_str()?.to_owned();
+        let part = part(field);
+        Some(Named { path, part })
+    };
+    Paths {
+        named: PATH_FIELDS.iter().filter_map(named).collect(),
+        whole: Vec::new(),
     }
 }
 

@@ -117,6 +117,8 @@ pub struct Asked {
     pub about: About,
     /// What it acts on, read from that input; none where the call has none.
     pub acts: Option<Box<Acts>>,
+    /// The files and directories the call names, by which it is looked up where they lead.
+    pub paths: Box<Paths>,
     /// How it is told that the call's row shows what the request asks.
     pub row: Row,
     /// The input whole, which an `allow` gives back.
@@ -148,6 +150,44 @@ pub enum Row {
     Compared { same: bool },
 }
 
+/// The files and directories a call names, as the driver read them.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Paths {
+    /// Each that a field for one names.
+    pub named: Vec<Named>,
+    /// The whole paths by which the request itself says which files it is about, if it does.
+    pub whole: Vec<String>,
+}
+
+/// A path that a call names.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Named {
+    pub path: String,
+    /// Which of the parts asked about shows it; none only where no part is shown.
+    pub part: Option<usize>,
+}
+
+/// Where a path leads, when that is elsewhere than it says.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Leads {
+    To(Target),
+    /// A link on the way names something that is not there, which a write would make.
+    Nowhere(Target),
+    /// It could not be looked up.
+    Unknown,
+}
+
+/// Where a link leads.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Target {
+    /// Its whole path.
+    pub path: String,
+    /// Its path in the session's directory, if it is there.
+    pub below: Option<String>,
+    /// Its path in the session's project, or in its directory with no project, if it is there.
+    pub project: Option<String>,
+}
+
 /// What a call acts on, by which it is judged and told from another (ADR 0186): the driver reads it
 /// from the input, and judges nothing.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -156,6 +196,9 @@ pub struct Acts {
     pub command: Option<String>,
     /// Every place the input names, whole.
     pub places: Vec<Place>,
+    /// Those of its paths that lead elsewhere than they say, and where: looked up by the stream, never
+    /// read from the input.
+    pub leads: Vec<(String, Leads)>,
     /// What the call works on, read as the stream's own calls are.
     pub input: ToolInput,
 }
@@ -265,6 +308,8 @@ pub enum Part {
     Command(String),
     /// The file it changes.
     File(String),
+    /// Where the path before it leads, in oso's words.
+    Leads(Leads),
     /// Which of how many changes the parts after it are of, from 1.
     Nth(usize, usize),
     /// A text put in place of another.
