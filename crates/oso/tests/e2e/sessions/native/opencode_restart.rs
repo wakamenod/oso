@@ -48,7 +48,7 @@ pub(super) fn resumable() -> Value {
     script
 }
 
-/// A session whose first message was answered, on an opencode that `runs` so.
+/// A session whose first message was answered and whose turn ended, on an opencode that `runs` so.
 fn answered(test: &str, runs: &str) -> (Flow, App) {
     let (flow, mut app) = begun_with(
         test,
@@ -62,6 +62,10 @@ fn answered(test: &str, runs: &str) -> (Flow, App) {
     app.send_keys("C-c C-o");
     app.wait_for("the reply", |state| {
         text(state).contains("There is one file.")
+    });
+    // The reply shows before the tracker hears that the turn ended, and `session-stop` asks till then.
+    app.wait_for("the turn's end", |state| {
+        matches!(tracked(state).as_str(), "done" | "ready for review")
     });
     (flow, app)
 }
@@ -224,8 +228,6 @@ fn a_restart_that_stays_resumes_the_session_on_opencode_here() {
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_session_on_opencode_being_stopped_says_so() {
     let (flow, mut app) = answered("opencode-stopping", STAYS);
-    // `session-stop` asks while the session works, and the reply shows before its turn ends.
-    app.wait_for("the turn over", |state| tracked(state) != "working");
     app.run_command("session-stop", None).unwrap();
     let state = app.wait_for("the session, stopping", |state| {
         state["composer"]["doing"] == "stopping…"
