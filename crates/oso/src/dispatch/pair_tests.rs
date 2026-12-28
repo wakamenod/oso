@@ -6,6 +6,8 @@
 //! Must not depend on: `app`, winit, the renderer or the GPU; these run on every OS with no
 //! window.
 
+use std::time::{Duration, Instant};
+
 use oso_core::buffer::{Buffer, Mode};
 use oso_core::command::{Args, Invocation};
 use oso_core::editor::Editor;
@@ -141,4 +143,55 @@ fn electric_pair_mode_turns_pairing_off_and_on() {
     assert!(editor.electric_pair());
     send(&mut dispatcher, &mut editor, "[");
     assert_eq!(marked(&editor), "([|]");
+}
+
+#[test]
+fn spc_in_a_blade_echo_goes_on_both_sides_and_del_takes_both_back() {
+    let (mut dispatcher, mut editor) = at(Mode::Blade, "<p>|</p>\n");
+    send(&mut dispatcher, &mut editor, "{ { SPC");
+    assert_eq!(marked(&editor), "<p>{{ | }}</p>\n");
+    // Neither the cleaning of line ends nor the indentation touches them.
+    run(
+        &mut dispatcher,
+        &mut editor,
+        "delete-trailing-whitespace",
+        None,
+    );
+    send(&mut dispatcher, &mut editor, "C-M-\\");
+    assert_eq!(marked(&editor), "<p>{{ | }}</p>\n");
+    send(&mut dispatcher, &mut editor, "DEL");
+    assert_eq!(marked(&editor), "<p>{{|}}</p>\n");
+    // A count is plain, and so is the mode when off.
+    send(&mut dispatcher, &mut editor, "C-u 3 SPC");
+    assert_eq!(marked(&editor), "<p>{{   |}}</p>\n");
+    let (mut dispatcher, mut editor) = at(Mode::Blade, "{{|}}");
+    run(&mut dispatcher, &mut editor, "electric-pair-mode", Some(0));
+    send(&mut dispatcher, &mut editor, "SPC");
+    assert_eq!(marked(&editor), "{{ |}}");
+    // Over a region it takes the region's place.
+    let (mut dispatcher, mut editor) = at(Mode::Blade, "{{|$x}}");
+    send(&mut dispatcher, &mut editor, "C-SPC C-f C-f SPC");
+    assert_eq!(marked(&editor), "{{ |}}");
+    // An input method's full-width space too.
+    let (mut dispatcher, mut editor) = at(Mode::Blade, "{{|}}");
+    dispatcher.begin_composition(&mut editor);
+    dispatcher.commit_text(&mut editor, "\u{3000}");
+    assert_eq!(marked(&editor), "{{\u{3000}|}}");
+}
+
+#[test]
+fn a_macro_of_an_echo_types_it_again() {
+    let (mut dispatcher, mut editor) = at(Mode::Blade, "|");
+    send(
+        &mut dispatcher,
+        &mut editor,
+        "C-x ( { ! ! SPC $ x SPC ! ! } C-x )",
+    );
+    assert_eq!(marked(&editor), "{!! $x !!}|");
+    send(&mut dispatcher, &mut editor, "C-x e");
+    let until = Instant::now() + Duration::from_secs(10);
+    while editor.macro_replaying() && Instant::now() < until {
+        dispatcher.replay(&mut editor, until);
+    }
+    assert_eq!(marked(&editor), "{!! $x !!}{!! $x !!}|");
 }

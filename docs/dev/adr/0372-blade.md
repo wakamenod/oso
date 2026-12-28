@@ -1,6 +1,6 @@
 # 0372. Blade
 
-- Status: Accepted (the author, 2026-12-28), with the answers below. Steps 1 to 4 are built.
+- Status: Accepted (the author, 2026-12-28), with the answers below. Steps 1 to 5 are built.
 - Date: 2026-12-28
 
 ## Context
@@ -55,6 +55,13 @@ What is said below was read in Laravel 13's public guide and compiler, and in th
     listed, and what an agent reads, agree. `*LSP*` says what is left out.
   - `[lsp.servers.<name>.leave-out]` in the person's `config.toml` gives the codes of any server by mode: the list takes the place of oso's own, and `blade = []` leaves nothing out.
   - A file that is not open goes by the mode of its name.
+- **`SPC` in an empty echo goes on both sides** of the cursor: `{{|}}` becomes `{{ | }}`, and `{!!|!!}` becomes `{!! | !!}`. The server completes nothing right before the closing braces.
+  - Only the text next to the cursor counts, not who wrote it. So a `{{--` takes none, and an echo that Blade leaves as text does.
+  - At `{!!|}`, which typing `{!!` leaves, `SPC` brings the `!!` too: `{!! | !!}`.
+  - The closer typed over what oso brought gives what was typed: at `{{ $x| }}`, a `}` takes that space and steps over the brace, and after a typed `!!`, a `}` takes the ` !!`.
+    A typed `!` always goes in, as `!$x` and `!==` are PHP.
+  - `DEL` right after takes both spaces back, and the `!!` if oso brought it.
+  - It is part of typing in pairs (ADR 0218): off with `electric-pair-mode`, with a count and over a region; each cursor decides for itself, and a key is one undo step.
 - **The icon is PHP's** for now.
 
 ### Steps
@@ -63,6 +70,7 @@ What is said below was read in Laravel 13's public guide and compiler, and in th
 2. Colours and the outline.
 3. Indentation.
 4. The server, after a try with a project written for it.
+5. `SPC` in an empty echo.
 
 ## Answers
 
@@ -75,6 +83,7 @@ All by the author, 2026-12-28.
 - **The icon:** PHP's for now.
 - **The braces of an echo:** plain, as in a Vue template (step 2).
 - **An element that one branch opens and does not close:** the lines after the `@endif` do not move (step 3).
+- **`SPC` right between `{{` and `}}`, or `{!!` and `!!}`:** a space on both sides, the cursor between them. At `{!!|}` it brings the `!!` too (step 5).
 
 ## Consequences
 
@@ -84,7 +93,7 @@ All by the author, 2026-12-28.
 - **The server** was tried on 2026-12-28 in its release 1.1.0, with a project written for it and a hand-written stand-in for Laravel, with no network. Not tried: a real Laravel, and what a
   real PHPStan says of a template.
   - Completion, definitions, hover and diagnostics worked in echoes, directives, `@php`, the names of views and of routes, and on components. A route's name is also offered the names of views.
-  - It completes nothing right before a `}}` or a `!!}`, as in `{{ $order->}}`: a space has to be there. The same at the end of a component's `:name="…"`, though a definition and hover work there. Nothing hovers on a component's tag, and an attribute's name has neither hover nor definition.
+  - It completes nothing right before a `}}` or a `!!}`, as in `{{ $order->}}`: a space has to be there, which `SPC` in an empty echo leaves (step 5). The same at the end of a component's `:name="…"`, though a definition and hover work there. Nothing hovers on a component's tag, and an attribute's name has neither hover nor definition.
     It does nothing for the HTML.
   - A bare `@if` or an `@@if` in the text is a syntax error to it. That stays.
   - It answered as fast as in a `.php` of the same size, up to 256 KiB.

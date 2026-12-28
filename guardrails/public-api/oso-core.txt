@@ -5831,7 +5831,7 @@ pub fn oso_core::editor::Editor::indent_typed_closers(&mut self) -> core::result
 pub fn oso_core::editor::Editor::set_electric_indent(&mut self, bool)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::electric_pair(&self) -> bool
-pub fn oso_core::editor::Editor::empty_pair_at(&self, usize) -> bool
+pub fn oso_core::editor::Editor::empty_pair_at(&self, usize) -> core::option::Option<core::ops::range::Range<usize>>
 pub fn oso_core::editor::Editor::set_electric_pair(&mut self, bool)
 pub fn oso_core::editor::Editor::type_paired(&mut self, char) -> core::result::Result<bool, oso_core::buffer::EditError>
 impl oso_core::editor::Editor

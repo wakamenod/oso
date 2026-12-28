@@ -11,7 +11,7 @@ use crate::selection::{MarkActive, OffsetEdit, Selection, SelectionSet};
 use crate::sexp::{self, Syntax, Table};
 
 /// An editor showing `marked` in `mode`, with cursors at the `|` marks, which are taken out.
-fn editor_in(mode: Mode, marked: &str) -> (Editor, BufferId) {
+pub(super) fn editor_in(mode: Mode, marked: &str) -> (Editor, BufferId) {
     let text = marked.replace('|', "");
     let mut at = Vec::new();
     for (index, _) in marked.match_indices('|') {
@@ -30,7 +30,7 @@ fn editor_in(mode: Mode, marked: &str) -> (Editor, BufferId) {
 }
 
 /// The text with `|` where every cursor is.
-fn marked(editor: &Editor, id: BufferId) -> String {
+pub(super) fn marked(editor: &Editor, id: BufferId) -> String {
     let mut text = editor.buffer(id).unwrap().text().to_string();
     let at: Vec<usize> = editor.windows[0]
         .selections
@@ -45,7 +45,7 @@ fn marked(editor: &Editor, id: BufferId) -> String {
 
 /// Types `typed` as the typing command does: in pairs where that changes anything, else in
 /// place of each region shown, or at each cursor. Says whether pairing took it.
-fn typed(editor: &mut Editor, typed: char) -> bool {
+pub(super) fn typed(editor: &mut Editor, typed: char) -> bool {
     editor.begin_undo_group();
     editor.allow_undo_join();
     let paired = editor.type_paired(typed).unwrap();
@@ -71,7 +71,7 @@ fn typed(editor: &mut Editor, typed: char) -> bool {
 }
 
 /// What typing each of `keys` in turn leaves of `marked` in `mode`.
-fn after(mode: Mode, marked_text: &str, keys: &str) -> String {
+pub(super) fn after(mode: Mode, marked_text: &str, keys: &str) -> String {
     let (mut editor, id) = editor_in(mode, marked_text);
     for key in keys.chars() {
         typed(&mut editor, key);
@@ -436,11 +436,12 @@ fn del_between_an_empty_pair_is_one_the_mode_pairs() {
         (Mode::Directory, "()", 1, false),
     ] {
         let (editor, _) = editor_in(mode, text);
-        assert_eq!(editor.empty_pair_at(at), pair, "{mode:?} {text:?} {at}");
+        let whole = pair.then(|| at - 1..at + 1);
+        assert_eq!(editor.empty_pair_at(at), whole, "{mode:?} {text:?} {at}");
     }
     let (mut editor, _) = editor_in(Mode::Rust, "()");
     editor.set_electric_pair(false);
-    assert!(!editor.empty_pair_at(1));
+    assert_eq!(editor.empty_pair_at(1), None);
 }
 
 /// An editor showing `text` in `mode`, each of `regions` (mark, cursor) a selection, shown.

@@ -1040,7 +1040,8 @@ A project's own file wins over yours, and may name another program as a tool's c
 `[lsp.servers.phpantom_lsp]` in oso's configuration is the sure way: no server for PHP at all.
 
 In a Blade template the server helps in the PHP, and with the names of views, routes and components, not in the HTML. Its
-completions come only with a space before the `}}`: in `{{ $order-> }}`, not in `{{ $order->}}`. It
+completions come only with a space before the `}}`: in `{{ $order-> }}`, not in `{{ $order->}}`. `SPC` right after
+typing `{{` or `{!!` leaves one there: it goes on both sides of the cursor, and `DEL` takes both back. The server
 marks each variable it does not know, also one that may be missing, as in `{{ $title ?? 'Orders' }}`, so oso leaves that
 one mark out there. **A mistyped variable then has no mark in a template.** To see them all, from the server's next start:
 
