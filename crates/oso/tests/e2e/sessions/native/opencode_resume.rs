@@ -149,6 +149,8 @@ fn a_session_cut_off_resumes_and_sends_nothing_until_the_person_writes() {
     });
 
     // With its rows there, it is only resumed, and they are not shown twice.
+    // `session-stop` asks while the session works, and the reply shows before its turn ends.
+    app.wait_for("the turn over", |state| tracked(state) != "working");
     app.run_command("session-stop", None).unwrap();
     app.wait_for("the session stopped", |state| tracked(state) == "stopped");
     app.run_command("session-resume", None).unwrap();
