@@ -104,8 +104,8 @@ mod tests {
     use oso_core::buffer::Buffer;
     use oso_core::editor::Editor;
 
+    use super::super::super::folding::fold;
     use super::super::super::markdown::tests::native;
-    use super::super::watch_turn;
     use super::{Native, next_goes};
     use crate::sessions::driver::event::Event;
     use crate::sessions::driver::event::turn::{Fault, How, TurnEnded};
@@ -156,6 +156,11 @@ mod tests {
         })
     }
 
+    /// The stream says `event`, as the app takes it.
+    fn said(native: &mut Native, event: Event) {
+        fold((7, native), None, vec![event], (false, None), true);
+    }
+
     /// The ends to be kept now, and whether the worker goes on after them.
     fn kept(native: &mut Native) -> (usize, bool) {
         let goes_on = native.takes_going_on();
@@ -165,15 +170,14 @@ mod tests {
     #[test]
     fn an_end_before_another_agents_message_is_held_whether_it_waits_or_went() {
         let mut waits = with_letter();
-        watch_turn(&mut waits, &ended(How::Done), true);
+        said(&mut waits, ended(How::Done));
         assert_eq!(kept(&mut waits), (1, true));
 
         let mut went = with_letter();
-        watch_turn(&mut went, &ended(How::Done), true);
+        said(&mut went, ended(How::Done));
         goes(&mut went);
         assert_eq!(kept(&mut went), (1, true));
-        watch_turn(&mut went, &ended(How::Done), true);
-        went.composing.letters.taken();
+        said(&mut went, ended(How::Done));
         assert_eq!(kept(&mut went), (1, false), "its own turn was the last");
     }
 
@@ -200,7 +204,7 @@ mod tests {
     fn a_message_that_waits_is_refused_and_never_sent_leaves_one_wake() {
         let mut native = with_letter();
         let mut wakes = Wakes::default();
-        watch_turn(&mut native, &ended(How::Done), true);
+        said(&mut native, ended(How::Done));
         goes(&mut native);
         assert_eq!(kept(&mut native), (1, true));
         let ending = Ending {
@@ -215,8 +219,7 @@ mod tests {
         wakes.goes_on(ending, Rule::End, false);
 
         let refused = failed("Internal error: Session already has an active ACP prompt: ses_1");
-        watch_turn(&mut native, &refused, true);
-        assert_eq!(native.letter_heard(std::slice::from_ref(&refused)), None);
+        said(&mut native, refused);
         assert_eq!(kept(&mut native), (0, true), "no end, and it waits again");
         assert!(!wakes.due());
 
@@ -235,10 +238,10 @@ mod tests {
     fn another_failure_ends_the_turn() {
         let refused = "Session already has an active ACP prompt";
         let mut native = with_letter();
-        watch_turn(&mut native, &failed(refused), true);
+        said(&mut native, failed(refused));
         assert_eq!(kept(&mut native).0, 1, "none goes");
         goes(&mut native);
-        watch_turn(&mut native, &failed("overloaded"), true);
+        said(&mut native, failed("overloaded"));
         assert_eq!(kept(&mut native).0, 1);
     }
 }

@@ -197,10 +197,16 @@ fn message_state(bridge: &mut Bridge, name: &str) -> Value {
 }
 
 fn answer_request(app: &mut App) {
+    answer_request_of(app, "e2e-work");
+}
+
+/// Allows what session `name`, which is shown, asks.
+pub(super) fn answer_request_of(app: &mut App, name: &str) {
     request(app, "its request");
     app.send_keys("C-c C-j");
+    let buffer = format!("*request: {name}*");
     app.wait_for("point on the line", |state| {
-        state["buffer"]["name"] == "*request: e2e-work*"
+        state["buffer"]["name"] == buffer.as_str()
     });
     allow(app);
     app.send_keys("C-c C-o");

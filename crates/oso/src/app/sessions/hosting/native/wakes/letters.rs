@@ -24,55 +24,56 @@ use crate::sessions::worker::SessionKey;
 
 const TARGET: &str = "oso::letters";
 
-impl Native {
-    /// Whether `event` refuses the message that goes because a turn runs: no turn began with it, and it waits again.
-    pub(super) fn letter_refused(&self, event: &Event) -> bool {
-        let refused =
-            matches!(event, Event::TurnEnded { turn, .. } if refused_for_a_turn(&turn.how));
-        refused && self.composing.letters.goes().is_some()
-    }
+/// What an event said of the message that goes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(in crate::app::sessions::hosting::native) enum Heard {
+    /// Nothing, or that it was taken.
+    Nothing,
+    /// opencode refused it because a turn runs: no turn began with it, and it waits again.
+    Refused,
+    /// The turn ended and nobody knows whether it was read: this one, who wrote it, is to be told.
+    Lost(SessionId),
+}
 
-    /// What the stream said, `events`, of the message that goes: it was taken, or refused. Who is to be told that it was not
-    /// sent, if it was neither.
+impl Native {
+    /// What `event` of the stream says of the message that goes, once for all who read it.
     pub(in crate::app::sessions::hosting::native) fn letter_heard(
         &mut self,
-        events: &[Event],
-    ) -> Option<SessionId> {
+        event: &Event,
+    ) -> Heard {
         let letters = &mut self.composing.letters;
-        for event in events {
-            let given = letters.goes().map(str::to_owned)?;
-            match event {
-                Event::User { message, .. }
-                    if message.taken && message.text.as_deref() == Some(given.as_str()) =>
-                {
-                    letters.taken();
-                }
-                Event::TurnEnded { turn, .. } if refused_for_a_turn(&turn.how) => {
-                    self.rows.not_taken(&given);
-                    letters.refused_for_a_turn(Instant::now());
-                }
-                // An end of opencode's own says nothing of it: what is said of it may come after, in the same batch.
-                Event::TurnEnded { turn, .. } => {
-                    if let Some(from) = letters.turn_ended(turn) {
-                        return Some(from);
-                    }
-                }
-                _ => {}
+        let Some(given) = letters.goes() else {
+            return Heard::Nothing;
+        };
+        match event {
+            Event::User { message, .. }
+                if message.taken && message.text.as_deref() == Some(given) =>
+            {
+                letters.taken();
             }
+            Event::TurnEnded { turn, .. } if refused_for_a_turn(&turn.how) => {
+                self.rows.not_taken(given);
+                letters.refused_for_a_turn(Instant::now());
+                return Heard::Refused;
+            }
+            // An end of opencode's own says nothing of it: what is said of it may come after.
+            Event::TurnEnded { turn, .. } => {
+                return letters.turn_ended(turn).map_or(Heard::Nothing, Heard::Lost);
+            }
+            _ => {}
         }
-        None
+        Heard::Nothing
     }
 }
 
 impl App {
-    /// The stream of native session `key` said `events`: what they say of the message that goes.
-    pub(in crate::app::sessions::hosting::native) fn letter_events(
+    /// The message that went to native session `key` was lost with its turn: `from`, who wrote it, is told, if one was.
+    pub(in crate::app::sessions::hosting::native) fn letter_lost(
         &mut self,
         key: SessionKey,
-        events: &[Event],
+        from: Option<SessionId>,
     ) {
-        let native = self.hosting.natives.map.get_mut(&key);
-        if let Some(from) = native.and_then(|native| native.letter_heard(events)) {
+        if let Some(from) = from {
             self.tell_letter_lost(key, &from, Outcome::Unconfirmed);
         }
     }
@@ -271,6 +272,7 @@ mod tests {
     use oso_core::editor::Editor;
 
     use super::super::super::markdown::tests::native;
+    use super::Heard;
     use crate::sessions::driver::event::Event;
     use crate::sessions::driver::event::incoming::Incoming;
     use crate::sessions::driver::event::turn::{Fault, How, TurnEnded};
@@ -289,7 +291,7 @@ mod tests {
         }
     }
 
-    /// One batch: an end of a turn of opencode's own, then what is said of the message.
+    /// An end of a turn of opencode's own, then what is said of the message.
     #[test]
     fn what_is_said_of_a_message_is_heard_after_an_end_of_opencodes_own() {
         let from = SessionId::parse("0123abcd-0123-4567-89ab-0123456789ab").unwrap();
@@ -310,13 +312,17 @@ mod tests {
             origin: Default::default(),
         };
         let mut editor = Editor::with_buffer(Buffer::from_text("*scratch*", ""));
-        for (said, told, lost) in [
-            (ended(Some("prompt-7"), refused), Told::Waits, false),
-            (taken, Told::Over(Outcome::Sent), false),
+        for (said, told, says) in [
+            (
+                ended(Some("prompt-7"), refused),
+                Told::Waits,
+                Heard::Refused,
+            ),
+            (taken, Told::Over(Outcome::Sent), Heard::Nothing),
             (
                 ended(Some("prompt-7"), failed),
                 Told::Over(Outcome::Unconfirmed),
-                true,
+                Heard::Lost(from.clone()),
             ),
         ] {
             let mut native = native(editor.add_native_session_buffer("*opencode: a*"));
@@ -330,8 +336,8 @@ mod tests {
                 Some(format!("line\n{}", letter.text))
             });
             assert!(matches!(next, Next::Write(_)));
-            let heard = native.letter_heard(&[ended(None, How::Done), said]);
-            assert_eq!(heard.is_some(), lost);
+            let heard = [ended(None, How::Done), said].map(|event| native.letter_heard(&event));
+            assert_eq!(heard, [Heard::Nothing, says]);
             assert_eq!(native.composing.letters.said_to(&from), Some(told));
         }
     }

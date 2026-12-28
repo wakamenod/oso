@@ -30,6 +30,7 @@ mod letters;
 mod report;
 mod tui;
 
+pub(super) use letters::Heard;
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
@@ -82,10 +83,9 @@ pub(super) struct Turn {
 }
 
 /// Gives `native`'s turn `event`, before its rows take it: the end it says waits to be kept,
-/// unless the person's interrupt caused it (ADR 0302, section 1), the oso before told it, as
-/// it is not `new`, or no turn began, as another agent's message was refused and waits again.
+/// unless the person's interrupt caused it (ADR 0302, section 1), or it is not `new`: the oso
+/// before told it, or no turn began, as another agent's message was refused and waits again.
 pub(super) fn watch_turn(native: &mut Native, event: &Event, new: bool) {
-    let new = new && !native.letter_refused(event);
     if let Some(end) = native.turn.watch.event(event)
         && new
     {

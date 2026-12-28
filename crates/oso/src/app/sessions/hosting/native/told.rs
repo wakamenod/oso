@@ -91,11 +91,13 @@ impl Told {
 
 /// Gives `native` the `event` of its stream, before its rows take it, whose clock it sets: the
 /// turn it ends, if it is new, or one the oso before told, as `retold` finds, which tells no one.
-/// Whether it is new. `seen`: the person is in front of the session, at `clock`.
+/// Whether it is new. `refused`: it only says that a message was refused, so it ends no turn for a wake. `seen`: the
+/// person is in front of the session, at `clock`.
 pub(super) fn watch(
     native: &mut Native,
     retold: Option<&mut Again>,
     event: &Event,
+    refused: bool,
     (seen, clock): (bool, Option<Clock>),
 ) -> bool {
     let told = retold.map_or(Retold::No, |retold| retold.takes(event));
@@ -104,7 +106,7 @@ pub(super) fn watch(
         _ => clock,
     });
     let new = told == Retold::No;
-    wakes::watch_turn(native, event, new);
+    wakes::watch_turn(native, event, new && !refused);
     match (told, event) {
         (Retold::No, event) => {
             if let Event::TurnEnded { turn, .. } = event {
