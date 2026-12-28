@@ -501,6 +501,7 @@ impl Buffer {
                     | Mode::Report
                     | Mode::FlutterLog
                     | Mode::Run
+                    | Mode::Tests
                     | Mode::Previews
             ) && self.internal)
     }

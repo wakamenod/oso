@@ -77,6 +77,8 @@ pub enum UserEvent {
     Shell(shell_command::ShellEvent),
     /// A place that a run's output names was looked for (ADR 0361).
     RunPlace(runs::Looked),
+    /// Where a run's output tells of a test that failed.
+    RunLine(runs::LineFound),
     /// The rows of the list of a run's errors were found (ADR 0361).
     RunListed(runs::RunListed),
     /// What a project's files offer to run was read (ADR 0361).

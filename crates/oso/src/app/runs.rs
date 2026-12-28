@@ -22,6 +22,8 @@
 //!   project that is trusted then.
 //! - A command that runs tests (`runs/testing.rs`) is such a one. Its output is read for how they did
 //!   (`runs/results.rs`), which the end says (`runs/ended.rs`).
+//! - A run of tests that ended shows how they did in place of its output (`runs/shown.rs`), as
+//!   text that `runs/view.rs` makes.
 //! - `run-list-errors` lists the errors and warnings of the project's files (`runs/list.rs`).
 //! - The headers say how long a run has gone on (`runs/clock.rs`), and that it failed until its
 //!   output was looked at.
@@ -56,9 +58,11 @@ mod offered;
 mod places;
 pub(super) mod read;
 pub(super) mod results;
+mod shown;
 mod test_command;
 mod testing;
 mod unsaved;
+mod view;
 
 use choose::Choosing;
 use ended::{counted, failures, is_early, is_notice, tested};
@@ -69,6 +73,8 @@ pub(crate) use offered::RowsRead;
 use offered::{Offered, Ran, Row};
 use places::Want;
 pub(crate) use results::Results;
+use shown::AtFailure;
+pub(crate) use shown::LineFound;
 pub(crate) use testing::TestFound;
 use testing::Testing;
 use unsaved::Held;
@@ -102,6 +108,8 @@ pub(super) struct Runs {
     /// Which of the commands that ran were rows of the project's files.
     ran: Ran,
     testing: Testing,
+    /// The test that the cursor was at last in the view of those that failed.
+    at_failure: Option<AtFailure>,
 }
 
 /// A command to run.
@@ -200,9 +208,10 @@ impl App {
                 RunRequest::Listed => self.go_to_listed(),
                 RunRequest::Pick(picked) => self.run_file_picked(&picked),
                 RunRequest::Show { buffer } => match self.last_run(buffer) {
-                    Some(run) => self.show_output(run),
+                    Some(run) => self.show_run(run),
                     None => self.no_run(),
                 },
+                RunRequest::Turn { window } => self.turn_run(window),
                 RunRequest::Step { buffer, count } => self.step_errors(buffer, count),
                 RunRequest::First { buffer } => self.first_error(buffer),
                 RunRequest::Visit { run, place, again } => {
@@ -221,6 +230,7 @@ impl App {
         }
         self.drop_test_command();
         self.step_held();
+        self.follow_failure();
     }
 
     /// The buffer of the run that goes on for `root`, and what is kept of it.
@@ -321,6 +331,7 @@ impl App {
             ..RunText::default()
         };
         self.editor.append_run_text(output, head);
+        self.leave_view(output);
         if self.start_compiling(job, output) {
             self.show_output(output);
         }
@@ -388,7 +399,7 @@ impl App {
         }
         let tested = results.as_ref().and_then(|results| tested(results, end));
         // The usual end line tells of a good end only.
-        let early = results.is_some_and(|results| is_early(&results, end));
+        let early = (results.as_ref()).is_some_and(|results| is_early(results, end));
         if let Some(said) = tested.as_ref().filter(|_| early) {
             text.text.push_str(said);
             text.text.push('\n');
@@ -403,13 +414,21 @@ impl App {
         };
         self.editor.end_run(run.buffer, failed);
         let errors = failures(self.editor.run_places(run.buffer)).len();
-        let state = failed.then_some(RunState::Failed { errors });
+        let state = failed.then_some(match &results {
+            Some(results) if tested.is_some() && results.failed > 0 => RunState::TestsFailed {
+                failed: results.failed,
+            },
+            _ => RunState::Failed { errors },
+        });
         self.editor.set_run_state(run.buffer, state);
         // A buffer the person killed ends its run, and what was to follow it.
-        if let Some(then) = of.then
+        if let Some(then) = &of.then
             && self.editor.buffer(run.buffer).is_some()
         {
-            return self.start_compile(then);
+            return self.start_compile(then.clone());
+        }
+        if let Some(results) = results.filter(|_| tested.is_some()) {
+            self.show_tested(run.buffer, &of, &results);
         }
         let said = tested.unwrap_or_else(|| {
             async_end_said(&run.said, end) + &counted(self.editor.run_places(run.buffer))
@@ -490,6 +509,9 @@ impl App {
         if self.ran_again(looked.run, looked.number) {
             return;
         }
+        if looked.want == Want::Follow {
+            return self.follow_to(&looked);
+        }
         let Some(found) = &looked.found else {
             let first = Want::Error {
                 forward: true,
@@ -548,6 +570,8 @@ impl App {
         } else if at.changed {
             self.editor.echo(format!("This file {CHANGED}"));
         }
+        // From the failed tests, `M-,` goes back to what the code window showed before it followed.
+        self.editor.put_followed_back(self.editor.window().id());
         self.editor.leave_run_window();
         let column = VisitColumn::Chars(column.unwrap_or(1) - 1);
         // `M-,` goes back to where the person was.

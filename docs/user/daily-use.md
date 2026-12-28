@@ -2021,7 +2021,7 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
 | `C-c c f`, `C-c c a` | Run the tests of the file, or all of them |
 | `C-c c r` | Run the last command again; with `C-u`, edit it first |
 | `C-c c k` | Stop the run; asked twice, kill it at once |
-| `C-c c v` | Show what the run wrote |
+| `C-c c v` | Show what the run wrote, or the tests that failed in it |
 | `` C-x ` ``, `C-c c n` | Go to the next error |
 | `C-c c p`, `C-c c 1` | Go to the previous error, or to the first |
 | `C-u RET` in `*run: NAME*` | Choose again between files of one name |
@@ -2037,13 +2037,19 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
   `RET` runs it; `C-u C-c c t` always shows it. With no test at the cursor or above it, the test command that ran last runs
   again, so you can mend the code and press `C-c c t` there. The end says what ran: `a::tests::adds passed`, `2 failed, 14 passed`
   or `No test ran: 1 ignored`. In Rust a file's tests are those whose path has the file's module, so those of `ba::x` run with `a`'s.
+- **When tests end,** `*tests: NAME*` takes the output's place: how many failed and passed, and of each test that failed its name,
+  its place and the first 8 lines of why. There `n` and `p` go by the tests, and the code beside follows; `RET` goes to the code,
+  `o` shows the whole output at that test, and `o` again comes back, `g` runs the tests again, and `q` closes the window and puts
+  the code back where it was. A failure opens it if it is closed and you are in that project; tests that all pass open nothing. An
+  output in which you moved the cursor stays. If the tests did not build, the output shows the errors.
 - **With unsaved edits** in files of the project, oso asks once before the run: `y` saves them all and then runs, `n` runs
   with what is on disk, and `C-g` runs nothing. If a file cannot be saved, nothing runs, and oso says which one. A file
   that changed on disk is not saved over: `C-x s` asks about it.
 - Its output streams into `*run: NAME*` beside, which keeps the last 8 MiB. There `n` and `p` go by the lines that
   name a place in a file, warnings too, `RET` opens it, `g` runs again, `C-c C-k` stops the run and `q` closes the window.
-- While a command runs, the header says how long: `run 0:42`. If it fails, the header says `✗ 3 errors` until you look at the
-  output or run again; a web page's header says that too, without the time. A pass is only said once, as it ends.
+- While a command runs, the header says how long: `run 0:42`. If it fails, the header says `✗ 3 errors`, or
+  `✗ 2 failed` of tests, until you look at the output or run again; a web page's header says that too, without the time. A
+  pass is only said once, as it ends.
 - An error is a place such as `src/a.rs:12:5`. `` C-x ` `` passes over warnings, notes, and files that are not in the project;
   `RET` opens those too. `M-,` goes back.
 - The calls that led to one failure, such as a Python traceback, are one error: `` C-x ` `` goes to the call in your project

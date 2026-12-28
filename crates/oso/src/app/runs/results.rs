@@ -57,6 +57,10 @@ pub(crate) struct Failure {
     /// What it wrote, whole lines, at most [`MAX_MESSAGE`] bytes.
     pub(super) message: String,
     pub(super) place: Option<Place>,
+    /// What the line of the output that tells it holds, for that line to be found.
+    pub(super) line: String,
+    /// Whether it is a test program that ended early, not a test.
+    pub(super) early: bool,
 }
 
 /// How a run of tests went, as far as it was read.

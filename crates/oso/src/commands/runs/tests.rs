@@ -8,7 +8,7 @@ use std::path::Path;
 #[cfg(unix)]
 use oso_core::command::Invocation;
 use oso_core::command::Prefix;
-use oso_core::editor::{RunPlace, RunSeverity, RunText, TestsAsked};
+use oso_core::editor::{RunFailure, RunPlace, RunSeverity, RunText, RunView, TestsAsked};
 
 use super::*;
 use crate::commands::tests::{cursor, editor, run};
@@ -236,4 +236,59 @@ fn the_keys_of_the_question_about_unsaved_files_answer_it_and_nothing_else_does(
         registry.execute(id, &mut ctx, Args::NONE).unwrap();
         assert_eq!(editor.take_run_requests(), asked, "{key_char:?}");
     }
+}
+
+#[test]
+fn in_the_failed_tests_the_keys_go_by_them_and_ask_for_their_place_or_the_output() {
+    let mut editor = editor("text");
+    let root = Path::new("/work/shop");
+    let run_buffer = editor.begin_run(root, root, "cargo test", false);
+    let failure = |start, place| RunFailure {
+        start,
+        place,
+        line: String::new(),
+    };
+    let view = RunView {
+        text: "2 failed\n\na\nwhy\n\nb\nwhy\n".into(),
+        marks: Vec::new(),
+        failures: vec![failure(10, Some(3)), failure(17, None)],
+    };
+    let view = editor.write_run_view(run_buffer, view).unwrap();
+    editor.show(view);
+    let mut go = |name, said: Result<(), &str>, at| {
+        let (result, _) = run(&mut editor, name, Args::NONE);
+        assert_eq!(
+            result.map_err(|e| e.to_string()),
+            said.map_err(str::to_owned)
+        );
+        assert_eq!(cursor(&editor), at, "{name}");
+        editor.take_run_requests()
+    };
+    go(
+        "compilation-previous-error",
+        Err("No earlier test that failed"),
+        0,
+    );
+    let asked = go("compile-goto-error", Ok(()), 0);
+    let visit = RunRequest::Visit {
+        run: run_buffer,
+        place: 3,
+        again: false,
+    };
+    assert_eq!(asked, [visit]);
+    go("compilation-next-error", Ok(()), 10);
+    go("compilation-next-error", Ok(()), 17);
+    go(
+        "compilation-next-error",
+        Err("No later test that failed"),
+        17,
+    );
+    go(
+        "compile-goto-error",
+        Err("This test told no place in a file"),
+        17,
+    );
+    let asked = go("run-toggle-output", Ok(()), 17);
+    assert!(matches!(asked[..], [RunRequest::Turn { .. }]));
+    go("compilation-previous-error", Ok(()), 10);
 }

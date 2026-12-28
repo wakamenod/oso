@@ -15,11 +15,12 @@ pub const BINDINGS: &[(&str, &str)] = &[
     ("M-g M-p", "previous-error-or-diagnostic"),
 ];
 
-/// Key sequences and the commands they run, in `*run: NAME*`.
+/// Key sequences and the commands they run, in `*run: NAME*` and `*tests: NAME*`.
 pub const RUN: &[(&str, &str)] = &[
     ("n", "compilation-next-error"),
     ("p", "compilation-previous-error"),
     ("RET", "compile-goto-error"),
+    ("o", "run-toggle-output"),
     ("g", "recompile"),
     ("C-c C-k", "kill-compilation"),
     ("q", "quit-window"),

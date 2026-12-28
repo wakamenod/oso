@@ -206,6 +206,7 @@ impl App {
             UserEvent::Xcode(done) => self.xcode_done(done),
             UserEvent::Shell(event) => self.shell_event(event),
             UserEvent::RunPlace(looked) => self.run_place_looked(looked),
+            UserEvent::RunLine(found) => self.run_line_found(&found),
             UserEvent::RunListed(listed) => self.run_errors_listed(listed),
             UserEvent::RunRows(read) => self.run_rows_read(read),
             UserEvent::RunTests(found) => self.tests_found(found),

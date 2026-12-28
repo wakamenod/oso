@@ -141,6 +141,30 @@ impl Window {
         };
     }
 
+    /// The records of a window whose `from` gives its place to `to`, which stands for it: what
+    /// named one names the other.
+    pub(crate) fn quit_restores_for(&self, from: BufferId, to: BufferId) -> QuitRestores {
+        let named = |record: Option<QuitRestore>| {
+            record.map(|record| QuitRestore {
+                shown: if record.shown == from {
+                    to
+                } else {
+                    record.shown
+                },
+                ..record
+            })
+        };
+        QuitRestores {
+            first: named(self.quit_restores.first),
+            prev: named(self.quit_restores.prev),
+            waiting: None,
+        }
+    }
+
+    pub(crate) fn set_quit_restores(&mut self, records: QuitRestores) {
+        self.quit_restores = records;
+    }
+
     /// The records once the window shows `buffer`, which it did not show (see the module).
     pub(super) fn quit_restores_after_show(&mut self, buffer: BufferId) -> QuitRestores {
         std::mem::take(&mut self.quit_restores).shown(buffer)

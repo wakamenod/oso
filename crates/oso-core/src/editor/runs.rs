@@ -13,6 +13,7 @@
 //! - A run that failed leads `M-g n` and `M-g p` to its errors, not to the diagnostics, until the
 //!   next one starts or [`Editor::let_run_go`] is told.
 //! - The texts that its line numbers mean are kept with it (`texts`).
+//! - The tests that failed in it have a view, which stands in for its output (`view`).
 //! - It reads the disk, so its root's unsaved files can be saved first (`unsaved`).
 //! - At most [`MAX_RUNS`] roots are kept, in memory alone.
 
@@ -27,15 +28,18 @@ use crate::buffer::{BufferId, Mode};
 use crate::minibuffer::PromptId;
 use crate::selection::SelectionSet;
 use crate::syntax::Highlight;
+use crate::window::WindowId;
 
 mod earlier;
 mod named_tests;
 mod texts;
 mod unsaved;
+mod view;
 
 pub use named_tests::NamedTest;
 pub use texts::RunOpen;
 pub use unsaved::RunUnsaved;
+pub use view::{RunFailure, RunView};
 
 /// The most errors kept of a run, and the most of its other places.
 const MAX_PLACES: usize = 1000;
@@ -82,6 +86,9 @@ pub enum RunRequest {
     Step { buffer: BufferId, count: isize },
     /// Go to that run's first error.
     First { buffer: BufferId },
+    /// Show the output of the run in place of its failed tests in the window `window`, or those in
+    /// place of it, at the same test.
+    Turn { window: WindowId },
     /// Open the place `place` of the run whose buffer is `run`, or with `again` offer the files of
     /// its name even if one was picked before.
     Visit {
@@ -164,6 +171,8 @@ pub enum RunState {
     Goes { seconds: u64 },
     /// It failed with `errors`, one for a failure, and nobody has looked at its output since.
     Failed { errors: usize },
+    /// `failed` of its tests did, and nobody has looked at them since.
+    TestsFailed { failed: usize },
 }
 
 /// The last run of a root.
@@ -189,6 +198,7 @@ struct Run {
     ended: bool,
     /// What the headers say of it.
     state: Option<RunState>,
+    view: Option<view::Shown>,
 }
 
 /// What the editor keeps of runs: the one started last comes last.
@@ -204,6 +214,7 @@ pub(super) struct Runs {
     earlier: Vec<earlier::Earlier>,
     /// Whether the last answer to a prompt was a row of its list, or its default.
     from_row: bool,
+    followed: Option<view::Followed>,
 }
 
 impl Editor {
@@ -220,7 +231,7 @@ impl Editor {
     /// The root a run from `buffer` is for: a run's own in its buffer, else the buffer's project's,
     /// else the directory it stands in.
     pub fn run_root(&self, buffer: BufferId) -> PathBuf {
-        if let Some(run) = self.runs.kept.iter().find(|run| run.buffer == buffer) {
+        if let Some(run) = self.runs.kept.iter().find(|run| run.has(buffer)) {
             return run.root.clone();
         }
         (self.buffer(buffer))
@@ -281,9 +292,10 @@ impl Editor {
                 self.set_internal_text(buffer, "");
                 buffer
             }
-            None => self.add_run_buffer(root),
+            None => self.add_buffer_of_run(root, "run", Mode::Run),
         };
-        self.runs.kept.retain(|run| run.root != root);
+        let before = self.runs.kept.iter().position(|run| run.root == root);
+        let view = before.and_then(|at| self.runs.kept.remove(at).view);
         let texts = self.texts_of(root);
         if self.runs.kept.len() >= MAX_RUNS {
             // The oldest that does not run: its buffer stays, as text alone.
@@ -311,6 +323,7 @@ impl Editor {
             texts,
             ended: false,
             state: None,
+            view: Run::emptied(view),
         });
         self.bound_run_texts();
         buffer
@@ -344,9 +357,12 @@ impl Editor {
 
     /// Takes back that a run failed once a window shows its output.
     pub fn note_runs_seen(&mut self) {
-        let shown = |id| self.windows.iter().any(|window| window.buffer() == id);
         for run in &mut self.runs.kept {
-            if matches!(run.state, Some(RunState::Failed { .. })) && shown(run.buffer) {
+            let failed = matches!(
+                run.state,
+                Some(RunState::Failed { .. } | RunState::TestsFailed { .. })
+            );
+            if failed && self.windows.iter().any(|window| run.has(window.buffer())) {
                 run.state = None;
             }
         }
@@ -370,20 +386,20 @@ impl Editor {
         }
     }
 
-    /// Adds the buffer of `root`'s runs, `*run: NAME*`, NAME its last part, with a number when
+    /// Adds a buffer of `root`'s runs, `*KIND: NAME*`, NAME its last part, with a number when
     /// another root's has that name.
-    fn add_run_buffer(&mut self, root: &Path) -> BufferId {
+    fn add_buffer_of_run(&mut self, root: &Path, kind: &str, mode: Mode) -> BufferId {
         let last = root.file_name().unwrap_or(root.as_os_str());
         let last: String = (last.to_string_lossy().chars())
             .filter(|c| !c.is_control())
             .collect();
-        let name = format!("*run: {last}*");
+        let name = format!("*{kind}: {last}*");
         let free = |name: &String| !self.buffers.iter().any(|(_, buffer)| buffer.name() == name);
         let name = std::iter::once(name.clone())
             .chain((2..).map(|n| format!("{name}<{n}>")))
             .find(free)
             .unwrap_or(name);
-        let id = self.add_internal_buffer(name, Mode::Run);
+        let id = self.add_internal_buffer(name, mode);
         self.set_buffer_directory(id, root.to_path_buf());
         if let Some(buffer) = self.buffer_mut(id) {
             buffer.withhold_from_agents();
@@ -465,7 +481,7 @@ impl Editor {
     }
 
     /// Notes that the person goes to `place` of the run whose buffer is `id`: `next-error` goes
-    /// on from it, and the windows that show the buffer show it.
+    /// on from it, and the windows that show the buffer show it, as those of its failed tests do.
     pub fn go_to_run_place(&mut self, id: BufferId, place: usize) {
         let Some(run) = self.runs.kept.iter_mut().find(|run| run.buffer == id) else {
             return;
@@ -474,7 +490,9 @@ impl Editor {
             return;
         };
         run.at = Some(place);
-        let Some(start) = named.range.as_ref().map(|range| range.start) else {
+        let start = named.range.as_ref().map(|range| range.start);
+        self.go_to_failure_of(id, place);
+        let Some(start) = start else {
             return;
         };
         for index in 0..self.windows.len() {
@@ -525,7 +543,7 @@ impl Editor {
         let runs = |editor: &Self, id| {
             (editor.window_by_id(id))
                 .and_then(|window| editor.buffer(window.buffer()))
-                .is_some_and(|buffer| buffer.mode() == Mode::Run)
+                .is_some_and(|buffer| matches!(buffer.mode(), Mode::Run | Mode::Tests))
         };
         let here = self.tiled_id();
         if !runs(self, here) {

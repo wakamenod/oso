@@ -852,8 +852,8 @@ features beyond the browser (T11).
   is never an option or a pattern of its own. The first time for each project and tool the command is shown in `compile`'s prompt,
   selected, and `RET` runs it; that is forgotten as oso ends. A test is the project's code. `cargo` and `go` may also fetch crates,
   modules, and the version of themselves that `rust-toolchain.toml` or `go.mod` names: that was not tried. What a test wrote is
-  read for the counts and the names that the echo area says, which it can fake, so a run whose program failed is never said to have
-  passed.
+  read for the counts, the names and the places that the echo area and `*tests: NAME*` say. A test can fake them, so a run whose
+  program failed is never said to have passed. `*tests: NAME*` is withheld from agents, as the output is.
 
   Before it starts, `y` to a question saves the project's unsaved files, as `C-x s` does; that question too is the person's alone.
 
@@ -863,7 +863,9 @@ features beyond the browser (T11).
 
   What a run wrote is outside text. It is cleaned as an `M-&`'s, kept in memory alone, to 8 MiB and 2,000 places, and
   withheld from agents, as a command may print a token; so are the echo area's words of it. A path it names is looked at
-  only when the person asks to go there, off the UI thread, and never one on another computer or a device. `next-error` opens
+  only when the person asks to go there, off the UI thread, and never one on another computer or a device. Going to another
+  test in `*tests: NAME*` asks so too: its file shows in the code window beside, only a regular one under the root, links followed,
+  and none if several have its name. `next-error` opens
   only a regular file under the root, links followed. `RET` in the run's buffer opens one elsewhere too, as `C-x C-f`
   would, and says so; a file whose name may hold secrets opens as such.
 

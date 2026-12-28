@@ -11,7 +11,7 @@ use crate::buffer::{Buffer, Mode};
 /// what a session's move waits for, whose kill cancels it (ADR 0151), a native session's (ADR
 /// 0165), a web page's text (ADR 0206, B4c), `*Tangle*` (ADR 0228), or a PDF's outline (ADR 0231,
 /// step 5d) or its occur list (step 6c), as pdf-tools' are, or a Flutter run's log (ADR 0343), a
-/// device's picture (ADR 0357), a file's previews (ADR 0360), a run's output (ADR 0361) or a list
+/// device's picture (ADR 0357), a file's previews (ADR 0360), a run's output or its failed tests (ADR 0361) or a list
 /// of search results (ADR 0368).
 pub(in crate::editor) fn kept_as_users(buffer: &Buffer) -> bool {
     let kept = [
@@ -25,6 +25,7 @@ pub(in crate::editor) fn kept_as_users(buffer: &Buffer) -> bool {
         Mode::SearchResults,
         Mode::ShellOutput,
         Mode::Run,
+        Mode::Tests,
         Mode::FlutterLog,
         Mode::Device,
         Mode::Previews,

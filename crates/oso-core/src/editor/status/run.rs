@@ -8,12 +8,15 @@ use std::fmt::Write as _;
 use super::{GAP, Status};
 use crate::editor::RunState;
 
-/// `run 0:42`, `run 1:02:03`, `✗ 3 errors` or, for a run that failed and named none, `✗ failed`,
+/// `run 0:42`, `run 1:02:03`, `✗ 3 errors`, `✗ 2 failed` or, for a run that failed and named none, `✗ failed`,
 /// and the gap after it into `status.run`, or nothing, and whether it failed.
 pub(super) fn push_run(status: &mut Status, state: Option<RunState>) {
     let out = &mut status.run;
     out.clear();
-    status.run_failed = matches!(state, Some(RunState::Failed { .. }));
+    status.run_failed = matches!(
+        state,
+        Some(RunState::Failed { .. } | RunState::TestsFailed { .. })
+    );
     // Writing to a string does not fail.
     let _ = match state {
         None => return,
@@ -26,6 +29,7 @@ pub(super) fn push_run(status: &mut Status, state: Option<RunState>) {
         }
         Some(RunState::Failed { errors: 0 }) => out.write_str("✗ failed"),
         Some(RunState::Failed { errors: 1 }) => out.write_str("✗ 1 error"),
+        Some(RunState::TestsFailed { failed }) => write!(out, "✗ {failed} failed"),
         Some(RunState::Failed { errors }) => write!(out, "✗ {errors} errors"),
     };
     out.push_str(GAP);

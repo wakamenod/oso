@@ -184,7 +184,7 @@ impl Editor {
     }
 
     /// Puts the window at `index` back where `place` says, in the buffer it shows.
-    fn restore_place(&mut self, index: usize, place: Place) {
+    pub(super) fn restore_place(&mut self, index: usize, place: Place) {
         let Place {
             mut selections,
             scroll,

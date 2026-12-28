@@ -56,6 +56,8 @@ pub(super) enum Want {
     This,
     /// That place too, with no regard to the file picked for its name before.
     Again,
+    /// The place of the test that the cursor went to, which nobody asked to open: under the root.
+    Follow,
     /// The error `count` on, or back, of those whose file is under the root.
     Error { forward: bool, count: usize },
 }
@@ -69,7 +71,7 @@ impl Want {
     /// What is said when there is none.
     pub(super) fn none(self) -> &'static str {
         match self {
-            Self::This | Self::Again => "No such file",
+            Self::This | Self::Again | Self::Follow => "No such file",
             Self::Error { forward: true, .. } => "No later error in a file of the project",
             Self::Error { forward: false, .. } => "No earlier error in a file of the project",
         }
@@ -101,7 +103,7 @@ pub(super) fn find(
 ) -> Option<Found> {
     let mut last = None;
     let mut left = match want {
-        Want::This | Want::Again => 1,
+        Want::This | Want::Again | Want::Follow => 1,
         Want::Error { count, .. } => count,
     };
     each(failures, base, want.anywhere(), stopped, |_, found| {

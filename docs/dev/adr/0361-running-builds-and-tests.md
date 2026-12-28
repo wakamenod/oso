@@ -314,6 +314,25 @@ Built on 2026-12-28.
 - **Go's output shows as text, not as JSON,** and a file that it names without a directory is looked for in the package's own first.
 - **The window** opens at the start, as a typed command's. Opening it at the first failure comes with the view of the failures.
 
+## Step 4e, as built: the tests that failed
+
+Built on 2026-12-28, from pictures (the author, 2026-12-28).
+
+- **`*tests: NAME*` takes the output's place** in its window as a run of tests ends, with the command, how the tests did and how long
+  they took, then each that failed: its name, its place and why, 8 lines at most (the author, 2026-12-28). It is a buffer beside
+  `*run: NAME*`, withheld from agents too. A window whose cursor the person moved in the output keeps it.
+- **A failure opens it** if neither is in view and the person is in the run's project; else the header says `✗ 2 failed`, until
+  one of them is looked at. **Tests that all passed** open no window, and one that is open stays, and says so (the author,
+  2026-12-28). Where no result was told, as when the tests did not build, the output stays.
+- **Going to another test moves the code window** to its place, and the view stays selected (the author, 2026-12-28): with `n`, `p`
+  or any other move, but not by going to the view. It opens only a regular file under the root, and none where several have the name.
+  `q` puts the code back where it was, unless the person went to that window since. `M-,` after `RET` goes there too.
+- **`o`** (`run-toggle-output`) shows the whole output at that test, and `o` again the tests. `C-c c v` shows the tests, if there are any.
+- **A program that ended early** is among them, with how it ended if cargo says so, and how many of its tests told a result:
+  `tests/whole.rs  ended early`, `signal: 6, SIGABRT: process abort signal`, `2 tests were to run, 0 told a result`. A `src/lib.rs` or
+  `src/main.rs` is named with its crate, by the program's name, as a workspace has several.
+- **Its limits:** 1,000 failures. A test that gives an `Err` tells no place, so it has its program's name in place of one.
+
 ## Changes to accepted ADRs
 
 Each holds from the step that builds it.

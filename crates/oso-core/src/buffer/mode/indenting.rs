@@ -92,6 +92,7 @@ impl Mode {
             | Self::GitLog
             | Self::ShellOutput
             | Self::Run
+            | Self::Tests
             | Self::FlutterLog
             | Self::Device
             | Self::Previews
@@ -222,6 +223,7 @@ impl Mode {
             | Self::GitLog
             | Self::ShellOutput
             | Self::Run
+            | Self::Tests
             | Self::FlutterLog
             | Self::Device
             | Self::Previews

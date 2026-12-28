@@ -111,6 +111,7 @@ every_mode!(
     GitDiscarded,
     Sessions,
     Run,
+    Tests,
 );
 
 /// `oso-core` says which modes can be highlighted and `oso-syntax` which have a grammar; the
