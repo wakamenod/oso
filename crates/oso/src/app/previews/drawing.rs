@@ -32,8 +32,9 @@ use crate::sessions::record::replace_file;
 
 /// `codesign`'s word for a signature with no identity.
 const AD_HOC: &str = "-";
-/// How long a drawing has.
-const LIMIT: Duration = Duration::from_secs(10);
+/// How long a drawing has. Longer in oso's own tests, as a program that was just
+/// written takes long to start under load.
+const LIMIT: Duration = Duration::from_secs(if cfg!(test) { 120 } else { 10 });
 /// What follows the app's ID in the copy's.
 const OWN_ID: &str = ".oso-preview";
 /// The compiled drawing programs: that of the person's Xcode, and the one before.

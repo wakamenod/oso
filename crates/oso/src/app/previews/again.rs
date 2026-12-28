@@ -27,8 +27,9 @@ use super::drawing::{Run, libraries};
 use super::quick::{self, Folders, Plan, plain, unescaped};
 use super::steps::{Step, Steps};
 
-/// How long all of it has together.
-const LIMIT: Duration = Duration::from_secs(20);
+/// How long all of it has together. Longer in oso's own tests, as a program that was just
+/// written takes long to start under load.
+const LIMIT: Duration = Duration::from_secs(if cfg!(test) { 120 } else { 20 });
 /// Its folder in the build's.
 const OWN: &str = "quick";
 /// The most bytes read of a list of files, and kept of what the compiler says of its commands.

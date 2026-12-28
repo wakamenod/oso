@@ -25,6 +25,33 @@ fn take_within(state: &Path, root: &Path, wanted: Wanted, wait: Duration) -> Res
     super::take_within(state, root, wanted, &|| false, wait)
 }
 
+/// How long a lock that was just let go is asked for. A program that another test starts at that moment
+/// has a copy of it until it runs, and a directory whose lock is held is passed over.
+const LET_GO: Duration = Duration::from_secs(10);
+
+/// [`take`] for Java, again until what it gave is as `wanted`, for [`LET_GO`] at most: the last it gave.
+fn take_until(
+    state: &Path,
+    root: &Path,
+    wanted: impl Fn(&Result<Taken, String>) -> bool,
+) -> Result<Taken, String> {
+    let until = Instant::now() + LET_GO;
+    loop {
+        let taken = take(state, root, JAVA);
+        if wanted(&taken) || Instant::now() > until {
+            return taken;
+        }
+        drop(taken);
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// [`take_until`] it is the directory called `name`.
+fn take_named(state: &Path, root: &Path, name: &str) -> Taken {
+    let is_it = |taken: &Taken| name_of(&directory_of(taken)) == name;
+    take_until(state, root, |taken| taken.as_ref().is_ok_and(is_it)).unwrap()
+}
+
 /// A private directory of a test's own, removed at its end.
 struct Scratch(PathBuf);
 
@@ -100,7 +127,7 @@ fn a_root_has_one_directory_again_and_another_root_another() {
         fs::read_to_string(first.join("root")).unwrap(),
         a.to_str().unwrap()
     );
-    let again = take(&scratch.state(), &a, JAVA).unwrap();
+    let again = take_named(&scratch.state(), &a, &name_of(&first));
     assert_eq!(directory_of(&again), first, "with its data");
     assert!(first.join("data/.metadata/index").exists());
     let other = take(&scratch.state(), &b, JAVA).unwrap();
@@ -122,7 +149,7 @@ fn servers_of_one_root_get_four_directories_and_no_fifth() {
     assert!(why.contains("all 4 directories"), "{why}");
     // One let go is had again.
     drop(taken.remove(1));
-    let next = take(&scratch.state(), &root, JAVA).unwrap();
+    let next = take_named(&scratch.state(), &root, &format!("{hash}-2"));
     assert_eq!(name_of(&directory_of(&next)), format!("{hash}-2"));
 }
 
@@ -136,9 +163,10 @@ fn a_directory_of_another_path_is_passed_over() {
     let next = take(&scratch.state(), &root, JAVA).unwrap();
     assert!(name_of(&directory_of(&next)).ends_with("-2"));
     // Nor is one used that has data and no such file.
+    let second = name_of(&directory_of(&next));
     drop(next);
     fs::remove_file(first.join("root")).unwrap();
-    let next = take(&scratch.state(), &root, JAVA).unwrap();
+    let next = take_named(&scratch.state(), &root, &second);
     assert!(name_of(&directory_of(&next)).ends_with("-2"));
     assert!(!first.join("root").exists(), "nor made ours");
 }
@@ -148,7 +176,7 @@ fn a_project_that_is_gone_loses_its_directories_and_no_other_does() {
     let scratch = Scratch::new("gone");
     let (gone, stays) = (scratch.project("gone"), scratch.project("stays"));
     let first = scratch.used(&gone);
-    let held = take(&scratch.state(), &gone, JAVA).unwrap();
+    let held = take_named(&scratch.state(), &gone, &name_of(&first));
     let second = scratch.used(&gone);
     drop(held);
     assert!(name_of(&second).ends_with("-2"));
@@ -158,7 +186,11 @@ fn a_project_that_is_gone_loses_its_directories_and_no_other_does() {
         "while the project is there"
     );
     fs::remove_dir(&gone).unwrap();
-    let taken = take(&scratch.state(), &stays, JAVA).unwrap();
+    let taken = take_until(&scratch.state(), &stays, |taken| {
+        let gets = |taken: &Taken| directory_of(taken) == kept;
+        taken.as_ref().is_ok_and(gets) && !first.exists() && !second.exists()
+    });
+    let taken = taken.unwrap();
     assert!(!first.exists() && !second.exists());
     assert_eq!(directory_of(&taken), kept);
     assert!(kept.join("data/.metadata/index").exists());
@@ -174,7 +206,7 @@ fn a_directory_in_use_is_not_removed() {
     drop(take(&scratch.state(), &other, JAVA).unwrap());
     assert!(directory.exists(), "a server uses it");
     drop(taken);
-    drop(take(&scratch.state(), &other, JAVA).unwrap());
+    drop(take_until(&scratch.state(), &other, |_| !directory.exists()).unwrap());
     assert!(!directory.exists());
 }
 
@@ -290,7 +322,7 @@ fn a_removal_follows_no_link() {
     fs::write(other.join("App.java"), "class App {}").unwrap();
     std::os::unix::fs::symlink(&other, directory.join("data/link")).unwrap();
     fs::remove_dir(&gone).unwrap();
-    drop(take(&scratch.state(), &other, JAVA).unwrap());
+    drop(take_until(&scratch.state(), &other, |_| !directory.exists()).unwrap());
     assert!(!directory.exists());
     assert!(other.join("App.java").exists());
 }
@@ -310,7 +342,7 @@ fn only_the_child_that_is_passed_the_lock_holds_it() {
     let start = |lock: Option<&File>| {
         process::spawn(&Spawn {
             executable: &sleep,
-            args: &["60".into()],
+            args: &["300".into()],
             cwd: None,
             project: None,
             inherit: &[],
@@ -326,32 +358,35 @@ fn only_the_child_that_is_passed_the_lock_holds_it() {
         })
         .unwrap()
     };
-    let place = || name_of(&directory_of(&take(&scratch.state(), &root, JAVA).unwrap()));
     let first = hash_of(root.to_str().unwrap());
+    let second = format!("{first}-2");
+    let place = |name: &str| name_of(&directory_of(&take_named(&scratch.state(), &root, name)));
 
     let taken = take(&scratch.state(), &root, JAVA).unwrap();
     let mut another = start(None);
     drop(taken);
-    let free = place();
+    // Both sleep for longer than a place is asked for.
+    let free = place(&first);
     let mut server = {
-        let taken = take(&scratch.state(), &root, JAVA).unwrap();
+        let taken = take_named(&scratch.state(), &root, &first);
         start(Some(&taken.lock))
     };
-    let held = place();
+    // The first place, had even once while the server runs, is a failure.
+    let held = take_until(&scratch.state(), &root, |taken| {
+        let named = taken.as_ref().map(|taken| name_of(&directory_of(taken)));
+        named.is_ok_and(|name| name == first || name == second)
+    });
+    let held = name_of(&directory_of(&held.unwrap()));
     server.kill().unwrap();
     server.wait().unwrap();
-    let free_again = place();
+    let free_again = place(&first);
     another.kill().unwrap();
     another.wait().unwrap();
     assert_eq!(
         free, first,
         "a child that was not passed it does not hold it"
     );
-    assert_eq!(
-        held,
-        format!("{first}-2"),
-        "the server does, with oso's own closed"
-    );
+    assert_eq!(held, second, "the server does, with oso's own closed");
     assert_eq!(free_again, first, "until it ends");
 }
 
@@ -408,7 +443,7 @@ fn a_start_that_is_stopped_gets_no_directory() {
     drop(first);
     for wanted in [KOTLIN, JAVA] {
         assert!(super::take(&state, &root, wanted, &stopped).is_err());
-        assert!(take_within(&state, &root, wanted, Duration::ZERO).is_ok());
+        assert!(take_within(&state, &root, wanted, LET_GO).is_ok());
     }
 }
 

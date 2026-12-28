@@ -8,6 +8,9 @@ use std::sync::{Arc, Barrier};
 use super::*;
 use crate::saver::tests::Scratch;
 
+/// How long a test waits for a script to start or end, which takes long under load.
+const PATIENCE: Duration = Duration::from_secs(60);
+
 /// A project with a build directory, and a script that `xcrun` is.
 struct Project {
     scratch: Scratch,
@@ -141,7 +144,7 @@ fn only_one_with_an_exit_code_ended_by_itself() {
     let by_signal = "echo 'error: x'; kill -9 $$";
     assert_eq!(ended("signal", by_signal, LIMIT), because("x").map(Ok));
     let limit = Duration::from_millis(200);
-    assert!(ended("late", "sleep 60", limit).is_err());
+    assert!(ended("late", "sleep 300", limit).is_err());
 }
 
 #[test]
@@ -228,10 +231,10 @@ fn the_first_error_is_told_with_its_place() {
 }
 
 /// What is started below the script in a group of its own, by its number in the file `below`.
-const BELOW: &str = "set -m; trap 'exit 1' INT; sleep 60 & echo $! > below; ";
+const BELOW: &str = "set -m; trap 'exit 1' INT; sleep 300 & echo $! > below; ";
 
 fn below(project: &Project) -> Carried {
-    let deadline = Instant::now() + Duration::from_secs(20);
+    let deadline = Instant::now() + PATIENCE;
     loop {
         let text = fs::read_to_string(project.file("below")).unwrap_or_default();
         if let Ok(pid) = text.trim().parse()
@@ -284,15 +287,15 @@ fn what_a_build_that_ended_left_ends_too() {
 
 #[test]
 fn one_that_takes_too_long_and_lost_trust_end_it() {
-    let project = Project::new("late", "sleep 60", Duration::from_secs(1));
+    let project = Project::new("late", "sleep 300", Duration::from_secs(1));
     assert_eq!(
         project.build(),
         because("xcodebuild took over 1 seconds and was ended.")
     );
-    let project = Project::new("trust", ": > started; sleep 60", LIMIT);
+    let project = Project::new("trust", ": > started; sleep 300", LIMIT);
     let ended = thread::scope(|scope| {
         let builds = scope.spawn(|| project.build());
-        let deadline = Instant::now() + Duration::from_secs(20);
+        let deadline = Instant::now() + PATIENCE;
         while !project.file("started").exists() && Instant::now() < deadline {
             thread::sleep(Duration::from_millis(10));
         }
@@ -329,9 +332,9 @@ fn leaving_asks_it_to_end() {
 /// The build started it just before, with no look since, and it ignores `SIGTERM`.
 #[test]
 fn a_drawing_whose_thread_fell_leaves_nothing() {
-    let stubborn = BELOW.replace("sleep 60 &", "(trap '' TERM; exec sleep 60) &");
+    let stubborn = BELOW.replace("sleep 300 &", "(trap '' TERM; exec sleep 300) &");
     assert_ne!(stubborn, BELOW);
-    let script = format!("{stubborn} echo said; sleep 60");
+    let script = format!("{stubborn} echo said; sleep 300");
     let project = Project::new("fell", &script, LIMIT);
     let seen = Barrier::new(2);
     let left = thread::scope(|scope| {
@@ -354,7 +357,7 @@ fn a_drawing_whose_thread_fell_leaves_nothing() {
         assert!(runs.join().is_err());
         left
     });
-    let deadline = Instant::now() + Duration::from_secs(20);
+    let deadline = Instant::now() + PATIENCE;
     while left.runs().unwrap() {
         assert!(Instant::now() < deadline, "it still runs");
         thread::sleep(Duration::from_millis(10));

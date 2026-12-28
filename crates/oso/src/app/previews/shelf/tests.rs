@@ -15,6 +15,10 @@ const SHELF: Shelf = Shelf {
     kept: Some(DAY),
 };
 
+/// How long a lock that was just let go is asked for. A program that another test starts at that moment
+/// has a copy of it until it runs.
+const LET_GO: Duration = Duration::from_secs(10);
+
 struct State {
     scratch: Scratch,
     path: PathBuf,
@@ -33,7 +37,7 @@ impl State {
     }
 
     fn take(&self, number: usize) -> io::Result<Taken> {
-        SHELF.take(&self.path, &name(number), Duration::ZERO)
+        SHELF.take(&self.path, &name(number), LET_GO)
     }
 
     /// Makes that one, last used `ago` before `now`.
@@ -43,17 +47,12 @@ impl State {
         used.set_modified(now - ago).unwrap();
     }
 
-    /// Sweeps until only those of `left` are there. For a moment, a program another test starts holds
-    /// a copy of a lock let go just then, and a sweep that finds one held does nothing.
+    /// Sweeps until only those of `left` are there, as a sweep that finds a lock held does nothing.
     fn swept(&self, now: SystemTime, left: &[usize]) {
-        let until = Instant::now() + Duration::from_secs(10);
-        loop {
+        again_until(|| {
             SHELF.sweep(&self.path, now);
-            if self.left() == left || Instant::now() > until {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(10));
-        }
+            self.left() == left
+        });
         assert_eq!(self.left(), left);
     }
 
@@ -62,6 +61,18 @@ impl State {
         (0..20)
             .filter(|number| self.all().join(name(*number)).exists())
             .collect()
+    }
+}
+
+/// Does `ask` until it says yes, for [`LET_GO`] at most: whether it did.
+fn again_until(mut ask: impl FnMut() -> bool) -> bool {
+    let until = Instant::now() + LET_GO;
+    loop {
+        let done = ask();
+        if done || Instant::now() > until {
+            return done;
+        }
+        std::thread::sleep(Duration::from_millis(10));
     }
 }
 
@@ -156,7 +167,8 @@ fn one_used_since_it_was_found_stays() {
     state.take(1).unwrap();
     assert!(!remove(&all, &name, found).unwrap());
     assert_eq!(state.left(), [1]);
-    assert!(remove(&all, &name, used_at(&all, &name)).unwrap());
+    let used = used_at(&all, &name);
+    assert!(again_until(|| remove(&all, &name, used).unwrap()));
     assert_eq!(state.left(), [0; 0]);
 }
 
@@ -166,7 +178,7 @@ fn one_that_is_removed_while_it_is_waited_for_is_made_anew() {
     let path = state.all().join(name(1));
     drop(state.take(1).unwrap());
     fs::write(path.join("data"), "old").unwrap();
-    let lock = lock_file(&PrivateDir::open(&path).unwrap(), LOCK, Duration::ZERO).unwrap();
+    let lock = lock_file(&PrivateDir::open(&path).unwrap(), LOCK, LET_GO).unwrap();
     let going = state.all().join(format!("{GOING}{}", name(1)));
     std::thread::scope(|scope| {
         let waits = scope.spawn(|| SHELF.take(&state.path, &name(1), Duration::from_secs(20)));
@@ -178,7 +190,9 @@ fn one_that_is_removed_while_it_is_waited_for_is_made_anew() {
     assert!(path.join(USED).is_file() && path.join(LOCK).is_file());
     assert!(!path.join("data").exists());
     // What an oso that ended left half removed goes, new as it is.
-    SHELF.sweep(&state.path, SystemTime::now());
-    assert!(!going.exists());
+    assert!(again_until(|| {
+        SHELF.sweep(&state.path, SystemTime::now());
+        !going.exists()
+    }));
     assert_eq!(state.left(), [1]);
 }
