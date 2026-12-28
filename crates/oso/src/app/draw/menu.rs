@@ -60,6 +60,8 @@ pub(super) struct MenuCells {
     shape: Shape,
     next_shape: Shape,
     layout: Option<Layout>,
+    /// The menu is one line at the bottom (ADR 0371).
+    strip: bool,
     /// The line, in place of the notes', where its row has no room for the whole of the site it
     /// names.
     line: Option<String>,
@@ -110,13 +112,18 @@ impl MenuCells {
         let reshaped =
             (other_menu || self.notes.notes() != self.before.notes()) && self.reshaped(definition);
         if self.layout_for != Some(layout_for) || reshaped || self.layout.is_none() {
-            let layout = menu::layout(
-                definition,
-                self.notes.notes(),
-                &self.checks,
-                layout_for.2,
-                area,
-            );
+            self.strip = menu.open().is_strip();
+            let layout = if self.strip {
+                menu::strip(definition, area)
+            } else {
+                menu::layout(
+                    definition,
+                    self.notes.notes(),
+                    &self.checks,
+                    layout_for.2,
+                    area,
+                )
+            };
             if other_menu {
                 self.keys.clear();
                 self.keys
@@ -315,7 +322,14 @@ impl<'a> MenuSpans<'a> {
                 (cells.line.as_deref().or(notes.line.as_deref())).unwrap_or(""),
                 Face::MenuNote,
             )],
-            quit: [span("q", Face::KeyListKey), span(" quit", Face::MenuNote)],
+            quit: {
+                let [key, label] = if cells.strip {
+                    menu::WHOLE_LABEL
+                } else {
+                    ["q", " quit"]
+                };
+                [span(key, Face::KeyListKey), span(label, Face::MenuNote)]
+            },
             spans,
             rows,
             columns,
@@ -386,7 +400,8 @@ fn row_spans<'a>(
         put(check, text, if dim { Face::MenuNote } else { face });
     }
     let label_face = if dim { Face::MenuNote } else { Face::Text };
-    put(row.label, &head.label, label_face);
+    let short = (definition.strip_label(row.head)).filter(|_| cells.strip);
+    put(row.label, short.unwrap_or(&head.label), label_face);
     if let (Some(note), Some(given)) = (row.note, cells.notes.get(row.head)) {
         put(note, &given.text, Face::MenuNote);
     }

@@ -17,6 +17,12 @@ use super::runs::in_root;
 use super::shell_command::MAX_ASYNC_OUTPUT;
 use crate::buffer::{Buffer, BufferId, Mode, Unplaced};
 
+mod marks;
+
+use marks::Shown;
+pub use marks::{DebugRows, DebugState, Debugged, LineMark};
+pub(super) use marks::{Says, display_row};
+
 /// What a command asks of the host for the debugger.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DebugRequest {
@@ -63,6 +69,7 @@ pub(super) struct Debugging {
     going: Vec<BufferId>,
     /// How often the person set or took away breakpoints.
     changed: u64,
+    shown: Shown,
 }
 
 impl Editor {

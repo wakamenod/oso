@@ -220,6 +220,11 @@ fn a_program_is_built_stops_at_a_breakpoint_steps_and_its_failure_shows_the_outp
         app.send_keys(&format!("M-x {} RET", typing("debug-next")));
     }
     flow.stands(&mut app, 3);
+    // A key first: what is said of a stop is withheld from `state`, and the header with it.
+    app.send_keys("C-a");
+    app.wait_for("the stop in the header", |state| {
+        (state["modeline"].as_str()).is_some_and(|line| line.contains("  stopped"))
+    });
     assert!(!shows_output(&mut app), "it is shown while nothing failed");
     app.send_keys(&format!("M-x {} RET", typing("debug-continue")));
     output_opens(&mut app);

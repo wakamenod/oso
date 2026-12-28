@@ -125,6 +125,24 @@ The author, 2026-12-28, took the proposal for each of the nine questions.
 8. **An adapter that does not speak over standard streams** gets a private Unix socket of oso's.
 9. **Agents** see and do nothing at first.
 
+**What is seen while one steps** (the author, 2026-12-28, from pictures):
+
+- The arrow of a stopped line is red if the line has a breakpoint, and yellow otherwise. The sign column stays one cell wide. The two
+  colours are far apart in lightness in every theme.
+- The menu becomes one line at the bottom once a step was asked for, and `?` makes it whole.
+- The program's output opens by itself only when the program failed.
+- While the program runs, the header says for how long, and there is no band and no arrow. In the file where it stands, the header says
+  `stopped`. Elsewhere a message says that it stopped and where, and the header keeps the place.
+- A breakpoint that was not placed is a ring, and why shows in the echo area once the cursor rests on its line.
+
+**Proposed with it,** and not answered yet:
+
+- A stop in the code one looks at gives no message, unless the program failed or the line moved since the build.
+- A breakpoint that the debugger put on another line is a ring too, and that line is said. The ring is as large as the dot, and thin.
+- "Far apart in lightness" is at least 25 in CIE L*, which a test holds.
+- The band has the colour of the current hunk's.
+- The menu's line ends in `? all`. Where it is too narrow for all its keys, the last ones are left out first, and `? all` stays.
+
 **Rust's enums** (the author, 2026-12-28, after the trial below): a small formatter of oso's own shows them, and says "not known"
 wherever it is not sure of the variant. Until a trial has tested it, Rust's values are shown by the toolchain's formatters without
 the one for enums, so an enum shows its variants as raw parts, with none marked as the real one.

@@ -86,7 +86,13 @@ impl Editor {
 
     /// As [`Editor::echo_unless_news`], for what is at point, as [`Editor::echo_at_point`].
     pub fn echo_at_point_unless_news(&mut self, before: &str, text: impl Into<String>) {
-        self.echo_kind_unless_news(before, text.into(), Said::AtPoint);
+        self.echo_kind_unless_news(before, (text.into(), false), Said::AtPoint);
+    }
+
+    /// As [`Editor::echo_at_point_unless_news`], left out of what agents read, as
+    /// [`Editor::echo_withheld_text`] is: why a breakpoint was not placed (ADR 0371).
+    pub fn echo_withheld_at_point_unless_news(&mut self, before: &str, text: impl Into<String>) {
+        self.echo_kind_unless_news(before, (text.into(), true), Said::AtPoint);
     }
 
     /// While the echo line is a done word, [`Editor::done`], which line of the echo area it

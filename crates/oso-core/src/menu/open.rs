@@ -20,18 +20,49 @@ pub struct Open {
     definition: Arc<Definition>,
     /// Each head's switch value, by the head's index; always off for a head that is no switch.
     on: Vec<bool>,
+    /// Whether it is one line at the bottom, and whether the person said so.
+    strip: bool,
+    sized: bool,
 }
 
 impl Open {
     /// `definition`, opened with every switch off.
     pub fn new(definition: Arc<Definition>) -> Self {
         let on = vec![false; definition.heads().len()];
-        Self { definition, on }
+        Self {
+            definition,
+            on,
+            strip: false,
+            sized: false,
+        }
     }
 
     /// The definition it opened with: a reload since does not change it.
     pub fn definition(&self) -> &Definition {
         &self.definition
+    }
+
+    /// Whether it is one line at the bottom ([`super::strip`]).
+    pub fn is_strip(&self) -> bool {
+        self.strip
+    }
+
+    /// Makes it one line, as a head that stays has run, unless it names no heads for one or the person said
+    /// how large it is. Whether it changed.
+    pub fn shrink(&mut self) -> bool {
+        let shrinks = !self.strip && !self.sized && !self.definition.strip_heads().is_empty();
+        self.strip |= shrinks;
+        shrinks
+    }
+
+    /// Makes it whole, or one line again, as the person asked. Whether it is a menu that does.
+    pub fn flip_size(&mut self) -> bool {
+        if self.definition.strip_heads().is_empty() {
+            return false;
+        }
+        self.strip = !self.strip;
+        self.sized = true;
+        true
     }
 
     /// Whether the switch `name` is on. Off for a name no head flips.

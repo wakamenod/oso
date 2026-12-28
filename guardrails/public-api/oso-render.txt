@@ -75,6 +75,22 @@ impl core::fmt::Debug for oso_render::CursorStyle
 pub fn oso_render::CursorStyle::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_render::CursorStyle
 impl core::marker::StructuralPartialEq for oso_render::CursorStyle
+pub enum oso_render::DebugMark
+pub oso_render::DebugMark::Arrow
+pub oso_render::DebugMark::ArrowBreak
+pub oso_render::DebugMark::Dot
+pub oso_render::DebugMark::Hollow
+impl oso_render::DebugMark
+pub const fn oso_render::DebugMark::face(self) -> oso_render::Face
+impl core::clone::Clone for oso_render::DebugMark
+pub fn oso_render::DebugMark::clone(&self) -> oso_render::DebugMark
+impl core::cmp::Eq for oso_render::DebugMark
+impl core::cmp::PartialEq for oso_render::DebugMark
+pub fn oso_render::DebugMark::eq(&self, &oso_render::DebugMark) -> bool
+impl core::fmt::Debug for oso_render::DebugMark
+pub fn oso_render::DebugMark::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_render::DebugMark
+impl core::marker::StructuralPartialEq for oso_render::DebugMark
 pub enum oso_render::Edge
 pub oso_render::Edge::Bottom
 pub oso_render::Edge::Top
@@ -288,6 +304,9 @@ pub oso_render::Face::SessionTable
 pub oso_render::Face::SessionThinking
 pub oso_render::Face::SessionTool
 pub oso_render::Face::SessionWorking
+pub oso_render::Face::StoppedArrow
+pub oso_render::Face::StoppedArrowBreak
+pub oso_render::Face::StoppedLine
 pub oso_render::Face::SyntaxComment
 pub oso_render::Face::SyntaxConstant
 pub oso_render::Face::SyntaxEmphasis
@@ -471,7 +490,7 @@ pub oso_render::PaneContent::Device(oso_render::DeviceView<'a>)
 pub oso_render::PaneContent::Divider
 pub oso_render::PaneContent::Dots
 pub oso_render::PaneContent::Dots::bars: &'a [core::option::Option<oso_render::Face>]
-pub oso_render::PaneContent::Dots::dots: &'a [core::option::Option<oso_render::Face>]
+pub oso_render::PaneContent::Dots::dots: &'a [core::option::Option<oso_render::DebugMark>]
 pub oso_render::PaneContent::Edge(oso_render::Face)
 pub oso_render::PaneContent::Grid(oso_render::GridView<'a>)
 pub oso_render::PaneContent::Icons(&'a [core::option::Option<oso_render::PaneImage>])

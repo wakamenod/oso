@@ -33,6 +33,7 @@ impl App {
             self.done_word.next_wake(),
             self.notice.next_wake(),
             self.run_clock_deadline(),
+            self.debugger_clock_deadline(),
             self.jump_timer.next_wake(),
             self.key_list_timer.next_wake(),
             self.diagnostic_at_point_deadline(),

@@ -1,32 +1,39 @@
 //! What a tiled window's sign column shows, a row each: the bar of a server's diagnostic
-//! (ADR 0138), and the dot of a breakpoint over it (ADR 0371).
+//! (ADR 0138), and the debugger's mark over it (ADR 0371), and the
+//! band of the line where a program stands.
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
 
 use oso_core::diagnostic::Severity;
-use oso_core::editor::Gutter;
-use oso_render::{Face, PaneContent};
+use oso_core::editor::{Gutter, LineMark};
+use oso_core::frame::CellRect;
+use oso_render::{DebugMark, Face, PaneContent};
 
 /// The column's rows, both lists empty where a window has no column.
 #[derive(Default)]
 pub(super) struct SignColumn {
     bars: Vec<Option<Face>>,
-    dots: Vec<Option<Face>>,
+    dots: Vec<Option<DebugMark>>,
+    /// The band of the line where a program under the debugger stands, over the text (ADR 0371).
+    pub(super) stopped: Vec<CellRect>,
 }
 
 impl SignColumn {
-    pub(super) fn fill(&mut self, gutter: &Gutter) {
+    pub(super) fn fill(&mut self, gutter: &Gutter, stopped: Option<CellRect>) {
         self.bars.clear();
         self.dots.clear();
+        self.stopped.clear();
+        self.stopped.extend(stopped);
         let bars = gutter.signs().iter();
         (self.bars).extend(bars.map(|sign| sign.and_then(severity_face)));
-        let dots = gutter.breakpoints().iter();
-        (self.dots).extend(dots.map(|there| there.then_some(Face::Breakpoint)));
+        let marks = gutter.marks().iter();
+        (self.dots).extend(marks.map(|mark| mark.map(debug_mark)));
     }
 
-    /// Shows no breakpoint, in a frame an agent sees.
-    pub(super) fn hide_breakpoints(&mut self) {
+    /// Shows no mark of the debugger's, in a frame an agent sees.
+    pub(super) fn hide_debugger(&mut self) {
         self.dots.clear();
+        self.stopped.clear();
     }
 
     /// Whether the window has no such column.
@@ -44,6 +51,15 @@ impl SignColumn {
         } else {
             PaneContent::Signs(bars)
         }
+    }
+}
+
+fn debug_mark(mark: LineMark) -> DebugMark {
+    match mark {
+        LineMark::Breakpoint => DebugMark::Dot,
+        LineMark::NotPlaced => DebugMark::Hollow,
+        LineMark::Stopped => DebugMark::Arrow,
+        LineMark::StoppedAtBreakpoint => DebugMark::ArrowBreak,
     }
 }
 

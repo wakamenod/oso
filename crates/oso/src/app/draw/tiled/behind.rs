@@ -86,6 +86,8 @@ fn fills_of(cells: &WindowCells) -> [(Face, &[CellRect]); FILLS] {
         // it as it is typed (ADR 0368).
         (Face::CurrentLine, &cells.band[..]),
         (Face::DiffChanged, &cells.results[..]),
+        // Where a program under the debugger stands, over the current line's too (ADR 0371).
+        (Face::StoppedLine, &cells.signs.stopped[..]),
         // The chosen row of a list of previews (ADR 0360), as a completion's chosen candidate.
         (Face::CompletionSelected, &cells.review.chosen[..]),
         // A native session's rows': the messages' bars (ADR 0327), then a change's bands, as a
@@ -122,7 +124,7 @@ fn fills_of(cells: &WindowCells) -> [(Face, &[CellRect]); FILLS] {
 }
 
 /// How many lists of cells a window fills behind its text.
-const FILLS: usize = 53;
+const FILLS: usize = 54;
 
 #[cfg(test)]
 mod tests {

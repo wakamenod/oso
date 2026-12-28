@@ -36,6 +36,8 @@ pub struct Definition {
     describe: Option<Describe>,
     groups: Vec<Group>,
     heads: Vec<Head>,
+    /// The heads shown while it is one line, in order, each with a short label.
+    strip: Vec<(usize, String)>,
 }
 
 impl Definition {
@@ -58,6 +60,7 @@ impl Definition {
             describe: None,
             groups: Vec::new(),
             heads: Vec::new(),
+            strip: Vec::new(),
         })
     }
 
@@ -196,6 +199,34 @@ impl Definition {
     /// What a key it does not bind does.
     pub fn foreign_keys(&self) -> ForeignKeys {
         self.foreign_keys
+    }
+
+    /// Has the menu show the head `head` as `label`, after those before it, while it is one line
+    /// ([`super::strip`]).
+    ///
+    /// # Errors
+    ///
+    /// No such head, or a label past the limits.
+    pub fn add_to_strip(&mut self, head: usize, label: &str) -> Result<(), MenuError> {
+        if head >= self.heads.len() {
+            return Err(MenuError::NoSuchHead);
+        }
+        if !fits_label(label) {
+            return Err(MenuError::LongLabel);
+        }
+        self.strip.push((head, label.to_owned()));
+        Ok(())
+    }
+
+    /// The heads shown while it is one line, each with its label there: none for a menu that never is.
+    pub fn strip_heads(&self) -> &[(usize, String)] {
+        &self.strip
+    }
+
+    /// The label of `head` while the menu is one line.
+    pub fn strip_label(&self, head: usize) -> Option<&str> {
+        let found = self.strip.iter().find(|(of, _)| *of == head);
+        found.map(|(_, label)| label.as_str())
     }
 
     /// What a head that says nothing does.

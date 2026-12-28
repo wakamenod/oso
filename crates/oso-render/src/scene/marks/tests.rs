@@ -9,7 +9,7 @@ use oso_core::frame::CellRect;
 use oso_core::syntax::{Highlight, Highlights};
 use oso_core::window::ViewTop;
 
-use crate::pane::{CursorStyle, Face, PaneContent, TextMarks, TextView};
+use crate::pane::{CursorStyle, DebugMark, Face, PaneContent, TextMarks, TextView};
 use crate::scene::Scene;
 use crate::scene::tests::{FakeAtlas, LIMITS, build, id, pane, rect, screen_of, theme};
 use crate::shape::MAX_WAVES;
@@ -255,7 +255,7 @@ fn a_wave_leaves_the_cursors_cells_whole() {
 #[test]
 fn a_dot_is_a_disc_in_the_middle_of_its_row_beside_a_bar_in_the_same_cell() {
     let bars = [Some(Face::DiagnosticWarning), None, None];
-    let dots = [Some(Face::Breakpoint), None, Some(Face::Breakpoint)];
+    let dots = [Some(DebugMark::Dot), None, Some(DebugMark::Dot)];
     let mut scene = Scene::new(LIMITS, theme());
     // Two rows: the third dot is past the pane.
     let column = PaneContent::Dots {
@@ -272,4 +272,59 @@ fn a_dot_is_a_disc_in_the_middle_of_its_row_beside_a_bar_in_the_same_cell() {
     // In the middle of a cell of 10 by 20 at (28, 28).
     assert_eq!(dot.rect, [29.0, 34.0, 9.0, 9.0]);
     assert_eq!(dot.radii, [4.5; 4]);
+}
+
+#[test]
+fn a_breakpoint_that_was_not_taken_is_a_ring_as_large_as_a_dot() {
+    let mut scene = Scene::new(LIMITS, theme());
+    let column = PaneContent::Dots {
+        bars: &[None],
+        dots: &[Some(DebugMark::Hollow)],
+    };
+    build(
+        &mut scene,
+        &[pane(0, rect(1, 2, 1, 1), 0, column)],
+        &mut FakeAtlas::default(),
+    );
+    let [ring] = scene.rounded() else {
+        panic!("one ring");
+    };
+    let line = ring.params[0];
+    assert!(line >= 1.0, "{line}");
+    assert_eq!(ring.fill, [0.0; 4]);
+    assert_eq!(ring.outline, theme().foreground(Face::Breakpoint));
+    // The dot's square, less the line on each side.
+    let side = 9.0 - 2.0 * line;
+    assert_eq!(ring.rect, [29.0 + line, 34.0 + line, side, side]);
+}
+
+#[test]
+fn the_arrow_points_at_the_text_from_a_dots_square_in_its_own_colour() {
+    for (mark, face) in [
+        (DebugMark::Arrow, Face::StoppedArrow),
+        (DebugMark::ArrowBreak, Face::StoppedArrowBreak),
+    ] {
+        let mut scene = Scene::new(LIMITS, theme());
+        let column = PaneContent::Dots {
+            bars: &[None],
+            dots: &[Some(mark)],
+        };
+        build(
+            &mut scene,
+            &[pane(0, rect(1, 2, 1, 1), 0, column)],
+            &mut FakeAtlas::default(),
+        );
+        assert!(scene.rounded().is_empty());
+        let ink = theme().foreground(face);
+        let whole: Vec<_> = (scene.rects().iter())
+            .filter(|rect| rect.color == ink)
+            .collect();
+        // Nine rows of pixels, from the square's left edge, the middle one the longest.
+        assert!(whole.iter().all(|rect| rect.position[0] == 29.0));
+        let widths: Vec<_> = whole.iter().map(|rect| rect.size[0]).collect();
+        assert_eq!(widths, [1.0, 3.0, 5.0, 7.0, 9.0, 7.0, 5.0, 3.0, 1.0]);
+        for rect in scene.rects() {
+            assert!(rect.position[0] + rect.size[0] <= 38.0, "within the square");
+        }
+    }
 }

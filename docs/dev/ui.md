@@ -2527,11 +2527,19 @@ its colour ([ADR 0138](adr/0138-language-servers.md)).
 A line with a **breakpoint** has a red dot in the sign column, seven eighths of a cell wide, over the
 bar of a diagnostic there, whose left edge stays in view. A fold's line has the dot if a line in the
 fold has one. A file with no language server gets the column with its first breakpoint, and loses it
-with its last ([ADR 0371](adr/0371-a-debugger.md)).
+with its last ([ADR 0371](adr/0371-a-debugger.md)). While a program is debugged, a breakpoint that was not placed is a ring as large
+as the dot, and why shows in the echo area once the cursor rests on its line. The line where the program stands has an arrow there in
+place of the dot, red if it has a breakpoint and else yellow, and a band in the colour of a review's current changed hunk, over the
+current line's. A fold that hides the line has both.
 
-`C-c b` is the debugger's menu; its steps (`n`, `s`, `f`, `c`, `z`) leave it open. `debug` asks in the minibuffer for the program
+The selected window's header says how a program of its project under the debugger does: `debug 0:42` in the colour of what runs, or
+`stopped` as a warning, with where, `stopped: total.rs:31`, in any other buffer than that file's. A stop is said in the
+headers of other projects too, and never dropped from a narrow row.
+
+`C-c b` is the debugger's menu; its steps (`n`, `s`, `f`, `c`, `z`) leave it open, as one line at the bottom of its anchor with short
+labels and `? all`. `?` makes it whole, and then it stays as `?` left it until it closes. Only this menu does so. `debug` asks in the minibuffer for the program
 and then for its build. A stop moves the cursor to its line if the selected window shows a file of the project and no prompt
-is open; else the echo area alone says it. The program's output is a buffer of its own, `*debug output: NAME*`, which opens by itself
+is open; else the echo area says it, a toast under toasts, and names the menu's key. The program's output is a buffer of its own, `*debug output: NAME*`, which opens by itself
 only when the program failed, in the window of the build's output if there is one.
 
 None of these is remembered across starts. Each starts as `[aids]` in `config.toml` says, and

@@ -398,6 +398,7 @@ impl App {
         self.sessions_due();
         self.notice_due();
         self.run_states_due();
+        self.debugger_states_due();
         self.ask_for_a_frame_if_status_changed();
         self.draw_flash_if_due();
         self.done_word_due();

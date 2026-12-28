@@ -466,6 +466,14 @@ pub enum Face {
     EchoError,
     /// A breakpoint's dot in the gutter (ADR 0371): its foreground, a failed message's red.
     Breakpoint,
+    /// The band of the line where a program under the debugger stands (ADR 0371): a review's current
+    /// changed hunk's, on which text keeps its syntax faces.
+    StoppedLine,
+    /// The arrow at that line, in yellow.
+    StoppedArrow,
+    /// The arrow where that line has a breakpoint: in red, far from the other in lightness too, so that
+    /// the two are told apart without their hue.
+    StoppedArrowBreak,
     /// An entry of the key list after a prefix key that is itself a prefix or opens a menu, on
     /// a list's surface (ADR 0117). Its other words have a menu's faces.
     KeyListPrefix,

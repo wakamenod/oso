@@ -1,6 +1,7 @@
 //! What a language server's diagnostics draw (ADR 0138): a wavy line under a range in its
 //! severity's colour, a line through deprecated code, faded text where code is unnecessary,
-//! and a sign column's bars in the gutter; and the dots of breakpoints there (ADR 0371).
+//! and a sign column's bars in the gutter; and the debugger's
+//! marks there, a breakpoint's dot and the arrow of the line where a program stands (ADR 0371).
 //!
 //! Must not depend on: `capture`, `paint` or a font backend.
 //!
@@ -22,7 +23,7 @@ use oso_platform::text::CellMetrics;
 use super::boxes::{line_under, through};
 use super::highlight::RowCells;
 use super::{Draws, line_width, panel};
-use crate::pane::{Face, TextMarks};
+use crate::pane::{DebugMark, Face, TextMarks};
 use crate::shape::{MAX_ROUNDED, MAX_WAVES, Wave};
 use crate::text::Layout;
 
@@ -150,33 +151,67 @@ pub(super) fn draw_signs(
     }
 }
 
-/// Draws a column's dots from `region`'s top row, as [`draw_signs`] places its bars: each a disc
-/// seven eighths of its cell wide, on whole pixels, in the middle of its row, while there is room.
+/// Draws a column's marks of the debugger from `region`'s top row, as [`draw_signs`] places its bars:
+/// each on whole pixels in the middle of its row, while there is room.
 pub(super) fn draw_dots(
     draws: &mut Draws,
-    dots: &[Option<Face>],
+    dots: &[Option<DebugMark>],
     (layout, screen): (&Layout, Option<&Screen>),
-    region: CellRect,
+    (region, metrics): (CellRect, CellMetrics),
 ) {
     if region.columns == 0 {
         return;
     }
     let shown = screen.map_or(region.rows, |screen| screen.in_view(region.rows).len());
-    for (row, face) in dots.iter().enumerate().take(shown) {
+    for (row, mark) in dots.iter().enumerate().take(shown) {
         let cell = CellRect {
             row: region.row + row,
             column: region.column,
             rows: 1,
             columns: 1,
         };
-        let Some((face, rect)) = face.zip(layout.cells_px(screen, cell)) else {
+        let Some((mark, rect)) = mark.zip(layout.cells_px(screen, cell)) else {
             continue;
         };
-        if draws.rounded.len() >= MAX_ROUNDED {
-            return;
+        let ink = draws.theme.foreground(mark.face());
+        let line = match mark {
+            DebugMark::Dot => None,
+            DebugMark::Hollow => Some(1.5 * line_width(metrics)),
+            DebugMark::Arrow | DebugMark::ArrowBreak => {
+                draws.arrow(panel::mark(rect), ink);
+                continue;
+            }
+        };
+        if draws.rounded.len() < MAX_ROUNDED {
+            draws.rounded.extend(panel::dot(rect, ink, line));
         }
-        let fill = draws.theme.foreground(face);
-        draws.rounded.extend(panel::dot(rect, fill));
+    }
+}
+
+impl Draws {
+    /// Fills a triangle in `ink` that points to the right, as high and as wide as `rect`, a square: a row of pixels
+    /// at a time, the last pixel of each as strong as the part of it that the triangle covers.
+    fn arrow(&mut self, rect: PixelRect, ink: [f32; 4]) {
+        let mut y = 0.0;
+        while y < rect.height {
+            // A square's, so each row is two pixels longer than the one before, up to the middle.
+            let width = rect.width - 2.0 * (y + 0.5 - rect.height / 2.0).abs();
+            let row = |x: f32, width: f32| PixelRect {
+                x: rect.x + x,
+                y: rect.y + y,
+                width,
+                height: 1.0,
+            };
+            if width >= 1.0 {
+                self.fill_color(Some(row(0.0, width.floor())), ink);
+            }
+            let [r, g, b, a] = ink;
+            let part = width.fract();
+            if part > 0.0 {
+                self.fill_color(Some(row(width.floor(), 1.0)), [r, g, b, a * part]);
+            }
+            y += 1.0;
+        }
     }
 }
 

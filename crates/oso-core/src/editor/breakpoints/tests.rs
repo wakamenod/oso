@@ -6,6 +6,7 @@
 use super::*;
 use crate::buffer::{Baseline, DiskState, FileStamp};
 use crate::display_map::TabWidth;
+use crate::editor::LineMark;
 use crate::editor::edit_tests::edit;
 use crate::editor::gutter::Gutter;
 use crate::load::decode_all;
@@ -56,7 +57,8 @@ fn rows(editor: &Editor, id: BufferId) -> Vec<usize> {
 fn dots(editor: &Editor) -> Vec<bool> {
     let mut gutter = Gutter::default();
     editor.gutter_into(editor.tiled().0.id(), &editor.screen_now(), &mut gutter);
-    gutter.breakpoints().to_vec()
+    let there = |mark: &Option<LineMark>| *mark == Some(LineMark::Breakpoint);
+    gutter.marks().iter().map(there).collect()
 }
 
 /// The names of the files listed, and their lines.

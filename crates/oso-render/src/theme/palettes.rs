@@ -151,6 +151,10 @@ pub(super) enum Name {
     BgAddedCurrent,
     BgRemovedCurrent,
     BgChangedCurrent,
+    /// The arrow at the line where a program stands (ADR 0371), and at one with a breakpoint: a yellow and
+    /// a red, at least 25 apart in CIE L*.
+    FgStopped,
+    FgStoppedBreak,
     /// The band behind the person's words in a native session (ADR 0327): a neutral apart from the
     /// current line's, the region's and a code block's.
     BgSaid,
@@ -311,6 +315,8 @@ pub(super) fn dark(name: Name) -> Color {
         BgAddedCurrent => rgb(0x10402a),
         BgRemovedCurrent => rgb(0x5c1a28),
         BgChangedCurrent => rgb(0x4a3700),
+        FgStopped => rgb(0xf5c84c),
+        FgStoppedBreak => rgb(0xf4473f),
         BgSaid => rgb(0x25262b),
         FgBriefMark => rgb(0xdcb6ff),
         FgTool => rgb(0xff9ccf),
@@ -416,6 +422,8 @@ pub(super) fn light(name: Name) -> Color {
         BgAddedCurrent => rgb(0xa8f0a8),
         BgRemovedCurrent => rgb(0xffc9d4),
         BgChangedCurrent => rgb(0xffdc60),
+        FgStopped => rgb(0xaa7c00),
+        FgStoppedBreak => rgb(0x84101a),
         BgSaid => rgb(0xddddda),
         FgBriefMark => rgb(0x6a1b84),
         FgTool => rgb(0xbf1a5e),
@@ -526,6 +534,8 @@ pub(super) fn dusk(name: Name) -> Color {
         BgAddedCurrent => rgb(0x2a5a38),
         BgRemovedCurrent => rgb(0x64183a),
         BgChangedCurrent => rgb(0x4e3600),
+        FgStopped => rgb(0xffec9c),
+        FgStoppedBreak => rgb(0xff7a70),
         BgSaid => rgb(0x2a2a31),
         FgBriefMark => rgb(0xe4c0ff),
         FgTool => rgb(0xffaade),

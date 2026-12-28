@@ -14,6 +14,7 @@ use std::fmt::Write as _;
 use std::ops::Range;
 
 use super::Editor;
+use super::debugging::{LineMark, display_row};
 use super::diagnostics::{line_sign, starts_in_view};
 use super::peek::is_peek;
 use super::reviews::Numbering;
@@ -48,11 +49,13 @@ pub struct Gutter {
     text: String,
     rows: Vec<(Range<usize>, bool)>,
     signs: Vec<Option<Severity>>,
-    breakpoints: Vec<bool>,
+    marks: Vec<Option<LineMark>>,
     /// The lines in view on which diagnostics start, and their severities.
     starts: Vec<(usize, Severity)>,
     /// The lines in view with a breakpoint, or whose fold hides one, in order.
     broken: Vec<usize>,
+    /// Those of them whose breakpoints were all not placed.
+    refused: Vec<usize>,
 }
 
 impl Gutter {
@@ -71,10 +74,10 @@ impl Gutter {
         &self.signs
     }
 
-    /// Whether each row has a breakpoint, as [`Gutter::signs`]: on a line's first row, for the line
-    /// and what a fold hides in it (ADR 0371).
-    pub fn breakpoints(&self) -> &[bool] {
-        &self.breakpoints
+    /// Each row's mark of the debugger, as [`Gutter::signs`]: on a line's first row, for the line and what
+    /// a fold hides in it (ADR 0371).
+    pub fn marks(&self) -> &[Option<LineMark>] {
+        &self.marks
     }
 }
 
@@ -188,10 +191,12 @@ impl Editor {
     }
 
     /// The sign column's cell while a language server follows `window`'s buffer (ADR 0138) or it has
-    /// a breakpoint (ADR 0371), or none.
+    /// a breakpoint or a program stands in it (ADR 0371), or none.
     fn sign_columns(&self, window: &Window) -> usize {
         let buffer = self.shown(window);
-        let shows = buffer.server().is_some() || !buffer.breakpoints().is_empty();
+        let stopped =
+            || (self.debug_rows_of(window.buffer())).is_some_and(|of| of.stopped.is_some());
+        let shows = buffer.server().is_some() || !buffer.breakpoints().is_empty() || stopped();
         usize::from(shows && !buffer.is_terminal())
     }
 
@@ -311,7 +316,7 @@ impl Editor {
         gutter.text.clear();
         gutter.rows.clear();
         gutter.signs.clear();
-        gutter.breakpoints.clear();
+        gutter.marks.clear();
         let Some((window, buffer, regions)) = found else {
             return;
         };
@@ -355,10 +360,12 @@ impl Editor {
             starts_in_view(diagnostics, &display, view, &mut gutter.starts);
         }
         gutter.broken.clear();
-        if signs > 0 && drawn.is_none() {
-            let shown = screen.in_view(regions.text.rows);
-            breakpoints_in_view(buffer, &display, shown, &mut gutter.broken);
-        }
+        gutter.refused.clear();
+        let stopped = (signs > 0 && drawn.is_none())
+            .then(|| {
+                self.debug_in_view(window, &display, screen.in_view(regions.text.rows), gutter)
+            })
+            .flatten();
         for row in screen.in_view(regions.text.rows) {
             let start = gutter.text.len();
             // A row's number is its buffer line's, as Emacs numbers a folded heading's row and
@@ -387,20 +394,41 @@ impl Editor {
                     .then(|| line_sign(&gutter.starts, row.line))
                     .flatten();
                 gutter.signs.push(sign);
-                let broken = row.starts_line() && gutter.broken.binary_search(&row.line).is_ok();
-                gutter.breakpoints.push(broken);
+                let has = |lines: &[usize]| lines.binary_search(&row.line).is_ok();
+                let stands = stopped == Some(row.line);
+                let mark = (row.starts_line())
+                    .then(|| LineMark::of(has(&gutter.broken), has(&gutter.refused), stands))
+                    .flatten();
+                gutter.marks.push(mark);
             }
         }
+    }
+
+    /// Finds the breakpoints among `shown`, rows of `display` as `window` shows it, for `gutter`'s marks, and gives
+    /// the line where a program stands, wherever that is (ADR 0371).
+    fn debug_in_view(
+        &self,
+        window: &Window,
+        display: &DisplaySnapshot,
+        shown: &[ScreenRow],
+        gutter: &mut Gutter,
+    ) -> Option<usize> {
+        let buffer = self.buffer(window.buffer())?;
+        let debugged = self.debug_rows_of(window.buffer());
+        let refused = debugged.map_or(&[][..], |rows| &rows.refused);
+        let out = (&mut gutter.broken, &mut gutter.refused);
+        breakpoints_in_view(buffer, display, (shown, refused), out);
+        Some(display_row(buffer, debugged?.stopped?))
     }
 }
 
 /// The lines of `shown`, rows of `display`, that have a breakpoint of `buffer`'s, or hide one in a
-/// fold, in order, into `out`.
+/// fold, in order, into `out`, and those of them whose breakpoints are all among `refused`.
 fn breakpoints_in_view(
     buffer: &Buffer,
     display: &DisplaySnapshot,
-    shown: &[ScreenRow],
-    out: &mut Vec<usize>,
+    (shown, refused): (&[ScreenRow], &[(usize, String)]),
+    (out, not_placed): (&mut Vec<usize>, &mut Vec<usize>),
 ) {
     let (Some(first), Some(last)) = (shown.first(), shown.last()) else {
         return;
@@ -410,11 +438,18 @@ fn breakpoints_in_view(
     let from = rows.partition_point(|row| *row < row_of(first.start));
     let to = rows.partition_point(|row| *row <= row_of(last.end));
     let text = buffer.text();
-    out.extend(rows[from..to.max(from)].iter().map(|row| {
-        let start = text.line_start(*row);
-        display.offset_to_display_point(start).row
-    }));
-    out.dedup();
+    for row in &rows[from..to.max(from)] {
+        let line = display.offset_to_display_point(text.line_start(*row)).row;
+        let is_refused = refused.binary_search_by_key(row, |(row, _)| *row).is_ok();
+        if out.last() != Some(&line) {
+            out.push(line);
+            if is_refused {
+                not_placed.push(line);
+            }
+        } else if !is_refused && not_placed.last() == Some(&line) {
+            not_placed.pop();
+        }
+    }
 }
 
 #[cfg(test)]

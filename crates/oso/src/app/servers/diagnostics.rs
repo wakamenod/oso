@@ -259,7 +259,8 @@ impl AtPoint {
     }
 }
 
-/// Where the cursor of `editor` is, if a diagnostic covers it or the buffer is an Org buffer,
+/// Where the cursor of `editor` is, if a diagnostic covers it, its line has a breakpoint that was not
+/// placed (ADR 0371) or the buffer is an Org buffer,
 /// whose link there, if any, is read once the time is up: a line read then, not at each wake.
 fn place(editor: &Editor) -> Option<Place> {
     let (window, buffer) = editor.current();
@@ -267,7 +268,8 @@ fn place(editor: &Editor) -> Option<Place> {
     let on_diagnostic = buffer
         .diagnostics()
         .is_some_and(|diagnostics| diagnostics.at(offset).next().is_some());
-    (on_diagnostic || buffer.mode() == Mode::Org)
+    let not_placed = editor.breakpoint_not_placed_at_point().is_some();
+    (on_diagnostic || not_placed || buffer.mode() == Mode::Org)
         .then(|| (window.id(), window.buffer(), buffer.revision(), offset))
 }
 
@@ -281,6 +283,14 @@ impl App {
         let at_point = &mut self.servers.at_point;
         at_point.seen(place(&self.editor), now);
         if !at_point.take_due(now) || self.editor.macro_replaying() {
+            return;
+        }
+        // What a person set comes first, and no agent is told of it (ADR 0371).
+        if let Some(why) = self.editor.breakpoint_not_placed_at_point() {
+            let text = format!("Not placed: {why}");
+            let before = std::mem::replace(&mut at_point.said, text.clone());
+            (self.editor).echo_withheld_at_point_unless_news(&before, text);
+            self.request_redraw();
             return;
         }
         let said = self.editor.diagnostic_at_point();
