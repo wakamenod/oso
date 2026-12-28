@@ -3,6 +3,8 @@
 //!
 //! Must not depend on: the app or the window.
 
+use std::path::Path;
+
 use oso_core::buffer::{BufferId, Replacement};
 use oso_core::editor::Editor;
 use oso_core::frame::FrameSize;
@@ -40,6 +42,27 @@ fn composing() -> (Editor, BufferId, BufferId) {
     let window = editor.dock_window(transcript, DockSlot::Composer).unwrap();
     editor.select_window(window);
     (editor, transcript, composer)
+}
+
+/// `M-!`, `C-x C-f` and the like in a composer start where its session runs, not where the
+/// buffer shown when the session began stands (ADR 0141).
+#[test]
+fn a_composer_stands_in_its_sessions_directory() {
+    let mut editor = Editor::default();
+    let elsewhere = editor.window().buffer();
+    editor.set_buffer_directory(elsewhere, "/work/blog".into());
+    let transcript = editor.add_native_session_buffer("*claude: s*");
+    editor.set_hosts_session(transcript, true);
+    editor.request_directory_project(transcript, Path::new("/work/shop"));
+    // The session begins while the other buffer is shown.
+    let composer = new_docked_composer(&mut editor, transcript, "s");
+    editor.show(transcript);
+    let window = editor.dock_window(transcript, DockSlot::Composer).unwrap();
+    editor.select_window(window);
+
+    let commands_run_in = editor.process_directory(editor.tiled().0.buffer());
+    assert_eq!(commands_run_in, Path::new("/work/shop"));
+    assert_eq!(editor.default_directory(composer), Path::new("/work/shop"));
 }
 
 /// Types `text` a character at a time, as keys or an input method's commits do.

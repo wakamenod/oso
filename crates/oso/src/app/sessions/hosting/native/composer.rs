@@ -141,7 +141,8 @@ impl Composing {
 }
 
 /// A new composer of the session named `name`, docked under its transcript `transcript`. Its
-/// long lines wrap, as its window's height counts them (ADR 0170).
+/// long lines wrap, as its window's height counts them (ADR 0170). It stands in the session's
+/// directory, as its transcript does, not in that of the buffer shown now (ADR 0141).
 pub(super) fn new_docked_composer(
     editor: &mut Editor,
     transcript: BufferId,
@@ -149,6 +150,7 @@ pub(super) fn new_docked_composer(
 ) -> BufferId {
     let name = format!("*compose: {name}*");
     let id = withheld_draft(editor, &name, Mode::Composer, "");
+    editor.set_buffer_directory(id, editor.process_directory(transcript));
     editor.set_wraps(id, true);
     editor.set_dock(transcript, DockSlot::Composer, Some(id));
     id
