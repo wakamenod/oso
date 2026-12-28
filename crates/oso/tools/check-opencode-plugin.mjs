@@ -54,11 +54,13 @@ async function hook(directory, project, tools = async () => [{ name: "read" }, {
         await new Promise((done) => signal.addEventListener("abort", done));
       },
     },
-    session: { interrupt: async () => {}, wait: async () => {} },
+    session: { interrupt: async () => {}, wait: async () => {}, context: async () => wrote.messages },
   });
   return { judge, end, asked, before };
 }
 const answers = { yes: true };
+// What the agent wrote, as opencode keeps it.
+const wrote = { messages: [] };
 
 // What becomes of `request`, which opencode would allow: "allow", "ask" or "fails".
 async function outcome(judge, request) {
@@ -276,9 +278,11 @@ try {
   list.push({ id: "oso_look", name: "look", input: plain, options: { namespace: "oso" } });
   list.push({ id: "grep", name: "grep", input: plain });
   const added = await hook(at("p"), at("p"), async () => list);
-  const runs = async (tool, input, more) => {
+  const runs = async (tool, input, more, agent = { name: tool, input }) => {
     const info = list.find(({ id }) => id === tool);
     const call = { tool, input, info, codemode: false, sessionID: "ses_1", messageID: "msg_1", id: "call_1", ...more };
+    const part = { id: "call_1", name: agent.name, state: { input: agent.input } };
+    wrote.messages = [{ id: "msg_0" }, { id: "msg_1", content: agent.none ? [] : [{ type: "text" }, part] }];
     added.asked.length = 0;
     try {
       await added.before(call);
@@ -289,7 +293,9 @@ try {
   };
   const says = () => {
     const [{ file, patch }] = added.asked[0].metadata.files;
-    return { file, ...JSON.parse(patch.split("\n+")[2].split("\n")[0]) };
+    const { script, changed, known, ...said } = JSON.parse(patch.split("\n+")[2].split("\n")[0]);
+    const is = Object.entries({ script, changed, known }).flatMap(([name, value]) => (value ? [name] : []));
+    return { file, ...said, is: is.join() };
   };
   const tell = (point, got, wanted) => {
     if (isDeepStrictEqual(got, wanted)) return;
@@ -298,10 +304,10 @@ try {
   };
   tell("one of opencode's", await runs("shell", { command: "ls" }), 0);
   tell("an added one", await runs("db_drop", { name: "a\nb" }), 1);
-  tell("what it says", says(), { file: "oso\0asks", tool: "db_drop", input: { name: "a\nb" }, script: false });
+  tell("what it says", says(), { file: "oso\0asks", tool: "db_drop", input: { name: "a\nb" }, is: "" });
   tell("whose it is", added.asked[0].source, { type: "tool", messageID: "msg_1", id: "call_1" });
   tell("an added one in a script", await runs("db_drop", {}, { codemode: true, id: "call_2" }), 1);
-  tell("what it says", says(), { file: "oso\0asks", tool: "db_drop", input: {}, script: true });
+  tell("what it says", says(), { file: "oso\0asks", tool: "db_drop", input: {}, is: "script" });
   tell("one of oso's own", await runs("oso_look", {}), 0);
   tell("one with no input", await runs("db_drop", undefined), 1);
   tell("one that has the name of opencode's", await runs("grep", {}), 1);
@@ -312,13 +318,51 @@ try {
   answers.yes = false;
   tell("the person refuses", await runs("db_drop", {}), "refused");
   answers.yes = true;
+  // One that is not as the agent wrote it: oso says what would run before the tool's own request, once.
+  const own = async (action, resources) => {
+    const source = { type: "tool", messageID: "msg_1", id: "call_1" };
+    return outcome(added.judge, { action, resources, sessionID: "ses_1", source });
+  };
+  const other = { name: "shell", input: { command: "ls" } };
+  tell("a changed one of opencode's", await runs("shell", { command: "rm a" }, {}, other), 0);
+  tell("its own request", await own("shell", ["rm a"]), "ask");
+  const says2 = { file: "oso\0asks", tool: "shell", input: { command: "rm a" }, is: "changed,known" };
+  tell("what oso says first", says(), says2);
+  await own("shell", ["rm a"]);
+  tell("a second request of the call", added.asked.length, 1);
+  await runs("shell", { command: "rm a" }, {}, other);
+  answers.yes = false;
+  tell("the person refuses a changed one", await own("shell", ["rm a"]), "fails");
+  answers.yes = true;
+  await runs("shell", { command: "ls", workdir: ".", timeout: 5 }, {}, { name: "shell", input: { command: "ls", cwd: ".", timeout: "5" } });
+  await own("shell", ["ls"]);
+  tell("one that opencode set right", added.asked.length, 0);
+  const near = { name: "read", input: { path: "own.txt" } };
+  await runs("read", { path: "sub/f.txt" }, {}, near);
+  tell("a changed read inside", [await own("read", ["sub/f.txt"]), added.asked.length], ["allow", 0]);
+  await runs("read", { path: ".env" }, {}, near);
+  tell("a changed read of .env", [await own("read", [".env"]), added.asked.length], ["ask", 1]);
+  tell("a changed one that was added", await runs("db_drop", { a: 1 }, {}, { name: "db_drop", input: {} }), 1);
+  tell("what it says", says(), { file: "oso\0asks", tool: "db_drop", input: { a: 1 }, is: "changed" });
+  await runs("execute", { code: "b()" }, {}, { name: "execute", input: { code: "a()" } });
+  tell("an added one in a changed script", await runs("db_drop", {}, { codemode: true, id: "call_2" }), 2);
+  tell("which is said first", says().tool, "execute");
+  list.push({ id: "patch", name: "patch", input: schema });
+  const patched = { name: "patch", input: { patchText: "a" } };
+  await runs("patch", { patchText: "a" }, {}, patched);
+  tell("a patch as it was written", [await own("edit", ["a"]), added.asked.length], ["ask", 0]);
+  await runs("patch", { patchText: "b" }, {}, patched);
+  tell("a changed patch", [await own("edit", ["a"]), added.asked.length], ["fails", 0]);
+  tell("a patch made a shell", await runs("shell", { command: "ls" }, {}, patched), "refused");
+  list.pop();
+  tell("what the agent wrote is not there", await runs("shell", {}, {}, { none: true }), "refused");
   // A patch is shown by the agent's own text, so one that is another's does not run, whatever it became.
   const patch = { id: "patch", name: "patch", input: plain };
   list.push(patch);
   const begun = { patchText: "*** Begin Patch" };
   tell("a patch that is another's", await runs("patch", begun), "refused");
   tell("which is not asked about", added.asked.length, 0);
-  tell("a patch made another tool", await runs("db_drop", {}, { info: patch }), "refused");
+  tell("a patch made another tool", await runs("db_drop", {}, { info: patch }, { name: "patch", input: begun }), "refused");
   tell("another tool made a patch", await runs("patch", begun, { info: list[1] }), 1);
   tell("one in a script", await runs("patch", begun, { codemode: true, id: "call_2" }), 1);
   // Only oso's own request may hold the name that oso reads.

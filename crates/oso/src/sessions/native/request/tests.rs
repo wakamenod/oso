@@ -299,6 +299,35 @@ fn a_tool_that_is_not_known_as_the_backends_own_says_so() {
 }
 
 #[test]
+fn a_changed_call_says_what_would_run_and_what_was_asked_for() {
+    let text = |parts: &[Part]| body::body(None, parts, later()).0.text;
+    let run = |tool: Option<&str>, input| Part::Changed {
+        tool: tool.map(str::to_owned),
+        input,
+    };
+    let command = |text: &str| Part::Command(text.to_owned());
+    let shown = [
+        run(None, true),
+        command("rm a"),
+        Part::Wrote { input: true },
+        command("ls"),
+    ];
+    assert_eq!(
+        text(&shown),
+        "opencode or a plugin changed this call. What would run:\n$ rm a\nWhat the agent asked for:\n$ ls\n"
+    );
+    assert_eq!(
+        text(&[run(Some("db_drop"), false), Part::Wrote { input: false }]),
+        "opencode or a plugin changed this call. It would run the tool db_drop with no input\nThe agent gave it no input\n"
+    );
+    let named = text(&[run(Some("db_drop"), true)]);
+    assert_eq!(
+        named,
+        "opencode or a plugin changed this call. What would run is the tool db_drop:\n"
+    );
+}
+
+#[test]
 fn osos_words_stand_between_parts_that_could_be_read_on() {
     let text = |tool: &str, input: &Value| block(tool, input).body().text.clone();
     let input = json!({"command": "a", "description": "b", "timeout": 1});

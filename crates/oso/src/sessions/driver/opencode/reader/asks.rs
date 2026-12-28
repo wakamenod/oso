@@ -8,8 +8,9 @@
 //! - Its input is the agent's text, untrusted, and none of it is cut. Every field is in one part,
 //!   and only a shell's command, of opencode's own tool, is told from the others.
 //! - oso's plugin asks about each tool that is not opencode's own, and says in the request what would run
-//!   ([`Note`]): that is shown, as opencode's own word is the call as the model wrote it. A request whose note
-//!   cannot be read may only be denied.
+//!   ([`Note`]): that is shown, as opencode's own word is the call as the agent wrote it. It asks so too about a
+//!   call that is not as the agent wrote it, before the tool's own request, which then shows the same. A request
+//!   whose note cannot be read may only be denied.
 
 use serde_json::{Map, Value, json};
 
@@ -29,10 +30,40 @@ const MAX_TOOL: usize = 256;
 
 /// What oso's plugin says of a call that it asks about.
 struct Note {
-    tool: String,
-    input: Map<String, Value>,
+    /// What would run.
+    run: Run,
     /// A script that the request's call runs calls the tool.
     script: bool,
+    /// The call is not as the agent wrote it.
+    changed: bool,
+    /// oso knows the tool as opencode's own.
+    known: bool,
+}
+
+/// A tool, and what it would run with.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Run {
+    tool: String,
+    input: Map<String, Value>,
+}
+
+impl Run {
+    /// Of a call that is not as the agent wrote it, what would run and then what it wrote: the tool
+    /// `name` with `input`.
+    fn beside(&self, name: &str, input: &Map<String, Value>) -> Vec<Part> {
+        let run = Part::Changed {
+            tool: (self.tool != name).then(|| self.tool.clone()),
+            input: !self.input.is_empty(),
+        };
+        let wrote = Part::Wrote {
+            input: !input.is_empty(),
+        };
+        let mut all = vec![run];
+        all.extend(parts(&self.tool, &self.input));
+        all.push(wrote);
+        all.extend(parts(name, input));
+        all
+    }
 }
 
 impl Note {
@@ -60,40 +91,81 @@ impl Note {
         let Value::Object(mut said) = serde_json::from_str(text).ok()? else {
             return None;
         };
-        let (Value::String(tool), Value::Object(input), Value::Bool(script)) = (
-            said.remove("tool")?,
-            said.remove("input")?,
-            said.remove("script")?,
-        ) else {
+        let (Value::String(tool), Value::Object(input)) =
+            (said.remove("tool")?, said.remove("input")?)
+        else {
             return None;
         };
+        let mut is = |name: &str| said.remove(name)?.as_bool();
+        let (script, changed, known) = (is("script")?, is("changed")?, is("known")?);
         let plain = |byte: u8| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-');
         let named = (1..=MAX_TOOL).contains(&tool.len()) && tool.bytes().all(plain);
-        named.then_some(Self {
-            tool,
-            input,
-            script,
-        })
-    }
-
-    /// What is shown of the call: of one in a script, the script's `code` first.
-    fn parts(self, code: Vec<Part>) -> Vec<Part> {
-        let added = Part::Added {
-            script: self.script.then_some(self.tool),
-            input: !self.input.is_empty(),
+        // It says of opencode's own tools only what a change makes of them, and of a script's call never a change.
+        let sent = if known {
+            changed && !script
+        } else {
+            !(changed && script)
         };
-        let before = if self.script { code } else { Vec::new() };
-        before
-            .into_iter()
-            .chain([added])
-            .chain(fields(&self.input))
-            .collect()
+        (named && sent).then_some(Self {
+            run: Run { tool, input },
+            script,
+            changed,
+            known,
+        })
     }
 }
 
+/// What oso's plugin says in `ask` would run of its call, where that is not as the agent wrote it: the call's
+/// other requests are about the same.
+pub(super) fn changed(ask: &Ask, hooked: bool) -> Option<Run> {
+    let note = Note::of(ask, hooked).ok()??;
+    (note.changed && !note.script).then_some(note.run)
+}
+
+/// What is shown of `ask`, of the tool `name` with `input` as the agent wrote it; `changed` is what would run
+/// instead, where an earlier request of its call said so. `None` where it cannot be told.
+fn shown_of(
+    ask: &Ask,
+    name: &str,
+    input: &Map<String, Value>,
+    changed: Option<&Run>,
+    hooked: bool,
+) -> Option<Vec<Part>> {
+    let whole =
+        |run: Option<&Run>| run.map_or_else(|| parts(name, input), |run| run.beside(name, input));
+    let Some(note) = Note::of(ask, hooked).ok()? else {
+        return Some(whole(changed));
+    };
+    let given = !note.run.input.is_empty();
+    if note.script {
+        let mut all = whole(changed);
+        all.push(Part::Added {
+            script: Some(note.run.tool),
+            input: given,
+        });
+        all.extend(fields(&note.run.input));
+        return Some(all);
+    }
+    let mut all = Vec::new();
+    if !note.known {
+        all.push(Part::Added {
+            script: None,
+            input: given || note.changed,
+        });
+    }
+    if note.changed {
+        all.extend(whole(Some(&note.run)));
+    } else {
+        // It is of the request's own tool.
+        (note.run.tool == name).then_some(())?;
+        all.extend(fields(&note.run.input));
+    }
+    Some(all)
+}
+
 /// What `ask` asks; `None` for one with no input that can be shown whole, or with a name or a
-/// call's id that a label could not show. `hooked` is whether the hook of oso's plugin is on.
-pub(super) fn asked(ask: &Ask, hooked: bool) -> Option<Asked> {
+/// call's id that a label could not show. `changed` is what an earlier request of its call said would run.
+pub(super) fn asked(ask: &Ask, changed: Option<&Run>, hooked: bool) -> Option<Asked> {
     let input = ask.call.input.as_ref().and_then(Raw::value)?;
     let name = ask.call.name.as_ref().filter(|name| !name.cut)?;
     let mut named = Map::new();
@@ -102,14 +174,7 @@ pub(super) fn asked(ask: &Ask, hooked: bool) -> Option<Asked> {
     named.insert("input".to_owned(), input.clone());
     let call = permission::parse(&named).ok()?;
     let kind = kind(&call.tool_name, ask.call.kind.as_ref());
-    let mut parts = parts(&call.tool_name, input.as_object()?);
-    if let Some(note) = Note::of(ask, hooked).ok()? {
-        // It is of the request's own tool, or of one that the call's script calls.
-        if !note.script && note.tool != call.tool_name {
-            return None;
-        }
-        parts = note.parts(parts);
-    }
+    let parts = shown_of(ask, &call.tool_name, input.as_object()?, changed, hooked)?;
     Some(Asked {
         request_id: ask.id.name(),
         about: About::Call {

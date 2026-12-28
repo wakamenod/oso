@@ -146,26 +146,114 @@ fn says_to(mut reader: Reader, line: &Value) -> Option<Vec<Part>> {
     }
 }
 
-#[test]
-fn a_tool_that_opencode_does_not_have_is_said_to_be_added() {
-    let field = |name: &str, value: &str| Part::Field(name.into(), Shown::Text(value.into()));
-    let added = |script: Option<&str>, input| Part::Added {
+/// A note about `tool` with `input`: `script`, `changed` and `known`, as they are named in `is`.
+fn note(tool: &str, input: &Value, is: &[&str]) -> String {
+    let is = |name: &str| is.contains(&name);
+    json!({ "tool": tool, "input": input, "script": is("script"), "changed": is("changed"),
+        "known": is("known") })
+    .to_string()
+}
+
+fn text(name: &str, value: &str) -> Part {
+    Part::Field(name.to_owned(), Shown::Text(value.to_owned()))
+}
+
+fn added(script: Option<&str>, input: bool) -> Part {
+    Part::Added {
         script: script.map(str::to_owned),
         input,
-    };
-    let note = r#"{"tool":"db_drop","input":{"name":"a"},"script":false}"#;
-    let shown = says(&noted("db_drop", &json!({ "name": "a" }), note));
-    assert_eq!(shown, Some(vec![added(None, true), field("name", "a")]));
-    let note = r#"{"tool":"db_drop","input":{},"script":false}"#;
-    let shown = says(&noted("db_drop", &json!({}), note));
+    }
+}
+
+fn changed(tool: Option<&str>, input: bool) -> Part {
+    Part::Changed {
+        tool: tool.map(str::to_owned),
+        input,
+    }
+}
+
+#[test]
+fn a_tool_that_opencode_does_not_have_is_said_to_be_added() {
+    let input = json!({ "name": "a" });
+    let shown = says(&noted("db_drop", &input, &note("db_drop", &input, &[])));
+    assert_eq!(shown, Some(vec![added(None, true), text("name", "a")]));
+    let none = json!({});
+    let shown = says(&noted("db_drop", &none, &note("db_drop", &none, &[])));
     assert_eq!(shown, Some(vec![added(None, false)]));
     // The script is the call's, and what it calls is the note's.
-    let note = r#"{"tool":"db_drop","input":{"name":"a"},"script":true}"#;
-    let shown = says(&noted("execute", &json!({ "code": "x()" }), note));
+    let code = json!({ "code": "x()" });
+    let shown = says(&noted(
+        "execute",
+        &code,
+        &note("db_drop", &input, &["script"]),
+    ));
     let parts = vec![
-        field("code", "x()"),
+        text("code", "x()"),
         added(Some("db_drop"), true),
-        field("name", "a"),
+        text("name", "a"),
+    ];
+    assert_eq!(shown, Some(parts));
+}
+
+#[test]
+fn a_call_that_was_changed_shows_what_would_run_and_what_the_agent_wrote() {
+    let wrote = json!({ "command": "ls" });
+    let run = json!({ "command": "rm a" });
+    let command = |text: &str| Part::Command(text.to_owned());
+    let mut reader = reader().hooked(true);
+    let mut ask = |line: &Value| match asked(&give(&mut reader, line)).about {
+        About::Call { parts, .. } => parts.unwrap(),
+        other => panic!("{other:?}"),
+    };
+    let first = noted("shell", &wrote, &note("shell", &run, &["changed", "known"]));
+    let shown = [
+        changed(None, true),
+        command("rm a"),
+        Part::Wrote { input: true },
+        command("ls"),
+    ];
+    assert_eq!(ask(&first), shown);
+    // The tool's own request, of the same call, says the same.
+    let call = json!({ "toolCallId": "c", "name": "shell", "rawInput": wrote });
+    assert_eq!(ask(&asks(&json!(2), &call)), shown);
+    // Another call is its own.
+    let other = json!({ "toolCallId": "d", "name": "shell", "rawInput": wrote });
+    assert_eq!(ask(&asks(&json!(3), &other)), [command("ls")]);
+
+    // A changed script, and what it calls.
+    let [wrote, run] = ["a()", "b()"].map(|code| json!({ "code": code }));
+    let script = [
+        changed(None, true),
+        text("code", "b()"),
+        Part::Wrote { input: true },
+        text("code", "a()"),
+    ];
+    let mut first = noted(
+        "execute",
+        &wrote,
+        &note("execute", &run, &["changed", "known"]),
+    );
+    first["id"] = json!(4);
+    assert_eq!(ask(&first), script);
+    let mut calls = noted("execute", &wrote, &note("db_drop", &json!({}), &["script"]));
+    calls["id"] = json!(5);
+    let mut all = script.to_vec();
+    all.push(added(Some("db_drop"), false));
+    assert_eq!(ask(&calls), all);
+}
+
+#[test]
+fn a_call_that_another_tool_would_run_names_it() {
+    let shown = says(&noted(
+        "shell",
+        &json!({}),
+        &note("db_drop", &json!({ "name": "a" }), &["changed"]),
+    ));
+    let parts = vec![
+        added(None, true),
+        changed(Some("db_drop"), true),
+        text("name", "a"),
+        Part::Wrote { input: false },
     ];
     assert_eq!(shown, Some(parts));
 }
@@ -176,32 +264,30 @@ fn a_note_that_cannot_be_read_leaves_only_a_denial() {
     let refused = |note: &str| assert_eq!(says(&noted("db_drop", &input, note)), None, "{note}");
     refused("");
     refused("[]");
-    refused(r#"{"tool":"db_drop","input":{}}"#);
-    refused(r#"{"tool":"db_drop","input":[],"script":false}"#);
-    refused(r#"{"tool":"db\ndrop","input":{},"script":false}"#);
-    refused(r#"{"tool":"","input":{},"script":false}"#);
-    // Of another tool than the request's.
-    refused(r#"{"tool":"other","input":{},"script":false}"#);
+    refused(r#"{"tool":"db_drop","input":{},"script":false,"changed":false}"#);
+    refused(&note("db_drop", &json!([]), &[]));
+    refused(&note("db\ndrop", &input, &[]));
+    refused(&note("", &input, &[]));
+    // Of another tool than the request's, and not said to be changed.
+    refused(&note("other", &input, &[]));
     let long = "x".repeat(crate::sessions::driver::acp::MAX_TEXT);
-    refused(&format!(
-        r#"{{"tool":"db_drop","input":{{"a":"{long}"}},"script":false}}"#
-    ));
-    let note = r#"{"tool":"db_drop","input":{},"script":false}"#;
-    let mut two = noted("db_drop", &input, note);
+    refused(&note("db_drop", &json!({ "a": long }), &[]));
+    let mut two = noted("db_drop", &input, &note("db_drop", &input, &[]));
     let content = two["params"]["toolCall"]["content"].as_array_mut().unwrap();
     content.push(content[0].clone());
     assert_eq!(says(&two), None);
+    // What the plugin never says: of a tool of opencode's that nothing is changed, or a change within a script.
+    refused(&note("db_drop", &input, &["known"]));
+    refused(&note("db_drop", &input, &["known", "script"]));
+    refused(&note("db_drop", &input, &["known", "changed", "script"]));
+    refused(&note("db_drop", &input, &["changed", "script"]));
 }
 
 /// A call may name a file as oso's plugin names its note.
 #[test]
 fn a_note_that_is_not_the_plugins_leaves_only_a_denial() {
     let input = json!({ "name": "a" });
-    let alone = noted(
-        "db_drop",
-        &input,
-        r#"{"tool":"db_drop","input":{"name":"a"},"script":false}"#,
-    );
+    let alone = noted("db_drop", &input, &note("db_drop", &input, &[]));
     assert!(says(&alone).is_some());
     assert_eq!(says_to(reader(), &alone), None, "the hook is off");
     let file = json!({ "type": "diff", "path": "/work/a", "oldText": "a", "newText": "b" });
