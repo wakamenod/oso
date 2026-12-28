@@ -53,6 +53,27 @@ pub fn page_find_keymap(registry: &Registry) -> Keymap {
     }
 }
 
+/// The keymap of the prompt that narrows the list of the open pages (ADR 0253, as amended on
+/// 2026-12-28): the minibuffer's keys, with the list's over them, and of one line. Empty in a
+/// build without the browser, and for a registry without its commands.
+pub fn page_narrow_keymap(registry: &Registry) -> Keymap {
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    {
+        let own = crate::commands::browser::page_list::NARROW_KEYS;
+        let table: Vec<(&str, &str)> = (super::minibuffer::MINIBUFFER.iter())
+            .filter(|(keys, _)| own.iter().all(|(taken, _)| taken != keys))
+            .chain(own)
+            .copied()
+            .collect();
+        super::one_line_keymap(registry, &table)
+    }
+    #[cfg(not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")))]
+    {
+        let _ = registry;
+        Keymap::default()
+    }
+}
+
 /// A web page's text's own keymap, above the global one (ADR 0206, B4c). Empty in a build
 /// without the browser, and for a registry without its commands.
 pub fn page_text_keymap(registry: &Registry) -> Keymap {

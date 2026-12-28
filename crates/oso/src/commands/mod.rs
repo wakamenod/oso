@@ -1440,6 +1440,20 @@ mod tests {
         "browser-extensions-reload",
     ];
 
+    /// The list of the open pages, which shows the addresses of pages withheld from agents.
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    const BROWSER_PAGES: [&str; 9] = [
+        "browser-list-pages",
+        "browser-pages-go",
+        "browser-pages-close",
+        "browser-pages-refresh",
+        "browser-pages-next",
+        "browser-pages-previous",
+        "browser-pages-next-screen",
+        "browser-pages-previous-screen",
+        "browser-pages-narrow",
+    ];
+
     /// The bookmarks are the person's addresses, and the calendar their schedule (ADR 0253).
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     const BROWSER_BOOKMARKS: [&str; 6] = [
@@ -1529,16 +1543,9 @@ mod tests {
             "browser-end-loan",
             "browser-lend-to",
             "browser-lend-page-confirmed",
-            // The list of the open pages shows the addresses of pages withheld from agents.
-            "browser-list-pages",
-            "browser-pages-go",
-            "browser-pages-close",
-            "browser-pages-refresh",
-            "browser-pages-next",
-            "browser-pages-previous",
         ]);
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-        expected.extend(BROWSER_FIND.into_iter().chain(BROWSER_EXTENSIONS));
+        expected.extend((BROWSER_FIND.into_iter().chain(BROWSER_EXTENSIONS)).chain(BROWSER_PAGES));
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         expected.extend((BROWSER_SITES.into_iter().chain(BROWSER_BOOKMARKS)).chain(BROWSER_ZOOM));
         expected.sort_unstable();

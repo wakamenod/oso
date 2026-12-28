@@ -51,6 +51,13 @@ pub(super) const FIND: &[Says] = &[
     ("RET", "exit-minibuffer", "stop"),
     ("C-g", "keyboard-quit", "leave"),
 ];
+/// The prompt that narrows the list of web pages (ADR 0253, as amended on 2026-12-28).
+pub(super) const NARROW: &[Says] = &[
+    ("RET", "browser-pages-go", "go"),
+    ("C-n", "browser-pages-next", "next"),
+    ("C-k", "browser-pages-close", "close"),
+    ("C-g", "keyboard-quit", "all pages"),
+];
 /// A space's pull requests (ADR 0243): the keys that act on one first, those on the list after
 /// them, and the one that closes it, which a narrow edge keeps.
 pub(super) const PULLS: &[Says] = &[
@@ -80,6 +87,7 @@ pub(super) const LISTS: [(&str, &[Says]); 3] = [
         PAGES,
         &[
             ("RET", "browser-pages-go", "go"),
+            ("/", "browser-pages-narrow", "narrow"),
             ("k", "browser-pages-close", "close"),
             ("q", "buffer-float-close", "quit"),
         ],

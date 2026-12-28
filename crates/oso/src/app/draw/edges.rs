@@ -29,7 +29,7 @@ mod says;
 
 use asked::{Answers, questions};
 use owner::{Owner, owner};
-use says::{FIND, ON_ONE, PULLS, QUESTIONS, QUESTIONS_END, USAGE};
+use says::{FIND, NARROW, ON_ONE, PULLS, QUESTIONS, QUESTIONS_END, USAGE};
 
 /// The chips on a float's edges, its edge's face, and the chips of the keys on its last row, as its
 /// panel takes them.
@@ -138,6 +138,9 @@ impl EdgeKeys {
         }
         if matches!(owner, Owner::Prompt(id) if dispatcher.page_find() == Some(id)) {
             says = FIND;
+        }
+        if matches!(owner, Owner::Prompt(id) if dispatcher.page_narrowing() == Some(id)) {
+            says = NARROW;
         }
         if self.ends_turn && says == QUESTIONS {
             says = QUESTIONS_END;
@@ -267,7 +270,9 @@ impl<'a> Edges<'a> {
         let mut edges = Self::empty();
         let mut question = None;
         let mut on_row = None;
-        let (regions, anchor, owner) = if let Some(prompt) = editor.prompt() {
+        // Under a prompt on its first row, a buffer float's edge names the prompt's keys.
+        let floating = editor.prompt().filter(|_| !editor.prompt_in_float());
+        let (regions, anchor, owner) = if let Some(prompt) = floating {
             let layout = editor.prompt_layout()?;
             let one_row = editor.prompt_on_echo_row() || editor.prompt_on_ask_line();
             on_row = one_row.then_some(layout);
@@ -286,7 +291,7 @@ impl<'a> Edges<'a> {
             (regions, layout.anchor, Owner::Prompt(prompt.id()))
         } else {
             let id = editor.buffer_float().filter(|_| !menu_shown)?;
-            let regions = editor.buffer_float_layout()?;
+            let (_, _, regions) = editor.buffer_float_shown()?;
             edges.prompt = false;
             let picture = keys.picture(editor);
             edges.title = [Span {
@@ -307,7 +312,8 @@ impl<'a> Edges<'a> {
                 edges.title_inside(&asked.title, &regions);
             }
             let anchor = editor.float_anchor(editor.buffer_float_family());
-            (regions, anchor, Owner::Float(id))
+            let owner = (editor.prompt()).map_or(Owner::Float(id), |asks| Owner::Prompt(asks.id()));
+            (regions, anchor, owner)
         };
         if keys.owner == owner {
             edges.name_keys(keys);
@@ -1034,7 +1040,7 @@ mod tests {
     #[test]
     fn a_list_of_the_browser_s_names_its_own_keys_on_its_last_row() {
         for (name, keys) in [
-            (PAGES, "RET go  k close  q quit"),
+            (PAGES, "RET go  / narrow  k close  q quit"),
             (DOWNLOADS, "RET show in Dired  k cancel  q quit"),
             (BOOKMARKS, "RET open  k delete  q quit"),
         ] {
@@ -1152,6 +1158,37 @@ mod tests {
         assert_eq!(cells.column + cells.columns, row.column + row.columns);
         let layout = editor.prompt_layout().unwrap();
         assert!(cells.column >= layout.message.column + layout.message.columns + 2);
+    }
+
+    /// While the list of pages is narrowed, its float keeps its title, and names the keys that work
+    /// as a letter is typed and how many rows are left (ADR 0253, as amended on 2026-12-28).
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    #[test]
+    fn a_narrowed_list_names_its_keys_and_counts_its_rows() {
+        use oso_core::minibuffer::Kind;
+        let mut editor = editor();
+        let id = editor.add_internal_buffer(PAGES, Mode::PageList);
+        editor.set_internal_text(id, "one\ntwo\nthree");
+        let place = FloatPlace::CompletionPlace { rows: 14 };
+        editor.open_buffer_float(id, place).unwrap();
+        let regions = editor.buffer_float_layout().unwrap();
+        let prompt = (editor.open_prompt("/ ", Kind::Text { history: None })).unwrap();
+        editor.set_prompt_in_float(prompt);
+        let mut dispatcher = Dispatcher::new();
+        dispatcher.set_page_narrowing(Some(prompt));
+        let mut keys = EdgeKeys::default();
+        keys.update(&editor, &dispatcher, None);
+        let asked = Asked {
+            count: "8 of 36 rows".into(),
+            ..Asked::default()
+        };
+        let edges = Edges::of(&editor, (&keys, &asked), false).unwrap();
+        let lines = edges.lines();
+        let text: String = lines.on_row[0].iter().map(|span| span.text).collect();
+        assert_eq!(text, "RET go  C-n next  C-k close  C-g all pages");
+        assert_eq!(edges.on_row.map(|cells| cells.row), regions.keys_row());
+        let count = edges.answers.count.as_ref().map(|span| span.text);
+        assert_eq!(count, Some("8 of 36 rows"));
     }
 
     /// A page's find names its own keys (ADR 0206, "Find in a page").

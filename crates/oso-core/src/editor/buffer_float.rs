@@ -20,8 +20,8 @@
 //!   shows only through [`Editor::open_picture_float`], in image-mode (ADR 0325, in `picture`).
 //! - Its place and size are fixed from the moment it opens ([`FloatPlace`]): they follow the
 //!   frame, never the text.
-//! - While a prompt, isearch, a jump or query-replace is open it is hidden, and it comes back as
-//!   it was once they close: a prompt opened from it has it as the window beneath, and one
+//! - While a prompt, isearch, a jump or query-replace is open it is hidden, but for a prompt on
+//!   its own first row (in `narrowing`), and it comes back as it was once they close: a prompt opened from it has it as the window beneath, and one
 //!   opened under a prompt or a search waits under them, selected once they are gone. A menu,
 //!   which is the dispatcher's, hides it where the host draws.
 //! - Text that comes while its cursor is at the end takes the cursor to the new end, as a
@@ -301,8 +301,9 @@ impl Editor {
     }
 
     /// Closes the buffer float, if one is open, and selects the tiled window beneath it again
-    /// if it was selected. Its buffer stays, its owner's.
+    /// if it was selected, with the prompt on its first row. Its buffer stays, its owner's.
     pub fn close_buffer_float(&mut self) {
+        self.leave_float_prompt();
         self.leave_float_search();
         let Some(float) = self.buffer_float.take() else {
             return;
@@ -410,12 +411,11 @@ impl Editor {
 
     /// The rows the buffer float shows, into `out`; none while it is hidden or none is open.
     pub fn buffer_float_screen(&self, out: &mut Screen) {
-        if self.buffer_float_layout().is_none() {
+        let Some((window, buffer, _)) = self.buffer_float_shown() else {
             out.clear();
             return;
-        }
-        let window = &self.windows[self.selected];
-        window.screen_into((&self.shown(window).drawn(), None), self.row_heights(), out);
+        };
+        window.screen_into((&buffer.drawn(), None), self.row_heights(), out);
     }
 
     /// Adds `text` at the end of the internal buffer `id`, with `runs` laid over it as lengths
@@ -532,7 +532,7 @@ impl Editor {
         let (Some(float), Some(index)) = (self.buffer_float, self.buffer_float_index()) else {
             return;
         };
-        let size = Self::float_view(&self.buffer_float_cells(&float));
+        let size = self.buffer_float_view(&float);
         self.windows[index].set_size(size);
         if index != self.selected {
             self.follow_window(index);
@@ -584,6 +584,7 @@ impl Editor {
 #[cfg(test)]
 mod asked_tests;
 mod copy;
+mod narrowing;
 mod picture;
 mod reading;
 #[cfg(test)]

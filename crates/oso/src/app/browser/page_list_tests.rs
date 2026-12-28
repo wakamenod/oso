@@ -1,6 +1,6 @@
 //! The list of the open pages as text: a row a page with its icon's letter, its title, its
 //! address and its marks, a site's text cleaned and cut to its column, and only the rows that
-//! fit.
+//! fit, between how many are hidden above and below.
 //!
 //! Must not depend on: the app or CEF; rows in, text out.
 
@@ -9,7 +9,10 @@ use oso_core::editor::Editor;
 
 use oso_render::PaneImage;
 
-use super::{Icon, Look, Row, Shown, Size, Whose, draw, lines_of, rows_shown, scrolled};
+use super::rows::Drawn;
+use super::screen::Line::{Above, Below, Heading, Row as Shows};
+use super::{Icon, Look, Row, Shown, Whose, screen_of, starts_group};
+use crate::sessions::spaces::AreaSide;
 
 /// A buffer's id, the `n`th of a new editor's.
 fn id(n: u64) -> BufferId {
@@ -29,6 +32,7 @@ fn row(n: u64, title: &str, address: &str) -> Row {
         whose: Whose::Person,
         shown: Shown::Nowhere,
         icon: None,
+        side: None,
         group: None,
         also: Vec::new(),
         refused: Vec::new(),
@@ -37,18 +41,24 @@ fn row(n: u64, title: &str, address: &str) -> Row {
 }
 
 /// A row of the list of every page, in `group`, also of `also`.
-fn grouped(n: u64, title: &str, group: &str, also: &[&str]) -> Row {
+fn grouped(n: u64, title: &str, group: (usize, &str), also: &[&str]) -> Row {
     Row {
-        group: Some(group.into()),
+        side: Some(AreaSide::Plain),
+        group: Some((group.0, group.1.to_owned())),
         also: also.iter().map(|name| (*name).to_owned()).collect(),
         ..row(n, title, "http://127.0.0.1/")
     }
 }
 
-const SIZE: Size = Size {
-    columns: 60,
-    rows: 6,
-};
+/// A float's columns and rows.
+const SIZE: (usize, usize) = (60, 6);
+
+/// `rows` from row `top` in a float of `size`, `chosen` marked.
+fn draw(rows: &[Row], chosen: usize, top: usize, (columns, height): (usize, usize)) -> Drawn {
+    let starts = |at: usize| starts_group(rows, at);
+    let lines = screen_of(rows, height, &starts).lines(top);
+    super::draw(rows, chosen, (&lines, columns), None)
+}
 
 /// The lines of `text`.
 fn lines(text: &str) -> Vec<&str> {
@@ -153,20 +163,17 @@ fn only_the_rows_that_fit_are_written_from_the_top_shown() {
         .map(|at| row(at, &format!("Page {at}"), "https://a.example/"))
         .collect();
     let drawn = draw(&rows, 7, 5, SIZE);
-    let lines = lines(&drawn.text);
-    assert_eq!(lines.len(), 5, "pages 5 to 9, the last");
-    assert!(lines[0].starts_with("A  Page 5"));
-    assert!(lines[4].starts_with("A  Page 9"));
-    // A float of six rows shows six.
-    assert_eq!(draw(&rows, 2, 0, SIZE).text.lines().count(), 6);
-}
-
-#[test]
-fn the_top_row_moves_only_to_keep_the_chosen_one_in_view() {
-    assert_eq!(scrolled(0, 3, 4), 0);
-    assert_eq!(scrolled(0, 4, 4), 1);
-    assert_eq!(scrolled(5, 2, 4), 2);
-    assert_eq!(scrolled(2, 5, 4), 2);
+    let written = lines(&drawn.text);
+    assert_eq!(written.len(), 6, "pages 5 to 9, the last");
+    assert_eq!(written[0], "↑ 5 more rows");
+    assert!(written[1].starts_with("A  Page 5"));
+    assert!(written[5].starts_with("A  Page 9"));
+    assert!(drawn.text[drawn.cursor..].starts_with("A  Page 7"));
+    let drawn = draw(&rows, 2, 0, SIZE);
+    let written = lines(&drawn.text);
+    assert_eq!((written.len(), written[5]), (6, "↓ 5 more rows"));
+    let more = drawn.text.find('↓').unwrap();
+    assert!(drawn.looks.contains(&(more..drawn.text.len(), Look::Quiet)));
 }
 
 #[test]
@@ -199,35 +206,56 @@ fn a_row_with_an_icon_leaves_its_cells_blank_for_it() {
 }
 
 #[test]
-fn every_page_s_list_names_each_group_once_and_a_page_s_other_sides() {
+fn every_page_s_list_has_a_page_under_each_of_its_sides() {
+    let (login, off) = ((0, "fix login"), (1, "spaces off"));
     let rows = [
-        grouped(1, "A", "fix login", &[]),
-        grouped(2, "B", "fix login", &["spaces off"]),
-        grouped(3, "C", "spaces off", &[]),
+        grouped(1, "A", login, &[]),
+        grouped(2, "B", login, &["spaces off"]),
+        grouped(2, "B", off, &["fix login"]),
+        grouped(3, "C", off, &[]),
     ];
-    let size = Size {
-        columns: 60,
-        rows: 8,
-    };
-    assert_eq!(
-        rows_shown(&rows, size),
-        6,
-        "a line for each of the two groups"
-    );
-    assert_eq!(
-        lines_of(&rows, 0, 4),
-        [None, Some(0), Some(1), None, Some(2)]
-    );
-    let drawn = draw(&rows, 2, 0, size);
+    let starts = |at: usize| starts_group(&rows, at);
+    let screen = screen_of(&rows, 8, &starts);
+    let whole = [
+        Heading(0),
+        Shows(0),
+        Shows(1),
+        Heading(2),
+        Shows(2),
+        Shows(3),
+    ];
+    assert_eq!(screen.lines(0), whole);
+    let drawn = draw(&rows, 3, 0, (60, 8));
     let written = lines(&drawn.text);
-    assert_eq!(written[0], "fix login");
+    assert_eq!((written[0], written[3]), ("fix login", "spaces off"));
     assert!(written[1].starts_with("1  A"), "{}", written[1]);
     assert!(written[2].ends_with("also spaces off"), "{}", written[2]);
-    assert_eq!(written[3], "spaces off");
-    assert!(written[4].starts_with("1  C"), "{}", written[4]);
+    assert!(written[4].ends_with("also fix login"), "{}", written[4]);
     assert_eq!(drawn.cursor, drawn.text.find("1  C").unwrap());
-    // Scrolled past a group's first row, its name is written again at the top.
-    assert_eq!(lines_of(&rows, 1, 4), [None, Some(1), None, Some(2)]);
-    let drawn = draw(&rows, 2, 1, size);
-    assert_eq!(lines(&drawn.text)[0], "fix login");
+    // Scrolled past a group's first row, its name is written again below the count.
+    let short = screen_of(&rows, 4, &starts);
+    assert_eq!(short.lines(1), [Above(1), Heading(1), Shows(1), Below(2)]);
+}
+
+#[test]
+fn two_spaces_of_one_name_are_two_groups() {
+    let rows = [
+        grouped(1, "A", (0, "maps"), &[]),
+        grouped(2, "B", (1, "maps"), &[]),
+    ];
+    let drawn = draw(&rows, 0, 0, SIZE);
+    let headings = lines(&drawn.text)
+        .into_iter()
+        .filter(|line| *line == "maps");
+    assert_eq!(headings.count(), 2);
+}
+
+#[test]
+fn a_page_s_other_sides_are_cut_to_24_cells() {
+    let others = ["a space with a long name", "another"];
+    let rows = [grouped(1, "A", (0, "maps"), &others)];
+    let drawn = draw(&rows, 0, 0, SIZE);
+    let first = lines(&drawn.text)[1];
+    let note = &first[first.find("also ").unwrap()..];
+    assert_eq!((note.chars().count(), note.chars().last()), (24, Some('…')));
 }

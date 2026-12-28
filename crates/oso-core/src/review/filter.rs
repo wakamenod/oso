@@ -16,6 +16,7 @@
 //!   words are kept.
 
 use std::collections::BTreeSet;
+use std::ops::Range;
 use std::sync::Arc;
 
 use regex::bytes::{Regex, RegexBuilder};
@@ -101,6 +102,16 @@ impl Filter {
                     .any(|comment| word.is_match(comment.as_bytes()))
         };
         self.inner.words.iter().all(found) && !self.inner.out.iter().any(found)
+    }
+
+    /// Where the words a file must match are in `text`, in bytes, word after word: they may
+    /// overlap. What a list draws as found.
+    pub fn found<'a>(&'a self, text: &'a str) -> impl Iterator<Item = Range<usize>> + 'a {
+        (self.inner.words.iter()).flat_map(|word| {
+            (word.find_iter(text.as_bytes()))
+                .filter(|found| !found.is_empty())
+                .map(|found| found.range())
+        })
     }
 }
 

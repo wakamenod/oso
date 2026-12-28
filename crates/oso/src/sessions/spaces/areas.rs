@@ -164,6 +164,25 @@ impl Spaces {
         }
     }
 
+    /// Takes the windows that show page `buffer` out of `side`'s area, out of the frame, as a
+    /// page taken from its list does (ADR 0253): the frame stays as it is.
+    #[cfg_attr(
+        not(any(
+            test,
+            all(feature = "browser", target_os = "macos", target_arch = "aarch64")
+        )),
+        expect(dead_code, reason = "only a build with the browser shows pages")
+    )]
+    pub fn close_page_windows_away(&mut self, editor: &Editor, side: &AreaSide, buffer: BufferId) {
+        let Some(area) = self.areas.away.get_mut(side) else {
+            return;
+        };
+        editor.close_page_windows_away(area, buffer);
+        if area.layout().is_none() {
+            self.areas.away.remove(side);
+        }
+    }
+
     /// Space `at`'s own area, kept out of the frame, as it is entered with none in front and
     /// takes the frame's tree: in the frame if the frame's is empty, else dropped and logged, as
     /// the frame's is the one it takes.

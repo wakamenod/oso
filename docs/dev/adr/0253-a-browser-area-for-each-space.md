@@ -1,7 +1,8 @@
 # 0253. A browser area for each space
 
 - Status: Accepted (the author, 2026-12-08, through the orchestrator); amended by 0297; amended
-  2026-12-28 (`C-x b` in the area, see "Amendment (2026-12-28)")
+  2026-12-28 (`C-x b` in the area, see "Amendment (2026-12-28)"; the list of every page, see "The
+  list of pages")
 - Date: 2026-12-08
 
 ## Context
@@ -244,6 +245,37 @@ only, beside `C-c t`, `C-c a` and `C-c j` (Q1):
   side's area; once no side owns it, the page closes, as a kill of its buffer does. In the
   `C-u` list, `k` closes the page everywhere. `C-x k` closes it everywhere, as now.
 - The list stays withheld from agents, as `*Pages*` is.
+
+*Amended (the author, 2026-12-28): finding a page in a long list.* This reverses two rules above
+that the author accepted on 2026-12-08: "a page with more than one owner is listed once, in its
+first group", and "in the `C-u` list, `k` closes the page everywhere". A page stood in one space's
+group only, so looking for it under another space did not find it.
+
+- **A page is listed under each side that owns it** in the `C-u` list. A row is a page and a side:
+  each names the page's other sides after its marks, cut to 24 cells, and the chosen row stays the
+  same page under the same side as the list changes. Two spaces with one name are two groups. An
+  agent's page stays under its own space alone, and a page no side owns under `other`.
+- **`k` takes the page off the side its row is under,** in either list, and closes its windows in
+  that side's area, in the frame or out of it. Once no side owns it, the page closes. The echo area
+  names the sides that still have it, withheld from agents as the list is. `C-x k` still closes a
+  page everywhere.
+- **`/` narrows the list in place** (`browser-pages-narrow`). A prompt reads on the float's first
+  row, and the list stays below it, a row shorter, with only the rows that have every word typed in
+  their title or address, after every letter. The words are read as a review's filter reads them
+  (ADR 0122). They are matched against the text a row shows, cleaned as a site's text, and what
+  they found is marked. `RET` goes to the chosen page, `C-n`, `C-p`, `C-v` and `M-v` choose, `C-k`
+  is the list's `k`, and `C-g` lists every page again. The bottom edge counts the rows, as `8 of 36
+  rows`. What is typed goes in no history, and agents learn only that a prompt for a text is
+  open.
+- **The first and the last row of the list say how many rows are hidden,** as `↑ 8 more rows` and
+  `↓ 14 more rows`, where some are. They and the groups' names are no rows: nothing chooses them.
+  `C-v` and `SPC` show the next screen of the list, `M-v` and `DEL` the one before. `*Bookmarks*`
+  and `*Downloads*` have the same lines and keys, but `/`.
+- Only the lines that fit are written, as before, so a long list costs a frame what a short one
+  does.
+
+Not taken: narrowing in the minibuffer's own list, which has neither the groups nor `C-k`; and
+the counts on the float's edge, where the keys are.
 
 ### Bookmarks
 

@@ -172,3 +172,12 @@ fn a_word_is_a_literal_and_words_past_the_most_are_left_out() {
     );
     assert_eq!(filter.text(), many.join(" "), "the text stays as typed");
 }
+
+#[test]
+fn found_says_where_each_word_is_and_never_a_word_after_a_bang() {
+    let filter = Filter::new("har みなと !map").unwrap();
+    let text = "Harbour みなと map har";
+    let found: Vec<&str> = filter.found(text).map(|at| &text[at]).collect();
+    assert_eq!(found, ["Har", "har", "みなと"]);
+    assert_eq!(filter.found("nothing").count(), 0);
+}

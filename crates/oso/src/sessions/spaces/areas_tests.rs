@@ -244,6 +244,28 @@ fn a_page_placed_in_a_side_with_no_area_makes_it_one() {
 }
 
 #[test]
+fn a_page_taken_from_a_side_leaves_the_other_s_windows_and_the_frame() {
+    let mut editor = editor();
+    let mut spaces = Spaces::default();
+    let one = add(&mut spaces, "/src/one");
+    let two = add(&mut spaces, "/src/two");
+    spaces.adopt(one);
+    let shared = editor.add_page_buffer("*web: shared*");
+    editor.place_page(shared).unwrap();
+    let side_two = AreaSide::Space(spaces.get(two).unwrap().id().clone());
+    assert!(
+        (spaces.place_page_away(&mut editor, side_two.clone(), shared)).is_some(),
+        "both show it"
+    );
+    spaces.close_page_windows_away(&editor, &side_two, shared);
+    assert_eq!(area(&editor), ["*web: shared*"], "the side in front does");
+    spaces.enter(&mut editor, two).unwrap();
+    assert!(!editor.area_shown(), "two's area had no other page");
+    // A side with no area has nothing to take.
+    spaces.close_page_windows_away(&editor, &AreaSide::Plain, shared);
+}
+
+#[test]
 fn a_space_is_away_only_while_open_not_in_front_and_with_spaces_on() {
     let mut editor = editor();
     let scratch = editor.add_buffer(Buffer::new(SCRATCH));

@@ -111,3 +111,25 @@ fn only_a_pages_buffer_is_placed_away() {
     assert_eq!(editor.place_page_away(&mut away, text), None);
     assert!(away.layout().is_none());
 }
+
+#[test]
+fn a_page_taken_from_an_area_away_leaves_its_windows_there_alone() {
+    let mut editor = editor(24, 200);
+    let kept = page(&mut editor, "*web: kept*");
+    let taken = page(&mut editor, "*web: taken*");
+    let front_window = editor.place_page(taken).unwrap().window();
+    let mut away = BrowserArea::default();
+    editor.place_page_away(&mut away, kept).unwrap();
+    editor.place_page_away(&mut away, taken).unwrap();
+    editor.close_page_windows_away(&mut away, taken);
+    assert_eq!(away.layout().unwrap().pages, [kept]);
+    assert_eq!(
+        editor.area_windows(),
+        [front_window],
+        "the frame's still shows it"
+    );
+    editor.close_page_windows_away(&mut away, taken);
+    assert_eq!(away.layout().unwrap().pages, [kept], "none left to close");
+    editor.close_page_windows_away(&mut away, kept);
+    assert!(away.layout().is_none(), "an area with no window is empty");
+}

@@ -206,6 +206,35 @@ impl Editor {
         true
     }
 
+    /// Takes the windows that show page `buffer`, which stays, out of `area`, another side's area
+    /// out of the frame, as [`Editor::close_page_windows`] does in the frame's: an area left with
+    /// none is empty. The frame is left as it is.
+    pub fn close_page_windows_away(&self, area: &mut BrowserArea, buffer: BufferId) {
+        let Some(stack) = &mut area.stack else {
+            return;
+        };
+        let showing: Vec<WindowId> = (stack.kept.iter())
+            .filter(|window| window.buffer() == buffer)
+            .map(Window::id)
+            .collect();
+        if !showing.is_empty() && showing.len() == stack.kept.len() {
+            area.stack = None;
+            return;
+        }
+        for id in &showing {
+            stack.splits.remove(*id, &self.frame);
+            stack.uses.retain(|(other, _)| other != id);
+        }
+        stack.kept.retain(|window| window.buffer() != buffer);
+        for window in &mut stack.kept {
+            window.places_mut().forget(buffer);
+            window.jumps_mut().forget(buffer);
+        }
+        if !showing.is_empty() {
+            stack.splits.balance();
+        }
+    }
+
     /// The browser area as a restart hands it over, if it has a window.
     pub fn area_layout(&self) -> Option<AreaLayout> {
         let stack = self.area.stack.as_ref()?;

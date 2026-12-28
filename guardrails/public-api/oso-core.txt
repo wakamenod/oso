@@ -3432,8 +3432,11 @@ impl core::marker::Copy for oso_core::editor::PageEdit
 impl core::marker::StructuralPartialEq for oso_core::editor::PageEdit
 pub enum oso_core::editor::PageListAct
 pub oso_core::editor::PageListAct::Close
+pub oso_core::editor::PageListAct::Narrow
 pub oso_core::editor::PageListAct::Next
+pub oso_core::editor::PageListAct::NextScreen
 pub oso_core::editor::PageListAct::Previous
+pub oso_core::editor::PageListAct::PreviousScreen
 pub oso_core::editor::PageListAct::Refresh
 pub oso_core::editor::PageListAct::Visit
 impl core::clone::Clone for oso_core::editor::PageListAct
@@ -5367,6 +5370,7 @@ pub fn oso_core::editor::Editor::split_area_window(&mut self, oso_core::frame::W
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::area_layout(&self) -> core::option::Option<oso_core::editor::AreaLayout>
 pub fn oso_core::editor::Editor::close_page_windows(&mut self, oso_core::buffer::BufferId) -> bool
+pub fn oso_core::editor::Editor::close_page_windows_away(&self, &mut oso_core::editor::BrowserArea, oso_core::buffer::BufferId)
 pub fn oso_core::editor::Editor::place_page_away(&mut self, &mut oso_core::editor::BrowserArea, oso_core::buffer::BufferId) -> core::option::Option<oso_core::editor::Placed>
 pub fn oso_core::editor::Editor::set_area_layout(&mut self, &oso_core::editor::AreaLayout) -> alloc::vec::Vec<oso_core::window::WindowId>
 pub fn oso_core::editor::Editor::swap_area(&mut self, oso_core::editor::BrowserArea) -> oso_core::editor::BrowserArea
@@ -5452,6 +5456,11 @@ pub fn oso_core::editor::Editor::window(&self) -> &oso_core::window::Window
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::buffer_float_reads(&self) -> bool
 pub fn oso_core::editor::Editor::rewrite_internal_text(&mut self, oso_core::buffer::BufferId, &str, oso_core::syntax::Highlights)
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::buffer_float_shown(&self) -> core::option::Option<(&oso_core::window::Window, &oso_core::buffer::Buffer, oso_core::frame::FloatRegions)>
+pub fn oso_core::editor::Editor::prompt_in_float(&self) -> bool
+pub fn oso_core::editor::Editor::set_buffer_float_cursor(&mut self, oso_core::buffer::BufferId, usize)
+pub fn oso_core::editor::Editor::set_prompt_in_float(&mut self, oso_core::minibuffer::PromptId)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::buffer_named(&self, &str) -> core::option::Option<oso_core::buffer::BufferId>
 pub fn oso_core::editor::Editor::buffers(&self) -> impl core::iter::traits::iterator::Iterator<Item = (oso_core::buffer::BufferId, &oso_core::buffer::Buffer)>
@@ -10177,6 +10186,7 @@ impl core::marker::Copy for oso_core::review::CommentId
 impl core::marker::StructuralPartialEq for oso_core::review::CommentId
 pub struct oso_core::review::Filter
 impl oso_core::review::Filter
+pub fn oso_core::review::Filter::found<'a>(&'a self, &'a str) -> impl core::iter::traits::iterator::Iterator<Item = core::ops::range::Range<usize>> + 'a
 pub fn oso_core::review::Filter::matches(&self, &[u8], &[&str]) -> bool
 pub fn oso_core::review::Filter::new(&str) -> core::option::Option<oso_core::review::Filter>
 pub fn oso_core::review::Filter::text(&self) -> &str

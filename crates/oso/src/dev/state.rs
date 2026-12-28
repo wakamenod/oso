@@ -1282,6 +1282,47 @@ mod tests {
         assert_eq!(ime_state(&editor, &facts)["preedit"], json!(null));
     }
 
+    /// What narrows `*Pages*` can be a part of a withheld page's title: the state has neither what
+    /// is typed over the list nor what is composed there, nor a line of the list (ADR 0253, as
+    /// amended on 2026-12-28).
+    #[test]
+    fn what_is_typed_and_composed_over_the_list_of_pages_is_withheld() {
+        use oso_core::buffer::Mode;
+        use oso_core::display_map::Preedit;
+        use oso_core::frame::{FloatPlace, FrameSize};
+        use oso_core::minibuffer::Kind;
+        let mut editor = Editor::default();
+        editor.set_frame_size(FrameSize {
+            rows: 40,
+            columns: 120,
+        });
+        let list = editor.add_internal_buffer("*Pages*", Mode::PageList);
+        editor.set_internal_text(list, "Tide tables\nHarbour map");
+        (editor.open_buffer_float(list, FloatPlace::CompletionPlace { rows: 20 })).unwrap();
+        let prompt = (editor.open_prompt("/ ", Kind::Text { history: None })).unwrap();
+        editor.set_prompt_in_float(prompt);
+        let answer = editor.prompt().unwrap().buffer();
+        let typed = Replacement {
+            range: 0..0,
+            text: "harb",
+        };
+        editor.apply_edits(answer, &[typed]).unwrap();
+        editor.set_preedit(Some(Preedit::new("みなと".into(), None)));
+        let prompts = super::prompt::prompts_state(&editor);
+        assert_eq!(prompts[0]["kind"], "text");
+        for hidden in ["prompt", "text", "cursor", "message", "region"] {
+            assert_eq!(prompts[0][hidden], json!(null), "{hidden}");
+        }
+        let facts = ImeFacts {
+            wanted: true,
+            allowed: true,
+            area: None,
+        };
+        let composed = ime_state(&editor, &facts);
+        assert_eq!(composed["composing"], true);
+        assert_eq!(composed["preedit"], json!(null));
+    }
+
     #[test]
     fn the_kill_ring_shows_its_newest_own_entry_cut_short_and_nothing_secret_or_copied() {
         use super::rings::{SHOWN_PIECE_BYTES, kill_ring_state};

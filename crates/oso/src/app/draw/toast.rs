@@ -433,7 +433,7 @@ fn rows_of(toast: &Toast, part: impl Fn(Boxed) -> [u32; 4]) -> PaneRows<'static>
 /// Whether the selected window shows a page and no buffer float holds the keys, where a toast
 /// is a chip over the live page (ADR 0323), as a float would freeze it (ADR 0315, Q7).
 fn over_page(editor: &Editor) -> bool {
-    editor.buffer_float_layout().is_none() && editor.tiled().1.is_page()
+    editor.buffer_float_shown().is_none() && editor.tiled().1.is_page()
 }
 
 /// The cells of the selected page's ask line, while a prompt or a search reads there.

@@ -47,10 +47,11 @@ impl<'a> Edges<'a> {
         self.asked = true;
     }
 
-    /// At the right of its keys' row, how many questions have an answer, where the keys leave room for
-    /// it; and once every one was read and has one, the key that sends them on a chip (ADR 0353).
+    /// At the right of its keys' row, how many questions have an answer, or how many rows a narrowed
+    /// list has (ADR 0253), where the keys leave room for it; and once every question was read and
+    /// has one, the key that sends them on a chip (ADR 0353).
     pub(super) fn say_left(&mut self, asked: &'a Asked, regions: &FloatRegions) {
-        let Some(keys) = self.on_row.filter(|_| self.asked) else {
+        let Some(keys) = self.on_row else {
             return;
         };
         let (inner, columns) = (regions.inner, cells_of(&asked.count));
@@ -61,6 +62,9 @@ impl<'a> Edges<'a> {
                 face: Face::Prompt,
             });
             self.answers.at = Some(row_of(inner, keys.row, end - columns, columns));
+        }
+        if !self.asked {
+            return;
         }
         let mut column = keys.column;
         for at in (0..self.key_spans).step_by(4) {

@@ -8,18 +8,24 @@
 //! - A title and an address are a site's text (T3): no control, bidi or invisible character,
 //!   as a prompt's label takes them, and each is cut with `…` to its column by the cells oso
 //!   draws.
-//! - Only the rows that fit are written, so a list of 100 pages costs what one of 17 does.
+//! - Only the lines that fit are written ([`super::screen`]), so a list of 100 pages costs what
+//!   one of 17 does.
 //! - The list of every page (ADR 0253, `C-u`) writes a line naming each group of rows, a
 //!   side's, before its first row shown; a row names its page's other sides after its marks.
+//! - What a narrowed list's words found is marked in the text as it is cut, so a word that the
+//!   cut hides is not.
 
 use std::ops::Range;
 
 use oso_core::buffer::BufferId;
 use oso_core::display_map::text_clusters;
+use oso_core::review::Filter;
 use oso_render::PaneImage;
 
 use super::super::names::{host_of, one_line};
 use super::super::sites::padded_address;
+use super::screen::{Line, Screen};
+use crate::sessions::spaces::AreaSide;
 
 /// The cells of a page's icon, its letter or its picture.
 const ICON: usize = crate::app::draw::LIST_ICON_CELLS;
@@ -27,13 +33,6 @@ const ICON: usize = crate::app::draw::LIST_ICON_CELLS;
 const GAP: usize = 2;
 /// The share of the room a title takes at least, in percent, when the addresses would take it.
 const TITLE_SHARE: usize = 45;
-
-/// The float's text area, in cells.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Size {
-    pub(super) columns: usize,
-    pub(super) rows: usize,
-}
 
 /// Where a page shows, if it does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -69,14 +68,24 @@ pub(super) struct Row {
     pub(super) shown: Shown,
     /// The page's icon, drawn over the row's first cells, in place of its letter.
     pub(super) icon: Option<Icon>,
-    /// In the list of every page, the group it is listed in: its side's name.
-    pub(super) group: Option<String>,
-    /// In the list of every page, the names of its other sides.
+    /// The side whose list the row is in: none for a page no side lists.
+    pub(super) side: Option<AreaSide>,
+    /// In the list of every page, the group it is listed in: its side's place among them, as two
+    /// spaces may have one name, and that name.
+    pub(super) group: Option<(usize, String)>,
+    /// In the list of every page, the names of its other sides, each of which lists it too.
     pub(super) also: Vec<String>,
     /// What the page was refused since its last load, a word each (ADR 0313).
     pub(super) refused: Vec<String>,
     /// The page has no browser, saved or discarded while hidden: its row is quiet (ADR 0253).
     pub(super) quiet: bool,
+}
+
+impl Row {
+    /// What tells the row from every other: its page and the side it is under.
+    pub(super) fn key(&self) -> (BufferId, Option<AreaSide>) {
+        (self.buffer, self.side.clone())
+    }
 }
 
 /// A page's icon: a site's pixels, told apart by the picture's id and version, never shown
@@ -111,104 +120,76 @@ pub(super) enum Look {
     Icon,
     /// The name of a group of rows.
     Group,
+    /// What a narrowed list's words found.
+    Found,
 }
 
 /// The list written out.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct Drawn {
     pub(super) text: String,
-    /// Each look and the bytes of `text` it covers, in order.
+    /// Each look and the bytes of `text` it covers; a later one is over an earlier.
     pub(super) looks: Vec<(Range<usize>, Look)>,
     /// Where the cursor goes: the start of the chosen row's line.
     pub(super) cursor: usize,
 }
 
-/// How many page rows a float of `size` shows of `rows`: its rows but a line
-/// for each group's name.
-pub(super) fn rows_shown(rows: &[Row], size: Size) -> usize {
-    let mut groups: Vec<&str> = rows.iter().filter_map(|row| row.group.as_deref()).collect();
-    groups.dedup();
-    size.rows.saturating_sub(groups.len()).max(1)
+/// Whether row `at` of `rows`, not the first, is of another group than the row before it.
+pub(super) fn starts_group(rows: &[Row], at: usize) -> bool {
+    let group = |at: usize| rows[at].group.as_ref().map(|(side, _)| *side);
+    group(at) != group(at - 1)
 }
 
-/// The lines `shown` rows of `rows` from `top` take: each a row's index, or none for a line
-/// naming the group of the row after it.
-pub(super) fn lines_of(rows: &[Row], top: usize, shown: usize) -> Vec<Option<usize>> {
-    let mut lines = Vec::new();
-    let mut group = None;
-    for (at, row) in rows.iter().enumerate().skip(top).take(shown) {
-        if row.group.is_some() && row.group.as_deref() != group {
-            lines.push(None);
-        }
-        group = row.group.as_deref();
-        lines.push(Some(at));
+/// The lines of `rows` in a float of `height`, before they are written: `starts` is
+/// [`starts_group`] of them.
+pub(super) fn screen_of<'a>(
+    rows: &[Row],
+    height: usize,
+    starts: &'a dyn Fn(usize) -> bool,
+) -> Screen<'a> {
+    let screen = Screen::new(rows.len(), height);
+    match rows.first().is_some_and(|row| row.group.is_some()) {
+        true => screen.grouped(starts),
+        false => screen,
     }
-    lines
 }
 
-/// `rows`, from `top`, with `chosen` marked, in a float of `size`.
-pub(super) fn draw(rows: &[Row], chosen: usize, top: usize, size: Size) -> Drawn {
+/// `lines` of `rows`, `chosen` marked, in `columns`, with what `filter` found in them.
+pub(super) fn draw(
+    rows: &[Row],
+    chosen: usize,
+    (lines, columns): (&[Line], usize),
+    filter: Option<&Filter>,
+) -> Drawn {
     let mut out = Out::default();
-    let shown = rows_shown(rows, size);
-    let widths = Widths::of(rows, size.columns);
-    for (line, at) in lines_of(rows, top, shown).into_iter().enumerate() {
-        if line > 0 {
+    let widths = Widths::of(rows, columns);
+    for (index, line) in lines.iter().enumerate() {
+        if index > 0 {
             out.text.push('\n');
         }
-        let Some(at) = at else {
-            let name = rows
-                .get(line_row(rows, top, line))
-                .and_then(|row| row.group.as_deref());
-            out.piece(
-                &padded(&one_line(name.unwrap_or("")), size.columns),
-                Some(Look::Group),
-            );
-            let kept = out.text.trim_end().len();
-            out.text.truncate(kept);
-            if let Some((range, _)) = out.looks.last_mut() {
-                range.end = range.end.min(kept);
-            }
-            continue;
-        };
-        let row = &rows[at];
         let start = out.text.len();
-        if at == chosen {
-            out.cursor = start;
+        match *line {
+            Line::Above(_) | Line::Below(_) => {
+                let more = line.more().unwrap_or_default();
+                out.piece(&padded(&more, columns), Some(Look::Quiet));
+            }
+            Line::Heading(at) => {
+                let name = rows[at].group.as_ref().map_or("", |(_, name)| name);
+                out.piece(&padded(&one_line(name), columns), Some(Look::Group));
+            }
+            Line::Row(at) => {
+                if at == chosen {
+                    out.cursor = start;
+                }
+                out.row(&rows[at], &widths, filter);
+            }
         }
-        if row.icon.is_some() {
-            out.piece(&" ".repeat(ICON + 1), None);
-        } else {
-            out.piece(
-                icon_letter(&row.address).encode_utf8(&mut [0; 4]),
-                Some(Look::Icon),
-            );
-            out.piece(&" ".repeat(ICON), None);
-        }
-        let title = row.quiet.then_some(Look::Quiet);
-        out.piece(&padded(&one_line(&row.title), widths.title), title);
-        out.piece(&" ".repeat(GAP), None);
-        out.piece(
-            &padded_address(&one_line(&row.address), widths.address),
-            Some(Look::Quiet),
-        );
-        if widths.mark > 0 {
-            out.piece(&" ".repeat(GAP), None);
-            out.piece(&padded(&mark(row), widths.mark), Some(Look::Quiet));
-        }
-        let kept = out.text.trim_end().len().max(start);
-        out.text.truncate(kept);
-        out.looks.retain(|(range, _)| range.start < kept);
-        if let Some((range, _)) = out.looks.last_mut() {
-            range.end = range.end.min(kept);
-        }
+        out.end_line(start);
+    }
+    if rows.is_empty() && filter.is_some() {
+        out.piece("No page matches", Some(Look::Quiet));
     }
     out.into_drawn()
-}
-
-/// The row a group's line at `line` names: the one on the line after it.
-fn line_row(rows: &[Row], top: usize, line: usize) -> usize {
-    let shown = lines_of(rows, top, usize::MAX);
-    shown.get(line + 1).copied().flatten().unwrap_or(top)
 }
 
 /// The columns' widths in cells: the title's, the address's and the marks', in `columns`.
@@ -241,11 +222,12 @@ impl Widths {
     }
 }
 
-/// The most cells a row's note of what its page was refused takes, `…` among them (ADR 0313).
-const MOST_REFUSED: usize = 24;
+/// The most cells a row's note of what its page was refused takes, and that of its other sides,
+/// `…` among them (ADR 0313).
+const MOST_NOTE: usize = 24;
 
 /// What a row says of its page after its address: whose it is, where it shows, its other sides
-/// and what it was refused, cut to [`MOST_REFUSED`].
+/// and what it was refused, each of the two cut to [`MOST_NOTE`].
 fn mark(row: &Row) -> String {
     let whose = match row.whose {
         Whose::Person => None,
@@ -260,14 +242,10 @@ fn mark(row: &Row) -> String {
     };
     let also = (!row.also.is_empty()).then(|| {
         let names: Vec<String> = row.also.iter().map(|name| one_line(name)).collect();
-        format!("also {}", names.join(", "))
+        note(&format!("also {}", names.join(", ")))
     });
-    // Cut, so that a long one leaves the title and the address their share (the author,
-    // 2026-12-14).
-    let refused = (!row.refused.is_empty()).then(|| {
-        let note = format!("refused: {}", row.refused.join(", "));
-        padded(&note, MOST_REFUSED).trim_end().to_owned()
-    });
+    let refused =
+        (!row.refused.is_empty()).then(|| note(&format!("refused: {}", row.refused.join(", "))));
     [
         whose.map(str::to_owned),
         shown.map(str::to_owned),
@@ -278,6 +256,12 @@ fn mark(row: &Row) -> String {
     .flatten()
     .collect::<Vec<_>>()
     .join(" ")
+}
+
+/// `text` cut, so that a long note leaves the title and the address their share (the author,
+/// 2026-12-14).
+fn note(text: &str) -> String {
+    padded(text, MOST_NOTE).trim_end().to_owned()
 }
 
 /// The letter that stands in for a page's icon: its host's first letter or digit, in capitals,
@@ -343,23 +327,51 @@ impl Out {
         }
     }
 
+    /// Writes `row`'s icon's letter, or blanks for its picture, its title, its address and its
+    /// marks, with what `filter` found in the title and the address.
+    fn row(&mut self, row: &Row, widths: &Widths, filter: Option<&Filter>) {
+        if row.icon.is_some() {
+            self.piece(&" ".repeat(ICON + 1), None);
+        } else {
+            let letter = icon_letter(&row.address);
+            self.piece(letter.encode_utf8(&mut [0; 4]), Some(Look::Icon));
+            self.piece(&" ".repeat(ICON), None);
+        }
+        let title = padded(&one_line(&row.title), widths.title);
+        self.found_in(&title, row.quiet.then_some(Look::Quiet), filter);
+        self.piece(&" ".repeat(GAP), None);
+        let address = padded_address(&one_line(&row.address), widths.address);
+        self.found_in(&address, Some(Look::Quiet), filter);
+        if widths.mark > 0 {
+            self.piece(&" ".repeat(GAP), None);
+            self.piece(&padded(&mark(row), widths.mark), Some(Look::Quiet));
+        }
+    }
+
+    /// Writes `text`, looking as `look` says, and what `filter` found in it over that.
+    fn found_in(&mut self, text: &str, look: Option<Look>, filter: Option<&Filter>) {
+        let start = self.text.len();
+        self.piece(text, look);
+        let found = filter.into_iter().flat_map(|filter| filter.found(text));
+        self.looks
+            .extend(found.map(|at| (start + at.start..start + at.end, Look::Found)));
+    }
+
+    /// Ends the line that began at `start`: its last blanks go, with the looks on them.
+    fn end_line(&mut self, start: usize) {
+        let kept = self.text.trim_end().len().max(start);
+        self.text.truncate(kept);
+        self.looks.retain_mut(|(range, _)| {
+            range.end = range.end.min(kept);
+            range.start < range.end
+        });
+    }
+
     fn into_drawn(self) -> Drawn {
         Drawn {
             text: self.text,
             looks: self.looks,
             cursor: self.cursor,
         }
-    }
-}
-
-/// The first row to show so that `chosen` is in view among `shown` rows, keeping `top` if it
-/// is.
-pub(in crate::app::browser) fn scrolled(top: usize, chosen: usize, shown: usize) -> usize {
-    if chosen < top {
-        chosen
-    } else if chosen >= top + shown {
-        chosen + 1 - shown
-    } else {
-        top
     }
 }

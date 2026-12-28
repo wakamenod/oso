@@ -34,6 +34,11 @@ pub(super) struct Beneath {
     /// The pictures of its lines, from its first, which the host gives: the open web pages'
     /// icons (ADR 0206). Empty for a float with none.
     pub(super) icons: Vec<Option<PaneImage>>,
+    /// How many rows a narrowed list has, for its keys' row's right, which the host gives (ADR
+    /// 0253); else empty.
+    pub(super) list_count: String,
+    /// Whether a narrowed list has no row, so none to mark.
+    pub(super) list_empty: bool,
     /// The bytes of the option boxes and of the arrow before the chosen one it draws as images,
     /// while it shows an agent's questions (ADR 0310, as amended; ADR 0353).
     pub(super) boxes: Vec<usize>,
@@ -50,7 +55,8 @@ pub(super) struct Asked {
     pub(super) title: String,
     /// The rows of its text the mark's spot takes, behind which is a list's selected colour.
     pub(super) marked: Range<usize>,
-    /// What the right of its keys' row says, `1 of 2 answered`; empty for one question.
+    /// What the right of its keys' row says, `1 of 2 answered`, empty for one question, or a
+    /// narrowed list's `8 of 36 rows`.
     pub(super) count: String,
     /// Every question was read and has an answer: the key that sends them is on a chip.
     pub(super) ready: bool,
@@ -98,6 +104,15 @@ impl Beneath {
                 columns: shown.label().min(regions.inner.columns),
                 ..regions.inner
             });
+        }
+    }
+
+    /// What the buffer float says beside its text: of a call's questions, if it shows some of
+    /// `natives`', or how many rows a narrowed list has.
+    pub(super) fn say_beside(&mut self, editor: &Editor, natives: Option<&NativeSessions>) {
+        self.asked.fill(editor, natives);
+        if !self.list_count.is_empty() {
+            self.asked.count.clone_from(&self.list_count);
         }
     }
 
@@ -151,7 +166,7 @@ pub(super) fn panes<'a>(
         &drawn.terminals,
         (
             menu_shown,
-            beneath.no_row,
+            beneath.no_row || beneath.list_empty,
             frame,
             beneath.asked.marked.clone(),
         ),

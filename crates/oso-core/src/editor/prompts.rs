@@ -457,6 +457,9 @@ impl Editor {
             if let Some(layout) = self.echo_row_layout(prompt, message) {
                 return (layout, None);
             }
+            if let Some(layout) = self.float_ask_layout(prompt, message) {
+                return (layout, None);
+            }
             let anchor = self.float_anchor(self.family_of(prompt));
             self.place_with_source(prompt, |label| match prompt.candidates() {
                 // A prompt that completes floats at the center (ADR 0076).
@@ -477,6 +480,7 @@ impl Editor {
         });
         self.prompt_layout = placed.map(|(layout, shown)| self.note_shown(layout, shown));
         self.size_answer();
+        self.fit_float_to_prompt();
         self.keep_selection_in_view();
     }
 

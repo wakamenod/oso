@@ -1,6 +1,6 @@
 //! The list of the open web pages (ADR 0206, "The list of pages"): `browser-list-pages` shows
-//! `*Pages*` in a float, and its own keys choose a row, go to its page, close it, or write the
-//! list again. The commands only ask: the host knows the pages.
+//! `*Pages*` in a float, and its own keys choose a row, go to its page, close it, turn a screen,
+//! narrow the list, or write it again. The commands only ask: the host knows the pages.
 //!
 //! Must not depend on: CEF, processes or `bindings`; a command asks the host through the
 //! editor.
@@ -23,13 +23,33 @@ pub const KEYS: &[(&str, &str)] = &[
     ("C-p", "browser-pages-previous"),
     ("<down>", "browser-pages-next"),
     ("<up>", "browser-pages-previous"),
+    ("C-v", "browser-pages-next-screen"),
+    ("SPC", "browser-pages-next-screen"),
+    ("M-v", "browser-pages-previous-screen"),
+    ("DEL", "browser-pages-previous-screen"),
+    ("/", "browser-pages-narrow"),
+];
+
+/// The keys of the prompt that narrows the list, above the minibuffer's: the list's own, a
+/// letter being typed, with `C-k` for its `k`. `C-g` closes the prompt, and every page is listed
+/// again.
+pub const NARROW_KEYS: &[(&str, &str)] = &[
+    ("RET", "browser-pages-go"),
+    ("C-j", "browser-pages-go"),
+    ("C-k", "browser-pages-close"),
+    ("C-n", "browser-pages-next"),
+    ("C-p", "browser-pages-previous"),
+    ("<down>", "browser-pages-next"),
+    ("<up>", "browser-pages-previous"),
+    ("C-v", "browser-pages-next-screen"),
+    ("M-v", "browser-pages-previous-screen"),
 ];
 
 /// The list's commands.
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "browser-list-pages",
-        doc: "Show the web pages of the space in front, or of spaces off, in a float, a row each: a mark for its icon, its title and its address, the most recently used first, then the agents' pages of the space, marked agent. With C-u, every page, grouped: the space in front's first, then each open space's, spaces off's and no space's, each group under its name; a page of more than one is listed once, with its others after it.\n\nA page lent to an agent is marked lent, one shown in the selected window here, and one shown in another window shown. RET goes to the chosen page: to the window that shows it, else it shows in the browser area; a page of another space becomes this one's too. k takes the chosen page from this space's list, and closes it once no space has it; in the C-u list it closes it everywhere. g writes the list again, n and p choose, and q closes the float. C-c w t, and T and C-c t on a page.",
+        doc: "Show the web pages of the space in front, or of spaces off, in a float, a row each: a mark for its icon, its title and its address, the most recently used first, then the agents' pages of the space, marked agent. With C-u, every page, grouped: the space in front's first, then each open space's, spaces off's and no space's, each group under its name; a page of more than one is listed under each, with its others after it.\n\nA page lent to an agent is marked lent, one shown in the selected window here, and one shown in another window shown. RET goes to the chosen page: to the window that shows it, else it shows in the browser area; a page of another space becomes this one's too. k takes the chosen page from the list of the space its row is under, and closes it once no space has it. n and p choose, C-v and SPC show the next screen of the list and M-v and DEL the one before, whose first and last lines say how many rows are hidden, and / narrows the list as a part of a title or an address is typed. g writes the list again, and q closes the float. C-c w t, and T and C-c t on a page.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: list,
@@ -45,7 +65,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "browser-pages-close",
-        doc: "Close the page the list of web pages has chosen, as killing its buffer does, and choose the next.",
+        doc: "Take the page the list of web pages has chosen from the list of the space its row is under, and choose the next.\n\nThe page closes, as killing its buffer does, once no space has it. In the list of bookmarks, ask whether to delete the chosen one; in that of downloads, cancel it. While the list is narrowed, C-k.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: close,
@@ -75,6 +95,30 @@ pub const COMMANDS: &[Command] = &[
         run: previous,
         state: None,
     },
+    Command {
+        name: "browser-pages-next-screen",
+        doc: "Show the rows after those the list of web pages shows, and choose the first of them; at its end, choose the last row.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: next_screen,
+        state: None,
+    },
+    Command {
+        name: "browser-pages-previous-screen",
+        doc: "Show the rows before those the list of web pages shows, and choose the first of them.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: previous_screen,
+        state: None,
+    },
+    Command {
+        name: "browser-pages-narrow",
+        doc: "Narrow the list of web pages, as it is typed, to the rows with a part of their title or address.\n\nWords are separated by spaces: every word must be there, and none after a !. Case is ignored unless an upper-case letter is typed. RET goes to the chosen page, C-n and C-p choose, C-v and M-v show another screen, C-k takes the chosen page from its space's list, and C-g lists every page again. What is typed goes in no history. The lists of bookmarks and downloads are not narrowed.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: narrow,
+        state: None,
+    },
 ];
 
 fn list(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
@@ -86,9 +130,14 @@ fn list(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     Ok(())
 }
 
-/// Asks the host to do `act` in the list, from `*Pages*` only.
+/// Asks the host to do `act` in the list, from `*Pages*` only, or the prompt that narrows it.
 fn act(ctx: &mut Ctx<'_>, act: PageListAct) -> Result<(), CommandError> {
-    if ctx.editor.current().1.mode() != Mode::PageList {
+    let narrowing = ctx.editor.prompt_in_float();
+    let in_list = match ctx.editor.buffer_float_shown() {
+        Some((_, list, _)) if narrowing => list.mode() == Mode::PageList,
+        _ => ctx.editor.current().1.mode() == Mode::PageList,
+    };
+    if !in_list {
         return Err(CommandError::new("Not in the list of web pages"));
     }
     ctx.editor.request_browser(BrowserRequest::PageList(act));
@@ -114,6 +163,18 @@ fn next(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn previous(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     act(ctx, PageListAct::Previous)
+}
+
+fn next_screen(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    act(ctx, PageListAct::NextScreen)
+}
+
+fn previous_screen(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    act(ctx, PageListAct::PreviousScreen)
+}
+
+fn narrow(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    act(ctx, PageListAct::Narrow)
 }
 
 #[cfg(test)]
@@ -149,6 +210,9 @@ mod tests {
             "browser-pages-refresh",
             "browser-pages-next",
             "browser-pages-previous",
+            "browser-pages-next-screen",
+            "browser-pages-previous-screen",
+            "browser-pages-narrow",
         ] {
             assert!(run(&mut editor, name, Args::NONE).0.is_err(), "{name}");
         }
@@ -161,6 +225,9 @@ mod tests {
             "browser-pages-refresh",
             "browser-pages-next",
             "browser-pages-previous",
+            "browser-pages-next-screen",
+            "browser-pages-previous-screen",
+            "browser-pages-narrow",
         ] {
             assert_eq!(run(&mut editor, name, Args::NONE).0, Ok(()), "{name}");
         }
@@ -172,6 +239,9 @@ mod tests {
                 BrowserRequest::PageList(PageListAct::Refresh),
                 BrowserRequest::PageList(PageListAct::Next),
                 BrowserRequest::PageList(PageListAct::Previous),
+                BrowserRequest::PageList(PageListAct::NextScreen),
+                BrowserRequest::PageList(PageListAct::PreviousScreen),
+                BrowserRequest::PageList(PageListAct::Narrow),
             ]
         );
     }

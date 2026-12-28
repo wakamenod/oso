@@ -62,6 +62,21 @@ impl App {
         page.owners.contains(side)
     }
 
+    /// The places among `sides` of those whose lists show `page`, in order.
+    pub(super) fn sides_listing<'a>(
+        &self,
+        page: &'a Page,
+        sides: &'a [AreaSide],
+    ) -> impl Iterator<Item = usize> + use<'a> {
+        let space = self.agent_page_space(page).map(AreaSide::Space);
+        (sides.iter().enumerate())
+            .filter(move |(_, side)| match page.agent {
+                Some(_) => space.as_ref() == Some(*side),
+                None => page.owners.contains(side),
+            })
+            .map(|(at, _)| at)
+    }
+
     /// `side` owns page `buffer` too, as `RET` on another side's page in the list of every
     /// page does. Nothing for an agent's page.
     pub(super) fn own_page(&self, buffer: BufferId, side: AreaSide) {
@@ -122,9 +137,9 @@ impl App {
             });
     }
 
-    /// Takes page `buffer` from `side`'s list, as `k` there does: its windows in the frame's
-    /// area close, and once no side owns it, it closes, as a kill of its buffer does. An
-    /// agent's page closes.
+    /// Takes page `buffer` from `side`'s list, as `k` there does: its windows in `side`'s area
+    /// close, in the frame or out of it, and once no side owns it, it closes, as a kill of its
+    /// buffer does. An agent's page closes.
     pub(super) fn disown_page(&mut self, buffer: BufferId, side: &AreaSide) {
         let left = {
             let mut engine = self.browser.engine.borrow_mut();
@@ -134,10 +149,13 @@ impl App {
             page.owners.retain(|owner| owner != side);
             page.agent.is_none() && !page.owners.is_empty()
         };
-        if left {
+        if !left {
+            self.editor.kill_buffer(buffer);
+        } else if self.watch.spaces().is_area_side(side) {
             self.editor.close_page_windows(buffer);
         } else {
-            self.editor.kill_buffer(buffer);
+            let spaces = self.watch.spaces_mut();
+            spaces.close_page_windows_away(&self.editor, side, buffer);
         }
     }
 

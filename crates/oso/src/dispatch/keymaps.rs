@@ -65,10 +65,12 @@ pub(super) struct Keymaps {
     /// B4b), and whether they are.
     pub(super) hints: Keymap,
     pub(super) hinting: bool,
-    /// The keys of a page's find's prompt, with the minibuffer's, above the global ones
-    /// (ADR 0206, "Find in a page"), and the prompt, while it is open.
-    pub(super) page_find: Keymap,
+    /// The keys of a page's find's prompt (ADR 0206, "Find in a page") and of the one that narrows
+    /// the list of the open pages (ADR 0253, as amended on 2026-12-28), each with the minibuffer's,
+    /// above the global ones; and either prompt, while it is open.
+    page_prompts: [Keymap; 2],
     pub(super) finding: Option<PromptId>,
+    pub(super) narrowing: Option<PromptId>,
     /// The keys of a PDF's search's prompt, with the minibuffer's, above the global ones
     /// (ADR 0231, step 6b), and the prompt, while it is open.
     pub(super) pdf_search: Keymap,
@@ -156,8 +158,12 @@ impl Keymaps {
             replace: bindings::replace_keymap(registry),
             hints: bindings::hints_keymap(registry),
             hinting: false,
-            page_find: bindings::page_find_keymap(registry),
+            page_prompts: [
+                bindings::page_find_keymap(registry),
+                bindings::page_narrow_keymap(registry),
+            ],
             finding: None,
+            narrowing: None,
             pdf_search: bindings::images::pdf_search_keymap(registry),
             pdf_searching: None,
             rigid: bindings::rigid_keymap(registry),
@@ -204,8 +210,9 @@ impl Keymaps {
             replace,
             hints,
             hinting: _,
-            page_find,
+            page_prompts: [page_find, page_narrow],
             finding: _,
+            narrowing: _,
             pdf_search,
             pdf_searching: _,
             rigid,
@@ -247,6 +254,7 @@ impl Keymaps {
             replace,
             hints,
             page_find,
+            page_narrow,
             pdf_search,
             rigid,
             popup,
@@ -425,7 +433,13 @@ impl Keymaps {
                 // The calendar's keys move its day (ADR 0193).
                 Kind::Date { .. } => Some(&self.date),
                 // A page's find's `C-s` and `C-r` (ADR 0206).
-                Kind::Text { .. } if self.finding == Some(prompt.id()) => Some(&self.page_find),
+                Kind::Text { .. } if self.finding == Some(prompt.id()) => {
+                    Some(&self.page_prompts[0])
+                }
+                // The list of the open pages' own, while it is narrowed (ADR 0253).
+                Kind::Text { .. } if self.narrowing == Some(prompt.id()) => {
+                    Some(&self.page_prompts[1])
+                }
                 // A PDF's search's (ADR 0231).
                 Kind::Text { .. } if self.pdf_searching == Some(prompt.id()) => {
                     Some(&self.pdf_search)

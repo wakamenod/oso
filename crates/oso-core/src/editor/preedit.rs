@@ -7,6 +7,7 @@ use super::Editor;
 use crate::display_map::Preedit;
 use crate::display_map::wrap_map::RowHeights;
 use crate::frame::{PixelGrid, PixelRect};
+use crate::minibuffer::Prompt;
 use crate::motion;
 
 impl Editor {
@@ -136,6 +137,9 @@ impl Editor {
         self.preedit = preedit;
         if self.preedit.is_none() {
             self.preedit_withheld = false;
+        } else if self.prompt_in_float() {
+            // It is composed over a list that may be withheld from agents.
+            self.preedit_withheld |= (self.prompt()).is_some_and(Prompt::around_secret);
         }
         self.note_secret_shown();
         self.answer_composed();

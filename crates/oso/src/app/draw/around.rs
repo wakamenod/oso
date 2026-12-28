@@ -8,7 +8,7 @@ use super::App;
 
 impl App {
     /// Before a frame: gives it the windows web pages' views cover, and what shows there
-    /// (ADR 0206, B3c), and the icons of the list of pages, while its float is open.
+    /// (ADR 0206, B3c), and the icons and the count of the list of pages, while its float is open.
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     pub(super) fn give_page_draws(&mut self) {
         let Some(view) = self.view.as_mut() else {
@@ -18,9 +18,12 @@ impl App {
         let mut icons = std::mem::take(view.cells.float_icons());
         self.page_draws(&mut pages);
         self.page_list_icons(&mut icons);
+        let (count, none) = self.page_list_count();
+        let count = count.to_owned();
         if let Some(view) = self.view.as_mut() {
             view.cells.pages = pages;
             *view.cells.float_icons() = icons;
+            view.cells.take_list_count(&count, none);
         }
     }
 

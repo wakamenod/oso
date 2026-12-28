@@ -4,13 +4,14 @@
 //!
 //! Must not depend on: the app or CEF; downloads in, text out.
 
+use super::super::super::page_list::screen::Screen;
 use super::super::tests::download;
 use super::super::{Download, Run};
 use super::{Look, Row, chosen_index, draw, rows};
 
 fn text(downloads: &[Download], columns: usize) -> String {
     let rows = rows(downloads);
-    draw(&rows, 0, 0, (columns, 8)).text
+    draw(&rows, 0, (&Screen::new(rows.len(), 8).lines(0), columns)).text
 }
 
 #[test]
@@ -72,9 +73,11 @@ fn only_the_rows_that_fit_are_written_and_the_chosen_stays_chosen() {
         .map(|id| download(id, Run::Done { bytes: 1 }))
         .collect();
     let rows: Vec<Row> = rows(&downloads);
-    let drawn = draw(&rows, 12, 10, (60, 5));
-    assert_eq!(drawn.text.lines().count(), 5);
-    assert!(drawn.text.starts_with("file20.zip"), "{}", drawn.text);
+    let drawn = draw(&rows, 12, (&Screen::new(30, 5).lines(10), 60));
+    let lines: Vec<&str> = drawn.text.lines().collect();
+    assert_eq!(lines.len(), 5);
+    assert_eq!((lines[0], lines[4]), ("↑ 10 more rows", "↓ 17 more rows"));
+    assert!(lines[1].starts_with("file20.zip"), "{}", drawn.text);
     assert_eq!(&drawn.text[drawn.cursor..drawn.cursor + 10], "file18.zip");
     assert_eq!(chosen_index(&rows, Some(18)), Some(12));
     assert_eq!(chosen_index(&rows, Some(99)), Some(0));
