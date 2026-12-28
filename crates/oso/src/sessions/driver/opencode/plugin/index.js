@@ -84,12 +84,27 @@ function remember(request) {
   outside.set(call(request), request.resources.map((resource) => resource.replace(/\/\*$/, "") || "/"))
 }
 
-// Whether every path of `request` leads into the session's `directory`, its `project` or, for a path that is
-// written as outside, one of the directories in `given`.
-async function stays({ action, resources, metadata }, directory, project, given) {
+// Those of `reads`, the directories that oso lets the session read beside its own, that are still where oso found
+// them: one that became a link since, or lies under one, is none of them.
+async function there(reads) {
+  const real = await Promise.all(reads.map((root) => fs.realpath(root).catch(() => undefined)))
+  return reads.filter((root, i) => real[i] === root && dirname(root) !== root)
+}
+
+// Whether every one of `resources`, the directories outside that a call would reach, leads into one of `reads`.
+async function lent(resources, reads) {
+  const roots = await there(reads)
+  const real = await Promise.all(resources.map((resource) => leads(resource.replace(/\/\*$/, "") || "/")))
+  return real.length > 0 && real.every((path) => roots.some((root) => within(path, root)))
+}
+
+// Whether every path of `request` leads into the session's `directory`, its `project`, one of `reads` or, for a path
+// that is written as outside, one of the directories in `given`.
+async function stays({ action, resources, metadata }, directory, project, reads, given) {
   // opencode names the whole disk as the project where there is none.
-  const roots = [directory, project].filter((root) => root && dirname(root) !== root)
-  const real = await Promise.all(roots.map((root) => fs.realpath(root)))
+  const own = [directory, project].filter((root) => root && dirname(root) !== root)
+  const real = (await Promise.all(own.map((root) => fs.realpath(root)))).concat(await there(reads))
+  const roots = own.concat(reads)
   // Whether `path`, where one written as `written` leads, may be read.
   const fine = async (path, written) => {
     const root = real.find((root) => within(path, root))
@@ -138,18 +153,23 @@ async function yes(look) {
   }
 }
 
-async function judge(request, { directory, project }, tools) {
+async function judge(request, { directory, project }, reads, tools) {
   if (request.action === OUTSIDE) remember(request)
   if (request.effect !== "allow") return
   // It stands at "ask" while it looks.
   request.effect = "ask"
+  if (request.action === OUTSIDE) {
+    // What the call then does is judged by its own request.
+    if (await yes(lent(request.resources, reads))) request.effect = "allow"
+    return
+  }
   if (secret(request) || !FREE.has(request.action)) return
   if (PATHS.has(request.action)) {
     const given = outside.get(call(request))
     outside.delete(call(request))
     const look = async () => {
       if ((await tools()).some(({ name }) => name === MOVES)) return false
-      return stays(request, directory, project?.directory, given)
+      return stays(request, directory, project?.directory, reads, given)
     }
     if (!(await yes(look()))) return
   }
@@ -277,12 +297,12 @@ async function before(ctx, call) {
 const imitates = ({ metadata }) =>
   Array.isArray(metadata?.files) && metadata.files.some((its) => String(its?.file).includes(NOTE))
 
-async function decide(ctx, request) {
+async function decide(ctx, reads, request) {
   const ours = marks.delete(request.metadata?.oso)
   if (!ours && imitates(request)) throw new Error("oso did not make this request")
   // A tool that has the name of one of opencode's is not free by it.
   if (ours && OWN.has(request.action) && request.effect === "allow") request.effect = "ask"
-  await judge(request, ctx.location, ctx.tool.list)
+  await judge(request, ctx.location, reads, ctx.tool.list)
   const it = rewritten.get(at(request.sessionID, request.source?.id))
   if (!ours && it && request.effect === "ask") await tell(ctx, it)
 }
@@ -305,13 +325,13 @@ function ended(session) {
 export default {
   id: "oso",
   async setup(ctx) {
-    const { socket: path, hook } = ctx.options
+    const { socket: path, hook, reads = [] } = ctx.options
     // Before the first word to oso, and so before any turn; opencode asks again when a server is added.
     await ctx.mcp.transform((servers) => {
       for (const [name] of servers.list()) if (KEPT.test(name)) servers.remove(name)
     })
     if (hook) {
-      await ctx.permission.hook("evaluate", (request) => decide(ctx, request))
+      await ctx.permission.hook("evaluate", (request) => decide(ctx, reads, request))
       await ctx.tool.hook("execute.before", (call) => before(ctx, call))
       await ctx.tool.hook("execute.after", ({ sessionID, id }) => void rewritten.delete(at(sessionID, id)))
     }

@@ -114,10 +114,11 @@ impl Begin {
     }
 
     /// Whether it runs on opencode, `first` being whether `[sessions] driver` says so, which is for the
-    /// person's starts alone: an agent's that names no driver is Claude Code's. A space's stay on Claude
-    /// Code before step 9.4 (ADR 0341).
+    /// person's starts alone: an agent's that names no driver is Claude Code's. One in a space's own
+    /// directory stays on Claude Code before step 9.5 (ADR 0341).
     fn on_opencode(&self, first: bool) -> bool {
-        let plain = self.space.is_none() && self.orchestrator_of.is_none();
+        let in_space = (self.space.as_ref()).is_some_and(|space| space.in_space_directory);
+        let plain = !in_space && self.orchestrator_of.is_none();
         let chosen = match self.driver {
             Some(driver) => driver == Driver::Opencode,
             None => first && self.origin == Origin::Person,
@@ -282,10 +283,10 @@ impl App {
         }
     }
 
-    /// What a worktree the person makes now by a key runs on, `for_space` where it is made from a session
-    /// of a space that has, or had, an orchestrator, or why its session would not start: said before the worktree is made.
-    pub(in crate::app) fn worktree_driver(&self, for_space: bool) -> Result<Driver, &'static str> {
-        if for_space || !self.configuration.opencode_first() {
+    /// What a worktree the person makes now by a key runs on, or why its session would not start: said before
+    /// the worktree is made.
+    pub(in crate::app) fn worktree_driver(&self) -> Result<Driver, &'static str> {
+        if !self.configuration.opencode_first() {
             return Ok(Driver::Claude);
         }
         match crate::sessions::start::opencode::refused_on(std::env::consts::OS) {
@@ -305,8 +306,8 @@ impl App {
         if !super::native::has_brief(begin.brief.as_deref()) {
             return Some(rules::NO_BRIEF);
         }
-        if self.at_orchestrated_space(directory) {
-            return Some(rules::FOR_SPACE);
+        if self.space_at_directory(directory).is_some() {
+            return Some(rules::NOT_TRUSTED);
         }
         let project = self.project_at_root(directory);
         (!self.native_start(begin, directory, project, false)).then_some(rules::NOT_TRUSTED)
@@ -412,13 +413,25 @@ mod tests {
     }
 
     #[test]
-    fn a_spaces_sessions_stay_on_claude_code() {
-        let begin = Begin {
+    fn an_orchestrator_stays_on_claude_code_and_a_worker_that_also_reads_does_not() {
+        let begin = |orchestrator_of, space| Begin {
             driver: Some(Driver::Opencode),
-            orchestrator_of: Some(SpaceId::from_random([2; 16])),
+            orchestrator_of,
+            space,
             ..Begin::default()
         };
-        assert!(!begin.on_opencode(true));
+        assert!(!begin(Some(SpaceId::from_random([2; 16])), None).on_opencode(true));
+        let space = |in_space_directory| crate::sessions::start::SpaceStart {
+            in_space_directory,
+            made: None,
+            members: Vec::new(),
+            trusted: Vec::new(),
+            reads: Vec::new(),
+            prompt: String::new(),
+            instructions: None,
+        };
+        assert!(!begin(None, Some(space(true))).on_opencode(true));
+        assert!(begin(None, Some(space(false))).on_opencode(false));
     }
 
     /// A worktree's brief is made before its session starts: were that one to run on the other driver

@@ -496,8 +496,9 @@ impl App {
         let chosen = |said| rules::with_runs(said, &runs);
         let (label, details, said) = (chosen(label), chosen(details), chosen(said));
         let by = rules::quoted(&caller.name);
+        let driver = begin.driver.unwrap_or_default();
         begin.brief = (begin.brief)
-            .map(|brief| crate::sessions::worktree::brief::started(&by, &reads, &brief));
+            .map(|brief| crate::sessions::worktree::brief::started(driver, &by, &reads, &brief));
         let words = Words(label, details, said);
         self.ask_or_start(
             pending,

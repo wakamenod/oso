@@ -8,12 +8,29 @@ use crate::app::App;
 use crate::channel::protocol::sessions::StartsAs;
 use crate::config::AgentDrivers;
 use crate::sessions::driver::Driver;
-use crate::sessions::tools::drivers::{FOR_SPACE, TUI_SET, driver_of, opencode_takes};
+use crate::sessions::tools::drivers::{TUI_SET, driver_of, opencode_takes};
+use crate::sessions::worker::SessionKey;
 
 impl App {
     /// What `caller` runs on.
     pub(super) fn driver_of_caller(&self, caller: &Caller) -> Driver {
         (self.hosting.table().get(caller.key)).map_or(Driver::Claude, |session| session.driver)
+    }
+
+    /// Whether the person lets the agent of session `caller` have sessions run on `driver`.
+    ///
+    /// # Errors
+    ///
+    /// That they do not, for the agent.
+    pub(super) fn agent_may_use(&self, caller: SessionKey, driver: Driver) -> Result<(), String> {
+        let own =
+            (self.hosting.table().get(caller)).map_or(Driver::Claude, |session| session.driver);
+        driver_of(
+            Some(driver),
+            own,
+            listed(self.configuration.agent_drivers()),
+        )
+        .map(drop)
     }
 
     /// Puts the driver of `caller`'s start in `runs`: the one its call names, or else the caller's
@@ -30,10 +47,6 @@ impl App {
         runs.driver = said.then(|| driver.name());
         if driver == Driver::Opencode {
             opencode_takes(runs.model.as_deref(), runs.mode, std::env::consts::OS)?;
-            // A former orchestrator too, and a worker, whose worktrees are its space's.
-            if caller.scoped() || self.of_orchestrated_space(&caller.id) {
-                return Err(FOR_SPACE.into());
-            }
             if !self.natively(runs.mode) {
                 return Err(TUI_SET.into());
             }

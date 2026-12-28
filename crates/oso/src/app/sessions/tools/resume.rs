@@ -3,7 +3,8 @@
 //! its directory. It asks the person, or goes without asking by ADR 0135's rules, the session
 //! then counting toward the caller's limit while it runs. A conversation that runs in another
 //! process is refused, never forked. An archived session is brought back first, as the person's
-//! `A` does, and is archived again if it does not start.
+//! `A` does, and is archived again if it does not start. One on opencode resumes by the same rules, where the
+//! person lets the caller use opencode, and always asks where opencode's own rules hold in it (ADR 0341, step 9.3).
 //!
 //! Must not depend on: key presses or how a frame is drawn. The resume itself is the hosting
 //! code's, on the session's start thread.
@@ -16,6 +17,7 @@ use super::question::details;
 use super::space::in_place;
 use super::{Caller, Pending, shown};
 use crate::sessions::driver::Driver;
+use crate::sessions::driver::opencode::config::Permissions;
 use crate::sessions::hosted::Hosted;
 use crate::sessions::identity::SessionId;
 use crate::sessions::spaces::SpaceId;
@@ -63,7 +65,7 @@ impl App {
             Err(why) => return pending.answer(Err(why)),
         };
         if let Err(why) = self.resumable(caller.key, key) {
-            return pending.answer(Err(why.into()));
+            return pending.answer(Err(why));
         }
         let resuming = Resuming {
             key,
@@ -97,7 +99,7 @@ impl App {
     ) {
         // It may have changed while a job looked at its directory.
         if let Err(why) = self.still_resumable(&resuming) {
-            return pending.answer(Err(why.into()));
+            return pending.answer(Err(why));
         }
         let Some(session) = self.hosting.table.get(resuming.key) else {
             return pending.answer(Err("that session is gone".into()));
@@ -106,6 +108,11 @@ impl App {
         let label = match session.archived {
             true => rules::bring_back_question(&caller.name, name, &place),
             false => rules::resume_question(&caller.name, name, &place),
+        };
+        let own = self.under_opencodes_rules(session);
+        let label = match session.driver {
+            Driver::Claude => label,
+            Driver::Opencode => rules::on_opencode(label, own),
         };
         let said = rules::resume_started(&caller.name, name, &place);
         let words = Words(
@@ -117,7 +124,8 @@ impl App {
         self.ask_or_start(
             pending,
             caller,
-            (target, trusted),
+            // The person's own setting there, so they are always asked.
+            (target, trusted && !own),
             words,
             Plan::Resume(resuming),
         );
@@ -162,18 +170,22 @@ impl App {
         under_root && self.caller_trusted_now(&Caller::of(session))
     }
 
+    /// Whether opencode's own rules decide what `session` asks once it resumes, by who started it and the
+    /// person's setting.
+    fn under_opencodes_rules(&self, session: &Hosted) -> bool {
+        let own = self.configuration.opencode_own_permissions();
+        session.driver == Driver::Opencode
+            && Permissions::of(session.origin, own) == Permissions::Own
+    }
+
     /// Whether session `key` may be resumed by the session `caller`, by
-    /// [`rules::resumable`].
-    fn resumable(&self, caller: SessionKey, key: SessionKey) -> Result<(), &'static str> {
+    /// [`rules::resumable`] and, on opencode, by what the person lets agents use and what it can go on with.
+    fn resumable(&self, caller: SessionKey, key: SessionKey) -> Result<(), String> {
         let session = self
             .hosting
             .table()
             .get(key)
             .ok_or("that session is gone")?;
-        // As a start: what an agent starts runs on Claude Code (ADR 0341, step 7.1).
-        if session.driver == Driver::Opencode {
-            return Err("that session runs on opencode, which only the person resumes");
-        }
         let name_taken = (self.hosting.table().iter()).any(|other| {
             other.key != key && !other.archived && other.name.eq_ignore_ascii_case(&session.name)
         });
@@ -185,18 +197,23 @@ impl App {
             // An orchestrator of the space, current or earlier, sees its space only.
             orchestrator: self.caller_of(session).scoped(),
             buffer: (session.buffer).is_some_and(|id| self.editor.buffer(id).is_some()),
-        })
+        })?;
+        if session.driver == Driver::Opencode {
+            self.agent_may_use(caller, Driver::Opencode)?;
+            self.agent_resumable_on_opencode(session)?;
+        }
+        Ok(())
     }
 
     /// Whether `resuming`'s rules still hold, as they are at the person's `y`: its caller is
     /// still its space's orchestrator, the session still of that space and still resumable.
-    fn still_resumable(&self, resuming: &Resuming) -> Result<(), &'static str> {
+    fn still_resumable(&self, resuming: &Resuming) -> Result<(), String> {
         self.still_orchestrates(resuming.caller, &resuming.space)?;
         let table = self.hosting.table();
         let in_space = (table.get(resuming.key))
             .is_some_and(|session| self.session_in_space(session, &resuming.space));
         if !in_space {
-            return Err("that session is no longer of your space");
+            return Err("that session is no longer of your space".into());
         }
         self.resumable(resuming.caller, resuming.key)
     }
@@ -211,7 +228,7 @@ impl App {
         said: Option<String>,
     ) {
         if let Err(why) = self.still_resumable(&resuming) {
-            return pending.answer(Err(why.into()));
+            return pending.answer(Err(why));
         }
         let key = resuming.key;
         let said = match self.bring_back_for(key, resuming.caller, pending.unasked) {

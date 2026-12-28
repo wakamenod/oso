@@ -1,6 +1,6 @@
 # 0153. Agents resume sessions
 
-- Status: Accepted, amended by 0177 and 0181; "Archived sessions, as amended" (2026-12-20)
+- Status: Accepted, amended by 0177, 0181 and 0341 (step 9.3); "Archived sessions, as amended" (2026-12-20)
 - Date: 2026-11-17
 
 ## Context

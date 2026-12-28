@@ -28,14 +28,15 @@ async function files(paths) {
 }
 const link = (to, path) => fs.symlink(to, at(path));
 
-// The hook of the plugin, for a session in `directory` of `project`.
-async function hook(directory, project, tools = async () => [{ name: "read" }, { name: "shell" }]) {
+// The hook of the plugin, for a session in `directory` of `project` that also `reads` other directories.
+const usual = async () => [{ name: "read" }, { name: "shell" }];
+async function hook(directory, project, tools = usual, reads = undefined) {
   let judge;
   let before;
   const asked = [];
   const { default: plugin } = await import(pathToFileURL(at("plugin.mjs")));
   const end = await plugin.setup({
-    options: { socket: at("sock"), hook: true },
+    options: { socket: at("sock"), hook: true, reads },
     location: { directory, project: { directory: project } },
     mcp: {
       transform: async (change) => change({ list: () => [], remove() {} }),
@@ -416,6 +417,51 @@ try {
     await expect(other.judge, `8, ${name}`, "ask", { "a file": read("own.txt"), "a search": grep() });
     other.end();
   }
+  // A worker of a space's, given directories to read beside its own (step 9.4).
+  await files(["lent/a.txt", "lent/deep/b.txt", "lent/.env", "lent2/near.txt", "gone/g.txt"]);
+  await link(at("out"), "lent/away");
+  await link(at("out/secret.txt"), "lent/file");
+  await link(at("lent/deep"), "lent/inside");
+  await link(at("lent/.env"), "lent/plain");
+  await link(at("lent/a.txt"), "p/tolent");
+  await link(at("lent"), "lentlink");
+  const about9 = (...dirs) => ({ action: "external_directory", resources: dirs.map((dir) => at(`${dir}/*`)) });
+  const worker = await hook(at("p"), at("p"), usual, [at("lent"), at("gone"), at("lentlink"), "/"]);
+  await expect(worker.judge, "9, a directory it was given", "allow", {
+    "the question for it": about9("lent"),
+    "the question for one below": about9("lent/deep"),
+    "the question for one not there yet": about9("lent/later"),
+    "a file": read(at("lent/a.txt")),
+    "one that is not there": read(at("lent/none/none.txt")),
+    "a link that stays": read(at("lent/inside/b.txt")),
+    "a link from the project": read("tolent"),
+    "a search": grep(at("lent")),
+    "the question for the other": about9("gone"),
+  });
+  await expect(worker.judge, "9, out of a directory it was given", "ask", {
+    "the question for a link out": about9("lent/away"),
+    "the question for two, one elsewhere": about9("lent", "out"),
+    "the question for none": about9(),
+    "a name that begins alike": about9("lent2"),
+    "its parent": { action: "external_directory", resources: [`${root}/*`] },
+    "a link to a file": after(at("lent2"), read(at("lent/file"))),
+    "through a link": read(at("lent/away/leaves")),
+    ".env": read(at("lent/.env")),
+    "a link to .env": read(at("lent/plain")),
+    "a command": { action: "shell", resources: ["cat a.txt"] },
+    "an edit": { action: "edit", resources: [at("lent/a.txt")] },
+  });
+  await fs.rename(at("gone"), at("moved"));
+  await expect(worker.judge, "9, it is gone", "ask", { "the question for it": about9("gone") });
+  await link(at("out"), "gone");
+  await expect(worker.judge, "9, it is a link now", "ask", { "the question for it": about9("gone") });
+  await expect(worker.judge, "9, the other after that", "allow", { "the question for it": about9("lent") });
+  worker.end();
+  // One given by a link is none: oso gives real paths.
+  const byLink = await hook(at("p"), at("p"), usual, [at("lentlink")]);
+  await expect(byLink.judge, "9, given by a link", "ask", { "the question for it": about9("lentlink", "lent") });
+  byLink.end();
+
   // The directory itself is reached by a link, and is looked up anew each time.
   const linked = await hook(at("second"), at("second"));
   await expect(linked.judge, "3, a directory that is a link", "allow", {

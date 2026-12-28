@@ -7,12 +7,11 @@
 use crate::channel::protocol::sessions::RunMode;
 use crate::sessions::driver::Driver;
 
-/// Why no start from or in a space that has, or had, an orchestrator runs on opencode before step 9.4.
-pub const FOR_SPACE: &str = "a space's sessions cannot start on opencode yet";
 /// `[sessions] mode` counts for an agent's start on opencode that names none, as for the person's.
 pub const TUI_SET: &str = "opencode runs in oso's own buffer only, and the person's configuration \
                            starts sessions in a terminal ([sessions] mode)";
 pub const NO_BRIEF: &str = "a session on opencode starts with a \"brief\"";
+/// Said of a space's own directory too, which is no project's.
 pub const NOT_TRUSTED: &str =
     "opencode starts only in a trusted project that is open, at the root of its checkout";
 const NO_TUI: &str = "opencode runs in oso's own buffer only: mode \"tui\" is Claude Code's";

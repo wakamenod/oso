@@ -84,18 +84,14 @@ impl App {
             driver: session.driver,
         });
         let parent = session.map(|s| s.id.clone());
-        let for_space = (parent.as_ref()).is_some_and(|id| self.of_orchestrated_space(id));
         let place = slug::slug(&branch)
             .map(|slug| root.join(".claude/worktrees").join(slug))
             .unwrap_or_default();
         let id = withheld_draft(&mut self.editor, BRIEF, Mode::Brief, text);
         self.editor.show(id);
         let shown = printable(&branch, 80);
-        let on = match self.worktree_driver(for_space) {
+        let on = match self.worktree_driver() {
             Ok(Driver::Opencode) => " on opencode",
-            Ok(Driver::Claude) if self.configuration.opencode_first() => {
-                " on Claude Code, as a space's sessions do"
-            }
             _ => "",
         };
         self.hosting.worktrees.briefs.insert(
@@ -152,8 +148,7 @@ impl App {
             Ok(trust) => trust,
             Err(why) => return self.editor.message(why),
         };
-        let for_space = (brief.parent.as_ref()).is_some_and(|id| self.of_orchestrated_space(id));
-        let driver = match self.worktree_driver(for_space) {
+        let driver = match self.worktree_driver() {
             Ok(driver) => driver,
             Err(why) => return self.editor.message(why),
         };

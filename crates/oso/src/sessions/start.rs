@@ -453,7 +453,7 @@ fn launched(
     gated: bool,
 ) -> Result<(Launch, Vec<(String, OsString)>), String> {
     match order.runs.opencode() {
-        Some(opencode) => opencode::launch_of(order, opencode, id, shell, gated),
+        Some(opencode) => opencode::launch_of(order, opencode, id, shell, (gated, &extra.add_dirs)),
         None => line::launch_of(order, id, shell, extra, gated).map(|launch| (launch, Vec::new())),
     }
 }

@@ -61,6 +61,17 @@ pub fn bring_back_question(caller: &str, name: &str, directory: &str) -> String 
     )
 }
 
+/// `question`, a `session_resume`'s, of a session on opencode; `own` where opencode's own rules decide what it
+/// asks, by the person's setting (ADR 0341, step 9.3).
+pub fn on_opencode(question: String, own: bool) -> String {
+    let own = if own {
+        " It runs under opencode's own rules."
+    } else {
+        ""
+    };
+    format!("{question} It runs on opencode.{own}")
+}
+
 /// What the echo area says once a `session_resume` brought an archived session back, with or
 /// without asking.
 pub fn brought_back(caller: &str, name: &str, directory: &str, unasked: bool) -> String {

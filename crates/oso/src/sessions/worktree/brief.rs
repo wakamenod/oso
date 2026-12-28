@@ -282,7 +282,7 @@ pub fn compose(
         head.pop();
         head.push_str(&format!(", in space {}.", clean(space)));
     }
-    if let Some(line) = reads_line(header.reads) {
+    if let Some(line) = reads_line(header.driver, header.reads) {
         head.push('\n');
         head.push_str(&line);
     }
@@ -388,10 +388,10 @@ fn filed_line(name: Option<&str>) -> String {
 }
 
 /// The first prompt of a session that session `by`, named as `sessions::tools::quoted` does,
-/// starts in a directory with `brief`: oso's line first, never the agent's text, so that no
+/// starts on `driver` in a directory with `brief`: oso's line first, never the agent's text, so that no
 /// brief is read as a command of Claude Code's own (`/`, `!`, `#`).
-pub fn started(by: &str, reads: &[PathBuf], brief: &str) -> String {
-    let also = reads_line(reads).map_or(String::new(), |line| format!("{line}\n\n"));
+pub fn started(driver: Driver, by: &str, reads: &[PathBuf], brief: &str) -> String {
+    let also = reads_line(driver, reads).map_or(String::new(), |line| format!("{line}\n\n"));
     let (start, end) = STARTED;
     format!("{also}{start}{by}{end}\n\n{brief}")
 }
@@ -426,16 +426,18 @@ pub fn unknown() -> String {
 }
 
 /// The line a brief's header gives the directories its session also reads (ADR 0136, step
-/// 4b); none for none.
-pub fn reads_line(reads: &[PathBuf]) -> Option<String> {
+/// 4b), for a session on `driver`; none for none.
+pub fn reads_line(driver: Driver, reads: &[PathBuf]) -> Option<String> {
     if reads.is_empty() {
         return None;
     }
     let shown: Vec<String> = reads.iter().map(|dir| shown_path(dir)).collect();
-    Some(format!(
-        "{READS}{} (added to your working directories).",
-        shown.join(", ")
-    ))
+    // Claude Code takes them as its own; on opencode they are only read.
+    let how = match driver {
+        Driver::Claude => " (added to your working directories)",
+        Driver::Opencode => "",
+    };
+    Some(format!("{READS}{}{how}.", shown.join(", ")))
 }
 
 /// `bytes` as a size for the prompt: whole KiB below a MiB, rounded up, else MiB with one

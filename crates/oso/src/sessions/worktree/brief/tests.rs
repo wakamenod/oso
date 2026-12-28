@@ -10,7 +10,8 @@ use proptest::prelude::*;
 use crate::sessions::driver::Driver;
 
 use super::{
-    Back, BriefError, Form, Handoff, Header, MAX_BRIEF, compose, for_claude, form, size, started,
+    Back, BriefError, Form, Handoff, Header, MAX_BRIEF, compose, for_claude, form, reads_line,
+    size, started,
 };
 
 fn header() -> Header<'static> {
@@ -302,7 +303,7 @@ fn every_brief_starts_with_osos_own_words() {
                 let text = compose(&header, handoff, brief).unwrap();
                 assert!(text.starts_with("You are in a git worktree of "), "{text}");
             }
-            let text = started("\"/init\"", reads, brief);
+            let text = started(driver, "\"/init\"", reads, brief);
             let first = if reads.is_empty() {
                 "Session \""
             } else {
@@ -311,6 +312,27 @@ fn every_brief_starts_with_osos_own_words() {
             assert!(text.starts_with(first), "{text}");
         }
     }
+}
+
+/// Claude Code takes them as working directories of its own; opencode only reads them.
+#[test]
+fn a_worker_on_opencode_is_told_only_that_it_can_read_them() {
+    let reads = [PathBuf::from("/src/back"), PathBuf::from("/src/front")];
+    let line = |driver| reads_line(driver, &reads).unwrap();
+    assert_eq!(
+        line(Driver::Opencode),
+        "You can also read: /src/back, /src/front."
+    );
+    assert_eq!(
+        line(Driver::Claude),
+        "You can also read: /src/back, /src/front (added to your working directories)."
+    );
+    assert_eq!(reads_line(Driver::Opencode, &[]), None);
+    let started = started(Driver::Opencode, "\"oso-2\"", &reads, "Go");
+    assert!(
+        started.starts_with("You can also read: /src/back, /src/front.\n\n"),
+        "{started}"
+    );
 }
 
 /// opencode would show the agent an escape as text.
@@ -460,7 +482,7 @@ fn a_brief_is_known_by_how_oso_starts_it() {
     for reads in [&[][..], &reads[..]] {
         let header = Header { reads, ..header() };
         let composed = compose(&header, None, "Go").unwrap();
-        let started = started("\"oso-2\"", reads, "/clear");
+        let started = started(Driver::Claude, "\"oso-2\"", reads, "/clear");
         for (text, is) in [(composed, Form::Worktree), (started, Form::Directory)] {
             assert_eq!(form(&text), Some(is), "{text}");
             assert_eq!(form(&for_claude(&text, None)), Some(is), "{text}");
