@@ -257,12 +257,10 @@ fn delete_clusters(ctx: &mut Ctx<'_>, n: isize, pairs: bool) -> Result<(), Comma
         Vec::new()
     };
     for (index, selection) in window.selections.iter().enumerate() {
-        // Between an empty pair, `DEL` deletes both (ADR 0218): each is one byte.
-        if back && ctx.editor.empty_pair_at(selection.cursor) {
-            edits.push(Replacement {
-                range: selection.cursor - 1..selection.cursor + 1,
-                text: "",
-            });
+        // Between an empty pair, `DEL` deletes both (ADR 0218).
+        let pair = back.then(|| ctx.editor.empty_pair_at(selection.cursor));
+        if let Some(range) = pair.flatten() {
+            edits.push(Replacement { range, text: "" });
             continue;
         }
         if let Some(Some((range, text))) = to_level.get(index) {

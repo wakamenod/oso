@@ -1,6 +1,7 @@
 //! Brackets and quotes typed in pairs, as Emacs's `electric-pair-mode` and smartparens
 //! (ADR 0218): an opener typed brings its closer, a closer typed before the one it brought steps
-//! over it, `DEL` between an empty pair deletes both, and an opener typed over a region wraps it.
+//! over it, `DEL` between an empty pair deletes both, and an opener typed over a region wraps it. In a
+//! Blade template `SPC` in an empty echo does its own (ADR 0372).
 //!
 //! Must not depend on: `command` or `keymap`; the typing command and `DEL` call this.
 //!
@@ -9,6 +10,7 @@
 //! read as expressions read them (`sexp`): from the buffer's highlights, or with none, its
 //! mode's lexer over the cursor's line.
 
+mod echo;
 mod quotes;
 
 use std::ops::Range;
@@ -16,7 +18,7 @@ use std::ops::Range;
 use quotes::{Quotes, quotes};
 
 use super::Editor;
-use crate::buffer::{BufferId, EditError, Replacement};
+use crate::buffer::{BufferId, EditError, Mode, Replacement};
 use crate::motion::{self, WalkBudget};
 use crate::rope::Rope;
 use crate::selection::{MarkActive, OffsetEdit, SelectionSet};
@@ -119,6 +121,8 @@ enum Act {
     Skip,
     /// Wraps the cursor's region in the opener and its closer.
     Wrap,
+    /// Opens or closes a Blade echo.
+    Echo(echo::Change),
 }
 
 /// What one of a typed key's edits inserts.
@@ -130,6 +134,10 @@ enum Piece {
     Close,
     /// The opener and its closer.
     Pair,
+    /// The character typed, a space, and what it brings after it.
+    Spaced(&'static str),
+    /// Nothing.
+    Gone,
 }
 
 /// A typed key's edits at every cursor, and what follows from them.
@@ -194,6 +202,20 @@ impl Plan {
                         at(start, shift) + open
                     });
                     shift += (open + close).cast_signed();
+                }
+                Act::Echo(echo::Change::Open(brought)) => {
+                    plan.edits.push((range, Piece::Spaced(brought)));
+                    let between = at(start, shift) + open;
+                    plan.targets.push(between);
+                    // The brace after them is one to step over too, whoever wrote it.
+                    plan.closers.extend(between..=between + brought.len());
+                    shift += (open + brought.len()).cast_signed() - removed;
+                }
+                Act::Echo(echo::Change::Close(taken)) => {
+                    plan.edits.push((cursor..cursor + taken, Piece::Gone));
+                    plan.skipped.push(at(cursor, shift));
+                    plan.targets.push(at(cursor, shift) + close);
+                    shift -= taken.cast_signed();
                 }
             }
         }
@@ -334,19 +356,23 @@ impl Editor {
     /// Types `typed` at every cursor of the selected window as `electric-pair-mode` does (ADR
     /// 0218), if it is a bracket or a quote the buffer pairs and pairing changes what it does at
     /// any cursor: an opener brings its closer, the cursor between, or wraps the cursor's region;
-    /// a closer steps over the one an opener brought. Each cursor decides for itself, and the
-    /// edits go in as one. Returns `false`, having changed nothing, where typing it is plain
+    /// a closer steps over the one an opener brought. In a Blade template a space in an empty echo
+    /// brings another (ADR 0372). Each cursor decides for itself, and the edits go in as one. Returns `false`, having changed nothing, where typing it is plain
     /// typing at every cursor, for the caller to insert.
     pub fn type_paired(&mut self, typed: char) -> Result<bool, EditError> {
         // A character no mode pairs costs nothing more.
-        if !matches!(typed, '(' | '[' | '{' | ')' | ']' | '}' | '"' | '\'' | '`') {
+        if !matches!(
+            typed,
+            '(' | '[' | '{' | ')' | ']' | '}' | '"' | '\'' | '`' | ' '
+        ) {
             return Ok(false);
         }
+        let spaces = typed == ' ' && self.current().1.mode() == Mode::Blade;
         let Some(quotes) = self.pairing() else {
             return Ok(false);
         };
         let closer = closer_of(typed, quotes);
-        if closer.is_none() && !is_closer(typed, quotes) {
+        if closer.is_none() && !is_closer(typed, quotes) && !spaces {
             return Ok(false);
         }
         let acts = self.pair_acts(typed, quotes);
@@ -372,6 +398,9 @@ impl Editor {
                     Piece::Typed => open,
                     Piece::Close => close,
                     Piece::Pair => pair,
+                    Piece::Spaced(" ") => "  ",
+                    Piece::Spaced(_) => "  !!",
+                    Piece::Gone => "",
                 },
             })
             .collect();
@@ -421,15 +450,26 @@ impl Editor {
         let mut budget = WalkBudget::for_cursors(window.selections.len());
         let mut parts = Parts::new();
         let region = window.selections.mark_active().is_active();
+        let blade = buffer.mode() == Mode::Blade;
         (window.selections.iter())
             .map(|selection| {
                 let cursor = selection.cursor;
+                let wraps = region && !selection.range().is_empty();
+                if blade && !wraps {
+                    let brought = |at| self.brought_closers.has(id, at);
+                    if let Some(change) = echo::change(typed, rope, cursor, brought) {
+                        return Act::Echo(change);
+                    }
+                }
+                if typed == ' ' {
+                    return Act::Plain;
+                }
                 // Where a component's part is too far to find, it pairs as in the template.
                 let part = syntax.at_with(cursor, &mut parts).unwrap_or(syntax);
                 let quotes = quotes.in_part(buffer.mode(), part.table());
                 let closer = closer_of(typed, quotes);
                 let closes = is_closer(typed, quotes);
-                if region && !selection.range().is_empty() {
+                if wraps {
                     return if closer.is_some() {
                         Act::Wrap
                     } else {
@@ -449,25 +489,34 @@ impl Editor {
             .collect()
     }
 
-    /// Whether `DEL` at `offset` in the selected window's buffer deletes the pair around it
-    /// (ADR 0218): with `electric-pair-mode` on, in a buffer that pairs, between an opener it
+    /// What `DEL` at `offset` in the selected window's buffer deletes of the empty pair around it, if
+    /// there is one (ADR 0218): with `electric-pair-mode` on, in a buffer that pairs, between an opener it
     /// pairs and that opener's closer, as `electric-pair-delete-adjacent-pairs` has it, whether
-    /// typing brought the closer or not.
-    pub fn empty_pair_at(&self, offset: usize) -> bool {
-        let Some(quotes) = self.pairing() else {
-            return false;
-        };
-        let buffer = self.current().1;
+    /// typing brought the closer or not. In a Blade template, also the spaces of an empty echo
+    /// (ADR 0372).
+    pub fn empty_pair_at(&self, offset: usize) -> Option<Range<usize>> {
+        let quotes = self.pairing()?;
+        let (window, buffer) = self.current();
+        if buffer.mode() == Mode::Blade {
+            let brought = |at| self.brought_closers.has(window.buffer(), at);
+            if let Some(emptied) = echo::emptied(buffer.text(), offset, brought) {
+                return Some(emptied);
+            }
+        }
         let display = buffer.display();
         let syntax = Syntax::new(&display, buffer.highlights(), Table::of(buffer.mode()));
         let part = syntax.at(offset, &mut WalkBudget::new()).unwrap_or(syntax);
         let quotes = quotes.in_part(buffer.mode(), part.table());
         let rope = buffer.text();
+        // Each is one byte.
         char_before(rope, offset)
             .and_then(|opener| closer_of(opener, quotes))
-            .is_some_and(|closer| char_after(rope, offset) == Some(closer))
+            .filter(|closer| char_after(rope, offset) == Some(*closer))
+            .map(|_| offset - 1..offset + 1)
     }
 }
 
+#[cfg(test)]
+mod echo_tests;
 #[cfg(test)]
 mod tests;

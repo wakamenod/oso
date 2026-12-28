@@ -1996,6 +1996,8 @@ As Emacs's `electric-pair-mode`, on by default
   between ([ADR 0115](adr/0115-indentation.md)).
 - A closer typed right before the one an opener brought steps over it. `DEL` between an empty
   pair deletes both. An opener typed over the region wraps it.
+- In a Blade template, `SPC` right between `{{` and `}}`, or `{!!` and `!!}`, puts a space on both sides; at `{!!|}` it brings the `!!` too.
+  `DEL` right after takes them back, and a closer typed over them leaves just what was typed ([ADR 0372](adr/0372-blade.md)).
 - Each cursor decides for itself, and one key is one undo step, joined with the typing around it.
 - Not in a terminal, a buffer oso writes, a read-only buffer or a prompt, nor with a count or
   an input method's commit of other text. `M-x electric-pair-mode` turns it off and on;
