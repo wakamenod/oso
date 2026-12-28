@@ -359,6 +359,11 @@ impl Stream {
         self.made(|| self.talk.message(text))
     }
 
+    /// The name of the last message's prompt, if it has one.
+    pub fn last_prompt(&self) -> Option<String> {
+        self.talk.last_prompt()
+    }
+
     /// What the process runs.
     pub fn driver(&self) -> Driver {
         match self.talk {

@@ -13,6 +13,7 @@
 //!   has new ids too, and reads as the reply. oso sends nothing while it knows of one.
 
 use std::collections::VecDeque;
+use std::num::NonZeroU32;
 
 use super::Reader;
 use super::lines::{self, Whose};
@@ -20,6 +21,7 @@ use crate::sessions::driver::acp::tools::ToolCall;
 use crate::sessions::driver::acp::update::Update;
 use crate::sessions::driver::event::Event;
 use crate::sessions::driver::event::incoming::Incoming;
+use crate::sessions::driver::opencode::turns::named;
 
 /// The most messages remembered: what is left of an earlier turn is of its last ones.
 const MAX_MESSAGES: usize = 64;
@@ -27,16 +29,19 @@ const MAX_MESSAGES: usize = 64;
 /// The message sent last, and what was there before it.
 #[derive(Debug, Default)]
 pub(super) struct Taken {
-    /// The open prompt's text, until its turn reacts.
-    waits: Option<String>,
+    /// The open prompt's number and text, until its turn reacts.
+    waits: Option<(u64, String)>,
+    /// The number of the last prompt that held a message.
+    last: Option<u64>,
     /// The ids of the session's messages that came last, the newest at the back.
     messages: VecDeque<String>,
 }
 
 impl Taken {
-    /// oso sent `text`.
-    pub(super) fn sent(&mut self, text: &str) {
-        self.waits = Some(text.to_owned());
+    /// oso sent `text` as prompt `number`.
+    pub(super) fn sent(&mut self, number: u64, text: &str) {
+        self.waits = Some((number, text.to_owned()));
+        self.last = Some(number);
     }
 
     /// Whether message `id` is among the last ones that came.
@@ -58,6 +63,11 @@ impl Taken {
 }
 
 impl Reader {
+    /// The name of the last message's prompt, which its turn's end has too.
+    pub fn last_prompt(&self) -> Option<String> {
+        self.taken.last.map(named)
+    }
+
     /// What comes before the events of `update`, of the session itself: the message sent last, if this is
     /// the first that its turn says.
     pub(super) fn reacts(&mut self, update: &Update) -> Vec<Event> {
@@ -91,7 +101,9 @@ impl Reader {
 
     /// The message that waits, as taken, after what is left of the text before it.
     fn took(&mut self) -> Vec<Event> {
-        let (Some(text), Some(session)) = (self.taken.waits.take(), self.session.as_deref()) else {
+        let (Some((number, text)), Some(session)) =
+            (self.taken.waits.take(), self.session.as_deref())
+        else {
             return Vec::new();
         };
         let mut events = self.lanes.end(session);
@@ -99,6 +111,7 @@ impl Reader {
             message: Incoming {
                 taken: true,
                 text: Some(text),
+                prompt: u32::try_from(number).ok().and_then(NonZeroU32::new),
                 ..Incoming::default()
             },
             origin: Default::default(),

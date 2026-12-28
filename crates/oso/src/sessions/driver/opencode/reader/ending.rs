@@ -9,6 +9,7 @@ use crate::sessions::driver::acp::prompt::{Ended, Stop};
 use crate::sessions::driver::event::Event;
 use crate::sessions::driver::event::turn::{Fault, How, TurnEnded};
 use crate::sessions::driver::opencode::plugin::lines as plugin;
+use crate::sessions::driver::opencode::turns::named;
 
 /// JSON-RPC's code, as ACP has it, for a request that was cancelled.
 const CANCELLED: i64 = -32800;
@@ -59,7 +60,7 @@ impl Reader {
         // One that the plugin says is over had its turn, whatever its answer is.
         let mut events = self.answered(outcome.is_err() && told.is_none());
         // A host's log has the answer, so that the next oso knows this end again.
-        let name = turn.prompt.map(|number| format!("prompt-{number}"));
+        let name = turn.prompt.map(named);
         events.extend(self.ends(told.unwrap_or(how), turn.refused, name));
         events
     }

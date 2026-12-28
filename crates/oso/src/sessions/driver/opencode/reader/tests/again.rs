@@ -338,6 +338,36 @@ fn an_end_has_the_same_name_when_it_is_read_again() {
     assert_eq!(ends, names);
 }
 
+/// A host drops what an earlier turn said, but keeps the last prompt's line: the next one has a number that no prompt had,
+/// so that nothing said of an earlier one is taken for it. What says that a message was taken names its prompt too.
+#[test]
+fn a_prompt_after_a_log_that_was_cut_has_a_name_of_its_own() {
+    let (mut before, mut log) = open();
+    let mut names = Vec::new();
+    for word in ["one", "two", "three"] {
+        let from = log.0.len();
+        let id = prompt(&mut before, &mut log, word);
+        let end = json!({ "id": id, "result": { "stopReason": "end_turn" } });
+        log.opencode(&mut before, &end);
+        names.push(before.last_prompt().unwrap());
+        assert_eq!(names.last(), Some(&format!("prompt-{id}")));
+        let taken = log.gave().iter().find_map(|told| match told {
+            Told::Event(Event::User { message, .. }) => message.prompt,
+            _ => None,
+        });
+        assert_eq!(taken.map(|number| u64::from(number.get())), Some(id));
+        if word != "three" {
+            log.0.truncate(from);
+        }
+    }
+    let mut reader = log.again().unwrap().reader;
+    assert_eq!(reader.last_prompt().as_ref(), names.last());
+    reader.word(true);
+    prompt(&mut reader, &mut log, "next");
+    let next = reader.last_prompt().unwrap();
+    assert!(!names.contains(&next), "{next} of {names:?}");
+}
+
 /// Open, but its first message had not gone: it takes one once the plugin is back, and sends none itself.
 #[test]
 fn a_session_open_with_nothing_sent_takes_messages_once_the_plugin_is_back() {
