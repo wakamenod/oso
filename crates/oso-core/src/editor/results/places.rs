@@ -1,5 +1,6 @@
-//! The lists of places: a language server's, its diagnostics and a run's errors (ADR 0368): which
-//! places the float's rows lead to now, and what of them the host may read.
+//! The lists of places: a language server's, its diagnostics and a run's errors (ADR 0368), which
+//! places the float's rows lead to now, a project's breakpoints (ADR 0371), and what of them the host
+//! may read.
 //!
 //! Must not depend on: `command` or `keymap`, or the host's threads or I/O.
 //!
@@ -31,6 +32,8 @@ pub enum PlacesKind {
     Xrefs(XrefKind),
     /// What the servers report of a project's files.
     Diagnostics,
+    /// The breakpoints of a project's files (ADR 0371), which no float shows first.
+    Breakpoints,
 }
 
 /// A place a float's row leads to: its file, where in it, and what is said of it.
@@ -85,6 +88,7 @@ impl PlacesKind {
             Self::Xrefs(XrefKind::Implementations) => "implementations",
             Self::Xrefs(XrefKind::Run) => "errors",
             Self::Diagnostics => "diagnostics",
+            Self::Breakpoints => "breakpoints",
         }
     }
 
@@ -97,7 +101,7 @@ impl PlacesKind {
                 "Ask the server again with M-x lsp-find-implementation at the name"
             }
             Self::Xrefs(XrefKind::Run) => "Run again for its errors",
-            Self::Diagnostics => return None,
+            Self::Diagnostics | Self::Breakpoints => return None,
         })
     }
 }
@@ -152,6 +156,7 @@ impl Editor {
             match kind {
                 PlacesKind::Xrefs(_) => self.xref_hit(item, text),
                 PlacesKind::Diagnostics => self.diagnostic_hit(item, text),
+                PlacesKind::Breakpoints => None,
             }
         });
         let cut = self.xrefs_cut() || self.diagnostics_cut();
@@ -159,7 +164,7 @@ impl Editor {
     }
 
     /// The places of `hits`, in a list of `kind` at `root`; `cut` if some are missing already.
-    fn places_of(
+    pub(in crate::editor) fn places_of(
         &self,
         root: &Path,
         kind: PlacesKind,

@@ -464,6 +464,8 @@ pub enum Face {
     /// An echo area's line that says something failed, and the mark before it (ADR 0301):
     /// the diagnostics' red, on the text's background.
     EchoError,
+    /// A breakpoint's dot in the gutter (ADR 0371): its foreground, a failed message's red.
+    Breakpoint,
     /// An entry of the key list after a prefix key that is itself a prefix or opens a menu, on
     /// a list's surface (ADR 0117). Its other words have a menu's faces.
     KeyListPrefix,

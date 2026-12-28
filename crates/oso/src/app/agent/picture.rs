@@ -64,8 +64,9 @@ impl App {
         self.agent.pictures.start(Instant::now())?;
         let copy = Some(plan.copy.pixels());
         let floats = (grid, self.editor.frame().cards().is_some());
-        let captured =
-            self.capture_frame_with(copy, false, |panes| picture::covers(panes, floats, surface));
+        let captured = self.capture_frame_with(copy, (false, true), |panes| {
+            picture::covers(panes, floats, surface)
+        });
         match captured {
             Ok((capture, covers)) => Ok(PictureJob {
                 capture,

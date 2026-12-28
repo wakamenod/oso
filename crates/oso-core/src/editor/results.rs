@@ -21,6 +21,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::Editor;
+use super::project_search::Listed;
 use crate::buffer::{BufferId, Mode};
 use crate::display_map::TabWidth;
 use crate::load::{Reloaded, decode_all};
@@ -194,6 +195,32 @@ impl Editor {
         if let Some(buffer) = edited {
             self.stop_results_editing(buffer);
         }
+        self.open_results(listed);
+        Ok(())
+    }
+
+    /// Shows a list of `places` at `root` in a buffer, in place of the same list's rows before.
+    ///
+    /// # Errors
+    ///
+    /// The list has changes typed in it.
+    pub(super) fn list_places(
+        &mut self,
+        root: PathBuf,
+        places: ListedPlaces,
+    ) -> Result<(), &'static str> {
+        if let Some(buffer) = self.results_of(&root, ListOf::Places(places.kind)) {
+            if self.results_differ(buffer) {
+                return Err(editing::EDITED);
+            }
+            self.stop_results_editing(buffer);
+        }
+        self.open_results(Listed::of_places(root, None, places));
+        Ok(())
+    }
+
+    /// Shows the list of `listed` in the selected window, and asks the host to fill it.
+    fn open_results(&mut self, listed: Listed) {
         self.forget_killed_results();
         let kind = listed.places.as_ref().map(|places| places.kind);
         let of = match (kind, &listed.file) {
@@ -245,7 +272,6 @@ impl Editor {
         }
         self.show(buffer);
         self.search_for_list(buffer, listed.places);
-        Ok(())
     }
 
     /// Adds the list of `what` of the project or file named `name`: internal, read-only, not wrapped
@@ -413,7 +439,13 @@ impl Editor {
             if let Some(why) = kind.not_again() {
                 return Err(why);
             }
+            let root = list.root.clone();
             self.stop_results_editing(buffer);
+            if kind == PlacesKind::Breakpoints {
+                let places = self.breakpoint_places(&root);
+                self.search_for_list(buffer, Some(places));
+                return Ok(());
+            }
             return self.list_diagnostics_again(buffer);
         }
         if let Some((root, name, file)) = self.listed_file_now(list)?

@@ -21,6 +21,9 @@ use super::follow::Selected;
 use super::{Editor, Isearch};
 use crate::buffer::{BufferId, Replacement};
 
+/// The name of the internal buffer that keeps every message.
+pub(crate) const MESSAGES: &str = "*Messages*";
+
 /// The messages the editor keeps, as Emacs's `message-log-max`.
 const MAX_MESSAGES: usize = 1000;
 

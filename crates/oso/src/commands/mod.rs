@@ -19,6 +19,7 @@ mod case;
 mod comment;
 mod complete;
 mod cursors;
+mod debug;
 mod defun;
 #[cfg(feature = "dev")]
 mod dev_tools;
@@ -170,6 +171,7 @@ const TABLES: &[&[Command]] = &[
     comment::COMMANDS,
     complete::COMMANDS,
     cursors::COMMANDS,
+    debug::COMMANDS,
     defun::COMMANDS,
     #[cfg(feature = "dev")]
     dev_tools::COMMANDS,
@@ -585,6 +587,9 @@ mod tests {
         "run-test-at-point",
         "run-test-file",
         "run-toggle-output",
+        // Where a debugger stops is the person's, and no agent learns of it (ADR 0371).
+        "debug-toggle-breakpoint",
+        "debug-list-breakpoints",
         // Who may drive the editor.
         "agent-channel-allow",
         "agent-channel-start",

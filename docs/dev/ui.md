@@ -2499,6 +2499,11 @@ server calls unnecessary is faded, keeping its colours, and deprecated code is s
 Hints get no line, sign or count. The modeline shows `lsp` and the counts, `E2 W5 I1`, each in
 its colour ([ADR 0138](adr/0138-language-servers.md)).
 
+A line with a **breakpoint** has a red dot in the sign column, seven eighths of a cell wide, over the
+bar of a diagnostic there, whose left edge stays in view. A fold's line has the dot if a line in the
+fold has one. A file with no language server gets the column with its first breakpoint, and loses it
+with its last ([ADR 0371](adr/0371-a-debugger.md)).
+
 None of these is remembered across starts. Each starts as `[aids]` in `config.toml` says, and
 a switch made with its command stands until that setting changes in the file
 ([ADR 0108](adr/0108-the-user-configuration-file.md)).

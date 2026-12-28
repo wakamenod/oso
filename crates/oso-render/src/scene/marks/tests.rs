@@ -251,3 +251,25 @@ fn a_wave_leaves_the_cursors_cells_whole() {
     let rects: Vec<_> = scene.waves().iter().map(|wave| wave.rect).collect();
     assert_eq!(rects, [[28.0, 25.0, 20.0, 3.0], [58.0, 25.0, 20.0, 3.0]]);
 }
+
+#[test]
+fn a_dot_is_a_disc_in_the_middle_of_its_row_beside_a_bar_in_the_same_cell() {
+    let bars = [Some(Face::DiagnosticWarning), None, None];
+    let dots = [Some(Face::Breakpoint), None, Some(Face::Breakpoint)];
+    let mut scene = Scene::new(LIMITS, theme());
+    // Two rows: the third dot is past the pane.
+    let column = PaneContent::Dots {
+        bars: &bars,
+        dots: &dots,
+    };
+    let panes = [pane(0, rect(1, 2, 2, 1), 0, column)];
+    build(&mut scene, &panes, &mut FakeAtlas::default());
+    assert_eq!(scene.rects().len(), 1, "the bar stays");
+    let [dot] = scene.rounded() else {
+        panic!("one dot");
+    };
+    assert_eq!(dot.fill, theme().foreground(Face::Breakpoint));
+    // In the middle of a cell of 10 by 20 at (28, 28).
+    assert_eq!(dot.rect, [29.0, 34.0, 9.0, 9.0]);
+    assert_eq!(dot.radii, [4.5; 4]);
+}

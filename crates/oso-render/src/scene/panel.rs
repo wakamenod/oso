@@ -87,6 +87,28 @@ pub(super) fn pill(rect: PixelRect, fill: [f32; 4], pt: f32) -> Option<Rounded> 
     .cut(1.0, 0.0, wide)
 }
 
+/// A breakpoint's dot in the cell `rect` (ADR 0371): a disc of `fill` in its middle, seven eighths
+/// of its width, on whole pixels.
+pub(super) fn dot(rect: PixelRect, fill: [f32; 4]) -> Option<Rounded> {
+    let side = (rect.width * 0.875).min(rect.height).round().max(1.0);
+    let disc = PixelRect {
+        x: (rect.x + (rect.width - side) / 2.0).round(),
+        y: (rect.y + (rect.height - side) / 2.0).round(),
+        width: side,
+        height: side,
+    };
+    Rounded {
+        rect: corners(disc),
+        radii: [side / 2.0; 4],
+        fill,
+        outline: [0.0; 4],
+        shadow: [0.0; 4],
+        params: [0.0; 4],
+        bounds: [0.0; 4],
+    }
+    .cut(1.0, 0.0, rect)
+}
+
 /// A device's box `rect` (ADR 0357), its corners of `radius`, filled with `fill`, with a line of
 /// `line` pixels of `outline` just outside it, cut to `clip`.
 pub(super) fn framed(

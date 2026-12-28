@@ -80,6 +80,11 @@ impl Buffer {
         self.breaks.points.toggle(row)
     }
 
+    /// Sets breakpoints on `rows`, in order, in place of any there, each within the text.
+    pub(crate) fn set_breakpoints(&mut self, rows: Vec<usize>) {
+        self.breaks.points.set(rows, self.text.line_count());
+    }
+
     /// What follows a crossing's steps as they are applied, if anything has to.
     pub(super) fn follow_breaks(&self) -> Option<Trail> {
         self.breaks.follows().then(|| Trail::new(self.text.len()))

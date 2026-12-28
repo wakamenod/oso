@@ -13,7 +13,7 @@ use oso_platform::text::CellMetrics;
 
 use super::highlight::RowCells;
 use super::image_pane::draw_icons;
-use super::marks::draw_signs;
+use super::marks::{draw_dots, draw_signs};
 use super::rules::draw_rule;
 use super::text_pane::cursor_cells;
 use super::{Draws, panel};
@@ -167,6 +167,7 @@ pub(super) fn pane_cursor(pane: &Pane<'_>) -> Option<CellRect> {
         | PaneContent::Pill(_)
         | PaneContent::Grid(_)
         | PaneContent::Signs(_)
+        | PaneContent::Dots { .. }
         | PaneContent::Rule { .. }
         | PaneContent::Image(_)
         | PaneContent::Device(_)
@@ -271,6 +272,10 @@ pub(super) fn draw_shapes(
         PaneContent::Pill(face) => draw_pill(draws, (layout, metrics), pane, face),
         PaneContent::Signs(signs) => {
             draw_signs(draws, signs, (layout, pane.rows.screen()), pane.region);
+        }
+        PaneContent::Dots { bars, dots } => {
+            draw_signs(draws, bars, (layout, pane.rows.screen()), pane.region);
+            draw_dots(draws, dots, (layout, pane.rows.screen()), pane.region);
         }
         PaneContent::Icons(icons) => draw_icons(draws, icons, layout, pane.region),
         PaneContent::Rule { ink, above, below } => {

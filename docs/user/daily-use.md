@@ -2093,6 +2093,18 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
 - Agents never start a run through oso, nor read what it wrote. A run has your rights: what an agent wrote runs as your
   own code does.
 
+## Breakpoints
+
+The debugger is being built: you can set breakpoints now, but not start a program under it yet.
+
+- `C-c b b` sets a breakpoint on the cursor's line, or takes it away. With several cursors it sets one on each line, or
+  takes all away if each line has one. A red dot beside the line shows it.
+- A breakpoint stays with its line while you edit, undo, or read the file again. It stays when you kill the buffer too, and is
+  there when you open the file again.
+- `C-c b l` lists the project's breakpoints. `RET` goes to one, `C-o` shows it beside, and `g` makes the list again.
+- oso forgets them when it ends.
+- Agents cannot set, take away or read breakpoints.
+
 ## Claude Code in a plain terminal
 
 `M-x terminal` opens a terminal with your shell.

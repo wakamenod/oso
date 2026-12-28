@@ -34,6 +34,7 @@ pub use conversations::{
 use conversations::{Conversations, Request};
 use lines::Lines;
 pub use lines::{LineRow, LineSearchRequest, LinesEnd};
+pub(in crate::editor) use listing::Listed;
 pub(in crate::editor) use preview::PreviewCellsKey;
 pub use rows::{ProjectSearchHit, ProjectSearchRequest, ProjectSearchRow};
 

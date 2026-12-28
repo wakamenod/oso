@@ -3545,6 +3545,7 @@ pub fn oso_core::editor::Placed::fmt(&self, &mut core::fmt::Formatter<'_>) -> co
 impl core::marker::Copy for oso_core::editor::Placed
 impl core::marker::StructuralPartialEq for oso_core::editor::Placed
 pub enum oso_core::editor::PlacesKind
+pub oso_core::editor::PlacesKind::Breakpoints
 pub oso_core::editor::PlacesKind::Diagnostics
 pub oso_core::editor::PlacesKind::Xrefs(oso_core::editor::XrefKind)
 impl core::clone::Clone for oso_core::editor::PlacesKind
@@ -6009,6 +6010,9 @@ pub fn oso_core::editor::Editor::replace_cells(&self, oso_core::window::WindowId
 pub fn oso_core::editor::Editor::replace_exit(&mut self) -> bool
 pub fn oso_core::editor::Editor::replace_may_begin(&self) -> core::result::Result<(), oso_core::editor::ReplaceError>
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::list_breakpoints(&mut self) -> core::result::Result<(), &'static str>
+pub fn oso_core::editor::Editor::toggle_breakpoints(&mut self) -> core::result::Result<(), &'static str>
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::list_search_results(&mut self) -> core::result::Result<(), &'static str>
 pub fn oso_core::editor::Editor::move_by_result_files(&mut self, isize) -> core::result::Result<(), &'static str>
 pub fn oso_core::editor::Editor::result_at_cursor(&self) -> core::result::Result<oso_core::editor::ResultVisit, &'static str>
@@ -6411,6 +6415,7 @@ pub fn oso_core::editor::GraphFilters::fmt(&self, &mut core::fmt::Formatter<'_>)
 impl core::marker::StructuralPartialEq for oso_core::editor::GraphFilters
 pub struct oso_core::editor::Gutter
 impl oso_core::editor::Gutter
+pub fn oso_core::editor::Gutter::breakpoints(&self) -> &[bool]
 pub fn oso_core::editor::Gutter::rows(&self) -> impl core::iter::traits::iterator::Iterator<Item = (&str, bool)>
 pub fn oso_core::editor::Gutter::signs(&self) -> &[core::option::Option<oso_core::diagnostic::Severity>]
 impl core::default::Default for oso_core::editor::Gutter
