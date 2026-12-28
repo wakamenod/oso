@@ -71,6 +71,7 @@ impl Look {
             | Face::GitSectionHeading
             | Face::GitBranchHead
             | Face::HeaderName
+            | Face::HeaderDevice
             | Face::RequestTitle => FontStyle::Bold,
             Face::SessionEmphasis
             | Face::SessionThinking

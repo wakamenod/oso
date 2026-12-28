@@ -29,7 +29,7 @@ fn at(time: &str) -> Option<String> {
 }
 
 fn says(shown: &Shown, now: Instant) -> (String, String) {
-    (shown.note(), text(&shown.says(now)))
+    (shown.note(false), text(&shown.says(now)))
 }
 
 #[test]
@@ -136,7 +136,7 @@ fn a_still_from_before_a_shutdown_changes_nothing() {
     shown.wanted(now);
     shown.takes();
     shown.took(still(), at("14:26:07"), now);
-    assert_eq!(shown.note(), "still 14:26:07");
+    assert_eq!(shown.note(false), "still 14:26:07");
 }
 
 const SIZE: (u32, u32) = (1206, 2622);
@@ -148,7 +148,7 @@ fn live(now: Instant) -> Shown {
     assert_eq!(shown.watch_due(true), Some(Due::Start));
     shown.watched(1, now);
     assert_eq!(shown.watch_due(true), None);
-    assert_eq!(shown.note(), "still 14:26:05", "until its first frame");
+    assert_eq!(shown.note(false), "still 14:26:05", "until its first frame");
     assert!(shown.due(now + BETWEEN, SEEN), "stills go on until then");
     assert_eq!(shown.framed_by(1, SIZE), Some(true));
     shown
@@ -159,7 +159,7 @@ fn a_live_device_says_so_and_takes_no_stills() {
     let now = Instant::now();
     let mut shown = live(now);
     assert_eq!(shown.framed_by(1, SIZE), Some(false), "nothing new to say");
-    let says_live = ("live".into(), "iPhone 17 is live.".into());
+    let says_live = ("live · keys: oso".into(), "iPhone 17 is live.".into());
     assert_eq!(says(&shown, now), says_live);
     assert_eq!(shown.shape(), SIZE);
     // Neither a reload nor `g` asks for a still, and one on its way changes nothing.
@@ -175,7 +175,7 @@ fn a_live_device_says_so_and_takes_no_stills() {
     assert_eq!(shown.shape(), (SIZE.1, SIZE.0));
     // But one that says the device is off counts.
     shown.took(Err(Lost::Off), None, now);
-    assert_eq!(shown.note(), "off");
+    assert_eq!(shown.note(false), "off");
     assert_eq!(shown.watch_due(true), Some(Due::Stop));
 }
 
@@ -185,7 +185,7 @@ fn a_hidden_device_has_no_live_picture_and_no_late_frame_of_it() {
     let mut shown = live(now);
     assert_eq!(shown.watch_due(false), Some(Due::Stop));
     shown.unwatched(at("14:27:00"), now);
-    assert_eq!(shown.note(), "still 14:27:00");
+    assert_eq!(shown.note(false), "still 14:27:00");
     assert_eq!(shown.framed_by(1, SIZE), None);
     assert!(!shown.live_ended(1, &Ended::NoBuffer, None, now));
     assert_eq!(shown.watch_due(false), None);
@@ -201,11 +201,11 @@ fn a_frame_on_its_way_when_the_device_goes_off_does_not_turn_it_on_again() {
     let mut shown = live(now);
     shown.is_off();
     assert_eq!(shown.framed_by(1, SIZE), None);
-    assert_eq!(shown.note(), "off");
+    assert_eq!(shown.note(false), "off");
     assert_eq!(shown.watch_due(true), Some(Due::Stop));
     // Nor are there words for how its helper ended.
     assert!(!shown.live_ended(1, &Ended::NoBuffer, None, now));
-    assert_eq!(shown.note(), "off");
+    assert_eq!(shown.note(false), "off");
     assert_eq!(shown.watch_due(true), None);
 }
 
@@ -215,12 +215,12 @@ fn a_live_picture_that_stops_leaves_stills_until_it_is_asked_for_again() {
     let mut shown = live(now);
     // Its helper starts again: stills go on until its next frame.
     shown.stopped(1, at("14:27:00"), now);
-    assert_eq!(shown.note(), "still 14:27:00");
+    assert_eq!(shown.note(false), "still 14:27:00");
     assert!(shown.due(now, SEEN));
     assert_eq!(shown.framed_by(1, SIZE), Some(true));
     let ended = Ended::Helper(End::Mismatch);
     assert!(shown.live_ended(1, &ended, at("14:28:00"), now));
-    assert_eq!(shown.note(), "still 14:28:00");
+    assert_eq!(shown.note(false), "still 14:28:00");
     assert!(shown.due(now, SEEN));
     for seen in [true, false, true] {
         assert_eq!(shown.watch_due(seen), None, "not by itself");
@@ -242,7 +242,7 @@ fn a_device_its_helper_saw_go_off_or_away_is_as_a_still_would_have_said() {
         assert!(!shown.turned_on);
         // The still on its way is of before.
         shown.took(still(), at("14:27:01"), now);
-        assert_eq!(shown.note(), note);
+        assert_eq!(shown.note(false), note);
         assert_eq!(shown.watch_due(true), None);
         // Turned on again, it is live again.
         shown.boots(Arc::default(), now);
@@ -289,12 +289,12 @@ fn only_a_live_picture_whose_device_says_so_is_touched_and_its_header_says_if_no
     assert_eq!(shown.touchable(), None);
     shown.framed_by(1, (300, 600)).unwrap();
     assert_eq!(
-        (shown.touchable(), shown.note().as_str()),
-        (Some(1), "live")
+        (shown.touchable(), shown.note(false).as_str()),
+        (Some(1), "live · keys: oso")
     );
     assert!(shown.told_hands(1, Some(false)), "the header changes");
     assert_eq!(shown.touchable(), None);
-    assert_eq!(shown.note(), "live · no touch");
+    assert_eq!(shown.note(false), "live · no touch");
     // Of another run: nothing.
     assert!(!shown.told_hands(7, Some(true)));
     assert_eq!(shown.touchable(), None);
@@ -302,12 +302,20 @@ fn only_a_live_picture_whose_device_says_so_is_touched_and_its_header_says_if_no
     shown.told_hands(1, Some(true));
     shown.stopped(1, at("14:26:05"), now);
     assert_eq!((shown.touchable(), shown.refuses()), (None, false));
-    assert_eq!(shown.note(), "still 14:26:05");
+    assert_eq!(shown.note(false), "still 14:26:05");
     // Shown anew, it is not known yet.
     shown.unwatched(None, now);
     shown.watched(2, now);
     shown.framed_by(2, (300, 600)).unwrap();
-    assert_eq!((shown.touchable(), shown.note().as_str()), (None, "live"));
+    assert_eq!(
+        (shown.touchable(), shown.note(false).as_str()),
+        (None, "live · keys: oso")
+    );
+    // One that takes them says who has them.
+    shown.told_hands(2, Some(true));
+    assert_eq!(shown.note(true), "live · keys: device");
+    shown.told_hands(2, Some(false));
+    assert_eq!(shown.note(true), "live · no touch");
 }
 
 #[test]

@@ -1,6 +1,6 @@
-//! What commands ask of the host for a device pane (ADR 0357, step 1), and what the host notes of
-//! the devices for the commands and the headers: each one's buffer and label, those oso turned
-//! on, and whether one is waited for.
+//! What commands ask of the host for a device pane (ADR 0357, step 1), what the host notes of the
+//! devices for the commands and the headers: each one's buffer and label, those oso turned on, and
+//! whether one is waited for; and which device has the person's keys (step 4).
 //!
 //! Must not depend on: `command` or `keymap`, or the host's threads, files or processes; the
 //! host runs `simctl` and draws the picture.
@@ -9,13 +9,23 @@
 //!   a device shows is the person's.
 //! - It is killed as a person's buffer is. The host asks about a device it turned on once its
 //!   buffer is gone.
+//! - While a device has the keys, its buffer counts as one that may hold secrets, whether or not a
+//!   password is typed. Only the window it was handed them in gives them, and nothing carries it.
+
+use std::fmt;
 
 use super::Editor;
-use crate::buffer::{Buffer, BufferId, Mode};
+use crate::buffer::{Buffer, BufferId, Mode, Verdict};
+use crate::key::KeyPress;
+use crate::window::WindowId;
 
 /// What a device's note begins with, and its header says beside the selected text, while a still is
 /// its picture: one that moves no more would look as one that does (ADR 0314, as amended).
 pub const DEVICE_STILL: &str = "still";
+/// What the header of a device says at its right while what is typed goes to it.
+pub const DEVICE_KEYS: &str = "live · keys: device";
+/// What it says while a device that can have them does not.
+pub const OSO_KEYS: &str = "live · keys: oso";
 
 /// What a command asks of the host for a device.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -42,6 +52,36 @@ pub enum DeviceRequest {
     ShutDownAtExit,
     /// `C-g`: wait for no boot any more, which goes on.
     StopWaiting,
+    /// Give the device `buffer` shows in the selected window the person's keys, if it takes any.
+    HandOver(BufferId),
+    /// Press `key` on the device `buffer` shows, if it has the person's keys.
+    Key { buffer: BufferId, key: TypedKey },
+    /// Paste into the device `buffer` shows, as its own Command-V does.
+    Paste { buffer: BufferId, paste: Paste },
+}
+
+/// A key for a device. Printed for debugging it says not which.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct TypedKey(pub KeyPress);
+
+impl fmt::Debug for TypedKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("TypedKey(..)")
+    }
+}
+
+/// A kill for a device's pasteboard. Printed for debugging it says nothing of the text.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Paste {
+    pub text: String,
+    /// It counts as secret, and stays on the device's pasteboard as any other.
+    pub secret: bool,
+}
+
+impl fmt::Debug for Paste {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Paste(..)")
+    }
 }
 
 /// What the editor knows of the devices.
@@ -53,6 +93,10 @@ pub(super) struct Devices {
     /// The names of those oso turned on and may shut down.
     turned_on: Vec<String>,
     waits: bool,
+    /// The window and the buffer of the device that has the person's keys.
+    keys: Option<(WindowId, BufferId)>,
+    /// The next key goes to it whatever it is.
+    quoted: bool,
 }
 
 impl Editor {
@@ -101,6 +145,75 @@ impl Editor {
         self.devices.waits = waits;
     }
 
+    /// Gives the device the selected window shows the person's keys: its buffer counts as one that
+    /// may hold secrets from now on. Whether there is one.
+    pub fn give_device_keys(&mut self) -> bool {
+        self.take_device_keys_back();
+        let (window, buffer) = self.tiled();
+        if !is_device(buffer) {
+            return false;
+        }
+        let (window, id) = (window.id(), window.buffer());
+        if let Some(buffer) = self.buffer_mut(id) {
+            buffer.set_device_keys(true);
+        }
+        (self.devices.keys, self.devices.quoted) = (Some((window, id)), false);
+        self.note_secret_shown();
+        true
+    }
+
+    /// The keys are oso's again. Whether a device had them.
+    pub fn take_device_keys_back(&mut self) -> bool {
+        let Some((_, id)) = self.devices.keys.take() else {
+            return false;
+        };
+        if let Some(buffer) = self.buffer_mut(id) {
+            buffer.set_device_keys(false);
+        }
+        true
+    }
+
+    /// The device's buffer that has the person's keys, also while a prompt or a float of oso's
+    /// reads them. A window left, or one that shows another buffer, gives them no more.
+    pub fn device_with_keys(&self) -> Option<BufferId> {
+        let (window, id) = self.devices.keys?;
+        let tiled = self.tiled().0;
+        (tiled.id() == window && tiled.buffer() == id && self.buffer(id).is_some()).then_some(id)
+    }
+
+    /// The device's buffer that gets the next key, unless something else of oso's reads it: none
+    /// while a prompt or a float is open.
+    pub fn device_reads_keys(&self) -> Option<BufferId> {
+        let id = self.device_with_keys()?;
+        let selected = self.current().0;
+        (self.prompts.is_empty() && selected.id() == self.tiled().0.id()).then_some(id)
+    }
+
+    /// Sends the next key to the device that has the keys, one of oso's own among them, or not.
+    pub fn quote_device_key(&mut self, quoted: bool) {
+        self.devices.quoted = quoted;
+    }
+
+    /// Whether the next key goes to the device that has the keys whatever it is.
+    pub fn device_key_quoted(&self) -> bool {
+        self.devices.quoted && self.device_with_keys().is_some()
+    }
+
+    /// Takes the keys back from a device whose window was left or shows something else. Whether it
+    /// did.
+    pub fn settle_device_keys(&mut self) -> bool {
+        self.device_with_keys().is_none() && self.take_device_keys_back()
+    }
+
+    /// Whether any window shows a buffer that may hold secrets for another reason than that a
+    /// device has the person's keys (ADR 0357, step 4).
+    pub fn shows_secret_but_a_devices(&self) -> bool {
+        self.windows.iter().any(|window| {
+            let buffer = self.shown(window);
+            buffer.is_secret() && buffer.verdict() != Verdict::DeviceKeys
+        })
+    }
+
     /// Whether a device's boot is waited for.
     pub fn device_waits(&self) -> bool {
         self.devices.waits
@@ -110,6 +223,11 @@ impl Editor {
 /// Whether `buffer` shows a device.
 pub(super) fn is_device(buffer: &Buffer) -> bool {
     buffer.is_internal() && buffer.mode() == Mode::Device
+}
+
+/// Whether `buffer` shows a device that what is typed goes to.
+pub(super) fn keys_of(buffer: &Buffer) -> bool {
+    is_device(buffer) && buffer.mode_note() == DEVICE_KEYS
 }
 
 /// [`DEVICE_STILL`] for a device `buffer` shows by a still, or nothing.
@@ -123,7 +241,9 @@ pub(super) fn still_of(buffer: &Buffer) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use super::{DEVICE_STILL, DeviceRequest};
+    use super::{DEVICE_KEYS, DEVICE_STILL, DeviceRequest, OSO_KEYS, Paste, TypedKey};
+    use std::str::FromStr;
+
     use crate::buffer::Mode;
     use crate::editor::{Editor, Status};
 
@@ -150,6 +270,117 @@ mod tests {
         assert!(editor.buffer(id).is_none());
     }
 
+    /// An editor whose one window shows a device that has the keys.
+    fn typing() -> (Editor, crate::buffer::BufferId) {
+        let mut editor = Editor::default();
+        let id = editor.add_device("*device: iPhone 17*", "iPhone 17 · iOS 26.5");
+        editor.show(id);
+        assert!(editor.give_device_keys());
+        (editor, id)
+    }
+
+    #[test]
+    fn a_device_with_the_keys_counts_as_secret_until_they_go_back() {
+        let (mut editor, id) = typing();
+        assert_eq!(editor.device_reads_keys(), Some(id));
+        assert!(editor.shows_secret() && !editor.shows_secret_but_a_devices());
+        let verdict = editor.buffer(id).unwrap().verdict();
+        assert!(!verdict.may_be_copied(), "no emergency copy holds it");
+        assert!(editor.take_device_keys_back());
+        assert!(!editor.shows_secret());
+        assert_eq!(editor.device_with_keys(), None);
+        assert!(!editor.take_device_keys_back(), "once");
+    }
+
+    #[test]
+    fn only_a_devices_window_gives_its_keys() {
+        let mut editor = Editor::default();
+        assert!(!editor.give_device_keys());
+        assert!(!editor.shows_secret());
+    }
+
+    #[test]
+    fn a_window_that_shows_another_buffer_or_a_buffer_killed_gives_them_no_more() {
+        let (mut editor, id) = typing();
+        assert!(!editor.settle_device_keys(), "nothing changed");
+        let other = editor.add_internal_buffer("*other*", Mode::Fundamental);
+        editor.show(other);
+        assert_eq!(editor.device_with_keys(), None);
+        assert!(editor.settle_device_keys());
+        editor.show(id);
+        assert!(!editor.shows_secret() && editor.device_with_keys().is_none());
+        assert!(editor.give_device_keys());
+        editor.kill_by_person(id, false).unwrap();
+        assert!(editor.settle_device_keys());
+    }
+
+    #[test]
+    fn a_prompt_reads_the_keys_and_the_device_has_them_again_after_it() {
+        let (mut editor, id) = typing();
+        editor.ask("Really?", "ignore").unwrap();
+        assert_eq!(editor.device_reads_keys(), None);
+        assert_eq!(editor.device_with_keys(), Some(id));
+        assert!(!editor.settle_device_keys());
+        editor.quit();
+        assert_eq!(editor.device_reads_keys(), Some(id));
+    }
+
+    #[test]
+    fn a_keyboard_macro_that_starts_takes_the_keys_back_first() {
+        let (mut editor, _) = typing();
+        editor.macro_start().unwrap();
+        assert!(editor.macro_recording());
+        assert_eq!(editor.device_with_keys(), None);
+        let key = crate::key::KeyPress::from_str("a").unwrap();
+        editor.macro_record([crate::editor::MacroEvent::Key(key)]);
+        editor.macro_end().unwrap();
+        assert!(editor.give_device_keys());
+        editor.macro_call(Some(1)).unwrap();
+        assert!(editor.macro_replaying());
+        assert_eq!(editor.device_with_keys(), None);
+    }
+
+    #[test]
+    fn a_paste_printed_for_debugging_says_nothing_of_its_text() {
+        let paste = Paste {
+            text: "hunter2".into(),
+            secret: true,
+        };
+        let buffer = Editor::default().window().buffer();
+        let shown = format!("{:?}", DeviceRequest::Paste { buffer, paste });
+        assert!(
+            shown.contains("Paste(..)") && !shown.contains("hunter2"),
+            "{shown}"
+        );
+        let key = TypedKey(crate::key::KeyPress::from_str("C-q").unwrap());
+        let shown = format!("{:?}", DeviceRequest::Key { buffer, key });
+        assert!(
+            shown.contains("TypedKey(..)") && !shown.contains('q'),
+            "{shown}"
+        );
+    }
+
+    #[test]
+    fn dictation_is_refused_in_a_device_whoever_has_the_keys() {
+        let (mut editor, _) = typing();
+        let why = "Dictation cannot type here: the buffer is read-only";
+        assert_eq!(editor.dictation_target().err(), Some(why));
+        editor.take_device_keys_back();
+        assert_eq!(editor.dictation_target().err(), Some(why));
+    }
+
+    #[test]
+    fn the_next_key_is_the_devices_whatever_it_is_only_while_it_has_the_keys() {
+        let (mut editor, _) = typing();
+        editor.quote_device_key(true);
+        assert!(editor.device_key_quoted());
+        editor.take_device_keys_back();
+        assert!(!editor.device_key_quoted());
+        // Handed over again, nothing is left of it.
+        editor.give_device_keys();
+        assert!(!editor.device_key_quoted());
+    }
+
     #[test]
     fn its_header_says_the_device_and_its_state() {
         let mut editor = Editor::default();
@@ -161,9 +392,10 @@ mod tests {
         assert_eq!(status.name_parts(), ("--", "device  iPhone 17 · iOS 26.5"));
         assert_eq!(status.state, "still 14:26:05");
         assert_eq!(status.still, DEVICE_STILL);
-        for note in ["live", "booting", "off", "failed", "gone"] {
+        for note in [OSO_KEYS, DEVICE_KEYS, "booting", "off", "failed", "gone"] {
             editor.set_mode_note(id, note.to_owned());
             editor.status_into(editor.window().id(), &mut status);
+            assert_eq!(status.device_keys, note == DEVICE_KEYS);
             assert_eq!((status.still, status.state.as_str()), ("", note));
         }
     }

@@ -159,6 +159,8 @@ struct Now {
     undoing: bool,
     /// How long since the person last typed, if they have.
     since_typed: Option<Duration>,
+    /// A device has the person's keys (ADR 0357, step 4), which is told as their typing.
+    device_has_keys: bool,
 }
 
 /// Why the channel may run nothing `now`, if it may not (ADR 0085).
@@ -196,7 +198,7 @@ fn waits(now: &Now) -> Option<&'static str> {
     if now.undoing {
         return Some("an undo or a redo goes on; try again in a moment");
     }
-    if now.since_typed.is_some_and(|since| since < PERSON_TYPING) {
+    if now.device_has_keys || now.since_typed.is_some_and(|since| since < PERSON_TYPING) {
         return Some("the person is typing; try again in a moment");
     }
     None
@@ -541,7 +543,7 @@ impl App {
     pub(super) fn agent_waits(&self) -> Option<&'static str> {
         let prompts = self.editor.prompts();
         waits(&Now {
-            shows_secret: self.editor.shows_secret(),
+            shows_secret: self.editor.shows_secret_but_a_devices(),
             // One that waits for the person too (ADR 0315).
             agents_question: prompts.iter().any(|prompt| prompt.from_agent())
                 || !self.editor.waiting_prompts().is_empty(),
@@ -560,6 +562,7 @@ impl App {
             macro_running: self.editor.macro_recording() || self.editor.macro_replaying(),
             undoing: self.editor.crossing().is_some(),
             since_typed: self.agent.typed.last.map(|at| at.elapsed()),
+            device_has_keys: self.editor.device_with_keys().is_some(),
         })
     }
 
@@ -614,6 +617,23 @@ mod tests {
             ..Now::default()
         };
         assert_eq!(waits(&now), Some("the person has a float open"));
+    }
+
+    /// The same words as while they type anywhere else.
+    #[test]
+    fn a_device_with_the_persons_keys_is_told_as_their_typing() {
+        let (device, types) = (
+            Now {
+                device_has_keys: true,
+                ..Now::default()
+            },
+            Now {
+                since_typed: Some(Duration::ZERO),
+                ..Now::default()
+            },
+        );
+        assert!(waits(&device).is_some());
+        assert_eq!(waits(&device), waits(&types));
     }
 
     #[test]

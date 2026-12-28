@@ -34,7 +34,7 @@ use objc2_core_foundation::{CFRetained, CGSize};
 use objc2_foundation::{NSError, NSString, NSUUID};
 use objc2_io_surface::{IOSurfaceLockOptions, IOSurfaceRef};
 use oso_device::limits::Layout;
-use oso_device::message::{Button, Finger, Point};
+use oso_device::message::{Button, Finger, Point, Typed};
 use oso_platform::library::Library;
 
 use calls::{Counts, Nothing, Register, Unregister, Untyped, class_object, gives, items, knows};
@@ -368,6 +368,12 @@ impl Screen for Simulator {
     fn press(&mut self, button: Button) {
         if let Some(hands) = &mut self.hands {
             hands.press(button);
+        }
+    }
+
+    fn key(&mut self, key: Typed) {
+        if let Some(hands) = &mut self.hands {
+            hands.key(key);
         }
     }
 }

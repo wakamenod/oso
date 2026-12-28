@@ -193,6 +193,7 @@ impl Rows {
                 Face::KeyListKey
                 | Face::KeyListGroup
                 | Face::HeaderName
+                | Face::HeaderDevice
                 | Face::RequestTitle
                 | Face::Key
                 | Face::MenuKey

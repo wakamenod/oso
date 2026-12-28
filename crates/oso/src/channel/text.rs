@@ -11,7 +11,7 @@ use std::ops::Range;
 use std::sync::mpsc;
 use std::thread;
 
-use oso_core::buffer::{Buffer, BufferId, WhyWithheld};
+use oso_core::buffer::{Buffer, BufferId, Verdict, WhyWithheld};
 use oso_core::editor::Editor;
 use oso_core::rope::Rope;
 use oso_core::sum_tree::Bias;
@@ -238,6 +238,10 @@ fn file_refusal(buffer: &Buffer) -> Option<&'static str> {
 
 /// Why the text of a buffer that may hold secrets, or is not judged yet, is refused.
 fn withheld(buffer: &Buffer) -> Option<&'static str> {
+    // As at any other time, so that it does not tell who has the keys (ADR 0357).
+    if buffer.verdict() == Verdict::DeviceKeys {
+        return Some(PERSONS);
+    }
     buffer.why_withheld().map(|why| match why {
         WhyWithheld::Loading => LOADING,
         WhyWithheld::Secret => WITHHELD,

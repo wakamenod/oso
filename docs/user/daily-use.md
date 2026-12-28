@@ -967,8 +967,25 @@ finger is. A click on the black frame only selects the window.
 | `l` | press the lock button: the screen goes off, or dims, or comes on again | `device-lock` |
 | `o` | turn it on its side, or upright again | `device-rotate` |
 | `s` | save a picture as a new PNG file, without the frame | `device-save-picture` |
+| `i`, `RET` | give the device your keys | `device-hand-over` |
+| `C-g` | take them back | `device-take-back` |
+| `M-v` | paste into the device | `device-paste` |
 | `k` | shut the device down, after a question | `device-shutdown` |
 | `q` | close the window; the device stays on | `quit-window` |
+
+After `i` or `RET`, what you type goes to the device, and the name in the header and a ring around the
+device are orange. oso cannot tell whether a field is for a password.
+
+- oso keeps `C-x`, `C-c`, `C-g`, `C-q`, `C-u`, `C-h`, `M-x`, `M-v`, the zoom keys and those with Super.
+  `C-q` sends the next key to the device, whichever it is.
+- Your input method is off there, and a character with no key of its own, such as `あ`, is not typed.
+  Copy it and use `M-v`.
+- `M-v` pastes the newest kill, or what another app copied later, at most 1 MiB of text. The device may ask
+  first: click the button there that allows the paste. A copied secret goes there too, and stays on the device's
+  pasteboard.
+- If the device's keyboard still underlines what you typed, a click on another field may not hold: look where
+  the cursor is before you type a password.
+- What you type goes to no list of recent keys, keyboard macro or log.
 
 - While a device turns on, `C-g` stops waiting. The device goes on turning on; `g` looks again.
 - oso asks before it shuts down a device it turned on: when you kill its buffer, and once for all of

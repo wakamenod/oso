@@ -131,7 +131,8 @@ pub(super) fn push_state(
         | Verdict::SecretName
         | Verdict::Passphrase
         | Verdict::Yanked
-        | Verdict::EchoOff => {
+        | Verdict::EchoOff
+        | Verdict::DeviceKeys => {
             out.push_str(NO_POSITION);
             out.push_str(GAP);
         }

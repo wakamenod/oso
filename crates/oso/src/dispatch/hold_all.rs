@@ -8,7 +8,7 @@
 use std::collections::VecDeque;
 use std::panic::{self, AssertUnwindSafe};
 
-use oso_core::buffer::EditError;
+use oso_core::buffer::{BufferId, EditError};
 use oso_core::command::Effects;
 use oso_core::editor::Editor;
 use oso_core::key::KeyPress;
@@ -32,6 +32,8 @@ const DROPPED: &str = "Keys typed meanwhile dropped: a prompt opened";
 /// reads the system clipboard.
 pub(super) enum Held {
     Key(KeyPress, bool),
+    /// A key for the device this buffer shows (ADR 0357, step 4).
+    Device(KeyPress, bool, BufferId),
     Text {
         text: String,
         commit: bool,
@@ -137,6 +139,10 @@ impl Dispatcher {
                 Held::Key(key, from_socket) => {
                     self.from_socket = from_socket;
                     self.as_held(editor, |this, editor| this.handle_key(editor, key))
+                }
+                Held::Device(key, from_socket, id) => {
+                    self.from_socket = from_socket;
+                    self.held_for_device(editor, key, id)
                 }
                 Held::Text {
                     text,

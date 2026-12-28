@@ -305,6 +305,43 @@ pub(super) fn kill(
     Ok(())
 }
 
+/// What a paste into another program takes, as `yank` would: the newest kill, or what another app
+/// put on the clipboard since, or the Nth newest;
+/// its text, whether it counts as secret, and why the clipboard was not read.
+pub(super) fn to_paste(
+    ctx: &mut Ctx<'_>,
+    args: Args,
+) -> Result<(String, bool, Option<&'static str>), CommandError> {
+    let unread = match ctx.clipboard() {
+        Some(FromClipboard::Text {
+            text,
+            concealed,
+            fingerprint,
+        }) => {
+            ctx.editor
+                .take_from_clipboard(text.clone(), *concealed, *fingerprint);
+            None
+        }
+        Some(FromClipboard::TooLarge) => Some("Clipboard text too large; pasted the newest kill"),
+        Some(FromClipboard::NoAnswer) => Some("Clipboard not read; pasted the newest kill"),
+        Some(FromClipboard::Own | FromClipboard::Nothing) | None => None,
+    };
+    let ring = ctx.editor.kill_ring();
+    let len = ring.len().max(1);
+    let n = match args.raw() {
+        None | Some(Prefix::Universal(_)) => 0,
+        Some(prefix) => prefix
+            .value()
+            .saturating_sub(1)
+            .rem_euclid(len.cast_signed())
+            .unsigned_abs(),
+    };
+    let entry = ring
+        .get(n)
+        .ok_or_else(|| CommandError::new("Kill ring is empty"))?;
+    Ok((entry.joined(), entry.is_secret(), unread))
+}
+
 fn yank(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     let unread = match ctx.clipboard() {
         Some(FromClipboard::Text {

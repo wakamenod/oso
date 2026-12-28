@@ -1,6 +1,6 @@
 # 0357. A device pane: the iOS Simulator in a window
 
-- Status: Accepted (the author, 2026-12-25), steps 1 to 3 built, steps 4 to 8 not yet
+- Status: Accepted (the author, 2026-12-25), steps 1 to 4 built, steps 5 to 8 not yet
 - Date: 2026-12-25
 
 ## Context
@@ -421,6 +421,153 @@ finger moved by a hair:
 - **One of the 31 drags threw the page** by about 2,200 points, though the finger had rested for 0.2 s. The cause is not
   known, and 7 repeats did not show it.
 
+### Step 4: keys and paste
+
+The author chose on 2026-12-28 what the person sees, the keys oso keeps, `M-v`, that another window takes the keys back,
+that a secret kill is pasted too, and secure input.
+
+**Who has the keys**
+
+- **oso has them until `i` or `RET`** in the buffer of a live device that takes touches. Then the device has them.
+- **`C-g` takes them back.** So does selecting another window or showing another buffer in this one, and a
+  device that is hidden, goes off, stops being live, takes no touch any more or gets another helper. A `C-g` that closes
+  a prompt or a menu of oso's does only that.
+- **What only interrupts gives them back to the device afterwards:** a prompt, a menu, a key sequence, a composition, or
+  oso losing the focus. If they went to oso instead, the next letters of a password would run `h`, `k` or `l`.
+- **`M-x` does not take them back.** Its prompt reads the keys while it is open. The command it runs then acts, and the
+  device has the keys again, unless the command did one of the things above. The same holds after `C-x`, `C-h` and
+  `C-c`.
+- **A tap hands nothing over.** oso cannot see whether it hit a text field.
+- **No restart, reload or new start carries it.** oso has the keys then.
+- **Where the device takes none,** `i` and `RET` say why, as a click does, and oso keeps the keys.
+
+**What the person sees.** The header ends in one of `live · keys: oso`, `live · keys: device` and
+`live · no touch`. While the device has the keys, the name in the header and a wide ring around the device are orange,
+and the echo area says `Keys go to iPhone 17. C-g takes them back`. While something of oso's reads the keys, the header
+says `keys: oso` and the ring is gone. So the ring means one thing: what is typed now goes to the device. **oso does not
+know that a field is for a password,** and says nothing about it.
+
+**Which keys oso keeps:** those it keeps in a web page, so that there is one list to learn. `C-q` sends
+the next key to the device whatever it is, and is the way to each of them.
+
+| oso keeps | The device gets it only after `C-q` |
+|---|---|
+| `C-x`, `C-c`, `C-g`, `C-q` | Control with that letter. iOS does nothing with it that is known; an app may |
+| `C-u`, `C-h` | Control-U and Control-H, which delete in some fields |
+| `M-x` | Command-X, cut |
+| `M-v` | Command-V, the device's own paste: what was copied in the device |
+| `M-=`, `M-+`, `M--`, `M-0` | The zoom of an app such as Safari |
+| `` C-` ``, `C-~`, `` C-M-` ``, `C-S-h`, `C-S-l` | The same keys |
+| Every key with Super, which is Option on a Mac, and with it Hyper | Option with an arrow, which moves by words, and Option's special characters |
+
+Everything else goes: letters, `RET`, `TAB`, `DEL`, `ESC`, arrows, function keys, `C-SPC`, and Command with other keys,
+such as `M-c`, `M-a` and `M-z`.
+
+**What goes to the device**
+
+- **A key is always a whole press:** its modifiers and the key go down and come up in one message to the helper, which
+  sends them without a pause. So no key is ever held on the device, and none has to be lifted when oso loses the focus,
+  asks something, restarts or is killed. What this gives up: a key held down in a game.
+- **A key the person holds** is pressed again at each repeat of the system's. The repeats go only where the first press
+  went: a held `i`, `RET` or `C-g` types nothing on the other side.
+- **Codes are those of a US keyboard.** oso sends the key that gives the character there. If the device is set to
+  another hardware keyboard, some signs come out differently. A character with no such key, such as `あ` or `é`, is not
+  sent, and the echo area says that a paste can bring it, without naming it.
+- **The Mac's input method is off** while the device has the keys. Japanese is composed by the device's own keyboard, or
+  pasted.
+- **oso keeps nothing for later.** At most 64 keys wait for the helper; past that, the newest is dropped, and the echo
+  area says so. Keys that the helper did not begin when the device is hidden, the keys go back to oso or oso ends are
+  dropped.
+- **The protocol becomes version 3,** with three messages more. oso sends a key: its code and its modifiers, a byte
+  each, checked against the keys oso knows. The helper says when it is done with one, and nothing of which, so that oso
+  can count those that wait. And oso says that the keys went back to it: the helper then drops those it has not begun.
+
+**Where a typed key could be seen.** oso cannot tell a password from other text, so **the device's buffer counts as one
+that may hold secrets while the device has the keys,** as a terminal does while its program reads a password (ADR 0120,
+Q17). It counts so for all that time, whether or not a password is typed. That turns on [ADR
+0073](0073-secure-input-in-secret-buffers.md)'s secure input too: no other program of the Mac can listen to the keys,
+and other apps' global shortcuts, a dictation's among them, do nothing meanwhile.
+
+| Place | What keeps a key out of it | Test |
+|---|---|---|
+| oso's log, `*Messages*`, the echo area | Nothing says a key, its code, how many came or when; the log is held as around any secret | Type a known word with every log level on, and look for it and for a line a key |
+| A keyboard macro | A key for the device is never recorded. While one is recorded or replayed, `i`, `RET` and `M-v` are refused and say so; starting one takes the keys back first | Record around a hand-over and replay it: the device gets nothing |
+| The key list, `C-h k` | A key that goes on is never part of a sequence of oso's. `C-h k` says "goes to the device" and sends nothing | The list stays closed; the device gets nothing |
+| Recent keys, `view-lossage` | One line `<hidden>` for a run of them, with no number. A letter typed in the buffer while oso has the keys is hidden too, as it may be a password typed too early | Type in both states and read `*Lossage*` |
+| The dev socket | `get-state` says only who has the keys. Timings leave these keys out, and a screenshot is refused, as iOS shows a password's last letter for a moment. A release has no such socket | Ask for each while the device has the keys |
+| The agent channel | It has no state for a device's buffer, and does not say who has the keys. Its picture of oso paints the window over | Ask for state, text and picture |
+| The helper | Its error output goes nowhere, it writes no file, and the message's type prints no code | Print the message for debugging; the helper's test gets a key and writes nothing |
+| A crash | The emergency save copies no device buffer. A panic names no key. macOS's own crash report holds the stacks and registers of oso or of the helper, which in rare cases could hold one key's code | The emergency save's test; the rest is a limit |
+| A restart | The state handed over has neither the keys that wait nor who had them | Restart with the device having the keys |
+
+**Paste**
+
+- **`M-v` pastes, whoever has the keys,** and changes nothing about that. On a Mac it is Command-V.
+- **It pastes what `C-y` would:** the newest kill, or the Mac's clipboard if another app wrote it later. oso reads the
+  clipboard only then, and only its text. macOS gives a text only whole; oso keeps one of at most 1 MiB, and lets a
+  longer one go at once and refuses the paste, saying why. Nothing to paste says so.
+- **How:** `xcrun simctl pbcopy UDID` gets the text on its standard input, never as an argument, with a UTF-8 locale, on
+  the devices' thread, for at most 10 s. When it has ended well, the helper presses Command-V. Keys typed meanwhile wait
+  behind it. If it fails, or the device is hidden, goes off or its window is left first, nothing is pressed and the keys
+  that waited are dropped.
+- **The text stays on the device's pasteboard afterwards,** until something else is copied there. It takes the place of
+  what was there, and any app on the device can ask iOS for it. oso does not clear it: it cannot know when the app has
+  read it, and it never reads the device's pasteboard. After `pbcopy` ended, a text whose Command-V was not sent stays
+  there too.
+- **A secret kill is pasted as any other** (the author, 2026-12-28). That is one from a buffer that may hold secrets,
+  such as one oso withholds from agents, or one that a password manager marked concealed on the Mac's clipboard. The
+  person's `M-v` is enough, and oso asks nothing. The secret then stays on the device's pasteboard like any text,
+  without a mark, and an app on the device can try to read it.
+- **iOS asks before it pastes.** In the trial of 2026-12-28 Safari got Command-V, and iOS then asked whether it may
+  paste from "CoreSimulatorBridge", with Don't Allow and Allow Paste. The person answers on the device, with a click.
+  oso sees neither the question nor the answer, and never answers it.
+- **The echo area says only what oso knows,** in a plain line: `Sent to iPhone 17. If it asks, allow the paste there`.
+  For a secret kill, `The secret stays on its pasteboard.` stands between the two. If the text got there and Command-V
+  was not sent, it says `Not pasted, but the text is on iPhone 17's pasteboard`. If the keys are taken back while
+  Command-V waits for the helper, which may have pressed it by then, it says `The text is on iPhone 17's pasteboard. It
+  may not have been pasted`.
+- **The text itself is never shown or logged,** nor its length, also when `pbcopy` fails: the echo area then says that
+  the paste failed, in oso's own words, and what `simctl` wrote is dropped unread.
+- **The kill ring's rules stay as they are** ([ADR 0074](0074-the-kill-ring-and-the-clipboard.md)). The entry stays
+  secret, what comes from the clipboard is judged as for `C-y`, and what a passphrase prompt deletes is in no ring and
+  so cannot be pasted.
+- **Tests:** a kill of each kind reaches the stand-in `simctl` on its standard input and in no argument; with `pbcopy`
+  failing, and printing the text itself, neither the echo area, `*Messages*` nor the log has it.
+
+**Dictation** ([ADR 0175](0175-dictation-through-typewhisper.md))
+
+- **oso's own dictation does not type into a device.** `s-d` stays oso's key. A start in the device's buffer is refused,
+  whoever has the keys, as in any read-only buffer, and the microphone stays off.
+- **One that was started elsewhere goes on** when the keys are handed over, and `s-d` stops it. Its words go where it
+  began, or to the kill ring if that place is gone, and never to the device by themselves. From the kill ring, `M-v`
+  pastes them.
+- **TypeWhisper's own Command-V for those words is dropped,** as everywhere: the look at that key comes before the
+  device gets any. Keys typed during the look, at most 0.2 s, go on to the device in order, and are dropped if it has
+  lost the keys by then.
+- **A dictation begun with TypeWhisper's own shortcut is not oso's.** Its Command-V is an `M-v` like the person's, so in
+  the device's buffer its words are pasted into the device. With secure input on, that shortcut probably does nothing.
+- **Tests:** a start is refused in both states; words that come due after a hand-over reach their buffer and the device
+  gets nothing, neither the words nor the Command-V.
+
+**Commands,** all `Person`: `device-hand-over` (`i`, `RET`), `device-take-back` (`C-g`), `device-send-next-key` (`C-q`)
+and `device-paste` (`M-v`).
+
+**An agent can do none of it:** hand over the keys, type to the device or paste. The agent channel has no request for
+it, the commands refuse it, and it has no keys to send. While the device has the keys the person counts as busy, so that
+no question of an agent's opens under their typing, and nothing an agent asks for selects another window.
+
+**Not in this step:** composing Japanese in the pane with the Mac's input method, holding a key down, and choosing the
+device's keyboard.
+
+**What the trials of 2026-12-28 showed:** Safari gets Command-V from this service, and iOS asks before each paste. Once
+the paste is allowed, the text arrives whole, Japanese and 90 000 characters too. `C-SPC` changes the device's keyboard.
+60 keys sent at once arrived, in order. Both keyboards tried were Japanese ones, which hold letters as unfinished text
+until it is confirmed. A space or an arrow then acts on that text. Sent at once after the letters, the space did nothing
+and the arrow acted out of order; 500 ms after them, both worked. Command-A and DEL took one character of such a text,
+not all. A tap on another field did not hold while there was such a text: the focus went back, and a second tap held.
+oso sees neither the text nor the focus. **Not known yet:** how short the gap between keys may be, and how an English
+keyboard acts.
+
 ### Steps 3 to 8, in outline
 
 Each gets its section here, approved by the author, before its code.
@@ -429,8 +576,6 @@ Each gets its section here, approved by the author, before its code.
 - **Step 3.** Input goes to the simulator's own input service, after a check that it answers. If it stops, the header
   says so; oso does not restart anything in the device to repair it. There are two ways to send input, and both work
   with Device Hub open or closed. The one that can be asked whether it answers is used.
-- **Step 4.** Keys go to oso until `i` or `RET` hands them over, and the header says which. `C-g` takes them back, and
-  `Esc` goes to the device.
 - **Step 7.** `device-lend` names the agent and the device and says that the agent sees all it shows. The loan ends when
   the buffer or the agent goes, oso restarts, or the person takes it back. An agent never boots, erases or installs,
   reads no pasteboard and grants no permission.

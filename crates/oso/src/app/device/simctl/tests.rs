@@ -160,3 +160,41 @@ fn a_call_ends_at_its_limit_and_when_stopped() {
     // Stopped before it starts, nothing runs.
     assert_eq!(simctl.boot(&phone(), &handle), Err(Failed::Stopped));
 }
+
+/// The text comes on standard input, whole, and in no argument.
+#[test]
+fn a_paste_is_on_standard_input_and_in_no_argument() {
+    let script = "echo \"$* $LC_ALL\" > \"$0.log\"\ncat > \"$0.text\"\n";
+    let scratch = Scratch::new("pastes", script);
+    // Past what a pipe holds, with what another encoding would break.
+    for text in [
+        "\u{3042}\u{1f600} 'q' \"$HOME\" \\ \n-x".to_owned(),
+        "abcdefg\n".repeat(100_000),
+    ] {
+        let pasted = (scratch.simctl(LONG)).copy(&phone(), text.clone(), &Handle::default());
+        assert_eq!(pasted, Ok(()));
+        let read = |name| fs::read_to_string(scratch.0.join(name)).unwrap();
+        assert_eq!(read("fake.log"), format!("pbcopy {PHONE} en_US.UTF-8\n"));
+        assert!(read("fake.text") == text, "whole");
+    }
+}
+
+#[test]
+fn a_paste_that_fails_says_nothing_of_what_was_written() {
+    for (name, script, said) in [
+        ("paste-prints", "cat\ncat >&2\nexit 1\n", "simctl failed"),
+        // It reads none of it.
+        ("paste-shut", "echo SECRET >&2\nexit 3\n", "simctl failed"),
+        ("paste-hangs", "exec sleep 600\n", "xcrun took too long"),
+    ] {
+        let limit = if name == "paste-hangs" {
+            Duration::from_millis(300)
+        } else {
+            LONG
+        };
+        let text = "SECRET ".repeat(50_000);
+        let failed =
+            (Scratch::new(name, script).simctl(limit)).copy(&phone(), text, &Handle::default());
+        assert_eq!(failed, Err(said), "{name}");
+    }
+}

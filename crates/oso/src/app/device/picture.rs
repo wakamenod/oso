@@ -98,6 +98,9 @@ impl App {
         }
         let now = Instant::now();
         let mut asks = Vec::new();
+        // The window whose device gets what is typed.
+        let selected = self.editor.tiled().0;
+        let ring = (self.keys_go_to_device(selected.buffer())).then(|| selected.id());
         let Devices { shown, touch, .. } = &mut self.devices;
         for shown in shown {
             if !shown.framed() {
@@ -116,7 +119,8 @@ impl App {
                 }
                 let cells = (regions.text.rows, regions.text.columns);
                 let held = touch.held(*window, shown.buffer);
-                if let Some(device) = drawn(shown, area, cells, held, now) {
+                let ring = ring == Some(*window);
+                if let Some(device) = drawn(shown, area, cells, (held, ring), now) {
                     out.push(ImageDrawn {
                         window: *window,
                         shows: ImageShows::Device(device),
@@ -196,12 +200,12 @@ impl App {
 }
 
 /// `shown` in a window of `area` pixels and `cells`, its rows and columns, with the button's
-/// finger `held` there.
+/// finger `held` there, and the `ring` while what is typed goes to it.
 fn drawn(
     shown: &Shown,
     area: (u32, u32),
     cells: (usize, usize),
-    held: Option<Point>,
+    (held, ring): (Option<Point>, bool),
     now: Instant,
 ) -> Option<DeviceDrawn> {
     let frame = DeviceFrame::fitted(area, shown.shape())?;
@@ -218,6 +222,7 @@ fn drawn(
         frame,
         image,
         finger: held.map(|at| frame.place((at.x, at.y))),
+        ring,
         rows,
     })
 }

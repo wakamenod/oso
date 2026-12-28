@@ -1,5 +1,6 @@
 //! A device's screen in its frame (ADR 0357): the picture, or an empty dark screen with words, in
-//! an even black band with a thin grey line around it, the same for every device.
+//! an even black band with a thin grey line around it, the same for every device; and room for a ring
+//! around that, which shows while what is typed goes to the device (step 4).
 //!
 //! Must not depend on: `atlas`, `cells`, `grid`, `rows`, `scene`, `shape`, `text` or the
 //! GPU, but for the type of a frame it holds.
@@ -7,9 +8,11 @@
 use super::{PaneImage, Span};
 use crate::live::LiveImage;
 
-/// The band around the screen, and the line around the band, as parts of its short side.
+/// The band around the screen, and the line around the band, as parts of the screen's short side.
 const BAND: f32 = 0.035;
 const LINE: f32 = 0.006;
+/// The ring outside the line, for which there is always room, so that nothing moves as it shows.
+const RING: f32 = 0.018;
 
 /// What [`PaneContent::Device`](super::PaneContent::Device) shows.
 pub struct DeviceView<'a> {
@@ -19,6 +22,8 @@ pub struct DeviceView<'a> {
     /// Where a finger is on the picture, in pixels from the pane's top left: a faint circle goes
     /// there.
     pub finger: Option<[u32; 2]>,
+    /// Whether what is typed goes to it: an orange ring is around its frame.
+    pub ring: bool,
     /// Rows over the screen, from the pane's top row and first column, in light colours whatever
     /// the theme: a [`Face::Key`](super::Face::Key)'s in blue, any other's in grey.
     pub words: &'a [&'a [Span<'a>]],
@@ -49,10 +54,10 @@ impl DeviceFrame {
             return None;
         }
         let (width, height) = (f64::from(shape.0), f64::from(shape.1));
-        let around = 2.0 * f64::from(BAND + LINE) * width.min(height);
+        let around = 2.0 * f64::from(BAND + LINE + RING) * width.min(height);
         let scale =
             (f64::from(room.0) / (width + around)).min(f64::from(room.1) / (height + around));
-        // The band and the line are rounded, each side by a pixel at most.
+        // The band, the line and the ring are rounded, each by a pixel at most on both sides.
         let whole = |side: f64| {
             #[expect(
                 clippy::cast_possible_truncation,
@@ -60,7 +65,7 @@ impl DeviceFrame {
                 reason = "a side within the room, which is a u32"
             )]
             let whole = (side * scale).floor() as u32;
-            whole.saturating_sub(4)
+            whole.saturating_sub(6)
         };
         let (width, height) = (whole(width), whole(height));
         (width > 0 && height > 0).then(|| Self {
@@ -78,6 +83,11 @@ impl DeviceFrame {
             from + u32::try_from(along).unwrap_or(side)
         };
         [along(left, width, x), along(top, height, y)]
+    }
+
+    /// The width of the ring, in pixels.
+    pub(crate) fn ring(self) -> f32 {
+        (self.short() * RING).round().max(1.0)
     }
 
     /// The width of the black band and of the line around it, in pixels.
@@ -126,11 +136,11 @@ impl DeviceFrame {
 mod tests {
     use super::DeviceFrame;
 
-    /// The frame's outer size: the screen, its band and its line.
+    /// The frame's outer size: the screen, its band, its line and the ring.
     fn outer(frame: DeviceFrame) -> (f32, f32) {
         let (band, line) = frame.widths();
         let [_, _, width, height] = frame.screen;
-        let around = 2.0 * (band + line);
+        let around = 2.0 * (band + line + frame.ring());
         (width as f32 + around, height as f32 + around)
     }
 

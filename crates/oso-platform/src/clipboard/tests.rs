@@ -104,6 +104,33 @@ fn text_over_the_bound_is_not_read() {
     assert_eq!(read(&clipboard, &events), Contents::TooLarge);
 }
 
+/// A read's own bound holds to the byte, never past the clipboard's, and for that read alone.
+#[test]
+fn a_read_with_a_bound_of_its_own_keeps_nothing_past_it() {
+    const MIB: usize = 1024 * 1024;
+    let (say, events) = std::sync::mpsc::channel();
+    let clipboard = Clipboard::start(Source::Memory, 2 * MIB, move |event| {
+        let _ = say.send(event);
+    })
+    .unwrap();
+    let read = |most| {
+        clipboard.read_at_most(most);
+        match events.recv_timeout(Duration::from_secs(60)).unwrap() {
+            Event::Read(Contents::Text { text, .. }) => Some(text.len()),
+            Event::Read(Contents::TooLarge) => None,
+            other => panic!("{other:?}"),
+        }
+    };
+    let holds = |len| clipboard.memory().unwrap().set("x".repeat(len), false);
+    holds(MIB);
+    assert_eq!(read(MIB), Some(MIB));
+    holds(MIB + 1);
+    assert_eq!(read(MIB), None);
+    assert_eq!(read(usize::MAX), Some(MIB + 1), "that read alone");
+    holds(2 * MIB + 1);
+    assert_eq!(read(usize::MAX), None);
+}
+
 #[test]
 fn a_concealed_write_reaches_the_clipboard_marked() {
     let (clipboard, events) = memory();

@@ -9,6 +9,7 @@
 //! Must not depend on: the app's internals, or what the tests of the devices' and the frames'
 //! threads and of the helper's client check.
 
+use std::ffi::OsStr;
 use std::fs;
 use std::time::{Duration, Instant};
 
@@ -20,10 +21,10 @@ use super::images::bmp;
 use super::png::{Png, near};
 use super::typing;
 
-const PATIENCE: Duration = Duration::from_secs(20);
+pub(super) const PATIENCE: Duration = Duration::from_secs(20);
 const UDID: &str = "0A1B2C3D-0000-4000-8000-00000000000A";
 
-const RED: [u8; 3] = [255, 0, 0];
+pub(super) const RED: [u8; 3] = [255, 0, 0];
 const BLUE: [u8; 3] = [0, 0, 255];
 const GREEN: [u8; 3] = [0, 255, 0];
 /// How long a flow looks whether a device gets a touch it must not get.
@@ -33,7 +34,8 @@ const LEVELS: u8 = 24;
 /// The stills' colour.
 const YELLOW: [u8; 3] = [255, 255, 0];
 
-/// What `simctl` answers: one iPhone that is on, and yellow stills.
+/// What `simctl` answers: one iPhone that is on, yellow stills, and pastes, whose text goes into
+/// `pasted` (step 4).
 const SIMCTL: &str = r#"#!/bin/sh
 at=${0%/*}
 echo "$2" >> "$at/calls"
@@ -41,21 +43,34 @@ echo "$2" >> "$at/calls"
 case $2 in
   list) cat "$at/list" ;;
   io) for into; do :; done; cat "$at/still" > "$into" ;;
+  pbcopy)
+    echo "$* $LC_ALL" >> "$at/pastes"
+    cat > "$at/pasted"
+    while [ -e "$at/paste-waits" ]; do sleep 0.05; done
+    if [ -e "$at/paste-fails" ]; then cat "$at/pasted"; cat "$at/pasted" >&2; exit 1; fi ;;
 esac
 "#;
 
-struct Flow {
-    scratch: Scratch,
-    app: App,
+pub(super) struct Flow {
+    pub(super) scratch: Scratch,
+    pub(super) app: App,
     /// Where the finger was last, and how often it moved in its place.
     place: String,
     stirs: usize,
+    /// How much of what the device got was read. The file is never emptied, as the helper may write
+    /// between the look and that.
+    read: usize,
 }
 
 impl Flow {
     /// oso with the device open beside its text, and that window selected. The helper does what
     /// `does` says; with none there is no helper.
-    fn new(name: &str, does: Option<&str>) -> Self {
+    pub(super) fn new(name: &str, does: Option<&str>) -> Self {
+        Self::with_env(name, does, &[])
+    }
+
+    /// [`Self::new`], with more variables set.
+    pub(super) fn with_env(name: &str, does: Option<&str>, more: &[(&str, &OsStr)]) -> Self {
         let scratch = Scratch::new(name);
         let at = scratch.path().to_owned();
         let simctl = scratch.write("simctl", SIMCTL.as_bytes());
@@ -74,15 +89,14 @@ impl Flow {
         fs::create_dir(at.join("xcode")).expect("a made-up Xcode");
         let config = scratch.write("config.toml", b"");
         set_mode(&config, 0o644);
-        let mut app = App::start_with_config_and_env(
-            &at,
-            &config,
-            &[
-                ("OSO_DEV_SIMCTL", simctl.as_os_str()),
-                ("OSO_DEV_DEVICE_HELPER", helper.as_os_str()),
-                ("DEVELOPER_DIR", at.join("xcode").as_os_str()),
-            ],
-        );
+        let xcode = at.join("xcode");
+        let mut set = vec![
+            ("OSO_DEV_SIMCTL", simctl.as_os_str()),
+            ("OSO_DEV_DEVICE_HELPER", helper.as_os_str()),
+            ("DEVELOPER_DIR", xcode.as_os_str()),
+        ];
+        set.extend_from_slice(more);
+        let mut app = App::start_with_config_and_env(&at, &config, &set);
         app.wait_until_ready();
         app.call("window-focus", None);
         app.send_keys(&format!("M-x {} RET", typing("device-open")));
@@ -102,10 +116,11 @@ impl Flow {
             app,
             place: String::new(),
             stirs: 0,
+            read: 0,
         }
     }
 
-    fn does(&self, word: &str) {
+    pub(super) fn does(&self, word: &str) {
         // Whole at once: the helper may read it at any time.
         let new = self.scratch.write("does-next", word.as_bytes());
         fs::rename(new, self.scratch.path().join("device-does")).expect("the word");
@@ -113,7 +128,7 @@ impl Flow {
 
     /// The process IDs of the helpers started, each told by its line, which names the device and
     /// the Xcode.
-    fn helpers(&self) -> Vec<u32> {
+    pub(super) fn helpers(&self) -> Vec<u32> {
         let log = fs::read_to_string(self.scratch.path().join("device-log")).unwrap_or_default();
         let xcode = self.scratch.path().join("xcode");
         log.lines()
@@ -134,7 +149,7 @@ impl Flow {
 
     /// The middle of the screen, whose picture is `colour`, and its width and height, in pixels
     /// of the window.
-    fn screen(&mut self, colour: [u8; 3]) -> ([f64; 2], (u32, u32)) {
+    pub(super) fn screen(&mut self, colour: [u8; 3]) -> ([f64; 2], (u32, u32)) {
         self.shows(colour);
         let [left, top, right, bottom] = edges(&self.app.screenshot(), colour).map(f64::from);
         let size = extent(&self.app.screenshot(), colour);
@@ -145,13 +160,13 @@ impl Flow {
     }
 
     /// Whether the window's pixel there is `colour`.
-    fn is(&mut self, colour: [u8; 3], [x, y]: [f64; 2]) -> bool {
+    pub(super) fn is(&mut self, colour: [u8; 3], [x, y]: [f64; 2]) -> bool {
         let shot = self.app.screenshot();
         let at = (y as usize * shot.width as usize + x as usize) * 4;
         near(&shot.rgba[at..at + 4], colour, LEVELS)
     }
 
-    fn mouse(&mut self, action: &str, button: &str, [x, y]: [f64; 2]) {
+    pub(super) fn mouse(&mut self, action: &str, button: &str, [x, y]: [f64; 2]) {
         let mut params = json!({ "at": { "x": x, "y": y } });
         params[action] = if action == "move" {
             json!(true)
@@ -168,11 +183,14 @@ impl Flow {
 
     /// Waits until the device got `lines` more than were read before, and takes them. A finger that
     /// rests stirs in its place: those moves are only counted.
-    fn touched(&mut self, lines: usize) -> Vec<String> {
+    pub(super) fn touched(&mut self, lines: usize) -> Vec<String> {
         let path = self.scratch.path().join("device-touched");
         let started = Instant::now();
         loop {
-            let got = fs::read_to_string(&path).unwrap_or_default();
+            let all = fs::read_to_string(&path).unwrap_or_default();
+            // A line without its end is still being written.
+            let end = all.rfind('\n').map_or(self.read, |at| at + 1);
+            let got = &all[self.read..end];
             let mut place = self.place.clone();
             let (new, stirs): (Vec<&str>, Vec<&str>) = got.lines().partition(|line| {
                 let (does, at) = line.split_once(' ').unwrap_or((line, ""));
@@ -180,7 +198,7 @@ impl Flow {
                 does != "moves" || before != at
             });
             if new.len() >= lines && (lines > 0 || started.elapsed() > QUIET) {
-                let _ = fs::write(&path, "");
+                self.read = end;
                 self.stirs += stirs.len();
                 let new = new.into_iter().map(str::to_owned).collect();
                 self.place = place;
@@ -197,12 +215,12 @@ impl Flow {
         assert_eq!(self.touched(1), ["down 50 50"]);
     }
 
-    fn says(&mut self, wanted: &str) -> Value {
+    pub(super) fn says(&mut self, wanted: &str) -> Value {
         (self.app).wait_for(wanted, |state| text(state).contains(wanted))
     }
 
     /// Waits until the window shows a picture of `colour`, and gives its width and height.
-    fn shows(&mut self, colour: [u8; 3]) -> (u32, u32) {
+    pub(super) fn shows(&mut self, colour: [u8; 3]) -> (u32, u32) {
         let started = Instant::now();
         loop {
             let size = extent(&self.app.screenshot(), colour);
@@ -225,7 +243,7 @@ fn text(state: &Value) -> String {
 }
 
 /// The width and height of what is `colour`.
-fn extent(shot: &Png, colour: [u8; 3]) -> (u32, u32) {
+pub(super) fn extent(shot: &Png, colour: [u8; 3]) -> (u32, u32) {
     let [left, top, right, bottom] = edges(shot, colour);
     (right.saturating_sub(left), bottom.saturating_sub(top))
 }
@@ -243,7 +261,7 @@ fn edges(shot: &Png, colour: [u8; 3]) -> [u32; 4] {
     [left, top, right, bottom]
 }
 
-fn gone(pid: u32) {
+pub(super) fn gone(pid: u32) {
     let started = Instant::now();
     while process_exists(pid) {
         assert!(started.elapsed() < PATIENCE, "the helper {pid} runs on");

@@ -7,6 +7,7 @@
 
 use std::time::Instant;
 
+use oso_core::buffer::BufferId;
 use oso_core::buffer::Mode;
 use oso_core::key::{Key, KeyPress, NamedKey};
 use oso_core::window::{WheelRemainder, WindowId};
@@ -76,18 +77,23 @@ pub(super) struct HeldKey {
     pressed: Option<KeyPress>,
     /// It does nothing more until it is pressed again.
     once: Option<KeyPress>,
+    /// The device's buffer the first press went to, if one: its repeats go nowhere else (ADR 0357,
+    /// step 4).
+    device: Option<BufferId>,
 }
 
 impl HeldKey {
-    /// `key` was pressed, which answers `once` or repeats.
-    fn pressed(&mut self, key: KeyPress, once: bool) {
+    /// `key` was pressed, which answers `once` or repeats, and goes to `device` if it names one.
+    fn pressed(&mut self, key: KeyPress, once: bool, device: Option<BufferId>) {
         self.pressed = Some(key);
+        self.device = device;
         self.once = once.then_some(key);
     }
 
-    /// Whether the repeat of `key`, which would answer `once` where it goes, is dropped.
-    fn drops(&self, key: KeyPress, once: bool) -> bool {
-        once || self.once == Some(key)
+    /// Whether the repeat of `key`, which would answer `once` where it goes, or go to `device`, is
+    /// dropped.
+    fn drops(&self, key: KeyPress, once: bool, device: Option<BufferId>) -> bool {
+        once || self.once == Some(key) || self.device != device
     }
 
     /// The key pressed last did what its chord asks: its repeats, which alone are text, do nothing.
@@ -123,12 +129,13 @@ impl App {
             let sequence = self.dispatcher.keys_in_progress();
             let sends = mode == Mode::Composer && self.dispatcher.sends_from_composer(key);
             let once = sends || answers_once(mode, question, sequence, key);
+            let device = self.dispatcher.device_for(&self.editor, key);
             if input.repeat {
-                if self.held_key.drops(key, once) {
+                if self.held_key.drops(key, once, device) {
                     return;
                 }
             } else {
-                self.held_key.pressed(key, once);
+                self.held_key.pressed(key, once, device);
             }
             self.dispatcher.set_key_repeats(input.repeat);
             if self.note_key_for_agent(key) {
@@ -602,29 +609,29 @@ mod tests {
     fn a_held_key_does_nothing_where_oso_moved_point() {
         use super::HeldKey;
         let mut held = HeldKey::default();
-        held.pressed(key("DEL"), false);
-        assert!(!held.drops(key("DEL"), false), "it repeats");
+        held.pressed(key("DEL"), false, None);
+        assert!(!held.drops(key("DEL"), false, None), "it repeats");
         held.point_moved();
-        assert!(held.drops(key("DEL"), false));
-        assert!(!held.drops(key("C-f"), false), "another one");
-        held.pressed(key("DEL"), false);
-        assert!(!held.drops(key("DEL"), false), "pressed again");
-        held.pressed(key("y"), true);
-        assert!(held.drops(key("y"), false), "it answered");
+        assert!(held.drops(key("DEL"), false, None));
+        assert!(!held.drops(key("C-f"), false, None), "another one");
+        held.pressed(key("DEL"), false, None);
+        assert!(!held.drops(key("DEL"), false, None), "pressed again");
+        held.pressed(key("y"), true, None);
+        assert!(held.drops(key("y"), false, None), "it answered");
         // One that did nothing as point came, wherever point goes then.
-        held.pressed(key("RET"), true);
+        held.pressed(key("RET"), true, None);
         held.point_moved();
-        assert!(held.drops(key("RET"), false));
+        assert!(held.drops(key("RET"), false, None));
         // `A` on a space's row of `*Spaces*`: held, it closes that space and no other.
-        held.pressed(key("A"), false);
+        held.pressed(key("A"), false, None);
         held.point_moved();
-        assert!(held.drops(key("A"), false));
+        assert!(held.drops(key("A"), false, None));
         // `C-c y` in a composer, held: no `y` goes into the draft, until it is pressed again.
-        held.pressed(key("y"), false);
+        held.pressed(key("y"), false, None);
         held.chord_done();
-        assert!(held.drops(key("y"), false));
-        held.pressed(key("y"), false);
-        assert!(!held.drops(key("y"), false));
+        assert!(held.drops(key("y"), false, None));
+        held.pressed(key("y"), false, None);
+        assert!(!held.drops(key("y"), false, None));
     }
 
     /// `RET` that sends from a composer sends once however long it is held, also when it was
@@ -640,12 +647,12 @@ mod tests {
         let sends = dispatcher.sends_from_composer(key("RET"));
         assert!(sends);
         let mut held = HeldKey::default();
-        held.pressed(key("RET"), sends);
-        assert!(held.drops(key("RET"), sends));
+        held.pressed(key("RET"), sends, None);
+        assert!(held.drops(key("RET"), sends, None));
         // Pressed in a prompt, where it repeats, and held as the composer comes back.
-        held.pressed(key("RET"), false);
-        assert!(!held.drops(key("RET"), false));
-        assert!(held.drops(key("RET"), sends));
+        held.pressed(key("RET"), false, None);
+        assert!(!held.drops(key("RET"), false, None));
+        assert!(held.drops(key("RET"), sends, None));
     }
 
     #[test]

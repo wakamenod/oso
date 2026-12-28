@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use oso_device::channel::Channel;
 use oso_device::limits::Layout;
-use oso_device::message::{Asked, Button, Finger, PROTOCOL_VERSION, Point, Told, Words};
+use oso_device::message::{Asked, Button, Finger, PROTOCOL_VERSION, Point, Told, Typed, Words};
 use oso_platform::control::ControlStream;
 use oso_platform::shared_map::SharedMap;
 
@@ -19,11 +19,12 @@ use super::{News, NoScreen, Now, Screen, serve};
 /// What the made-up screen shows, which the test changes, and its picture's number.
 type Shown = Arc<Mutex<(Now, u64)>>;
 
-/// What the made-up device was asked with a finger or a button.
+/// What the made-up device was asked with a finger, a button or a key.
 #[derive(Debug, PartialEq, Eq)]
 enum Did {
     Touch(Finger, u16),
     Press(Button),
+    Key(u8),
 }
 
 /// Whether it takes touches, and what it was asked.
@@ -58,6 +59,10 @@ impl Screen for MadeUp {
 
     fn press(&mut self, button: Button) {
         self.1.lock().unwrap().1.push(Did::Press(button));
+    }
+
+    fn key(&mut self, key: Typed) {
+        self.1.lock().unwrap().1.push(Did::Key(key.code()));
     }
 }
 
@@ -129,6 +134,11 @@ impl Oso {
     fn touch(&self, finger: Finger, x: u16) {
         let at = Point { x, y: 7 };
         self.channel.ask(Asked::Touch { finger, at }).unwrap();
+    }
+
+    fn key(&self, code: u8) {
+        let key = Typed::new(code, 0).unwrap();
+        self.channel.ask(Asked::Key(key)).unwrap();
     }
 
     /// What the device was asked, once oso's end is closed and the helper went. oso closes it
@@ -422,4 +432,64 @@ fn a_device_that_takes_no_touches_gets_none_and_forgets_its_finger() {
     oso.takes(false);
     oso.channel.ask(Asked::Press(Button::Home)).unwrap();
     assert_eq!(oso.did(1), [Did::Touch(Finger::Down, 3)]);
+}
+
+#[test]
+fn keys_go_in_their_order_and_oso_is_told_of_each_done_also_one_no_device_took() {
+    let oso = Oso::new(Now::Nothing);
+    oso.key(4);
+    assert_eq!(oso.told(), Told::Typed, "before the device takes any");
+    oso.takes(true);
+    oso.touch(Finger::Down, 1);
+    oso.key(5);
+    oso.key(6);
+    for _ in 0..2 {
+        assert_eq!(oso.told(), Told::Typed);
+    }
+    let did = [Did::Touch(Finger::Down, 1), Did::Key(5), Did::Key(6)];
+    // The finger comes up as oso goes.
+    assert_eq!(oso.did(3)[..3], did);
+}
+
+#[test]
+fn a_device_that_hangs_as_the_keys_go_back_types_none_it_had_not_begun_and_those_after() {
+    let oso = Oso::new(Now::Nothing);
+    oso.takes(true);
+    let hands = Arc::clone(&oso.hands);
+    let hangs = hands.lock().unwrap();
+    oso.touch(Finger::Down, 1);
+    oso.key(5);
+    oso.key(6);
+    // More of them than the channel holds: once the last is written, the first was read.
+    for _ in 0..60_000 {
+        oso.channel.ask(Asked::Forget).unwrap();
+    }
+    oso.key(7);
+    drop(hangs);
+    for _ in 0..3 {
+        assert_eq!(oso.told(), Told::Typed, "also of those dropped");
+    }
+    assert_eq!(oso.did(2)[..2], [Did::Touch(Finger::Down, 1), Did::Key(7)]);
+}
+
+#[test]
+fn a_key_that_still_waits_when_oso_goes_is_dropped() {
+    let oso = Oso::new(Now::Nothing);
+    oso.takes(true);
+    let hands = Arc::clone(&oso.hands);
+    let hangs = hands.lock().unwrap();
+    oso.touch(Finger::Down, 1);
+    oso.key(5);
+    drop(oso.channel);
+    // It goes with its screen still hanging.
+    oso.ended.recv_timeout(Duration::from_secs(20)).unwrap();
+    drop(hangs);
+    let until = Instant::now() + Duration::from_secs(20);
+    while Arc::strong_count(&oso.shown) > 1 {
+        assert!(Instant::now() < until, "the screen goes");
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    // The finger only if it was down before oso went.
+    let did = std::mem::take(&mut hands.lock().unwrap().1);
+    assert!(!did.contains(&Did::Key(5)), "{did:?}");
 }

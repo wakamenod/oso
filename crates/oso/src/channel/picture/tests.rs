@@ -235,6 +235,26 @@ fn a_page_s_header_is_never_drawn() {
     }
 }
 
+/// A device's header and the ring around it say who has the person's keys: neither is in a picture,
+/// which is the same whoever has them (ADR 0357, step 4).
+#[test]
+fn a_device_s_header_and_its_ring_are_never_drawn_whoever_has_the_keys() {
+    let mut editor = beside(|editor| editor.add_device("*device: iPhone 17*", "iPhone 17"));
+    editor.set_window_line(WindowLine::Header);
+    editor.other_window(1);
+    let before = plan(&editor, grid(), SURFACE, None).unwrap();
+    assert!(editor.give_device_keys());
+    let plan = plan(&editor, grid(), SURFACE, None).unwrap();
+    assert_eq!(plan.shown, [left_area(&editor)]);
+    assert_eq!((&plan.shown, plan.copy), (&before.shown, before.copy));
+    let device = editor.frame().windows()[1].1;
+    assert_eq!(device.header.rows, 1);
+    // The ring is inside the text's area.
+    for cells in [device.header, device.text] {
+        assert!(plan.copy.intersection(on_surface(cells)).is_none());
+    }
+}
+
 #[test]
 fn one_window_is_its_area_alone_or_text_s_reason() {
     let editor = beside(|editor| editor.add_buffer(secret()));

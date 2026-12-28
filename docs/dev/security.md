@@ -959,8 +959,9 @@ features beyond the browser (T11).
 - `xcrun simctl` ([ADR 0357](adr/0357-a-device-pane.md)), on macOS only, starts only for the person's
   device commands (`Reach::Person`) and for the stills of a device they opened, while a window shows it
   and oso has the focus, also after a restart. It runs as `/usr/bin/xcrun`, with no shell, at the root
-  directory, with the base variables and `DEVELOPER_DIR`. No project, file or agent starts it. It is asked for five things:
-  the list, a boot, the wait for one, a still and a shutdown. All but the list name the device by a
+  directory, with the base variables and `DEVELOPER_DIR`. No project, file or agent starts it. It is asked for
+  six things: the list, a boot, the wait for one, a still, a shutdown and, from step 4, a paste. All but the
+  list name the device by a
   UDID that reads as a UUID, never as `booted`. Each call has a limit: 10 s, and 180 s for a boot's
   wait; 4 MiB is read of a list and 64 KiB of what another call says. Past it, and at oso's exit, oso
   ends its own child's group. A boot goes on in the system's simulator service. oso shuts a device down
@@ -998,6 +999,37 @@ features beyond the browser (T11).
   a live device through the helper's channel, as a point of its screen or one of two buttons. Only a device
   whose window shows it live is touched, and nothing is touched while oso has not the focus or a prompt is
   open. An agent has no way to touch or turn a device.
+- **Typing on a device** (ADR 0357, step 4): while the person has handed the keys over with `i` or `RET`, what
+  they type goes through oso and the helper to the device, passwords included. oso cannot tell a password from
+  other text, so the device's buffer counts as one that may hold secrets for all that time, whether or not a
+  password is typed: secure input is on, the log is held, the recent keys show `<hidden>`, no keyboard macro
+  records a key, and the dev socket gives no picture and no timing. No key is held on the device: each is sent
+  as a whole press. oso keeps the keys that wait, at most 64, in memory only, and drops them when the device
+  is hidden, the keys go back to oso or oso ends. A restart carries none and gives the keys back to oso. The
+  header and a ring around the device show who has the keys. **What is left:** the person may type a password
+  while oso has the keys, where letters run the buffer's commands; they reach no log and show as `<hidden>`
+  too. macOS's own report of a crash could hold the code of one key.
+- **Pasting to a device** (ADR 0357, step 4) runs only by the person's `device-paste`. It reads the newest
+  kill, or the Mac's clipboard if another app wrote it later. oso reads the clipboard only then, and only its text.
+  macOS gives a text only whole; oso keeps one of at most 1 MiB, and lets a longer one go at once and refuses the
+  paste, saying why. It gives the text to
+  `xcrun simctl pbcopy UDID` on its standard input, never as an argument, for at most 10 s. The helper then
+  presses Command-V. **The text stays on the device's pasteboard,** where any app on the device can ask for
+  it, and oso does not clear it. oso never reads the device's pasteboard. **A kill that counts as secret is
+  pasted too** (the author, 2026-12-28), with no question of oso's: one from a buffer that may hold secrets, or one a
+  password manager marked concealed on the Mac's clipboard. The echo area says afterwards that it stays there,
+  and never shows the text, which is in no log either, also when `pbcopy` fails: what `simctl` wrote is then
+  dropped unread. **What is left:** the secret stays on the device's pasteboard, unmarked, until something
+  else is copied there, and an app on the device can try to read it. oso's rules for secret kills hold on the
+  Mac and end at that pasteboard.
+- **Dictation and a device** (ADR 0175, ADR 0357, step 4): oso starts no dictation in a device's buffer, and
+  the words of one begun elsewhere never go to the device by themselves. The Command-V that TypeWhisper sends
+  for one begun with its own shortcut is a paste like the person's: any app the person let control the Mac can
+  send oso such a key.
+- **An agent can neither hand over the keys, type to a device nor paste into it.** The four commands are
+  `Reach::Person`, and the agent channel has no request for any of it and does not say who has the keys. While
+  the device has them, no question of an agent's opens and nothing it asks for selects another window, so that
+  a password's next letters do not land elsewhere.
 - The device helper itself, `oso-device-helper`, on macOS only, loads one private framework of Apple's,
   CoreSimulator, from `/Library/Developer/PrivateFrameworks`, which only root can write, and nothing from an
   Xcode. No other program of oso's loads or calls that. The helper also calls the system's `libxpc`, and two
@@ -1007,7 +1039,9 @@ features beyond the browser (T11).
   that framework runs with the person's rights, though never in oso's process, which holds every buffer. It
   gets a device's UDID, an Xcode's path, its channel and the memory for its frames. It opens no window, uses no
   network, writes no file and starts no process. It sends a device only what the person does on it: one finger,
-  and its home and lock buttons, to the simulator's own input service, and no event to macOS. It first asks that
+  its home and lock buttons and, from step 4, the keys handed over and a paste's Command-V, to the simulator's
+  own input service, and no event to macOS. It writes no key anywhere: its error output goes nowhere. It first
+  asks that
   service whether it answers, with a message that presses nothing. Each private call of an object is made only
   after the object was asked for it and its type, so one that a new Xcode changed is a reason in words. A function
   of `libxpc` can be asked only whether it is there: were its type another one day, the helper might fall.

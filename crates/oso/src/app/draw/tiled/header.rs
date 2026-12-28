@@ -11,7 +11,8 @@
 //!   project and the space; the encoding unless it is `UTF-8 LF`; `Def`; and a review's key for
 //!   its keys.
 //! - **Strengths (ADR 0354):** the selected window's name is bold; at the right the state is quiet,
-//!   and the position and where the window belongs are faint. Warnings keep their colours.
+//!   and the position and where the window belongs are faint. Warnings keep their colours. While what
+//!   is typed goes to a device, its pill and what it says of that are orange (ADR 0357).
 //! - **An icon** before the name says what the window shows (ADR 0355): [`icon`].
 //! - **The name** is in the scaled font under cards, in the room the header has over its row, and
 //!   the rest of the row on its baseline (ADR 0300, as amended): [`name`].
@@ -40,6 +41,7 @@ use oso_render::{Bands, Face, Layer, Lift, MarkedLines, Pane, PaneContent, PaneR
 use chip::{CHIP_MARK, CHIP_SPANS, Chip, place_frame};
 use name::{Larger, Name, cells_in, held_in, lift_name};
 use note::cut_note;
+use pill::{faces, quieter, regular};
 use right::right_group;
 use update::UpdateShown;
 
@@ -53,6 +55,7 @@ mod help;
 pub(super) mod icon;
 pub(super) mod name;
 mod note;
+mod pill;
 mod right;
 pub(in crate::app) mod server;
 pub(in crate::app) mod update;
@@ -372,7 +375,7 @@ pub(super) fn header<'a>(
     (columns, larger, icon): (usize, Option<Larger>, Option<icon::Shown>),
 ) -> Header<'a> {
     let (help, done, update) = keys;
-    let (pill_face, name_face, plain) = faces(status.selected);
+    let (pill_face, name_face, plain) = faces(status);
     let warnings = status.warnings.trim_end();
     let (marker, name) = status.name_parts();
     let mark = mark_of(marker);
@@ -457,16 +460,6 @@ pub(super) fn header<'a>(
     }
 }
 
-/// The faces of a header's pill, its name and the rest. A window not selected has its name as quiet as the rest
-/// (ADR 0326).
-fn faces(selected: bool) -> (Face, Face, Face) {
-    if selected {
-        (Face::Modeline, Face::HeaderName, Face::Text)
-    } else {
-        (Face::Float, Face::Prompt, Face::Prompt)
-    }
-}
-
 /// The name of a window whose status has none, `*Spaces*`': what its note says before its first
 /// ` · `. The rest of the note, the keys, goes in `segment`, whether the window is selected or
 /// not, as it says how to enter the pane too (ADR 0140, "A calm pane, as amended").
@@ -513,17 +506,9 @@ fn place_left<'a>(
         spans[AT_MODE] = span(rest, name_face);
     } else if !rest.is_empty() {
         spans[AT_MODE_GAP] = span(GAP, on_pill);
-        spans[AT_MODE] = span(rest, Face::Prompt);
+        spans[AT_MODE] = span(rest, quieter(on_pill));
     }
     spans[AT_TRAIL] = span(" ", plain);
-}
-
-/// The face of a pill's own marks and blanks, whose name is in `name_face`.
-fn regular(name_face: Face) -> Face {
-    match name_face {
-        Face::HeaderName => Face::Modeline,
-        other => other,
-    }
 }
 
 /// What is after the segment `at`: nothing after one that shows nothing, [`JOIN`] before another

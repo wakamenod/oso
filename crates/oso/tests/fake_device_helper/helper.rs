@@ -1,4 +1,4 @@
-//! oso's fake device helper, for tests only (ADR 0357, steps 2 and 3): it speaks the device
+//! oso's fake device helper, for tests only (ADR 0357, steps 2 to 4): it speaks the device
 //! helper's protocol over its descriptor 3, with a made-up picture, and reaches no simulator. A
 //! binary of dev builds only, so it never ships (`just release-safety`).
 //!
@@ -12,10 +12,12 @@
 //! - `no-touch`: as `red`, of a device that takes no touches. All others take them.
 //! - `off`, `missing`: it says so, and waits for its end. `dies`: it ends at once. `dies-once`: the
 //!   first helper does, and those after it are as with `red`.
+//! - `never-done`: as `red`, and it says of no key that it is done with it.
 //!
 //! `device-log` beside it gets a line at each start, `started` with its process ID and arguments.
 //! `device-touched` gets one for each touch, as `down 50 25`, its place in hundredths of the
-//! screen, and for each button. It lifts no finger of itself, as the real one does, so that a flow
+//! screen, for each button, and for each key, as `key 4 0xe1`: its code and what is held. Only made-up
+//! keys come here. It lifts no finger of itself, as the real one does, so that a flow
 //! sees what oso sends.
 
 fn main() {
@@ -56,7 +58,7 @@ mod macos {
     type News = (Asked, Option<std::os::fd::OwnedFd>);
 
     /// Writes what the person did to the device into `touched`.
-    fn note(asked: &Asked, touched: &Path) {
+    fn note(asked: &Asked, touched: &Path) -> std::io::Result<()> {
         let part = |of: u16| (u32::from(of) * 100 + 32_767) / 65_535;
         let line = match asked {
             Asked::Touch { finger, at } => {
@@ -64,13 +66,18 @@ mod macos {
                 format!("{finger} {} {}\n", part(at.x), part(at.y))
             }
             Asked::Press(button) => format!("{button:?}\n").to_lowercase(),
-            _ => return,
+            Asked::Key(key) => {
+                let held: String = key.held().map(|code| format!(" {code:#x}")).collect();
+                format!("key {}{held}\n", key.code())
+            }
+            Asked::Forget => "forget\n".to_owned(),
+            _ => return Ok(()),
         };
         let log = std::fs::File::options()
             .create(true)
             .append(true)
             .open(touched);
-        let _ = log.and_then(|mut log| log.write_all(line.as_bytes()));
+        log.and_then(|mut log| log.write_all(line.as_bytes()))
     }
 
     fn serve(does: &Path, touched: &Path, first: bool) -> std::io::Result<()> {
@@ -93,7 +100,9 @@ mod macos {
             }
             let (layout, colour) = match word.trim() {
                 "dies-once" if first => return Ok(()),
-                "red" | "no-touch" | "dies-once" => (Layout::new(300, 650, 1216), [0, 0, 255, 255]),
+                "red" | "no-touch" | "dies-once" | "never-done" => {
+                    (Layout::new(300, 650, 1216), [0, 0, 255, 255])
+                }
                 "blue" => (Layout::new(300, 650, 1216), [255, 0, 0, 255]),
                 "turned" => (Layout::new(650, 300, 2624), [0, 255, 0, 255]),
                 "moves" => {
@@ -115,7 +124,7 @@ mod macos {
                             break SharedMapWriter::open(fd, len as usize)?;
                         }
                         // A place of the memory before, or a touch.
-                        (asked, _) => note(&asked, touched),
+                        (asked, _) => note(&asked, touched)?,
                     }
                 };
                 memory = Some((layout, map));
@@ -137,7 +146,12 @@ mod macos {
             }
             match news.recv_timeout(PACE) {
                 Ok((Asked::Free { place }, _)) => free[usize::from(place)] = true,
-                Ok((asked, _)) => note(&asked, touched),
+                Ok((asked, _)) => {
+                    note(&asked, touched)?;
+                    if matches!(asked, Asked::Key(_)) && word.trim() != "never-done" {
+                        channel.tell(&Told::Typed)?;
+                    }
+                }
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => return Ok(()),
             }

@@ -23,7 +23,7 @@ mod unix {
     use oso_device::channel::Channel;
     use oso_device::client::{End, Live, Lives, State};
     use oso_device::limits::Layout;
-    use oso_device::message::{Asked, Button, Finger, Point, Told, Words};
+    use oso_device::message::{Asked, Button, Finger, Point, Told, Typed, Words};
     use oso_platform::control::ControlStream;
     use oso_platform::process::{
         Child, Executable, PassedFd, Sink, Source, Spawn, end_now, spawn, start_time,
@@ -132,6 +132,10 @@ mod unix {
 
         fn press(&mut self, button: Button) {
             self.notes(&format!("{button:?}"));
+        }
+
+        fn key(&mut self, key: Typed) {
+            self.notes(&format!("{key:?}"));
         }
     }
 

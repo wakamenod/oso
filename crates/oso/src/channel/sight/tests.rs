@@ -221,3 +221,43 @@ fn a_search_in_a_withheld_float_is_not_told() {
     editor.isearch_exit();
     assert!(!super::echo(&editor).unwrap().contains("word"));
 }
+
+/// A device that has the person's keys reads as at any other time, and holds nothing by itself
+/// (ADR 0357, step 4).
+#[test]
+fn a_device_is_the_persons_whoever_has_the_keys_and_does_not_hide_the_other_windows() {
+    let mut editor = Editor::with_buffer(Buffer::from_text("a.txt", "a"));
+    let id = editor.add_device("*device: iPhone 17*", "iPhone 17");
+    editor.show(id);
+    let seen = |editor: &Editor| match buffer_seen(editor.buffer(id).unwrap()) {
+        Seen::Withheld { kind, why } => (kind, why),
+        _ => panic!("a device is seen"),
+    };
+    let before = seen(&editor);
+    assert_eq!(before.0, Kind::Persons);
+    editor.give_device_keys();
+    assert!(editor.shows_secret());
+    assert_eq!(seen(&editor), before);
+    assert!(!Now::of(&editor).secret);
+}
+
+#[test]
+fn a_device_with_the_keys_beside_a_buffer_that_may_hold_secrets_holds_the_windows() {
+    let mut editor = Editor::with_buffer(Buffer::from_text("a.txt", "a"));
+    editor.set_frame_size(oso_core::frame::FrameSize {
+        rows: 20,
+        columns: 80,
+    });
+    let env = PathBuf::from("/tmp/.env");
+    let mut secret = Buffer::visiting(env.clone());
+    secret.judge_secret(Some(&[env]));
+    let secret = editor.add_buffer(secret);
+    editor.show(secret);
+    editor
+        .split_window(oso_core::frame::Way::Across, false)
+        .unwrap();
+    let id = editor.add_device("*device: iPhone 17*", "iPhone 17");
+    editor.show(id);
+    assert!(editor.give_device_keys());
+    assert!(held(Now::of(&editor)).is_some());
+}

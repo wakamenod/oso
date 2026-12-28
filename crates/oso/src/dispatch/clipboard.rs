@@ -26,9 +26,10 @@ use oso_core::buffer::BufferId;
 use oso_core::command::{ArgSpec, Args, CommandId, Effects, Invocation};
 use oso_core::editor::Editor;
 use oso_core::key::KeyPress;
-use oso_core::kill::FromClipboard;
+use oso_core::kill::{FromClipboard, MAX_CLIPBOARD};
 
 use super::{Dispatcher, Step};
+use crate::commands::device_keys::{MAX_PASTE, PASTE};
 
 /// The most input held while a command waits. The wait is short, and the host answers
 /// within a bound, so this is reached only by a flood of keys from the socket.
@@ -41,6 +42,9 @@ pub(super) enum Held {
     Text(String, bool),
     Commit(String, bool),
     Composition(bool),
+    /// A key for the device this buffer shows, which goes nowhere once that lost the keys (ADR
+    /// 0357, step 4).
+    Device(KeyPress, bool, BufferId),
 }
 
 /// Where a command was when it began waiting, for the clipboard or for the branches
@@ -164,6 +168,16 @@ impl Dispatcher {
         Some(waiting.from_socket)
     }
 
+    /// The most bytes of the clipboard's text the command that waits takes: less for a paste into a
+    /// device than for a yank (ADR 0357, step 4).
+    pub fn clipboard_bound(&self) -> usize {
+        let waits = (self.waiting.as_ref()).and_then(|waiting| self.registry.get(waiting.id));
+        match waits {
+            Some(command) if command.name == PASTE => MAX_PASTE,
+            _ => MAX_CLIPBOARD,
+        }
+    }
+
     /// Runs the command that waited, with what the clipboard held, unless the place it
     /// would land has changed, then the input held meanwhile, each as from where it came,
     /// until a command waits again, which keeps the rest. Returns what the host should do.
@@ -232,6 +246,10 @@ impl Dispatcher {
                     self.from_socket = from_socket;
                     self.commit_text(editor, &text)
                 }
+                Held::Device(key, from_socket, id) => {
+                    self.from_socket = from_socket;
+                    self.held_for_device(editor, key, id)
+                }
                 Held::Composition(from_socket) => {
                     self.from_socket = from_socket;
                     self.begin_composition(editor);
@@ -255,14 +273,26 @@ impl Dispatcher {
     }
 
     /// Holds a key while a command waits. Returns whether it was held.
-    pub(super) fn hold_key(&mut self, key: KeyPress) -> bool {
-        let from_socket = self.from_socket;
-        self.hold(|| Held::Key(key, from_socket))
+    pub(super) fn hold_key(&mut self, editor: &Editor, key: KeyPress) -> bool {
+        let (from_socket, device) = (self.from_socket, self.device_for(editor, key));
+        self.hold(|| match device {
+            Some(id) => Held::Device(key, from_socket, id),
+            None => Held::Key(key, from_socket),
+        })
     }
 
     /// Holds text while a command waits. Returns whether it was held.
-    pub(super) fn hold_text(&mut self, text: &str, commit: bool) -> bool {
+    pub(super) fn hold_text(&mut self, editor: &Editor, text: &str, commit: bool) -> bool {
         let from_socket = self.from_socket;
+        if self.held_queue().is_some()
+            && !self.reads_a_sequence(editor)
+            && let Some(id) = editor.device_reads_keys()
+        {
+            for key in super::device::typed(text) {
+                self.hold(|| Held::Device(key, from_socket, id));
+            }
+            return true;
+        }
         self.hold(|| {
             if commit {
                 Held::Commit(text.to_owned(), from_socket)

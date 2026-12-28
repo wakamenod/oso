@@ -35,6 +35,23 @@ pub(super) enum Job {
     Save(Udid, PathBuf),
     ShutDown(Udid),
     Turn(Udid, Way),
+    /// Put the text on its pasteboard.
+    Paste(Udid, Pasted),
+}
+
+/// A text for a device's pasteboard, which printed for debugging says nothing.
+pub(super) struct Pasted(String);
+
+impl From<String> for Pasted {
+    fn from(text: String) -> Self {
+        Self(text)
+    }
+}
+
+impl std::fmt::Debug for Pasted {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Pasted(..)")
+    }
 }
 
 /// What became of a device whose still failed.
@@ -63,6 +80,8 @@ pub(in crate::app) enum Told {
     Down(Udid, Result<(), String>),
     /// It is turned, or why not.
     Turned(Udid, Result<(), String>),
+    /// A text is on its pasteboard, or why not, in oso's words alone.
+    Pasted(Udid, Result<(), &'static str>),
     /// What came of the device's live picture of this run, which the frames' thread tells.
     Live(Udid, u64, Came),
 }
@@ -202,6 +221,10 @@ impl Serving {
             Job::Turn(udid, way) => {
                 let turned = self.simctl.turn(&udid, way, &handle);
                 Told::Turned(udid, turned.map_err(|e| e.to_string()))
+            }
+            Job::Paste(udid, Pasted(text)) => {
+                let copied = self.simctl.copy(&udid, text, &handle);
+                Told::Pasted(udid, copied)
             }
         };
         (self.tell)(told);

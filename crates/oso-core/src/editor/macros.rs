@@ -123,6 +123,7 @@ impl Editor {
         if self.macros.recording.is_some() {
             return Err(MacroError::AlreadyRecording);
         }
+        self.take_device_keys_back();
         self.macros.recording = Some(Macro::default());
         self.echo_done("Defining keyboard macro...");
         Ok(())
@@ -252,12 +253,14 @@ impl Editor {
         if last.events.is_empty() || count == Some(0) {
             return Ok(());
         }
+        let events = last.events.clone();
+        self.take_device_keys_back();
         let began = self
             .buffers()
             .map(|(id, buffer)| (id, buffer.undo_mark()))
             .collect();
         self.macros.replay = Some(Replay {
-            events: last.events.clone(),
+            events,
             next: 0,
             left: count.map(|count| count - 1),
             began,

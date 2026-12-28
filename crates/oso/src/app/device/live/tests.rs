@@ -25,6 +25,11 @@ struct MadeUp(Arc<Mutex<(State, Option<u64>)>>, Arc<Mutex<Hands>>);
 struct Hands {
     takes: Option<bool>,
     got: Vec<(Option<Finger>, u16)>,
+    /// The keys it was given and that the helper is not done with, and how often it was told to
+    /// forget.
+    keys: Vec<Typed>,
+    waits: u64,
+    forgets: usize,
     /// Its helper reads nothing until this ends.
     held: Option<Receiver<()>>,
 }
@@ -61,6 +66,22 @@ impl Pictures for MadeUp {
     fn press(&self, button: Button) {
         self.1.lock().unwrap().got.push((None, button as u16));
     }
+
+    fn key(&self, key: Typed) {
+        let mut hands = self.1.lock().unwrap();
+        hands.keys.push(key);
+        hands.waits += 1;
+    }
+
+    fn keys_wait(&self) -> u64 {
+        self.1.lock().unwrap().waits
+    }
+
+    fn forget_keys(&self) {
+        let mut hands = self.1.lock().unwrap();
+        hands.waits = 0;
+        hands.forgets += 1;
+    }
 }
 
 /// A thread with a device that shows, whose images are the first byte of each frame.
@@ -70,6 +91,7 @@ struct Test {
     /// How many buffers are free.
     free: Arc<Mutex<usize>>,
     told: Receiver<(u64, Came<u8>)>,
+    forgets: Forgets,
 }
 
 impl Test {
@@ -87,18 +109,21 @@ impl Test {
     fn with(picture: MadeUp, start: impl FnOnce() -> Start + Send + 'static) -> Self {
         let (orders, queue) = channel();
         let (say, told) = channel();
+        let forgets = Forgets::default();
+        let its = Arc::clone(&forgets);
         std::thread::spawn(move || {
             let tell = Box::new(move |udid, run, came| {
                 assert_eq!(udid, phone());
                 let _ = say.send((run, came));
             });
-            Serving::new(start(), tell).run(&queue);
+            Serving::new(start(), tell, its).run(&queue);
         });
         Self {
             orders,
             picture,
             free: Arc::new(Mutex::new(3)),
             told,
+            forgets,
         }
     }
 
@@ -136,6 +161,39 @@ impl Test {
         self.orders.send(Order::Touch(sent)).unwrap();
     }
 
+    /// Sends the key of `code` with this number, as after `of` take-backs.
+    fn key(&self, run: u64, code: u8, (number, of): (u64, u64)) {
+        let (udid, key) = (phone(), Typed::new(code, 0).unwrap());
+        let order = Order::Key {
+            udid,
+            run,
+            key,
+            number,
+            of,
+        };
+        self.orders.send(order).unwrap();
+    }
+
+    /// The helper is done with all but `waits` keys.
+    fn done_but(&self, waits: u64) {
+        self.picture.1.lock().unwrap().waits = waits;
+        self.orders.send(Order::Look).unwrap();
+    }
+
+    fn keys_told(&self) -> u64 {
+        match self.told.recv_timeout(LONG).unwrap() {
+            (_, Came::Keys(upto)) => upto,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    /// Waits until the thread has done all that was asked so far.
+    fn settled(&self, keys: usize) {
+        while self.picture.1.lock().unwrap().keys.len() < keys {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+
     /// What the device got, once the thread has done all that was asked.
     fn got(self) -> Vec<(Option<Finger>, u16)> {
         let hands = Arc::clone(&self.picture.1);
@@ -156,6 +214,7 @@ impl PartialEq for Came<u8> {
         match (self, other) {
             (Came::Frame(a), Came::Frame(b)) => a == b,
             (Came::Hands(a), Came::Hands(b)) => a == b,
+            (Came::Keys(a), Came::Keys(b)) => a == b,
             (Came::Stopped, Came::Stopped) => true,
             (Came::Ended(a), Came::Ended(b)) => a == b,
             _ => false,
@@ -343,4 +402,60 @@ fn each_end_has_its_words() {
         let says = says.map(|says| format!("No live picture: {says}"));
         assert_eq!(why(&ended), says, "{ended:?}");
     }
+}
+
+#[test]
+fn how_far_the_helper_is_with_the_keys_is_told_by_their_numbers() {
+    let test = Test::new();
+    for number in 1..=3 {
+        test.key(1, 4, (number, 0));
+    }
+    test.settled(3);
+    test.done_but(1);
+    // The looks before may have told less.
+    while test.keys_told() < 2 {}
+    // It says it is done with more than there were: no more than the last is told.
+    test.done_but(0);
+    assert_eq!(test.keys_told(), 3);
+    test.done_but(0);
+    assert!(test.is_quiet());
+}
+
+/// The device lost the keys and has them again before the thread got to those typed first.
+#[test]
+fn keys_from_before_a_take_back_are_dropped_and_those_after_it_go() {
+    let test = Test::new();
+    let (go, held) = channel();
+    test.picture.1.lock().unwrap().held = Some(held);
+    // The helper reads nothing for a while.
+    test.touch(1, Finger::Down, 1);
+    test.key(1, 4, (1, 0));
+    test.key(1, 5, (2, 0));
+    test.forgets.fetch_add(1, Ordering::Release);
+    test.orders.send(Order::Forget(phone(), 1)).unwrap();
+    test.key(1, 6, (3, 1));
+    go.send(()).unwrap();
+    let hands = Arc::clone(&test.picture.1);
+    test.settled(1);
+    test.done_but(0);
+    while test.keys_told() < 3 {}
+    let hands = hands.lock().unwrap();
+    assert_eq!((hands.keys[..].len(), hands.forgets), (1, 1));
+    assert!(hands.keys[0] == Typed::new(6, 0).unwrap());
+}
+
+#[test]
+fn a_key_of_a_run_that_is_over_goes_nowhere() {
+    let test = Test::new();
+    test.show(2);
+    test.key(1, 4, (1, 0));
+    test.orders.send(Order::Forget(phone(), 1)).unwrap();
+    test.key(2, 5, (2, 0));
+    test.settled(1);
+    let hands = Arc::clone(&test.picture.1);
+    test.orders.send(Order::Leave).unwrap();
+    while test.told.recv_timeout(LONG) != Err(RecvTimeoutError::Disconnected) {}
+    let hands = hands.lock().unwrap();
+    assert_eq!((hands.keys.len(), hands.forgets), (1, 0));
+    assert!(hands.keys[0] == Typed::new(5, 0).unwrap());
 }

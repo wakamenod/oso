@@ -108,7 +108,8 @@ pub enum Contents {
     },
     /// No text, or no clipboard.
     Nothing,
-    /// Text longer than the clipboard was started to read, which was not read.
+    /// Text longer than the clipboard was started to read, or than this read asked for, which was
+    /// not kept.
     TooLarge,
     /// No answer within [`READ_TIMEOUT`], or a read still running from before.
     NoAnswer,
@@ -371,7 +372,14 @@ impl Clipboard {
 
     /// Reads the clipboard, and reports [`Event::Read`] within [`READ_TIMEOUT`].
     pub fn read(&self) {
-        let _ = self.messages.send(Message::Read);
+        self.read_at_most(usize::MAX);
+    }
+
+    /// As [`Self::read`], of text of at most `max` bytes, if that is less than this clipboard was
+    /// started to read. The system gives a text only whole, on the clipboard's own thread: a longer
+    /// one is let go there once its length is known, and [`Contents::TooLarge`] is the answer.
+    pub fn read_at_most(&self, max: usize) {
+        let _ = self.messages.send(Message::Read(max));
     }
 
     /// Reads an image from the clipboard, and reports [`Event::Image`] within [`GIVE_UP`].

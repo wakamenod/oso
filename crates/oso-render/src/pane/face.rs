@@ -503,6 +503,9 @@ pub enum Face {
     PaneEdgeFocused,
     /// A place in a file that a run's output names (ADR 0361): in the informing blue, underlined.
     RunPlace,
+    /// A header's pill and its name while what is typed goes to the device its window shows (ADR
+    /// 0357): dark on the orange of the ring around the device, in every theme.
+    HeaderDevice,
 }
 
 #[cfg(test)]

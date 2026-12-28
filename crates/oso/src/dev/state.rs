@@ -103,7 +103,11 @@ pub fn get_state(editor: &Editor, pending: &[KeyPress], surface_size: Option<(u3
             .filter_map(|(id, regions)| Some((editor.window_by_id(*id)?, regions)))
             .map(|(window, regions)| window_state(editor, window, regions))
             .collect::<Vec<_>>(),
-        "keys": { "pending": keys_shown.then(|| display_keys(pending).to_string()) },
+        "keys": {
+            "pending": keys_shown.then(|| display_keys(pending).to_string()),
+            // Who has them, and nothing of them (ADR 0357, step 4).
+            "device": editor.device_with_keys().is_some(),
+        },
         "prompts": prompt::prompts_state(editor),
         "popup": popup::popup_state(editor),
         "isearch": isearch_state(editor),
@@ -745,7 +749,7 @@ mod tests {
                     "mark_active": false,
                     "mark_ring": [],
                 }],
-                "keys": { "pending": "" },
+                "keys": { "pending": "", "device": false },
                 "kill_ring": { "entries": 0, "newest": null },
                 "prompts": [],
                 "popup": null,

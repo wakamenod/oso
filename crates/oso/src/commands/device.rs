@@ -1,13 +1,16 @@
-//! The device pane's commands (ADR 0357, step 1): showing a simulator, a new still, saving one,
-//! and shutting a device down. They only ask: the host runs `simctl` on a thread of its own.
+//! The device pane's commands (ADR 0357): showing a simulator, a new still, saving one, shutting
+//! a device down, and who has the person's keys (step 4). They only ask: the host runs `simctl` on
+//! a thread of its own.
 //!
 //! Must not depend on: processes, the file system or `bindings`; a command asks the host through
 //! the editor.
 
 use oso_core::buffer::{BufferId, Mode};
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
-use oso_core::editor::DeviceRequest;
+use oso_core::editor::{DeviceRequest, OSO_KEYS, Paste};
+use oso_core::kill::FromClipboard;
 
+use super::device_keys::{MAX_PASTE, PASTE, TAKE_BACK};
 use super::session::{EXIT_LEAVE_ON, EXIT_SHUT_DOWN};
 
 /// The list [`CHOOSE_COMMAND`] completes over: the simulators.
@@ -16,6 +19,8 @@ pub(crate) const DEVICES_LIST: &str = "simulators";
 pub(crate) const CHOOSE_COMMAND: &str = "device-choose";
 /// The `y` of the question before the host shuts a device down.
 pub(crate) const SHUT_DOWN_COMMAND: &str = "device-shutdown-confirm";
+
+const TOO_LARGE: &str = "Too large to paste into a device: over 1 MiB";
 
 /// Whether the prompt over `list` shows its rows in the order given: the devices that are on
 /// before the others.
@@ -28,7 +33,7 @@ pub(super) fn listed_in_given_order(list: &str) -> bool {
 pub(super) const COMMANDS: &[Command] = &[
     Command {
         name: "device-open",
-        doc: "Show an iOS simulator beside the code: a still picture, about two seconds behind.\n\nIt asks which one, those that are on first, and turns one on that is off, which takes most of a minute the first time. No Apple window opens. The device shows in the other window, in the buffer `*device: NAME*`, and the selection stays where it is. With one window, that is split, to the right if it has 80 columns or more, else below.\n\nA new still comes 2 seconds after the last one, while a window shows the device and oso has the focus. There, `g` takes one now, `s` saves one, `k` shuts the device down and `q` closes the window. While its picture is live, the mouse touches it: a click is a tap, a drag a drag, and the wheel a drag under the pointer. `h` presses its home button and `l` its lock button. `o` turns it on its side and back. oso asks before it shuts down what it turned on: when the buffer is killed and when you leave oso.\n\nIt runs `xcrun simctl`, and `xcrun devicectl` to turn a device, which come with Xcode.",
+        doc: "Show an iOS simulator beside the code: a still picture, about two seconds behind.\n\nIt asks which one, those that are on first, and turns one on that is off, which takes most of a minute the first time. No Apple window opens. The device shows in the other window, in the buffer `*device: NAME*`, and the selection stays where it is. With one window, that is split, to the right if it has 80 columns or more, else below.\n\nA new still comes 2 seconds after the last one, while a window shows the device and oso has the focus. There, `g` takes one now, `s` saves one, `k` shuts the device down and `q` closes the window. While its picture is live, the mouse touches it: a click is a tap, a drag a drag, and the wheel a drag under the pointer. `h` presses its home button and `l` its lock button. `o` turns it on its side and back. `i` or `RET` gives it your keys, `C-g` takes them back, and `M-v` pastes into it. oso asks before it shuts down what it turned on: when the buffer is killed and when you leave oso.\n\nIt runs `xcrun simctl`, and `xcrun devicectl` to turn a device, which come with Xcode.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: open,
@@ -99,6 +104,54 @@ pub(super) const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "device-hand-over",
+        doc: "Give the device in this window your keys, until `C-g`.\n\nThe name in the header and a ring around the device turn orange: what you type goes to the device then. `C-x`, `C-c`, `C-g`, `C-q`, `C-u`, `C-h`, `M-x`, `M-v`, the zoom keys and every key with Super stay oso's, and `C-q` sends the next key whatever it is. Selecting another window, or showing another buffer in this one, takes the keys back too.\n\nThe keys are those of a US keyboard, and the Mac's input method is off. Not while a keyboard macro is recorded or runs.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: hand_over,
+        state: None,
+    },
+    Command {
+        name: TAKE_BACK,
+        doc: "Take your keys back from the device: they are oso's again.\n\nKeys the device has not begun to press are dropped.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: |ctx, _| {
+            if !ctx.editor.take_device_keys_back() {
+                return Err(CommandError::new("No device has the keys"));
+            }
+            ctx.editor.echo("oso has the keys again");
+            ctx.request_redraw();
+            Ok(())
+        },
+        state: None,
+    },
+    Command {
+        name: "device-send-next-key",
+        doc: "Send the next key to the device that has your keys whatever it is, one of oso's own among them.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: |ctx, _| {
+            super::not_in_prompt(ctx)?;
+            if ctx.editor.device_with_keys().is_none() {
+                return Err(CommandError::new(
+                    "The device does not have the keys: i hands them over",
+                ));
+            }
+            ctx.editor.quote_device_key(true);
+            Ok(())
+        },
+        state: None,
+    },
+    Command {
+        name: PASTE,
+        doc: "Paste the newest kill, or what another app put on the clipboard, into the device in this window.\n\nWith N, paste the Nth newest kill. It goes on the device's pasteboard, at most 1 MiB, and then the device gets Command-V. It stays on that pasteboard, where any app on the device can ask for it, also when it counts as secret. It runs `xcrun simctl pbcopy`.",
+        args: ArgSpec::CountAndClipboard,
+        reach: Reach::Person,
+        run: paste,
+        state: None,
+    },
+    Command {
         name: "device-shutdown",
         doc: "Shut the device in this window down, after a question.",
         args: ArgSpec::None,
@@ -156,6 +209,49 @@ fn save_picture(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     let buffer = shown(ctx)?;
     let path = ctx.answer().unwrap_or_default().to_owned();
     ask(ctx, DeviceRequest::SavePicture { buffer, path })
+}
+
+fn hand_over(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let buffer = shown(ctx)?;
+    no_macro(ctx)?;
+    // At once, so that a key that comes with this one, held behind something else, is the device's
+    // and runs nothing here. The host takes them back if the device takes none after all.
+    if ctx.editor.current().1.mode_note() == OSO_KEYS {
+        ctx.editor.give_device_keys();
+    }
+    ask(ctx, DeviceRequest::HandOver(buffer))
+}
+
+fn paste(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    let buffer = shown(ctx)?;
+    no_macro(ctx)?;
+    // Not the newest kill in its place: that would be another text than the person copied last.
+    if ctx.clipboard() == Some(&FromClipboard::TooLarge) {
+        return Err(CommandError::new(TOO_LARGE));
+    }
+    let (text, secret, unread) = super::kill::to_paste(ctx, args)?;
+    if text.len() > MAX_PASTE {
+        return Err(CommandError::new(TOO_LARGE));
+    }
+    if text.is_empty() {
+        return Err(CommandError::new("Nothing to paste"));
+    }
+    let paste = Paste { text, secret };
+    ask(ctx, DeviceRequest::Paste { buffer, paste })?;
+    if let Some(unread) = unread {
+        ctx.editor.echo(unread);
+    }
+    Ok(())
+}
+
+/// A macro would keep, or bring back, what was typed on a device.
+fn no_macro(ctx: &Ctx<'_>) -> Result<(), CommandError> {
+    if ctx.editor.macro_recording() || ctx.editor.macro_replaying() {
+        return Err(CommandError::new(
+            "Not while a keyboard macro is recorded or runs",
+        ));
+    }
+    Ok(())
 }
 
 fn shut_down(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
@@ -228,12 +324,102 @@ mod tests {
         );
     }
 
+    /// An editor that shows a live device, whose keys oso has.
+    fn live() -> (Editor, oso_core::buffer::BufferId) {
+        let mut editor = editor("");
+        let id = editor.add_device("*device: iPhone 17*", "iPhone 17");
+        editor.set_mode_note(id, super::OSO_KEYS.to_owned());
+        editor.show(id);
+        (editor, id)
+    }
+
+    #[test]
+    fn the_keys_go_over_at_once_to_a_live_device_and_come_back() {
+        let (mut editor, id) = live();
+        run(&mut editor, "device-hand-over", Args::NONE).0.unwrap();
+        assert_eq!(editor.device_with_keys(), Some(id));
+        assert_eq!(editor.take_device_requests(), [DeviceRequest::HandOver(id)]);
+        run(&mut editor, "device-take-back", Args::NONE).0.unwrap();
+        assert_eq!(editor.device_with_keys(), None);
+        let again = run(&mut editor, "device-take-back", Args::NONE).0;
+        assert!(again.unwrap_err().contains("No device has the keys"));
+        // One that takes none: the host says why.
+        editor.set_mode_note(id, "live · no touch".to_owned());
+        run(&mut editor, "device-hand-over", Args::NONE).0.unwrap();
+        assert_eq!(editor.device_with_keys(), None);
+        assert_eq!(editor.take_device_requests(), [DeviceRequest::HandOver(id)]);
+    }
+
+    #[test]
+    fn neither_the_keys_nor_a_paste_goes_to_a_device_around_a_keyboard_macro() {
+        let (mut editor, _) = live();
+        kill(&mut editor, "text", false);
+        let refused = |editor: &mut Editor, when: &str| {
+            for name in ["device-hand-over", "device-paste"] {
+                let said = run(editor, name, Args::NONE).0.unwrap_err();
+                assert!(said.contains("keyboard macro"), "{when}: {name}: {said}");
+            }
+            assert!(editor.take_device_requests().is_empty(), "{when}");
+            assert_eq!(editor.device_with_keys(), None);
+        };
+        editor.macro_start().unwrap();
+        refused(&mut editor, "recorded");
+        editor.macro_record([oso_core::editor::MacroEvent::Text {
+            text: "y".into(),
+            commit: false,
+        }]);
+        editor.macro_end().unwrap();
+        editor.macro_call(None).unwrap();
+        refused(&mut editor, "replayed");
+    }
+
+    fn kill(editor: &mut Editor, text: &str, concealed: bool) {
+        let fingerprint = oso_core::kill::Fingerprint {
+            len: text.len(),
+            hash: 7,
+        };
+        editor.take_from_clipboard(text.into(), concealed, fingerprint);
+    }
+
+    #[test]
+    fn a_paste_is_the_newest_kill_secret_or_not_and_at_most_a_mib() {
+        let (mut editor, id) = live();
+        let none = run(&mut editor, "device-paste", Args::NONE).0.unwrap_err();
+        assert!(none.contains("Kill ring is empty"), "{none}");
+        for secret in [false, true] {
+            kill(&mut editor, "あ text", secret);
+            run(&mut editor, "device-paste", Args::NONE).0.unwrap();
+            let paste = super::Paste {
+                text: "あ text".into(),
+                secret,
+            };
+            let asked = editor.take_device_requests();
+            assert!(
+                asked == [DeviceRequest::Paste { buffer: id, paste }],
+                "{secret}"
+            );
+            assert!(editor.kill_ring().get(0).unwrap().is_secret() == secret);
+        }
+        assert_eq!(
+            editor.device_with_keys(),
+            None,
+            "a paste hands nothing over"
+        );
+        kill(&mut editor, &"a".repeat(super::MAX_PASTE), false);
+        run(&mut editor, "device-paste", Args::NONE).0.unwrap();
+        assert_eq!(editor.take_device_requests().len(), 1);
+        kill(&mut editor, &"a".repeat(super::MAX_PASTE + 1), false);
+        let large = run(&mut editor, "device-paste", Args::NONE).0.unwrap_err();
+        assert!(large.contains("over 1 MiB"), "{large}");
+        assert!(editor.take_device_requests().is_empty());
+    }
+
     #[test]
     fn every_command_of_a_device_needs_the_person() {
         let commands: Vec<_> = (super::COMMANDS.iter())
             .map(|command| (command.name, command.reach))
             .collect();
-        assert!(commands.len() >= 11);
+        assert!(commands.len() >= 15);
         for (name, reach) in commands {
             assert_eq!(reach, super::Reach::Person, "{name}");
         }

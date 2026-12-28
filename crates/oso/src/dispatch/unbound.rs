@@ -11,6 +11,7 @@ use oso_core::editor::Editor;
 use oso_core::key::KeyPress;
 
 use super::Dispatcher;
+use super::device::over_a_device;
 use super::keymaps::float_keeps_unbound;
 use super::shown::{masked, reads_passphrase};
 
@@ -45,8 +46,9 @@ impl Dispatcher {
         {
             editor.prompt_says(crate::commands::answer_hint(editor));
         } else {
-            let keys = masked(keys, reads_passphrase(editor));
-            editor.echo(format!("{keys} is undefined"));
+            // Over a device it may be a password's, typed before the device had the keys.
+            let hide = reads_passphrase(editor) || over_a_device(editor);
+            editor.echo(format!("{} is undefined", masked(keys, hide)));
         }
         self.note_undefined_and_forget(editor);
         Effects::default()
