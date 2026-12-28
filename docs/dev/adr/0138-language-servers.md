@@ -337,8 +337,9 @@ what the session thread built.
 - **Undo, a sliced undo's turns ([ADR 0119](0119-undoing-large-steps-in-slices.md)), a reload from
   disk and query-replace are batches like any other.**
 - `C-x C-w` closes the old document and opens the new one if its mode and root still fit.
-  Killing the buffer closes it. The person's save sends `didSave`. The agent's save holds it
-  until the person's next save, by ADR 0118.
+  Killing the buffer closes it. The person's save sends `didSave`; one that ends before the file's
+  project is known, as a list's apply can (ADR 0368), sends it right after the document is opened.
+  The agent's save holds it until the person's next save, by ADR 0118.
 
 ### Bounds (Q12)
 
