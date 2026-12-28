@@ -35,7 +35,9 @@ fn jdtls_is_path_s_alone_with_its_memory_limited() {
     assert_eq!(java.keeps_data, Some(crate::config::Keeps::Jdtls));
     let import = oso_lsp::server::Import::Command("java.project.import");
     assert_eq!(java.imports_by, Some(import));
-    assert!((lsp.servers.iter()).all(|entry| !entry.settings_by_section || entry.name == "jdtls"));
+    let wrapped = lsp.servers.iter().filter(|entry| entry.settings_by_section);
+    let wrapped: Vec<_> = wrapped.map(|entry| entry.name.as_str()).collect();
+    assert_eq!(wrapped, ["lemminx", "jdtls"]);
     for entry in &lsp.servers {
         let way = match entry.name.as_str() {
             "jdtls" => Some(ClassText::Contents),

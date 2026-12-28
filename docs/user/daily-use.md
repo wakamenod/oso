@@ -626,7 +626,7 @@ typescript-language-server for a TypeScript before 7 (the project's in `node_mod
 one on `PATH`) or `tsc --lsp` for TypeScript 7 or a project with none (the project's, or the one
 on `PATH`, unless that one is before 7, when typescript-language-server on `PATH` runs instead; Vue files are below),
 texlab, sourcekit-lsp for Swift and Objective-C, taplo, marksman, ruby-lsp, clangd for C and C++, and bash-language-server
-for shell scripts but zsh's, ty and ruff for Python, the Dart SDK's own server, jdtls for Java, kotlin-lsp for Kotlin and `phpantom_lsp` for PHP (all below). One that is not installed is said once. ruby-lsp writes `.ruby-lsp/` into the project and
+for shell scripts but zsh's, ty and ruff for Python, the Dart SDK's own server, jdtls for Java, kotlin-lsp for Kotlin, `phpantom_lsp` for PHP and `lemminx` for XML (all below). One that is not installed is said once. ruby-lsp writes `.ruby-lsp/` into the project and
 installs its own gems there with Bundler, which can reach rubygems.org. bash-language-server
 runs ShellCheck and shfmt when they are on `PATH`, and oso says once a project which one is not
 installed. clangd reads the project's `compile_commands.json` (CMake writes one with
@@ -1001,6 +1001,22 @@ phpcbf = ""
 
 A project's own file wins over yours, and may name another program as a tool's command. `enabled = false` under
 `[lsp.servers.phpantom_lsp]` in oso's configuration is the sure way: no server for PHP at all.
+
+For XML the server is `lemminx`, the one on `PATH`. The releases of `vscode-xml` have it as a program that needs no Java;
+the file in them has a longer name, so rename it to `lemminx`. oso starts it so that it fetches nothing, so a file whose
+schema is only on the web gets a check of its tags alone, and the server's own action to download one does nothing. To let
+it download the schemas and DTDs that a file names, from whatever address that is, give it a command of your own:
+
+```toml
+[lsp.servers.lemminx]
+command = ["lemminx"]
+
+[lsp.servers.lemminx.options.downloadExternalResources]
+enabled = true
+```
+
+If you change `command` for another reason, copy these arguments too if it should stay off the network:
+`"-Dhttp.proxyHost=127.0.0.1", "-Dhttp.proxyPort=9", "-Dhttps.proxyHost=127.0.0.1", "-Dhttps.proxyPort=9", "-Dhttp.nonProxyHosts="`.
 
 ## Agent sessions
 

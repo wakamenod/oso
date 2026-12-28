@@ -1,6 +1,6 @@
 # 0138. Language servers
 
-- Status: Accepted, amended by 0147, 0157, 0164, 0190, 0192, 0233, 0236, 0238, 0260, 0269, 0295, 0299, 0316, 0326 (the error's red), 0335 (smerge-mode's keys above the `lsp` layer's; faded text on the headers' band), 0343 (Dart's server, from an SDK that a link in the project names), 0346 (Swift's server: its settings, files changed on disk, and binding an Xcode project), 0347 (Python's server, from the project's `.venv` first, and a second one beside it), 0348 (SQL's server, and no built-in entry that connects to a database), 0349 (servers for Justfiles and Dockerfiles, a command oso asks about and runs itself, and places where completion is not asked for), 0350 (one more tool for agents, `outline`, which needs no server), 0351 (how a description's Markdown looks), 0356 (Java's server: directories that oso makes and removes for it, and `jdt:` URIs), 0359 (Kotlin's server: one directory for a project, and an import that oso asks for), 0361 (`M-g n` and `M-g p` go by a failed run's errors), 0365 (`M-.` goes on from an interface's method to its implementation), 0366 (PHP's server, which runs the project's own tools) and 0368 (`M-s o` in the list of places); "A trigger character asks again, as amended" (2026-12-13); "A jump that wraps says the line, as amended" (2026-12-21); "A TypeScript before 7 never runs `tsc --lsp`, as amended" (2026-12-22); "An answer of `diagnostics` has at most 40 KiB of entries, as amended" (2026-12-24)
+- Status: Accepted, amended by 0147, 0157, 0164, 0190, 0192, 0233, 0236, 0238, 0260, 0269, 0295, 0299, 0316, 0326 (the error's red), 0335 (smerge-mode's keys above the `lsp` layer's; faded text on the headers' band), 0343 (Dart's server, from an SDK that a link in the project names), 0346 (Swift's server: its settings, files changed on disk, and binding an Xcode project), 0347 (Python's server, from the project's `.venv` first, and a second one beside it), 0348 (SQL's server, and no built-in entry that connects to a database), 0349 (servers for Justfiles and Dockerfiles, a command oso asks about and runs itself, and places where completion is not asked for), 0350 (one more tool for agents, `outline`, which needs no server), 0351 (how a description's Markdown looks), 0356 (Java's server: directories that oso makes and removes for it, and `jdt:` URIs), 0359 (Kotlin's server: one directory for a project, and an import that oso asks for), 0361 (`M-g n` and `M-g p` go by a failed run's errors), 0365 (`M-.` goes on from an interface's method to its implementation), 0366 (PHP's server, which runs the project's own tools), 0362 (XML's server, which fetches nothing) and 0368 (`M-s o` in the list of places); "A trigger character asks again, as amended" (2026-12-13); "A jump that wraps says the line, as amended" (2026-12-21); "A TypeScript before 7 never runs `tsc --lsp`, as amended" (2026-12-22); "An answer of `diagnostics` has at most 40 KiB of entries, as amended" (2026-12-24)
 - Date: 2026-11-15
 
 ## Context
@@ -2575,3 +2575,14 @@ row:
 | PHP | `phpantom_lsp` | `PATH`, then Cargo's `bin` | `workspaceTrusted = true` |
 
 It runs the project's own PHPStan and the like by itself, as `security.md` says. It is never taken from the project.
+
+## XML's server is `lemminx`, as amended
+
+Amended by [ADR 0362](0362-xml.md) (the author, 2026-12-26 and 2026-12-28), its step 5. The table (Which servers) gains a
+row:
+
+| Modes | Server | Found | Settings oso sends |
+|---|---|---|---|
+| XML | `lemminx`, with a proxy that leads nowhere | `PATH` | `downloadExternalResources.enabled = false`, `validation.resolveExternalEntities = false`, `useCache = true` |
+
+It is never taken from the project.

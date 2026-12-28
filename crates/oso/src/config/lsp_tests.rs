@@ -16,6 +16,7 @@ mod php;
 mod sql;
 mod swift_python;
 mod vue;
+mod xml;
 
 use super::lsp::{Lsp, StartWhen};
 use super::tests::{Fixture, messages};
@@ -251,6 +252,7 @@ fn bad_values_are_reported_and_left_out() {
             "texlab",
             "sourcekit-lsp",
             "phpantom_lsp",
+            "lemminx",
             "taplo",
             "marksman",
             "ruby-lsp",
