@@ -43,7 +43,7 @@ fn project<'a>(root: &Path, real: &Path, file: &'a Path) -> Option<&'a Path> {
         .find(|directory| (PROJECTS.iter()).any(|name| is_file(&directory.join(name), real)))
 }
 
-fn above<'a>(root: &Path, file: &'a Path) -> impl Iterator<Item = &'a Path> {
+pub(super) fn above<'a>(root: &Path, file: &'a Path) -> impl Iterator<Item = &'a Path> {
     let directories = file.parent().into_iter().flat_map(Path::ancestors);
     let root = root.to_path_buf();
     directories
@@ -51,7 +51,7 @@ fn above<'a>(root: &Path, file: &'a Path) -> impl Iterator<Item = &'a Path> {
         .take_while(move |directory| directory.starts_with(&root))
 }
 
-fn is_file(path: &Path, real: &Path) -> bool {
+pub(super) fn is_file(path: &Path, real: &Path) -> bool {
     inside(path, real).is_some_and(|path| path.is_file())
 }
 
@@ -112,7 +112,7 @@ fn names_pytest(root: &Path, real: &Path, file: &Path, directory: &Path) -> bool
 }
 
 /// The parts of `file`'s path below `directory`, which no tool takes for more than a path.
-fn parts<'a>(directory: &Path, file: &'a Path) -> Result<Vec<&'a str>, Not> {
+pub(super) fn parts<'a>(directory: &Path, file: &'a Path) -> Result<Vec<&'a str>, Not> {
     let parts = below(file, directory).ok_or(Not::Unclear)?;
     let first = parts.first().is_some_and(|first| !first.starts_with('-'));
     (first && parts.iter().all(|part| is_plain(part)))

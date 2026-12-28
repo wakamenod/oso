@@ -1,5 +1,5 @@
 //! What a run of tests did (ADR 0361, step 4): how many passed, and each failure with its words and
-//! its place, from cargo's text, Go's JSON, or what Python's `unittest` and `pytest` write.
+//! its place, from cargo's text, Go's JSON, or what Python's and Ruby's tools write.
 //!
 //! Must not depend on: the editor, the file system, threads or processes; these are rules over
 //! text.
@@ -14,7 +14,9 @@ use std::sync::Arc;
 
 mod cargo;
 mod go;
+mod minitest;
 mod pytest;
+mod rspec;
 mod unittest;
 
 /// The tool whose tests a command runs, by what tells its output from another's.
@@ -29,6 +31,9 @@ pub(in crate::app) enum TestTool {
     /// Python's `unittest`, run with `-v`.
     Unittest,
     Pytest,
+    Rspec,
+    /// Ruby's minitest, or test-unit.
+    Minitest,
 }
 
 impl TestTool {
@@ -38,6 +43,8 @@ impl TestTool {
             Self::Cargo => Reader::Cargo(Box::default()),
             Self::Unittest => Reader::Unittest(Box::default()),
             Self::Pytest => Reader::Pytest(Box::default()),
+            Self::Rspec => Reader::Rspec(Box::default()),
+            Self::Minitest => Reader::Minitest(Box::default()),
             Self::Go { at, module } => Reader::Go(Box::new(go::Reader::new(at, module))),
         }
     }
@@ -113,6 +120,8 @@ pub(in crate::app) enum Reader {
     Go(Box<go::Reader>),
     Unittest(Box<unittest::Reader>),
     Pytest(Box<pytest::Reader>),
+    Rspec(Box<rspec::Reader>),
+    Minitest(Box<minitest::Reader>),
 }
 
 impl Reader {
@@ -136,6 +145,14 @@ impl Reader {
                 text.lines().for_each(|line| python.line(line));
                 show(text, None);
             }
+            Self::Rspec(ruby) => {
+                text.lines().for_each(|line| ruby.line(line));
+                show(text, None);
+            }
+            Self::Minitest(ruby) => {
+                text.lines().for_each(|line| ruby.line(line));
+                show(text, None);
+            }
             Self::Go(go) => text.lines().for_each(|line| go.line(line, show)),
         }
     }
@@ -146,6 +163,8 @@ impl Reader {
             Self::Cargo(cargo) => (cargo.finish(), String::new()),
             Self::Unittest(python) => (python.finish(), String::new()),
             Self::Pytest(python) => (python.finish(), String::new()),
+            Self::Rspec(ruby) => (ruby.finish(), String::new()),
+            Self::Minitest(ruby) => (ruby.finish(), String::new()),
             Self::Go(go) => go.finish(),
         }
     }
@@ -163,6 +182,22 @@ fn add_line(message: &mut String, line: &str) {
 /// `name`, cut at [`MAX_NAME`] bytes.
 fn cut(name: &str) -> &str {
     &name[..name.floor_char_boundary(MAX_NAME.min(name.len()))]
+}
+
+/// How many `text` says of `what`, as `1 example` or `7 examples` does.
+fn count_of(text: &str, what: &str) -> Option<usize> {
+    let (count, said) = text.split_once(' ')?;
+    let one = said.strip_suffix('s').unwrap_or(said);
+    (one == what).then(|| count.parse().ok()).flatten()
+}
+
+/// What `  1) TEXT` says after its number.
+fn numbered(line: &str) -> Option<&str> {
+    let (number, text) = line
+        .strip_prefix("  ")?
+        .trim_start_matches(' ')
+        .split_once(") ")?;
+    (!number.is_empty() && number.bytes().all(|b| b.is_ascii_digit())).then_some(text)
 }
 
 /// The place that `text` begins with, as `PATH:LINE` or `PATH:LINE:COLUMN`.
@@ -191,3 +226,5 @@ mod tests;
 
 #[cfg(test)]
 mod python_tests;
+#[cfg(test)]
+mod ruby_tests;

@@ -908,6 +908,13 @@ features beyond the browser (T11).
   the main repository's `python`. The packages there may be another branch's. Taking back the worktree's trust stops the run;
   taking back the main repository's stops the next start.
 
+  **Ruby's tests** run by `rspec`, `ruby` or `rake` from `PATH`, never one in the project, under the rules for `cargo` and
+  `go` above. With a `Gemfile.lock` beside, it is `bundle` from `PATH` that starts, as `bundle exec rspec`. It runs the
+  project's `Gemfile`, which is Ruby, and then **the `rspec` or `rake` of the gems, which may stand in the project itself**,
+  where its `.bundle/config` says. That is the project's code, as its tests are, and oso checks none of it. **`bundle` may
+  also fetch** the version of itself that `Gemfile.lock` names, and missing gems where its settings, also the project's own,
+  say so: neither was tried. Options in the project's `.rspec` apply too.
+
   Before it starts, `y` to a question saves the project's unsaved files, as `C-x s` does; that question too is the person's alone.
 
   **The build runs the project's code with the person's rights,** outside any limit an agent works under. An agent that may
