@@ -6,7 +6,8 @@
   built (2026-12-13), 2b built (2026-12-13). Step 3 built (2026-12-13). Step 4 built
   (2026-12-13), with the author's answers of that day that a clean exit and a failed start wake
   no one (sections 1 and 2). "The default rule is `failure`, as amended" (2026-12-15). "An end
-  that went well under `failure`, as amended" (the author, 2026-12-20). Amended
+  that went well under `failure`, as amended" (the author, 2026-12-20). "A worker with a queued
+  message, as amended" (the author, 2026-12-28). Amended
   by 0341 (a turn's end is a driver's common event, 2026-12-22, not built yet), by 0352 (a worker's report,
   built 2026-12-28) and by 0370 (a message that was dropped or not sent, not built yet).
 - Date: 2026-12-13
@@ -99,6 +100,9 @@ Through the space's orchestrator, each the recommended (a):
   C-c in a TUI's terminal), a stop, or a switch between TUI and native; a clean exit, almost always
   the person's `/exit`; and a start that failed, which its caller already learns from the start
   (the author's answers of 2026-12-13, section 2).
+- **While a message waits in the worker's own queue,** the end of its turn wakes no one: one wake
+  comes, after the last turn. A failed end wakes at once (the author, 2026-12-28; "A worker with a
+  queued message, as amended").
 
 ### 2. What the orchestrator receives (Q3)
 
@@ -566,3 +570,30 @@ It asked for nothing, and said "woken" of a wake that had not gone.
   that wakes keeps `▸ Woken by oso`.
 - **No migration:** an end that an older oso kept and carried over `oso-restart` is told once with the
   next wake, or `d` drops it. What is carried does not say by which rule an end was kept.
+
+## A worker with a queued message, as amended
+
+The author, 2026-12-28: while a message still waits in a worker's own queue, the end of its turn
+does not wake the orchestrator; one wake comes, after the last turn. A failure wakes at once, as
+before. Until then each of those ends woke it under `end`, and told it that a worker was done that
+went on at the same moment.
+
+- **Held, not dropped.** The end is kept and wakes no one yet. The next one joins it, so the wake
+  says `the last of 2 ends this note tells`, and gives the time and the cost of the last turn.
+- **When the last turn ends well, or the worker goes on no more in any other way,** the wake goes:
+  the message was taken back, refused or not written; the person paused the queue or edits its first
+  message; the person interrupted the turn that the message started; or the session stopped, ended
+  or was archived. oso looks at the worker after each event, rather than at each of these ways.
+- **`all`** counts such a worker as one that still works, so its end releases no one's barrier.
+- **Under `failure`** an end that went well wakes only for a new report ([ADR
+  0352](0352-a-workers-report-checked-by-oso.md), section 6). That one is held in the same way.
+  `quiet` and `none` do not change.
+- **A message sent into the running turn that the agent had not read** counts as one that waits, as
+  the next turn starts with it.
+- **Claude Code and opencode alike,** as the queue is oso's.
+- **A worker in the TUI is not covered.** What Claude Code queues in its own interface, oso does not
+  know: each end of such a worker's turn wakes as before, also while a message waits there.
+- **Over `oso-restart`** a held end is carried as held, in one more field of the restart's state,
+  `goes_on`, with no version bump. An older oso tells it with the worker's next end.
+- **Seen by the person:** the orchestrator's queue says `▸ To tell with the next wake · proj ended`
+  meanwhile, as for the ends that `all` holds, and `d` drops it.

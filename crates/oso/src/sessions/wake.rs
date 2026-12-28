@@ -9,6 +9,8 @@
 //!   still working; `quiet` wakes no one but is listed in the next wake that goes; `none` is not
 //!   kept at all. A worker given none follows `[sessions] wake`, else `failure`.
 //! - An end with a new report of the worker's wakes under `failure` too, and tells its number, never its text (ADR 0352).
+//! - An end that went well while a message waits in the worker's queue is held
+//!   ([`Wakes::goes_on`]): it wakes once the worker goes on no more. A failed one never is.
 //! - Ends join one waiting wake per orchestrator: one entry a worker, its latest end, at most
 //!   [`MAX_WORKERS`] workers, the rest counted.
 //! - A wake goes only when nothing holds it ([`Holds`]): never while the orchestrator's turn
@@ -20,6 +22,7 @@
 //!   nothing waits for the person to type.
 
 pub mod carried;
+mod goes_on;
 pub mod notice;
 
 #[cfg(test)]
@@ -236,6 +239,8 @@ struct Entry {
     wakes: bool,
     /// Its rule is `all`, and some worker with that rule still works.
     barrier: bool,
+    /// Its worker goes on with a message that waited: it wakes once that is over.
+    goes_on: bool,
 }
 
 /// A message of the orchestrator's to a worker that was not sent (ADR 0370).
@@ -284,6 +289,8 @@ impl Wakes {
             entry.ends = entry.ends.saturating_add(1);
             entry.wakes |= wakes;
             entry.barrier = barrier && !entry.wakes;
+            // A quiet end wakes no one, and the one held for it is not lost.
+            entry.goes_on &= !entry.wakes && !barrier;
             let report = ending.report.or(entry.ending.report);
             entry.ending = Ending { report, ..ending };
         } else if self.waiting.len() < MAX_WORKERS {
@@ -292,6 +299,7 @@ impl Wakes {
                 ends: 1,
                 wakes,
                 barrier,
+                goes_on: false,
             });
         } else {
             self.more += 1;
@@ -316,6 +324,7 @@ impl Wakes {
                 ends: 1,
                 wakes: false,
                 barrier: false,
+                goes_on: false,
             });
         } else {
             self.more += 1;
@@ -339,7 +348,8 @@ impl Wakes {
     }
 
     fn release_barrier(&mut self) {
-        for entry in self.waiting.iter_mut().filter(|e| e.barrier) {
+        // One whose worker goes on waits for that too.
+        for entry in (self.waiting.iter_mut()).filter(|e| e.barrier && !e.goes_on) {
             entry.barrier = false;
             entry.wakes = true;
         }
@@ -409,14 +419,15 @@ impl Wakes {
         (since < MINUTE).then(|| Why::Minute(MINUTE - since))
     }
 
-    /// The wake to write now, if one is due: every waiting end but those `all` still holds,
-    /// which wait on. The caller has seen [`Wakes::next`] say [`Next::Go`].
+    /// The wake to write now, if one is due: every waiting end but those `all` or a message in the
+    /// worker's queue still holds, which wait on. The caller has seen [`Wakes::next`] say
+    /// [`Next::Go`].
     pub fn take(&mut self, now: Instant) -> Option<Notice> {
         if !self.due() {
             return None;
         }
         let (held, going): (Vec<Entry>, Vec<Entry>) =
-            self.waiting.drain(..).partition(|e| e.barrier);
+            self.waiting.drain(..).partition(|e| e.barrier || e.goes_on);
         self.waiting = held;
         let more = std::mem::take(&mut self.more);
         self.more_wakes = false;

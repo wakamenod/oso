@@ -75,6 +75,7 @@ fn end_to_state(waiting: Waiting) -> CarriedEnd {
         ends: waiting.ends,
         wakes: waiting.wakes,
         barrier: waiting.barrier,
+        goes_on: waiting.goes_on,
     }
 }
 
@@ -114,6 +115,7 @@ fn end_from_state(end: CarriedEnd) -> Option<Waiting> {
         ends: end.ends,
         wakes: end.wakes,
         barrier: end.barrier,
+        goes_on: end.goes_on,
     })
 }
 
@@ -153,8 +155,9 @@ mod tests {
                     report: Some(3),
                 },
                 ends: 3,
-                wakes: true,
+                wakes: false,
                 barrier: false,
+                goes_on: true,
             };
             let carried = end_to_state(waiting.clone());
             assert!(STATES.contains(&carried.state.as_str()), "{state:?}");

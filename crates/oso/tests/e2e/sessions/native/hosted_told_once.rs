@@ -66,7 +66,7 @@ fn nothing_is_told(app: &mut App) {
 
 /// The instance `oso-restart` starts in place of `old`, once the sessions run in it. `gone` keeps
 /// `old`, whose log the new one writes to: it must go after it.
-fn restarted(flow: &Flow, mut old: App, gone: &mut Vec<App>) -> App {
+pub(super) fn restarted(flow: &Flow, mut old: App, gone: &mut Vec<App>) -> App {
     let before = flow.runtime.instances();
     (old.run_command("oso-restart", None)).expect("oso-restart runs");
     let mut new = App::started_by_a_restart_in(flow.runtime.path(), &before);

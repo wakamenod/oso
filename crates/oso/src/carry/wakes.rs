@@ -65,6 +65,8 @@ pub struct CarriedEnd {
     pub ends: u32,
     pub wakes: bool,
     pub barrier: bool,
+    /// It waits until its worker, which went on with a queued message, goes on no more.
+    pub goes_on: bool,
 }
 
 // A cost is never NaN: the writer leaves out one that is not finite, and the reader refuses it.
@@ -109,6 +111,7 @@ fn end(end: &CarriedEnd) -> Value {
         "ends": end.ends,
         "wakes": end.wakes,
         "barrier": end.barrier,
+        "goes_on": end.goes_on,
     })
 }
 
@@ -196,6 +199,11 @@ fn parse_end(entry: &Map<String, Value>) -> Option<CarriedEnd> {
         ends: u32::try_from(entry.get("ends")?.as_u64()?).ok()?,
         wakes: entry.get("wakes")?.as_bool()?,
         barrier: entry.get("barrier")?.as_bool()?,
+        // An older oso says nothing of it.
+        goes_on: match entry.get("goes_on") {
+            None | Some(Value::Null) => false,
+            Some(goes_on) => goes_on.as_bool()?,
+        },
     })
 }
 
@@ -227,6 +235,7 @@ mod tests {
             ends: 2,
             wakes: true,
             barrier: false,
+            goes_on: true,
         }
     }
 
@@ -250,6 +259,25 @@ mod tests {
     fn the_wakes_come_back_as_they_went() {
         assert_eq!(round_trip(&[space()]), vec![space()]);
         assert_eq!(round_trip(&[]), Vec::new());
+    }
+
+    /// An older oso wrote no `goes_on`: its end is held by nothing.
+    #[test]
+    fn an_older_state_says_nothing_of_a_worker_that_goes_on() {
+        let mut state = json!({});
+        add(&mut state, &[space()]);
+        let old = state["wakes"][0]["ends"][0].as_object_mut().unwrap();
+        assert_eq!(old.remove("goes_on"), Some(json!(true)));
+        let back = parse(state.as_object().unwrap());
+        assert_eq!(
+            back[0].ends,
+            [CarriedEnd {
+                goes_on: false,
+                ..end()
+            }]
+        );
+        state["wakes"][0]["ends"][0]["goes_on"] = json!("yes");
+        assert!(parse(state.as_object().unwrap())[0].ends.is_empty());
     }
 
     /// An end or a space that does not read is left out; the rest still come back.
