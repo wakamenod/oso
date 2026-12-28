@@ -92,6 +92,7 @@ impl Wakes {
             waiting,
             more: carried.more,
             more_wakes: carried.more_wakes && carried.more > 0,
+            lost: Vec::new(),
             sent: sent.into_iter().skip(newest).collect::<VecDeque<_>>(),
         }
     }

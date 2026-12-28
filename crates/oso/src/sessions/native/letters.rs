@@ -11,14 +11,6 @@
 //! - **It goes once.** Only one that the agent refused because a turn ran waits again, as that one was not taken, each time
 //!   a little longer. After any other failure it is not sent again.
 
-#![cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "what puts a message here comes with ADR 0370's step 3"
-    )
-)]
-
 #[cfg(test)]
 mod tests;
 

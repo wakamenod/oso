@@ -184,3 +184,17 @@ The waiting place, its row, the sending and the restart. Nothing puts a message 
   been written and not taken yet as the restart went.
 - **What became of the last message** is known until the next one to that worker, and as long as that oso runs: after a restart
   nothing is said, rather than that it was sent. Only the session that wrote it is told.
+
+## Part 3, as built (2026-12-28)
+
+`session_message`, what its sender is told, and the flow.
+
+- **The reply** says `state: sent` or `waits`, with `why`: the end of its turn, a request that the person answers, or the person. Of
+  what the person does it says no more than that.
+- **`session_state` says `message`** with the same fields, `not_sent` or `unconfirmed` and why, to the session that wrote it.
+  Another session that reads the same worker's state learns neither that there was a message nor whose. The text is never given again.
+- **A sender that is no orchestrator** is told in the reply to look there when it needs to know, and that oso does not wake it.
+- **The wake of an orchestrator** says `NAME: your message to it was not sent: …` below the workers' ends, or that it
+  is not known whether the worker read it. It wakes no one by itself, and a restart loses it.
+- **The brief of a worker on opencode** says that the session that started it may write to it, how such a message begins, and that
+  it is no consent.

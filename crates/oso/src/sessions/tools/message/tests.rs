@@ -148,3 +148,14 @@ fn a_message_is_known_again_by_osos_line() {
         assert_eq!(read_back(not), None, "{not:?}");
     }
 }
+
+/// The sender is told of the person no more than that it is them it waits for.
+#[test]
+fn why_it_waits_says_nothing_of_what_the_person_does() {
+    use crate::sessions::wake::Why;
+    let typing = Why::Typing(std::time::Duration::from_secs(3));
+    for why in [Why::PersonsQueued, Why::Paused, typing] {
+        assert_eq!(super::held_by(Some(why)), "the person");
+    }
+    assert_eq!(super::held_by(Some(Why::Busy)), "the end of its turn");
+}

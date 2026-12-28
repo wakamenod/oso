@@ -103,6 +103,8 @@ fn the_tools_and_their_reach() {
             ("session_wake", Reach::Change, Asks::No, true, false),
             // The caller's own report, in oso's record only: no question (ADR 0352, section 8).
             ("session_report", Reach::Change, Asks::No, true, false),
+            // Words to a worker on opencode, never consent: no question (ADR 0370, section 4).
+            ("session_message", Reach::Change, Asks::No, true, false),
         ]
     );
     let destructive: Vec<_> = TOOLS

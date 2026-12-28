@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use super::super::super::harness::App;
 use super::super::super::spaces::trust_restricted;
 use super::super::super::worktrees::keys;
-use super::hosted::echo_says;
+use super::hosted::{echo_says, gone_within};
 use super::hosted_replaced::Copied;
 use super::opencode::{CONVERSATION, begun_with, read, script};
 use super::opencode_resume::{line, load};
@@ -235,6 +235,29 @@ fn a_session_on_opencode_being_stopped_says_so() {
     app.wait_for("the session stopped", |state| tracked(state) == "stopped");
     never_two(&flow, 1);
     exit(app);
+}
+
+/// A session that was stopped before `oso-restart` resumes in the new oso, whichever came there first, the record of the
+/// sessions or the restart's state.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_stopped_session_resumes_after_a_restart() {
+    let (_flow, mut old) = answered("opencode-stopped-restart", ENDS);
+    old.run_command("session-stop", None).unwrap();
+    old.wait_for("the session stopped", |state| tracked(state) == "stopped");
+    let before = old.instances_beside();
+    restart(&mut old);
+    let mut new = App::started_by_a_restart_of(&old, &before);
+    assert!(old.wait_for_exit().success(), "the instance going exits");
+    new.wait_until_ready();
+    show(&mut new);
+    // Point goes to its composer.
+    new.run_command("session-resume", None).unwrap();
+    show(&mut new);
+    shows(&mut new, "Resumed.");
+    let pid = new.pid();
+    let _ = new.exchange("exit", None);
+    assert!(gone_within(pid, Duration::from_secs(30)), "{pid} runs on");
 }
 
 /// A process that does not end in time keeps the restart here, and is resumed by nobody while it runs.

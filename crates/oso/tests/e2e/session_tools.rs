@@ -329,13 +329,26 @@ impl Bridge {
 /// Starts an instance in `flow`'s repository and a session at its root, and returns the
 /// instance and that session's bridge.
 pub(super) fn hosted(flow: &Flow) -> (App, Bridge) {
-    let (app, bridge, _) = hosted_with_readme(flow);
+    let (app, bridge, _) = hosted_with_readme(flow, &[]);
+    (app, bridge)
+}
+
+/// As [`hosted`], with `env` set too.
+#[cfg_attr(
+    not(target_os = "macos"),
+    expect(
+        dead_code,
+        reason = "only the flows of a native session use it, on macOS"
+    )
+)]
+pub(super) fn hosted_with(flow: &Flow, env: &[(&str, &std::ffi::OsStr)]) -> (App, Bridge) {
+    let (app, bridge, _) = hosted_with_readme(flow, env);
     (app, bridge)
 }
 
 /// As [`hosted`], with the id of the `README.md` buffer the instance opened.
-fn hosted_with_readme(flow: &Flow) -> (App, Bridge, Value) {
-    let (mut app, readme) = flow.start();
+fn hosted_with_readme(flow: &Flow, env: &[(&str, &std::ffi::OsStr)]) -> (App, Bridge, Value) {
+    let (mut app, readme) = flow.start_with(env);
     app.send_keys("C-c a c");
     let run = run_in(flow, &flow.repo);
     app.wait_for("the session's terminal", |state| {
@@ -697,7 +710,7 @@ fn merge_far(flow: &Flow, other: &Path, place: &Path) {
 #[ignore = "opens windows; run with `just e2e`"]
 fn merged_work_is_not_ready_for_review() {
     let flow = Flow::with_fake("session-tools-merged-work", "", FAKE);
-    let (mut app, mut bridge, readme) = hosted_with_readme(&flow);
+    let (mut app, mut bridge, readme) = hosted_with_readme(&flow, &[]);
     let (place, run) = worktree_with_work(&mut app, &mut bridge, &flow, "e2e-merged");
     let name = "e2e-merged";
     // Done lasts only while the look and the merged check run, which a fast machine can pass

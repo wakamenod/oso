@@ -117,6 +117,9 @@ impl App {
         let found = self.find_session(caller, session)?;
         let now = (Instant::now(), now_ms());
         let mut state = self.session_json(found, caller, now);
+        if let Some(message) = caller.and_then(|caller| self.message_of(caller, found.key)) {
+            state["message"] = message;
+        }
         // A review keyed to a session comes with ADR 0122's later steps.
         state["review"] = Value::Null;
         Ok(state)

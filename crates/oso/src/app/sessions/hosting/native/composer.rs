@@ -464,9 +464,9 @@ impl App {
             native.composing.busy = false;
             native.composing.steering.process_ended();
             native.composing.queue.ended();
-            native.composing.letters.ended();
             native.composing.suggestion = None;
         }
+        self.letter_ended(key);
         self.draw_queue(key);
     }
 

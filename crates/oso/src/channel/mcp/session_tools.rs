@@ -12,7 +12,9 @@ use super::super::protocol::sessions::{
 };
 use super::tools::tool;
 
+mod message;
 mod report;
+use message::message;
 use report::file as report_file;
 
 /// The channel's method of the session tool `name`, which is named the same, and the
@@ -62,6 +64,7 @@ pub(super) fn method(name: &str) -> Option<(&'static str, &'static [&'static str
         "session_wake" => &["session", "wake"],
         "session_report" => &["status", "summary", "commands", "left", "stopped"],
         "session_report_read" => &["session", "before"],
+        "session_message" => &["session", "text", "replace"],
         _ => return None,
     };
     let method = METHODS.into_iter().find(|method| *method == name)?;
@@ -165,7 +168,7 @@ fn with_driver(mut properties: Value) -> Value {
 }
 
 /// The tools that act and have a function of their own, in the order they are given.
-const REST: [fn() -> Value; 12] = [
+const REST: [fn() -> Value; 13] = [
     resume,
     rename,
     add_repo,
@@ -178,6 +181,7 @@ const REST: [fn() -> Value; 12] = [
     finish,
     wake,
     report_file,
+    message,
 ];
 
 /// The session tools that act.

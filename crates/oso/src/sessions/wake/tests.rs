@@ -6,10 +6,11 @@
 use std::time::{Duration, Instant};
 
 use super::{
-    Ending, Failure, HOUR, Holds, IN_AN_HOUR, Kept, MAX_WORKERS, MINUTE, Next, Rule, State,
-    TYPING_QUIET, Wakes, Why,
+    Ending, Failure, HOUR, Holds, IN_AN_HOUR, Kept, LostLetter, MAX_WORKERS, MINUTE, Next, Rule,
+    State, TYPING_QUIET, Wakes, Why,
 };
 use crate::sessions::identity::SessionId;
+use crate::sessions::native::letters::Outcome;
 
 fn id(n: u8) -> SessionId {
     SessionId::from_random([n; 16])
@@ -444,4 +445,29 @@ fn only_the_report_that_the_note_names_is_told() {
     wakes.ended(left(1, "fix-login", 3), Rule::None, false);
     assert!(wakes.tells(&id(1), 2));
     assert!(!wakes.tells(&id(1), 3));
+}
+
+/// It is told with the next wake, once, the last to each worker, and wakes no one by itself (ADR 0370).
+#[test]
+fn a_message_not_sent_is_told_with_the_next_wake() {
+    let lost = |outcome| LostLetter {
+        worker: id(1),
+        name: "fix-login".into(),
+        outcome,
+    };
+    let now = Instant::now();
+    let mut wakes = Wakes::default();
+    wakes.letter_lost(lost(Outcome::NotSent));
+    wakes.letter_lost(lost(Outcome::Dropped));
+    assert_eq!(wakes.next(FREE, now), Next::Nothing);
+    assert!(wakes.is_empty(), "no row says that a wake waits");
+    wakes.ended(ended(2, "docs-pass"), Rule::End, false);
+    let notice = wakes.take(now).expect("due");
+    let said = "fix-login: your message to it was not sent: the person dropped it";
+    let end = "docs-pass: turn ended";
+    assert!(notice.text().ends_with(&format!("\n- {end}\n- {said}")));
+    assert!(notice.line().as_str().ends_with(&format!(" {end}; {said}")));
+    wakes.ended(ended(2, "docs-pass"), Rule::End, false);
+    let next = wakes.take(now).expect("due");
+    assert!(!next.text().contains("your message"), "told once");
 }
