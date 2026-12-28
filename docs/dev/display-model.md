@@ -356,7 +356,9 @@ one layer:
   short for that hides it, and the person may hide it too, which leaves a pill while it holds a
   draft ([ADR 0308](adr/0308-the-composer-floats-over-the-transcript.md)). A host may have a
   footer, a row that holds no text, under the composer's text inside its float, or under the docks
-  while it does not float. A
+  while it does not float. While something goes with its draft, the float has one more such row above
+  the footer, where the host has two rows to spare
+  ([ADR 0373](adr/0373-references-in-a-composers-message.md)). A
   request's line is a row a line too and gives up none. It lies over its host's text as well, right
   above the composer's float and as wide as that text, and what counts the rows the float covers counts
   the line's; a host too short for the float and the whole line hides the float and has the line carved

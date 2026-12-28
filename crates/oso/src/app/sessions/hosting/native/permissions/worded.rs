@@ -68,12 +68,15 @@ mod tests {
     fn words_go_whole_or_not_at_all() {
         let long = format!("not this\n{}", "é".repeat(20_000));
         let mut queue = Queue::default();
-        assert_eq!(queue.ahead(as_words(&long).into_owned()), Sent::Ahead(1));
-        assert_eq!(queue.waiting().next().unwrap().text, long);
+        assert_eq!(
+            queue.ahead(as_words(&long).into_owned().into()),
+            Sent::Ahead(1)
+        );
+        assert_eq!(queue.waiting().next().unwrap().message.text, long);
 
         let over = "x".repeat(MAX_MESSAGE + 1);
         let refused = Sent::Refused(Refusal::TooLong);
-        assert_eq!(queue.ahead(as_words(&over).into_owned()), refused);
+        assert_eq!(queue.ahead(as_words(&over).into_owned().into()), refused);
         assert_eq!(queue.waiting().len(), 1);
     }
 

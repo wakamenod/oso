@@ -412,7 +412,7 @@ mod tests {
     fn the_words_of_a_denial_hold_an_end_only_while_they_go_by_themselves() {
         let mut turning = Turning::default();
         let mut queue = Queue::default();
-        queue.ahead("use ls".to_owned());
+        queue.ahead("use ls".into());
         assert!(!turning.words_go(true, &queue), "no request was denied");
         turning.goes_on_with_words();
         assert!(turning.words_go(false, &queue), "they go next");
@@ -420,7 +420,7 @@ mod tests {
         queue.interrupted();
         turning.one_ended();
         assert!(!turning.words_go(false, &queue), "the person interrupted");
-        queue.ahead("now".to_owned());
+        queue.ahead("now".into());
         assert!(turning.words_go(false, &queue), "it goes on");
         let first = queue.waiting().next().unwrap().id;
         queue.edit(first);

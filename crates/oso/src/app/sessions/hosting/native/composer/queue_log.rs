@@ -179,7 +179,7 @@ mod tests {
     fn a_line_says_why_with_counts_and_flags_and_no_text() {
         let mut queue = Queue::default();
         let secret = "token=hunter2 終わってる";
-        assert_eq!(queue.send(secret.to_owned(), BUSY), Sent::Queued(1));
+        assert_eq!(queue.send(secret.into(), BUSY), Sent::Queued(1));
         let said = line(7, &Seen::of(&queue, BUSY, true, false));
         assert_eq!(
             said,
@@ -199,10 +199,10 @@ mod tests {
     #[test]
     fn a_line_changes_only_when_what_it_says_does() {
         let mut queue = Queue::default();
-        let _ = queue.send("a".to_owned(), BUSY);
+        let _ = queue.send("a".into(), BUSY);
         let first = Seen::of(&queue, BUSY, false, false);
         assert_eq!(first, Seen::of(&queue, BUSY, false, false));
-        let _ = queue.send("b".to_owned(), BUSY);
+        let _ = queue.send("b".into(), BUSY);
         assert_ne!(first, Seen::of(&queue, BUSY, false, false), "the count");
         let waits = Seen::of(&queue, BUSY, false, true);
         assert_ne!(

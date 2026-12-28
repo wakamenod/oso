@@ -101,7 +101,11 @@ impl App {
 
 /// The messages that wait in `queue`, which never hold a secret.
 pub(super) fn waiting(queue: &Queue) -> String {
-    joined(queue.waiting().map(|queued| Some(queued.text.clone())))
+    joined(
+        queue
+            .waiting()
+            .map(|queued| Some(queued.message.text.clone())),
+    )
 }
 
 /// Those of `texts` that say something, with an empty line between.

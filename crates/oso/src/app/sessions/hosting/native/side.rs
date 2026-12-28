@@ -30,6 +30,7 @@ use crate::commands::side_question::{
     SIDE_QUESTION_SESSION, SIDE_QUESTION_TEXT, SIDE_SESSIONS_LIST,
 };
 use crate::sessions::driver::features::Feature;
+use crate::sessions::native::queue::Message;
 use crate::sessions::native::side::drawn::{Drawn, draw};
 use crate::sessions::native::side::{Changed, Refusal, Typed, typed};
 use crate::sessions::worker::SessionKey;
@@ -156,8 +157,8 @@ impl App {
 
     /// `/btw` in session `key`'s composer, sent: whether it was one, taken here, so that it is
     /// neither sent nor queued. The composer keeps its text unless a question was asked.
-    pub(super) fn side_from_composer(&mut self, key: SessionKey, text: &str) -> bool {
-        match typed(text) {
+    pub(super) fn side_from_composer(&mut self, key: SessionKey, message: &Message) -> bool {
+        match typed(message) {
             None => return false,
             Some(_) if self.lacks(key, Feature::SideQuestions) => {}
             Some(Typed::Bare) => match self.hosting.natives.map.get(&key) {
@@ -167,7 +168,7 @@ impl App {
             },
             Some(Typed::Question(question)) => {
                 if self.side_ask(key, question) {
-                    self.sent_from_composer(key, text);
+                    self.sent_from_composer(key, message.typed());
                 }
             }
         }

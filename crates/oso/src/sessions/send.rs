@@ -494,8 +494,12 @@ fn hint(text: &str) -> bool {
 }
 
 mod escape;
+mod expanded;
+mod names;
 
 pub use escape::{Command, after_draft, for_claude, opens_mention, reference, starts_command};
+pub use expanded::expanded;
+pub use names::{Named, Names, ended, may_start, names};
 
 #[cfg(test)]
 mod drawn_tests;

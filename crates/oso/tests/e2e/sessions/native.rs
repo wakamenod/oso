@@ -700,6 +700,7 @@ mod prompt_history;
 mod question_point;
 mod questions;
 mod quit;
+mod references;
 mod remote;
 mod request;
 mod request_short;

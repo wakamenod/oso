@@ -38,6 +38,28 @@ pub(super) fn withheld_row(
     Some((place, candidate.saying(WITHHELD)))
 }
 
+/// The lines of the text the open list previews in the cells `region`, in pieces of one face:
+/// `M-y`'s, or what a composer's name stands for (ADR 0373), in its file's colours. None for any
+/// other list, whose preview is worked out where it is drawn.
+pub(super) fn text_lines(editor: &Editor, region: CellRect) -> Vec<Vec<(String, Face)>> {
+    let names = editor.lists_references();
+    let text = names || editor.kill_list_open();
+    let Some(Preview::Text { entry }) = text.then(|| editor.preview()).flatten() else {
+        return Vec::new();
+    };
+    let (rows, columns) = (region.rows, region.columns);
+    if !names {
+        let lines = editor.kill_preview(entry, rows, columns).into_iter();
+        return lines.map(|line| vec![(line, Face::Float)]).collect();
+    }
+    let faced = |(text, colour): (String, Option<_>)| {
+        (text, colour.map_or(Face::Float, Face::of_highlight))
+    };
+    (editor.reference_preview(entry, rows, columns).into_iter())
+        .map(|line| line.into_iter().map(faced).collect())
+        .collect()
+}
+
 /// The column between the candidates and a preview, one cell a row.
 pub(super) const DIVIDER: &str = "│";
 

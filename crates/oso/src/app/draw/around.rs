@@ -89,6 +89,8 @@ impl App {
         self.age_sessions();
         self.note_pane_focus();
         self.note_placeholder();
+        self.note_references();
+        self.editor.note_references_drawn();
         self.note_says();
         self.note_doing();
         // A load, a reload or a key may have given the line count another digit (ADR 0097).

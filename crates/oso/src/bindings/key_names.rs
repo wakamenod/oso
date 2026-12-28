@@ -63,6 +63,7 @@ const COMMANDS: &[Group] = &[
             ("native-composer-cancel", "clear"),
             ("native-composer-past-prompt", "past prompt…"),
             ("native-composer-command", "slash command…"),
+            ("native-composer-reference", "reference…"),
             ("native-composer-transcript", "go to conversation"),
         ],
     ),

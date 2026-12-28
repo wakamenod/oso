@@ -26,7 +26,10 @@ const STOPPED: Turn = Turn {
 };
 
 fn texts(queue: &Queue) -> Vec<&str> {
-    queue.waiting().map(|queued| queued.text.as_str()).collect()
+    queue
+        .waiting()
+        .map(|queued| queued.message.text.as_str())
+        .collect()
 }
 
 fn queued(queue: &mut Queue, text: &str) -> u64 {
@@ -61,7 +64,10 @@ fn empty_long_and_one_too_many_are_refused_and_change_nothing() {
         Sent::Refused(Refusal::Empty)
     );
     let long = "x".repeat(MAX_MESSAGE + 1);
-    assert_eq!(queue.send(long, IDLE), Sent::Refused(Refusal::TooLong));
+    assert_eq!(
+        queue.send(long.into(), IDLE),
+        Sent::Refused(Refusal::TooLong)
+    );
     for n in 0..MAX_QUEUED {
         queued(&mut queue, &n.to_string());
     }
@@ -86,7 +92,10 @@ fn an_edit_put_back_keeps_the_place_and_the_limits() {
     assert_eq!(queue.idle(IDLE), None, "the first is being edited");
     assert_eq!(queue.send("".into(), IDLE), Sent::Refused(Refusal::Empty));
     let long = "x".repeat(MAX_MESSAGE + 1);
-    assert_eq!(queue.send(long, IDLE), Sent::Refused(Refusal::TooLong));
+    assert_eq!(
+        queue.send(long.into(), IDLE),
+        Sent::Refused(Refusal::TooLong)
+    );
     assert_eq!(queue.send("a, better".into(), IDLE), Sent::PutBack);
     assert_eq!(texts(&queue), ["a, better", "b"]);
     // Idle again, the caller asks for the next: the edit held the queue back meanwhile.
@@ -175,7 +184,7 @@ fn held_and_idle(queue: &mut Queue, turn: Turn) -> Option<Held> {
     if let Some(text) = sent {
         // Put back first, so that the next case sees the same queue.
         queue.failed(Some(text));
-        assert_eq!(queue.send(String::new(), BUSY), Sent::Resumed);
+        assert_eq!(queue.send("".into(), BUSY), Sent::Resumed);
     }
     assert_eq!(queue.waiting().len(), before);
     held
@@ -211,7 +220,7 @@ fn why_the_first_does_not_go_is_said_and_idle_agrees() {
         Some(Held::Paused(Pause::Held))
     );
     // An empty send goes on with it, and the next idle moment sends the first.
-    assert_eq!(queue.send(String::new(), BUSY), Sent::Resumed);
+    assert_eq!(queue.send("".into(), BUSY), Sent::Resumed);
     assert!(queue.edit(first).is_some());
     assert_eq!(held_and_idle(&mut queue, IDLE), Some(Held::Editing));
     queue.give_up_edit();
@@ -347,7 +356,7 @@ fn an_interrupt_pauses_the_queue_until_the_person_sends() {
     queue.interrupted();
     assert_eq!(queue.paused(), Some(Pause::Held));
     assert_eq!(queue.idle(IDLE), None);
-    assert_eq!(queue.send(String::new(), IDLE), Sent::Next("a".into()));
+    assert_eq!(queue.send("".into(), IDLE), Sent::Next("a".into()));
     assert_eq!(queue.idle(IDLE), Some("b".into()));
 }
 
@@ -393,7 +402,10 @@ fn a_send_now_keeps_the_limits_and_waits_for_an_edit() {
         Sent::Refused(Refusal::Empty)
     );
     let long = "x".repeat(MAX_MESSAGE + 1);
-    assert_eq!(queue.send_now(long, BUSY), Sent::Refused(Refusal::TooLong));
+    assert_eq!(
+        queue.send_now(long.into(), BUSY),
+        Sent::Refused(Refusal::TooLong)
+    );
     let id = queued(&mut queue, "a");
     queue.edit(id);
     assert_eq!(
@@ -431,20 +443,17 @@ fn a_message_confirmed_elsewhere_queues_as_a_new_one_and_leaves_an_edit_as_it_is
     let mut queue = Queue::default();
     let a = queued(&mut queue, "a");
     queue.edit(a).unwrap();
-    assert_eq!(
-        queue.send_confirmed("why?".to_owned(), BUSY),
-        Sent::Queued(2)
-    );
+    assert_eq!(queue.send_confirmed("why?".into(), BUSY), Sent::Queued(2));
     assert_eq!(queue.editing(), Some(a));
     assert_eq!(texts(&queue), ["a", "why?"]);
     assert_eq!(
-        queue.send_confirmed(" ".to_owned(), IDLE),
+        queue.send_confirmed(" ".into(), IDLE),
         Sent::Refused(Refusal::Empty)
     );
     let mut idle = Queue::default();
     assert_eq!(
-        idle.send_confirmed("why?".to_owned(), IDLE),
-        Sent::Now("why?".to_owned())
+        idle.send_confirmed("why?".into(), IDLE),
+        Sent::Now("why?".into())
     );
 }
 
@@ -455,10 +464,7 @@ fn a_message_confirmed_elsewhere_leaves_a_paused_queue_paused() {
     queue.interrupted();
     let paused = queue.paused();
     assert!(paused.is_some());
-    assert_eq!(
-        queue.send_confirmed("why?".to_owned(), BUSY),
-        Sent::Queued(2)
-    );
+    assert_eq!(queue.send_confirmed("why?".into(), BUSY), Sent::Queued(2));
     assert_eq!(queue.paused(), paused, "only the person's send goes on");
 }
 
@@ -469,17 +475,14 @@ fn a_message_offered_again_waits_for_the_person() {
     for resumes in [false, true] {
         let mut queue = Queue::default();
         queued(&mut queue, "later");
-        queue.failed(Some("first".to_owned()));
+        queue.failed(Some("first".into()));
         if resumes {
             queue.ended();
             queue.resumed();
         }
         assert_eq!(texts(&queue), ["first", "later"]);
         assert_eq!(queue.idle(IDLE), None, "not by itself");
-        assert_eq!(
-            queue.send(String::new(), IDLE),
-            Sent::Next("first".to_owned())
-        );
+        assert_eq!(queue.send("".into(), IDLE), Sent::Next("first".into()));
     }
 }
 

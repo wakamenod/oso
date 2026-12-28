@@ -11,7 +11,7 @@
   and the words' places amended by "One row under its text, as amended" (2026-12-19), below. A
   waiting request's line by "A request in the row, as amended" (2026-12-19), below, and answered
   from the composer by "An approval answered from the composer, as amended" and "A plan answered from the
-  composer, as amended", below. Amended by 0326
+  composer, as amended", below. Amended by 0326 and 0373
   (the edge's accent and width while the composer has the keys) and by 0327 (2026-12-20: its width, and
   what the row above it and the mark of the rows below say). "A mark of the rows below the view, as
   amended" amended by "The mark is an arrow alone, as amended" (2026-12-20), below. `C-x o`, and what

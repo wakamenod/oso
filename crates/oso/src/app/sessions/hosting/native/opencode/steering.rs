@@ -86,7 +86,8 @@ impl App {
         if native.composing.steering.stopped() && !again {
             return self.steers_dropped(key, &ids);
         }
-        let text = native.rows.steers_dropped(&ids).join("\n");
+        let dropped = native.rows.steers_dropped(&ids);
+        let text = native.composing.dropped(&dropped);
         native.rows.steers_back(&ids);
         if text.is_empty() {
             return;

@@ -203,7 +203,11 @@ fn lines_at_points(ctx: &Ctx<'_>) -> Vec<SendPart> {
 
 /// The excerpt of `buffer` that `range` covers: its lines from 1, a region that ends at the
 /// start of a line leaving that line out.
-fn excerpt(buffer: &Buffer, range: std::ops::Range<usize>, text: Option<String>) -> SendExcerpt {
+pub(super) fn excerpt(
+    buffer: &Buffer,
+    range: std::ops::Range<usize>,
+    text: Option<String>,
+) -> SendExcerpt {
     let rope = buffer.text();
     let start = rope.offset_to_point(range.start);
     let end = rope.offset_to_point(range.end);
@@ -328,7 +332,7 @@ fn diagnosed(buffer: &Buffer) -> Result<&oso_core::diagnostic::Diagnostics, Comm
 
 /// `diagnostic` of `buffer` as a send gives it, its message cut to what a send keeps, and its
 /// column in characters if `column`, else 0.
-fn send_diagnostic(
+pub(super) fn send_diagnostic(
     buffer: &Buffer,
     diagnostic: &oso_core::diagnostic::Diagnostic<'_>,
     column: bool,

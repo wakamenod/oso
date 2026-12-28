@@ -13,6 +13,7 @@ use crate::sessions::driver::Driver;
 use crate::sessions::driver::event::Event;
 use crate::sessions::driver::event::options::Of;
 use crate::sessions::native::options::{Offered, Unsent, name, typed};
+use crate::sessions::native::queue::Message;
 use crate::sessions::stream::NotSent;
 use crate::sessions::worker::SessionKey;
 
@@ -22,10 +23,10 @@ impl App {
     pub(in crate::app::sessions::hosting::native) fn set_from_composer(
         &mut self,
         key: SessionKey,
-        text: &str,
+        message: &Message,
     ) -> bool {
         let on_opencode = self.hosting.natives.driver(key) == Some(Driver::Opencode);
-        let Some(typed) = typed(text).filter(|_| on_opencode) else {
+        let Some(typed) = typed(message).filter(|_| on_opencode) else {
             return false;
         };
         let native = self.hosting.natives.map.get(&key);
@@ -38,7 +39,7 @@ impl App {
             return true;
         }
         match self.set_on_opencode(key, typed.of, |offered| offered.wanted(typed)) {
-            Ok(()) => self.sent_from_composer(key, text),
+            Ok(()) => self.sent_from_composer(key, message.typed()),
             Err(why) => self.editor.message(why),
         }
         true

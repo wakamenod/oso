@@ -187,15 +187,17 @@ impl Rows {
             })
     }
 
-    /// The person's stop dropped the messages `ids`, sent into the turn and not read: their texts,
-    /// oldest first. They stand as dropped until [`Rows::steers_back`].
-    pub fn steers_dropped(&mut self, ids: &[String]) -> Vec<String> {
+    /// The person's stop dropped the messages `ids`, sent into the turn and not read: each with
+    /// its text, oldest first. They stand as dropped until [`Rows::steers_back`].
+    pub fn steers_dropped(&mut self, ids: &[String]) -> Vec<(String, String)> {
         let mut texts = Vec::new();
         for sent in &mut self.sent.texts {
-            let is_one = (sent.steers.as_ref()).is_some_and(|(id, _)| ids.contains(id));
-            if is_one && !sent.dropped {
+            let steers = sent.steers.as_ref().filter(|(id, _)| ids.contains(id));
+            if let Some((id, _)) = steers
+                && !sent.dropped
+            {
+                texts.push((id.clone(), sent.text.clone()));
                 (sent.ended, sent.dropped) = (true, true);
-                texts.push(sent.text.clone());
                 self.sent.version += 1;
             }
         }

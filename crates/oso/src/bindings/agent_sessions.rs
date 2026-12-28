@@ -87,6 +87,9 @@ pub const COMPOSER: &[(&str, &str)] = &[
     // The session's slash commands (step 2d); `/` as an empty composer's first character asks
     // too, from the dispatcher.
     ("C-c /", "native-composer-command"),
+    // `@cursor` and the like (ADR 0373); an `@` typed where a name may start asks too, from the
+    // dispatcher.
+    ("C-c .", "native-composer-reference"),
     // The clipboard's image, as session mode's `C-c C-y` (ADR 0142): its `@PATH` at point.
     ("C-c C-y", "session-yank-image"),
     // The permission mode's next (part 3b), as in the transcript.

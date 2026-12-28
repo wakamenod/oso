@@ -905,6 +905,21 @@ fn a_composers_send_during_a_fix_waits_for_it_and_sends_the_fixed_text() {
         "hello from TW",
         "it stays in the composer, fixed"
     );
+
+    // A message too long to send says so at the press, and waits for no fix.
+    app.send_keys("C-u 7 0 0 0 0 x");
+    app.send_keys("s-d");
+    app.wait_for("the last text, provisional", |state| fixes(state) == 1);
+    app.send_keys("C-c C-c");
+    let state = app.wait_for("the reason", |state| {
+        (state["echo"].as_str()).is_some_and(|echo| echo.contains("The message is over 64 KiB"))
+    });
+    assert_eq!(
+        fixes(&state),
+        1,
+        "said while the fix ran: {}",
+        state["echo"]
+    );
 }
 
 /// The learning record in the flow's state directory, once it has `pairs` pairs.

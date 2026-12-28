@@ -47,6 +47,7 @@ mod breakpoints;
 mod browser;
 mod buffer_float;
 mod built;
+mod chosen;
 mod click;
 mod code_block;
 mod completion;
@@ -103,6 +104,7 @@ mod project_search;
 mod projects;
 mod prompts;
 mod recent_files;
+mod reference_list;
 mod registers;
 mod reload;
 mod replace;
@@ -116,6 +118,7 @@ mod servers;
 mod sessions;
 mod shell_command;
 mod shown;
+mod source;
 mod sources;
 mod sql;
 mod starts;
@@ -187,6 +190,7 @@ pub use project_search::*;
 pub use projects::{ProjectRequest, TrustRefused};
 pub use prompts::Quit;
 pub use recent_files::{AskedVisit, FirstVisit, MAX_RECENT_FILES, MAX_RECENT_PATH, RecentChanges};
+pub use reference_list::ReferenceRow;
 pub use reload::{Leftover, ReloadOutcome};
 pub use replace::{Replace, ReplaceAnswer, ReplaceError};
 pub use results::*;
@@ -194,6 +198,7 @@ pub use reviews::*;
 pub use save::*;
 pub use servers::*;
 pub use sessions::*;
+pub use source::Source;
 pub use status::{ServerFace, StateSplit, Status};
 pub use switch::{KillRefused, Preview};
 pub use terminals::{CopyAt, FloatAsk, TerminalRequest};
@@ -273,6 +278,7 @@ pub struct Editor {
     kill_list: Option<yank_pop::KillList>,
     /// What the person sent native sessions, and the list of it (ADR 0165).
     past_prompts: past_prompts::PastPrompts,
+    reference_list: Option<reference_list::ReferenceList>,
     /// The home directory, which `~` stands for, as the host read it at startup.
     home: Option<std::path::PathBuf>,
     /// The buffer a question about killing it with unsaved text was asked of (ADR 0088).
@@ -342,6 +348,7 @@ pub struct Editor {
     closed_breakpoints: breakpoints::ClosedBreakpoints,
     /// The fenced code blocks open in edit buffers (ADR 0286).
     code_blocks: code_block::CodeBlocks,
+    chosen: chosen::Chosen,
     /// Text and places kept under a character (ADR 0288).
     registers: registers::Registers,
     /// What the editor knows of the agent channel (ADR 0085).
@@ -480,6 +487,7 @@ impl Editor {
             place_list: None,
             kill_list: None,
             past_prompts: past_prompts::PastPrompts::default(),
+            reference_list: None,
             file_list: files::FileList::default(),
             project_files: walks::ProjectFiles::default(),
             project_list: project_list::ProjectList::default(),
@@ -521,6 +529,7 @@ impl Editor {
             global_marks: GlobalMarks::default(),
             closed_breakpoints: breakpoints::ClosedBreakpoints::default(),
             code_blocks: code_block::CodeBlocks::default(),
+            chosen: chosen::Chosen::default(),
             registers: registers::Registers::default(),
             agent: agent::Agent::default(),
             sources: sources::Sources::default(),

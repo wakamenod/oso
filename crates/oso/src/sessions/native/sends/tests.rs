@@ -18,7 +18,7 @@ fn turn(busy: bool, run: Run) -> Turn {
 fn queue(waiting: usize, editing: bool) -> Queue {
     let mut queue = Queue::default();
     for index in 0..waiting {
-        queue.send(format!("m{index}"), turn(true, Run::Running));
+        queue.send(format!("m{index}").into(), turn(true, Run::Running));
     }
     if editing {
         let first = queue.waiting().next().unwrap().id;
@@ -63,7 +63,7 @@ fn the_outcome_is_what_the_send_does() {
                         let at = Turn { busy, run, leaving };
                         let mut queue = queue(waiting, editing);
                         let said = outcome(&queue, at, able);
-                        let did = queue.steer("text".to_owned(), at, able);
+                        let did = queue.steer("text".into(), at, able);
                         let case = format!("{waiting} {editing} {busy} {run:?} {leaving} {able:?}");
                         let agrees = match said {
                             Outcome::Sends => matches!(did, Sent::Now(_)),

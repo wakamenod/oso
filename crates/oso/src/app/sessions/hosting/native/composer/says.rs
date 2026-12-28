@@ -214,7 +214,7 @@ mod tests {
             outcome(&queue, awaited, Err(NotSteered::Unable)),
             Outcome::QueuesUntilStarts
         );
-        assert_eq!(queue.send("Xdraft".to_owned(), awaited), Sent::Queued(1));
+        assert_eq!(queue.send("Xdraft".into(), awaited), Sent::Queued(1));
         assert_eq!(queue.paused(), None);
         let runs = Turn {
             run: Run::Running,
@@ -227,7 +227,7 @@ mod tests {
             ..awaited
         };
         let mut queue = Queue::default();
-        assert_eq!(queue.send("Xdraft".to_owned(), ended), Sent::Queued(1));
+        assert_eq!(queue.send("Xdraft".into(), ended), Sent::Queued(1));
         assert_eq!(queue.idle(runs), None);
     }
 
@@ -288,7 +288,7 @@ mod tests {
             ("\n x", Holds::Text),
         ] {
             assert_eq!(holds(&Buffer::from_text("c", text)), held, "{text:?}");
-            let queued = Queue::default().send(text.to_owned(), turn) == Sent::Queued(1);
+            let queued = Queue::default().send(text.into(), turn) == Sent::Queued(1);
             assert_eq!(queued, held == Holds::Text, "{text:?}");
         }
     }

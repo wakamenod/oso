@@ -108,7 +108,7 @@ fn docks_lie_under_the_host_s_text_with_its_header_above_it_all() {
         above_float: false,
         floats: false,
     };
-    assert!(frame.dock(A, &[ask], false));
+    assert!(frame.dock(A, &[ask], (false, false)));
     let host = *frame.regions(A).unwrap();
     let docked = *frame.regions(B).unwrap();
     assert_eq!(host.header, before.header);

@@ -192,7 +192,7 @@ mod tests {
         let mut queue = Queue::default();
         assert!(!next_goes(&queue, false));
         assert!(next_goes(&queue, true));
-        queue.ahead("use ls".to_owned());
+        queue.ahead("use ls".into());
         assert!(next_goes(&queue, true), "after the person's");
         let first = queue.waiting().next().unwrap().id;
         queue.edit(first);
