@@ -1,6 +1,6 @@
-//! oso's fake device helper, for tests only (ADR 0357, step 2): it speaks the device helper's
-//! protocol over its descriptor 3, with a made-up picture, and reaches no simulator. A binary of dev
-//! builds only, so it never ships (`just release-safety`).
+//! oso's fake device helper, for tests only (ADR 0357, steps 2 and 3): it speaks the device
+//! helper's protocol over its descriptor 3, with a made-up picture, and reaches no simulator. A
+//! binary of dev builds only, so it never ships (`just release-safety`).
 //!
 //! Must not depend on: a framework of Apple's, or oso's side of the protocol's life.
 //!
@@ -9,9 +9,14 @@
 //! - `red` and `blue`: an upright picture of that colour, one frame. `turned`: a green one that
 //!   lies on its side.
 //! - `moves`: a frame of another grey each time.
-//! - `off`, `missing`: it says so, and waits for its end. `dies`: it ends at once.
+//! - `no-touch`: as `red`, of a device that takes no touches. All others take them.
+//! - `off`, `missing`: it says so, and waits for its end. `dies`: it ends at once. `dies-once`: the
+//!   first helper does, and those after it are as with `red`.
 //!
 //! `device-log` beside it gets a line at each start, `started` with its process ID and arguments.
+//! `device-touched` gets one for each touch, as `down 50 25`, its place in hundredths of the
+//! screen, and for each button. It lifts no finger of itself, as the real one does, so that a flow
+//! sees what oso sends.
 
 fn main() {
     #[cfg(target_os = "macos")]
@@ -42,12 +47,33 @@ mod macos {
             .open(beside.with_file_name("device-log"));
         let line = format!("started {} {}\n", std::process::id(), args.join(" "));
         let _ = log.and_then(|mut log| log.write_all(line.as_bytes()));
-        let _ = serve(&beside.with_file_name("device-does"));
+        let starts = std::fs::read_to_string(beside.with_file_name("device-log"));
+        let first = starts.is_ok_and(|starts| starts.lines().count() == 1);
+        let touched = beside.with_file_name("device-touched");
+        let _ = serve(&beside.with_file_name("device-does"), &touched, first);
     }
 
     type News = (Asked, Option<std::os::fd::OwnedFd>);
 
-    fn serve(does: &Path) -> std::io::Result<()> {
+    /// Writes what the person did to the device into `touched`.
+    fn note(asked: &Asked, touched: &Path) {
+        let part = |of: u16| (u32::from(of) * 100 + 32_767) / 65_535;
+        let line = match asked {
+            Asked::Touch { finger, at } => {
+                let finger = format!("{finger:?}").to_lowercase();
+                format!("{finger} {} {}\n", part(at.x), part(at.y))
+            }
+            Asked::Press(button) => format!("{button:?}\n").to_lowercase(),
+            _ => return,
+        };
+        let log = std::fs::File::options()
+            .create(true)
+            .append(true)
+            .open(touched);
+        let _ = log.and_then(|mut log| log.write_all(line.as_bytes()));
+    }
+
+    fn serve(does: &Path, touched: &Path, first: bool) -> std::io::Result<()> {
         let channel = Channel::new(ControlStream::inherited()?)?;
         let reader = Channel::new(channel.stream().try_clone()?)?;
         channel.tell(&Told::Hello {
@@ -58,10 +84,16 @@ mod macos {
         let mut memory: Option<(Layout, SharedMapWriter)> = None;
         let mut free = [true; 3];
         let mut grey = 0;
+        let mut hands = None;
         loop {
             let word = std::fs::read_to_string(does).unwrap_or_default();
+            let takes = word.trim() != "no-touch";
+            if hands.replace(takes) != Some(takes) {
+                channel.tell(&Told::Hands(takes))?;
+            }
             let (layout, colour) = match word.trim() {
-                "red" => (Layout::new(300, 650, 1216), [0, 0, 255, 255]),
+                "dies-once" if first => return Ok(()),
+                "red" | "no-touch" | "dies-once" => (Layout::new(300, 650, 1216), [0, 0, 255, 255]),
                 "blue" => (Layout::new(300, 650, 1216), [255, 0, 0, 255]),
                 "turned" => (Layout::new(650, 300, 2624), [0, 255, 0, 255]),
                 "moves" => {
@@ -82,8 +114,8 @@ mod macos {
                         (Asked::Memory { len }, Some(fd)) => {
                             break SharedMapWriter::open(fd, len as usize)?;
                         }
-                        // A place of the memory before.
-                        _ => continue,
+                        // A place of the memory before, or a touch.
+                        (asked, _) => note(&asked, touched),
                     }
                 };
                 memory = Some((layout, map));
@@ -105,7 +137,8 @@ mod macos {
             }
             match news.recv_timeout(PACE) {
                 Ok((Asked::Free { place }, _)) => free[usize::from(place)] = true,
-                Ok(_) | Err(RecvTimeoutError::Timeout) => {}
+                Ok((asked, _)) => note(&asked, touched),
+                Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => return Ok(()),
             }
         }

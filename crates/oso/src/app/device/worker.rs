@@ -15,7 +15,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::Duration;
 
 use super::live::Came;
-use super::simctl::{Device, Failed, Handle, Kind, Power, Simctl, Udid};
+use super::simctl::{Device, Failed, Handle, Kind, Power, Simctl, Udid, Way};
 use super::stills::Stills;
 use crate::saver::save_new;
 
@@ -34,6 +34,7 @@ pub(super) enum Job {
     /// Take a still, and write it to the new file at this path.
     Save(Udid, PathBuf),
     ShutDown(Udid),
+    Turn(Udid, Way),
 }
 
 /// What became of a device whose still failed.
@@ -60,6 +61,8 @@ pub(in crate::app) enum Told {
     /// The picture was saved here, or why not.
     Saved(PathBuf, Result<(), String>),
     Down(Udid, Result<(), String>),
+    /// It is turned, or why not.
+    Turned(Udid, Result<(), String>),
     /// What came of the device's live picture of this run, which the frames' thread tells.
     Live(Udid, u64, Came),
 }
@@ -195,6 +198,10 @@ impl Serving {
             Job::ShutDown(udid) => {
                 let down = self.simctl.shut_down(&udid, &handle);
                 Told::Down(udid, down.map_err(|e| e.to_string()))
+            }
+            Job::Turn(udid, way) => {
+                let turned = self.simctl.turn(&udid, way, &handle);
+                Told::Turned(udid, turned.map_err(|e| e.to_string()))
             }
         };
         (self.tell)(told);

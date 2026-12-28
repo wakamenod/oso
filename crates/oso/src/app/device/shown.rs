@@ -13,7 +13,7 @@ use oso_core::editor::DEVICE_STILL;
 use oso_render::{LiveImage, PaneImage};
 
 use super::live::{End, Ended};
-use super::simctl::{Handle, Udid};
+use super::simctl::{Handle, Udid, Way};
 use super::words::{Sentence, key, words};
 use super::worker::Lost;
 
@@ -81,6 +81,10 @@ pub(super) struct Shown {
     pub(super) watch: Watch,
     /// Its picture is live: the last thing that came was a frame, and more come as it moves.
     moving: bool,
+    /// Whether it takes touches, as its live picture says; `None` while that is not known.
+    hands: Option<bool>,
+    /// How oso turned it last. Else its picture says.
+    held: Option<Way>,
 }
 
 /// How its live picture does (ADR 0357, step 2).
@@ -117,6 +121,36 @@ impl Shown {
             stale: false,
             watch: Watch::Idle,
             moving: false,
+            hands: None,
+            held: None,
+        }
+    }
+
+    /// Which way to turn it now: on its side if it is upright, and else upright. What oso did last
+    /// goes before its picture, as an app that does not turn stays upright in it.
+    pub(super) fn turns(&mut self) -> Way {
+        let held = self.held.unwrap_or_else(|| {
+            let (width, height) = self.shape();
+            if width > height {
+                Way::Sideways
+            } else {
+                Way::Upright
+            }
+        });
+        let way = match held {
+            Way::Upright => Way::Sideways,
+            Way::Sideways => Way::Upright,
+        };
+        self.held = Some(way);
+        way
+    }
+
+    /// The turn asked for came to an end at `now`. After one that failed its picture says again.
+    pub(super) fn turned(&mut self, done: bool, now: Instant) {
+        if done {
+            self.wanted(now);
+        } else {
+            self.held = None;
         }
     }
 
@@ -208,6 +242,7 @@ impl Shown {
     /// another run shows, the next still waits, as a frame is there sooner.
     pub(super) fn watched(&mut self, run: u64, now: Instant) {
         self.watch = Watch::Runs(run);
+        self.hands = None;
         if self.picture.live.is_some() {
             self.next = Some(now + BETWEEN);
         }
@@ -250,6 +285,30 @@ impl Shown {
         if self.watch == Watch::Runs(run) {
             self.stands(time, now);
         }
+    }
+
+    /// Whether the device of `run` takes touches, `None` as it is not known. Whether what the
+    /// buffer says changed.
+    pub(super) fn told_hands(&mut self, run: u64, hands: Option<bool>) -> bool {
+        if self.watch != Watch::Runs(run) {
+            return false;
+        }
+        let before = self.refuses();
+        self.hands = hands;
+        self.refuses() != before
+    }
+
+    /// The run of its live picture, if it may be touched.
+    pub(super) fn touchable(&self) -> Option<u64> {
+        match self.watch {
+            Watch::Runs(run) if self.moving && self.hands == Some(true) => Some(run),
+            _ => None,
+        }
+    }
+
+    /// Its picture is live, and it takes no touch.
+    pub(super) fn refuses(&self) -> bool {
+        self.moving && self.hands == Some(false)
     }
 
     /// `run` ended by itself: whether it was still wanted.
@@ -341,6 +400,9 @@ impl Shown {
     /// Its state is `state` now: the last picture goes, never to be taken for the device as it is,
     /// and no still comes by itself.
     pub(super) fn becomes(&mut self, state: State) {
+        if !matches!(state, State::On(_)) {
+            self.held = None;
+        }
         self.state = state;
         self.next = None;
         self.moving = false;
@@ -354,6 +416,7 @@ impl Shown {
     pub(super) fn note(&self) -> String {
         match &self.state {
             State::Booting(_) | State::TurningOn => "booting".into(),
+            State::On(_) if self.refuses() => "live · no touch".into(),
             State::On(_) if self.moving => "live".into(),
             State::On(None) => DEVICE_STILL.into(),
             State::On(Some(time)) => format!("{DEVICE_STILL} {time}"),

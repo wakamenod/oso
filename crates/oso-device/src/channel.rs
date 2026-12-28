@@ -70,6 +70,19 @@ impl Channel {
         self.0.send_with_fds(&Asked::Free { place }.encode(), &[])
     }
 
+    /// Asks the helper for a touch or a press.
+    ///
+    /// # Errors
+    ///
+    /// If the helper has ended, or did not read for [`MESSAGE_TIME`]; and for the memory, which
+    /// goes with [`Self::give_memory`].
+    pub fn ask(&self, asked: Asked) -> io::Result<()> {
+        if matches!(asked, Asked::Memory { .. }) {
+            return Err(wrong_fds());
+        }
+        self.0.send_with_fds(&asked.encode(), &[])
+    }
+
     /// The next thing the helper tells, waited for until `until`, or as long as it takes.
     ///
     /// # Errors

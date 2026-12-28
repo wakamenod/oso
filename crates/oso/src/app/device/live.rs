@@ -1,6 +1,6 @@
-//! The live pictures (ADR 0357, step 2): the thread `oso-device-frames`, which starts and ends
-//! the devices' helpers through `oso-device`, writes each newest frame for the GPU, and tells the
-//! UI thread of it; and the words for a live picture that ended.
+//! The live pictures (ADR 0357, steps 2 and 3): the thread `oso-device-frames`, which starts and
+//! ends the devices' helpers through `oso-device`, writes each newest frame for the GPU, and tells
+//! the UI thread of it; and the words for a live picture that ended.
 //!
 //! Must not depend on: the editor, a window or `simctl`; it is told which devices show.
 //!
@@ -8,6 +8,8 @@
 //!   With no helper there is no live picture, which is said to nobody but the log.
 //! - Only the newest frame of a device is written. With no buffer free it waits, and what is
 //!   newest then is written, so the last frame before a still screen always arrives.
+//! - A touch goes to the picture of its run or to none. Of a finger's moves that wait together
+//!   only the last goes, so that a slow helper is not left behind.
 //! - Each picture asked for has a number, a `run`, which what is told of it names: what comes
 //!   after its device was hidden is known by it.
 
@@ -19,13 +21,22 @@ use std::time::Duration;
 pub(super) use oso_device::client::End;
 use oso_device::client::{Frame, Live, Lives, State, Why};
 use oso_device::limits::FIRST_FRAME;
+use oso_device::message::{Button, Finger, Point};
 use oso_platform::process::Executable;
 use oso_render::{LiveFrames, LiveImage, NotWritten};
 
 use super::simctl::Udid;
+use super::touch::Sent;
 
 /// The helper's name, beside oso.
 const HELPER: &str = "oso-device-helper";
+/// Whether `order` is another move of the finger that `before` moved, in whose place it goes.
+fn follows<I>(before: &Sent, order: &Order<I>) -> bool {
+    matches!(order, Order::Touch(sent) if sent.finger == Finger::Moves
+        && sent.run == before.run
+        && sent.udid == before.udid)
+}
+
 /// How long the thread waits for a buffer before it looks for one itself: nothing else may take
 /// back what the GPU is done with.
 const LOOK: Duration = Duration::from_millis(16);
@@ -35,6 +46,8 @@ const LOOK: Duration = Duration::from_millis(16);
 pub(in crate::app) enum Came<I = LiveImage> {
     /// Its newest frame.
     Frame(I),
+    /// Whether its device takes touches, once that is known, and when it changes.
+    Hands(Option<bool>),
     /// Its helper ended, and starts again.
     Stopped,
     /// It ended, and nothing starts by itself.
@@ -83,6 +96,8 @@ enum Order<I> {
         write: Write<I>,
     },
     Hide(Udid),
+    Touch(Sent),
+    Press(Udid, u64, Button),
     /// There is news of a helper, or a buffer is free.
     Look,
     Leave,
@@ -131,6 +146,14 @@ impl Frames {
     pub(super) fn hide(&self, udid: Udid) {
         let _ = self.0.send(Order::Hide(udid));
     }
+
+    pub(super) fn touch(&self, sent: Sent) {
+        let _ = self.0.send(Order::Touch(sent));
+    }
+
+    pub(super) fn press(&self, udid: Udid, run: u64, button: Button) {
+        let _ = self.0.send(Order::Press(udid, run, button));
+    }
 }
 
 impl Drop for Frames {
@@ -147,6 +170,9 @@ trait Pictures {
     fn state(&self) -> State;
     /// Gives the newest frame to `look`.
     fn newest(&self, look: &mut See<'_>);
+    fn hands(&self) -> Option<bool>;
+    fn touch(&self, finger: Finger, at: Point);
+    fn press(&self, button: Button);
 }
 
 impl Pictures for Live {
@@ -161,6 +187,19 @@ impl Pictures for Live {
             let size = (layout.width(), layout.height());
             look(frame.version(), size, layout.stride(), frame.pixels());
         }
+    }
+
+    fn hands(&self) -> Option<bool> {
+        self.hands()
+    }
+
+    // One that is not sent finds a helper that ended, which is told of itself.
+    fn touch(&self, finger: Finger, at: Point) {
+        self.touch(finger, at);
+    }
+
+    fn press(&self, button: Button) {
+        self.press(button);
     }
 }
 
@@ -217,6 +256,8 @@ struct Feed<I> {
     write: Write<I>,
     /// The version of the last frame written.
     written: Option<u64>,
+    /// Whether its device takes touches, as last told.
+    hands: Option<bool>,
     /// Frames come: its helper was not said to have stopped since the last.
     moving: bool,
 }
@@ -294,13 +335,31 @@ impl<I> Serving<I> {
                 Err(RecvTimeoutError::Timeout) => None,
                 Err(RecvTimeoutError::Disconnected) => return,
             };
+            // The last of the moves that no other order of a finger's followed yet.
+            let mut moves: Option<Sent> = None;
             for order in first.into_iter().chain(queue.try_iter()) {
+                if !matches!(order, Order::Look)
+                    && let Some(before) = moves.take()
+                    && !follows(&before, &order)
+                {
+                    self.touch(&before);
+                }
                 match order {
+                    Order::Touch(sent) if sent.finger == Finger::Moves => moves = Some(sent),
+                    Order::Touch(sent) => self.touch(&sent),
+                    Order::Press(udid, run, button) => {
+                        if let Some(feed) = self.feed(&udid, run) {
+                            feed.pictures.press(button);
+                        }
+                    }
                     Order::Show { udid, run, write } => self.show(udid, run, write),
                     Order::Hide(udid) => self.feeds.retain(|feed| feed.udid != udid),
                     Order::Look => {}
                     Order::Leave => return,
                 }
+            }
+            if let Some(last) = moves {
+                self.touch(&last);
             }
             waits = self.look();
         }
@@ -315,6 +374,7 @@ impl<I> Serving<I> {
                 pictures,
                 write,
                 written: None,
+                hands: None,
                 moving: false,
             }),
             Err(ended) => {
@@ -324,10 +384,25 @@ impl<I> Serving<I> {
         }
     }
 
+    /// The device of this run, if it still shows.
+    fn feed(&self, udid: &Udid, run: u64) -> Option<&Feed<I>> {
+        (self.feeds.iter()).find(|feed| feed.udid == *udid && feed.run == run)
+    }
+
+    fn touch(&self, sent: &Sent) {
+        if let Some(feed) = self.feed(&sent.udid, sent.run) {
+            feed.pictures.touch(sent.finger, sent.at);
+        }
+    }
+
     /// Looks at each picture, and says whether one waits for a buffer.
     fn look(&mut self) -> bool {
         let (tell, mut waits) = (&self.tell, false);
         self.feeds.retain_mut(|feed| {
+            let hands = feed.pictures.hands();
+            if std::mem::replace(&mut feed.hands, hands) != hands {
+                tell(feed.udid.clone(), feed.run, Came::Hands(hands));
+            }
             let came = match feed.look() {
                 Look::Nothing => return true,
                 Look::Waits => {

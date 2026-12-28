@@ -1,6 +1,6 @@
-//! oso's side of the live pictures (ADR 0357, step 2): one [`Live`] a device, however many ask for
-//! it, each with a thread, `oso-device-live`, that starts the helper, checks what it says, copies
-//! its frames out and keeps the newest.
+//! oso's side of the live pictures (ADR 0357, steps 2 and 3): one [`Live`] a device, however
+//! many ask for it, each with a thread, `oso-device-live`, that starts the helper, checks what it
+//! says, copies its frames out and keeps the newest.
 //!
 //! Must not depend on: a window, a buffer, the UI thread or what a picture is drawn with.
 //!
@@ -13,8 +13,11 @@
 //!   have, and a helper of another build are ends at once. After an end nothing is started until
 //!   [`Live::again`], and there is no newest frame: an old picture is never taken for the device
 //!   as it is.
+//! - A touch or a press goes to the helper that runs, if it said that the device takes them, and
+//!   is lost otherwise: none is kept for later, when the screen may show something else.
 //! - When the last [`Live`] of a device goes, its helper is killed at once, without a wait: the
-//!   thread reaps it.
+//!   thread reaps it. Only one whose device takes touches has [`GRACE`] to end by itself, as a
+//!   finger may be down, or its end be on the way: such a helper lifts it first.
 
 use std::ffi::{OsStr, OsString};
 use std::io;
@@ -24,8 +27,9 @@ use std::time::{Duration, Instant};
 use oso_platform::control::ControlStream;
 use oso_platform::process::{Child, Executable, PassedFd, Sink, Source, Spawn, spawn};
 
+use crate::channel::Channel;
 use crate::limits::{EARLY, EARLY_ENDS, FIRST_FRAME, Layout};
-use crate::message::Words;
+use crate::message::{Asked, Button, Finger, Point, Words};
 
 mod serve;
 
@@ -104,6 +108,9 @@ type Tell = dyn Fn(&str) + Send + Sync;
 /// channel. A test's helper is a thread, and has no process.
 type Launch = dyn Fn(&str, &OsStr) -> io::Result<(Option<Child>, ControlStream)> + Send + Sync;
 
+/// How long a helper that may hold a finger down has to lift it once oso closed its channel.
+const GRACE: Duration = Duration::from_millis(500);
+
 /// A helper's times, which a test shortens.
 #[derive(Debug, Clone, Copy)]
 struct Times {
@@ -154,6 +161,7 @@ impl Lives {
             tell: Arc::clone(&self.tell),
             times: self.times,
             seen: Mutex::new(Seen::default()),
+            writes: Mutex::new(()),
         });
         let held = Arc::new(Held(shared));
         self.known.push(Arc::downgrade(&held));
@@ -186,6 +194,24 @@ impl Live {
         seen.state.clone()
     }
 
+    /// Whether the device takes touches and presses; `None` while that is not known.
+    pub fn hands(&self) -> Option<bool> {
+        let mut seen = self.0.0.seen();
+        seen.told = false;
+        seen.hands
+    }
+
+    /// The finger does this at this point of the newest frame. Whether it was sent. It may wait
+    /// for a helper that reads nothing, so it is not for the UI thread.
+    pub fn touch(&self, finger: Finger, at: Point) -> bool {
+        self.0.0.ask(Asked::Touch { finger, at })
+    }
+
+    /// Presses `button` and lets it go, as [`Self::touch`] does its part.
+    pub fn press(&self, button: Button) -> bool {
+        self.0.0.ask(Asked::Press(button))
+    }
+
     /// Tries again after an end, with the frameworks of the Xcode at `xcode`. Nothing while it
     /// has not ended.
     pub fn again(&self, xcode: &OsStr) {
@@ -209,8 +235,13 @@ impl Drop for Held {
     fn drop(&mut self) {
         let mut seen = self.0.seen();
         seen.closed = true;
+        let touches = seen.hands == Some(true);
         if let Some(running) = &mut seen.running {
-            running.end();
+            if touches {
+                running.stream.shutdown();
+            } else {
+                running.end();
+            }
         }
     }
 }
@@ -222,11 +253,16 @@ struct Shared {
     tell: Arc<Tell>,
     times: Times,
     seen: Mutex<Seen>,
+    /// Held while a message is written to the helper, so that no two are mixed. Never taken with
+    /// `seen` held.
+    writes: Mutex<()>,
 }
 
 struct Seen {
     state: State,
     newest: Option<Arc<Frame>>,
+    /// Whether the device takes touches, as the helper that runs said.
+    hands: Option<bool>,
     /// The newest version given, also when its frame is gone.
     version: u64,
     /// News was told, and nobody has looked yet.
@@ -242,6 +278,7 @@ impl Default for Seen {
         Self {
             state: State::Starting,
             newest: None,
+            hands: None,
             version: 0,
             told: false,
             closed: false,
@@ -257,6 +294,17 @@ struct Running {
 }
 
 impl Running {
+    /// Waits until it ended by itself, for [`GRACE`] at most. Its channel is closed.
+    fn goes(&mut self) {
+        let until = Instant::now() + GRACE;
+        while let Some(child) = &mut self.child
+            && matches!(child.exited(), Ok(false))
+            && Instant::now() < until
+        {
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+
     /// Ends it, so that a read of its channel ends too. It waits for nothing.
     fn end(&mut self) {
         self.stream.shutdown();
@@ -285,6 +333,25 @@ impl Shared {
             (self.tell)(&self.udid);
         }
         changed
+    }
+
+    /// Sends the helper `asked`, if the device takes it. Whether it was sent.
+    fn ask(&self, asked: Asked) -> bool {
+        let stream = {
+            let seen = self.seen();
+            let running = seen.running.as_ref().filter(|_| seen.hands == Some(true));
+            running.and_then(|running| running.stream.try_clone().ok())
+        };
+        let Some(channel) = stream.and_then(|stream| Channel::new(stream).ok()) else {
+            return false;
+        };
+        let _writes = self.writes.lock().unwrap_or_else(PoisonError::into_inner);
+        let sent = channel.ask(asked).is_ok();
+        if !sent {
+            // Half a message may be there: the picture's thread sees the end, and starts another.
+            channel.stream().shutdown();
+        }
+        sent
     }
 
     /// `end` is how it does from now on, with no frame left.
@@ -354,11 +421,15 @@ fn turn(shared: &Shared, xcode: &OsStr, started: Instant) -> Turn {
         seen.running = Some(running);
     }
     let turn = serve::serve(shared, stream, started + shared.times.first_frame);
-    let (running, closed) = {
+    let (running, closed, touches) = {
         let mut seen = shared.seen();
-        (seen.running.take(), seen.closed)
+        let touches = seen.hands.take() == Some(true);
+        (seen.running.take(), seen.closed, touches)
     };
     if let Some(mut running) = running {
+        if closed && touches {
+            running.goes();
+        }
         running.end();
         if let Some(child) = &mut running.child {
             let _ = child.wait();

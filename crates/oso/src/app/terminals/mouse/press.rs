@@ -8,10 +8,30 @@ use oso_core::window::WindowId;
 use oso_platform::window::Position;
 
 use super::super::super::App;
+use super::Drag;
 use super::place::text_place;
 use crate::app::cards::text_grid;
 
 impl App {
+    /// A left press at `at` on the text of `window`, which is no terminal's: a device's screen
+    /// takes it (ADR 0357, step 3), a picture of a grid opens, or point goes there.
+    pub(super) fn text_pressed(&mut self, window: WindowId, at: Position) -> Drag {
+        #[cfg(target_os = "macos")]
+        if let Some(touches) = self.device_pressed(window, at) {
+            self.select_pressed(window, false);
+            return if touches {
+                Drag::Device { window }
+            } else {
+                Drag::Nothing
+            };
+        }
+        if self.picture_pressed(window, at) {
+            return Drag::Nothing;
+        }
+        self.press_point(window, at);
+        Drag::Text { window }
+    }
+
     /// A left press at `at` on the text of `window`, a text buffer's: selects the window, and
     /// moves point to the cell under it as a plain motion (ADR 0183), on the row whose pixels
     /// hold it (ADR 0246).

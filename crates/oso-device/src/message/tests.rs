@@ -5,7 +5,7 @@
 
 use proptest::prelude::*;
 
-use super::{Asked, Error, MAX_MESSAGE, Told, Words, body_len};
+use super::{Asked, Button, Error, Finger, MAX_MESSAGE, Point, Told, Words, body_len};
 use crate::limits::{Layout, MAX_WORDS, PLACES};
 
 fn layout() -> impl Strategy<Value = Layout> {
@@ -24,6 +24,7 @@ fn told() -> impl Strategy<Value = Told> {
         Just(Told::Gone),
         any::<String>().prop_map(|text| Told::Missing(Words::new(&text))),
         any::<String>().prop_map(|text| Told::Failed(Words::new(&text))),
+        any::<bool>().prop_map(Told::Hands),
     ]
 }
 
@@ -31,6 +32,15 @@ fn asked() -> impl Strategy<Value = Asked> {
     prop_oneof![
         any::<u32>().prop_map(|len| Asked::Memory { len }),
         (0..PLACES).prop_map(|place| Asked::Free { place }),
+        (
+            prop::sample::select(vec![Finger::Down, Finger::Moves, Finger::Up]),
+            any::<(u16, u16)>(),
+        )
+            .prop_map(|(finger, (x, y))| Asked::Touch {
+                finger,
+                at: Point { x, y },
+            }),
+        prop::sample::select(vec![Button::Home, Button::Lock]).prop_map(Asked::Press),
     ]
 }
 
@@ -89,6 +99,9 @@ fn sizes_and_places_past_the_limits_are_errors() {
     assert_eq!(size([0, 0, 0]), Err(Error::Bounds), "nothing");
     assert_eq!(Told::decode(&[3, PLACES]), Err(Error::Bounds));
     assert_eq!(Asked::decode(&[2, PLACES]), Err(Error::Bounds));
+    assert_eq!(Asked::decode(&[3, 3, 0, 0, 0, 0]), Err(Error::Bounds));
+    assert_eq!(Asked::decode(&[4, 2]), Err(Error::Bounds));
+    assert_eq!(Told::decode(&[8, 2]), Err(Error::Bounds));
 }
 
 #[test]

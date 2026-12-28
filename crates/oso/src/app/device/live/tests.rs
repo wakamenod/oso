@@ -18,7 +18,22 @@ fn phone() -> Udid {
 
 /// A made-up picture: its state, and its newest frame's version.
 #[derive(Clone)]
-struct MadeUp(Arc<Mutex<(State, Option<u64>)>>);
+struct MadeUp(Arc<Mutex<(State, Option<u64>)>>, Arc<Mutex<Hands>>);
+
+/// Whether it takes touches, and what it got: a finger and how far from the left, or a button.
+#[derive(Default)]
+struct Hands {
+    takes: Option<bool>,
+    got: Vec<(Option<Finger>, u16)>,
+    /// Its helper reads nothing until this ends.
+    held: Option<Receiver<()>>,
+}
+
+impl MadeUp {
+    fn new(state: State, newest: Option<u64>) -> Self {
+        Self(Arc::new(Mutex::new((state, newest))), Arc::default())
+    }
+}
 
 impl Pictures for MadeUp {
     fn state(&self) -> State {
@@ -29,6 +44,22 @@ impl Pictures for MadeUp {
         if let Some(version) = self.0.lock().unwrap().1 {
             look(version, (1, 1), 4, &[u8::try_from(version).unwrap(); 4]);
         }
+    }
+
+    fn hands(&self) -> Option<bool> {
+        self.1.lock().unwrap().takes
+    }
+
+    fn touch(&self, finger: Finger, at: Point) {
+        let held = self.1.lock().unwrap().held.take();
+        if let Some(held) = held {
+            let _ = held.recv();
+        }
+        self.1.lock().unwrap().got.push((Some(finger), at.x));
+    }
+
+    fn press(&self, button: Button) {
+        self.1.lock().unwrap().got.push((None, button as u16));
     }
 }
 
@@ -43,7 +74,7 @@ struct Test {
 
 impl Test {
     fn new() -> Self {
-        let picture = MadeUp(Arc::new(Mutex::new((State::Starting, None))));
+        let picture = MadeUp::new(State::Starting, None);
         let its = picture.clone();
         let test = Self::with(picture, move || {
             let its = its.clone();
@@ -94,6 +125,24 @@ impl Test {
         }
     }
 
+    fn touch(&self, run: u64, finger: Finger, x: u16) {
+        let (udid, at) = (phone(), Point { x, y: 0 });
+        let sent = Sent {
+            udid,
+            run,
+            finger,
+            at,
+        };
+        self.orders.send(Order::Touch(sent)).unwrap();
+    }
+
+    /// What the device got, once the thread has done all that was asked.
+    fn got(self) -> Vec<(Option<Finger>, u16)> {
+        let hands = Arc::clone(&self.picture.1);
+        assert!(self.is_quiet());
+        std::mem::take(&mut hands.lock().unwrap().got)
+    }
+
     /// Whether nothing is told, once the thread has done all that was asked.
     fn is_quiet(&self) -> bool {
         self.orders.send(Order::Leave).unwrap();
@@ -106,6 +155,7 @@ impl PartialEq for Came<u8> {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
             (Came::Frame(a), Came::Frame(b)) => a == b,
+            (Came::Hands(a), Came::Hands(b)) => a == b,
             (Came::Stopped, Came::Stopped) => true,
             (Came::Ended(a), Came::Ended(b)) => a == b,
             _ => false,
@@ -160,8 +210,77 @@ fn an_end_is_told_once_and_a_hidden_device_tells_nothing() {
 }
 
 #[test]
+fn whether_a_device_takes_touches_is_told_when_it_changes() {
+    let test = Test::new();
+    for takes in [Some(true), Some(false), None] {
+        test.picture.1.lock().unwrap().takes = takes;
+        test.orders.send(Order::Look).unwrap();
+        test.orders.send(Order::Look).unwrap();
+        assert_eq!(test.told.recv_timeout(LONG), Ok((1, Came::Hands(takes))));
+    }
+    assert!(test.is_quiet());
+}
+
+#[test]
+fn of_a_flood_of_moves_only_the_last_waits_and_no_end_is_lost() {
+    let test = Test::new();
+    let (go, held) = channel();
+    test.picture.1.lock().unwrap().held = Some(held);
+    // The device's helper reads nothing for a while, and the pointer goes on.
+    test.touch(1, Finger::Down, 1);
+    for x in 2..=5000 {
+        test.touch(1, Finger::Moves, x);
+        if x % 100 == 0 {
+            test.orders.send(Order::Look).unwrap();
+        }
+    }
+    test.touch(1, Finger::Up, 5001);
+    test.touch(1, Finger::Down, 6000);
+    for x in 6001..=7000 {
+        test.touch(1, Finger::Moves, x);
+    }
+    let press = Order::Press(phone(), 1, Button::Lock);
+    test.orders.send(press).unwrap();
+    test.touch(1, Finger::Moves, 7001);
+    go.send(()).unwrap();
+    let got = test.got();
+    // The first moves may have gone before the thread was held, one by one at most.
+    let of = |finger| got.iter().filter(|(of, _)| *of == finger).count();
+    assert_eq!((of(Some(Finger::Down)), of(Some(Finger::Up))), (2, 1));
+    assert!(of(Some(Finger::Moves)) <= 6, "{} moves", got.len());
+    let at = |what: (Option<Finger>, u16)| got.iter().position(|got| *got == what);
+    let order = [
+        at((Some(Finger::Down), 1)),
+        at((Some(Finger::Moves), 5000)),
+        at((Some(Finger::Up), 5001)),
+        at((Some(Finger::Down), 6000)),
+        at((Some(Finger::Moves), 7000)),
+        at((None, Button::Lock as u16)),
+        at((Some(Finger::Moves), 7001)),
+    ];
+    assert!(order.is_sorted() && order[0].is_some(), "{got:?}");
+}
+
+#[test]
+fn a_touch_of_a_run_that_is_over_or_of_another_goes_nowhere() {
+    let test = Test::new();
+    test.touch(1, Finger::Down, 1);
+    test.show(2);
+    test.touch(1, Finger::Up, 2);
+    test.touch(9, Finger::Down, 3);
+    test.orders
+        .send(Order::Press(phone(), 1, Button::Home))
+        .unwrap();
+    test.touch(2, Finger::Down, 4);
+    test.orders.send(Order::Hide(phone())).unwrap();
+    test.touch(2, Finger::Up, 5);
+    let down = Some(Finger::Down);
+    assert_eq!(test.got(), [(down, 1), (down, 4)]);
+}
+
+#[test]
 fn a_frame_the_gpu_does_not_take_ends_it() {
-    let picture = MadeUp(Arc::new(Mutex::new((State::Live, Some(1)))));
+    let picture = MadeUp::new(State::Live, Some(1));
     let its = picture.clone();
     let test = Test::with(picture, move || {
         Box::new(move |_| Ok(Box::new(its.clone())))
@@ -179,7 +298,7 @@ fn a_frame_the_gpu_does_not_take_ends_it() {
 fn a_build_with_no_helper_says_so_to_nobody() {
     // The real way of starting one: no helper is beside a test's program.
     assert!(helper().is_none());
-    let picture = MadeUp(Arc::new(Mutex::new((State::Starting, None))));
+    let picture = MadeUp::new(State::Starting, None);
     let (news, _queue) = channel::<Order<u8>>();
     let test = Test::with(picture, move || helpers(news));
     for run in [1, 2] {

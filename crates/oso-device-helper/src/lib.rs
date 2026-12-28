@@ -3,7 +3,7 @@
 //!
 //! Must not depend on: the app.
 //!
-//! - `simulator`: a simulator's screen, through a private framework. All of the crate's `unsafe`
+//! - `simulator`: a simulator's screen and its input, through a private framework. All of the crate's `unsafe`
 //!   is there, and it is built only with the feature `helper`, on macOS.
 //! - `serve`: the helper's life, over any screen that gives its pictures.
 //! - `turn`: a turned device's picture, set right as it is copied.

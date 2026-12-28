@@ -1,5 +1,6 @@
 //! The five calls of `xcrun simctl` (ADR 0357, step 1), on the devices' thread: the list, a boot,
-//! the wait for it, a still and a shutdown. Each has a limit, after which its own child ends.
+//! the wait for it, a still and a shutdown, and the one of `xcrun devicectl` (step 3), which turns
+//! a device. Each has a limit, after which its own child ends.
 //!
 //! Must not depend on: the editor or the UI thread, which only stops a call or ends its group.
 //!
@@ -76,6 +77,14 @@ pub(super) struct Device {
     pub(super) power: Power,
 }
 
+/// How a device is held.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Way {
+    Upright,
+    /// Turned a quarter, with its top to the left.
+    Sideways,
+}
+
 /// Why a call did not do what it was asked.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum Failed {
@@ -93,7 +102,7 @@ impl std::fmt::Display for Failed {
         match self {
             Self::NotStarted(why) => write!(f, "xcrun could not be started: {why}"),
             Self::Stopped => f.write_str("stopped"),
-            Self::TimedOut(limit) => write!(f, "simctl took over {} s", limit.as_secs()),
+            Self::TimedOut(limit) => write!(f, "xcrun took over {} s", limit.as_secs()),
             Self::Said(why) => f.write_str(why),
         }
     }
@@ -145,6 +154,8 @@ pub(super) struct Simctl {
     program: Executable,
     /// Its first argument, `simctl`; a test's is a script of its own.
     first: OsString,
+    /// The same for a turn, `devicectl`.
+    turns: OsString,
     limit: Duration,
     boot_limit: Duration,
 }
@@ -171,6 +182,7 @@ impl Simctl {
         Ok(Self {
             program,
             first: "simctl".into(),
+            turns: "devicectl".into(),
             limit: LIMIT,
             boot_limit: BOOT_LIMIT,
         })
@@ -182,6 +194,7 @@ impl Simctl {
         Self {
             program: Executable::absolute("/bin/sh").expect("every Mac has a shell"),
             first: script.into(),
+            turns: script.into(),
             limit,
             boot_limit: limit,
         }
@@ -221,6 +234,27 @@ impl Simctl {
 
     pub(super) fn shut_down(&self, udid: &Udid, handle: &Handle) -> Result<(), Failed> {
         self.act(&["shutdown", udid.as_str()], self.limit, handle)
+    }
+
+    /// Turns `udid`, as a person turns a phone in the hand. An app turns with it if it can.
+    pub(super) fn turn(&self, udid: &Udid, way: Way, handle: &Handle) -> Result<(), Failed> {
+        let way = match way {
+            Way::Upright => "portrait",
+            Way::Sideways => "landscapeLeft",
+        };
+        let devicectl = Self {
+            first: self.turns.clone(),
+            ..self.clone()
+        };
+        let args = [
+            "device",
+            "orientation",
+            "set",
+            "--device",
+            udid.as_str(),
+            way,
+        ];
+        devicectl.act(&args, self.limit, handle)
     }
 
     /// Starts `udid`'s shutdown and lets it go on by itself, as oso exits: nothing waits for it,
@@ -301,7 +335,7 @@ impl Simctl {
         handle.runs(None);
         match status {
             _ if late => Err(Failed::TimedOut(limit)),
-            _ if over => Err(Failed::Said("simctl wrote more than oso reads".into())),
+            _ if over => Err(Failed::Said("xcrun wrote more than oso reads".into())),
             _ if long.stopped() => Err(Failed::Stopped),
             Err(why) => Err(Failed::Said(why)),
             Ok(status) => Ok((status.success(), wrote)),
@@ -313,7 +347,7 @@ impl Simctl {
         Long::adopt(child, None).map_err(|e| Failed::NotStarted(e.to_string()))
     }
 
-    /// Starts `simctl` with `args`, with no shell, in a process group of its own and at the root.
+    /// Starts the tool with `args`, with no shell, in a process group of its own and at the root.
     fn spawn(&self, args: &[OsString], stdout: Sink, stderr: Sink) -> Result<Child, Failed> {
         let args: Vec<OsString> = std::iter::once(self.first.clone())
             .chain(args.iter().cloned())
@@ -346,7 +380,7 @@ fn judge((done, wrote): (bool, Vec<u8>)) -> Result<(), Failed> {
     let said = String::from_utf8_lossy(&wrote);
     let why = (said.lines().rev().map(str::trim)).find(|line| !line.is_empty());
     Err(Failed::Said(why.map_or_else(
-        || "simctl failed and did not say why".into(),
+        || "xcrun failed and did not say why".into(),
         |why| printable(why, MAX_WHY),
     )))
 }

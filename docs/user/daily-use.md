@@ -940,12 +940,18 @@ split: to the right if it has 80 columns or more, else below.
 
 It is a still picture, about two seconds behind: a new one comes 2 seconds after the last, while a
 window shows the device and oso has the focus, and after `flutter-hot-reload` and `flutter-hot-restart`.
-While the window is selected, its header says the picture's time. You cannot touch the device here
-yet.
+While the window is selected, its header says the picture's time.
+
+Where the picture is live, the mouse touches the device: a click is a tap, a drag is a drag, and the
+wheel is a finger that drags under the pointer. A click on the black frame only selects the window.
+`live · no touch` in the header means that the simulator does not take touches from oso.
 
 | Key | Does | Command |
 |---|---|---|
 | `g` | take a new picture now | `device-refresh` |
+| `h` | go to the home screen | `device-home` |
+| `l` | press the lock button: the screen goes off, or dims, or comes on again | `device-lock` |
+| `o` | turn it on its side, or upright again | `device-rotate` |
 | `s` | save a picture as a new PNG file, without the frame | `device-save-picture` |
 | `k` | shut the device down, after a question | `device-shutdown` |
 | `q` | close the window; the device stays on | `quit-window` |

@@ -1,7 +1,9 @@
-//! The device helper's life (ADR 0357, step 2): its hello, the size of the frames, the memory oso
-//! gives for them, which places are free, each frame written into one, and the end.
+//! The device helper's life (ADR 0357, steps 2 and 3): its hello, the size of the frames, the
+//! memory oso gives for them, which places are free, each frame written into one, the finger that
+//! touches the screen, and the end.
 //!
-//! Must not depend on: how a frame is got. A [`Screen`] gives it, and says when to look again.
+//! Must not depend on: how a frame is got, or how a touch gets to the device. A [`Screen`] does
+//! both, and says when to look again.
 //!
 //! - Two threads come here: one that does what oso asks, and the one the [`Screen`] tells its news
 //!   on. Each looks at the screen and does what is due, one at a time. A third gets the screen at
@@ -13,18 +15,22 @@
 //!   arrives, and those that nobody could take are left out.
 //! - One size is told at a time. While its memory is awaited nothing is written, and what oso
 //!   still frees is of the old memory.
+//! - A finger that went down comes up, also when oso goes without a word: then it comes up where it
+//!   was last, and the moves that still wait only say where that is. A finger's down or a button
+//!   that still waits then is left out. A move or an end of a finger that is not down is left out.
 //! - A thread that cannot start, or panics, ends the channel, with its reason.
 //! - The helper goes when its channel ends, whatever hangs, within [`LEAVE`]. After it said that the
 //!   device is off, or why there is no picture, it waits for that.
 
 use std::io;
 use std::os::fd::OwnedFd;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError, Weak, mpsc};
 use std::time::Duration;
 
 use oso_device::channel::Channel;
 use oso_device::limits::{Layout, PLACES};
-use oso_device::message::{Asked, PROTOCOL_VERSION, Told, Words};
+use oso_device::message::{Asked, Button, Finger, PROTOCOL_VERSION, Point, Told, Words};
 use oso_platform::control::ControlStream;
 use oso_platform::shared_map::SharedMapWriter;
 
@@ -69,6 +75,17 @@ pub trait Screen: Send {
     /// number, which is another for each change. `None`, with anything in `out`, if its picture is
     /// not of that size now. With `not` the number it has, it writes nothing and gives that.
     fn copy(&mut self, layout: Layout, not: Option<u64>, out: &mut [u8]) -> Option<u64>;
+
+    /// Whether the device takes touches and presses; `None` while that is not known. It tells
+    /// news when that changes.
+    fn hands(&mut self) -> Option<bool>;
+
+    /// The finger does this, at this point of the picture as [`Self::copy`] gives it. It waits for
+    /// nothing.
+    fn touch(&mut self, finger: Finger, at: Point);
+
+    /// Presses `button` and lets it go. It waits for nothing.
+    fn press(&mut self, button: Button);
 }
 
 /// Tells the helper to look at its screen again. It may be called on any thread, at any time, but
@@ -106,6 +123,8 @@ pub fn serve(
         screen: None,
         layout: None,
         memory: None,
+        hands: None,
+        finger: None,
         over: false,
     }));
     let falls = || {
@@ -117,13 +136,21 @@ pub fn serve(
     let (its_fall, starts_fall) = (falls()?, falls()?);
     let starts = Arc::downgrade(&serving);
     let ((ask, asks), (say_gone, gone)) = (mpsc::channel(), mpsc::channel());
+    let oso_left = Arc::new(AtomicBool::new(false));
+    let left = Arc::clone(&oso_left);
     let does = std::thread::Builder::new().spawn(move || {
         let _falls = its_fall;
         for (asked, fd) in asks {
-            lock(&serving).asked(asked, fd);
+            let mut serving = lock(&serving);
+            if left.load(Ordering::Relaxed) {
+                serving.late(asked);
+            } else {
+                serving.asked(asked, fd);
+            }
         }
         let mut ended = lock(&serving);
         ended.over = true;
+        ended.lift();
         let screen = ended.screen.take();
         // Its end may wait for news under way, which waits for the lock: so not under it.
         drop(ended);
@@ -153,6 +180,7 @@ pub fn serve(
         // It fails only once the thread is gone, which ends the channel too.
         let _ = ask.send(asked);
     }
+    oso_left.store(true, Ordering::Relaxed);
     drop(ask);
     match gone.recv_timeout(LEAVE) {
         Err(mpsc::RecvTimeoutError::Disconnected) => Err(io::Error::other("a thread fell")),
@@ -195,6 +223,10 @@ struct Serving {
     layout: Option<Layout>,
     /// The memory for that size, once it came.
     memory: Option<Memory>,
+    /// Whether the device takes touches, as last told.
+    hands: Option<bool>,
+    /// Where the finger is, while it is down.
+    finger: Option<Point>,
     /// The last word was said.
     over: bool,
 }
@@ -232,7 +264,16 @@ impl Serving {
         let Some(screen) = self.screen.as_mut().filter(|_| !self.over) else {
             return;
         };
-        let (width, height, stride) = match screen.now() {
+        let (now, hands) = (screen.now(), screen.hands());
+        if let Some(takes) = hands.filter(|_| hands != self.hands) {
+            self.hands = hands;
+            if !takes {
+                // The device knows of no finger any more.
+                self.finger = None;
+            }
+            self.tell(&Told::Hands(takes));
+        }
+        let (width, height, stride) = match now {
             Now::Picture {
                 width,
                 height,
@@ -312,10 +353,56 @@ impl Serving {
                     *free = true;
                 }
             }
+            // They change nothing here: what the device makes of them is news of its own.
+            (Asked::Touch { finger, at }, _) => return self.touch(finger, at),
+            (Asked::Press(button), _) => {
+                if let Some(screen) = self.hand() {
+                    screen.press(button);
+                }
+                return;
+            }
             // The channel gives no memory without its descriptor.
             (Asked::Memory { .. }, None) => return,
         }
         self.look();
+    }
+
+    /// The screen, if its device takes touches.
+    fn hand(&mut self) -> Option<&mut Box<dyn Screen>> {
+        self.screen.as_mut().filter(|_| self.hands == Some(true))
+    }
+
+    /// Hands a touch on, if it goes with where the finger is.
+    fn touch(&mut self, finger: Finger, at: Point) {
+        if finger == Finger::Down {
+            // There is one: an end that got lost is made up for.
+            self.lift();
+        } else if self.finger.is_none() {
+            return;
+        }
+        if let Some(screen) = self.hand() {
+            screen.touch(finger, at);
+            self.finger = (finger != Finger::Up).then_some(at);
+        }
+    }
+
+    /// What still waited when oso went. Only the finger that is down is seen to: nothing new
+    /// begins, and moves would take the time it needs to come up, so they say only where it is.
+    fn late(&mut self, asked: Asked) {
+        if let Asked::Touch { finger, at } = asked {
+            match finger {
+                Finger::Down => self.lift(),
+                Finger::Moves => self.finger = self.finger.and(Some(at)),
+                Finger::Up => self.touch(finger, at),
+            }
+        }
+    }
+
+    /// The finger comes up where it is, if it is down.
+    fn lift(&mut self) {
+        if let Some((at, screen)) = self.finger.take().zip(self.hand()) {
+            screen.touch(Finger::Up, at);
+        }
     }
 
     /// Says `last`, after which nothing more is said.

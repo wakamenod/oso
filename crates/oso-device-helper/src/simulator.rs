@@ -1,5 +1,5 @@
-//! A simulator's screen through CoreSimulator (ADR 0357, step 2): the only file in oso that calls
-//! a private framework of Apple's. Everything in it that is `unsafe` stays behind [`open`].
+//! A simulator's screen through CoreSimulator (ADR 0357, steps 2 and 3): the only file in oso that
+//! calls a private framework of Apple's. Everything in it that is `unsafe` stays behind [`open`].
 //!
 //! Must not depend on: what is said to oso, and when; it only gives a [`Screen`].
 //!
@@ -15,6 +15,7 @@
 //!   class does not have, so theirs go through [`gives`] and the types beside it in [`calls`].
 //! - A turned device's picture stays upright, and what is on it lies on its side. The display says
 //!   how it is turned, and `turn` sets it right.
+//! - Its input service is found through the device too, and [`hands`] speaks to it.
 //! - Apple's news comes on one queue of ours, and says only that something changed.
 
 use std::panic::AssertUnwindSafe;
@@ -33,14 +34,19 @@ use objc2_core_foundation::{CFRetained, CGSize};
 use objc2_foundation::{NSError, NSString, NSUUID};
 use objc2_io_surface::{IOSurfaceLockOptions, IOSurfaceRef};
 use oso_device::limits::Layout;
+use oso_device::message::{Button, Finger, Point};
 use oso_platform::library::Library;
 
 use calls::{Counts, Nothing, Register, Unregister, Untyped, class_object, gives, items, knows};
+use hands::{Hands, SERVICE};
+use xpc::Xpc;
 
 use crate::serve::{News, NoScreen, Now, Screen};
 use crate::turn::{Shape, Turn};
 
 mod calls;
+mod hands;
+mod xpc;
 
 const FRAMEWORK: &str =
     "/Library/Developer/PrivateFrameworks/CoreSimulator.framework/CoreSimulator";
@@ -144,6 +150,8 @@ struct Simulator {
     /// Something about a display changed since `turn` was read.
     changed: Arc<AtomicBool>,
     listening: Option<Listening>,
+    /// None before the news is asked for.
+    hands: Option<Hands>,
 }
 
 // SAFETY: the objects are not bound to a thread: Apple's classes here guard what they hold with
@@ -208,6 +216,7 @@ impl Simulator {
             seen: None,
             changed: Arc::new(AtomicBool::new(true)),
             listening: None,
+            hands: None,
         })
     }
 
@@ -253,6 +262,8 @@ impl Simulator {
         let state: u64 = unsafe {
             msg_send![&*self.device, registerNotificationHandlerOnQueue: &*queue, handler: &*tell]
         };
+        let its = news.clone();
+        self.hands = Some(Hands::new(Xpc::load(), queue.clone(), move || its.tell()));
         self.listening = Some(Listening {
             queue,
             id,
@@ -336,10 +347,37 @@ impl Screen for Simulator {
             Some(number)
         })
     }
+
+    fn hands(&mut self) -> Option<bool> {
+        let device = &self.device;
+        let hands = self.hands.as_mut()?;
+        hands.look(Instant::now(), |xpc| {
+            autoreleasepool(|_| service(device, xpc))
+        })
+    }
+
+    fn touch(&mut self, finger: Finger, at: Point) {
+        let part = |at: u16| f64::from(at) / f64::from(u16::MAX);
+        // The service's screen stays upright too.
+        let at = self.turn.back((part(at.x), part(at.y)));
+        if let Some(hands) = &mut self.hands {
+            hands.touch(finger, at);
+        }
+    }
+
+    fn press(&mut self, button: Button) {
+        if let Some(hands) = &mut self.hands {
+            hands.press(button);
+        }
+    }
 }
 
 impl Drop for Simulator {
     fn drop(&mut self) {
+        // First, as the finger may just have come up, and what follows may hang.
+        if let Some(mut hands) = self.hands.take() {
+            hands.leaves();
+        }
         let Some(listening) = self.listening.take() else {
             return;
         };
@@ -416,6 +454,20 @@ fn soon<T>(within: Duration, mut look: impl FnMut() -> Result<T, NoScreen>) -> R
 fn state(device: &AnyObject) -> u64 {
     // SAFETY: `Simulator::new` made sure of this call and its type.
     unsafe { msg_send![device, state] }
+}
+
+/// A connection to the device's input service, not opened yet. That there is one does not say that
+/// the service runs.
+fn service(device: &AnyObject, xpc: &Xpc) -> Option<Retained<AnyObject>> {
+    knows(device, "SimDevice", sel!(lookup:error:), "I@:@^@").ok()?;
+    let name = NSString::from_str(SERVICE);
+    // SAFETY: the device has this call with this type, as just seen: a string, and where to put an
+    // error, which may be null.
+    let port: u32 =
+        unsafe { msg_send![device, lookup: &*name, error: std::ptr::null_mut::<*mut NSError>()] };
+    // SAFETY: a port other than 0 is a right to send that was made for this look, and nothing else
+    // here uses it.
+    (port != 0).then(|| unsafe { xpc.of_port(port) }).flatten()
 }
 
 /// The displays among the device's ports, or that there are none.

@@ -1,0 +1,217 @@
+//! Touching a device (ADR 0357, step 3) on the UI thread: which device the mouse and the wheel
+//! are on, its buttons by the keys, and when a finger must come up without the person.
+//!
+//! Must not depend on: a helper or a file: what goes to the device goes to the frames' thread.
+//!
+//! - Only a live picture is touched, whose device said that it takes it. A still is of another
+//!   moment.
+//! - Before each wait of the event loop, a finger comes up whose device no window shows any
+//!   more, or shows otherwise; while oso has not the focus, or holds input, as a prompt does;
+//!   and the button's once another window is selected.
+
+use std::time::Instant;
+
+use oso_core::buffer::BufferId;
+use oso_core::window::WindowId;
+use oso_device::message::Button;
+use oso_platform::window::{Position, Wheel};
+use oso_render::DeviceFrame;
+
+use super::shown::{Shown, State};
+use super::simctl::Udid;
+use super::touch::{Sent, Target, on_screen, point};
+use super::worker::Job;
+use super::{App, Devices};
+use crate::app::cards::text_grid;
+use crate::app::images::whole;
+use crate::app::input::{WHEEL_COLUMNS, WHEEL_ROWS};
+
+/// Why a device that is live is not touched, as the echo area says it.
+fn takes_no_touch(name: &str) -> String {
+    format!("{name} takes no touch: the simulator's input service does not answer")
+}
+
+impl Devices {
+    /// The finger comes up, if it is down.
+    pub(super) fn lift(&mut self) {
+        let Self { touch, live, .. } = self;
+        touch.lifts(&mut |sent: Sent| live.touch(sent));
+    }
+}
+
+impl App {
+    /// The device whose frame is drawn in `window`, the frame, and where `at` is in the pane, in
+    /// pixels.
+    fn device_under(
+        &self,
+        window: WindowId,
+        at: Position,
+    ) -> Option<(&Shown, DeviceFrame, (f64, f64))> {
+        if self.devices.shown.is_empty() {
+            return None;
+        }
+        let buffer = self.editor.window_by_id(window)?.buffer();
+        let shown = self
+            .devices
+            .shown
+            .iter()
+            .find(|shown| shown.buffer == buffer)?;
+        let text = self.editor.frame().regions(window)?.text;
+        let grid = self.view.as_ref()?.render_state.pixel_grid();
+        let rect = text_grid(&self.editor, grid, (window, text)).rect(text);
+        let area = (whole(rect.width), whole(rect.height));
+        let frame = DeviceFrame::fitted(area, shown.shape()).filter(|_| shown.framed())?;
+        let place = (at.x - f64::from(rect.x), at.y - f64::from(rect.y));
+        Some((shown, frame, place))
+    }
+
+    /// The finger's target if `shown`, in `window`, takes touches.
+    fn target(shown: &Shown, window: WindowId) -> Option<Target> {
+        Some(Target {
+            udid: shown.udid.clone(),
+            run: shown.touchable()?,
+            shape: shown.shape(),
+            buffer: shown.buffer,
+            window,
+        })
+    }
+
+    /// A left press at `at` on `window`: `None` if it shows no device in its frame, and else
+    /// whether a finger went down. The first press on a window not selected touches too.
+    pub(in crate::app) fn device_pressed(
+        &mut self,
+        window: WindowId,
+        at: Position,
+    ) -> Option<bool> {
+        let (shown, frame, place) = self.device_under(window, at)?;
+        let Some(at) = on_screen(frame, place) else {
+            return Some(false);
+        };
+        let Some(target) = Self::target(shown, window) else {
+            if shown.refuses() {
+                let why = takes_no_touch(&shown.name);
+                self.editor.echo(why);
+            }
+            return Some(false);
+        };
+        let Devices { touch, live, .. } = &mut self.devices;
+        touch.presses(target, at, &mut |sent| live.touch(sent));
+        Some(true)
+    }
+
+    /// The button's finger goes with the pointer, past the screen's edge along it.
+    pub(in crate::app) fn device_dragged(&mut self, window: WindowId, at: Position) {
+        let Some((_, frame, place)) = self.device_under(window, at) else {
+            return;
+        };
+        let Devices { touch, live, .. } = &mut self.devices;
+        touch.drags(point(frame, place), Instant::now(), &mut |sent| {
+            live.touch(sent);
+        });
+    }
+
+    /// The button came up, or its drag may not go on.
+    pub(in crate::app) fn device_released(&mut self) {
+        if matches!(self.devices.touch.on(), Some((_, true))) {
+            self.devices.lift();
+        }
+    }
+
+    /// The wheel turned by `delta` at `at` over `window`: the finger goes as far as a text's
+    /// content would. Whether that shows a device, which the wheel never scrolls as text.
+    pub(in crate::app) fn wheel_device(
+        &mut self,
+        window: WindowId,
+        delta: Wheel,
+        at: Option<Position>,
+    ) -> bool {
+        let Some((shown, frame, place)) = at.and_then(|at| self.device_under(window, at)) else {
+            return false;
+        };
+        let by = match (delta, &self.view) {
+            (Wheel::Pixels { x, y }, _) => (x, y),
+            (Wheel::Lines { x, y }, Some(view)) => {
+                let cell = view.render_state.cell_metrics();
+                let (width, height) = (f64::from(cell.width), f64::from(cell.height));
+                let (columns, rows) = (f64::from(x) * WHEEL_COLUMNS, f64::from(y) * WHEEL_ROWS);
+                (columns * width, rows * height)
+            }
+            (Wheel::Lines { .. }, None) => return true,
+        };
+        let target = Self::target(shown, window);
+        if let Some(target) = target.filter(|_| !self.oso_holds_input() && self.terminals.focused) {
+            let Devices { touch, live, .. } = &mut self.devices;
+            touch.wheels(target, (frame, place), by, Instant::now(), &mut |sent| {
+                live.touch(sent);
+            });
+        }
+        true
+    }
+
+    /// Presses `button` of the device `buffer` shows, or says why not.
+    pub(super) fn press_device(&mut self, buffer: BufferId, button: Button) {
+        let Some(shown) = self.devices.of_buffer(buffer) else {
+            return;
+        };
+        let said = match shown.touchable() {
+            Some(run) => {
+                let udid = shown.udid.clone();
+                // A finger on the screen would make another gesture of it.
+                self.devices.lift();
+                return self.devices.live.press(udid, run, button);
+            }
+            None if shown.refuses() => takes_no_touch(&shown.name),
+            None => format!("{} is not live, so its buttons do nothing", shown.name),
+        };
+        self.editor.echo(said);
+    }
+
+    /// Turns the device `buffer` shows on its side, or upright again.
+    pub(super) fn turn_device(&mut self, buffer: BufferId) {
+        let Some(shown) = self.devices.of_buffer(buffer) else {
+            return;
+        };
+        if !matches!(shown.state, State::On(_)) {
+            let said = format!("{} is not on, so it cannot be turned", shown.name);
+            return self.editor.echo(said);
+        }
+        let (udid, way) = (shown.udid.clone(), shown.turns());
+        self.devices.lift();
+        self.send_device(Job::Turn(udid, way));
+    }
+
+    /// `udid` was turned, or why not.
+    pub(super) fn device_turned(&mut self, udid: &Udid, turned: Result<(), String>, now: Instant) {
+        let Some(shown) = self.devices.of_udid(udid) else {
+            return;
+        };
+        shown.turned(turned.is_ok(), now);
+        if let Err(why) = turned {
+            let said = format!("{} was not turned: {why}", shown.name);
+            self.editor.echo(said);
+        }
+    }
+
+    /// The finger comes up if it may not stay down, and does what is due while it rests.
+    pub(super) fn touch_due(&mut self, now: Instant) {
+        let Some((on, button)) = self.devices.touch.on() else {
+            return;
+        };
+        let shown = (self.devices.shown.iter()).find(|shown| shown.buffer == on.buffer);
+        let window = self.editor.window_by_id(on.window);
+        let stays = shown
+            .and_then(|shown| Self::target(shown, on.window))
+            .as_ref()
+            == Some(on)
+            && window.is_some_and(|window| window.buffer() == on.buffer)
+            && (!button || self.editor.tiled().0.id() == on.window)
+            && self.device_seen(on.buffer) == (true, true)
+            && !self.watch.out_of_sight()
+            && !self.oso_holds_input();
+        if !stays {
+            return self.devices.lift();
+        }
+        let Devices { touch, live, .. } = &mut self.devices;
+        touch.rests(now, &mut |sent| live.touch(sent));
+    }
+}

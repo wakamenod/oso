@@ -278,3 +278,54 @@ fn with_no_helper_stills_come_as_if_there_were_no_live_picture() {
         assert_eq!(with.watch_due(true), None);
     }
 }
+
+#[test]
+fn only_a_live_picture_whose_device_says_so_is_touched_and_its_header_says_if_not() {
+    let now = Instant::now();
+    let mut shown = shown();
+    shown.watched(1, now);
+    // Known before the first frame: a still is not touched.
+    assert!(!shown.told_hands(1, Some(true)));
+    assert_eq!(shown.touchable(), None);
+    shown.framed_by(1, (300, 600)).unwrap();
+    assert_eq!(
+        (shown.touchable(), shown.note().as_str()),
+        (Some(1), "live")
+    );
+    assert!(shown.told_hands(1, Some(false)), "the header changes");
+    assert_eq!(shown.touchable(), None);
+    assert_eq!(shown.note(), "live · no touch");
+    // Of another run: nothing.
+    assert!(!shown.told_hands(7, Some(true)));
+    assert_eq!(shown.touchable(), None);
+    // The helper ended, and another starts: it is a still until its frame.
+    shown.told_hands(1, Some(true));
+    shown.stopped(1, at("14:26:05"), now);
+    assert_eq!((shown.touchable(), shown.refuses()), (None, false));
+    assert_eq!(shown.note(), "still 14:26:05");
+    // Shown anew, it is not known yet.
+    shown.unwatched(None, now);
+    shown.watched(2, now);
+    shown.framed_by(2, (300, 600)).unwrap();
+    assert_eq!((shown.touchable(), shown.note().as_str()), (None, "live"));
+}
+
+#[test]
+fn a_turn_goes_between_upright_and_one_side() {
+    let now = Instant::now();
+    let mut shown = shown();
+    // An app that does not turn leaves the picture upright: the next turn still goes back.
+    for way in [Way::Sideways, Way::Upright, Way::Sideways] {
+        assert_eq!(shown.turns(), way);
+        shown.turned(true, now);
+        assert!(shown.due(now, SEEN), "a new still shows it");
+    }
+    // Before oso turned it, and after a turn that failed, its picture says how it is held.
+    shown.turned(false, now);
+    shown.picture.size = Some((2622, 1206));
+    assert_eq!(shown.turns(), Way::Upright);
+    // One that was off is upright again.
+    shown.is_off();
+    shown.picture.size = None;
+    assert_eq!(shown.turns(), Way::Sideways);
+}
