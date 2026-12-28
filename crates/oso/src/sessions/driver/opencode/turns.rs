@@ -37,6 +37,11 @@ pub fn refused_for_a_turn(how: &event::turn::How) -> bool {
     matches!(how, event::turn::How::Failed { why: Some(why), .. } if why.contains(TURN_RUNS))
 }
 
+/// The name of prompt `number` as its turn's end has it: of one process its own, over the osos that write to it.
+pub fn named(number: u64) -> String {
+    format!("prompt-{number}")
+}
+
 /// How long a prompt may have no answer once its turn is over.
 pub const UNANSWERED: Duration = Duration::from_secs(2);
 

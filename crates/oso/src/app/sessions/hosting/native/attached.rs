@@ -230,7 +230,7 @@ fn credible(end: Option<ToldEnd>, started: SystemTime, now: SystemTime) -> Optio
     not(any(unix, test)),
     expect(dead_code, reason = "hosts run on Unix only")
 )]
-fn again(end: Option<&ToldEnd>, results: &[String]) -> Option<Again> {
+pub(super) fn again(end: Option<&ToldEnd>, results: &[String]) -> Option<Again> {
     let end = end.filter(|end| results.iter().filter(|uuid| **uuid == end.result).count() == 1)?;
     Some(Again {
         end: end.clone(),

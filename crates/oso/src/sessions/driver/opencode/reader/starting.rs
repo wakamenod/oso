@@ -42,8 +42,8 @@ impl Reader {
     fn prompt(&mut self, text: &str) -> Option<String> {
         let session = self.session.as_deref()?;
         let line = |id| prompt::prompt(id, session, text);
-        let (_, line) = self.connection.send(Sent::Prompt, line)?;
-        self.taken.sent(text);
+        let (number, line) = self.connection.send(Sent::Prompt, line)?;
+        self.taken.sent(number, text);
         // It brings along what joined before.
         self.steering.doubt();
         Some(line)

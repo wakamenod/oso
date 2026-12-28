@@ -10,6 +10,8 @@
 //! - A message from another session is a [`Peer`]'s by what its backend marks, never by its text
 //!   (ADR 0200).
 
+use std::num::NonZeroU32;
+
 use super::call::{Done, ToolResult};
 use super::images::Images;
 
@@ -25,6 +27,8 @@ pub struct Incoming {
     pub text: Option<String>,
     /// The backend says that it took it as a message of the session's.
     pub taken: bool,
+    /// The number of the prompt of oso's that it was, where the backend's prompts have one. Small, so that no event grows.
+    pub prompt: Option<NonZeroU32>,
     /// The backend wrote it itself, such as a compaction's summary.
     pub synthetic: bool,
     /// The message from another session it is, if it is one with no tool results.

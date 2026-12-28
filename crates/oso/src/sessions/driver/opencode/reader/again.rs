@@ -147,9 +147,11 @@ impl Reader {
                 None
             }
             Written::Request {
-                text: Some(text), ..
+                number,
+                text: Some(text),
+                ..
             } => {
-                self.taken.sent(text);
+                self.taken.sent(*number, text);
                 self.steering.doubt();
                 Some(Event::Wrote(text.clone()))
             }

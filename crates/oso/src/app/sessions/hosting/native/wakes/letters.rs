@@ -14,10 +14,11 @@ use super::super::composer::Whose;
 use super::why_said;
 use crate::app::App;
 use crate::sessions::driver::event::Event;
-use crate::sessions::driver::opencode::turns::refused_for_a_turn;
+use crate::sessions::driver::opencode::turns::{named, refused_for_a_turn};
 use crate::sessions::hosted::Hosted;
 use crate::sessions::identity::SessionId;
 use crate::sessions::native::letters::{Letter, Next, Outcome, Refusal, Told};
+use crate::sessions::stream::Stream;
 use crate::sessions::tools::message::{message, shown_name, writable};
 use crate::sessions::wake::{Holds, LostLetter, Why};
 use crate::sessions::worker::SessionKey;
@@ -45,6 +46,15 @@ impl Native {
         let Some(given) = letters.goes() else {
             return Heard::Nothing;
         };
+        let prompt = match event {
+            Event::User { message, .. } => message.prompt.map(|number| named(number.get().into())),
+            Event::TurnEnded { turn, .. } => turn.uuid.clone(),
+            _ => None,
+        };
+        // What a host says again after a restart, of an earlier prompt.
+        if !letters.is_of(prompt.as_deref()) {
+            return Heard::Nothing;
+        }
         match event {
             Event::User { message, .. }
                 if message.taken && message.text.as_deref() == Some(given) =>
@@ -195,6 +205,8 @@ impl App {
                 let went = self.write_message(key, &given.0, Whose::Agent);
                 if let Some(native) = self.hosting.natives.map.get_mut(&key) {
                     if went {
+                        let prompt = (native.stream.as_ref()).and_then(Stream::last_prompt);
+                        native.composing.letters.went_as(prompt);
                         native.turn.sent_on();
                     } else if let Some(from) = native.composing.letters.not_written() {
                         self.tell_letter_lost(key, &from, Outcome::NotSent);

@@ -99,15 +99,19 @@ impl App {
 
 #[cfg(test)]
 mod tests {
-    use std::time::Instant;
+    use std::num::NonZeroU32;
+    use std::time::{Instant, SystemTime};
 
     use oso_core::buffer::Buffer;
     use oso_core::editor::Editor;
 
+    use super::super::super::attached::again;
     use super::super::super::folding::fold;
     use super::super::super::markdown::tests::native;
     use super::{Native, next_goes};
+    use crate::carry::host_blob::ToldEnd;
     use crate::sessions::driver::event::Event;
+    use crate::sessions::driver::event::incoming::Incoming;
     use crate::sessions::driver::event::turn::{Fault, How, TurnEnded};
     use crate::sessions::identity::SessionId;
     use crate::sessions::native::letters::{Letter, Next, Outcome, Told};
@@ -231,6 +235,70 @@ mod tests {
         let text = wakes.take(Instant::now()).expect("due").text();
         assert_eq!(text.matches("proj: turn ended").count(), 1, "{text}");
         assert!(wakes.is_empty());
+    }
+
+    /// After a restart the host says again what the oso before heard. If that comes once this oso sent the message, it is of
+    /// an earlier prompt: a refusal among it would send the message a second time. What is said of its own prompt counts.
+    #[test]
+    fn what_a_host_says_again_is_not_of_the_message_that_goes() {
+        const REFUSED: &str = "Internal error: Session already has an active ACP prompt: ses_1";
+        let of = |number: u32, event| match event {
+            Event::TurnEnded { mut turn, local } => {
+                turn.uuid = Some(format!("prompt-{number}"));
+                Event::TurnEnded { turn, local }
+            }
+            other => other,
+        };
+        let taken = |number: u32| Event::User {
+            message: Incoming {
+                taken: true,
+                text: Some("Fix it".into()),
+                prompt: NonZeroU32::new(number),
+                ..Incoming::default()
+            },
+            origin: Default::default(),
+        };
+        let sent = || {
+            let mut native = with_letter();
+            goes(&mut native);
+            native.composing.letters.went_as(Some("prompt-5".into()));
+            native
+        };
+        let told = |native: &Native| native.composing.letters.said_to(&from());
+        // Whether the oso before had told of that end or not.
+        for retells in [true, false] {
+            for (event, own) in [
+                (failed(REFUSED), Told::Waits),
+                (failed("no"), Told::Over(Outcome::Unconfirmed)),
+                (ended(How::Done), Told::Over(Outcome::Sent)),
+                (taken(1), Told::Over(Outcome::Sent)),
+            ] {
+                let end = ToldEnd {
+                    result: "prompt-1".into(),
+                    at: SystemTime::now(),
+                    unseen: false,
+                    failed: true,
+                };
+                let mut again = again(Some(&end), &["prompt-1".into()]).filter(|_| retells);
+                let mut native = sent();
+                let earlier = vec![of(1, event.clone())];
+                fold(
+                    (7, &mut native),
+                    again.as_mut(),
+                    earlier,
+                    (false, None),
+                    true,
+                );
+                assert_eq!(told(&native), Some(Told::Goes), "{event:?}");
+
+                let live = match event {
+                    Event::User { .. } => taken(5),
+                    event => of(5, event),
+                };
+                said(&mut native, live);
+                assert_eq!(told(&native), Some(own));
+            }
+        }
     }
 
     /// Any other failure is one, and so is a refusal of what is no message of another agent's.

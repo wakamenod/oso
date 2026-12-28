@@ -125,6 +125,14 @@ impl Talk {
         }
     }
 
+    /// The name of the last message's prompt, by which events say what became of it: opencode's alone have one.
+    pub fn last_prompt(&self) -> Option<String> {
+        match self {
+            Self::Claude => None,
+            Self::Opencode(reader) => lock(reader)?.last_prompt(),
+        }
+    }
+
     /// The line of the person's message `text` for the turn under way, ending in `\n`, and the id by which
     /// events say what became of it: `id`'s for Claude, the reader's own for opencode. `None` when the
     /// agent takes none then, or there is no id.

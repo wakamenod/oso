@@ -83,6 +83,8 @@ enum Place {
     Goes {
         letter: Letter,
         given: Given,
+        /// The name of its prompt, where prompts have one.
+        prompt: Option<String>,
     },
 }
 
@@ -211,6 +213,7 @@ impl Letters {
             self.place = Place::Goes {
                 letter,
                 given: given.clone(),
+                prompt: None,
             };
         }
         Next::Write(given)
@@ -221,6 +224,25 @@ impl Letters {
         match &self.place {
             Place::Goes { given, .. } => Some(&given.0),
             Place::Empty | Place::Waits(_) => None,
+        }
+    }
+
+    /// The message to write now was written, as `prompt`.
+    pub fn went_as(&mut self, name: Option<String>) {
+        if let Place::Goes { prompt, .. } = &mut self.place {
+            *prompt = name;
+        }
+    }
+
+    /// Whether what is said of `prompt` can be of the message that goes. After a restart a host says again what was said of
+    /// the ones before it.
+    pub fn is_of(&self, prompt: Option<&str>) -> bool {
+        match &self.place {
+            Place::Goes {
+                prompt: Some(own), ..
+            } => prompt.is_none_or(|prompt| prompt == own),
+            Place::Goes { prompt: None, .. } => true,
+            Place::Empty | Place::Waits(_) => false,
         }
     }
 
