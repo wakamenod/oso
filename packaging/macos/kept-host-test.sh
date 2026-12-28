@@ -59,14 +59,15 @@ put() {
 }
 
 # Starts the app's host and waits until it runs: a program renamed in its first milliseconds may
-# be ended (ADR 0320). Its process is `pid`.
+# be ended (ADR 0320). Its process is `pid`. macOS scans a new program at its first start, which can take
+# many seconds on a busy machine, so the wait is long: a minute.
 start() {
     local said=$tmp/said
     : > "$said"
     "$app/$host" > "$said" &
     pid=$!
     pids+=("$pid")
-    for _ in $(seq 200); do
+    for _ in $(seq 1200); do
         [ ! -s "$said" ] || { sleep 0.3; return 0; }
         sleep 0.05
     done
