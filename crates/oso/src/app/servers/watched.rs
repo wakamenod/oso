@@ -41,7 +41,7 @@ fn change(before: DiskState, now: DiskState) -> Option<FileChangeKind> {
 }
 
 impl App {
-    /// Starts Swift's server again for the project at `root`, whose compile flags changed: the
+    /// Starts Swift's and Objective-C's server again for the project at `root`, whose compile flags changed: the
     /// one that follows `asked`, else the one that runs there.
     pub(in crate::app) fn restart_xcode_server(&mut self, asked: BufferId, root: &Path) {
         let follows = (self.server_keys(asked))

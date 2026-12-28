@@ -23,6 +23,12 @@ fn sourcekit_lsp_takes_a_trusted_project_s_settings() {
     assert!(said.is_empty());
     let swift = lsp.for_mode(Mode::Swift).unwrap();
     assert_eq!(swift.name, "sourcekit-lsp");
+    // Objective-C's is the same one (ADR 0364, step 4).
+    assert_eq!(swift.modes, [Mode::Swift, Mode::ObjectiveC]);
+    assert_eq!(
+        lsp.for_mode(Mode::ObjectiveC).unwrap().name,
+        "sourcekit-lsp"
+    );
     assert_eq!(swift.command, ["sourcekit-lsp"], "no flag");
     assert_eq!(
         swift.env,

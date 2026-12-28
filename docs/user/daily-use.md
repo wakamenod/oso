@@ -615,7 +615,7 @@ installed: rust-analyzer (found on `PATH` or in `~/.cargo/bin`), gopls (or in `~
 typescript-language-server for a TypeScript before 7 (the project's in `node_modules`, or the
 one on `PATH`) or `tsc --lsp` for TypeScript 7 or a project with none (the project's, or the one
 on `PATH`, unless that one is before 7, when typescript-language-server on `PATH` runs instead; Vue files are below),
-texlab, sourcekit-lsp, taplo, marksman, ruby-lsp, clangd for C and C++, and bash-language-server
+texlab, sourcekit-lsp for Swift and Objective-C, taplo, marksman, ruby-lsp, clangd for C and C++, and bash-language-server
 for shell scripts but zsh's, ty and ruff for Python, the Dart SDK's own server, jdtls for Java, kotlin-lsp for Kotlin and `phpantom_lsp` for PHP (all below). One that is not installed is said once. ruby-lsp writes `.ruby-lsp/` into the project and
 installs its own gems there with Bundler, which can reach rubygems.org. bash-language-server
 runs ShellCheck and shfmt when they are on `PATH`, and oso says once a project which one is not
@@ -675,11 +675,12 @@ the files no buffer holds unshown; nothing is saved, and `C-x s` saves. `n`, `q`
 everything as it was, and `C-g` while the server works stops it. It has no key, as `C-c` and a
 letter are yours to bind.
 
-For a `.swift` file, the server is Xcode's `sourcekit-lsp`, or that of a toolchain earlier on `PATH`. A
+For a `.swift`, `.m` or `.mm` file, the server is Xcode's `sourcekit-lsp`, or that of a toolchain earlier on `PATH`. A
 Swift package needs no settings: the server builds it in the background, under `.build/`, which runs
 the package's own code, so trust only what you would build. It also takes the settings a trusted
 project keeps for it in `.sourcekit-lsp/` and `.bsp/`, without asking again; to have it pass them
-over, set `bypassWorkspaceTrust = false` under `[lsp.servers.sourcekit-lsp.options]`. It reads no
+over, set `bypassWorkspaceTrust = false` under `[lsp.servers.sourcekit-lsp.options]`. In Objective-C it shows no
+errors while it has no compile flags for the file. It reads no
 `.xcodeproj` or `.xcworkspace`: such a project needs a `buildServer.json`, and oso says once a
 project that there is none. `M-x swift-bind-xcode` makes one: install `xcode-build-server` first, build
 the project once in Xcode, then run the command and choose the scheme (`M-RET` takes a name as you typed

@@ -581,6 +581,59 @@ fn a_swift_server_is_told_of_the_files_changed_on_disk() {
     assert!(log.contains("/proj-swift/New.swift"), "{log}");
 }
 
+/// ADR 0364, step 4: in a project not trusted a `.m` file starts nothing; trusted, one
+/// sourcekit-lsp follows it, a `.mm` and a Swift file, each under its own language.
+#[cfg(unix)]
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn an_objective_c_file_shares_swift_s_server_in_a_trusted_project() {
+    let scratch = Scratch::new("lsp-objc");
+    set_mode(scratch.path(), 0o700);
+    let rules = json!([
+        {"method": "initialize", "do": [{"reply": {"capabilities": {
+            "positionEncoding": "utf-8",
+            "textDocumentSync": {"openClose": true, "change": 2, "save": true},
+        }}}]},
+        {"method": "shutdown", "do": [{"reply": null}]},
+    ]);
+    let config = fake_as(&scratch, "sourcekit-lsp", &rules);
+    let other = scratch.write("proj-other/Far.m", b"int far;\n");
+    project(&scratch, "proj-other", &[]);
+    let plain = scratch.write("proj-objc/Tide.m", b"@implementation Tide\n@end\n");
+    let mixed = scratch.write("proj-objc/Port.mm", b"int port;\n");
+    let swift = scratch.write("proj-objc/App.swift", b"let a = 1\n");
+    let root = project(&scratch, "proj-objc", &[]);
+    let record = scratch.write("conf/trusted-projects", record_line(&root).as_bytes());
+    set_mode(&record, 0o600);
+    let mut app = App::start_with_file_config_and_env(&other, scratch.path(), &config, &[]);
+    app.wait_until_ready();
+    std::thread::sleep(Duration::from_millis(500));
+    for file in [&plain, &mixed, &swift] {
+        app.open_file(file);
+    }
+    let log = lsp_log_with(&mut app, "App.swift", "stderr: doc ", 3);
+    assert_eq!(
+        log.matches("[sourcekit-lsp proj-objc] started").count(),
+        1,
+        "{log}"
+    );
+    for (name, language) in [
+        ("Tide.m", "objective-c"),
+        ("Port.mm", "objective-cpp"),
+        ("App.swift", "swift"),
+    ] {
+        let opened = |line: &str| {
+            line.contains(&format!("stderr: language {language} "))
+                && line.ends_with(&format!("/proj-objc/{name}"))
+        };
+        assert!(log.lines().any(opened), "{name}: {log}");
+    }
+    assert!(
+        !log.contains("proj-other"),
+        "nothing for the one not trusted: {log}"
+    );
+}
+
 /// ADR 0192, step 3: a zsh file visited first starts nothing; a `.sh` of the project then
 /// starts bash-language-server, which is told ShellCheck's and shfmt's absolute paths, as found
 /// on `PATH`, or `""` for one not installed, which `*LSP*` and `*Messages*` say once; the zsh
