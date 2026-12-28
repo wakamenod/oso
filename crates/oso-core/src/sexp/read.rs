@@ -11,11 +11,16 @@
 use std::ops::Range;
 
 use super::lex::{self, LINE_MAX};
-use super::lines::{LexAhead, LexBehind};
-use super::{Kind, ScanError, Syntax, Table, charge};
+use super::lines::LexAhead;
+use super::part::{Mark, marks};
+use super::{Kind, ScanError, Syntax, Table, Within, charge};
 use crate::display_map::cell::is_mark;
 use crate::motion::{SEEK_COST, WalkBudget};
-use crate::syntax::{Highlight, Runs, RunsBefore};
+use crate::syntax::{Highlight, Runs};
+
+mod behind;
+
+pub(super) use behind::Behind;
 
 /// What a reader found, in its own direction: going backward, a closer is entered and an
 /// opener left.
@@ -29,6 +34,18 @@ pub(super) enum Token {
     Leave,
     /// The end of what it may read.
     End,
+}
+
+impl Mark {
+    /// What a reader finds in it: nothing in a comment.
+    fn token(self) -> Option<Token> {
+        match self {
+            Self::Enter => Some(Token::Enter),
+            Self::Leave => Some(Token::Leave),
+            Self::Atom => Some(Token::Atom),
+            Self::Comment => None,
+        }
+    }
 }
 
 /// A reader in either direction.
@@ -57,7 +74,7 @@ fn is_symbol(table: Table, c: char) -> bool {
         || c == '_'
         || match table {
             Table::Script | Table::Dart | Table::Java | Table::Groovy | Table::Php => c == '$',
-            Table::Css | Table::Html | Table::Yaml => c == '-',
+            Table::Css | Table::Html | Table::Blade | Table::BladeHtml | Table::Yaml => c == '-',
             // `@x`, `$x`, and names that end in `?` or `!` (ADR 0192).
             Table::Ruby => matches!(c, '@' | '$' | '?' | '!'),
             // `--flag`, `$x`, `run.sh` (ADR 0192).
@@ -89,15 +106,20 @@ fn is_symbol(table: Table, c: char) -> bool {
         }
 }
 
+/// Whether a tag's `<` and `>` are brackets.
+fn has_tags(table: Table) -> bool {
+    matches!(table, Table::Html | Table::Blade | Table::BladeHtml)
+}
+
 pub(super) fn is_closer(table: Table, c: char) -> bool {
-    matches!(c, ')' | ']' | '}') || (table == Table::Html && c == '>')
+    matches!(c, ')' | ']' | '}') || (has_tags(table) && c == '>')
 }
 
 /// Whether `c` opens a bracket, `next` the character after it: in HTML, a `<` that starts a
 /// tag, a comment or a doctype.
 pub(super) fn is_opener(table: Table, c: char, next: Option<char>) -> bool {
     matches!(c, '(' | '[' | '{')
-        || (table == Table::Html
+        || (has_tags(table)
             && c == '<'
             && next.is_some_and(|n| n.is_alphabetic() || matches!(n, '/' | '!' | '?')))
 }
@@ -122,7 +144,8 @@ pub(super) fn around(
             .map(|(range, highlight)| (range, kind_of(highlight)))
             .filter(|(range, kind)| *kind != Kind::Code && range.start < offset));
     }
-    if !lex::lexes(syntax.table) || offset == 0 {
+    let bounds = syntax.bounds();
+    if !lex::lexes(syntax.table) || offset == bounds.start {
         return Ok(None);
     }
     let display = syntax.display;
@@ -130,7 +153,7 @@ pub(super) fn around(
     let mut back = Vec::new();
     'back: for piece in display.text_before(offset) {
         for &b in piece.as_bytes().iter().rev() {
-            if b == b'\n' {
+            if b == b'\n' || start == bounds.start {
                 break 'back;
             }
             if back.len() == LINE_MAX {
@@ -145,7 +168,7 @@ pub(super) fn around(
     }
     back.reverse();
     let mut line = back;
-    'ahead: for piece in display.text_in(offset..display.len()) {
+    'ahead: for piece in display.text_in(offset..bounds.end) {
         for &b in piece.as_bytes() {
             if line.len() == LINE_MAX {
                 charge(budget, line.len())?;
@@ -185,6 +208,10 @@ pub(super) struct Ahead<'a, 'b> {
     runs: RunsAhead<'a>,
     /// The run that holds `pos`, once looked up.
     run: (Range<usize>, Kind),
+    /// The piece of a Blade template it reads in, until it leaves it.
+    within: Option<Within>,
+    /// A Blade template's pieces, the next one last.
+    marks: Vec<(Range<usize>, Mark)>,
     budget: &'b mut WalkBudget,
 }
 
@@ -198,6 +225,9 @@ impl<'a, 'b> Ahead<'a, 'b> {
     ) -> Result<Self, ScanError> {
         let syntax = &syntax.at(from, budget)?;
         let display = syntax.display;
+        let bounds = syntax.bounds();
+        let mut marks = marks(syntax, budget)?;
+        marks.reverse();
         let (limit, confined, runs) = match around(syntax, from, budget)? {
             Some((range, _)) => (range.end, true, RunsAhead::Plain),
             None => {
@@ -207,14 +237,16 @@ impl<'a, 'b> Ahead<'a, 'b> {
                             RunsAhead::Highlighted(highlights.runs(from..display.len()))
                         }
                         None if lex::lexes(syntax.table) => RunsAhead::Lexed(Box::new(
-                            LexAhead::new(display, syntax.table, from, budget)?,
+                            LexAhead::new(display, syntax.table, bounds.clone(), from, budget)?,
                         )),
                         None => RunsAhead::Plain,
                     };
-                (display.len(), false, runs)
+                (bounds.end, syntax.within.is_some(), runs)
             }
         };
-        let pieces: Box<dyn Iterator<Item = &'a str> + 'a> = Box::new(display.text_in(from..limit));
+        let within = syntax.within.filter(|_| limit == bounds.end);
+        let pieces: Box<dyn Iterator<Item = &'a str> + 'a> =
+            Box::new(display.text_in(from..within.map_or(limit, |within| within.outer_end)));
         Ok(Self {
             table: syntax.table,
             pieces: pieces.peekable(),
@@ -224,6 +256,8 @@ impl<'a, 'b> Ahead<'a, 'b> {
             confined,
             runs,
             run: (from..from, Kind::Code),
+            within,
+            marks,
             budget,
         })
     }
@@ -323,6 +357,35 @@ impl<'a, 'b> Ahead<'a, 'b> {
 }
 
 impl Ahead<'_, '_> {
+    /// What it comes to here of a Blade template's pieces, now behind it: the end of the one it reads in,
+    /// or the one that starts here.
+    fn mark(&mut self) -> Result<Option<Mark>, ScanError> {
+        if let Some(within) = self.within
+            && self.pos >= self.limit
+        {
+            self.within = None;
+            if within.outer_end == self.pos {
+                return Ok(None);
+            }
+            self.skip_to(within.outer_end);
+            self.limit = self.pos;
+            return Ok(Some(Mark::Leave));
+        }
+        while let Some((range, mark)) = self.marks.last() {
+            if self.pos < range.start {
+                break;
+            }
+            let (end, mark, here) = (range.end, *mark, self.pos == range.start);
+            self.marks.pop();
+            if here {
+                self.charge((end - self.pos).min(SEEK_COST))?;
+                self.skip_to(end);
+                return Ok(Some(mark));
+            }
+        }
+        Ok(None)
+    }
+
     /// The next character of code and where it is, passing strings and comments as
     /// [`Read::token`] does: `None` at the end of what it may read.
     pub(super) fn code_char(&mut self) -> Result<Option<(usize, char)>, ScanError> {
@@ -350,6 +413,12 @@ impl Ahead<'_, '_> {
 impl Read for Ahead<'_, '_> {
     fn token(&mut self) -> Result<Token, ScanError> {
         loop {
+            if let Some(mark) = self.mark()? {
+                match mark.token() {
+                    Some(token) => return Ok(token),
+                    None => continue,
+                }
+            }
             if self.pos >= self.limit {
                 return Ok(Token::End);
             }
@@ -380,201 +449,6 @@ impl Read for Ahead<'_, '_> {
             }
             self.bump(c);
             if is_symbol(self.table, c) {
-                self.rest_of_atom()?;
-                return Ok(Token::Atom);
-            }
-        }
-    }
-
-    fn pos(&self) -> usize {
-        self.pos
-    }
-
-    fn confined(&self) -> bool {
-        self.confined
-    }
-}
-
-/// Where runs come from going backward.
-enum RunsBehind<'a> {
-    Plain,
-    Highlighted(RunsBefore<'a>),
-    Lexed(Box<LexBehind<'a>>),
-}
-
-/// A reader going backward.
-pub(super) struct Behind<'a, 'b> {
-    table: Table,
-    pieces: Box<dyn Iterator<Item = &'a str> + 'a>,
-    /// What is left of the piece at hand, read from its end.
-    piece: &'a str,
-    pos: usize,
-    limit: usize,
-    confined: bool,
-    runs: RunsBehind<'a>,
-    run: (Range<usize>, Kind),
-    /// The character after `pos`, if known.
-    after: Option<char>,
-    budget: &'b mut WalkBudget,
-}
-
-impl<'a, 'b> Behind<'a, 'b> {
-    /// A reader from `from` back to the buffer's start, or to the start of the string or
-    /// comment that holds it.
-    pub(super) fn new(
-        syntax: &Syntax<'a>,
-        from: usize,
-        budget: &'b mut WalkBudget,
-    ) -> Result<Self, ScanError> {
-        let syntax = &syntax.at(from, budget)?;
-        let display = syntax.display;
-        let (limit, confined, runs) = match around(syntax, from, budget)? {
-            Some((range, _)) => (range.start, true, RunsBehind::Plain),
-            None => {
-                let runs = match syntax.highlights {
-                    Some(highlights) => RunsBehind::Highlighted(highlights.runs_before(from)),
-                    None if lex::lexes(syntax.table) => {
-                        RunsBehind::Lexed(Box::new(LexBehind::new(display, syntax.table, from)))
-                    }
-                    None => RunsBehind::Plain,
-                };
-                (0, false, runs)
-            }
-        };
-        let after = if syntax.table == Table::Html && from < display.len() {
-            let (_, end) = display.cluster_at(from);
-            display
-                .text_in(from..end.max(from))
-                .find_map(|piece| piece.chars().next())
-        } else {
-            None
-        };
-        Ok(Self {
-            table: syntax.table,
-            pieces: Box::new(display.text_before(from)),
-            piece: "",
-            pos: from,
-            limit,
-            confined,
-            runs,
-            run: (from..from, Kind::Code),
-            after,
-            budget,
-        })
-    }
-
-    fn charge(&mut self, bytes: usize) -> Result<(), ScanError> {
-        charge(self.budget, bytes)
-    }
-
-    /// The character before `pos`.
-    fn peek(&mut self) -> Option<char> {
-        while self.piece.is_empty() {
-            self.piece = self.pieces.next()?;
-        }
-        self.piece.chars().next_back()
-    }
-
-    fn bump(&mut self, c: char) {
-        self.piece = &self.piece[..self.piece.len() - c.len_utf8()];
-        self.pos -= c.len_utf8();
-        self.after = Some(c);
-    }
-
-    /// What the byte before `pos` is.
-    fn kind(&mut self) -> Result<Kind, ScanError> {
-        while self.pos <= self.run.0.start {
-            let next = match &mut self.runs {
-                RunsBehind::Plain => None,
-                RunsBehind::Highlighted(runs) => runs
-                    .next()
-                    .map(|(range, highlight)| (range, kind_of(highlight))),
-                RunsBehind::Lexed(lexed) => match lexed.next() {
-                    Some((run, cost)) => {
-                        charge(self.budget, cost)?;
-                        Some(run)
-                    }
-                    None => None,
-                },
-            };
-            self.run = next.unwrap_or((0..self.pos, Kind::Code));
-        }
-        Ok(if self.pos <= self.run.0.end {
-            self.run.1
-        } else {
-            Kind::Code
-        })
-    }
-
-    /// Passes the text back to `start`.
-    fn skip_to(&mut self, start: usize) {
-        while self.pos > start {
-            if self.peek().is_none() {
-                return;
-            }
-            let take = (self.pos - start).min(self.piece.len());
-            let mut cut = self.piece.len() - take;
-            while !self.piece.is_char_boundary(cut) {
-                cut -= 1;
-            }
-            self.pos -= self.piece.len() - cut;
-            self.piece = &self.piece[..cut];
-        }
-        self.after = None;
-    }
-
-    fn rest_of_atom(&mut self) -> Result<(), ScanError> {
-        while self.pos > self.limit && self.kind()? == Kind::Code {
-            match self.peek() {
-                Some(c) if is_symbol(self.table, c) || extends(c) => {
-                    self.charge(c.len_utf8())?;
-                    self.bump(c);
-                }
-                _ => break,
-            }
-        }
-        Ok(())
-    }
-}
-
-impl Read for Behind<'_, '_> {
-    fn token(&mut self) -> Result<Token, ScanError> {
-        loop {
-            if self.pos <= self.limit {
-                return Ok(Token::End);
-            }
-            let kind = self.kind()?;
-            if kind != Kind::Code {
-                let start = self.run.0.start.max(self.limit);
-                self.charge((self.pos - start).min(SEEK_COST))?;
-                self.skip_to(start);
-                if kind == Kind::Str {
-                    return Ok(Token::Atom);
-                }
-                continue;
-            }
-            let Some(c) = self.peek() else {
-                return Ok(Token::End);
-            };
-            self.charge(c.len_utf8())?;
-            let mut after = self.after;
-            self.bump(c);
-            // A mark goes with the character it follows.
-            let mut base = c;
-            while extends(base) && self.pos > self.limit && self.kind()? == Kind::Code {
-                let Some(b) = self.peek() else { break };
-                self.charge(b.len_utf8())?;
-                after = Some(base);
-                self.bump(b);
-                base = b;
-            }
-            if is_closer(self.table, base) {
-                return Ok(Token::Enter);
-            }
-            if is_opener(self.table, base, after) {
-                return Ok(Token::Leave);
-            }
-            if is_symbol(self.table, base) {
                 self.rest_of_atom()?;
                 return Ok(Token::Atom);
             }

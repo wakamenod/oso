@@ -47,6 +47,7 @@ pub(super) fn has_highlights(mode: Mode) -> bool {
         | Mode::Xml
         | Mode::Groovy
         | Mode::Php
+        | Mode::Blade
         | Mode::Vue
         | Mode::ObjectiveC => true,
         Mode::Fundamental

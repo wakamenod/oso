@@ -110,6 +110,14 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "blade-mode",
+        doc: "Set the current buffer's major mode to Blade, for a Laravel template.\n\nIts HTML and its `<?php` blocks are highlighted, its directives and echoes not yet. Comments and pairs follow the part of the file the cursor is in: PHP, or the HTML around it. Moves by expression go over a directive to its end, as from `@if` to its `@endif`.",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: blade_mode,
+        state: None,
+    },
+    Command {
         name: "css-mode",
         doc: "Set the current buffer's major mode to CSS.\n\nIts text is highlighted as CSS. Setting it again in a buffer whose highlighting stopped tries again.",
         args: ArgSpec::None,
@@ -329,6 +337,10 @@ fn xml_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn vue_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     set_mode(ctx, Mode::Vue)
+}
+
+fn blade_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    set_mode(ctx, Mode::Blade)
 }
 
 fn php_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

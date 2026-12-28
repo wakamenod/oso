@@ -160,6 +160,7 @@ fn a_mode_command_gives_the_buffer_its_modes_indentation() {
         Mode::Xml,
         Mode::Vue,
         Mode::Php,
+        Mode::Blade,
         Mode::Css,
         Mode::Json,
         Mode::Yaml,

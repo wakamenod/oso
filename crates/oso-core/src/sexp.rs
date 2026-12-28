@@ -57,6 +57,17 @@ pub struct Syntax<'a> {
     /// The worker's defuns, which the motions by defuns go by before the lines (ADR 0190, step
     /// 7).
     defuns: Option<&'a Defuns>,
+    /// The piece of a Blade template that is read alone (ADR 0372).
+    within: Option<Within>,
+}
+
+/// A piece of a Blade template: what it holds, and all of it with what is around that.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Within {
+    start: usize,
+    end: usize,
+    outer_start: usize,
+    outer_end: usize,
 }
 
 impl<'a> Syntax<'a> {
@@ -72,6 +83,7 @@ impl<'a> Syntax<'a> {
             highlights: highlights.filter(|highlights| highlights.len() == display.len()),
             table,
             defuns: None,
+            within: None,
         }
     }
 
@@ -82,6 +94,14 @@ impl<'a> Syntax<'a> {
             defuns: defuns.filter(|defuns| defuns.iter().next().is_some()),
             ..self
         }
+    }
+}
+
+impl Syntax<'_> {
+    /// The text that is read: all of it, but in a piece of a Blade template.
+    fn bounds(&self) -> Range<usize> {
+        self.within
+            .map_or(0..self.display.len(), |within| within.start..within.end)
     }
 }
 

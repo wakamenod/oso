@@ -129,6 +129,9 @@ const MAKEFILE_NAMES: [&str; 6] = [
 /// The files that are Dockerfiles by their whole name, or by its start before a dot (ADR 0349).
 const DOCKERFILE_NAMES: [&str; 2] = ["Dockerfile", "Containerfile"];
 
+/// What the name of a Blade template ends in (ADR 0372).
+const BLADE_END: &str = ".blade.php";
+
 /// The files that are Justfiles by their whole name, in any case (ADR 0349).
 const JUST_NAMES: [&str; 2] = ["justfile", ".justfile"];
 
@@ -285,6 +288,13 @@ impl Mode {
 
     /// The mode of a file known by its whole name, compared exactly but for a Justfile's.
     fn of_whole_name(name: &str) -> Option<Self> {
+        // Laravel's templates (ADR 0372), whose last extension is PHP's.
+        let end = name.len().checked_sub(BLADE_END.len());
+        if (end.and_then(|end| name.get(end..)))
+            .is_some_and(|end| end.eq_ignore_ascii_case(BLADE_END))
+        {
+            return Some(Self::Blade);
+        }
         if name == "Cargo.lock" {
             Some(Self::Toml)
         } else if RUBY_NAMES.contains(&name) {

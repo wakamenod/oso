@@ -25,6 +25,7 @@ type Block = Option<(&'static [u8], &'static [u8])>;
 
 const C_BLOCK: Block = Some((b"/*", b"*/"));
 const HTML_BLOCK: Block = Some((b"<!--", b"-->"));
+const BLADE_BLOCK: Block = Some((b"{{--", b"--}}"));
 const SLASHES: Option<&[u8]> = Some(b"//");
 const HASH: Option<&[u8]> = Some(b"#");
 const PERCENT: Option<&[u8]> = Some(b"%");
@@ -51,6 +52,8 @@ fn rules(table: Table) -> Rules {
         Table::Json => (&[(b'"', true)], SLASHES, C_BLOCK),
         // A component is read by the table of its part (ADR 0367).
         Table::Html | Table::Vue => (&[], None, HTML_BLOCK),
+        // HTML's comments too: `lex` sees to it (ADR 0372).
+        Table::Blade | Table::BladeHtml => (&[], None, BLADE_BLOCK),
         Table::Markdown => (&[(b'`', false)], None, None),
         Table::Toml => (&[(b'"', true), (b'\'', false)], HASH, None),
         Table::Yaml => (&[(b'"', true)], HASH, None),
@@ -142,7 +145,8 @@ pub(super) fn lex(table: Table, line: &[u8], base: usize, out: &mut Vec<(Range<u
     let (mut at, mut code) = (0, 0);
     while at < text_end {
         let rest = &line[at..text_end];
-        if let Some((open, close)) = rules.block
+        let html = matches!(table, Table::Blade | Table::BladeHtml) && rest.starts_with(b"<!--");
+        if let Some((open, close)) = if html { HTML_BLOCK } else { rules.block }
             && rest.starts_with(open)
         {
             let end = find(&line[at + open.len()..text_end], close)

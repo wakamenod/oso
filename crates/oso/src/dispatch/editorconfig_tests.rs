@@ -87,6 +87,7 @@ fn configure_two_spaces(editor: &mut Editor) {
         Mode::Xml,
         Mode::Vue,
         Mode::Php,
+        Mode::Blade,
         Mode::Css,
         Mode::Json,
         Mode::Yaml,

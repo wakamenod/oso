@@ -83,6 +83,7 @@ fn language_id(mode: Mode, path: &std::path::Path) -> &'static str {
         Mode::Xml => "xml",
         Mode::Vue => "vue",
         Mode::Php => "php",
+        Mode::Blade => "blade",
         Mode::Css => "css",
         Mode::Yaml => "yaml",
         Mode::Rust => "rust",

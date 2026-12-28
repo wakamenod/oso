@@ -194,6 +194,20 @@ fn quotes_pair_as_each_mode_quotes() {
     }
 }
 
+/// In a Blade template (ADR 0372) its PHP pairs PHP's, whatever quotes are around it.
+#[test]
+fn quotes_pair_in_a_template_by_its_part() {
+    for (mode, before, keys, expected) in [
+        (Mode::Blade, "<a |>", "\"", "<a \"|\">"),
+        (Mode::Blade, "{|}", "{", "{{|}}"),
+        (Mode::Blade, "<p>\n|", "`", "<p>\n`|"),
+        (Mode::Blade, "{{ | }}", "`", "{{ `|` }}"),
+        (Mode::Blade, "<a b=\"{{ | }}\">", "'", "<a b=\"{{ '|' }}\">"),
+    ] {
+        assert_eq!(after(mode, before, keys), expected, "{before:?} {keys:?}");
+    }
+}
+
 #[test]
 fn quotes_stay_single_in_a_string_and_an_apostrophe_in_a_comment() {
     for (mode, before, keys, expected) in [

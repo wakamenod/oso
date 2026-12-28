@@ -10,6 +10,7 @@
 // Tests may unwrap (`allow-unwrap-in-tests` in clippy.toml).
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 
+pub mod blade;
 mod breakpoint;
 pub mod buffer;
 pub mod command;

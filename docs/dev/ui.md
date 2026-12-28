@@ -1719,13 +1719,15 @@ As Emacs's motion by balanced expressions
 ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-and-sentences.md)):
 
 - `C-M-f` and `C-M-b` (`C-M-<right>`, `C-M-<left>`) move over a sexp: a string, a bracket group
-  (`()`, `[]`, `{}`, and a tag in HTML, XML, a Vue template and the HTML around PHP) with what it holds, or a run of letters, digits and `_`
+  (`()`, `[]`, `{}`, and a tag in HTML, XML, a Vue template and the HTML around PHP or in a Blade template) with what it holds, or a run of letters, digits and `_`
   (and `$` in JavaScript, Groovy and PHP, `-` in CSS, HTML, XML and YAML, `-`, `$` and `.` in Bash, Makefiles, Dockerfiles
   and Justfiles, and most punctuation in Emacs Lisp, so that
   `use-package` and `string=` are one sexp). `C-M-n` and `C-M-p` move over bracket
   groups only. `C-M-u` (`C-M-<up>`) goes back up out of a group, `M-x up-list` forward out of
   one, and `C-M-d` (`C-M-<down>`) down into the next. Past the last sexp, point goes to the
   buffer's edge.
+- In a Blade template ([ADR 0372](adr/0372-blade.md)) a directive with an end is a group up to that end, as `@if` to its `@endif`, and
+  each `{{ }}`, `@php` block and other directive is one sexp. Inside one, a motion stays in its PHP, and `C-M-u` goes out of it.
 - `C-M-k` and `C-M-DEL` kill sexps, appending to a kill just before. `C-M-SPC` (or `C-M-@`) sets
   the mark a sexp on and shows the region; again, or while the region shows, it moves the mark
   on. `C-M-t` drags the sexp before point past the next; `C-u 0 C-M-t` swaps the sexps at point
@@ -1953,7 +1955,8 @@ As Emacs's `newcomment.el` ([ADR 0224](adr/0224-comment-commands.md)):
   and `<!-- -->` (HTML, XML, Markdown). In a Vue file each line takes those of its part, a script's, a style's or the template's, and a region its
   first line's ([ADR 0367](adr/0367-vue.md)). The HTML around PHP takes `<!-- -->` too, and there each line of a
   region goes by what is on it: `//` goes after a `<?php` that its line does not end, and a tag alone stays
-  ([ADR 0366](adr/0366-php.md)). They go at the region's least indentation with one space after; uncommenting takes
+  ([ADR 0366](adr/0366-php.md)). A Blade template takes `{{-- --}}`, `//` in its PHP and `<!-- -->` in an `@verbatim`, and a region leaves
+  the lines alone that a block of PHP starts or ends on, as `@php` ([ADR 0372](adr/0372-blade.md)). They go at the region's least indentation with one space after; uncommenting takes
   the marker and one space. JSON, Fundamental mode and the text buffers have none: "No comment
   syntax is defined in this mode".
 - Each cursor changes its own lines, and regions that overlap are decided together; it is all
@@ -1966,8 +1969,8 @@ As Emacs's `electric-pair-mode`, on by default
 
 - `(`, `[` and `{` bring their closer, the cursor between, but not before a letter, digit or
   `_`, nor after `\`. `"` pairs in every mode that pairs but LaTeX; `'` only in TOML, CSS,
-  HTML, XML, Vue, PHP, YAML, C, C++, Objective-C, Go, Java, Kotlin, Groovy, JavaScript, TypeScript, Ruby, Bash, Lua, Dart, Python, Makefile, Dockerfile, Just and SQL, never after a
-  letter or in a comment; `` ` `` in Markdown, Go, JavaScript, TypeScript, Ruby, Bash, Makefile, Dockerfile and Just, in a Vue file's scripts, in PHP but not the HTML around it, and in a commit's,
+  HTML, XML, Vue, PHP, Blade, YAML, C, C++, Objective-C, Go, Java, Kotlin, Groovy, JavaScript, TypeScript, Ruby, Bash, Lua, Dart, Python, Makefile, Dockerfile, Just and SQL, never after a
+  letter or in a comment; `` ` `` in Markdown, Go, JavaScript, TypeScript, Ruby, Bash, Makefile, Dockerfile and Just, in a Vue file's scripts, in PHP, a Blade template's too, but not the HTML around it, and in a commit's,
   a pull request's and a review's message, a session's composer and a brief. No quote pairs
   inside a string, next to the same quote, or before a letter.
 - `RET` before the `)` or `]` an opener brought goes where the next argument does, if a `,` or an operator
@@ -2418,7 +2421,7 @@ highlights. A buffer's language is its major mode, from the file's name
 on a visit and on `C-x C-w`, and set by hand with `rust-mode`, `markdown-mode`, `toml-mode`,
 `go-mode`, `typescript-mode`, `tsx-mode`, `javascript-mode`, `html-mode`, `css-mode`,
 `json-mode`, `yaml-mode`, `c-mode`, `cpp-mode`, `ruby-mode`, `bash-mode`, `dart-mode`, `python-mode`, `makefile-mode`,
-`dockerfile-mode`, `just-mode`, `java-mode`, `kotlin-mode`, `groovy-mode`, `objc-mode`, `xml-mode`, `vue-mode`, `php-mode`, `latex-mode`,
+`dockerfile-mode`, `just-mode`, `java-mode`, `kotlin-mode`, `groovy-mode`, `objc-mode`, `xml-mode`, `vue-mode`, `php-mode`, `blade-mode`, `latex-mode`,
 `swift-mode` and `fundamental-mode` (`M-x`, no keys),
 which refuse an internal buffer. Go, TypeScript, TSX and JavaScript are highlighted too (ADR
 0147), and HTML, CSS, JSON and YAML (ADR 0157): an HTML page's `<script>` is JavaScript, or
@@ -2437,7 +2440,8 @@ characters constants, and a definition's name a function's or a variable's; an u
 string or comment in Lua runs to the end, as Lua reads it. They have no mode command. LaTeX
 has no highlighting yet: it is there for its language server (ADR 0138). Vue (`.vue`, [ADR 0367](adr/0367-vue.md)) is highlighted by its parts,
 each in its language, and in fences tagged `vue`, with the code in each `{{ }}` and directive up to 4 KiB; after the first 1,000 `{{ }}` in a file, they are read as HTML; its keys
-follow the part the cursor is in, which starts and ends at a `<script`, `<style` or `<template` tag at a line's start. PHP (`.php`, `.phtml`, `.phps`, `.php3` to
+follow the part the cursor is in, which starts and ends at a `<script`, `<style` or `<template` tag at a line's start. A Blade template (`.blade.php`; [ADR 0372](adr/0372-blade.md))
+has PHP's highlighting, its directives and echoes none yet. PHP (`.php`, `.phtml`, `.phps`, `.php3` to
 `.php8`, and a script whose `#!` line runs `php`; [ADR 0366](adr/0366-php.md)) is highlighted, with the HTML around it, whose first 1,000 pieces are read and whose scripts and styles are plain, and without that HTML in fences tagged `php`, with a `<?php` or without: a heredoc named `SQL`, `HTML`, `JSON`, `CSS`, `JS` or `XML` has that language's colours. Its keys tell PHP from the HTML around it by the nearest `<?` or `?>` before the cursor. Objective-C (`.m`, `.mm`; [ADR 0364](adr/0364-objective-c.md)) is highlighted,
 and in fences tagged `objc`, `objective-c` or `objectivec`: what a message says, `[a say: b]`, is a function's name. A `.m` file
 whose text says that it is another language's, as MATLAB's, is Fundamental. Groovy (`.gradle`, `.groovy`,

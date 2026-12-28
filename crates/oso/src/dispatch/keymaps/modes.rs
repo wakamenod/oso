@@ -361,6 +361,7 @@ impl Modes {
             | Mode::Xml
             | Mode::Vue
             | Mode::Php
+            | Mode::Blade
             | Mode::Css
             | Mode::Json
             | Mode::Yaml
