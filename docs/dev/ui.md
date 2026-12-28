@@ -2215,6 +2215,9 @@ steps 3 to 6) and draws the chosen one below the list.
 - It is drawn at `preview-open`, when it is chosen, after each of the person's saves, and at `g`. `C-g` ends a drawing. After
   three failures in a row only `g` draws. Below the list it says what there is: `Not drawn yet · g draws it`, `Drawing…`,
   `old · drawing again…`, or `Not drawn` and why.
+- **After a save, a SwiftUI picture can come sooner,** from the saved file built alone. It is marked `being checked` until the
+  build of the whole app has drawn it too, and can be wrong until then. If that build fails, the picture gets fainter and
+  the reason stands above it. `C-g` leaves it marked `not checked · g draws it`, and `g` waits for the whole build.
 - What an agent changes, or what changes on disk, draws nothing: the picture gets fainter, marked `old: the code changed ·
   g draws it`.
 - `s` saves the picture as a new PNG file.

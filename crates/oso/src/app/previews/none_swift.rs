@@ -54,6 +54,7 @@ pub(super) struct Job {
     pub(super) nth: usize,
     pub(super) key: Key,
     pub(super) scale: u8,
+    pub(super) edited: Option<PathBuf>,
 }
 
 #[derive(Default)]
@@ -69,6 +70,7 @@ impl Place {
 pub(super) fn start(
     _: Job,
     _: Arc<Place>,
+    _: impl Fn(PathBuf, Arc<Folder>) + Send + 'static,
     _: impl FnOnce(Ended, Option<Arc<Folder>>) + Send + 'static,
 ) -> Result<Arc<Handle>, String> {
     Err(NONE.into())

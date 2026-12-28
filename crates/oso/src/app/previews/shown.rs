@@ -5,12 +5,14 @@
 //! read by the view helper, in its sandbox.
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
 
 use oso_core::display_map::Block;
 
-use super::picture::{Drawn, Folder, Key, NO_PICTURE, Picture, Shows};
+use super::List;
+use super::picture::{Drawn, Folder, Key, Picture, Shows};
 use crate::app::App;
 use crate::app::draw::{Room, ThumbDrawn, block_key, room_of};
 use crate::app::inline_images::InlineSize;
@@ -22,6 +24,13 @@ const COLUMN: usize = 1;
 /// The least of the window's height a picture may take; past the window, it scrolls.
 const LEAST: f32 = 0.4;
 
+impl List {
+    /// The line that the picture stands below.
+    fn under(&self) -> usize {
+        (self.written.as_ref()).map_or(self.rows.len(), super::lines::Page::last)
+    }
+}
+
 impl App {
     /// The drawing of the preview `key` gave `drawn`, in `folder`.
     pub(super) fn preview_drawn(&mut self, key: Key, drawn: Drawn, folder: Option<Arc<Folder>>) {
@@ -29,6 +38,18 @@ impl App {
             return;
         };
         let (read, gone) = list.drawings.drew(key, drawn, folder);
+        self.read_picture(read, gone);
+    }
+
+    /// The drawing of the preview `key` goes on, and gave the picture at `path`, to be checked.
+    pub(super) fn preview_checks(&mut self, key: Key, path: PathBuf, folder: Arc<Folder>) {
+        let list = self.previews.list.as_mut();
+        if let Some((read, gone)) = list.and_then(|list| list.drawings.checks(key, path, folder)) {
+            self.read_picture(Some(read), gone);
+        }
+    }
+
+    fn read_picture(&mut self, read: Option<Picture>, gone: Vec<Picture>) {
         self.forget_pictures(gone);
         if let Some(picture) = read {
             self.want_inline(picture.owner, vec![picture.path]);
@@ -57,13 +78,15 @@ impl App {
         let Some(room) = room_of(&self.editor, grid, scale, buffer) else {
             return;
         };
-        let rows = list.rows.len();
+        let rows = list.under();
         if let Some(key) = &key {
             self.take_coming(key, (room, rows));
         }
         let Some(list) = &mut self.previews.list else {
             return;
         };
+        // The new one may have taken a reason's place.
+        let rows = list.under();
         let picture = (key.as_ref())
             .and_then(|key| list.drawings.get(key))
             .and_then(super::picture::Drawing::shown);
@@ -75,7 +98,7 @@ impl App {
             let shown = fit(size, room, rows)?;
             self.images.fit_thumb(serial, shown);
             Some(Block {
-                // The row that says what the picture is.
+                // The row that says what the picture is, or the last of a reason.
                 line: rows,
                 height: shown.1,
                 key: block_key(serial, COLUMN),
@@ -108,9 +131,7 @@ impl App {
             return;
         };
         let gone: Vec<Picture> = match fitted {
-            None => (drawing.failed(NO_PICTURE.into()).into_iter())
-                .flatten()
-                .collect(),
+            None => drawing.unreadable().into_iter().flatten().collect(),
             Some((serial, shown)) => {
                 self.images.fit_thumb(serial, shown);
                 if !self.images.inline_decoded(coming.owner, &coming.path) {
@@ -140,9 +161,8 @@ impl App {
             return;
         };
         let drawing = (list.choice.key()).and_then(|key| list.drawings.get(&key));
-        let Some(drawing) =
-            drawing.filter(|d| matches!(d.shows(self.look(list)), Shows::Old | Shows::Stale))
-        else {
+        let is_old = |shows| matches!(shows, Shows::Old | Shows::Stale | Shows::Failed(_));
+        let Some(drawing) = drawing.filter(|d| is_old(d.shows(self.look(list)))) else {
             return;
         };
         let size = (drawing.shown()).map(|p| self.images.inline_size(p.owner, &p.path));

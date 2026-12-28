@@ -77,11 +77,16 @@ impl Project {
     }
 
     fn draw(&self) -> Result<PathBuf, Failed> {
+        self.draw_with(None)
+    }
+
+    fn draw_with(&self, again: Option<&Rebuilt>) -> Result<PathBuf, Failed> {
         let to = self.place.path().join("picture.png");
         let picture = Picture {
             function: "oso_preview_ab_0",
             scale: 2,
             to: &to,
+            again,
         };
         let by = Run {
             trust: &self.trust,
@@ -134,6 +139,64 @@ fn the_copy_draws_and_the_built_app_stays() {
     assert_eq!(read(built.join("MacOS/Card")), "the app's own");
     assert_eq!(read(built.join("Info.plist")), "invalid.example.app");
     assert!(built.join("PlugIns/Widget.appex").is_dir());
+}
+
+#[test]
+fn a_quick_library_takes_the_place_of_the_builds_in_the_copy_alone() {
+    let project = Project::new("quick", "echo png > \"$3\"");
+    let (own, built) = (project.place.path(), project.built("Card"));
+    let new = |name: &str| {
+        let new = own.join("quick/Build/Products/Debug").join(name);
+        fs::create_dir_all(new.parent().unwrap()).unwrap();
+        fs::write(&new, "quick").unwrap();
+        new
+    };
+    let library = built.join("MacOS/Card.debug.dylib");
+    // As Xcode names it.
+    let named = plain(&library);
+    let framework = "PackageFrameworks/Kit.framework/Versions/A/Kit";
+    let old = project.place.data().join("Build/Products/Debug");
+    let again = Rebuilt {
+        app: named.clone(),
+        libraries: vec![
+            (named, new("Card.app/Contents/MacOS/Card.debug.dylib")),
+            (old.join(framework), new(framework)),
+        ],
+    };
+    // Not from an app that comes first, whose code is the old one.
+    project.app("Another");
+    project.draw_with(Some(&again)).unwrap();
+    let read = |path: PathBuf| fs::read_to_string(path).unwrap();
+    let copy = own.join("drawn/App.app/Contents/MacOS/Card.debug.dylib");
+    assert_eq!(read(copy), "quick");
+    assert_eq!(read(library), "code");
+    let said = read(own.join("said"));
+    let first = own.join("quick/Build/Products/Debug").join(framework);
+    assert!(
+        said.contains(&format!("\n2\n-OsoFirst\n{}\n-Apple", first.display())),
+        "{said}"
+    );
+}
+
+#[test]
+fn a_quick_library_that_the_copy_cannot_get_gives_no_picture() {
+    let project = Project::new("quick-not", "echo png > \"$3\"");
+    let products = project.place.data().join("Build/Products/Debug");
+    let new = project.scratch.file("libKit.dylib", b"quick");
+    let mut again = Rebuilt {
+        app: project.built("Card").join("MacOS/Card.debug.dylib"),
+        libraries: vec![(products.join("libKit.dylib"), new)],
+    };
+    let why = project.draw_with(Some(&again)).unwrap_err();
+    assert!(matches!(why, Failed::Because(why) if why.contains("not new")));
+    // Nor one for an app that is gone.
+    again.app = products.join("Gone.app/Contents/MacOS/Gone.debug.dylib");
+    again.libraries.clear();
+    project.draw_with(Some(&again)).unwrap_err();
+    assert!(
+        !project.place.path().join("said").exists(),
+        "nothing was started"
+    );
 }
 
 #[test]

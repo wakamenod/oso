@@ -15,6 +15,8 @@ use super::picture::Shows;
 /// What stands there before the first picture, and over one of the code before.
 const DRAWING: &str = "Drawing… C-g ends it";
 const OLD: &str = "old · drawing again…";
+const CHECKING: &str = "being checked";
+const UNCHECKED: &str = "not checked · g draws it";
 const STALE: &str = "old: the code changed · g draws it";
 /// What stands over the reason that there is no picture, and the most rows of it.
 const FAILED: &str = "Not drawn";
@@ -47,6 +49,11 @@ impl Page {
         self.text.push_str(text);
         self.faces
             .extend(face.map(|face| (start..self.text.len(), face)));
+    }
+
+    /// The line that a picture stands below: the last.
+    pub(super) fn last(&self) -> usize {
+        self.text.bytes().filter(|byte| *byte == b'\n').count()
     }
 
     /// Its faces, over its whole text.
@@ -114,6 +121,8 @@ pub(super) fn page(
         Shows::Drawing => page.push(&format!(" {DRAWING}"), faint),
         Shows::Picture => {}
         Shows::Old => page.push(&format!(" {OLD}"), faint),
+        Shows::Checking => page.push(&format!(" {CHECKING}"), faint),
+        Shows::Unchecked => page.push(&format!(" {UNCHECKED}"), faint),
         Shows::Stale => page.push(&format!(" {STALE}"), faint),
         Shows::Failed(why) => {
             page.push("\n", None);
@@ -261,6 +270,16 @@ mod tests {
     }
 
     #[test]
+    fn a_picture_stands_below_the_last_line() {
+        let rows = [row("Card", 7), row("Other", 9)];
+        let last =
+            |shows| page(("a.kt", State::Known), &rows, (Some(0), shows, UNDRAWN), 24).last();
+        assert_eq!(last(Shows::Picture), 2);
+        assert_eq!(last(Shows::Checking), 2);
+        assert_eq!(last(Shows::Failed("no such\nname")), 6);
+    }
+
+    #[test]
     fn what_a_preview_shows_is_said_below_the_rows() {
         let rows = [row("Card", 7)];
         let said = |shows| {
@@ -270,6 +289,8 @@ mod tests {
         assert_eq!(said(Shows::Picture), "");
         assert_eq!(said(Shows::Drawing), " Drawing… C-g ends it");
         assert_eq!(said(Shows::Old), " old · drawing again…");
+        assert_eq!(said(Shows::Checking), " being checked");
+        assert_eq!(said(Shows::Unchecked), " not checked · g draws it");
         assert_eq!(said(Shows::Stale), " old: the code changed · g draws it");
         assert_eq!(
             said(Shows::Failed("no such\nname")),

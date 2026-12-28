@@ -1036,7 +1036,9 @@ features beyond the browser (T11).
   The outputs go to `quick` in the build folder only because oso changes the options, and a command with an output oso
   does not know is not run. The compiler may also add to its module caches, which are the build's. The question to the
   compiler, the compile and the links have 20 s together, and what they started ends as a build does. What is kept of
-  the log is in memory only: at most 8 MiB and 4,000 commands for a build folder, for the last two folders.
+  the log is in memory only: at most 8 MiB and 4,000 commands for a build folder, for the last two folders. The library
+  goes into the app's copy, never into the built app. A package's framework is loaded from `quick`
+  by the drawing program, before the app's library. Only the person's own save starts a quick build.
 
   **What is drawn is a copy of the built app,** with oso's drawing program in the place of its own, so its start code does not
   run. The copy has an ID of its own and an empty home folder. It is signed for this Mac alone, with no identity and no

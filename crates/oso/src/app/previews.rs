@@ -80,6 +80,7 @@ enum What {
     Saved(save::Saved),
     Looked(asks::Looked),
     Drew(draws::Drew),
+    Quick(draws::Quick),
 }
 
 /// The list, once `preview-open` was run.
@@ -166,6 +167,7 @@ impl App {
             What::Saved(saved) => self.preview_saved(&saved),
             What::Looked(looked) => self.preview_looked(looked),
             What::Drew(drew) => self.preview_drew(drew),
+            What::Quick(quick) => self.preview_quick(quick),
         }
     }
 

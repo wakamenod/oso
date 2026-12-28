@@ -1,6 +1,6 @@
 //! Drawing a Swift file's previews on the Mac (ADR 0360, step 6): the question that names the scheme
 //! or asks for one, the picture below the list, another scheme after one that gives no app, a stop,
-//! and a package that is in no Xcode project.
+//! a package that is in no Xcode project, and the picture of a saved file built alone with its marks.
 //!
 //! Must not depend on: Xcode, or logic a lower layer can test. A shell script this flow writes stands
 //! in for `xcrun`, and another for the drawing program: nothing is built, signed or reached.
@@ -16,24 +16,38 @@ use super::previews_compose::{SIZE, has_picture, list_says, wait_for_colour};
 use super::starts::{project, record_line};
 
 const RED: [u8; 3] = [255, 0, 0];
+const BLUE: [u8; 3] = [0, 0, 255];
 const CODE: &str = "import SwiftUI\n\n#Preview(\"Card\") {\n  Text(\"a\")\n}\n";
 
 /// `xcrun`: `xcodebuild` notes its scheme in `log`, then does what `mode` says. The scheme `Tool`
-/// has no app. The drawing program it "compiles" copies a picture.
+/// has no app. The drawing program it "compiles" copies a picture: a blue one from code that the
+/// compiler and the linker made of one file alone, by the commands in the build's log.
 const XCRUN: &str = r#"#!/bin/sh
 here=$(dirname "$0")
+case "$*" in *-driver-print-jobs*) cat "$here/jobs"; exit ;; esac
 case "$1 $2" in
 "swiftc --version") echo "Swift 1 of a test" ;;
 swiftc*) while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done
-    printf '#!/bin/sh\ncp "%s/red.bmp" "$3"\n' "$here" > "$out"; chmod 700 "$out" ;;
+    printf '#!/bin/sh\ncp "%s/$(cat "$1").bmp" "$3"\n' "$here" > "$out"; chmod 700 "$out" ;;
+"swift-frontend "*|"clang "*) while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done
+    echo blue > "$out" ;;
 xcodebuild*)
     while [ $# -gt 0 ]; do case $1 in -scheme) of=$2;; -derivedDataPath) data=$2;; esac; shift; done
     echo "$of $$" >> "$here/log"
-    case $(cat "$here/mode") in slow) sleep 60; echo late >> "$here/log";; esac
+    case $(cat "$here/mode") in slow) sleep 60; echo late >> "$here/log";;
+        broken) echo "error: a word too many"; exit 65;; esac
     products="$data/Build/Products/Debug"; mkdir -p "$products"
     [ "$of" = Tool ] && exit 0
     app="$products/App.app/Contents"; mkdir -p "$app/MacOS"
-    echo app > "$app/MacOS/App"; echo code > "$app/MacOS/App.debug.dylib"; echo plist > "$app/Info.plist" ;;
+    echo app > "$app/MacOS/App"; echo red > "$app/MacOS/App.debug.dylib"; echo plist > "$app/Info.plist"
+    root=$(cd "$here/../proj-swift" && pwd -P); root=${root#/private}; data=${data#/private}
+    file="$root/Sources/Card.swift"; library="${app#/private}/MacOS/App.debug.dylib"; mkdir -p "$data/I"
+    echo "$file" > "$data/I/App.SwiftFileList"; echo "$data/I/Card.o" > "$data/I/App.LinkFileList"
+    echo "/X/swift-frontend -frontend -c -primary-file $file -o $data/I/Card.o" > "$here/jobs"
+    printf '\nSwiftDriver App normal\n    cd %s\n    builtin-SwiftDriver -- /X/swiftc -module-name App %s %s\n' \
+        "$root" "@$data/I/App.SwiftFileList" "-dependency-scan-serialize-diagnostics-path $data/I/scan.dia"
+    printf '\nLd %s normal\n    cd %s\n    /X/clang -dynamiclib -filelist %s -o %s\n\n' \
+        "$library" "$root" "$data/I/App.LinkFileList" "$library" ;;
 "plutil -extract") printf invalid.example.app ;;
 esac
 "#;
@@ -52,6 +66,7 @@ impl Flow {
         set_mode(&xcrun, 0o755);
         scratch.write("tool/mode", b"draws");
         scratch.write("tool/red.bmp", &bmp(SIZE, RED));
+        scratch.write("tool/blue.bmp", &bmp(SIZE, BLUE));
         let file = scratch.write("proj-swift/Sources/Card.swift", CODE.as_bytes());
         scratch.write("proj-swift/Package.swift", b"");
         for scheme in schemes {
@@ -91,6 +106,11 @@ impl Flow {
             (state["modeline"].as_str()).is_some_and(|line| line.contains("  proj-swift  "))
         });
         app
+    }
+
+    /// What the next builds do.
+    fn mode(&self, mode: &str) {
+        fs::write(self.scratch.path().join("tool/mode"), mode).unwrap();
     }
 
     /// The schemes that were built, oldest first, each with the process that did.
@@ -141,7 +161,7 @@ fn a_swiftui_preview_is_drawn_once_its_scheme_is_agreed_to() {
     wait_for_colour(&mut app, RED);
 
     // C-g ends a build that is under way.
-    fs::write(flow.scratch.path().join("tool/mode"), "slow").unwrap();
+    flow.mode("slow");
     app.send_keys("C-x o g");
     let slow = flow.wait_for_builds(3);
     let pid = slow.split_whitespace().last().unwrap().parse().unwrap();
@@ -194,4 +214,40 @@ fn a_package_in_no_xcode_project_is_listed_and_says_why_it_is_not_drawn() {
     assert!(state["prompts"].as_array().is_none_or(Vec::is_empty));
     assert!(state["text"].to_string().contains("Card"));
     assert!(flow.log().is_empty());
+}
+
+#[test]
+#[ignore = "opens a window; run with `just e2e`"]
+fn after_a_save_the_file_alone_is_drawn_and_marked_until_the_whole_build_ends() {
+    let flow = Flow::new("previews-quick", &["Shop"]);
+    let mut app = flow.start();
+    app.run_command("preview-open", None).unwrap();
+    asks(&mut app, "oso builds its scheme Shop");
+    app.send_keys("y");
+    wait_for_colour(&mut app, RED);
+
+    // The whole build hangs, so what shows is the file's own.
+    flow.mode("slow");
+    app.send_keys("M-> / / SPC a C-x C-s C-x o");
+    list_says(&mut app, "being checked");
+    wait_for_colour(&mut app, BLUE);
+    flow.wait_for_builds(2);
+    app.send_keys("C-g");
+    list_says(&mut app, "not checked · g draws it");
+    wait_for_colour(&mut app, BLUE);
+
+    // g waits for the whole build alone.
+    flow.mode("draws");
+    app.send_keys("g");
+    wait_for_colour(&mut app, RED);
+    flow.wait_for_builds(3);
+    let marked = |state: &serde_json::Value| state["text"].to_string().contains("checked");
+    app.wait_for("no mark", |state| !marked(state));
+
+    // The whole build fails: the reason, with the file's own picture below it.
+    flow.mode("broken");
+    app.send_keys("C-x o / / SPC b C-x C-s C-x o");
+    let state = list_says(&mut app, "a word too many");
+    assert!(!marked(&state));
+    app.wait_for("the picture", |state| !PICTURES || has_picture(state));
 }

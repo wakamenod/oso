@@ -46,6 +46,9 @@ pub(super) struct Draws {
     pub(super) asks: Asks,
     /// When the chosen preview is drawn.
     pub(super) wanted: Option<Instant>,
+    /// The file the person saved last, until a drawing starts: that one may be built alone first. `g`
+    /// forgets it, as its picture is the whole build's alone (the author, 2026-12-27).
+    pub(super) edited: Option<PathBuf>,
     running: Option<Running>,
     pub(super) failures: usize,
     next: u64,
@@ -80,6 +83,15 @@ pub(super) struct Drew {
     number: u64,
     ended: Ended,
     folder: Option<Arc<Folder>>,
+}
+
+/// The drawing of this number goes on, and gave a picture to be checked.
+#[derive(Debug)]
+pub(super) struct Quick {
+    number: u64,
+    key: Key,
+    picture: PathBuf,
+    folder: Arc<Folder>,
 }
 
 impl App {
@@ -144,6 +156,8 @@ impl App {
             list.disk += 1;
         }
         if by == Acted::Person && self.previews.draws.hidden.is_none() && self.draws_itself() {
+            let file = self.editor.buffer(buffer).and_then(|file| file.path());
+            self.previews.draws.edited = file.map(Into::into);
             self.previews.draws.wanted = Some(Instant::now());
         }
     }
@@ -152,6 +166,7 @@ impl App {
     pub(super) fn stop_drawing(&mut self) {
         let draws = &mut self.previews.draws;
         draws.wanted = None;
+        draws.edited = None;
         draws.asks.stop();
         if let Some(running) = &draws.running {
             running.handle.stop();
@@ -228,6 +243,7 @@ impl App {
 
     /// Draws the chosen preview, and those of its function.
     fn start_drawing(&mut self) {
+        let edited = self.previews.draws.edited.take();
         let (Some(list), Some(row)) = (&self.previews.list, self.chosen_row()) else {
             return;
         };
@@ -254,7 +270,11 @@ impl App {
         let target = list.target.clone();
         let started = match target.clone() {
             Some(target) => (self.swift_job(row, list.of, target, trust.clone()))
-                .and_then(|job| swift::start(job, Arc::clone(&self.previews.draws.swift), ended))
+                .and_then(|job| {
+                    let job = swift::Job { edited, ..job };
+                    let quick = self.quick_of(number, job.key.clone());
+                    swift::start(job, Arc::clone(&self.previews.draws.swift), quick, ended)
+                })
                 .map(|handle| handle as Arc<dyn Ends>),
             None => (self.function_of(list, row).map_err(str::to_owned))
                 .and_then(|(file, function)| {
@@ -292,6 +312,20 @@ impl App {
         }
     }
 
+    /// What tells of a picture of the drawing `number`, of `key`, that is to be checked.
+    fn quick_of(&self, number: u64, key: Key) -> impl Fn(PathBuf, Arc<Folder>) + Send + 'static {
+        let waker = self.waker.clone();
+        move |picture, folder| {
+            let quick = Quick {
+                number,
+                key: key.clone(),
+                picture,
+                folder,
+            };
+            let _ = waker.send(UserEvent::Preview(Done(What::Quick(quick))));
+        }
+    }
+
     /// What is drawn of the preview `row` of the Swift file `of`.
     fn swift_job(
         &self,
@@ -317,6 +351,7 @@ impl App {
             file: file.path().ok_or(NO_FILE)?.to_owned(),
             nth: list.rows.iter().filter(before).count(),
             text: own,
+            edited: None,
             key: super::choice::key_of(&list.rows, at),
             scale: match scale {
                 small if small <= 1.0 => 1,
@@ -375,6 +410,16 @@ impl App {
         Ok((path.to_owned(), function))
     }
 
+    /// A drawing goes on, and gave a picture to be checked.
+    pub(super) fn preview_quick(&mut self, quick: Quick) {
+        let running = self.previews.draws.running.as_ref();
+        if running.is_some_and(|running| running.number == quick.number) {
+            self.preview_checks(quick.key, quick.picture, quick.folder);
+            self.note_previews(false);
+            self.request_redraw();
+        }
+    }
+
     /// A drawing ended.
     pub(super) fn preview_drew(&mut self, drew: Drew) {
         let draws = &mut self.previews.draws;
@@ -398,6 +443,13 @@ impl App {
             Ended::OtherScheme(why) => {
                 self.forget_scheme(running.target.as_ref());
                 self.none_drawn(running.keys, &format!("{why}\ng asks for another scheme."));
+            }
+            Ended::Same(key) => {
+                let list = self.previews.list.as_mut();
+                let drawing = list.and_then(|list| list.drawings.get_mut(&key));
+                let gone = drawing.map(super::picture::Drawing::is_right);
+                self.forget_pictures(gone.into_iter().flatten().flatten().collect());
+                self.count_drawing(false);
             }
             Ended::Drew(drawn) => {
                 let any = |(_, drawn): &(Key, Drawn)| matches!(drawn, Drawn::Picture(_));

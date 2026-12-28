@@ -176,8 +176,14 @@ pub(super) fn links(
         let is_part = link.args.iter().any(|arg| arg == "-r");
         let packages = folders.data.join("Build/Products/Debug/PackageFrameworks");
         let is_library = plain(Path::new(output)) == plain(library) || is_below(output, &packages);
+        if is_of_another(output, library) {
+            continue;
+        }
         if !is_part && !is_library {
-            // Another program's, as a widget's.
+            // The app may load it: with the changed code, the picture could be one of the old code.
+            if has_any(link, &changed, folders, read)? {
+                return None;
+            }
             continue;
         }
         let Some(planned) = link_again(link, &changed, folders, read)? else {
@@ -193,6 +199,46 @@ pub(super) fn links(
         plan.links.push(planned);
     }
     (!plan.libraries.is_empty()).then_some(plan)
+}
+
+/// Whether `output` is in the bundle of a program that the app of `library` does not load, as a widget's.
+fn is_of_another(output: &str, library: &Path) -> bool {
+    let is = |path: &Path, kind: &str| path.extension().is_some_and(|its| its == kind);
+    let (output, library) = (plain(Path::new(output)), plain(library));
+    let app = library.ancestors().find(|path| is(path, "app"));
+    output.ancestors().any(|path| {
+        ["appex", "xpc", "xctest"].iter().any(|kind| is(path, kind))
+            || (is(path, "app") && Some(path) != app)
+    })
+}
+
+/// Whether `link`, which is not done again, has any of what is in `changed`. `None` if it is not known.
+fn has_any(
+    link: &Step,
+    changed: &HashMap<PathBuf, String>,
+    folders: Folders<'_>,
+    read: &dyn Fn(&Path) -> Option<String>,
+) -> Option<bool> {
+    let is_changed = |file: &str| changed.contains_key(&plain(Path::new(&unescaped(file))));
+    // An app's own program, which only starts its library, gets its list by `-Xlinker` words.
+    let args = link.args.iter().map(String::as_str);
+    let words: Vec<_> = args.filter(|arg| *arg != "-Xlinker").collect();
+    for (at, word) in words.iter().enumerate() {
+        let is_named = at > 0 && words[at - 1] == "-filelist";
+        let list = match word.strip_prefix('@') {
+            _ if is_named => word,
+            Some(list) if is_list(word) => list,
+            _ if is_changed(word) => return Some(true),
+            _ => continue,
+        };
+        if !is_below(list, folders.data) {
+            return None;
+        }
+        if read(Path::new(list))?.lines().any(is_changed) {
+            return Some(true);
+        }
+    }
+    Some(false)
 }
 
 /// `link` with what is in `changed` in its place and its outputs in this one's folder. `Some(None)` if it
