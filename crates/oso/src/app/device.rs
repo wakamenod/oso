@@ -18,6 +18,7 @@ use std::time::Instant;
 use oso_core::buffer::BufferId;
 use oso_core::editor::DeviceRequest;
 use oso_core::minibuffer::PromptId;
+use oso_device::message::Button;
 
 use super::{App, UserEvent};
 use crate::commands::device::SHUT_DOWN_COMMAND;
@@ -28,6 +29,7 @@ use worker::{Job, Told, Worker};
 mod carried;
 mod choose;
 mod frames;
+mod hands;
 mod live;
 #[cfg(feature = "dev")]
 mod made_up;
@@ -35,6 +37,7 @@ mod picture;
 mod shown;
 mod simctl;
 mod stills;
+mod touch;
 mod words;
 mod worker;
 
@@ -56,6 +59,7 @@ pub(in crate::app) struct Devices {
     left: Vec<Left>,
     question: Option<Question>,
     live: frames::Live,
+    touch: touch::Touch,
     /// The person agreed to it as they left.
     shut_down_at_exit: bool,
     #[cfg(feature = "dev")]
@@ -118,6 +122,9 @@ impl App {
                         shown.wanted_again(Instant::now());
                     }
                 }
+                DeviceRequest::Home(buffer) => self.press_device(buffer, Button::Home),
+                DeviceRequest::Lock(buffer) => self.press_device(buffer, Button::Lock),
+                DeviceRequest::Rotate(buffer) => self.turn_device(buffer),
                 DeviceRequest::SavePicture { buffer, path } => self.save_picture(buffer, path),
                 DeviceRequest::ShutDown(buffer) => self.ask_to_shut_down(buffer),
                 DeviceRequest::ConfirmShutDown => self.shut_device_down(),
@@ -147,6 +154,9 @@ impl App {
             .extract_if(.., |shown| editor.buffer(shown.buffer).is_none())
             .collect();
         for shown in killed {
+            if (devices.touch.on()).is_some_and(|(on, _)| on.buffer == shown.buffer) {
+                devices.lift();
+            }
             devices.live.hides(&shown);
             // Its boot goes on, and nothing waits for it.
             if let Some(boot) = &shown.boot {
@@ -215,6 +225,8 @@ impl App {
             return;
         }
         let now = Instant::now();
+        // Before the device is hidden, which ends its helper.
+        self.touch_due(now);
         self.watch_devices(now);
         for at in 0..self.devices.shown.len() {
             let seen = self.device_seen(self.devices.shown[at].buffer);
@@ -240,6 +252,7 @@ impl App {
                 [shown.wakes(now, seen), refit]
             })
             .flatten()
+            .chain(self.devices.touch.wakes())
             .min()
     }
 
@@ -321,6 +334,7 @@ impl App {
                 });
             }
             Told::Down(udid, down) => self.device_down(&udid, down),
+            Told::Turned(udid, turned) => self.device_turned(&udid, turned, now),
         }
         self.sync_devices();
         self.request_redraw();
@@ -417,6 +431,7 @@ impl App {
     pub(super) fn leave_devices(&mut self) {
         let asked = self.editor.take_device_requests();
         let mut devices = std::mem::take(&mut self.devices);
+        devices.lift();
         devices.shut_down_at_exit |= asked.contains(&DeviceRequest::ShutDownAtExit);
         if devices.shut_down_at_exit
             && let Ok(simctl) = Simctl::find()

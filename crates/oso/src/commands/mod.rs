@@ -666,8 +666,8 @@ mod tests {
         "flutter-show-log",
         "flutter-use-device",
         "flutter-visit-place",
-        // `simctl`, which turns a simulator on and off and shows what is on it, and a picture
-        // of it written where the person says (ADR 0357).
+        // `simctl`, which turns a simulator on and off and shows what is on it, a picture of it
+        // written where the person says, its home and lock buttons, and its turn (ADR 0357).
         #[cfg(target_os = "macos")]
         "device-choose",
         #[cfg(target_os = "macos")]
@@ -675,9 +675,15 @@ mod tests {
         #[cfg(target_os = "macos")]
         "device-exit-shut-down",
         #[cfg(target_os = "macos")]
+        "device-home",
+        #[cfg(target_os = "macos")]
+        "device-lock",
+        #[cfg(target_os = "macos")]
         "device-open",
         #[cfg(target_os = "macos")]
         "device-refresh",
+        #[cfg(target_os = "macos")]
+        "device-rotate",
         #[cfg(target_os = "macos")]
         "device-save-picture",
         #[cfg(target_os = "macos")]

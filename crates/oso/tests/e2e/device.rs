@@ -1,9 +1,10 @@
-//! A device's live picture in the running app (ADR 0357, step 2): its frames are drawn as they
-//! come, at the size they have when the device turns; a hidden device's helper ends, and another
-//! starts when it shows again; a device that goes off says so; and a live picture that cannot
-//! be leaves stills, with its reason said once. `simctl` is a script of the flow's, and the
-//! helper the dev-only `fake-device-helper`: no simulator, no Xcode's framework and no real
-//! helper is reached.
+//! A device's live picture in the running app (ADR 0357, steps 2 and 3): its frames are drawn as
+//! they come, at the size they have when the device turns; a hidden device's helper ends, and
+//! another starts when it shows again; a device that goes off says so; and a live picture that
+//! cannot be leaves stills, with its reason said once. The mouse, the wheel and its buttons' keys
+//! touch it (step 3), and a finger comes up whatever ends its drag. `simctl` is a script of the
+//! flow's, and the helper the dev-only `fake-device-helper`: no simulator, no Xcode's framework
+//! and no real helper is reached.
 //!
 //! Must not depend on: the app's internals, or what the tests of the devices' and the frames'
 //! threads and of the helper's client check.
@@ -11,7 +12,7 @@
 use std::fs;
 use std::time::{Duration, Instant};
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::config::set_mode;
 use super::harness::{App, Scratch, bin, process_exists};
@@ -25,6 +26,8 @@ const UDID: &str = "0A1B2C3D-0000-4000-8000-00000000000A";
 const RED: [u8; 3] = [255, 0, 0];
 const BLUE: [u8; 3] = [0, 0, 255];
 const GREEN: [u8; 3] = [0, 255, 0];
+/// How long a flow looks whether a device gets a touch it must not get.
+const QUIET: Duration = Duration::from_millis(400);
 /// How far a channel may be from the colour: a window that is not selected is dimmed a little.
 const LEVELS: u8 = 24;
 /// The stills' colour.
@@ -34,6 +37,7 @@ const YELLOW: [u8; 3] = [255, 255, 0];
 const SIMCTL: &str = r#"#!/bin/sh
 at=${0%/*}
 echo "$2" >> "$at/calls"
+[ "$1" = simctl ] || echo "$*" >> "$at/turns"
 case $2 in
   list) cat "$at/list" ;;
   io) for into; do :; done; cat "$at/still" > "$into" ;;
@@ -43,6 +47,9 @@ esac
 struct Flow {
     scratch: Scratch,
     app: App,
+    /// Where the finger was last, and how often it moved in its place.
+    place: String,
+    stirs: usize,
 }
 
 impl Flow {
@@ -90,7 +97,12 @@ impl Flow {
                 .is_some_and(|all| all.len() == 2)
         });
         app.send_keys("C-x o");
-        Self { scratch, app }
+        Self {
+            scratch,
+            app,
+            place: String::new(),
+            stirs: 0,
+        }
     }
 
     fn does(&self, word: &str) {
@@ -118,6 +130,64 @@ impl Flow {
     fn stills(&self) -> usize {
         let calls = fs::read_to_string(self.scratch.path().join("calls")).unwrap_or_default();
         calls.lines().filter(|call| *call == "io").count()
+    }
+
+    /// The middle of the screen, whose picture is `colour`, and its width and height, in pixels
+    /// of the window.
+    fn screen(&mut self, colour: [u8; 3]) -> ([f64; 2], (u32, u32)) {
+        self.shows(colour);
+        let [left, top, right, bottom] = edges(&self.app.screenshot(), colour).map(f64::from);
+        let size = extent(&self.app.screenshot(), colour);
+        (
+            [f64::midpoint(left, right), f64::midpoint(top, bottom)],
+            size,
+        )
+    }
+
+    fn mouse(&mut self, action: &str, button: &str, [x, y]: [f64; 2]) {
+        let mut params = json!({ "at": { "x": x, "y": y } });
+        params[action] = if action == "move" {
+            json!(true)
+        } else {
+            json!(button)
+        };
+        self.app.call("mouse", Some(params));
+    }
+
+    fn wheel(&mut self, down: f64, [x, y]: [f64; 2]) {
+        let params = json!({ "pixels": [0, down], "at": { "x": x, "y": y } });
+        self.app.call("wheel", Some(params));
+    }
+
+    /// Waits until the device got `lines` more than were read before, and takes them. A finger that
+    /// rests stirs in its place: those moves are only counted.
+    fn touched(&mut self, lines: usize) -> Vec<String> {
+        let path = self.scratch.path().join("device-touched");
+        let started = Instant::now();
+        loop {
+            let got = fs::read_to_string(&path).unwrap_or_default();
+            let mut place = self.place.clone();
+            let (new, stirs): (Vec<&str>, Vec<&str>) = got.lines().partition(|line| {
+                let (does, at) = line.split_once(' ').unwrap_or((line, ""));
+                let before = std::mem::replace(&mut place, at.to_owned());
+                does != "moves" || before != at
+            });
+            if new.len() >= lines && (lines > 0 || started.elapsed() > QUIET) {
+                let _ = fs::write(&path, "");
+                self.stirs += stirs.len();
+                let new = new.into_iter().map(str::to_owned).collect();
+                self.place = place;
+                return new;
+            }
+            assert!(started.elapsed() < PATIENCE, "{lines} touches: {got:?}");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    /// Puts the finger down in the middle of the screen, `at`.
+    fn holds(&mut self, at: [f64; 2]) {
+        self.mouse("press", "left", at);
+        assert_eq!(self.touched(1), ["down 50 50"]);
     }
 
     fn says(&mut self, wanted: &str) -> Value {
@@ -149,6 +219,12 @@ fn text(state: &Value) -> String {
 
 /// The width and height of what is `colour`.
 fn extent(shot: &Png, colour: [u8; 3]) -> (u32, u32) {
+    let [left, top, right, bottom] = edges(shot, colour);
+    (right.saturating_sub(left), bottom.saturating_sub(top))
+}
+
+/// The first and the last pixel across and down of what is `colour`, each last one past it.
+fn edges(shot: &Png, colour: [u8; 3]) -> [u32; 4] {
     let (mut left, mut top, mut right, mut bottom) = (u32::MAX, u32::MAX, 0, 0);
     for (at, pixel) in (0_u32..).zip(shot.rgba.chunks_exact(4)) {
         if near(pixel, colour, LEVELS) {
@@ -157,7 +233,7 @@ fn extent(shot: &Png, colour: [u8; 3]) -> (u32, u32) {
             (right, bottom) = (right.max(x + 1), bottom.max(y + 1));
         }
     }
-    (right.saturating_sub(left), bottom.saturating_sub(top))
+    [left, top, right, bottom]
 }
 
 fn gone(pid: u32) {
@@ -281,4 +357,205 @@ fn with_no_helper_beside_oso_a_device_shows_stills_and_nothing_is_said() {
     }
     assert_eq!(flow.app.state()["echo"], echo, "nothing is said");
     assert!(flow.helpers().is_empty());
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn the_mouse_the_wheel_and_two_keys_touch_a_live_device() {
+    let mut flow = Flow::new("device-touch", Some("red"));
+    let (middle, (width, height)) = flow.screen(RED);
+    let [x, y] = middle;
+    let (width, height) = (f64::from(width), f64::from(height));
+    // From the text's window: the first click touches at once, and selects the device's.
+    flow.app.send_keys("C-x o");
+    let selected = |flow: &mut Flow| flow.app.state()["buffer"].clone();
+    let text = selected(&mut flow);
+    flow.mouse("press", "left", middle);
+    flow.mouse("release", "left", middle);
+    assert_eq!(flow.touched(2), ["down 50 50", "up 50 50"]);
+    assert_ne!(selected(&mut flow), text);
+
+    // A drag goes along the edge once it is past it.
+    flow.holds(middle);
+    flow.mouse("move", "left", [x, y + height / 4.0]);
+    assert_eq!(flow.touched(1), ["moves 50 75"]);
+    // Held there, it stirs for a moment and then stays still for as long as the button is down.
+    std::thread::sleep(Duration::from_millis(500));
+    assert!(flow.touched(0).is_empty());
+    let stirs = flow.stirs;
+    assert!(stirs > 0, "it stirs at first");
+    std::thread::sleep(Duration::from_secs(2));
+    assert!(flow.touched(0).is_empty());
+    assert_eq!(flow.stirs, stirs, "it is still");
+    flow.mouse("move", "left", [x - width * 3.0, y]);
+    assert_eq!(flow.touched(1), ["moves 0 50"]);
+    flow.mouse("release", "left", [x - width * 3.0, y]);
+    assert_eq!(flow.touched(1), ["up 0 50"]);
+
+    // The wheel is a finger under the pointer, which makes a first step, goes on and comes up when
+    // it rests.
+    flow.wheel(-height / 5.0, middle);
+    let stirs = flow.stirs;
+    let way = ["down 50 50", "moves 50 48", "moves 50 30", "up 50 30"];
+    assert_eq!(flow.touched(4), way);
+    assert!(flow.stirs > stirs, "it stirs before that");
+    // One small turn is no tap.
+    flow.wheel(-2.0, middle);
+    // Nor are the other buttons, or a click on the frame around the screen.
+    for button in ["right", "middle"] {
+        flow.mouse("press", button, middle);
+        flow.mouse("release", button, middle);
+    }
+    let frame = [x - width * 0.52, y];
+    flow.mouse("press", "left", frame);
+    flow.mouse("move", "left", middle);
+    flow.mouse("release", "left", middle);
+    assert!(flow.touched(0).is_empty());
+
+    flow.app.send_keys("h l");
+    assert_eq!(flow.touched(2), ["home", "lock"]);
+
+    // A device that takes none says so, in its header and once it is clicked.
+    flow.does("no-touch");
+    flow.app.wait_for("the header", |state| {
+        state.to_string().contains("live · no touch")
+    });
+    flow.mouse("press", "left", middle);
+    flow.mouse("release", "left", middle);
+    flow.app.wait_for("why", |state| {
+        (state["echo"].as_str()).is_some_and(|echo| echo.starts_with("iPhone 17 takes no touch"))
+    });
+    flow.app.send_keys("h");
+    assert!(flow.touched(0).is_empty());
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn o_turns_a_device_on_its_side_and_back() {
+    let mut flow = Flow::new("device-turn", Some("red"));
+    let (middle, _) = flow.screen(RED);
+    // A finger does not stay down through a turn.
+    flow.holds(middle);
+    flow.app.send_keys("o o");
+    assert_eq!(flow.touched(1), ["up 50 50"]);
+    let turn = |way| format!("devicectl device orientation set --device {UDID} {way}");
+    let turns = flow.scratch.path().join("turns");
+    flow.app.wait_for("two turns", |_| {
+        let turns = fs::read_to_string(&turns).unwrap_or_default();
+        turns.lines().eq([turn("landscapeLeft"), turn("portrait")])
+    });
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_finger_comes_up_whatever_ends_its_drag() {
+    let mut flow = Flow::new("device-finger", Some("red"));
+    let (middle, _) = flow.screen(RED);
+    let up = ["up 50 50"];
+
+    // The window loses the focus.
+    flow.holds(middle);
+    flow.app.call("focus", Some(json!({ "focused": false })));
+    assert_eq!(flow.touched(1), up, "the focus");
+    flow.app.call("focus", Some(json!({ "focused": true })));
+    // The button is still down, and moves nothing any more.
+    flow.mouse("move", "left", [middle[0], middle[1] + 40.0]);
+    flow.mouse("release", "left", middle);
+    assert!(flow.touched(0).is_empty());
+
+    // A prompt opens.
+    flow.holds(middle);
+    flow.app.send_keys("M-x");
+    assert_eq!(flow.touched(1), up, "a prompt");
+    // Nothing is touched while it is open.
+    flow.mouse("release", "left", middle);
+    flow.mouse("press", "left", middle);
+    flow.mouse("release", "left", middle);
+    flow.wheel(-200.0, middle);
+    assert!(flow.touched(0).is_empty());
+    flow.app.send_keys("C-g");
+
+    // Another window is selected.
+    flow.holds(middle);
+    flow.app.send_keys("C-x o");
+    assert_eq!(flow.touched(1), up, "another window");
+    flow.mouse("release", "left", middle);
+    flow.app.send_keys("C-x o");
+
+    // The device turns under the finger.
+    flow.holds(middle);
+    flow.does("turned");
+    assert_eq!(flow.touched(1), up, "a turn");
+    flow.does("red");
+    flow.shows(RED);
+
+    // It is hidden: the helper, which ends then, still gets it.
+    flow.holds(middle);
+    let state = flow.app.state();
+    let other = (state["buffers"].as_array().into_iter().flatten())
+        .find(|buffer| buffer["name"] == "*scratch*")
+        .map(|buffer| buffer["id"].clone())
+        .expect("*scratch*");
+    flow.app.show_buffer(&other);
+    assert_eq!(flow.touched(1), up, "hidden");
+    let helper = *flow.helpers().last().expect("one ran");
+    gone(helper);
+    flow.app.send_keys("C-x b RET");
+    flow.shows(RED);
+
+    // oso goes, as at a restart.
+    flow.holds(middle);
+    let _ = flow.app.exchange("exit", None);
+    assert_eq!(flow.touched(1), up, "the exit");
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_helper_that_dies_under_a_finger_leaves_the_next_one_untouched() {
+    let mut flow = Flow::new("device-dies-held", Some("red"));
+    let (middle, _) = flow.screen(RED);
+    flow.holds(middle);
+    flow.does("dies-once");
+    let started = Instant::now();
+    while flow.helpers().len() < 2 {
+        assert!(started.elapsed() < PATIENCE, "another helper starts");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    flow.says("iPhone 17 is live.");
+    // The button is still down: neither its moves nor its end reach the new one.
+    flow.mouse("move", "left", [middle[0], middle[1] + 40.0]);
+    flow.mouse("release", "left", middle);
+    assert!(flow.touched(0).is_empty());
+    flow.holds(middle);
+    flow.mouse("release", "left", middle);
+    assert_eq!(flow.touched(1), ["up 50 50"]);
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_finger_comes_up_when_its_buffer_is_killed_and_when_oso_restarts() {
+    let mut flow = Flow::new("device-ends-held", Some("red"));
+    let (middle, _) = flow.screen(RED);
+    flow.holds(middle);
+    let helper = *flow.helpers().last().expect("one runs");
+    flow.app.send_keys("C-x k RET");
+    assert_eq!(flow.touched(1), ["up 50 50"], "the kill");
+    gone(helper);
+    flow.mouse("move", "left", [middle[0], middle[1] + 40.0]);
+    flow.mouse("release", "left", middle);
+    assert!(flow.touched(0).is_empty());
+
+    let mut flow = Flow::new("device-restarts-held", Some("red"));
+    let (middle, _) = flow.screen(RED);
+    flow.holds(middle);
+    let helper = *flow.helpers().last().expect("one runs");
+    let before = flow.app.instances_beside();
+    // With no key, whose prompt would lift the finger first.
+    let _ = flow.app.run_command("oso-restart", None);
+    let mut new = App::started_by_a_restart_of(&flow.app, &before);
+    assert!(flow.app.wait_for_exit().success(), "the oso going exits");
+    new.wait_until_ready();
+    assert_eq!(flow.touched(1), ["up 50 50"], "the restart");
+    gone(helper);
+    assert!(flow.touched(0).is_empty(), "the new oso touches nothing");
 }

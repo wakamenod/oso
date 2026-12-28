@@ -1,15 +1,18 @@
-//! The live pictures on the UI thread (ADR 0357, step 2): which devices' run, by what the windows
-//! show, and what becomes of each frame. It copies no pixel.
+//! The live pictures on the UI thread (ADR 0357, steps 2 and 3): which devices' run, by what the
+//! windows show, and what becomes of each frame. It copies no pixel.
 //!
 //! Must not depend on: a helper or a file: the frames' thread starts the helpers and writes the
 //! frames.
 
 use std::time::Instant;
 
+use oso_device::message::Button;
+
 use super::live::{Came, Frames, why};
 use super::picture::live_id;
 use super::shown::{Due, Shown, Watch};
 use super::simctl::Udid;
+use super::touch::Sent;
 use super::worker::Told;
 use super::{App, Done, UserEvent, clock};
 
@@ -30,6 +33,20 @@ impl Live {
     pub(super) fn hides(&self, shown: &Shown) {
         if let (Watch::Runs(_), Some(frames)) = (shown.watch, &self.frames) {
             frames.hide(shown.udid.clone());
+        }
+    }
+
+    /// What a finger does goes to its device.
+    pub(super) fn touch(&self, sent: Sent) {
+        if let Some(frames) = &self.frames {
+            frames.touch(sent);
+        }
+    }
+
+    /// A press of `button` goes to the device whose picture is `run`.
+    pub(super) fn press(&self, udid: Udid, run: u64, button: Button) {
+        if let Some(frames) = &self.frames {
+            frames.press(udid, run, button);
         }
     }
 
@@ -116,6 +133,7 @@ impl App {
                 }
                 changed
             }
+            Came::Hands(hands) => shown.told_hands(run, hands),
             Came::Stopped => {
                 shown.stopped(run, time, now);
                 true

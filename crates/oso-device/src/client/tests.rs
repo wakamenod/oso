@@ -17,7 +17,7 @@ use oso_platform::shared_map::SharedMapWriter;
 use super::{End, Live, Lives, State, Times, Why, launch};
 use crate::channel::Channel;
 use crate::limits::{EARLY_ENDS, Layout};
-use crate::message::{Asked, PROTOCOL_VERSION, Told, Words};
+use crate::message::{Asked, Button, Finger, PROTOCOL_VERSION, Point, Told, Words};
 
 const UDID: &str = "11111111-2222-3333-4444-555555555555";
 
@@ -476,33 +476,80 @@ fn a_picture_let_go_while_its_helper_starts_ends_it() {
 
 #[test]
 fn a_helpers_process_is_killed_and_reaped_when_its_picture_goes() {
-    let mut fakes = fakes(TIMES, |_, _| {});
-    fakes.lives.launch = Arc::new(|udid, xcode| {
-        let sh = Executable::absolute("/bin/sh").unwrap();
-        // Its hello, and a sleep that reads nothing and so does not see its channel close.
-        let script = r#"printf '\005\000\000\000\001\001\000\000\000' >&3; exec sleep 60"#;
-        let args = ["-c".into(), script.into(), udid.into(), xcode.to_owned()];
-        launch(&sh, &args).map(|(child, stream)| (Some(child), stream))
+    // Its hello, and a sleep that reads nothing and so does not see its channel close. The second
+    // takes touches too, so it gets a moment to end by itself, which it does not.
+    let hello = format!(r"\005\000\000\000\001\00{PROTOCOL_VERSION}\000\000\000");
+    for (hands, says) in [(None, ""), (Some(true), r"\002\000\000\000\010\001")] {
+        let script = format!("printf '{hello}{says}' >&3; exec sleep 60");
+        let mut fakes = fakes(TIMES, |_, _| {});
+        fakes.lives.launch = Arc::new(move |udid, xcode| {
+            let sh = Executable::absolute("/bin/sh").unwrap();
+            let args = [
+                "-c".into(),
+                script.clone().into(),
+                udid.into(),
+                xcode.to_owned(),
+            ];
+            launch(&sh, &args).map(|(child, stream)| (Some(child), stream))
+        });
+        let live = fakes.live();
+        let until = Instant::now() + PATIENCE;
+        let pid = loop {
+            let seen = live.0.0.seen();
+            let child = (seen.running.as_ref()).and_then(|running| running.child.as_ref());
+            if let Some(child) = child.filter(|_| seen.hands == hands) {
+                break child.id();
+            }
+            drop(seen);
+            assert!(Instant::now() < until);
+            std::thread::sleep(Duration::from_millis(5));
+        };
+        assert!(start_time(pid).unwrap().is_some());
+        drop(live);
+        while start_time(pid).is_ok_and(|started| started.is_some()) {
+            assert!(Instant::now() < until, "it runs on");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+}
+
+#[test]
+fn a_touch_goes_to_a_helper_whose_device_takes_it_and_to_no_other() {
+    let at = Point { x: 5, y: 9 };
+    let (say, asked) = channel();
+    let mut fakes = fakes(TIMES, move |start, mut helper| {
+        helper.hello();
+        helper.size(small());
+        if start == 0 {
+            helper.tell(&Told::Hands(true));
+        }
+        helper.frame(0, 1);
+        if start == 0 {
+            let _ = say.send(
+                [helper.channel.asked(), helper.channel.asked()].map(|asked| asked.unwrap().0),
+            );
+            return;
+        }
+        let _ = say.send([Asked::Free { place: 0 }; 2]);
+        assert_eq!(helper.ended(), []);
     });
     let live = fakes.live();
-    let until = Instant::now() + PATIENCE;
-    let pid = loop {
-        let seen = live.0.0.seen();
-        if let Some(child) = seen
-            .running
-            .as_ref()
-            .and_then(|running| running.child.as_ref())
-        {
-            break child.id();
-        }
-        drop(seen);
-        assert!(Instant::now() < until);
-        std::thread::sleep(Duration::from_millis(5));
-    };
-    assert!(start_time(pid).unwrap().is_some());
-    drop(live);
-    while start_time(pid).is_ok_and(|started| started.is_some()) {
-        assert!(Instant::now() < until, "it runs on");
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    fakes.until(&live, |live| version(live) == 1);
+    assert_eq!(live.hands(), Some(true));
+    assert!(live.touch(Finger::Down, at) && live.press(Button::Home));
+    assert_eq!(
+        asked.recv_timeout(PATIENCE).unwrap(),
+        [
+            Asked::Touch {
+                finger: Finger::Down,
+                at
+            },
+            Asked::Press(Button::Home)
+        ]
+    );
+    // That helper ended, and of the next it is not known yet.
+    fakes.until(&live, |live| version(live) == 2);
+    assert_eq!(live.hands(), None);
+    assert!(!live.touch(Finger::Up, at) && !live.press(Button::Lock));
+    asked.recv_timeout(PATIENCE).unwrap();
 }

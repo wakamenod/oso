@@ -2,6 +2,7 @@ pub mod oso_device
 pub mod oso_device::channel
 pub struct oso_device::channel::Channel(_)
 impl oso_device::channel::Channel
+pub fn oso_device::channel::Channel::ask(&self, oso_device::message::Asked) -> std::io::error::Result<()>
 pub fn oso_device::channel::Channel::asked(&self) -> std::io::error::Result<(oso_device::message::Asked, core::option::Option<std::os::fd::owned::OwnedFd>)>
 pub fn oso_device::channel::Channel::free(&self, u8) -> std::io::error::Result<()>
 pub fn oso_device::channel::Channel::give_memory(&self, u32, std::os::fd::owned::BorrowedFd<'_>) -> std::io::error::Result<()>
@@ -63,8 +64,11 @@ pub fn oso_device::client::Frame::fmt(&self, &mut core::fmt::Formatter<'_>) -> c
 pub struct oso_device::client::Live(_)
 impl oso_device::client::Live
 pub fn oso_device::client::Live::again(&self, &std::ffi::os_str::OsStr)
+pub fn oso_device::client::Live::hands(&self) -> core::option::Option<bool>
 pub fn oso_device::client::Live::newest(&self) -> core::option::Option<alloc::sync::Arc<oso_device::client::Frame>>
+pub fn oso_device::client::Live::press(&self, oso_device::message::Button) -> bool
 pub fn oso_device::client::Live::state(&self) -> oso_device::client::State
+pub fn oso_device::client::Live::touch(&self, oso_device::message::Finger, oso_device::message::Point) -> bool
 pub fn oso_device::client::Live::udid(&self) -> &str
 impl core::clone::Clone for oso_device::client::Live
 pub fn oso_device::client::Live::clone(&self) -> oso_device::client::Live
@@ -106,6 +110,10 @@ pub oso_device::message::Asked::Free
 pub oso_device::message::Asked::Free::place: u8
 pub oso_device::message::Asked::Memory
 pub oso_device::message::Asked::Memory::len: u32
+pub oso_device::message::Asked::Press(oso_device::message::Button)
+pub oso_device::message::Asked::Touch
+pub oso_device::message::Asked::Touch::at: oso_device::message::Point
+pub oso_device::message::Asked::Touch::finger: oso_device::message::Finger
 impl oso_device::message::Asked
 pub fn oso_device::message::Asked::decode(&[u8]) -> core::result::Result<Self, oso_device::message::Error>
 pub fn oso_device::message::Asked::encode(self) -> alloc::vec::Vec<u8>
@@ -118,6 +126,18 @@ impl core::fmt::Debug for oso_device::message::Asked
 pub fn oso_device::message::Asked::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_device::message::Asked
 impl core::marker::StructuralPartialEq for oso_device::message::Asked
+pub enum oso_device::message::Button
+pub oso_device::message::Button::Home
+pub oso_device::message::Button::Lock
+impl core::clone::Clone for oso_device::message::Button
+pub fn oso_device::message::Button::clone(&self) -> oso_device::message::Button
+impl core::cmp::Eq for oso_device::message::Button
+impl core::cmp::PartialEq for oso_device::message::Button
+pub fn oso_device::message::Button::eq(&self, &oso_device::message::Button) -> bool
+impl core::fmt::Debug for oso_device::message::Button
+pub fn oso_device::message::Button::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_device::message::Button
+impl core::marker::StructuralPartialEq for oso_device::message::Button
 pub enum oso_device::message::Error
 pub oso_device::message::Error::Bounds
 pub oso_device::message::Error::Long
@@ -133,11 +153,25 @@ impl core::fmt::Debug for oso_device::message::Error
 pub fn oso_device::message::Error::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_device::message::Error
 impl core::marker::StructuralPartialEq for oso_device::message::Error
+pub enum oso_device::message::Finger
+pub oso_device::message::Finger::Down
+pub oso_device::message::Finger::Moves
+pub oso_device::message::Finger::Up
+impl core::clone::Clone for oso_device::message::Finger
+pub fn oso_device::message::Finger::clone(&self) -> oso_device::message::Finger
+impl core::cmp::Eq for oso_device::message::Finger
+impl core::cmp::PartialEq for oso_device::message::Finger
+pub fn oso_device::message::Finger::eq(&self, &oso_device::message::Finger) -> bool
+impl core::fmt::Debug for oso_device::message::Finger
+pub fn oso_device::message::Finger::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_device::message::Finger
+impl core::marker::StructuralPartialEq for oso_device::message::Finger
 pub enum oso_device::message::Told
 pub oso_device::message::Told::Failed(oso_device::message::Words)
 pub oso_device::message::Told::Frame
 pub oso_device::message::Told::Frame::place: u8
 pub oso_device::message::Told::Gone
+pub oso_device::message::Told::Hands(bool)
 pub oso_device::message::Told::Hello
 pub oso_device::message::Told::Hello::version: u32
 pub oso_device::message::Told::Missing(oso_device::message::Words)
@@ -154,6 +188,18 @@ pub fn oso_device::message::Told::eq(&self, &oso_device::message::Told) -> bool
 impl core::fmt::Debug for oso_device::message::Told
 pub fn oso_device::message::Told::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_device::message::Told
+pub struct oso_device::message::Point
+pub oso_device::message::Point::x: u16
+pub oso_device::message::Point::y: u16
+impl core::clone::Clone for oso_device::message::Point
+pub fn oso_device::message::Point::clone(&self) -> oso_device::message::Point
+impl core::cmp::Eq for oso_device::message::Point
+impl core::cmp::PartialEq for oso_device::message::Point
+pub fn oso_device::message::Point::eq(&self, &oso_device::message::Point) -> bool
+impl core::fmt::Debug for oso_device::message::Point
+pub fn oso_device::message::Point::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_device::message::Point
+impl core::marker::StructuralPartialEq for oso_device::message::Point
 pub struct oso_device::message::Words(_)
 impl oso_device::message::Words
 pub fn oso_device::message::Words::as_str(&self) -> &str

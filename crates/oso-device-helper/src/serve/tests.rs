@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use oso_device::channel::Channel;
 use oso_device::limits::Layout;
-use oso_device::message::{PROTOCOL_VERSION, Told, Words};
+use oso_device::message::{Asked, Button, Finger, PROTOCOL_VERSION, Point, Told, Words};
 use oso_platform::control::ControlStream;
 use oso_platform::shared_map::SharedMap;
 
@@ -19,7 +19,17 @@ use super::{News, NoScreen, Now, Screen, serve};
 /// What the made-up screen shows, which the test changes, and its picture's number.
 type Shown = Arc<Mutex<(Now, u64)>>;
 
-struct MadeUp(Shown);
+/// What the made-up device was asked with a finger or a button.
+#[derive(Debug, PartialEq, Eq)]
+enum Did {
+    Touch(Finger, u16),
+    Press(Button),
+}
+
+/// Whether it takes touches, and what it was asked.
+type Hands = Arc<Mutex<(Option<bool>, Vec<Did>)>>;
+
+struct MadeUp(Shown, Hands);
 
 impl Screen for MadeUp {
     fn now(&mut self) -> Now {
@@ -36,6 +46,18 @@ impl Screen for MadeUp {
             out.fill(u8::try_from(number).unwrap());
         }
         Some(number)
+    }
+
+    fn hands(&mut self) -> Option<bool> {
+        self.1.lock().unwrap().0
+    }
+
+    fn touch(&mut self, finger: Finger, at: Point) {
+        self.1.lock().unwrap().1.push(Did::Touch(finger, at.x));
+    }
+
+    fn press(&mut self, button: Button) {
+        self.1.lock().unwrap().1.push(Did::Press(button));
     }
 }
 
@@ -59,6 +81,7 @@ fn on_its_side() -> Layout {
 struct Oso {
     channel: Channel,
     shown: Shown,
+    hands: Hands,
     news: News,
     ended: Receiver<()>,
 }
@@ -67,11 +90,13 @@ impl Oso {
     /// With a helper whose device shows `now`, past its hello.
     fn new(now: Now) -> Self {
         let shown = Arc::new(Mutex::new((now, 1)));
-        let screen = MadeUp(Arc::clone(&shown));
+        let hands = Hands::default();
+        let screen = MadeUp(Arc::clone(&shown), Arc::clone(&hands));
         let (channel, news, ended) = start(|| Ok(Box::new(screen)));
         Self {
             channel,
             shown,
+            hands,
             news,
             ended,
         }
@@ -92,6 +117,31 @@ impl Oso {
     fn shows(&self, now: Now, number: u64) {
         *self.shown.lock().unwrap() = (now, number);
         self.news.tell();
+    }
+
+    /// The device takes touches from now on, or no more.
+    fn takes(&self, takes: bool) {
+        self.hands.lock().unwrap().0 = Some(takes);
+        self.news.tell();
+        assert_eq!(self.told(), Told::Hands(takes));
+    }
+
+    fn touch(&self, finger: Finger, x: u16) {
+        let at = Point { x, y: 7 };
+        self.channel.ask(Asked::Touch { finger, at }).unwrap();
+    }
+
+    /// What the device was asked, once oso's end is closed and the helper went. oso closes it
+    /// after `first` of them: a move that still waits then is left out.
+    fn did(self, first: usize) -> Vec<Did> {
+        let until = Instant::now() + Duration::from_secs(20);
+        while self.hands.lock().unwrap().1.len() < first {
+            assert!(Instant::now() < until, "fewer than {first}");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        drop(self.channel);
+        self.ended.recv_timeout(Duration::from_secs(20)).unwrap();
+        std::mem::take(&mut self.hands.lock().unwrap().1)
     }
 
     fn gives(&self, layout: Layout) -> SharedMap {
@@ -269,7 +319,7 @@ fn why_there_is_no_screen_is_told() {
 fn the_helper_ends_with_its_channel_while_its_screen_is_still_awaited() {
     let (goes_on, waits) = channel::<()>();
     let shown = Arc::new(Mutex::new((picture(upright()), 1)));
-    let late = MadeUp(Arc::clone(&shown));
+    let late = MadeUp(Arc::clone(&shown), Hands::default());
     let (ours, news, ended) = start(move || {
         let _ = waits.recv();
         Ok(Box::new(late))
@@ -295,4 +345,81 @@ fn the_helper_ends_with_its_channel_and_lets_its_screen_go() {
     assert_eq!(Arc::strong_count(&oso.shown), 1, "the screen is gone");
     // News that comes late finds nobody.
     oso.news.tell();
+}
+
+#[test]
+fn whether_the_device_takes_touches_is_told_once_it_is_known_and_when_it_changes() {
+    let oso = Oso::new(Now::Nothing);
+    oso.news.tell();
+    oso.takes(true);
+    oso.news.tell();
+    oso.takes(false);
+    oso.news.tell();
+    assert!(oso.is_quiet());
+}
+
+#[test]
+fn a_finger_and_the_buttons_reach_the_device_in_their_order() {
+    let oso = Oso::new(Now::Nothing);
+    oso.takes(true);
+    oso.touch(Finger::Down, 1);
+    oso.touch(Finger::Moves, 2);
+    oso.touch(Finger::Up, 3);
+    oso.channel.ask(Asked::Press(Button::Home)).unwrap();
+    oso.channel.ask(Asked::Press(Button::Lock)).unwrap();
+    assert_eq!(
+        oso.did(5),
+        [
+            Did::Touch(Finger::Down, 1),
+            Did::Touch(Finger::Moves, 2),
+            Did::Touch(Finger::Up, 3),
+            Did::Press(Button::Home),
+            Did::Press(Button::Lock),
+        ]
+    );
+}
+
+#[test]
+fn a_finger_left_down_comes_up_where_it_was_and_one_that_is_not_down_does_nothing() {
+    let oso = Oso::new(Now::Nothing);
+    oso.takes(true);
+    oso.touch(Finger::Moves, 1);
+    oso.touch(Finger::Up, 2);
+    oso.touch(Finger::Down, 3);
+    oso.touch(Finger::Moves, 4);
+    // Its end got lost.
+    oso.touch(Finger::Down, 5);
+    // And oso goes.
+    assert_eq!(
+        oso.did(4),
+        [
+            Did::Touch(Finger::Down, 3),
+            Did::Touch(Finger::Moves, 4),
+            Did::Touch(Finger::Up, 4),
+            Did::Touch(Finger::Down, 5),
+            Did::Touch(Finger::Up, 5),
+        ]
+    );
+}
+
+#[test]
+fn a_device_that_takes_no_touches_gets_none_and_forgets_its_finger() {
+    let oso = Oso::new(picture(upright()));
+    // The frame that follows the memory says that the touch before it was read.
+    let reads = |layout| {
+        oso.gives(layout);
+        assert_eq!(oso.told(), Told::Frame { place: 0 });
+    };
+    assert_eq!(oso.told(), Told::Size(upright()));
+    oso.touch(Finger::Down, 1);
+    reads(upright());
+    oso.takes(true);
+    oso.touch(Finger::Moves, 2);
+    oso.touch(Finger::Down, 3);
+    oso.shows(picture(on_its_side()), 2);
+    assert_eq!(oso.told(), Told::Size(on_its_side()));
+    reads(on_its_side());
+    oso.takes(false);
+    oso.channel.ask(Asked::Press(Button::Home)).unwrap();
+    assert_eq!(oso.did(1), [Did::Touch(Finger::Down, 3)]);
 }

@@ -26,6 +26,12 @@ pub enum DeviceRequest {
     Choose(String),
     /// Take a new still of the device `buffer` shows.
     Refresh(BufferId),
+    /// Press the home button of the device `buffer` shows.
+    Home(BufferId),
+    /// Press the lock button of the device `buffer` shows.
+    Lock(BufferId),
+    /// Turn the device `buffer` shows on its side, or upright again.
+    Rotate(BufferId),
     /// Take a still of the device `buffer` shows, and write it to the new file at `path`.
     SavePicture { buffer: BufferId, path: String },
     /// Ask whether to shut the device `buffer` shows down.

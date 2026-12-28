@@ -1,6 +1,6 @@
-//! Turning a picture (ADR 0357, step 2). A simulator's surface stays upright when its device is
-//! turned, and the app on it lies on its side: the helper turns it back, so that oso gets the
-//! picture as a person sees it, with the size that goes with it.
+//! Turning a picture, and a point of it back (ADR 0357, steps 2 and 3). A simulator's surface
+//! stays upright when its device is turned, and the app on it lies on its side: the helper turns
+//! it back, so that oso gets the picture as a person sees it, with the size that goes with it.
 //!
 //! Must not depend on: where the pixels come from, or which number of Apple's means which turn.
 
@@ -44,6 +44,18 @@ impl Turn {
                 height: shape.width,
                 stride: (shape.height * PIXEL).next_multiple_of(LINE),
             },
+        }
+    }
+
+    /// Where a point of the turned picture is on the surface: how far from its left and its top,
+    /// from 0 to 1, as `x` and `y` are.
+    #[must_use]
+    pub fn back(self, (x, y): (f64, f64)) -> (f64, f64) {
+        match self {
+            Self::None => (x, y),
+            Self::Right => (y, 1.0 - x),
+            Self::Half => (1.0 - x, 1.0 - y),
+            Self::Left => (1.0 - y, x),
         }
     }
 
@@ -133,6 +145,25 @@ mod tests {
             let (out, to) = turned(turn, &bytes, shape);
             assert_eq!(at(&out, to, 0, 0), first, "{turn:?}");
             assert_eq!(at(&out, to, to.width - 1, 0), last_of_row, "{turn:?}");
+        }
+    }
+
+    #[test]
+    fn a_point_goes_back_to_the_pixel_that_is_seen_there() {
+        let (bytes, shape) = picture();
+        // The middle of a pixel, as a part of its side.
+        let part = |at: usize, side: usize| (at as f64 + 0.5) / side as f64;
+        for turn in [Turn::None, Turn::Right, Turn::Half, Turn::Left] {
+            let (out, to) = turned(turn, &bytes, shape);
+            for (x, y) in [(0, 0), (3, 10), (to.width - 1, 1), (2, to.height - 1)] {
+                let (left, top) = turn.back((part(x, to.width), part(y, to.height)));
+                let (seen_x, seen_y) = at(&out, to, x, y);
+                let near = |part: f64, at: usize, side: usize| {
+                    (part * side as f64 - (at as f64 + 0.5)).abs() < 1e-6
+                };
+                assert!(near(left, seen_x, shape.width), "{turn:?} {x} {y}");
+                assert!(near(top, seen_y, shape.height), "{turn:?} {x} {y}");
+            }
         }
     }
 

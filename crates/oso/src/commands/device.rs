@@ -28,7 +28,7 @@ pub(super) fn listed_in_given_order(list: &str) -> bool {
 pub(super) const COMMANDS: &[Command] = &[
     Command {
         name: "device-open",
-        doc: "Show an iOS simulator beside the code: a still picture, about two seconds behind.\n\nIt asks which one, those that are on first, and turns one on that is off, which takes most of a minute the first time. No Apple window opens. The device shows in the other window, in the buffer `*device: NAME*`, and the selection stays where it is. With one window, that is split, to the right if it has 80 columns or more, else below.\n\nA new still comes 2 seconds after the last one, while a window shows the device and oso has the focus. There, `g` takes one now, `s` saves one, `k` shuts the device down and `q` closes the window. oso asks before it shuts down what it turned on: when the buffer is killed and when you leave oso. The device cannot be touched here yet.\n\nIt runs `xcrun simctl`, which comes with Xcode.",
+        doc: "Show an iOS simulator beside the code: a still picture, about two seconds behind.\n\nIt asks which one, those that are on first, and turns one on that is off, which takes most of a minute the first time. No Apple window opens. The device shows in the other window, in the buffer `*device: NAME*`, and the selection stays where it is. With one window, that is split, to the right if it has 80 columns or more, else below.\n\nA new still comes 2 seconds after the last one, while a window shows the device and oso has the focus. There, `g` takes one now, `s` saves one, `k` shuts the device down and `q` closes the window. While its picture is live, the mouse touches it: a click is a tap, a drag a drag, and the wheel a drag under the pointer. `h` presses its home button and `l` its lock button. `o` turns it on its side and back. oso asks before it shuts down what it turned on: when the buffer is killed and when you leave oso.\n\nIt runs `xcrun simctl`, and `xcrun devicectl` to turn a device, which come with Xcode.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: open,
@@ -52,6 +52,39 @@ pub(super) const COMMANDS: &[Command] = &[
         args: ArgSpec::None,
         reach: Reach::Person,
         run: refresh,
+        state: None,
+    },
+    Command {
+        name: "device-home",
+        doc: "Go to the home screen of the device in this window, as its home button or a swipe up does.\n\nThe device must be live, as its header says.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: |ctx, _| {
+            let buffer = shown(ctx)?;
+            ask(ctx, DeviceRequest::Home(buffer))
+        },
+        state: None,
+    },
+    Command {
+        name: "device-lock",
+        doc: "Press the lock button of the device in this window: its screen goes off, or on again.\n\nThe device must be live, as its header says.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: |ctx, _| {
+            let buffer = shown(ctx)?;
+            ask(ctx, DeviceRequest::Lock(buffer))
+        },
+        state: None,
+    },
+    Command {
+        name: "device-rotate",
+        doc: "Turn the device in this window on its side, or upright again.\n\nAn app that can turn turns with it; most home screens of an iPhone stay as they are. The next `device-rotate` turns it back.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: |ctx, _| {
+            let buffer = shown(ctx)?;
+            ask(ctx, DeviceRequest::Rotate(buffer))
+        },
         state: None,
     },
     Command {
@@ -177,16 +210,33 @@ mod tests {
         let id = editor.add_device("*device: iPhone 17*", "iPhone 17");
         editor.show(id);
         run(&mut editor, "device-refresh", Args::NONE).0.unwrap();
+        run(&mut editor, "device-home", Args::NONE).0.unwrap();
+        run(&mut editor, "device-lock", Args::NONE).0.unwrap();
+        run(&mut editor, "device-rotate", Args::NONE).0.unwrap();
         run(&mut editor, "device-shutdown", Args::NONE).0.unwrap();
         run(&mut editor, "device-open", Args::NONE).0.unwrap();
         assert_eq!(
             editor.take_device_requests(),
             [
                 DeviceRequest::Refresh(id),
+                DeviceRequest::Home(id),
+                DeviceRequest::Lock(id),
+                DeviceRequest::Rotate(id),
                 DeviceRequest::ShutDown(id),
                 DeviceRequest::Open
             ]
         );
+    }
+
+    #[test]
+    fn every_command_of_a_device_needs_the_person() {
+        let commands: Vec<_> = (super::COMMANDS.iter())
+            .map(|command| (command.name, command.reach))
+            .collect();
+        assert!(commands.len() >= 11);
+        for (name, reach) in commands {
+            assert_eq!(reach, super::Reach::Person, "{name}");
+        }
     }
 
     #[test]

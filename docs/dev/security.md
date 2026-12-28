@@ -907,6 +907,9 @@ features beyond the browser (T11).
   only after a question, and at an exit it does not wait for that. It never erases, creates or deletes
   one. A dev build may name a stand-in for each program, `OSO_DEV_SIMCTL` and `OSO_DEV_DEVICE_HELPER`; a
   release has neither.
+- `xcrun devicectl` (ADR 0357, step 3), which also comes with Xcode, starts the same way and only for the
+  person's `device-rotate`, with `device orientation set --device`, the device's UDID and `portrait` or
+  `landscapeLeft`. Its limit is 10 s. It speaks to a service of the system's, which may run on after it.
 - What a device shows is outside text, and may be private. A device's name and what `simctl` says are
   cleaned and cut, and reach the prompt, the echo area and the device's buffer, never the log or
   `*Messages*`. The buffer is withheld from agents, and its window is painted over in the picture of oso
@@ -931,15 +934,23 @@ features beyond the browser (T11).
   The last frame stays in oso's memory until the device's buffer is gone or a newer picture comes. It is
   never written to disk, and the device's window is painted over in the picture agents may get, as with a
   still. What the helper gives as a reason is cleaned and cut before the echo area shows it.
+- **Touching a device** (ADR 0357, step 3): the person's mouse, wheel and two commands (`Reach::Person`) reach
+  a live device through the helper's channel, as a point of its screen or one of two buttons. Only a device
+  whose window shows it live is touched, and nothing is touched while oso has not the focus or a prompt is
+  open. An agent has no way to touch or turn a device.
 - The device helper itself, `oso-device-helper`, on macOS only, loads one private framework of Apple's,
   CoreSimulator, from `/Library/Developer/PrivateFrameworks`, which only root can write, and nothing from an
-  Xcode. No other program of oso's loads or calls it. It is signed with the hardened runtime and no
+  Xcode. No other program of oso's loads or calls that. The helper also calls the system's `libxpc`, and two
+  of the functions it uses there are in no public header. It is signed with the hardened runtime and no
   entitlement, so the system lets it load only libraries signed by Apple or by oso's own team. It has no
   sandbox, as it must reach CoreSimulator's service. **This is the main risk of a live picture:** a fault in
   that framework runs with the person's rights, though never in oso's process, which holds every buffer. It
-  gets a device's UDID, an Xcode's path, its channel and the memory for its frames. It opens no window, sends
-  the device no input, uses no network, writes no file and starts no process. Each private call is made only
-  after the object was asked for it and its type, so one that a new Xcode changed is a reason in words.
+  gets a device's UDID, an Xcode's path, its channel and the memory for its frames. It opens no window, uses no
+  network, writes no file and starts no process. It sends a device only what the person does on it: one finger,
+  and its home and lock buttons, to the simulator's own input service, and no event to macOS. It first asks that
+  service whether it answers, with a message that presses nothing. Each private call of an object is made only
+  after the object was asked for it and its type, so one that a new Xcode changed is a reason in words. A function
+  of `libxpc` can be asked only whether it is there: were its type another one day, the helper might fall.
   Started with no channel it ends at once, before it loads anything. It ends when its channel closes, within
   half a second, also while a call of the framework's hangs.
 - `flutter run` ([ADR 0343](adr/0343-dart-and-flutter.md)) builds and runs the project's code, so it

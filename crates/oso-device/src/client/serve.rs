@@ -6,13 +6,15 @@
 //! - oso makes the memory only for a size within the limits, which a [`Layout`] always is.
 //! - The helper tells a size as it has a frame of it, so each size has a time for its first frame.
 //!   A bound that runs already is kept: sizes one after another do not put a frame off.
+//! - Whatever is written holds [`Shared`]'s lock for it, as touches are written from another
+//!   thread.
 //! - A place goes back as soon as its frame is copied, so an honest helper never writes where oso
 //!   reads. A hostile one can, and only makes wrong pixels.
 //! - The bytes of the frame before are used again when nobody holds it any more.
 
 use std::io;
 use std::os::fd::AsFd;
-use std::sync::Arc;
+use std::sync::{Arc, PoisonError};
 use std::time::Instant;
 
 use oso_platform::control::ControlStream;
@@ -56,7 +58,10 @@ fn serving(shared: &Shared, stream: ControlStream, first: Instant) -> io::Result
                     return Ok(Turn::Again(Why::NoMemory));
                 };
                 let len = u32::try_from(map.len()).map_err(io::Error::other)?;
-                channel.give_memory(len, map.as_fd())?;
+                {
+                    let _writes = shared.writes.lock().unwrap_or_else(PoisonError::into_inner);
+                    channel.give_memory(len, map.as_fd())?;
+                }
                 memory = Some((layout, map));
                 until.get_or_insert_with(|| Instant::now() + shared.times.first_frame);
             }
@@ -71,10 +76,14 @@ fn serving(shared: &Shared, stream: ControlStream, first: Instant) -> io::Result
                 {
                     return Ok(Turn::Again(Why::Wrong));
                 }
-                channel.free(place)?;
+                {
+                    let _writes = shared.writes.lock().unwrap_or_else(PoisonError::into_inner);
+                    channel.free(place)?;
+                }
                 spare = publish(shared, *layout, std::mem::take(&mut spare));
                 until = None;
             }
+            Told::Hands(takes) => shared.change(|seen| seen.hands = Some(takes)),
             Told::Off => return Ok(Turn::Over(End::Off)),
             Told::Gone => return Ok(Turn::Over(End::Gone)),
             Told::Missing(name) => return Ok(Turn::Over(End::Missing(name))),

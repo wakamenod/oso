@@ -1,4 +1,4 @@
-//! What oso and the device helper say to each other (ADR 0357, step 2), and its bytes.
+//! What oso and the device helper say to each other (ADR 0357, steps 2 and 3), and its bytes.
 //!
 //! Must not depend on: `channel` or `client`; plain data.
 //!
@@ -12,6 +12,8 @@
 //! - When a device turns, its frames have another size, and the helper says it. From then on it
 //!   writes nothing, and a [`Asked::Free`] that still comes is of the old memory, until the new
 //!   memory comes. It says no other size before that.
+//! - oso's touches name a point of the picture as it was sent, turned with the device. The helper
+//!   says with [`Told::Hands`] whether the device takes them; before that oso sends none.
 //! - Reading takes any bytes: what is not a whole, known message is an error, never a panic.
 
 use crate::limits::{Layout, MAX_WORDS};
@@ -22,7 +24,7 @@ pub const MAX_MESSAGE: usize = 256;
 /// The version of these messages, which [`Told::Hello`] carries. Raise it with any change to a
 /// message's bytes or meaning: an oso and a helper of different builds then part plainly, as
 /// after an install that replaced the helper beside a running oso.
-pub const PROTOCOL_VERSION: u32 = 1;
+pub const PROTOCOL_VERSION: u32 = 2;
 
 /// What the helper tells oso.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,6 +43,33 @@ pub enum Told {
     Missing(Words),
     /// Why there is no picture.
     Failed(Words),
+    /// Whether the device takes touches and presses: once that is known, and when it changes.
+    Hands(bool),
+}
+
+/// What a finger does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Finger {
+    Down,
+    /// It is down, and goes to another point.
+    Moves,
+    Up,
+}
+
+/// A point of the picture: how far it is from the left and from the top, where 0 is one edge and
+/// [`u16::MAX`] the other. Any two numbers are a point of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Point {
+    pub x: u16,
+    pub y: u16,
+}
+
+/// A button of the device's own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Button {
+    Home,
+    /// It turns the screen off, and on again.
+    Lock,
 }
 
 /// What oso asks of the helper.
@@ -51,6 +80,10 @@ pub enum Asked {
     Memory { len: u32 },
     /// The frame in this place is copied: the place is the helper's again.
     Free { place: u8 },
+    /// The one finger there is does this, here.
+    Touch { finger: Finger, at: Point },
+    /// This button is pressed, and let go again.
+    Press(Button),
 }
 
 /// Words of the helper's: at most [`MAX_WORDS`] bytes, with no control character.
@@ -105,6 +138,7 @@ impl Told {
             Self::Gone => (5, Vec::new()),
             Self::Missing(words) => (6, words.0.clone().into_bytes()),
             Self::Failed(words) => (7, words.0.clone().into_bytes()),
+            Self::Hands(takes) => (8, vec![u8::from(*takes)]),
         };
         framed(tag, &fields)
     }
@@ -131,6 +165,7 @@ impl Told {
             5 => Self::Gone,
             6 => Self::Missing(read.words()?),
             7 => Self::Failed(read.words()?),
+            8 => Self::Hands(read.one_of([false, true])?),
             _ => return Err(Error::Unknown),
         };
         read.end()?;
@@ -144,6 +179,11 @@ impl Asked {
         match self {
             Self::Memory { len } => framed(1, &len.to_le_bytes()),
             Self::Free { place } => framed(2, &[place]),
+            Self::Touch { finger, at } => {
+                let ([left, right], [top, bottom]) = (at.x.to_le_bytes(), at.y.to_le_bytes());
+                framed(3, &[finger as u8, left, right, top, bottom])
+            }
+            Self::Press(button) => framed(4, &[button as u8]),
         }
     }
 
@@ -151,7 +191,7 @@ impl Asked {
     ///
     /// # Errors
     ///
-    /// If it is no whole message, or its place is past the limits.
+    /// If it is no whole message, or its place, finger or button is none there is.
     pub fn decode(body: &[u8]) -> Result<Self, Error> {
         let (tag, mut read) = Reader::new(body)?;
         let asked = match tag {
@@ -159,6 +199,14 @@ impl Asked {
             2 => Self::Free {
                 place: read.place()?,
             },
+            3 => Self::Touch {
+                finger: read.one_of([Finger::Down, Finger::Moves, Finger::Up])?,
+                at: Point {
+                    x: read.take().map(u16::from_le_bytes)?,
+                    y: read.take().map(u16::from_le_bytes)?,
+                },
+            },
+            4 => Self::Press(read.one_of([Button::Home, Button::Lock])?),
             _ => return Err(Error::Unknown),
         };
         read.end()?;
@@ -218,6 +266,12 @@ impl<'a> Reader<'a> {
         } else {
             Err(Error::Bounds)
         }
+    }
+
+    /// The one of `all` whose number is the next byte.
+    fn one_of<T: Copy, const N: usize>(&mut self, all: [T; N]) -> Result<T, Error> {
+        let [at] = self.take()?;
+        all.get(usize::from(at)).copied().ok_or(Error::Bounds)
     }
 
     /// All that is left, as words.

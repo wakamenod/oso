@@ -15,6 +15,7 @@ mod unix {
     use std::ffi::OsStr;
     use std::io::Write;
     use std::os::fd::AsFd;
+    use std::path::Path;
     use std::sync::mpsc::{Receiver, channel};
     use std::sync::{Arc, Mutex};
     use std::time::{Duration, Instant};
@@ -22,7 +23,7 @@ mod unix {
     use oso_device::channel::Channel;
     use oso_device::client::{End, Live, Lives, State};
     use oso_device::limits::Layout;
-    use oso_device::message::{Told, Words};
+    use oso_device::message::{Asked, Button, Finger, Point, Told, Words};
     use oso_platform::control::ControlStream;
     use oso_platform::process::{
         Child, Executable, PassedFd, Sink, Source, Spawn, end_now, spawn, start_time,
@@ -30,7 +31,14 @@ mod unix {
 
     use oso_device_helper::serve::{News, NoScreen, Now, Screen, serve};
 
+    /// What the UDID of a device begins with whose touches go to the file the rest names.
+    const TOUCHED: &str = "touched ";
+
     const PATIENCE: Duration = Duration::from_secs(20);
+
+    /// How long the made-up device takes for a touch, and the moves that take it 1.5 s.
+    const TOUCH: Duration = Duration::from_millis(30);
+    const MOVES: u16 = 50;
 
     /// How many pictures the moving screen shows before it stays.
     const PICTURES: u32 = 500;
@@ -49,16 +57,30 @@ mod unix {
                 the_helper_goes_with_the_last_who_wants_it();
                 the_helper_goes_with_oso_also_while_its_screen_hangs();
                 a_thread_that_panics_ends_the_helper_with_a_reason();
+                a_finger_comes_up_before_the_helper_goes();
+                a_finger_comes_up_when_oso_is_killed_however_much_waits();
             }
         }
     }
 
     // --- The helper ---
 
-    /// What it shows, and which of its calls never returns, or panics.
+    /// What it shows, and its UDID, which says which of its calls never returns or panics, or the file
+    /// that gets a line for each touch.
     struct MadeUp(Arc<Mutex<(Now, u32)>>, String, bool);
 
     impl MadeUp {
+        /// Writes what the device got into the file its UDID names, if it does.
+        fn notes(&self, line: &str) {
+            if let Some(path) = self.1.strip_prefix(TOUCHED) {
+                let log = std::fs::File::options()
+                    .create(true)
+                    .append(true)
+                    .open(path);
+                writeln!(log.unwrap(), "{line}").unwrap();
+            }
+        }
+
         fn hangs(&self, udid: &str) {
             if self.1 == udid {
                 loop {
@@ -95,6 +117,21 @@ mod unix {
                 }
             }
             Some(number.into())
+        }
+
+        fn hands(&mut self) -> Option<bool> {
+            // The others say nothing of it.
+            self.1.strip_prefix(TOUCHED).map(|_| true)
+        }
+
+        fn touch(&mut self, finger: Finger, at: Point) {
+            // Slower than oso's end of it.
+            std::thread::sleep(TOUCH);
+            self.notes(&format!("{finger:?} {}", at.x));
+        }
+
+        fn press(&mut self, button: Button) {
+            self.notes(&format!("{button:?}"));
         }
     }
 
@@ -304,5 +341,59 @@ mod unix {
         let why = Words::new("a fault in the helper");
         assert_eq!(told(&oso), Told::Failed(why));
         assert!(!ends(&mut child, "panics").1, "a bad end");
+    }
+
+    fn a_finger_comes_up_before_the_helper_goes() {
+        let mut oso = Oso::new();
+        let log = Path::new(env!("CARGO_TARGET_TMPDIR")).join("touched");
+        let comes_to = |whole: &str| {
+            let until = Instant::now() + PATIENCE;
+            while std::fs::read_to_string(&log).unwrap_or_default() != whole {
+                assert!(Instant::now() < until, "not {whole:?}");
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        };
+        // Left down, and lifted at the last moment: either way the device sees its end.
+        for lifts in [false, true] {
+            let _ = std::fs::remove_file(&log);
+            let live = oso.live(&format!("{TOUCHED}{}", log.display()));
+            oso.until(&live, "touches", |live| live.hands() == Some(true));
+            assert!(live.touch(Finger::Down, Point { x: 7, y: 0 }));
+            comes_to("Down 7\n");
+            if lifts {
+                assert!(live.touch(Finger::Up, Point { x: 7, y: 0 }));
+            }
+            drop(live);
+            comes_to("Down 7\nUp 7\n");
+        }
+    }
+
+    /// oso is killed with the finger down, and more moves wait than the device takes in the time
+    /// the helper has left. What would begin after them never does.
+    fn a_finger_comes_up_when_oso_is_killed_however_much_waits() {
+        let log = Path::new(env!("CARGO_TARGET_TMPDIR")).join("killed");
+        for more in [false, true] {
+            let _ = std::fs::remove_file(&log);
+            let (mut child, oso) = alone(&format!("{TOUCHED}{}", log.display()));
+            while told(&oso) != Told::Hands(true) {}
+            let touch = |finger, x| {
+                let at = Point { x, y: 0 };
+                oso.ask(Asked::Touch { finger, at }).unwrap();
+            };
+            touch(Finger::Down, 0);
+            (1..=MOVES).for_each(|x| touch(Finger::Moves, x));
+            if more {
+                touch(Finger::Up, MOVES);
+                oso.ask(Asked::Press(Button::Home)).unwrap();
+                touch(Finger::Down, 700);
+                touch(Finger::Moves, 701);
+            }
+            drop(oso);
+            let (took, good) = ends(&mut child, "killed");
+            assert!(good && took < Duration::from_secs(5), "{took:?}");
+            let touched = std::fs::read_to_string(&log).unwrap();
+            assert!(touched.ends_with(&format!("\nUp {MOVES}\n")), "{touched}");
+            assert!(!touched.contains("Home") && !touched.contains("Down 7"));
+        }
     }
 }

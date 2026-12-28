@@ -62,6 +62,9 @@ enum Drag {
         buffer: BufferId,
         last: Option<At>,
     },
+    /// A finger is on the device `window` shows, and goes with the pointer (ADR 0357, step 3).
+    #[cfg(target_os = "macos")]
+    Device { window: WindowId },
     /// The press was in the gap after a window, or on its divider: the drag moves its edge
     /// (ADR 0298).
     Edge(edge::EdgeDrag),
@@ -201,11 +204,7 @@ impl App {
                 self.request_redraw();
                 Drag::Nothing
             }
-            (PressGoes::Point, _) if self.picture_pressed(window, at) => Drag::Nothing,
-            (PressGoes::Point, _) => {
-                self.press_point(window, at);
-                Drag::Text { window }
-            }
+            (PressGoes::Point, _) => self.text_pressed(window, at),
             (goes, Some(buffer)) => self.terminal_pressed(goes, window, buffer, (button, at, held)),
             _ => Drag::Nothing,
         };
@@ -277,6 +276,11 @@ impl App {
                     PointerAction::Release(term_button(button)),
                 );
             }
+            #[cfg(target_os = "macos")]
+            Drag::Device { window } => {
+                self.device_dragged(window, at);
+                self.device_released();
+            }
             // The region stays, and nothing is copied (ADR 0269); an edge stays where it went.
             Drag::Text { .. } | Drag::Edge(_) | Drag::Nothing => {}
         }
@@ -304,6 +308,12 @@ impl App {
         match self.terminals.pointer.pressed {
             Some((_, Drag::Select { window, buffer })) => self.select_to(window, buffer, at),
             Some((_, Drag::Text { window })) => self.drag_text(window, at),
+            // Nothing of oso's own changes by it.
+            #[cfg(target_os = "macos")]
+            Some((_, Drag::Device { window })) => {
+                self.device_dragged(window, at);
+                false
+            }
             Some((button, Drag::Report { window, buffer, .. })) => {
                 let cell = self.cell_in(window, buffer, at);
                 let went =
@@ -353,6 +363,8 @@ impl App {
             // An edge's drag selects no window: it goes on while oso holds no input.
             Drag::Edge(_) => return !self.oso_holds_input(),
             Drag::Select { window, .. } | Drag::Text { window } => (window, None),
+            #[cfg(target_os = "macos")]
+            Drag::Device { window } => (window, None),
             Drag::Report { window, buffer, .. } => (window, Some(buffer)),
         };
         window == self.dragged_window()
@@ -363,11 +375,15 @@ impl App {
     /// Ends the drag going on, if any, with no copy: the window lost the focus, another
     /// press came, or the drag may not go on. A program that got the press gets its release
     /// where its last report went, so neither it nor the terminal's thread holds the button,
-    /// unless it now reads a password.
+    /// unless it now reads a password. A finger on a device comes up.
     pub(in crate::app) fn end_drag(&mut self) {
         let Some((button, drag)) = self.terminals.pointer.take_drag() else {
             return;
         };
+        #[cfg(target_os = "macos")]
+        if let Drag::Device { .. } = drag {
+            self.device_released();
+        }
         if let Drag::Report { buffer, last, .. } = drag
             && !self.reads_password(buffer)
         {

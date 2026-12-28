@@ -1,6 +1,6 @@
 # 0357. A device pane: the iOS Simulator in a window
 
-- Status: Accepted (the author, 2026-12-25), steps 1 and 2 built, steps 3 to 8 not yet
+- Status: Accepted (the author, 2026-12-25), steps 1 to 3 built, steps 4 to 8 not yet
 - Date: 2026-12-25
 
 ## Context
@@ -317,6 +317,105 @@ What the step left open, decided by the author on 2026-12-26, from pictures:
   0314](0314-what-the-pane-header-shows-beyond-0300.md), "A device's still, as amended").
 - **Two copies of a frame are made, none on the UI thread:** out of the shared memory, and into the GPU's buffer.
   Writing straight into the GPU's buffer would save one, and was left out for a simpler `oso-device`.
+
+### Step 3: touch, home and lock
+
+The author chose, on 2026-12-28, through the orchestrator:
+
+- The first click on a device taps it.
+- The header says `live · no touch` where the device takes none.
+- `o` goes between upright and one side, by Apple's `devicectl`.
+- Touches reach the device by private calls, in the helper alone.
+
+**What the person does**
+
+| On the screen of a live device | The device gets |
+|---|---|
+| A left click | A tap |
+| A left drag | A finger that goes with the pointer. Past the screen's edge it goes along the edge |
+| The wheel, or two fingers on the trackpad | A finger that goes down under the pointer, drags, rests and comes up 0.1 s after the last turn |
+| `h`, `device-home` | Its home button |
+| `l`, `device-lock` | Its lock button |
+| `o`, `device-rotate` | A quarter turn on its side, or upright again |
+
+- **The first click in a window that is not selected touches too,** and selects the window.
+- **A click on the frame or beside it** only selects the window, as the other two buttons do everywhere.
+- **Only a live picture is touched.** A still is of another moment.
+- **The wheel's finger** goes down only once the wheel turned by 3.6% of the screen's short side, since iOS takes a
+  finger that hardly moves for a tap. It keeps 8% away from the screen's edges, where a drag goes home or opens a panel.
+  At an edge it rests and comes up, and the next one goes on under the pointer with what the wheel turned meanwhile.
+- **Its first move is a step of just that 3.6%, and the rest of its way follows 16 ms later.** iOS drops a finger's
+  first move, however long it is, so a fast wheel would lose most of its way. A finger lifted within those 16 ms comes
+  up where it is, and the rest is dropped. Close to an edge the finger begins as far back as that step needs.
+- **A finger that dragged and rests moves to and fro by a hair,** about 2 points every 16 ms, for 0.1 s. iOS keeps the
+  speed of a finger that says nothing more, and throws the page when it comes up. One let go in motion still throws.
+- **Where the device takes no touch,** the header says `live · no touch`, and a click says why in the echo area. oso
+  restarts nothing in the device.
+
+**A finger that went down always comes up,** where it was last: when the button does, when oso loses the focus or holds
+input, as for a prompt, when another window is selected, when the device turns, is hidden or its buffer killed, and when
+oso exits or restarts. If oso goes without a word, the helper lifts it in the half second it has left, and
+the moves that still wait only say where. **A finger's down and a button that the device did not get by then are left
+out,** so that nothing begins in it once oso is gone or the device is hidden: a tap or a press of the last few
+milliseconds before that may be lost. When oso was killed outright under a held finger, the finger came up at once. If
+the helper itself dies, or its call for the finger hangs for that long, what the device makes of the finger is **not
+known**; the next helper gets nothing of it.
+
+**How it goes to the device**
+
+- **The protocol is version 2.** oso may send a touch (down, moves or up, and a point) and a press (home or lock), and
+  the helper says whether the device takes them. A point is two numbers of 16 bits, a part of the picture's width and
+  height as oso was given it. The helper turns it back for a device that is turned.
+- **oso sends nothing before the helper said that the device takes it,** and keeps nothing for later.
+- **The UI thread only queues.** The frames' thread sends. Of moves that wait together only the last goes; a finger's
+  down and up, and a press, are never left out.
+- **A helper whose device takes touches gets 0.5 s to end by itself** when its device is hidden, so that it can lift the
+  finger. Any other is killed at once, as before.
+- **Agents have no way to any of it.** The commands are `Person`, and the agent channel has no key and no mouse.
+- **The helper finds the simulator's input service through CoreSimulator** and speaks to it over XPC. Three functions do
+  what no documented way does: one makes an endpoint of a port in a simulator, one a connection of that, and one lets the
+  service hear this Mac. The first and the last are in no header. They are looked up by name in the system's library.
+  One that is not there means no touch, and nothing else ends by it.
+- **Whether it takes touches is asked first.** A connection takes messages also with no service behind it, so the helper
+  sends one that must be answered and presses nothing. The service has 4 s, as it may have to start. It is asked five
+  times at most, 4 s apart, since it can fail while a device still boots. If it goes later, the device takes no touch until
+  it answers again.
+- **At its end the helper waits at most 0.2 s** until the service answers once more, if a touch was sent in the last
+  second: so a finger that came up only then gets there.
+
+**Turning a device** starts `xcrun devicectl device orientation set` on the devices' thread, for `o` only. It is public, and
+the private way would be more code that can break. `o` goes by how oso turned the device last, and else by its picture. An
+app that does not turn stays upright in the picture, and the next `o` still turns the device back. The other side, and
+upside down, cannot be reached from oso.
+
+**The first trial of 2026-12-28,** with a new iPhone 17 and a new iPad of iOS 26.5, under a load of 22 to 170 from other
+work:
+
+- **Taps and drags came to the very point** on both, upright, on their side, and on a home screen that stays upright.
+- **`h` and `l` work with nothing between down and up,** tried on the iPhone alone. An iPhone with an always-on display
+  only dims at `l`.
+- **`o` turned both** within about a second.
+- **The wheel threw the page:** a finger's way of 29 points became 168. Resting for up to 0.5 s without a word did not
+  help; 50 ms of moves by a hair did.
+- **After 3 minutes with nothing** the next tap still worked, with the same helper.
+- **At the first boot** the first helper gave no picture in 5 s, and the next one did. Whether its start was slow or it
+  looked for the device's displays too early is not known.
+- **`devicectl` left no new program of Apple's device software on the Mac** within ten minutes. Its `CoreDeviceService`
+  ran before, so whether `devicectl` starts that is not known.
+
+**The second trial of that day,** with a new iPhone 17 of iOS 26.5 alone, under a load of 44 to 69, after a resting
+finger moved by a hair:
+
+- **The throw was gone.** In 6 slow turns of the wheel, of 34 to 284 points, the page came 12 to 19 points short of the
+  finger and stopped with it. So it did in 8 drags held for 0.03 to 3 s. Both drags let go in motion still threw.
+- **A fast wheel fell short:** the finger went about 690 points and the page 365 to 404, or 730 and 151 when faster
+  still. The first step above is the answer to that.
+- **What the first step rests on** are 31 more drags by mouse, of 179 points each. In one jump the page moved 1 or 2
+  points, twice of twice. After a first step of 14 points, with the rest 16 ms later, it moved nearly the whole way, 9
+  times of 9; with the rest at once, 2 times of 4; after one of 11 points, not at all, twice of twice.
+- **The wheel in this last form has not been tried on a real simulator,** only those moves by mouse.
+- **One of the 31 drags threw the page** by about 2,200 points, though the finger had rested for 0.2 s. The cause is not
+  known, and 7 repeats did not show it.
 
 ### Steps 3 to 8, in outline
 

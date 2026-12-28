@@ -687,6 +687,8 @@ mod tests {
     fn no_dev_method_reaches_the_channel() {
         let dev = [
             "send-keys",
+            "mouse",
+            "wheel",
             "screenshot",
             "get-state",
             "get-text",

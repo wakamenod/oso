@@ -96,6 +96,8 @@ fn each_call_names_its_device_by_its_udid() {
     let into = Path::new("/nowhere/a still");
     simctl.still(&phone(), Kind::Jpeg, into, &handle).unwrap();
     simctl.still(&phone(), Kind::Png, into, &handle).unwrap();
+    simctl.turn(&phone(), Way::Sideways, &handle).unwrap();
+    simctl.turn(&phone(), Way::Upright, &handle).unwrap();
     simctl.shut_down(&phone(), &handle).unwrap();
     let log = fs::read_to_string(scratch.0.join("fake.log")).unwrap();
     assert_eq!(
@@ -106,6 +108,8 @@ fn each_call_names_its_device_by_its_udid() {
             format!("bootstatus {PHONE}"),
             format!("io {PHONE} screenshot --type=jpeg --mask=black /nowhere/a still"),
             format!("io {PHONE} screenshot --type=png /nowhere/a still"),
+            format!("device orientation set --device {PHONE} landscapeLeft"),
+            format!("device orientation set --device {PHONE} portrait"),
             format!("shutdown {PHONE}"),
         ]
     );
@@ -127,7 +131,7 @@ fn a_failure_says_why_in_its_last_line_cleaned_and_cut() {
 fn a_list_without_end_is_ended() {
     let scratch = Scratch::new("endless", "exec yes '{\"devices\":'\n");
     let failed = scratch.simctl(LONG).list(&Handle::default());
-    let over = Failed::Said("simctl wrote more than oso reads".into());
+    let over = Failed::Said("xcrun wrote more than oso reads".into());
     assert_eq!(failed, Err(over));
 }
 

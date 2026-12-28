@@ -2397,8 +2397,11 @@ impl core::marker::StructuralPartialEq for oso_core::editor::CursorError
 pub enum oso_core::editor::DeviceRequest
 pub oso_core::editor::DeviceRequest::Choose(alloc::string::String)
 pub oso_core::editor::DeviceRequest::ConfirmShutDown
+pub oso_core::editor::DeviceRequest::Home(oso_core::buffer::BufferId)
+pub oso_core::editor::DeviceRequest::Lock(oso_core::buffer::BufferId)
 pub oso_core::editor::DeviceRequest::Open
 pub oso_core::editor::DeviceRequest::Refresh(oso_core::buffer::BufferId)
+pub oso_core::editor::DeviceRequest::Rotate(oso_core::buffer::BufferId)
 pub oso_core::editor::DeviceRequest::SavePicture
 pub oso_core::editor::DeviceRequest::SavePicture::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::DeviceRequest::SavePicture::path: alloc::string::String

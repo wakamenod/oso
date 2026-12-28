@@ -20,11 +20,11 @@ use crate::dev;
 use crate::keys;
 
 /// Rows one notch of a mouse wheel scrolls.
-const WHEEL_ROWS: f64 = 3.0;
+pub(super) const WHEEL_ROWS: f64 = 3.0;
 
 /// Columns one notch of a sideways wheel scrolls: about as far as the rows, since a
 /// cell is about half as wide as it is high.
-const WHEEL_COLUMNS: f64 = 6.0;
+pub(super) const WHEEL_COLUMNS: f64 = 6.0;
 
 /// Wheel and trackpad scrolling not yet worth a whole row or column, and the window it is
 /// for: a wheel over another window starts anew (ADR 0112).
@@ -306,6 +306,11 @@ impl App {
         }
         // Over a terminal, the wheel scrolls its scrollback, on its thread (ADR 0120).
         if self.wheel_terminal(window, (rows, columns), at) {
+            return Some((window, false));
+        }
+        // Over a device, it is a finger that drags (ADR 0357, step 3).
+        #[cfg(target_os = "macos")]
+        if self.wheel_device(window, delta, at) {
             return Some((window, false));
         }
         // Over a picture, the wheel scrolls it, and with Control zooms it (ADR 0231).
