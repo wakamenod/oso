@@ -107,7 +107,8 @@ fn an_orchestrator_resumes_its_worker_on_opencode_and_sends_it_nothing() {
     assert_eq!(resumed["asked"], false, "{resumed}");
     assert_eq!(resumed["driver"], "opencode", "{resumed}");
     assert_eq!(resumed["session"]["id"], id, "{resumed}");
-    assert_eq!(read_in(&dir, "session/resume").len(), 1);
+    // Its process starts after the reply: what it was sent is known once it has read the resume.
+    app.wait_for("the resume", |_| read_in(&dir, "session/resume").len() == 1);
     assert_eq!(read_in(&dir, "session/prompt"), [Value::Null; 0], "sent");
     // An agent started it: oso's rules, whatever the person's setting is.
     let config = configuration(&mut app, &dir);
