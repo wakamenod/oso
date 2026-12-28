@@ -1,5 +1,5 @@
 //! What a run of tests did (ADR 0361, step 4): how many passed, and each failure with its words and
-//! its place, from cargo's text or Go's JSON.
+//! its place, from cargo's text, Go's JSON, or what Python's `unittest` and `pytest` write.
 //!
 //! Must not depend on: the editor, the file system, threads or processes; these are rules over
 //! text.
@@ -14,6 +14,8 @@ use std::sync::Arc;
 
 mod cargo;
 mod go;
+mod pytest;
+mod unittest;
 
 /// The tool whose tests a command runs, by what tells its output from another's.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -24,6 +26,9 @@ pub(in crate::app) enum TestTool {
         at: String,
         module: String,
     },
+    /// Python's `unittest`, run with `-v`.
+    Unittest,
+    Pytest,
 }
 
 impl TestTool {
@@ -31,6 +36,8 @@ impl TestTool {
     pub(in crate::app) fn reader(&self) -> Reader {
         match self {
             Self::Cargo => Reader::Cargo(Box::default()),
+            Self::Unittest => Reader::Unittest(Box::default()),
+            Self::Pytest => Reader::Pytest(Box::default()),
             Self::Go { at, module } => Reader::Go(Box::new(go::Reader::new(at, module))),
         }
     }
@@ -104,6 +111,8 @@ impl Results {
 pub(in crate::app) enum Reader {
     Cargo(Box<cargo::Reader>),
     Go(Box<go::Reader>),
+    Unittest(Box<unittest::Reader>),
+    Pytest(Box<pytest::Reader>),
 }
 
 impl Reader {
@@ -119,6 +128,14 @@ impl Reader {
                 text.lines().for_each(|line| cargo.line(line));
                 show(text, None);
             }
+            Self::Unittest(python) => {
+                text.lines().for_each(|line| python.line(line));
+                show(text, None);
+            }
+            Self::Pytest(python) => {
+                text.lines().for_each(|line| python.line(line));
+                show(text, None);
+            }
             Self::Go(go) => text.lines().for_each(|line| go.line(line, show)),
         }
     }
@@ -127,6 +144,8 @@ impl Reader {
     pub(in crate::app) fn finish(self) -> (Results, String) {
         match self {
             Self::Cargo(cargo) => (cargo.finish(), String::new()),
+            Self::Unittest(python) => (python.finish(), String::new()),
+            Self::Pytest(python) => (python.finish(), String::new()),
             Self::Go(go) => go.finish(),
         }
     }
@@ -169,3 +188,6 @@ fn place_at(text: &str) -> Option<Place> {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod python_tests;

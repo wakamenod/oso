@@ -1,0 +1,149 @@
+//! Tests of which Python runs a project's tests (ADR 0361, step 5), on directories in a scratch
+//! directory.
+//!
+//! Must not depend on: the editor or a process; these look at files only.
+
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+
+use super::Python;
+
+/// A main repository and a worktree of it, as git leaves them.
+struct Trees {
+    base: PathBuf,
+    main: PathBuf,
+    tree: PathBuf,
+}
+
+impl Trees {
+    fn new(name: &str) -> Self {
+        let base = std::env::temp_dir().canonicalize().unwrap();
+        let base = base.join(format!("oso-python-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let (main, tree) = (base.join("main"), base.join("tree"));
+        let entry = main.join(".git/worktrees/wt");
+        fs::create_dir_all(&entry).unwrap();
+        fs::create_dir_all(&tree).unwrap();
+        let back = format!("{}\n", tree.join(".git").display());
+        fs::write(entry.join("gitdir"), back).unwrap();
+        fs::write(tree.join(".git"), format!("gitdir: {}\n", entry.display())).unwrap();
+        for directory in [&base, &main, &tree] {
+            mode(directory, 0o755);
+        }
+        Self { base, main, tree }
+    }
+
+    fn of(&self, trusted: &[&PathBuf]) -> Result<Python, String> {
+        let trusted: Vec<PathBuf> = trusted.iter().map(|root| (*root).clone()).collect();
+        Python::of(&self.tree, &trusted)
+    }
+}
+
+impl Drop for Trees {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.base);
+    }
+}
+
+fn mode(path: &Path, mode: u32) {
+    fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+}
+
+/// Makes an environment in `root`, whose `python` is a file of its own.
+fn environment(root: &Path) {
+    let bin = root.join(".venv/bin");
+    fs::create_dir_all(&bin).unwrap();
+    fs::write(root.join(".venv/pyvenv.cfg"), "").unwrap();
+    fs::write(bin.join("python"), "").unwrap();
+    for path in ["", "bin", "bin/python", "pyvenv.cfg"] {
+        mode(&root.join(".venv").join(path), 0o755);
+    }
+}
+
+#[test]
+fn a_worktree_runs_its_own_python_else_the_main_repository_s_else_the_one_on_path() {
+    let trees = Trees::new("which");
+    let both = [&trees.main, &trees.tree];
+    assert_eq!(trees.of(&both), Ok(Python::OnPath), "neither has one");
+    environment(&trees.main);
+    let main = Python::Main(trees.main.clone());
+    assert_eq!(trees.of(&both), Ok(main.clone()));
+    let path = main.executable(&trees.tree, std::slice::from_ref(&trees.main));
+    let path = path.unwrap().unwrap();
+    assert_eq!(path.path(), trees.main.join(".venv/bin/python"));
+    environment(&trees.tree);
+    assert_eq!(trees.of(&both), Ok(Python::Own));
+}
+
+/// With the way out said, whether or not the main repository has an environment: oso does not look.
+#[test]
+fn a_worktree_whose_main_repository_is_not_trusted_or_does_not_record_it_runs_none() {
+    let trees = Trees::new("untrusted");
+    for with in [false, true] {
+        if with {
+            environment(&trees.main);
+        }
+        let why = trees.of(&[&trees.tree]).unwrap_err();
+        assert!(
+            why.contains("not trusted") && why.contains("make a .venv here"),
+            "{why}"
+        );
+        assert!(why.contains(trees.main.to_str().unwrap()), "{why}");
+    }
+    fs::write(trees.main.join(".git/worktrees/wt/gitdir"), "/else/.git\n").unwrap();
+    let why = trees.of(&[&trees.main, &trees.tree]).unwrap_err();
+    assert!(why.contains("does not record this worktree"), "{why}");
+    environment(&trees.tree);
+    assert_eq!(
+        trees.of(&[]),
+        Ok(Python::Own),
+        "its own needs no other's trust"
+    );
+}
+
+/// No other Python runs in the place of one that is there.
+#[test]
+fn an_environment_that_fails_a_check_is_a_reason_and_not_passed_over() {
+    let trees = Trees::new("failing");
+    let both = [&trees.main, &trees.tree];
+    environment(&trees.main);
+    mode(&trees.main.join(".venv/bin"), 0o777);
+    let why = trees.of(&both).unwrap_err();
+    assert!(
+        why.starts_with("the main repository's .venv is not used"),
+        "{why}"
+    );
+    fs::create_dir(trees.tree.join(".venv")).unwrap();
+    let why = trees.of(&both).unwrap_err();
+    assert!(why.starts_with("the project's .venv is not used"), "{why}");
+}
+
+/// What a command was made with is looked at again as it starts.
+#[test]
+fn a_python_that_changed_since_its_command_was_made_does_not_start() {
+    let trees = Trees::new("changed");
+    let trusted = [trees.main.clone()];
+    let start = |python: &Python| python.executable(&trees.tree, &trusted);
+    assert_eq!(start(&Python::OnPath).unwrap().map(|_| ()), None);
+    environment(&trees.main);
+    let another = "another one now";
+    assert!(start(&Python::OnPath).unwrap_err().contains(another));
+    let main = Python::Main(trees.main.clone());
+    assert!(start(&main).is_ok());
+    // The main repository's trust was taken back.
+    assert!(
+        main.executable(&trees.tree, &[])
+            .unwrap_err()
+            .contains("not trusted")
+    );
+    environment(&trees.tree);
+    assert!(start(&main).unwrap_err().contains(another));
+    assert!(start(&Python::Own).is_ok());
+    mode(&trees.tree.join(".venv/bin/python"), 0o777);
+    assert!(
+        start(&Python::Own)
+            .unwrap_err()
+            .contains("others can change it")
+    );
+}

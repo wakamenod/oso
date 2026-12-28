@@ -27,6 +27,7 @@ use oso_core::minibuffer::PromptId;
 use oso_platform::file_meta::open_regular_here;
 
 use super::named::{MAX_BYTES, Reads, is_name, names};
+use super::program::Program;
 use super::results::TestTool;
 use super::test_command::TestCommand;
 use super::{App, UserEvent};
@@ -46,7 +47,7 @@ pub(super) struct Row {
     pub(super) text: String,
     /// The file that offers it.
     pub(super) file: &'static str,
-    pub(super) program: &'static str,
+    pub(super) program: Program,
     pub(super) words: Vec<String>,
     /// The tool whose tests it runs, if they are read.
     pub(super) tests: Option<TestTool>,
@@ -63,23 +64,27 @@ impl Row {
             return None;
         }
         // As a person would type it: the words with `^`, `$` or `|` are quoted there.
-        let quoted = |word: &String| {
+        let quoted = |word: &str| {
             let plain = |c: char| c.is_alphanumeric() || "_-.:/#".contains(c);
-            let plain = word.chars().all(plain);
-            if plain {
-                word.clone()
+            if word.chars().all(plain) {
+                word.to_owned()
             } else {
-                format!("'{word}'")
+                format!("'{}'", word.replace('\'', r"'\''"))
             }
         };
-        let words: Vec<String> = command.words.iter().map(quoted).collect();
-        let shown = format!("{} {}", command.program, words.join(" "));
+        let depth = Path::new(below).components().count();
+        let words = command.words.iter().map(|word| quoted(word));
+        let shown: Vec<String> = ([quoted(&command.program.typed(depth))].into_iter())
+            .chain(words)
+            .collect();
+        let shown = shown.join(" ");
         Some(Self {
             text: in_directory(below, &shown),
-            file: if command.program == "go" {
-                "go.mod"
-            } else {
-                "Cargo.toml"
+            file: match tests {
+                TestTool::Cargo => "Cargo.toml",
+                TestTool::Go { .. } => "go.mod",
+                TestTool::Unittest => "unittest",
+                TestTool::Pytest => "pytest",
             },
             program: command.program,
             words: command.words,
@@ -243,7 +248,7 @@ fn read_in(directory: &Path, real: &Path, below: &str, system: &str) -> Vec<Row>
         rows.push(Row {
             text: in_directory(below, &shown),
             file,
-            program,
+            program: Program::Named(program),
             words,
             tests: None,
             below: below.to_owned(),

@@ -8,9 +8,10 @@ use std::path::Path;
 use oso_core::editor::NamedTest;
 
 use super::super::offered::Row;
+use super::super::program::Program;
 use super::super::results::TestTool;
 use super::super::test_command::Not;
-use super::{Testing, Wanted, at_point, found};
+use super::{Testing, Wanted, at_point, found, why};
 
 fn test(name: &str, range: std::ops::Range<usize>) -> NamedTest {
     NamedTest {
@@ -48,7 +49,7 @@ impl Project {
     }
 
     fn row(&self, file: &str, wanted: &Wanted) -> Result<Row, Not> {
-        found(&self.0, &self.0.join(file), wanted)
+        found(&self.0, &self.0.join(file), wanted, &[])
     }
 }
 
@@ -119,7 +120,85 @@ fn a_command_that_ran_is_agreed_to_and_kept_for_its_project_alone() {
     testing.ran(here, &plain);
     assert!(testing.agreed.is_empty() && testing.last.is_empty());
     testing.ran(here, &row);
-    assert!(testing.agreed.contains(&(here.into(), "cargo")));
-    assert!(!testing.agreed.contains(&(there.into(), "cargo")));
+    assert!(
+        testing
+            .agreed
+            .contains(&(here.into(), Program::Named("cargo")))
+    );
+    assert!(
+        !testing
+            .agreed
+            .contains(&(there.into(), Program::Named("cargo")))
+    );
     assert_eq!(testing.last.get(here), Some(&row));
+}
+
+/// A name that only running tells is no name to run: left to a tool, an empty one means every test.
+#[test]
+fn a_test_with_no_known_name_runs_nothing_in_any_language() {
+    let project = Project::new(
+        "unnamed",
+        &[
+            ("Cargo.toml", ""),
+            ("go.mod", "module m\n"),
+            ("src/lib.rs", ""),
+        ],
+    );
+    let around = NamedTest {
+        modules: vec!["a".into(), String::new()],
+        ..test("b", 0..1)
+    };
+    for file in [
+        "src/lib.rs",
+        "a_test.go",
+        "a.py",
+        "a_spec.rb",
+        "a.test.js",
+        "a.ts",
+        "a.md",
+    ] {
+        for unnamed in [test("", 0..1), around.clone()] {
+            let runs = file.ends_with(".rs") || file.ends_with(".go") || file.ends_with(".py");
+            let not = if runs { Not::Unnamed } else { Not::Language };
+            let row = project.row(file, &Wanted::One(unnamed));
+            assert_eq!(row, Err(not), "{file}");
+        }
+    }
+    assert!(why(Not::Unnamed).contains("C-c c f"));
+}
+
+/// The project's own Python is typed from the directory that the command runs in.
+#[test]
+fn a_python_row_says_the_path_of_its_program() {
+    use std::os::unix::fs::PermissionsExt;
+    let project = Project::new(
+        "python",
+        &[
+            ("a/setup.py", ""),
+            ("a/t/test_a.py", ""),
+            (".venv/pyvenv.cfg", ""),
+            (".venv/bin/python", ""),
+        ],
+    );
+    for path in [
+        "",
+        ".venv",
+        ".venv/bin",
+        ".venv/bin/python",
+        ".venv/pyvenv.cfg",
+    ] {
+        let mode = std::fs::Permissions::from_mode(0o755);
+        std::fs::set_permissions(project.0.join(path), mode).unwrap();
+    }
+    let mut one = test("test_in", 0..1);
+    one.modules = vec!["Adds".into()];
+    let row = project.row("a/t/test_a.py", &Wanted::One(one)).unwrap();
+    let words = "-m unittest -v t.test_a.Adds.test_in";
+    assert_eq!(row.text, format!("cd a && ../.venv/bin/python {words}"));
+    assert_eq!(
+        (row.file, &row.tests),
+        ("unittest", &Some(TestTool::Unittest))
+    );
+    let all = project.row("a/notes.md", &Wanted::All).unwrap();
+    assert_eq!(all.text, "cd a && ../.venv/bin/python -m unittest -v");
 }

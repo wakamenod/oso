@@ -4,6 +4,7 @@
 
 use std::path::PathBuf;
 
+use super::super::program::Program;
 use super::{Ran, Row, bytes_of, package_program, read};
 
 /// A project in a directory of its own, removed at the end.
@@ -64,10 +65,10 @@ fn each_file_offers_what_a_person_would_type_and_runs_with_words_of_its_own() {
     let [just, make, npm, ..] = &rows[..] else {
         panic!("{rows:?}");
     };
-    assert_eq!(just.program, "just");
+    assert_eq!(just.program, Program::Named("just"));
     assert_eq!(just.words, ["ci"]);
     assert_eq!(
-        (make.program, &make.words[..]),
+        (make.program.to_string().as_str(), &make.words[..]),
         ("make", &["all".to_owned()][..])
     );
     assert_eq!(npm.words, ["run", "build"]);

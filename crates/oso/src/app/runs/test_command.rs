@@ -16,6 +16,8 @@ use std::path::{Component, Path, PathBuf};
 
 use oso_core::editor::NamedTest;
 
+use super::program::Program;
+
 /// The most directories looked in above a file.
 const MAX_ABOVE: usize = 32;
 
@@ -39,13 +41,13 @@ pub(super) enum Which<'a> {
 /// A program to run in a directory.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct TestCommand {
-    pub(super) program: &'static str,
+    pub(super) program: Program,
     pub(super) words: Vec<String>,
     pub(super) directory: PathBuf,
 }
 
 /// Why there is no command.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Not {
     /// The file's language is none whose tests oso runs.
     Language,
@@ -55,6 +57,12 @@ pub(super) enum Not {
     Tests,
     /// The path does not tell which program or package the file is in.
     Unclear,
+    /// The test's name, or one around it, is made as it runs.
+    Unnamed,
+    /// The test is a function in no class, which `unittest` does not run.
+    Function,
+    /// Another reason, in words for a person.
+    Said(String),
 }
 
 /// The command for `which` tests of `file`, under `root`; `there` says whether a file is.
@@ -101,14 +109,14 @@ pub(super) fn test_command(
 
 fn command(program: &'static str, words: Vec<String>, directory: &Path) -> TestCommand {
     TestCommand {
-        program,
+        program: Program::Named(program),
         words: [vec!["test".to_owned()], words].concat(),
         directory: directory.to_path_buf(),
     }
 }
 
 /// `path` below `above`, each part as text.
-fn below<'a>(path: &'a Path, above: &Path) -> Option<Vec<&'a str>> {
+pub(super) fn below<'a>(path: &'a Path, above: &Path) -> Option<Vec<&'a str>> {
     (path.strip_prefix(above).ok()?.components())
         .map(|part| match part {
             Component::Normal(part) => part.to_str(),
@@ -218,8 +226,8 @@ const KEYWORDS: [&str; 49] = [
     "virtual", "where", "while", "yield", "_",
 ];
 
-/// Whether `name` is an identifier of Rust or Go, a raw one of Rust's too.
-fn is_identifier(name: &str) -> bool {
+/// Whether `name` is an identifier of Rust, Go or Python, a raw one of Rust's too.
+pub(super) fn is_identifier(name: &str) -> bool {
     let name = name.strip_prefix("r#").unwrap_or(name);
     let word = |c: char| c == '_' || c.is_alphanumeric();
     name != "_" && !name.starts_with(char::is_numeric) && !name.is_empty() && name.chars().all(word)
@@ -229,6 +237,13 @@ fn is_identifier(name: &str) -> bool {
 fn is_target(name: &str) -> bool {
     let word = |c: char| c == '_' || c == '-' || c.is_alphanumeric();
     !name.starts_with('-') && !name.is_empty() && name.chars().all(word)
+}
+
+/// Whether `part` of a path is only that to a tool: `...` stands for any package in Go's own patterns,
+/// and a blank is in no import path.
+pub(super) fn is_plain(part: &str) -> bool {
+    let word = |c: char| c.is_alphanumeric() || "_-.~+".contains(c);
+    !part.contains("...") && part.chars().all(word)
 }
 
 fn go(module: &Path, file: &Path, which: Which<'_>) -> Result<Vec<String>, Not> {
@@ -245,12 +260,7 @@ fn go(module: &Path, file: &Path, which: Which<'_>) -> Result<Vec<String>, Not> 
     if !(parts.pop()).is_some_and(|name| name.ends_with("_test.go")) {
         return Err(Not::Tests);
     }
-    // `...` stands for any package in Go's own patterns, and a blank is in no import path.
-    let plain = |part: &&str| {
-        let word = |c: char| c.is_alphanumeric() || "_-.~+".contains(c);
-        !part.contains("...") && part.chars().all(word)
-    };
-    if !parts.iter().all(plain) {
+    if !parts.iter().all(|part| is_plain(part)) {
         return Err(Not::Unclear);
     }
     let package = if parts.is_empty() {

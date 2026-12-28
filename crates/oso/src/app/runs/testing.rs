@@ -21,6 +21,8 @@ use oso_core::editor::{NamedTest, TestsAsked};
 use oso_core::minibuffer::PromptId;
 
 use super::offered::{Row, bytes_of, inside};
+use super::program::Program;
+use super::python;
 use super::results::TestTool;
 use super::test_command::{Not, TestCommand, Which, test_command};
 use super::{App, Asked, NOT_TRUSTED, UserEvent};
@@ -30,7 +32,7 @@ use crate::commands::runs::COMPILE;
 #[derive(Debug, Default)]
 pub(super) struct Testing {
     /// The projects and the tools whose command was shown and run.
-    agreed: HashSet<(PathBuf, &'static str)>,
+    agreed: HashSet<(PathBuf, Program)>,
     /// The test command that ran last, by its root.
     last: HashMap<PathBuf, Row>,
     /// The command that a prompt shows now.
@@ -41,7 +43,8 @@ impl Testing {
     /// Notes that `row` runs for `root`, if it runs tests.
     pub(super) fn ran(&mut self, root: &Path, row: &Row) {
         if row.tests.is_some() {
-            self.agreed.insert((root.to_path_buf(), row.program));
+            self.agreed
+                .insert((root.to_path_buf(), row.program.clone()));
             self.last.insert(root.to_path_buf(), row.clone());
         }
     }
@@ -61,7 +64,7 @@ pub(crate) struct TestFound {
     /// It shows, whether or not it was before.
     show: bool,
     /// The command, or why there is none.
-    found: Result<Row, &'static str>,
+    found: Result<Row, String>,
 }
 
 /// The tests asked for, as their thread takes them.
@@ -101,10 +104,11 @@ impl App {
         };
         // All of them can be asked for where no file shows.
         let file = path.unwrap_or_else(|| self.editor.process_directory(buffer).join("-"));
+        let trusted = self.trusted_roots();
         self.look_on_thread(move |_, _| {
             let found = match trust.check() {
-                Ok(()) => found(&root, &file, &wanted).map_err(why),
-                Err(_) => Err(NOT_TRUSTED),
+                Ok(()) => found(&root, &file, &wanted, &trusted).map_err(why),
+                Err(_) => Err(NOT_TRUSTED.to_owned()),
             };
             UserEvent::RunTests(TestFound {
                 root,
@@ -113,6 +117,13 @@ impl App {
                 found,
             })
         });
+    }
+
+    /// The roots of the projects that the person trusts now.
+    pub(super) fn trusted_roots(&self) -> Vec<PathBuf> {
+        (self.editor.trust_list().into_iter())
+            .flat_map(|list| list.roots().iter().map(|root| root.path.clone()))
+            .collect()
     }
 
     /// Runs the test command that ran last for `root` again.
@@ -148,7 +159,7 @@ impl App {
             Ok(row) => row,
             Err(why) => return self.editor.echo(why),
         };
-        if !show && (self.runs.testing.agreed).contains(&(root.clone(), row.program)) {
+        if !show && (self.runs.testing.agreed).contains(&(root.clone(), row.program.clone())) {
             return self.run_row(root, row);
         }
         // The person went on: a prompt now would take keys meant for something else.
@@ -181,7 +192,7 @@ impl App {
 /// Whether oso reads the tests of files as `path`.
 fn has_tests(path: &Path) -> bool {
     let end = path.extension().and_then(|end| end.to_str());
-    matches!(end, Some("rs" | "go"))
+    matches!(end, Some("rs" | "go" | "py"))
 }
 
 /// Which of `tests`, by where they start, runs for `cursor`: the one that it is in, else the last
@@ -193,7 +204,7 @@ fn at_point(tests: &[NamedTest], cursor: usize) -> Option<usize> {
 }
 
 /// The command for `wanted` from `file`, under `root`, as a row.
-fn found(root: &Path, file: &Path, wanted: &Wanted) -> Result<Row, Not> {
+fn found(root: &Path, file: &Path, wanted: &Wanted, trusted: &[PathBuf]) -> Result<Row, Not> {
     let real = root.canonicalize().map_err(|_| Not::Package)?;
     let which = match wanted {
         Wanted::One(test) => Which::One(test),
@@ -201,14 +212,35 @@ fn found(root: &Path, file: &Path, wanted: &Wanted) -> Result<Row, Not> {
         Wanted::All => Which::All,
     };
     let there = |path: &Path| inside(path, &real).is_some_and(|path| path.is_file());
-    let command = test_command(root, file, which, &there)?;
-    let tests = tool_of(&command, &real)?;
+    let unnamed =
+        |test: &NamedTest| test.name.is_empty() || test.modules.iter().any(String::is_empty);
+    if matches!(wanted, Wanted::One(test) if unnamed(test)) {
+        return Err(if has_tests(file) {
+            Not::Unnamed
+        } else {
+            Not::Language
+        });
+    }
+    let python = file.extension().is_some_and(|end| end == "py");
+    let command = match test_command(root, file, which, &there) {
+        _ if python => None,
+        // A file of no language's asks for all of a Python project's.
+        Err(Not::Package) if python::is_project(root, &real, file) => None,
+        command => Some(command?),
+    };
+    let (command, tests) = match command {
+        Some(command) => {
+            let tests = tool_of(&command, &real)?;
+            (command, tests)
+        }
+        None => python::command(root, &real, file, which, trusted)?,
+    };
     Row::of_tests(root, command, tests).ok_or(Not::Unclear)
 }
 
 /// What reads the output of `command`.
 fn tool_of(command: &TestCommand, real: &Path) -> Result<TestTool, Not> {
-    if command.program != "go" {
+    if command.program != Program::Named("go") {
         return Ok(TestTool::Cargo);
     }
     let bytes = bytes_of(&command.directory.join("go.mod"), real).ok_or(Not::Package)?;
@@ -228,15 +260,21 @@ fn tool_of(command: &TestCommand, real: &Path) -> Result<TestTool, Not> {
 }
 
 /// What the echo area says of tests for which there is no command.
-fn why(not: Not) -> &'static str {
-    match not {
-        Not::Language => "oso runs the tests of Rust and Go files",
-        Not::Package => "No Cargo.toml or go.mod of this project is above this file",
+fn why(not: Not) -> String {
+    let why = match not {
+        Not::Language => "oso runs the tests of Rust, Go and Python files",
+        Not::Package => "No Cargo.toml, go.mod or file of a Python project is above this file",
         Not::Tests => "This file has no tests",
         Not::Unclear => {
             "This file's path does not tell which program its tests are in; C-c c c runs a command"
         }
-    }
+        Not::Unnamed => "This test's name is made as it runs; C-c c f runs the file",
+        Not::Function => {
+            "unittest runs only tests in a class, and this one is in none; pytest is not in a .venv here"
+        }
+        Not::Said(why) => return format!("No test ran: {why}"),
+    };
+    why.to_owned()
 }
 
 #[cfg(all(test, unix))]

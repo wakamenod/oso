@@ -346,6 +346,19 @@ Built on 2026-12-28. Nothing runs them yet.
   is known to be there without a name: were it left out, the test above it would run in its place.
 - **Not seen:** a name in a variable with a function in another, tests that a method of the project's own makes, and those in a `.vue` file.
 
+## Step 5b, as built: Python's tests
+
+Built on 2026-12-28. The author, 2026-12-28: a run may use `.venv/bin/python` of a trusted project, and a worktree without one its main
+repository's. `security.md` says what is checked of it, and what that does not stop.
+
+- **`pytest` where the environment has it,** as a file in its `site-packages` tells, else `unittest -v`. Nothing is run to find out.
+  Where a `pytest.ini`, a `conftest.py` or `[tool.pytest` in `pyproject.toml` names it and it is missing, oso says so: `unittest` would find other tests.
+- **The directory** is the nearest with a file that begins a Python project, such as `pyproject.toml`, else the root.
+- **Which Python** is found as the command is made, and again right before each start. If it is another one then, nothing runs.
+- **A failure's place** is the line in the test itself, not in a helper that it called. `next-error` still goes to the call that failed.
+- **Ended early:** a run that began and told no counts, as after `os._exit(0)`, though it ended with 0.
+- **A test without a known name** (step 5a) runs nothing at the cursor, in any language. oso says so, once it runs that language's tests.
+
 ## Changes to accepted ADRs
 
 Each holds from the step that builds it.

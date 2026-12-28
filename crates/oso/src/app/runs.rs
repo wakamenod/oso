@@ -56,6 +56,8 @@ mod moved;
 mod named;
 mod offered;
 mod places;
+pub(super) mod program;
+mod python;
 pub(super) mod read;
 pub(super) mod results;
 mod shown;
@@ -293,7 +295,8 @@ impl App {
                     return self.editor.echo(NOT_TRUSTED);
                 };
                 What::Named {
-                    program: row.program,
+                    program: row.program.clone(),
+                    trusted: self.trusted_roots(),
                     words: row.words.clone(),
                     tests: row.tests.clone(),
                     trust,

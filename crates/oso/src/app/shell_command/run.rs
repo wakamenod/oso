@@ -32,6 +32,7 @@ use oso_platform::process::{self, Executable, Sink, Source, Spawn};
 
 use super::text::{Decoder, End};
 use crate::app::runs::Results;
+use crate::app::runs::program::{PYTHON, Program};
 use crate::app::runs::read::{Reader, split_front};
 use crate::app::runs::results::{self, TestTool};
 use crate::app::{UserEvent, Waker};
@@ -90,14 +91,16 @@ pub(in crate::app) enum What {
         file: PathBuf,
         trust: TrustedRoot,
     },
-    /// The program `program`, one of oso's own few names, with `words`, which a file of a project
+    /// The program `program`, one of oso's own few names or the project's Python, with `words`, which a file of a project
     /// that the person trusts named (ADR 0361).
     Named {
-        program: &'static str,
+        program: Program,
         words: Vec<String>,
         /// The tool whose tests it runs, by which its output is read.
         tests: Option<TestTool>,
         trust: TrustedRoot,
+        /// The roots that the person trusts as it starts, for a worktree's main repository.
+        trusted: Vec<PathBuf>,
     },
 }
 
@@ -323,9 +326,17 @@ fn program(what: &What, shell: Executable) -> Result<(Executable, Vec<OsString>)
             program,
             words,
             trust,
+            trusted,
             tests: _,
         } => {
-            let program = trusted_program(program, trust)?;
+            trust.check()?;
+            let program = match program {
+                Program::Named(name) => trusted_program(name, trust)?,
+                Program::Python(python) => match python.executable(trust.path(), trusted)? {
+                    Some(program) => program,
+                    None => trusted_program(PYTHON, trust)?,
+                },
+            };
             Ok((program, words.iter().map(OsString::from).collect()))
         }
     }

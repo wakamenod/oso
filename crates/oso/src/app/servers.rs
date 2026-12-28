@@ -20,6 +20,7 @@ mod documents;
 mod find;
 #[cfg(target_os = "macos")]
 pub(in crate::app) use find::developer_dir;
+pub(in crate::app) use find::{has_venv, interpreter};
 mod format;
 mod gate;
 mod hints;
