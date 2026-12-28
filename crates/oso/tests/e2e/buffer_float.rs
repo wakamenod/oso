@@ -1,7 +1,7 @@
 //! A float that shows a buffer in the running app (ADR 0193), on `dev-buffer-float`'s stand-in
-//! buffer: it draws over the text, `get-state` names it and reads the window beneath, `q` closes
-//! it, any other key closes it and acts beneath, and one opened under a prompt waits for it to
-//! close. The dev socket's keys and commands stand in for the person's.
+//! buffer, of text to read: it draws over the text, `get-state` names it and reads the window
+//! beneath, `q` closes it, keys move, search and copy in it, any other does nothing, and one opened
+//! under a prompt waits for it to close. The dev socket's keys and commands stand in for the person's.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test: its place, its
 //! keys and its hiding have their own tests.
@@ -47,12 +47,34 @@ fn a_buffer_float_draws_over_the_text_and_keys_close_it() {
     assert_eq!(float(&state), &Value::Null);
     assert_eq!(cursor(&state), (0, 0), "q does nothing more");
 
-    // Any other key closes it and does what it does in the window beneath.
-    app.run_command("dev-buffer-float", None).unwrap();
-    app.send_keys("C-n");
+    // Keys that read act in it, and nothing beneath moves: a search, a region and its copy.
+    app.run_command("dev-buffer-float", Some(4)).unwrap();
+    let resting = app.screenshot();
+    app.send_keys("C-n C-s f l o a t");
+    let found = app.screenshot();
+    assert!(
+        found.differs_in(&resting, 0..found.height) > 0,
+        "the match shows in the float"
+    );
+    app.send_keys("RET C-SPC C-a M-w");
     let state = app.state();
-    assert_eq!(float(&state), &Value::Null);
-    assert_eq!(cursor(&state), (1, 0));
+    assert_eq!(float(&state)["shown"], true);
+    assert_eq!(cursor(&state), (0, 0), "nothing beneath moves");
+    assert_eq!(
+        state["kill_ring"]["newest"]["pieces"],
+        json!(["dev float"]),
+        "from the match's end to its line's start"
+    );
+    // Any other key does nothing, and says what closes it.
+    app.send_keys("C-k");
+    let state = app.state();
+    assert_eq!(float(&state)["shown"], true);
+    assert_eq!(state["echo"], "C-k does nothing here: q closes the float");
+    // A region goes before the float.
+    app.send_keys("C-SPC C-n C-g");
+    assert_eq!(float(&app.state())["shown"], true);
+    app.send_keys("C-g");
+    assert_eq!(float(&app.state()), &Value::Null);
 }
 
 #[test]

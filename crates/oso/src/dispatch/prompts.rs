@@ -578,6 +578,10 @@ impl Dispatcher {
             editor.message(format!("No command named {name}"));
             return Effects::default();
         };
+        // Given in a float of text to read, it runs there only if it reads (ADR 0193).
+        if let Some(effects) = self.reading_takes(editor, id, name) {
+            return effects;
+        }
         let (effects, _) = self.run_or_read(editor, id, args, Invocation::default());
         effects
     }

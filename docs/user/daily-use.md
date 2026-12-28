@@ -423,6 +423,19 @@ keeps it open, and the wheel over it scrolls it. A click outside it closes it, a
 where you clicked. The completion popup and a language server's description at point stay
 open for a click over them too.
 
+### Reading a float's text
+
+In a float that shows text to read, a test's results, side questions or the usage view, the cursor
+moves and the text can be used as in a window: `C-n`, `C-p`, `M-<`, `C-v` and the other motions,
+`C-SPC` and `C-x C-x`, `M-w` to copy, `C-s` and `C-r`, `M-s l`, `M-g g` and the avy jumps. `SPC` and
+`DEL` scroll. Your own keys for these commands work there too.
+
+`C-g` ends a search, then hides the region, then closes the float; `q` closes it at once. `C-x o` and
+the `windmove-` commands close it and go to the other window. Any other key does nothing there, and
+the echo area says that `q` closes the float. `M-x` opens over it, and what you name there runs only if
+it is one of these commands. Text that comes while you read leaves the cursor and the region where
+they are; with the cursor at the end, the float follows what comes.
+
 ## Saving
 
 `C-x C-s` adds a final newline if the file lacks one. It can also delete trailing spaces and tabs,
@@ -2604,8 +2617,8 @@ are not in `M-x` and `C-c j` is unbound. oso never downloads or updates `je`.
 - `t` (`jejeje-test`) builds the current file and runs `je test` on the samples in its
   directory's `test/`, as `[jejeje.run]` below says. The output shows in a float at the centre
   as it comes, AC, WA, TLE, RE and SKIP in colour, and the echo area says how many passed. In
-  the float, `t` runs the test again, `C-v`, `M-v`, `SPC` and `DEL` scroll, and `q` or `C-g`
-  closes it; any other key closes it and does what it does in the file. With `C-u`, the run
+  the float, `t` runs the test again, `SPC` and `DEL` scroll, and `q` closes it; you can move in
+  it, search and copy, as [below](#reading-a-floats-text). With `C-u`, the run
   command is asked first, in place of the file's own (`{file}` and the others work there too).
   The file is tested as saved. A test still running stops when another starts, and when oso
   quits.

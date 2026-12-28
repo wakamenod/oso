@@ -97,11 +97,12 @@ fn a_prompt_a_question_a_search_a_menu_and_a_jump_stay_open_and_zoom() {
     }
 }
 
-/// A float closes for any key it does not bind (ADR 0193), but not for a zoom.
+/// A list's float closes for any key it does not bind (ADR 0193), but not for a zoom.
 #[test]
 fn a_float_stays_open_and_zooms() {
     let (mut d, mut editor) = at("one two one\n", &[0]);
-    let id = super::buffer_float_tests::floating(&mut editor);
+    let list = oso_core::buffer::Mode::PageList;
+    let id = super::buffer_float_tests::floating_in(&mut editor, list);
     send(&mut d, &mut editor, "M-= M-+ M--");
     assert_eq!((editor.text_size(), editor.buffer_float()), (140, Some(id)));
     // `C-x` is a key like any other to it: the float closes, and the keys go on beneath.

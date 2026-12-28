@@ -962,7 +962,9 @@ a buffer in a float with no window, which `C-v` and `M-v` scroll and any other k
 the prompts', selected while it shows, at a place and size its owner gives
 ([ADR 0193](adr/0193-a-float-that-shows-a-buffer-and-a-date-prompt.md)): its mode's keys come
 first, then its own, and any other key closes it and goes to the tiled window beneath, which
-`Editor::tiled` and `get-state` speak of. A menu (hydra/transient-style) is a float with no window or
+`Editor::tiled` and `get-state` speak of. In one of text to read, as a test's results, the commands
+that move and read act as in a tiled window, a move to another window closes it, and any other does
+nothing. A menu (hydra/transient-style) is a float with no window or
 buffer, whose heads act on the window beneath ([ADR 0117](adr/0117-menus.md)). The open menus are
 the dispatcher's, a stack over the set the first came from, and their keys come first while one
 is open; the app draws the one on top over the tiled panes. A command never

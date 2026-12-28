@@ -12,6 +12,8 @@
 //!   are drawn in it.
 //! - A command that selects another window, or shows another buffer in the window beneath,
 //!   closes it; the host then drops the copy.
+//! - A float of text to read (`reading`) is a window keys act in as the copy's is, and is left
+//!   as it is.
 
 use super::{BufferFloat, FloatRefused, Shows};
 use crate::buffer::{BufferId, Mode};
@@ -91,16 +93,17 @@ impl Editor {
         self.follow_window(index);
     }
 
-    /// The buffer float's window, while it shows a terminal's copy (ADR 0268).
-    pub(in crate::editor) fn copy_float(&self) -> Option<WindowId> {
+    /// The buffer float's window, while it shows a terminal's copy (ADR 0268) or text to read
+    /// (ADR 0193).
+    pub(in crate::editor) fn text_float(&self) -> Option<WindowId> {
         let float = self.buffer_float.as_ref()?;
-        (float.shows == Shows::TerminalCopy).then_some(float.window)
+        float.shows.takes_keys().then_some(float.window)
     }
 
-    /// The index of the buffer float's window while it shows a terminal's copy and keys act in
-    /// it: it is selected, or a prompt opened from it is open over it.
-    pub(in crate::editor) fn copy_float_keys(&self) -> Option<usize> {
-        let window = self.copy_float()?;
+    /// The index of [`Editor::text_float`]'s window while keys act in it: it is selected, or a
+    /// prompt opened from it is open over it.
+    pub(in crate::editor) fn text_float_keys(&self) -> Option<usize> {
+        let window = self.text_float()?;
         let index = self.window_index(window)?;
         let keys = match self.prompts.first() {
             Some(outermost) => outermost.beneath == window,
@@ -109,32 +112,32 @@ impl Editor {
         keys.then_some(index)
     }
 
-    /// The regions of the buffer float's window `id` while it shows a terminal's copy: its text
-    /// area alone, no gutter, status row or divider (ADR 0268).
-    pub(in crate::editor) fn copy_float_regions(&self, id: WindowId) -> Option<WindowRegions> {
+    /// The regions of [`Editor::text_float`]'s window, if it is `id`: its text area alone, no
+    /// gutter, status row or divider (ADR 0268).
+    pub(in crate::editor) fn text_float_regions(&self, id: WindowId) -> Option<WindowRegions> {
         let float = self.buffer_float.as_ref()?;
-        if float.shows != Shows::TerminalCopy || float.window != id {
+        if !float.shows.takes_keys() || float.window != id {
             return None;
         }
         let text = buffer_float_regions(self.float_anchor(float.family), float.place).inner;
         Some(WindowRegions::bare(CellRect { columns: 0, ..text }, text))
     }
 
-    /// What the tiled window `beneath` shows, for a copy's float, which closes once it shows
-    /// another buffer (ADR 0268).
+    /// What the tiled window `beneath` shows, for [`Editor::text_float`]'s float, which closes
+    /// once it shows another buffer (ADR 0268).
     fn beneath_shows(&self, beneath: WindowId) -> Option<BufferId> {
         self.window_by_id(beneath)
             .map(crate::window::Window::buffer)
     }
 
-    /// Whether a command left the copy's float (ADR 0268): it selected another window with
-    /// nothing over the float, or showed another buffer in the window beneath. Closing it is
+    /// Whether a command left [`Editor::text_float`]'s float (ADR 0268): it selected another
+    /// window with nothing over the float, once that had the keys, or showed another buffer in the window beneath. Closing it is
     /// the caller's.
-    pub(super) fn left_copy_float(&self, float: &BufferFloat, index: usize) -> bool {
-        if float.shows != Shows::TerminalCopy {
+    pub(super) fn left_text_float(&self, float: &BufferFloat, index: usize) -> bool {
+        if !float.shows.takes_keys() {
             return false;
         }
-        let elsewhere = self.nothing_over_float() && self.selected != index;
+        let elsewhere = float.taken && self.nothing_over_float() && self.selected != index;
         elsewhere || self.beneath_shows(float.beneath) != float.beneath_shows
     }
 }

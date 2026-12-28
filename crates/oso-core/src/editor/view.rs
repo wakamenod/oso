@@ -270,9 +270,10 @@ impl Editor {
     }
 
     /// The window `id` in the tree, the buffer it shows and its regions, if it has them; or the
-    /// buffer float's window while it shows a terminal's copy, which is drawn as one (ADR 0268).
+    /// buffer float's window while it shows a terminal's copy, which is drawn as one (ADR 0268),
+    /// or text to read (ADR 0193).
     pub(super) fn window_in_tree(&self, id: WindowId) -> Option<(&Window, &Buffer, WindowRegions)> {
-        let regions = (self.regions(id).copied()).or_else(|| self.copy_float_regions(id))?;
+        let regions = (self.regions(id).copied()).or_else(|| self.text_float_regions(id))?;
         let window = self.window_by_id(id)?;
         Some((window, self.shown(window), regions))
     }
@@ -281,8 +282,8 @@ impl Editor {
     /// current line's band, the flash and isearch's matches (ADR 0112). `None` for any other
     /// window. Beneath a prompt the window it came from keeps them, as Emacs keeps them in the
     /// minibuffer's selected window, though its cursor is hollow and its modeline inactive
-    /// (ADR 0072, ADR 0097). The float's window, while keys act in the terminal's copy it shows,
-    /// has them too (ADR 0268).
+    /// (ADR 0072, ADR 0097). The float's window, while keys act in the terminal's copy or the
+    /// text to read it shows, has them too (ADR 0268, ADR 0193).
     pub(super) fn selected_in_tree(
         &self,
         id: WindowId,
@@ -292,15 +293,15 @@ impl Editor {
     }
 
     /// The window keys and text commands act in: the selected tiled window, or the one beneath
-    /// the prompts, or the buffer float's while keys act in the terminal's copy it shows
-    /// (ADR 0268).
+    /// the prompts, or the buffer float's while keys act in the terminal's copy or the
+    /// text to read it shows (ADR 0268, ADR 0193).
     pub(super) fn keys_window_id(&self) -> WindowId {
         self.windows[self.keys_window_index()].id()
     }
 
     /// The index of [`Editor::keys_window_id`]'s window.
     pub(super) fn keys_window_index(&self) -> usize {
-        self.copy_float_keys().unwrap_or_else(|| self.tiled_index())
+        self.text_float_keys().unwrap_or_else(|| self.tiled_index())
     }
 
     /// The cells of the text area of the window `id` that its regions take, as `screen` shows
@@ -470,10 +471,10 @@ impl Editor {
 
     /// [`Editor::restore_positions`] for the tiled window `id`, selected or not, as a restart
     /// puts back each window's (ADR 0112), or for the buffer float's while it shows a terminal's
-    /// copy (ADR 0268). Does nothing for any other window.
+    /// copy or text to read (ADR 0268). Does nothing for any other window.
     pub fn restore_positions_in(&mut self, id: WindowId, selections: SelectionSet, scroll: Scroll) {
-        let copy_float = self.copy_float() == Some(id);
-        let Some(index) = (self.window_index(id)).filter(|&i| i < self.tiled_count() || copy_float)
+        let text_float = self.text_float() == Some(id);
+        let Some(index) = (self.window_index(id)).filter(|&i| i < self.tiled_count() || text_float)
         else {
             return;
         };

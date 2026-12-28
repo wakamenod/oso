@@ -10,6 +10,8 @@
 //!   as Emacs recentres a point that left the window.
 //! - A buffer that may hold secrets, or one not judged yet, is never drawn: the window draws its
 //!   own, where it is.
+//! - Nor is the text of a float of text to read, which agents never see, in the window beneath it
+//!   (ADR 0193).
 //! - While a search's first rows are on their way, the last place stays, so that each key does
 //!   not show the window's own place for a moment.
 //! - `consult-goto-line`'s prompt (`M-g M-g`, PR D) shows the line typed, at its start or at
@@ -123,7 +125,9 @@ impl Editor {
         } else {
             (self.selected_place()).or_else(|| self.selected_line_place())
         };
-        let wanted = wanted.filter(|(id, _)| self.safe_behind(*id));
+        let wanted = wanted
+            .filter(|_| !self.over_reading_float())
+            .filter(|(id, _)| self.safe_behind(*id));
         let Some((id, at)) = wanted else {
             let kept = self.search_pending() && self.place_stand_in().is_some();
             if !kept {

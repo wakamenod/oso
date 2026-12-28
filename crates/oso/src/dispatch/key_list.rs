@@ -281,21 +281,27 @@ impl Dispatcher {
     /// What the list says of `binding`, the one of `keys`, with no keys yet: the words of
     /// `[key-list.labels]` first, then oso's own, then a command's or a menu's name.
     fn says(&self, editor: &Editor, keys: &[KeyPress], binding: Binding<'_>) -> Option<Found> {
+        // In a float of text to read, only what does something there (ADR 0193).
+        let reading = editor.buffer_float_reads();
+        let runs = |id| !reading || self.runs_from_reading(editor, id);
         let label = self.key_list.label(keys).map(str::to_owned);
         let (command, named, name) = match binding {
-            Binding::Command(id) if !self.hides(editor, id) => {
+            Binding::Command(id) if !self.hides(editor, id) && runs(id) => {
                 let name = self.registry.get(id)?.name;
                 (Some(id), key_names::command(name), name.to_owned())
             }
             Binding::Prefix(sub) => {
                 let mut count = 0;
-                sub.bindings(|_, _| count += 1);
-                sub.menu_bindings(|_, _| count += 1);
+                sub.bindings(|_, id| count += usize::from(runs(id)));
+                sub.menu_bindings(|_, _| count += usize::from(!reading));
+                if reading && count == 0 {
+                    return None;
+                }
                 let more = if count == 1 { "key" } else { "keys" };
                 let named = key_names::prefix(&display_keys(keys).to_string());
                 (None, named, format!("{count} more {more}"))
             }
-            Binding::Menu(id) if !self.hides_menu(editor, id) => {
+            Binding::Menu(id) if !self.hides_menu(editor, id) && !reading => {
                 let menu = self.menus_in_force().get(id)?;
                 (None, key_names::menu(menu.name()), menu.title().to_owned())
             }

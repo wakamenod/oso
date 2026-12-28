@@ -5395,6 +5395,9 @@ pub fn oso_core::editor::Editor::current(&self) -> (&oso_core::window::Window, &
 pub fn oso_core::editor::Editor::current_mut(&mut self) -> (&mut oso_core::window::Window, &oso_core::buffer::Buffer)
 pub fn oso_core::editor::Editor::window(&self) -> &oso_core::window::Window
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::buffer_float_reads(&self) -> bool
+pub fn oso_core::editor::Editor::rewrite_internal_text(&mut self, oso_core::buffer::BufferId, &str, oso_core::syntax::Highlights)
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::buffer_named(&self, &str) -> core::option::Option<oso_core::buffer::BufferId>
 pub fn oso_core::editor::Editor::buffers(&self) -> impl core::iter::traits::iterator::Iterator<Item = (oso_core::buffer::BufferId, &oso_core::buffer::Buffer)>
 pub fn oso_core::editor::Editor::home(&self) -> core::option::Option<&std::path::Path>

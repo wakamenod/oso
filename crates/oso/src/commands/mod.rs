@@ -44,7 +44,7 @@ pub use projects::PROJECTS_LIST;
 pub use sql::{DIALECTS_LIST, dialect_rows};
 pub use view::TRUNCATE_LINES;
 pub use windows::COMMANDS as WINDOW_COMMANDS;
-mod buffer_float;
+pub(crate) mod buffer_float;
 pub(crate) mod enghi;
 pub(crate) mod files;
 pub(crate) mod flutter;
@@ -1291,6 +1291,7 @@ mod tests {
         "github-issues",
         // A buffer float's key, which the person types (ADR 0193).
         "buffer-float-close",
+        "buffer-float-quit",
         // Whitespace's marks, which show lookalike spaces (ADR 0097).
         "global-whitespace-mode",
         // It writes the clipboard (ADR 0231).

@@ -242,14 +242,16 @@ pub fn prompt(prompt: &Prompt) -> PromptSeen<'_> {
 }
 
 /// The echo area's line, if it may be told: never while a buffer that may hold secrets is
-/// shown, keys are withheld or in progress, or a search began around one; and not while an
-/// input method composes in isearch (ADR 0085, ADR 0158).
+/// shown, keys are withheld or in progress, or a search began around one; not while a search or a
+/// jump goes on in a buffer withheld from agents, whose words its string may hold (ADR 0193); and
+/// not while an input method composes in isearch (ADR 0085, ADR 0158).
 pub fn echo(editor: &Editor) -> Option<String> {
     if editor.shows_secret()
         || editor.echo_withheld()
         || editor.keys_withheld()
         || editor.shows_keys_in_progress()
         || super::state::searches_around_secret(editor)
+        || searches_withheld(editor)
     {
         return None;
     }
@@ -259,6 +261,13 @@ pub fn echo(editor: &Editor) -> Option<String> {
         .composed
         .is_none_or(|range| range.is_empty())
         .then_some(status.echo)
+}
+
+/// Whether isearch, a jump or query-replace is on in a buffer withheld from agents.
+fn searches_withheld(editor: &Editor) -> bool {
+    let searches =
+        editor.isearch().is_some() || editor.jump().is_some() || editor.replace().is_some();
+    searches && editor.current().1.withheld_from_agents()
 }
 
 #[cfg(test)]

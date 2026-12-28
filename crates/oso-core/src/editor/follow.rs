@@ -102,6 +102,9 @@ pub(super) enum Selected {
     /// at the end of the text stays there, and any other follows as a marker. What a person set
     /// there stays.
     Tail,
+    /// The host wrote where a person reads (ADR 0193): every cursor and mark stays where it is,
+    /// before what comes in at it.
+    Kept,
     /// Rows came in above a native session's (ADR 0341): every place stays on the text after them.
     Above,
 }
@@ -193,6 +196,7 @@ impl Editor {
             let edited = match selected {
                 Selected::Edited | Selected::Logged => index == self.selected,
                 Selected::Tail => self.at_native_end(index),
+                Selected::Kept => false,
                 Selected::Above => true,
             };
             let bias = if edited { Bias::Right } else { Bias::Left };
