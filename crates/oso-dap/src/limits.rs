@@ -3,6 +3,8 @@
 //!
 //! Must not depend on: anything else in the crate.
 
+use std::time::Duration;
+
 use oso_core::display_map::cell::is_invisible;
 
 /// The most bytes of the name of a command, an event or a reason; a longer one is no known one.
@@ -27,6 +29,48 @@ pub const VALUE_BYTES_MAX: usize = 4 << 10;
 pub const WORDS_BYTES_MAX: usize = 4 << 10;
 /// The longest path read of a source; a longer one is no path.
 pub const PATH_BYTES_MAX: usize = 4 << 10;
+
+/// The most files whose breakpoints a session holds.
+pub const FILES_MAX: usize = 1000;
+/// The most questions about a stop that wait for their answers at once.
+pub const ASKS_MAX: usize = 32;
+/// The most messages that wait to be written; past it the adapter does not read, and the session ends.
+pub const WRITES_MAX: usize = 2048;
+/// The most messages read that the session has not looked at yet; the reader then waits, and so does
+/// an adapter that writes on.
+pub const READS_MAX: usize = 4;
+/// The window in which an adapter's messages are counted, but for a program's output.
+pub const FLOOD_WINDOW: Duration = Duration::from_secs(10);
+/// The most of them within [`FLOOD_WINDOW`]; past it the session ends.
+pub const FLOOD_MESSAGES_MAX: usize = 10_000;
+/// The most bytes of output that wait for the UI; the oldest go.
+pub const OUTPUT_BYTES_MAX: usize = 8 << 20;
+/// The most changed breakpoints that wait for the UI; the rest are let go.
+pub const MOVED_MAX: usize = 1000;
+/// The most refused requests told to the UI at once.
+pub const REFUSED_MAX: usize = 16;
+/// The most bytes kept of an adapter's error stream, the last ones.
+pub const ERRORS_BYTES_MAX: usize = 256 << 10;
+/// The most lines of it that are told at the end, the last ones.
+pub const ERROR_LINES_MAX: usize = 20;
+/// The most processes noted as an adapter's, itself left out.
+pub const PROCESSES_MAX: usize = 256;
+
+// The waits reach a session as `session::Waits`, whose `Default` is these; tests pass shorter ones.
+
+/// How long `initialize` may take.
+pub const INITIALIZE_WAIT: Duration = Duration::from_secs(60);
+/// How long an answer about a stop may take, and a pause.
+pub const ANSWER_WAIT: Duration = Duration::from_secs(10);
+/// How long each step of the end may take: the adapter's answer to `disconnect`, its own end once its
+/// input is closed, its end after `SIGTERM`, and after `SIGKILL`.
+pub const END_WAIT: Duration = Duration::from_secs(5);
+/// How often the session looks whether its adapter still runs, as something else may hold its output
+/// open.
+pub const ALIVE_INTERVAL: Duration = Duration::from_millis(500);
+/// How often at most the session looks for the processes that its adapter started, but at the end. One
+/// put off is made up for within [`ALIVE_INTERVAL`].
+pub const LOOK_INTERVAL: Duration = Duration::from_millis(100);
 
 /// `text` as one line of at most `max` bytes, `…` at its end if it was cut, with each character that
 /// no eye sees written out, `\n` and `\u{202e}` as examples. So no value can break a row, hide a

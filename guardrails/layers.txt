@@ -195,8 +195,10 @@ limits
 
 [oso-dap]
 # The debug adapter client (ADR 0371): what oso asks (`ask`), what an adapter tells (`answer`), and
-# the outside of both (`message`), within the bounds in `limits`.
+# the outside of both (`message`), within the bounds in `limits`. A session's threads (`session`) are
+# over them.
 crate
+session
 answer ask message
 limits
 

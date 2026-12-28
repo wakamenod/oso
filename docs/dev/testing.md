@@ -703,7 +703,7 @@ agent sessions' rules engine (`sessions::fuzz_tests`), a native session's reques
 (`sessions::native::request::fuzz_tests` of calls and `request::questions::fuzz_tests` of
 questions and their choices, and the transcript's end with both,
 `permissions::request::tail_tests`, ADR 0182) and each module of `oso-lsp`
-(`<module>::tests::fuzz`, ADR 0138) and of `oso-dap` (ADR 0371). Each runs in `just ci` with proptest's default cases;
+(`<module>::tests::fuzz`, ADR 0138) and of `oso-dap` (ADR 0371), whose `session::course::tests::any` also puts them in any order. Each runs in `just ci` with proptest's default cases;
 `PROPTEST_CASES=200000 cargo test -p <crate> --release <path>` runs one for long.
 
 ## CI

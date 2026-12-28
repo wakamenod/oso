@@ -1,0 +1,536 @@
+//! A debugging session against the fake adapter (ADR 0371): `oso-dap`'s thread starts it in its own
+//! group, goes through the start, a stop and the end, keeps to its waits, refuses what it asks, and
+//! leaves no process, however the adapter behaves. The fake is a binary of this crate's dev builds, so
+//! these tests are here.
+//!
+//! Must not depend on: the app, the editor or the configuration; these drive the client's `Session`
+//! directly. No test starts a real debugger.
+
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, Receiver};
+use std::time::{Duration, Instant};
+use std::{env, fs};
+
+use oso_dap::answer::OutputKind;
+use oso_dap::ask::{FileBreakpoints, Launch};
+use oso_dap::session::{
+    Answer, Found, Gate, News, Order, Over, Report, Session, Stand, State, Waits,
+};
+use oso_platform::process::Executable;
+use serde_json::{Value, json};
+
+/// A shorter end than `limits`', for the tests that reach its waits. A start is never hurried but where
+/// it is what is tested: a busy machine takes seconds for one.
+const SHORT: Waits = Waits {
+    initialize: Duration::from_secs(60),
+    answer: Duration::from_secs(10),
+    end: Duration::from_millis(500),
+};
+
+/// How long a test waits for what must come.
+const LIMIT: Duration = Duration::from_secs(30);
+
+struct Seen {
+    session: Session,
+    woken: Receiver<()>,
+    state: State,
+    news: Vec<News>,
+    errors: Vec<String>,
+    dir: PathBuf,
+}
+
+/// A fresh directory for one test.
+fn scratch(name: &str) -> PathBuf {
+    let dir = fs::canonicalize(env::temp_dir())
+        .unwrap()
+        .join(format!("oso-debug-{}-{name}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir(&dir).unwrap();
+    dir
+}
+
+fn fake() -> &'static str {
+    env!("CARGO_BIN_EXE_fake-debug-adapter")
+}
+
+/// The fake, with the script that [`started`] wrote.
+fn found(dir: &Path, program: &str, args: &[&str]) -> Found {
+    Found {
+        adapter: Executable::absolute(program).unwrap(),
+        args: args.iter().map(Into::into).collect(),
+        cwd: dir.to_owned(),
+        root: dir.to_owned(),
+        inherit: Vec::new(),
+        launch: Launch::lldb(&dir.join("prog"), &["a b".into()], dir).unwrap(),
+    }
+}
+
+fn started(name: &str, script: &Value, waits: Waits) -> Seen {
+    gated(name, script, waits, |dir| {
+        Box::new(move || Ok(found(&dir, fake(), &["script.json"])))
+    })
+}
+
+/// The fake, started by a shell that does `first` before it becomes it.
+#[cfg(unix)]
+fn started_after(name: &str, first: &str, script: &Value, waits: Waits) -> Seen {
+    let line = format!("{first}\nexec \"$0\" script.json");
+    gated(name, script, waits, |dir| {
+        Box::new(move || Ok(found(&dir, "/bin/sh", &["-c", &line, fake()])))
+    })
+}
+
+fn gated(name: &str, script: &Value, waits: Waits, gate: impl FnOnce(PathBuf) -> Gate) -> Seen {
+    let dir = scratch(name);
+    fs::write(dir.join("script.json"), script.to_string()).unwrap();
+    let (wake, woken) = mpsc::channel();
+    let wake = Box::new(move || {
+        let _ = wake.send(());
+    });
+    Seen {
+        session: Session::start(1, gate(dir.clone()), wake, waits).unwrap(),
+        woken,
+        state: State::Starting,
+        news: Vec::new(),
+        errors: Vec::new(),
+        dir,
+    }
+}
+
+impl Seen {
+    /// Takes reports until `done`.
+    fn until(&mut self, what: &str, done: impl Fn(&Self) -> bool) {
+        let deadline = Instant::now() + LIMIT;
+        while !done(self) {
+            let left = deadline.saturating_duration_since(Instant::now());
+            assert!(
+                self.woken.recv_timeout(left).is_ok(),
+                "no {what}: {:?} {:?}",
+                self.state,
+                self.news
+            );
+            if let Some(report) = self.session.take_report() {
+                let Report {
+                    state,
+                    news,
+                    errors,
+                    ..
+                } = report;
+                self.state = state;
+                self.news.extend(news);
+                self.errors.extend(errors);
+            }
+        }
+    }
+
+    fn runs(&mut self) {
+        self.until("running program", |seen| seen.state == State::Running);
+    }
+
+    fn stands(&mut self) -> Stand {
+        self.until("stop", |seen| matches!(seen.state, State::Standing(_)));
+        match &self.state {
+            State::Standing(stand) => stand.clone(),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    fn until_file(&self, name: &str) {
+        let deadline = Instant::now() + LIMIT;
+        while !self.dir.join(name).exists() {
+            assert!(Instant::now() < deadline, "no {name}");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    /// How it was over, and the commands the adapter was asked, in order.
+    fn ended(&mut self) -> (Over, Vec<String>) {
+        self.until("end", |seen| matches!(seen.state, State::Ended(_)));
+        let State::Ended(over) = &self.state else {
+            unreachable!()
+        };
+        let asked = (self.errors.iter())
+            .filter_map(|line| line.strip_prefix("asked "))
+            .filter_map(|line| line.split(' ').next())
+            .map(str::to_owned)
+            .collect();
+        (over.clone(), asked)
+    }
+}
+
+impl Drop for Seen {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.dir);
+    }
+}
+
+#[test]
+fn a_program_is_started_stopped_looked_at_and_ended() {
+    let script = json!([
+        {"on": "configurationDone", "do": [
+            {"reply": null},
+            {"event": "process", "body": {"systemProcessId": 1}},
+            {"event": "output", "body": {"category": "stdout", "output": "hello\n"}},
+            {"event": "stopped", "body": {"reason": "breakpoint", "threadId": 5}}
+        ]},
+        {"on": "stackTrace", "do": [{"reply": {"stackFrames": [
+            {"id": 1, "name": "main", "line": 4, "source": {"path": "/p/a.c"}}]}}]},
+        {"on": "next", "do": [
+            {"event": "stopped", "body": {"reason": "step", "threadId": 5}},
+            {"reply": null}
+        ]}
+    ]);
+    let mut seen = started("whole", &script, Waits::default());
+    let file = FileBreakpoints::new(Path::new("/p/a.c"), &[3]).unwrap();
+    seen.session.breakpoints(file.clone());
+    assert_eq!(seen.stands().number, 1);
+    seen.session.order(1, Order::Frames { thread: 5, from: 0 });
+    seen.until("frames", |seen| {
+        matches!(seen.news.last(), Some(News::Told(_)))
+    });
+    let Some(News::Told(told)) = seen.news.pop() else {
+        unreachable!()
+    };
+    let Answer::Frames(frames) = told.answer else {
+        panic!("{told:?}");
+    };
+    assert_eq!(frames.frames[0].row, Some(3));
+    let output = News::Output(OutputKind::Program, "hello\n".into());
+    assert!(seen.news.contains(&output), "{:?}", seen.news);
+    let placed = |news: &News| {
+        matches!(news, News::Placed(told, Ok(placed))
+            if *told == file && placed[0].verified && placed[0].row == Some(3))
+    };
+    assert!(seen.news.iter().any(placed), "{:?}", seen.news);
+
+    seen.session.order(1, Order::Next { thread: 5 });
+    seen.until(
+        "second stop",
+        |seen| matches!(&seen.state, State::Standing(stand) if stand.number == 2),
+    );
+    seen.session.end();
+    let (over, asked) = seen.ended();
+    assert_eq!(over, Over::Asked);
+    assert_eq!(
+        asked,
+        [
+            "initialize",
+            "launch",
+            "setBreakpoints",
+            "configurationDone",
+            "stackTrace",
+            "next",
+            "disconnect"
+        ]
+    );
+}
+
+#[test]
+fn an_adapter_that_ends_when_asked_is_waited_for_no_longer() {
+    let waits = Waits {
+        end: Duration::from_secs(60),
+        ..Waits::default()
+    };
+    let mut seen = started("prompt", &json!([]), waits);
+    seen.runs();
+    let began = Instant::now();
+    seen.session.end();
+    assert_eq!(seen.ended().0, Over::Asked);
+    assert!(began.elapsed() < waits.end);
+}
+
+#[test]
+fn a_program_that_ends_ends_the_session_with_its_code() {
+    let script = json!([{"on": "configurationDone", "do": [
+        {"reply": null},
+        {"event": "exited", "body": {"exitCode": 3}},
+        {"event": "terminated"}
+    ]}]);
+    let mut seen = started("code", &script, Waits::default());
+    let (over, asked) = seen.ended();
+    assert_eq!(over, Over::Program(Some(3)));
+    assert_eq!(asked.last().unwrap(), "disconnect");
+}
+
+#[test]
+fn a_gate_that_says_no_starts_nothing() {
+    let mut seen = gated("gate", &json!([]), SHORT, |_| {
+        Box::new(|| Err("the project is not trusted".into()))
+    });
+    let no = Over::Failed("the project is not trusted".into());
+    assert_eq!(seen.ended(), (no, Vec::new()));
+}
+
+#[cfg(unix)]
+#[test]
+fn an_adapter_that_is_no_program_is_told() {
+    use std::os::unix::fs::PermissionsExt;
+    let mut seen = gated("none", &json!([]), SHORT, |dir| {
+        let none = dir.join("none");
+        fs::write(&none, "no program").unwrap();
+        fs::set_permissions(&none, fs::Permissions::from_mode(0o700)).unwrap();
+        Box::new(move || Ok(found(&dir, none.to_str().unwrap(), &[])))
+    });
+    let (over, _) = seen.ended();
+    assert!(
+        matches!(&over, Over::Failed(why) if why.contains("did not start")),
+        "{over:?}"
+    );
+}
+
+#[test]
+fn an_end_while_the_gate_looks_starts_nothing() {
+    let (go, gone) = mpsc::channel::<()>();
+    let mut seen = gated("early", &json!([]), SHORT, |dir| {
+        Box::new(move || {
+            gone.recv().unwrap();
+            Ok(found(&dir, fake(), &["script.json"]))
+        })
+    });
+    seen.session.end();
+    go.send(()).unwrap();
+    let (over, asked) = seen.ended();
+    assert_eq!((over, asked.len()), (Over::Asked, 0));
+}
+
+#[test]
+fn what_an_adapter_asks_is_refused() {
+    let script = json!([{"on": "configurationDone", "do": [
+        {"request": "runInTerminal"}, {"request": "startDebugging"}, {"reply": null}
+    ]}]);
+    let mut seen = started("refused", &script, Waits::default());
+    seen.runs();
+    seen.until("refusals", |seen| seen.news.len() >= 2);
+    seen.session.end();
+    seen.ended();
+    for command in ["runInTerminal", "startDebugging"] {
+        assert!(seen.news.contains(&News::Refused(command.into())));
+        let no = format!("answered {command} false");
+        assert!(seen.errors.contains(&no), "{:?}", seen.errors);
+    }
+}
+
+#[test]
+fn an_adapter_that_misbehaves_ends_the_session_and_says_why() {
+    let flood = json!({"event": "module", "times": 10_001});
+    for (name, script, why) in [
+        (
+            "exits",
+            json!([{"on": "launch", "do": [{"stderr": "oh no"}, {"exit": 9}]}]),
+            "ended|closed",
+        ),
+        (
+            "silent",
+            json!([{"on": "initialize", "do": []}]),
+            "no answer",
+        ),
+        (
+            "raw",
+            json!([{"on": "launch", "do": [{"raw": "what?\r\n\r\n"}]}]),
+            "output",
+        ),
+        (
+            "no json",
+            json!([{"on": "launch", "do": [{"raw": "Content-Length: 2\r\n\r\n{]"}]}]),
+            "JSON",
+        ),
+        (
+            "flood",
+            json!([{"on": "launch", "do": [flood]}]),
+            "more than",
+        ),
+    ] {
+        let mut waits = SHORT;
+        if name == "silent" {
+            waits.initialize = Duration::from_millis(300);
+        }
+        let mut seen = started(&name.replace(' ', "-"), &script, waits);
+        let (over, _) = seen.ended();
+        let Over::Failed(said) = &over else {
+            panic!("{name}: {over:?}");
+        };
+        assert!(
+            why.split('|').any(|why| said.contains(why)),
+            "{name}: {said}"
+        );
+        if name == "exits" {
+            assert!(seen.errors.contains(&"oh no".into()), "{:?}", seen.errors);
+        }
+    }
+}
+
+#[test]
+fn a_program_that_prints_without_end_does_not_end_the_session() {
+    let line = json!({"category": "stdout", "output": "x".repeat(1000)});
+    let script = json!([{"on": "configurationDone", "do": [
+        {"reply": null}, {"event": "output", "times": 30_000, "body": line},
+        {"event": "stopped", "body": {"reason": "pause", "threadId": 1}}
+    ]}]);
+    let mut seen = started("prints", &script, Waits::default());
+    seen.stands();
+    let bytes: usize = (seen.news.iter())
+        .map(|news| match news {
+            News::Output(_, text) => text.len(),
+            _ => 0,
+        })
+        .sum();
+    assert!(bytes > 0);
+    seen.session.end();
+    assert_eq!(seen.ended().0, Over::Asked);
+}
+
+/// The processes the tests below look for, by a number of seconds no other test sleeps.
+#[cfg(unix)]
+mod left {
+    use super::*;
+    use oso_platform::process::{Carried, Signal, Sink, Source, Spawn, spawn, start_time};
+
+    /// Runs until the test ended, for one started in a group of its own as a debugger does with its
+    /// program: `set -m` gives each job of a shell one.
+    const PROGRAM: &str = "set -m; sleep 97 & echo $! > program; set +m";
+
+    /// The process whose number the shell wrote into `file`, known by its start too, so that nothing
+    /// is asked or signalled that took its number later.
+    fn process(seen: &Seen, file: &str) -> Carried {
+        let path = seen.dir.join(file);
+        let deadline = Instant::now() + LIMIT;
+        loop {
+            let read = fs::read_to_string(&path).unwrap_or_default();
+            if let (true, Ok(pid)) = (read.ends_with('\n'), read.trim().parse()) {
+                return Carried::new(pid, start_time(pid).unwrap().unwrap());
+            }
+            assert!(Instant::now() < deadline, "no {file}");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    /// Whether it ends in time. One that does not is ended, so that a failed test leaves nothing.
+    fn gone(process: Carried) -> bool {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while process.runs().unwrap() {
+            if Instant::now() >= deadline {
+                let _ = process.signal(Signal::Kill);
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        true
+    }
+
+    #[test]
+    fn an_adapter_that_ignores_every_ask_to_end_is_killed() {
+        let script = json!([{"on": "disconnect", "do": []}, {"on": "end", "do": []}]);
+        let first = "trap '' TERM; echo $$ > adapter";
+        let mut seen = started_after("stubborn", first, &script, SHORT);
+        seen.runs();
+        let adapter = process(&seen, "adapter");
+        assert!(adapter.runs().unwrap());
+        seen.session.end();
+        assert_eq!(seen.ended().0, Over::Asked);
+        assert!(
+            !adapter.runs().unwrap(),
+            "it is waited for before the end is told"
+        );
+    }
+
+    /// macOS alone lists a process's children.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_program_that_the_adapter_leaves_is_ended_however_the_adapter_ends() {
+        let died = json!([{"on": "threads", "do": [{"exit": 9}]}]);
+        for (name, script, dies) in [("left", json!([]), false), ("orphan", died, true)] {
+            let stops = json!({"on": "configurationDone", "do": [{"reply": null},
+                {"event": "stopped", "body": {"reason": "step", "threadId": 1}}]});
+            let mut script = script;
+            script.as_array_mut().unwrap().push(stops);
+            let mut seen = started_after(name, PROGRAM, &script, Waits::default());
+            seen.stands();
+            let program = process(&seen, "program");
+            assert!(program.runs().unwrap());
+            if dies {
+                seen.session.order(1, Order::Threads);
+            } else {
+                seen.session.end();
+            }
+            let (over, _) = seen.ended();
+            assert_eq!(matches!(over, Over::Failed(_)), dies, "{over:?}");
+            assert!(gone(program), "{name}");
+        }
+    }
+
+    /// macOS alone lists a process's children.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn what_an_adapter_leaves_in_its_group_gets_its_time_to_end() {
+        // It takes a second to tidy up, far more than something not noted has.
+        let first = "(trap 'sleep 1; echo > tidied; exit' TERM; echo > ready
+            while :; do sleep 0.05; done) & echo $! > helper";
+        let mut seen = started_after("helper", first, &json!([]), Waits::default());
+        seen.runs();
+        let helper = process(&seen, "helper");
+        seen.until_file("ready");
+        seen.session.end();
+        assert_eq!(seen.ended().0, Over::Asked);
+        assert!(seen.dir.join("tidied").exists());
+        assert!(gone(helper));
+    }
+
+    #[test]
+    fn a_quit_and_a_drop_end_all_there_is() {
+        // As the debugger that ignores its closed input would stay.
+        let script = json!([{"on": "end", "do": []}]);
+        for quits in [true, false] {
+            let first = format!("echo $$ > adapter\n{PROGRAM}");
+            let name = if quits { "quit" } else { "drop" };
+            // The thread's own end comes too late to be what ends them at a quit.
+            let mut waits = SHORT;
+            if quits {
+                waits.end = Duration::from_secs(60);
+            }
+            let mut seen = started_after(name, &first, &script, waits);
+            seen.runs();
+            let (adapter, program) = (process(&seen, "adapter"), process(&seen, "program"));
+            if quits {
+                let began = Instant::now();
+                seen.session.quit();
+                assert!(began.elapsed() < Duration::from_secs(1), "it does not wait");
+            }
+            drop(seen);
+            assert!(gone(adapter), "{name}");
+            // Elsewhere the system does not say what the adapter started.
+            assert!(gone(program) || !cfg!(target_os = "macos"), "{name}");
+        }
+    }
+
+    #[test]
+    fn nothing_of_oso_s_signals_goes_to_a_number_an_adapter_names() {
+        let mut other = spawn(&Spawn {
+            executable: &Executable::from_path("sleep", None).unwrap(),
+            args: &["98".into()],
+            cwd: None,
+            project: None,
+            inherit: &[],
+            stdin: Source::Closed,
+            stdout: Sink::Null,
+            stderr: Sink::Null,
+            own_process_group: true,
+            own_session: false,
+            set: &[],
+            terminal: None,
+            pass_fd: None,
+            args_logged: true,
+        })
+        .unwrap();
+        let script = json!([{"on": "configurationDone", "do": [{"reply": null},
+            {"event": "process", "body": {"systemProcessId": other.id()}}]}]);
+        let mut seen = started("named", &script, Waits::default());
+        seen.runs();
+        seen.session.end();
+        seen.ended();
+        let still = other.try_wait().unwrap().is_none();
+        let _ = other.signal_group(Signal::Kill);
+        let _ = other.wait();
+        assert!(still);
+    }
+}

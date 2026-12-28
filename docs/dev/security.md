@@ -830,6 +830,29 @@ features beyond the browser (T11).
   A recipe marked `[confirm]` does not run: that is `just`'s own refusal when its input is closed, seen with
   1.52.0. Untrusting the project ends a recipe that runs, as `C-x k` in its buffer does; what the recipe did
   before stays. The log has the number of arguments alone, and what the recipe wrote is withheld from agents.
+- **A debugging session** ([ADR 0371](adr/0371-a-debugger.md)) starts a debug adapter that the person installed. `oso-dap`
+  can do this now, but no command does yet: the text on what starts, when and in which project comes with that command.
+  - **A gate of the caller's is asked on the session's thread just before the start.** One that says no, or an end asked for
+    by then, starts nothing. The adapter is never started again by itself. It gets the process module's environment and a
+    group of its own. The log has the number of its arguments alone.
+  - **An adapter can ask oso for nothing:** each of its requests is refused, those to start a program too. What it sends is
+    bounded and never logged.
+  - **What oso ends is proven.** oso notes the adapter's processes at the program's start, at each stop and before the end,
+    from the adapter down as macOS lists them, each by its number and when it started, and checks both before each signal. It
+    never signals a number that an adapter names. Elsewhere than on macOS the system gives no such list, so there oso ends
+    the adapter's group alone.
+  - **When the person ends the session,** the program ends, or trust is taken back: the adapter is asked to end the program,
+    and gets 5 s. Its input is closed, and it gets 5 s to end; then `SIGTERM` to its group, 5 s, and `SIGKILL`. What an
+    adapter that ended left in its group gets the same 5 s if oso noted it, else a quarter of a second. Then each
+    process noted that is still there gets `SIGTERM`, 5 s, and `SIGKILL`: the program, whose group is another, and what it
+    started. An adapter that floods or breaks the protocol is ended the same way; after one that died, what it left is.
+    A process whose parent ended before oso looked is not found, and stays.
+  - **When oso quits or restarts,** `SIGTERM` goes at once to the adapter's group and to each process of its that is found
+    then, and oso does not wait. No session is carried over a restart. **A program that ignores `SIGTERM` can stay.**
+  - **When oso crashes or is killed,** oso can end nothing. The system closes the adapter's input, and it is left to the
+    adapter to end the program. In a trial of 2026-12-28, Apple's `lldb-dap` did so with a program that stood at a
+    breakpoint; one that ran was not tried. An adapter that ignores its closed input stays, and so does the program. The next
+    oso does not look for them.
 - **A run of a project's build or tests** ([ADR 0361](adr/0361-running-builds-and-tests.md)) is a command the person typed,
   so it runs in any project, trusted or not, as `M-!`, `M-&` and a terminal do: by the person's shell, with an `M-&`'s
   environment, no input and no terminal. `compile`, `recompile` and every other command of it are `Person`, and nothing
