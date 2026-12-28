@@ -8,13 +8,16 @@
 //!   session ends rather than waits.
 //! - The reader hands over [`READS_MAX`] messages and then waits until one was looked at, so an
 //!   adapter that writes faster than oso reads is held up by its own pipe.
+//! - The end of a session waits for the last of the error stream, which says why an adapter ended, but
+//!   at most [`ERRORS_WAIT`]: a process that was left may hold the stream open.
 
 use std::collections::VecDeque;
 use std::io::{self, Read, Write};
 use std::process::{ChildStderr, ChildStdin, ChildStdout};
 use std::sync::mpsc::{self, Receiver, Sender, SyncSender};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::thread;
+use std::time::Duration;
 
 use oso_lsp::framing::{self, Reader};
 
@@ -23,6 +26,10 @@ use crate::limits::{
 };
 
 use super::Event;
+
+/// How long the end waits for the error stream to end, once the adapter has. What it wrote is in the
+/// pipe by then, so this is only for the thread to come to it on a busy machine.
+const ERRORS_WAIT: Duration = Duration::from_secs(2);
 
 /// The session thread's end of the pipes. Dropping it closes the adapter's input once what was queued
 /// is written, and lets the reader end.
@@ -54,20 +61,46 @@ impl Pipes {
 
 /// The last of the error stream.
 #[derive(Clone, Default)]
-pub(super) struct Errors(Arc<Mutex<VecDeque<u8>>>);
+pub(super) struct Errors(Arc<Stream>);
+
+#[derive(Default)]
+struct Stream {
+    kept: Mutex<Kept>,
+    ended: Condvar,
+}
+
+#[derive(Default)]
+struct Kept {
+    bytes: VecDeque<u8>,
+    /// Nothing more comes.
+    ended: bool,
+}
 
 impl Errors {
     fn add(&self, bytes: &[u8]) {
-        let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        kept.extend(bytes);
-        let over = kept.len().saturating_sub(ERRORS_BYTES_MAX);
-        kept.drain(..over);
+        let mut kept = self.0.kept.lock().unwrap_or_else(PoisonError::into_inner);
+        kept.bytes.extend(bytes);
+        let over = kept.bytes.len().saturating_sub(ERRORS_BYTES_MAX);
+        kept.bytes.drain(..over);
+    }
+
+    fn end(&self) {
+        let mut kept = self.0.kept.lock().unwrap_or_else(PoisonError::into_inner);
+        kept.ended = true;
+        self.0.ended.notify_all();
+    }
+
+    /// Its [`Self::lines`] once it ended, or those there are after [`ERRORS_WAIT`].
+    pub(super) fn last_lines(&self) -> Vec<String> {
+        let kept = self.0.kept.lock().unwrap_or_else(PoisonError::into_inner);
+        drop((self.0.ended).wait_timeout_while(kept, ERRORS_WAIT, |kept| !kept.ended));
+        self.lines()
     }
 
     /// Its last lines, ready for rows. Empty ones are left out.
-    pub(super) fn lines(&self) -> Vec<String> {
-        let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let text = String::from_utf8_lossy(kept.make_contiguous());
+    fn lines(&self) -> Vec<String> {
+        let mut kept = self.0.kept.lock().unwrap_or_else(PoisonError::into_inner);
+        let text = String::from_utf8_lossy(kept.bytes.make_contiguous());
         let mut lines: Vec<String> = (text.lines().rev())
             .filter(|line| !line.trim().is_empty())
             .take(ERROR_LINES_MAX)
@@ -93,7 +126,10 @@ pub(super) fn start(
     let said = events.clone();
     named("r").spawn(move || read(stdout, &handed, &said))?;
     let kept = errors.clone();
-    named("e").spawn(move || read_errors(stderr, &kept))?;
+    named("e").spawn(move || {
+        read_errors(stderr, &kept);
+        kept.end();
+    })?;
     Ok(Pipes {
         writes,
         reads,
