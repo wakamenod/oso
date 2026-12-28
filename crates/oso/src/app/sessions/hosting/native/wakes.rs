@@ -23,6 +23,7 @@
 //!   keys and flags, no name and no text.
 
 mod carried;
+mod report;
 mod tui;
 
 use std::collections::{HashMap, HashSet};
@@ -64,6 +65,8 @@ pub(super) struct Waking {
 pub(super) struct Turn {
     watch: TurnWatch,
     pub(super) ends: Vec<TurnEnd>,
+    /// A turn ended by the person's interrupt since the last look: only a report it left is told.
+    persons: bool,
 }
 
 /// Gives `native`'s turn `event`, before its rows take it: the end it says waits to be kept,
@@ -72,8 +75,11 @@ pub(super) struct Turn {
 pub(super) fn watch_turn(native: &mut Native, event: &Event, new: bool) {
     if let Some(end) = native.turn.watch.event(event)
         && new
-        && !native.interrupt.interrupting()
     {
+        if native.interrupt.interrupting() {
+            native.turn.persons = true;
+            return;
+        }
         let ends = &mut native.turn.ends;
         // Held, the turn before went on with this one.
         let end = match native.opencode.is_some().then(|| ends.pop()).flatten() {
@@ -99,6 +105,7 @@ impl App {
     /// The native sessions' turn ends since the last look are kept: a worker's for its space's
     /// orchestrator.
     pub(in crate::app) fn keep_turn_ends(&mut self) {
+        self.list_reports_of_ended();
         let ended: Vec<(SessionKey, Vec<TurnEnd>)> = (self.hosting.natives.map.iter_mut())
             .filter(|(_, native)| {
                 !native.turn.ends.is_empty() && !super::opencode::holds_ends(native)
@@ -159,15 +166,18 @@ impl App {
             took,
             cost_usd,
             reported,
+            report: self.hosting.new_report(&worker.id),
         };
+        let (id, left) = (worker.id.clone(), ending.report);
         let all = rule == Rule::All && self.workers_working(at, key);
         let waking = &mut self.hosting.natives.waking;
-        let kept = waking
-            .spaces
-            .entry(space)
-            .or_default()
-            .ended(ending, rule, all);
+        let wakes = waking.spaces.entry(space).or_default();
+        let kept = wakes.ended(ending, rule, all);
+        let told = left.is_some_and(|number| wakes.tells(&id, number));
         log::debug!(target: TARGET, "session {key:?} ended in space {at}: {kept:?}");
+        if told {
+            self.hosting.report_told(&id);
+        }
         self.draw_wake(at);
     }
 
@@ -215,22 +225,20 @@ impl App {
         runs_natively(mode, self.configuration.native_sessions(), true)
     }
 
-    /// Whether a worker `starter` starts now, natively if `native`, with the rule `rule` if
-    /// given, wakes it at its turn's end, for the brief's report-back line (ADR 0302, section 7,
-    /// as amended): its rule wakes on a turn that ended well, wakes are on, for it too, it is
-    /// its space's current orchestrator, and both run natively.
-    pub(in crate::app) fn wakes_starter(
-        &self,
-        starter: &Hosted,
-        native: bool,
-        rule: Option<Rule>,
-    ) -> bool {
-        let rule = rule.unwrap_or_else(|| self.configuration.default_wake_rule());
+    /// Whether a session the person starts now from `starter`, natively if `native`, wakes it at its turn's end, for
+    /// the brief's report-back line (ADR 0302, section 7, as amended): the default rule wakes on a turn that ended
+    /// well, wakes are on, for it too, it is its space's current orchestrator, and both run natively.
+    pub(in crate::app) fn wakes_starter(&self, starter: &Hosted, native: bool) -> bool {
         native
             && starter.native
-            && rule.wakes_on_a_good_end()
-            && self.wakes_off_for(starter).is_none()
-            && self.watch.spaces().orchestrated_by(&starter.id).is_some()
+            && self.configuration.default_wake_rule().wakes_on_a_good_end()
+            && self.takes_wakes(starter)
+    }
+
+    /// Whether orchestrator `session` is woken at all: it is its space's current one, and its wakes are on.
+    fn takes_wakes(&self, session: &Hosted) -> bool {
+        self.wakes_off_for(session).is_none()
+            && self.watch.spaces().orchestrated_by(&session.id).is_some()
     }
 
     /// The space whose orchestrator hosted session `worker` works for, current or earlier, and

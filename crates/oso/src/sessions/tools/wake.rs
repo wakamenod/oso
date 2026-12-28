@@ -59,19 +59,15 @@ pub fn wakeable(session: Wakeable) -> Result<(), &'static str> {
 }
 
 /// Why the wakes a rule shapes do not go now, for the reply's note: the person turned them
-/// off, for every orchestrator or for the caller; or one of the two runs in a terminal.
-pub fn wake_note(off: Option<Off>, both_native: bool) -> Option<&'static str> {
-    match off {
-        Some(Off::Configured) => Some(
+/// off, for every orchestrator or for the caller.
+pub fn wake_note(off: Option<Off>) -> Option<&'static str> {
+    match off? {
+        Off::Configured => Some(
             "the person turned wakes off in their configuration: no end is kept until they turn them back on",
         ),
-        Some(Off::Yours) => {
+        Off::Yours => {
             Some("the person turned your wakes off: no end is kept until they turn them back on")
         }
-        None if !both_native => {
-            Some("only a native worker's turn end wakes a native orchestrator for now")
-        }
-        None => None,
     }
 }
 
@@ -126,15 +122,18 @@ mod tests {
 
     #[test]
     fn the_note_says_why_no_wake_goes() {
-        assert_eq!(wake_note(None, true), None);
-        assert!(wake_note(None, false).unwrap().contains("native"));
+        assert_eq!(
+            wake_note(None),
+            None,
+            "a worker or an orchestrator in a terminal too"
+        );
         assert!(
-            wake_note(Some(Off::Yours), true)
+            wake_note(Some(Off::Yours))
                 .unwrap()
                 .contains("your wakes off")
         );
         assert!(
-            wake_note(Some(Off::Configured), false)
+            wake_note(Some(Off::Configured))
                 .unwrap()
                 .contains("configuration")
         );

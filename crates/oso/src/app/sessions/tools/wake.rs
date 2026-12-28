@@ -14,10 +14,10 @@ use serde_json::json;
 use super::super::super::App;
 use super::space::Role;
 use super::{Caller, Pending};
-use crate::channel::protocol::sessions::RunMode;
 use crate::sessions::hosted::Hosted;
 use crate::sessions::tools::{self as rules, Tool, wake::Wakeable};
 use crate::sessions::wake::Rule;
+use crate::sessions::worktree::brief::Back;
 
 impl App {
     /// `session_wake` of `session` to the rule named `wake`, from `caller`.
@@ -48,7 +48,6 @@ impl App {
         let was = self.wake_rule_of(worker);
         let orchestrator = self.hosting.table().get(caller.key);
         let off = orchestrator.and_then(|session| self.wakes_off_for(session));
-        let both_native = worker.native && orchestrator.is_some_and(|session| session.native);
         if let Some(worker) = self.hosting.table.get_mut(key) {
             worker.wake.rule = Some(rule);
         }
@@ -67,22 +66,21 @@ impl App {
             "wake": rule.name(),
             "was": was.name(),
         });
-        if let Some(note) = rules::wake::wake_note(off, both_native) {
+        if let Some(note) = rules::wake::wake_note(off) {
             reply["note"] = json!(note);
         }
         pending.answer(Ok(reply));
     }
 
-    /// Whether a worker `caller` starts now, as `mode` asks, with the rule `rule` if given,
-    /// wakes `caller` at its turn's end (ADR 0302, section 7).
-    pub(super) fn wakes_caller(
-        &self,
-        caller: &Caller,
-        mode: Option<RunMode>,
-        rule: Option<Rule>,
-    ) -> bool {
-        (self.hosting.table().get(caller.key))
-            .is_some_and(|starter| self.wakes_starter(starter, self.natively(mode), rule))
+    /// How a worker that `caller` starts now, with the rule `rule` if given, reports back: with a report where that
+    /// wakes `caller`, else with a message (ADR 0352, section 9).
+    pub(super) fn reports_to(&self, caller: &Caller, rule: Option<Rule>) -> Back {
+        let wakes = (self.hosting.table().get(caller.key))
+            .is_some_and(|starter| self.report_wakes_starter(starter, rule));
+        match wakes {
+            true => Back::Report,
+            false => Back::Message,
+        }
     }
 
     /// What [`rules::wake::wakeable`] needs to know of hosted session `session` and `caller`.

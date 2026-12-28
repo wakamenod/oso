@@ -7,8 +7,8 @@
   (2026-12-13), with the author's answers of that day that a clean exit and a failed start wake
   no one (sections 1 and 2). "The default rule is `failure`, as amended" (2026-12-15). "An end
   that went well under `failure`, as amended" (the author, 2026-12-20). Amended
-  by 0341 (a turn's end is a driver's common event, 2026-12-22, not built yet), by 0352 (a worker's report, not
-  built yet) and by 0370 (a message that was dropped or not sent, not built yet).
+  by 0341 (a turn's end is a driver's common event, 2026-12-22, not built yet), by 0352 (a worker's report,
+  built 2026-12-28) and by 0370 (a message that was dropped or not sent, not built yet).
 - Date: 2026-12-13
 
 ## Context

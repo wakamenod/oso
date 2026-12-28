@@ -60,6 +60,8 @@ pub struct CarriedEnd {
     /// and the reader takes only.
     pub cost_usd: Option<f64>,
     pub reported: Option<bool>,
+    /// The number of a report it left (ADR 0352).
+    pub report: Option<u64>,
     pub ends: u32,
     pub wakes: bool,
     pub barrier: bool,
@@ -103,6 +105,7 @@ fn end(end: &CarriedEnd) -> Value {
         "took_ms": end.took_ms,
         "cost_usd": end.cost_usd,
         "reported": end.reported,
+        "report": end.report,
         "ends": end.ends,
         "wakes": end.wakes,
         "barrier": end.barrier,
@@ -189,6 +192,7 @@ fn parse_end(entry: &Map<String, Value>) -> Option<CarriedEnd> {
             None | Some(Value::Null) => None,
             Some(reported) => Some(reported.as_bool()?),
         },
+        report: optional("report", Value::as_u64)?,
         ends: u32::try_from(entry.get("ends")?.as_u64()?).ok()?,
         wakes: entry.get("wakes")?.as_bool()?,
         barrier: entry.get("barrier")?.as_bool()?,
@@ -219,6 +223,7 @@ mod tests {
             took_ms: Some(42_000),
             cost_usd: Some(0.31),
             reported: Some(true),
+            report: Some(2),
             ends: 2,
             wakes: true,
             barrier: false,

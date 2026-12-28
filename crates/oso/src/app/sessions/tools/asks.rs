@@ -426,7 +426,7 @@ impl App {
                         directory: caller.runs_in.clone(),
                         space: self.space_orchestrated_by(&caller),
                         reads: paths,
-                        wakes: self.wakes_caller(&caller, runs.mode, pending.wake),
+                        back: self.reports_to(&caller, pending.wake),
                     }),
                 };
                 let plan = Plan::Worktree {

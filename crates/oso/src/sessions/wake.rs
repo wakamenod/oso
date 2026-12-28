@@ -8,6 +8,7 @@
 //!   others not kept; `all` once no worker of the orchestrator with that rule is
 //!   still working; `quiet` wakes no one but is listed in the next wake that goes; `none` is not
 //!   kept at all. A worker given none follows `[sessions] wake`, else `failure`.
+//! - An end with a new report of the worker's wakes under `failure` too, and tells its number, never its text (ADR 0352).
 //! - Ends join one waiting wake per orchestrator: one entry a worker, its latest end, at most
 //!   [`MAX_WORKERS`] workers, the rest counted.
 //! - A wake goes only when nothing holds it ([`Holds`]): never while the orchestrator's turn
@@ -77,6 +78,11 @@ impl Rule {
         matches!(self, Self::End | Self::All)
     }
 
+    /// Whether a turn that left a report wakes by it, at once or with the rest of `all` (ADR 0352, section 6).
+    pub fn wakes_on_a_report(self) -> bool {
+        matches!(self, Self::End | Self::Failure | Self::All)
+    }
+
     /// Its name, as the record, the configuration and the tools spell it.
     pub fn name(self) -> &'static str {
         match self {
@@ -140,6 +146,8 @@ pub struct Ending {
     /// Whether it sent the orchestrator a `SendMessage` in this turn, read from its own stream;
     /// `None` where oso cannot tell, as for a terminal.
     pub reported: Option<bool>,
+    /// The number of a report it filed that nobody read and no wake told yet (ADR 0352, section 6).
+    pub report: Option<u64>,
 }
 
 /// What holds a wake, as the caller knows it now.
@@ -227,7 +235,9 @@ impl Wakes {
         let (wakes, barrier) = match rule {
             Rule::None => return Kept::Ignored,
             // What went well is told to no one, and leaves a failed end that waits as it is.
-            Rule::Failure if !ending.state.failed() => return Kept::Ignored,
+            Rule::Failure if !ending.state.failed() && ending.report.is_none() => {
+                return Kept::Ignored;
+            }
             Rule::End | Rule::Failure => (true, false),
             Rule::Quiet => (false, false),
             Rule::All => (!all_still_working, all_still_working),
@@ -243,7 +253,8 @@ impl Wakes {
             entry.ends = entry.ends.saturating_add(1);
             entry.wakes |= wakes;
             entry.barrier = barrier && !entry.wakes;
-            entry.ending = ending;
+            let report = ending.report.or(entry.ending.report);
+            entry.ending = Ending { report, ..ending };
         } else if self.waiting.len() < MAX_WORKERS {
             self.waiting.push(Entry {
                 ending,
@@ -259,6 +270,24 @@ impl Wakes {
             Kept::Wakes
         } else {
             Kept::Listed
+        }
+    }
+
+    /// A turn that the person ended had left the report in `ending`: it wakes no one, and is listed in the next wake
+    /// (ADR 0352, section 6). An end that waits already stays as it is, with the report.
+    pub fn listed(&mut self, ending: Ending) {
+        let waiting = (self.waiting.iter_mut()).find(|e| e.ending.worker == ending.worker);
+        if let Some(entry) = waiting {
+            entry.ending.report = ending.report.or(entry.ending.report);
+        } else if self.waiting.len() < MAX_WORKERS {
+            self.waiting.push(Entry {
+                ending,
+                ends: 1,
+                wakes: false,
+                barrier: false,
+            });
+        } else {
+            self.more += 1;
         }
     }
 
@@ -286,6 +315,12 @@ impl Wakes {
     /// [`MAX_WORKERS`] wait, whose workers are not kept.
     pub fn waits_for(&self, worker: &SessionId) -> bool {
         self.more > 0 || (self.waiting.iter()).any(|entry| entry.ending.worker == *worker)
+    }
+
+    /// Whether the next wake tells of report `number` of `worker`. One past [`MAX_WORKERS`] is only counted in it.
+    pub fn tells(&self, worker: &SessionId, number: u64) -> bool {
+        (self.waiting.iter())
+            .any(|entry| entry.ending.worker == *worker && entry.ending.report == Some(number))
     }
 
     /// How many workers' ends wait, listed or waking.

@@ -22,7 +22,7 @@ use std::path::{Path, PathBuf};
 
 use oso_platform::file_meta::Directory;
 
-use super::brief::{self, Handoff, Header};
+use super::brief::{self, Back, Handoff, Header};
 use super::git::{MAX_LISTING, Repo, run, said};
 use super::include::{self, Copied};
 use super::merged;
@@ -49,9 +49,8 @@ pub struct Handover {
     pub space: Option<String>,
     /// The directories the new session also reads (ADR 0136, step 4b).
     pub reads: Vec<PathBuf>,
-    /// oso wakes it at the new session's turn's end, which the report-back line says (ADR
-    /// 0302, section 7).
-    pub wakes: bool,
+    /// How the new session reports back to it, which the brief's line says.
+    pub back: Back,
 }
 
 /// What to make.
@@ -426,7 +425,7 @@ struct Facts {
     plans: Vec<PathBuf>,
     uncommitted: Vec<String>,
     touched: Vec<PathBuf>,
-    wakes: bool,
+    back: Back,
 }
 
 impl Facts {
@@ -465,7 +464,7 @@ impl Facts {
             plans,
             uncommitted,
             touched,
-            wakes: from.wakes,
+            back: from.back,
         }
     }
 
@@ -477,7 +476,7 @@ impl Facts {
             plans: &self.plans,
             uncommitted: &self.uncommitted,
             touched: &self.touched,
-            wakes: self.wakes,
+            back: self.back,
         }
     }
 }

@@ -6,7 +6,7 @@
 //! - A name is shown only if cleaning leaves it as it is (ADR 0155's names); else the first 8
 //!   characters of the worker's id.
 //! - States come from a fixed list; times, costs and whether the worker sent the orchestrator a
-//!   `SendMessage` come from what oso read itself.
+//!   `SendMessage` come from what oso read itself. Of a report only its number, which oso gave it, is told.
 //! - [`Notice::text`] is for a native orchestrator, a line a worker; [`Notice::line`] is one
 //!   line of at most [`LINE_MAX`] bytes, for a terminal's input box.
 
@@ -129,10 +129,18 @@ fn item(ending: &Ending, ends: u32, sep: &str) -> String {
         Some(true) => {
             let _ = write!(text, "{sep}it sent you a SendMessage this turn");
         }
+        // Its report says more than that.
+        Some(false) if ending.report.is_some() => {}
         Some(false) => {
             let _ = write!(text, "{sep}it sent you no SendMessage this turn");
         }
         None => {}
+    }
+    if let Some(number) = ending.report {
+        let _ = write!(
+            text,
+            "{sep}it left report {number}: read it with session_report_read"
+        );
     }
     text
 }

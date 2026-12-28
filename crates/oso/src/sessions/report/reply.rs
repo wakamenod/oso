@@ -194,13 +194,13 @@ pub fn reply(session: &str, report: Option<(&Report, &Facts)>, ran: Option<&Ran>
 }
 
 /// What `session_report` answers the worker: its report's number, whether that took the place of one nobody had read,
-/// and what oso saw. Nothing wakes its orchestrator yet, which it says.
-pub fn filed(number: u64, replaced_unread: bool, facts: &Facts) -> Value {
+/// whether its orchestrator is told as its turn ends, and what oso saw.
+pub fn filed(number: u64, (replaced_unread, told): (bool, bool), facts: &Facts) -> Value {
     json!({
         "number": number,
         "replaced_unread": replaced_unread,
         "oso": oso(facts),
-        "orchestrator_told": false,
+        "orchestrator_told": told,
     })
 }
 

@@ -15,6 +15,7 @@ use crate::app::sessions::withheld_draft;
 use crate::commands::worktrees::SECRET_BRIEF;
 use crate::git::{TrustedRoot, printable};
 use crate::sessions::driver::Driver;
+use crate::sessions::worktree::brief::Back;
 use crate::sessions::worktree::brief::MAX_BRIEF;
 use crate::sessions::worktree::create::{Created, Handover, Order, Step};
 use crate::sessions::worktree::slug;
@@ -74,7 +75,11 @@ impl App {
             directory: session.directory.clone(),
             space: self.orchestrated_space(&session.id),
             reads: Vec::new(),
-            wakes: self.wakes_starter(session, self.natively(None), None),
+            // The person starts it, so it is no worker, and files no report.
+            back: match self.wakes_starter(session, self.natively(None)) {
+                true => Back::MessageAndWake,
+                false => Back::Message,
+            },
         });
         let parent = session.map(|s| s.id.clone());
         let place = slug::slug(&branch)

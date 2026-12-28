@@ -6,7 +6,7 @@
 //!
 //! - A TUI worker's turn end is the tracker's, into idle, done or ready for review, with no
 //!   time, cost or `SendMessage` word. One the person's Esc or C-c caused, sent into its
-//!   terminal while it worked, is not kept.
+//!   terminal while it worked, is not kept; only a new report it left is listed.
 //! - A clean exit wakes no one, as it is almost always the person's `/exit`; a failed one is
 //!   kept as `failed: process ended`, unless oso stopped it.
 //! - The line is `Notice::line`, which only the wake module makes. It is taken only while the
@@ -36,6 +36,8 @@ impl App {
         }
         if !self.hosting.natives.waking.interrupted.remove(&key) {
             self.keep_end(key, State::TurnEnded, (None, None), None);
+        } else {
+            self.list_report(key);
         }
         self.wake_worker_gone(key);
     }

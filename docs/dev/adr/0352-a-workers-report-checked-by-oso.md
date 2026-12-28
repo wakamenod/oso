@@ -501,3 +501,23 @@ the worker says `orchestrator_told: false`, and the tool asks it to say so with 
   what it filed and ran meanwhile is written then.
 - **As oso ends or restarts,** it waits for the reports' files and the sessions' record together, about a second at most. If the disk takes
   longer, a report filed in the last moment can be lost although the worker was told its number, and the log says so.
+
+## Step 5, as built (2026-12-28)
+
+The wake of section 6 and the brief of section 9.
+
+- **A report is new until someone else read it or a wake told of it.** An orchestrator that read it before the turn ended is not
+  woken for it. That a wake told of it is kept in the report's file, so a restart tells it neither twice nor never.
+  A wake that only counts the worker, past the most it lists, tells no number: a later end tells of that report.
+- **An end that waits keeps its report** where the same worker's next end joins it, and over a restart. The restart's state has one
+  key more for it and no version bump, as it guards nothing: an older build leaves the number out of the note.
+- **A turn the person ended:** its report joins the next wake and hides no end that waits. If the rule is `none`, or wakes are off,
+  nothing is listed.
+- **The brief asks for a report where the rule is `end`, `failure` or `all`,** which the default is, and the starter is its space's
+  current orchestrator with its wakes on, native or in the TUI. After "that cannot wait." it says: "If session_report fails, report
+  back with SendMessage (to: NAME) instead", and what to say.
+- **A session that the person starts from an orchestrator keeps the line it had,** as it is no worker and files no report.
+- **`orchestrator_told`** in the reply to the worker says whether a wake will tell of the report, as things are then. Where it is
+  false the tool asks for a `SendMessage`.
+- **Corrected beside it:** `session_wake` no longer replies that only a native worker wakes a native orchestrator. That was wrong
+  since ADR 0302's step 4.
