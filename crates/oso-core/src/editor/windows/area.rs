@@ -99,6 +99,8 @@ pub(in crate::editor) struct Area {
     share: AreaShare,
     /// Counts uses, for the window used least recently.
     clock: u64,
+    /// The person's pages, as the host told them last (`area_pages`).
+    pages: Vec<AreaPage>,
 }
 
 impl Default for Area {
@@ -107,6 +109,7 @@ impl Default for Area {
             stack: None,
             share: AreaShare::DEFAULT,
             clock: 0,
+            pages: Vec::new(),
         }
     }
 }
@@ -570,6 +573,10 @@ impl Editor {
 #[path = "area_modes.rs"]
 mod modes;
 pub use modes::{AreaLayout, BrowserArea};
+
+#[path = "area_pages.rs"]
+mod pages;
+pub use pages::AreaPage;
 
 #[cfg(test)]
 #[path = "area_tests.rs"]

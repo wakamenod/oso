@@ -3435,7 +3435,13 @@ when no more fit, the page you used least recently gives its window, and the ech
 | `C-x }` / `C-x {` | The same, in an area window |
 | `C-x 0` | Close the page's window and select another of the area's; on the last one, hide the area |
 
-The area holds pages only: `C-x b` or `C-x C-f` of a file there shows it at the left instead.
+The area holds pages only: `C-x C-f` there shows the file at the left instead. `C-x b` there lists
+web pages only, this space's first and then the other spaces', each with its space's name. `RET`
+on another space's page shows it here and makes it this space's too. The page's title and address
+show in the window as you choose; nothing loads before `RET`.
+
+`C-x k` closes a page, in every space that has it, and its window stays: it shows the page it showed
+before, or else this space's page you used last. With no other page to show, the window closes.
 `C-x 1` at the left keeps the area, and `C-x 1`, `C-x 2` and `C-x 3` in it act inside the area.
 Hidden pages stay in `C-x b` and `C-c w t`. Floats that show a buffer, such as the floating
 terminal, open at the left of the area, so the pages stay live beside them. So do prompts,

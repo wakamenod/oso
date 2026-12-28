@@ -261,3 +261,39 @@ fn a_space_is_away_only_while_open_not_in_front_and_with_spaces_on() {
     spaces.turn_off(&mut editor, scratch).unwrap();
     assert_eq!(spaces.away_side(two), None, "spaces off");
 }
+
+/// A page the person killed while its side was away: its window there shows another page of that
+/// side's, and an area with none is empty as it comes back (ADR 0234, amended 2026-12-28).
+#[test]
+fn a_page_killed_leaves_its_window_in_another_space_s_area_on_that_space_s_page() {
+    let mut editor = editor();
+    let mut spaces = Spaces::default();
+    let one = add(&mut spaces, "/src/one");
+    let two = add(&mut spaces, "/src/two");
+    spaces.adopt(one);
+    let a = page(&mut editor, "*web: a*");
+    editor.select_window(editor.area_windows()[0]);
+    let both = editor.add_page_buffer("*web: both*");
+    editor.show(both);
+    let side_one = spaces.area_side();
+    spaces.enter(&mut editor, two).unwrap();
+    editor.place_page(both).unwrap();
+    editor.kill_by_person(both, false).unwrap();
+    assert!(!editor.area_shown(), "two has no other");
+    spaces.refill_areas(&editor, both, |side| {
+        let pages = if *side == side_one {
+            vec![a]
+        } else {
+            Vec::new()
+        };
+        (pages.into_iter())
+            .map(|buffer| oso_core::editor::AreaPage {
+                buffer,
+                elsewhere: None,
+                opened: true,
+            })
+            .collect()
+    });
+    spaces.enter(&mut editor, one).unwrap();
+    assert_eq!(area(&editor), ["*web: a*"]);
+}

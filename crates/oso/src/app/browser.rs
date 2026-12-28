@@ -422,6 +422,8 @@ impl App {
                 | BrowserRequest::ShowSitesPrompt
                 | BrowserRequest::ForgetShowSite(_) => self.agent_sites_request(request),
                 BrowserRequest::ListPages { all } => self.list_pages(all),
+                BrowserRequest::OwnPage(buffer) => self.own_page(buffer, self.front_side()),
+                BrowserRequest::PageKilled(buffer) => self.refill_away_areas(buffer),
                 BrowserRequest::Bookmark(buffer) => self.bookmark_page(buffer),
                 BrowserRequest::ListBookmarks => self.list_bookmarks(),
                 BrowserRequest::BookmarkDeleteConfirmed => self.bookmark_delete_confirmed(),

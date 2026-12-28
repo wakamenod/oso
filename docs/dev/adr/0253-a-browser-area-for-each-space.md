@@ -1,6 +1,7 @@
 # 0253. A browser area for each space
 
-- Status: Accepted (the author, 2026-12-08, through the orchestrator); amended by 0297
+- Status: Accepted (the author, 2026-12-08, through the orchestrator); amended by 0297; amended
+  2026-12-28 (`C-x b` in the area, see "Amendment (2026-12-28)")
 - Date: 2026-12-08
 
 ## Context
@@ -783,3 +784,11 @@ points:
   saved, as any page with its owners, and loads when shown.
 - **Measured:** nothing; two more passes over the pages after each event, short ones, as
   pages are few.
+
+## Amendment (2026-12-28): `C-x b` in the area gives a page to this space too
+
+`C-x b` in the browser area lists the pages of all spaces (the author, 2026-12-28,
+[ADR 0234](0234-a-browser-area-at-the-frames-right.md)). `RET` there on a page the side in front
+does not have makes it that side's too, as `RET` in the list of every page does (Q16). The page is
+then in both spaces, so a later `C-x k` closes it for both, as a kill does today; `k` in a space's
+list takes it from that space alone. A page only previewed changes no owner.

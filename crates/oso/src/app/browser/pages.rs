@@ -25,7 +25,7 @@ use oso_platform::window::ChildView;
 
 use super::super::App;
 use super::background::{Hidden, hidden_past};
-use super::names::{page_name, scheme_of, shown_text, without_userinfo};
+use super::names::{page_name, scheme_of, shown_plain, without_userinfo};
 use super::{Phase, points, whole_pixels};
 
 mod dress;
@@ -55,7 +55,7 @@ pub(super) struct Page {
     address: String,
     title: String,
     /// What ended its browser, if anything did.
-    ended: Option<String>,
+    pub(super) ended: Option<String>,
     /// Its renderer ended, or its main frame's load failed: its view hides until a later load
     /// commits (ADR 0313).
     pub(super) failure: Option<super::failures::Failure>,
@@ -63,7 +63,7 @@ pub(super) struct Page {
     pub(super) hidden_since: Option<Instant>,
     /// Its browser was closed while hidden, past `[browser] hidden_pages`: it opens again when
     /// shown.
-    discarded: bool,
+    pub(super) discarded: bool,
     /// While it loads, how far, in percent.
     pub(super) loading: Option<u8>,
     /// The text its buffer was last given.
@@ -567,8 +567,8 @@ impl App {
 /// the browser, if it does not run, and, when it shows in more windows than one, that the
 /// page shows in another.
 fn placeholder(page: &Page, state: Option<&str>, elsewhere: bool) -> String {
-    let title = shown_text(&page.title);
-    let address = shown_text(&without_userinfo(&page.address));
+    let title = shown_plain(&page.title);
+    let address = shown_plain(&without_userinfo(&page.address));
     let mut text = String::new();
     if !title.is_empty() {
         text.push_str(&title);
@@ -687,6 +687,14 @@ mod tests {
         assert_eq!(
             placeholder(&user, None, false),
             "Example\nhttp://127.0.0.1:8765/a?q=1\n\nThe page opens once its buffer is shown.\n"
+        );
+        // Nor does a character that hides or turns round what is read.
+        let mut turned = page(false);
+        turned.title = "Exam\u{200b}ple\u{202e}".into();
+        turned.address = "https://example.com/\u{202e}a".into();
+        assert_eq!(
+            placeholder(&turned, None, false),
+            "Example\nhttps://example.com/a\n\nThe page opens once its buffer is shown.\n"
         );
         // What the browser itself says comes first.
         let text = placeholder(&page(true), Some("Starting the browser…"), false);

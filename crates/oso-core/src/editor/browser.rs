@@ -132,6 +132,12 @@ pub enum BrowserRequest {
     /// Add the page buffer's page to the bookmarks, or move it first with its title
     /// (`browser-bookmark-page`, ADR 0253).
     Bookmark(BufferId),
+    /// The page buffer, which another space has, was chosen in `C-x b` in the browser area: the
+    /// side in front has it too (ADR 0253).
+    OwnPage(BufferId),
+    /// The person killed the page buffer, which is gone: the other sides' areas show another
+    /// page where they showed it ([`Editor::refill_area`], ADR 0234).
+    PageKilled(BufferId),
     /// Show the bookmarks, `*Bookmarks*`, in a buffer float (`browser-list-bookmarks`), with the
     /// list of pages' keys.
     ListBookmarks,

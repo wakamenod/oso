@@ -614,6 +614,8 @@ impl Dispatcher {
 }
 
 #[cfg(test)]
+mod area_buffers_tests;
+#[cfg(test)]
 mod branch_tests;
 #[cfg(test)]
 mod buffer_float_tests;

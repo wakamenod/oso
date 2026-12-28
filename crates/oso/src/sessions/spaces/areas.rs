@@ -16,7 +16,7 @@
 use std::collections::HashMap;
 
 use oso_core::buffer::BufferId;
-use oso_core::editor::{AreaLayout, BrowserArea, Editor, Placed};
+use oso_core::editor::{AreaLayout, AreaPage, BrowserArea, Editor, Placed};
 
 use super::{SpaceId, Spaces};
 
@@ -141,6 +141,27 @@ impl Spaces {
             self.areas.away.retain(|_, area| area.layout().is_some());
         }
         placed
+    }
+
+    /// Gives the windows that showed page `killed`, which the person killed, in the areas out of
+    /// the frame another of their side's pages, which `pages` gives (ADR 0234, amended
+    /// 2026-12-28).
+    #[cfg_attr(
+        not(any(
+            test,
+            all(feature = "browser", target_os = "macos", target_arch = "aarch64")
+        )),
+        expect(dead_code, reason = "only a build with the browser shows pages")
+    )]
+    pub fn refill_areas(
+        &mut self,
+        editor: &Editor,
+        killed: BufferId,
+        pages: impl Fn(&AreaSide) -> Vec<AreaPage>,
+    ) {
+        for (side, area) in &mut self.areas.away {
+            editor.refill_area(area, killed, &pages(side));
+        }
     }
 
     /// Space `at`'s own area, kept out of the frame, as it is entered with none in front and

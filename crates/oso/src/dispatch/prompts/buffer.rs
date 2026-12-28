@@ -41,7 +41,9 @@ impl Dispatcher {
             Some(purpose) => (
                 CompletionStyle {
                     given_order: true,
-                    takes_input: purpose == BufferPurpose::Switch,
+                    // In the browser area only a listed page: a new buffer would show in
+                    // the tree (ADR 0234).
+                    takes_input: purpose == BufferPurpose::Switch && !editor.area_selected(),
                     behind: purpose == BufferPurpose::Switch,
                     ..CompletionStyle::default()
                 },

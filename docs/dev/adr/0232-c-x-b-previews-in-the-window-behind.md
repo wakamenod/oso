@@ -1,6 +1,7 @@
 # 0232. `C-x b` previews in the window behind
 
-- Status: Accepted, amended by 0233 and 0330
+- Status: Accepted, amended by 0233, 0330 and 0234 (2026-12-28: a page previews in the browser
+  area's window while that is selected)
 - Date: 2026-12-06
 
 ## Context
@@ -228,3 +229,11 @@ this section rather than a new ADR.
   ask for the row's file and keep the selection); the snapshot `buffers_recent_file_behind`; and
   `just e2e`'s `recent_files.rs` (`behind_kind` is `excerpt` after `C-M-n`, the window still on
   its own buffer).
+
+## Amendment (2026-12-28): a page's preview in the browser area
+
+With a window of the browser area selected, `C-x b` lists web pages only (the author, 2026-12-28,
+[ADR 0234](0234-a-browser-area-at-the-frames-right.md)), and `RET` shows one in that window. So a
+page is drawn there, not in the tree's window as "What shows" says. As before, only the page
+buffer's text is drawn, the window's own page hides meanwhile, and nothing is loaded or changed
+before `RET`. Any other buffer still draws in the tree's window.

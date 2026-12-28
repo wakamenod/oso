@@ -53,13 +53,16 @@ top rows take clicks as any other row does
   evenly; with no room for one more, the page used least recently gives its window, and the echo
   area says `in place of *web: HOST*: no room for another page`. Nothing else changes, and the
   selection stays, but a page's new window and `browser-open`'s page are selected. The area
-  shows pages only: `C-x b` or `C-x C-f` of anything else there shows it in the window selected
-  last outside the area and selects it. `C-x o` and `windmove` reach it, `C-x 1` outside it
+  shows pages only: `C-x C-f` or any other command that shows something else there shows it in the
+  window selected last outside the area and selects it, and `C-x b` there lists web pages alone
+  (ADR 0234, amended 2026-12-28). `C-x o` and `windmove` reach it, `C-x 1` outside it
   keeps it, `C-x 0` closes a page's window and selects another of the area's (amended
   2026-12-13), and on the last hides the area. `C-x 2` and `C-x 3`
   in it split its window inside the area, as in the tree, and `C-x 1` there makes the window the
   area's only one, the windows outside left alone (ADR 0234, amended 2026-12-07); a new page
-  still goes below them all, across the area's width. A killed page's windows there close. A frame too narrow for its 24
+  still goes below them all, across the area's width. A page killed with `C-x k`
+  leaves its windows there: each shows the page it showed before, else this space's page used last,
+  and closes with none. A page that closes itself closes its windows. A frame too narrow for its 24
   columns gives it none, and the echo area says so when a page opens.
 - `C-c w q` (`window-toggle-side-windows`, in the web menu, ADR 0253) hides
   the area, keeping its windows, pages and rows, and shows them again as they were, the
@@ -721,6 +724,10 @@ src/main.rs
   one. One order serves the whole editor: a buffer rises when the selected window shows it or its
   window is selected, but not for a step of `M-,` or `M-/`, and `q` sends the buffer it leaves to
   the end. A restart keeps the order. A name that matches nothing creates a buffer.
+- In the browser area `C-x b` lists web pages only: this space's as above, the current one last,
+  then the other spaces', whose rows say `web page · NAME` before the security. A name that is no
+  page is refused, the area's window shows the selected page's title and address, and `RET` makes
+  another space's page this one's too (ADR 0234, amended 2026-12-28).
 - A row is the name, `●` when modified, then where the buffer is: its directory from the name of
   its open project on, or from `~/`. One with no file says what it is, as `terminal · weather` or
   `web page · not secure`. `&` matches the mode and the whole path, which the row then shows. A

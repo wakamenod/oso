@@ -506,3 +506,27 @@ fn a_file_found_to_hold_secrets_or_not_read_says_so_and_draws_nothing() {
         assert_eq!(editor.prompt().unwrap().message(), Some(said));
     }
 }
+
+/// From the browser area a page draws in the area's window, where `RET` shows it, and any other
+/// buffer in the tree's (ADR 0234, amended 2026-12-28).
+#[test]
+fn a_page_draws_in_the_browser_area_s_window_when_it_is_selected() {
+    let (mut editor, a, _) = editor();
+    editor.set_frame_size(FrameSize {
+        rows: 20,
+        columns: 160,
+    });
+    let tree = editor.tiled().0.id();
+    let [one, two] = ["*web: a.example*", "*web: b.example*"].map(|n| editor.add_page_buffer(n));
+    let area = editor.place_page(one).unwrap().window();
+    editor.select_window(area);
+    switch(&mut editor, &["*web: b.example*", "*web: a.example*", "a"]);
+    assert_eq!(editor.preview_behind(), Some((area, two)));
+    assert_eq!(editor.drawn_window(area).unwrap().0.buffer(), two);
+    step(&mut editor, 1);
+    assert_eq!(editor.preview_behind(), None, "its own page");
+    step(&mut editor, 1);
+    assert_eq!(editor.preview_behind(), Some((tree, a)));
+    editor.quit();
+    assert_eq!(editor.window_by_id(area).unwrap().buffer(), one);
+}

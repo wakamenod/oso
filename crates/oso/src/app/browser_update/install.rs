@@ -262,6 +262,8 @@ impl App {
                 | BrowserRequest::ListPages { .. }
                 | BrowserRequest::PageList(_)
                 | BrowserRequest::Bookmark(_)
+                | BrowserRequest::OwnPage(_)
+                | BrowserRequest::PageKilled(_)
                 | BrowserRequest::ListBookmarks
                 | BrowserRequest::BookmarkDeleteConfirmed
                 | BrowserRequest::ListDownloads

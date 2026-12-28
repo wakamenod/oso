@@ -328,7 +328,7 @@ impl App {
 
     /// The sides a list groups pages by, the side in front first, then each open space, spaces
     /// off and no space.
-    fn sides_in_order(&self) -> Vec<AreaSide> {
+    pub(super) fn sides_in_order(&self) -> Vec<AreaSide> {
         let spaces = self.watch.spaces();
         let front = spaces.area_side();
         let mut sides = vec![front.clone()];
@@ -346,7 +346,7 @@ impl App {
     }
 
     /// The name the person sees of `side`: a space's, or `spaces off` or `no space`.
-    fn side_name(&self, side: &AreaSide) -> String {
+    pub(super) fn side_name(&self, side: &AreaSide) -> String {
         match side {
             AreaSide::Plain => "spaces off".to_owned(),
             AreaSide::NoSpace => "no space".to_owned(),

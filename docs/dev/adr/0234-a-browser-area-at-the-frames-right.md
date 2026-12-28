@@ -2,7 +2,8 @@
 
 - Status: Accepted (the author, 2026-12-06), amended by 0253; amended 2026-12-07 (splits in the
   area, see "Amendment (2026-12-07)"); amended 2026-12-13 (`C-x 0` keeps the selection in the
-  area, see "Amendment (2026-12-13)")
+  area, see "Amendment (2026-12-13)"); amended 2026-12-28 (`C-x b` in the area lists web pages
+  only, and a page the person kills leaves its windows there, see "Amendment (2026-12-28)")
 - Date: 2026-12-06
 
 ## Context
@@ -446,3 +447,72 @@ tree.
   ADR 0253, which moved the toggle to `C-c w q`; each now says so.
 - **No public API change:** `Editor::delete_window` keeps its signature. **No e2e flow,** as
   for PR 4: the e2e builds have no browser to make a page. Unit tests cover the selection.
+
+## Amendment (2026-12-28): `C-x b` lists pages, and `C-x k` keeps the windows
+
+The author decided two things on 2026-12-28. The details under each are this ADR's, settled with
+the orchestrator, where they are not marked as the author's.
+
+### `C-x b` in the area
+
+**With a window of the area selected, `C-x b` lists web pages only** (the author, 2026-12-28): the
+pages of all spaces, those of the space in front first, the others after them. No file, recent
+file, session or terminal is listed. Elsewhere `C-x b` is as it was, and `C-x C-f` in the area
+still opens at the left. "Showing a buffer in the area" above still holds for every other command.
+
+- **The order:** in each of the two parts, as `C-x b` has buffers: the pages no window shows, the
+  most recently used first, then those a window shows. The current page is the last of this space's,
+  so `RET` with no other page here stays, and never takes another space's page.
+- **What is listed:** the person's pages that a side has. An agent's own page and the calendar's
+  are not, as no side has them.
+- **A row** of this space's page is as before. Another space's says `web page · NAME` and then its
+  security, with `spaces off` and `no space` as names too. A name is cut at 24 cells. One that
+  starts as a word of a page's state does, such as `https`, or that holds `·`, is said as `another
+  space`, so that no row can be made to read as a secure page's.
+- **A typed name that is no page** is refused, and `M-RET` makes no buffer: a new one would show
+  at the left.
+- **Another space's page chosen** is this space's too from then on, as `RET` in the list of every
+  page makes it ([ADR 0253](0253-a-browser-area-for-each-space.md)).
+- **The preview** draws in the area's selected window, where `RET` shows the page, not in the
+  tree's: the page buffer's text, its title and address. A page only looked at is not loaded, and
+  no space gets it ([ADR 0232](0232-c-x-b-previews-in-the-window-behind.md), amended).
+
+### `C-x k` of a page
+
+**A page the person kills no longer takes its area windows with it: each window that showed it
+stays, and shows the page it showed before. With no page to show, the window closes, as before**
+(the author, 2026-12-28). This replaces, for the person's kill, the rule of 2026-12-06 above, "A
+page buffer killed (`C-x k`, …) takes its area windows with it", and "A killed page's windows leave
+the area" of the amendment of 2026-12-07.
+
+- **What the window shows:** the latest page it showed before that this space still has; else this
+  space's page used last; else it closes.
+- **A page another window of the area shows is passed over** in both steps. This is our reading,
+  not the author's words: that page would show only dimmed, as "Shown in another window".
+- **A page saved before a quit and not opened since is passed over** when the page used last is
+  looked for: it would load with nobody having asked for it. `C-x b` lists it.
+- **Two windows on the killed page** never both take one page. The selected window chooses first,
+  then the others in the area's order; one that finds none closes.
+- **Which kills:** the person's, whether the page is in the selected window or not: `C-x k`, the
+  `y` to its question. A sign-in window or another page's new window killed so follows the rule as
+  well. `C-u q` kills no page: `q` is no key of a page, and `quit-window` from the area acts on the
+  tree's window ([ADR 0245](0245-q-deletes-a-window-made-for-display.md)), which shows none.
+- **Which kills keep the rule of 2026-12-06:** a page that closes itself, as a sign-in does when it
+  is done; a space's close; `k` in the lists of pages; an agent's close of its page.
+- **A hidden area** follows the rule and stays hidden. **So do the other sides' areas,** each with
+  its own side's pages.
+- **A page two spaces have** is killed for both, as a kill has always meant; `k` in the space's
+  list takes it from that space alone.
+
+### Where it lives
+
+- **`oso-core`:** `editor/windows/area_pages.rs`, a private module. The host tells the editor the
+  person's pages after each event that changes them; a switch of sides forgets them until they are
+  told again, so that a kill in between closes the window rather than show another space's page.
+- **Public API (oso-core):** `AreaPage` (`buffer`, `elsewhere`, `opened`), `Editor::set_area_pages`,
+  `Editor::area_pages`, `Editor::refill_area` for an area out of the frame, and
+  `BrowserRequest::OwnPage` and `BrowserRequest::PageKilled`.
+- **`oso`:** `dispatch/buffers.rs` makes the list, `app/browser/owners.rs` tells the pages, and
+  `Spaces::refill_areas` has the other sides' areas follow a kill.
+- **No e2e flow,** as for PR 4: the e2e builds have no browser to make a page. Unit tests drive
+  both through their keys, and both were checked in the app with the browser.

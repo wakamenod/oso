@@ -324,7 +324,7 @@ impl Editor {
             return Some(Preview::Withheld);
         }
         // The window `C-x b` shows it in, not the docked or the side window selected.
-        let window = &self.windows[self.tree_index()];
+        let window = &self.windows[self.behind_index(id)];
         let (selections, scroll) = if window.buffer() == id {
             (&window.selections, window.scroll())
         } else {
@@ -412,6 +412,8 @@ impl Editor {
                 KillRefused::Running
             });
         }
+        // Its windows in the browser area stay, on another page (ADR 0234, 2026-12-28).
+        self.refill_for_kill(id);
         self.kill_buffer(id);
         Ok(())
     }

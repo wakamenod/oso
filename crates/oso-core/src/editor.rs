@@ -219,7 +219,8 @@ use trim::TRIM_ON_THE_UI_THREAD;
 pub use trim::{TrimId, TrimJob, TrimOutcome, TrimReport};
 pub use walks::{NotInProject, WalkEnd, WalkRequest};
 pub use windows::{
-    AreaLayout, AreaShare, BrowserArea, CannotResize, NoLayout, NoWindow, Placed, PopUp, SoleWindow,
+    AreaLayout, AreaPage, AreaShare, BrowserArea, CannotResize, NoLayout, NoWindow, Placed, PopUp,
+    SoleWindow,
 };
 pub use yank_pop::YankPopError;
 
