@@ -37,6 +37,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
 
+use oso_core::buffer::Mode;
 use oso_core::diagnostic::Diagnostics;
 use oso_core::rope::Rope;
 use oso_core::syntax::Splice;
@@ -130,6 +131,8 @@ pub struct Start {
     pub imports_by: Option<Import>,
     /// The language that only some of the servers it may be read.
     pub needs: Option<Needs>,
+    /// The codes of diagnostics left out of its reports of files in a mode (ADR 0372).
+    pub leaves_out: Vec<(Mode, Vec<String>)>,
 }
 
 /// A language whose documents go only to the server of this name, from a version on (ADR 0367): the
@@ -217,6 +220,8 @@ pub struct Document {
     pub uri: String,
     /// Its language, as the protocol names it (`rust`).
     pub language_id: String,
+    /// The mode the person sees it in, by which codes are left out of its reports.
+    pub mode: Mode,
     pub text: Rope,
     /// The caller's revision of `text`, which a set of diagnostics mapped to it names.
     pub revision: u64,

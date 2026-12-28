@@ -22,6 +22,7 @@ use super::{table, type_name, unknown};
 
 mod builtin;
 mod hints;
+mod leave_out;
 mod parts;
 
 use builtin::{builtin, entry};
@@ -103,6 +104,8 @@ pub struct Entry {
     /// A language of its modes that only one of the servers it may be reads, and the program that
     /// server runs for it (ADR 0367). Only a built-in entry has it.
     pub needs: Option<Needs>,
+    /// The codes of diagnostics left out in a mode (ADR 0372).
+    pub leaves_out: Vec<(Mode, Vec<String>)>,
 }
 
 impl Entry {
@@ -254,6 +257,7 @@ struct Change {
     command: Option<Vec<String>>,
     env: Option<Vec<String>>,
     options: Option<Value>,
+    leaves_out: Vec<(Mode, Vec<String>)>,
 }
 
 /// `[lsp]`.
@@ -355,6 +359,7 @@ fn server(
             "command" => change.command = command(value, &label, found),
             "env" => change.env = Some(env_names(value, &label, found)),
             "options" => change.options = options(value, &label, found),
+            "leave-out" => change.leaves_out = leave_out::leave_out(value, &label, found),
             other => unknown(found, key.span().start, other, &label),
         }
     }
@@ -532,6 +537,11 @@ fn apply(mut entries: Vec<Entry>, changes: Vec<Change>, found: &mut Found) -> Ve
                 .options
                 .get_or_insert_with(|| Value::Object(Map::new()));
             oso_lsp::protocol::merge(base, options);
+        }
+        for (mode, codes) in change.leaves_out {
+            // The person's list takes the place of oso's for that mode.
+            entry.leaves_out.retain(|(of, _)| *of != mode);
+            entry.leaves_out.push((mode, codes));
         }
         if entry.command.is_empty() || entry.modes.is_empty() {
             found.at(

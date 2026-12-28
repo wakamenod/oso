@@ -585,7 +585,7 @@ pub fn oso_lsp::protocol::position_params(&str, oso_lsp::position::Position) -> 
 pub fn oso_lsp::protocol::prepare_rename_params(&str, oso_lsp::position::Position) -> serde_json::value::Value
 pub fn oso_lsp::protocol::prepared(&serde_json::value::Value) -> core::option::Option<core::option::Option<(oso_lsp::position::Position, oso_lsp::position::Position, core::option::Option<alloc::string::String>)>>
 pub fn oso_lsp::protocol::progress(&serde_json::value::Value) -> core::option::Option<(oso_lsp::protocol::Token, oso_lsp::protocol::Progress)>
-pub fn oso_lsp::protocol::published(&serde_json::value::Value) -> core::option::Option<oso_lsp::protocol::Published>
+pub fn oso_lsp::protocol::published<'a>(&serde_json::value::Value, impl core::ops::function::FnOnce(&str) -> &'a [alloc::string::String]) -> core::option::Option<oso_lsp::protocol::Published>
 pub fn oso_lsp::protocol::references_params(&str, oso_lsp::position::Position) -> serde_json::value::Value
 pub fn oso_lsp::protocol::rename_params(&str, oso_lsp::position::Position, &str) -> serde_json::value::Value
 pub fn oso_lsp::protocol::renaming(&serde_json::value::Value) -> oso_lsp::protocol::Renaming
@@ -928,6 +928,7 @@ impl core::marker::StructuralPartialEq for oso_lsp::server::Completions
 pub struct oso_lsp::server::Document
 pub oso_lsp::server::Document::id: u64
 pub oso_lsp::server::Document::language_id: alloc::string::String
+pub oso_lsp::server::Document::mode: oso_core::buffer::mode::Mode
 pub oso_lsp::server::Document::revision: u64
 pub oso_lsp::server::Document::text: oso_core::rope::Rope
 pub oso_lsp::server::Document::uri: alloc::string::String
@@ -1080,6 +1081,7 @@ impl core::marker::StructuralPartialEq for oso_lsp::server::Shown
 pub struct oso_lsp::server::Start
 pub oso_lsp::server::Start::imports_by: core::option::Option<oso_lsp::server::Import>
 pub oso_lsp::server::Start::inherit: alloc::vec::Vec<alloc::string::String>
+pub oso_lsp::server::Start::leaves_out: alloc::vec::Vec<(oso_core::buffer::mode::Mode, alloc::vec::Vec<alloc::string::String>)>
 pub oso_lsp::server::Start::name: alloc::string::String
 pub oso_lsp::server::Start::needs: core::option::Option<oso_lsp::server::Needs>
 pub oso_lsp::server::Start::number: usize

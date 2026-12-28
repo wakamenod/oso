@@ -172,6 +172,7 @@ fn document(id: u64, text: &str) -> Document {
         id,
         uri: format!("file:///w/{id}.rs"),
         language_id: "rust".into(),
+        mode: oso_core::buffer::Mode::Rust,
         text: Rope::from(text),
         revision: 0,
     }
@@ -254,6 +255,7 @@ fn a_document_is_kept_until_the_server_is_ready_and_opened_again_each_run() {
 fn a_document_closed_and_opened_again_opens_once_in_its_new_language() {
     let again = || Document {
         language_id: "mysql".into(),
+        mode: oso_core::buffer::Mode::Sql,
         ..document(1, "ab")
     };
     let opens = |sent: &[(&'static str, Value)]| {
@@ -500,6 +502,7 @@ fn a_batch_before_the_server_is_ready_is_judged_too() {
 fn a_language_the_server_does_not_read_is_kept_from_it() {
     let vue = |id| Document {
         language_id: "vue".into(),
+        mode: oso_core::buffer::Mode::Vue,
         ..document(id, "a")
     };
     let mut documents = Documents::default();

@@ -61,6 +61,7 @@ fn start_of(dir: &std::path::Path, script: &Value) -> Start {
         shows_classes: None,
         imports_by: None,
         needs: None,
+        leaves_out: Vec::new(),
     }
 }
 
@@ -1156,6 +1157,7 @@ fn the_server_s_copy_follows_random_batches(encoding: &str, seed: u64) {
         id: 7,
         uri: "file:///w/p/main.rs".into(),
         language_id: "rust".into(),
+        mode: oso_core::buffer::Mode::Rust,
         text: Rope::from(text.as_str()),
         revision: 0,
     });
@@ -1210,6 +1212,7 @@ fn a_lone_carriage_return_closes_the_document() {
         id: 3,
         uri: "file:///w/p/a.rs".into(),
         language_id: "rust".into(),
+        mode: oso_core::buffer::Mode::Rust,
         text: Rope::from("a\r\nb"),
         revision: 0,
     });
@@ -1264,6 +1267,7 @@ fn with_a_component(test: &str, info: Value, lacks: Option<&'static str>) -> See
             id,
             uri: format!("file:///w/p/{language}"),
             language_id: language.into(),
+            mode: oso_core::buffer::Mode::Rust,
             text: Rope::from("a"),
             revision: 0,
         });
@@ -1327,6 +1331,7 @@ fn batches_before_the_server_is_ready_go_with_its_open() {
         id: 1,
         uri: "file:///w/p/b.rs".into(),
         language_id: "rust".into(),
+        mode: oso_core::buffer::Mode::Rust,
         text: Rope::from("a"),
         revision: 0,
     });
@@ -1361,6 +1366,7 @@ fn a_followed_buffers_batches_keep_the_copy(encoding: &str, seed: u64) {
         id: 9,
         uri: "file:///w/p/t.rs".into(),
         language_id: "rust".into(),
+        mode: oso_core::buffer::Mode::Rust,
         text: text(&editor),
         revision: 0,
     });
@@ -1450,6 +1456,7 @@ fn many_large_documents_open_as_room_comes() {
             id,
             uri: format!("file:///w/p/large{id}.rs"),
             language_id: "rust".into(),
+            mode: oso_core::buffer::Mode::Rust,
             text: text.clone(),
             revision: 0,
         });
@@ -1479,6 +1486,7 @@ fn a_document_opened_again_with_a_full_queue_closes_first_and_opens_in_its_new_l
         id,
         uri: format!("file:///w/p/a{id}.sql"),
         language_id: language.into(),
+        mode: oso_core::buffer::Mode::Rust,
         text: text.clone(),
         revision: 0,
     };
@@ -1562,6 +1570,7 @@ fn a_report_for_the_first_version_lands_on_the_word_after_random_batches(
         id: 9,
         uri,
         language_id: "rust".into(),
+        mode: oso_core::buffer::Mode::Rust,
         text: sent.clone(),
         revision,
     });
@@ -1734,6 +1743,7 @@ fn reports_outside_the_project_or_for_secrets_are_dropped_and_a_kept_one_follows
         id: 4,
         uri: inside("later.rs"),
         language_id: "rust".into(),
+        mode: oso_core::buffer::Mode::Rust,
         text: oso_core::rope::Rope::from("abc"),
         revision: 3,
     });
@@ -1781,6 +1791,7 @@ fn opened(seen: &mut Seen, id: u64, uri: &str, text: &str) {
         id,
         uri: uri.into(),
         language_id: "rust".into(),
+        mode: oso_core::buffer::Mode::Rust,
         text: oso_core::rope::Rope::from(text),
         revision: 7,
     });
@@ -3615,6 +3626,7 @@ fn a_refresh_asks_about_every_document_again_at_most_eight_at_once() {
             id,
             uri: oso_lsp::uri::from_path(&dir.join(format!("{id}.rb"))).unwrap(),
             language_id: "ruby".into(),
+            mode: oso_core::buffer::Mode::Ruby,
             text: oso_core::rope::Rope::from("a\n"),
             revision: 1,
         });
@@ -3742,6 +3754,7 @@ fn a_pulled_report_keeps_to_the_bounds_and_the_secret_rule() {
         id: 2,
         uri: oso_lsp::uri::from_path(&dir.join(".env")).unwrap(),
         language_id: "ruby".into(),
+        mode: oso_core::buffer::Mode::Ruby,
         text: oso_core::rope::Rope::from("A=1\n"),
         revision: 1,
     });
@@ -3753,6 +3766,7 @@ fn a_pulled_report_keeps_to_the_bounds_and_the_secret_rule() {
         id: 3,
         uri: oso_lsp::uri::from_path(&outside.join("b.rb")).unwrap(),
         language_id: "ruby".into(),
+        mode: oso_core::buffer::Mode::Ruby,
         text: oso_core::rope::Rope::from("b\n"),
         revision: 1,
     });
@@ -3825,4 +3839,86 @@ fn pulled_diagnostics_go_with_code_actions_and_an_unasked_unchanged_is_not_read(
         seen.logged("asked textDocument/codeAction 0:0-0:1 0 diagnostics=")
     });
     seen.server.shut_down();
+}
+
+/// ADR 0372: a code left out in Blade goes from the reports of a template, published and pulled,
+/// open or not, while a PHP file in the same session keeps it; `*LSP*` says so, and an empty list
+/// leaves nothing out.
+#[test]
+fn a_code_left_out_in_a_mode_goes_from_both_kinds_of_report_of_its_files_alone() {
+    use oso_core::buffer::Mode;
+    use oso_lsp::server::Diagnosed;
+    let coded = |start: u32, code: &str| {
+        let mut item = on_line_0(start, start + 1, 1);
+        item["code"] = json!(code);
+        item
+    };
+    for (name, codes) in [
+        ("left-out", vec!["unknown".to_owned()]),
+        ("left-in", Vec::new()),
+    ] {
+        let dir = scratch(name);
+        let uri = |file: &str| oso_lsp::uri::from_path(&dir.join(file)).unwrap();
+        let published = |file: &str| {
+            json!({"notify": {"method": "textDocument/publishDiagnostics", "params": {
+                "uri": uri(file), "diagnostics": [coded(0, "unknown"), coded(1, "other")],
+            }}})
+        };
+        let files = ["a.php", "b.blade.php", "c.blade.php", "d.php"];
+        let script = pulling(
+            json!({}),
+            json!([
+                {"method": "initialized", "do": files.map(published)},
+                {"method": "textDocument/diagnostic", "do": [{"reply":
+                    {"kind": "full", "items": [coded(2, "unknown"), coded(3, "other")]}}]},
+            ]),
+        );
+        let leaves_out = vec![(Mode::Blade, codes.clone())];
+        let mut seen = started_as(name, &script, open(), |start| {
+            start.leaves_out.clone_from(&leaves_out);
+        });
+        for (id, file, mode) in [(1, files[0], Mode::Php), (2, files[1], Mode::Blade)] {
+            seen.server.open(oso_lsp::server::Document {
+                id,
+                uri: uri(file),
+                language_id: "php".into(),
+                mode,
+                text: oso_core::rope::Rope::from("abcd\n"),
+                revision: 7,
+            });
+        }
+        let starts = |seen: &Seen, id: u64| -> Vec<usize> {
+            let set = last_set(seen, id).map(|(_, set)| set).unwrap_or_default();
+            set.iter().map(|(range, _)| range.start).collect()
+        };
+        let template = if codes.is_empty() {
+            vec![0, 1, 2, 3]
+        } else {
+            vec![1, 3]
+        };
+        seen.until(LIMIT, |seen| {
+            starts(seen, 1) == [0, 1, 2, 3] && starts(seen, 2) == template
+        });
+        let closed = |seen: &Seen, file: &str| {
+            let at = dir.join(file);
+            seen.diagnosed
+                .iter()
+                .rev()
+                .find_map(|diagnosed| match diagnosed {
+                    Diagnosed::File { path, report, .. } if *path == at => {
+                        Some(report.diagnostics.len())
+                    }
+                    _ => None,
+                })
+        };
+        assert_eq!(closed(&seen, "c.blade.php"), Some(template.len() / 2));
+        assert_eq!(closed(&seen, "d.php"), Some(2));
+        assert_eq!(
+            seen.logged("leaves out in Blade: unknown"),
+            !codes.is_empty(),
+            "{:?}",
+            seen.log
+        );
+        seen.server.shut_down();
+    }
 }

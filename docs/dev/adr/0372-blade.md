@@ -1,6 +1,6 @@
 # 0372. Blade
 
-- Status: Accepted (the author, 2026-12-28), with the answers below. Being built, step by step.
+- Status: Accepted (the author, 2026-12-28), with the answers below. Steps 1 to 4 are built.
 - Date: 2026-12-28
 
 ## Context
@@ -48,7 +48,13 @@ What is said below was read in Laravel 13's public guide and compiler, and in th
   - The PHP that goes on past its line, in an echo, a `( … )`, a component's `:name` or an `@php`, goes by PHP's rules (ADR 0366), from the line it starts on.
   - An element that a branch opens and does not close, as in `@if ($link) <a> @endif`, moves nothing after the branch, and an end tag in a branch closes nothing from before it.
   - `RET` after an end, an `@else` or a `@case` puts that line in its place first, as in Ruby (ADR 0215).
-- **`phpantom_lsp` serves it,** as it does PHP, after a try. Only in a trusted project, as every server.
+- **`phpantom_lsp` serves it,** as it does PHP. Only in a trusted project, as every server.
+  - **Its `unknown_variable` is left out in templates.** It is an error on each variable that may be missing, as in `{{ $a ?? 'b' }}` or in an `@isset`, and a template's variables
+    come from outside it. So a mistyped variable has no mark in a template. All else it reports stays, and in a `.php` this does too.
+  - A server's entry says which codes are left out in which mode. `oso-lsp` drops them as it reads a report, before the report is cut to its bounds. So what is drawn, counted and
+    listed, and what an agent reads, agree. `*LSP*` says what is left out.
+  - `[lsp.servers.<name>.leave-out]` in the person's `config.toml` gives the codes of any server by mode: the list takes the place of oso's own, and `blade = []` leaves nothing out.
+  - A file that is not open goes by the mode of its name.
 - **The icon is PHP's** for now.
 
 ### Steps
@@ -65,7 +71,7 @@ All by the author, 2026-12-28.
 - **The grammar:** oso's own reader, not a third-party grammar in `patches/`.
 - **Comments in the HTML:** `{{-- --}}`, not `<!-- -->`.
 - **What a directive holds:** one level in, of four columns.
-- **The server:** `phpantom_lsp`, after a try.
+- **The server:** `phpantom_lsp`, after a try. After it: start it, and leave its `unknown_variable` out in templates (step 4).
 - **The icon:** PHP's for now.
 - **The braces of an echo:** plain, as in a Vue template (step 2).
 - **An element that one branch opens and does not close:** the lines after the `@endif` do not move (step 3).
@@ -75,7 +81,15 @@ All by the author, 2026-12-28.
 - A comment that starts before an `@verbatim` or an `@php` and ends in it is read as one comment, where Laravel sets the block aside first.
 - `@media`, `@supports` and `@container` take no PHP, as they are CSS's in a `<style>`. Another at-rule with a `( … )` right after its name is read as a directive.
 - A `( … )` of more than 8 KiB is read as one with no end.
-- Until step 4 a template has no language server. In PHP mode it had PHP's.
+- **The server** was tried on 2026-12-28 in its release 1.1.0, with a project written for it and a hand-written stand-in for Laravel, with no network. Not tried: a real Laravel, and what a
+  real PHPStan says of a template.
+  - Completion, definitions, hover and diagnostics worked in echoes, directives, `@php`, the names of views and of routes, and on components. A route's name is also offered the names of views.
+  - It completes nothing right before a `}}` or a `!!}`, as in `{{ $order->}}`: a space has to be there. The same at the end of a component's `:name="…"`, though a definition and hover work there. Nothing hovers on a component's tag, and an attribute's name has neither hover nor definition.
+    It does nothing for the HTML.
+  - A bare `@if` or an `@@if` in the text is a syntax error to it. That stays.
+  - It answered as fast as in a `.php` of the same size, up to 256 KiB.
+- As in PHP, it runs the project's own PHPStan: on each template that is opened and saved. For text not saved yet it writes a `.phpantom-….php` beside the template for a short while.
+- If the server gives `unknown_variable` another name, the marks come back until oso's entry follows.
 - A line in an `@verbatim` goes by HTML's rules. The lines of a `{{-- --}}` keep their indentation, and so do those of a `<pre>`, directives among them.
 - A directive with no end yet holds what follows it, so an `indent-region` over a template that is half written moves the lines after it.
 - The first 1,000 pieces of HTML and the first 1,000 blocks of PHP are read, as in PHP files. Those after them are plain; Blade's marks and the short PHP keep their colours.
@@ -86,10 +100,12 @@ All by the author, 2026-12-28.
   what follows that shows on the page. It is the same with `<!-- -->` in HTML.
 - A template is read from its start for each key that asks what a place is in: a typed bracket or quote, a comment and a move. It took 0.5 ms at the end of one of 256 KiB, and 4 ms at 2 MiB; a move over the HTML reads it twice.
 - A template of more than 2 MiB has no comments or moves: the command says it is too much.
-- `Mode::Blade`, `sexp::Table::Blade`, `sexp::Table::BladeHtml`, `indent::blade` and the module `oso_core::blade` join the public API.
+- `Mode::Blade`, `sexp::Table::Blade`, `sexp::Table::BladeHtml`, `indent::blade` and the module `oso_core::blade` join the public API, and in `oso-lsp` `Start::leaves_out`, `Document::mode` and what `published` leaves out.
 
 ## Alternatives considered
 
 - **A third-party Blade grammar:** more C code to read, repair and keep, with its own copy of HTML's rules.
+- **All the server's diagnostics as they come, or none in a template:** red marks on what is right, or a missing view or method not told.
+- **The server's own `[[diagnostics.ignore]]`:** its file is the person's or the project's, and oso writes neither.
 - **Laravel's own language server:** it knows views, routes and components, but runs the project's PHP to index it.
 - **`<!-- -->`:** the page's visitors can read it, and the PHP in it runs.

@@ -83,8 +83,12 @@ impl Published {
 
 /// `publishDiagnostics`' parameters, or `None` if they have no URI or no list. A diagnostic
 /// with no range that reads is left out; one with no severity is an error, as other clients
-/// read it. Past [`DIAGNOSTICS_MAX`], the most severe are kept, each severity's first ones.
-pub fn published(params: &Value) -> Option<Published> {
+/// read it. Those of a code that `leaves_out` gives for the URI are left out. Past
+/// [`DIAGNOSTICS_MAX`], the most severe are kept, each severity's first ones.
+pub fn published<'a>(
+    params: &Value,
+    leaves_out: impl FnOnce(&str) -> &'a [String],
+) -> Option<Published> {
     let uri = params.get("uri")?.as_str()?;
     if uri.len() > URI_BYTES_MAX {
         return None;
@@ -94,14 +98,16 @@ pub fn published(params: &Value) -> Option<Published> {
     Some(Published {
         uri: uri.to_owned(),
         version,
-        diagnostics: bounded(list),
+        diagnostics: bounded(list, leaves_out(uri)),
     })
 }
 
-/// The diagnostics of `list`, a report's, read: one with no range that reads is left out; past
-/// [`DIAGNOSTICS_MAX`], the most severe are kept, each severity's first ones. A pull's answer is
-/// read with it too (ADR 0192, step 4).
-pub(super) fn bounded(list: &[Value]) -> Vec<Reported> {
+/// The diagnostics of `list`, a report's, read: one with no range that reads is left out, and one
+/// whose code is one of `left_out` (ADR 0372) before any is counted, so that it takes no other's
+/// place; past [`DIAGNOSTICS_MAX`], the most severe are kept, each severity's first ones. A pull's
+/// answer is read with it too (ADR 0192, step 4).
+pub(super) fn bounded(list: &[Value], left_out: &[String]) -> Vec<Reported> {
+    let placed = |value: &Value| placed(value).filter(|_| !has_code_of(value, left_out));
     let mut counts = [0usize; 4];
     for value in list {
         if let Some(severity) = placed(value) {
@@ -140,6 +146,16 @@ fn placed(value: &Value) -> Option<Severity> {
             _ => Severity::Error,
         },
     )
+}
+
+/// Whether the code of `value` is one of `codes`, whole; a number is compared as it is written.
+fn has_code_of(value: &Value, codes: &[String]) -> bool {
+    !codes.is_empty()
+        && match value.get("code") {
+            Some(Value::String(code)) => codes.contains(code),
+            Some(Value::Number(code)) => codes.contains(&code.to_string()),
+            _ => false,
+        }
 }
 
 /// `value` as JSON, if it takes at most [`DIAGNOSTIC_DATA_BYTES_MAX`]: the writing stops

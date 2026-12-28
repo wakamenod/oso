@@ -15,6 +15,7 @@
 use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 
+use oso_core::buffer::Mode;
 use oso_core::rope::Rope;
 use oso_core::sum_tree::Bias;
 use oso_core::syntax::Splice;
@@ -42,6 +43,7 @@ struct Kept {
     /// letter is upper case, whatever case the server writes it in.
     path: Option<PathBuf>,
     language_id: String,
+    mode: Mode,
     /// The text as the server has it, or will once what waits is sent.
     text: Rope,
     version: i32,
@@ -109,6 +111,7 @@ impl Documents {
             path: uri::to_path(&document.uri),
             uri: document.uri,
             language_id: document.language_id,
+            mode: document.mode,
             text: document.text,
             version: 0,
             sent: false,
@@ -362,6 +365,13 @@ impl Documents {
     /// The path document `id`'s URI reads as, if it is kept and reads as one.
     pub(super) fn path_of(&self, id: u64) -> Option<PathBuf> {
         self.0.get(&id)?.path.clone()
+    }
+
+    /// The mode of the file at `path`: its document's, else its name's.
+    pub(super) fn mode_at(&self, path: &Path) -> Mode {
+        (self.0.values())
+            .find(|kept| kept.path.as_deref() == Some(path))
+            .map_or_else(|| Mode::for_path(path), |kept| kept.mode)
     }
 
     /// The ids of the documents at `path`.

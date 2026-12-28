@@ -9,6 +9,37 @@ use serde_json::json;
 use super::*;
 use crate::limits::DIAGNOSTICS_MAX;
 
+/// A report read with nothing left out.
+fn read(params: &Value) -> Option<Published> {
+    published(params, |_| &[])
+}
+
+/// ADR 0372: a code is matched whole, a number as it is written, and one left out takes no place
+/// within the bound, even as an error among hints.
+#[test]
+fn a_code_left_out_goes_before_the_bound() {
+    let of = |code: Value, severity: i64| {
+        let mut item = item(severity, "m");
+        item["code"] = code;
+        item
+    };
+    let mut list: Vec<Value> = (0..DIAGNOSTICS_MAX).map(|_| of(json!("gone"), 1)).collect();
+    let kept = [
+        json!("gone_too"),
+        json!("Gone"),
+        json!(70),
+        json!(null),
+        json!({"gone": 1}),
+    ];
+    list.extend(kept.map(|code| of(code, 4)));
+    list.push(of(json!(7), 1));
+    let params = json!({"uri": "file:///a", "diagnostics": list});
+    let codes = ["gone".to_owned(), "7".to_owned()];
+    let report = published(&params, |uri| if uri == "file:///a" { &codes } else { &[] }).unwrap();
+    let left: Vec<&str> = report.diagnostics.iter().map(|r| r.code.as_str()).collect();
+    assert_eq!(left, ["gone_too", "Gone", "70", "", ""]);
+}
+
 fn item(severity: i64, message: &str) -> Value {
     json!({
         "range": {"start": {"line": 1, "character": 2}, "end": {"line": 1, "character": 5}},
@@ -38,7 +69,7 @@ fn a_report_reads_its_uri_version_and_diagnostics() {
             },
         ],
     });
-    let report = published(&params).unwrap();
+    let report = read(&params).unwrap();
     assert_eq!(report.uri, "file:///w/oso/src/main.rs");
     assert_eq!(report.version, Some(7));
     let first = &report.diagnostics[0];
@@ -70,12 +101,12 @@ fn a_report_reads_its_uri_version_and_diagnostics() {
 
 #[test]
 fn a_report_with_no_uri_or_list_is_none_and_bad_entries_are_left_out() {
-    assert!(published(&json!({"diagnostics": []})).is_none());
-    assert!(published(&json!({"uri": "file:///a"})).is_none());
-    assert!(published(&json!({"uri": "file:///a", "diagnostics": {}})).is_none());
+    assert!(read(&json!({"diagnostics": []})).is_none());
+    assert!(read(&json!({"uri": "file:///a"})).is_none());
+    assert!(read(&json!({"uri": "file:///a", "diagnostics": {}})).is_none());
     let long = format!("file:///{}", "a".repeat(URI_BYTES_MAX));
-    assert!(published(&json!({"uri": long, "diagnostics": []})).is_none());
-    let report = published(&json!({
+    assert!(read(&json!({"uri": long, "diagnostics": []})).is_none());
+    let report = read(&json!({
         "uri": "file:///a",
         "version": "seven",
         "diagnostics": [
@@ -94,7 +125,7 @@ fn a_report_with_no_uri_or_list_is_none_and_bad_entries_are_left_out() {
 fn strings_are_cut_at_their_bounds_on_a_character() {
     let message = format!("{}é", "m".repeat(DIAGNOSTIC_MESSAGE_BYTES_MAX - 1));
     let label = "s".repeat(DIAGNOSTIC_LABEL_BYTES_MAX + 1);
-    let report = published(&json!({
+    let report = read(&json!({
         "uri": "file:///a",
         "diagnostics": [{
             "range": {"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 0}},
@@ -109,7 +140,7 @@ fn strings_are_cut_at_their_bounds_on_a_character() {
     assert_eq!(reported.source.len(), DIAGNOSTIC_LABEL_BYTES_MAX);
     assert_eq!(reported.code.len(), DIAGNOSTIC_LABEL_BYTES_MAX);
     let exact = "x".repeat(DIAGNOSTIC_MESSAGE_BYTES_MAX);
-    let report = published(&json!({"uri": "file:///a", "diagnostics": [item(1, &exact)]})).unwrap();
+    let report = read(&json!({"uri": "file:///a", "diagnostics": [item(1, &exact)]})).unwrap();
     assert_eq!(
         report.diagnostics[0].message.len(),
         DIAGNOSTIC_MESSAGE_BYTES_MAX
@@ -119,12 +150,12 @@ fn strings_are_cut_at_their_bounds_on_a_character() {
 #[test]
 fn past_the_bound_the_most_severe_are_kept() {
     let at: Vec<Value> = (0..DIAGNOSTICS_MAX).map(|_| item(2, "w")).collect();
-    let report = published(&json!({"uri": "file:///a", "diagnostics": at})).unwrap();
+    let report = read(&json!({"uri": "file:///a", "diagnostics": at})).unwrap();
     assert_eq!(report.diagnostics.len(), DIAGNOSTICS_MAX);
     let mut past: Vec<Value> = (0..DIAGNOSTICS_MAX).map(|_| item(4, "hint")).collect();
     past.extend((0..10).map(|_| item(1, "error")));
     past.extend((0..DIAGNOSTICS_MAX).map(|_| item(2, "warning")));
-    let report = published(&json!({"uri": "file:///a", "diagnostics": past})).unwrap();
+    let report = read(&json!({"uri": "file:///a", "diagnostics": past})).unwrap();
     assert_eq!(report.diagnostics.len(), DIAGNOSTICS_MAX);
     let errors = report
         .diagnostics
@@ -144,7 +175,7 @@ fn past_the_bound_the_most_severe_are_kept() {
 #[test]
 fn a_long_list_keeps_no_room_past_what_is_kept() {
     let many: Vec<Value> = (0..100_000).map(|_| item(1, "")).collect();
-    let report = published(&json!({"uri": "file:///a", "diagnostics": many})).unwrap();
+    let report = read(&json!({"uri": "file:///a", "diagnostics": many})).unwrap();
     assert_eq!(report.diagnostics.len(), DIAGNOSTICS_MAX);
     assert!(report.diagnostics.capacity() <= DIAGNOSTICS_MAX);
     assert!(report.bytes() >= report.diagnostics.capacity() * std::mem::size_of::<Reported>());
@@ -189,7 +220,7 @@ proptest! {
     /// Any JSON reads, or does not, within the bounds and without a panic.
     #[test]
     fn fuzz(params in any_json()) {
-        if let Some(report) = published(&params) {
+        if let Some(report) = read(&params) {
             prop_assert!(report.diagnostics.len() <= DIAGNOSTICS_MAX);
             for reported in &report.diagnostics {
                 prop_assert!(reported.message.len() <= DIAGNOSTIC_MESSAGE_BYTES_MAX);
@@ -207,7 +238,7 @@ fn a_diagnostic_keeps_its_data_up_to_the_bound_and_its_code_s_type() {
     let data = |len: usize| json!("d".repeat(len - 2));
     let span = json!({"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 1}});
     let report = |data: Value| {
-        published(&json!({"uri": "file:///w/a.rs", "diagnostics": [
+        read(&json!({"uri": "file:///w/a.rs", "diagnostics": [
             {"range": span, "message": "m", "code": 7, "data": data},
             {"range": span, "message": "m", "code": "E7"},
         ]}))
