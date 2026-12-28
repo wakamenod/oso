@@ -50,6 +50,8 @@ pub(super) struct Times {
     grace: Duration,
     /// Until an emulator asked for is up.
     launch: Duration,
+    /// Until a simulator that is on is listed.
+    listed: Duration,
     /// Between two looks for that emulator's device, which may be told of before its emulator is
     /// known.
     look: Duration,
@@ -61,6 +63,7 @@ impl Default for Times {
             idle: Duration::from_secs(600),
             grace: Duration::from_secs(5),
             launch: Duration::from_secs(180),
+            listed: Duration::from_secs(30),
             look: Duration::from_secs(5),
         }
     }
@@ -136,10 +139,35 @@ struct Running {
     launching: Option<Launching>,
 }
 
-/// An emulator on its way up.
+/// The device waited for.
+enum Awaited {
+    /// The one of the emulator of this id.
+    Emulator(String),
+    /// The one of this id, a simulator, and its name.
+    Simulator(String, String),
+}
+
+impl Awaited {
+    fn is(&self, device: &wire::Device) -> bool {
+        match self {
+            Self::Emulator(id) => device.emulator.as_ref() == Some(id),
+            Self::Simulator(id, _) => device.id == *id,
+        }
+    }
+
+    /// Why it is given up once it is late.
+    fn late(&self) -> String {
+        match self {
+            Self::Emulator(_) => "The emulator did not come up".into(),
+            Self::Simulator(_, name) => format!("{name} is on, but Flutter does not list it"),
+        }
+    }
+}
+
+/// An emulator on its way up, or a simulator not listed yet.
 struct Launching {
     number: u64,
-    emulator: String,
+    awaited: Awaited,
     until: Instant,
     look: Instant,
 }
@@ -222,7 +250,25 @@ impl Keeper {
                 trust,
                 emulator,
             } => {
-                if let Err(why) = trust.check().and_then(|()| self.launch(number, emulator)) {
+                let question = Question::Launch(emulator.clone());
+                let awaited = Awaited::Emulator(emulator);
+                let launched = (trust.check())
+                    .and_then(|()| self.launch(number, awaited, self.times.launch, question));
+                if let Err(why) = launched {
+                    self.fail(number, why);
+                }
+            }
+            Job::Await {
+                number,
+                trust,
+                device,
+                name,
+            } => {
+                let awaited = Awaited::Simulator(device, name);
+                let asked = (trust.check()).and_then(|()| {
+                    self.launch(number, awaited, self.times.listed, Question::Devices)
+                });
+                if let Err(why) = asked {
                     self.fail(number, why);
                 }
             }
@@ -257,21 +303,28 @@ impl Keeper {
         Ok(())
     }
 
-    fn launch(&mut self, number: u64, emulator: String) -> Result<(), String> {
+    /// Asks `question`, and waits for the device `awaited` for at most `limit`.
+    fn launch(
+        &mut self,
+        number: u64,
+        awaited: Awaited,
+        limit: Duration,
+        question: Question,
+    ) -> Result<(), String> {
         let Some(running) = &mut self.running else {
             return Err("flutter daemon has ended: choose again".into());
         };
         let now = Instant::now();
         running.job = number;
         running.asked = now;
-        // The last emulator chosen is the one waited for.
+        // The last one chosen is the one waited for.
         running.launching = Some(Launching {
             number,
-            emulator: emulator.clone(),
-            until: now + self.times.launch,
+            awaited,
+            until: now + limit,
             look: now + self.times.look,
         });
-        self.write(Question::Launch(emulator));
+        self.write(question);
         // It may be up already.
         self.look_for_launched();
         Ok(())
@@ -354,7 +407,9 @@ impl Keeper {
         for heard in &heard {
             if let Heard::NotLaunched(emulator, why) = heard
                 && let Some(launching) =
-                    (running.launching).take_if(|launching| launching.emulator == *emulator)
+                    (running.launching).take_if(|launching| {
+                        matches!(&launching.awaited, Awaited::Emulator(id) if id == emulator)
+                    })
             {
                 (self.tell)(Told::Failed {
                     number: launching.number,
@@ -379,7 +434,7 @@ impl Keeper {
         }
     }
 
-    /// Tells of the device of the emulator on its way up, once it is there.
+    /// Tells of the device waited for, once it is there.
     fn look_for_launched(&mut self) {
         let Some(running) = &mut self.running else {
             return;
@@ -387,8 +442,7 @@ impl Keeper {
         let Some(launching) = &running.launching else {
             return;
         };
-        let up = (running.talk.devices.iter())
-            .find(|device| device.emulator.as_deref() == Some(&launching.emulator));
+        let up = (running.talk.devices.iter()).find(|device| launching.awaited.is(device));
         if let Some(device) = up {
             (self.tell)(Told::Up {
                 number: launching.number,
@@ -429,7 +483,7 @@ impl Keeper {
         });
     }
 
-    /// Looks again for an emulator on its way up, gives it up when it is late, and stops the
+    /// Looks again for a device waited for, gives it up when it is late, and stops the
     /// daemon when nothing was asked of it for long.
     fn look_at_running(&mut self, now: Instant) {
         let Some(running) = &mut self.running else {
@@ -442,10 +496,10 @@ impl Keeper {
             return;
         };
         if now >= launching.until {
-            let number = launching.number;
+            let (number, why) = (launching.number, launching.awaited.late());
             running.launching = None;
             running.asked = now;
-            self.fail(number, "The emulator did not come up");
+            self.fail(number, why);
         } else if now >= launching.look {
             launching.look = now + self.times.look;
             self.write(Question::Devices);

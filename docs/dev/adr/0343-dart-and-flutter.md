@@ -250,12 +250,16 @@ until there is something to run: a trusted project with a `pubspec.yaml` was vis
 
 - **`flutter-select-device`** completes over the devices, then the emulators not running, each with
   its platform. It opens at once with the last list, and rows come as they are found. An emulator
-  chosen is started, and becomes the device once it is up.
+  chosen is started, and becomes the device once it is up. On macOS each iOS simulator has a row by its
+  name, in place of Flutter's one row for them all, and oso turns it on in the device pane ([ADR
+  0357](0357-a-device-pane.md), step 6; the author, 2026-12-29).
 - **It asks `flutter daemon`,** started by the first choice, and stopped after 10 minutes with no
   question, at quitting and at untrusting. It is `flutter run --machine`'s protocol, so one module
   reads both.
-- **A run's device** is the one kept for the package, else `[flutter] device`, else the only one
-  there is. With several, or when the one named is not there, the choice opens.
+- **A run's device** is the one kept for the package, else `[flutter] device`, else the simulator that
+  is on in the device pane (ADR 0357, step 6; the author, 2026-12-29), else the only one there is. With
+  several, or when the one named is not there, the choice opens. A simulator that is only off is turned
+  on instead.
 
 ### What is kept for each project (Q8)
 
@@ -660,7 +664,7 @@ disk and what agents read. `M-&`'s buffers stay withheld (ADR 0261).
 - **`M-x flutter-select-device`** opens the prompt at once with the rows last seen; its label says
   which device is kept, `Device (now iPhone 16): ` (the author, 2026-12-23). Rows that would read the
   same have their ids. An emulator chosen is waited for for 3 minutes, asking again every 5 s, and
-  then becomes the device. `d` on `C-c f` comes with the menu, in step 7.
+  then becomes the device. A simulator is turned on by oso instead (ADR 0357, step 6). `d` on `C-c f` comes with the menu, in step 7.
 - **`flutter/projects`** starts with a line of the version and the time of the last clear of every
   package, then has one line of JSON a package, the last used first: 200 packages, 1 MiB, `0600`. A
   write reads the file again and merges it, under a lock, the later change of a device or of the
@@ -685,7 +689,8 @@ and errors (7c), arguments and what agents read (7d), the menu and `pub get` (7e
 - **7b:** `flutter-run`, `flutter-quit` and `flutter-show-log`, with no key yet; `[flutter] device`,
   an id or a name; `Mode::FlutterLog` (public).
   - **The device:** `flutter-run` always asks the daemon, and starts as soon as the device wanted is
-    listed. The choice opens once every device and emulator is told and that one is not there. It
+    listed. The choice opens once every device and emulator is told and that one is not there, unless
+    it is a simulator, which is turned on first (ADR 0357, step 6). It
     opens only while the person is still in the buffer they asked from, with no prompt open and no
     key sequence under way; else the echo area says to choose. A device chosen there is kept, and
     the app runs on it.

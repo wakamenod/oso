@@ -57,6 +57,13 @@ pub(in crate::app::flutter) enum Job {
         trust: TrustedRoot,
         emulator: String,
     },
+    /// Tell of the device of this id, a simulator called `name` that is on, once it is listed.
+    Await {
+        number: u64,
+        trust: TrustedRoot,
+        device: String,
+        name: String,
+    },
     /// End the daemon: a project it served is no longer trusted.
     Stop,
 }
@@ -82,7 +89,8 @@ pub(crate) enum Told {
         emulators: Option<Vec<Emulator>>,
         whole: bool,
     },
-    /// The emulator the job of this number started is up as this device.
+    /// The emulator the job of this number started is up as this device, or the device it waited
+    /// for is listed.
     Up { number: u64, device: Device },
     /// The job of this number came to nothing, and why.
     Failed { number: u64, why: String },

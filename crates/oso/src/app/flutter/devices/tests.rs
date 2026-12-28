@@ -29,7 +29,7 @@ fn texts(rows: &[Row]) -> Vec<(&str, &str)> {
 fn an_emulator_that_runs_is_its_device_alone() {
     let devices = [device("emulator-5554", "sdk gphone", Some("Pixel_8"))];
     let emulators = [emulator("Pixel_8", "Pixel 8"), emulator("Tablet", "Tablet")];
-    let rows = rows(&devices, &emulators);
+    let rows = rows(&devices, &emulators, &Simulators::default());
     assert_eq!(
         texts(&rows),
         [
@@ -55,7 +55,7 @@ fn rows_with_the_same_name_say_their_ids() {
         // One that names itself as another reads.
         device("d", "iPhone 16  [a]", None),
     ];
-    let rows = rows(&devices, &[]);
+    let rows = rows(&devices, &[], &Simulators::default());
     let texts: Vec<&str> = rows.iter().map(|row| &*row.text).collect();
     assert_eq!(texts, ["iPhone 16  [a]", "iPhone 16  [b]", "macOS"]);
     let Pick::Device(first) = &rows[0].pick else {

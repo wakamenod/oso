@@ -176,6 +176,8 @@ impl App {
             KeptEvent::Known(entries) => {
                 self.flutter.kept.entries.merge(&entries);
                 self.settle_run();
+                #[cfg(target_os = "macos")]
+                self.put_kept_simulator_first();
                 return self.say_kept_device();
             }
             KeptEvent::NotRead(why) => {

@@ -26,6 +26,7 @@ use shown::{Shown, State};
 use simctl::{Device, Simctl, Udid};
 use worker::{Job, Told, Worker};
 
+mod asked;
 mod carried;
 mod choose;
 mod frames;
@@ -57,6 +58,9 @@ pub(in crate::app) struct Devices {
     known: Vec<Device>,
     /// The prompt that chooses one.
     choosing: Option<PromptId>,
+    /// The one last opened, and the UDID that comes first in it.
+    prompt: Option<PromptId>,
+    first: Option<String>,
     /// Those oso turned on whose buffer is gone.
     left: Vec<Left>,
     question: Option<Question>,
@@ -145,6 +149,10 @@ impl App {
                     {
                         boot.stop();
                     }
+                    for shown in &mut self.devices.shown {
+                        shown.again = false;
+                    }
+                    self.give_simulator_up();
                 }
             }
         }
@@ -154,6 +162,8 @@ impl App {
             self.settle_paste();
             self.note_devices();
         }
+        let waits = self.devices.shown.iter().any(|shown| shown.boot.is_some());
+        (self.editor).set_device_waits(waits || self.waits_for_simulator());
     }
 
     /// The buffers killed since: a device oso turned on is asked about.
@@ -162,6 +172,7 @@ impl App {
         let killed: Vec<Shown> = (devices.shown)
             .extract_if(.., |shown| editor.buffer(shown.buffer).is_none())
             .collect();
+        let gone: Vec<Udid> = killed.iter().map(|shown| shown.udid.clone()).collect();
         for shown in killed {
             if (devices.touch.on()).is_some_and(|(on, _)| on.buffer == shown.buffer) {
                 devices.lift();
@@ -194,6 +205,9 @@ impl App {
             let udid = left.udid.clone();
             self.ask_about_device(udid);
         }
+        for udid in gone {
+            self.simulator_goes(udid.as_str());
+        }
     }
 
     /// Brings what the editor knows of the devices up to date: their buffers' text and state, and
@@ -220,8 +234,6 @@ impl App {
             }
             changed |= new_text || new_note;
         }
-        let waits = self.devices.shown.iter().any(|shown| shown.boot.is_some());
-        self.editor.set_device_waits(waits);
         self.editor.set_devices_turned_on(self.devices.turned_on());
         if changed {
             self.request_redraw();
@@ -335,8 +347,19 @@ impl App {
                 }
             },
             Told::Up(udid, up) => {
-                if let Some(shown) = self.devices.of_udid(&udid) {
-                    shown.booted(up, now);
+                let on = up == Ok(true);
+                match self.devices.of_udid(&udid) {
+                    // Its wait was stopped, and it was asked for again since.
+                    Some(shown) if shown.again && up == Ok(false) => {
+                        let buffer = shown.buffer;
+                        self.boot_device(&udid, buffer);
+                    }
+                    shown => {
+                        if let Some(shown) = shown {
+                            shown.booted(up, now);
+                        }
+                        self.simulator_woke(udid.as_str(), on);
+                    }
                 }
             }
             Told::Still(udid, still) => {

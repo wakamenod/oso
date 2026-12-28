@@ -157,6 +157,7 @@ fn short() -> Times {
         idle: Duration::from_secs(60),
         grace: Duration::from_millis(200),
         launch: Duration::from_secs(60),
+        listed: Duration::from_secs(60),
         look: Duration::from_millis(50),
     }
 }
@@ -288,4 +289,55 @@ fn an_emulator_that_never_comes_up_is_given_up() {
         emulator: "Other".into(),
     });
     assert_eq!(s.failed(), (2, "The emulator did not come up".into()));
+}
+
+/// Lists the simulator `UDID` from the third question on.
+const LATE_SIMULATOR: &str = r#"
+asked=0
+while read -r line; do
+  id=$(echo "$line" | sed 's/.*"id":\([0-9]*\).*/\1/')
+  case "$line" in
+    *getDevices*) asked=$((asked + 1)); list=
+      [ $asked -lt 3 ] || list='{"id":"UDID","name":"iPhone 17","platform":"ios","emulatorId":"apple_ios_simulator"}'
+      echo "[{\"id\":$id,\"result\":[$list]}]" ;;
+    *getEmulators*) echo "[{\"id\":$id,\"result\":[]}]" ;;
+    *) echo "[{\"id\":$id}]" ;;
+  esac
+done
+"#;
+
+fn awaits(s: &Scratch, device: &str) {
+    s.daemon.send(Job::Await {
+        number: 2,
+        trust: s.trust(),
+        device: device.into(),
+        name: "iPhone 17".into(),
+    });
+}
+
+#[test]
+fn a_simulator_is_told_of_once_flutter_lists_it() {
+    let s = Scratch::new("simulator", LATE_SIMULATOR, short());
+    s.ask(1, s.trust());
+    s.whole();
+    awaits(&s, "UDID");
+    let up = s.until(|told| match told {
+        Told::Up { number: 2, device } => Some(device),
+        _ => None,
+    });
+    assert_eq!((&*up.id, &*up.name), ("UDID", "iPhone 17"));
+}
+
+#[test]
+fn a_simulator_that_flutter_never_lists_is_given_up_and_nothing_is_launched() {
+    let times = Times {
+        listed: Duration::from_millis(300),
+        ..short()
+    };
+    let s = Scratch::new("unlisted", ANSWERS, times);
+    s.ask(1, s.trust());
+    s.whole();
+    awaits(&s, "UDID");
+    let why = "iPhone 17 is on, but Flutter does not list it";
+    assert_eq!(s.failed(), (2, why.into()));
 }

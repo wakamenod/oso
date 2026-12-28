@@ -986,9 +986,12 @@ features beyond the browser (T11).
   0343 names, `SSH_AUTH_SOCK`, and those the person names in `[flutter] env`. An answer that may be
   secret is not given to it.
 - `xcrun simctl` ([ADR 0357](adr/0357-a-device-pane.md)), on macOS only, starts only for the person's
-  device commands (`Reach::Person`) and for the stills of a device they opened, while a window shows it
+  device commands (`Reach::Person`), for their `flutter-select-device` and `flutter-run`, and for the stills of a device they opened, while a window shows it
   and oso has the focus, also after a restart. It runs as `/usr/bin/xcrun`, with no shell, at the root
-  directory, with the base variables and `DEVELOPER_DIR`. No project, file or agent starts it. It is asked for
+  directory, with the base variables and `DEVELOPER_DIR`. No project, file or agent starts it.
+  For the two Flutter commands (step 6) it starts only in a trusted project, after `flutter daemon` has told of iOS
+  simulators: for the list, and to turn on the one the person chose, or the one kept for the package or named in
+  their configuration. The trust is checked again before the app runs. It is asked for
   six things: the list, a boot, the wait for one, a still, a shutdown and, from step 4, a paste. All but the
   list name the device by a
   UDID that reads as a UUID, never as `booted`. Each call has a limit: 10 s, and 180 s for a boot's

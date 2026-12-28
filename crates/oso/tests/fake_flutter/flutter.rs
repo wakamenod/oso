@@ -11,6 +11,8 @@
 //! - `device.getDevices` gives `macOS` and `iPhone 16`, and what was started. `emulator.getEmulators`
 //!   gives `Pixel 8`, and `emulator.launch` starts it: the answer, then `device.added` with its
 //!   `emulatorId`. An emulator not known is an error.
+//! - While a file `simulators` is beside it, a list as `simctl list -j devices` writes one, there is
+//!   the emulator [`SIMULATORS`] too, and each simulator that is on is a device, by its UDID.
 //! - `--suppress-analytics --no-version-check run --machine -d ID`, and any arguments after it, runs
 //!   an app in the directory it is started in: words, a line of those arguments, `app.start`, a step of the build, a debugger's address
 //!   with [`TOKEN`] in it, `app.started` and a line the app logs. `app.restart` is answered as done, or,
@@ -33,6 +35,9 @@ use serde_json::{Value, json};
 
 /// The emulator there is, by its id.
 const EMULATOR: &str = "Pixel_8";
+
+/// The one emulator that Flutter has for every simulator.
+const SIMULATORS: &str = "apple_ios_simulator";
 
 /// The token in the debugger's address, which oso shows nowhere.
 const TOKEN: &str = "tOkEn-fake";
@@ -179,12 +184,32 @@ fn daemon() -> ExitCode {
             continue;
         };
         note(request["method"].as_str().unwrap_or("no method"));
-        for message in answers(&request, &mut launched) {
+        for message in answers(&request, &mut launched, simulators().as_ref()) {
             let _ = writeln!(out, "{message}");
         }
     }
     note("closed");
     ExitCode::SUCCESS
+}
+
+/// The list of simulators beside the program, if one is there.
+fn simulators() -> Option<Value> {
+    let exe = std::env::current_exe().ok()?;
+    let list = std::fs::read(exe.with_file_name("simulators")).ok()?;
+    serde_json::from_slice(&list).ok()
+}
+
+/// Those of `list` that are on, as devices.
+fn booted(list: &Value) -> impl Iterator<Item = Value> {
+    let systems = list["devices"].as_object().into_iter().flatten();
+    (systems.flat_map(|(_, all)| all.as_array().into_iter().flatten()))
+        .filter(|one| one["state"] == "Booted")
+        .map(|one| {
+            json!({
+                "id": one["udid"], "name": one["name"], "platform": "ios",
+                "emulator": true, "emulatorId": SIMULATORS,
+            })
+        })
 }
 
 /// Adds `line` to the log beside the program.
@@ -209,7 +234,7 @@ fn request(line: &str) -> Option<Value> {
 }
 
 /// The lines that answer `request`.
-fn answers(request: &Value, launched: &mut bool) -> Vec<Value> {
+fn answers(request: &Value, launched: &mut bool, simulators: Option<&Value>) -> Vec<Value> {
     let id = &request["id"];
     let pixel = json!({
         "id": "emulator-5554", "name": "Pixel 8", "platform": "android-arm64",
@@ -222,11 +247,18 @@ fn answers(request: &Value, launched: &mut bool) -> Vec<Value> {
                 json!({"id": "00008130-FAKE", "name": "iPhone 16", "platform": "ios", "emulatorId": null}),
             ];
             devices.extend(launched.then_some(pixel));
+            devices.extend(simulators.into_iter().flat_map(booted));
             vec![json!([{"id": id, "result": devices}])]
         }
-        Some("emulator.getEmulators") => vec![json!([{"id": id, "result": [
-            {"id": EMULATOR, "name": "Pixel 8", "category": "mobile", "platformType": "android"},
-        ]}])],
+        Some("emulator.getEmulators") => {
+            let mut emulators = vec![json!(
+                {"id": EMULATOR, "name": "Pixel 8", "category": "mobile", "platformType": "android"}
+            )];
+            emulators.extend(simulators.map(|_| {
+                json!({"id": SIMULATORS, "name": "iOS Simulator", "category": "mobile", "platformType": "ios"})
+            }));
+            vec![json!([{"id": id, "result": emulators}])]
+        }
         Some("emulator.launch") if request["params"]["emulatorId"] == EMULATOR => {
             *launched = true;
             vec![
@@ -251,7 +283,7 @@ mod tests {
         let mut launched = false;
         let ask = |method: &str, launched: &mut bool| {
             let line = json!([{"id": 1, "method": method, "params": {"emulatorId": "Pixel_8"}}]);
-            answers(&request(&line.to_string()).unwrap(), launched)
+            answers(&request(&line.to_string()).unwrap(), launched, None)
         };
         let before = ask("device.getDevices", &mut launched);
         assert_eq!(before[0][0]["result"].as_array().unwrap().len(), 2);
@@ -261,5 +293,21 @@ mod tests {
         assert_eq!(after[0][0]["result"].as_array().unwrap().len(), 3);
         assert!(ask("app.restart", &mut launched)[0][0]["error"].is_string());
         assert!(request("words").is_none() && request("[]").is_none());
+    }
+
+    #[test]
+    fn a_simulator_is_a_device_while_it_is_on() {
+        let list = json!({"devices": {"iOS-26-5": [
+            {"udid": "A", "name": "iPhone 17", "state": "Booted"},
+            {"udid": "B", "name": "iPad mini", "state": "Shutdown"},
+        ]}});
+        let ask = |method: &str| {
+            let request = json!({"id": 1, "method": method});
+            answers(&request, &mut false, Some(&list))[0][0]["result"].clone()
+        };
+        let devices = ask("device.getDevices");
+        assert_eq!(devices.as_array().unwrap().len(), 3);
+        assert_eq!(devices[2]["id"], "A");
+        assert_eq!(ask("emulator.getEmulators")[1]["id"], super::SIMULATORS);
     }
 }

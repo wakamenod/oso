@@ -134,7 +134,7 @@ impl Handle {
         }
     }
 
-    fn stopped(&self) -> bool {
+    pub(super) fn stopped(&self) -> bool {
         self.stopped.load(Ordering::SeqCst)
     }
 
