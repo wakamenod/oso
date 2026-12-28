@@ -391,7 +391,7 @@ fn looked_at(app: &mut App) {
         app,
         row.unwrap_or_else(|| panic!("no word of it: {listed:?}")),
     );
-    app.send_keys(&format!("M-x {} RET", keys("session-report-show")));
+    app.send_keys("v");
     app.wait_for("the report", |state| {
         state["buffer"]["name"] == "*report: proj*"
     });

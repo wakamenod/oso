@@ -23,7 +23,7 @@ pub const KEYS: &[(&str, &str)] = &[
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "session-report-show",
-        doc: "Show the report of the session on this row of `*Spaces*`, or of the session whose buffer this is, in `*report: NAME*` (ADR 0352).\n\nA worker, a session that another session started, files it with a tool as its work ends, and its row says `report N` until you or its orchestrator have read it. First comes what oso saw itself: the commit, the files that differ from the landing branch, whether they changed since, and what oso knows of each command the report names. Then come the worker's own words, which oso did not check, and then the commands it ran. In the buffer, `RET` opens the file on the line and `g` compares the files again.",
+        doc: "Show the report of the session on this row of `*Spaces*` (`v`), or of the session whose buffer this is, in `*report: NAME*` (ADR 0352).\n\nA worker, a session that another session started, files it with a tool as its work ends, and its row says `report N` until you or its orchestrator have read it. First comes what oso saw itself: the commit, the files that differ from the landing branch, whether they changed since, and what oso knows of each command the report names. Then come the worker's own words, which oso did not check, and then the commands it ran. In the buffer, `RET` opens the file on the line and `g` compares the files again.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: show,
