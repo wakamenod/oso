@@ -27,6 +27,7 @@ mod pop_up;
 mod quit_restore;
 mod step;
 mod swap;
+mod toward;
 mod winner;
 
 pub(super) use area::Area;
@@ -427,7 +428,8 @@ impl Editor {
     }
 
     /// Selects the window that touches the selected one on `side`, at the row or column of
-    /// its primary cursor, as Emacs's `windmove-left` and the others do.
+    /// its primary cursor, as Emacs's `windmove-left` and the others do. Under cards it is the
+    /// one nearest to the cursor on the screen of those that touch it there (ADR 0298).
     ///
     /// # Errors
     ///
@@ -441,7 +443,12 @@ impl Editor {
     /// The window [`Editor::windmove`] selects for `side`.
     fn window_toward(&self, side: Side) -> Result<WindowId, NoWindow> {
         let id = self.tiled_id();
-        let text = self.regions(id).ok_or(NoWindow(side))?.text;
+        let regions = self.regions(id).ok_or(NoWindow(side))?;
+        if self.frame.cards().is_some() {
+            let at = self.cursor_pixel(regions);
+            return self.card_toward(id, side, at).ok_or(NoWindow(side));
+        }
+        let text = regions.text;
         let (window, buffer) = self.tiled();
         let display = buffer.drawn();
         let column = window.cursor_point(&display).column;
@@ -558,5 +565,7 @@ mod pop_up_tests;
 mod swap_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod toward_tests;
 #[cfg(test)]
 mod wheel_tests;
