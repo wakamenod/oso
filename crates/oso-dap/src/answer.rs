@@ -1,0 +1,358 @@
+//! What an adapter tells (ADR 0371): the bodies of its answers and events, within the bounds.
+//!
+//! Must not depend on: `ask` or `message`, threads or processes; this reads values.
+//!
+//! - Text for a row is ready for it: cut, one line, with what no eye sees written out. A program's
+//!   output is as it came.
+//! - A line is a row, from 0; the protocol counts from 1.
+//! - Whatever is missing or of another kind is said to be unknown, never guessed.
+
+use std::path::{Path, PathBuf};
+
+use oso_lsp::json::{array, uinteger};
+use serde_json::Value;
+
+use crate::limits::{
+    FRAMES_MAX, NAME_BYTES_MAX, PATH_BYTES_MAX, SCOPES_MAX, THREADS_MAX, TYPE_BYTES_MAX,
+    VALUE_BYTES_MAX, VARIABLES_MAX, WORDS_BYTES_MAX, shown,
+};
+
+/// An answer with no list where the protocol has one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NoList;
+
+/// What an adapter said it can do, of what oso asks about.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Able {
+    /// It waits for `configurationDone`, which is sent only then.
+    pub configuration_done: bool,
+    /// It tells a stack in parts, and how long it is.
+    pub stack_in_parts: bool,
+}
+
+impl Able {
+    /// Takes in `told`, the body of `initialize`'s answer, or the `capabilities` of the event that
+    /// changes them: what it does not name stays as it was.
+    pub fn take(&mut self, told: &Value) {
+        for (field, name) in [
+            (
+                &mut self.configuration_done,
+                "supportsConfigurationDoneRequest",
+            ),
+            (&mut self.stack_in_parts, "supportsDelayedStackTraceLoading"),
+        ] {
+            if let Some(able) = told[name].as_bool() {
+                *field = able;
+            }
+        }
+    }
+}
+
+/// What became of a breakpoint.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Placed {
+    /// The adapter's number for it, by which an event tells of it later.
+    pub id: Option<i64>,
+    /// Whether the program can stop there.
+    pub verified: bool,
+    /// The row it is really on, if the adapter says one.
+    pub row: Option<u32>,
+    /// Why it is not placed, or what else there is to say.
+    pub words: Option<String>,
+}
+
+/// What became of `asked` breakpoints, one each, in the order they were asked for. Any that the
+/// answer does not tell of is not placed; any past them is dropped.
+///
+/// # Errors
+///
+/// [`NoList`].
+pub fn placed(body: &Value, asked: usize) -> Result<Vec<Placed>, NoList> {
+    let told = list(body, "breakpoints", asked)?;
+    let mut placed: Vec<Placed> = told.iter().map(one_placed).collect();
+    placed.resize_with(asked, Placed::default);
+    Ok(placed)
+}
+
+fn one_placed(value: &Value) -> Placed {
+    Placed {
+        id: value["id"].as_i64(),
+        verified: value["verified"].as_bool().unwrap_or(false),
+        row: row(&value["line"]),
+        words: words(&value["message"], WORDS_BYTES_MAX),
+    }
+}
+
+/// A thread of the program.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Thread {
+    pub id: i64,
+    pub name: String,
+}
+
+/// The program's threads, at most [`THREADS_MAX`]. One with no number is left out.
+///
+/// # Errors
+///
+/// [`NoList`].
+pub fn threads(body: &Value) -> Result<Vec<Thread>, NoList> {
+    let threads = list(body, "threads", THREADS_MAX)?;
+    Ok((threads.iter())
+        .filter_map(|thread| {
+            Some(Thread {
+                id: thread["id"].as_i64()?,
+                name: words(&thread["name"], NAME_BYTES_MAX).unwrap_or_default(),
+            })
+        })
+        .collect())
+}
+
+/// A call on the stack.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Frame {
+    pub id: i64,
+    pub name: String,
+    /// The file, as the adapter names it: an absolute path, not looked at. `None` where there is no
+    /// file, as in a function without source.
+    pub path: Option<PathBuf>,
+    /// The row in that file.
+    pub row: Option<u32>,
+}
+
+/// Part of a stack.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Frames {
+    /// From the innermost call out, at most [`FRAMES_MAX`].
+    pub frames: Vec<Frame>,
+    /// How many there are in all, if the adapter says so.
+    pub total: Option<u32>,
+}
+
+/// A stack, or a part of it. A frame with no number is left out.
+///
+/// # Errors
+///
+/// [`NoList`].
+pub fn frames(body: &Value) -> Result<Frames, NoList> {
+    let frames = list(body, "stackFrames", FRAMES_MAX)?;
+    Ok(Frames {
+        frames: (frames.iter())
+            .filter_map(|frame| {
+                let path = path(&frame["source"]);
+                Some(Frame {
+                    id: frame["id"].as_i64()?,
+                    name: words(&frame["name"], NAME_BYTES_MAX).unwrap_or_default(),
+                    row: path.as_ref().and_then(|_| row(&frame["line"])),
+                    path,
+                })
+            })
+            .collect(),
+        total: uinteger(&body["totalFrames"]),
+    })
+}
+
+/// The file a source is, unless its text is the adapter's to give, when its path names no file.
+fn path(source: &Value) -> Option<PathBuf> {
+    if source["sourceReference"]
+        .as_i64()
+        .is_some_and(|given| given != 0)
+    {
+        return None;
+    }
+    let path = source["path"].as_str()?;
+    let read =
+        path.len() <= PATH_BYTES_MAX && !path.contains('\0') && Path::new(path).is_absolute();
+    read.then(|| PathBuf::from(path))
+}
+
+/// A group of a frame's variables.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Scope {
+    pub name: String,
+    /// What to ask for with its variables, `None` if it has none.
+    pub holds: Option<i64>,
+    /// Whether they are not to be asked for unless the person wants them.
+    pub slow: bool,
+}
+
+/// A frame's scopes, at most [`SCOPES_MAX`].
+///
+/// # Errors
+///
+/// [`NoList`].
+pub fn scopes(body: &Value) -> Result<Vec<Scope>, NoList> {
+    let scopes = list(body, "scopes", SCOPES_MAX)?;
+    Ok((scopes.iter())
+        .map(|scope| Scope {
+            name: words(&scope["name"], NAME_BYTES_MAX).unwrap_or_default(),
+            holds: holds(scope),
+            slow: scope["expensive"].as_bool().unwrap_or(false),
+        })
+        .collect())
+}
+
+/// A variable, or a part of one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Variable {
+    pub name: String,
+    pub value: String,
+    pub kind: Option<String>,
+    /// What to ask for with its parts, `None` if it has none.
+    pub holds: Option<i64>,
+}
+
+/// The variables of a scope or the parts of a value, at most [`VARIABLES_MAX`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Variables {
+    pub variables: Vec<Variable>,
+    /// Whether the answer held more, which were dropped.
+    pub cut: bool,
+}
+
+/// Reads [`Variables`].
+///
+/// # Errors
+///
+/// [`NoList`].
+pub fn variables(body: &Value) -> Result<Variables, NoList> {
+    let told = list(body, "variables", VARIABLES_MAX)?;
+    Ok(Variables {
+        variables: (told.iter())
+            .map(|variable| Variable {
+                name: words(&variable["name"], NAME_BYTES_MAX).unwrap_or_default(),
+                value: words(&variable["value"], VALUE_BYTES_MAX).unwrap_or_default(),
+                kind: words(&variable["type"], TYPE_BYTES_MAX),
+                holds: holds(variable),
+            })
+            .collect(),
+        cut: body["variables"]
+            .as_array()
+            .is_some_and(|all| all.len() > told.len()),
+    })
+}
+
+/// Something that happened.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Event {
+    /// The adapter takes breakpoints now.
+    Initialized,
+    /// The program stands.
+    Stopped(Stopped),
+    /// The program, or the thread, goes on.
+    Continued { thread: Option<i64> },
+    /// The program ended, with this code if it is known.
+    Exited { code: Option<i64> },
+    /// The debugging ended.
+    Terminated,
+    /// Text for the person, not cleaned.
+    Output { kind: OutputKind, text: String },
+    /// The program was started.
+    Process { pid: Option<u32> },
+    /// A breakpoint changed.
+    Breakpoint(Placed),
+    /// Capabilities changed: for [`Able::take`].
+    Capabilities(Value),
+    /// One that oso has no use for.
+    Other,
+}
+
+/// Why the program stands, and which thread stopped.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Stopped {
+    pub why: Why,
+    /// The adapter's own words for it.
+    pub words: Option<String>,
+    pub thread: Option<i64>,
+}
+
+/// Why the program stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Why {
+    Breakpoint,
+    Step,
+    Pause,
+    Entry,
+    /// A crash, a panic or an exception.
+    Exception,
+    Other,
+}
+
+/// Whose text an output is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OutputKind {
+    /// The program's standard output.
+    Program,
+    /// The program's error stream.
+    ProgramErrors,
+    /// The adapter's.
+    Adapter,
+    /// Not for the person: numbers the adapter keeps about itself.
+    Telemetry,
+}
+
+/// Reads the event `name` with `body`.
+pub fn event(name: &str, body: &Value) -> Event {
+    match name {
+        "initialized" => Event::Initialized,
+        "stopped" => Event::Stopped(Stopped {
+            why: match body["reason"].as_str() {
+                Some("breakpoint" | "function breakpoint" | "data breakpoint") => Why::Breakpoint,
+                Some("step") => Why::Step,
+                Some("pause") => Why::Pause,
+                Some("entry") => Why::Entry,
+                Some("exception") => Why::Exception,
+                _ => Why::Other,
+            },
+            words: words(&body["text"], WORDS_BYTES_MAX)
+                .or_else(|| words(&body["description"], WORDS_BYTES_MAX)),
+            thread: body["threadId"].as_i64(),
+        }),
+        "continued" => Event::Continued {
+            // All of them go on unless it says that only one does.
+            thread: body["threadId"]
+                .as_i64()
+                .filter(|_| body["allThreadsContinued"].as_bool() == Some(false)),
+        },
+        "exited" => Event::Exited {
+            code: body["exitCode"].as_i64(),
+        },
+        "terminated" => Event::Terminated,
+        "output" => Event::Output {
+            kind: match body["category"].as_str() {
+                Some("stdout") => OutputKind::Program,
+                Some("stderr") => OutputKind::ProgramErrors,
+                Some("telemetry") => OutputKind::Telemetry,
+                _ => OutputKind::Adapter,
+            },
+            text: body["output"].as_str().unwrap_or_default().to_owned(),
+        },
+        "process" => Event::Process {
+            // 0 and 1 are no program's, and what is no `pid_t` is none.
+            pid: uinteger(&body["systemProcessId"]).filter(|pid| *pid > 1),
+        },
+        "breakpoint" => Event::Breakpoint(one_placed(&body["breakpoint"])),
+        "capabilities" => Event::Capabilities(body["capabilities"].clone()),
+        _ => Event::Other,
+    }
+}
+
+fn list<'a>(body: &'a Value, name: &str, max: usize) -> Result<&'a [Value], NoList> {
+    array(&body[name], max).ok_or(NoList)
+}
+
+/// `value` as text for a row, `None` if it is no text or empty.
+fn words(value: &Value, max: usize) -> Option<String> {
+    let text = value.as_str().filter(|text| !text.is_empty())?;
+    Some(shown(text, max))
+}
+
+fn row(line: &Value) -> Option<u32> {
+    uinteger(line)?.checked_sub(1)
+}
+
+fn holds(value: &Value) -> Option<i64> {
+    value["variablesReference"].as_i64().filter(|of| *of > 0)
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,6 +1,7 @@
 //! oso's language server client (ADR 0138): the framing of messages, bounded reads of their
 //! JSON, `file:` URIs, positions in the encoding agreed, the messages of a server's life, the
-//! server's threads, and every bound in one place. Only the tip crate uses it.
+//! server's threads, and every bound in one place. The tip crate uses it, and `oso-dap` its
+//! framing and JSON (ADR 0371).
 //!
 //! Must not depend on: `oso`, `oso-render`, `oso-syntax` or `oso-term`.
 //!

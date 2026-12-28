@@ -1,0 +1,202 @@
+//! What oso asks an adapter (ADR 0371): each request it may send, and no other.
+//!
+//! Must not depend on: `answer`, threads or processes; this builds values.
+//!
+//! - oso claims neither `runInTerminal` nor `startDebugging`, so an adapter may ask for neither.
+//! - Nothing here works out an expression, changes the program, or is a command for the debugger, but
+//!   for the settings that [`Launch::lldb`] makes, which no caller can add to.
+
+use std::path::Path;
+
+use serde_json::{Value, json};
+
+use crate::limits::{BREAKPOINTS_MAX, FRAMES_MAX, VARIABLES_MAX};
+
+/// A request.
+#[derive(Clone, PartialEq)]
+pub enum Ask {
+    /// The first: who asks, and what oso can do.
+    Initialize,
+    /// Starts the program. Its answer may come only after [`Ask::ConfigurationDone`].
+    Launch(Launch),
+    /// All the breakpoints of a file, in place of those before.
+    SetBreakpoints(FileBreakpoints),
+    /// Every breakpoint was sent: the program may run.
+    ConfigurationDone,
+    Threads,
+    /// Frames of a thread, from the one numbered `from`, at most [`FRAMES_MAX`].
+    Frames {
+        thread: i64,
+        from: u32,
+    },
+    Scopes {
+        frame: i64,
+    },
+    /// What a scope or a value holds, from the part numbered `from`, at most [`VARIABLES_MAX`]. An
+    /// adapter that cannot give a part gives all, and the reading of its answer keeps the first.
+    Variables {
+        of: i64,
+        from: u32,
+    },
+    Continue {
+        thread: i64,
+    },
+    /// One line further, over calls.
+    Next {
+        thread: i64,
+    },
+    /// One line further, into a call.
+    StepIn {
+        thread: i64,
+    },
+    /// On until the function returns.
+    StepOut {
+        thread: i64,
+    },
+    Pause {
+        thread: i64,
+    },
+    /// The end, of the program too.
+    Disconnect,
+}
+
+/// A path that is not UTF-8, or not absolute: the protocol cannot name the file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NoSuchName;
+
+/// How a program is started, as its adapter wants it said.
+#[derive(Clone, PartialEq)]
+pub struct Launch(Value);
+
+impl Launch {
+    /// For `lldb-dap`: `program` with `args`, in the directory `cwd`. LLDB is told first to take no
+    /// script from a program's debug information and to download no debug information.
+    ///
+    /// # Errors
+    ///
+    /// [`NoSuchName`] if a path is not absolute UTF-8.
+    pub fn lldb(program: &Path, args: &[String], cwd: &Path) -> Result<Self, NoSuchName> {
+        Ok(Self(json!({
+            "program": name(program)?,
+            "args": args,
+            "cwd": name(cwd)?,
+            "stopOnEntry": false,
+            "initCommands": [
+                "settings set target.load-script-from-symbol-file false",
+                "settings set symbols.auto-download off",
+            ],
+        })))
+    }
+}
+
+/// The breakpoints of one file.
+#[derive(Clone, PartialEq)]
+pub struct FileBreakpoints {
+    path: String,
+    rows: Vec<u32>,
+}
+
+impl FileBreakpoints {
+    /// On the lines `rows` of the file `path`, from 0, in order; those past [`BREAKPOINTS_MAX`] are
+    /// left out.
+    ///
+    /// # Errors
+    ///
+    /// [`NoSuchName`] if the path is not absolute UTF-8.
+    pub fn new(path: &Path, rows: &[u32]) -> Result<Self, NoSuchName> {
+        Ok(Self {
+            path: name(path)?.to_owned(),
+            rows: rows[..rows.len().min(BREAKPOINTS_MAX)].to_vec(),
+        })
+    }
+
+    /// The lines asked for, in the order in which an answer tells of them.
+    pub fn rows(&self) -> &[u32] {
+        &self.rows
+    }
+}
+
+fn name(path: &Path) -> Result<&str, NoSuchName> {
+    let absolute = path.is_absolute().then_some(path).ok_or(NoSuchName)?;
+    absolute.to_str().ok_or(NoSuchName)
+}
+
+impl Ask {
+    /// The request's name in the protocol.
+    pub const fn command(&self) -> &'static str {
+        match self {
+            Self::Initialize => "initialize",
+            Self::Launch(_) => "launch",
+            Self::SetBreakpoints(_) => "setBreakpoints",
+            Self::ConfigurationDone => "configurationDone",
+            Self::Threads => "threads",
+            Self::Frames { .. } => "stackTrace",
+            Self::Scopes { .. } => "scopes",
+            Self::Variables { .. } => "variables",
+            Self::Continue { .. } => "continue",
+            Self::Next { .. } => "next",
+            Self::StepIn { .. } => "stepIn",
+            Self::StepOut { .. } => "stepOut",
+            Self::Pause { .. } => "pause",
+            Self::Disconnect => "disconnect",
+        }
+    }
+
+    /// Whether the program goes on after it, so that every frame and variable known is of the past.
+    pub const fn runs(&self) -> bool {
+        matches!(
+            self,
+            Self::Continue { .. } | Self::Next { .. } | Self::StepIn { .. } | Self::StepOut { .. }
+        )
+    }
+
+    /// The message with the number `seq`, not framed.
+    pub fn body(&self, seq: i64) -> Vec<u8> {
+        let mut message = json!({"seq": seq, "type": "request", "command": self.command()});
+        if let Some(arguments) = self.arguments() {
+            message["arguments"] = arguments;
+        }
+        message.to_string().into_bytes()
+    }
+
+    fn arguments(&self) -> Option<Value> {
+        Some(match self {
+            Self::Initialize => json!({
+                "clientID": "oso",
+                "clientName": "oso",
+                "adapterID": "oso",
+                "pathFormat": "path",
+                "linesStartAt1": true,
+                "columnsStartAt1": true,
+                "supportsVariableType": true,
+                "supportsVariablePaging": true,
+                "supportsRunInTerminalRequest": false,
+                "supportsStartDebuggingRequest": false,
+            }),
+            Self::Launch(launch) => launch.0.clone(),
+            Self::SetBreakpoints(file) => json!({
+                "source": {"path": file.path},
+                "breakpoints": (file.rows.iter())
+                    .map(|row| json!({"line": u64::from(*row) + 1}))
+                    .collect::<Vec<_>>(),
+            }),
+            Self::ConfigurationDone | Self::Threads => return None,
+            Self::Frames { thread, from } => {
+                json!({"threadId": thread, "startFrame": from, "levels": FRAMES_MAX})
+            }
+            Self::Scopes { frame } => json!({"frameId": frame}),
+            Self::Variables { of, from } => {
+                json!({"variablesReference": of, "start": from, "count": VARIABLES_MAX})
+            }
+            Self::Continue { thread }
+            | Self::Next { thread }
+            | Self::StepIn { thread }
+            | Self::StepOut { thread }
+            | Self::Pause { thread } => json!({"threadId": thread}),
+            Self::Disconnect => json!({"restart": false, "terminateDebuggee": true}),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests;
