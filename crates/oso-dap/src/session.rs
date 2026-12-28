@@ -1,0 +1,312 @@
+//! A debugging session (ADR 0371): [`Session::start`] gives it a thread, which checks the gate, starts
+//! the adapter in a process group of its own, and goes through the start, the stops and the end. The
+//! UI thread only asks, through [`Session`]'s methods, and takes what was reported
+//! ([`Session::take_report`]); it never reads, writes, parses or waits on an adapter.
+//!
+//! Must not depend on: the tip crate, the configuration or the editor; the caller says what to start
+//! and whether it may ([`Gate`]), and how to wake the UI.
+//!
+//! - One adapter, once: it is never started again by itself.
+//! - **The end** (`ending`): the adapter is asked to end the program, its input is closed, and it is
+//!   ended if it does not end. Then what it started is ended too, each process proven to be its.
+//! - Unlike a language server's messages, a program's output never ends the session: the reader waits,
+//!   and what the UI does not take in time is dropped from the oldest on.
+
+mod course;
+mod ending;
+mod outbox;
+mod pipes;
+mod running;
+
+use std::ffi::OsString;
+use std::io;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::mpsc::{self, Sender};
+use std::thread;
+use std::time::Duration;
+
+use oso_lsp::framing::{Frame, FrameError};
+use oso_platform::process::Executable;
+use serde_json::Value;
+
+use crate::answer::{
+    self, Frames, OutputKind, Placed, Scope, Stopped, Thread, Variables, frames, scopes, variables,
+};
+use crate::ask::{Ask, FileBreakpoints, Launch};
+use crate::limits::{ANSWER_WAIT, END_WAIT, INITIALIZE_WAIT};
+
+use ending::Processes;
+use outbox::Outbox;
+
+/// Whether the adapter may start now, and what to start, run on the session's thread just before the
+/// start: `Err` says why not, for a person. The tip crate looks at the project's trust here again.
+pub type Gate = Box<dyn FnOnce() -> Result<Found, String> + Send>;
+
+/// Wakes the UI thread, which then calls [`Session::take_report`].
+pub type Wake = Box<dyn Fn() + Send>;
+
+/// The adapter to start, and the program for it.
+pub struct Found {
+    pub adapter: Executable,
+    pub args: Vec<OsString>,
+    /// Where the adapter runs, which is not where the program does.
+    pub cwd: PathBuf,
+    /// The project's root, left out of the adapter's `PATH`.
+    pub root: PathBuf,
+    /// The names of variables it takes from oso's environment, beyond the process module's allowlist.
+    pub inherit: Vec<String>,
+    pub launch: Launch,
+}
+
+/// How long the session waits, `limits`' waits by [`Default`]. Tests pass shorter ones.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Waits {
+    /// For `initialize`.
+    pub initialize: Duration,
+    /// For an answer about a stop.
+    pub answer: Duration,
+    /// For each step of the end.
+    pub end: Duration,
+}
+
+impl Default for Waits {
+    fn default() -> Self {
+        Self {
+            initialize: INITIALIZE_WAIT,
+            answer: ANSWER_WAIT,
+            end: END_WAIT,
+        }
+    }
+}
+
+/// Where a session is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum State {
+    /// Until the program runs.
+    Starting,
+    Running,
+    Standing(Stand),
+    /// Being ended, for this.
+    Ending(Over),
+    /// Nothing of it runs any more.
+    Ended(Over),
+}
+
+/// A stop of the program.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Stand {
+    /// oso's number for it, which a question about it names.
+    pub number: u64,
+    pub stopped: Stopped,
+}
+
+/// Why a session is over.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Over {
+    /// The program ended, with this code if the adapter said it.
+    Program(Option<i64>),
+    /// The person ended it.
+    Asked,
+    /// It could not go on, and why.
+    Failed(String),
+}
+
+/// What a person asks at a stop, or of a running program.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Order {
+    Continue {
+        thread: i64,
+    },
+    /// One line further, over calls.
+    Next {
+        thread: i64,
+    },
+    /// One line further, into a call.
+    StepIn {
+        thread: i64,
+    },
+    /// On until the function returns.
+    StepOut {
+        thread: i64,
+    },
+    /// Of a running program.
+    Pause,
+    Threads,
+    Frames {
+        thread: i64,
+        from: u32,
+    },
+    Scopes {
+        frame: i64,
+    },
+    Variables {
+        of: i64,
+        from: u32,
+    },
+}
+
+impl Order {
+    /// Whether the program goes on by it.
+    fn moves(self) -> bool {
+        self.ask().is_some_and(|ask| ask.runs())
+    }
+
+    /// Its request. A pause has none, as it needs a thread first.
+    fn ask(self) -> Option<Ask> {
+        Some(match self {
+            Self::Continue { thread } => Ask::Continue { thread },
+            Self::Next { thread } => Ask::Next { thread },
+            Self::StepIn { thread } => Ask::StepIn { thread },
+            Self::StepOut { thread } => Ask::StepOut { thread },
+            Self::Pause => return None,
+            Self::Threads => Ask::Threads,
+            Self::Frames { thread, from } => Ask::Frames { thread, from },
+            Self::Scopes { frame } => Ask::Scopes { frame },
+            Self::Variables { of, from } => Ask::Variables { of, from },
+        })
+    }
+
+    /// Its answer, `None` for one that says nothing more than that it was done.
+    fn answer(self, body: &Value) -> Option<Answer> {
+        let read = match self {
+            Self::Threads => answer::threads(body).map(Answer::Threads),
+            Self::Frames { .. } => frames(body).map(Answer::Frames),
+            Self::Scopes { .. } => scopes(body).map(Answer::Scopes),
+            Self::Variables { .. } => variables(body).map(Answer::Variables),
+            _ => return None,
+        };
+        Some(read.unwrap_or_else(|_| Answer::Failed("the adapter's answer has no list".into())))
+    }
+}
+
+/// An answer to an [`Order`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Answer {
+    Threads(Vec<Thread>),
+    Frames(Frames),
+    Scopes(Vec<Scope>),
+    Variables(Variables),
+    /// It was not done, and why.
+    Failed(String),
+}
+
+/// What an order led to.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Told {
+    /// The stop it was asked at.
+    pub stop: u64,
+    pub order: Order,
+    pub answer: Answer,
+}
+
+/// Something for the UI.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum News {
+    /// What became of a file's breakpoints, one each in the order asked, or why of none.
+    Placed(FileBreakpoints, Result<Vec<Placed>, String>),
+    /// A breakpoint changed, known by its number.
+    Moved(Placed),
+    Told(Told),
+    /// The adapter asked for this, and oso refused.
+    Refused(String),
+    /// What the program printed, or the adapter said: outside text, not cleaned.
+    Output(OutputKind, String),
+}
+
+/// What was reported since the last [`Session::take_report`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Report {
+    pub state: State,
+    /// In the order it came.
+    pub news: Vec<News>,
+    /// How many bytes of output were dropped, as the UI did not take them in time.
+    pub lost: usize,
+    /// The last lines of the adapter's error stream, ready for rows, once the session ended.
+    pub errors: Vec<String>,
+}
+
+/// What reaches the session's thread: the UI's asks, and the pipes' news.
+enum Event {
+    Order(u64, Order),
+    Breakpoints(FileBreakpoints),
+    End,
+    Quit,
+    Frame(Frame),
+    ReadEnd(Option<FrameError>),
+    WriteFailed(io::ErrorKind),
+}
+
+/// A session's thread, and what the UI shares with it.
+pub struct Session {
+    events: Sender<Event>,
+    outbox: Arc<Outbox>,
+    processes: Processes,
+}
+
+impl Session {
+    /// Starts the thread, which starts what `gate` finds. `number` is the session's among the others,
+    /// for its threads' names. Never waits on the adapter.
+    ///
+    /// # Errors
+    ///
+    /// When the thread cannot be started.
+    pub fn start(number: usize, gate: Gate, wake: Wake, waits: Waits) -> io::Result<Self> {
+        let (events, receiver) = mpsc::channel();
+        let outbox = Arc::new(Outbox::new(wake));
+        let processes = Processes::default();
+        let session = running::Running {
+            number,
+            waits,
+            events: receiver,
+            sender: events.clone(),
+            outbox: Arc::clone(&outbox),
+            processes: processes.clone(),
+        };
+        thread::Builder::new()
+            .name(format!("oso-debug-{number}"))
+            .spawn(move || session.run(gate))?;
+        Ok(Self {
+            events,
+            outbox,
+            processes,
+        })
+    }
+
+    /// What was reported since the last call, `None` if nothing.
+    pub fn take_report(&self) -> Option<Report> {
+        self.outbox.take()
+    }
+
+    /// Gives the breakpoints of a file, in place of those given before: now, or at the start for one
+    /// that is not through yet.
+    pub fn breakpoints(&self, file: FileBreakpoints) {
+        let _ = self.events.send(Event::Breakpoints(file));
+    }
+
+    /// Asks `order` at the stop numbered `stop`. One that is about another stop than the last is let
+    /// go; a pause is about none.
+    pub fn order(&self, stop: u64, order: Order) {
+        let _ = self.events.send(Event::Order(stop, order));
+    }
+
+    /// Ends the program and the adapter, on the session's thread.
+    pub fn end(&self) {
+        let _ = self.events.send(Event::End);
+    }
+
+    /// Ends the session as oso quits: `SIGTERM` now, to the adapter's group and to each process noted
+    /// as started by it, and the adapter's input closed. This waits for none of it; while oso still runs,
+    /// the thread goes on to end what stays.
+    pub fn quit(&self) {
+        let _ = self.events.send(Event::Quit);
+        self.processes.terminate();
+    }
+}
+
+impl Drop for Session {
+    /// A session no one holds is ended as [`Session::end`] ends it.
+    fn drop(&mut self) {
+        let _ = self.events.send(Event::End);
+    }
+}

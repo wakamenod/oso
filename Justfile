@@ -974,9 +974,9 @@ release-safety:
         fi
     fi
 
-    # The fake language server, the fake TypeWhisper, the fake enghi, the fake je, the fake
-    # flutter and the fake ACP agent are binaries of dev builds only (ADR 0138, step 3; ADR 0175;
-    # ADR 0191; ADR 0343; ADR 0341, step 5): a dev build makes them, and the release build makes no
+    # The fake language server, the fake debug adapter, the fake TypeWhisper, the fake enghi, the
+    # fake je, the fake flutter and the fake ACP agent are binaries of dev builds only (ADR 0138,
+    # step 3; ADR 0371; ADR 0175; ADR 0191; ADR 0343; ADR 0341, step 5): a dev build makes them, and the release build makes no
     # such executable.
     executables() {
         cargo build --locked --message-format=json-render-diagnostics "$@" \
@@ -984,7 +984,7 @@ release-safety:
     }
     dev_executables=$(executables -p oso --features dev)
     release_executables=$(executables --workspace --release)
-    for fake in fake-lsp-server fake-typewhisper fake-enghi fake-je fake-flutter fake-device-helper fake-acp-agent; do
+    for fake in fake-lsp-server fake-debug-adapter fake-typewhisper fake-enghi fake-je fake-flutter fake-device-helper fake-acp-agent; do
         grep -q "/$fake\$" <<<"$dev_executables" \
             || { echo "error: the dev build made no $fake; fix this check"; exit 1; }
         if grep "/$fake\$" <<<"$release_executables"; then

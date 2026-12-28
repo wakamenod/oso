@@ -91,7 +91,8 @@ often, so it must rebuild within 2 s.
   ADR 0343 step 5); `C-g` stops
   it through the same transient place. The fake server the tests run against is the dev-only binary
   `fake-lsp-server` (`tests/fake_lsp_server/`), which `just release-safety` keeps out of
-  release builds, as it does `fake-typewhisper` (`tests/fake_typewhisper/`), the loopback
+  release builds, as it does `fake-debug-adapter` (`tests/fake_debug_adapter/`), which answers a
+  debugging session's tests and debugs nothing (ADR 0371), `fake-typewhisper` (`tests/fake_typewhisper/`), the loopback
   TypeWhisper dictation's flows run against (ADR 0175), `fake-enghi` (`tests/fake_enghi/`),
   which checks `Host` and `Content-Type` as enghi does and a change's version (ADR 0191), `fake-je`
   (`tests/fake_je/`), the `je` jejeje's test flows run against (ADR 0191), `fake-flutter`

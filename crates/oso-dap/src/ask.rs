@@ -90,7 +90,7 @@ impl Launch {
 }
 
 /// The breakpoints of one file.
-#[derive(Clone, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FileBreakpoints {
     path: String,
     rows: Vec<u32>,
@@ -108,6 +108,11 @@ impl FileBreakpoints {
             path: name(path)?.to_owned(),
             rows: rows[..rows.len().min(BREAKPOINTS_MAX)].to_vec(),
         })
+    }
+
+    /// The file.
+    pub fn path(&self) -> &Path {
+        Path::new(&self.path)
     }
 
     /// The lines asked for, in the order in which an answer tells of them.
