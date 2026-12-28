@@ -1471,10 +1471,9 @@ own, in the hook that opencode waits for before a tool runs:
   agent wrote it, asks by itself.
 - **No answer means that it does not run:** a refusal, a stop, a hook that fails, an oso that is gone, or an input over 60,000
   bytes, which is refused with no question.
-- **A tool that asks by itself too asks twice,** every MCP server's among them. The policies let no answer stand for another, and
-  nothing tells an MCP server's tool from one that a plugin adds under the server's name. The first question says that a second
-  may come.
-- **The tools of oso's own MCP server are left to their own request,** by the server's name.
+- **The tools of a connected MCP server are left to their own request,** by the server's name, oso's own among them.
+- **A plugin's tool that asks by itself too asks twice.** The policies let no answer stand for another. The first question says
+  that a second may come.
 - **opencode's own that are not on the list ask first as well:** those of its browser, and those behind its experimental flags.
   Its tools for sessions, worktrees and automations are on the list, so nothing changes for them.
 - With `opencode_permissions = "own"` the hook is off.
@@ -1495,7 +1494,7 @@ plugin loads again, and a stop while one waits.
 What stays open:
 
 - **A plugin's tool that replaces one of opencode's and keeps its schema.** It counts as opencode's.
-- **A plugin's tool under the name of oso's own server.** It counts as oso's.
+- **A plugin's tool under the name of a connected MCP server.** It counts as the server's, and nothing tells the two apart.
 - **A plugin's hook that changes a call in a script.** The question shows the script, and nothing says what the script gave.
 - **A hook that a plugin adds while the session runs.** It comes behind oso's, and what it changes then is not seen.
 - **A plugin is code in opencode's process.** What it does outside a tool's call, no question covers.

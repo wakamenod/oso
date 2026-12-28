@@ -37,7 +37,14 @@ async function hook(directory, project, tools = async () => [{ name: "read" }, {
   const end = await plugin.setup({
     options: { socket: at("sock"), hook: true },
     location: { directory, project: { directory: project } },
-    mcp: { transform: async (change) => change({ list: () => [], remove() {} }) },
+    mcp: {
+      transform: async (change) => change({ list: () => [], remove() {} }),
+      list: async () => ({ data: [
+        ...["oso", "wiki"].map((name) => ({ name, status: { status: "connected" } })),
+        ...["pending", "failed", "disabled"].map((status) => ({ name: status, status: { status } })),
+        { name: "untold" },
+      ] }),
+    },
     tool: { list: tools, hook: async (name, given) => name === "execute.before" && (before = given) },
     permission: {
       hook: async (_, given) => (judge = given),
@@ -275,6 +282,7 @@ try {
   const plain = { type: "object", properties: {} };
   const list = ["read", "shell", "execute"].map((name) => ({ id: name, name, input: schema }));
   list.push({ id: "db_drop", name: "drop", input: plain, options: { namespace: "db" } });
+  list.push({ id: "wiki_find", name: "find", input: plain, options: { namespace: "wiki" } });
   list.push({ id: "oso_look", name: "look", input: plain, options: { namespace: "oso" } });
   list.push({ id: "grep", name: "grep", input: plain });
   const added = await hook(at("p"), at("p"), async () => list);
@@ -308,6 +316,12 @@ try {
   tell("whose it is", added.asked[0].source, { type: "tool", messageID: "msg_1", id: "call_1" });
   tell("an added one in a script", await runs("db_drop", {}, { codemode: true, id: "call_2" }), 1);
   tell("what it says", says(), { file: "oso\0asks", tool: "db_drop", input: {}, is: "script" });
+  tell("one of an MCP server's", await runs("wiki_find", {}), 0);
+  for (const namespace of ["pending", "failed", "disabled", "untold"]) {
+    list.push({ id: "gone_a", name: "a", input: plain, options: { namespace } });
+    tell(`one of a server that is ${namespace}`, await runs("gone_a", {}), 1);
+    list.pop();
+  }
   tell("one of oso's own", await runs("oso_look", {}), 0);
   tell("one with no input", await runs("db_drop", undefined), 1);
   tell("one that has the name of opencode's", await runs("grep", {}), 1);
