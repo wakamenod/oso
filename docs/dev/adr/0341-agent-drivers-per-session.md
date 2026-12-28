@@ -387,6 +387,8 @@ no side questions"), and nothing of it is drawn. There is no emulation at first,
   database, out of the person's sight.
 - A subagent's requests come on its root session and are shown with the subagent's name. The hook
   and the policies judge them as any others.
+- **In opencode each tool asks by itself.** oso's plugin asks beside it about every tool that oso does not know as opencode's
+  own, before it runs: "The tools that oso does not know" below.
 - **This is not a boundary.** An agent that may run a shell can do what the shell can. The private
   server's password was in its first environment; `ps` did not show it.
 
@@ -1449,6 +1451,46 @@ nothing in a plugin's interface tells it that directory (2.6.7). So oso turns `m
 Measured with 2.6.7 and a stand-in for the model, one run each: `machines` on by a configuration, by `all_flags`, by `OPENCODE_FLAGS`
 and by its `all`; each with and without the ending; an empty value, spaces and an unknown name; and a session with a directory of its
 own, resumed. Not measured: `cd` to another computer.
+
+## The tools that oso does not know (2026-12-28)
+
+In opencode each tool asks by itself. oso's plugin asks beside it about each call of a tool that oso does not know as opencode's
+own, in the hook that opencode waits for before a tool runs:
+
+- **Whoever makes the call:** the agent, a script in `execute`, or a subagent.
+- **Known by name and by schema.** opencode tells a plugin nothing of who added a tool. The names of its own are a list in the
+  plugin's text, and theirs describe their input with opencode's own library. One with such a name and a plain JSON schema is
+  another's.
+- **The question** says that a plugin or an MCP server may have added the tool, and shows its input whole. For a script's call it
+  shows the script, then the tool's name and what the script gives it. What oso's plugin says goes in opencode's own request, as a
+  text under a name that no file can have. The plugin refuses any other request that holds the name, as a call may name what it
+  likes. One that oso cannot read, that stands beside other files, or that comes while the hook is off may only be denied.
+- **A `patch` that another plugin replaced does not run.** opencode shows the files of a call that the agent wrote as `patch` or
+  `apply_patch` by the agent's own text, so no question could show what would run. The call's error says so. A person who uses
+  such a plugin on purpose can turn the hook off with `opencode_permissions = "own"`. opencode's own `patch` asks by itself.
+- **No answer means that it does not run:** a refusal, a stop, a hook that fails, an oso that is gone, or an input over 60,000
+  bytes, which is refused with no question.
+- **A tool that asks by itself too asks twice,** every MCP server's among them. The policies let no answer stand for another, and
+  nothing tells an MCP server's tool from one that a plugin adds under the server's name. The first question says that a second
+  may come.
+- **The tools of oso's own MCP server are left to their own request,** by the server's name.
+- **opencode's own that are not on the list ask first as well:** those of its browser, and those behind its experimental flags.
+  Its tools for sessions, worktrees and automations are on the list, so nothing changes for them.
+- With `opencode_permissions = "own"` the hook is off.
+
+Measured with opencode 2.6.7 on macOS and a stand-in for the model: a question held for over five minutes, one held while the
+plugin loads again, and a stop while one waits.
+
+What stays open:
+
+- **A plugin's tool that replaces one of opencode's and keeps its schema.** It counts as opencode's.
+- **A plugin's tool under the name of oso's own server.** It counts as oso's.
+- **A plugin is code in opencode's process.** What it does outside a tool's call, no question covers.
+
+**With each new opencode version** these are measured again: the names of its own tools, that their schemas are not plain JSON,
+that opencode waits for this hook and does not run the tool when it fails, that a request's changed files reach oso whole, and of
+which tools opencode shows the files by the agent's own text. oso does not see it when a tool joins those: a request then comes
+with nothing of what oso's plugin said.
 
 ## As built, step 9.1 (2026-12-27)
 

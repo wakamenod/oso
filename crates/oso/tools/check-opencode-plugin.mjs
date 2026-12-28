@@ -1,6 +1,6 @@
 // Runs oso's plugin for opencode (crates/oso/src/sessions/driver/opencode/plugin/index.js) with a stand-in for
-// opencode, and checks which reads and searches its hook makes a question (ADR 0341, "Where a read leads"). It
-// makes a project of its own in a temporary directory, with a socket, and one file in /tmp. It starts no process and
+// opencode, and checks which reads and searches its hook makes a question (ADR 0341, "Where a read leads"), and which
+// calls it asks about itself ("The tools that opencode does not have"). It makes a project of its own in a temporary directory, with a socket, and one file in /tmp. It starts no process and
 // reaches no network. `just opencode-plugin` runs it.
 import fs from "node:fs/promises";
 import { realpathSync, mkdtempSync, rmSync } from "node:fs";
@@ -8,6 +8,7 @@ import net from "node:net";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 
 if (process.platform === "win32") {
   console.log("The opencode plugin is not checked on Windows, where oso starts no opencode.");
@@ -30,13 +31,24 @@ const link = (to, path) => fs.symlink(to, at(path));
 // The hook of the plugin, for a session in `directory` of `project`.
 async function hook(directory, project, tools = async () => [{ name: "read" }, { name: "shell" }]) {
   let judge;
+  let before;
+  const asked = [];
   const { default: plugin } = await import(pathToFileURL(at("plugin.mjs")));
   const end = await plugin.setup({
     options: { socket: at("sock"), hook: true },
     location: { directory, project: { directory: project } },
     mcp: { transform: async (change) => change({ list: () => [], remove() {} }) },
-    tool: { list: tools },
-    permission: { hook: async (_, given) => (judge = given) },
+    tool: { list: tools, hook: async (name, given) => name === "execute.before" && (before = given) },
+    permission: {
+      hook: async (_, given) => (judge = given),
+      // As opencode does with a request that its rules allow: the hook's word counts, and the person answers a question.
+      async assert(request) {
+        const it = { effect: "allow", ...request };
+        await judge(it);
+        if (it.effect !== "allow") asked.push(request);
+        if (it.effect !== "allow" && !answers.yes) throw new Error("refused");
+      },
+    },
     event: {
       async *subscribe({ signal }) {
         await new Promise((done) => signal.addEventListener("abort", done));
@@ -44,8 +56,9 @@ async function hook(directory, project, tools = async () => [{ name: "read" }, {
     },
     session: { interrupt: async () => {}, wait: async () => {} },
   });
-  return { judge, end };
+  return { judge, end, asked, before };
 }
+const answers = { yes: true };
 
 // What becomes of `request`, which opencode would allow: "allow", "ask" or "fails".
 async function outcome(judge, request) {
@@ -255,6 +268,69 @@ try {
   fs.realpath = realpath;
   end();
 
+  // A tool that is not opencode's asks before it runs, and one of opencode's by its own request.
+  const schema = Object.assign(() => {}, { ast: {} });
+  const plain = { type: "object", properties: {} };
+  const list = ["read", "shell", "execute"].map((name) => ({ id: name, name, input: schema }));
+  list.push({ id: "db_drop", name: "drop", input: plain, options: { namespace: "db" } });
+  list.push({ id: "oso_look", name: "look", input: plain, options: { namespace: "oso" } });
+  list.push({ id: "grep", name: "grep", input: plain });
+  const added = await hook(at("p"), at("p"), async () => list);
+  const runs = async (tool, input, more) => {
+    const info = list.find(({ id }) => id === tool);
+    const call = { tool, input, info, codemode: false, sessionID: "ses_1", messageID: "msg_1", id: "call_1", ...more };
+    added.asked.length = 0;
+    try {
+      await added.before(call);
+    } catch {
+      return "refused";
+    }
+    return added.asked.length;
+  };
+  const says = () => {
+    const [{ file, patch }] = added.asked[0].metadata.files;
+    return { file, ...JSON.parse(patch.split("\n+")[2].split("\n")[0]) };
+  };
+  const tell = (point, got, wanted) => {
+    if (isDeepStrictEqual(got, wanted)) return;
+    failed += 1;
+    console.error(`tools: ${point}: ${JSON.stringify(got)}, not ${JSON.stringify(wanted)}`);
+  };
+  tell("one of opencode's", await runs("shell", { command: "ls" }), 0);
+  tell("an added one", await runs("db_drop", { name: "a\nb" }), 1);
+  tell("what it says", says(), { file: "oso\0asks", tool: "db_drop", input: { name: "a\nb" }, script: false });
+  tell("whose it is", added.asked[0].source, { type: "tool", messageID: "msg_1", id: "call_1" });
+  tell("an added one in a script", await runs("db_drop", {}, { codemode: true, id: "call_2" }), 1);
+  tell("what it says", says(), { file: "oso\0asks", tool: "db_drop", input: {}, script: true });
+  tell("one of oso's own", await runs("oso_look", {}), 0);
+  tell("one with no input", await runs("db_drop", undefined), 1);
+  tell("one that has the name of opencode's", await runs("grep", {}), 1);
+  tell("one that another hook named", await runs("db_drop", {}, { info: list[0] }), 1);
+  tell("one that is not there", await runs("none", {}), 0);
+  tell("an input that is too long", await runs("db_drop", { a: "x".repeat(60000) }), "refused");
+  tell("which is not asked about", added.asked.length, 0);
+  answers.yes = false;
+  tell("the person refuses", await runs("db_drop", {}), "refused");
+  answers.yes = true;
+  // A patch is shown by the agent's own text, so one that is another's does not run, whatever it became.
+  const patch = { id: "patch", name: "patch", input: plain };
+  list.push(patch);
+  const begun = { patchText: "*** Begin Patch" };
+  tell("a patch that is another's", await runs("patch", begun), "refused");
+  tell("which is not asked about", added.asked.length, 0);
+  tell("a patch made another tool", await runs("db_drop", {}, { info: patch }), "refused");
+  tell("another tool made a patch", await runs("patch", begun, { info: list[1] }), 1);
+  tell("one in a script", await runs("patch", begun, { codemode: true, id: "call_2" }), 1);
+  // Only oso's own request may hold the name that oso reads.
+  const made = (file) => ({ action: "edit", resources: ["a"], metadata: { oso: "x", files: [{ file: "a" }, { file }] } });
+  const imitated = { "in the project": made("oso\0asks"), "by its whole path": made(at("p/oso\0asks")) };
+  await expect(added.judge, "tools, an imitation", "fails", imitated);
+  await expect(added.judge, "tools, a change of files", "ask", { files: made("b") });
+  // Nothing but oso's own request, once, makes a question of a name that is free.
+  const mark = { action: "grep", resources: ["*"], metadata: { oso: "x" } };
+  await expect(added.judge, "tools, a made-up mark", "allow", { "a search": mark });
+  added.end();
+
   // A session below its project's root, whose reads reach the whole project, and one in no project.
   const below = await hook(at("p/sub"), at("p"));
   await expect(below.judge, "3, the project's directory", "allow", {
@@ -299,4 +375,4 @@ try {
   rmSync(shared, { force: true });
 }
 if (failed) process.exit(1);
-console.log("The plugin asks for each read that leads out of the project.");
+console.log("The plugin asks for each read that leads out of the project, and for each tool that opencode does not have.");

@@ -66,6 +66,12 @@ impl Reader {
         }
     }
 
+    /// Says whether the hook of oso's plugin is on in the session.
+    pub fn hooked(mut self, hooked: bool) -> Self {
+        self.hooked = hooked;
+        self
+    }
+
     /// Has it start with the conversation's earlier turns, which opencode then sends.
     pub fn with_earlier(mut self, earlier: bool) -> Self {
         self.loading = earlier.then(Loading::default);

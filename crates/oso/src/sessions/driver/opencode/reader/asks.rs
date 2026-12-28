@@ -7,6 +7,9 @@
 //!   no longer hold (the author, 2026-12-23).
 //! - Its input is the agent's text, untrusted, and none of it is cut. Every field is in one part,
 //!   and only a shell's command, of opencode's own tool, is told from the others.
+//! - oso's plugin asks about each tool that is not opencode's own, and says in the request what would run
+//!   ([`Note`]): that is shown, as opencode's own word is the call as the model wrote it. A request whose note
+//!   cannot be read may only be denied.
 
 use serde_json::{Map, Value, json};
 
@@ -14,12 +17,83 @@ use super::calls::kind;
 use crate::channel::protocol::permission;
 use crate::sessions::driver::acp::ask::Ask;
 use crate::sessions::driver::acp::fields::Raw;
+use crate::sessions::driver::acp::tools::Piece;
 use crate::sessions::driver::event::ask::{About, Asked, Part, Row, Shown};
 use crate::sessions::driver::event::call::Kind;
 
+/// The name, as of a changed file, under which oso's plugin says in a request what would run. No file has it, but a
+/// call may name it: the plugin refuses each request with it that is not its own.
+const NOTE: &str = "oso\0asks";
+/// The longest name of a tool in a note, in bytes.
+const MAX_TOOL: usize = 256;
+
+/// What oso's plugin says of a call that it asks about.
+struct Note {
+    tool: String,
+    input: Map<String, Value>,
+    /// A script that the request's call runs calls the tool.
+    script: bool,
+}
+
+impl Note {
+    /// The note of `ask`, if it has one, and `Err` for one that cannot be read or is not as oso's plugin makes it.
+    /// None is the plugin's unless the session is `hooked`.
+    fn of(ask: &Ask, hooked: bool) -> Result<Option<Self>, ()> {
+        let Some(gave) = &ask.call.gave else {
+            return Ok(None);
+        };
+        let note = gave.read.iter().find_map(|piece| match piece {
+            Piece::Diff(diff) if diff.path.text.ends_with(NOTE) => Some(diff),
+            _ => None,
+        });
+        let Some(diff) = note else {
+            return Ok(None);
+        };
+        // It stands alone in its request.
+        if !hooked || diff.new.cut || gave.unread > 0 || gave.read.len() > 1 {
+            return Err(());
+        }
+        Self::read(&diff.new.text).map(Some).ok_or(())
+    }
+
+    fn read(text: &str) -> Option<Self> {
+        let Value::Object(mut said) = serde_json::from_str(text).ok()? else {
+            return None;
+        };
+        let (Value::String(tool), Value::Object(input), Value::Bool(script)) = (
+            said.remove("tool")?,
+            said.remove("input")?,
+            said.remove("script")?,
+        ) else {
+            return None;
+        };
+        let plain = |byte: u8| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-');
+        let named = (1..=MAX_TOOL).contains(&tool.len()) && tool.bytes().all(plain);
+        named.then_some(Self {
+            tool,
+            input,
+            script,
+        })
+    }
+
+    /// What is shown of the call: of one in a script, the script's `code` first.
+    fn parts(self, code: Vec<Part>) -> Vec<Part> {
+        let added = Part::Added {
+            script: self.script.then_some(self.tool),
+            input: !self.input.is_empty(),
+        };
+        let before = if self.script { code } else { Vec::new() };
+        before
+            .into_iter()
+            .chain([added])
+            .chain(fields(&self.input))
+            .collect()
+    }
+}
+
 /// What `ask` asks; `None` for one with no input that can be shown whole, or with a name or a
-/// call's id that a label could not show.
-pub(super) fn asked(ask: &Ask) -> Option<Asked> {
+/// call's id that a label could not show. `hooked` is whether the hook of oso's plugin is on.
+pub(super) fn asked(ask: &Ask, hooked: bool) -> Option<Asked> {
     let input = ask.call.input.as_ref().and_then(Raw::value)?;
     let name = ask.call.name.as_ref().filter(|name| !name.cut)?;
     let mut named = Map::new();
@@ -28,7 +102,14 @@ pub(super) fn asked(ask: &Ask) -> Option<Asked> {
     named.insert("input".to_owned(), input.clone());
     let call = permission::parse(&named).ok()?;
     let kind = kind(&call.tool_name, ask.call.kind.as_ref());
-    let parts = parts(&call.tool_name, input.as_object()?);
+    let mut parts = parts(&call.tool_name, input.as_object()?);
+    if let Some(note) = Note::of(ask, hooked).ok()? {
+        // It is of the request's own tool, or of one that the call's script calls.
+        if !note.script && note.tool != call.tool_name {
+            return None;
+        }
+        parts = note.parts(parts);
+    }
     Some(Asked {
         request_id: ask.id.name(),
         about: About::Call {
@@ -74,9 +155,13 @@ fn parts(tool: &str, input: &Map<String, Value>) -> Vec<Part> {
         .filter(|_| kind(tool, None) == Kind::Run)
         .map(|command| Part::Command(command.to_owned()));
     let told = command.is_some();
-    let others = (input.iter()).filter(|(name, _)| !(told && *name == "command"));
-    let fields = others.map(|(name, value)| Part::Field(name.clone(), shown(value)));
-    command.into_iter().chain(fields).collect()
+    let others = fields(input)
+        .filter(|part| !(told && matches!(part, Part::Field(name, _) if name == "command")));
+    command.into_iter().chain(others).collect()
+}
+
+fn fields(input: &Map<String, Value>) -> impl Iterator<Item = Part> {
+    (input.iter()).map(|(name, value)| Part::Field(name.clone(), shown(value)))
 }
 
 fn shown(value: &Value) -> Shown {

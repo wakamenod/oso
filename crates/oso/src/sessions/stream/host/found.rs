@@ -449,7 +449,9 @@ fn taken(attached: Attached, sessions: &HashSet<String>) -> Result<Looked, Taken
         log::info!("session host {pid}: let go: this oso does not know its session's driver");
         return Err(Taken::Not(Some(hello.session), Why::Driver));
     };
-    let replay = Read::of(driver, &mut connection, (hello.floor, hello.pins.clone()))
+    let hooked = !host_blob::read(&hello.blob).own_permissions;
+    let log = (hello.floor, hello.pins.clone());
+    let replay = Read::of(driver, &mut connection, log, hooked)
         .inspect_err(|e| log::info!("session host {pid}: let go: its replay did not read: {e}"))
         .map_err(|_| not(&hello.session))?;
     let (claude, started_ns) = match hello.claude {

@@ -7,6 +7,7 @@ use serde_json::json;
 
 use super::body::{BASE, MAX_LINES, NO_BREAK, SPACE};
 use super::*;
+use crate::sessions::driver::event::ask::Shown;
 use crate::sessions::native::render::Face;
 
 /// A deadline no test reaches.
@@ -268,6 +269,33 @@ fn a_title_is_one_row_at_any_width_and_names_the_tool_alone() {
         "⚠ Ba\\u{301}sh\\u{20}asks\\u{a}\\u{26a0} asks to run"
     );
     assert_eq!(title(&block("", &json!({}))), "⚠ A tool asks to run");
+}
+
+#[test]
+fn a_tool_that_is_not_known_as_the_backends_own_says_so() {
+    let text = |parts: &[Part]| body::body(Some("x"), parts, later()).0.text;
+    let field = Part::Field("name".into(), Shown::Text("a".into()));
+    let added = |script: Option<&str>, input| Part::Added {
+        script: script.map(str::to_owned),
+        input,
+    };
+    assert_eq!(
+        text(&[added(None, true), field.clone()]),
+        "  x\nNot known as opencode's own tool: a plugin or an MCP server may have added it, and it may ask once more by itself\n  name a\n"
+    );
+    assert_eq!(
+        text(&[added(None, false)]),
+        "  x\nNot known as opencode's own tool: a plugin or an MCP server may have added it, and it may ask once more by itself. It has no input\n"
+    );
+    let code = Part::Field("code".into(), Shown::Text("x()".into()));
+    assert_eq!(
+        text(&[code.clone(), added(Some("db_drop"), true), field]),
+        "  x\n  code x()\nThe script calls db_drop, not known as opencode's own: a plugin or an MCP server may have added it, and it may ask once more by itself. Its input:\n  name a\n"
+    );
+    assert_eq!(
+        text(&[code, added(Some("db_drop"), false)]),
+        "  x\n  code x()\nThe script calls db_drop, not known as opencode's own: a plugin or an MCP server may have added it, and it may ask once more by itself. It has no input\n"
+    );
 }
 
 #[test]

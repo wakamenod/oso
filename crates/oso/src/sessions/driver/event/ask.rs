@@ -277,6 +277,13 @@ pub enum Part {
     Field(String, Shown),
     /// The parts after it are the call's again, after its changes'.
     Call,
+    /// oso does not know the tool as the backend's own: a plugin or an MCP server may have added it.
+    Added {
+        /// The tool's name, where a script that the call runs calls it: the parts after it are what the script gives it.
+        script: Option<String>,
+        /// It is given something.
+        input: bool,
+    },
 }
 
 /// A field's value.

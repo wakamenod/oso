@@ -171,6 +171,8 @@ pub(super) fn start(
     #[cfg(unix)]
     let resumes = (given.opencode.as_ref()).is_some_and(|opencode| opencode.conversation.is_some());
     let earlier = (given.opencode.as_ref()).is_some_and(|opencode| opencode.earlier);
+    let hooked =
+        (given.opencode.as_ref()).is_some_and(|opencode| opencode.permissions == Permissions::Ask);
     let conversation = (given.opencode.as_ref()).and_then(|opencode| opencode.conversation.clone());
     #[cfg(unix)]
     let hosted = {
@@ -185,6 +187,7 @@ pub(super) fn start(
     };
     let reader = Reader::new(told.to_owned(), conversation)
         .with_earlier(earlier)
+        .hooked(hooked)
         .starting(brief);
     let talk = Talk::Opencode(Arc::new(Mutex::new(reader)));
     #[cfg(unix)]

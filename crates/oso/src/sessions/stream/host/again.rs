@@ -40,11 +40,13 @@ pub(super) struct Read {
 }
 
 impl Read {
-    /// What the host of a session of `driver` replays, whose log has `floor` and `pins`.
+    /// What the host of a session of `driver` replays, whose log has `floor` and `pins`. One on opencode is `hooked` as
+    /// [`Reader::hooked`] says.
     pub(super) fn of(
         driver: Driver,
         connection: &mut ControlStream,
         (floor, pins): (u64, Vec<u64>),
+        hooked: bool,
     ) -> io::Result<Self> {
         match driver {
             Driver::Claude => {
@@ -60,18 +62,23 @@ impl Read {
                     before: Before::Claude(replay),
                 })
             }
-            Driver::Opencode => Ok(Self::opencode(replay::lines(connection)?, floor, pins)),
+            Driver::Opencode => Ok(Self::opencode(
+                replay::lines(connection)?,
+                floor,
+                pins,
+                hooked,
+            )),
         }
     }
 
-    fn opencode(lines: Vec<Line>, floor: u64, pins: Vec<u64>) -> Self {
+    fn opencode(lines: Vec<Line>, floor: u64, pins: Vec<u64>, hooked: bool) -> Self {
         let last = lines.last().map(|line| line.seq);
         let logged = lines.iter().filter_map(|line| match line.kind {
             Kind::Out => Some(Logged::Opencode(line.seq, &line.bytes)),
             Kind::In => Some(Logged::Oso(line.seq, &line.bytes)),
             _ => None,
         });
-        let again = Reader::made_again(logged);
+        let again = Reader::made_again(logged, hooked);
         let never_opened = matches!(again, Err(NotOver { never_opened: true }));
         let conversation = (again.as_ref().ok())
             .and_then(|again| again.reader.session())
