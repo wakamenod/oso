@@ -1,10 +1,11 @@
-//! The program of a row, and which Python runs a project's tests (ADR 0361, step 5).
+//! The program of a row, and which Python, vitest or jest runs a project's tests (ADR 0361, step 5).
 //!
 //! Must not depend on: the editor, or how a process starts. It looks at the disk, so it is called off
 //! the UI thread.
 //!
-//! - A program is one of a few names that `PATH` finds, never one in the project, but for Python: the
-//!   project's own `.venv` runs its tests, or for a worktree with none its main repository's.
+//! - A program is one of a few names that `PATH` finds, never one in the project, but for Python, whose
+//!   tests the project's own `.venv` runs, or for a worktree with none its main repository's; and for
+//!   vitest and jest, which are the project's own in `node_modules/.bin`.
 //! - Nothing is passed over in silence. A `.venv` that fails a check, or a main repository that is not
 //!   trusted or does not record the worktree back, is a reason, and no other Python runs in its place.
 //! - Which one it is, is found again by the run's thread right before the start ([`Python::executable`]).
@@ -14,7 +15,8 @@ use std::path::{Path, PathBuf};
 
 use oso_platform::process::Executable;
 
-use crate::app::servers::{has_venv, interpreter};
+use super::python::above;
+use crate::app::servers::{has_venv, interpreter, of_package};
 use crate::project::detect_root;
 
 /// What a row runs.
@@ -23,6 +25,15 @@ pub(in crate::app) enum Program {
     /// One of oso's own few names, on `PATH`.
     Named(&'static str),
     Python(Python),
+    Package(Package),
+}
+
+/// A program of a package that the project has installed.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub(in crate::app) struct Package {
+    /// The directory, below the root, whose `node_modules` has it.
+    at: PathBuf,
+    name: &'static str,
 }
 
 /// The Python that runs a project's tests.
@@ -38,6 +49,9 @@ pub(in crate::app) enum Python {
 
 /// Python's name on `PATH`.
 pub(in crate::app) const PYTHON: &str = "python3";
+
+/// Where a project's packages put their programs.
+const BIN: &str = "node_modules/.bin";
 
 impl Python {
     /// The one for the project at `root`, `trusted` being the roots that the person trusts now; or
@@ -97,11 +111,40 @@ impl Python {
     }
 }
 
+impl Package {
+    /// The nearest one named `name` for a file in `directory`, no higher than `root`, as a script of a
+    /// package finds it. `None` where nothing is at its place.
+    pub(super) fn of(root: &Path, directory: &Path, name: &'static str) -> Option<Self> {
+        let below = Path::new(BIN).join(name);
+        let at = above(root, &directory.join("package.json"))
+            .find(|at| at.join(&below).symlink_metadata().is_ok())?
+            .strip_prefix(root)
+            .ok()?
+            .to_path_buf();
+        Some(Self { at, name })
+    }
+
+    /// The program itself for the project at `root`, checked now.
+    pub(in crate::app) fn executable(&self, root: &Path) -> Result<Executable, String> {
+        of_package(root, &self.path()).map_err(|why| format!("{} is not used: {why}", self.path()))
+    }
+
+    /// Its path from the root.
+    fn path(&self) -> String {
+        let path = self.at.join(BIN).join(self.name);
+        path.display().to_string()
+    }
+}
+
 impl Program {
     /// As a person would type it in a directory `depth` below the root.
     pub(super) fn typed(&self, depth: usize) -> String {
         match self {
             Self::Python(Python::Own) => format!("{}{self}", "../".repeat(depth)),
+            Self::Package(Package { at, name }) => {
+                let up = depth.saturating_sub(at.components().count());
+                format!("{}{BIN}/{name}", "../".repeat(up))
+            }
             _ => self.to_string(),
         }
     }
@@ -116,6 +159,7 @@ impl fmt::Display for Program {
                 write!(f, "{}", main.join(".venv/bin/python").display())
             }
             Self::Python(Python::OnPath) => f.write_str(PYTHON),
+            Self::Package(package) => f.write_str(&package.path()),
         }
     }
 }

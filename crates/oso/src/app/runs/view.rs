@@ -110,6 +110,13 @@ fn counts(out: &mut Text, results: &Results) {
             out.text.push_str("  ");
         }
     }
+    if results.files > 0 {
+        out.add(
+            &format!("{} files ran", results.files),
+            Highlight::UsageWarning,
+        );
+        out.text.push_str("  ");
+    }
 }
 
 /// `✗ a::adds  src/a.rs:5` and why it failed.

@@ -180,6 +180,9 @@ fn the_test_at_the_cursor_shows_its_command_once_and_then_runs() {
     flow.shows("C-c c t", &format!("cargo {adds}"));
     flow.app.send_keys("RET");
     flow.ran(&[adds]);
+    // Else oso asks whether to stop it.
+    flow.app
+        .wait_for("the end", |state| state["modeline"].is_null());
 
     // From then on it runs at once. The cursor is below the last test.
     flow.scratch.write("fail", b"");
@@ -343,6 +346,69 @@ fn a_failure_of_node_s_runner_is_gone_to_where_it_failed() {
     flow.at("the line that failed", "a.test.js", 2);
 }
 
+/// The project's own vitest and jest run by the path that the prompt shows, and `RET` goes to the line that
+/// failed; once others can change one, oso says why and nothing runs.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_project_s_own_vitest_and_jest_run_its_tests() {
+    let mut flow = Flow::new("run-tests-packages", true);
+    let at = flow.scratch.path().display().to_string();
+    let failed = " \u{276f} [id]/a.test.tsx (1 test | 1 failed) 3ms\n\n FAIL  [id]/a.test.tsx > sums > adds\n\
+         AssertionError: expected 1 to be 2\n\n \u{276f} [id]/a.test.tsx:3:15\n\n\
+         \u{23af}\u{23af}\u{23af}\u{23af}[1/1]\u{23af}\n\n Test Files  1 failed | 1 passed (2)\n      Tests  1 failed | 1 passed (2)\n";
+    let passed = "PASS [id]/a.test.tsx\n\nTests:       4 skipped, 1 passed, 5 total\n";
+    let bin = "shop/node_modules/.bin";
+    let mut programs = Vec::new();
+    for (name, output, code) in [("vitest", failed, 1), ("jest", passed, 0)] {
+        flow.scratch
+            .write(&format!("{name}-output"), output.as_bytes());
+        let script = format!(
+            "#!/bin/sh\necho \"{name} $*\" >> '{at}/asked'\ncat '{at}/{name}-output'\nexit {code}\n"
+        );
+        let program = (flow.scratch).write(&format!("{bin}/{name}"), script.as_bytes());
+        set_mode(&program, 0o755);
+        programs.push(program);
+    }
+    for path in ["shop", "shop/node_modules", bin] {
+        set_mode(&flow.scratch.path().join(path), 0o755);
+    }
+    let package = |name: &str| format!("{{\"scripts\": {{\"test\": \"{name}\"}}}}");
+    (flow.scratch).write("shop/js/package.json", package("vitest").as_bytes());
+    flow.visit(
+        "shop/js/[id]/a.test.tsx",
+        "describe(\"sums\", () => {\n  it(\"adds\", () => {\n    expect(1).toBe(2);\n  });\n});\n",
+    );
+    let words = "run '--reporter=default' '[id]/a.test.tsx'";
+    flow.shows(
+        "C-c c f",
+        &format!("cd js && ../node_modules/.bin/vitest {words}"),
+    );
+    flow.app.send_keys("RET");
+    let vitest = "vitest run --reporter=default [id]/a.test.tsx";
+    flow.ran(&[vitest]);
+    flow.app
+        .wait_for("the run's window", |state| windows(state) == 2);
+    flow.app.send_keys("C-x o");
+    flow.at("the failure", TESTS, 3);
+    flow.app.send_keys("RET");
+    flow.at("the line that failed", "a.test.tsx", 2);
+
+    // jest is another program, so its command is shown too.
+    (flow.scratch).write("shop/js/package.json", package("jest").as_bytes());
+    let words = "--runTestsByPath '[id]/a.test.tsx' -t '^sums adds$'";
+    flow.shows(
+        "C-c c t",
+        &format!("cd js && ../node_modules/.bin/jest {words}"),
+    );
+    flow.app.send_keys("RET");
+    let jest = "jest --runTestsByPath [id]/a.test.tsx -t ^sums adds$";
+    flow.ran(&[vitest, jest]);
+
+    set_mode(&programs[1], 0o775);
+    flow.says_to("C-c c t", "others can change it");
+    flow.ran(&[vitest, jest]);
+}
+
 const PYTHON: &str = "import unittest\n\nclass Adds(unittest.TestCase):\n    def test_a(self):\n        self.fail()\n";
 
 /// A project's own Python runs its tests, by the path that the prompt shows; once it fails a check,
@@ -392,14 +458,12 @@ fn a_project_s_own_python_runs_its_tests_until_it_fails_a_check() {
 
     set_mode(&python, 0o777);
     flow.says_to("C-c c t", "others can change it");
-    flow.visit("shop/a.test.tsx", "it.each([1])(\"adds %i\", () => {});\n");
-    flow.says_to(
-        "C-c c t",
-        "oso runs the tests of Rust, Go, Python, Ruby and JavaScript files",
-    );
     // Node's: only where the test script is its runner, and the file's name is no pattern.
     let package = |script: &str| format!("{{\"scripts\": {{\"test\": \"{script}\"}}}}");
-    (flow.scratch).write("shop/js/package.json", package("vitest run").as_bytes());
+    (flow.scratch).write(
+        "shop/js/package.json",
+        package("vitest run --coverage").as_bytes(),
+    );
     flow.visit("shop/js/[id]/a.test.js", "it(\"adds (1)\", () => {});\n");
     flow.says_to("C-c c t", "oso does not know this test script");
     (flow.scratch).write("shop/js/package.json", package("node --test").as_bytes());

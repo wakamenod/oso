@@ -1,7 +1,7 @@
 //! The Python environment a server is given in a worktree that has none (ADR 0347, Q4): the main
 //! repository's `.venv`, by `VIRTUAL_ENV`. The caller finds the main repository, trusted and
 //! recording the worktree back. And the interpreter of a project's own environment, for a run of its
-//! tests (ADR 0361, step 5).
+//! tests, and a program of a package's (ADR 0361, step 5).
 //!
 //! Must not depend on: the UI thread or the editor; this looks at metadata alone, and reads and
 //! runs nothing in an environment.
@@ -101,6 +101,18 @@ pub(in crate::app) fn interpreter(root: &Path, whose: &str) -> Result<Executable
         return Err(python("others can change it, or the way to it"));
     }
     Executable::absolute(link).map_err(|_| python("it cannot be run"))
+}
+
+/// The program at `relative` under `root`, as `node_modules/.bin/vitest`, if it passes the check of a
+/// server's there ([`judge`]): the file that its links lead to. Or why it may not run, for a person.
+pub(in crate::app) fn of_package(root: &Path, relative: &str) -> Result<Executable, String> {
+    // No owner or access list is read on Windows, and what is there is a script for a shell.
+    if cfg!(not(unix)) {
+        return Err("a project's own program is not judged on this system yet".into());
+    }
+    let root = fs::canonicalize(root).map_err(|_| "its root cannot be read".to_owned())?;
+    let program = judge(&root, relative, Kind::File)?;
+    Executable::absolute(program).map_err(|_| "it cannot be run".into())
 }
 
 /// Whether something is at `.venv` in `root`, or may be: one that cannot be looked at counts.

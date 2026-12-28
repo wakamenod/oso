@@ -105,3 +105,32 @@ fn a_package_that_ended_early_is_said_so() {
     assert_eq!(early(2, 0), "1 program ended early, 2 passed");
     assert_eq!(early(2, 3), "3 failed, 1 program ended early, 2 passed");
 }
+
+/// A tool that does not tell which test ran: it is the one asked for, if one alone did.
+#[test]
+fn the_one_test_asked_for_is_named_where_one_alone_ran() {
+    let ended = |of: Results, code| said(&of.of_one(Some("a adds")), code);
+    assert_eq!(ended(results(1, 0, 5), 0).as_deref(), Some("a adds passed"));
+    assert_eq!(ended(results(0, 1, 0), 1).as_deref(), Some("a adds failed"));
+    assert_eq!(ended(results(2, 0, 0), 0).as_deref(), Some("2 passed"));
+    assert_eq!(
+        ended(results(0, 0, 6), 0).as_deref(),
+        Some("No test ran: 6 ignored")
+    );
+    assert_eq!(
+        said(&results(1, 0, 0).of_one(None), 0).as_deref(),
+        Some("1 passed")
+    );
+    // How the program ended comes first.
+    assert_eq!(ended(results(1, 0, 0), 1), None);
+    let more = Results {
+        files: 3,
+        ..results(1, 0, 0)
+    };
+    assert_eq!(ended(more, 0).as_deref(), Some("1 passed; 3 files ran"));
+    let told = Results {
+        only: Some("its own".to_owned()),
+        ..results(1, 0, 0)
+    };
+    assert_eq!(ended(told, 0).as_deref(), Some("its own passed"));
+}

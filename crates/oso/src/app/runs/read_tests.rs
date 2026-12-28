@@ -41,10 +41,13 @@ fn each_pattern_is_one_the_crate_takes() {
         python,
         call,
         made,
+        jest,
         head,
         after,
     } = Patterns::new();
-    for pattern in [place, arrow, absolute, python, call, made, head, after] {
+    for pattern in [
+        place, arrow, absolute, python, call, made, jest, head, after,
+    ] {
         assert!(pattern.is_some());
     }
 }

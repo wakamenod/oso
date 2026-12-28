@@ -402,6 +402,8 @@ impl App {
         if !text.text.is_empty() && !text.text.ends_with('\n') {
             text.text.push('\n');
         }
+        let one = of.asked.row.as_ref().and_then(|row| row.one.as_deref());
+        let results = results.map(|results| results.of_one(one));
         let tested = results.as_ref().and_then(|results| tested(results, end));
         // The usual end line tells of a good end only.
         let early = (results.as_ref()).is_some_and(|results| is_early(results, end));
