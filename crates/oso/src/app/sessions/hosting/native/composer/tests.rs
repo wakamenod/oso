@@ -20,7 +20,7 @@ impl Composing {
             run: Run::Running,
             leaving: false,
         };
-        let _ = self.queue.send("queued".to_owned(), turn);
+        let _ = self.queue.send("queued".into(), turn);
         let id = self.queue.waiting().next().map(|queued| queued.id);
         assert!(id.and_then(|id| self.queue.edit(id)).is_some());
     }

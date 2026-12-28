@@ -990,6 +990,7 @@ mod tests {
         "native-composer-model",
         "native-composer-next",
         "native-composer-past-prompt",
+        "native-composer-reference",
         // It takes out what the person sent (ADR 0165).
         "native-prompt-history-clear",
         "native-composer-previous",

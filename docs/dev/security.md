@@ -2999,6 +2999,12 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     one's first line; `session-fix-error` puts the whole message, at most 2 KiB, in a fence of
     its own under a line saying a language server wrote it, so that it cannot pass as the lines
     or the ask that follow. Neither sends anything of a buffer that may hold secrets.
+  - `@cursor`, `@region` and `@diagnostics` in a native session's composer send code of the buffer
+    used last in this space's windows ([ADR 0373](adr/0373-references-in-a-composers-message.md)).
+    The message goes only once the person was told what goes: a name taken from the list, or shown by
+    a send that stopped, that stands for what the row last said. A buffer that may hold secrets gives
+    its place alone, and none of its diagnostics. Places, code and messages are escaped as above, and
+    what is sent holds no name that a second pass would read.
 - The agent channel's `diagnostics` (ADR 0138, step 11) gives the servers' text to the agent
   escaped as above, the messages, sources and codes and the paths a server names alike, at most
   500 entries and 40 KiB, made off the UI thread. It refuses a buffer that may hold secrets or

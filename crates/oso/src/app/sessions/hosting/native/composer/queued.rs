@@ -17,7 +17,7 @@ use super::Composing;
 use crate::app::App;
 use crate::app::sessions::hosting::native::put_tail;
 use crate::sessions::driver::Driver;
-use crate::sessions::native::queue::{Move, Sent};
+use crate::sessions::native::queue::{Message, Move, Sent};
 use crate::sessions::native::render::{Face, queue_rows};
 use crate::sessions::native::tail::Part;
 use crate::sessions::worker::SessionKey;
@@ -68,14 +68,22 @@ fn stay_on_row(
 }
 
 impl Composing {
-    /// Puts `text`, which an oso before did not send, first in the queue, where it waits for the person.
-    pub(in crate::app::sessions::hosting::native) fn offer(&mut self, text: String) {
-        self.queue.failed(Some(text));
+    /// Puts `message`, which an oso before did not send, first in the queue, where it waits for the person.
+    pub(in crate::app::sessions::hosting::native) fn offer(&mut self, message: impl Into<Message>) {
+        self.queue.failed(Some(message.into()));
     }
 
-    /// Puts `text` first in the queue, to go once the turn is over.
-    pub(in crate::app::sessions::hosting::native) fn ahead(&mut self, text: String) -> Sent {
-        self.queue.ahead(text)
+    /// Puts `message` first in the queue, to go once the turn is over.
+    pub(in crate::app::sessions::hosting::native) fn ahead(&mut self, message: Message) -> Sent {
+        self.queue.ahead(message)
+    }
+
+    /// The messages sent into a turn and `dropped` unread, by their ids and as sent, as one.
+    pub(in crate::app::sessions::hosting::native) fn dropped(
+        &mut self,
+        dropped: &[(String, String)],
+    ) -> Message {
+        self.steered.dropped(dropped)
     }
 }
 
@@ -229,7 +237,7 @@ impl App {
         text: String,
     ) -> Result<(), &'static str> {
         let native = (self.hosting.natives.map.get_mut(&key)).ok_or("That session is gone")?;
-        if let Sent::Refused(why) = native.composing.queue.ahead(text) {
+        if let Sent::Refused(why) = native.composing.queue.ahead(text.into()) {
             return Err(super::not_queued(why));
         }
         self.draw_queue(key);

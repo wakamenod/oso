@@ -499,7 +499,7 @@ fn a_steer_dropped_unread_says_so() {
     let _ = rows.steered("Read", "id-3");
     assert_eq!(
         rows.steers_dropped(&ids(&["id-1", "id-2", "else"])),
-        ["One", "Two"]
+        [("id-1", "One"), ("id-2", "Two")].map(|(id, text)| (id.to_owned(), text.to_owned()))
     );
     assert!(rows.steers_dropped(&ids(&["id-1"])).is_empty(), "said once");
     rows.steers_back(&ids(&["id-1"]));

@@ -136,11 +136,11 @@ impl Editor {
     /// escaped, its pieces joined by line breaks, for the preview. It reads at most a few
     /// bytes per cell it fills, so a large entry costs no more than a small one.
     pub fn kill_preview(&self, id: u64, rows: usize, columns: usize) -> Vec<String> {
-        if let Some(text) = self.past_text(id) {
+        if let Some(text) = self.past_text(id).or(self.reference_text(id)) {
             return preview_lines([text].into_iter(), rows, columns);
         }
         // Nothing of the ring is in the other list's preview.
-        let listed = |entry: &&KillEntry| entry.id() == id && !self.past_prompts_open();
+        let listed = |entry: &&KillEntry| entry.id() == id && self.lists_kills();
         let Some(entry) = self.kills.ring.iter().find(listed) else {
             return Vec::new();
         };

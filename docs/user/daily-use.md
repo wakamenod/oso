@@ -2429,6 +2429,22 @@ escaped as below; after a command (`/`, `!` or `#` first), or an `@"` not closed
 composer puts it in too. When you come back to a session that finished
 while you were elsewhere, the echo area says the first sentence of its last reply, as `NAME (last reply): …`.
 
+To ask about what is in your editor, type `@` in the composer. A list opens with three names, and what each stands for at
+its right:
+
+- `@cursor`: the line your cursor is on and three lines either side
+- `@region`: the region, or each of several
+- `@diagnostics`: the file's errors and warnings
+
+They mean the file you used last in this space's windows. `RET` puts the name in your message, and `C-g` leaves what you
+typed. `C-c .` opens the list too. The name stays in your message as you wrote it: a row under the text says what goes with
+it, such as `src/walk.rs:13-19 goes with it`, and follows your cursor until you send. The conversation then shows the whole
+message, code included.
+
+oso sends nothing you have not seen. If a name did not come from the list, stands for another place than the row last said, or the
+window is too narrow for the row to name the file and its lines, the first `C-c C-c` sends nothing and says what would go; press it again to send. A name with nothing behind it, such as `@region`
+with no region, stops the message and says why. From a file that may hold secrets only the place goes, never the text.
+
 A message you send while Claude is working goes into the turn: Claude reads it after the tool calls it is
 making now, without stopping. Until then it shows after `↳` at the end of the conversation. If the turn
 ends first, the next one starts with it. This needs Claude Code 2.1.358 or later. With an older one,

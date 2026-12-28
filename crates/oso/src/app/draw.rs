@@ -74,10 +74,10 @@ pub(super) use pages::{PageAsk, PageShows, PageTell, page_dress};
 pub(super) use thumbs::THUMB_IDS;
 pub(super) use thumbs::{Room, ThumbDrawn, block_key, grid_key, room_of, rooms_of};
 pub(super) use tiled::composer::below::below_at;
-pub(super) use tiled::composer::covered_from;
 pub(super) use tiled::composer::doing::has_row;
 pub(super) use tiled::composer::pill::hidden_draft;
 pub(super) use tiled::composer::pill::pill_at;
+pub(super) use tiled::composer::{covered_from, said::attached_room};
 pub(super) use tiled::{UpdateShown, statuses_into};
 pub(in crate::app) use transcript::{BARE_ROOM, SAID_ROOM};
 
@@ -1183,8 +1183,8 @@ mod tests {
         let [left, right] = [first, second].map(|id| *editor.regions(id).unwrap());
         let ids: Vec<_> = panes.iter().map(|pane| pane.0.0).collect();
         // The texts, the selected one's last, then the gutters, the modelines, the divider and
-        // the echo area. Each window has sixteen ids, the others for what is drawn in some alone.
-        assert_eq!(ids, [32, 16, 17, 33, 18, 34, 19, ECHO.0]);
+        // the echo area. Each window has thirty-two ids, the others for what is drawn in some alone.
+        assert_eq!(ids, [48, 16, 17, 49, 18, 50, 19, ECHO.0]);
         assert_eq!(panes[0].1, right.text);
         assert_eq!(panes[0].3, "Hollow", "the other");
         assert_eq!(panes[1].1, left.text);
@@ -1213,7 +1213,7 @@ mod tests {
         // Deleted, the first gives its cells to the second, which keeps its ids.
         editor.delete_window().unwrap();
         let ids: Vec<_> = split_panes(&editor).iter().map(|pane| pane.0.0).collect();
-        assert_eq!(ids, [32, 33, 34, ECHO.0]);
+        assert_eq!(ids, [48, 49, 50, ECHO.0]);
     }
 
     /// With cards, side by side windows are parted by their edges, and no divider (ADR 0298).
@@ -1257,7 +1257,7 @@ mod tests {
         let panes = split_panes(&editor);
         let tiled: Vec<_> = panes.iter().filter(|pane| pane.0.0 >= 16).collect();
         // The window the prompt came from, the first, has its text last.
-        assert_eq!((tiled[0].0.0, tiled[1].0.0), (32, 16));
+        assert_eq!((tiled[0].0.0, tiled[1].0.0), (48, 16));
         assert_eq!(tiled[0].3, "Hollow");
         assert_eq!(tiled[1].3, "Hollow");
         assert_eq!(tiled[4].2, Some(Face::ModelineInactive));

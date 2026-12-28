@@ -8,6 +8,8 @@
 //!
 //! - What the row says at a width is [`Footer::band`]'s: here it only gets its faces and cells.
 //! - The two sides are panes of their own, side by side, so that neither is ever over the other.
+//! - What goes with the draft has the row above (ADR 0373). A float with no room for that says it in
+//!   place of what the send key does.
 
 use oso_core::buffer::BufferId;
 use oso_core::editor::Editor;
@@ -16,9 +18,10 @@ use oso_core::minibuffer::cells_of;
 use oso_core::window::WindowId;
 use oso_render::{Bands, Face, Lift, Pane, PaneContent, PaneRows, Rules, Span};
 
-use super::{OVER_TEXT, band_of, is_composer};
+use super::{OVER_TEXT, attached_of, band_of, is_composer};
 use crate::app::draw::tiled::{Part, WindowCells, footer, pane_id};
 use crate::app::sessions::{NativeSessions, Says};
+use crate::sessions::native::attaches::Attaches;
 use crate::sessions::native::footer::{BETWEEN, Band, Footer, SIDE, Sends, warning};
 use crate::sessions::native::sends::{MarkKind, Piece};
 
@@ -39,10 +42,18 @@ pub(in crate::app::draw) struct Row<'a> {
     pub(super) id: WindowId,
     left: (CellRect, [Span<'a>; LEFT]),
     pub(super) right: (CellRect, [Span<'a>; RIGHT]),
+    /// What goes with the draft, in the row above.
+    pub(super) attached: Option<(CellRect, [Span<'a>; 2])>,
 }
 
-/// The lines of a row: its left's and its right's.
-pub(in crate::app::draw) type Line<'a> = [[&'a [Span<'a>]; 1]; 2];
+/// The columns the words of what goes with the draft have in `cells`, their row: what they say there
+/// is what the person was told.
+pub(in crate::app) fn attached_room(cells: CellRect) -> usize {
+    cells.columns.saturating_sub(INDENT.len() + MARGIN)
+}
+
+/// The lines of a row: its left's, its right's, and what goes with the draft.
+pub(in crate::app::draw) type Line<'a> = [[&'a [Span<'a>]; 1]; 3];
 
 /// The row of every floating composer of the frame, as `natives` worked them out.
 pub(in crate::app::draw) fn rows<'a>(
@@ -121,6 +132,25 @@ fn row<'a>(editor: &Editor, natives: &'a NativeSessions, id: WindowId) -> Option
             }
         }
     }
+    let goes = natives.attaches(host);
+    let above = goes.and(attached_of(editor, host));
+    let words = |goes: &'a Attaches, room| Span {
+        text: goes.at(room),
+        face: if goes.warns {
+            Face::Warning
+        } else {
+            Face::Prompt
+        },
+    };
+    if let (Some(goes), None) = (goes, above) {
+        let mode: usize = left.iter().map(|span| cells_of(span.text)).sum();
+        let room = cells.columns.saturating_sub(mode + 2 * MARGIN);
+        right = std::array::from_fn(|_| faint(""));
+        right[0] = words(goes, room);
+    }
+    let attached = goes
+        .zip(above)
+        .map(|(goes, cells)| (cells, [faint(INDENT), words(goes, attached_room(cells))]));
     let width = right.iter().map(|span| cells_of(span.text)).sum::<usize>();
     let taken = if width == 0 { 0 } else { width + MARGIN }.min(cells.columns);
     let at = |column, columns| CellRect {
@@ -133,6 +163,7 @@ fn row<'a>(editor: &Editor, natives: &'a NativeSessions, id: WindowId) -> Option
         id,
         left: (at(0, beside), left),
         right: (at(beside, width.min(taken)), right),
+        attached,
     })
 }
 
@@ -143,7 +174,10 @@ pub(in crate::app::draw) fn lines<'a>(rows: &'a [Row<'a>]) -> Vec<Line<'a>> {
         &spans[..last.map_or(0, |last| last + 1)]
     }
     (rows.iter())
-        .map(|row| [[used(&row.left.1)], [used(&row.right.1)]])
+        .map(|row| {
+            let attached = (row.attached.as_ref()).map_or(&[][..], |(_, spans)| used(spans));
+            [[used(&row.left.1)], [used(&row.right.1)], [attached]]
+        })
         .collect()
 }
 
@@ -154,13 +188,16 @@ pub(super) fn pane<'a>(
     id: WindowId,
     list: &mut Vec<Pane<'a>>,
 ) {
-    let Some((row, [left, right])) = rows.iter().zip(lines).find(|(row, _)| row.id == id) else {
+    let Some((row, [left, right, attached])) = rows.iter().zip(lines).find(|(row, _)| row.id == id)
+    else {
         return;
     };
-    for (part, region, line) in [
+    let above = (row.attached.as_ref()).map(|(cells, _)| (Part::Attached, *cells, attached));
+    let under = [
         (Part::Footer, row.left.0, left),
         (Part::Said, row.right.0, right),
-    ] {
+    ];
+    for (part, region, line) in under.into_iter().chain(above) {
         if region.columns == 0 {
             continue;
         }

@@ -17,6 +17,8 @@
 //!   has and as wide as that text (ADR 0353); with no float it is carved as the others are.
 //! - Its host may have a footer, a row given last, from what every ask leaves over: inside the
 //!   float under its text while one shows, else under the carved docks.
+//! - What goes with a draft (ADR 0373) has a row between the float's text and that footer, given
+//!   after it, so that a host with one row to spare keeps its footer.
 //! - A docked window spans the host's gutter and text, its own gutter of the columns it asks
 //!   for at its left; it has no status row and no divider, and the host's divider runs beside it.
 
@@ -70,12 +72,25 @@ pub(super) struct Around {
     floats: Vec<(WindowId, CellRect)>,
     /// Each host's footer.
     footers: Vec<(WindowId, CellRect)>,
+    /// Each host's row that says what goes with its composer's draft.
+    attached: Vec<(WindowId, CellRect)>,
 }
 
 impl Around {
     pub(super) fn clear(&mut self) {
         self.floats.clear();
         self.footers.clear();
+        self.attached.clear();
+    }
+
+    /// Places what `host` has under the `rows` rows of its float's text, inside `inner`: the row of
+    /// what goes with the draft if `attached` is 1, then the footer.
+    fn band(&mut self, host: WindowId, inner: CellRect, rows: usize, attached: usize) {
+        let under = inner.row + rows;
+        if attached > 0 {
+            self.attached.push((host, row_of(inner, under)));
+        }
+        self.footers.push((host, row_of(inner, under + attached)));
     }
 }
 
@@ -96,8 +111,13 @@ impl FrameLayout {
     /// them, and is listed in [`FrameLayout::docks_hidden`], as it is when it hides a floating
     /// one alone. With `footer`, a row is inside the float under its text, or with no float under
     /// the carved ones, where there is room for it, also while none of them shows, as the person
-    /// hid the composer.
-    pub(crate) fn dock(&mut self, host: WindowId, asks: &[DockAsk], footer: bool) -> bool {
+    /// hid the composer. With `attached` too, a row of the float is between its text and the footer.
+    pub(crate) fn dock(
+        &mut self,
+        host: WindowId,
+        asks: &[DockAsk],
+        (footer, attached): (bool, bool),
+    ) -> bool {
         let Some(at) = self.windows.iter().position(|(id, _)| *id == host) else {
             return false;
         };
@@ -125,11 +145,12 @@ impl FrameLayout {
         let footer = footer && total < room;
         // In the float, it is a row more of what lies over the host's.
         let banded = footer && float_rows.is_some();
+        let attached = usize::from(attached && banded && total + 1 < room);
         total += usize::from(footer && !banded);
         let host_rows = regions.text.rows - total;
         let mut row = regions.text.row + host_rows;
         let bottom = row;
-        let under = usize::from(banded);
+        let under = usize::from(banded) + attached;
         let mut placed = Vec::with_capacity(asks.len());
         let mut carved_rows = rows.iter();
         for ask in asks {
@@ -141,8 +162,7 @@ impl FrameLayout {
                 let (float, inner) = float_cells(within(area, ask), bottom, rows + under);
                 self.around.floats.push((ask.window, float));
                 if banded {
-                    let under = inner.row + rows;
-                    self.around.footers.push((host, row_of(inner, under)));
+                    self.around.band(host, inner, rows, attached);
                 }
                 (CellRect { rows, ..inner }, rows)
             } else if ask.above_float && line > 0 {
@@ -226,6 +246,16 @@ impl FrameLayout {
     pub fn footer(&self, host: WindowId) -> Option<CellRect> {
         let mut footers = self.around.footers.iter();
         footers.find_map(|(of, row)| (*of == host).then_some(*row))
+    }
+
+    /// The row of `host` that says what goes with its composer's draft, inside the float between its
+    /// text and its footer (ADR 0373). None while nothing does ([`Editor::set_attached`]), the
+    /// composer does not float, or the host has too few rows for it.
+    ///
+    /// [`Editor::set_attached`]: crate::editor::Editor::set_attached
+    pub fn attached(&self, host: WindowId) -> Option<CellRect> {
+        let mut rows = self.around.attached.iter();
+        rows.find_map(|(of, row)| (*of == host).then_some(*row))
     }
 
     /// The cells `docked` covers of its host's text: its float's, its edges among them (ADR 0308),

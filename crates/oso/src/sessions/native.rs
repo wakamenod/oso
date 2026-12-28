@@ -57,6 +57,7 @@
 //!   and to whom it sent a `SendMessage` (ADR 0302).
 
 pub mod asks;
+pub mod attaches;
 pub mod choice;
 pub mod compacting;
 pub mod control;

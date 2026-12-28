@@ -69,7 +69,7 @@ fn rows(frame: &FrameLayout, id: u64) -> usize {
 fn docks_take_rows_from_the_hosts_bottom_above_its_modeline() {
     let mut frame = host(30);
     let modeline = frame.regions(HOST).unwrap().header;
-    assert!(frame.dock(HOST, &asks(1, 5, 3), false));
+    assert!(frame.dock(HOST, &asks(1, 5, 3), (false, false)));
     let host = *frame.regions(HOST).unwrap();
     assert_eq!(host.text.rows, 30 - 9);
     assert_eq!(
@@ -94,7 +94,7 @@ fn docks_take_rows_from_the_hosts_bottom_above_its_modeline() {
 fn a_short_host_keeps_its_least_and_the_composer_its_rows_first() {
     // 2 rows for the host, then 8: the composer's 3, the request's 5, and none for the strip.
     let mut frame = host(10);
-    assert!(frame.dock(HOST, &asks(1, 6, 3), false));
+    assert!(frame.dock(HOST, &asks(1, 6, 3), (false, false)));
     assert_eq!(frame.regions(HOST).unwrap().text.rows, HOST_LEAST);
     assert_eq!(
         (rows(&frame, 1), rows(&frame, 2), rows(&frame, 3)),
@@ -106,7 +106,7 @@ fn a_short_host_keeps_its_least_and_the_composer_its_rows_first() {
 #[test]
 fn a_host_too_short_hides_its_docks_and_says_so() {
     let mut frame = host(HOST_LEAST);
-    assert!(!frame.dock(HOST, &asks(0, 0, 1), false));
+    assert!(!frame.dock(HOST, &asks(0, 0, 1), (false, false)));
     assert_eq!(frame.docks_hidden(), [HOST]);
     assert_eq!(frame.regions(HOST).unwrap().text.rows, HOST_LEAST);
     assert!(frame.regions(WindowId::new(3)).is_none());
@@ -124,7 +124,7 @@ fn a_floating_dock_lies_over_the_hosts_text_above_the_carved_ones_with_the_foote
     let mut frame = host(30);
     let before = *frame.regions(HOST).unwrap();
     let modeline = before.header;
-    assert!(frame.dock(HOST, &floating(1, 2, 3), true));
+    assert!(frame.dock(HOST, &floating(1, 2, 3), (true, false)));
     let host = *frame.regions(HOST).unwrap();
     assert_eq!(
         host.text.rows,
@@ -208,7 +208,7 @@ fn a_short_host_shrinks_the_float_then_hides_it_and_keeps_the_carved_docks() {
     let mut seen = Vec::new();
     for rows in (0..20).rev() {
         let mut frame = host(rows);
-        let docked = frame.dock(HOST, &floating(1, 3, 2), true);
+        let docked = frame.dock(HOST, &floating(1, 3, 2), (true, false));
         let text = |id: u64| frame.regions(WindowId::new(id)).map_or(0, |r| r.text.rows);
         let float = frame.floated(WindowId::new(3));
         let has = (
@@ -266,7 +266,7 @@ fn a_float_too_narrow_for_its_gutter_and_a_cell_of_text_hides() {
         },
         0,
     );
-    assert!(!frame.dock(HOST, &floating(0, 0, 1)[2..], false));
+    assert!(!frame.dock(HOST, &floating(0, 0, 1)[2..], (false, false)));
     assert_eq!(frame.floated(WindowId::new(3)), None);
     assert_eq!(frame.docks_hidden(), [HOST]);
 }
@@ -275,12 +275,12 @@ fn a_float_too_narrow_for_its_gutter_and_a_cell_of_text_hides() {
 fn a_footer_is_under_carved_docks_and_under_none() {
     let mut frame = host(10);
     // A request's line, with the composer away.
-    assert!(frame.dock(HOST, &asks(0, 2, 1)[1..2], true));
+    assert!(frame.dock(HOST, &asks(0, 2, 1)[1..2], (true, false)));
     let line = frame.regions(WindowId::new(2)).unwrap().text;
     assert_eq!(frame.footer(HOST).unwrap().row, line.row + line.rows);
     // The composer hidden, and nothing else docked: the footer stays.
     let mut bare = host(10);
-    assert!(!bare.dock(HOST, &[], true));
+    assert!(!bare.dock(HOST, &[], (true, false)));
     assert_eq!(bare.footer(HOST).map(|row| row.row), Some(9));
     assert_eq!(bare.regions(HOST).unwrap().text.rows, 9);
 }
@@ -294,6 +294,38 @@ fn asks_with_line(line: usize, composer: usize) -> [DockAsk; 3] {
     asks
 }
 
+/// What goes with a draft has its row in the float between its text and the footer (ADR 0373), none
+/// of the host's; a host with one row to spare keeps the footer, and one whose composer does not
+/// float has no such row.
+#[test]
+fn what_goes_with_a_draft_has_a_row_above_the_footer_where_there_is_room() {
+    let mut frame = host(30);
+    assert!(frame.dock(HOST, &floating(1, 2, 3), (true, true)));
+    let text = frame.regions(WindowId::new(3)).unwrap().text;
+    let float = frame.floated(WindowId::new(3)).unwrap();
+    let (attached, footer) = (frame.attached(HOST).unwrap(), frame.footer(HOST).unwrap());
+    assert_eq!(text.rows, 3);
+    assert_eq!(attached.row, text.row + text.rows);
+    assert_eq!(footer.row, attached.row + 1);
+    assert_eq!(
+        (attached.column, attached.columns),
+        (footer.column, footer.columns)
+    );
+    assert_eq!(float.rows, 3 + 2 + 2);
+    assert_eq!(frame.regions(HOST).unwrap().text.rows, 30 - 3);
+    let mut seen = Vec::new();
+    for rows in (0..20).rev() {
+        let mut frame = host(rows);
+        frame.dock(HOST, &floating(0, 0, 2)[2..], (true, true));
+        seen.push((frame.attached(HOST).is_some(), frame.footer(HOST).is_some()));
+    }
+    seen.dedup();
+    assert_eq!(seen[..3], [(true, true), (false, true), (false, false)]);
+    let mut carved = host(30);
+    assert!(carved.dock(HOST, &asks(1, 2, 3), (true, true)));
+    assert_eq!(carved.attached(HOST), None);
+}
+
 /// A request's line lies over its host's text right above the composer's float, with every row it has
 /// and as wide as that text; the float keeps its rows, the footer's among them, and its place. The
 /// cells there are the line's, and it is between its host and the composer.
@@ -304,12 +336,12 @@ fn a_requests_line_lies_right_above_the_float_which_stays_as_it_was() {
     assert!(alone.dock(
         HOST,
         &[asks_with_line(1, 2)[0], asks_with_line(1, 2)[2]],
-        true
+        (true, false)
     ));
     for line in 1..4 {
         let mut frame = host(30);
         let before = rows(&frame, 0);
-        assert!(frame.dock(HOST, &asks_with_line(line, 2), true));
+        assert!(frame.dock(HOST, &asks_with_line(line, 2), (true, false)));
         assert_eq!(rows(&frame, 0), before - 1, "the strip's alone");
         let float = frame.floated(WindowId::new(3)).unwrap();
         assert_eq!(Some(float), alone.floated(WindowId::new(3)));
@@ -346,7 +378,7 @@ fn a_requests_line_is_as_wide_as_the_text_it_is_over() {
     for ask in &mut asks {
         (ask.from, ask.within) = (10, 60);
     }
-    assert!(frame.dock(HOST, &asks, true));
+    assert!(frame.dock(HOST, &asks, (true, false)));
     let its = frame.regions(WindowId::new(2)).unwrap().text;
     let left = frame.regions(HOST).unwrap().area().column;
     assert_eq!((its.column, its.columns), (left + 10, 50));
@@ -362,7 +394,7 @@ fn a_line_that_does_not_fit_with_the_float_is_carved_whole() {
         for line in 1..4 {
             let mut frame = host(height);
             let before = rows(&frame, 0);
-            let shown = frame.dock(HOST, &asks_with_line(line, 1), true);
+            let shown = frame.dock(HOST, &asks_with_line(line, 1), (true, false));
             let its = rows(&frame, 2);
             assert_eq!(
                 its,

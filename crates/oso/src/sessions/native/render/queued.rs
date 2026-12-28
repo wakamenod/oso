@@ -101,9 +101,9 @@ pub fn queue_rows(queue: &Queue, keys: &QueueKeys, on_rows: bool, width: usize) 
     }
     let _ = writeln!(text, "{}", parts.join(APART));
     for (at, queued) in queue.waiting().enumerate() {
-        let first = queued.text.lines().next().unwrap_or("");
+        let first = queued.message.text.lines().next().unwrap_or("");
         let mut shown = one_line(first);
-        if first.len() < queued.text.trim_end().len() && !shown.ends_with('…') {
+        if first.len() < queued.message.text.trim_end().len() && !shown.ends_with('…') {
             shown.push('…');
         }
         let editing = if queue.editing() == Some(queued.id) {

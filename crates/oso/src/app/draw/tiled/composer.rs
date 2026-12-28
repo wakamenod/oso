@@ -117,6 +117,13 @@ pub(super) fn band_of(editor: &Editor, host: BufferId) -> Option<CellRect> {
         .then_some(row)
 }
 
+/// The cells of the row of `host`'s composer's float that says what goes with its draft (ADR 0373):
+/// none while nothing does, or it has no room for it.
+pub(super) fn attached_of(editor: &Editor, host: BufferId) -> Option<CellRect> {
+    band_of(editor, host)?;
+    editor.frame().attached(editor.dock_carrier(host)?)
+}
+
 /// The layer of window `id`'s text, gutter and placeholder: over its panel if it floats, a request's
 /// line above it over the panel's shadow too; else as a tiled window's, its placeholder just over its
 /// text.
@@ -201,6 +208,9 @@ pub(in crate::app::draw) fn dev_state(
     let rows = said::rows(editor, Some(natives));
     let sends = (rows.iter().find(|row| row.id == composer))
         .map(|row| row.right.1.iter().map(|span| span.text).collect::<String>());
+    let goes = (rows.iter().find(|row| row.id == composer))
+        .and_then(|row| row.attached.as_ref())
+        .map(|(_, [_, words])| words.text.to_owned());
     let pill = (pill::pills(editor, Some(natives)).into_iter())
         .find(|pill| pill.host == host)
         .map(|pill| json!({ "text": pill.text, "rect": rect(pill.cells) }));
@@ -217,6 +227,7 @@ pub(in crate::app::draw) fn dev_state(
         "below": below,
         "doing": carrier.and_then(|carrier| doing::said(editor, natives, carrier)),
         "sends": sends,
+        "goes": goes,
     })
 }
 

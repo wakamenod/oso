@@ -944,7 +944,9 @@ request's line, and composer
 line on a face of their own. A call's questions are answered in a buffer float over that
 window instead (ADR 0310). A session's footer (`FrameLayout::footer`), inside its composer's float or
 under its docks while the float is hidden, is no window: the host draws it
-(`app/draw/tiled/composer/said.rs`, `footer.rs`).
+(`app/draw/tiled/composer/said.rs`, `footer.rs`). So is the row above it that says what goes with a
+draft (`FrameLayout::attached`,
+[ADR 0373](adr/0373-references-in-a-composers-message.md)).
 A terminal view renders a cell grid that the terminal's thread publishes as
 snapshots, at most one in flight, so the UI thread never parses, searches or
 touches the PTY. `C-s` searches the screen and scrollback on that thread, and
@@ -1409,6 +1411,10 @@ The UI thread never blocks on I/O or parsing:
   (`sessions/send.rs::refusal`, pure) and pastes with the terminal's own paste, not submitted,
   or puts it into a native session's composer at point, not sent
   (`app/sessions/hosting/native/composer/composed.rs`, ADR 0165 part 2f);
+  `@cursor`, `@region` and `@diagnostics` in a composer's draft are found by `sessions/send/names.rs`
+  and put in by `sessions/send/expanded.rs`, both pure, as the message is sent, from what
+  `commands/agent_sessions/references.rs` reads of the editor. `composer/references.rs` stops a send
+  whose names the person was not told of (ADR 0373);
   `App::send_to_session` does so and shows the session. The submits, for a review's question
   the person confirmed in oso's prompt (`review-ask`, ADR 0163), are `App::submit_paste`, an
   Enter of its own after the same refusals, and a native session's `App::send_confirmed`, which

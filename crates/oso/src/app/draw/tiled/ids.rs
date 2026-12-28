@@ -8,7 +8,7 @@ use oso_render::PaneId;
 /// The first pane id of the windows': the echo area's and the floats' are below it.
 const FIRST: u32 = 16;
 /// The panes a window may draw: those of [`Part`].
-const PER_WINDOW: u32 = 16;
+const PER_WINDOW: u32 = 32;
 
 /// Which of a window's panes.
 #[derive(Clone, Copy)]
@@ -39,10 +39,12 @@ pub(in crate::app::draw) enum Part {
     Name = 14,
     /// The ground of its header's chip of what waits (ADR 0315, as amended).
     Chip = 15,
+    /// What goes with a composer's draft, in its float above its footer (ADR 0373).
+    Attached = 16,
 }
 
 /// The id of a window's pane, from the window's id, so that a window keeps its shaped rows
-/// when another is split or deleted (ADR 0112). Ids come round again only after 268 million
+/// when another is split or deleted (ADR 0112). Ids come round again only after 134 million
 /// windows have been made, as `WindowId`s are never reused; two shown together would have to
 /// be that far apart to share one, which no session reaches.
 pub(in crate::app::draw) fn pane_id(window: WindowId, part: Part) -> PaneId {

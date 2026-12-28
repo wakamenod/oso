@@ -186,6 +186,9 @@ impl Editor {
         let completes = matches!(self.prompt().map(Prompt::kind), Some(Kind::Complete { .. }));
         // What was typed last is matched first.
         self.match_completion();
+        if let Some(given) = self.answer_references(typed) {
+            return given;
+        }
         // A prompt that reads a path gives a path (ADR 0087).
         if let Some(given) = self.submit_path(typed) {
             return given;
@@ -493,6 +496,7 @@ impl Editor {
             self.window_moves_on();
         }
         let mut prompt = self.prompts.pop()?;
+        let reference = super::reference_list::typed_in(self, &prompt);
         self.forget_marks(prompt.id);
         self.forget_kill_list(prompt.id);
         self.forget_files(prompt.id);
@@ -517,6 +521,7 @@ impl Editor {
         self.project_search_look_again();
         self.completion_look_again();
         self.save_some_closed(prompt.id);
+        self.references_closed(prompt.id, &reference.unwrap_or_default());
         Some(prompt)
     }
 

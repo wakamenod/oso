@@ -21,6 +21,8 @@
 //! - The queue pauses when the process ends, and when a delivery fails, the person's or the
 //!   queue's: nothing queued goes until the person sends again, which goes on with the queue,
 //!   or, once it runs again, sends nothing, which sends the next once the session is idle.
+//! - A message whose names stood for something as it was sent holds both texts ([`Message`]). It
+//!   goes and is drawn as sent, and comes back to the composer as typed.
 //! - An interrupt pauses it the same way (step 2c). A send now (`C-u C-c C-c`) while a turn
 //!   runs goes first, ahead of the queue, once the interrupted turn ends; the queue then goes
 //!   on, as after any send (the author's Q1 (a)). With no turn to interrupt, it is a send. After
@@ -33,11 +35,57 @@ pub use super::super::stream::MAX_MESSAGE;
 /// The most messages that wait.
 pub const MAX_QUEUED: usize = 20;
 
+/// A message as it goes to the session, and as the person typed it where that differs: with the
+/// names in it standing for what they do (ADR 0373).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Message {
+    pub text: String,
+    typed: Option<String>,
+}
+
+impl Message {
+    /// `text`, which `typed` in the composer stands for.
+    pub fn new(text: String, typed: &str) -> Self {
+        let typed = (text != typed).then(|| typed.to_owned());
+        Self { text, typed }
+    }
+
+    /// What the person typed.
+    pub fn typed(&self) -> &str {
+        self.typed.as_deref().unwrap_or(&self.text)
+    }
+
+    /// What the person typed, taken out.
+    pub fn into_typed(self) -> String {
+        self.typed.unwrap_or(self.text)
+    }
+}
+
+impl From<String> for Message {
+    fn from(text: String) -> Self {
+        Self { text, typed: None }
+    }
+}
+
+impl From<&str> for Message {
+    fn from(text: &str) -> Self {
+        text.to_owned().into()
+    }
+}
+
+impl std::ops::Deref for Message {
+    type Target = str;
+
+    fn deref(&self) -> &str {
+        &self.text
+    }
+}
+
 /// A message that waits, by an id of its own, as its row is known.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Queued {
     pub id: u64,
-    pub text: String,
+    pub message: Message,
 }
 
 /// The queue of one session.
@@ -87,11 +135,11 @@ pub struct Turn {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Sent {
     /// Write the person's text to the session now; it stays in the composer until it went.
-    Now(String),
+    Now(Message),
     /// Write the person's text into the turn under way; it stays in the composer until it went.
-    Steered(String),
+    Steered(Message),
     /// Write the queue's first now, the person having sent nothing.
-    Next(String),
+    Next(Message),
     /// Queued, this many waiting now.
     Queued(usize),
     /// The edited message is back in its place.
@@ -100,7 +148,7 @@ pub enum Sent {
     Resumed,
     /// Interrupt the turn under way, then write the person's text, which the agent reads after the
     /// messages it has not read yet.
-    Interrupts(String),
+    Interrupts(Message),
     /// Put first, to go once the turn under way ends: interrupt it. This many wait now.
     Ahead(usize),
     /// Nothing changes.
@@ -180,20 +228,20 @@ impl Queue {
         self.editing
     }
 
-    /// The person sends `text` as `turn` has the session: written now, queued, put back in
+    /// The person sends `message` as `turn` has the session: written now, queued, put back in
     /// place of the message edited, or refused.
-    pub fn send(&mut self, text: String, turn: Turn) -> Sent {
-        if text.len() > MAX_MESSAGE {
+    pub fn send(&mut self, message: Message, turn: Turn) -> Sent {
+        if message.len() > MAX_MESSAGE {
             return Sent::Refused(Refusal::TooLong);
         }
-        let empty = text.trim().is_empty();
+        let empty = message.trim().is_empty();
         if let Some(id) = self.editing {
             if empty {
                 return Sent::Refused(Refusal::Empty);
             }
             self.editing = None;
             if let Some(at) = self.at(id) {
-                self.waiting[at].text = text;
+                self.waiting[at].message = message;
             }
             return Sent::PutBack;
         }
@@ -204,24 +252,24 @@ impl Queue {
             }
             self.paused = None;
             return match self.idle(turn) {
-                Some(text) => Sent::Next(text),
+                Some(message) => Sent::Next(message),
                 None => Sent::Resumed,
             };
         }
         // The person's send goes on with a paused queue, while the process runs.
-        self.fresh(text, turn, true)
+        self.fresh(message, turn, true)
     }
 
-    /// The person sends `text` into the turn under way, if it [`Queue::steers`], else as
+    /// The person sends `message` into the turn under way, if it [`Queue::steers`], else as
     /// [`Queue::send`]. `able` says whether the session takes this text so.
-    pub fn steer(&mut self, text: String, turn: Turn, able: Result<(), NotSteered>) -> Sent {
-        let refused = text.len() > MAX_MESSAGE || text.trim().is_empty();
+    pub fn steer(&mut self, message: Message, turn: Turn, able: Result<(), NotSteered>) -> Sent {
+        let refused = message.len() > MAX_MESSAGE || message.trim().is_empty();
         if refused || self.steers(turn, able).is_err() {
-            return self.send(text, turn);
+            return self.send(message, turn);
         }
         // A send goes on with a paused queue, which is empty here.
         self.paused = None;
-        Sent::Steered(text)
+        Sent::Steered(message)
     }
 
     /// Whether a message goes into the turn under way as `turn` has the session, or why not;
@@ -243,19 +291,19 @@ impl Queue {
     /// (ADR 0163; ADR 0165, part 2f): as [`Queue::send`] sends a new one, but that a message
     /// edited in the composer stays as it is, and a paused queue stays paused, as only the
     /// person's own send goes on with it.
-    pub fn send_confirmed(&mut self, text: String, turn: Turn) -> Sent {
-        if text.len() > MAX_MESSAGE {
+    pub fn send_confirmed(&mut self, message: Message, turn: Turn) -> Sent {
+        if message.len() > MAX_MESSAGE {
             return Sent::Refused(Refusal::TooLong);
         }
-        if text.trim().is_empty() {
+        if message.trim().is_empty() {
             return Sent::Refused(Refusal::Empty);
         }
-        self.fresh(text, turn, false)
+        self.fresh(message, turn, false)
     }
 
-    /// A new message `text`, not empty and not edited, sent now or queued; a paused queue
+    /// A new message `message`, not empty and not edited, sent now or queued; a paused queue
     /// going on with it if it `resumes`, while the process runs.
-    fn fresh(&mut self, text: String, turn: Turn, resumes: bool) -> Sent {
+    fn fresh(&mut self, message: Message, turn: Turn, resumes: bool) -> Sent {
         let now = turn.run == Run::Running && !turn.busy;
         if !now && self.waiting.len() >= MAX_QUEUED {
             return Sent::Refused(Refusal::Full);
@@ -264,49 +312,54 @@ impl Queue {
             self.paused = None;
         }
         if now {
-            return Sent::Now(text);
+            return Sent::Now(message);
         }
         self.next_id += 1;
         let id = self.next_id;
-        self.waiting.push_back(Queued { id, text });
+        self.waiting.push_back(Queued { id, message });
         if turn.run == Run::Ended {
             self.paused = Some(Pause::Ended);
         }
         Sent::Queued(self.waiting.len())
     }
 
-    /// The person sends `text` now, interrupting the turn under way: put first, to go once it
+    /// The person sends `message` now, interrupting the turn under way: put first, to go once it
     /// ends, the queue going on after it. With no turn to interrupt, it is [`Queue::send`].
-    pub fn send_now(&mut self, text: String, turn: Turn) -> Sent {
+    pub fn send_now(&mut self, message: Message, turn: Turn) -> Sent {
         if self.editing.is_some() {
             return Sent::Refused(Refusal::Editing);
         }
         if !(turn.busy && turn.run == Run::Running) {
-            return self.send(text, turn);
+            return self.send(message, turn);
         }
-        self.ahead(text)
+        self.ahead(message)
     }
 
     /// As [`Queue::send_now`], with messages sent into the turn that the agent has not read: it starts
-    /// the next turn with those once this one is interrupted, so `text` is written after them, not
+    /// the next turn with those once this one is interrupted, so `message` is written after them, not
     /// held for that turn's end. `able` as in [`Queue::steer`].
-    pub fn steer_now(&mut self, text: String, turn: Turn, able: Result<(), NotSteered>) -> Sent {
-        let refused = text.len() > MAX_MESSAGE || text.trim().is_empty();
+    pub fn steer_now(
+        &mut self,
+        message: Message,
+        turn: Turn,
+        able: Result<(), NotSteered>,
+    ) -> Sent {
+        let refused = message.len() > MAX_MESSAGE || message.trim().is_empty();
         let runs = turn.busy && turn.run == Run::Running;
         if refused || !runs || able.is_err() || self.editing.is_some() {
-            return self.send_now(text, turn);
+            return self.send_now(message, turn);
         }
         self.paused = None;
-        Sent::Interrupts(text)
+        Sent::Interrupts(message)
     }
 
-    /// Puts `text` first, to go once the session is idle, the queue going on after it, whatever the
+    /// Puts `message` first, to go once the session is idle, the queue going on after it, whatever the
     /// person edits meanwhile: that goes back in its place.
-    pub fn ahead(&mut self, text: String) -> Sent {
-        if text.len() > MAX_MESSAGE {
+    pub fn ahead(&mut self, message: Message) -> Sent {
+        if message.len() > MAX_MESSAGE {
             return Sent::Refused(Refusal::TooLong);
         }
-        if text.trim().is_empty() {
+        if message.trim().is_empty() {
             return Sent::Refused(Refusal::Empty);
         }
         if self.waiting.len() >= MAX_QUEUED {
@@ -314,7 +367,7 @@ impl Queue {
         }
         self.next_id += 1;
         let id = self.next_id;
-        self.waiting.push_front(Queued { id, text });
+        self.waiting.push_front(Queued { id, message });
         self.paused = None;
         Sent::Ahead(self.waiting.len())
     }
@@ -328,11 +381,11 @@ impl Queue {
 
     /// The message to write now that `turn` has the session idle: the first, out of the queue,
     /// unless the queue is paused or the person edits it.
-    pub fn idle(&mut self, turn: Turn) -> Option<String> {
+    pub fn idle(&mut self, turn: Turn) -> Option<Message> {
         if self.held(turn).is_some() {
             return None;
         }
-        self.waiting.pop_front().map(|queued| queued.text)
+        self.waiting.pop_front().map(|queued| queued.message)
     }
 
     /// Why [`Queue::idle`] gives nothing as `turn` has the session, or `None` when it gives
@@ -365,11 +418,11 @@ impl Queue {
     /// What [`Queue::send`] or [`Queue::idle`] gave was not written: the queue's own goes back
     /// first (`Some`), the person's stays in the composer (`None`), and the queue waits for
     /// the person either way.
-    pub fn failed(&mut self, queued: Option<String>) {
-        if let Some(text) = queued {
+    pub fn failed(&mut self, queued: Option<Message>) {
+        if let Some(message) = queued {
             self.next_id += 1;
             let id = self.next_id;
-            self.waiting.push_front(Queued { id, text });
+            self.waiting.push_front(Queued { id, message });
         }
         self.paused = Some(Pause::Held);
     }
@@ -387,20 +440,20 @@ impl Queue {
         self.paused = (!self.waiting.is_empty()).then_some(Pause::Ended);
     }
 
-    /// Takes message `id` out, for the composer.
+    /// Takes message `id` out, as typed, for the composer.
     pub fn take_back(&mut self, id: u64) -> Option<String> {
         let at = self.at(id)?;
         if self.editing == Some(id) {
             self.editing = None;
         }
-        self.waiting.remove(at).map(|queued| queued.text)
+        (self.waiting.remove(at)).map(|queued| queued.message.into_typed())
     }
 
-    /// Message `id`'s text, for the composer to edit while it keeps its place.
+    /// Message `id`'s text as typed, for the composer to edit while it keeps its place.
     pub fn edit(&mut self, id: u64) -> Option<String> {
         let at = self.at(id)?;
         self.editing = Some(id);
-        Some(self.waiting[at].text.clone())
+        Some(self.waiting[at].message.clone().into_typed())
     }
 
     /// The edit is given up: the message stays as it was.

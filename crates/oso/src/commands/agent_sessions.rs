@@ -25,6 +25,7 @@ mod native;
 mod pick;
 mod plan;
 mod pulls;
+mod references;
 mod report;
 mod request;
 mod search;
@@ -50,6 +51,9 @@ pub use pick::{COMMANDS as PICK_COMMANDS, KEYS as PICK_KEYS, PICK};
 pub use plan::{COMMANDS as PLAN_COMMANDS, PLAN_CONFIRMED, REQUEST_NOTE};
 pub(crate) use pulls::prompt_label as pull_prompt_label;
 pub use pulls::{COMMANDS as PULL_COMMANDS, KEYS as PULL_KEYS, PULL_REPOSITORIES};
+pub use references::{
+    NO_SOURCE, Reference, Referred, Standing, counted, open_list, referred, standing,
+};
 pub use report::{COMMANDS as REPORT_COMMANDS, KEYS as REPORT_KEYS};
 pub use request::{COMMANDS as REQUEST_COMMANDS, OWN_TEXT};
 pub use search::COMMANDS as SEARCH_COMMANDS;

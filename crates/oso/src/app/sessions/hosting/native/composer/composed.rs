@@ -236,7 +236,7 @@ impl App {
         }
         let text = send::for_claude(text, None).into_owned();
         let paused = native.composing.queue.paused().is_some();
-        let said = match native.composing.queue.send_confirmed(text, turn) {
+        let said = match native.composing.queue.send_confirmed(text.into(), turn) {
             Sent::Now(text) if self.deliver(key, &text) => Ok("sent".to_owned()),
             Sent::Now(_) => {
                 self.not_sent(key, None);

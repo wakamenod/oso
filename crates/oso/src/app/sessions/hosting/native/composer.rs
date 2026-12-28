@@ -17,6 +17,8 @@
 //! - A send while a dictation's fix runs waits for it, in `held` (ADR 0175, step 2).
 //! - What goes into the turn under way is `steering`'s (ADR 0303).
 //! - What the person sent, and `M-p` over it, is `past`'s.
+//! - What `@cursor` and the like in a draft stand for, and the send that puts it in, is
+//!   `references`' (ADR 0373).
 //! - What an empty composer's placeholder says is `placeholder`'s (ADR 0170).
 //! - Which window carries it, and going there and back, is `windows`'.
 
@@ -27,11 +29,13 @@ mod past;
 mod placeholder;
 mod queue_log;
 mod queued;
+mod references;
 mod says;
 mod steering;
 mod windows;
 
 pub(in crate::app) use placeholder::Placeholder;
+use references::Stood;
 pub(in crate::app) use says::Says;
 pub(super) use says::run_of;
 pub(in crate::app) use steering::Way;
@@ -46,7 +50,7 @@ use super::interrupting::Interrupted;
 use crate::app::App;
 use crate::app::sessions::withheld_draft;
 use crate::sessions::native::letters::Letters;
-use crate::sessions::native::queue::{MAX_MESSAGE, Queue, Refusal, Sent, Turn};
+use crate::sessions::native::queue::{MAX_MESSAGE, Message, Queue, Refusal, Sent, Turn};
 use crate::sessions::native::steering::Steering;
 use crate::sessions::state::Target;
 use crate::sessions::stream::NotSent;
@@ -84,6 +88,10 @@ pub(super) struct Composing {
     held: Option<held::Held>,
     /// What the log last said of the queue at debug, so that it says it once a change.
     logged: Option<queue_log::Seen>,
+    /// What the names in its draft stand for (ADR 0373).
+    referring: references::Referring,
+    /// What was typed for each of the last messages sent into a turn with such a name, by its id.
+    steered: steering::Steered,
     /// What it says its send key does (ADR 0305), as the last frame had it.
     says: Option<says::Says>,
     /// What the row above it says its session does, as the last frame had it (`doing`).
@@ -211,9 +219,9 @@ impl App {
             // fixed text (ADR 0175, step 2).
             NativeAction::Send | NativeAction::SendQueued | NativeAction::SendNow
                 if self.hold_send_for_fix(key, action == NativeAction::SendQueued) => {}
-            NativeAction::Send => self.composer_send(key, Way::Usual),
-            NativeAction::SendQueued => self.composer_send(key, Way::Queue),
-            NativeAction::SendNow => self.composer_send(key, Way::Now),
+            NativeAction::Send => self.composer_send(key, Way::Usual, None),
+            NativeAction::SendQueued => self.composer_send(key, Way::Queue, None),
+            NativeAction::SendNow => self.composer_send(key, Way::Now, None),
             // From the transcript, an interrupt alone (step 2c).
             NativeAction::Cancel if offset.is_some() => self.person_interrupts(key),
             // A send that waits for a fix is dropped, and nothing more.
@@ -295,8 +303,8 @@ impl App {
 
     /// `C-c C-c`: sends the composer's text now, also into the turn under way (ADR 0303), queues it,
     /// or puts an edited queued message back in its place, as the queue's rules say, or as `way`
-    /// has it.
-    pub(in crate::app) fn composer_send(&mut self, key: SessionKey, way: Way) {
+    /// has it. With `held`, a send that waited for a fix, its names stand for what they did then.
+    pub(super) fn composer_send(&mut self, key: SessionKey, way: Way, held: Option<Stood>) {
         let Some(id) = self.composer(key) else {
             return;
         };
@@ -313,23 +321,29 @@ impl App {
         }
         // Measured before it is copied.
         if buffer.text().len() > MAX_MESSAGE {
-            return self.editor.message("The message is over 64 KiB");
+            return self.editor.message(TOO_LONG);
         }
-        let text = buffer.text().to_string();
+        let typed = buffer.text().to_string();
+        // What its names stand for goes with it (ADR 0373).
+        let Some(message) =
+            (self.names_agreed(key, held)).and_then(|stood| self.put_together(key, typed, &stood))
+        else {
+            return;
+        };
         // A side question is asked beside the queue, never sent (ADR 0239).
-        if self.side_from_composer(key, &text) {
+        if self.side_from_composer(key, &message) {
             return;
         }
         // `/clear` would leave the conversation oso follows (step 2d, Q2 (a)).
-        if self.slash_refused(key, &text) || self.set_from_composer(key, &text) {
+        if self.slash_refused(key, &message) || self.set_from_composer(key, &message) {
             return;
         }
         let (Some(turn), Some(native)) = (self.turn(key), self.hosting.natives.map.get_mut(&key))
         else {
             return;
         };
-        let taken = text.clone();
-        let (sent, why) = steering::decided(native, text, turn, way);
+        let taken = message.typed().to_owned();
+        let (sent, why) = steering::decided(native, message, turn, way);
         // Sent or queued: the window it was written in follows again.
         let mut went = true;
         match sent {
@@ -451,7 +465,7 @@ impl App {
 
     /// What the queue gave was not written: the queue's own (`Some`) goes back first, and the
     /// queue waits for the person.
-    fn not_sent(&mut self, key: SessionKey, queued: Option<String>) {
+    fn not_sent(&mut self, key: SessionKey, queued: Option<Message>) {
         queue_log::not_written(key, queued.is_some(), "was not written");
         if let Some(native) = self.hosting.natives.map.get_mut(&key) {
             native.composing.queue.failed(queued);
@@ -517,6 +531,8 @@ impl App {
             text,
         };
         let _ = self.editor.apply_edits(id, &[edit]);
+        // Nothing in it was chosen from a list here.
+        self.editor.forget_chosen(id);
         // Emptied by oso, as a send does, it is no longer modified.
         settle_empty(&mut self.editor, id);
     }
@@ -538,14 +554,17 @@ impl App {
     }
 }
 
-/// What `C-c C-c` says as the queue refuses a message.
 /// Why a message that holds secret text stays in the composer.
 const SECRET: &str = "The message holds secret text, which is not sent: C-x k drops it";
 
+/// Why a message past [`MAX_MESSAGE`] is not sent.
+const TOO_LONG: &str = "The message is over 64 KiB";
+
+/// What `C-c C-c` says as the queue refuses a message.
 fn not_queued(why: Refusal) -> &'static str {
     match why {
         Refusal::Empty => "The message is empty",
-        Refusal::TooLong => "The message is over 64 KiB",
+        Refusal::TooLong => TOO_LONG,
         Refusal::Full => "The queue is full: wait for a turn to end",
         Refusal::Editing => "A queued message is edited here: C-c C-c puts it back first",
     }

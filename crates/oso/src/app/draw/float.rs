@@ -14,7 +14,7 @@ use std::ops::Range;
 
 use super::edges::EdgeFrame;
 use oso_core::complete::{self, Candidates};
-use oso_core::editor::{Editor, Preview};
+use oso_core::editor::Editor;
 use oso_core::frame::{CellRect, FloatRegions};
 use oso_core::minibuffer::{self, Kind, PromptLayout};
 use oso_core::window::Screen;
@@ -59,8 +59,9 @@ pub(super) struct Parts<'a> {
     list: Option<(&'a Candidates, String)>,
     /// The cells of a region in the answer.
     region: Vec<CellRect>,
-    /// A kill's lines in the preview (ADR 0091).
-    kill: Vec<String>,
+    /// The lines of a kill, or of what a name stands for, in the preview (ADR 0091, ADR 0373), in
+    /// pieces of one face.
+    kill: Vec<Vec<(String, Face)>>,
     /// Whether the rows are kills, whose line breaks show as [`row::LINE_BREAK`] (ADR 0091).
     breaks: bool,
     /// Whether the rows are text and no names, none of them bold (ADR 0354).
@@ -107,13 +108,7 @@ impl<'a> Parts<'a> {
         let mut region = Vec::new();
         editor.prompt_region_cells(answer, &mut region);
         let preview = layout.regions.preview;
-        // Only `M-y` previews a kill's text; other previews are worked out where they are drawn.
-        let kill = match editor.kill_list_open().then(|| editor.preview()).flatten() {
-            Some(Preview::Text { entry }) => {
-                editor.kill_preview(entry, preview.rows, preview.columns)
-            }
-            _ => Vec::new(),
-        };
+        let kill = preview::text_lines(editor, preview);
         let search_rows = list.as_ref().and_then(|(candidates, _)| {
             let rows = layout.regions.candidates.rows;
             candidates
@@ -121,8 +116,10 @@ impl<'a> Parts<'a> {
                 .map(|(place, candidate)| {
                     let mut out = Vec::new();
                     // A code action the server disabled is faded whole, matching nowhere, and
-                    // an enabled one matches as any candidate does (ADR 0138, step 13).
-                    let prefix = match editor.code_action_disabled(place) {
+                    // an enabled one matches as any candidate does (ADR 0138, step 13). So does a
+                    // name that stands for nothing now (ADR 0373).
+                    let refused = || editor.reference_refused(place);
+                    let prefix = match editor.code_action_disabled(place).or_else(refused) {
                         Some(true) => candidate.text().len(),
                         Some(false) => {
                             candidates.query().highlights(candidate, &mut out);
@@ -227,10 +224,9 @@ impl<'a> Parts<'a> {
                 .kill
                 .iter()
                 .map(|line| {
-                    [Span {
-                        text: line,
-                        face: Face::Float,
-                    }]
+                    (line.iter())
+                        .map(|(text, face)| Span { text, face: *face })
+                        .collect()
                 })
                 .collect(),
         }
@@ -305,7 +301,7 @@ pub(super) struct Spans<'a> {
     not_open: [Span<'a>; 1],
     /// The cells of a region in the answer.
     region: &'a [CellRect],
-    kill: Vec<[Span<'a>; 1]>,
+    kill: Vec<Vec<Span<'a>>>,
     /// A date prompt's calendar's rows.
     calendar: Vec<Vec<Span<'a>>>,
 }

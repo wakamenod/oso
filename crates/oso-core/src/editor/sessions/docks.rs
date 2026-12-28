@@ -26,6 +26,8 @@
 //! - A host whose buffer has a footer ([`Editor::set_footer`]) has a row under its carved docks.
 //! - A host no window of the tree shows, as a docked buffer is, hides what is docked under it.
 
+mod attached;
+
 use super::super::Editor;
 use crate::buffer::{BufferId, Mode};
 use crate::display_map::wrap_map;
@@ -57,6 +59,8 @@ pub(in crate::editor) struct Docks {
     wanted: Vec<(WindowId, usize)>,
     /// The docked windows the person hid (ADR 0308).
     hidden: Vec<WindowId>,
+    /// The hosts whose composer's draft takes something with it (ADR 0373).
+    attached: Vec<BufferId>,
     /// The blank rows each window that carries a floating dock keeps under its transcript's last
     /// row while it follows the end, at the last layout: the float's height, or the pill's row.
     room: Vec<(WindowId, usize)>,
@@ -235,7 +239,8 @@ impl Editor {
                 .wanted
                 .extend(asks.iter().map(|ask| (ask.window, ask.rows)));
             let footer = (self.buffer(host)).is_some_and(|buffer| buffer.beside_footer().is_some());
-            if self.frame.dock(carrier, &asks, footer) {
+            let attached = self.sessions.docks.attached.contains(&host);
+            if self.frame.dock(carrier, &asks, (footer, attached)) {
                 let carried = asks.iter().map(|ask| (ask.window, carrier));
                 self.sessions.docks.carried.extend(carried);
             }

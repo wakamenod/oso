@@ -14,6 +14,8 @@ use oso_core::editor::Editor;
 use super::Dispatcher;
 use crate::commands::agent_sessions::{SLASH_LIST, composer_argument};
 
+mod references;
+
 /// The command whose prompt lists the slash commands.
 const SLASH_COMMAND: &str = "native-composer-command";
 
@@ -21,6 +23,10 @@ impl Dispatcher {
     /// After command `id` ran: the person's `/` that left the composer holding only it opens
     /// the slash commands' prompt.
     pub(super) fn complete_slash(&mut self, editor: &mut Editor, id: CommandId) -> Effects {
+        let listed = self.complete_reference(editor, id);
+        if listed.redraw {
+            return listed;
+        }
         // A macro's `/` opens it too, so that its next keys go to the prompt, as a menu's do.
         if !self.persons_typing(editor, id) || editor.prompt().is_some() {
             return Effects::default();

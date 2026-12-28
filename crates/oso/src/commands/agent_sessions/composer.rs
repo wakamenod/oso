@@ -132,6 +132,14 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "native-composer-reference",
+        doc: "Complete over the names that stand for something in the editor, and put the one chosen in this composer: `@cursor`, the lines around the cursor in the file you used last in this space's windows; `@region`, its active regions; `@diagnostics`, its errors and warnings.\n\nThe name stays in the message as written. What it stands for goes with the message as you send it, and a row under the text says what that is. An `@` typed where a name may start asks too. `C-g` leaves what you typed.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: super::references::list,
+        state: None,
+    },
+    Command {
         name: "native-composer-past-prompt",
         doc: "Complete over what you sent native sessions, the newest first, and put the message chosen in this composer at point, as it was sent, not sent again.\n\nThe list is shared by every native session and kept over restarts, unless `[sessions] prompt_history` is false. `native-prompt-history-clear` empties it.",
         args: ArgSpec::PastPrompt {

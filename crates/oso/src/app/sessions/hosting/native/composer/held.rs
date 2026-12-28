@@ -16,9 +16,10 @@
 //! - An exit or a restart drops every wait, and one that waits for the sessions waits for these
 //!   too.
 
-use oso_core::buffer::BufferId;
+use oso_core::buffer::{Buffer, BufferId};
 
 use super::Composing;
+use super::references::Stood;
 use super::steering::Way;
 use crate::app::App;
 use crate::sessions::worker::SessionKey;
@@ -34,6 +35,8 @@ pub(in crate::app::sessions::hosting::native) struct Held {
     revision: u64,
     /// The way it goes then.
     way: Way,
+    /// What the names in it stood for as it was asked (ADR 0373).
+    stood: Stood,
 }
 
 impl Composing {
@@ -61,7 +64,14 @@ impl App {
         let Some(buffer) = native.composing.buffer else {
             return false;
         };
-        let Some(revision) = self.editor.buffer(buffer).map(|b| b.revision()) else {
+        if self.editor.buffer(buffer).is_none_or(Buffer::is_secret) {
+            return false;
+        }
+        // It stops now where it would have: the person is here to read why.
+        let Some(stood) = self.names_agreed(key, None) else {
+            return true;
+        };
+        let Some(revision) = self.editor.buffer(buffer).map(Buffer::revision) else {
             return false;
         };
         if let Some(native) = self.hosting.natives.map.get_mut(&key) {
@@ -70,6 +80,7 @@ impl App {
                 buffer,
                 revision,
                 way: if queued { Way::Queue } else { Way::Usual },
+                stood,
             });
         }
         self.editor
@@ -123,21 +134,20 @@ impl App {
     /// is on its way out: then each is dropped, and says so.
     pub(in crate::app) fn send_held_composers(&mut self) {
         let leaving = self.leaving.is_under_way();
-        let due: Vec<(SessionKey, Option<Way>)> = (self.hosting.natives.map.iter())
+        let due: Vec<(SessionKey, bool)> = (self.hosting.natives.map.iter())
             .filter_map(|(key, native)| {
                 let held = native.composing.held.as_ref()?;
                 let ended = !held.fixes.iter().any(|&id| self.dictation_fix_runs(id));
                 let same = native.composing.buffer == Some(held.buffer)
                     && self.editor.buffer(held.buffer).map(|b| b.revision()) == Some(held.revision);
-                (ended || leaving).then(|| (*key, (same && !leaving).then_some(held.way)))
+                (ended || leaving).then_some((*key, same && !leaving))
             })
             .collect();
         for (key, goes) in due {
-            if let Some(native) = self.hosting.natives.map.get_mut(&key) {
-                native.composing.held = None;
-            }
-            match goes {
-                Some(way) => self.composer_send(key, way),
+            let native = self.hosting.natives.map.get_mut(&key);
+            let held = native.and_then(|native| native.composing.held.take());
+            match held.filter(|_| goes) {
+                Some(held) => self.composer_send(key, held.way, Some(held.stood)),
                 None => self.editor.message(
                     "The send that waited for the fix is dropped: the message changed meanwhile",
                 ),

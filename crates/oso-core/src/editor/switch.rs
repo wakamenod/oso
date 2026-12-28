@@ -297,7 +297,7 @@ impl Editor {
             return self.xrefs_preview();
         }
         // `M-y` previews the kill its selected row names, never a secret one (ADR 0091).
-        if let Some(at) = self.selected_past() {
+        if let Some(at) = self.selected_past().or(self.selected_reference()) {
             return Some(Preview::Text { entry: at as u64 });
         }
         // `M-y` draws its entry put in behind its float instead (ADR 0233, PR F).
@@ -501,6 +501,7 @@ impl Editor {
         }
         self.global_marks.forget(id);
         self.code_blocks.forget(id);
+        self.chosen.forget(id);
         if self.kill_asked == Some(id) {
             self.kill_asked = None;
         }

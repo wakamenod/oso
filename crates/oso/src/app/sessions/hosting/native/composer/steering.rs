@@ -4,6 +4,7 @@
 //!
 //! Must not depend on: key presses or how a frame is drawn.
 
+use std::collections::VecDeque;
 use std::time::Instant;
 
 use super::super::Native;
@@ -11,7 +12,7 @@ use super::super::interrupting::Interrupted;
 use crate::app::App;
 use crate::sessions::driver::request::Request;
 use crate::sessions::native::control::Control;
-use crate::sessions::native::queue::{MAX_MESSAGE, NotSteered, Run, Sent, Turn};
+use crate::sessions::native::queue::{MAX_MESSAGE, Message, NotSteered, Run, Sent, Turn};
 use crate::sessions::state::Target;
 use crate::sessions::stream::NotSent;
 use crate::sessions::worker::SessionKey;
@@ -25,6 +26,38 @@ pub(in crate::app) enum Way {
     Queue,
     /// `C-u C-c C-c`: ahead of the queue, the turn under way interrupted (ADR 0165, step 2c).
     Now,
+}
+
+/// What was typed for the messages sent into a turn whose names stood for something (ADR 0373), by
+/// their ids, for one that is dropped unread: the last [`Steered::MOST`], more than may be unread.
+#[derive(Debug, Default)]
+pub(super) struct Steered(VecDeque<(String, String)>);
+
+impl Steered {
+    const MOST: usize = 16;
+
+    fn note(&mut self, id: &str, message: &Message) {
+        if message.typed() == message.text {
+            return;
+        }
+        if self.0.len() >= Self::MOST {
+            self.0.pop_front();
+        }
+        self.0
+            .push_back((id.to_owned(), message.typed().to_owned()));
+    }
+
+    /// The messages dropped, by their ids and as sent, as one, a line each.
+    pub(super) fn dropped(&mut self, dropped: &[(String, String)]) -> Message {
+        let typed_of = |(id, text): &(String, String)| {
+            let found = self.0.iter().position(|(of, _)| of == id);
+            let typed = found.and_then(|at| self.0.remove(at));
+            typed.map_or_else(|| text.clone(), |(_, typed)| typed)
+        };
+        let typed: Vec<String> = dropped.iter().map(typed_of).collect();
+        let sent: Vec<&str> = dropped.iter().map(|(_, text)| text.as_str()).collect();
+        Message::new(sent.join("\n"), &typed.join("\n"))
+    }
 }
 
 /// Whether the process of `native` takes `text` into a turn, or why not.
@@ -46,28 +79,28 @@ pub(super) fn able(native: &Native, text: &str) -> Result<(), NotSteered> {
     Ok(())
 }
 
-/// What the queue of `native` makes of `text`, the person's, sent in `turn` as `way` has it, and why it
+/// What the queue of `native` makes of `message`, the person's, sent in `turn` as `way` has it, and why it
 /// was not sent into that turn, if that was asked.
 pub(super) fn decided(
     native: &mut Native,
-    text: String,
+    message: Message,
     turn: Turn,
     way: Way,
 ) -> (Sent, Option<NotSteered>) {
-    let able = able(native, &text);
+    let able = able(native, &message);
     let queue = &mut native.composing.queue;
     match way {
         Way::Usual => {
             let why = queue.steers(turn, able).err();
-            (queue.steer(text, turn, able), why)
+            (queue.steer(message, turn, able), why)
         }
-        Way::Queue => (queue.send(text, turn), None),
+        Way::Queue => (queue.send(message, turn), None),
         // opencode gives the model what joined the turn before its next prompt.
         Way::Now if native.opencode.is_none() && native.rows.steer_waits() => {
             let able = able_now(native.control.as_ref(), able);
-            (queue.steer_now(text, turn, able), None)
+            (queue.steer_now(message, turn, able), None)
         }
-        Way::Now => (queue.send_now(text, turn), None),
+        Way::Now => (queue.send_now(message, turn), None),
     }
 }
 
@@ -134,16 +167,16 @@ impl App {
         }
     }
 
-    /// Writes `text` into the turn of native session `key` that runs. Whether it went: else it
+    /// Writes `message` into the turn of native session `key` that runs. Whether it went: else it
     /// stays in the composer, and the echo area says why.
-    pub(super) fn steer(&mut self, key: SessionKey, text: &str) -> bool {
+    pub(super) fn steer(&mut self, key: SessionKey, message: &Message) -> bool {
         let Some(native) = self.hosting.natives.map.get_mut(&key) else {
             return false;
         };
         let Some(stream) = &native.stream else {
             return false;
         };
-        let id = match stream.steer(text) {
+        let id = match stream.steer(message) {
             Ok(id) => id,
             Err(why) => {
                 self.editor.message(match why {
@@ -154,7 +187,8 @@ impl App {
                 return false;
             }
         };
-        let change = native.rows.steered(text, &id);
+        let change = native.rows.steered(message, &id);
+        native.composing.steered.note(&id, message);
         super::super::draw(&mut self.editor, native, change);
         native.spoke = true;
         native.composing.suggestion = None;
@@ -162,16 +196,16 @@ impl App {
         true
     }
 
-    /// Interrupts the turn of native session `key` and writes `text`, the person's, for the next, which
+    /// Interrupts the turn of native session `key` and writes `message`, the person's, for the next, which
     /// the process starts with the messages it has not read. Whether it went: else it stays in the
     /// composer.
-    pub(super) fn interrupt_and_steer(&mut self, key: SessionKey, text: &str) -> bool {
+    pub(super) fn interrupt_and_steer(&mut self, key: SessionKey, message: &Message) -> bool {
         // In this order, so that no turn reads it as it is being cut.
         let interrupted = self.native_interrupt(key, false);
-        if !self.steer(key, text) {
+        if !self.steer(key, message) {
             return false;
         }
-        self.sent_from_composer(key, text);
+        self.sent_from_composer(key, message.typed());
         if interrupted == Interrupted::Yes {
             self.editor
                 .message("Interrupting the turn: your messages go next, in their order");
@@ -204,7 +238,8 @@ impl App {
         let Some(native) = self.hosting.natives.map.get_mut(&key) else {
             return;
         };
-        let text = native.rows.steers_dropped(ids).join("\n");
+        let dropped = native.rows.steers_dropped(ids);
+        let text = native.composing.steered.dropped(&dropped).into_typed();
         if text.is_empty() {
             return;
         }

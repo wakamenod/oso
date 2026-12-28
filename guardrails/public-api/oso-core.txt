@@ -5835,6 +5835,15 @@ pub fn oso_core::editor::Editor::empty_pair_at(&self, usize) -> core::option::Op
 pub fn oso_core::editor::Editor::set_electric_pair(&mut self, bool)
 pub fn oso_core::editor::Editor::type_paired(&mut self, char) -> core::result::Result<bool, oso_core::buffer::EditError>
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::end_reference(&mut self, &'static str)
+pub fn oso_core::editor::Editor::leave_references(&mut self)
+pub fn oso_core::editor::Editor::lists_references(&self) -> bool
+pub fn oso_core::editor::Editor::note_references_drawn(&mut self)
+pub fn oso_core::editor::Editor::open_reference_list(&mut self, alloc::vec::Vec<oso_core::editor::ReferenceRow>, bool) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
+pub fn oso_core::editor::Editor::reference_preview(&self, u64, usize, usize) -> alloc::vec::Vec<alloc::vec::Vec<(alloc::string::String, core::option::Option<oso_core::syntax::Highlight>)>>
+pub fn oso_core::editor::Editor::reference_refused(&self, usize) -> core::option::Option<bool>
+pub fn oso_core::editor::Editor::typed_reference(&self) -> core::option::Option<(alloc::string::String, bool)>
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::file_directory(&self) -> core::option::Option<&std::path::Path>
 pub fn oso_core::editor::Editor::file_listed(&mut self, std::path::PathBuf, core::option::Option<alloc::sync::Arc<[oso_core::complete::Name]>>, bool)
 pub fn oso_core::editor::Editor::file_looked(&mut self, &std::path::Path, alloc::vec::Vec<(alloc::string::String, oso_core::editor::Looked)>)
@@ -5887,6 +5896,10 @@ pub fn oso_core::editor::Editor::scroll_screen_of(&mut self, oso_core::window::W
 pub fn oso_core::editor::Editor::scroll_view(&mut self, oso_core::window::WindowId, isize) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::follow_text(&mut self) -> bool
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::forget_chosen(&mut self, oso_core::buffer::BufferId)
+pub fn oso_core::editor::Editor::is_chosen(&self, oso_core::buffer::BufferId, &core::ops::range::Range<usize>) -> bool
+pub fn oso_core::editor::Editor::mark_chosen(&mut self, oso_core::buffer::BufferId, core::ops::range::Range<usize>)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::forget_recent_file(&mut self, &std::path::Path)
 pub fn oso_core::editor::Editor::note_recent_visit(&mut self, oso_core::buffer::BufferId)
@@ -6219,6 +6232,8 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::quit_window(&mut self) -> core::option::Option<oso_core::buffer::BufferId>
 pub fn oso_core::editor::Editor::walk_buffers(&mut self, isize) -> core::result::Result<(), &'static str>
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::reference_source(&self) -> core::option::Option<oso_core::editor::Source<'_>>
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::replace_answer(&mut self, oso_core::editor::ReplaceAnswer)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::replace_continue(&mut self)
@@ -6283,6 +6298,8 @@ pub fn oso_core::editor::Editor::session_text_centred(&self) -> bool
 pub fn oso_core::editor::Editor::session_text_width(&self) -> core::option::Option<usize>
 pub fn oso_core::editor::Editor::set_session_text_centred(&mut self, bool)
 pub fn oso_core::editor::Editor::set_session_text_width(&mut self, core::option::Option<usize>)
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::set_attached(&mut self, oso_core::buffer::BufferId, bool)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::set_blocks(&mut self, oso_core::buffer::BufferId, core::ops::range::Range<usize>, &[oso_core::display_map::Block]) -> bool
 impl oso_core::editor::Editor
@@ -6958,6 +6975,20 @@ pub fn oso_core::editor::RecentChanges::default() -> oso_core::editor::RecentCha
 impl core::fmt::Debug for oso_core::editor::RecentChanges
 pub fn oso_core::editor::RecentChanges::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::RecentChanges
+pub struct oso_core::editor::ReferenceRow
+pub oso_core::editor::ReferenceRow::colours: alloc::vec::Vec<(usize, core::option::Option<oso_core::syntax::Highlight>)>
+pub oso_core::editor::ReferenceRow::name: &'static str
+pub oso_core::editor::ReferenceRow::refused: bool
+pub oso_core::editor::ReferenceRow::said: alloc::string::String
+pub oso_core::editor::ReferenceRow::text: alloc::string::String
+impl core::clone::Clone for oso_core::editor::ReferenceRow
+pub fn oso_core::editor::ReferenceRow::clone(&self) -> oso_core::editor::ReferenceRow
+impl core::cmp::Eq for oso_core::editor::ReferenceRow
+impl core::cmp::PartialEq for oso_core::editor::ReferenceRow
+pub fn oso_core::editor::ReferenceRow::eq(&self, &oso_core::editor::ReferenceRow) -> bool
+impl core::fmt::Debug for oso_core::editor::ReferenceRow
+pub fn oso_core::editor::ReferenceRow::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::ReferenceRow
 pub struct oso_core::editor::Replace
 impl oso_core::editor::Replace
 pub fn oso_core::editor::Replace::around_secret(&self) -> bool
@@ -7363,6 +7394,15 @@ impl core::fmt::Display for oso_core::editor::SoleWindow
 pub fn oso_core::editor::SoleWindow::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::SoleWindow
 impl core::marker::StructuralPartialEq for oso_core::editor::SoleWindow
+pub struct oso_core::editor::Source<'a>
+pub oso_core::editor::Source::buffer: &'a oso_core::buffer::Buffer
+pub oso_core::editor::Source::cursor: usize
+pub oso_core::editor::Source::id: oso_core::buffer::BufferId
+pub oso_core::editor::Source::regions: alloc::vec::Vec<core::ops::range::Range<usize>>
+impl core::fmt::Debug for oso_core::editor::Source<'_>
+pub fn oso_core::editor::Source<'_>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::clone::Clone for oso_core::editor::Source<'a>
+pub fn oso_core::editor::Source<'a>::clone(&self) -> oso_core::editor::Source<'a>
 pub struct oso_core::editor::StateSplit<'a>
 pub oso_core::editor::StateSplit::after: &'a str
 pub oso_core::editor::StateSplit::before: &'a str
@@ -7924,6 +7964,10 @@ impl core::marker::StructuralPartialEq for oso_core::frame::FloatRegions
 pub struct oso_core::frame::FrameLayout
 pub oso_core::frame::FrameLayout::echo: oso_core::frame::CellRect
 impl oso_core::frame::FrameLayout
+pub fn oso_core::frame::FrameLayout::attached(&self, oso_core::window::WindowId) -> core::option::Option<oso_core::frame::CellRect>
+pub fn oso_core::frame::FrameLayout::floated(&self, oso_core::window::WindowId) -> core::option::Option<oso_core::frame::CellRect>
+pub fn oso_core::frame::FrameLayout::footer(&self, oso_core::window::WindowId) -> core::option::Option<oso_core::frame::CellRect>
+impl oso_core::frame::FrameLayout
 pub fn oso_core::frame::FrameLayout::card_under_header(&self, &oso_core::frame::WindowRegions) -> core::option::Option<oso_core::frame::PixelRect>
 pub fn oso_core::frame::FrameLayout::cards(&self) -> core::option::Option<oso_core::frame::Cards>
 pub fn oso_core::frame::FrameLayout::cell_at(&self, oso_core::frame::PixelGrid, f64, f64) -> core::option::Option<(usize, usize)>
@@ -7941,9 +7985,6 @@ pub fn oso_core::frame::FrameLayout::regions(&self, oso_core::window::WindowId) 
 pub fn oso_core::frame::FrameLayout::size(&self) -> oso_core::frame::FrameSize
 pub fn oso_core::frame::FrameLayout::tiled(&self) -> oso_core::frame::CellRect
 pub fn oso_core::frame::FrameLayout::windows(&self) -> &[(oso_core::window::WindowId, oso_core::frame::WindowRegions)]
-impl oso_core::frame::FrameLayout
-pub fn oso_core::frame::FrameLayout::floated(&self, oso_core::window::WindowId) -> core::option::Option<oso_core::frame::CellRect>
-pub fn oso_core::frame::FrameLayout::footer(&self, oso_core::window::WindowId) -> core::option::Option<oso_core::frame::CellRect>
 impl core::clone::Clone for oso_core::frame::FrameLayout
 pub fn oso_core::frame::FrameLayout::clone(&self) -> oso_core::frame::FrameLayout
 impl core::cmp::Eq for oso_core::frame::FrameLayout
