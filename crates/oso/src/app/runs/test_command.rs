@@ -1,5 +1,5 @@
-//! The command that runs a test or a file's tests, from the file's place in its package (ADR 0361,
-//! step 4). Rust's and Go's.
+//! The command that runs a test, a file's tests or all of them, from the file's place in its
+//! package (ADR 0361, step 4). Rust's and Go's.
 //!
 //! Must not depend on: the editor, threads or processes. What is on the disk is asked of `there`,
 //! which the caller answers off the UI thread, for regular files under the root alone.
@@ -22,6 +22,9 @@ const MAX_ABOVE: usize = 32;
 /// The most names of Go's tests in one command; a file with more runs its whole package.
 const MAX_NAMES: usize = 200;
 
+/// What runs all of Cargo's: every member of the workspace, and on after a program that fails.
+const ALL_OF_CARGO: [&str; 2] = ["--workspace", "--no-fail-fast"];
+
 /// Which tests to run.
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Which<'a> {
@@ -29,6 +32,8 @@ pub(super) enum Which<'a> {
     One(&'a NamedTest),
     /// The file's, which are these.
     File(&'a [NamedTest]),
+    /// All that the file's package is with: Cargo's workspace, or Go's module.
+    All,
 }
 
 /// A program to run in a directory.
@@ -59,6 +64,7 @@ pub(super) fn test_command(
     which: Which<'_>,
     there: &dyn Fn(&Path) -> bool,
 ) -> Result<TestCommand, Not> {
+    let all = matches!(which, Which::All);
     if matches!(which, Which::File([])) {
         return Err(Not::Tests);
     }
@@ -67,7 +73,19 @@ pub(super) fn test_command(
         (above.take_while(|directory| directory.starts_with(root)))
             .find(|directory| there(&directory.join(name)))
     };
-    match file.extension().and_then(|end| end.to_str()) {
+    let end = file.extension().and_then(|end| end.to_str());
+    // All of them can be asked for from any file: the nearest package says of which language.
+    let end = match end {
+        Some("rs" | "go") => end,
+        _ if !all => None,
+        _ => match (nearest("Cargo.toml"), nearest("go.mod")) {
+            (Some(cargo), Some(go)) if go.starts_with(cargo) && go != cargo => Some("go"),
+            (Some(_), _) => Some("rs"),
+            (None, Some(_)) => Some("go"),
+            (None, None) => return Err(Not::Package),
+        },
+    };
+    match end {
         Some("rs") => {
             let package = nearest("Cargo.toml").ok_or(Not::Package)?;
             let words = cargo(package, file, which, there)?;
@@ -105,6 +123,9 @@ fn cargo(
     which: Which<'_>,
     there: &dyn Fn(&Path) -> bool,
 ) -> Result<Vec<String>, Not> {
+    if matches!(which, Which::All) {
+        return Ok(ALL_OF_CARGO.map(str::to_owned).to_vec());
+    }
     let parts = below(file, package).ok_or(Not::Unclear)?;
     let (mut words, modules) = target(package, &parts, there).ok_or(Not::Unclear)?;
     match which {
@@ -117,8 +138,8 @@ fn cargo(
             words.extend(["--".to_owned(), name.join("::"), "--exact".to_owned()]);
         }
         // Those of a program's own file are all of the program's, as far as its path tells.
-        Which::File(_) if modules.is_empty() => {}
-        Which::File(_) => words.extend(["--".to_owned(), modules.join("::") + "::"]),
+        _ if modules.is_empty() => {}
+        _ => words.extend(["--".to_owned(), modules.join("::") + "::"]),
     }
     Ok(words)
 }
@@ -216,6 +237,7 @@ fn go(module: &Path, file: &Path, which: Which<'_>) -> Result<Vec<String>, Not> 
         all.into_iter().map(str::to_owned).collect()
     };
     let tests = match which {
+        Which::All => return Ok(words(&["./..."])),
         Which::One(test) => std::slice::from_ref(test),
         Which::File(tests) => tests,
     };

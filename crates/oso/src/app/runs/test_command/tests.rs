@@ -150,6 +150,11 @@ fn a_rust_file_s_path_tells_its_program_and_its_module() {
             "{file}"
         );
     }
+    // Of all, the file does not matter, nor whether it is Rust's.
+    for file in ["b/src/main.rs", "b/build.rs", "b/notes.md"] {
+        let all = "/w/b$ cargo test --workspace --no-fail-fast";
+        assert_eq!(shown(&files, file, Which::All), Ok(all.into()), "{file}");
+    }
     // Several programs may take it in; no program is there; or its path is no module's.
     for file in [
         "a/tests/common/mod.rs",
@@ -190,6 +195,9 @@ fn a_go_file_s_tests_run_in_its_package_by_their_names() {
         run("deep/x/s_test.go", Which::One(&one)),
         same("/w/deep$ go test -json -run ^TestAdd$ ./x")
     );
+    for file in ["deep/x/s_test.go", "deep/x/s.go", "deep/x/notes.md"] {
+        assert_eq!(run(file, Which::All), same("/w/deep$ go test -json ./..."));
+    }
     let many = vec![one.clone(); MAX_NAMES + 1];
     assert_eq!(
         run("a/s_test.go", Which::File(&many)),

@@ -20,6 +20,8 @@
 //!   in a file that changed since the run.
 //! - A command that the project's own files offer (`runs/offered.rs`) runs with no shell, only in a
 //!   project that is trusted then.
+//! - A command that runs tests (`runs/testing.rs`) is such a one. Its output is read for how they did
+//!   (`runs/results.rs`), which the end says (`runs/ended.rs`).
 //! - `run-list-errors` lists the errors and warnings of the project's files (`runs/list.rs`).
 //! - The headers say how long a run has gone on (`runs/clock.rs`), and that it failed until its
 //!   output was looked at.
@@ -33,7 +35,7 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::time::{Instant, SystemTime};
 
 use oso_core::buffer::BufferId;
-use oso_core::editor::{RunRequest, RunSeverity, RunState, RunText, VisitColumn};
+use oso_core::editor::{RunRequest, RunState, RunText, VisitColumn};
 use oso_core::minibuffer::PromptId;
 use oso_core::window::WindowId;
 
@@ -45,6 +47,7 @@ use crate::commands::runs::{COMPILE, REPLACE};
 
 mod choose;
 mod clock;
+mod ended;
 mod list;
 mod look;
 mod moved;
@@ -52,25 +55,22 @@ mod named;
 mod offered;
 mod places;
 pub(super) mod read;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the commands that run tests are step 4d")
-)]
-mod results;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the commands that run tests are step 4d")
-)]
+pub(super) mod results;
 mod test_command;
+mod testing;
 mod unsaved;
 
 use choose::Choosing;
+use ended::{counted, failures, is_early, is_notice, tested};
 use list::Listing;
 pub(crate) use list::RunListed;
 use moved::{At, CHANGED};
 pub(crate) use offered::RowsRead;
 use offered::{Offered, Ran, Row};
 use places::Want;
+pub(crate) use results::Results;
+pub(crate) use testing::TestFound;
+use testing::Testing;
 use unsaved::Held;
 
 /// The most runs that go on at once.
@@ -101,6 +101,7 @@ pub(super) struct Runs {
     offered: Offered,
     /// Which of the commands that ran were rows of the project's files.
     ran: Ran,
+    testing: Testing,
 }
 
 /// A command to run.
@@ -163,7 +164,9 @@ impl App {
                         root.clone()
                     };
                     // The answer's text is the person's own command, whatever it reads.
-                    let row = row.then(|| self.row_picked(&root, &command)).flatten();
+                    let test = self.runs.testing.taken(&command);
+                    let row = row.then(|| test.or_else(|| self.row_picked(&root, &command)));
+                    let row = row.flatten();
                     self.compile(Asked {
                         directory: row
                             .as_ref()
@@ -174,6 +177,12 @@ impl App {
                         row,
                     });
                 }
+                RunRequest::Test {
+                    buffer,
+                    which,
+                    show,
+                } => self.run_tests(buffer, which, show),
+                RunRequest::Offer { prompt, .. } if self.shows_test_command(prompt) => {}
                 RunRequest::Offer { buffer, prompt } => {
                     let root = self.editor.run_root(buffer);
                     let from = self.editor.process_directory(buffer);
@@ -210,6 +219,7 @@ impl App {
         {
             self.runs.waiting = None;
         }
+        self.drop_test_command();
         self.step_held();
     }
 
@@ -275,6 +285,7 @@ impl App {
                 What::Named {
                     program: row.program,
                     words: row.words.clone(),
+                    tests: row.tests.clone(),
                     trust,
                 }
             }
@@ -302,6 +313,9 @@ impl App {
         let output = (self.editor).begin_run(root, directory, command, *secret);
         let kept = self.editor.run_commands(root);
         self.runs.ran.note(root, command, row.as_ref(), kept);
+        if let Some(row) = row {
+            self.runs.testing.ran(root, row);
+        }
         let head = RunText {
             text: format!("$ {}\n", command.trim_end()),
             ..RunText::default()
@@ -362,15 +376,28 @@ impl App {
 
     /// `run` ended as `end`, having written `text` since its last piece: says so, and starts what
     /// waited for it.
-    pub(super) fn compile_ended(&mut self, run: &Run, of: Compiling, end: &End, mut text: RunText) {
+    pub(super) fn compile_ended(
+        &mut self,
+        run: &Run,
+        of: Compiling,
+        end: &End,
+        (mut text, results): (RunText, Option<Results>),
+    ) {
         if !text.text.is_empty() && !text.text.ends_with('\n') {
+            text.text.push('\n');
+        }
+        let tested = results.as_ref().and_then(|results| tested(results, end));
+        // The usual end line tells of a good end only.
+        let early = results.is_some_and(|results| is_early(&results, end));
+        if let Some(said) = tested.as_ref().filter(|_| early) {
+            text.text.push_str(said);
             text.text.push('\n');
         }
         text.text.push_str(&async_end_line(end));
         self.editor.append_run_text(run.buffer, text);
         self.editor.run_told(run.buffer, SystemTime::now());
         let failed = match end {
-            End::Code(code) => *code != 0,
+            End::Code(code) => *code != 0 || early,
             End::Signal(_) => true,
             End::Stopped | End::Cut | End::Failed(_) => false,
         };
@@ -384,8 +411,9 @@ impl App {
         {
             return self.start_compile(then);
         }
-        let mut said = async_end_said(&run.said, end);
-        said.push_str(&counted(self.editor.run_places(run.buffer)));
+        let said = tested.unwrap_or_else(|| {
+            async_end_said(&run.said, end) + &counted(self.editor.run_places(run.buffer))
+        });
         if is_notice(end) {
             self.editor.notice_withheld_text(said);
         } else {
@@ -525,63 +553,6 @@ impl App {
         // `M-,` goes back to where the person was.
         (self.editor).xref_visit(path.clone(), oso_core::load::UNASKED, at.line, column);
         self.serve_files();
-    }
-}
-
-/// The errors among `places`, by their numbers there, each the places it may be gone to at, the
-/// best first: the calls that led to one failure, from the one that failed.
-fn failures(places: &[oso_core::editor::RunPlace]) -> Vec<Vec<usize>> {
-    let mut failures: Vec<Vec<usize>> = Vec::new();
-    let mut of = None;
-    for (index, place) in places.iter().enumerate() {
-        if place.severity != RunSeverity::Error {
-            continue;
-        }
-        match failures.last_mut() {
-            Some(calls) if place.trace.is_some() && place.trace == of => {
-                if place.trace.is_some_and(|trace| trace.last) {
-                    calls.insert(0, index);
-                } else {
-                    calls.push(index);
-                }
-            }
-            _ => failures.push(vec![index]),
-        }
-        of = place.trace;
-    }
-    failures
-}
-
-/// How many errors and warnings a run named, as the echo area says after how it ended.
-fn counted(places: &[oso_core::editor::RunPlace]) -> String {
-    let of = |severity, one: &str| {
-        let count = match severity {
-            RunSeverity::Error => failures(places).len(),
-            _ => places.iter().filter(|p| p.severity == severity).count(),
-        };
-        match count {
-            0 => None,
-            1 => Some(format!("1 {one}")),
-            count => Some(format!("{count} {one}s")),
-        }
-    };
-    let said = [
-        of(RunSeverity::Error, "error"),
-        of(RunSeverity::Warning, "warning"),
-    ];
-    let said: Vec<String> = said.into_iter().flatten().collect();
-    if said.is_empty() {
-        return String::new();
-    }
-    format!(" {}", said.join(", "))
-}
-
-/// Whether the line that says `end` may go by itself, as a notice: one that says no failure, or
-/// one that a header keeps in view. A run that could not start or be read is in no header.
-fn is_notice(end: &End) -> bool {
-    match end {
-        End::Code(_) | End::Signal(_) | End::Stopped => true,
-        End::Cut | End::Failed(_) => false,
     }
 }
 

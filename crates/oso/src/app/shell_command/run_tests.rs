@@ -3,11 +3,13 @@
 //! Must not depend on: the UI thread or the editor; it runs real commands with `/bin/sh`.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use super::{
-    Control, MAX_PIECE, MAX_SYNC_OUTPUT, Shared, ShellEvent, Start, What, recipe_args, run,
+    Control, MAX_PIECE, MAX_SYNC_OUTPUT, Shared, ShellEvent, Start, TestTool, What, recipe_args,
+    run,
 };
 use crate::app::shell_command::text::End;
 use crate::git::TrustedRoot;
@@ -61,6 +63,7 @@ fn ran(start: &Start, control: Option<(Duration, Control)>) -> (String, End, usi
                     run,
                     end,
                     text: rest,
+                    ..
                 } => {
                     assert_eq!(run, 7);
                     text.push_str(&rest.text);
@@ -179,6 +182,7 @@ fn a_named_program_gets_its_words_with_no_shell_and_only_while_trusted() {
         what: What::Named {
             program: "echo",
             words: vec!["$HOME;".to_owned(), "a b".to_owned()],
+            tests: None,
             trust: trust.clone(),
         },
         directory: base.clone(),
@@ -193,4 +197,52 @@ fn a_named_program_gets_its_words_with_no_shell_and_only_while_trusted() {
         matches!(&end, End::Failed(why) if why.contains("no longer trusted")),
         "{end:?}"
     );
+}
+
+/// A run of tests shows the words in its tool's machine form, and is told how the tests did.
+#[test]
+fn a_run_of_tests_is_read_as_it_is_shown() {
+    let base = std::env::temp_dir().canonicalize().unwrap();
+    let event = r#"{"Action":"output","Package":"ex.com/m/sub","Test":"T","Output":"    s_test.go:6: no\n"}
+{"Action":"fail","Package":"ex.com/m/sub","Test":"T"}"#;
+    let start = Start {
+        what: What::Named {
+            program: "echo",
+            words: vec![event.to_owned()],
+            tests: Some(TestTool::Go {
+                at: "/w".into(),
+                module: "ex.com/m".into(),
+            }),
+            trust: TrustedRoot::for_tests(base.clone()),
+        },
+        directory: base,
+        read: true,
+        ..start("", true)
+    };
+    let events = std::sync::Mutex::new(Vec::new());
+    let (_controls, taken) = mpsc::channel();
+    let shared = Shared::default();
+    run(&start, &taken, &shared, &|event| {
+        events.lock().unwrap().push(event);
+        shared.in_flight.store(0, Ordering::SeqCst);
+        true
+    });
+    let mut shown = String::new();
+    let mut places = Vec::new();
+    let mut told = None;
+    for event in events.into_inner().unwrap() {
+        let text = match event {
+            ShellEvent::Output { text, .. } => text,
+            ShellEvent::Ended { text, results, .. } => {
+                told = results;
+                text
+            }
+            ShellEvent::Tick { .. } => continue,
+        };
+        shown.push_str(&text.text);
+        places.extend(text.places);
+    }
+    assert_eq!(shown, "    s_test.go:6: no\n");
+    assert_eq!(places[0].directory.as_deref(), Some("/w/sub"));
+    assert_eq!(told.unwrap().failed(), 1);
 }

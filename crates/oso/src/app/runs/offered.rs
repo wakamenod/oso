@@ -27,6 +27,8 @@ use oso_core::minibuffer::PromptId;
 use oso_platform::file_meta::open_regular_here;
 
 use super::named::{MAX_BYTES, Reads, is_name, names};
+use super::results::TestTool;
+use super::test_command::TestCommand;
 use super::{App, UserEvent};
 use crate::git::TrustedRoot;
 
@@ -41,16 +43,51 @@ const MAX_ENTRIES: usize = 10_000;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Row {
     /// What the row reads, and the run's buffer says.
-    text: String,
+    pub(super) text: String,
     /// The file that offers it.
-    file: &'static str,
+    pub(super) file: &'static str,
     pub(super) program: &'static str,
     pub(super) words: Vec<String>,
+    /// The tool whose tests it runs, if they are read.
+    pub(super) tests: Option<TestTool>,
     /// Where it runs, from the root: what the row says after `cd`.
     below: String,
 }
 
 impl Row {
+    /// The row of `command`, which runs the tests of `tests`, under `root`. `None` where its directory
+    /// has a name that a row does not say.
+    pub(super) fn of_tests(root: &Path, command: TestCommand, tests: TestTool) -> Option<Self> {
+        let below = command.directory.strip_prefix(root).ok()?.to_str()?;
+        if !(below.is_empty() || is_name(below)) {
+            return None;
+        }
+        // As a person would type it: the words with `^`, `$` or `|` are quoted there.
+        let quoted = |word: &String| {
+            let plain = |c: char| c.is_alphanumeric() || "_-.:/#".contains(c);
+            let plain = word.chars().all(plain);
+            if plain {
+                word.clone()
+            } else {
+                format!("'{word}'")
+            }
+        };
+        let words: Vec<String> = command.words.iter().map(quoted).collect();
+        let shown = format!("{} {}", command.program, words.join(" "));
+        Some(Self {
+            text: in_directory(below, &shown),
+            file: if command.program == "go" {
+                "go.mod"
+            } else {
+                "Cargo.toml"
+            },
+            program: command.program,
+            words: command.words,
+            tests: Some(tests),
+            below: below.to_owned(),
+        })
+    }
+
     /// Where it runs, for a run in `base`.
     pub(super) fn directory(&self, base: &Path) -> PathBuf {
         if self.below.is_empty() {
@@ -189,21 +226,26 @@ fn read(root: &Path, from: &Path, system: &str) -> Vec<Row> {
     rows
 }
 
+/// `command` as a row says it that runs `below` the root.
+fn in_directory(below: &str, command: &str) -> String {
+    if below.is_empty() {
+        command.to_owned()
+    } else {
+        format!("cd {below} && {command}")
+    }
+}
+
 /// What the files in `directory` offer, `below` the root, whose real path is `real`.
 fn read_in(directory: &Path, real: &Path, below: &str, system: &str) -> Vec<Row> {
     let mut rows = Vec::new();
     let mut add = |file: &'static str, program: &'static str, words: Vec<String>| {
         let shown = format!("{program} {}", words.join(" "));
-        let text = if below.is_empty() {
-            shown
-        } else {
-            format!("cd {below} && {shown}")
-        };
         rows.push(Row {
-            text,
+            text: in_directory(below, &shown),
             file,
             program,
             words,
+            tests: None,
             below: below.to_owned(),
         });
     };
@@ -282,7 +324,7 @@ fn package_program(there: impl Fn(&str) -> bool) -> &'static str {
 }
 
 /// The real path of `path`, links followed, if it is under `real`, the root's.
-fn inside(path: &Path, real: &Path) -> Option<PathBuf> {
+pub(super) fn inside(path: &Path, real: &Path) -> Option<PathBuf> {
     path.canonicalize()
         .ok()
         .filter(|path| path.starts_with(real))
@@ -290,7 +332,7 @@ fn inside(path: &Path, real: &Path) -> Option<PathBuf> {
 
 /// The bytes of the regular file `path` if it is [`inside`] `real`;
 /// one byte past [`MAX_BYTES`] at most, which no reader takes.
-fn bytes_of(path: &Path, real: &Path) -> Option<Vec<u8>> {
+pub(super) fn bytes_of(path: &Path, real: &Path) -> Option<Vec<u8>> {
     let (file, _) = open_regular_here(&inside(path, real)?).ok()??;
     let mut bytes = Vec::new();
     let most = u64::try_from(MAX_BYTES).unwrap_or(u64::MAX) + 1;

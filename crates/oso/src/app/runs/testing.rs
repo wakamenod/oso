@@ -1,0 +1,243 @@
+//! Running tests (ADR 0361, step 4): from what is asked to a command, on a thread, and the prompt
+//! that shows the command the first time in a project.
+//!
+//! Must not depend on: how a tool names its tests or what it writes (`runs/test_command.rs`,
+//! `runs/results.rs`), or how a process starts.
+//!
+//! - The command is a [`Row`] as those that a project's files offer: a program and its words, with no
+//!   shell, only in a trusted project, whose trust is looked at again just before the start.
+//! - It is shown once for each project and tool, until oso ends: `RET` runs it as it is, and what is
+//!   typed in its place is the person's own command.
+//! - With no test at the cursor or above it, the test command that ran last runs again ([`at_point`]
+//!   is where that is chosen), as while mending the code that it tests.
+
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use oso_core::buffer::BufferId;
+use oso_core::complete::Candidate;
+use oso_core::editor::{NamedTest, TestsAsked};
+use oso_core::minibuffer::PromptId;
+
+use super::offered::{Row, bytes_of, inside};
+use super::results::TestTool;
+use super::test_command::{Not, TestCommand, Which, test_command};
+use super::{App, Asked, NOT_TRUSTED, UserEvent};
+use crate::commands::runs::COMPILE;
+
+/// What the host keeps of tests.
+#[derive(Debug, Default)]
+pub(super) struct Testing {
+    /// The projects and the tools whose command was shown and run.
+    agreed: HashSet<(PathBuf, &'static str)>,
+    /// The test command that ran last, by its root.
+    last: HashMap<PathBuf, Row>,
+    /// The command that a prompt shows now.
+    shown: Option<(PromptId, Row)>,
+}
+
+impl Testing {
+    /// Notes that `row` runs for `root`, if it runs tests.
+    pub(super) fn ran(&mut self, root: &Path, row: &Row) {
+        if row.tests.is_some() {
+            self.agreed.insert((root.to_path_buf(), row.program));
+            self.last.insert(root.to_path_buf(), row.clone());
+        }
+    }
+
+    /// The command that the prompt just answered with `command` showed.
+    pub(super) fn taken(&mut self, command: &str) -> Option<Row> {
+        let (_, row) = self.shown.take()?;
+        (row.text == command).then_some(row)
+    }
+}
+
+/// The command for what was asked, from its thread.
+#[derive(Debug)]
+pub(crate) struct TestFound {
+    root: PathBuf,
+    buffer: BufferId,
+    /// It shows, whether or not it was before.
+    show: bool,
+    /// The command, or why there is none.
+    found: Result<Row, &'static str>,
+}
+
+/// The tests asked for, as their thread takes them.
+enum Wanted {
+    One(NamedTest),
+    File(Vec<NamedTest>),
+    All,
+}
+
+impl App {
+    /// `run-test-at-point` and the others: finds the command for `which` tests from the file of
+    /// `buffer`.
+    pub(super) fn run_tests(&mut self, buffer: BufferId, which: TestsAsked, show: bool) {
+        let root = self.editor.run_root(buffer);
+        let Some(trust) = self.run_trust(&root) else {
+            return self.editor.echo(NOT_TRUSTED);
+        };
+        let path = (self.editor.buffer(buffer)).and_then(|of| of.path().map(Path::to_path_buf));
+        let known = self.editor.named_tests(buffer);
+        let has_tests = path.as_deref().is_some_and(has_tests);
+        if which != TestsAsked::All && has_tests && known.is_none() {
+            return self
+                .editor
+                .echo("This file's tests are not known yet; try again");
+        }
+        let mut tests = known.unwrap_or_default();
+        let wanted = match which {
+            TestsAsked::All => Wanted::All,
+            TestsAsked::File => Wanted::File(tests),
+            TestsAsked::AtPoint => {
+                let cursor = self.editor.window().selections.primary().cursor;
+                match at_point(&tests, cursor) {
+                    Some(at) => Wanted::One(tests.swap_remove(at)),
+                    None => return self.last_test_again(root),
+                }
+            }
+        };
+        // All of them can be asked for where no file shows.
+        let file = path.unwrap_or_else(|| self.editor.process_directory(buffer).join("-"));
+        self.look_on_thread(move |_, _| {
+            let found = match trust.check() {
+                Ok(()) => found(&root, &file, &wanted).map_err(why),
+                Err(_) => Err(NOT_TRUSTED),
+            };
+            UserEvent::RunTests(TestFound {
+                root,
+                buffer,
+                show,
+                found,
+            })
+        });
+    }
+
+    /// Runs the test command that ran last for `root` again.
+    fn last_test_again(&mut self, root: PathBuf) {
+        match self.runs.testing.last.get(&root).cloned() {
+            Some(row) => self.run_row(root, row),
+            None => {
+                (self.editor).echo("No test is at the cursor or above it, and none ran here yet")
+            }
+        }
+    }
+
+    fn run_row(&mut self, root: PathBuf, row: Row) {
+        self.compile(Asked {
+            directory: row.directory(&root),
+            command: row.text.clone(),
+            root,
+            secret: false,
+            row: Some(row),
+        });
+    }
+
+    /// The command for tests was found: runs it, or shows it first.
+    pub(in crate::app) fn tests_found(&mut self, found: TestFound) {
+        let TestFound {
+            root,
+            buffer,
+            show,
+            found,
+        } = found;
+        self.request_redraw();
+        let row = match found {
+            Ok(row) => row,
+            Err(why) => return self.editor.echo(why),
+        };
+        if !show && (self.runs.testing.agreed).contains(&(root.clone(), row.program)) {
+            return self.run_row(root, row);
+        }
+        // The person went on: a prompt now would take keys meant for something else.
+        if self.editor.window().buffer() != buffer || self.editor.prompt().is_some() {
+            return self.editor.echo("Not run, as you went on; ask again");
+        }
+        let Some(prompt) = self.open_host_prompt(COMPILE) else {
+            return;
+        };
+        let rows: Arc<[Candidate]> = [Candidate::new(row.text.as_str(), "", row.file)].into();
+        if self.editor.list_under_text(prompt, rows, true) {
+            self.runs.testing.shown = Some((prompt, row));
+        }
+    }
+
+    /// Whether the prompt `prompt` shows the command for tests, and lists nothing else.
+    pub(super) fn shows_test_command(&self, prompt: PromptId) -> bool {
+        (self.runs.testing.shown.as_ref()).is_some_and(|(shown, _)| *shown == prompt)
+    }
+
+    /// Forgets the command that a prompt showed, once that prompt is closed.
+    pub(super) fn drop_test_command(&mut self) {
+        let closed = |(prompt, _): &(PromptId, Row)| !self.is_open(*prompt);
+        if self.runs.testing.shown.as_ref().is_some_and(closed) {
+            self.runs.testing.shown = None;
+        }
+    }
+}
+
+/// Whether oso reads the tests of files as `path`.
+fn has_tests(path: &Path) -> bool {
+    let end = path.extension().and_then(|end| end.to_str());
+    matches!(end, Some("rs" | "go"))
+}
+
+/// Which of `tests`, by where they start, runs for `cursor`: the one that it is in, else the last
+/// above it.
+fn at_point(tests: &[NamedTest], cursor: usize) -> Option<usize> {
+    tests
+        .partition_point(|test| test.range.start <= cursor)
+        .checked_sub(1)
+}
+
+/// The command for `wanted` from `file`, under `root`, as a row.
+fn found(root: &Path, file: &Path, wanted: &Wanted) -> Result<Row, Not> {
+    let real = root.canonicalize().map_err(|_| Not::Package)?;
+    let which = match wanted {
+        Wanted::One(test) => Which::One(test),
+        Wanted::File(tests) => Which::File(tests),
+        Wanted::All => Which::All,
+    };
+    let there = |path: &Path| inside(path, &real).is_some_and(|path| path.is_file());
+    let command = test_command(root, file, which, &there)?;
+    let tests = tool_of(&command, &real)?;
+    Row::of_tests(root, command, tests).ok_or(Not::Unclear)
+}
+
+/// What reads the output of `command`.
+fn tool_of(command: &TestCommand, real: &Path) -> Result<TestTool, Not> {
+    if command.program != "go" {
+        return Ok(TestTool::Cargo);
+    }
+    let bytes = bytes_of(&command.directory.join("go.mod"), real).ok_or(Not::Package)?;
+    let text = String::from_utf8_lossy(&bytes);
+    let module = (text.lines())
+        .find_map(|line| {
+            line.trim()
+                .strip_prefix("module")?
+                .split_whitespace()
+                .next()
+        })
+        .ok_or(Not::Package)?;
+    Ok(TestTool::Go {
+        at: command.directory.display().to_string(),
+        module: module.trim_matches(['"', '`']).to_owned(),
+    })
+}
+
+/// What the echo area says of tests for which there is no command.
+fn why(not: Not) -> &'static str {
+    match not {
+        Not::Language => "oso runs the tests of Rust and Go files",
+        Not::Package => "No Cargo.toml or go.mod of this project is above this file",
+        Not::Tests => "This file has no tests",
+        Not::Unclear => {
+            "This file's path does not tell which program its tests are in; C-c c c runs a command"
+        }
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests;

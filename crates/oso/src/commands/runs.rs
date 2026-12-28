@@ -14,7 +14,7 @@ use std::sync::Arc;
 use oso_core::buffer::{BufferId, Mode};
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
 use oso_core::complete::Candidate;
-use oso_core::editor::{Editor, RunRequest};
+use oso_core::editor::{Editor, RunRequest, TestsAsked};
 use oso_core::minibuffer::{KeyAnswer, PromptId};
 use oso_core::selection::SelectionSet;
 
@@ -86,6 +86,30 @@ pub const COMMANDS: &[Command] = &[
         args: ArgSpec::None,
         reach: Reach::Person,
         run: recompile,
+        state: None,
+    },
+    Command {
+        name: "run-test-at-point",
+        doc: "Run the test at the cursor, of a Rust or Go file: with `cargo test` or `go test`.\n\nWith the cursor in no test, the one above it runs, and with none above, the test command that ran last in this project. What ran is named as it ends. An ignored test does not run, and oso says so.\n\noso finds the command by reading the project's files, so it runs only in a project you trust. The first time in a project the command shows in a prompt, and `RET` runs it. With a prefix argument, such as `C-u`, it always shows first. `recompile` runs it again, and `next-error` goes to the failures.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: test_at_point,
+        state: None,
+    },
+    Command {
+        name: "run-test-file",
+        doc: "Run the tests of this file, a Rust or a Go one.\n\nIn Rust the tests of the file's module run, those of the modules in it too, and of another module whose path ends in the same words: `a::` also runs `ba::x`. As `run-test-at-point`, it runs only in a project you trust, and shows the command the first time.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: test_file,
+        state: None,
+    },
+    Command {
+        name: "run-test-all",
+        doc: "Run all of the tests of this file's project: of the whole Cargo workspace, or of the Go module.\n\nA test program that fails does not keep the others from running. As `run-test-at-point`, it runs only in a project you trust, and shows the command the first time.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: test_all,
         state: None,
     },
     Command {
@@ -284,6 +308,27 @@ fn pick(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 fn recompile(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     let edit = args.raw().is_some();
     ask(ctx, |buffer| RunRequest::Again { buffer, edit })
+}
+
+fn test(ctx: &mut Ctx<'_>, args: Args, which: TestsAsked) -> Result<(), CommandError> {
+    let show = args.raw().is_some();
+    ask(ctx, |buffer| RunRequest::Test {
+        buffer,
+        which,
+        show,
+    })
+}
+
+fn test_at_point(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    test(ctx, args, TestsAsked::AtPoint)
+}
+
+fn test_file(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    test(ctx, args, TestsAsked::File)
+}
+
+fn test_all(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    test(ctx, args, TestsAsked::All)
 }
 
 fn kill(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
