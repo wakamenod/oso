@@ -1088,7 +1088,8 @@ The UI thread never blocks on I/O or parsing:
 - The debugger (`app/debug.rs`, [ADR 0371](adr/0371-a-debugger.md)) goes on as runs do: commands leave requests in the editor,
   and the host takes them after each event. A start waits for its prompts, its build and the looks at the disk, one at a time
   (`app/debug/start.rs`); the build is a run whose end the start is told of (`app/runs/debugged.rs`). The looks are made on a
-  thread, `oso-debug-look`, as is the one at the file of a stop. The session's own threads are `oso-dap`'s.
+  thread, `oso-debug-look`, as is the one at the file of a stop. The marks' rows are worked out from the text built from when a file, a
+  breakpoint or the adapter's word on one changed (`app/debug/shown.rs`), and kept in the editor (`editor/debugging/marks.rs`). The session's own threads are `oso-dap`'s.
 - Applying a list's changes (`editor/results/applying.rs`, host half `app/results/applying.rs`) opens the
   files unshown, eight at a time, and judges each on the UI thread. A thread, `oso-apply`, finds each
   line's place in a snapshot of its buffer (`editor/results/place.rs`), by the file's stamp and number or

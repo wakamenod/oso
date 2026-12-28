@@ -462,7 +462,7 @@ fn on(ink: [f32; 4], under: [f32; 4], fill: [f32; 4]) -> f32 {
 /// An annotation's fills by age (ADR 0209) end it: a line's text keeps its age's face on them,
 /// which a dark theme draws in the age's colour on fills that are its background, and a light
 /// theme in [`Face::Text`]'s on its pale ones, each checked by the ages' own floors.
-pub(crate) const SYNTAX_FILLS: [Face; 38] = [
+pub(crate) const SYNTAX_FILLS: [Face; 39] = [
     Face::CurrentLine,
     // The band behind an Org block (ADR 0228, step 13).
     Face::OrgBlock,
@@ -473,6 +473,8 @@ pub(crate) const SYNTAX_FILLS: [Face; 38] = [
     Face::DiffAddedCurrent,
     Face::DiffRemovedCurrent,
     Face::DiffChangedCurrent,
+    // Where a program under the debugger stands (ADR 0371), in the same colour.
+    Face::StoppedLine,
     Face::DiffFileHeader,
     Face::ReviewCommentPerson,
     Face::SessionHeader,
@@ -886,6 +888,8 @@ pub(crate) mod tests {
             // A failed message's mark and its toast's edge, never words: WCAG's floor for graphics,
             // which dusk's fuller red needs (ADR 0301). Words in this face would need `LABEL`.
             Face::EchoError | Face::Breakpoint => &[(Face::Text, MARK)],
+            // Arrows, never words (ADR 0371).
+            Face::StoppedArrow | Face::StoppedArrowBreak => &[(Face::Text, MARK)],
             // What leads to more keys in the key list, a label on a list's surface (ADR 0117).
             // A menu's keys are on its default head's band too.
             Face::KeyListKey => &[(LIST[0], LABEL), (LIST[1], LABEL)],
@@ -1261,11 +1265,35 @@ pub(crate) mod tests {
             | Face::DiffAddedCurrent
             | Face::DiffRemovedCurrent
             | Face::DiffChangedCurrent
+            | Face::StoppedLine
             | Face::SessionHeader
             | Face::SessionFrontTint
             | Face::SessionShown
             | Face::SessionPoint
             | Face::SessionPointBar => &[],
+        }
+    }
+
+    /// The two arrows of a stopped line have one shape, so their colours are far apart in lightness in
+    /// every theme (ADR 0371), and its band is a review's, whose floors hold on it.
+    #[test]
+    fn the_arrows_of_a_stopped_line_are_told_apart_without_their_hue() {
+        // CIE L*, from 0 to 100.
+        let lightness =
+            |face, theme: &Theme| 116.0 * luminance(theme.foreground(face)).cbrt() - 16.0;
+        for theme in &themes() {
+            let plain = lightness(Face::StoppedArrow, theme);
+            let broken = lightness(Face::StoppedArrowBreak, theme);
+            let apart = plain - broken;
+            assert!(
+                apart >= 25.0,
+                "{}: {plain:.0} and {broken:.0}",
+                theme.name()
+            );
+            assert_eq!(
+                theme.background(Face::StoppedLine),
+                theme.background(Face::DiffChangedCurrent)
+            );
         }
     }
 

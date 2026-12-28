@@ -26,11 +26,11 @@ pub use capture::{Capture, CaptureError, Image};
 pub use live::{LiveFrames, LiveImage, NotWritten};
 use paint::Painter;
 pub use pane::{
-    Bands, CursorStyle, DeviceFrame, DeviceView, Edge, EdgeChip, Face, FlashFill, FloatFill,
-    GridCell, GridColor, GridCursor, GridCursorShape, GridRow, GridStyle, GridView, ImageMark,
-    ImageView, InFloat, Inside, Layer, Lift, MarkedLines, Masked, Pane, PaneContent, PaneId,
-    PaneImage, PaneRows, Panel, Picture, Placement, RowPicture, RowTile, Rules, Shown, Span,
-    Sprites, TextMarks, TextView,
+    Bands, CursorStyle, DebugMark, DeviceFrame, DeviceView, Edge, EdgeChip, Face, FlashFill,
+    FloatFill, GridCell, GridColor, GridCursor, GridCursorShape, GridRow, GridStyle, GridView,
+    ImageMark, ImageView, InFloat, Inside, Layer, Lift, MarkedLines, Masked, Pane, PaneContent,
+    PaneId, PaneImage, PaneRows, Panel, Picture, Placement, RowPicture, RowTile, Rules, Shown,
+    Span, Sprites, TextMarks, TextView,
 };
 pub use scene::Origins;
 pub use sprite::{Icon, Sprite};

@@ -13,6 +13,7 @@
 //! - [`Menus`] is the set of menus in force, by name and by id. Built-in menus come first, so a
 //!   default key names the same menu whatever the file says.
 //! - [`Open`] is one open menu with its switches' values; the stack of them is the dispatcher's.
+//! - A menu may name heads for a line at the bottom, which it becomes once one steps ([`strip`]).
 //! - A built-in menu may have a [`Describe`] function, which gives [`Notes`] as it is drawn.
 
 use crate::command::CommandId;
@@ -23,12 +24,14 @@ mod error;
 mod layout;
 mod open;
 mod set;
+mod strip;
 
 pub use definition::Definition;
 pub use error::MenuError;
 pub use layout::{Column, Layout, Row, layout};
 pub use open::{Describe, Note, Notes, Open};
 pub use set::Menus;
+pub use strip::{WHOLE, WHOLE_LABEL, strip};
 
 /// The most menus a [`Menus`] holds, built-in and configured together.
 pub const MAX_MENUS: usize = 256;

@@ -12,7 +12,7 @@ use oso_core::editor::RunState;
 use super::App;
 
 /// The next whole second after `now` of what began at `started`.
-fn next_second(started: Instant, now: Instant) -> Instant {
+pub(in crate::app) fn next_second(started: Instant, now: Instant) -> Instant {
     let gone = now.saturating_duration_since(started);
     started + Duration::from_secs(gone.as_secs() + 1)
 }

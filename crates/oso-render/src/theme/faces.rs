@@ -297,6 +297,10 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::DiagnosticInfo => (FgInfo, BgMain),
         // A failed message's mark and its toast's edge, in a fuller red than words (ADR 0301).
         Face::EchoError | Face::Breakpoint => (ErrorMark, BgMain),
+        // Where a program under the debugger stands (ADR 0371).
+        Face::StoppedLine => (FgMain, BgChangedCurrent),
+        Face::StoppedArrow => (FgStopped, BgMain),
+        Face::StoppedArrowBreak => (FgStoppedBreak, BgMain),
         // The key list's rows, and a menu's keys and titles, are on a list's surface (ADR 0117, ADR 0299).
         Face::KeyListPrefix | Face::KeyListKey => (Accent, BgFloat),
         Face::KeyListGroup => (FgMain, BgFloat),

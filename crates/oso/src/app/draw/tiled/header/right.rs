@@ -5,7 +5,7 @@
 use oso_core::editor::{ServerFace, Status};
 use oso_render::{Face, Span};
 
-use super::super::modeline::{flutter_face, run_face};
+use super::super::modeline::{debug_face, flutter_face, run_face};
 use super::super::severity_face;
 use super::help::help_key;
 use super::update::{self, UpdateShown};
@@ -84,6 +84,8 @@ pub(super) fn right_group<'a>(
     let server = one(&status.lsp, server, SERVER);
     // A failure never drops: its notice goes by itself, as this keeps it in view (ADR 0361).
     let run = if status.run_failed { 0 } else { SERVER };
+    // Nor does a stop, which says where to go (ADR 0371).
+    let debug = if status.debug_stopped { 0 } else { SERVER };
     [
         server,
         trimmed([errors, warnings, information, none()], 0),
@@ -91,6 +93,7 @@ pub(super) fn right_group<'a>(
         one(&status.waits, Face::Prompt, WAITS),
         one(&status.flutter, flutter_face(status), SERVER),
         one(&status.run, run_face(status), run),
+        one(&status.debug, debug_face(status), debug),
         update::segment(update, Face::Prompt),
         one(split.before, Face::HeaderFaint, POSITION),
         one(&status.region, Face::HeaderFaint, REGION),

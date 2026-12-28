@@ -20,6 +20,7 @@ use std::ops::Range;
 
 pub(super) use self::cut::{keep_end, keep_end_from, keep_start_from};
 use self::cut::{keep_middle_from, push_cut, text_cells};
+use self::debugged::push_debugged;
 use self::flutter::push_flutter;
 use self::name::{marker, push_name};
 pub use self::parts::StateSplit;
@@ -138,6 +139,11 @@ pub struct Status {
     pub run: String,
     /// That run failed, so the host draws [`Self::run`] as an error.
     pub run_failed: bool,
+    /// How the program under the debugger does, `debug 0:42` or `stopped: total.rs:31`, or nothing (ADR 0371).
+    /// The agent channel is not told.
+    pub debug: String,
+    /// That program stands, so the host draws [`Self::debug`] as a warning.
+    pub debug_stopped: bool,
     /// `waits: server` while what an agent's open or save would have started waits for the
     /// person, which the host draws dim, or nothing (ADR 0118). It comes from the buffer's marks
     /// alone.
@@ -206,31 +212,6 @@ pub struct Status {
 }
 
 impl Status {
-    /// The modeline as one string.
-    pub fn modeline(&self) -> String {
-        format!(
-            "{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
-            self.sign.mark(),
-            self.sign.text(),
-            self.agent,
-            self.dictation,
-            self.sessions,
-            self.warnings,
-            self.name,
-            self.project,
-            self.restricted,
-            self.space,
-            self.lsp,
-            self.lsp_counts,
-            self.flutter,
-            self.run,
-            self.waits,
-            self.state,
-            self.region,
-            self.page
-        )
-    }
-
     /// The warnings that go first on the echo row: all of them in a frame with no
     /// modeline, and otherwise none.
     pub fn echo_warnings(&self) -> &str {
@@ -364,6 +345,7 @@ impl Editor {
                 part.clear();
             }
             status.run.clear();
+            status.debug.clear();
             // Read-only, as nothing of it can be changed here, its name cut to leave the state.
             status.name.push_str(marker_read_only());
             let columns = self.regions(id).map_or(0, |regions| regions.header.columns);
@@ -509,6 +491,7 @@ impl Editor {
             + status.lsp_counts.len()
             + text_cells(&status.flutter)
             + text_cells(&status.run)
+            + text_cells(&status.debug)
             + status.waits.len()
             + status.region.len()
             + text_cells(&status.state);
@@ -529,6 +512,10 @@ impl Editor {
         push_server(status, buffer);
         push_flutter(status, self.flutter_state_for(buffer), buffer);
         push_run(status, self.run_state_for(id));
+        push_debugged(
+            status,
+            status.selected.then(|| self.debugged_for(id)).flatten(),
+        );
         push_waits(&mut status.waits, buffer);
         status.still = super::devices::still_of(buffer);
         status.device_keys = super::devices::keys_of(buffer);
@@ -585,6 +572,7 @@ impl Editor {
 }
 
 mod cut;
+mod debugged;
 mod echo;
 mod flutter;
 mod name;

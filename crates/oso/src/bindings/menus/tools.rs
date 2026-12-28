@@ -75,6 +75,16 @@ pub(super) const DEBUG: BuiltInMenu = BuiltInMenu {
     describe: None,
 };
 
+/// The debugger's menu as one line, while one steps.
+pub(super) const DEBUG_STRIP: &[(&str, &str)] = &[
+    ("n", "next"),
+    ("s", "into"),
+    ("f", "out"),
+    ("c", "continue"),
+    ("z", "pause"),
+    ("k", "quit"),
+];
+
 /// jejeje's (ADR 0191), on `C-c j` once `je` is found: preparing a contest, the test, the
 /// contest's info, the problem's page, filling its submit page, the template and the version.
 pub(super) const JEJEJE: BuiltInMenu = BuiltInMenu {

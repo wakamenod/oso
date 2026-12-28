@@ -2144,11 +2144,16 @@ nothing.
 - If the build did not write the program, oso asks once whether it was built from the files as they are now. With `n` it
   starts, but stops at no breakpoint.
 - When the program stops, the cursor goes to the line, if you are in a file of the project then. `n` goes to the next line, `s`
-  into the call, `f` out of it, `c` on to the next stop, and `z` stops a program that runs. The menu stays open for these.
+  into the call, `f` out of it, `c` on to the next stop, and `z` stops a program that runs. The menu stays open for these, as one
+  line at the bottom; `?` shows all of it.
+- The line where the program stands has a band and an arrow. The arrow is yellow, or red if the line has a breakpoint.
+- The header says how long the program has run, `debug 0:42`, and `stopped` while it stands. If you are elsewhere when it stops,
+  oso tells you, and the header says where, `stopped: total.rs:31`, whatever window you go to. oso does not go there by itself.
 - `o` shows what the program printed. It opens by itself only when the program failed. `k` ends the program, and so does
   killing that buffer.
 - **The variables of your shell are not passed to the program.** One that needs `DATABASE_URL`, say, does not find it.
-- A breakpoint that cannot be placed is named in the output, with why. The next build places it.
+- **A breakpoint that is not placed is a ring,** not a dot. Rest the cursor on its line to read why. If you changed the line since the
+  build, the next build places it.
 - One program runs for a project, and two in all. `C-x C-c` and `oso-restart` name one that is debugged, and end it.
 - macOS may ask for an administrator's password the first time. That is macOS, not oso.
 - Agents never start, step or read a program under the debugger. The program has your rights, as a run does.

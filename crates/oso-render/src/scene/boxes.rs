@@ -275,7 +275,8 @@ pub(super) fn draw_shapes(
         }
         PaneContent::Dots { bars, dots } => {
             draw_signs(draws, bars, (layout, pane.rows.screen()), pane.region);
-            draw_dots(draws, dots, (layout, pane.rows.screen()), pane.region);
+            let at = (pane.region, metrics);
+            draw_dots(draws, dots, (layout, pane.rows.screen()), at);
         }
         PaneContent::Icons(icons) => draw_icons(draws, icons, layout, pane.region),
         PaneContent::Rule { ink, above, below } => {

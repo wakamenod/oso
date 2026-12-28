@@ -29,6 +29,32 @@ pub struct StateSplit<'a> {
 }
 
 impl Status {
+    /// The modeline as one string.
+    pub fn modeline(&self) -> String {
+        format!(
+            "{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}{}",
+            self.sign.mark(),
+            self.sign.text(),
+            self.agent,
+            self.dictation,
+            self.sessions,
+            self.warnings,
+            self.name,
+            self.project,
+            self.restricted,
+            self.space,
+            self.lsp,
+            self.lsp_counts,
+            self.flutter,
+            self.run,
+            self.debug,
+            self.waits,
+            self.state,
+            self.region,
+            self.page
+        )
+    }
+
     /// [`Self::lsp_counts`] in three, each for its severity's face: ` E2`, ` W5`, then ` I1` with
     /// the gap after it, which no face shows. A count that is zero is empty.
     pub fn count_parts(&self) -> [(&str, Severity); 3] {

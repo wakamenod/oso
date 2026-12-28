@@ -106,6 +106,10 @@ struct BuiltInMenu {
     describe: Option<Describe>,
 }
 
+/// The menus that become one line at the bottom once a head that stays has run (ADR 0371), each with the keys
+/// of the heads on it and their labels there.
+const STRIPS: &[(&str, &[(&str, &str)])] = &[(tools::DEBUG.name, tools::DEBUG_STRIP)];
+
 /// The label of the toggles' theme head, which its describe function finds it by. `toggle-theme`
 /// switches the pair `[theme] pair` names, so the label names no theme; the note does.
 const THEME_LABEL: &str = "theme";
@@ -525,6 +529,13 @@ fn definition(menu: &BuiltInMenu, registry: &Registry, menus: &mut Menus) -> Def
                     count: head.count,
                 })
                 .unwrap_or_else(|e| fail(&format_args!("{}: {e}", head.keys)));
+        }
+    }
+    let strip = STRIPS.iter().find(|(name, _)| *name == menu.name);
+    for (keys, label) in strip.map_or(&[][..], |(_, heads)| heads) {
+        let head = (definition.heads().iter()).position(|head| head.keys.to_string() == *keys);
+        if let Some(head) = head {
+            (definition.add_to_strip(head, label)).unwrap_or_else(|e| fail(&e));
         }
     }
     definition

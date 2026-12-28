@@ -17,7 +17,7 @@ use oso_core::minibuffer::{cells_of, cut_to};
 use oso_core::window::WindowId;
 use oso_render::{Face, Span};
 
-use super::super::modeline::run_face;
+use super::super::modeline::{debug_face, run_face};
 use super::chip::{Chip, place_frame};
 use super::{
     AT_AFTER, AT_BETWEEN, AT_LEAD, AT_MARK, AT_MODE, AT_MODE_GAP, AT_NAME, AT_TRAIL, AT_WARNINGS,
@@ -58,11 +58,11 @@ const LEAST_CUT: usize = 6;
 const LOADING: usize = 0;
 const KEYS: usize = 1;
 const DOWNLOADS: usize = 2;
-/// That a run failed (ADR 0361).
+/// That a run failed (ADR 0361), or where a program under the debugger stands (ADR 0371).
 const FAILURE: usize = 5;
-const ZOOM: usize = 7;
-const SPACE: usize = 11;
-const AFTER: usize = 13;
+const ZOOM: usize = 8;
+const SPACE: usize = 12;
+const AFTER: usize = 14;
 
 /// What gives way, the first to go first (ADR 0328).
 #[derive(Clone, Copy, Debug)]
@@ -334,6 +334,9 @@ fn right_group<'a>(
     // The failure alone, and no time: the address matters more than that one runs.
     if status.run_failed {
         segments[FAILURE] = word(&status.run, run_face(status));
+    } else if status.debug_stopped {
+        // Nor of a program under the debugger but that it stands (ADR 0371).
+        segments[FAILURE] = word(&status.debug, debug_face(status));
     }
     segments[UPDATE_AT] = update::segment(shown, Face::Prompt);
     segments[SPACE] = word(&status.space, Face::HeaderFaint);

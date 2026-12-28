@@ -48,7 +48,7 @@ use super::{App, UserEvent};
 use crate::commands::runs::{COMPILE, REPLACE};
 
 mod choose;
-mod clock;
+pub(in crate::app) mod clock;
 mod debugged;
 mod ended;
 mod list;

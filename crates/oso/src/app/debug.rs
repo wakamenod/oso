@@ -1,6 +1,7 @@
 //! The debugger in the app (ADR 0371): which adapter there is (`find`), what the person named to be
 //! debugged (`program`), whether a build made it (`made`), what is looked at on the disk before a start
-//! (`look`), the way to a start (`start`), and the sessions that go on (`sessions`).
+//! (`look`), the way to a start (`start`), the sessions that go on (`sessions`), and what the windows show of them
+//! (`shown`).
 //!
 //! Must not depend on: the window system or the drawing.
 //!
@@ -23,6 +24,7 @@ mod look;
 mod made;
 mod program;
 mod sessions;
+mod shown;
 mod start;
 
 /// The most programs debugged at once.
@@ -40,6 +42,8 @@ pub(super) struct Debugger {
     outputs: Vec<(PathBuf, BufferId)>,
     /// How often breakpoints had changed when they were sent last.
     breakpoints: u64,
+    /// What the marks shown were worked out from.
+    seen: shown::Seen,
 }
 
 /// What the debugger's threads did.
@@ -71,6 +75,7 @@ impl App {
         self.give_up_start();
         self.end_sessions_not_wanted();
         self.send_breakpoints();
+        self.show_debug_rows();
     }
 
     /// Carries out what the debugger's threads found.

@@ -241,7 +241,7 @@ pub(super) fn with_frame<R>(
         cells
             .windows
             .iter_mut()
-            .for_each(tiled::WindowCells::hide_breakpoints);
+            .for_each(tiled::WindowCells::hide_debugger);
     }
     tiled::changes::fill(editor, &cells.statuses, &mut cells.windows);
     tiled::signs::fill(editor, natives, &mut cells.windows);
@@ -598,10 +598,10 @@ mod tests {
     use super::echo::ECHO;
     use super::*;
     use oso_core::buffer::{Buffer, Mode, Replacement};
-    use oso_core::editor::AgentChannel;
+    use oso_core::editor::{AgentChannel, DebugRows};
     use oso_core::frame::{self, FrameSize};
     use oso_core::minibuffer::Kind;
-    use oso_render::{FloatFill, Layer, PaneContent, PaneId, Span};
+    use oso_render::{DebugMark, FloatFill, Layer, PaneContent, PaneId, Span};
 
     /// The rows of a pane of spans, some of whose marks may be drawn as images (ADR 0231).
     fn lines_of<'a>(content: &PaneContent<'a>) -> Option<&'a [&'a [Span<'a>]]> {
@@ -1713,31 +1713,43 @@ mod tests {
         editor
     }
 
-    /// The dots of breakpoints are over the bars, and in no frame an agent sees (ADR 0371).
+    /// The debugger's marks are over the bars, with a band on the line where the program stands, and an agent
+    /// sees neither (ADR 0371).
     #[test]
-    fn breakpoints_are_dots_over_the_signs_and_an_agent_sees_none() {
+    fn the_debuggers_marks_are_over_the_signs_and_an_agent_sees_none() {
         let mut editor = with_diagnostics();
         let buffer = editor.current().0.buffer();
         editor.buffer_mut(buffer).unwrap().toggle_breakpoint(1);
+        let rows = DebugRows {
+            stopped: Some(0),
+            refused: Vec::new(),
+        };
+        editor.set_debug_rows(vec![(buffer, rows)]);
         editor.fit_gutter();
         let window = editor.tiled().0.id();
         let column = |cells: &mut Cells| {
             with_panes(&editor, &statuses(&editor), cells, |panes| {
                 let id = tiled::pane_id(window, tiled::Part::Signs);
                 let signs = panes.iter().find(|pane| pane.id == id).unwrap();
-                match &signs.content {
+                let band = panes.iter().any(|pane| match &pane.content {
+                    PaneContent::Text(view) => (view.fills.iter())
+                        .any(|(face, cells)| *face == Face::StoppedLine && !cells.is_empty()),
+                    _ => false,
+                });
+                let (bars, dots) = match &signs.content {
                     PaneContent::Dots { bars, dots } => (bars[..2].to_vec(), dots[..2].to_vec()),
                     PaneContent::Signs(bars) => (bars[..2].to_vec(), Vec::new()),
                     _ => panic!("signs"),
-                }
+                };
+                (bars, dots, band)
             })
         };
         let bars = vec![Some(Face::DiagnosticError), Some(Face::DiagnosticWarning)];
-        let dots = vec![None, Some(Face::Breakpoint)];
-        assert_eq!(column(&mut Cells::default()), (bars.clone(), dots));
+        let dots = vec![Some(DebugMark::Arrow), Some(DebugMark::Dot)];
+        assert_eq!(column(&mut Cells::default()), (bars.clone(), dots, true));
         let mut cells = Cells::default();
         cells.looks.for_agent = true;
-        assert_eq!(column(&mut cells), (bars, Vec::new()));
+        assert_eq!(column(&mut cells), (bars, Vec::new(), false));
     }
 
     #[test]

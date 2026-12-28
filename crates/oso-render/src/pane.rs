@@ -254,6 +254,30 @@ pub struct Span<'a> {
     pub face: Face,
 }
 
+/// A mark of the debugger's in a sign column (ADR 0371).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DebugMark {
+    /// A breakpoint: a disc.
+    Dot,
+    /// A breakpoint that the debugger did not take: a ring as large.
+    Hollow,
+    /// Where the program stands: an arrow to the text.
+    Arrow,
+    /// The same on a line that has a breakpoint.
+    ArrowBreak,
+}
+
+impl DebugMark {
+    /// The face whose foreground it is drawn in.
+    pub const fn face(self) -> Face {
+        match self {
+            Self::Dot | Self::Hollow => Face::Breakpoint,
+            Self::Arrow => Face::StoppedArrow,
+            Self::ArrowBreak => Face::StoppedArrowBreak,
+        }
+    }
+}
+
 /// What a pane shows.
 #[expect(
     clippy::large_enum_variant,
@@ -291,11 +315,11 @@ pub enum PaneContent<'a> {
     /// of a cell wide at its left and the row's full height, or nothing (ADR 0138). A row past
     /// the list has none.
     Signs(&'a [Option<Face>]),
-    /// A column of bars as [`PaneContent::Signs`], with a dot over them in some rows: a disc in the
-    /// middle of the row's cell, in the face's foreground, so that the bar shows beside it (ADR 0371).
+    /// A column of bars as [`PaneContent::Signs`], with a mark of the debugger's over them in some rows,
+    /// in the middle of the row's cell, so that the bar shows beside it (ADR 0371).
     Dots {
         bars: &'a [Option<Face>],
-        dots: &'a [Option<Face>],
+        dots: &'a [Option<DebugMark>],
     },
     /// A thin line along the pane's middle, on whole pixels, in `ink`'s foreground, from its left edge
     /// to its right, with `above`'s background over it and `below`'s under it: one of a composer's,

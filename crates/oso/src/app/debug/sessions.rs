@@ -15,7 +15,7 @@
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use oso_core::buffer::BufferId;
 use oso_core::editor::{DebugStep, VisitColumn};
@@ -29,6 +29,7 @@ use oso_platform::process::Executable;
 use super::Done;
 use super::look;
 use super::program::{self, Named, Program};
+use super::shown::Fates;
 use crate::app::shell_command::text::Decoder;
 use crate::app::{App, UserEvent};
 use crate::git::TrustedRoot;
@@ -57,6 +58,12 @@ pub(super) struct Live {
     text: Decoder,
     /// The rows sent for each file.
     sent: HashMap<PathBuf, Vec<u32>>,
+    /// What became of them.
+    pub(super) fates: Fates,
+    pub(super) started: Instant,
+    /// The stop whose place is known, with the file and the row in the text built from, if in a file of the
+    /// project.
+    stands: Option<(u64, (PathBuf, usize))>,
 }
 
 impl Live {
@@ -66,6 +73,24 @@ impl Live {
 
     pub(super) fn name(&self) -> &str {
         &self.name
+    }
+
+    pub(super) fn number(&self) -> u64 {
+        self.number
+    }
+
+    pub(super) fn state(&self) -> &State {
+        &self.state
+    }
+
+    /// The file and the row in the text built from where the program stands, once known, if in a file of the
+    /// project.
+    pub(super) fn stands(&self) -> Option<&(PathBuf, usize)> {
+        let State::Standing(stand) = &self.state else {
+            return None;
+        };
+        let (stop, at) = self.stands.as_ref()?;
+        (*stop == stand.number).then_some(at)
     }
 
     /// Asks the program and its debugger to end, once.
@@ -127,8 +152,7 @@ impl App {
         self.editor.empty_debug_output(output);
         self.editor.append_debug_output(output, &head);
         self.editor.set_debugging(output, true);
-        self.editor
-            .echo_withheld_text(format!("Debugging {name}\u{2026}"));
+        self.editor.echo_withheld_text(starts(&name));
         self.debugger.live.push(Live {
             number,
             trust,
@@ -141,6 +165,9 @@ impl App {
             ending: false,
             text: Decoder::default(),
             sent: HashMap::new(),
+            fates: Fates::default(),
+            started: Instant::now(),
+            stands: None,
         });
         self.send_breakpoints_to(self.debugger.live.len() - 1);
     }
@@ -318,12 +345,14 @@ impl App {
                     }
                     Answer::Threads(_) | Answer::Scopes(_) | Answer::Variables(_) => {}
                 },
-                News::Placed(file, Err(why)) => {
+                News::Placed(file, placed) => {
+                    live.fates.placed(&file, &placed);
+                    let Err(why) = placed else { continue };
                     let place = oso_dap::limits::shown(&file.path().display().to_string(), 1024);
                     let why = oso_dap::limits::shown(&why, 1024);
                     text += &format!("No breakpoint is placed in {place}: {why}\n");
                 }
-                News::Placed(_, Ok(_)) | News::Moved(_) => {}
+                News::Moved(placed) => live.fates.moved(&placed),
             }
         }
         let (output, root) = (live.output, live.root().to_owned());
@@ -362,9 +391,9 @@ impl App {
         if live.told.replace(stand.number) == Some(stand.number) {
             return;
         }
+        // Where it stands is told once that is known; the header says until then that it does.
         if let Some(thread) = stand.stopped.thread {
-            live.session
-                .order(stand.number, Order::Frames { thread, from: 0 });
+            return (live.session).order(stand.number, Order::Frames { thread, from: 0 });
         }
         let said = format!("{} stopped: {}", live.name, words(stand.stopped.why));
         self.editor.echo_withheld_text(said);
@@ -372,7 +401,7 @@ impl App {
 
     /// Goes to the line where a program stands, if it stands there still.
     pub(super) fn debug_stands(&mut self, place: &StopPlace) {
-        let live = (self.debugger.live.iter()).find(|live| {
+        let live = (self.debugger.live.iter_mut()).find(|live| {
             live.number == place.session
                 && matches!(&live.state, State::Standing(at) if at.number == place.stop)
         });
@@ -385,6 +414,8 @@ impl App {
             return self.editor.echo_withheld_text(said);
         };
         let row = *row as usize;
+        live.stands = Some((place.stop, (path.clone(), row)));
+        let (program, root) = (live.name.clone(), live.root().to_owned());
         let (now, moved) = self.editor.line_since_built(path, row);
         let name = path.file_name().unwrap_or_default().to_string_lossy();
         let name = oso_dap::limits::shown(&name, MAX_NAME);
@@ -393,11 +424,11 @@ impl App {
         } else {
             ""
         };
-        let said = format!("{} stopped at {name}:{}{near}: {why}", live.name, now + 1);
+        let mut said = format!("{} stopped at {name}:{}{near}: {why}", program, now + 1);
         let (window, _) = self.editor.tiled();
         let here = window.buffer();
         let in_code = (self.editor.buffer(here)).is_some_and(|buffer| buffer.path().is_some());
-        if in_code && self.editor.prompt().is_none() && self.debug_root(here) == live.root() {
+        if in_code && self.editor.prompt().is_none() && self.debug_root(here) == root {
             let column = VisitColumn::Chars(0);
             (self.editor).request_visit_at_column(
                 path.clone(),
@@ -406,7 +437,15 @@ impl App {
                 column,
             );
             self.serve_files();
+            if marks_tell(place.why, moved) {
+                self.show_debug_rows();
+                let starts = starts(&program);
+                return self.editor.clear_echo_saying(&starts);
+            }
+        } else {
+            said += " (C-c b has the debugger's keys)";
         }
+        self.show_debug_rows();
         self.editor.echo_withheld_text(said);
     }
 
@@ -479,6 +518,17 @@ fn order(by: DebugStep, thread: i64) -> Order {
     }
 }
 
+/// What is said as the program `name` starts.
+fn starts(name: &str) -> String {
+    format!("Debugging {name}\u{2026}")
+}
+
+/// Whether the band, the arrow and the header say all there is of a stop the person looks at, so that no
+/// message covers the code at each step (ADR 0371).
+fn marks_tell(why: Why, moved: bool) -> bool {
+    !moved && matches!(why, Why::Breakpoint | Why::Step | Why::Pause | Why::Entry)
+}
+
 /// Why a program stands, for a person.
 fn words(why: Why) -> &'static str {
     match why {
@@ -496,4 +546,20 @@ fn within(root: &Path, path: &Path) -> Option<PathBuf> {
     let root = fs::canonicalize(root).ok()?;
     let path = fs::canonicalize(path).ok()?;
     (path.starts_with(&root) && path.is_file()).then_some(path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_stop_in_view_is_said_only_if_the_marks_leave_something_out() {
+        for why in [Why::Breakpoint, Why::Step, Why::Pause, Why::Entry] {
+            assert!(marks_tell(why, false), "{why:?}");
+            assert!(!marks_tell(why, true), "{why:?} on a line that moved");
+        }
+        for why in [Why::Exception, Why::Other] {
+            assert!(!marks_tell(why, false), "{why:?}");
+        }
+    }
 }

@@ -7,7 +7,7 @@
 //!   drawn as a lock where marks are images), the name and the mode, dimmed.
 //! - **Right:** what waits for the person, as a [`chip`] while the window is selected, the frame's marks, then groups two blanks apart, a dot between the parts of one
 //!   (ADR 0326): the state (the language server and its counts, a terminal's title or a session's
-//!   usage, what waits for the person, a Flutter app, an update of oso's); the position and the region's size while one shows; the
+//!   usage, what waits for the person, a Flutter app, a run, a program under the debugger, an update of oso's); the position and the region's size while one shows; the
 //!   project and the space; the encoding unless it is `UTF-8 LF`; `Def`; and a review's key for
 //!   its keys.
 //! - **Strengths (ADR 0354):** the selected window's name is bold; at the right the state is quiet,
@@ -259,7 +259,7 @@ const PER_SEGMENT: usize = SEGMENT_SPANS + 1;
 const SEGMENT_SPANS: usize = 4;
 
 /// The right group's segments.
-const SEGMENTS: usize = 15;
+const SEGMENTS: usize = 16;
 /// Where the note is among them.
 const NOTE_AT: usize = 2;
 /// Where the error and warning counts are among them, which a window not selected keeps.
@@ -267,10 +267,10 @@ const COUNTS_AT: usize = 1;
 /// Where what waits is among them, and `still` for a device's window that is not selected.
 const WAITS_AT: usize = 3;
 /// Where an update of oso's is among them (ADR 0212).
-const UPDATE_AT: usize = 6;
+const UPDATE_AT: usize = 7;
 /// The group each is in (ADR 0326): the state, the position, where the window belongs, the
 /// encoding, what comes after, and a review's key.
-const GROUPS: [u8; SEGMENTS] = [0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 2, 3, 4, 5];
+const GROUPS: [u8; SEGMENTS] = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 2, 3, 4, 5];
 
 /// The groups that are looked up, not read: the position, and where the window belongs (ADR 0354).
 const FAINT: [u8; 2] = [1, 2];

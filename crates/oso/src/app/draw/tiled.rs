@@ -108,9 +108,9 @@ pub(super) struct WindowCells {
 }
 
 impl WindowCells {
-    /// Shows no breakpoint in a frame an agent sees (ADR 0371).
-    pub(super) fn hide_breakpoints(&mut self) {
-        self.signs.hide_breakpoints();
+    /// Shows no breakpoint and no stopped line in a frame an agent sees (ADR 0371).
+    pub(super) fn hide_debugger(&mut self) {
+        self.signs.hide_debugger();
     }
 
     /// Fills in what the window `id` draws now; `bands` are `*Spaces*`' (ADR 0140).
@@ -157,7 +157,7 @@ impl WindowCells {
         // A conflict's markers are faded, as unnecessary code is (ADR 0335).
         (self.diagnostics.unnecessary).extend_from_slice(&self.review.markers);
         self.copy.fill((editor, terms), (id, screen));
-        self.signs.fill(&self.gutter);
+        (self.signs).fill(&self.gutter, editor.stopped_line_cells(id, screen));
         self.band.clear();
         self.band.extend(editor.current_line_cells(id, screen));
         self.pane

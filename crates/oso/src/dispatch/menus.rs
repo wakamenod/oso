@@ -12,7 +12,7 @@ use oso_core::editor::{Editor, ReviewRequest};
 use oso_core::key::KeyPress;
 use oso_core::keymap::{Binding, Layers, is_cancel};
 use oso_core::menu::{
-    Definition, ForeignKeys, HeadAction, Lookup, MAX_DEPTH, MenuId, Menus, Open, Stay,
+    Definition, ForeignKeys, HeadAction, Lookup, MAX_DEPTH, MenuId, Menus, Open, Stay, WHOLE,
     builds_prefix,
 };
 
@@ -281,6 +281,10 @@ impl Dispatcher {
                 return InMenu::Done(self.close_level());
             }
             Lookup::Unbound if keys == [RET] => notes.ret_head(&definition),
+            Lookup::Unbound if keys == [WHOLE] && self.resize_menu(Open::flip_size) => {
+                self.forget_keys(editor);
+                return InMenu::Done(redraw());
+            }
             Lookup::Unbound => None,
         };
         match head.map(|head| (head, notes.now(head))) {
@@ -292,6 +296,14 @@ impl Dispatcher {
             }
             Some((_, HeadNow::Hidden)) | None => self.foreign(editor, &definition, keys),
         }
+    }
+
+    /// Has the menu on top become one line or whole by `resize`, and be laid out again if it did.
+    fn resize_menu(&mut self, resize: fn(&mut Open) -> bool) -> bool {
+        let top = self.menus.open.as_mut().and_then(|s| s.levels.last_mut());
+        let resized = top.is_some_and(|level| resize(&mut level.open));
+        self.menus.changes += u64::from(resized);
+        resized
     }
 
     /// The menu on top, as the set it came from holds it. The set always holds it, as a level
@@ -403,6 +415,8 @@ impl Dispatcher {
                 let args = Args::with_prefix(count.or(prefix));
                 if definition.stay(head) == Stay::Exit {
                     self.menus.close();
+                } else {
+                    self.resize_menu(Open::shrink);
                 }
                 let invocation = Invocation {
                     switches: &switches,

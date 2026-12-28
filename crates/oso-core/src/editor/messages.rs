@@ -332,17 +332,23 @@ impl Editor {
     /// Echoes `text` if the echo area is empty or still says `before`, so that a line that says
     /// how far something has come never covers news: a long run's time (ADR 0127).
     pub fn echo_unless_news(&mut self, before: &str, text: impl Into<String>) {
-        self.echo_kind_unless_news(before, text.into(), Said::Plain);
+        self.echo_kind_unless_news(before, (text.into(), false), Said::Plain);
     }
 
-    pub(super) fn echo_kind_unless_news(&mut self, before: &str, text: String, said: Said) {
+    /// [`Self::echo_unless_news`] of a text, `withheld` from agents or not, as a line of the kind `said`.
+    pub(super) fn echo_kind_unless_news(
+        &mut self,
+        before: &str,
+        (text, withheld): (String, bool),
+        said: Said,
+    ) {
         let quiet = self
             .echo
             .line
             .as_ref()
             .is_none_or(|echo| echo.text == before);
         if quiet && self.keys_in_progress.is_empty() && self.prompts.is_empty() {
-            self.echo_alone(text, false, said);
+            self.echo_alone(text, withheld, said);
         }
     }
 

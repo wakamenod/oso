@@ -4,11 +4,11 @@
 //! Must not depend on: the GPU; panes are plain data.
 
 use oso_core::buffer::Buffer;
-use oso_core::editor::Editor;
-use oso_core::frame::{CellRect, FrameSize};
+use oso_core::editor::{DebugRequest, Editor};
+use oso_core::frame::{CellRect, FloatFamily, FrameSize};
 use oso_core::key::KeySequence;
 use oso_core::keymap::Keymap;
-use oso_core::menu::{Definition, Head, HeadAction, Menus, Note, Notes, Open, Stay};
+use oso_core::menu::{self, Definition, Head, HeadAction, Menus, Note, Notes, Open, Stay};
 use oso_render::{Face, FloatFill, Layer, PaneContent};
 
 use super::super::{Cells, statuses_into, with_frame};
@@ -320,6 +320,92 @@ fn the_toggles_float_shows_each_toggles_state_and_the_theme() {
     assert!(!row("whitespace cleanup").contains('['));
     // The theme's note, in a column of its own, names the theme drawn now, padded.
     assert!(rows.iter().any(|row| row.contains("dusk ")), "{rows:?}");
+}
+
+/// The rows of the debugger's menu as `d` draws it, and where its panel is.
+fn debug_menu(d: &Dispatcher, editor: &Editor) -> (Vec<String>, CellRect) {
+    let (floats, ..) = drawn(d, editor);
+    let rows = (floats.iter())
+        .filter(|(_, layer, ..)| *layer == Layer::FLOAT_CONTENT)
+        .flat_map(|(.., rows)| rows.iter())
+        .map(|row| row.iter().map(|(text, _)| text.as_str()).collect())
+        .collect();
+    let layout = d.menu().map(|menu| {
+        let area = editor.float_anchor(FloatFamily::List);
+        let definition = menu.open().definition();
+        if menu.open().is_strip() {
+            menu::strip(definition, area).outer
+        } else {
+            menu::layout(definition, &oso_core::menu::Notes::default(), &[], 0, area).outer
+        }
+    });
+    (rows, layout.unwrap())
+}
+
+/// Once one steps, the debugger's menu is one line at the bottom; `?` makes it whole, and it stays so for the
+/// next step (ADR 0371).
+#[test]
+fn the_debuggers_menu_is_one_line_once_one_steps_until_asked_for_whole() {
+    let mut d = Dispatcher::new();
+    let mut editor = Editor::with_buffer(Buffer::from_text("a.txt", "abc"));
+    editor.set_frame_size(FrameSize {
+        rows: 30,
+        columns: 100,
+    });
+    let mut keys = |editor: &mut Editor, keys: &str| {
+        d.handle_keys(editor, keys.parse::<KeySequence>().unwrap().0);
+        debug_menu(&d, editor)
+    };
+    let (rows, whole) = keys(&mut editor, "C-c b");
+    assert!(rows.iter().any(|row| row.contains("next line")), "{rows:?}");
+    assert!(whole.rows > 5);
+    let (rows, line) = keys(&mut editor, "n");
+    assert_eq!(
+        rows,
+        [
+            "n next",
+            "s into",
+            "f out",
+            "c continue",
+            "z pause",
+            "k quit",
+            "? all"
+        ]
+    );
+    let area = editor.float_anchor(FloatFamily::List);
+    assert_eq!((line.row, line.rows), (area.row + area.rows - 1, 1));
+    assert_eq!(keys(&mut editor, "s"), (rows.clone(), line));
+    let (again, _) = keys(&mut editor, "?");
+    assert!(again.iter().any(|row| row.contains("next line")));
+    assert!(
+        keys(&mut editor, "n").0.len() > rows.len(),
+        "it stays whole"
+    );
+    assert_eq!(keys(&mut editor, "?").0, rows);
+    let steps = editor.take_debug_requests().len();
+    assert_eq!(steps, 3, "each step was asked for");
+}
+
+/// A key that the line has no room to name works all the same (ADR 0371).
+#[test]
+fn a_key_left_out_of_a_narrow_line_still_works() {
+    let mut d = Dispatcher::new();
+    let mut editor = Editor::with_buffer(Buffer::from_text("a.txt", "abc"));
+    editor.set_frame_size(FrameSize {
+        rows: 30,
+        columns: 40,
+    });
+    d.handle_keys(&mut editor, "C-c b n".parse::<KeySequence>().unwrap().0);
+    let (rows, _) = debug_menu(&d, &editor);
+    assert_eq!(rows.first().map(String::as_str), Some("n next"));
+    assert_eq!(rows.last().map(String::as_str), Some("? all"));
+    assert!(!rows.iter().any(|row| row == "k quit"), "{rows:?}");
+    editor.take_debug_requests();
+    d.handle_keys(&mut editor, "k".parse::<KeySequence>().unwrap().0);
+    assert!(matches!(
+        editor.take_debug_requests()[..],
+        [DebugRequest::Quit { .. }]
+    ));
 }
 
 /// The line of a menu over a page cuts after the page's site, or names none (ADR 0313).
