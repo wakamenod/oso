@@ -10,7 +10,8 @@
 //!   attributes: the defun starts after them, on the line its head is on, as one found by its line
 //!   does (ADR 0343, ADR 0346, ADR 0356, ADR 0359). So do PHP's after its attributes (ADR 0366). So does Kotlin's after its context parameters.
 //! - `@definition.mark` is no definition: one of the previews a function stands for (ADR 0360). Nor is
-//!   `@definition.test`, which says that the function after it, or at it, is a test (ADR 0361).
+//!   `@definition.test`, which says that the function after it, or at it, is a test (ADR 0361), nor
+//!   `@definition.case` and `@definition.suite`, a call that is a test or holds some.
 //! - A Dockerfile's tree has no node for a stage, only its `FROM` line: where each ends is worked
 //!   out from where the next starts, once all is highlighted (ADR 0349).
 //! - A Makefile's rule goes on over the blank lines after its recipe, and over a conditional there

@@ -57,6 +57,11 @@ pub enum DefunKind {
     /// What says that a function is a test (ADR 0361): no definition either, and only among
     /// [`Defuns::marks`]. In Rust the attribute before the function, else the function itself.
     Test,
+    /// A call that is a test, as `it("adds", …)`, named by what it says; with no name where that is
+    /// made as it runs (ADR 0361). Only among [`Defuns::marks`], as the next.
+    Case,
+    /// A call that holds such tests, as `describe("sums", …)`.
+    Suite,
 }
 
 impl DefunKind {
@@ -79,7 +84,8 @@ impl DefunKind {
             Self::Element => "element",
             Self::Block => "block",
             Self::Preview | Self::Mark => "preview",
-            Self::Test => "test",
+            Self::Test | Self::Case => "test",
+            Self::Suite => "suite",
         }
     }
 }
@@ -129,7 +135,8 @@ impl Defuns {
         self.defuns.iter()
     }
 
-    /// The marks, by start: each before the definition it belongs to, or on it, and none inside another.
+    /// The marks, by start: each before the definition it belongs to, or on it. None is inside
+    /// another but a [`DefunKind::Case`] and a [`DefunKind::Suite`], the outer first.
     pub fn marks(&self) -> impl Iterator<Item = &Defun> + '_ {
         self.marks.iter()
     }
@@ -168,9 +175,10 @@ impl Defuns {
         if self.overflowed {
             return;
         }
-        let (marks, defuns) = found
-            .into_iter()
-            .partition(|d| matches!(d.kind, DefunKind::Mark | DefunKind::Test));
+        let (marks, defuns) = found.into_iter().partition(|d| {
+            use DefunKind::{Case, Mark, Suite, Test};
+            matches!(d.kind, Mark | Test | Case | Suite)
+        });
         put(&mut self.defuns, &piece, defuns);
         put(&mut self.marks, &piece, marks);
         if self.defuns.len().max(self.marks.len()) > MAX_DEFUNS {

@@ -333,6 +333,19 @@ Built on 2026-12-28, from pictures (the author, 2026-12-28).
   `src/main.rs` is named with its crate, by the program's name, as a workspace has several.
 - **Its limits:** 1,000 failures. A test that gives an `Err` tells no place, so it has its program's name in place of one.
 
+## Step 5a, as built: the tests in files of Python, Ruby, JavaScript and TypeScript
+
+Built on 2026-12-28. Nothing runs them yet.
+
+- **Marks beside the definitions,** as Rust's and Go's: `imenu`, the motions and an agent's outline see nothing new.
+- **Python:** a function whose name starts with `test`, with the classes around it, from its decorators on. **Ruby:** a method
+  whose name starts with `test_`. One in another function is none.
+- **A call can be a test by itself,** with the calls around it that hold tests: `it`, `test`, `specify` and `example` with a block in
+  Ruby, in `describe` or `context`; `it` and `test`, also with `.only`, `.skip` and the like, in `describe` or `suite` in JavaScript and TypeScript.
+- **A name is what its literal says,** or a Ruby constant's. One that is made as the test runs, as `"each #{n}"` or those of `it.each`,
+  is known to be there without a name: were it left out, the test above it would run in its place.
+- **Not seen:** a name in a variable with a function in another, tests that a method of the project's own makes, and those in a `.vue` file.
+
 ## Changes to accepted ADRs
 
 Each holds from the step that builds it.

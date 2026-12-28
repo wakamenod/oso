@@ -3,13 +3,15 @@
 //! Must not depend on: `command` or `keymap`, files, or what a tool calls a test. The file's own
 //! place in its package, and so a test's whole name, is the host's to know.
 //!
-//! - A test is the function that a mark of the worker's report is on or before: nothing is parsed here, and a buffer that
-//!   may hold secrets has none.
-//! - One inside a function or an `impl` is no test, as Rust's harness never runs it. One under a
+//! - A test is the function that a mark of the worker's report is on or before, or a call that is one
+//!   by itself, as `it("adds", …)`: nothing is parsed here, and a buffer that may hold secrets has none.
+//! - One inside a function or an `impl` is no test, as no harness runs it. One under a
 //!   `cfg` is, on or off: whether it is built is the tool's to know.
 //! - A name too long, or in too many modules, is left out, never cut: a part of a name is another
-//!   test's.
+//!   test's. A call whose name is made as it runs, or is too long, is one with an empty name: left out,
+//!   the test above it would run in its place.
 
+use std::iter::Peekable;
 use std::ops::Range;
 
 use crate::buffer::BufferId;
@@ -29,12 +31,15 @@ const MAX_NAME: usize = 255;
 /// A test in a buffer.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NamedTest {
-    /// Its function's name.
+    /// Its function's name, or what its call says; empty where a call's is not known by reading.
     pub name: String,
-    /// The modules around it in the file, the outermost first.
+    /// The modules and classes around its function in the file, or the calls around its call that
+    /// hold tests, the outermost first; one is empty as a name is.
     pub modules: Vec<String>,
-    /// From the attribute that says so, if one does, to its function's end.
+    /// From the attribute that says so, if one does, to its function's end; or its call.
     pub range: Range<usize>,
+    /// Whether it is a call, not a function.
+    pub call: bool,
 }
 
 impl Editor {
@@ -48,49 +53,110 @@ impl Editor {
 
 /// The tests that `defuns` marks in `text`.
 fn tests_of(text: &Rope, defuns: &Defuns) -> Vec<NamedTest> {
-    let name = |range: &Range<usize>| {
-        let fits = !range.is_empty() && range.len() <= MAX_NAME;
-        fits.then(|| text.slice(range.clone()).to_string())
+    let mut functions = Functions {
+        text,
+        coming: defuns.iter().peekable(),
+        around: Vec::new(),
+        last: None,
     };
-    let mut coming = defuns.iter().peekable();
-    // What the mark at hand is in, the outermost first.
-    let mut around: Vec<&Defun> = Vec::new();
+    // The calls that hold the mark at hand, the outermost first.
+    let mut suites: Vec<&Defun> = Vec::new();
     let mut tests: Vec<NamedTest> = Vec::new();
-    // The function of the last test: one with two such attributes has two marks.
-    let mut last = None;
-    for mark in defuns.marks().filter(|mark| mark.kind == DefunKind::Test) {
+    for mark in defuns.marks() {
+        if tests.len() == MAX_TESTS {
+            break;
+        }
+        match mark.kind {
+            DefunKind::Test => tests.extend(functions.test(mark)),
+            DefunKind::Case | DefunKind::Suite => {
+                suites.retain(|outer| mark.range.start < outer.range.end);
+                if mark.kind == DefunKind::Suite {
+                    suites.push(mark);
+                } else if suites.len() <= MAX_MODULES {
+                    let said = |mark: &Defun| said(text, &mark.name).unwrap_or_default();
+                    tests.push(NamedTest {
+                        name: said(mark),
+                        modules: suites.iter().map(|outer| said(outer)).collect(),
+                        range: mark.range.clone(),
+                        call: true,
+                    });
+                }
+            }
+            _ => {}
+        }
+    }
+    tests
+}
+
+/// Finds the functions that marks say are tests, for one mark after the other.
+struct Functions<'a, I: Iterator<Item = &'a Defun>> {
+    text: &'a Rope,
+    coming: Peekable<I>,
+    /// What the mark at hand is in, the outermost first.
+    around: Vec<&'a Defun>,
+    /// The function of the last test: one with two such attributes has two marks.
+    last: Option<usize>,
+}
+
+impl<'a, I: Iterator<Item = &'a Defun>> Functions<'a, I> {
+    fn test(&mut self, mark: &Defun) -> Option<NamedTest> {
         let at = mark.range.start;
-        while let Some(defun) = coming.next_if(|defun| defun.range.start < at) {
+        let around = &mut self.around;
+        while let Some(defun) = self.coming.next_if(|defun| defun.range.start < at) {
             around.retain(|outer| defun.range.start < outer.range.end);
             around.push(defun);
         }
         around.retain(|outer| at < outer.range.end);
-        if tests.len() == MAX_TESTS {
-            break;
-        }
         // The first definition at the mark or after it, in the same module.
-        let Some(own) = coming.peek().filter(|own| {
+        let own = self.coming.peek().filter(|own| {
             let inside = |outer: &&Defun| own.range.end <= outer.range.end;
-            own.kind == DefunKind::Function && around.last().is_none_or(inside)
-        }) else {
-            continue;
-        };
-        if last.replace(own.range.start) == Some(own.range.start)
+            matches!(own.kind, DefunKind::Function | DefunKind::Method)
+                && around.last().is_none_or(inside)
+        })?;
+        let holds = |outer: &&Defun| matches!(outer.kind, DefunKind::Module | DefunKind::Type);
+        if self.last.replace(own.range.start) == Some(own.range.start)
             || around.len() > MAX_MODULES
-            || around.iter().any(|outer| outer.kind != DefunKind::Module)
+            || !around.iter().all(holds)
         {
-            continue;
+            return None;
         }
+        let name = |range: &Range<usize>| {
+            let fits = !range.is_empty() && range.len() <= MAX_NAME;
+            fits.then(|| self.text.slice(range.clone()).to_string())
+        };
         let modules: Option<Vec<String>> = around.iter().map(|outer| name(&outer.name)).collect();
-        if let Some((name, modules)) = name(&own.name).zip(modules) {
-            tests.push(NamedTest {
-                name,
-                modules,
-                range: at..own.range.end,
-            });
+        Some(NamedTest {
+            name: name(&own.name)?,
+            modules: modules?,
+            range: at..own.range.end,
+            call: false,
+        })
+    }
+}
+
+/// What the name at `range` says as the code runs: a literal's text, or the name of a constant.
+/// `None` where only running tells it.
+fn said(text: &Rope, range: &Range<usize>) -> Option<String> {
+    if range.is_empty() || range.len() > MAX_NAME {
+        return None;
+    }
+    let name = text.slice(range.clone()).to_string();
+    let Some(quote) = name.chars().next().filter(|c| "\"'`".contains(*c)) else {
+        return Some(name);
+    };
+    let inner = name.strip_prefix(quote)?.strip_suffix(quote)?;
+    let mut said = String::new();
+    let mut chars = inner.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            // `\'` is the quote; what a letter after it stands for differs by language.
+            '\\' => said.push(chars.next().filter(char::is_ascii_punctuation)?),
+            // `${…}` and `#{…}` are filled in as it runs.
+            '$' | '#' if quote != '\'' && chars.peek() == Some(&'{') => return None,
+            c => said.push(c),
         }
     }
-    tests
+    (!said.is_empty()).then_some(said)
 }
 
 #[cfg(test)]

@@ -20,3 +20,14 @@
 
 (function_definition
   name: (identifier) @name) @definition.function
+
+; A test (ADR 0361): a mark beside its function's definition, from its decorators on, by the start of its
+; name, as unittest and pytest go by. Which of them runs a class's is not told here.
+((function_definition
+  name: (identifier) @name) @definition.test
+  (#match? @name "^test"))
+
+((decorated_definition
+  definition: (function_definition
+    name: (identifier) @name)) @definition.test
+  (#match? @name "^test"))
