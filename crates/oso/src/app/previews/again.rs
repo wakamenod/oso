@@ -41,13 +41,22 @@ const MAX_FILES: usize = 20_000;
 /// A file's size and the time it was written.
 type Stamp = (u64, SystemTime);
 
+/// What takes the place of the build's.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct Rebuilt {
+    /// The build's library with the code of the app it is for. Another app may still hold the old code.
+    pub(super) app: PathBuf,
+    /// Each library of the build that has the file, with the new one.
+    pub(super) libraries: Vec<(PathBuf, PathBuf)>,
+}
+
 /// What is known of the builds in one folder, in this run of oso.
 #[derive(Default)]
 pub(super) struct Last {
     steps: Steps,
-    /// The files of the last build, if it went well and none was written since it began, but for those
-    /// the build wrote itself.
-    files: Option<HashMap<PathBuf, Stamp>>,
+    /// The files of the last build, if it went well. One written since it began, but by the build itself,
+    /// has no stamp: what the build had of it is not known.
+    files: Option<HashMap<PathBuf, Option<Stamp>>>,
 }
 
 impl Last {
@@ -57,14 +66,14 @@ impl Last {
         &mut self.steps
     }
 
-    /// The whole build in `data`, `begun` then, went well.
+    /// The whole build in `data` went well. Before `begun` nothing of the project was read for it.
     pub(super) fn went(&mut self, data: &Path, begun: SystemTime) {
-        self.files = self.compiled(data).and_then(|modules| {
+        self.files = self.compiled(data).map(|modules| {
             let files = modules.into_values().flatten();
             let stamps = files.map(|file| {
                 let its_own = plain(&file).starts_with(plain(data));
-                let stamp = stamp(&file).filter(|(_, written)| its_own || *written < begun)?;
-                Some((file, stamp))
+                let stamp = stamp(&file).filter(|(_, written)| its_own || *written < begun);
+                (file, stamp)
             });
             stamps.collect()
         });
@@ -82,35 +91,28 @@ impl Last {
         modules.collect()
     }
 
-    /// Whether none of the files but `edited` changed since the last build, which had it.
+    /// Whether none of the files but `edited` changed since the last build, which had it. That one is
+    /// compiled again, so what the build had of it does not matter.
     fn is_alone(&self, edited: &Path) -> bool {
         self.files.as_ref().is_some_and(|files| {
             files.keys().any(|file| plain(file) == plain(edited))
                 && (files.iter())
-                    .all(|(file, was)| plain(file) == plain(edited) || stamp(file) == Some(*was))
+                    .all(|(file, was)| plain(file) == plain(edited) || is_as(file, *was))
         })
     }
 
-    /// Builds the `edited` file again in the folder of `place`: each library of the build that has it, with
-    /// the one that takes its place. `Ok(None)` if only `xcodebuild` can say.
+    /// Builds the `edited` file again in the folder of `place`. `Ok(None)` if only `xcodebuild` can say.
     ///
     /// # Errors
     ///
     /// Only [`Failed::Stopped`].
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "called once a picture is drawn after an edit (ADR 0360, step 6c)"
-        )
-    )]
     pub(super) fn build(
         &self,
         xcrun: &Tool,
         place: &BuildDir,
         edited: &Path,
         by: Run<'_>,
-    ) -> Result<Option<Vec<(PathBuf, PathBuf)>>, Failed> {
+    ) -> Result<Option<Rebuilt>, Failed> {
         let until = Instant::now() + LIMIT;
         let built = self.built(xcrun, place, edited, by, until);
         match by.handle.stopped() || by.trust.revoked() {
@@ -126,7 +128,7 @@ impl Last {
         edited: &Path,
         by: Run<'_>,
         until: Instant,
-    ) -> Option<Vec<(PathBuf, PathBuf)>> {
+    ) -> Option<Rebuilt> {
         if !self.is_alone(edited) {
             return None;
         }
@@ -172,10 +174,11 @@ impl Last {
             let in_time = |list: &Path| {
                 (Instant::now() < until && !by.handle.stopped()).then(|| read(list))?
             };
-            let plan = libraries(&data)
-                .iter()
-                .find_map(|library| quick::links(&self.steps, &object, library, folders, &in_time));
-            let Some(Plan { links, libraries }) = plan else {
+            let plan = libraries(&data).into_iter().find_map(|app| {
+                let plan = quick::links(&self.steps, &object, &app, folders, &in_time)?;
+                Some((app, plan))
+            });
+            let Some((app, Plan { links, libraries })) = plan else {
                 continue;
             };
             start(&compile, &mut |_| {})?;
@@ -192,7 +195,8 @@ impl Last {
                 fs::symlink_metadata(new).is_ok_and(|found| found.is_file())
             };
             // One that another file changed under is half of each.
-            return (libraries.iter().all(there) && self.is_alone(edited)).then_some(libraries);
+            return (libraries.iter().all(there) && self.is_alone(edited))
+                .then_some(Rebuilt { app, libraries });
         }
         None
     }
@@ -206,6 +210,11 @@ fn make_places(args: &[String], own: &Path) -> io::Result<()> {
         }
     }
     Ok(())
+}
+
+/// Whether `file` is as it `was`, which is known.
+fn is_as(file: &Path, was: Option<Stamp>) -> bool {
+    was.is_some() && stamp(file) == was
 }
 
 fn stamp(file: &Path) -> Option<Stamp> {

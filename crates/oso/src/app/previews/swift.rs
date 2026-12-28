@@ -3,13 +3,18 @@
 //!
 //! Must not depend on: the editor or the UI thread, which only stops a drawing or leaves it.
 //!
+//! - **After the person's save of one file,** its picture may come from that file built alone (step 6c). The
+//!   whole build always runs after it, and its picture counts.
 //! - One drawing at a time, so that the next waits until all of the last has ended.
 //! - The picture is written in a folder of this oso's, as the build's own is for whoever builds next.
 
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, SystemTime};
+
+use oso_platform::file_meta::open_regular_here;
 
 use super::again::Last;
 use super::build::{self, Failed, Handle, Tool};
@@ -28,6 +33,9 @@ const PICTURES: &str = "previews/pictures";
 /// How long after its start oso looks for old build folders, so that it has started by then.
 const START: Duration = Duration::from_secs(30);
 
+/// The largest pictures that are compared.
+const MAX_COMPARED: u64 = 64 * 1024 * 1024;
+
 const OUTSIDE: &str = "The file is not in the project's folder.";
 
 /// What is drawn: one preview, as the file on disk has it.
@@ -41,7 +49,13 @@ pub(super) struct Job {
     pub(super) key: Key,
     /// How many pixels a point has.
     pub(super) scale: u8,
+    /// The one file the person saved, if that is why it is drawn: then the picture of that file built
+    /// alone may come first.
+    pub(super) edited: Option<PathBuf>,
 }
+
+/// Gets the picture of the edited file built alone, before the whole build runs.
+type Quick<'a> = &'a dyn Fn(PathBuf, Arc<Folder>);
 
 /// This oso's folder for pictures, and whose turn it is.
 pub(super) struct Place {
@@ -84,10 +98,11 @@ impl Place {
 }
 
 /// Draws `job` on a thread of its own, and gives `ended` what it came to, with the folder its
-/// picture is in.
+/// picture is in. Before that, `quick` may get a picture that is still to be checked.
 pub(super) fn start(
     job: Job,
     place: Arc<Place>,
+    quick: impl Fn(PathBuf, Arc<Folder>) + Send + 'static,
     ended: impl FnOnce(Ended, Option<Arc<Folder>>) + Send + 'static,
 ) -> Result<Arc<Handle>, String> {
     let handle = Arc::new(Handle::default());
@@ -104,8 +119,10 @@ pub(super) fn start(
                 Ok(tools) => tools,
                 Err(why) => return ended(Ended::Failed(why), None),
             };
-            let draws =
-                |folder: &mut _| told(&job.key, draw(&job, &tools, &place, &theirs, folder));
+            let draws = |folder: &mut _| {
+                let drew = draw(&job, &tools, (&place, folder), &theirs, &quick);
+                told(&job.key, drew)
+            };
             let (drew, folder) = fallen_too(draws);
             ended(drew, folder);
             BUILDS.sweep(&tools.state, SystemTime::now());
@@ -127,23 +144,24 @@ pub(in crate::app) fn sweep_after_start() {
     }
 }
 
-fn told(key: &Key, drew: Result<PathBuf, Failed>) -> Ended {
+fn told(key: &Key, drew: Result<Option<PathBuf>, Failed>) -> Ended {
     match drew {
-        Ok(picture) => Ended::Drew(vec![(key.clone(), Drawn::Picture(picture))]),
+        Ok(None) => Ended::Same(key.clone()),
+        Ok(Some(picture)) => Ended::Drew(vec![(key.clone(), Drawn::Picture(picture))]),
         Err(Failed::Stopped) => Ended::Stopped,
         Err(Failed::Because(why)) => Ended::Failed(why),
         Err(Failed::Scheme(why)) => Ended::OtherScheme(why),
     }
 }
 
-/// Draws `job` to a file in a new `folder`.
+/// Draws `job` to a file in a new `folder`. `None` if that is the picture that `quick` got.
 fn draw(
     job: &Job,
     tools: &Tools,
-    place: &Place,
+    (place, folder): (&Place, &mut Option<Arc<Folder>>),
     handle: &Handle,
-    folder: &mut Option<Arc<Folder>>,
-) -> Result<PathBuf, Failed> {
+    quick: Quick<'_>,
+) -> Result<Option<PathBuf>, Failed> {
     let mut lasts = place.turn.lock().unwrap_or_else(PoisonError::into_inner);
     let stopped = || handle.stopped() || job.trust.revoked();
     if stopped() {
@@ -157,7 +175,7 @@ fn draw(
     };
     let out = (place.pictures.next(Some(&tools.state))).map_err(Failed::Because)?;
     let to = out.0.join("picture.png");
-    *folder = Some(out);
+    *folder = Some(Arc::clone(&out));
     let target = &job.target;
     let own = BuildDir::take(
         &tools.state,
@@ -165,15 +183,23 @@ fn draw(
         &target.scheme,
     )
     .map_err(Failed::Because)?;
+    let begun = SystemTime::now();
     let made = copies::make(root, &wanted, &own.copies, &stopped).map_err(|not| match not {
         Not::Stopped => Failed::Stopped,
         Not::Because(why) => Failed::Because(why),
     })?;
+    let by = Run {
+        trust: &job.trust,
+        handle,
+    };
+    let last = last_of(&mut lasts, own.path());
+    let first = alone(job, tools, (&own, last), (&made.function, &out.0), by)?;
+    if let Some(first) = &first {
+        quick(first.clone(), Arc::clone(&out));
+    }
     let overlay = (&own, made.overlay.as_path());
     own.begins().map_err(Failed::Because)?;
     // One that did not end by itself leaves its number, whatever the files say.
-    let last = last_of(&mut lasts, own.path());
-    let begun = SystemTime::now();
     let built = build::build(
         &tools.xcrun,
         target,
@@ -184,22 +210,62 @@ fn draw(
     )?;
     if copies::unchanged(root, &made.texts) {
         own.same();
-        if built.is_ok() {
-            last.went(&own.data(), begun);
-        }
     }
     built?;
+    last.went(&own.data(), begun);
     let picture = Picture {
         function: &made.function,
         scale: job.scale,
         to: &to,
-    };
-    let by = Run {
-        trust: &job.trust,
-        handle,
+        again: None,
     };
     drawing::draw(tools, &own, &picture, by)?;
-    Ok(to)
+    let same = first.is_some_and(|first| same_bytes(&first, &to));
+    Ok((!same).then_some(to))
+}
+
+/// Draws `function` in `folder` once only the edited file is built again. `None` if only the whole build
+/// can say what it looks like: an error or a crash here is not told, as the edit may need other files.
+fn alone(
+    job: &Job,
+    tools: &Tools,
+    (own, last): (&BuildDir, &Last),
+    (function, folder): (&str, &Path),
+    by: Run<'_>,
+) -> Result<Option<PathBuf>, Failed> {
+    let root = job.trust.path();
+    let edited = job.edited.as_ref().and_then(|file| within(file, root));
+    let Some(edited) = edited.map(|file| root.join(file)) else {
+        return Ok(None);
+    };
+    let Some(again) = last.build(&tools.xcrun, own, &edited, by)? else {
+        return Ok(None);
+    };
+    let to = folder.join("quick.png");
+    let picture = Picture {
+        function,
+        scale: job.scale,
+        to: &to,
+        again: Some(&again),
+    };
+    match drawing::draw(tools, own, &picture, by) {
+        Ok(()) => Ok(Some(to)),
+        Err(Failed::Stopped) => Err(Failed::Stopped),
+        Err(_) => Ok(None),
+    }
+}
+
+/// Whether two of oso's pictures have the same bytes. Any doubt says no: the project's code runs as they are
+/// drawn, and may have put a pipe in the place of one.
+fn same_bytes(one: &Path, other: &Path) -> bool {
+    let read = |path| {
+        let (file, found) = open_regular_here(path).ok()??;
+        let mut bytes = Vec::new();
+        (found.len() <= MAX_COMPARED).then_some(())?;
+        file.take(MAX_COMPARED).read_to_end(&mut bytes).ok()?;
+        Some(bytes)
+    };
+    read(one).is_some_and(|bytes| read(other) == Some(bytes))
 }
 
 /// `file` from the project's `root`, as the project's walk names it.

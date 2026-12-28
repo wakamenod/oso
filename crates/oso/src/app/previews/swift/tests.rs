@@ -17,6 +17,7 @@ const CARD: &str = "#Preview { Text(\"a\") }";
 /// Builds an app where it is told to, and compiles the script beside it as the drawing program.
 const XCRUN: &str = r#"
 here=$(dirname "$0"); echo "$1" >> "$here/asked"
+case "$*" in *-driver-print-jobs*) cat "$here"/state/previews/swift/*/data/I/jobs; exit ;; esac
 case "$1 $2" in
 "swiftc --version") echo "Swift 1 of a test" ;;
 swiftc*) while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done
@@ -28,11 +29,21 @@ xcodebuild*) for arg; do case "$arg" in OTHER_SWIFT_FLAGS=*) echo "$arg" >> "$he
     [ -f "$here/broken" ] && { cat "$here/broken"; exit 65; }
     while [ $# -gt 0 ]; do [ "$1" = -derivedDataPath ] && data=$2; shift; done
     app="$data/Build/Products/Debug/Card.app/Contents"; mkdir -p "$app/MacOS"
-    echo app > "$app/MacOS/Card"; echo code > "$app/MacOS/Card.debug.dylib"; echo plist > "$app/Info.plist" ;;
+    echo app > "$app/MacOS/Card"; echo code > "$app/MacOS/Card.debug.dylib"; echo plist > "$app/Info.plist"
+    if [ -f "$here/log" ]; then mkdir -p "$data/I"
+        for name in Card.SwiftFileList Card.LinkFileList jobs log; do
+            sed "s|DATA|$data|g;s|ROOT|$here|g" "$here/$name" | sed 's|/private/|/|g' > "$data/I/$name"
+        done; cat "$data/I/log"; fi ;;
+"swift-frontend "*|"clang "*)
+    [ -f "$here/quick-fails" ] && exit 1
+    while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done; cat "$here/quick-code" > "$out" ;;
 "plutil -extract") printf invalid.example.app ;;
 esac
 "#;
-const DRAWER: &str = "#!/bin/sh\necho \"$2 $4\" > \"$3\"\n";
+const DRAWER: &str = "#!/bin/sh\necho \"$2 $4\" > \"$3\"
+case \"$(cat \"$1\")\" in
+code) if [ -e \"$3.pipes\" ]; then rm \"$(dirname \"$3\")/quick.png\"; mkfifo \"$(dirname \"$3\")/quick.png\"; : > \"$3\"; fi ;;
+pipes) : > \"$(dirname \"$3\")/picture.png.pipes\" ;; crash) kill -9 $$ ;; *) cat \"$1\" >> \"$3\" ;; esac\n";
 
 struct Project {
     scratch: Scratch,
@@ -79,13 +90,56 @@ impl Project {
             nth,
             key: (String::new(), nth),
             scale: 2,
+            edited: None,
         }
     }
 
     fn draw(&self, job: &Job) -> (Result<PathBuf, Failed>, Option<Arc<Folder>>) {
         let mut folder = None;
-        let drew = draw(job, &self.tools, &self.place, &self.handle, &mut folder);
-        (drew, folder)
+        let none = |_, _| panic!("nothing was edited");
+        let place = (&self.place, &mut folder);
+        let drew = draw(job, &self.tools, place, &self.handle, &none);
+        (drew.map(|picture| picture.expect("a new one")), folder)
+    }
+
+    /// Has the build say its commands, as Xcode does.
+    fn says_commands(&self) {
+        let root = "ROOT/app/Sources/Card.swift";
+        let library = "DATA/Build/Products/Debug/Card.app/Contents/MacOS/Card.debug.dylib";
+        let log = format!(
+            "\nSwiftDriver Card normal arm64\n    cd ROOT/app\n    builtin-SwiftDriver -- /X/swiftc \
+             -module-name Card @DATA/I/Card.SwiftFileList \
+             -dependency-scan-serialize-diagnostics-path DATA/I/scan.dia\n\nLd {library} normal\n    \
+             cd ROOT/app\n    /X/clang -dynamiclib -filelist DATA/I/Card.LinkFileList -o {library}\n\n"
+        );
+        let job = format!("/X/swift-frontend -frontend -c -primary-file {root} -o DATA/I/Card.o\n");
+        for (name, text) in [
+            ("log", log),
+            ("jobs", job),
+            ("Card.SwiftFileList", format!("{root}\n")),
+            ("Card.LinkFileList", "DATA/I/Card.o\n".into()),
+        ] {
+            self.scratch.file(name, text.as_bytes());
+        }
+    }
+
+    /// Saves the card once more and draws it: what came first, to be checked, and at the end.
+    fn edit(&self) -> (Option<String>, Ended) {
+        let mut job = self.job(CARD, 0);
+        let file = job.file.clone();
+        let text = fs::read_to_string(&file).unwrap();
+        fs::write(&file, format!("{text}// an edit\n")).unwrap();
+        job.edited = Some(file);
+        fs::write(self.scratch.path().join("asked"), "").unwrap();
+        let first = std::cell::RefCell::new(None);
+        let quick = |picture: PathBuf, folder: Arc<Folder>| {
+            assert!(picture.starts_with(&folder.0));
+            assert!(!self.asked().contains("xcodebuild"), "before the whole one");
+            *first.borrow_mut() = Some(fs::read_to_string(picture).unwrap());
+        };
+        let place = (&self.place, &mut None);
+        let drew = draw(&job, &self.tools, place, &self.handle, &quick);
+        (first.into_inner(), told(&job.key, drew))
     }
 
     fn asked(&self) -> String {
@@ -142,7 +196,10 @@ fn what_is_not_drawn_says_why_and_which_scheme_may_do() {
 
     let broken = |said: &str| {
         project.scratch.file("broken", said.as_bytes());
-        told(&(String::new(), 0), project.draw(&project.job(CARD, 0)).0)
+        told(
+            &(String::new(), 0),
+            project.draw(&project.job(CARD, 0)).0.map(Some),
+        )
     };
     assert_eq!(
         broken("error: no such module 'X'\n"),
@@ -207,7 +264,8 @@ fn a_save_during_a_build_makes_the_next_one_compile_all() {
     let drew = std::thread::scope(|scope| {
         let (job, tools, place) = (project.job(CARD, 0), &project.tools, &project.place);
         let handle = &handle;
-        let drew = scope.spawn(move || super::draw(&job, tools, place, handle, &mut None));
+        let drew =
+            scope.spawn(move || super::draw(&job, tools, (place, &mut None), handle, &|_, _| {}));
         let until = std::time::Instant::now() + Duration::from_secs(60);
         while !project.scratch.path().join("runs").exists() && std::time::Instant::now() < until {
             std::thread::sleep(Duration::from_millis(5));
@@ -236,6 +294,78 @@ fn one_that_is_stopped_or_not_trusted_starts_nothing() {
     assert_eq!(project.draw(&job).0, Err(Failed::Stopped));
     project.handle.stop();
     let drew = project.draw(&project.job(CARD, 0)).0;
-    assert_eq!(told(&(String::new(), 0), drew), Ended::Stopped);
+    assert_eq!(told(&(String::new(), 0), drew.map(Some)), Ended::Stopped);
     assert_eq!(project.asked(), "");
+}
+
+#[test]
+fn after_an_edit_the_file_alone_is_drawn_first_and_the_whole_build_counts() {
+    let project = Project::new("quick");
+    let scratch = &project.scratch;
+    let same = Ended::Same((String::new(), 0));
+    project.says_commands();
+    scratch.file("quick-code", b"code\n");
+    assert_eq!(project.edit().0, None, "no build is known yet");
+
+    let (first, ended) = project.edit();
+    assert!(first.unwrap().ends_with("_0 2\n"));
+    assert_eq!(ended, same);
+    scratch.file("quick-code", b"wrong\n");
+    let (first, ended) = project.edit();
+    assert!(first.unwrap().ends_with("wrong\n"));
+    assert!(matches!(ended, Ended::Drew(_)), "{ended:?}");
+
+    // The project's code runs as the second is drawn: it may put a pipe where the first was.
+    scratch.file("quick-code", b"pipes\n");
+    let (first, ended) = project.edit();
+    assert!(first.is_some());
+    assert!(matches!(ended, Ended::Drew(_)), "{ended:?}");
+
+    // An error and a crash are not told.
+    for (file, text) in [("quick-fails", ""), ("quick-code", "crash")] {
+        scratch.file(file, text.as_bytes());
+        let (first, ended) = project.edit();
+        assert_eq!(first, None);
+        assert!(project.asked().contains("swift-frontend"));
+        assert!(matches!(ended, Ended::Drew(_)), "{ended:?}");
+        let _ = fs::remove_file(scratch.path().join("quick-fails"));
+    }
+
+    // The whole build fails: then nothing is known for the next edit.
+    scratch.file("quick-code", b"code\n");
+    scratch.file("broken", b"error: no\n");
+    let (first, ended) = project.edit();
+    assert!(first.is_some());
+    assert_eq!(ended, Ended::Failed("no".into()));
+    fs::remove_file(scratch.path().join("broken")).unwrap();
+    assert_eq!(project.edit().0, None);
+    assert!(project.edit().0.is_some());
+
+    // g: nothing is said to be edited.
+    project.draw(&project.job(CARD, 0)).0.unwrap();
+}
+
+#[test]
+fn a_save_during_a_whole_build_is_drawn_quickly_too() {
+    let project = Project::new("quick-saves");
+    project.says_commands();
+    project.scratch.file("quick-code", b"code\n");
+    project.edit();
+    let card = fs::read(project.job(CARD, 0).file).unwrap();
+    project.scratch.file("saves", &card);
+    assert!(project.edit().0.is_some());
+    assert!(
+        project.edit().0.is_some(),
+        "the saved one is the edited one"
+    );
+    // Another file saved during it is not in the build as it is now.
+    let list = b"ROOT/app/Sources/Card.swift\nROOT/app/Sources/Row.swift\n";
+    project.scratch.file("Card.SwiftFileList", list);
+    let row = project
+        .scratch
+        .file("app/Sources/Row.swift", b"struct Row {}\n");
+    let later = SystemTime::now() + Duration::from_secs(60);
+    fs::File::open(row).unwrap().set_modified(later).unwrap();
+    project.edit();
+    assert_eq!(project.edit().0, None);
 }

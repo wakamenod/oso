@@ -111,6 +111,7 @@ impl App {
         let (of, agreed, swift) = (list.of, self.agreed(list, &trust), self.is_swift(list));
         let draws = &mut self.previews.draws;
         draws.failures = 0;
+        draws.edited = None;
         if agreed {
             draws.wanted = Some(Instant::now());
         } else if swift {

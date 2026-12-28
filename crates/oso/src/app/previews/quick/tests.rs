@@ -10,7 +10,8 @@ const FOLDERS: fn() -> Folders<'static> = || Folders {
     own: Path::new("/private/tmp/own"),
 };
 
-/// An app with a package, which is linked into a part, then a framework, and a widget with both.
+/// An app with a package, which is linked into a part, then a framework, and a widget with both. Last are
+/// the two small links that Xcode adds to each app.
 const LOG: &str = r"
 SwiftDriver Kit normal arm64
     cd /p/Kit
@@ -31,6 +32,14 @@ Ld /tmp/data/Build/Products/Debug/W.appex/Contents/MacOS/W.debug.dylib normal
 Ld /tmp/data/Build/Products/Debug/My\ App.app/Contents/MacOS/My\ App.debug.dylib normal
     cd /p
     /X/clang -dynamiclib -filelist /tmp/data/I/My\ App.LinkFileList -Xlinker -object_path_lto -Xlinker /tmp/data/I/lto.o -Xlinker @loader_path /tmp/data/Build/Products/Debug/PackageFrameworks/Kit.framework/Versions/A/Kit -o /tmp/data/Build/Products/Debug/My\ App.app/Contents/MacOS/My\ App.debug.dylib
+
+Ld /tmp/data/Build/Products/Debug/My\ App.app/Contents/MacOS/__preview.dylib normal
+    cd /p
+    /X/clang -dynamiclib -Xlinker -install_name -Xlinker @rpath/My\ App.debug.dylib -o /tmp/data/Build/Products/Debug/My\ App.app/Contents/MacOS/__preview.dylib
+
+Ld /tmp/data/Build/Products/Debug/My\ App.app/Contents/MacOS/My\ App normal
+    cd /p
+    /X/clang -rdynamic -Xlinker -filelist -Xlinker /tmp/data/I/My\ App-ExecutorLinkFileList-normal-arm64.txt /tmp/data/Build/Products/Debug/My\ App.app/Contents/MacOS/My\ App.debug.dylib -o /tmp/data/Build/Products/Debug/My\ App.app/Contents/MacOS/My\ App
 ";
 const LIBRARY: &str =
     "/private/tmp/data/Build/Products/Debug/My App.app/Contents/MacOS/My App.debug.dylib";
@@ -48,6 +57,7 @@ fn lists(path: &Path) -> Option<String> {
         "Kit-product.LinkFileList" => "/tmp/data/Build/Products/Debug/Kit.o",
         "W.LinkFileList" => "/tmp/data/I/W.o\n/tmp/data/I/Card.o\n",
         "My App.LinkFileList" => "/tmp/data/I/Card.o\n/tmp/data/I/Main.o\n",
+        "My App-ExecutorLinkFileList-normal-arm64.txt" => "/X/lib/libPreviewsJITStubExecutor.a\n",
         _ => return None,
     };
     Some(list.to_owned())
@@ -218,6 +228,53 @@ fn a_file_of_a_package_goes_into_its_framework() {
         plan.libraries,
         [(library.into(), format!("{own}/{inside}").into())]
     );
+}
+
+/// The app's own library is linked again too, so a picture would come: of the old code in the other.
+#[test]
+fn changed_code_in_a_library_that_is_not_replaced_is_left_to_xcode() {
+    let list = "-filelist /tmp/data/I/My\\ App.LinkFileList";
+    let with = |output: &str, list: &str| {
+        let other = format!(
+            "\nLd {output} normal\n    cd /tmp/app\n    /X/clang -dynamiclib {list} -o {output}\n"
+        );
+        planned(&format!("{LOG}{other}"), "/tmp/data/I/Card.o")
+    };
+    let planned_with = |output: &str| with(output, list);
+    let products = "/tmp/data/Build/Products/Debug";
+    for output in [
+        "libKit.dylib",
+        "Own.framework/Versions/A/Own",
+        "My\\ App.app/Contents/Frameworks/libKit.dylib",
+    ] {
+        assert_eq!(
+            planned_with(&format!("{products}/{output}")),
+            None,
+            "{output}"
+        );
+    }
+    // However the changed file is named, and if it is not known.
+    let output = format!("{products}/libKit.dylib");
+    for list in [
+        "-Xlinker -filelist -Xlinker /tmp/data/I/My\\ App.LinkFileList",
+        "@/tmp/data/I/My\\ App.LinkFileList",
+        "/tmp/data/I/Card.o",
+        "-filelist /tmp/data/I/Unread.LinkFileList",
+        "-filelist /tmp/elsewhere/My\\ App.LinkFileList",
+    ] {
+        assert_eq!(with(&output, list), None, "{list}");
+    }
+    assert!(with(&output, "/tmp/data/I/Main.o").is_some());
+    for output in [
+        "W.appex/Contents/MacOS/W.debug.dylib",
+        "My\\ App.app/Contents/PlugIns/W.appex/Contents/MacOS/W",
+        "My\\ App.app/Contents/XPCServices/S.xpc/Contents/MacOS/S",
+        "Tests.xctest/Contents/MacOS/Tests",
+        "Other.app/Contents/MacOS/Other.debug.dylib",
+    ] {
+        let plan = planned_with(&format!("{products}/{output}")).unwrap();
+        assert_eq!(plan.libraries.len(), 1, "{output}");
+    }
 }
 
 #[test]

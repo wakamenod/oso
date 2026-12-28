@@ -22,9 +22,11 @@ use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, SystemTime};
 
+use super::again::Rebuilt;
 use super::build::{Failed, Handle, Tool, run};
 use super::build_dir::BuildDir;
 use super::copy::PROGRAM;
+use super::quick::plain;
 use super::shelf::{Shelf, Taken};
 use crate::app::servers::hash_of;
 use crate::git::{TrustedRoot, printable};
@@ -37,6 +39,8 @@ const AD_HOC: &str = "-";
 const LIMIT: Duration = Duration::from_secs(if cfg!(test) { 120 } else { 10 });
 /// What follows the app's ID in the copy's.
 const OWN_ID: &str = ".oso-preview";
+/// What stands before each library that the drawing program loads before the app's.
+const FIRST: &str = "-OsoFirst";
 /// The compiled drawing programs: that of the person's Xcode, and the one before.
 const PROGRAMS: Shelf = Shelf {
     directory: "previews/program",
@@ -76,6 +80,8 @@ pub(super) struct Picture<'a> {
     pub(super) scale: u8,
     /// The file it is written to, which is not there yet.
     pub(super) to: &'a Path,
+    /// What was built again since the whole build: it is drawn from the app that is for alone.
+    pub(super) again: Option<&'a Rebuilt>,
 }
 
 /// Who asks, and how it is stopped.
@@ -129,7 +135,9 @@ pub(super) fn draw(
     if apps.is_empty() {
         return Err(Failed::Scheme(NO_APP.into()));
     }
-    for app in apps {
+    let is_for =
+        |app: &App| (picture.again).is_none_or(|again| plain(&again.app) == plain(&app.code()));
+    for app in apps.into_iter().filter(is_for) {
         let (code, said) = draw_from(&app, &program, tools, (place.path(), picture), by)?;
         match code {
             Some(0) => {
@@ -226,6 +234,11 @@ impl App {
     fn library(&self) -> String {
         format!("{}.debug.dylib", self.program)
     }
+
+    /// The whole path of that library.
+    fn code(&self) -> PathBuf {
+        self.path.join("Contents/MacOS").join(self.library())
+    }
 }
 
 /// The apps in `products` that oso can draw from, in order.
@@ -255,9 +268,8 @@ fn apps(products: &Path) -> Vec<App> {
 
 /// The library with the code of each app that was built in `data`.
 pub(super) fn libraries(data: &Path) -> Vec<PathBuf> {
-    let library = |app: App| app.path.join("Contents/MacOS").join(app.library());
     (apps(&data.join("Build/Products/Debug")).into_iter())
-        .map(library)
+        .map(|app| app.code())
         .collect()
 }
 
@@ -290,6 +302,10 @@ fn draw_from(
     fs::remove_file(&own)
         .and_then(|()| fs::copy(program, &own))
         .map_err(failed)?;
+    let frameworks = match picture.again {
+        Some(again) => put_libraries(app, &code, again).map_err(failed)?,
+        None => Vec::new(),
+    };
 
     let language = give_id(&copy.join("Contents"), tools, by)?;
     by.apple(tools, folder, &signing(&copy))?;
@@ -297,8 +313,31 @@ fn draw_from(
     let tool = Tool::at(&own, &home, LIMIT).map_err(because)?;
     let mut args: Vec<OsString> = vec![code.join(app.library()).into(), picture.function.into()];
     args.extend([picture.to.into(), picture.scale.to_string().into()]);
+    args.extend((frameworks.into_iter()).flat_map(|new| [FIRST.into(), new.into()]));
     args.extend(["-AppleLanguages".into(), format!("({language})").into()]);
     by.tool(&tool, folder, &args)
+}
+
+/// Puts what was built again for `app` in its copy, whose code is in `code`. Returns the frameworks: the
+/// app would load the build's own, by its full path.
+///
+/// # Errors
+///
+/// Also if one is neither: the app might load the build's own.
+fn put_libraries<'a>(app: &App, code: &Path, again: &'a Rebuilt) -> io::Result<Vec<&'a Path>> {
+    let mut frameworks = Vec::new();
+    for (old, new) in &again.libraries {
+        if plain(old) == plain(&app.code()) {
+            let there = code.join(app.library());
+            fs::remove_file(&there)?;
+            fs::copy(new, there)?;
+        } else if (new.ancestors()).any(|path| path.extension().is_some_and(|e| e == "framework")) {
+            frameworks.push(new.as_path());
+        } else {
+            return Err(io::Error::other("it may load a library that is not new"));
+        }
+    }
+    Ok(frameworks)
 }
 
 /// Whether every link in the app at `copy` leads to something in it. Any doubt says no.

@@ -115,8 +115,8 @@ Store. "SwiftUI's drawing" below says what each starts and writes.
   code.
 - **Opening a file draws nothing.** A hidden window draws nothing.
 - One drawing at a time; a save meanwhile makes one more afterwards. The build that checks a picture ("After an edit")
-  is no drawing: a save ends it. `C-g` ends it. After three failures in a row,
-  none until `g`.
+  is part of its drawing: a save waits for it too (until step 6c landed, this ADR said that a save ends it). `C-g` ends
+  it. After three failures in a row, none until `g`.
 - Processes start through `oso-platform::process`, off the UI thread, with no shell. `android` always gets
   `--no-metrics`.
 - **oso changes no file of the project.** The build tools write their usual build directories.
@@ -162,6 +162,14 @@ Tried on 2026-12-25 on a sample app with images, a colour, a font, texts in two 
 2. `xcodebuild` runs behind it. If its picture differs, it takes the first one's place. If it fails, the picture goes to
    40% of its strength and the error shows with its file and line.
 
+A save while `xcodebuild` checks waits for its end, and then begins at 1. It does not stop it: after a stopped build the
+quick way would be closed for the next one.
+
+- **`C-g` while the picture is checked** ends `xcodebuild`, and the mark becomes `not checked · g draws it` (the author,
+  2026-12-27).
+- **`g` waits for `xcodebuild` alone** (the author, 2026-12-27): it is what a person presses when a picture looks wrong.
+- **Pictures with the same bytes:** only the mark goes.
+
 A file can compile alone while the whole app no longer builds, so the second build is never left out. The first drawing in
 a project waits for `xcodebuild`, and so does one after another file changed.
 
@@ -169,6 +177,23 @@ a project waits for `xcodebuild`, and so does one after another file changed.
 2026-12-27). Until then this ADR showed the edited file's own error at once. The quick way can be wrong: after an edit to
 the stored fields of a type, other files still use the old layout, and in a trial that crashed the program. A wrong picture
 can therefore stand there, marked, until `xcodebuild`'s comes.
+
+**What the quick way needs, and shares with `xcodebuild`**
+
+- **It is open only if** the last whole build in this run of oso went well and no other file of it changed since, by size and
+  time. A new file, or a changed image or setting, is not seen: until `xcodebuild`'s picture comes, the marked one can be
+  wrong for that reason too.
+- **It can stay closed after a restart of oso** until Xcode links again: Xcode's log leaves out what had nothing to do, and
+  oso takes the commands from there.
+- **A quick compile that fails leaves `xcodebuild` to draw,** and nothing is said of it.
+- **It writes to a folder of its own,** so that `xcodebuild` finds its files as it left them. **The one exception is the
+  compiler's module caches:** they are `xcodebuild`'s, and the compiler may add to them.
+- The question to the compiler, the compile and the links have 20 s together.
+- **A package's framework** is loaded by the app from the build's folder, by its full path. So the drawing program loads the
+  quick one first, and the app's then takes it by its name. It draws nothing if the build's own was loaded too, as that would
+  be a picture of the old code. Tried on 2026-12-28 with a small command-line program, and in two apps drawn hidden: each
+  first picture showed the edit, to the package's file in both. The loader's variable for it, `DYLD_FRAMEWORK_PATH`, is
+  not used: oso passes none of those to a child ([ADR 0047](0047-process-spawning-and-restart-handoff.md)).
 
 From an edit to its picture on the real app, six times each, in turn, the median and the range:
 

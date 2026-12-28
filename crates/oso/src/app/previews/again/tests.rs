@@ -93,7 +93,7 @@ impl Project {
         fs::write(file, text).unwrap();
     }
 
-    fn build(&self, file: &str) -> Result<Option<Vec<(PathBuf, PathBuf)>>, Failed> {
+    fn build(&self, file: &str) -> Result<Option<Rebuilt>, Failed> {
         let tool = Tool::fake(&self.root.join("xcrun"), Duration::from_secs(60));
         let by = Run {
             trust: &self.trust,
@@ -138,7 +138,8 @@ fn an_edited_file_is_compiled_and_linked_in_a_folder_of_its_own() {
     for text in ["struct Card { var a = 1 }\n", "struct Card { var a = 2 }\n"] {
         project.write(&project.root.join("app/Card.swift"), text);
         let built = project.build("Card.swift").unwrap().unwrap();
-        let [(old, new)] = built.as_slice() else {
+        assert_eq!(built.app, built.libraries[0].0.canonicalize().unwrap());
+        let [(old, new)] = built.libraries.as_slice() else {
             panic!("{built:?}")
         };
         let library = "Build/Products/Debug/App.app/Contents/MacOS/App.debug.dylib";
