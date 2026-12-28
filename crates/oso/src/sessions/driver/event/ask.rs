@@ -284,6 +284,14 @@ pub enum Part {
         /// It is given something.
         input: bool,
     },
+    /// Another than the agent wrote would run, as the backend or a plugin changed the call: the parts after it.
+    Changed {
+        /// The tool that would run, where it is another.
+        tool: Option<String>,
+        input: bool,
+    },
+    /// The parts after it are the call as the agent wrote it.
+    Wrote { input: bool },
 }
 
 /// A field's value.

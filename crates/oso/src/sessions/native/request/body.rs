@@ -177,6 +177,9 @@ pub(super) fn body(
             }
             Part::Call => body.say("The call's other fields"),
             Part::Added { script, input } => body.say(&added(script.as_deref(), *input)),
+            Part::Changed { tool, input } => body.say(&changed(tool.as_deref(), *input)),
+            Part::Wrote { input: true } => body.say("What the agent asked for:"),
+            Part::Wrote { input: false } => body.say("The agent gave it no input"),
         }
         body.fields = matches!(part, Part::Field(..));
         // A field's lines say which are its own.
@@ -212,6 +215,17 @@ fn added(script: Option<&str>, input: bool) -> String {
             )
         }
     }
+}
+
+/// The words on a call that is not as the agent wrote it: `tool` is the one that would run, where it is another.
+fn changed(tool: Option<&str>, input: bool) -> String {
+    let would = match (tool, input) {
+        (None, true) => "What would run:".to_owned(),
+        (None, false) => "It would run with no input".to_owned(),
+        (Some(tool), true) => format!("What would run is the tool {tool}:"),
+        (Some(tool), false) => format!("It would run the tool {tool} with no input"),
+    };
+    format!("opencode or a plugin changed this call. {would}")
 }
 
 /// Whether a call's questions, `asked`, are within [`MAX_LINES`] lines together: each one's header, its

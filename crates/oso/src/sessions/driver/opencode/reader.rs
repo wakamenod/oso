@@ -50,6 +50,7 @@ use serde_json::Value;
 
 use super::begin::{Begin, Why};
 use super::lines::{self, ChildEvent, ChildStatus, Whose};
+use crate::sessions::driver::acp::ask::Ask;
 use crate::sessions::driver::acp::connection::{Asked, Connection, Request, Said, Sent, Turn};
 #[cfg(test)]
 use crate::sessions::driver::acp::parse;
@@ -145,6 +146,8 @@ pub struct Reader {
     taken: Taken,
     /// The messages sent into a turn.
     steering: Steering,
+    /// What would run of the calls that are not as the agent wrote them, by the call's id: the latest ones.
+    changed: Vec<(String, asks::Run)>,
     /// The subagents that run.
     children: HashSet<String>,
     /// The compaction told of last, once it has ended.
@@ -304,10 +307,11 @@ impl Reader {
         };
         let readable = self.is_ours(&asked).then_some(&asked.ask);
         let Some(mut request) =
-            readable.and_then(|ask| asks::asked(ask, self.hooked).or_else(|| asks::ungiven(ask)))
+            readable.and_then(|ask| self.shows(ask).or_else(|| asks::ungiven(ask)))
         else {
             return (Vec::new(), Some(Own::Ask(id.name())));
         };
+        self.learns_change(&asked.ask);
         // What it asks is the call's as it is now, which its row must show first. Asking, it has
         // its input whole, as one that runs does.
         let call = ToolCall {
@@ -335,7 +339,24 @@ impl Reader {
     /// `asked` as the person can be asked to allow it; `None` for one that does not say all of what
     /// would run, or that is not readably the session's or a subagent's of it.
     fn asks_wholly(&self, asked: &Asked) -> Option<ask::Asked> {
-        (self.is_ours(asked)).then(|| asks::asked(&asked.ask, self.hooked))?
+        (self.is_ours(asked)).then(|| self.shows(&asked.ask))?
+    }
+
+    fn shows(&self, ask: &Ask) -> Option<ask::Asked> {
+        let changed = self.changed.iter().find(|(call, _)| *call == ask.call.id);
+        asks::asked(ask, changed.map(|(_, run)| run), self.hooked)
+    }
+
+    /// Keeps what `ask` says would run, for the call's other requests.
+    fn learns_change(&mut self, ask: &Ask) {
+        let Some(run) = asks::changed(ask, self.hooked) else {
+            return;
+        };
+        self.changed.retain(|(call, _)| *call != ask.call.id);
+        if self.changed.len() >= calls::MAX_CALLS {
+            self.changed.remove(0);
+        }
+        self.changed.push((ask.call.id.clone(), run));
     }
 
     /// Whether `asked` is readably the session's or a subagent's of it.

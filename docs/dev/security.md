@@ -1782,8 +1782,11 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
       person's own configuration brings.
     - What oso's plugin says of a call goes in opencode's request under a name that no file can have. The plugin refuses any other
       request that holds it, and oso takes it only while the hook is on, alone in its request; the person can only deny any other.
-    - A `patch` that another plugin replaced is refused with no question, as opencode shows it by the agent's own text.
+    - A `patch` that another plugin replaced or changed is refused with no question, as opencode shows it by the agent's own text.
     - The list of opencode's own tools, and which of them opencode shows so, is looked at again with each new version.
+  - **A call that a plugin changed asks about what would run.** opencode's request shows what the agent wrote, so oso's plugin
+    asks first, with both, and the tool's own request shows both too. A changed read is judged as it would run.
+    - It does not cover a plugin that changes a call within a script, or one that adds its hook while the session runs.
   - With `opencode_permissions = "own"` what runs unasked is for opencode's own configuration to say, links that lead out
     too, and the footer says so in the alarm colour.
   - Every other turn that runs in the process (step 6.8), one that opencode started itself or a subagent's, is

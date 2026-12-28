@@ -1465,9 +1465,10 @@ own, in the hook that opencode waits for before a tool runs:
   shows the script, then the tool's name and what the script gives it. What oso's plugin says goes in opencode's own request, as a
   text under a name that no file can have. The plugin refuses any other request that holds the name, as a call may name what it
   likes. One that oso cannot read, that stands beside other files, or that comes while the hook is off may only be denied.
-- **A `patch` that another plugin replaced does not run.** opencode shows the files of a call that the agent wrote as `patch` or
-  `apply_patch` by the agent's own text, so no question could show what would run. The call's error says so. A person who uses
-  such a plugin on purpose can turn the hook off with `opencode_permissions = "own"`. opencode's own `patch` asks by itself.
+- **A `patch` that another plugin replaced or changed does not run.** opencode shows the files of a call that the agent wrote as
+  `patch` or `apply_patch` by the agent's own text, so no question could show what would run. The call's error says so. A person
+  who uses such a plugin on purpose can turn the hook off with `opencode_permissions = "own"`. opencode's own `patch`, as the
+  agent wrote it, asks by itself.
 - **No answer means that it does not run:** a refusal, a stop, a hook that fails, an oso that is gone, or an input over 60,000
   bytes, which is refused with no question.
 - **A tool that asks by itself too asks twice,** every MCP server's among them. The policies let no answer stand for another, and
@@ -1478,6 +1479,16 @@ own, in the hook that opencode waits for before a tool runs:
   Its tools for sessions, worktrees and automations are on the list, so nothing changes for them.
 - With `opencode_permissions = "own"` the hook is off.
 
+**A call that is not as the agent wrote it.** opencode sets some inputs right, and a plugin's hook may change any call, its tool
+too. opencode's request shows the input that the agent wrote. So:
+
+- oso's plugin, whose hook runs behind the others, compares what would run with what the agent wrote, as opencode's record of the
+  message has it. A number or a truth value written as text counts as the same, and so does `cwd` for the shell's `workdir`.
+- **Where they differ and the call asks, oso's plugin asks first:** what would run, then what the agent asked for. The tool's own
+  request comes after it and shows the same.
+- **A read, a listing or a search runs unasked** only if the changed one may: one changed to `.env` asks.
+- Where the agent's own input cannot be found, the call does not run.
+
 Measured with opencode 2.6.7 on macOS and a stand-in for the model: a question held for over five minutes, one held while the
 plugin loads again, and a stop while one waits.
 
@@ -1485,12 +1496,14 @@ What stays open:
 
 - **A plugin's tool that replaces one of opencode's and keeps its schema.** It counts as opencode's.
 - **A plugin's tool under the name of oso's own server.** It counts as oso's.
+- **A plugin's hook that changes a call in a script.** The question shows the script, and nothing says what the script gave.
+- **A hook that a plugin adds while the session runs.** It comes behind oso's, and what it changes then is not seen.
 - **A plugin is code in opencode's process.** What it does outside a tool's call, no question covers.
 
 **With each new opencode version** these are measured again: the names of its own tools, that their schemas are not plain JSON,
-that opencode waits for this hook and does not run the tool when it fails, that a request's changed files reach oso whole, and of
-which tools opencode shows the files by the agent's own text. oso does not see it when a tool joins those: a request then comes
-with nothing of what oso's plugin said.
+that opencode waits for this hook and does not run the tool when it fails, the order in which hooks run, that a request's changed
+files reach oso whole, and of which tools opencode shows the files by the agent's own text. oso does not see it when a tool joins
+those: a request then comes with nothing of what oso's plugin said.
 
 ## As built, step 9.1 (2026-12-27)
 

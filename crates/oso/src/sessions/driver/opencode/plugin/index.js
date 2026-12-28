@@ -11,13 +11,15 @@
 // opencode loads it once for each directory it works in, and each one hears of every session.
 // opencode may outlive the oso that started it. When the socket closes, each one connects to the same
 // path again until opencode ends or unloads it; the hook asks on meanwhile, with nobody to answer.
-// It asks the person about each tool that is not known as opencode's, through opencode's own requests.
+// It asks the person about each tool that is not known as opencode's, and about a call that is not as the agent
+// wrote it, through opencode's own requests.
 // To oso it never sends text of a conversation or what a request is for. It opens no file: it only asks the system
 // where a path leads (realpath).
 import { randomUUID } from "node:crypto"
 import fs from "node:fs/promises"
 import net from "node:net"
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
+import { isDeepStrictEqual } from "node:util"
 
 const VERSION = 1
 // How long it waits before it connects again: at first, and at most. In milliseconds.
@@ -189,10 +191,12 @@ const LONGEST = 60000
 // The marks of oso's own requests that opencode has not judged yet.
 const marks = new Set()
 
-// Asks the person whether `call` may run. It fails if they refuse, or if it cannot ask.
-async function ask(ctx, { tool, info, input, codemode, sessionID, agent, messageID, id }) {
+// Asks the person whether `call` may run: `changed` is that it is not as the agent wrote it, and `known` that the tool is
+// opencode's. It fails if they refuse, or if it cannot ask.
+async function ask(ctx, call, changed, known) {
+  const { tool, info, input, codemode, sessionID, agent, messageID, id } = call
   if (!codemode) shown(info?.id ?? info?.name ?? tool)
-  const said = JSON.stringify({ tool, input: input ?? {}, script: codemode === true })
+  const said = JSON.stringify({ tool, input: input ?? {}, script: codemode === true, changed, known })
   if (Buffer.byteLength(said) > LONGEST) throw new Error(`oso does not ask about a call with so long an input: ${tool}`)
   const mark = randomUUID()
   const patch = `--- /dev/null\n+++ b/oso\n@@ -0,0 +1 @@\n+${said}\n\\ No newline at end of file\n`
@@ -211,16 +215,75 @@ async function ask(ctx, { tool, info, input, codemode, sessionID, agent, message
   }
 }
 
+// The calls that run with another input than the agent wrote, or by another tool: opencode sets some right, and a plugin
+// may change each. opencode shows the person what the agent wrote, so oso says first what would run.
+const rewritten = new Map()
+const at = (session, call) => JSON.stringify([session, call])
+
+// Asks about `it`, once, for all that ask of its call.
+const tell = (ctx, it) => (it.told ??= ask(ctx, it.call, true, true))
+
+// Whether two inputs are the same. A number or a truth value may be written as text, which opencode sets right.
+function same(one, other) {
+  if (Array.isArray(one) && Array.isArray(other))
+    return one.length === other.length && one.every((value, index) => same(value, other[index]))
+  const simple = (value) => ["string", "number", "boolean"].includes(typeof value)
+  if (simple(one) && simple(other)) return String(one) === String(other)
+  const fields = (value) => value !== null && typeof value === "object" && !Array.isArray(value)
+  if (!fields(one) || !fields(other)) return isDeepStrictEqual(one, other)
+  const names = new Set([...Object.keys(one), ...Object.keys(other)])
+  return [...names].every((name) => Object.hasOwn(one, name) === Object.hasOwn(other, name) && same(one[name], other[name]))
+}
+
+// Whether `call`, one of the agent's own, is another than it wrote. It fails if that cannot be told.
+async function changed(ctx, { sessionID, messageID, id, tool, input }) {
+  const messages = await ctx.session.context({ sessionID })
+  const wrote = messages.find((message) => message.id === messageID)?.content?.find((part) => part.id === id)
+  if (!wrote?.state) throw new Error("oso cannot tell what the agent asked for")
+  const plain = (value) => JSON.parse(JSON.stringify(value ?? {}))
+  const its = plain(wrote.state.input)
+  // The one other name that opencode takes for a field of its shell.
+  if (tool === "shell" && Object.hasOwn(its, "cwd") && !Object.hasOwn(its, "workdir")) {
+    its.workdir = its.cwd
+    delete its.cwd
+  }
+  if (wrote.name !== tool) shown(wrote.name)
+  return wrote.name !== tool || !same(its, plain(input))
+}
+
+// A call about to run: asks about it where that is oso's to do.
+async function before(ctx, call) {
+  const its = ({ id, name }) => (id ?? name) === call.tool
+  // Another plugin's hook may have named another tool.
+  const tool = call.info && its(call.info) ? call.info : (await ctx.tool.list()).find(its)
+  // One that is not there does not run.
+  if (tool === undefined) return
+  const { sessionID, messageID, id, codemode } = call
+  // What a script gives a tool is the script's to say, and that a plugin changed it cannot be told.
+  const other = !codemode && (await changed(ctx, call))
+  if (asks(tool)) {
+    // It asks by itself, if it asks at all.
+    if (other) rewritten.set(at(sessionID, id), { sessionID, messageID, call: { ...call } })
+    return
+  }
+  // The script that makes the call may be one of those.
+  const makes = (it) => it.call.tool === "execute" && it.sessionID === sessionID && it.messageID === messageID
+  if (codemode) for (const it of [...rewritten.values()].filter(makes)) await tell(ctx, it)
+  await ask(ctx, call, other, false)
+}
+
 // Whether `request` holds the name that only oso's own do.
 const imitates = ({ metadata }) =>
   Array.isArray(metadata?.files) && metadata.files.some((its) => String(its?.file).includes(NOTE))
 
-async function decide(request, location, tools) {
+async function decide(ctx, request) {
   const ours = marks.delete(request.metadata?.oso)
   if (!ours && imitates(request)) throw new Error("oso did not make this request")
   // A tool that has the name of one of opencode's is not free by it.
   if (ours && OWN.has(request.action) && request.effect === "allow") request.effect = "ask"
-  await judge(request, location, tools)
+  await judge(request, ctx.location, ctx.tool.list)
+  const it = rewritten.get(at(request.sessionID, request.source?.id))
+  if (!ours && it && request.effect === "ask") await tell(ctx, it)
 }
 
 // What oso is told again on each connection. It outlives a reload of this file, which opencode does
@@ -234,6 +297,7 @@ const asked = known("oso.asked")
 
 function ended(session) {
   running.delete(session)
+  for (const [call, { sessionID }] of rewritten) if (sessionID === session) rewritten.delete(call)
   for (const [request, its] of asked) if (its === session) asked.delete(request)
 }
 
@@ -246,14 +310,9 @@ export default {
       for (const [name] of servers.list()) if (KEPT.test(name)) servers.remove(name)
     })
     if (hook) {
-      await ctx.permission.hook("evaluate", (request) => decide(request, ctx.location, ctx.tool.list))
-      await ctx.tool.hook("execute.before", async (call) => {
-        const its = ({ id, name }) => (id ?? name) === call.tool
-        // Another plugin's hook may have named another tool.
-        const tool = call.info && its(call.info) ? call.info : (await ctx.tool.list()).find(its)
-        // One that is not there does not run.
-        if (tool !== undefined && !asks(tool)) await ask(ctx, call)
-      })
+      await ctx.permission.hook("evaluate", (request) => decide(ctx, request))
+      await ctx.tool.hook("execute.before", (call) => before(ctx, call))
+      await ctx.tool.hook("execute.after", ({ sessionID, id }) => void rewritten.delete(at(sessionID, id)))
     }
 
     const stop = new AbortController()
