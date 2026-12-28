@@ -346,3 +346,175 @@ fn the_theme_pickers_lines_under_a_prompt_box_are_no_dialog() {
         verdict.by
     );
 }
+
+/// The widths the screens are redrawn at: 100, as recorded, down to less than any pane is.
+const WIDTHS: std::ops::RangeInclusive<usize> = 20..=100;
+
+/// The waits whose rules still need a whole row, so that a narrow pane may hide them: startup
+/// screens all, which need input (startup) after 20 s without a rule. Widened, their rules would
+/// take more quotes for a dialog.
+const WHOLE_ROWS: &[&str] = &["mcp-approval", "mcp-approval-many", "onboarding-theme"];
+
+/// `text` as a pane `width` columns wide may show it: rules cut, and other rows wrapped between
+/// words with their indent kept. It is a model: the one footer recorded wrapped is
+/// `resume-picker`'s, and no narrow pane was recorded.
+fn redrawn(text: &str, width: usize) -> String {
+    let columns = |text: &str| text.chars().count();
+    let mut out = String::new();
+    for row in text.lines() {
+        let indent = &row[..row.len() - row.trim_start().len()];
+        if columns(row) <= width {
+            out.push_str(row);
+        } else if row.trim_start().starts_with(['─', '╌']) {
+            out.extend(row.chars().take(width));
+        } else {
+            out.push_str(indent);
+            let mut used = columns(indent);
+            for (n, word) in row.split_whitespace().enumerate() {
+                if n > 0 && used + 1 + columns(word) > width {
+                    out.push('\n');
+                    out.push_str(indent);
+                    used = columns(indent);
+                } else if n > 0 {
+                    out.push(' ');
+                    used += 1;
+                }
+                out.push_str(word);
+                used += columns(word);
+            }
+        }
+        out.push('\n');
+    }
+    out
+}
+
+/// The recorded screens that wait, but for [`WHOLE_ROWS`], and some made from them: footers and a
+/// question of other lengths.
+fn waits() -> Vec<(&'static str, String, Target)> {
+    let question = include_str!("screens/question.txt");
+    let keys = "↑/↓ to navigate";
+    let permission = include_str!("screens/permission-bash.txt");
+    let recorded = SCREENS
+        .iter()
+        .filter(|(name, _, _, target, _)| {
+            matches!(target, Target::NeedsInput(_)) && !WHOLE_ROWS.contains(name)
+        })
+        .map(|&(name, text, _, target, _)| (name, text.to_owned(), target));
+    let made = [
+        (
+            "made: several questions",
+            question.replace(keys, "Tab/Arrow keys to navigate"),
+            Target::NeedsInput(Reason::Question),
+        ),
+        (
+            "made: a question with notes",
+            question.replace(keys, "↑/↓ to navigate · n to add notes"),
+            Target::NeedsInput(Reason::Question),
+        ),
+        (
+            "made: a select dialog",
+            question.replace("Chat about this", "Something else"),
+            Target::NeedsInput(Reason::Dialog),
+        ),
+        (
+            "made: an edit of a long name",
+            permission.replace(
+                "Do you want to proceed?",
+                "Do you want to make this edit to a_module_with_a_long_name_tests.rs?",
+            ),
+            Target::NeedsInput(Reason::Permission),
+        ),
+        (
+            "made: an elicitation",
+            format!(
+                "{}\n MCP server \"tracker\" requests your input\n Name: _\n ❯ Accept\n   Decline\n Esc to cancel\n",
+                "─".repeat(100)
+            ),
+            Target::NeedsInput(Reason::Elicitation),
+        ),
+    ];
+    recorded.chain(made).collect()
+}
+
+#[test]
+fn a_wait_is_seen_at_every_width() {
+    let rules = RuleSet::bundled();
+    for (name, text, target) in waits() {
+        for width in WIDTHS {
+            let shown = redrawn(&text, width);
+            let verdict = evaluate_unhurried(&rules, &Evidence::from_text(&shown));
+            assert_eq!(verdict.target, target, "{name} at {width}:\n{shown}");
+        }
+    }
+}
+
+#[test]
+fn a_screen_that_waits_for_nothing_is_no_wait_at_any_width() {
+    let rules = RuleSet::bundled();
+    for (name, text, _, target, _) in SCREENS {
+        if matches!(target, Target::NeedsInput(_)) {
+            continue;
+        }
+        for width in WIDTHS {
+            let shown = redrawn(text, width);
+            let verdict = evaluate_unhurried(&rules, &Evidence::from_text(&shown));
+            assert!(
+                !matches!(verdict.target, Target::NeedsInput(_)),
+                "{name} at {width}: {:?}",
+                verdict.by
+            );
+        }
+    }
+}
+
+#[test]
+fn a_dialog_quoted_above_a_prompt_box_is_no_wait_at_any_width() {
+    let rules = RuleSet::bundled();
+    let idle = include_str!("screens/idle-start.txt");
+    let boxed = &idle[idle.find("────").unwrap()..];
+    for (name, text, _) in waits() {
+        for width in WIDTHS {
+            let shown = redrawn(&format!("{text}\n{boxed}"), width);
+            let verdict = evaluate_unhurried(&rules, &Evidence::from_text(&shown));
+            assert!(
+                !matches!(verdict.target, Target::NeedsInput(_)),
+                "{name} at {width}: {:?}",
+                verdict.by
+            );
+        }
+    }
+}
+
+#[test]
+fn a_wrapped_footer_with_more_below_it_is_no_question() {
+    let text = redrawn(include_str!("screens/question.txt"), 40);
+    let text = format!("{}\n⏺ That is how it looks.\n", text.trim_end());
+    let verdict = evaluate_unhurried(&RuleSet::bundled(), &Evidence::from_text(&text));
+    assert_eq!(verdict.target, IDLE, "{:?}", verdict.by);
+}
+
+#[test]
+fn a_transcript_with_a_rule_and_the_viewers_footer_in_it_is_no_wait() {
+    let rules = RuleSet::bundled();
+    let footer =
+        "  dialog waiting · Showing detailed transcript · ctrl+o to toggle · ctrl+e to show all";
+    let rule = "─".repeat(100);
+    let idle = include_str!("screens/idle-start.txt");
+    let boxed = &idle[idle.find("────").unwrap()..];
+    for width in WIDTHS {
+        for text in [
+            // The prompt box below it, words between the rule and it, and an answer after it.
+            format!("⏺ The footer:\n{rule}\n{footer}\n{boxed}"),
+            format!("⏺ Two parts.\n{rule}\n  The viewer says:\n{footer}\n"),
+            format!("⏺ The footer:\n{rule}\n{footer}\n⏺ That is all.\n"),
+        ] {
+            let shown = redrawn(&text, width);
+            let verdict = evaluate_unhurried(&rules, &Evidence::from_text(&shown));
+            assert!(
+                !matches!(verdict.target, Target::NeedsInput(_)),
+                "at {width}: {:?}\n{shown}",
+                verdict.by
+            );
+        }
+    }
+}

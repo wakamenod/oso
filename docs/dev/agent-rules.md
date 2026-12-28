@@ -50,6 +50,14 @@ recap_region = "after_last_rule"                 # optional: where recap looks; 
 - A string may be given in place of a list of one.
 - Patterns use the `regex` crate's syntax. Write `(?i)` for case, `(?m)` for `^` and `$` at
   each line, and `(?s)` for `.` to match newlines.
+- `contains` with a space in it and `line_regex` need their words on one row, and a narrow pane
+  may wrap them. To find a sentence there too, use `regex` with `\s+` between the words, and hold
+  it to its place: a footer to the end of the region (`\s*\z`), a question to the option below it.
+  Write `\s` rather than `\b` there: on text that is not ASCII, `\b` is several times slower.
+- **What still passes for a dialog:** text that quotes one below a `─` row of its own, with no
+  prompt box under it. The bundled rules cannot tell it from the dialog, at any width. The TUI
+  draws its prompt box while nothing waits, and nothing above that box is read as a dialog.
+  The theme picker's rule needs no `─` row: it holds only on a screen with none.
 
 ### States
 
