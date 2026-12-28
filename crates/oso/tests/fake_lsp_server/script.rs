@@ -37,6 +37,8 @@
 //! - `oversized`: a well-formed message of this many bytes, spaces then `null`;
 //! - `flood`: `{"count", "method"}`, that many notifications at once;
 //! - `hang`: no answer, ever; `sleep_ms`: a pause before the next action;
+//! - `wait_for`: nothing more is done or read until the test writes this file beside the script;
+//!   after a minute without it the server ends with 3;
 //! - `stderr`: `{"text", "repeat"}` on the standard error;
 //! - `exit`: the server ends with this code.
 
@@ -51,6 +53,8 @@ pub enum Action {
     Err(Vec<u8>),
     /// Waits this many milliseconds.
     Sleep(u64),
+    /// Waits until this file is beside the script.
+    WaitFor(String),
     /// Ends the server with this code.
     Exit(i32),
 }
@@ -67,6 +71,7 @@ enum Step {
     Flood { count: usize, method: String },
     Hang,
     Sleep(u64),
+    WaitFor(String),
     Stderr { text: String, repeat: usize },
     Exit(i32),
 }
@@ -265,6 +270,7 @@ impl Script {
                 }
                 Step::Hang => {}
                 Step::Sleep(ms) => actions.push(Action::Sleep(*ms)),
+                Step::WaitFor(file) => actions.push(Action::WaitFor(file.clone())),
                 Step::Stderr { text, repeat } => {
                     actions.push(Action::Err(text.repeat(*repeat).into_bytes()))
                 }
@@ -330,6 +336,7 @@ fn parse_step(step: &Value) -> Result<Step, String> {
         },
         "hang" => Step::Hang,
         "sleep_ms" => Step::Sleep(value.as_u64().ok_or("`sleep_ms` is a count")?),
+        "wait_for" => Step::WaitFor(value.as_str().ok_or("`wait_for` is a name")?.to_owned()),
         "stderr" => Step::Stderr {
             text: value
                 .get("text")
@@ -561,6 +568,7 @@ mod tests {
                     {"flood": {"count": 3}},
                     {"stderr": {"text": "ab", "repeat": 2}},
                     {"sleep_ms": 5},
+                    {"wait_for": "go"},
                     {"error": {"code": 1, "message": "no"}},
                     {"exit": 3}
                 ]}]}"#,
@@ -579,8 +587,9 @@ mod tests {
         assert_eq!(written(&actions[2..3]).len(), 3);
         assert_eq!(actions[3], Action::Err(b"abab".to_vec()));
         assert_eq!(actions[4], Action::Sleep(5));
-        assert_eq!(written(&actions[5..6])[0]["error"]["message"], json!("no"));
-        assert_eq!(actions[6], Action::Exit(3));
+        assert_eq!(actions[5], Action::WaitFor("go".into()));
+        assert_eq!(written(&actions[6..7])[0]["error"]["message"], json!("no"));
+        assert_eq!(actions[7], Action::Exit(3));
     }
 
     #[test]

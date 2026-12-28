@@ -1474,12 +1474,12 @@ fn many_large_documents_open_as_room_comes() {
 #[test]
 fn a_document_opened_again_with_a_full_queue_closes_first_and_opens_in_its_new_language() {
     use oso_core::rope::Rope;
-    use oso_lsp::server::{Change, Document};
+    use oso_lsp::server::{AskKind, Change, Document};
     let mut script = syncing("utf-8");
     script["rules"]
         .as_array_mut()
         .unwrap()
-        .push(json!({"method": "textDocument/didOpen", "nth": 1, "do": [{"sleep_ms": 3000}]}));
+        .push(json!({"method": "textDocument/didOpen", "nth": 1, "do": [{"wait_for": "go"}]}));
     let mut seen = started("again", &script, open());
     let text = Rope::from("x".repeat(7 << 20).as_str());
     let document = |id: u64, language: &str| Document {
@@ -1493,7 +1493,7 @@ fn a_document_opened_again_with_a_full_queue_closes_first_and_opens_in_its_new_l
     for id in 0..12 {
         seen.server.open(document(id, "postgres"));
     }
-    // The server reads its first and then nothing for a while, so those after fill the queue.
+    // The server reads its first and then nothing until the file `go`, so those after fill the queue.
     seen.until(LIMIT, |seen| seen.logged("/a0.sql v1 "));
     for id in [0, 11] {
         seen.server.close(id);
@@ -1507,6 +1507,12 @@ fn a_document_opened_again_with_a_full_queue_closes_first_and_opens_in_its_new_l
         splices: None,
         revision: 1,
     });
+    // The session takes what it is told in order, and refuses this ask itself: once it has, the
+    // closes, the opens and the change came while the queue was full.
+    ask(&seen, AskKind::Implementation, 0);
+    seen.until(LIMIT, |seen| !seen.answers.is_empty());
+    assert!(!seen.logged("/a10.sql v1 "), "the server reads nothing yet");
+    fs::write(seen.dir.join("go"), "").unwrap();
     let opened =
         |id: u64, language: &str| format!("stderr: language {language} file:///w/p/a{id}.sql");
     seen.until(Duration::from_secs(60), |seen| {
