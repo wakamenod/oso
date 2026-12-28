@@ -59,7 +59,7 @@ fn a_file_opened_through_a_link_is_not_another_one_with_the_same_annotations() {
         .insert((PathBuf::from("/real"), Default::default()));
     found.put(PathBuf::from(REAL), classes(CODE));
     owns.resolve(file);
-    let names = owns.previews.get("Cards").cloned();
+    let names = owns.previews.own.get("Cards").cloned();
     assert_eq!(names, Some(vec![Some("Small".to_owned())]));
     // Its save is read again in the place of what was found.
     owns.saved(file.unwrap());

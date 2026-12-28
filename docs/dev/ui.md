@@ -2224,8 +2224,10 @@ steps 3 to 6) and draws the chosen one below the list.
   name.
 - **An annotation of the project's own** that has `@Preview`s or Google's annotations on it has a row for each of those,
   as `ProfileCard · Small`. They join the list once oso has found the annotation's definition in the project's `.kt`
-  files; `g` looks again. In a very large project a line below the rows says if not all of it was looked through. One
-  from a library is not listed yet.
+  files; `g` looks again. In a very large project a line below the rows says if not all of it was looked through.
+- **An annotation from a library** whose name has `Preview` in it is one row, `ProfileCard · @BrandPreviews`, until the
+  function is drawn. Then each of its previews has a row, by the name that its picture has. In a restricted project it
+  stays one row.
 - A row is a preview's name, or `—` if it has none, and its line at the right. The list follows the code as it is typed.
 - The chosen preview has the colour of a list's selected row. It is the one the cursor is in, or in the
   annotations of, else the last one; in a Kotlin function or on an annotation with several, its chosen one stays, else

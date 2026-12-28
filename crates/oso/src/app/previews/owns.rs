@@ -1,5 +1,5 @@
-//! The project's own annotations that the listed file's functions have (ADR 0360): when the
-//! project is looked through for them, and what the rows are made with.
+//! The annotations of the listed file's functions that stand for previews (ADR 0360): when the
+//! project is looked through for its own, and what the rows are made with.
 //!
 //! Must not depend on: processes or the file system: the files are read on a thread.
 //!
@@ -7,6 +7,7 @@
 //!   a name that can be its own, and once: a save of a Kotlin file has that file read again, and `g`
 //!   all of them.
 //! - One thread at a time. It ends once no window shows the list.
+//! - A name counts as a library's only once the project was looked through, if it can be its own.
 //! - What was found is kept for the list's project, in memory alone.
 
 use std::collections::BTreeSet;
@@ -15,7 +16,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use oso_core::buffer::{Buffer, BufferId, Mode};
-use oso_core::editor::OwnPreviews;
+use oso_core::editor::{KnownPreviews, PreviewNames};
 use oso_core::syntax::Defuns;
 
 use super::own::{Classes, Known};
@@ -30,11 +31,11 @@ pub(super) struct Owns {
     /// The file as it was read last.
     seen: Option<(BufferId, u64, Defuns)>,
     here: Classes,
-    /// The annotations of its functions, and what those of the project's own stand for.
+    /// The annotations of its functions, and what is known of them.
     written: BTreeSet<String>,
     /// One of them can be the project's own.
     is_wanted: bool,
-    pub(super) previews: OwnPreviews,
+    pub(super) previews: KnownPreviews,
     version: u64,
     /// What was found in the project at this root.
     found: Option<(PathBuf, Found)>,
@@ -143,7 +144,19 @@ impl Owns {
             .map(|(_, classes)| classes);
         let known = Known::of(there.chain([&self.here]));
         self.version += 1;
-        self.previews = known.all(self.here.head(), &self.written);
+        let (own, libraries) = known.all(self.here.head(), &self.written);
+        self.previews.own = own;
+        self.previews.libraries = match self.is_wanted && self.found.is_none() {
+            true => BTreeSet::new(),
+            false => libraries,
+        };
+    }
+
+    /// A drawing of `function`, its name and place among those of that name, gave previews of these
+    /// `names` that no text of the project has.
+    pub(super) fn learn(&mut self, function: (String, usize), names: PreviewNames) {
+        self.version += 1;
+        self.previews.drawn.insert(function, names);
     }
 
     fn take(&mut self, searched: Searched) -> bool {
@@ -251,6 +264,8 @@ impl App {
                 log::warn!("the previews' search could not start: {e}");
                 // Not tried again at each event: `g` does.
                 owns.found.get_or_insert((of, Found::default()));
+                owns.seen = None;
+                owns.written.clear();
             }
         }
     }

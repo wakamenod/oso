@@ -52,7 +52,6 @@ Step 4 first landed with one row for each function.
   - The names of their previews are a table in oso, from version 1.7.6 of Google's library. `android` names its pictures by
     them. A row whose name no picture has says so.
   - Two of one name with one picture between them are the same preview, and both rows show it.
-  - An annotation from another library comes in a later change (the author, 2026-12-28).
 - **An annotation of the project's own** that has such annotations on it stands for their previews (the author, 2026-12-28).
   Each is a row, as with Google's, and `RET` goes to the function's annotation.
   - oso reads the file itself first, and the project's other `.kt` files only if a function has an annotation that can be
@@ -65,6 +64,19 @@ Step 4 first landed with one row for each function.
   - The limits: 20,000 `.kt` files, 200 of them parsed, 5 seconds, and 1,000 annotation classes with 5,000 annotations
     kept, half as many classes of one file; the window says so where one of these is met. A file over 1 MiB is not read.
     An annotation that is more than 8 deep, has more than 50 previews or takes too many steps stands for nothing.
+- **An annotation from a library** is known by its pictures alone (the author, 2026-12-28), as oso reads no library. The
+  function has one row by its name, `ProfileCard · @BrandPreviews`. Once the function is drawn, that row gives way to one
+  for each picture that no `@Preview` in the project accounts for, as `ProfileCard · Small`, sorted by name.
+  - So the names are not known before the first drawing, and never in a restricted project. The author knows that. If it
+    turns out to be a nuisance, oso will look in Gradle's cache.
+  - It counts as one if the project's files do not define it, it is not one of Google's four, and its name has `Preview`
+    in it. Another name is missed. One that stands for no preview loses its row at the drawing, if the function has others.
+  - An annotation of the project's own that has a library's on it has such a row too, beside those of its own previews.
+  - Its rows come after the function's others. If a function has several, the first has the rows of all. Up to 50 are listed.
+  - A picture that may be that of the function's own `@Preview`, as one of the same name, gets no row.
+  - The names are of the function that was drawn, not of another of its name, as a class's method. Of two of one name that
+    are in no class, `android` cannot be asked for one: they keep their row, and it says so.
+  - The names last as long as the list. A drawing makes them anew.
 - The cursor on a preview's annotations chooses it, in Swift too.
 
 ### The window

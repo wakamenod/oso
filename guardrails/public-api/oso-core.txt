@@ -5308,7 +5308,7 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::add_previews(&mut self) -> oso_core::buffer::BufferId
 pub fn oso_core::editor::Editor::function_annotations(&self, oso_core::buffer::BufferId) -> alloc::collections::btree::set::BTreeSet<alloc::string::String>
 pub fn oso_core::editor::Editor::go_to_preview(&mut self, usize)
-pub fn oso_core::editor::Editor::named_previews(&self, oso_core::buffer::BufferId, &oso_core::editor::OwnPreviews) -> core::option::Option<alloc::vec::Vec<oso_core::editor::NamedPreview>>
+pub fn oso_core::editor::Editor::named_previews(&self, oso_core::buffer::BufferId, &oso_core::editor::KnownPreviews) -> core::option::Option<alloc::vec::Vec<oso_core::editor::NamedPreview>>
 pub fn oso_core::editor::Editor::request_preview(&mut self, oso_core::editor::PreviewRequest)
 pub fn oso_core::editor::Editor::set_preview_drawing(&mut self, bool)
 pub fn oso_core::editor::Editor::set_previews(&mut self, oso_core::buffer::BufferId, impl core::convert::Into<alloc::string::String>, (&str, oso_core::syntax::Highlights), usize)
@@ -6680,6 +6680,20 @@ pub fn oso_core::editor::JumpCells::fmt(&self, &mut core::fmt::Formatter<'_>) ->
 pub struct oso_core::editor::KeptEcho(_)
 impl core::fmt::Debug for oso_core::editor::KeptEcho
 pub fn oso_core::editor::KeptEcho::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct oso_core::editor::KnownPreviews
+pub oso_core::editor::KnownPreviews::drawn: std::collections::hash::map::HashMap<(alloc::string::String, usize), oso_core::editor::PreviewNames>
+pub oso_core::editor::KnownPreviews::libraries: alloc::collections::btree::set::BTreeSet<alloc::string::String>
+pub oso_core::editor::KnownPreviews::own: std::collections::hash::map::HashMap<alloc::string::String, oso_core::editor::PreviewNames>
+impl core::clone::Clone for oso_core::editor::KnownPreviews
+pub fn oso_core::editor::KnownPreviews::clone(&self) -> oso_core::editor::KnownPreviews
+impl core::cmp::Eq for oso_core::editor::KnownPreviews
+impl core::cmp::PartialEq for oso_core::editor::KnownPreviews
+pub fn oso_core::editor::KnownPreviews::eq(&self, &oso_core::editor::KnownPreviews) -> bool
+impl core::default::Default for oso_core::editor::KnownPreviews
+pub fn oso_core::editor::KnownPreviews::default() -> oso_core::editor::KnownPreviews
+impl core::fmt::Debug for oso_core::editor::KnownPreviews
+pub fn oso_core::editor::KnownPreviews::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::KnownPreviews
 pub struct oso_core::editor::LabelCells
 pub oso_core::editor::LabelCells::cells: oso_core::frame::CellRect
 pub oso_core::editor::LabelCells::keys: core::ops::range::Range<usize>
@@ -6848,8 +6862,10 @@ pub struct oso_core::editor::NamedPreview
 pub oso_core::editor::NamedPreview::definition: core::ops::range::Range<usize>
 pub oso_core::editor::NamedPreview::end: usize
 pub oso_core::editor::NamedPreview::function: alloc::string::String
+pub oso_core::editor::NamedPreview::library: bool
 pub oso_core::editor::NamedPreview::line: usize
 pub oso_core::editor::NamedPreview::name: alloc::string::String
+pub oso_core::editor::NamedPreview::nth: usize
 pub oso_core::editor::NamedPreview::own: core::option::Option<alloc::string::String>
 pub oso_core::editor::NamedPreview::start: usize
 impl core::clone::Clone for oso_core::editor::NamedPreview
@@ -7761,7 +7777,7 @@ pub fn oso_core::editor::google_previews(&str) -> core::option::Option<&'static 
 pub fn oso_core::editor::row_text(&str) -> alloc::string::String
 pub type oso_core::editor::BuiltRow = (usize, core::result::Result<usize, oso_core::buffer::Unplaced>)
 pub type oso_core::editor::LineMoves<'a> = &'a dyn core::ops::function::Fn(&[u8], oso_core::review::Side, u32) -> core::option::Option<u32>
-pub type oso_core::editor::OwnPreviews = std::collections::hash::map::HashMap<alloc::string::String, alloc::vec::Vec<core::option::Option<alloc::string::String>>>
+pub type oso_core::editor::PreviewNames = alloc::vec::Vec<core::option::Option<alloc::string::String>>
 pub type oso_core::editor::RunWords = (core::ops::range::Range<usize>, oso_core::editor::RunSeverity)
 pub mod oso_core::editorconfig
 pub enum oso_core::editorconfig::IndentSize

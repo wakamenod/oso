@@ -331,3 +331,87 @@ fn own_annotations_are_listed_in_a_project_that_is_not_trusted() {
     list_says(&mut app, "Card · Night");
     assert!(flow.log().is_empty());
 }
+
+/// A library's annotation is one row by its name until the function is drawn, and then a row for each
+/// picture that the drawing gave.
+#[test]
+#[ignore = "opens a window; run with `just e2e`"]
+fn a_librarys_annotation_is_one_row_until_a_drawing_names_its_previews() {
+    let flow = Flow::new("previews-library", true);
+    let code =
+        "package a\n\nimport lib.BrandPreviews\n\n@BrandPreviews\n@Composable\nfun Card() {}\n";
+    fs::write(&flow.file, code).unwrap();
+    flow.mode("both");
+    let mut app = flow.start("  proj-compose  ");
+    app.run_command("preview-open", None).unwrap();
+    app.send_keys("n C-x o");
+    list_says(&mut app, "Card · @BrandPreviews");
+    list_says(&mut app, "Its previews are known once it is drawn");
+    app.send_keys("g");
+    agree(&mut app);
+    let state = list_says(&mut app, "Card · Dark");
+    let text = state["text"].to_string();
+    assert!(text.contains("Card · Light"), "{state}");
+    assert!(!text.contains("@BrandPreviews"), "{state}");
+    wait_for_colour(&mut app, BLUE);
+    app.send_keys("n");
+    wait_for_colour(&mut app, RED);
+    // Drawn again, each row keeps its place.
+    app.send_keys("g");
+    flow.wait_for_starts(2);
+    wait_for_colour(&mut app, RED);
+    list_says(&mut app, "Card · Light");
+    app.send_keys("p");
+    wait_for_colour(&mut app, BLUE);
+}
+
+/// A method of a class is not drawn, and what a drawing told of a function of its name is not its own.
+#[test]
+#[ignore = "opens a window; run with `just e2e`"]
+fn a_librarys_previews_are_only_those_of_the_function_that_was_drawn() {
+    let flow = Flow::new("previews-library-class", true);
+    let code = "package a\n\nimport lib.BrandPreviews\n\nclass Box {\n    @BrandPreviews\n    \
+                fun Card() {}\n}\n\n@BrandPreviews\nfun Card() {}\n";
+    fs::write(&flow.file, code).unwrap();
+    flow.mode("both");
+    let mut app = flow.start("  proj-compose  ");
+    app.run_command("preview-open", None).unwrap();
+    agree(&mut app);
+    app.send_keys("C-x o");
+    list_says(&mut app, "Not drawn");
+    assert!(flow.log().is_empty(), "the class's own is not drawn");
+    app.send_keys("n");
+    let state = list_says(&mut app, "Card · Dark");
+    let text = state["text"].to_string();
+    assert_eq!(text.matches("Card · Dark").count(), 1, "{state}");
+    assert_eq!(text.matches("Card · @BrandPreviews").count(), 1, "{state}");
+    wait_for_colour(&mut app, BLUE);
+}
+
+/// `android` is asked for a function by its name, so of two of one name it is not asked.
+#[test]
+#[ignore = "opens a window; run with `just e2e`"]
+fn a_librarys_previews_are_not_told_of_two_functions_of_one_name() {
+    let flow = Flow::new("previews-library-twins", true);
+    let code = "package a\n\nimport lib.BrandPreviews\n\n@BrandPreviews\nfun Card() {}\n\n\
+                @BrandPreviews\nfun Card(of: Int = 1) {}\n";
+    fs::write(&flow.file, code).unwrap();
+    flow.mode("both");
+    let mut app = flow.start("  proj-compose  ");
+    app.run_command("preview-open", None).unwrap();
+    agree(&mut app);
+    app.send_keys("C-x o");
+    let state = list_says(&mut app, "has several functions");
+    let text = state["text"].to_string();
+    assert_eq!(text.matches("Card · @BrandPreviews").count(), 2, "{state}");
+    assert!(!text.contains("Card · Dark"), "{state}");
+    assert!(flow.log().is_empty());
+}
+
+/// Answers the question before the project's first drawing.
+fn agree(app: &mut App) {
+    app.wait_for("the question", |state| {
+        (state["prompts"].as_array()).is_some_and(|open| !open.is_empty())
+    });
+    app.send_keys("y");
+}

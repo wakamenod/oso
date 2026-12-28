@@ -28,6 +28,9 @@ const OWNERS: u64 = 1 << 40;
 /// A preview, as its file names it: its name, and how many of that name come before it.
 pub(super) type Key = (String, usize);
 
+/// What a drawing gave of a preview that no text of the project names, by its name if it has one.
+pub(super) type Rest = (Option<String>, Drawn);
+
 /// The folder one drawing wrote its pictures in, removed once none of them is held.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct Folder(pub(super) PathBuf);
@@ -68,7 +71,9 @@ pub(super) enum Ended {
         expect(dead_code, reason = "SwiftUI is drawn on macOS")
     )]
     OtherScheme(String),
-    Drew(Vec<(Key, Drawn)>),
+    /// Each preview's, and what else the drawing gave: the previews of an annotation that oso cannot
+    /// read, by their names.
+    Drew(Vec<(Key, Drawn)>, Vec<Rest>),
     /// The picture that was being checked is right.
     #[cfg_attr(
         all(unix, not(target_os = "macos")),

@@ -313,13 +313,13 @@ fn after_an_edit_the_file_alone_is_drawn_first_and_the_whole_build_counts() {
     scratch.file("quick-code", b"wrong\n");
     let (first, ended) = project.edit();
     assert!(first.unwrap().ends_with("wrong\n"));
-    assert!(matches!(ended, Ended::Drew(_)), "{ended:?}");
+    assert!(matches!(ended, Ended::Drew(..)), "{ended:?}");
 
     // The project's code runs as the second is drawn: it may put a pipe where the first was.
     scratch.file("quick-code", b"pipes\n");
     let (first, ended) = project.edit();
     assert!(first.is_some());
-    assert!(matches!(ended, Ended::Drew(_)), "{ended:?}");
+    assert!(matches!(ended, Ended::Drew(..)), "{ended:?}");
 
     // An error and a crash are not told.
     for (file, text) in [("quick-fails", ""), ("quick-code", "crash")] {
@@ -327,7 +327,7 @@ fn after_an_edit_the_file_alone_is_drawn_first_and_the_whole_build_counts() {
         let (first, ended) = project.edit();
         assert_eq!(first, None);
         assert!(project.asked().contains("swift-frontend"));
-        assert!(matches!(ended, Ended::Drew(_)), "{ended:?}");
+        assert!(matches!(ended, Ended::Drew(..)), "{ended:?}");
         let _ = fs::remove_file(scratch.path().join("quick-fails"));
     }
 

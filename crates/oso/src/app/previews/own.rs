@@ -11,12 +11,15 @@
 //! - Of two definitions of one name in one package, as in two variants of an app, neither counts.
 //! - A circle of annotations ends where it closes. One that is too deep, stands for too many
 //!   previews, or takes too many steps to work out stands for none.
+//! - A name that is none of the project's nor of Google's, but has `Preview` in it, can be a library's
+//!   annotation that stands for previews: only a drawing tells. So can an own one that has such a one
+//!   on it.
 //! - The texts can be a project's that nobody trusts, and names are worked out on the UI thread as
 //!   the listed file changes. So all that is read, kept and walked has a bound.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use oso_core::editor::google_previews;
+use oso_core::editor::{PreviewNames, google_previews};
 use oso_core::rope::Rope;
 use oso_core::syntax::{Defun, DefunKind, Defuns};
 
@@ -58,10 +61,8 @@ const COMMON: [&str; 12] = [
     "Test",
     "Throws",
 ];
-
-/// The names of the previews an annotation stands for, in its order; `None` for one with no name
-/// that oso can read.
-pub(super) type Names = Vec<Option<String>>;
+/// Names with `Preview` in them that stand for none: Compose's own, and what marks a screenshot test.
+const NO_PREVIEWS: [&str; 3] = ["Preview", "PreviewParameter", "PreviewTest"];
 
 /// What a file's head says of the names in it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -143,6 +144,13 @@ fn bare(path: &str) -> String {
 
 fn last(path: &str) -> &str {
     path.rsplit('.').next().unwrap_or(path)
+}
+
+/// Whether an annotation of this `name`, which is none of the project's, may stand for previews that
+/// only a drawing tells.
+fn may_be_librarys(name: &str) -> bool {
+    let name = last(name);
+    name.contains("Preview") && !NO_PREVIEWS.contains(&name) && google_previews(name).is_none()
 }
 
 /// The name of the annotation whose text starts with `text`.
@@ -266,20 +274,21 @@ impl<'a> Known<'a> {
         Self { classes }
     }
 
-    /// What those of the annotations `names` stand for that are the project's own, in a file with
-    /// this `head`: nothing where that is too much, or took too long.
+    /// What the annotations `names` stand for in a file with this `head`: those that are the project's
+    /// own, nothing where that is too much or took too long, and those that may be a library's.
     pub(super) fn all<'n>(
         &self,
         head: &Head,
         names: impl IntoIterator<Item = &'n String>,
-    ) -> HashMap<String, Names> {
+    ) -> (HashMap<String, PreviewNames>, BTreeSet<String>) {
         let mut left = MAX_ALL_STEPS;
-        let mut found = HashMap::new();
+        let (mut found, mut libraries) = (HashMap::new(), BTreeSet::new());
         for name in names {
             let mut walk = Walk {
                 known: self,
                 path: Vec::new(),
                 names: Vec::new(),
+                library: false,
                 steps: left.min(MAX_STEPS),
             };
             let steps = walk.steps;
@@ -288,13 +297,19 @@ impl<'a> Known<'a> {
                 let whole = walk.add(head, class);
                 let names = if whole { walk.names } else { Vec::new() };
                 found.insert(name.clone(), names);
+                walk.library &= whole;
+            } else {
+                walk.library = may_be_librarys(name);
+            }
+            if walk.library {
+                libraries.insert(name.clone());
             }
             left -= steps - walk.steps;
             if left == 0 {
                 break;
             }
         }
-        found
+        (found, libraries)
     }
 }
 
@@ -303,7 +318,9 @@ struct Walk<'k, 'a> {
     known: &'k Known<'a>,
     /// The classes it is inside.
     path: Vec<&'a str>,
-    names: Names,
+    names: PreviewNames,
+    /// One of the annotations may be a library's.
+    library: bool,
     /// How many names may still be looked up.
     steps: usize,
 }
@@ -344,6 +361,8 @@ impl<'a> Walk<'_, 'a> {
                 self.names.push(used.preview.clone());
             } else if let Some(googles) = google_previews(last(&used.name)) {
                 (self.names).extend(googles.iter().map(|name| Some((*name).to_owned())));
+            } else {
+                self.library |= may_be_librarys(&used.name);
             }
             if self.names.len() > MAX_STANDS_FOR {
                 return false;

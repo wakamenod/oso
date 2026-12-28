@@ -4,10 +4,11 @@
 
 use std::time::Duration;
 
+use oso_core::editor::PreviewNames;
 use oso_core::rope::Rope;
 use oso_syntax::{Document, Highlighted, Language, Queries};
 
-use super::{Classes, Head, Known, Names};
+use super::{Classes, Head, Known};
 
 fn classes(text: &str) -> Classes {
     let text = Rope::from(text);
@@ -19,13 +20,13 @@ fn classes(text: &str) -> Classes {
     Classes::of(&text, document.defuns())
 }
 
-fn stands_for(files: &[&str], head: &str, name: &str) -> Option<Names> {
+fn stands_for(files: &[&str], head: &str, name: &str) -> Option<PreviewNames> {
     let files: Vec<Classes> = files.iter().map(|text| classes(text)).collect();
-    let mut found = Known::of(&files).all(&Head::of(head), [&name.to_owned()]);
+    let (mut found, _) = Known::of(&files).all(&Head::of(head), [&name.to_owned()]);
     found.remove(name)
 }
 
-fn some(names: &[&str]) -> Option<Names> {
+fn some(names: &[&str]) -> Option<PreviewNames> {
     Some(names.iter().map(|name| Some((*name).to_owned())).collect())
 }
 
@@ -138,20 +139,20 @@ fn a_walk_that_ends_nowhere_is_cut_short() {
     let head = Head::of("package a");
     let names: Vec<String> = (0..8).map(|at| format!("A{at}")).collect();
     let good = "Good".to_owned();
-    let found = known.all(&head, [&names[7], &good]);
+    let (found, _) = known.all(&head, [&names[7], &good]);
     assert_eq!(
         (found.get("A7"), found.get("Good")),
         (Some(&vec![]), some(&["in"]).as_ref())
     );
     let mut all: Vec<&String> = names.iter().skip(1).collect();
     all.push(&good);
-    let found = known.all(&head, all);
+    let (found, _) = known.all(&head, all);
     assert!(
         !found.contains_key("Good"),
         "the steps of all names are used up"
     );
     let wide = format!("package a\n{}", "import a.x.*\n".repeat(3_000));
-    assert_eq!(known.all(&Head::of(&wide), [&"No".to_owned()]).len(), 0);
+    assert_eq!(known.all(&Head::of(&wide), [&"No".to_owned()]).0.len(), 0);
     let long = Head::of(&format!("package {0}\nimport {0}*\n", "a.".repeat(20_000)));
     let name = long.meanings("No").map(|full| full.len()).max();
     assert!(name.is_some_and(|name| name < 500));
@@ -185,4 +186,34 @@ fn known_names_start_no_search() {
     for name in ["Cards", "PreviewFontScale", "b.Mine"] {
         assert!(head.may_be_own(name), "{name}");
     }
+}
+
+/// Only a name that is none of the project's and has `Preview` in it can be a library's, and so can an
+/// own annotation that has one on it, beside its own previews.
+#[test]
+fn a_librarys_annotation_is_told_by_its_name_and_through_an_own_one() {
+    let own = "package a\n@Preview(\"Small\") @BrandPreviews annotation class Cards\n\
+        @Retention(X) annotation class PreviewMarker\n@Cards annotation class Outer\n";
+    let files = [classes(own)];
+    let known = Known::of(&files);
+    let names = [
+        "BrandPreviews",
+        "com.brand.PreviewThemes",
+        "Cards",
+        "Outer",
+        "PreviewMarker",
+        "Preview",
+        "PreviewTest",
+        "PreviewLightDark",
+        "Composable",
+    ]
+    .map(str::to_owned);
+    let (own, libraries) = known.all(&Head::of("package a"), &names);
+    let libraries: Vec<_> = libraries.iter().map(String::as_str).collect();
+    assert_eq!(
+        libraries,
+        ["BrandPreviews", "Cards", "Outer", "com.brand.PreviewThemes"]
+    );
+    assert_eq!(own.get("Cards").cloned(), some(&["Small"]));
+    assert_eq!(own.get("PreviewMarker").cloned(), some(&[]));
 }

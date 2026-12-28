@@ -22,7 +22,7 @@ use oso_platform::process::{self, Child, Executable, Sink, Source, Spawn};
 use super::answer;
 use super::draws::Ends;
 use super::names::{self, Own};
-use super::picture::{Drawn, Ended, Folder, Key, fallen_too};
+use super::picture::{Drawn, Ended, Folder, Key, NO_PICTURE, Rest, fallen_too};
 use super::pictures::Pictures;
 use super::waiting::{Group, began};
 use crate::git::{Ender, Long, Next, TrustedRoot};
@@ -61,6 +61,9 @@ const NO_MODULE: &str =
 /// What is said of a preview that `android` drew, but not which picture is its.
 const WHICH: &str = "`android` does not say which picture is this one. Give each @Preview of the \
                      function its own name.";
+
+/// The most previews taken of a function's annotations that oso cannot read.
+const MAX_REST: usize = 50;
 
 /// What is said of one whose name none of the function's pictures has.
 const NOT_GIVEN: &str = "`android` gave no picture of this name. If an annotation such as \
@@ -257,7 +260,12 @@ pub(super) fn draw(
     args.extend(arguments(&job.function, &module, &out, &register));
     let text = run(program, &args, &root, job, (tool.limit, handle), place)?;
     let drawn = answer::read(&text, &out).map_err(Ended::Failed)?;
-    Ok(Ended::Drew(told_apart(job, drawn)))
+    let (own, rest) = told_apart(job, drawn);
+    // A function whose previews only the drawing tells has none to say that of.
+    if own.is_empty() && rest.is_empty() {
+        return Err(Ended::Failed(NO_PICTURE.into()));
+    }
+    Ok(Ended::Drew(own, rest))
 }
 
 /// Everything `android` is given: no shell reads it, and what comes from the project is plain.
@@ -385,12 +393,16 @@ fn module_of(file: &Path, project: &Path) -> Result<(PathBuf, String), &'static 
 }
 
 /// Which of what was `drawn` is each preview's of `job`.
-fn told_apart(job: &Job, mut drawn: Vec<answer::Preview>) -> Vec<(Key, Drawn)> {
+fn told_apart(job: &Job, mut drawn: Vec<answer::Preview>) -> (Vec<(Key, Drawn)>, Vec<Rest>) {
     drawn.retain(|preview| preview.function == job.function);
     let ids: Vec<&str> = drawn.iter().map(|preview| preview.id.as_str()).collect();
     let own: Vec<Own> = job.previews.iter().map(|(_, own)| own.clone()).collect();
     let places = names::matched(&job.function, &own, &ids);
-    (job.previews.iter().zip(places))
+    let rest = (names::rest(&job.function, &own, &places, &ids).into_iter())
+        .take(MAX_REST)
+        .map(|(name, at)| (name, drawn[at].drawn.clone()))
+        .collect();
+    let own = (job.previews.iter().zip(places))
         .map(|((key, own), place)| {
             let why = match own {
                 Own::Name(name) if !names::is_given(&job.function, name, &ids) => NOT_GIVEN,
@@ -402,7 +414,8 @@ fn told_apart(job: &Job, mut drawn: Vec<answer::Preview>) -> Vec<(Key, Drawn)> {
                 its.unwrap_or_else(|| Drawn::Failed(why.into())),
             )
         })
-        .collect()
+        .collect();
+    (own, rest)
 }
 
 fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {

@@ -93,7 +93,7 @@ fn a_drawing_that_panicked_is_a_failed_one_and_the_next_is_drawn() {
     let (drew, folder) = project.draw(&project.job(&[("Card", Own::Bare)]));
     let picture = folder.unwrap().0.join(format!("{CARD}.png"));
     let drawn = vec![(("Card".into(), 0), Drawn::Picture(picture))];
-    assert_eq!(drew, Ended::Drew(drawn));
+    assert_eq!(drew, Ended::Drew(drawn, Vec::new()));
 }
 
 fn failed(drew: &Ended) -> &str {
@@ -135,11 +135,14 @@ fn each_preview_gets_its_own_picture_and_android_plain_arguments() {
     let picture = |id: &str| Drawn::Picture(folder.0.join(format!("{id}.png")));
     assert_eq!(
         drew,
-        Ended::Drew(vec![
-            (("Card".into(), 0), picture(CARD)),
-            (("Dark".into(), 0), picture(&ids[0])),
-            (("Card2".into(), 0), Drawn::Failed(WHICH.into())),
-        ])
+        Ended::Drew(
+            vec![
+                (("Card".into(), 0), picture(CARD)),
+                (("Dark".into(), 0), picture(&ids[0])),
+                (("Card2".into(), 0), Drawn::Failed(WHICH.into())),
+            ],
+            Vec::new()
+        )
     );
     let own = project.place.pictures.directory(None).unwrap();
     let said = fs::read_to_string(project.scratch.path().join("said")).unwrap();
@@ -187,13 +190,46 @@ fn an_annotations_previews_get_the_pictures_of_their_names() {
     let picture = |id: &str| Drawn::Picture(folder.0.join(format!("{id}.png")));
     assert_eq!(
         drew,
-        Ended::Drew(vec![
-            (("Light".into(), 0), picture(&ids[1])),
-            (("Card · Light".into(), 0), picture(&ids[1])),
-            (("Card · Dark".into(), 0), picture(&ids[0])),
-            (("Card · Tablet".into(), 0), Drawn::Failed(NOT_GIVEN.into())),
-        ])
+        Ended::Drew(
+            vec![
+                (("Light".into(), 0), picture(&ids[1])),
+                (("Card · Light".into(), 0), picture(&ids[1])),
+                (("Card · Dark".into(), 0), picture(&ids[0])),
+                (("Card · Tablet".into(), 0), Drawn::Failed(NOT_GIVEN.into())),
+            ],
+            Vec::new()
+        )
     );
+}
+
+/// What no preview of the job accounts for comes beside them, sorted by name.
+#[test]
+fn the_pictures_of_a_librarys_annotation_come_beside_the_known_ones() {
+    let ids = ["", "_Light_b29dc7a7", "_Dark_d19fbf1f"].map(|id| format!("{CARD}{id}"));
+    let script = format!(
+        "echo \"{{\\\"success\\\": true, \\\"results\\\": [{}, {}, {}]}}\"\n",
+        result(&ids[0]),
+        result(&ids[1]),
+        result(&ids[2])
+    );
+    let project = Project::new("library", &script, LIMIT);
+    let (drew, folder) = project.draw(&project.job(&[("Card", Own::Bare)]));
+    let folder = folder.unwrap();
+    let picture = |id: &str| Drawn::Picture(folder.0.join(format!("{id}.png")));
+    let own = vec![(("Card".into(), 0), picture(CARD))];
+    let rest = vec![
+        (Some("Dark".into()), picture(&ids[2])),
+        (Some("Light".into()), picture(&ids[1])),
+    ];
+    assert_eq!(drew, Ended::Drew(own, rest));
+    // None of them is known before, as with no `@Preview` beside the annotation.
+    let (drew, _) = project.draw(&project.job(&[]));
+    assert!(matches!(&drew, Ended::Drew(own, rest) if own.is_empty() && rest.len() == 3));
+    // And an answer of another function gives none.
+    let other = script.replace(CARD, "a.CardKt.Other");
+    let project = Project::new("library-none", &other, LIMIT);
+    let (drew, _) = project.draw(&project.job(&[]));
+    assert_eq!(failed(&drew), NO_PICTURE);
 }
 
 #[test]
