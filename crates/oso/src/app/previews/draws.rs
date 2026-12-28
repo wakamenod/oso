@@ -17,7 +17,7 @@ use oso_core::editor::NamedPreview;
 use super::asks::Asks;
 use super::names::{self, Own};
 use super::picture::{Drawn, Ended, Folder, Key, Look};
-use super::{Done, List, What, compose, swift};
+use super::{Done, List, What, compose, real_place, swift};
 use crate::app::App;
 use crate::app::user_event::UserEvent;
 use crate::git::TrustedRoot;
@@ -152,9 +152,9 @@ impl App {
             return;
         }
         if let Some(list) = &mut self.previews.list
-            && let Some(path) = self.editor.buffer(buffer).and_then(|file| file.path())
+            && let Some(file) = self.editor.buffer(buffer)
         {
-            list.owns.saved(path);
+            list.owns.saved(file);
         }
         // The list's own file is seen to change as it is looked at.
         if let Some(list) = (self.previews.list.as_mut()).filter(|_| buffer != of) {
@@ -395,7 +395,7 @@ impl App {
         row: &NamedPreview,
     ) -> Result<(PathBuf, String), &'static str> {
         let file = self.editor.buffer(list.of).ok_or(NO_NAME)?;
-        let path = file.path().ok_or(NO_NAME)?;
+        let path = real_place(file).ok_or(NO_NAME)?;
         let mut defuns = file.defuns().ok_or(NO_NAME)?.iter().peekable();
         // The package stands before every definition.
         let head = defuns

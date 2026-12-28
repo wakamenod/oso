@@ -10,7 +10,7 @@
 //! - What was found is kept for the list's project, in memory alone.
 
 use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -20,7 +20,7 @@ use oso_core::syntax::Defuns;
 
 use super::own::{Classes, Known};
 use super::search::{self, Found};
-use super::{Done, What};
+use super::{Done, What, real_place};
 use crate::app::App;
 use crate::app::user_event::UserEvent;
 
@@ -89,9 +89,11 @@ impl Owns {
         self.again = true;
     }
 
-    /// The Kotlin file at `path` was saved.
-    pub(super) fn saved(&mut self, path: &Path) {
-        if path.extension().is_some_and(|extension| extension == "kt") {
+    /// `file` was saved: it is read again if it is a Kotlin file.
+    pub(super) fn saved(&mut self, file: &Buffer) {
+        if let Some(path) = real_place(file)
+            && path.extension().is_some_and(|extension| extension == "kt")
+        {
             self.changed.insert(path.to_owned());
         }
     }
@@ -132,8 +134,10 @@ impl Owns {
         true
     }
 
-    /// Works out what the file's annotations stand for; `path` is its own.
-    fn resolve(&mut self, path: Option<&Path>) {
+    /// Works out what the annotations of `file` stand for. What was found of it on disk does not
+    /// count, as it is read from its buffer.
+    fn resolve(&mut self, file: Option<&Buffer>) {
+        let path = file.and_then(real_place);
         let there = (self.found.iter().flat_map(|(_, found)| &found.files))
             .filter(|(other, _)| Some(other.as_path()) != path)
             .map(|(_, classes)| classes);
@@ -189,7 +193,7 @@ impl App {
         };
         let written = || editor.function_annotations(list.of);
         if list.owns.read(list.of, file, written) {
-            list.owns.resolve(file.path());
+            list.owns.resolve(Some(file));
         }
         let project = file.project().and_then(|project| editor.project(project));
         if let Some(root) = project.map(|project| project.root().to_owned()) {
@@ -257,10 +261,12 @@ impl App {
             return;
         };
         if list.owns.take(searched) {
-            let path = self.editor.buffer(list.of).and_then(|file| file.path());
-            list.owns.resolve(path);
+            list.owns.resolve(self.editor.buffer(list.of));
             self.note_previews(false);
             self.request_redraw();
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
