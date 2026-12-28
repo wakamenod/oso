@@ -43,7 +43,8 @@ window word sexp
 buffer motion search
 undo kill indent
 # `diagnostic` holds a buffer's diagnostics from a language server (ADR 0138, step 6).
-load selection diagnostic
+# `breakpoint` follows lines through edits, a breakpoint's first of all (ADR 0371).
+load selection diagnostic breakpoint
 # `org` reads Org's syntax line by line, for highlighting, folding and tangle (ADR 0228),
 # `diff` a unified diff's, for highlighting, moves and visits (ADR 0334), and `conflict` the
 # conflicts git writes into a file, for smerge-mode (ADR 0335).

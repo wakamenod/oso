@@ -21,7 +21,7 @@ use crate::decode::{FileInfo, InvalidBytes};
 use crate::display_map::{DisplayMap, DisplaySnapshot, TabWidth};
 use crate::editorconfig::Applied;
 use crate::indent::{Origins, Settings};
-use crate::load::{self, LoadSnapshot, Progress};
+use crate::load::{self, Progress};
 use crate::rope::Rope;
 use crate::secret;
 use crate::selection::OffsetEdit;
@@ -30,6 +30,7 @@ use crate::undo::History;
 
 mod agent;
 mod baseline;
+mod breaks;
 mod carried;
 mod conflicts;
 mod crossing;
@@ -40,6 +41,7 @@ mod fields;
 mod folds;
 mod highlighting;
 mod internal;
+mod loading;
 mod mode;
 mod names;
 mod naming;
@@ -266,6 +268,8 @@ pub struct Buffer {
     highlighting: highlighting::Highlighting,
     /// What the server that follows it last reported, mapped through the edits since (ADR 0138).
     diagnosed: Option<crate::diagnostic::Diagnostics>,
+    /// Its breakpoints (ADR 0371).
+    breaks: breaks::Breaks,
     /// The interpreter its first line named once loaded (ADR 0192): see [`Self::interpreter`].
     shebang: Option<&'static str>,
     /// The mode its file's leading bytes say, a picture's or a PDF's, read with the shebang for a
@@ -355,6 +359,7 @@ impl Buffer {
             edited: EditedLines::default(),
             highlighting: highlighting::Highlighting::default(),
             diagnosed: None,
+            breaks: breaks::Breaks::default(),
             shebang: None,
             leading: None,
             picture_as_text: None,
@@ -389,31 +394,6 @@ impl Buffer {
             verdict: Verdict::Unjudged,
             ..Self::new(name)
         }
-    }
-
-    /// Replaces the content with what has loaded so far. O(1).
-    pub fn apply_load(&mut self, snapshot: LoadSnapshot) {
-        if snapshot.done {
-            self.loaded_conflicts(snapshot.conflicts);
-        }
-        self.text = snapshot.text;
-        self.display = snapshot.display;
-        self.info = snapshot.info;
-        self.loading = (!snapshot.done).then_some(snapshot.progress);
-        self.revision += 1;
-        // A report or a job from before a load is dropped, not mapped (ADR 0111, ADR 0138).
-        self.highlighting.forget();
-        self.diagnosed = None;
-        self.content = self.new_content();
-        self.saved = self.content;
-        self.clear_edited();
-        self.history.clear();
-        self.read_shebang();
-    }
-
-    /// Ends loading with no content, for a file that does not exist yet.
-    pub fn finish_empty(&mut self) {
-        self.loading = None;
     }
 
     /// Decides whether the file may hold secrets, from where its path really

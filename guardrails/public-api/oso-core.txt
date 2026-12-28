@@ -442,12 +442,13 @@ pub fn oso_core::buffer::Buffer::apply_carried(&mut self, oso_core::load::LoadSn
 pub fn oso_core::buffer::Buffer::file_facts(&self) -> oso_core::buffer::FileFacts
 impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::apply_load(&mut self, oso_core::load::LoadSnapshot)
+pub fn oso_core::buffer::Buffer::finish_empty(&mut self)
+impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::baseline(&self) -> core::option::Option<&oso_core::buffer::Baseline>
 pub fn oso_core::buffer::Buffer::content_id(&self) -> oso_core::buffer::ContentId
 pub fn oso_core::buffer::Buffer::display(&self) -> oso_core::display_map::DisplaySnapshot
 pub fn oso_core::buffer::Buffer::editorconfig(&self) -> core::option::Option<&oso_core::editorconfig::Applied>
 pub fn oso_core::buffer::Buffer::file_info(&self) -> oso_core::decode::FileInfo
-pub fn oso_core::buffer::Buffer::finish_empty(&mut self)
 pub fn oso_core::buffer::Buffer::from_bytes(impl core::convert::Into<alloc::string::String>, &[u8]) -> Self
 pub fn oso_core::buffer::Buffer::from_text(impl core::convert::Into<alloc::string::String>, &str) -> Self
 pub fn oso_core::buffer::Buffer::indent_origins(&self) -> oso_core::indent::Origins
@@ -482,6 +483,9 @@ pub fn oso_core::buffer::Buffer::set_copy_waits(&mut self, bool)
 pub fn oso_core::buffer::Buffer::set_mode(&mut self, oso_core::buffer::Mode) -> bool
 pub fn oso_core::buffer::Buffer::set_own_spelling(&mut self, std::path::PathBuf)
 pub fn oso_core::buffer::Buffer::take_format_of_copy(&mut self, bool, oso_core::decode::LineEnding, bool)
+impl oso_core::buffer::Buffer
+pub fn oso_core::buffer::Buffer::breakpoints(&self) -> &[usize]
+pub fn oso_core::buffer::Buffer::toggle_breakpoint(&mut self, usize) -> core::option::Option<bool>
 impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::can_highlight(&self) -> bool
 pub fn oso_core::buffer::Buffer::defuns(&self) -> core::option::Option<&oso_core::syntax::Defuns>
