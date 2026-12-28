@@ -590,6 +590,9 @@ went on at the same moment.
   `quiet` and `none` do not change.
 - **A message sent into the running turn that the agent had not read** counts as one that waits, as
   the next turn starts with it.
+- **A message of another agent's that waits for the worker** ([ADR
+  0370](0370-an-orchestrator-writes-to-a-worker-on-opencode.md)) counts as one of the queue (the author,
+  2026-12-28), but not while the person's own queue is paused or edited.
 - **Claude Code and opencode alike,** as the queue is oso's.
 - **A worker in the TUI is not covered.** What Claude Code queues in its own interface, oso does not
   know: each end of such a worker's turn wakes as before, also while a message waits there.
