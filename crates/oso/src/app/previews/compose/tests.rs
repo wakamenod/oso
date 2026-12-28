@@ -161,6 +161,41 @@ fn each_preview_gets_its_own_picture_and_android_plain_arguments() {
     assert!(!own.path().exists());
 }
 
+/// As `android` answered on 2026-12-28 for `@Preview(name = "Light") @PreviewLightDark`: the two of
+/// one name are one picture. One it does not know has a reason of its own.
+#[test]
+fn an_annotations_previews_get_the_pictures_of_their_names() {
+    let ids = [
+        format!("{CARD}_Dark_d19fbf1f"),
+        format!("{CARD}_Light_b29dc7a7"),
+    ];
+    let script = format!(
+        "echo \"{{\\\"success\\\": true, \\\"results\\\": [{}, {}]}}\"\n",
+        result(&ids[0]),
+        result(&ids[1])
+    );
+    let project = Project::new("light-dark", &script, LIMIT);
+    let named = |name: &str| Own::Name(name.into());
+    let job = project.job(&[
+        ("Light", named("Light")),
+        ("Card · Light", named("Light")),
+        ("Card · Dark", named("Dark")),
+        ("Card · Tablet", named("Tablet")),
+    ]);
+    let (drew, folder) = project.draw(&job);
+    let folder = folder.unwrap();
+    let picture = |id: &str| Drawn::Picture(folder.0.join(format!("{id}.png")));
+    assert_eq!(
+        drew,
+        Ended::Drew(vec![
+            (("Light".into(), 0), picture(&ids[1])),
+            (("Card · Light".into(), 0), picture(&ids[1])),
+            (("Card · Dark".into(), 0), picture(&ids[0])),
+            (("Card · Tablet".into(), 0), Drawn::Failed(NOT_GIVEN.into())),
+        ])
+    );
+}
+
 #[test]
 fn a_drawing_that_fails_says_why() {
     let wrong = "echo '* What went wrong:'; echo 'No Java found.'; exit 1\n";

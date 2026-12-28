@@ -371,10 +371,10 @@ impl App {
             let text = file.text().slice(of.start.min(end)..end);
             !text.to_string().contains('(')
         };
-        let own = |of: &NamedPreview| match of.named {
-            true => Own::Name(of.name.clone()),
-            false if bare(of) => Own::Bare,
-            false => Own::Unnamed,
+        let own = |of: &NamedPreview| match &of.own {
+            Some(name) => Own::Name(name.clone()),
+            None if bare(of) => Own::Bare,
+            None => Own::Unnamed,
         };
         (list.rows.iter().enumerate())
             .filter(|(_, of)| of.definition == row.definition)

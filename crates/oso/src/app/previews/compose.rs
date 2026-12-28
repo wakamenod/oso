@@ -62,6 +62,11 @@ const NO_MODULE: &str =
 const WHICH: &str = "`android` does not say which picture is this one. Give each @Preview of the \
                      function its own name.";
 
+/// What is said of one whose name none of the function's pictures has.
+const NOT_GIVEN: &str = "`android` gave no picture of this name. If an annotation such as \
+                         @PreviewLightDark stands for it, the project's version of that \
+                         annotation may have other names.";
+
 /// What is drawn: a function's `@Preview`s, in the code's order.
 pub(super) struct Job {
     pub(super) trust: TrustedRoot,
@@ -385,13 +390,16 @@ fn told_apart(job: &Job, mut drawn: Vec<answer::Preview>) -> Vec<(Key, Drawn)> {
     let ids: Vec<&str> = drawn.iter().map(|preview| preview.id.as_str()).collect();
     let own: Vec<Own> = job.previews.iter().map(|(_, own)| own.clone()).collect();
     let places = names::matched(&job.function, &own, &ids);
-    let mut drawn: Vec<Option<Drawn>> = drawn.into_iter().map(|p| Some(p.drawn)).collect();
     (job.previews.iter().zip(places))
-        .map(|((key, _), place)| {
-            let its = place.and_then(|place| drawn[place].take());
+        .map(|((key, own), place)| {
+            let why = match own {
+                Own::Name(name) if !names::is_given(&job.function, name, &ids) => NOT_GIVEN,
+                _ => WHICH,
+            };
+            let its = place.map(|place| drawn[place].drawn.clone());
             (
                 key.clone(),
-                its.unwrap_or_else(|| Drawn::Failed(WHICH.into())),
+                its.unwrap_or_else(|| Drawn::Failed(why.into())),
             )
         })
         .collect()

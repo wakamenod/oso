@@ -6,6 +6,7 @@
 //!
 //! - The previews are the definitions the worker reported: nothing is parsed here, and a buffer
 //!   that may hold secrets has none.
+//! - An annotation of Google's that stands for several previews has a row for each: [`GOOGLES`].
 //! - The list's buffer is internal, read-only and withheld from agents, and is killed as a
 //!   person's buffer is.
 
@@ -22,6 +23,27 @@ const MAX_PREVIEWS: usize = 500;
 
 /// The most bytes read of a preview's name.
 const NAME_BYTES: usize = 200;
+
+/// Google's annotations that stand for several previews, each with the names of its own, in the
+/// order of `androidx.compose.ui:ui-tooling-preview` 1.7.6.
+const GOOGLES: [(&str, &[&str]); 4] = [
+    ("PreviewLightDark", &["Light", "Dark"]),
+    ("PreviewDynamicColors", &["Red", "Blue", "Green", "Yellow"]),
+    (
+        "PreviewScreenSizes",
+        &[
+            "Phone",
+            "Phone - Landscape",
+            "Unfolded Foldable",
+            "Tablet",
+            "Desktop",
+        ],
+    ),
+    (
+        "PreviewFontScale",
+        &["85%", "100%", "115%", "130%", "150%", "180%", "200%"],
+    ),
+];
 
 /// What a command asks of the host for the window of previews.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -47,19 +69,21 @@ pub enum PreviewRequest {
 /// A file's named preview.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NamedPreview {
-    /// Its name on one row, escaped; empty if it has none.
+    /// What it is listed by, on one row, escaped; empty if it has no name. One of several that an
+    /// annotation stands for is listed by its function's name and its own.
     pub name: String,
     /// The line it starts on, from 1.
     pub line: usize,
-    /// Its first byte, and the byte after its last: in Kotlin, of its `@Preview`.
+    /// Its first byte, and the byte after its last: in Kotlin, of its annotation, which several
+    /// can share.
     pub start: usize,
     pub end: usize,
     /// The definition it belongs to, which several can share: itself, or in Kotlin the function,
     /// which starts after its annotations.
     pub definition: Range<usize>,
-    /// The definition's own name on one row, escaped, and whether `name` is another: the preview's.
+    /// The definition's own name on one row, escaped, and the preview's if that is another.
     pub function: String,
-    pub named: bool,
+    pub own: Option<String>,
 }
 
 /// What the editor knows of the window of previews.
@@ -113,7 +137,7 @@ impl Editor {
             while let Some(mark) = marks.next_if(|mark| mark.range.end <= defun.range.start) {
                 // One whose function the grammar lost for a moment is not the next one's.
                 if defuns.after(mark.range.start) == Some(defun) {
-                    previews.push(named(text, mark, defun));
+                    previews.extend(of_mark(text, mark, defun));
                 }
             }
             if previews.len() == before {
@@ -176,6 +200,29 @@ impl Editor {
     }
 }
 
+/// The previews that the annotation `mark` stands for, of the definition `defun`.
+fn of_mark(text: &Rope, mark: &Defun, defun: &Defun) -> Vec<NamedPreview> {
+    let one = named(text, mark, defun);
+    let end = mark.range.end.min(mark.range.start + NAME_BYTES);
+    let annotation = text.slice(mark.range.start..end).to_string();
+    let part = |c: char| c.is_alphanumeric() || matches!(c, '_' | '.');
+    let whole = annotation
+        .trim_start_matches('@')
+        .split(|c| !part(c))
+        .next();
+    let called = whole.and_then(|whole| whole.rsplit('.').next());
+    let Some((_, names)) = GOOGLES.iter().find(|(name, _)| Some(*name) == called) else {
+        return vec![one];
+    };
+    (names.iter())
+        .map(|name| NamedPreview {
+            name: format!("{} · {name}", one.function),
+            own: Some((*name).to_owned()),
+            ..one.clone()
+        })
+        .collect()
+}
+
 /// The preview that `own` is, of the definition `defun`: by its own name, else by the definition's.
 fn named(text: &Rope, own: &Defun, defun: &Defun) -> NamedPreview {
     let shown = |name: &Range<usize>| {
@@ -183,19 +230,17 @@ fn named(text: &Rope, own: &Defun, defun: &Defun) -> NamedPreview {
         super::messages::row_text(&text.slice(name.start..end).to_string())
     };
     // A definition that is its own preview has one name for both.
-    let named = !own.name.is_empty() && own.range != defun.range;
+    let other = !own.name.is_empty() && own.range != defun.range;
+    let function = shown(&defun.name);
+    let own_name = other.then(|| shown(&own.name));
     NamedPreview {
-        name: shown(if own.name.is_empty() {
-            &defun.name
-        } else {
-            &own.name
-        }),
+        name: own_name.clone().unwrap_or_else(|| function.clone()),
         line: text.offset_to_point(own.range.start).row + 1,
         start: own.range.start,
         end: own.range.end,
         definition: defun.range.clone(),
-        function: shown(&defun.name),
-        named,
+        function,
+        own: own_name,
     }
 }
 

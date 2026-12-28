@@ -7,7 +7,8 @@
 
 ; A function with `@Preview` is a preview (ADR 0360), before the functions, as the earlier pattern
 ; wins. One with several of them is one definition, and each of them a mark, which only the list of
-; previews reads: by its `name`, the first argument, if that is a string.
+; previews reads: by its `name`, the first argument, if that is a string. So is each of the four
+; annotations of Google's that stand for several previews; the list knows which.
 (function_declaration
   (modifiers
     (annotation
@@ -31,7 +32,8 @@
         (user_type (type_identifier) @_preview .)
         (constructor_invocation (user_type (type_identifier) @_preview .))
       ]) @definition.mark)
-  (#eq? @_preview "Preview"))
+  (#any-of? @_preview
+    "Preview" "PreviewLightDark" "PreviewDynamicColors" "PreviewScreenSizes" "PreviewFontScale"))
 (function_declaration
   (modifiers
     (annotation
@@ -40,7 +42,8 @@
         (constructor_invocation (user_type (type_identifier) @_preview .))
       ]))
   (simple_identifier) @name
-  (#eq? @_preview "Preview")) @definition.preview
+  (#any-of? @_preview
+    "Preview" "PreviewLightDark" "PreviewDynamicColors" "PreviewScreenSizes" "PreviewFontScale")) @definition.preview
 
 (class_declaration "interface" . (type_identifier) @name) @definition.interface
 (class_declaration "class" . (type_identifier) @name) @definition.class
