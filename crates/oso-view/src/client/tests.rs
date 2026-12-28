@@ -89,6 +89,18 @@ fn answer(viewer: &Viewer, woken: &mpsc::Receiver<()>, job: Job) -> (Answer, Dur
     (got[0].1.clone(), started.elapsed())
 }
 
+/// Runs `case` with a short time for each helper, and again with a longer one while it says that
+/// a stand-in was killed before it came as far as the case needs: on a busy machine `sh` can take
+/// longer to start than a short time. The last try's word is not asked, so its asserts must hold.
+fn with_time_enough(mut case: impl FnMut(Duration, bool) -> bool) {
+    for time in [200, 1000] {
+        if case(Duration::from_millis(time), false) {
+            return;
+        }
+    }
+    case(Duration::from_secs(5), true);
+}
+
 fn quick(time: Duration) -> Bounds {
     Bounds {
         time,
@@ -98,24 +110,28 @@ fn quick(time: Duration) -> Bounds {
 
 #[test]
 fn a_helper_that_hangs_is_killed_and_three_in_a_row_leave_none_for_a_while() {
-    let starts = Starts::new();
-    let (viewer, woken) = viewer(
-        "exec sleep 60",
-        &starts.0,
-        quick(Duration::from_millis(200)),
-    );
-    for round in 0..2 {
-        let (got, took) = answer(&viewer, &woken, probe(0));
-        assert_eq!(got, Answer::TimedOut, "round {round}");
-        assert!(took >= Duration::from_millis(200), "{took:?}");
-        assert!(took < Duration::from_secs(3), "{took:?}");
-    }
-    let (got, _) = answer(&viewer, &woken, probe(0));
-    assert_eq!(got, Answer::Unavailable(Unavailable::Broken));
-    let (got, took) = answer(&viewer, &woken, probe(0));
-    assert_eq!(got, Answer::Unavailable(Unavailable::Broken));
-    assert!(took < Duration::from_millis(500), "{took:?}");
-    assert_eq!(starts.count(), 3, "none started while broken");
+    with_time_enough(|time, last| {
+        let starts = Starts::new();
+        let (viewer, woken) = viewer("exec sleep 60", &starts.0, quick(time));
+        for round in 0..2 {
+            let (got, took) = answer(&viewer, &woken, probe(0));
+            assert_eq!(got, Answer::TimedOut, "round {round}");
+            assert!(took >= time, "{took:?}");
+            // Killed, not waited for: the stand-in sleeps 60 s.
+            assert!(took < Duration::from_secs(30), "{took:?}");
+        }
+        let (got, _) = answer(&viewer, &woken, probe(0));
+        assert_eq!(got, Answer::Unavailable(Unavailable::Broken));
+        if starts.count() < 3 && !last {
+            return false;
+        }
+        for _ in 0..5 {
+            let (got, _) = answer(&viewer, &woken, probe(0));
+            assert_eq!(got, Answer::Unavailable(Unavailable::Broken));
+        }
+        assert_eq!(starts.count(), 3, "none started while broken");
+        true
+    });
 }
 
 #[test]
@@ -142,14 +158,25 @@ fn a_helper_of_another_build_is_never_started_again() {
 
 #[test]
 fn a_helper_that_was_ready_may_hang_again_and_again() {
-    let starts = Starts::new();
-    let script = format!("{READY}; exec sleep 60");
-    let (viewer, woken) = viewer(&script, &starts.0, quick(Duration::from_millis(200)));
-    for _ in 0..4 {
-        let (got, _) = answer(&viewer, &woken, probe(0));
-        assert_eq!(got, Answer::TimedOut);
-    }
-    assert_eq!(starts.count(), 4, "a death after it was ready is not early");
+    // Each start adds a second line once it said that it is ready.
+    let script = format!("{READY}; echo ready >> \"$1\"; exec sleep 60");
+    with_time_enough(|time, last| {
+        let starts = Starts::new();
+        let (viewer, woken) = viewer(&script, &starts.0, quick(time));
+        for round in 1..=4 {
+            let (got, _) = answer(&viewer, &woken, probe(0));
+            if starts.count() < 2 * round && !last {
+                return false;
+            }
+            assert_eq!(
+                got,
+                Answer::TimedOut,
+                "a death after it was ready is not early"
+            );
+        }
+        assert_eq!(starts.count(), 8, "four starts, each ready");
+        true
+    });
 }
 
 #[test]

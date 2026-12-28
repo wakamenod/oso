@@ -7,7 +7,7 @@ use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use serde_json::{Value, json};
 
@@ -134,9 +134,10 @@ fn a_held_call_that_never_reaches_oso_is_not_executed_and_the_next_fails_at_once
     assert!(started.elapsed() >= HOLD_FOR, "held for the whole hold");
     assert!(is_error(&answered));
     assert_eq!(text(&answered), NOT_EXECUTED);
-    let started = Instant::now();
+    let tried = script.borrow().tried;
     let answered = response(&mut bridge, &call("state", &json!({})));
-    assert!(started.elapsed() < HOLD_FOR / 2, "not held again");
+    // A held call tries to connect again and again.
+    assert_eq!(script.borrow().tried, tried + 1, "not held again");
     assert_eq!(
         text(&answered),
         "no oso instance has the agent channel on",
@@ -160,16 +161,12 @@ fn a_bridge_that_never_connected_or_sees_no_restart_is_not_held() {
     {
         let mut s = script.borrow_mut();
         s.calls = VecDeque::from([Err(Failed::Unreached("broken pipe".into()))]);
-        s.connects = VecDeque::from([false]);
+        s.connects = VecDeque::from([false; 1000]);
     }
-    let started = Instant::now();
     let answered = response(&mut off, &call("state", &json!({})));
     assert!(is_error(&answered));
     assert_eq!(text(&answered), "broken pipe");
-    assert!(
-        started.elapsed() < Duration::from_millis(100),
-        "failed at once"
-    );
+    assert_eq!(script.borrow().tried, 1, "failed at once, not tried again");
 }
 
 #[test]
@@ -189,8 +186,7 @@ fn the_agent_can_cancel_a_held_call() {
             }
         }));
     }
-    let started = Instant::now();
     let answered = bridge.respond(&call("state", &json!({})).to_string());
     assert!(answered.is_none(), "a cancelled call gets no response");
-    assert!(started.elapsed() < HOLD_FOR, "the hold ended at the cancel");
+    assert_eq!(script.borrow().tried, 4, "the hold ended at the cancel");
 }

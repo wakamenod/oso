@@ -143,7 +143,7 @@ mod jobs {
 
     use super::super::{ContestsJob, PrepareJob, contests, prepare};
     use crate::app::jejeje::Done;
-    use crate::app::jejeje::stream::tests::PATIENCE;
+    use crate::app::jejeje::stream::tests::{LIMITS, PATIENCE, came_to, gone};
     use crate::app::jejeje::testing::Stop;
 
     /// An empty directory of this test's own.
@@ -265,16 +265,18 @@ mod jobs {
             &dir,
             &format!("sleep 30 &\necho $! > '{}'\nsleep 30", pid.display()),
         );
-        let started = Instant::now();
-        assert_eq!(
-            listed(&je, Duration::from_millis(300)).unwrap_err(),
-            "je contests took more than 0.3 s and was stopped"
-        );
-        assert!(started.elapsed() < Duration::from_secs(10));
-        assert!(
-            crate::app::jejeje::stream::tests::gone(&pid),
-            "the sleeper was left running"
-        );
+        for (limit, said) in LIMITS {
+            let started = Instant::now();
+            assert_eq!(
+                listed(&je, limit).unwrap_err(),
+                format!("je contests took more than {said} s and was stopped")
+            );
+            assert!(started.elapsed() < limit + Duration::from_secs(10));
+            if came_to(&pid) {
+                break;
+            }
+        }
+        assert!(gone(&pid), "the sleeper was left running");
         fs::remove_dir_all(&dir).unwrap();
     }
 

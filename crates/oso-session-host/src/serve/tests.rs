@@ -214,7 +214,8 @@ fn a_host_starts_claude_and_moves_whole_lines_both_ways() {
 
 #[test]
 fn a_stop_ends_claude_and_the_host_ends_once_the_end_is_acked() {
-    let mut started = start_cat();
+    // Not `cat`: a stop closes the input before its `SIGTERM`, and `cat` may end by that first.
+    let mut started = start_with("/bin/sleep", &["60"], &[]);
     hello(&mut started.owner);
     send(&mut started.owner, &ToHost::Stop);
     let end = line(&mut started.owner);

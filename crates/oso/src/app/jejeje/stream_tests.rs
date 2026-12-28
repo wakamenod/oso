@@ -19,6 +19,19 @@ use crate::app::jejeje::results::{Chunk, Lines};
 /// so while other suites run a script just written can wait for seconds.
 pub(in crate::app::jejeje) const PATIENCE: Duration = Duration::from_secs(60);
 
+/// Limits for a run that must go past its own, in seconds as they are said: the next is tried only
+/// if the run did not come far enough before it was stopped, as on a busy machine.
+pub(in crate::app::jejeje) const LIMITS: [(Duration, &str); 3] = [
+    (Duration::from_millis(300), "0.3"),
+    (Duration::from_secs(3), "3"),
+    (Duration::from_secs(12), "12"),
+];
+
+/// Whether a stopped run came as far as writing `file`, its last step before it waits.
+pub(in crate::app::jejeje) fn came_to(file: &Path) -> bool {
+    fs::read_to_string(file).is_ok_and(|text| text.ends_with('\n'))
+}
+
 /// An empty directory of this test's own.
 fn scratch(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("oso-jejeje-stream-{}-{name}", std::process::id()));
@@ -77,9 +90,9 @@ fn runs(file: &Path) -> bool {
     child.wait().unwrap().success()
 }
 
-/// Waits a little for the process whose ID `file` holds to be gone.
+/// Waits for the process whose ID `file` holds to be gone, well short of the 30 s it would sleep.
 pub(in crate::app::jejeje) fn gone(file: &Path) -> bool {
-    let deadline = Instant::now() + Duration::from_secs(3);
+    let deadline = Instant::now() + Duration::from_secs(10);
     while Instant::now() < deadline {
         if !runs(file) {
             return true;
@@ -89,34 +102,37 @@ pub(in crate::app::jejeje) fn gone(file: &Path) -> bool {
     false
 }
 
-/// Runs `script` within `limit`, giving how it ended, the text shown and when each chunk came.
-fn streamed(script: &str, dir: &Path, limit: Duration) -> (Ended, String, Vec<Duration>) {
+/// Runs `script` within `limit`, giving how it ended and the text shown.
+fn streamed(script: &str, dir: &Path, limit: Duration) -> (Ended, String) {
     let child = start(script, dir);
-    let begun = Instant::now();
-    let (mut text, mut times) = (String::new(), Vec::new());
+    let mut text = String::new();
     let mut lines = Lines::default();
     let stop = AtomicBool::new(false);
     let ended = stream(child, limit, &stop, &mut lines, &mut |chunk: Chunk| {
         text.push_str(&chunk.text);
-        times.push(begun.elapsed());
     });
-    (ended, text, times)
+    (ended, text)
 }
 
 #[test]
 fn lines_come_while_the_run_goes_on_and_its_errors_after() {
     let dir = scratch("lines");
-    let (ended, text, times) = streamed(
-        "echo first; echo oops >&2; sleep 1; echo second",
+    // It goes on only once its first line has come.
+    let child = start(
+        "echo first; echo oops >&2; while [ ! -e came ]; do sleep 0.02; done; echo second",
         &dir,
-        Duration::from_secs(10),
     );
+    let (mut text, mut lines) = (String::new(), Lines::default());
+    let stop = AtomicBool::new(false);
+    let ended = stream(child, PATIENCE, &stop, &mut lines, &mut |chunk: Chunk| {
+        text.push_str(&chunk.text);
+        fs::write(dir.join("came"), "").unwrap();
+    });
     assert!(
         matches!(ended, Ended::Exited { ref status, ref error } if status.success() && error == "oops"),
         "{ended:?}"
     );
     assert_eq!(text, "first\nsecond\noops\n");
-    assert!(times[0] < Duration::from_millis(800), "{times:?}");
     fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -124,16 +140,18 @@ fn lines_come_while_the_run_goes_on_and_its_errors_after() {
 fn a_run_past_its_limit_ends_with_its_whole_group() {
     let dir = scratch("limit");
     let pid = dir.join("pid");
-    let (ended, text, _) = streamed(
-        &format!(
-            "sleep 30 & echo $! > {}; echo started; sleep 30",
-            pid.display()
-        ),
-        &dir,
-        Duration::from_millis(500),
+    let script = format!(
+        "echo started; sleep 30 & echo $! > {}; sleep 30",
+        pid.display()
     );
-    assert!(matches!(ended, Ended::TimedOut), "{ended:?}");
-    assert_eq!(text, "started\n");
+    for (limit, _) in LIMITS {
+        let (ended, text) = streamed(&script, &dir, limit);
+        assert!(matches!(ended, Ended::TimedOut), "{ended:?}");
+        if came_to(&pid) {
+            assert_eq!(text, "started\n");
+            break;
+        }
+    }
     assert!(gone(&pid), "the child of the run still runs");
     fs::remove_dir_all(&dir).unwrap();
 }
@@ -172,7 +190,7 @@ fn what_a_run_leaves_running_is_stopped_and_not_waited_for() {
     let dir = scratch("left");
     let pid = dir.join("pid");
     let begun = Instant::now();
-    let (ended, text, _) = streamed(
+    let (ended, text) = streamed(
         &format!("sleep 30 & echo $! > {}; echo done", pid.display()),
         &dir,
         Duration::from_secs(30),
@@ -194,7 +212,7 @@ fn what_a_run_leaves_running_is_stopped_and_not_waited_for() {
 #[test]
 fn a_failed_run_says_its_status_and_its_error_s_first_line() {
     let dir = scratch("failed");
-    let (ended, text, _) = streamed(
+    let (ended, text) = streamed(
         "echo 'Error: Test directory not found' >&2; echo more >&2; exit 1",
         &dir,
         Duration::from_secs(10),
@@ -242,7 +260,7 @@ fn a_stop_returns_soon_while_what_left_the_group_still_writes() {
 #[test]
 fn no_chunk_handed_on_is_larger_than_a_tick_s_share() {
     let dir = scratch("chunks");
-    let (ended, text, _) = streamed(
+    let (ended, text) = streamed(
         "yes 'sample-1: AC (1ms)' | head -c 3000000",
         &dir,
         Duration::from_secs(30),
