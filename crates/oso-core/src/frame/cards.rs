@@ -8,7 +8,7 @@
 use super::splits::px::{Px, px_of, window_in};
 use super::{
     AREA_LEAST, AreaColumns, CellRect, FrameLayout, FrameSize, MARGIN, Part, PixelGrid, PixelRect,
-    SIDE_LEAST, SideColumns, Splits, Way, WindowLine, WindowRegions,
+    SIDE_LEAST, Side, SideColumns, Splits, Way, WindowLine, WindowRegions,
 };
 use crate::window::WindowId;
 
@@ -476,6 +476,36 @@ impl FrameLayout {
             width: w as f32,
             height: h as f32,
         })
+    }
+
+    /// Of the windows `among`, which touch `window` on `side`, the one whose card is nearest to
+    /// the physical pixel `at` along that edge: the one it is beside, or past a gap or the last
+    /// card the nearest, one that is beside `window`'s card first. The first of two as near.
+    pub(crate) fn nearest_card(
+        &self,
+        window: WindowId,
+        among: &[WindowId],
+        side: Side,
+        at: [i64; 2],
+    ) -> Option<WindowId> {
+        let cards = self.cards()?;
+        let (along, at) = match side.way() {
+            Way::Across => (Way::Down, at[1]),
+            Way::Down => (Way::Across, at[0]),
+        };
+        let span = |id: WindowId| {
+            let card = self.card_box(self.regions(id)?, cards);
+            let start = i64::from(card.start(along));
+            Some((start, start + i64::from(card.len(along))))
+        };
+        let mine = span(window)?;
+        (among.iter())
+            .filter_map(|&id| Some((id, span(id)?)))
+            .min_by_key(|&(_, (start, end))| {
+                let apart = end <= mine.0 || mine.1 <= start;
+                (apart, (start - at).max(at + 1 - end).max(0))
+            })
+            .map(|(id, _)| id)
     }
 
     /// Whether `window` is docked in another (ADR 0170).

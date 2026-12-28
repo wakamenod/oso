@@ -33,8 +33,13 @@ impl Editor {
     /// `window-in-direction` finds the one `display-buffer-below-selected` reuses.
     pub(super) fn pop_up_window_below(&self) -> Option<WindowId> {
         let me = self.tree_id();
-        let column = self.frame.regions(me)?.text.column;
-        (self.frame.neighbour(me, Side::Down, column)).filter(|id| self.pop_up_takes(*id))
+        let regions = self.frame.regions(me)?;
+        let below = if self.frame.cards().is_some() {
+            self.card_toward(me, Side::Down, self.text_pixel(regions))
+        } else {
+            self.frame.neighbour(me, Side::Down, regions.text.column)
+        };
+        below.filter(|id| self.pop_up_takes(*id))
     }
 
     /// The window used least recently, as Emacs's `get-lru-window` picks it: one as wide as the
