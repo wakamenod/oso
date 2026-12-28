@@ -2,7 +2,7 @@
 //!
 //! Must not depend on: processes; the streams are made up.
 
-use std::time::Duration;
+use std::time::Instant;
 
 use super::*;
 
@@ -19,8 +19,38 @@ fn the_last_lines_of_the_error_stream_are_kept() {
     assert_eq!(lines[0], "line 81");
     assert_eq!(lines[ERROR_LINES_MAX - 1], "\\u{1b}[31mlast\u{fffd}");
     errors.add(&vec![b'x'; ERRORS_BYTES_MAX + 5]);
-    assert_eq!(errors.0.lock().unwrap().len(), ERRORS_BYTES_MAX);
+    assert_eq!(errors.0.kept.lock().unwrap().bytes.len(), ERRORS_BYTES_MAX);
     assert_eq!(errors.lines().len(), 1);
+}
+
+#[test]
+fn the_last_lines_wait_for_a_stream_that_is_read_late() {
+    let errors = Errors::default();
+    let late = errors.clone();
+    let reader = thread::spawn(move || {
+        thread::sleep(Duration::from_millis(100));
+        late.add(b"why it ended");
+        late.end();
+    });
+    assert_eq!(errors.last_lines(), ["why it ended"]);
+    reader.join().unwrap();
+}
+
+#[test]
+fn a_stream_that_ended_before_is_not_waited_for() {
+    let errors = Errors::default();
+    errors.add(b"why it ended");
+    errors.end();
+    let start = Instant::now();
+    assert_eq!(errors.last_lines(), ["why it ended"]);
+    assert!(start.elapsed() < ERRORS_WAIT);
+}
+
+#[test]
+fn a_stream_that_stays_open_holds_the_end_up_for_a_bounded_time() {
+    let errors = Errors::default();
+    errors.add(b"so far");
+    assert_eq!(errors.last_lines(), ["so far"]);
 }
 
 #[test]

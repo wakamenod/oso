@@ -68,7 +68,7 @@ impl Running {
         drop(pipes);
         self.processes.end(self.waits.end);
         course.gone();
-        self.outbox.ended(course.state(), errors.lines());
+        self.outbox.ended(course.state(), errors.last_lines());
     }
 
     /// Ends before anything was started.
