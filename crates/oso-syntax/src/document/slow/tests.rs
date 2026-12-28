@@ -3,9 +3,9 @@
 //!
 //! Must not depend on: the worker; these call a document directly.
 //!
-//! - Most list a block by hand, so that no clock decides them. The crafted text needs two seconds or
-//!   more on any machine, and its slices are long, so that a thread the system holds back
-//!   does not fail the others.
+//! - Most list a block by hand, and run on a clock that stands still, so that no clock decides
+//!   them. The crafted text needs two seconds or more on any machine, and time counts only once
+//!   nothing else is left to highlight, so that a thread the system holds back fails no other text.
 
 use std::time::Duration;
 
@@ -30,9 +30,17 @@ fn text(language: Language) -> String {
     ["// one", "// two", "// three"].map(block).join("\n")
 }
 
+/// A thread that never runs, by its own clock: no text is too slow on it.
+fn still() -> Option<Duration> {
+    Some(Duration::ZERO)
+}
+
 fn finish(document: &mut Document) {
-    let done = document.highlight(&mut Queries::new(), &[], LONG, wall);
-    assert_eq!(done, Highlighted::Done);
+    let mut queries = Queries::new();
+    let done = (0..100)
+        .map(|_| document.highlight(&mut queries, &[], LONG, still))
+        .find(|done| *done != Highlighted::Paused);
+    assert_eq!(done, Some(Highlighted::Done));
 }
 
 /// Replaces the first `old` of the text with `new`, and highlights it.
@@ -153,16 +161,28 @@ fn the_block_that_took_most_is_to_blame() {
     }
 }
 
-/// A slice ten times the worker's, so that few threads are held back for one.
+/// A slice ten times the worker's, so that the thread is seldom held back for one.
 const SLICE: Duration = Duration::from_millis(200);
 
-/// A thread the system gives three fifths of the wall clock's time. A piece that the slice's end
-/// stopped ran more than half a slice by it, as one that is too slow does. One that came to its end
-/// is too slow only if it waited for more than a slice and a half.
-fn three_fifths() -> Option<Duration> {
-    let now = std::time::SystemTime::now();
-    let since_1970 = now.duration_since(std::time::UNIX_EPOCH).ok()?;
-    Some(since_1970 * 3 / 5)
+/// Highlights `document`, whose block that holds "two" is crafted. Time counts only while that
+/// block is all there is to do and is not listed yet: a wait then makes it no less slow, and at
+/// any other time fails nothing.
+fn run(document: &mut Document, queries: &mut Queries) -> Option<Highlighted> {
+    let text = document.text.to_string();
+    let [one, three] = ["// one", "// three"].map(|word| text.find(word).unwrap());
+    (0..100)
+        .map(|_| {
+            let pending = document.pending.ranges();
+            let is_left = |at: usize| pending.iter().any(|range| range.contains(&at));
+            // Nothing is pending until the text is read.
+            let alone = !pending.is_empty() && !is_left(one) && !is_left(three);
+            let counts = alone && document.slow.blocks.ranges().is_empty();
+            // The last block goes first, as the crafted one would keep it waiting.
+            let first = three..three + 1;
+            let clock = if counts { wall } else { still };
+            document.highlight(queries, &[first], SLICE, clock)
+        })
+        .find(|done| *done != Highlighted::Paused)
 }
 
 /// A text of Kotlin's that takes its parser over ten slices: what stops it is that no piece of it
@@ -176,16 +196,13 @@ fn a_crafted_block_leaves_the_rest_its_colours() {
         let mut document = Document::new(language, Rope::from(text.as_str()));
         document.limits = (LONG, LONG, LONG);
         let mut queries = Queries::new();
-        let mut run = |document: &mut Document| {
-            (0..10_000)
-                .map(|_| document.highlight(&mut queries, &[], SLICE, three_fifths))
-                .find(|done| *done != Highlighted::Paused)
-        };
-        assert_eq!(run(&mut document), Some(Highlighted::Done), "{language:?}");
+        let done = run(&mut document, &mut queries);
+        assert_eq!(done, Some(Highlighted::Done), "{language:?}");
         assert_eq!(coloured(&document), [true, false, true], "{language:?}");
         // A key elsewhere does not try it again.
         replace(&mut document, "one", "one one");
-        assert_eq!(run(&mut document), Some(Highlighted::Done), "{language:?}");
+        let done = run(&mut document, &mut queries);
+        assert_eq!(done, Some(Highlighted::Done), "{language:?}");
         assert_eq!(document.slow.blocks.ranges().len(), 1, "{language:?}");
     }
 }

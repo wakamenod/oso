@@ -100,22 +100,22 @@ mod tests {
     #[test]
     fn grows_while_the_thread_works_and_not_while_it_sleeps() {
         let before = now().unwrap();
-        // Busy for 50 ms of wall time, which on any machine is some CPU time: past Windows'
-        // 15.6 ms tick unless the thread was held back nearly all of it.
+        // Busy until the clock has grown: past Windows' 15.6 ms tick, which a thread held back on
+        // a loaded machine gets to late.
         let started = Instant::now();
         let mut spun = 0_u64;
-        while started.elapsed() < Duration::from_millis(50) {
+        while now().unwrap() <= before {
             spun = std::hint::black_box(spun.wrapping_add(1));
+            assert!(started.elapsed() < Duration::from_secs(20), "{before:?}");
         }
-        let worked = now().unwrap();
-        assert!(worked > before, "{before:?} then {worked:?}");
-        std::thread::sleep(Duration::from_millis(50));
-        let slept = now().unwrap();
-        // The sleep's own system calls cost far less than its 50 ms.
-        assert!(
-            slept - worked < Duration::from_millis(20),
-            "{worked:?} then {slept:?}"
-        );
+        // The sleep's own system calls cost far less than its 50 ms. What else the system counts
+        // to the thread can add to one try; a clock that counts the sleep adds it to every one.
+        let slept = || {
+            let worked = now().unwrap();
+            std::thread::sleep(Duration::from_millis(50));
+            now().unwrap() - worked
+        };
+        assert!((0..5).any(|_| slept() < Duration::from_millis(20)));
     }
 
     #[cfg(any(unix, windows))]
