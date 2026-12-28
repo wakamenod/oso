@@ -1805,6 +1805,15 @@ As in HTML, two spaces a level unless EditorConfig or `[modes.vue]` says otherwi
   rules. Another attribute's value keeps its lines.
 - A part with a name of its own, as `<i18n>`, or in a language oso does not read, as Pug, keeps its lines.
 
+## Indentation in PHP
+
+By PSR-12 and its successor PER, four spaces a level unless EditorConfig or `[modes.php]` says otherwise ([ADR 0366](adr/0366-php.md)):
+
+- Each step is one level: what a bracket holds, a statement's next lines, a chain's calls, a `case` from its `switch` and its lines
+  one more, and what an `if (…):` holds. A `&&` or `||` in a condition's parentheses goes where the first condition is.
+- The code of a `<?php` starts at the column of the line the tag is on.
+- The HTML around it, and the lines of a string or a heredoc, keep their indentation, when a save indents the whole file too.
+
 ## Indentation in Java
 
 As the language server's formatter writes at its default settings, four spaces a level unless

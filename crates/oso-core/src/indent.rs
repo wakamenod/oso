@@ -30,6 +30,7 @@ mod org;
 mod org_src;
 mod origin;
 mod pass;
+mod php;
 mod python;
 mod ruby;
 mod rust;
@@ -256,6 +257,12 @@ pub fn json(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget
 /// [`javascript`]'s rules and a `<style>`'s by [`css`]'s, one level in from their tag's line.
 pub fn html(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget) -> Vec<Answer> {
     pass::answers::<nesting::Nesting<nesting::Html>>(rope, settings, lines, budget)
+}
+
+/// The answers of PHP's rules for `lines`, as [`rust`] (ADR 0366), by PSR-12 and its successor PER: the
+/// code of a `<?php` from its line's column on; the HTML around it keeps its indentation.
+pub fn php(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget) -> Vec<Answer> {
+    pass::answers::<php::Php>(rope, settings, lines, budget)
 }
 
 /// The answers of a Vue component's rules for `lines`, as [`html`] (ADR 0367): its scripts and styles
@@ -503,6 +510,8 @@ mod every_mode;
 mod fixed_point;
 #[cfg(test)]
 mod nesting_tests;
+#[cfg(test)]
+mod php_tests;
 #[cfg(test)]
 mod python_tests;
 #[cfg(test)]
