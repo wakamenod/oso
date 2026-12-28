@@ -68,6 +68,46 @@ fn a_dialog_is_recapped_by_its_question() {
 }
 
 #[test]
+fn a_wrapped_question_whose_first_words_are_known_is_recapped_whole() {
+    let permission = include_str!("../screens/permission-bash.txt").replace(
+        " Do you want to proceed?",
+        " Do you want to make\n this edit to\n the_file.rs?",
+    );
+    assert_eq!(
+        of(&permission).as_deref(),
+        Some("Do you want to make this edit to the_file.rs?")
+    );
+    let elicitation = "\
+────────────────────────
+ MCP server \"tracker\"
+ requests your
+ input
+ ❯ Accept
+   Decline
+ Esc to cancel
+";
+    assert_eq!(
+        of(elicitation).as_deref(),
+        Some("MCP server \"tracker\" requests your input")
+    );
+    // A question of no known words shows its last row, as nothing tells its first.
+    let question = include_str!("../screens/question.txt").replace("prefer, red", "prefer,\nred");
+    assert_eq!(of(&question).as_deref(), Some("red or blue?"));
+}
+
+#[test]
+fn a_line_that_matches_alone_comes_before_a_lower_one_put_together() {
+    let text = "do you want to go?\nx\ndo you want\nto stay?";
+    let pattern = regex::Regex::new(r"^(do you want to .*\?)$").unwrap();
+    let recap = super::Recap::new(pattern, crate::sessions::screen::Region::Bottom(40));
+    let found = |text| recap.find(text, &Deadline::after(UNHURRIED)).unwrap();
+    assert_eq!(found(text).as_deref(), Some("do you want to go?"));
+    let four = "do you\nwant to\ngo\nnow?";
+    assert_eq!(found(four).as_deref(), Some("do you want to go now?"));
+    assert_eq!(found("do you\nwant\nto\ngo\nnow?"), None, "five rows");
+}
+
+#[test]
 fn a_turn_is_recapped_by_its_title_never_by_its_status_lines_word() {
     // The status line's word means nothing (ADR 0131), whichever working rule matched.
     let working = include_str!("../screens/working.txt");

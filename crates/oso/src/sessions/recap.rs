@@ -22,6 +22,13 @@ use super::state::Target;
 /// The most characters of a recap; a longer one ends in `…`.
 pub const MAX_CHARS: usize = 80;
 
+/// The most rows a line wrapped by a narrow pane is put together from.
+const MAX_WRAPPED: usize = 4;
+
+/// The most bytes of such a line: more than a recap shows, and few enough that a crafted screen's
+/// long rows take little of the deadline.
+const MAX_WRAPPED_BYTES: usize = 512;
+
 /// A rule's `recap`: a pattern matched against each line of a region, from the bottom up.
 #[derive(Debug)]
 pub struct Recap {
@@ -36,22 +43,39 @@ impl Recap {
 
     /// What the pattern finds in `text`, the region's, on the lowest line it matches: its
     /// first capture if it has one that took part, else the whole match. Lines whose find is
-    /// empty once cleaned are passed over. [`Late`] if `deadline` passed first.
+    /// empty once cleaned are passed over. If no line has one, a narrow pane may have wrapped
+    /// it: then the same of each line put together with the fewest below it, up to
+    /// [`MAX_WRAPPED`] in all and [`MAX_WRAPPED_BYTES`]. [`Late`] if `deadline` passed first.
     pub fn find(&self, text: &str, deadline: &Deadline) -> Result<Option<String>, Late> {
-        for line in text.lines().rev() {
+        let lines: Vec<&str> = text.lines().collect();
+        for line in lines.iter().rev() {
             deadline.check()?;
-            let Some(captures) = self.pattern.captures(line) else {
-                continue;
-            };
-            let Some(found) = captures.get(1).or_else(|| captures.get(0)) else {
-                continue;
-            };
-            let found = clean(found.as_str());
-            if !found.is_empty() {
+            if let Some(found) = self.found(line) {
                 return Ok(Some(found));
             }
         }
+        for from in (0..lines.len()).rev() {
+            let mut whole = lines[from].trim_end().to_owned();
+            for line in lines[from + 1..].iter().take(MAX_WRAPPED - 1) {
+                deadline.check()?;
+                if whole.len() + 1 + line.trim().len() > MAX_WRAPPED_BYTES {
+                    break;
+                }
+                whole.push(' ');
+                whole.push_str(line.trim());
+                if let Some(found) = self.found(&whole) {
+                    return Ok(Some(found));
+                }
+            }
+        }
         Ok(None)
+    }
+
+    /// What the pattern finds in `line`, cleaned, if it is not empty.
+    fn found(&self, line: &str) -> Option<String> {
+        let captures = self.pattern.captures(line)?;
+        let found = clean(captures.get(1).or_else(|| captures.get(0))?.as_str());
+        (!found.is_empty()).then_some(found)
     }
 }
 

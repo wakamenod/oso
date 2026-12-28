@@ -157,8 +157,8 @@ regex = ['\A\s*dialog\s+waiting\s+·\s+Showing\s+detailed\s+transcript\s+·\s+ct
 name = "transcript-viewer"
 state = "hold"
 priority = 850
-region = "bottom(1)"
-line_regex = ['^\s*(?:dialog waiting · )?Showing detailed transcript · ctrl\+o']
+region = "after_last_rule"
+regex = ['\A\s*(?:dialog\s+waiting\s+·\s+)?Showing\s+detailed\s+transcript\s+·\s+ctrl\+o\s[^\n⏺❯]*(?:\n[^\n⏺❯]*){0,4}\z']
 
 # A turn under way.
 
@@ -167,7 +167,7 @@ name = "interrupt-footer"
 state = "working"
 priority = 800
 region = "after_last_rule"
-line_regex = ['(?i)·\s+esc to interrupt\b']
+regex = ['(?i)·\s+esc\s+to\s+interrupt(?:\W|\z)']
 
 # The status line: a spinner, a word, and an ellipsis. The line a finished turn leaves
 # ("✻ Brewed for 1s") has none. Its word means nothing, so it is no recap (ADR 0131): a
@@ -194,35 +194,36 @@ region = "progress"
 regex = ['^[13](?:;|$)']
 
 # Views over the prompt, each told by its own footer: help, the pickers, settings. A footer
-# that only offers Esc says nothing: an unknown dialog has one too, and must stay idle.
+# that only offers Esc says nothing: an unknown dialog has one too, and must stay idle. Each ends
+# the screen, on one row or, in a narrow pane, on the few that `bottom(6)` leaves room for.
 
 [[rule]]
 name = "help"
 state = "hold"
 priority = 600
-region = "bottom(2)"
-line_regex = ['(?i)^\s*for more help:', '(?i)^\s*esc to cancel\s*$']
+region = "bottom(6)"
+regex = ['(?im)^\s*for\s+more\s+help:[^\n]*(?:\n[^\n]*){0,3}?\n\s*esc\s+to\s+cancel\s*\z']
 
 [[rule]]
 name = "model-picker"
 state = "hold"
 priority = 600
-region = "bottom(1)"
-line_regex = ['(?i)^\s*enter to set as default\b.*\besc to cancel\s*$']
+region = "bottom(6)"
+regex = ['(?im)^\s*enter\s+to\s+set\s+as\s+default\s(?:[^\n]*\n){0,5}?[^\n]*\sesc\s+to\s+cancel\s*\z']
 
 [[rule]]
 name = "resume-picker"
 state = "hold"
 priority = 600
-region = "bottom(2)"
-regex = ['(?i)\btype to search\s+·\s+esc\s+to\s+cancel\s*$']
+region = "bottom(6)"
+regex = ['(?i)(?:\A|\W)type\s+to\s+search\s+·\s+esc\s+to\s+cancel\s*\z']
 
 [[rule]]
 name = "config"
 state = "hold"
 priority = 600
-region = "bottom(1)"
-line_regex = ['(?i)^\s*type to filter\b.*\besc to clear\s*$']
+region = "bottom(6)"
+regex = ['(?im)^\s*type\s+to\s+filter\s(?:[^\n]*\n){0,5}?[^\n]*\sesc\s+to\s+clear\s*\z']
 
 # Waiting at the prompt.
 
