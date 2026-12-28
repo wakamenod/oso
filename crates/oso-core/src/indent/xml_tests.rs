@@ -3,8 +3,11 @@
 //!
 //! Must not depend on: `buffer` or `editor`; they run on ropes alone.
 
+use std::time::Duration;
+
 use super::{Answer, Budget, LINE_LOOKBACK, Line, Settings, Style, xml};
 use crate::rope::Rope;
+use crate::test_time::within;
 
 fn two() -> Settings {
     Settings::new(2, Style::Spaces, 8).unwrap()
@@ -181,8 +184,8 @@ fn past_the_reach_a_new_line_follows_the_line_before() {
 #[test]
 fn deep_elements_cost_their_length() {
     let deep = "<a>".repeat(5_000) + "\n" + &"</a>".repeat(4_999) + "\n";
-    let started = std::time::Instant::now();
-    assert_eq!(new_line(&deep, ""), Answer::Column(2));
-    let took = started.elapsed();
-    assert!(took < std::time::Duration::from_millis(250), "{took:?}");
+    let answer = within(Duration::from_millis(250), "elements", || {
+        new_line(&deep, "")
+    });
+    assert_eq!(answer, Answer::Column(2));
 }

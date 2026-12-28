@@ -7,7 +7,8 @@ use super::pass::measure;
 use super::{Answer, Budget, LINE_COST, LINE_LOOKBACK, Line, MAX_COLUMN, Settings, Style, bash};
 use crate::display_map::TabWidth;
 use crate::rope::Rope;
-use std::time::{Duration, Instant};
+use crate::test_time::within;
+use std::time::Duration;
 
 fn two() -> Settings {
     Settings::new(2, Style::Spaces, 8).unwrap()
@@ -226,11 +227,10 @@ fn crafted_lines_cost_their_length() {
     ];
     for text in cases {
         let rope = Rope::from(text.as_str());
-        let started = Instant::now();
-        let answers = bash(&rope, two(), &[Line::New(rope.len())], &mut Budget::new());
-        let took = started.elapsed();
+        let answers = within(Duration::from_millis(250), &text[text.len() - 24..], || {
+            bash(&rope, two(), &[Line::New(rope.len())], &mut Budget::new())
+        });
         assert_eq!(answers.len(), 1);
-        assert!(took < Duration::from_millis(250), "{took:?}");
     }
 }
 

@@ -3,13 +3,14 @@
 //!
 //! Must not depend on: `buffer` or `editor`; they run on ropes alone.
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use proptest::prelude::*;
 
 use super::nesting_tests::{fixed, new_line, row, two};
 use super::{Answer, Budget, Line, vue};
 use crate::rope::Rope;
+use crate::test_time::within;
 
 #[test]
 fn a_component_as_it_is_written() {
@@ -209,12 +210,11 @@ fn crafted_lines_cost_their_length() {
             piece.repeat(40_000 / piece.len())
         );
         let rope = Rope::from(text.as_str());
-        let started = Instant::now();
-        let answers = vue(&rope, two(), &[Line::New(text.len())], &mut Budget::new());
-        let took = started.elapsed();
-        assert_eq!(answers.len(), 1);
         // Linear, a few milliseconds in a debug build; the square of 40 KB took seconds.
-        assert!(took < Duration::from_millis(250), "{piece:?}: {took:?}");
+        let answers = within(Duration::from_millis(250), piece, || {
+            vue(&rope, two(), &[Line::New(text.len())], &mut Budget::new())
+        });
+        assert_eq!(answers.len(), 1);
     }
 }
 

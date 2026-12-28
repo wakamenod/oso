@@ -4,7 +4,7 @@
 //!
 //! Must not depend on: `buffer` or `editor`; they run on ropes alone.
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use proptest::prelude::*;
 
@@ -13,6 +13,7 @@ use super::{Answer, Budget, Line, Settings, c, cpp, objc};
 use crate::display_map::TabWidth;
 use crate::rope::Rope;
 use crate::sum_tree::Bias;
+use crate::test_time::within;
 
 /// `text` with each line where the rules put it.
 fn put(rules: Rules, text: &str) -> String {
@@ -351,12 +352,11 @@ fn crafted_lines_cost_their_length() {
             let one = format!("{piece}{end}");
             let text = format!("- (void)a {{\n{}\n", one.repeat(60_000 / one.len()));
             let rope = Rope::from(text.as_str());
-            let started = Instant::now();
             let asked = [Line::New(rope.len())];
-            let answers = objc(&rope, Settings::default(), &asked, &mut Budget::new());
-            let took = started.elapsed();
+            let answers = within(Duration::from_millis(250), &one, || {
+                objc(&rope, Settings::default(), &asked, &mut Budget::new())
+            });
             assert_eq!(answers.len(), 1);
-            assert!(took < Duration::from_millis(250), "{one:?}: {took:?}");
         }
     }
 }
