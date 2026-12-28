@@ -11,6 +11,10 @@
 #[cfg(any(unix, test))]
 use std::path::{Component, Path};
 
+/// The most characters taken of a name that `android` gives.
+#[cfg(any(unix, test))]
+const NAME_CHARS: usize = 200;
+
 /// The function `name` of the Kotlin file called `file`, which starts with `head`, with its
 /// package and its class, as `android` takes it. `None` where a part of it is no plain name.
 pub(super) fn function(head: &str, file: &str, name: &str) -> Option<String> {
@@ -145,11 +149,41 @@ pub(super) fn matched(function: &str, names: &[Own], ids: &[&str]) -> Vec<Option
             }
         }
     }
-    // Such as one whose name `android` leaves out of its id.
-    if let ([at], [id]) = (&open[..], &left[..]) {
+    // Such as one whose name `android` leaves out of its id. A picture with a name can be one's
+    // whose name oso cannot read, but none's of another name.
+    if let ([at], [id]) = (&open[..], &left[..])
+        && (names[*at] == Own::Unnamed || own_name(function, ids[*id]).is_none())
+    {
         found[*at] = Some(*id);
     }
     found
+}
+
+/// Which of `ids` are of no preview of `names`, whose places are `found`: those of an annotation that
+/// oso cannot read. With each its name, sorted, as `android` gives them in no order of the code.
+///
+/// One that may be a preview's of `names` that was not told is left out.
+#[cfg(any(unix, test))]
+pub(super) fn rest(
+    function: &str,
+    names: &[Own],
+    found: &[Option<usize>],
+    ids: &[&str],
+) -> Vec<(Option<String>, usize)> {
+    let open = || (names.iter().zip(found)).filter(|(_, place)| place.is_none());
+    let is_open = |name: &str| open().any(|(own, _)| *own == Own::Name(name.to_owned()));
+    let mut rest: Vec<_> = (ids.iter().enumerate())
+        .filter(|(at, _)| !found.contains(&Some(*at)))
+        .map(|(at, id)| (own_name(function, id), *id, at))
+        .filter(|(name, ..)| match name {
+            Some(name) => !is_open(name),
+            None => open().next().is_none(),
+        })
+        .collect();
+    rest.sort_unstable();
+    (rest.into_iter())
+        .map(|(name, _, at)| (name.map(|name| name.chars().take(NAME_CHARS).collect()), at))
+        .collect()
 }
 
 /// Whether `android` gave `function` a picture of this `name` among `ids`.
@@ -240,6 +274,45 @@ mod tests {
         let names = [name("Zed"), name("Alpha: a/b")];
         assert_eq!(matched("f", &names, &ids), [Some(1), Some(0)]);
         assert_eq!(matched("f", &[name("a/b")], &["f_9507a9be"]), [Some(0)]);
+    }
+
+    /// What a library's annotation gave beside the function's own previews.
+    #[test]
+    fn the_pictures_that_are_nobodys_are_the_rest_but_for_those_that_may_be_an_own_ones() {
+        let rest = |names: &[Own], ids: &[&str]| {
+            let found = matched("f", names, ids);
+            let rest = rest("f", names, &found, ids);
+            (rest.into_iter())
+                .map(|(name, at)| (name.unwrap_or_default(), at))
+                .collect::<Vec<_>>()
+        };
+        let is = |name: &str, at| (name.to_owned(), at);
+        let ids = ["f_Light_b29dc7a7", "f_Dark_d19fbf1f", "f"];
+        assert_eq!(rest(&[Bare], &ids), [is("Dark", 1), is("Light", 0)]);
+        assert_eq!(
+            rest(&[], &ids),
+            [is("", 2), is("Dark", 1), is("Light", 0)],
+            "all, if it has no preview of its own"
+        );
+        assert_eq!(rest(&[Bare], &["f"]), [], "the annotation gave none");
+        // Which `Light` is the function's own is not known, and which has no name neither.
+        let ids = ["f_Light_b29dc7a7", "f_Light_7f8c3f8b", "f_Dark_d19fbf1f"];
+        assert_eq!(rest(&[name("Light")], &ids), [is("Dark", 2)]);
+        let ids = ["f_2c432f2f", "f_Dark_d19fbf1f", "f_71119327"];
+        assert_eq!(rest(&[Unnamed], &ids), [is("Dark", 1)]);
+        assert_eq!(rest(&[Bare, name("a/b")], &ids), [is("Dark", 1)]);
+        // Two of one name are told by their pictures alone, always in one order.
+        let ids = ["f_Small_7f8c3f8b", "f_Small_0c132466"];
+        assert_eq!(rest(&[], &ids), [is("Small", 1), is("Small", 0)]);
+        // The own one has no picture; the other's is not taken for it.
+        assert_eq!(
+            rest(&[name("Gone")], &["f_Dark_d19fbf1f", "f"]),
+            [is("Dark", 0)]
+        );
+        assert_eq!(
+            matched("f", &[name("Gone"), Bare], &["f_Dark_d19fbf1f", "f"])[0],
+            None
+        );
     }
 
     #[test]

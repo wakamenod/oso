@@ -189,7 +189,9 @@ mod tests {
             end: 1,
             definition: 0..1,
             function: name.to_owned(),
+            nth: 0,
             own: None,
+            library: false,
         }
     }
 

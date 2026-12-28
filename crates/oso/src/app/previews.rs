@@ -51,6 +51,7 @@ mod drawing;
 mod draws;
 #[cfg(target_os = "macos")]
 mod family;
+mod learned;
 mod lines;
 mod names;
 #[cfg(not(unix))]

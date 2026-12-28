@@ -11,10 +11,11 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use oso_core::buffer::{Acted, BufferId, Mode};
+use oso_core::buffer::{Acted, Buffer, BufferId, Mode};
 use oso_core::editor::NamedPreview;
 
 use super::asks::Asks;
+use super::learned::Began;
 use super::names::{self, Own};
 use super::picture::{Drawn, Ended, Folder, Key, Look};
 use super::{Done, List, What, compose, real_place, swift};
@@ -33,7 +34,10 @@ pub(super) const WAITS: Duration = Duration::from_secs(5 * 60);
 const NOT_TRUSTED: &str = "Not drawn: the project is not trusted (M-x trust-project, then g)";
 const NO_PROJECT: &str = "Not drawn: the file is in no project";
 const NOT_YET: &str = "Not drawn yet · g draws it";
+const NOT_LEARNED: &str = "Its previews are known once it is drawn · g draws it";
 const NOT_HERE: &str = "Not drawn: oso draws SwiftUI previews on macOS only";
+const TWINS: &str = "The file has several functions of this name, and `android` cannot be asked for one of them. \
+                     Give each its own name.";
 const NO_FILE: &str = "The file is not on disk yet. Save it, then g.";
 const NESTED: &str =
     "oso draws only previews that are functions of their own, not those in a class or an object.";
@@ -75,6 +79,8 @@ struct Running {
     target: Option<Arc<swift::Target>>,
     handle: Arc<dyn Ends>,
     keys: Vec<Key>,
+    /// What a library's annotation has of the function.
+    began: Began,
 }
 
 /// What the drawing of this number came to.
@@ -108,7 +114,12 @@ impl App {
 
     /// What stands below the list while nothing was drawn.
     pub(super) fn undrawn(&self, list: &List) -> &'static str {
-        self.drawn_for(list).err().unwrap_or(NOT_YET)
+        let chosen = list.choice.at().and_then(|at| list.rows.get(at));
+        let not_yet = match chosen.is_some_and(|row| row.library) {
+            true => NOT_LEARNED,
+            false => NOT_YET,
+        };
+        self.drawn_for(list).err().unwrap_or(not_yet)
     }
 
     /// What a drawing of `list` is looked at with.
@@ -259,9 +270,21 @@ impl App {
         if !self.agreed(list, &trust) {
             return;
         }
-        let previews = self.of_function(list, row);
-        let keys: Vec<Key> = previews.iter().map(|(key, _)| key.clone()).collect();
+        let (previews, libraries) = self.of_function(list, row);
+        let has_twin = self.has_twin(list, row);
+        if has_twin && previews.is_empty() {
+            self.none_drawn(libraries, TWINS);
+            return;
+        }
+        let mut keys: Vec<Key> = previews.iter().map(|(key, _)| key.clone()).collect();
+        keys.extend(libraries.iter().cloned());
         let disk = list.disk;
+        let began = Began {
+            function: (row.function.clone(), row.nth),
+            has_twin,
+            keys: libraries,
+            disk,
+        };
         let number = self.previews.draws.next;
         let waker = self.waker.clone();
         let ended = move |ended, folder| {
@@ -311,6 +334,7 @@ impl App {
                     target,
                     handle,
                     keys,
+                    began,
                 });
             }
             Err(why) => self.none_drawn(keys, &why),
@@ -366,10 +390,11 @@ impl App {
         })
     }
 
-    /// The previews of the function of `row`, by what `android` calls them by.
-    fn of_function(&self, list: &List, row: &NamedPreview) -> Vec<(Key, Own)> {
+    /// The previews of the function of `row`, by what `android` calls them by, and its rows of a
+    /// library's annotations.
+    fn of_function(&self, list: &List, row: &NamedPreview) -> (Vec<(Key, Own)>, Vec<Key>) {
         let Some(file) = self.editor.buffer(list.of) else {
-            return Vec::new();
+            return Default::default();
         };
         let bare = |of: &NamedPreview| {
             let end = of.end.min(file.text().len());
@@ -382,10 +407,16 @@ impl App {
             None if bare(of) => Own::Bare,
             None => Own::Unnamed,
         };
-        (list.rows.iter().enumerate())
-            .filter(|(_, of)| of.definition == row.definition)
-            .map(|(at, of)| (super::choice::key_of(&list.rows, at), own(of)))
-            .collect()
+        let (mut previews, mut libraries) = (Vec::new(), Vec::new());
+        for (at, of) in list.rows.iter().enumerate() {
+            let key = || super::choice::key_of(&list.rows, at);
+            match of.definition == row.definition {
+                true if of.library => libraries.push(key()),
+                true => previews.push((key(), own(of))),
+                false => {}
+            }
+        }
+        (previews, libraries)
     }
 
     /// The list's file and the function of `row`, as `android` takes it, or why it cannot.
@@ -401,10 +432,7 @@ impl App {
         let head = defuns
             .peek()
             .map_or(0, |first| first.range.start.min(file.text().len()));
-        let around = |of: &std::ops::Range<usize>| {
-            of.start < row.definition.start && of.end >= row.definition.end
-        };
-        if defuns.any(|defun| around(&defun.range)) {
+        if defuns.any(|defun| is_around(&defun.range, row)) {
             return Err(NESTED);
         }
         let name = path
@@ -414,6 +442,18 @@ impl App {
         let head = file.text().slice(0..head).to_string();
         let function = names::function(&head, name, &row.function).ok_or(NO_NAME)?;
         Ok((path.to_owned(), function))
+    }
+
+    /// Whether the file has another function that `android` calls as it calls that of `row`: one of its
+    /// name that is in no class either.
+    fn has_twin(&self, list: &List, row: &NamedPreview) -> bool {
+        let defuns = self.editor.buffer(list.of).and_then(Buffer::defuns);
+        let nested = |of: &NamedPreview| {
+            defuns.is_some_and(|all| all.iter().any(|d| is_around(&d.range, of)))
+        };
+        (list.rows.iter()).any(|of| {
+            of.function == row.function && of.nth != row.nth && !nested(of) && !nested(row)
+        })
     }
 
     /// A drawing goes on, and gave a picture to be checked.
@@ -457,9 +497,16 @@ impl App {
                 self.forget_pictures(gone.into_iter().flatten().flatten().collect());
                 self.count_drawing(false);
             }
-            Ended::Drew(drawn) => {
-                let any = |(_, drawn): &(Key, Drawn)| matches!(drawn, Drawn::Picture(_));
-                let failed = !drawn.iter().any(any);
+            Ended::Drew(drawn, rest) => {
+                let all = (drawn.iter().map(|(_, drawn)| drawn)).chain(rest.iter().map(|(_, d)| d));
+                let failed = !all.into_iter().any(|d| matches!(d, Drawn::Picture(_)));
+                if running.began.has_twin {
+                    for key in running.began.keys {
+                        self.preview_drawn(key, Drawn::Failed(TWINS.to_owned()), None);
+                    }
+                } else if running.target.is_none() {
+                    self.previews_learned(&running.began, rest, drew.folder.as_ref());
+                }
                 for (key, drawn) in drawn {
                     self.preview_drawn(key, drawn, drew.folder.clone());
                 }
@@ -502,4 +549,9 @@ impl App {
         super::waiting::leave(&draws.compose);
         draws.swift.remove();
     }
+}
+
+/// Whether the definition at `range` is around that of `row`.
+fn is_around(range: &std::ops::Range<usize>, row: &NamedPreview) -> bool {
+    range.start < row.definition.start && range.end >= row.definition.end
 }

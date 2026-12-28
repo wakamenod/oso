@@ -120,7 +120,9 @@ mod tests {
                 end: at * 40 + 30,
                 definition: at * 40..at * 40 + 30,
                 function: (*name).to_owned(),
+                nth: 0,
                 own: None,
+                library: false,
             })
             .collect()
     }

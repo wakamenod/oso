@@ -147,7 +147,7 @@ pub(in crate::app) fn sweep_after_start() {
 fn told(key: &Key, drew: Result<Option<PathBuf>, Failed>) -> Ended {
     match drew {
         Ok(None) => Ended::Same(key.clone()),
-        Ok(Some(picture)) => Ended::Drew(vec![(key.clone(), Drawn::Picture(picture))]),
+        Ok(Some(picture)) => Ended::Drew(vec![(key.clone(), Drawn::Picture(picture))], Vec::new()),
         Err(Failed::Stopped) => Ended::Stopped,
         Err(Failed::Because(why)) => Ended::Failed(why),
         Err(Failed::Scheme(why)) => Ended::OtherScheme(why),

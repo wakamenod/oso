@@ -1153,8 +1153,10 @@ features beyond the browser (T11).
 
   What `android` writes is outside text. At most 4 MiB is read. A picture is taken only from below the folder
   oso named, and the view helper decodes it in its sandbox. An error reaches the list's buffer, cleaned, which
-  is withheld from agents, never the log or `*Messages*`. `C-g`, a hidden list, lost trust, oso's exit and 10
-  minutes end the group, `SIGTERM` and then `SIGKILL` 5 s later, only before its first process is reaped.
+  is withheld from agents, never the log or `*Messages*`. So do the names of pictures that no
+  `@Preview` in the project accounts for, at most 50 of a function and 200 characters each: they are shown, and
+  never used as a path. `C-g`, a hidden list, lost trust, oso's exit and 10 minutes end the group, `SIGTERM` and
+  then `SIGKILL` 5 s later, only before its first process is reaped.
 - **What a preview's drawing leaves waiting** is no child of oso's: Gradle with Kotlin's compiler, and the
   renderer. oso ends them 5 minutes after the list was last seen, when the project is no longer trusted and at
   its exit. It signals only what it can prove it started, and looks at the process's start again just before
