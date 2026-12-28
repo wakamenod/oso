@@ -273,7 +273,8 @@ try, 271.6135.0:
   `@plain` leaves a part of a wider one plain: `${…}` and what follows a `$`.
 - **The outline has the properties of a file and of a class,** so the motion by defuns stops at them too in a
   buffer highlighted whole, and not in one without a tree. A parameter that declares one is not in it.
-  It calls them `const`, a `var` too, as it does Rust's statics and Emacs Lisp's options.
+  It calls a `var` `var`, and a `val` and a `const val` `const`. Rust's `static mut` and
+  Emacs Lisp's `defvar`, `defvar-local`, `defcustom` and `defvar-keymap` are `var` too (the author, 2026-12-28).
 
 ### Step 4: indentation
 

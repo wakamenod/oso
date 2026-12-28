@@ -37,6 +37,9 @@ pub enum DefunKind {
     Implementation,
     Macro,
     Constant,
+    /// One that can be given another value, as Kotlin's `var` (ADR 0359), Rust's
+    /// `static mut` and Emacs Lisp's `defvar`.
+    Variable,
     /// SQL's (ADR 0348).
     Table,
     View,
@@ -68,6 +71,7 @@ impl DefunKind {
             Self::Implementation => "impl",
             Self::Macro => "macro",
             Self::Constant => "const",
+            Self::Variable => "var",
             Self::Table => "table",
             Self::View => "view",
             Self::Index => "index",
@@ -358,6 +362,7 @@ mod tests {
     fn a_kind_has_a_label() {
         assert_eq!(DefunKind::Implementation.label(), "impl");
         assert_eq!(DefunKind::Function.label(), "fn");
+        assert_eq!(DefunKind::Variable.label(), "var");
     }
 
     #[test]
