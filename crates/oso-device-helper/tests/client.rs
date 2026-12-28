@@ -381,6 +381,12 @@ mod unix {
                 oso.ask(Asked::Touch { finger, at }).unwrap();
             };
             touch(Finger::Down, 0);
+            // Only a finger that is down comes up: what oso's end overtakes never begins.
+            let until = Instant::now() + PATIENCE;
+            while std::fs::read_to_string(&log).unwrap_or_default() != "Down 0\n" {
+                assert!(Instant::now() < until, "the finger does not go down");
+                std::thread::sleep(Duration::from_millis(1));
+            }
             (1..=MOVES).for_each(|x| touch(Finger::Moves, x));
             if more {
                 touch(Finger::Up, MOVES);
