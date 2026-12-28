@@ -4,8 +4,8 @@
 //! spawning outside one module, where foreign code may be reached, where the control
 //! directory may be used, which one caller each of a service's openers has, the one reader of
 //! the person's keychain, the one caller of a question whose `n`
-//! runs a command, the files that may name Claude's driver, the module
-//! headers, conflict markers in any file, and oso's copies of third-party crates in `patches/`. The rules live in `guardrails/`; the format is described at the top of
+//! runs a command, the files that may name Claude's driver, the commands
+//! oso tells the person to run, the module headers, conflict markers in any file, and oso's copies of third-party crates in `patches/`. The rules live in `guardrails/`; the format is described at the top of
 //! each file there.
 //!
 //! Must not depend on: any crate outside `std`, spawned processes or the
@@ -17,6 +17,7 @@
 
 mod agent_tools;
 mod claude_names;
+mod command_names;
 mod ffi;
 mod headers;
 mod keychain;
@@ -171,6 +172,19 @@ fn only_the_listed_files_name_claude_s_driver() {
     let workspace = Workspace::current();
     let files = workspace.rust_sources();
     assert_none(&claude_names::problems(&files));
+}
+
+#[test]
+fn every_command_oso_names_after_m_x_exists() {
+    let workspace = Workspace::current();
+    let files = workspace.rust_sources();
+    let guide: Vec<_> = (fs::read_dir(workspace.path("docs/user")).expect("docs/user"))
+        .map(|entry| entry.expect("an entry of docs/user").path())
+        .filter(|path| path.extension().is_some_and(|extension| extension == "md"))
+        .map(|path| (workspace.relative_path(&path), read(&path)))
+        .collect();
+    assert!(!guide.is_empty(), "the walk did not see docs/user/");
+    assert_none(&command_names::problems(&files, &guide));
 }
 
 #[test]

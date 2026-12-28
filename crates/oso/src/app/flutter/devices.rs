@@ -224,7 +224,7 @@ impl App {
         let trust = TrustedRoot::of(&self.editor, project);
         if trust.is_none() {
             (self.editor)
-                .message("The project is not trusted: flutter is not started (M-x project-trust)");
+                .message("The project is not trusted: flutter is not started (M-x trust-project)");
         }
         trust
     }

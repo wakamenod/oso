@@ -179,7 +179,7 @@ fn refused(entry: Option<&Entry>) -> Option<&'static str> {
     }
     match entry.status {
         Status::Modified => None,
-        Status::Added => Some("A new file: M-x delete-file removes it"),
+        Status::Added => Some("A new file: k in M-x git-status removes it"),
         Status::Deleted => Some("A deleted file: git restore brings it back"),
         Status::Renamed | Status::Copied => Some("A renamed file: decide on it in git"),
         _ => Some("Only a modified file's hunks are accepted or rejected"),
