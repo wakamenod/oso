@@ -23,6 +23,7 @@ mod archive;
 pub mod close;
 pub mod drivers;
 mod guard;
+pub mod message;
 pub mod remove;
 mod rename;
 pub mod repo;
