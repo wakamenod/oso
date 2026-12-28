@@ -12,6 +12,7 @@
 //!   tabs are left as they are. Lines are commented when any of them is not, and uncommented when
 //!   every one is, judged by the marker after a line's indentation alone, so a line inside a
 //!   string that starts with one counts as commented.
+//! - A PHP file's lines each go by what is on them (ADR 0366), so that no comment breaks the PHP.
 //! - A line's own comment, for `M-;` and `comment-kill`, is the first marker on it outside a
 //!   string, as `sexp` reads strings and comments.
 //! - Every change of one command is one edit, one undo step. What the lines cost to read is
@@ -24,7 +25,6 @@ use super::leads::{Lead, leads_of, read_cost};
 use super::region::{MAX_CHANGED_LINES, REGION_INSERT, REGION_LIMIT, join_runs, region_rows};
 use super::{blanks_before, leading, reindenting};
 use crate::buffer::{Buffer, EditError, Mode, Replacement};
-use crate::display_map::TabWidth;
 use crate::editor::Editor;
 use crate::indent::{Answer, Budget, Line};
 use crate::kill::Direction;
@@ -35,9 +35,11 @@ use crate::sexp::Parts;
 
 mod line;
 mod part;
+mod region;
 
-use line::{column_offset, comment_end, commented, find_comment, lines_from, uncommented};
+use line::{comment_end, find_comment, lines_from};
 use part::reading;
+use region::region_edits;
 
 /// What `comment-region` and its kin do to the lines of a region.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -366,13 +368,10 @@ impl Editor {
         let display = buffer.display();
         let mut parts = Parts::new();
         for run in runs {
-            // A region is commented as its first line is.
-            let start = rope.line_start(run.start);
-            let (markers, _) = reading(buffer, &display, markers, start, &mut parts)
-                .ok_or(CommentError::TooLarge)?;
             leads.clear();
             leads_of(rope, run, tab_width, &mut leads);
-            region_edits(rope, tab_width, markers, &leads, act, &mut planned)?;
+            let at = (buffer, &display);
+            region_edits(at, markers, &leads, act, &mut parts, &mut planned)?;
         }
         if !lines.is_empty() {
             dwim_edits(buffer, markers, &lines, &mut planned)?;
@@ -442,54 +441,6 @@ fn arrange(asks: Vec<Ask>) -> (Vec<Range<usize>>, Vec<usize>) {
         runs.get(at).is_none_or(|run| !run.contains(row))
     });
     (runs, lines)
-}
-
-/// Comments or uncomments `leads`, one run of a region's lines, as `act` says.
-fn region_edits(
-    rope: &Rope,
-    tab_width: TabWidth,
-    markers: Markers,
-    leads: &[Lead],
-    act: CommentAct,
-    planned: &mut Planned,
-) -> Result<(), CommentError> {
-    // A line whose indentation is longer than the scan reads is left as it is.
-    let lines: Vec<&Lead> = (leads.iter())
-        .filter(|lead| !lead.blank && !lead.long)
-        .collect();
-    // Commenting changes every line with text: one past the bound is refused before any is read.
-    let edits = if markers.block() { 2 } else { 1 };
-    if act != CommentAct::Uncomment
-        && planned.edits.len() + lines.len().saturating_mul(edits) > MAX_CHANGED_LINES
-    {
-        return Err(CommentError::TooLarge);
-    }
-    let uncomment = match act {
-        CommentAct::Comment => false,
-        CommentAct::Uncomment => true,
-        CommentAct::Toggle => (lines.iter()).all(|lead| commented(rope, lead, markers)),
-    };
-    if uncomment {
-        for lead in lines {
-            for range in uncommented(rope, lead, markers) {
-                planned.push(range, "")?;
-            }
-        }
-        return Ok(());
-    }
-    let Some(least) = lines.iter().map(|lead| lead.column).min() else {
-        return Ok(());
-    };
-    let start = format!("{} ", markers.start);
-    let end = format!(" {}", markers.end);
-    for lead in lines {
-        let at = column_offset(rope, lead, least, tab_width);
-        planned.push(at..at, &start)?;
-        if markers.block() {
-            planned.push(lead.text_end..lead.text_end, &end)?;
-        }
-    }
-    Ok(())
 }
 
 /// The edits of `M-;` on `rows`, each with no region, in order: their spots go to `planned`.
@@ -576,5 +527,7 @@ fn blank_columns(buffer: &Buffer, leads: &[Lead]) -> Vec<Option<usize>> {
         .collect()
 }
 
+#[cfg(test)]
+mod php_tests;
 #[cfg(test)]
 mod tests;

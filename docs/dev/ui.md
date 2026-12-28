@@ -1942,7 +1942,9 @@ As Emacs's `newcomment.el` ([ADR 0224](adr/0224-comment-commands.md)):
 - The markers are the mode's: `//` (Rust, Go, JavaScript, TypeScript, TSX, C, C++, Swift,
   Dart, Java, Kotlin, Groovy, Objective-C, PHP), `#` (Ruby, Bash, Python, TOML, YAML, Makefile, Dockerfile, Just), `%` (LaTeX), `;;` (Emacs Lisp), `--` (Lua, SQL), or around each line `/* */` (CSS)
   and `<!-- -->` (HTML, XML, Markdown). In a Vue file each line takes those of its part, a script's, a style's or the template's, and a region its
-  first line's ([ADR 0367](adr/0367-vue.md)). So does the HTML around PHP ([ADR 0366](adr/0366-php.md)). They go at the region's least indentation with one space after; uncommenting takes
+  first line's ([ADR 0367](adr/0367-vue.md)). The HTML around PHP takes `<!-- -->` too, and there each line of a
+  region goes by what is on it: `//` goes after a `<?php` that its line does not end, and a tag alone stays
+  ([ADR 0366](adr/0366-php.md)). They go at the region's least indentation with one space after; uncommenting takes
   the marker and one space. JSON, Fundamental mode and the text buffers have none: "No comment
   syntax is defined in this mode".
 - Each cursor changes its own lines, and regions that overlap are decided together; it is all
