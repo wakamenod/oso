@@ -15,7 +15,8 @@
 //!   A page shows only through [`Editor::open_page_float`]: its buffer is withheld already,
 //!   and the host puts the page's view over the float's text (ADR 0253). The floating
 //!   terminal's copy shows only through [`Editor::show_in_terminal_float`], in its terminal's
-//!   place, and takes the keys a tiled window does (ADR 0268, in `copy`). A picture's file
+//!   place, and takes the keys a tiled window does (ADR 0268, in `copy`), as a float of text to
+//!   read does, a test's results or an answer (in `reading`). A picture's file
 //!   shows only through [`Editor::open_picture_float`], in image-mode (ADR 0325, in `picture`).
 //! - Its place and size are fixed from the moment it opens ([`FloatPlace`]): they follow the
 //!   frame, never the text.
@@ -95,15 +96,22 @@ pub(super) struct BufferFloat {
     at_end: bool,
     /// What kind of buffer it shows.
     shows: Shows,
-    /// What the window beneath showed when it last took a terminal's copy (ADR 0268).
+    /// What the window beneath showed when it last took a terminal's copy (ADR 0268), or text to
+    /// read.
     beneath_shows: Option<BufferId>,
+    /// Whether it was selected since it opened: one that opened under a search waits for it to
+    /// end, and no command left it.
+    taken: bool,
 }
 
 /// What kind of buffer the buffer float shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Shows {
-    /// An internal buffer its owner writes.
+    /// An internal buffer its owner writes: a list, or a call's questions.
     Internal,
+    /// An internal buffer of text to read, which motion, the region and isearch act in (ADR
+    /// 0193, "A float of text to read").
+    Reading,
     /// A terminal (ADR 0202), which a password prompt does not close.
     Terminal,
     /// A web page's buffer (ADR 0253), withheld from agents from the start.
@@ -161,7 +169,8 @@ impl Editor {
         if let Some(shown) = self.buffer_mut(buffer) {
             shown.withhold_from_agents();
         }
-        self.open_float(buffer, place, Shows::Internal, FloatFamily::View);
+        let shows = self.shows_of(buffer);
+        self.open_float(buffer, place, shows, FloatFamily::View);
         Ok(())
     }
 
@@ -279,6 +288,7 @@ impl Editor {
             at_end: len == 0,
             shows,
             beneath_shows,
+            taken: self.nothing_over_float(),
         });
         // A prompt open over the tiled window now closes onto the float.
         if let Some(outermost) = self.prompts.first_mut() {
@@ -293,6 +303,7 @@ impl Editor {
     /// Closes the buffer float, if one is open, and selects the tiled window beneath it again
     /// if it was selected. Its buffer stays, its owner's.
     pub fn close_buffer_float(&mut self) {
+        self.leave_float_search();
         let Some(float) = self.buffer_float.take() else {
             return;
         };
@@ -433,12 +444,17 @@ impl Editor {
         let Some(staged) = buffer.stage_internal(&edits) else {
             return;
         };
+        // A region shown in a float of text to read stays as it is (ADR 0193).
+        let selected = match self.float_region_shown(id) {
+            true => Selected::Kept,
+            false => Selected::Logged,
+        };
         let moved = self.moved_selections(
             id,
             &staged.display(),
             staged.steps(),
             staged.changed(),
-            Selected::Logged,
+            selected,
         );
         // A short write spends the wraps' budget on its own rows in the float; a long one
         // leaves it to the rows in view at the new end, as a native session's does.
@@ -525,9 +541,9 @@ impl Editor {
 
     /// Brings the buffer float in step after a command or a write, before the selected window
     /// follows its cursor: it closes once its buffer is gone or, but for a terminal's (ADR 0202)
-    /// or its copy's (ADR 0268), may hold secrets, or once a command left a terminal's copy in
-    /// it; it is selected again once nothing hides it, and its cursor goes to the end of new
-    /// text if it was at the end before.
+    /// or its copy's (ADR 0268), may hold secrets, or once a command left a terminal's copy or
+    /// text to read in it; it is selected again once nothing hides it, and its cursor goes to
+    /// the end of new text if it was at the end before.
     pub(super) fn fit_buffer_float(&mut self) {
         let (Some(float), Some(index)) = (self.buffer_float, self.buffer_float_index()) else {
             self.buffer_float = None;
@@ -539,7 +555,7 @@ impl Editor {
                 matches!(float.shows, Shows::Terminal | Shows::TerminalCopy) || !buffer.is_secret()
             })
             .filter(|_| self.windows[index].buffer() == float.buffer)
-            .filter(|_| !self.left_copy_float(&float, index))
+            .filter(|_| !self.left_text_float(&float, index))
         else {
             self.close_buffer_float();
             return;
@@ -549,11 +565,16 @@ impl Editor {
             self.selected = index;
         }
         let window = &mut self.windows[index];
-        if revision != float.revision && float.at_end {
+        let region = window.selections.mark_active().is_active();
+        let follows = !(region && float.shows == Shows::Reading);
+        let before = window.selections.primary().cursor;
+        if revision != float.revision && float.at_end && follows && before != len {
             window.selections = SelectionSet::new(len);
         }
         let at_end = window.selections.primary().cursor == len;
+        let taken = self.nothing_over_float();
         if let Some(kept) = self.buffer_float.as_mut() {
+            kept.taken |= taken;
             kept.revision = revision;
             kept.at_end = at_end;
         }
@@ -564,6 +585,7 @@ impl Editor {
 mod asked_tests;
 mod copy;
 mod picture;
+mod reading;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

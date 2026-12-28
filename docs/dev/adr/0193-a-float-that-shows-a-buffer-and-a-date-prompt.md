@@ -1,6 +1,6 @@
 # 0193. A float that shows a buffer, and a date prompt
 
-- Status: Accepted, amended by 0202, 0206, 0268, 0269, 0299, 0315 (placed on the editing area) and 0325 (a kept picture in the float)
+- Status: Accepted, amended by 0202, 0206, 0268, 0269, 0299, 0315 (placed on the editing area) and 0325 (a kept picture in the float); "A float of text to read, as amended" (2026-12-28)
 - Date: 2026-11-29
 
 ## Context
@@ -143,6 +143,45 @@ Approved on 2026-11-29, through the orchestrator, with the public items `FloatPl
 - jejeje's results (ADR 0191, J2) are its first owner. They write with
   `Editor::append_internal_text`, which splices only at the end of an internal buffer, with the
   new text's highlights, so a chunk of a stream costs what it adds.
+
+## A float of text to read, as amended
+
+Amended by choice (the author, 2026-12-28). Any key but the float's own closed it and acted in the
+window beneath, so its text could not be read with the cursor, searched or copied but by the
+mouse ([ADR 0269](0269-a-float-keeps-the-mouse-inside-it.md)). What holds now, in place of "Any other
+key closes it and does what it does in the window beneath":
+
+- **A float of text to read** is `*jejeje*`, `*btw: NAME*`, `*usage*` and the dev stand-in, by its
+  buffer's mode. Every other float is as it was: the lists, a call's questions, pictures, pages and
+  terminals.
+- **The cursor moves in it, and its text is used:** motion, scrolling, the mark and the region,
+  `M-w`, isearch, `consult-line` and the avy jumps act in it as in a tiled window, with the region,
+  the matches and the labels drawn, as in the floating terminal's copy
+  ([ADR 0268](0268-terminal-copy-mode-in-the-float-and-with-the-terminals-look.md)).
+- **Any other key does nothing**, in the float or beneath, and the echo area says so: `C-x C-s does
+  nothing here: q closes the float`. That is every edit, `C-w` too, files, saving, quitting, help,
+  registers, more cursors, a menu's key, and text an input method commits.
+- **A move to another window closes it and goes** from the window beneath: `other-window`,
+  `windmove-left`, `windmove-right`, `windmove-up` and `windmove-down`. Splitting, closing and
+  swapping windows are no such moves, and do nothing.
+- **It goes by the command, not the key** (`commands::buffer_float`'s `READS` and `WINDOW_MOVES`), so
+  a key of the person's does there what its command does. Its mode's own keys and the float's come
+  first, then the person's, then the global ones: `SPC` and `DEL` scroll, and `t` in `*jejeje*` runs
+  the test again.
+- **`M-x` opens over it**, and the float comes back. The command named runs by the same rule.
+- **`C-g` ends one thing at a time:** a search or a jump, then the region, then the float
+  (`buffer-float-quit`). `q` closes it at once.
+- **The key list after a prefix** names only what does something there.
+- **What its owner writes leaves a cursor and a region where they are**, but a cursor at the end with
+  no region, which follows the end. `Editor::rewrite_internal_text` writes only what changed, for the
+  owners that draw their whole text again, `*btw: NAME*` and `*usage*`.
+- **It closes once the window beneath shows another buffer**, as a terminal's copy does.
+- **A prompt that shows a place behind it** (`consult-line`, `consult-mark`, `consult-goto-line`)
+  shows none when opened from it: its text is never drawn in the window beneath.
+- **For agents** its text stays withheld. What the person copies from it is an ordinary kill, as ADR
+  0269 has it. While a search, a jump or a query-replace goes on in a buffer withheld from agents,
+  the agent channel's state leaves the echo line out, as `C-w` puts the buffer's words in the string.
+- `Editor::buffer_float_reads` says that such a float shows.
 
 ## Step 2 as built
 

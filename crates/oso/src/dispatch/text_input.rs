@@ -74,6 +74,12 @@ impl Dispatcher {
                 ..Effects::default()
             };
         }
+        // A float of text to read takes none but a search's or a jump's (ADR 0193).
+        if editor.buffer_float_reads()
+            && text_command.is_none_or(|id| !self.runs_from_reading(editor, id))
+        {
+            return self.reading_refuses(editor, "Text");
+        }
         // A buffer float whose mode takes no text closes, and the text goes beneath, as a key
         // does (ADR 0193).
         if text_command.is_none() && editor.buffer_float_layout().is_some() {

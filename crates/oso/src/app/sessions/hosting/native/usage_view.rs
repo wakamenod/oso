@@ -354,11 +354,12 @@ impl App {
         let Some(id) = self.hosting.natives.usage.buffer else {
             return;
         };
-        self.editor.set_internal_text(id, &drawn.text);
         let mut highlights = Highlights::new(drawn.text.len());
         for (range, look) in &drawn.looks {
             highlights.replace(range.clone(), [(range.len(), Some(*look))]);
         }
-        let _ = self.editor.set_internal_highlights(id, highlights);
+        // Only what changed, so that the float's cursor and region stay where they are.
+        self.editor
+            .rewrite_internal_text(id, &drawn.text, highlights);
     }
 }

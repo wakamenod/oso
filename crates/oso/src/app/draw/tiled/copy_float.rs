@@ -1,7 +1,8 @@
 //! What the buffer float draws behind and over its text while it shows the floating terminal's
 //! copy (ADR 0268): as a tiled window, its region, isearch's matches, a jump's matches and
-//! labels, worked out by the same code from the float's window. While it shows another buffer
-//! of text, the region a drag selected in it, and nothing more (ADR 0269).
+//! labels, worked out by the same code from the float's window. While it shows text to read, the
+//! same but none of a tiled window's aids (ADR 0193); while it shows another buffer of text, the
+//! region a drag selected in it, and nothing more (ADR 0269).
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
 
@@ -15,7 +16,8 @@ use crate::sessions::list::SpaceBands;
 use crate::terminal::hosted::Terminals;
 
 /// Fills in what the buffer float's window draws into `cells` while it shows a terminal's
-/// copy, or its region alone while it shows another buffer of text, and empties them
+/// copy, or its region, and a search's matches and a jump's in text to read, while it shows
+/// another buffer of text, and empties them
 /// otherwise: for a terminal or a page, which draw their own.
 pub(in crate::app::draw) fn fill(
     editor: &Editor,
@@ -33,14 +35,21 @@ pub(in crate::app::draw) fn fill(
         cells.fill(editor, hosted, window.id());
         return;
     }
-    // A drag's region (ADR 0269), from the rows the float shows.
+    // The region (ADR 0269), from the rows the float shows. A search and a jump are only ever in
+    // text to read (ADR 0193).
     let mut screen = std::mem::take(&mut cells.screen);
     let mut region = std::mem::take(&mut cells.region);
     editor.buffer_float_screen(&mut screen);
+    let mut matches = std::mem::take(&mut cells.matches);
+    let mut jump = std::mem::take(&mut cells.jump);
     editor.region_cells(window.id(), &screen, &mut region);
+    editor.isearch_cells(window.id(), &screen, &mut matches);
+    editor.jump_cells(window.id(), &screen, &mut jump);
     *cells = WindowCells {
         screen,
         region,
+        matches,
+        jump,
         ..WindowCells::default()
     };
 }

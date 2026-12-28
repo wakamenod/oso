@@ -95,6 +95,9 @@ pub(super) struct Keymaps {
     /// The keys of a float that shows a buffer, below its mode's, in place of the others while
     /// it shows (ADR 0193).
     pub(super) buffer_float: Keymap,
+    /// The keys of a float of text to read, above its mode's and with the user's and the global
+    /// ones under them (ADR 0193).
+    pub(super) reading_float: Keymap,
     /// The picture viewer's keys, above image-mode's, while its float shows (ADR 0325).
     pub(super) picture_float: Keymap,
     /// The floating terminal's keys, below its terminal's, in the same place while it shows
@@ -167,6 +170,7 @@ impl Keymaps {
             hover: bindings::hover_keymap(registry),
             hover_commands: bindings::hover_commands(registry),
             buffer_float: bindings::buffer_float_keymap(registry),
+            reading_float: bindings::buffer_float::reading_float_keymap(registry),
             picture_float: bindings::picture_float_keymap(registry),
             terminal_float: bindings::terminal_float_keymap(registry),
             page_float: bindings::browser::page_float_keymap(registry),
@@ -214,6 +218,7 @@ impl Keymaps {
             hover,
             hover_commands: _,
             buffer_float,
+            reading_float,
             picture_float,
             terminal_float,
             page_float,
@@ -247,6 +252,7 @@ impl Keymaps {
             popup,
             hover,
             buffer_float,
+            reading_float,
             picture_float,
             terminal_float,
             page_float,
@@ -268,12 +274,14 @@ impl Keymaps {
     /// session's terminal and the `lsp` layer's elsewhere: a session's terminal is never a
     /// buffer a server follows, so the two share a place. In the float's terminal's copy, which
     /// neither is, they are the floating terminal's keys (ADR 0268), and in the picture viewer
-    /// its own (ADR 0325).
+    /// and a float of text to read their own (ADR 0325, ADR 0193).
     pub(super) fn reading(&self, editor: &Editor) -> [&Keymap; 6] {
         let minor = if editor.current().1.hosts_session() {
             &self.user_session
         } else if picture_in_float(editor) {
             &self.picture_float
+        } else if editor.buffer_float_reads() {
+            &self.reading_float
         } else if copy_in_float(editor) {
             &self.terminal_float
         } else if copy_of_session(editor) {
@@ -327,7 +335,7 @@ impl Keymaps {
 
     /// The keys of `buffer`'s major mode, the selected one, or a code block's edit buffer's in
     /// their place (ADR 0286).
-    fn major<'a>(&'a self, editor: &Editor, buffer: &Buffer) -> Option<&'a Keymap> {
+    pub(super) fn major<'a>(&'a self, editor: &Editor, buffer: &Buffer) -> Option<&'a Keymap> {
         match editor.code_block_source(editor.current().0.buffer()) {
             Some(_) => Some(self.modes.code_block()),
             None => self.modes.keys(buffer),
@@ -370,8 +378,9 @@ impl Keymaps {
         // A buffer float's mode keys, then its own, and no other: any other key closes it
         // (ADR 0193). The floating terminal's are its own (ADR 0202), and so are a page's
         // (ADR 0253). The floating terminal's copy takes a tiled window's, with the floating
-        // terminal's as its minor mode's (ADR 0268).
-        let copy_float = copy_in_float(editor);
+        // terminal's as its minor mode's (ADR 0268), and so does a float of text to read, whose
+        // commands `float_text` holds to those that read (ADR 0193).
+        let copy_float = copy_in_float(editor) || editor.buffer_float_reads();
         if editor.buffer_float_layout().is_some() && !copy_float {
             let own = if buffer.is_terminal() {
                 &self.terminal_float
@@ -520,9 +529,9 @@ fn copy_of_session(editor: &Editor) -> bool {
 }
 
 /// Whether a key nothing binds closes the buffer float: it shows, and not the floating
-/// terminal's copy, which takes a tiled window's keys (ADR 0193, ADR 0268).
+/// terminal's copy or text to read, which take a tiled window's keys (ADR 0193, ADR 0268).
 pub(super) fn float_closes_unbound(editor: &Editor) -> bool {
-    editor.buffer_float_layout().is_some() && !copy_in_float(editor)
+    editor.buffer_float_layout().is_some() && !copy_in_float(editor) && !editor.buffer_float_reads()
 }
 
 /// Whether the buffer float that shows keeps keys and text nothing binds, and says so: a call's

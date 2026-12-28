@@ -308,6 +308,7 @@ fn a_drag_s_region_in_the_buffer_float_is_drawn_in_its_text_area() {
     editor
         .open_prompt("Ask: ", crate::minibuffer::Kind::Text { history: None })
         .unwrap();
+    editor.buffer_float_screen(&mut screen);
     editor.region_cells(float, &screen, &mut region);
     assert!(region.is_empty());
 }

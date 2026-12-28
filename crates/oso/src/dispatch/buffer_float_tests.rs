@@ -1,6 +1,7 @@
 //! Scenario tests of a float that shows a buffer, through the [`Dispatcher`](super::Dispatcher)
-//! (ADR 0193): its keys, scrolling and closing it, any other key closing it and doing what it
-//! does beneath, a prompt opened over it, and a menu that was open before it.
+//! (ADR 0193): its keys, scrolling and closing it, a list's any other key closing it and doing
+//! what it does beneath, a prompt opened over it, and a menu that was open before it. A float of
+//! text to read has more in `float_text_tests`.
 //!
 //! Must not depend on: `app`, winit, the renderer or the GPU; these run on every OS with no
 //! window.
@@ -30,11 +31,16 @@ const RESULTS: FloatPlace = FloatPlace::Centred {
 /// A float on 100 numbered lines over the file's buffer in `editor`, its cursor at 0, in a frame
 /// of 42 rows: the float shows 24.
 pub(super) fn floating(editor: &mut Editor) -> BufferId {
+    floating_in(editor, Mode::Fundamental)
+}
+
+/// As [`floating`], on a buffer in `mode`: text to read, or a list.
+pub(super) fn floating_in(editor: &mut Editor, mode: Mode) -> BufferId {
     editor.set_frame_size(FrameSize {
         rows: 42,
         columns: 200,
     });
-    let id = editor.add_internal_buffer("*results*", Mode::Fundamental);
+    let id = editor.add_internal_buffer("*results*", mode);
     let lines: String = (0..100).map(|n| format!("line {n}\n")).collect();
     editor.set_internal_text(id, &lines);
     editor.open_buffer_float(id, RESULTS).unwrap();
@@ -78,7 +84,8 @@ fn c_v_spc_m_v_and_del_scroll_it() {
 }
 
 #[test]
-fn any_other_key_closes_it_and_does_what_it_does_beneath() {
+fn any_other_key_closes_a_list_and_does_what_it_does_beneath() {
+    let floating = |editor: &mut Editor| floating_in(editor, Mode::PageList);
     let (mut d, mut editor) = at("abc", &[0]);
     floating(&mut editor);
     send(&mut d, &mut editor, "C-f");
@@ -101,8 +108,8 @@ fn any_other_key_closes_it_and_does_what_it_does_beneath() {
 #[test]
 fn a_prompt_over_it_hides_it_and_c_g_brings_it_back() {
     let (mut d, mut editor) = at("abc", &[0]);
-    let id = floating(&mut editor);
-    // `M-x` is no key of the float's: it closes it, and the prompt opens over the tiled window.
+    let id = floating_in(&mut editor, Mode::PageList);
+    // `M-x` is no key of a list's: it closes it, and the prompt opens over the tiled window.
     send(&mut d, &mut editor, "M-x");
     assert_eq!(editor.buffer_float(), None);
     assert!(editor.prompt().is_some());
@@ -131,9 +138,9 @@ fn a_menu_open_before_it_opens_gives_it_the_keys() {
 }
 
 #[test]
-fn text_closes_it_and_goes_beneath_as_a_key_does() {
+fn text_closes_a_list_and_goes_beneath_as_a_key_does() {
     let (mut d, mut editor) = at("abc", &[0]);
-    floating(&mut editor);
+    floating_in(&mut editor, Mode::PageList);
     d.commit_text(&mut editor, "日本");
     assert_eq!(editor.buffer_float(), None);
     assert_eq!(editor.current().1.text().to_string(), "日本abc");

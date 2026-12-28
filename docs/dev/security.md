@@ -1279,7 +1279,9 @@ features beyond the browser (T11).
   left in its group does too, before it is reaped; what is still read after a stop or a limit
   is read for at most 2 s. A buffer that may hold secrets is not tested, and a run command a
   secret was yanked into is refused. What a run writes goes to `*jejeje*` in a buffer float,
-  which the agent channel and the dev socket do not read: `je` colours its verdicts whatever
+  which the agent channel and the dev socket do not read (a search in such a float may take its words,
+  by `C-w`, so the channel's state leaves out the echo line while one goes on; what the person copies
+  is an ordinary kill, ADR 0193): `je` colours its verdicts whatever
   `NO_COLOR` says, so SGR sequences are taken out and every other control, invisible and bidi
   character is written out; 1 MiB a run is shown, counted as shown, a line at most 2000
   characters, and the rest is read away for the summary, never kept. None of it reaches a log

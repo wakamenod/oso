@@ -31,6 +31,7 @@ pub(crate) use buffers::{picked_kind, size};
 mod clipboard;
 mod describe;
 mod extended;
+mod float_text;
 mod held;
 mod hidden;
 mod hold_all;
@@ -64,7 +65,7 @@ mod unbound;
 mod zoom;
 
 use keymaps::Keymaps;
-use shown::{masked, reads_passphrase};
+use shown::masked;
 
 /// Whether a command's edits may join the undo step before, if it asks.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -515,6 +516,7 @@ impl Dispatcher {
         }
         let reading = self.keymaps.reading(editor);
         let pending = !self.resolver.pending().is_empty();
+        let typed = self.reading_keys(editor, key);
         let (layers, key) = (self.keymaps).for_key(&reading, self.prefix, pending, editor, key);
         let (id, shifted) = match self.resolver.feed(&layers, key) {
             Resolution::Command(id) | Resolution::Shifted(id)
@@ -528,6 +530,10 @@ impl Dispatcher {
             Resolution::Pending => {
                 log::debug!("{}-", masked(self.resolver.pending(), true));
                 return Effects::default();
+            }
+            // A menu's commands act beneath a float of text to read (ADR 0193).
+            Resolution::Menu(_) if !typed.is_empty() => {
+                return self.reading_refuses(editor, &typed);
             }
             Resolution::Menu(menu) => return self.menu_key(editor, menu),
             Resolution::Unbound(_) if editor.jump().is_some() => return self.jump_unbound(editor),
@@ -548,21 +554,12 @@ impl Dispatcher {
                 editor.replace_exit();
                 return self.resolve_again(editor, keys);
             }
+            Resolution::Unbound(_) if !typed.is_empty() => {
+                return self.reading_refuses(editor, &typed);
+            }
             Resolution::Unbound(keys) => {
-                // A key that types a character may be text meant for the buffer,
-                // which stays out of the log (ADR 0028).
-                log::debug!("{} is undefined", masked(keys, true));
-                if editor
-                    .prompt()
-                    .is_some_and(|prompt| prompt.kind().is_question())
-                {
-                    editor.prompt_says(crate::commands::answer_hint(editor));
-                } else {
-                    let keys = masked(keys, reads_passphrase(editor));
-                    editor.echo(format!("{keys} is undefined"));
-                }
-                self.note_undefined_and_forget(editor);
-                return Effects::default();
+                let keys = keys.to_vec();
+                return self.undefined(editor, &keys);
             }
             Resolution::Cancelled => {
                 log::debug!("Quit");
@@ -572,6 +569,9 @@ impl Dispatcher {
                 return Effects::default();
             }
         };
+        if let Some(effects) = self.reading_takes(editor, id, &typed) {
+            return effects;
+        }
         self.drop_branch_wait(editor);
         // The text comes from the key, so keys from the window and from the socket
         // type the same. `KeyEvent.text` would type `q` for an unbound `C-q` (ADR 0051).
@@ -661,6 +661,8 @@ mod enghi_tests;
 mod file_tests;
 #[cfg(test)]
 mod float_terminal_tests;
+#[cfg(test)]
+mod float_text_tests;
 #[cfg(test)]
 mod fold_tests;
 #[cfg(test)]

@@ -195,3 +195,29 @@ fn windows_wait_for_each_thing_whose_text_the_state_never_gives() {
         assert!(why.contains(said), "{now:?}: {why}");
     }
 }
+
+/// A search in a float of text to read may hold its words, by `C-w`, so its line is not told
+/// (ADR 0193).
+#[test]
+fn a_search_in_a_withheld_float_is_not_told() {
+    use oso_core::frame::FloatPlace;
+    let mut editor = Editor::default();
+    editor.set_frame_size(oso_core::frame::FrameSize {
+        rows: 24,
+        columns: 80,
+    });
+    editor.isearch_begin(false, false);
+    editor.isearch_add("typed");
+    assert!(super::echo(&editor).unwrap().contains("typed"));
+    editor.isearch_exit();
+    let id = editor.add_internal_buffer("*results*", Mode::Fundamental);
+    editor.set_internal_text(id, "word by word\n");
+    editor
+        .open_buffer_float(id, FloatPlace::CompletionPlace { rows: 5 })
+        .unwrap();
+    editor.isearch_begin(false, false);
+    editor.isearch_add("word");
+    assert_eq!(super::echo(&editor), None);
+    editor.isearch_exit();
+    assert!(!super::echo(&editor).unwrap().contains("word"));
+}

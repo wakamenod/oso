@@ -1,7 +1,8 @@
 //! What the dispatcher does with keys that what took the keys does not bind: isearch and
 //! query-replace end, and a buffer float closes (ADR 0082, ADR 0113, ADR 0193), and the keys then
 //! do what they would have with none of them open. A call's questions' float stays, and the echo
-//! area says how it hides (ADR 0310, ADR 0315).
+//! area says how it hides (ADR 0310, ADR 0315). With none of them open, it says that they are
+//! undefined.
 //!
 //! Must not depend on: `app` or winit; key sequences stay testable without a window.
 
@@ -11,7 +12,7 @@ use oso_core::key::KeyPress;
 
 use super::Dispatcher;
 use super::keymaps::float_keeps_unbound;
-use super::shown::masked;
+use super::shown::{masked, reads_passphrase};
 
 /// What the echo area says of what a call's questions' float does not take.
 pub(super) fn questions_hint(what: &str) -> String {
@@ -31,6 +32,24 @@ impl Dispatcher {
         }
         editor.close_buffer_float();
         self.resolve_again(editor, keys)
+    }
+
+    /// Keys that nothing binds: the echo area says so, or a question what answers it.
+    pub(super) fn undefined(&mut self, editor: &mut Editor, keys: &[KeyPress]) -> Effects {
+        // A key that types a character may be text meant for the buffer,
+        // which stays out of the log (ADR 0028).
+        log::debug!("{} is undefined", masked(keys, true));
+        if editor
+            .prompt()
+            .is_some_and(|prompt| prompt.kind().is_question())
+        {
+            editor.prompt_says(crate::commands::answer_hint(editor));
+        } else {
+            let keys = masked(keys, reads_passphrase(editor));
+            editor.echo(format!("{keys} is undefined"));
+        }
+        self.note_undefined_and_forget(editor);
+        Effects::default()
     }
 
     /// Resolves `keys` again, once what took them has ended, as they would have been with it

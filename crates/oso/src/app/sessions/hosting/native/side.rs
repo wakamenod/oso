@@ -244,33 +244,18 @@ impl App {
         Some(id)
     }
 
-    /// Draws session `key`'s side questions at `now` in its buffer `id`, its cursor kept where
-    /// it was, or at the end if it was there.
+    /// Draws session `key`'s side questions at `now` in its buffer `id`, writing only what changed,
+    /// so that its cursor and region stay where they were, or at the end if the cursor was there.
     fn side_write(&mut self, key: SessionKey, id: BufferId, now: Instant) {
         let Some(native) = self.hosting.natives.map.get(&key) else {
             return;
         };
         let Drawn { text, looks } = draw(&native.side, now, WIDTH);
-        let window = self.editor.window();
-        let old = (self.editor.buffer(id)).map_or(0, |buffer| buffer.text().len());
-        let at = match window.buffer() == id {
-            true => window.selections.primary().cursor,
-            false => old,
-        };
-        // Written in two parts after an empty text: the cursor ends where the first part does.
-        let at = if at >= old {
-            text.len()
-        } else {
-            floor(&text, at)
-        };
-        self.editor.set_internal_text(id, "");
-        self.editor.append_internal_text(id, &text[..at], &[]);
-        self.editor.append_internal_text(id, &text[at..], &[]);
         let mut highlights = Highlights::new(text.len());
         for (range, look) in looks {
             highlights.replace(range.clone(), [(range.len(), Some(look))]);
         }
-        let _ = self.editor.set_internal_highlights(id, highlights);
+        self.editor.rewrite_internal_text(id, &text, highlights);
     }
 
     /// `*btw: NAME*`'s keys, for session `key`.
@@ -432,13 +417,4 @@ impl NativeSessions {
 fn next_second(since: Instant, now: Instant) -> Instant {
     let waited = now.saturating_duration_since(since).as_secs();
     since + Duration::from_secs(waited + 1)
-}
-
-/// The char boundary at or before `at` in `text`.
-fn floor(text: &str, at: usize) -> usize {
-    let mut at = at.min(text.len());
-    while !text.is_char_boundary(at) {
-        at -= 1;
-    }
-    at
 }
