@@ -1223,6 +1223,7 @@ In `*Spaces*`:
 | `k` | Stop the session. It asks first while the session works or needs input. |
 | `R` | Rename the session: the prompt holds its name, `M-p` empties it. |
 | `e` | Explain its state. |
+| `v` | Show the report that the worker on this row filed, as `M-x session-report-show` does. |
 | `o` | Open this row's pull request in the browser area, the selection staying in the pane; with the system's browser where oso has none. On a worktree, or a session under one, the worktree's: the open one, else the newest. On an orchestrator, the space's newest open one, else its newest. |
 | `y` | Copy the address of the pull request `o` opens. |
 | `?` | Say what the marks mean, and these keys. |
@@ -2156,8 +2157,8 @@ and the echo area says so. A terminal worker's note says only that its turn ende
 failed. An end you caused wakes no one: Esc or C-c in its terminal while it works, a stop, or an
 `/exit`. While a space's orchestrator does not run, its row in `*Spaces*` says `(wake waits)`.
 
-A worker's row says `report 2` when it has filed a report that neither you nor its orchestrator has read. `M-x
-session-report-show`, on the row or in the worker's buffer, shows it in `*report: NAME*`. First comes what oso saw itself: the
+A worker's row says `report 2` when it has filed a report that neither you nor its orchestrator has read. `v`
+on the row, or `M-x session-report-show` in the worker's buffer, shows it in `*report: NAME*`. First comes what oso saw itself: the
 commit, the files that differ from the branch the work lands on, whether they changed since the report, and how each command
 the report names ended. Then come the worker's own words, which oso did not check, and then the commands it ran. `RET` on a
 file opens it, and `g` compares the files again. Agents cannot read the buffer. That you read a report changes nothing for the

@@ -534,4 +534,4 @@ What the person sees, section 10.
   none of it can look like a heading of oso's.
 - **The commands** are the newest that one reply gives; the buffer says so where there are older ones.
 - **`RET`** opens a file only where its path stays under the worktree, as the list is read from a file that any program can write.
-- **No keys of its own outside the buffer:** `M-x session-report-show`, on the row or in the session's buffer.
+- **`v` on the row in `*Spaces*`** (the author, 2026-12-28), or `M-x session-report-show` on the row or in the session's buffer.
