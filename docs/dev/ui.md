@@ -2219,7 +2219,11 @@ steps 3 to 6) and draws the chosen one below the list.
 - **Google's annotations that stand for several previews** have a row for each, as `ProfileCard · Light` and
   `ProfileCard · Dark`: `@PreviewLightDark`, `@PreviewDynamicColors`, `@PreviewScreenSizes` and `@PreviewFontScale`. `RET`
   goes to the annotation. If the project's version of one has other names, the row says that there is no picture of its
-  name. An annotation of the project's own that stands for previews is not listed yet.
+  name.
+- **An annotation of the project's own** that has `@Preview`s or Google's annotations on it has a row for each of those,
+  as `ProfileCard · Small`. They join the list once oso has found the annotation's definition in the project's `.kt`
+  files; `g` looks again. In a very large project a line below the rows says if not all of it was looked through. One
+  from a library is not listed yet.
 - A row is a preview's name, or `—` if it has none, and its line at the right. The list follows the code as it is typed.
 - The chosen preview has the colour of a list's selected row. It is the one the cursor is in, or in the
   annotations of, else the last one; in a Kotlin function or on an annotation with several, its chosen one stays, else

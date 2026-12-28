@@ -151,6 +151,11 @@ impl App {
         if buffer != of && (project(of).is_none() || project(of) != project(buffer)) {
             return;
         }
+        if let Some(list) = &mut self.previews.list
+            && let Some(path) = self.editor.buffer(buffer).and_then(|file| file.path())
+        {
+            list.owns.saved(path);
+        }
         // The list's own file is seen to change as it is looked at.
         if let Some(list) = (self.previews.list.as_mut()).filter(|_| buffer != of) {
             list.disk += 1;
@@ -368,8 +373,9 @@ impl App {
         };
         let bare = |of: &NamedPreview| {
             let end = of.end.min(file.text().len());
-            let text = file.text().slice(of.start.min(end)..end);
-            !text.to_string().contains('(')
+            let text = file.text().slice(of.start.min(end)..end).to_string();
+            // Another annotation says nothing of the `@Preview` in it.
+            !text.contains('(') && text.trim_end().ends_with("Preview")
         };
         let own = |of: &NamedPreview| match &of.own {
             Some(name) => Own::Name(name.clone()),

@@ -3,7 +3,7 @@
 //! Must not depend on: `command` or `keymap`.
 
 use crate::buffer::{Buffer, Mode};
-use crate::editor::{Editor, NamedPreview, PreviewRequest, ReviewCells, Status};
+use crate::editor::{Editor, NamedPreview, OwnPreviews, PreviewRequest, ReviewCells, Status};
 use crate::frame::CellRect;
 use crate::syntax::{Defun, DefunKind, Defuns, Highlight, Highlights};
 use crate::window::Screen;
@@ -40,7 +40,9 @@ fn editor() -> Editor {
 #[test]
 fn the_previews_are_rows_with_their_names_and_lines() {
     let editor = editor();
-    let previews = editor.named_previews(editor.window().buffer()).unwrap();
+    let previews = editor
+        .named_previews(editor.window().buffer(), &OwnPreviews::new())
+        .unwrap();
     let at = CODE.find("#Preview {").unwrap();
     assert_eq!(previews.len(), 2, "the type is none");
     assert_eq!((previews[0].name.as_str(), previews[0].line), ("one", 2));
@@ -99,7 +101,9 @@ fn a_functions_marks_are_rows_of_their_own() {
     assert!(buffer.take_highlights(revision, Highlights::new(KOTLIN.len())));
     assert!(buffer.take_defuns(revision, defuns));
     let editor = Editor::with_buffer(buffer);
-    let rows = editor.named_previews(editor.window().buffer()).unwrap();
+    let rows = editor
+        .named_previews(editor.window().buffer(), &OwnPreviews::new())
+        .unwrap();
     let said: Vec<_> = (rows.iter())
         .map(|row| (row.name.as_str(), row.line))
         .collect();
@@ -139,7 +143,9 @@ fn googles_annotations_are_a_row_for_each_of_their_previews() {
         assert!(buffer.take_highlights(revision, Highlights::new(text.len())));
         assert!(buffer.take_defuns(revision, defuns));
         let editor = Editor::with_buffer(buffer);
-        editor.named_previews(editor.window().buffer()).unwrap()
+        editor
+            .named_previews(editor.window().buffer(), &OwnPreviews::new())
+            .unwrap()
     };
     for annotation in [
         "@PreviewLightDark",
@@ -174,9 +180,13 @@ fn none_are_known_before_a_report_or_where_a_secret_may_be() {
     let mut editor = editor();
     let id = editor.window().buffer();
     assert!(editor.buffer_mut(id).unwrap().treat_as_secret());
-    assert!(editor.named_previews(id).is_none());
+    assert!(editor.named_previews(id, &OwnPreviews::new()).is_none());
     let plain = Editor::with_buffer(Buffer::from_text("A.swift", CODE));
-    assert!(plain.named_previews(plain.window().buffer()).is_none());
+    assert!(
+        plain
+            .named_previews(plain.window().buffer(), &OwnPreviews::new())
+            .is_none()
+    );
 }
 
 #[test]
@@ -231,4 +241,61 @@ fn c_g_asks_for_an_end_only_while_one_is_drawn() {
     editor.set_preview_drawing(true);
     editor.stop_preview();
     assert_eq!(editor.take_preview_requests(), [PreviewRequest::Stop]);
+}
+
+/// A function with one of the project's own annotations has a row for each preview that stands for,
+/// also where that has Google's name. With none known, it has no row, and Google's its own.
+#[test]
+fn a_projects_own_annotations_have_a_row_for_each_of_their_previews() {
+    const KOTLIN: &str = "@Cards\nfun F() {}\n@PreviewLightDark\nfun G() {}\n@Kept\nclass C\n";
+    let mut buffer = Buffer::from_text("A.kt", KOTLIN);
+    buffer.set_mode(Mode::Kotlin);
+    let one = |whole: &str, name: &str, kind| {
+        let start = KOTLIN.find(whole).unwrap();
+        let named = start + whole.find(name).unwrap();
+        Defun {
+            range: start..start + whole.len(),
+            name: named..named + name.len(),
+            kind,
+        }
+    };
+    let mut defuns = Defuns::new();
+    let found = vec![
+        one("@Cards", "", DefunKind::Annotation),
+        one("fun F() {}", "F", DefunKind::Function),
+        one("@PreviewLightDark", "", DefunKind::Mark),
+        one("fun G() {}", "G", DefunKind::Preview),
+        one("@Kept", "", DefunKind::Annotation),
+        one("class C", "C", DefunKind::Type),
+    ];
+    defuns.replace(0..KOTLIN.len(), found);
+    let revision = buffer.revision();
+    assert!(buffer.take_highlights(revision, Highlights::new(KOTLIN.len())));
+    assert!(buffer.take_defuns(revision, defuns));
+    let editor = Editor::with_buffer(buffer);
+    let id = editor.window().buffer();
+    let rows = |own: &OwnPreviews| -> Vec<(String, usize)> {
+        (editor.named_previews(id, own).unwrap().into_iter())
+            .map(|row| (row.name, row.line))
+            .collect()
+    };
+    let is = |rows: &[(&str, usize)]| -> Vec<(String, usize)> {
+        (rows.iter())
+            .map(|(name, line)| ((*name).to_owned(), *line))
+            .collect()
+    };
+    assert_eq!(
+        rows(&OwnPreviews::new()),
+        is(&[("G · Light", 3), ("G · Dark", 3)])
+    );
+    let own = OwnPreviews::from([
+        ("Cards".to_owned(), vec![Some("Small".to_owned()), None]),
+        ("PreviewLightDark".to_owned(), vec![Some("Day".to_owned())]),
+    ]);
+    assert_eq!(
+        rows(&own),
+        is(&[("F · Small", 1), ("F", 1), ("G · Day", 3)])
+    );
+    let names: Vec<_> = editor.function_annotations(id).into_iter().collect();
+    assert_eq!(names, ["Cards", "PreviewLightDark"]);
 }

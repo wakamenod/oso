@@ -1042,6 +1042,12 @@ features beyond the browser (T11).
   writes is bounded as a run's is, and kept in memory in `*flutter pub get: PACKAGE*`, withheld from
   agents; the echo area says none of it. Visiting a file of a trusted project only looks, by metadata,
   whether a `pubspec.yaml` is beside it or above, to show the commands; it starts nothing.
+- **The list of a Kotlin file's previews** ([ADR 0360](adr/0360-previews-beside-the-code.md)) can have oso read the
+  project's other `.kt` files, for the definitions of its own annotations, in a restricted project too: up to 20,000 files
+  of at most 1 MiB, 200 of them parsed, in at most 5 seconds, on a thread. They are those of `project-find-file`'s walk,
+  but no link and none whose name says that it may hold secrets. It writes nothing and runs nothing, and starts only for a
+  file whose previews the person listed. What an annotation stands for is worked out on the UI thread, so what is kept
+  of the files and the steps through annotations on annotations are bounded too: a crafted project cannot stall oso.
 - **A Compose preview's drawing** ([ADR 0360](adr/0360-previews-beside-the-code.md), step 5) builds the
   project and runs its code, with the network. So it is started only by the person's own act: `preview-open`,
   a preview they choose, their save and `preview-refresh` (all `Reach::Person`), while a window shows the

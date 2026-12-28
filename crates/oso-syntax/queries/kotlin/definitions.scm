@@ -34,6 +34,40 @@
       ]) @definition.mark)
   (#any-of? @_preview
     "Preview" "PreviewLightDark" "PreviewDynamicColors" "PreviewScreenSizes" "PreviewFontScale"))
+; The same on an annotation class, whose previews are those of each function that has it. Any other
+; annotation on either may be such a class of the project's.
+(class_declaration
+  (modifiers
+    (annotation
+      (constructor_invocation
+        (user_type (type_identifier) @_preview .)
+        (value_arguments . (value_argument . (string_literal) @name .)))) @definition.mark
+    (class_modifier "annotation"))
+  (#eq? @_preview "Preview"))
+(class_declaration
+  (modifiers
+    (annotation
+      (constructor_invocation
+        (user_type (type_identifier) @_preview .)
+        (value_arguments
+          (value_argument . (simple_identifier) @_label . (string_literal) @name .)))) @definition.mark
+    (class_modifier "annotation"))
+  (#eq? @_preview "Preview")
+  (#eq? @_label "name"))
+(class_declaration
+  (modifiers
+    (annotation
+      [
+        (user_type (type_identifier) @_preview .)
+        (constructor_invocation (user_type (type_identifier) @_preview .))
+      ]) @definition.mark
+    (class_modifier "annotation"))
+  (#any-of? @_preview
+    "Preview" "PreviewLightDark" "PreviewDynamicColors" "PreviewScreenSizes" "PreviewFontScale"))
+(function_declaration
+  (modifiers (annotation) @definition.annotation))
+(class_declaration
+  (modifiers (annotation) @definition.annotation (class_modifier "annotation")))
 (function_declaration
   (modifiers
     (annotation
