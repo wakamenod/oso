@@ -201,3 +201,21 @@ fn no_terminal_start_has_remote_control_off() {
         }
     }
 }
+
+/// A worker's start in the TUI has the hooks that tell this oso of its commands, on every line of its own.
+#[test]
+fn a_terminal_that_tells_of_its_commands_has_the_hooks_for_this_oso() {
+    for kind in kinds() {
+        let Runs::Terminal(mut order) = terminal(None) else {
+            unreachable!();
+        };
+        order.tells = true;
+        let said = settings(kind.clone(), Runs::Terminal(order), false, false).unwrap();
+        for event in ["PreToolUse", "PostToolUse", "PostToolUseFailure"] {
+            let hook = &said["hooks"][event][0]["hooks"][0];
+            let own = format!(" hook ran --pid {}", std::process::id());
+            assert!(hook["command"].as_str().unwrap().ends_with(&own), "{said}");
+            assert_eq!(hook["async"], true);
+        }
+    }
+}

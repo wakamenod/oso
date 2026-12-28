@@ -14,6 +14,7 @@ pub mod picture;
 pub mod png;
 pub mod protocol;
 pub mod question;
+pub mod ran;
 pub mod screen;
 pub mod server;
 pub mod sight;
@@ -28,13 +29,14 @@ use std::thread;
 
 use oso_platform::control::{CleanupGuard, ControlDir, ControlListener, Socket};
 
+pub use ran::start_ran;
 pub use server::{Connection, Event, REFUSED_BY_THE_PERSON, Reply, Request, Say};
 
 /// The running channel, owned by the app. Dropping it stops the channel: its threads end,
 /// its connections close and its socket goes.
 pub struct Channel {
     dir: ControlDir,
-    /// The agent channel's socket, or the sessions' (ADR 0165, step 2).
+    /// The agent channel's socket, the sessions' (ADR 0165, step 2) or the hooks' (ADR 0352).
     socket: Socket,
     /// Where the socket is.
     path: std::path::PathBuf,

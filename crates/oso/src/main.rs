@@ -47,7 +47,8 @@ const USAGE: &str = "usage: oso [--no-config] [FILE]
        oso hosts [stop PID...|stop --all]    list the native sessions' hosts, or stop them";
 
 /// Runs `oso mcp`, the agent channel's bridge (ADR 0085), `oso hook`, the hook a hosted
-/// session runs to steer Claude away from its own worktree tools (ADR 0121, Q15), `oso
+/// session runs to steer Claude away from its own worktree tools (ADR 0121, Q15), or the one
+/// that tells of its commands (ADR 0352), `oso
 /// shell-integration`, which prints a shell's integration script (ADR 0203, step 2b), or `oso
 /// hosts`, which lists and stops the native sessions' hosts (ADR 0312, step 6b), when oso was
 /// started as one: its exit status. None opens a window.
@@ -58,6 +59,7 @@ fn helper_if_requested(core_dumps_failed: Option<String>) -> Option<i32> {
     #[cfg(not(unix))]
     let hosts = || None;
     channel::mcp::main_if_requested(core_dumps_failed)
+        .or_else(sessions::ran::hook::main_if_requested)
         .or_else(sessions::worktree::steer::main_if_requested)
         .or_else(terminal::integration::main_if_requested)
         .or_else(hosts)

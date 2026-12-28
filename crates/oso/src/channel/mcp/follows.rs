@@ -9,7 +9,7 @@ use oso_platform::control::ControlDir;
 /// The instance that took over from `pid` in a restart, as the record each one leaves beside
 /// its socket says: the newest of those that list it (ADR 0120, step 11). The connection is
 /// then checked as any other.
-pub(super) fn follower(pid: u32) -> Option<u32> {
+pub(in crate::channel) fn follower(pid: u32) -> Option<u32> {
     let dir = ControlDir::open_existing().ok()?;
     let suffix = format!("-{FOLLOWS}");
     std::fs::read_dir(dir.path())

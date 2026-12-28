@@ -55,6 +55,9 @@ pub enum Socket {
     /// A native session's host, `<pid>-host.sock` (ADR 0312): there while the host runs, for
     /// oso alone.
     Host,
+    /// The hooks of the workers in Claude Code's own interface, `<pid>-ran.sock` (ADR 0352): there
+    /// while such a worker runs or starts.
+    Ran,
 }
 
 impl Socket {
@@ -65,6 +68,7 @@ impl Socket {
             Self::Agent => format!("{pid}-agent.sock"),
             Self::Session => format!("{pid}-session.sock"),
             Self::Host => format!("{pid}-host.sock"),
+            Self::Ran => format!("{pid}-ran.sock"),
         }
     }
 
@@ -75,6 +79,7 @@ impl Socket {
             Self::Agent => "oso instance with the agent channel on",
             Self::Session => "oso instance hosting a native session",
             Self::Host => "native session's host",
+            Self::Ran => "oso instance that hears of a worker's commands",
         }
     }
 }
@@ -179,6 +184,9 @@ pub(crate) fn socket_of(name: &str) -> Option<(u32, Socket)> {
     if let Some(pid) = stem.strip_suffix("-host") {
         return Some((parse_pid(pid)?, Socket::Host));
     }
+    if let Some(pid) = stem.strip_suffix("-ran") {
+        return Some((parse_pid(pid)?, Socket::Ran));
+    }
     Some((parse_pid(stem)?, Socket::Dev))
 }
 
@@ -233,7 +241,13 @@ mod tests {
 
     #[test]
     fn socket_file_names_parse_back() {
-        for socket in [Socket::Dev, Socket::Agent, Socket::Session] {
+        for socket in [
+            Socket::Dev,
+            Socket::Agent,
+            Socket::Session,
+            Socket::Host,
+            Socket::Ran,
+        ] {
             assert_eq!(socket_of(&socket.file_name(42)), Some((42, socket)));
         }
     }

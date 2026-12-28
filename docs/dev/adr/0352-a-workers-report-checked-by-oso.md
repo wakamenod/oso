@@ -145,7 +145,8 @@ part of their own, `ran`, also before any report was filed, as a worker that end
 - **Bounds:** the newest 100 in one answer and at most 64 KiB, with `more: true` and `before` for the older ones. A text over 1
   KiB is given up to there, at a character's end, with `cut: true` and its length in bytes. The rate limit holds (ADR 0178).
 - **What is left out is said, in numbers:** `earlier_not_kept` (gone past 512), `withheld`, and `gap: true` where the record
-  does not go back to the start. An empty list without a gap means that it ran none.
+  does not go back to the start. From a stream, an empty list without a gap means that it ran none; from hooks one can be
+  missing unseen, and the tool's description says so.
 - **A command that may hold a secret is withheld whole.** Its entry stays, with its end and `withheld: "may hold a secret"`, as
   a gap with no word would read as a hidden command. Judged on the whole text, before any cut, when it has:
   - a name such as `TOKEN`, `SECRET`, `PASSWORD` or `API_KEY` given a value in the text itself, as an assignment, an option or a
@@ -430,3 +431,31 @@ the secret check misses. Section 4a says what holds against each, and what does 
 - **A redacted command,** with the secret's place blanked. What the pattern misses beside it would still go out; withheld whole
   is safer and plain.
 - **Refusing an end without a report.** A worker that cannot file would never end.
+
+## Step 2b, as built (2026-12-27)
+
+The hooks of section 5, on a socket of their own, `<pid>-ran.sock`: on the sessions' one, 31 commands in a minute would have used up
+its 60 connections. What it lets in, its limits and what fails to which side are in `docs/dev/security.md`. The tools of step 4 read
+the records; until then nothing shows them.
+
+- **`not checkable` also stands where no hook ever came,** as with `disableAllHooks`, until the first one does.
+- **A session resumed in the TUI has a gap,** as nothing tells what it did meanwhile.
+- **Measured** with Claude Code 2.1.358 on macOS, the machine busy (load 29 to 36). What ten commands waited, the median from one
+  request to the next, ten rounds:
+
+| Hooks | Wait | Range of the rounds |
+|---|---|---|
+| none | 15.5 ms | 15 to 33 ms |
+| `oso hook ran`, answered | 18.5 ms | 17.5 to 23.5 ms |
+| `oso hook ran`, its connection refused | 18 ms | 17 to 24 ms |
+| `oso hook deny-worktree`, which is waited for | 25.8 ms | 24 to 30 ms |
+| both, answered | 28 ms | 26 to 35 ms |
+
+- All 400 lines of the rounds that were answered came, two for each command.
+- **Claude Code does not wait for a hook as it exits.** Stopped by `SIGTERM`, it was gone after 0.42 to 0.44 s, whether its hooks
+  were answered at once or not. A hook that still waited went on under another parent and ended when it was answered, or after its
+  own 2 s. Its line had come.
+- **The whole way was tried once** in a real oso on macOS with a stand-in for `claude`: a worker's command came to its record; after
+  a restart its hook, still told the old process's id, found the new oso, whose record had a gap; and a hook with another parent was
+  turned away.
+- **Linux was not tried.**

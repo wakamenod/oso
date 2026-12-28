@@ -74,6 +74,7 @@ impl App {
                 ready.send(UserEvent::Terminal(buffer));
             }),
             handed: None,
+            tells: self.hosting.tells(key),
         }
     }
 

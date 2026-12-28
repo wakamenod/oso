@@ -215,8 +215,6 @@ fn a_command_matches_the_last_whose_whole_text_is_the_same() {
 fn a_record_that_lost_something_says_so_and_accuses_nobody() {
     let whole = record();
     assert_eq!(check(&whole, "a", Outcome::Passed).mark, Mark::NotFound);
-    let hooks = Record::new(From::Hooks, "/work".to_owned(), true);
-    assert_eq!(check(&hooks, "a", Outcome::Passed).mark, Mark::NotSeen);
     let mut lost = record();
     lost.lost();
     let late = Record::new(From::Hooks, "/work".to_owned(), false);

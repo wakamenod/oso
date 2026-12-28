@@ -42,7 +42,7 @@ use std::time::Duration;
 use oso_platform::control::Socket;
 
 mod follows;
-use follows::follower;
+pub(super) use follows::follower;
 pub use follows::write_follows;
 use serde_json::{Map, Value, json};
 

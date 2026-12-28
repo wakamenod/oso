@@ -248,6 +248,8 @@ pub struct TerminalOrder {
     /// What the native session handed to this TUI held (ADR 0165, part 4d): its permission
     /// mode, model and effort, `None` for any other terminal's start, which passes none.
     pub handed: Option<Chosen>,
+    /// Another session started it: its hooks tell oso of its commands (ADR 0352).
+    pub tells: bool,
 }
 
 /// The permission mode, model and effort a native session held when it is handed to the TUI
@@ -622,6 +624,7 @@ mod tests {
             },
             ready: Box::new(|| {}),
             handed,
+            tells: false,
         }
     }
 

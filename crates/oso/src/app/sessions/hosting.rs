@@ -37,6 +37,7 @@ mod naming;
 mod native;
 mod open_projects;
 mod placing;
+mod ran;
 mod record;
 mod resume;
 mod session_trusts;
@@ -112,6 +113,8 @@ pub(in crate::app) struct Hosting {
     pub(in crate::app) moves: Moves,
     /// A rename asked, and what Claude Code calls oso's running sessions (ADR 0155).
     pub(in crate::app) naming: naming::Naming,
+    /// What the workers' hooks tell (ADR 0352).
+    ran: ran::Ran,
     /// The native sessions (ADR 0165).
     pub(in crate::app) natives: NativeSessions,
     /// `*Session Hosts*`, its stop asked, and the hosts left at start (ADR 0312, step 6b).
@@ -180,6 +183,7 @@ impl Hosting {
             tools: super::tools::Tools::default(),
             moves: Moves::default(),
             naming: naming::Naming::default(),
+            ran: ran::Ran::default(),
             natives: NativeSessions::default(),
             #[cfg(unix)]
             hosts: super::hosts::Hosts::default(),
@@ -303,6 +307,7 @@ impl App {
             let brief = (begin.origin == Origin::Unasked)
                 .then(|| Arc::from(begin.brief.as_deref().unwrap_or_default()));
             self.hosting.origins.insert(key, (begin.origin, brief));
+            self.hosting.ran.begins(key);
         }
         if let Some(model) = &begin.model {
             self.hosting.models.insert(key, model.clone());

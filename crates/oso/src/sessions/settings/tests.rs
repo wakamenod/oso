@@ -71,6 +71,7 @@ fn settings_need_a_utf8_path() {
     let path = Path::new(std::ffi::OsStr::from_bytes(b"/bin/\xffoso"));
     let parts = Parts {
         steer_worktrees: true,
+        tells: Some(77),
         remote_control: RemoteControl::Off,
         thought_summaries: true,
     };
@@ -139,4 +140,31 @@ fn settings_ask_for_thought_summaries() {
         value,
         json!({"disableRemoteControl": true, "showThinkingSummaries": true})
     );
+}
+
+/// The hooks that tell of commands run in the background, beside the one that steers, which is waited for.
+#[test]
+fn settings_install_the_hooks_that_tell_of_commands() {
+    let hooks = |steer_worktrees: bool| -> Value {
+        let parts = Parts {
+            steer_worktrees,
+            tells: Some(77),
+            ..Parts::default()
+        };
+        let text = settings(Path::new("/bin/oso"), &parts).unwrap().unwrap();
+        serde_json::from_str::<Value>(&text).unwrap()["hooks"].take()
+    };
+    let tells = |matcher: &str| {
+        json!({ "matcher": matcher, "hooks": [{ "type": "command",
+            "command": "'/bin/oso' hook ran --pid 77", "async": true, "timeout": 10 }] })
+    };
+    let ends = "Bash|Edit|MultiEdit|Write|NotebookEdit";
+    let after = json!([tells(ends)]);
+    assert_eq!(
+        hooks(false),
+        json!({ "PreToolUse": [tells("Bash")], "PostToolUse": after, "PostToolUseFailure": after })
+    );
+    let steers = json!({ "matcher": "EnterWorktree|Bash", "hooks": [{ "type": "command",
+        "command": "'/bin/oso' hook deny-worktree" }] });
+    assert_eq!(hooks(true)["PreToolUse"], json!([steers, tells("Bash")]));
 }
