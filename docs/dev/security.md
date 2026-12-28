@@ -1009,6 +1009,17 @@ features beyond the browser (T11).
   itself fetches nothing. **Xcode may fetch the packages the project names,** in the versions of its `Package.resolved`
   alone (`-disableAutomaticPackageResolution`), and it uses the person's SSH configuration for private ones.
 
+  **None of this has a sandbox of oso's round it:** not `xcodebuild`, not the drawing, and not the quick build after an
+  edit (step 6c). They run with the person's rights, as the project's own build steps do.
+
+  **The quick build runs commands from the log of the project's last build.** oso takes three programs alone, `swiftc`,
+  `swift-frontend` and `clang`, by their names through `xcrun` and never by the log's path, and no shell reads a line. The
+  options are as the project's build gave them, so a project may have them load its own code, as it may in the build.
+  The outputs go to `quick` in the build folder only because oso changes the options, and a command with an output oso
+  does not know is not run. The compiler may also add to its module caches, which are the build's. The question to the
+  compiler, the compile and the links have 20 s together, and what they started ends as a build does. What is kept of
+  the log is in memory only: at most 8 MiB and 4,000 commands for a build folder, for the last two folders.
+
   **What is drawn is a copy of the built app,** with oso's drawing program in the place of its own, so its start code does not
   run. The copy has an ID of its own and an empty home folder. It is signed for this Mac alone, with no identity and no
   keychain. An app with a link that leads out of it is refused before anything in the copy is changed.
@@ -1019,21 +1030,22 @@ features beyond the browser (T11).
     `~/Library/Preferences`, as `<the app's ID>.oso-preview.plist`. So there is one such file for each previewed app that
     saves settings, and oso does not delete it (accepted by the author, 2026-12-27). The real app's settings are in
     another file.
+  - **Metal leaves a cache folder** named after the copy's ID in the person's own cache folder. oso does not delete it.
   - **What else macOS may save for it is not known,** such as window state, web data and recent documents.
 
   oso writes only below `previews/` in its state directory, `0700`. The pictures are in `previews/pictures/PID-START`,
   which goes at its exit. **It deletes there,** without asking: a build folder
   in `previews/swift` that was not used for 14 days, and the ones unused for longest when there are more than 10; the
-  drawing programs in `previews/program` but the last two; and before each drawing the copy of the app and its home. A
-  folder goes only while oso holds its lock, so never one in use, and only one with a name of oso's kind, never through
+  drawing programs in `previews/program` but the last two; and before each drawing the copy of the app and its home,
+  and before each quick build the last one's `quick`. A folder goes only while oso holds its lock, so never one in use, and only one with a name of oso's kind, never through
   a link.
 
   **How it ends:** `C-g`, a closed window, lost trust, oso's exit and the time limits end the build. Its helpers lead process
   groups of their own, so oso follows the children of what it started, by number and start, and signals each alone after
   it proved both again. Never by a name, as the person's own Xcode runs the same programs. What a build that ended by
   itself left running is ended too, also a server that a build step started on purpose. One that lost its parent
-  between two looks is not known, and stays. What the tools write is outside text: an error is cleaned and cut, and at
-  most 64 KiB is kept of what a tool other than the build wrote.
+  between two looks is not known, and stays. What the tools write is outside text: an error is cleaned and cut. At
+  most 64 KiB is kept of what a tool other than the build wrote, and 16 MiB of the compiler's answer in a quick build.
 - A language server starts only for a trusted project, on its own thread: before each start
   and restart, that thread checks again that the trust was not taken back and that the root
   is still the directory trusted, then finds the program. It runs in a process group of its

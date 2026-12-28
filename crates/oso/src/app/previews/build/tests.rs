@@ -46,6 +46,7 @@ impl Project {
             &target(self.trust.path(), "App"),
             &self.trust,
             place,
+            &mut Steps::default(),
             &self.handle,
         )
     }
