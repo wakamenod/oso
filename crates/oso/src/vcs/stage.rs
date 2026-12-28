@@ -190,22 +190,34 @@ fn target_of(row: Row, cursor: bool) -> Option<Target> {
     }
 }
 
-/// What `S` (`stage`) or `U` stages or unstages: every unstaged change of tracked files, or every
-/// staged one; or why there is none.
-pub(crate) fn all(built: &Built, stage: bool) -> Result<Target, &'static str> {
-    let section = if stage {
-        Section::Unstaged
-    } else {
-        Section::Staged
+/// What `S`, `C-u S` and `U` ask for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum All {
+    /// Every unstaged change of tracked files, and with `untracked` every untracked file.
+    Stage { untracked: bool },
+    /// Every staged change.
+    Unstage,
+}
+
+/// The sections `what` stages or unstages, those with no files left out; or why there is none.
+/// Unmerged paths are in none of them.
+pub(crate) fn all(built: &Built, what: All) -> Result<Vec<Target>, &'static str> {
+    let (sections, none): (&[Section], _) = match what {
+        All::Stage { untracked: false } => (&[Section::Unstaged], "No unstaged changes"),
+        All::Stage { untracked: true } => (
+            &[Section::Untracked, Section::Unstaged],
+            "No unstaged changes or untracked files",
+        ),
+        All::Unstage => (&[Section::Staged], "No staged changes"),
     };
-    if built.files(section).is_empty() {
-        return Err(if stage {
-            "No unstaged changes"
-        } else {
-            "No staged changes"
-        });
+    let targets: Vec<Target> = (sections.iter())
+        .filter(|section| !built.files(**section).is_empty())
+        .map(|section| Target::Section(*section))
+        .collect();
+    if targets.is_empty() {
+        return Err(none);
     }
-    Ok(Target::Section(section))
+    Ok(targets)
 }
 
 /// A git command that stages or unstages.

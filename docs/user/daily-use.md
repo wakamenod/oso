@@ -1766,6 +1766,7 @@ the numbers without the bars, and `[ui] marks = "text"` in `config.toml` turns i
 |---|---|
 | `TAB` | Show a file's hunks, or fold a section |
 | `s` / `u` | Stage or unstage what point is on: a section, a file, a hunk, or a region's lines |
+| `S` / `U` | Stage every change of tracked files, or unstage everything; `C-u S` stages the untracked files too, but never ignored ones |
 | `k` | Discard it, after a question; a copy is kept for two weeks (`M-x git-discarded`) |
 | `c` | The commit menu: `c` commit, `a` amend, `e` extend, `w` reword, and `f` fixup or `s` squash for the commit at point |
 | `P` | The push menu: `p` where git pushes, `u` the upstream, `e` elsewhere; `- f` forces with a lease, after a question |

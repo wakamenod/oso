@@ -84,7 +84,7 @@ pub const COMMANDS: &[Command] = &[
     ),
     command!(
         "git-stage-all",
-        "In a git status, stage every unstaged change of tracked files (`S`). Untracked files stay untracked.",
+        "In a git status, stage every unstaged change of tracked files (`S`), and with `C-u` every untracked file listed too (`C-u S`).",
         Person,
         ArgSpec::None,
         stage_all
@@ -323,9 +323,12 @@ pub(super) fn deactivate_mark(ctx: &mut Ctx<'_>) {
     }
 }
 
-fn stage_all(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+/// `S`; with a prefix argument, the untracked files too, as magit's.
+fn stage_all(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     let buffer = status(ctx)?;
-    ctx.editor.request_git(GitRequest::StageAll { buffer });
+    let untracked = args.prefix().is_some();
+    ctx.editor
+        .request_git(GitRequest::StageAll { buffer, untracked });
     Ok(())
 }
 

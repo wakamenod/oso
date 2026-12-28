@@ -314,8 +314,9 @@ pub enum GitRequest {
         buffer: BufferId,
         lines: Vec<GitLines>,
     },
-    /// Stage every unstaged change shown (`S`).
-    StageAll { buffer: BufferId },
+    /// Stage every unstaged change shown (`S`), and with `untracked` every untracked file listed
+    /// (`C-u S`).
+    StageAll { buffer: BufferId, untracked: bool },
     /// Unstage every staged change shown (`U`).
     UnstageAll { buffer: BufferId },
     /// Visit the file `line` is about, at the line of the file it shows, if any (`RET`).

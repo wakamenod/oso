@@ -10,7 +10,7 @@ use oso_core::editor::{GitLines, GitRequest};
 use super::super::App;
 use super::Ask;
 use crate::git::{TrustedRoot, os_path};
-use crate::vcs::stage;
+use crate::vcs::stage::{self, All};
 
 impl App {
     /// Carries out what the status's own commands asked.
@@ -38,8 +38,10 @@ impl App {
             GitRequest::Toggle { buffer, line } => self.toggle_git(buffer, line),
             GitRequest::Stage { buffer, lines } => self.stage_git(buffer, &lines, true),
             GitRequest::Unstage { buffer, lines } => self.stage_git(buffer, &lines, false),
-            GitRequest::StageAll { buffer } => self.stage_git_all(buffer, true),
-            GitRequest::UnstageAll { buffer } => self.stage_git_all(buffer, false),
+            GitRequest::StageAll { buffer, untracked } => {
+                self.stage_git_all(buffer, All::Stage { untracked });
+            }
+            GitRequest::UnstageAll { buffer } => self.stage_git_all(buffer, All::Unstage),
             GitRequest::Visit {
                 buffer,
                 line,
@@ -74,12 +76,12 @@ impl App {
         }
     }
 
-    fn stage_git_all(&mut self, buffer: BufferId, stage: bool) {
+    fn stage_git_all(&mut self, buffer: BufferId, what: All) {
         let Some(index) = self.git_index(buffer) else {
             return;
         };
-        match stage::all(&self.gits.open[index].built, stage) {
-            Ok(target) => self.git_ask(index, Ask::Stage(vec![target], stage)),
+        match stage::all(&self.gits.open[index].built, what) {
+            Ok(targets) => self.git_ask(index, Ask::Stage(targets, what != All::Unstage)),
             Err(why) => self.editor.message(why),
         }
     }
