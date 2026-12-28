@@ -680,7 +680,8 @@ the files no buffer holds unshown; nothing is saved, and `C-x s` saves. `n`, `q`
 everything as it was, and `C-g` while the server works stops it. It has no key, as `C-c` and a
 letter are yours to bind.
 
-For a `.swift`, `.m` or `.mm` file, the server is Xcode's `sourcekit-lsp`, or that of a toolchain earlier on `PATH`. A
+For a `.swift`, `.m` or `.mm` file, and a `.h` that oso opens in Objective-C mode as its first lines have an
+`#import`, a `@class` or the like, the server is Xcode's `sourcekit-lsp`, or that of a toolchain earlier on `PATH`. A
 Swift package needs no settings: the server builds it in the background, under `.build/`, which runs
 the package's own code, so trust only what you would build. It also takes the settings a trusted
 project keeps for it in `.sourcekit-lsp/` and `.bsp/`, without asking again; to have it pass them

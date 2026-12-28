@@ -2395,7 +2395,8 @@ on a visit and on `C-x C-w`, and set by hand with `rust-mode`, `markdown-mode`, 
 which refuse an internal buffer. Go, TypeScript, TSX and JavaScript are highlighted too (ADR
 0147), and HTML, CSS, JSON and YAML (ADR 0157): an HTML page's `<script>` is JavaScript, or
 JSON when its `type` says so, and its `<style>` CSS, up to 16 KiB an element. C (`.c`) and
-C++ (`.cpp`, `.cc`, `.h` and the like) are highlighted too (ADR 0192), and so is their code in
+C++ (`.cpp`, `.cc`, `.h` and the like; a `.h` whose first 16 KiB have a line of Objective-C's, as `#import` or
+`@class`, is Objective-C's, [ADR 0364](adr/0364-objective-c.md)) are highlighted too (ADR 0192), and so is their code in
 Markdown fences tagged `c` or `h`, and `cpp`, `c++`, `cc`, `cxx` or `hpp`; Ruby (`.rb`,
 `Gemfile`, `Rakefile` and the like), a string's `#{…}` drawn as code, in fences tagged `rb` or
 `ruby`; and Bash (`.sh`, `.bashrc`, and zsh's files), in fences tagged `sh`, `bash`, `shell`,
