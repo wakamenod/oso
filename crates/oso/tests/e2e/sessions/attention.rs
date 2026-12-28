@@ -39,6 +39,7 @@ done
 exit "$(cat "$dir/go")"
 "#;
 
+const QUESTION: &str = include_str!("../../../src/sessions/screens/question.txt");
 const PERMISSION: &str = include_str!("../../../src/sessions/screens/permission-bash.txt");
 pub(super) const WORKING: &str = include_str!("../../../src/sessions/screens/working.txt");
 pub(super) const DONE: &str = include_str!("../../../src/sessions/screens/done.txt");
@@ -232,6 +233,37 @@ fn a_sound_is_due_for_a_session_that_waits() {
     app.wait_for("the session's end", |state| {
         state_of(state, "proj").as_deref() == Some("stopped")
     });
+    super::quit(&mut app);
+}
+
+/// A question answered and a second one asked: the second sounds by itself, and not only at the next
+/// `repeat`, which here is longer than the flow waits (ADR 0358, "A new wait sounds soon, as amended").
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_second_question_sounds_without_waiting_for_the_repeat() {
+    let flow = flow("sessions-sound-again");
+    let config = flow.path("config.toml");
+    let mut text = fs::read_to_string(&config).unwrap();
+    text.push_str("\n[sessions.notify]\nsound = \"all\"\nrepeat = 600\n");
+    fs::write(&config, text).unwrap();
+    let mut app = start(&flow);
+    let sounds = |state: &Value| sessions(state)["sounds"].as_u64().unwrap();
+    for count in 1..=2 {
+        print(&flow, QUESTION);
+        app.wait_for("the question", |state| {
+            state_of(state, "proj").is_some_and(|s| s.starts_with("needs input (question)"))
+        });
+        app.wait_for("its sound", |state| sounds(state) == count);
+        print(&flow, WORKING);
+        app.wait_for("working again", |state| {
+            state_of(state, "proj").as_deref() == Some("working")
+        });
+    }
+    flow.exit_with(0);
+    app.wait_for("the session's end", |state| {
+        state_of(state, "proj").as_deref() == Some("stopped")
+    });
+    assert_eq!(sounds(&app.state()), 2, "none for what is answered");
     super::quit(&mut app);
 }
 

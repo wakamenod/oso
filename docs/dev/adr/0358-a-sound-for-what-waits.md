@@ -1,6 +1,6 @@
 # 0358. A sound for what waits
 
-- Status: Proposed; the points marked so are the author's, 2026-12-25
+- Status: Proposed; the points marked so are the author's, 2026-12-25; "A new wait sounds soon, as amended" (2026-12-28)
 - Date: 2026-12-25
 
 ## Context
@@ -61,6 +61,25 @@ The author listened to tones and looked at a count on the Dock's icon and at ban
 - A rule wrong about a terminal's screen could ring for a wait that is none. The line in the echo area names the session, and
   `notify-quiet` stops the sound. Native sessions tell oso themselves.
 - A Focus mode does not silence it; muting the computer does.
+
+## A new wait sounds soon, as amended
+
+Amended on 2026-12-28, the author's choice. With one clock for all, a question that came soon after another sound waited for the
+next beat, up to `repeat` seconds, and could be answered or missed before it was heard. **Point 3 of 2026-12-25 is replaced:**
+
+- What newly begins to wait sounds 1 s after it began, without waiting for `repeat`, but never sooner than 10 s after the last sound
+  (the author).
+- An agent's own question, one asked through oso's tools, brings a sound forward only if none of that kind did so in the last 30 s
+  (the author). An agent can ask, take its question back and ask again, and could otherwise make oso sound every 10 s by itself.
+
+What follows from it:
+
+- One sound is for all that waits by then. Ten waits begun within a minute make six sounds or so, never more than one in 10 s.
+- What waits on sounds again `repeat` seconds after the last sound, whatever that sound was for. `most` counts from the newest wait on, as
+  before. With `repeat = 0` each new wait has one sound, and those that begin close together share it.
+- A wait answered before its sound brings none forward for the others.
+- What was held back (points 5, 7 and 8) is looked at again 30 s later, as before. A wait that is due only after that look is looked at as
+  it is due, 10 s after the look at the earliest. So the system is asked at most once in 10 s, where point 5 had 30.
 
 ## Not chosen
 
