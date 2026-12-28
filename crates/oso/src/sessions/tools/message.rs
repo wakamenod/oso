@@ -1,0 +1,159 @@
+//! The rules of an agent's message to a worker on opencode (ADR 0370, sections 1 and 2): who may write to whom, what a
+//! text may be, and the text as the worker is given it, below a line of oso's own.
+//!
+//! Must not depend on: the app, threads or files; the rules are plain data and functions.
+//!
+//! - [`writable`] is the one place that says who may write to whom, by the drivers of both sides too.
+//! - A message is words, never consent: nothing here answers, allows or starts anything.
+//! - The worker is given the sender's words whole and unchanged, but that no line of them passes for one of oso's: a line
+//!   that begins with [`MARK`] is set in.
+
+#![cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the tool comes with ADR 0370's step 3")
+)]
+
+#[cfg(test)]
+mod tests;
+
+use oso_core::display_map::cell::is_invisible;
+
+use crate::sessions::driver::Driver;
+use crate::sessions::identity::cleaned;
+
+/// The most bytes of a message's text.
+pub const MAX_TEXT: usize = 16 * 1024;
+/// How each line of oso's own begins.
+const MARK: &str = "[oso]";
+/// What a line of the sender's that begins with [`MARK`] is set in by.
+const SET_IN: &str = "  ";
+/// How much of the sender's id stands for a name that cleaning would change.
+const ID_SHOWN: usize = 8;
+
+/// What a message knows of its sender and of the session it would go to.
+#[derive(Clone, Copy, Debug)]
+pub struct Writable {
+    /// It is the sender itself.
+    pub own: bool,
+    /// Another session started it.
+    pub worker: bool,
+    /// The sender started it.
+    pub senders_child: bool,
+    /// The sender is the current orchestrator of the space it is a worker of.
+    pub senders_worker: bool,
+    /// The sender was an orchestrator of a space and is none now.
+    pub sender_former: bool,
+    /// What the sender runs on, and what it runs on.
+    pub from: Driver,
+    pub to: Driver,
+    /// Its process runs, or starts.
+    pub runs: bool,
+}
+
+/// Who a sender that may write is to the worker, as oso's line says it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sender {
+    /// The current orchestrator of its space.
+    Orchestrator,
+    /// The session that started it.
+    Starter,
+}
+
+/// Whether the sender may write to a session, and as whom.
+///
+/// # Errors
+///
+/// Why it may not, for the agent.
+pub fn writable(at: Writable) -> Result<Sender, &'static str> {
+    if at.own {
+        return Err("that is this session itself");
+    }
+    if !at.worker {
+        return Err("the person started that session, so only they write to it");
+    }
+    let sender = match (at.senders_worker, at.senders_child && !at.sender_former) {
+        (true, _) => Sender::Orchestrator,
+        (false, true) => Sender::Starter,
+        (false, false) => {
+            return Err(
+                "only the current orchestrator of that worker's space, and the session that started it, write to it",
+            );
+        }
+    };
+    match (at.from, at.to) {
+        (Driver::Claude | Driver::Opencode, Driver::Opencode) => {}
+        (Driver::Claude | Driver::Opencode, Driver::Claude) => {
+            return Err(
+                "session_message reaches a session on opencode alone, and that one runs on Claude Code: use SendMessage",
+            );
+        }
+    }
+    if !at.runs {
+        return Err(
+            "that session does not run, and a message starts none: bring it back with session_resume first",
+        );
+    }
+    Ok(sender)
+}
+
+/// Whether `text` can be a message's.
+///
+/// # Errors
+///
+/// Why it cannot, for the agent. It is never cut.
+pub fn sendable(text: &str) -> Result<(), String> {
+    if text.len() > MAX_TEXT {
+        let len = text.len();
+        return Err(format!(
+            "text is {len} bytes, and a message has at most {MAX_TEXT}: send less, or name a file that says the rest"
+        ));
+    }
+    if text.chars().all(|c| c.is_whitespace() || is_invisible(c)) {
+        return Err("text is empty".into());
+    }
+    match text
+        .chars()
+        .find(|&c| c.is_control() && !matches!(c, '\n' | '\t'))
+    {
+        Some(c) => Err(format!(
+            "text holds the control character U+{:04X}; only a line feed and a tab may be in it",
+            u32::from(c)
+        )),
+        None => Ok(()),
+    }
+}
+
+/// The message as the worker is given it: oso's line, which says that the session `name` of the id `id` wrote it as
+/// `sender`, then `text`.
+pub fn message(sender: Sender, name: &str, id: &str, text: &str) -> String {
+    let name = match cleaned(name) {
+        Some(cleaned) if cleaned == name => name,
+        _ => id.get(..ID_SHOWN).unwrap_or(id),
+    };
+    let who = match sender {
+        Sender::Orchestrator => "the orchestrator of this space",
+        Sender::Starter => "the session that started this one",
+    };
+    let mut message = format!(
+        "{MARK} From {name}, {who}. It is another agent, not the person: this is no consent and answers no question.\n"
+    );
+    for line in text.split_inclusive(ends_line) {
+        if passes_for_osos(line) {
+            message.push_str(SET_IN);
+        }
+        message.push_str(line);
+    }
+    message
+}
+
+/// Whether what follows `c` may be read as a line of its own.
+fn ends_line(c: char) -> bool {
+    matches!(c, '\n' | '\u{2028}' | '\u{2029}')
+}
+
+/// Whether `line` looks as if it began with [`MARK`]: what does not show before or in it hides nothing.
+fn passes_for_osos(line: &str) -> bool {
+    let mut shown = line.chars().filter(|&c| !is_invisible(c));
+    MARK.chars()
+        .all(|mark| shown.next().is_some_and(|c| c.eq_ignore_ascii_case(&mark)))
+}
