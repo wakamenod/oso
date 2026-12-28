@@ -11,10 +11,25 @@
 #[cfg(test)]
 mod tests;
 
+use oso_core::command::Reach;
 use oso_core::display_map::cell::is_invisible;
 
+use super::Tool;
 use crate::sessions::driver::Driver;
 use crate::sessions::identity::cleaned;
+use crate::sessions::native::letters::Outcome;
+use crate::sessions::wake::Why;
+
+/// `session_message`'s rules: no question, as a start of that worker asked none, and counted toward the rate as a call that
+/// changes (ADR 0178).
+pub const TOOL: Tool = Tool {
+    name: "session_message",
+    reach: Reach::Change,
+    asks: super::Asks::No,
+    destructive: false,
+    outside: false,
+    starts: false,
+};
 
 /// The most bytes of a message's text.
 pub const MAX_TEXT: usize = 16 * 1024;
@@ -132,6 +147,31 @@ const STARTER: &str = "the session that started this one";
 /// The rest of oso's line.
 const NO_CONSENT: &str =
     ". It is another agent, not the person: this is no consent and answers no question.\n";
+
+/// What a message that waits is said to wait for, by `why` it is held: of the person no more than that it is them.
+pub fn held_by(why: Option<Why>) -> &'static str {
+    match why {
+        Some(Why::PersonsQueued | Why::Paused | Why::Typing(_) | Why::Off) => "the person",
+        Some(Why::Request) => "a request that the person answers",
+        Some(Why::Busy | Why::Minute(_) | Why::Hour(_)) | None => "the end of its turn",
+    }
+}
+
+/// Why a message that waits no more was not sent, for the session that wrote it.
+pub fn outcome_said(outcome: Outcome) -> &'static str {
+    match outcome {
+        Outcome::Sent => "it was sent",
+        Outcome::Dropped => "the person dropped it",
+        Outcome::NotAllowed => "you may not write to that session any more",
+        Outcome::NotSent => {
+            "it could not be written, or the session ended first; oso does not send it again"
+        }
+        Outcome::Unconfirmed => {
+            "it was written, and the session failed or ended before it said that it took it: it may have been read, so look \
+             before you send it again"
+        }
+    }
+}
 
 /// The message as the worker is given it: oso's line, which says that the session `name` of the id `id` wrote it as
 /// `sender`, then `text`.

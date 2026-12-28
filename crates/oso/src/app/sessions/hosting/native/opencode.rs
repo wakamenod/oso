@@ -249,9 +249,7 @@ impl App {
     pub(super) fn opencode_said(&mut self, key: SessionKey, events: &[Event]) {
         self.turns_heard(key, events);
         self.options_heard(key, events);
-        if let Some(native) = self.hosting.natives.map.get_mut(&key) {
-            native.letter_heard(events);
-        }
+        self.letter_events(key, events);
         #[cfg(unix)]
         self.earlier_heard(key, events);
         for event in events {

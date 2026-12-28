@@ -54,6 +54,8 @@
 //!   sessions module reads (ADR 0352).
 //! - `session_report_read`: `{"session": "ID or name", "before": 41}`, a worker's report and the commands it ran, those
 //!   before a number if `before` is given (ADR 0352).
+//! - `session_message`: `{"session": "ID or name", "text": "…", "replace": false}`, one message to a worker on opencode
+//!   (ADR 0370).
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -68,7 +70,7 @@ mod start;
 pub use start::{DRIVERS, WAKES};
 
 /// The methods of this module, as the tools that call them are named.
-pub const METHODS: [&str; 22] = [
+pub const METHODS: [&str; 23] = [
     "session_list",
     "session_state",
     "worktree_list",
@@ -91,6 +93,7 @@ pub const METHODS: [&str; 22] = [
     "session_wake",
     "session_report",
     "session_report_read",
+    "session_message",
 ];
 
 /// The longest brief a session takes, in bytes, as the person's `*Brief*` (ADR 0121).
@@ -245,6 +248,12 @@ pub enum Call {
         session: String,
         before: Option<u64>,
     },
+    /// A message to a worker, by its id or its name, in the place of the caller's own that waits if `replace` (ADR 0370).
+    Message {
+        session: String,
+        text: String,
+        replace: bool,
+    },
 }
 
 /// How a session a tool starts runs (ADR 0121, "A start's mode, as amended").
@@ -317,6 +326,7 @@ impl Call {
             Self::Wake { .. } => "session_wake",
             Self::Report { .. } => "session_report",
             Self::ReportRead { .. } => "session_report_read",
+            Self::Message { .. } => "session_message",
         }
     }
 
@@ -330,6 +340,7 @@ impl Call {
             | Self::DraftSet { .. }
             | Self::Rename { .. }
             | Self::Wake { .. }
+            | Self::Message { .. }
             | Self::Answer { .. }
             | Self::SpaceClose { .. } => Hold::Usual,
             // An add waits for one `gh pr view` on the worktree jobs (ADR 0275).
@@ -422,19 +433,11 @@ pub fn parse(method: &str, params: &Map<String, Value>) -> Option<Result<Call, S
             .and_then(|()| text(params, method, "space", MAX_SPACE_LABEL))
             .map(|space| Call::SpaceFinish { space }),
         "session_wake" => start::parse_wake(params),
+        "session_message" => parse_message(params),
         "session_report" => Ok(Call::Report {
             fields: params.clone(),
         }),
-        "session_report_read" => only(params, method, &["session", "before"]).and_then(|()| {
-            let before = match params.get("before") {
-                None | Some(Value::Null) => None,
-                Some(before) => Some(before.as_u64().ok_or("\"before\" is a command's number")?),
-            };
-            Ok(Call::ReportRead {
-                session: text(params, method, "session", MAX_NAME)?,
-                before,
-            })
-        }),
+        "session_report_read" => parse_report_read(params),
         _ => return None,
     })
 }
@@ -449,6 +452,32 @@ fn parse_list(params: &Map<String, Value>) -> Result<Call, String> {
             .ok_or("session_list's \"offset\" must be a whole number")?,
     };
     Ok(Call::List { offset })
+}
+
+fn parse_message(params: &Map<String, Value>) -> Result<Call, String> {
+    let method = "session_message";
+    only(params, method, &["session", "text", "replace"])?;
+    Ok(Call::Message {
+        session: text(params, method, "session", MAX_NAME)?,
+        // Its length and its characters are the sessions' rules to refuse, which say what to do instead.
+        text: (params.get("text").and_then(Value::as_str))
+            .ok_or("session_message needs \"text\"")?
+            .to_owned(),
+        replace: flag(params, method, "replace")?,
+    })
+}
+
+fn parse_report_read(params: &Map<String, Value>) -> Result<Call, String> {
+    let method = "session_report_read";
+    only(params, method, &["session", "before"])?;
+    let before = match params.get("before") {
+        None | Some(Value::Null) => None,
+        Some(before) => Some(before.as_u64().ok_or("\"before\" is a command's number")?),
+    };
+    Ok(Call::ReportRead {
+        session: text(params, method, "session", MAX_NAME)?,
+        before,
+    })
 }
 
 fn parse_answer(params: &Map<String, Value>) -> Result<Call, String> {
@@ -606,6 +635,10 @@ mod tests {
             call("session_wake", json!({ "session": "api", "wake": "end" })),
             call("session_report", json!({ "status": "done" })),
             call("session_report_read", json!({ "session": "api" })),
+            call(
+                "session_message",
+                json!({ "session": "api", "text": "Fix it" }),
+            ),
         ];
         assert_eq!(calls.len(), METHODS.len());
         for (call, method) in calls.into_iter().zip(METHODS) {

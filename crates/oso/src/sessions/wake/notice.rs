@@ -16,8 +16,10 @@ mod tests;
 use std::fmt::Write as _;
 use std::time::Duration;
 
-use super::{Ending, Failure, State};
-use crate::sessions::identity::cleaned;
+use super::{Ending, Failure, LostLetter, State};
+use crate::sessions::identity::{SessionId, cleaned};
+use crate::sessions::native::letters::Outcome;
+use crate::sessions::tools::message::outcome_said;
 
 /// The note's first line, for a native orchestrator.
 pub const HEADER: &str = "[oso] Workers of this space changed state. This note is oso's, not the \
@@ -48,11 +50,13 @@ pub struct Notice {
     items: Vec<(Ending, u32)>,
     /// Workers past the ones listed.
     more: usize,
+    /// The orchestrator's own messages that were not sent.
+    lost: Vec<LostLetter>,
 }
 
 impl Notice {
-    pub(super) fn new(items: Vec<(Ending, u32)>, more: usize) -> Self {
-        Self { items, more }
+    pub(super) fn new(items: Vec<(Ending, u32)>, more: usize, lost: Vec<LostLetter>) -> Self {
+        Self { items, more, lost }
     }
 
     /// How many workers it names.
@@ -72,6 +76,9 @@ impl Notice {
         }
         if self.more > 0 {
             let _ = write!(text, "\n- and {} more workers", self.more);
+        }
+        for lost in &self.lost {
+            let _ = write!(text, "\n- {}", lost_text(lost));
         }
         text
     }
@@ -99,6 +106,13 @@ impl Notice {
         if self.more > 0 {
             line.push_str(&more_text(self.more));
         }
+        for lost in &self.lost {
+            let next = format!("; {}", lost_text(lost));
+            if line.len() + next.len() > LINE_MAX {
+                break;
+            }
+            line.push_str(&next);
+        }
         line
     }
 
@@ -106,6 +120,19 @@ impl Notice {
     pub fn summary(&self) -> String {
         summary(self.items.iter().map(|(e, n)| (e, *n)), self.more)
     }
+}
+
+/// `fix-login: your message to it was not sent: the person dropped it`.
+fn lost_text(lost: &LostLetter) -> String {
+    let what = match lost.outcome {
+        Outcome::Unconfirmed => "it is not known whether it read your message",
+        _ => "your message to it was not sent",
+    };
+    format!(
+        "{}: {what}: {}",
+        shown(&lost.name, &lost.worker),
+        outcome_said(lost.outcome)
+    )
 }
 
 fn more_text(n: usize) -> String {
@@ -147,9 +174,13 @@ fn item(ending: &Ending, ends: u32, sep: &str) -> String {
 
 /// The worker's name if cleaning leaves it as it is, else its id's first 8 characters.
 pub fn shown_name(ending: &Ending) -> String {
-    match cleaned(&ending.name) {
-        Some(clean) if clean == ending.name => clean,
-        _ => ending.worker.as_str().chars().take(8).collect(),
+    shown(&ending.name, &ending.worker)
+}
+
+fn shown(name: &str, worker: &SessionId) -> String {
+    match cleaned(name) {
+        Some(clean) if clean == name => clean,
+        _ => worker.as_str().chars().take(8).collect(),
     }
 }
 

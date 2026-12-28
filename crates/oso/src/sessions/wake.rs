@@ -29,6 +29,7 @@ use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 use super::identity::SessionId;
+use super::native::letters::Outcome;
 pub use notice::Notice;
 
 /// The most workers one waiting wake lists by name; the ends of others are counted.
@@ -237,6 +238,14 @@ struct Entry {
     barrier: bool,
 }
 
+/// A message of the orchestrator's to a worker that was not sent (ADR 0370).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LostLetter {
+    pub worker: SessionId,
+    pub name: String,
+    pub outcome: Outcome,
+}
+
 /// The wakes of one orchestrator.
 #[derive(Debug, Default)]
 pub struct Wakes {
@@ -244,6 +253,8 @@ pub struct Wakes {
     /// Ends of workers past [`MAX_WORKERS`], and whether one of them wakes.
     more: usize,
     more_wakes: bool,
+    /// Its messages that were not sent, the last to each worker: told with the next wake, and no wake by themselves.
+    lost: Vec<LostLetter>,
     /// When each wake of the last hour went, oldest first.
     sent: VecDeque<Instant>,
 }
@@ -308,6 +319,14 @@ impl Wakes {
             });
         } else {
             self.more += 1;
+        }
+    }
+
+    /// A message of the orchestrator's was not sent: the next wake says so.
+    pub fn letter_lost(&mut self, lost: LostLetter) {
+        self.lost.retain(|kept| kept.worker != lost.worker);
+        if self.lost.len() < MAX_WORKERS {
+            self.lost.push(lost);
         }
     }
 
@@ -412,6 +431,7 @@ impl Wakes {
         Some(Notice::new(
             going.into_iter().map(|e| (e.ending, e.ends)).collect(),
             more,
+            std::mem::take(&mut self.lost),
         ))
     }
 

@@ -321,7 +321,7 @@ impl App {
                 call @ (Call::Resume { .. } | Call::Rename { .. } | Call::Archive { .. }),
                 Some(caller),
             ) => self.carry_on_session(pending, &tool, call, &caller),
-            (call @ Call::Wake { .. }, Some(caller)) => {
+            (call @ (Call::Wake { .. } | Call::Message { .. }), Some(caller)) => {
                 self.carry_on_session(pending, &tool, call, &caller);
             }
             (call @ (Call::Report { .. } | Call::ReportRead { .. }), Some(caller)) => {
@@ -453,6 +453,14 @@ impl App {
             }
             Call::Wake { session, wake } => {
                 self.tool_session_wake(pending, tool, caller, (&session, wake));
+            }
+            Call::Message {
+                session,
+                text,
+                replace,
+            } => {
+                let reply = self.tool_session_message(tool, caller, &session, (text, replace));
+                pending.answer(reply);
             }
             _ => pending.answer(Err("that call names no session".into())),
         }
