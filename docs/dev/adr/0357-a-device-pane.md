@@ -324,6 +324,7 @@ The author chose, on 2026-12-28, through the orchestrator:
 
 - The first click on a device taps it.
 - The header says `live · no touch` where the device takes none.
+- A faint circle shows under the finger while the button is held on the picture.
 - `o` goes between upright and one side, by Apple's `devicectl`.
 - Touches reach the device by private calls, in the helper alone.
 
@@ -349,6 +350,9 @@ The author chose, on 2026-12-28, through the orchestrator:
   up where it is, and the rest is dropped. Close to an edge the finger begins as far back as that step needs.
 - **A finger that dragged and rests moves to and fro by a hair,** about 2 points every 16 ms, for 0.1 s. iOS keeps the
   speed of a finger that says nothing more, and throws the page when it comes up. One let go in motion still throws.
+- **The circle under the finger** is 0.16 of a phone's short side, and half that on a tablet: a grey that the screen
+  shows through, with a light ring. It shows only while the button holds a finger that is down, and not for the wheel's.
+  In a second window of the same device there is none.
 - **Where the device takes no touch,** the header says `live · no touch`, and a click says why in the echo area. oso
   restarts nothing in the device.
 

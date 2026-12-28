@@ -545,7 +545,7 @@ pub(crate) fn decode(value: f32) -> f32 {
 }
 
 /// A linear value in sRGB.
-fn encode(value: f32) -> f32 {
+pub(crate) fn encode(value: f32) -> f32 {
     if value <= 0.003_130_8 {
         value * 12.92
     } else {

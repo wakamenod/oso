@@ -144,6 +144,13 @@ impl Flow {
         )
     }
 
+    /// Whether the window's pixel there is `colour`.
+    fn is(&mut self, colour: [u8; 3], [x, y]: [f64; 2]) -> bool {
+        let shot = self.app.screenshot();
+        let at = (y as usize * shot.width as usize + x as usize) * 4;
+        near(&shot.rgba[at..at + 4], colour, LEVELS)
+    }
+
     fn mouse(&mut self, action: &str, button: &str, [x, y]: [f64; 2]) {
         let mut params = json!({ "at": { "x": x, "y": y } });
         params[action] = if action == "move" {
@@ -375,8 +382,11 @@ fn the_mouse_the_wheel_and_two_keys_touch_a_live_device() {
     assert_eq!(flow.touched(2), ["down 50 50", "up 50 50"]);
     assert_ne!(selected(&mut flow), text);
 
-    // A drag goes along the edge once it is past it.
+    // A circle shows under the finger while the button is held. A drag goes along the edge once it
+    // is past it.
+    assert!(flow.is(RED, middle));
     flow.holds(middle);
+    assert!(!flow.is(RED, middle), "the circle");
     flow.mouse("move", "left", [x, y + height / 4.0]);
     assert_eq!(flow.touched(1), ["moves 50 75"]);
     // Held there, it stirs for a moment and then stays still for as long as the button is down.
@@ -391,6 +401,7 @@ fn the_mouse_the_wheel_and_two_keys_touch_a_live_device() {
     assert_eq!(flow.touched(1), ["moves 0 50"]);
     flow.mouse("release", "left", [x - width * 3.0, y]);
     assert_eq!(flow.touched(1), ["up 0 50"]);
+    assert!(flow.is(RED, middle), "the circle is gone");
 
     // The wheel is a finger under the pointer, which makes a first step, goes on and comes up when
     // it rests.

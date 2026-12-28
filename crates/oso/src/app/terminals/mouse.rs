@@ -308,7 +308,7 @@ impl App {
         match self.terminals.pointer.pressed {
             Some((_, Drag::Select { window, buffer })) => self.select_to(window, buffer, at),
             Some((_, Drag::Text { window })) => self.drag_text(window, at),
-            // Nothing of oso's own changes by it.
+            // It asks for its own frame.
             #[cfg(target_os = "macos")]
             Some((_, Drag::Device { window })) => {
                 self.device_dragged(window, at);

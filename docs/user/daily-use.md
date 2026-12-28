@@ -956,7 +956,8 @@ window shows the device and oso has the focus, and after `flutter-hot-reload` an
 While the window is selected, its header says the picture's time.
 
 Where the picture is live, the mouse touches the device: a click is a tap, a drag is a drag, and the
-wheel is a finger that drags under the pointer. A click on the black frame only selects the window.
+wheel is a finger that drags under the pointer. While you hold the button, a faint circle shows where the
+finger is. A click on the black frame only selects the window.
 `live · no touch` in the header means that the simulator does not take touches from oso.
 
 | Key | Does | Command |

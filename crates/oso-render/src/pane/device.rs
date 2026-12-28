@@ -16,6 +16,9 @@ pub struct DeviceView<'a> {
     pub frame: DeviceFrame,
     /// What is on the screen, drawn as large as it; `None` for an empty dark one.
     pub image: Option<&'a Picture>,
+    /// Where a finger is on the picture, in pixels from the pane's top left: a faint circle goes
+    /// there.
+    pub finger: Option<[u32; 2]>,
     /// Rows over the screen, from the pane's top row and first column, in light colours whatever
     /// the theme: a [`Face::Key`](super::Face::Key)'s in blue, any other's in grey.
     pub words: &'a [&'a [Span<'a>]],
@@ -63,6 +66,18 @@ impl DeviceFrame {
         (width > 0 && height > 0).then(|| Self {
             screen: [(room.0 - width) / 2, (room.1 - height) / 2, width, height],
         })
+    }
+
+    /// Where a point of the screen is, given as parts of [`u16::MAX`] from its left and its top, in
+    /// pixels from the pane's top left.
+    #[must_use]
+    pub fn place(self, (x, y): (u16, u16)) -> [u32; 2] {
+        let [left, top, width, height] = self.screen;
+        let along = |from: u32, side: u32, part: u16| {
+            let along = u64::from(side) * u64::from(part) / u64::from(u16::MAX);
+            from + u32::try_from(along).unwrap_or(side)
+        };
+        [along(left, width, x), along(top, height, y)]
     }
 
     /// The width of the black band and of the line around it, in pixels.

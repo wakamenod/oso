@@ -13,6 +13,8 @@ use super::tiled::{Part, pane_id};
 pub(in crate::app) struct DeviceDrawn {
     pub(in crate::app) frame: DeviceFrame,
     pub(in crate::app) image: Option<Picture>,
+    /// Where the button holds a finger on it.
+    pub(in crate::app) finger: Option<[u32; 2]>,
     /// The rows over the screen, from the window's first: each its pieces, and whether each is a
     /// key.
     pub(in crate::app) rows: Vec<Vec<(String, bool)>>,
@@ -75,6 +77,7 @@ pub(super) fn show<'a>(
             pane.content = PaneContent::Device(DeviceView {
                 frame: device.frame,
                 image: device.image.as_ref(),
+                finger: device.finger,
                 words,
             });
         }

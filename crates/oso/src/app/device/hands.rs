@@ -40,6 +40,14 @@ impl Devices {
 }
 
 impl App {
+    /// The finger comes up, if it is down, and the circle under the button's goes.
+    pub(super) fn lift_finger(&mut self) {
+        if matches!(self.devices.touch.on(), Some((_, true))) {
+            self.request_redraw();
+        }
+        self.devices.lift();
+    }
+
     /// The device whose frame is drawn in `window`, the frame, and where `at` is in the pane, in
     /// pixels.
     fn device_under(
@@ -96,6 +104,7 @@ impl App {
         };
         let Devices { touch, live, .. } = &mut self.devices;
         touch.presses(target, at, &mut |sent| live.touch(sent));
+        self.request_redraw();
         Some(true)
     }
 
@@ -108,12 +117,13 @@ impl App {
         touch.drags(point(frame, place), Instant::now(), &mut |sent| {
             live.touch(sent);
         });
+        self.request_redraw();
     }
 
     /// The button came up, or its drag may not go on.
     pub(in crate::app) fn device_released(&mut self) {
         if matches!(self.devices.touch.on(), Some((_, true))) {
-            self.devices.lift();
+            self.lift_finger();
         }
     }
 
@@ -157,7 +167,7 @@ impl App {
             Some(run) => {
                 let udid = shown.udid.clone();
                 // A finger on the screen would make another gesture of it.
-                self.devices.lift();
+                self.lift_finger();
                 return self.devices.live.press(udid, run, button);
             }
             None if shown.refuses() => takes_no_touch(&shown.name),
@@ -176,7 +186,7 @@ impl App {
             return self.editor.echo(said);
         }
         let (udid, way) = (shown.udid.clone(), shown.turns());
-        self.devices.lift();
+        self.lift_finger();
         self.send_device(Job::Turn(udid, way));
     }
 
@@ -209,7 +219,7 @@ impl App {
             && !self.watch.out_of_sight()
             && !self.oso_holds_input();
         if !stays {
-            return self.devices.lift();
+            return self.lift_finger();
         }
         let Devices { touch, live, .. } = &mut self.devices;
         touch.rests(now, &mut |sent| live.touch(sent));
