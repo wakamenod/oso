@@ -107,9 +107,12 @@ needs input or failed ([ADR 0131](adr/0131-an-orca-style-sessions-pane.md)).
 
 `recap` is a pattern, matched against each line of `recap_region` (the rule's own region if
 left out), from the bottom up. The lowest line it matches gives the recap: the pattern's first
-group if it has one, else the whole match. A recap is one line of at most 80 characters, ending
-in `…` if cut; control and bidirectional formatting characters are dropped, and runs of spaces
-become one.
+group if it has one, else the whole match. If it matches no line, a narrow pane may have wrapped
+the line: then it is matched against each line put together with the one to three below it, with
+a space between, up to 512 bytes. So a pattern that names its first words finds a wrapped sentence.
+
+A recap is one line of at most 80 characters, ending in `…` if cut; control and bidirectional
+formatting characters are dropped, and runs of spaces become one.
 
 A recap never decides whether a rule matches. A wrong `recap` or `recap_region` is skipped and
 named in `*Messages*`, and its rule stays. A recap counts among the file's 256 patterns. Finding

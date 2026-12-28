@@ -449,20 +449,80 @@ fn a_wait_is_seen_at_every_width() {
 }
 
 #[test]
-fn a_screen_that_waits_for_nothing_is_no_wait_at_any_width() {
+fn a_screen_that_waits_for_nothing_keeps_its_state_at_every_width() {
     let rules = RuleSet::bundled();
-    for (name, text, _, target, _) in SCREENS {
+    let viewer = include_str!("screens/transcript-viewer.txt").replace("dialog waiting · ", "");
+    let recorded = SCREENS
+        .iter()
+        .map(|&(name, text, _, target, _)| (name, text, target));
+    for (name, text, target) in recorded.chain([("made: the viewer", &*viewer, Target::Hold)]) {
         if matches!(target, Target::NeedsInput(_)) {
             continue;
         }
         for width in WIDTHS {
             let shown = redrawn(text, width);
             let verdict = evaluate_unhurried(&rules, &Evidence::from_text(&shown));
-            assert!(
-                !matches!(verdict.target, Target::NeedsInput(_)),
+            assert_eq!(
+                verdict.target, target,
                 "{name} at {width}: {:?}",
                 verdict.by
             );
+        }
+    }
+}
+
+/// The views that hold the state, and a turn under way.
+fn views() -> impl Iterator<Item = (&'static str, &'static str)> {
+    (SCREENS.iter())
+        .filter(|screen| matches!(screen.3, Target::Hold | Target::Working))
+        .map(|&(name, text, ..)| (name, text))
+}
+
+#[test]
+fn a_wait_whose_words_quote_a_view_is_still_the_wait_at_every_width() {
+    // The view's last rows stand in the dialog, right above its own last row.
+    let rules = RuleSet::bundled();
+    for (view, text) in views() {
+        // The rows its rule reads. More, or a row of `─`, would take the dialog's own rule's place.
+        let mut footer: Vec<&str> = (text.lines())
+            .filter(|row| !row.trim().is_empty() && !row.starts_with('─'))
+            .collect();
+        let footer = footer.split_off(footer.len() - 2).join("\n");
+        for (name, dialog, target) in waits() {
+            if name == "transcript-viewer" {
+                continue;
+            }
+            let dialog = dialog.trim_end();
+            let (above, last) = dialog.rsplit_once('\n').unwrap();
+            let quoting = format!("{above}\n{footer}\n{last}");
+            for width in WIDTHS.step_by(3) {
+                let shown = redrawn(&quoting, width);
+                let evidence = Evidence::from_text(&shown);
+                let below = evidence.region(super::screen::Region::AfterLastRule);
+                assert!(
+                    !below.is_empty(),
+                    "{name}, {view} at {width}: its rule is out of the rows"
+                );
+                let verdict = evaluate_unhurried(&rules, &evidence);
+                assert_eq!(
+                    verdict.target, target,
+                    "{name}, {view} at {width}:\n{shown}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_view_quoted_above_a_prompt_box_is_idle_at_every_width() {
+    let rules = RuleSet::bundled();
+    let idle = include_str!("screens/idle-start.txt");
+    let boxed = &idle[idle.find("────").unwrap()..];
+    for (view, text) in views().filter(|(view, _)| !view.starts_with("working")) {
+        for width in WIDTHS {
+            let shown = redrawn(&format!("{text}\n{boxed}"), width);
+            let verdict = evaluate_unhurried(&rules, &Evidence::from_text(&shown));
+            assert_eq!(verdict.target, IDLE, "{view} at {width}: {:?}", verdict.by);
         }
     }
 }
