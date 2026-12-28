@@ -8,7 +8,10 @@ use proptest::prelude::*;
 use super::*;
 
 /// The text after `edits`, each a range of `text` in order and its replacement, and their batch.
-fn edited(text: &str, edits: &[(std::ops::Range<usize>, &str)]) -> (String, Vec<Splice>) {
+pub(super) fn edited(
+    text: &str,
+    edits: &[(std::ops::Range<usize>, &str)],
+) -> (String, Vec<Splice>) {
     let mut out = text.to_owned();
     for (range, new) in edits.iter().rev() {
         out.replace_range(range.clone(), new);
@@ -158,9 +161,10 @@ fn a_trail_past_its_bound_or_out_of_order_covers_what_it_did() {
         })
         .collect();
     trail.push(&many[..MAX_SPLICES]);
-    assert_eq!(trail.len(), MAX_SPLICES);
+    assert!(trail.exact && trail.len() == MAX_SPLICES);
     let mut trail = Trail::new(20_000);
     trail.push(&many);
+    assert!(!trail.exact);
     let grew = MAX_SPLICES + 1;
     let old_len = 4 * MAX_SPLICES + 1;
     assert_eq!(
@@ -245,7 +249,7 @@ fn lines_are_read_as_each_reads_alone() {
 }
 
 /// A byte and, for one of the first text, its offset there.
-type Byte = (u8, Option<usize>);
+pub(super) type Byte = (u8, Option<usize>);
 
 /// The row of each byte of `text`.
 fn rows(text: &[u8]) -> Vec<usize> {
@@ -334,17 +338,20 @@ fn slow(old: &str, new: &[Byte], row: usize, splices: &[Splice]) -> LineAt {
     }
 }
 
-fn text() -> impl Strategy<Value = String> {
+pub(super) fn text() -> impl Strategy<Value = String> {
     prop::collection::vec("[ab]{0,2}| {0,3}[abc]{0,3} ?", 0..12).prop_map(|lines| lines.join("\n"))
 }
 
 /// Edits of a text by share of its length: apart by a byte at least, as a composed batch's are.
-fn edits() -> impl Strategy<Value = Vec<(usize, usize, String)>> {
+pub(super) fn edits() -> impl Strategy<Value = Vec<(usize, usize, String)>> {
     prop::collection::vec((0usize..12, 0usize..10, "[ab \n]{0,6}"), 1..5)
 }
 
 /// `edits` as ranges of a text of `len` bytes.
-fn placed(edits: &[(usize, usize, String)], len: usize) -> Vec<(std::ops::Range<usize>, &str)> {
+pub(super) fn placed(
+    edits: &[(usize, usize, String)],
+    len: usize,
+) -> Vec<(std::ops::Range<usize>, &str)> {
     let mut at = 0;
     let mut out = Vec::new();
     for (gap, old_len, new) in edits {
@@ -362,7 +369,7 @@ fn placed(edits: &[(usize, usize, String)], len: usize) -> Vec<(std::ops::Range<
 }
 
 /// `bytes` after `edits`, each new byte from nowhere.
-fn marked(bytes: &[Byte], edits: &[(std::ops::Range<usize>, &str)]) -> Vec<Byte> {
+pub(super) fn marked(bytes: &[Byte], edits: &[(std::ops::Range<usize>, &str)]) -> Vec<Byte> {
     let mut out = bytes.to_vec();
     for (range, new) in edits.iter().rev() {
         out.splice(range.clone(), new.bytes().map(|byte| (byte, None)));
@@ -370,7 +377,7 @@ fn marked(bytes: &[Byte], edits: &[(std::ops::Range<usize>, &str)]) -> Vec<Byte>
     out
 }
 
-fn from_itself(text: &str) -> Vec<Byte> {
+pub(super) fn from_itself(text: &str) -> Vec<Byte> {
     text.bytes()
         .enumerate()
         .map(|(at, byte)| (byte, Some(at)))

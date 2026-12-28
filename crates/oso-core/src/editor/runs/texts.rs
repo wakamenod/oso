@@ -58,13 +58,17 @@ impl std::fmt::Debug for RunOpen {
 
 /// Whether `buffer` holds a whole file of `root` whose text may be kept.
 fn of_root(buffer: &Buffer, root: &Path) -> bool {
-    !buffer.is_internal()
-        && !buffer.is_secret()
+    !buffer.is_secret()
         && buffer.loading().is_none()
-        && (buffer.baseline()).is_some_and(|baseline| {
-            baseline.location.starts_with(root)
-                || buffer.path().is_some_and(|path| path.starts_with(root))
-        })
+        && buffer.baseline().is_some()
+        && in_root(buffer, root)
+}
+
+/// Whether `buffer` is a file's below `root`, as it was typed or where it is.
+pub(in crate::editor) fn in_root(buffer: &Buffer, root: &Path) -> bool {
+    !buffer.is_internal()
+        && ((buffer.path()).is_some_and(|path| path.starts_with(root))
+            || (buffer.baseline()).is_some_and(|baseline| baseline.location.starts_with(root)))
 }
 
 fn text_of(buffer: &Buffer) -> Option<Rope> {

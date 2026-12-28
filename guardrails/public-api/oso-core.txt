@@ -368,6 +368,28 @@ impl core::hash::Hash for oso_core::buffer::Start
 pub fn oso_core::buffer::Start::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for oso_core::buffer::Start
 impl core::marker::StructuralPartialEq for oso_core::buffer::Start
+pub enum oso_core::buffer::Unplaced
+pub oso_core::buffer::Unplaced::Changed
+pub oso_core::buffer::Unplaced::Loaded
+pub oso_core::buffer::Unplaced::NoRoom
+pub oso_core::buffer::Unplaced::NoText
+pub oso_core::buffer::Unplaced::OnDisk
+pub oso_core::buffer::Unplaced::Secret
+pub oso_core::buffer::Unplaced::TooLarge
+pub oso_core::buffer::Unplaced::TooManyEdits
+pub oso_core::buffer::Unplaced::Unchecked
+pub oso_core::buffer::Unplaced::Unsaved
+impl oso_core::buffer::Unplaced
+pub const fn oso_core::buffer::Unplaced::words(self) -> &'static str
+impl core::clone::Clone for oso_core::buffer::Unplaced
+pub fn oso_core::buffer::Unplaced::clone(&self) -> oso_core::buffer::Unplaced
+impl core::cmp::Eq for oso_core::buffer::Unplaced
+impl core::cmp::PartialEq for oso_core::buffer::Unplaced
+pub fn oso_core::buffer::Unplaced::eq(&self, &oso_core::buffer::Unplaced) -> bool
+impl core::fmt::Debug for oso_core::buffer::Unplaced
+pub fn oso_core::buffer::Unplaced::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::buffer::Unplaced
+impl core::marker::StructuralPartialEq for oso_core::buffer::Unplaced
 pub enum oso_core::buffer::Verdict
 pub oso_core::buffer::Verdict::EchoOff
 pub oso_core::buffer::Verdict::Ordinary
@@ -547,6 +569,9 @@ impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::is_page(&self) -> bool
 pub fn oso_core::buffer::Buffer::page_line(&self) -> core::option::Option<&oso_core::buffer::PageLine>
 impl oso_core::buffer::Buffer
+pub fn oso_core::buffer::Buffer::lines_as_built(&self, &[usize]) -> alloc::vec::Vec<core::result::Result<usize, oso_core::buffer::Unplaced>>
+pub fn oso_core::buffer::Buffer::lines_since_built(&self, &[usize]) -> core::result::Result<alloc::vec::Vec<oso_core::buffer::LineAt>, oso_core::buffer::Unplaced>
+impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::picture_grid(&self, u64) -> core::option::Option<&oso_core::buffer::PictureGrid>
 impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::server(&self) -> core::option::Option<oso_core::buffer::ServerMark>
@@ -628,6 +653,18 @@ impl core::fmt::Debug for oso_core::buffer::FileStamp
 pub fn oso_core::buffer::FileStamp::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::buffer::FileStamp
 impl core::marker::StructuralPartialEq for oso_core::buffer::FileStamp
+pub struct oso_core::buffer::LineAt
+pub oso_core::buffer::LineAt::row: usize
+pub oso_core::buffer::LineAt::there: bool
+impl core::clone::Clone for oso_core::buffer::LineAt
+pub fn oso_core::buffer::LineAt::clone(&self) -> oso_core::buffer::LineAt
+impl core::cmp::Eq for oso_core::buffer::LineAt
+impl core::cmp::PartialEq for oso_core::buffer::LineAt
+pub fn oso_core::buffer::LineAt::eq(&self, &oso_core::buffer::LineAt) -> bool
+impl core::fmt::Debug for oso_core::buffer::LineAt
+pub fn oso_core::buffer::LineAt::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::buffer::LineAt
+impl core::marker::StructuralPartialEq for oso_core::buffer::LineAt
 pub struct oso_core::buffer::PageDownloads
 pub oso_core::buffer::PageDownloads::count: u32
 pub oso_core::buffer::PageDownloads::percent: core::option::Option<u8>
@@ -4680,6 +4717,16 @@ impl core::cmp::Eq for oso_core::editor::BufferEdit
 impl core::cmp::PartialEq for oso_core::editor::BufferEdit
 pub fn oso_core::editor::BufferEdit::eq(&self, &oso_core::editor::BufferEdit) -> bool
 impl core::marker::StructuralPartialEq for oso_core::editor::BufferEdit
+pub struct oso_core::editor::BuiltFile
+pub oso_core::editor::BuiltFile::location: std::path::PathBuf
+impl core::clone::Clone for oso_core::editor::BuiltFile
+pub fn oso_core::editor::BuiltFile::clone(&self) -> oso_core::editor::BuiltFile
+impl core::cmp::Eq for oso_core::editor::BuiltFile
+impl core::cmp::PartialEq for oso_core::editor::BuiltFile
+pub fn oso_core::editor::BuiltFile::eq(&self, &oso_core::editor::BuiltFile) -> bool
+impl core::fmt::Debug for oso_core::editor::BuiltFile
+pub fn oso_core::editor::BuiltFile::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::BuiltFile
 pub struct oso_core::editor::ClipboardWrite
 pub oso_core::editor::ClipboardWrite::id: u64
 pub oso_core::editor::ClipboardWrite::pieces: alloc::vec::Vec<oso_core::kill::Piece>
@@ -5357,6 +5404,10 @@ pub fn oso_core::editor::Editor::show(&mut self, oso_core::buffer::BufferId)
 pub fn oso_core::editor::Editor::show_in(&mut self, oso_core::window::WindowId, oso_core::buffer::BufferId)
 pub fn oso_core::editor::Editor::switch_to_named(&mut self, &str) -> core::result::Result<(), &'static str>
 pub fn oso_core::editor::Editor::take_freed(&mut self) -> alloc::vec::Vec<oso_core::buffer::Buffer>
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::built_files_seen(&mut self, &[(oso_core::editor::BuiltFile, oso_core::buffer::DiskState, oso_core::buffer::DiskState)])
+pub fn oso_core::editor::Editor::forget_built_texts(&mut self, &std::path::Path)
+pub fn oso_core::editor::Editor::keep_built_texts(&mut self, &std::path::Path) -> alloc::vec::Vec<oso_core::editor::BuiltFile>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::candidate_rows(&self) -> usize
 pub fn oso_core::editor::Editor::insert_completion(&mut self) -> core::result::Result<(), oso_core::minibuffer::PromptError>

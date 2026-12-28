@@ -11,9 +11,9 @@ use crate::display_map::TabWidth;
 use crate::load::{Builder, LoadSnapshot};
 use crate::undo::{Direction, Opening};
 
-const CODE: &str = "fn a() {\n    one();\n    two();\n}\n";
+pub(super) const CODE: &str = "fn a() {\n    one();\n    two();\n}\n";
 
-fn edit(buffer: &mut Buffer, edits: &[(std::ops::Range<usize>, &str)]) {
+pub(super) fn edit(buffer: &mut Buffer, edits: &[(std::ops::Range<usize>, &str)]) {
     let edits: Vec<Replacement<'_>> = (edits.iter())
         .map(|(range, text)| Replacement {
             range: range.clone(),
@@ -25,7 +25,7 @@ fn edit(buffer: &mut Buffer, edits: &[(std::ops::Range<usize>, &str)]) {
     }
 }
 
-fn loaded(text: &str) -> LoadSnapshot {
+pub(super) fn loaded(text: &str) -> LoadSnapshot {
     let mut builder = Builder::new(None, TabWidth::default());
     builder.push_text(text);
     LoadSnapshot {

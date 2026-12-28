@@ -1,5 +1,6 @@
 //! The lines a buffer's breakpoints are on, and where a line of one text is in another that edits
-//! made of it (ADR 0371), for a breakpoint as the text is edited.
+//! made of it (ADR 0371): for a breakpoint as the text is edited, and between the text a program
+//! was built from and the text now, both ways (`built`).
 //!
 //! Must not depend on: `buffer`, `editor` or `window`; it sees only texts and splices.
 //!
@@ -22,8 +23,12 @@ use std::ops::Range;
 use crate::rope::Rope;
 use crate::syntax::{Splice, compose};
 
+mod built;
 #[cfg(test)]
 mod tests;
+
+pub(crate) use built::Built;
+pub use built::Unplaced;
 
 /// The most breakpoints of a buffer.
 pub(crate) const MAX_BREAKPOINTS: usize = 1000;
@@ -41,13 +46,13 @@ const MAX_SPLICES: usize = 4096;
 
 /// Where a line is in another text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct LineAt {
+pub struct LineAt {
     /// Its row, from 0.
-    pub(crate) row: usize,
+    pub row: usize,
     /// Whether that is known to be the line, as it was or edited in place. If not, the line was
     /// deleted or replaced, is not in the other text yet, or could be one of several, and `row` is
     /// a guess.
-    pub(crate) there: bool,
+    pub there: bool,
 }
 
 /// The rows of a buffer's breakpoints, from 0, in order, each once.
@@ -118,6 +123,8 @@ pub(crate) struct Trail {
     /// The lengths of the text before all of them and after.
     old_len: usize,
     new_len: usize,
+    /// Whether the splices are the edits, not one that covers them.
+    exact: bool,
 }
 
 impl Trail {
@@ -127,6 +134,7 @@ impl Trail {
             splices: Vec::new(),
             old_len: len,
             new_len: len,
+            exact: true,
         }
     }
 
@@ -140,6 +148,7 @@ impl Trail {
             }],
             old_len,
             new_len,
+            exact: false,
         }
     }
 
@@ -158,6 +167,7 @@ impl Trail {
             Some(all) if all.len() <= MAX_SPLICES => self.splices = all,
             Some(all) => {
                 self.splices = covering(&all).into_iter().collect();
+                self.exact = false;
             }
             None => *self = Self::whole(self.old_len, self.new_len),
         }
