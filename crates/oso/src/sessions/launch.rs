@@ -46,6 +46,16 @@ done
 printf 'oso: no %s on an absolute PATH entry outside this directory and its project; set [sessions] %s\n' "$c" "$c" >&2
 exit 127"#;
 
+/// What a POSIX login shell runs before [`SCRIPT`] for opencode: oso's end of its flags (ADR 0341), behind
+/// what the person has. Here and not in the environment alone, as the shell's profile may set them. Where the
+/// profile made them read-only, some shells would go on without it, so it is tried first, and nothing starts.
+const FLAGS_SCRIPT: &str = r#"(export OPENCODE_FLAGS=) 2>/dev/null || {
+  printf 'oso: the login shell keeps OPENCODE_FLAGS from being set, and oso starts opencode only with -machines in it\n' >&2
+  exit 126
+}
+export OPENCODE_FLAGS="${OPENCODE_FLAGS-},-machines"
+"#;
+
 /// The program's name when the login shell finds it on its own `PATH`, which is also the name of
 /// its setting in `[sessions]`.
 const CLAUDE: &str = "claude";
@@ -185,8 +195,13 @@ fn launch_as(
         let program = configured.map_or_else(|| OsString::from(name), |c| c.path().into());
         // Not absolute, so the script leaves out no project.
         let project = project.map_or_else(|| OsString::from("-"), |p| p.into());
+        let script = if name == OPENCODE {
+            format!("{FLAGS_SCRIPT}{SCRIPT}")
+        } else {
+            SCRIPT.to_owned()
+        };
         let mut wrapped: Vec<OsString> =
-            vec!["-l".into(), "-c".into(), SCRIPT.into(), project, program];
+            vec!["-l".into(), "-c".into(), script.into(), project, program];
         wrapped.extend(args);
         return Ok(Launch {
             program: shell.clone(),
@@ -514,6 +529,57 @@ mod tests {
         let named = configured_opencode(Some(&real)).unwrap();
         let launch = launch_opencode(&sh, named.as_ref(), args, None).unwrap();
         assert_eq!(launch.args[4], real.as_os_str());
+    }
+
+    /// A login profile, for each shell, of these lines.
+    fn profile_of(home: &Path, lines: &str) {
+        std::fs::create_dir_all(home).unwrap();
+        for file in [".profile", ".bash_profile", ".zprofile"] {
+            std::fs::write(home.join(file), lines).unwrap();
+        }
+    }
+
+    /// opencode's flags end with `-machines` whatever a login shell's profile makes of them, and nothing
+    /// starts where they cannot be set (ADR 0341).
+    #[test]
+    fn opencode_has_no_machines_after_any_profile() {
+        let fake = Scratch::new("flags-opencode");
+        let path = fake.0.join("opencode");
+        let text = "#!/bin/sh\nprintf '%s\\0' \"$OPENCODE_FLAGS\" > \"$OUT\"\n";
+        crate::loopback::script::write(&path, text);
+        let opencode = Executable::absolute(path).unwrap();
+        let mut ran = 0;
+        for shell in ["/bin/sh", "/bin/bash", "/bin/zsh", "/bin/dash", "/bin/ksh"] {
+            let Ok(shell) = Executable::absolute(shell) else {
+                continue;
+            };
+            let scratch = Scratch::new("flags");
+            let home = scratch.0.join("home");
+            let launch = launch_opencode(&shell, Some(&opencode), Vec::new(), None).unwrap();
+            for (profile, given) in [
+                ("", ",-machines"),
+                ("export OPENCODE_FLAGS=\n", ",-machines"),
+                ("export OPENCODE_FLAGS=machines\n", "machines,-machines"),
+                ("OPENCODE_FLAGS='all, x'\n", "all, x,-machines"),
+                ("set -u\n", ",-machines"),
+            ] {
+                profile_of(&home, profile);
+                assert_eq!(run(&launch, &scratch), [given], "{shell:?} {profile}");
+                std::fs::remove_file(scratch.0.join("out")).unwrap();
+            }
+            for profile in [
+                "readonly OPENCODE_FLAGS=machines\n",
+                "export OPENCODE_FLAGS=machines\nreadonly OPENCODE_FLAGS\n",
+                // It takes the shell's place, so the script is never run.
+                "exec /bin/sh -c 'exit 3'\n",
+            ] {
+                profile_of(&home, profile);
+                assert!(!status(&launch, &scratch), "{shell:?} {profile}");
+                assert!(!scratch.0.join("out").exists(), "{shell:?} {profile}");
+            }
+            ran += 1;
+        }
+        assert!(ran > 0, "no POSIX shell found");
     }
 
     #[test]

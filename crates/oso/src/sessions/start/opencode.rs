@@ -30,7 +30,9 @@ use oso_platform::process::{self, Executable, Sink, Source, Spawn};
 #[cfg(unix)]
 use super::runs::{start_blob, through_host};
 use super::{Kind, NativeOrder, Order, Started};
-use crate::sessions::driver::opencode::config::{self, ARGUMENTS, Parts, Permissions, SET, Tools};
+use crate::sessions::driver::opencode::config::{
+    self, ARGUMENTS, FLAGS_VARIABLE, Parts, Permissions, SET, Tools,
+};
 use crate::sessions::driver::opencode::plugin;
 use crate::sessions::driver::opencode::reader::Reader;
 use crate::sessions::driver::talk::Talk;
@@ -157,8 +159,13 @@ pub(super) fn start(
     })?;
     let names = launch::opencode_inherit(&given.settings.env, &given.env, &SET);
     let inherit: Vec<&str> = names.iter().map(String::as_str).collect();
+    let passed = given.settings.env.iter().chain(&given.env);
+    let passed = (passed.into_iter().any(|name| name == FLAGS_VARIABLE))
+        .then(|| std::env::var_os(FLAGS_VARIABLE));
+    let flags = config::flags(passed.flatten());
     let set: Vec<(&str, &OsStr)> = (set.iter())
         .map(|(name, value)| (name.as_str(), value.as_os_str()))
+        .chain([(FLAGS_VARIABLE, flags.as_os_str())])
         .collect();
     // The first message goes through the reader, not as the stream's own.
     #[cfg(unix)]

@@ -1420,15 +1420,35 @@ What stays open:
   with no hook.
 - `opencode_permissions = "own"`: opencode's own rules hold, and the hook is off.
 - An opencode whose searches follow links.
-- opencode's experimental `machines`, off unless a configuration or `OPENCODE_FLAGS` turns it on: a session may then
-  have a working directory of its own, where a relative path begins, and the hook does not know it. Read in opencode's
-  text, not tried.
+- A later opencode that has `machines` (below) on under another name, and no tool `cd` with it.
 
-**With each new opencode version** these are measured again: that opencode waits for the hook and does not go on when it
+**With each new opencode version** these are measured again: that `-machines` in `OPENCODE_FLAGS` takes the tool `cd` away,
+that opencode waits for the hook and does not go on when it
 fails, what the hook is told of a path, where a relative one begins and what becomes of `..`, which files are given with
 a read, from above which directory, and whether `glob` and `grep` follow links.
 
 Not measured: Linux, and a slow network volume.
+
+## opencode's `machines` is off in oso's sessions (2026-12-27)
+
+With its experimental `machines`, which a configuration or `OPENCODE_FLAGS` turns on, opencode pairs with other computers and
+gives the agent a tool `cd`, which changes the session's working directory while it runs. The hook decides by paths, and
+nothing in a plugin's interface tells it that directory (2.6.7). So oso turns `machines` off for its own sessions (the author).
+
+- **`OPENCODE_FLAGS` ends with `,-machines`,** behind what the person has in it. It counts over every configuration file, and the
+  last word on a flag wins, so every other flag stays.
+- **Set where the program starts.** The script that a POSIX login shell runs adds it after the shell's profile, which may set the
+  variable too. Another shell starts opencode directly, and there the environment has it. Where a profile keeps the variable from
+  being set, opencode does not start, and oso says why.
+- **Behind that, the hook:** while opencode lists a tool `cd`, whoever gives it, no read, listing or search runs unasked.
+- **For every version of opencode.** 2.6.7 ignores a name it does not know. oso cannot tell when a later one has another name for it.
+- **What the person loses:** paired computers and `cd`, in oso's sessions alone. A session that had a working directory of its own
+  works in oso's for it, and opencode keeps the other for elsewhere. What the agent runs in its shell has the variable too, so an
+  opencode started there has no `machines` either.
+
+Measured with 2.6.7 and a stand-in for the model, one run each: `machines` on by a configuration, by `all_flags`, by `OPENCODE_FLAGS`
+and by its `all`; each with and without the ending; an empty value, spaces and an unknown name; and a session with a directory of its
+own, resumed. Not measured: `cd` to another computer.
 
 ## As built, step 9.1 (2026-12-27)
 

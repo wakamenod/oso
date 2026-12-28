@@ -1758,9 +1758,12 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     a path that is written as outside opencode asks about its directory, and what leads out of that one too asks again. An
     `AGENTS.md` or `CLAUDE.md` that opencode gives with a file read is judged with it, and `.env` by both its names.
     - It does not cover a link that changes between the look and the read, a hard link, the `AGENTS.md` or `CLAUDE.md` of the
-      session's own directory and above, which opencode reads at the start, opencode's experimental `machines`, with which a
-      session may have a working directory that the hook does not know, or an opencode whose searches follow links (2.6.7's
+      session's own directory and above, which opencode reads at the start, or an opencode whose searches follow links (2.6.7's
       do not; looked at again with each new version).
+    - opencode's experimental `machines`, which lets an agent change the session's working directory, is off in oso's sessions: oso
+      ends `OPENCODE_FLAGS` with `-machines`, after the login shell's profile, and starts nothing where that cannot be set. While
+      opencode lists a tool `cd` all the same, no read runs unasked. A later version that has it under other names is not covered
+      (looked at again with each new version).
   - With `opencode_permissions = "own"` what runs unasked is for opencode's own configuration to say, links that lead out
     too, and the footer says so in the alarm colour.
   - Every other turn that runs in the process (step 6.8), one that opencode started itself or a subagent's, is
