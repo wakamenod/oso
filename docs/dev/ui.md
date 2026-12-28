@@ -2972,8 +2972,9 @@ a switch made with its command stands until that setting changes in the file
   sight for 1 s, and again each time they turn from it unanswered, leave oso or come back: `fix-login
   needs input · C-c C-j`, or `3 wait for you · C-c C-j` for all that are out of sight
   (`sessions/unanswered.rs`; ADR 0121, "A wait is told until it is answered, as amended").
-  On macOS a sound can say it too, one of the chosen at random, off unless `sound` names any (ADR 0358): 1 s after something begins to wait and every
-  `repeat` seconds until all is answered, in sight or not, on one clock for all (`sessions/ringing.rs`). It is held back during oso's
+  On macOS a sound can say it too, one of the chosen at random, off unless `sound` names any (ADR 0358): 1 s after something begins to wait, but 10 s
+  after the last sound at the earliest, and every `repeat` seconds from the last until all is answered, in sight or not (`sessions/ringing.rs`).
+  An agent's own questions bring a sound forward once in 30 s at most. It is held back during oso's
   dictation, while the display sleeps, after 30 minutes with no input on the computer, and by `notify-quiet` (`C-c a Q`).
 - `*Spaces*` lists every session in a side window at the frame's left, 44 columns wide unless
   `[sessions] pane_width` (24 to 80) says otherwise, and narrower, down to 24, where the frame

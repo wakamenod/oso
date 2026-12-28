@@ -3056,10 +3056,10 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   oso computes: no file is read, and no setting names one. Before it plays, oso asks the system two things: whether the main
   display sleeps, and **how many seconds ago the last input on the computer was**. That is a number of seconds and nothing else: never which key
   or button, which device, where on the screen or in which app. oso posts, taps and listens to no event for it, and asks for no
-  permission. It asks only as a sound is due, at most once in 30 s and only while something waits. The number becomes
+  permission. It asks only as a sound is due, at most once in 10 s and only while something waits. The number becomes
   a yes or a no on the thread that asked; it is not kept, not logged, and in no state an agent or the dev socket reads.
-  An agent cannot start, set or silence the sound: `notify-quiet` and `notify-try` are `Person`, and all its questions share one
-  clock with every other wait, so it cannot make oso sound more often than one wait does.
+  An agent cannot start, set or silence the sound: `notify-quiet` and `notify-try` are `Person`, and oso
+  sounds at most once in 10 s for all that waits, of which an agent's own questions bring a sound forward at most once in 30 s.
 
 ### Denial of service (T8)
 

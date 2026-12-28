@@ -2218,7 +2218,8 @@ a session. What waits for your answer, a session or an agent's question, is told
 second after you turn from it, leave oso or come back while you cannot see it. `C-c C-j` goes to it.
 
 With `sound = "all"`, on macOS, oso plays a short, soft phrase 1 s after something begins to wait for your answer, and another
-every 30 s until you have answered all of it, also while you read it. Which one comes is random, and never the same twice in a row.
+every 30 s until you have answered all of it, also while you read it. Something new that waits sounds 1 s after it began too, but never
+sooner than 10 s after the last sound. Which one comes is random, and never the same twice in a row.
 To hear only some, name them, `sound = ["pairs", "calm"]`, or one, `sound = "calm"`. The six are `pairs`, `answer`, `calm`,
 `cradle`, `sigh` and `window`. `M-x notify-try` plays the next one once and says its name, to choose by and to set `volume` by.
 `C-c a Q` (`notify-quiet`) is silent for an hour, or for as many minutes as a numeric prefix argument says, and pressed again

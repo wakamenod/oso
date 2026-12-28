@@ -11,7 +11,7 @@
 //! - A build with the `dev` feature counts what it would play, plays nothing, and takes somebody to be
 //!   there without asking the system.
 
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -29,10 +29,8 @@ const MOST_QUIET: u32 = 24 * 60;
 /// The clock, and what its threads do.
 #[derive(Debug, Default)]
 pub(in crate::app) struct Ringer {
-    clock: Ringing,
+    clock: Ringing<To>,
     rules: Rules,
-    /// What waited at the last look.
-    waits: BTreeSet<To>,
     /// Whether the system is being asked if anybody is there.
     asking: bool,
     /// Whether a sound plays, on a thread of its own.
@@ -82,20 +80,18 @@ impl App {
     /// Before the event loop waits: notes what waits, and asks whether anybody is there once a sound is
     /// due.
     pub(super) fn ring(&mut self, now: Instant) {
-        if !self.watch.ringer.rules.on() && self.watch.ringer.waits.is_empty() {
+        if !self.watch.ringer.rules.on() && self.watch.ringer.clock.is_empty() {
             return;
         }
-        let waits: BTreeSet<To> = match self.watch.ringer.rules.on() {
-            true => self.all_waits().into_iter().map(|wait| wait.key).collect(),
-            false => BTreeSet::new(),
+        let waits: BTreeMap<To, bool> = match self.watch.ringer.rules.on() {
+            true => (self.all_waits().into_iter())
+                .map(|wait| (wait.key, matches!(wait.key, To::Ask(_))))
+                .collect(),
+            false => BTreeMap::new(),
         };
         let held = self.dictation_quiet_since().is_err();
         let ringer = &mut self.watch.ringer;
-        if waits != ringer.waits {
-            let new = waits.difference(&ringer.waits).next().is_some();
-            ringer.clock.note(waits.len(), new, now);
-            ringer.waits = waits;
-        }
+        ringer.clock.note(&waits, now);
         if ringer.asking || !ringer.clock.may_play(ringer.rules, held, now) {
             return;
         }
@@ -123,10 +119,13 @@ impl App {
         let now = Instant::now();
         let held = !there || self.dictation_quiet_since().is_err();
         let ringer = &mut self.watch.ringer;
-        // One that does not play is not tried again before its next beat.
+        // One that does not play is not tried again before its next beat. The system was asked, so
+        // that counts as a look also when what waited was answered meanwhile.
         if ringer.clock.may_play(ringer.rules, held, now) {
-            ringer.clock.played(now);
+            ringer.clock.played(ringer.rules, now);
             self.play_sound(false);
+        } else {
+            ringer.clock.hold(now);
         }
     }
 
