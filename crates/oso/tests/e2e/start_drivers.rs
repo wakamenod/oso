@@ -1,6 +1,7 @@
 //! What an agent's start runs on (ADR 0341, step 9.1), called by a hosted session's own agent as in
 //! `session_tools`. With `[sessions] agent_drivers` a start may name a driver; one that cannot run on
-//! opencode is refused before anything is made, run or asked, and so is one that could, until step 9.2.
+//! opencode is refused before anything is made, run or asked; one that can has its own flows, in
+//! `sessions::native::opencode_started`.
 //! One that names `claude` is asked about by that name, and its reply and `session_list` give it.
 //! Without the list an agent starts on its own driver alone.
 //!
@@ -39,7 +40,7 @@ fn refused(flow: &Flow, app: &mut App, bridge: &mut Bridge, with: &Value, why: &
 
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
-fn a_start_names_its_driver_and_none_runs_on_opencode_yet() {
+fn a_start_names_its_driver_and_one_opencode_cannot_run_is_refused() {
     let listed = "agent_drivers = [\"claude\", \"opencode\"]\n";
     let flow = Flow::with_fake("start-drivers", listed, FAKE);
     let (mut app, mut bridge) = hosted(&flow);
@@ -54,9 +55,9 @@ fn a_start_names_its_driver_and_none_runs_on_opencode_yet() {
             "is provider/model",
         ),
         (
-            json!({ "driver": "opencode", "model": "a/b", "mode": "native" }),
+            json!({ "driver": "opencode", "model": "a/b" }),
             if cfg!(target_os = "macos") {
-                "cannot start sessions on opencode yet"
+                "starts sessions in a terminal ([sessions] mode)"
             } else {
                 "run on a Mac only"
             },

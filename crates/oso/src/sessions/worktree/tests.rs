@@ -22,6 +22,7 @@ use super::git::Repo;
 use super::merged::{self, Merged};
 use crate::git::Gh;
 use crate::git::ListedWorktree;
+use crate::sessions::driver::Driver;
 use crate::sessions::test_repo;
 
 /// An order for a worktree on `branch` with a brief.
@@ -32,6 +33,7 @@ fn order(branch: &str) -> Order {
         brief: "Do the thing.".to_owned(),
         from: None,
         start_at: None,
+        driver: Driver::Claude,
     }
 }
 
@@ -216,6 +218,7 @@ fn bad_names_and_bases_are_refused_before_anything_is_made() {
         brief: "x".to_owned(),
         from: None,
         start_at: None,
+        driver: Driver::Claude,
     };
     let refused = create::create(&s.repo(), &order, &|_| {}, &|| Ok(())).unwrap_err();
     assert!(refused.starts_with("Not a commit"), "{refused}");

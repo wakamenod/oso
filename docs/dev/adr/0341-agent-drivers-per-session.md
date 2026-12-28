@@ -1079,8 +1079,7 @@ The turns that opencode starts itself show as turns, and an interrupt reaches th
     outside the project, and an allow is for that one read, never for the file or its directory. How a provider
     whose model takes no pictures answers is not known.
 - **A worktree the person makes by a key runs on the driver in force** (the author, 2026-12-25). One made from a
-  session stays on Claude Code until step 9, and `*Brief*` says so: its brief has it report back with `SendMessage`,
-  which opencode has not before then. That is a limit, not a choice for good. One that an agent makes stays there too. The driver is chosen as the brief is sent, and
+  session does too since step 9.2, and one that an agent makes runs on what its call names. The driver is chosen as the brief is sent, and
   what would keep its session from starting is said then, before the worktree is made.
 - **`C-c C-k` stops the subagents when only they work** (the author, 2026-12-25), each by the plugin's interrupt. With a
   turn of the session's own it is that turn's alone, as before, so the next one stops them. Measured, opencode
@@ -1522,8 +1521,46 @@ until step 9.2.
 - `session_list`, `session_state` and a start's reply give `driver` in every build. The tools' schema shows the argument
   in a dev build alone; a release takes `"claude"`, and refuses `"opencode"` as not listed.
 
+## As built, step 9.2 (2026-12-28)
+
+An agent's start runs on opencode, in a project. Not yet: a session that a space's orchestrator starts (step 9.4, with
+the directories it reads and the wakes), an orchestrator on opencode (9.5), and an agent's `session_resume` (9.3).
+
+- **A worktree the person makes from a session** follows `[sessions] driver`, as their other starts do. One made from a
+  session of a space that has, or had, an orchestrator stays on Claude Code until step 9.4, and `*Brief*` says so.
+- **oso's rules always hold for a session an agent started,** also on the person's `y`. `opencode_permissions = "own"`
+  counts only where the person started the session (the author), by its record, at its start and at each resume; what the
+  setting was before does not count. A worktree the person makes from a session is the person's, so there it counts
+  (the author, 2026-12-28), though its brief carries facts of that session's, which may be an agent's worker under oso's rules.
+- **Refused before the person is asked,** after what step 9.1 refuses: a start from a session of a space that has, or had, an orchestrator,
+  a worker's too, or in such a space's directory; one that names no mode where
+  `[sessions] mode` is the terminal (the author, 2026-12-28); one with no brief; and one in a directory that is not the root
+  of a trusted project that is open.
+- **A space with no orchestrator refuses nothing.** oso gives every repository a session runs in a space of its own, so a
+  refusal for each space would leave no start on opencode.
+- **A worktree's brief is made for one driver,** before its session starts, and the session starts on no other: a brief
+  made for opencode would reach Claude Code without its escape.
+- **No escape in a brief for opencode.** Claude Code's would reach the agent as text, and a space before a `/` does not hold
+  there. What holds is that every form of such a brief starts with oso's own words, which a test checks, also for a brief
+  that starts with white space or characters that do not show.
+- **The report line.** `SendMessage` goes between two sessions on Claude Code. Where either is on opencode, an agent's brief
+  asks for a report that oso keeps ([ADR 0352](0352-a-workers-report-checked-by-oso.md)): "When you finish or cannot go on,
+  file a report with the oso tool session_report, then end your turn: the person and session NAME can read it."
+  It names both (the author, 2026-12-28).
+  - It wakes no one, as wakes are an orchestrator's (ADR 0302). The session that started it has to look.
+  - Where the person makes the worktree, its brief says only which session handed the work over, as oso takes a report only
+    of a session that another one started.
+  - NAME is left out when that session does not run as the brief is sent. It is quoted, with what does not show escaped, and
+    its middle goes past 80 cells, as it is another's text inside oso's line.
+  - A start in a directory gets no such line, as with Claude Code.
+- `messaging_name` is null for a session on opencode, as no `SendMessage` reaches it.
+- **What a person should know:** such a session asks for every command and edit, and no one but the person can answer. Its brief may
+  name the starter's transcript and plans, which are outside the project, so each read of them asks.
+
 ## Changes to accepted ADRs
 
+- **ADR 0121, "An agent's brief, as amended":** the escape is for Claude Code alone; and the report-back line is step 9.2's where
+  one of the two sessions is on opencode.
 - **ADR 0165:** "a native session is `claude -p`" becomes "is its driver's process". Q5 holds for
   every driver.
 - **ADR 0121:** the record's fields; `*claude: NAME*` (step 8.5); the start tools' arguments.

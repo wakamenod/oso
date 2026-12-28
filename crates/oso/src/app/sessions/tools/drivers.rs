@@ -8,9 +8,14 @@ use crate::app::App;
 use crate::channel::protocol::sessions::StartsAs;
 use crate::config::AgentDrivers;
 use crate::sessions::driver::Driver;
-use crate::sessions::tools::drivers::{NOT_YET, driver_of, opencode_takes};
+use crate::sessions::tools::drivers::{FOR_SPACE, TUI_SET, driver_of, opencode_takes};
 
 impl App {
+    /// What `caller` runs on.
+    pub(super) fn driver_of_caller(&self, caller: &Caller) -> Driver {
+        (self.hosting.table().get(caller.key)).map_or(Driver::Claude, |session| session.driver)
+    }
+
     /// Puts the driver of `caller`'s start in `runs`: the one its call names, or else the caller's
     /// own, which is then named too unless it is Claude Code, so that the person is told of it.
     ///
@@ -18,15 +23,20 @@ impl App {
     ///
     /// Why it does not start on that driver, for the agent.
     pub(super) fn settle_driver(&self, caller: &Caller, runs: &mut StartsAs) -> Result<(), String> {
-        let own =
-            (self.hosting.table().get(caller.key)).map_or(Driver::Claude, |session| session.driver);
+        let own = self.driver_of_caller(caller);
         let listed = listed(self.configuration.agent_drivers());
         let driver = driver_of(runs.driver.and_then(Driver::named), own, listed)?;
         let said = runs.driver.is_some() || driver != Driver::Claude;
         runs.driver = said.then(|| driver.name());
         if driver == Driver::Opencode {
             opencode_takes(runs.model.as_deref(), runs.mode, std::env::consts::OS)?;
-            return Err(NOT_YET.into());
+            // A former orchestrator too, and a worker, whose worktrees are its space's.
+            if caller.scoped() || self.of_orchestrated_space(&caller.id) {
+                return Err(FOR_SPACE.into());
+            }
+            if !self.natively(runs.mode) {
+                return Err(TUI_SET.into());
+            }
         }
         Ok(())
     }

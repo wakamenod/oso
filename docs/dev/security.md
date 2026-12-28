@@ -2644,11 +2644,14 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   `opencode` ([ADR 0341](adr/0341-agent-drivers-per-session.md)) is found by the same rules, with
   `[sessions] opencode`; only a dev build reads its settings, which are the person's, never a project's.
   What an agent's start runs on is the agent's own driver, or one of `[sessions] agent_drivers`, read at
-  oso's start only and never from a file other users in a group can change. No agent starts a session
-  on opencode yet (step 9.1).
+  oso's start only and never from a file other users in a group can change. An agent's start on opencode
+  runs only in a trusted project that is open, and until step 9.4 neither from nor in a space that has, or
+  had, an orchestrator.
   `opencode_permissions = "own"`, which lets opencode's own configuration decide what asks, applies
   from oso's next start only, never from a file a group can change, and an agent's restart
-  question names it. Starting,
+  question names it. It never counts for a session an agent started, also on the person's `y`: oso's
+  rules hold there, at each resume too, by the session's record. That record is no boundary, as below for
+  opencode's own tools. Starting,
   resuming, forking and `session-switch-mode` are `Person`. oso's start brings sessions back
   stopped, and runs nothing.
   - `session-switch-mode` keeps one writer of a conversation (ADR 0165, part 4d-1): the CLI lets
@@ -2746,7 +2749,9 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     once, as the paste will read it: a control character the paste drops, or an invisible one,
     is looked through, and a leading `!` or `#`, a mode of the TUI's input box, gets the space
     too. A worktree session's header and hand-off facts, and `session-mention`'s `@NAME`, are
-    such text.
+    such text. An agent's brief for a session on opencode is not escaped, as opencode would show the
+    escape as text: it always starts with oso's own words, so it is no command there
+    ([ADR 0341](adr/0341-agent-drivers-per-session.md), step 9.2).
     Text put into a draft, a kept image's reference included, also leaves no `@` of the draft at
     the start of a word; the brief oso composes for an orchestrator's successor, of names agents
     choose, is escaped too. An image kept after the person left the session goes in without

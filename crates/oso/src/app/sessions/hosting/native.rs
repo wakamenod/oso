@@ -53,7 +53,7 @@ mod adding;
 mod adopt;
 mod attached;
 mod buffer;
-use buffer::has_brief;
+pub(super) use buffer::has_brief;
 mod carrier;
 mod compacting;
 mod composer;

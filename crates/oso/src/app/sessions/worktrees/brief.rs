@@ -80,18 +80,21 @@ impl App {
                 true => Back::MessageAndWake,
                 false => Back::Message,
             },
+            by_person: true,
+            driver: session.driver,
         });
         let parent = session.map(|s| s.id.clone());
+        let for_space = (parent.as_ref()).is_some_and(|id| self.of_orchestrated_space(id));
         let place = slug::slug(&branch)
             .map(|slug| root.join(".claude/worktrees").join(slug))
             .unwrap_or_default();
         let id = withheld_draft(&mut self.editor, BRIEF, Mode::Brief, text);
         self.editor.show(id);
         let shown = printable(&branch, 80);
-        let on = match self.worktree_driver(parent.is_some()) {
+        let on = match self.worktree_driver(for_space) {
             Ok(Driver::Opencode) => " on opencode",
             Ok(Driver::Claude) if self.configuration.opencode_first() => {
-                " on Claude Code, as it reports back to this one"
+                " on Claude Code, as a space's sessions do"
             }
             _ => "",
         };
@@ -149,17 +152,20 @@ impl App {
             Ok(trust) => trust,
             Err(why) => return self.editor.message(why),
         };
-        match self.worktree_driver(brief.parent.is_some()) {
-            Ok(driver) => brief.driver = Some(driver),
+        let for_space = (brief.parent.as_ref()).is_some_and(|id| self.of_orchestrated_space(id));
+        let driver = match self.worktree_driver(for_space) {
+            Ok(driver) => driver,
             Err(why) => return self.editor.message(why),
-        }
+        };
+        brief.driver = Some(driver);
         let token = self.worktree_token();
         let order = Order {
             branch: brief.branch.clone(),
             base: brief.base.clone(),
             brief: text,
-            from: brief.from.clone(),
+            from: brief.from.clone().map(|from| self.handed_now(from, driver)),
             start_at: None,
+            driver,
         };
         self.worktree_jobs().create(token, trust, order);
         self.editor.message(format!(
@@ -167,6 +173,19 @@ impl App {
             printable(&brief.branch, 80)
         ));
         self.hosting.worktrees.creating.insert(token, brief);
+    }
+
+    /// `from` as it is now that the brief is sent, which may be long after it was opened: a report that
+    /// oso keeps is said to be read by the session only while that one runs, by its name now. What
+    /// `SendMessage` reaches keeps the name it had, as oso may be restarting it (ADR 0176).
+    fn handed_now(&self, mut from: Handover, driver: Driver) -> Handover {
+        if (driver, from.driver) != (Driver::Claude, Driver::Claude) {
+            let mut sessions = self.hosting.table.iter();
+            from.name = sessions
+                .find(|session| session.id.as_str() == from.id && session.runs())
+                .map(|session| session.name.clone());
+        }
+        from
     }
 
     /// A create job reached `step`: the echo area says what comes next.
@@ -236,6 +255,7 @@ impl App {
         self.hold_made_worktree(brief.parent.as_ref(), &created.path, &created.main);
         let begin = Begin {
             driver: brief.driver,
+            made_for: Some(created.driver),
             origin: crate::sessions::identity::Origin::Person,
             name: None,
             directory: Some(created.path),

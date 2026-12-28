@@ -125,12 +125,49 @@ fn assert_its_space(bridge: &mut Bridge) {
     assert_eq!(sessions[0]["you"], true);
 }
 
+/// Agents may start sessions on either driver.
+const BOTH: &str = "agent_drivers = [\"claude\", \"opencode\"]\n";
+
+/// The space's sessions run on Claude Code, whatever the person lists, until ADR 0341's step 9.4: `call`,
+/// a start's, is refused on opencode before the person is asked.
+fn stays_on_claude_code(bridge: &mut Bridge, mut call: Value) {
+    if !cfg!(target_os = "macos") {
+        return;
+    }
+    call["driver"] = Value::from("opencode");
+    let (said, error) = bridge.tool("start_worktree_session", call);
+    let why = "a space's sessions cannot start on opencode yet";
+    assert!(error && said.to_string().contains(why), "{said}");
+}
+
+/// As [`stays_on_claude_code`], for what `worker`'s agent starts, and for a worktree the person makes from
+/// it, though their own setting is opencode.
+fn a_workers_worktrees_stay_too(app: &mut crate::harness::App, flow: &Flow, worker: &Run) {
+    let mut bridge = Bridge::start(flow, worker);
+    stays_on_claude_code(&mut bridge, json!({ "branch": "next", "brief": "Go on." }));
+    let state = app.state();
+    let name = (state["buffers"].as_array().into_iter().flatten())
+        .filter_map(|buffer| buffer["name"].as_str())
+        .find(|name| name.starts_with("*claude: ") && *name != "*claude: fix-login*")
+        .expect("the worker's terminal")
+        .to_owned();
+    show(app, &name);
+    app.send_keys("C-c a w");
+    reply_with(app, "Worktree branch", "next");
+    app.wait_for("its brief, on Claude Code", |state| {
+        echo(state).contains("starts its session on Claude Code, as a space's sessions do")
+    });
+    app.send_keys("C-c C-k");
+    app.wait_for("the brief dropped", |state| echo(state) == "Brief dropped");
+}
+
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn an_orchestrator_works_through_the_repositories_of_its_space() {
     // The space's directory needs a private way; the scratch may be in a shared /tmp.
     let spaces = PrivateRoot::new("space-tools");
     let config = format!("\n[spaces]\nroot = \"{}\"\n", spaces.0.display());
+    let config = format!("driver = \"opencode\"\n{BOTH}{config}");
     let flow = Flow::with_fake("space-tools", &config, FAKE);
     let (mut app, mut bridge, other) = orchestrated(&flow, &spaces);
     assert_its_space(&mut bridge);
@@ -147,6 +184,7 @@ fn an_orchestrator_works_through_the_repositories_of_its_space() {
     assert!(error && said.to_string().contains("\\\"repo\\\""), "{said}");
     let (said, error) = bridge.tool("start_worktree_session", start(Some("other")));
     assert!(error && said.to_string().contains("not trusted"), "{said}");
+    stays_on_claude_code(&mut bridge, start(Some("repo")));
     // A session at a repository's main checkout is asked about after git looked at it; `n`.
     let id = bridge.call("session_start", json!({ "repo": "repo" }));
     let question = answer(&mut app, &bridge, "n");
@@ -202,6 +240,7 @@ fn an_orchestrator_works_through_the_repositories_of_its_space() {
     let add = format!("--add-dir={}", other_real.display());
     assert!(worker.args.contains(&add), "{:?}", worker.args);
     assert!(brief.contains("SendMessage (to: fix-login)"), "{brief}");
+    a_workers_worktrees_stay_too(&mut app, &flow, &worker);
     let (status, _) = bridge.tool("space_status", json!({}));
     let sessions = status["sessions"].as_array().unwrap();
     assert_eq!(sessions.len(), 2, "the worker is the space's: {status}");

@@ -178,7 +178,8 @@ impl Watch {
 
 impl App {
     /// Has `order`, of native session `key`, run on opencode, new or in the `conversation` it has: with
-    /// opencode's own tools only for one the person started, `origin`, with no parent (`has_parent`).
+    /// the person's own rules only for one the person started, `origin`, and opencode's own tools only
+    /// for such a one with no parent (`has_parent`).
     pub(in crate::app::sessions::hosting) fn on_opencode(
         &mut self,
         key: SessionKey,
@@ -186,10 +187,7 @@ impl App {
         (origin, has_parent): (Origin, bool),
         conversation: Option<String>,
     ) -> NativeOrder {
-        let permissions = match self.configuration.opencode_own_permissions() {
-            true => Permissions::Own,
-            false => Permissions::Ask,
-        };
+        let permissions = Permissions::of(origin, self.configuration.opencode_own_permissions());
         // Before the process is started, so that its plugin never comes first.
         let plugins = &mut self.hosting.natives.permissions.plugins;
         plugins.wait_for(key, permissions == Permissions::Ask);

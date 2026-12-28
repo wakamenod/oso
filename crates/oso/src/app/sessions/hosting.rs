@@ -327,7 +327,7 @@ impl App {
         self.turn_agent_channel_on_for_a_session();
         // An agent's tool's start stays behind what the person is doing (ADR 0144).
         let shown = begin.origin == Origin::Person && !begin.behind;
-        let mut brief = begin.brief_to_send();
+        let mut brief = begin.brief_to_send(self.driver_wanted(&begin));
         let runs = if native {
             let mut order = self.native_begun((key, &name, &directory), &begin, shown, &mut brief);
             order.gate = gate.unwrap_or_default();

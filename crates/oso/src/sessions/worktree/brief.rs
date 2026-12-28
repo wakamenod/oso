@@ -5,15 +5,20 @@
 //! report finds no session while oso restarts it (ADR 0176, part O-2), the hand-off facts the
 //! starting session leaves behind, and the person's brief, together at most [`MAX_BRIEF`]
 //! bytes, as one argument. Facts that do not fit are dropped, least useful first.
+//! It always starts with oso's own words, which is all that keeps a brief for opencode from being
+//! read as a command there (ADR 0341).
 //!
 //! Must not depend on: the file system, `app` or `dispatch`; it is a plain function
 //! over what the worker found, and shows untrusted text as `porcelain::printable` does.
 
+use std::borrow::Cow;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
 use crate::git::printable;
+use crate::sessions::driver::Driver;
 use crate::sessions::send::for_claude;
+use crate::sessions::tools::quoted;
 
 /// The most bytes the whole first prompt takes.
 pub const MAX_BRIEF: usize = 64 * 1024;
@@ -51,6 +56,8 @@ pub struct Header<'a> {
     pub space: Option<&'a str>,
     /// The directories it also reads (ADR 0136, step 4b).
     pub reads: &'a [PathBuf],
+    /// What the new session runs on.
+    pub driver: Driver,
 }
 
 /// What the starting session leaves behind; every field may be empty.
@@ -71,6 +78,11 @@ pub struct Handoff<'a> {
     pub touched: &'a [PathBuf],
     /// How the new session reports back to it.
     pub back: Back,
+    /// The person made the worktree, not the session's agent: oso takes a report only of a session that
+    /// another one started (ADR 0352, section 1).
+    pub by_person: bool,
+    /// What it runs on: `SendMessage` goes between two sessions on Claude Code alone.
+    pub driver: Driver,
 }
 
 /// How a worktree session reports back to the one that started it.
@@ -274,34 +286,14 @@ pub fn compose(
         head.push('\n');
         head.push_str(&line);
     }
-    if let Some(handoff) = handoff
-        && let Some(name) = handoff.name
-    {
-        let name = clean(name);
-        let (what, start) = (
-            "what you finished, what is left, and anything in oso or the environment that stopped you",
-            format!("\nThis work was handed to you by session {name}"),
-        );
-        head.push_str(&match handoff.back {
-            Back::Message => format!(
-                "{start}; report back with SendMessage (to: {name}): {what}. If SendMessage finds no {name}, oso may be \
-                 restarting it: send again in a minute."
-            ),
-            Back::MessageAndWake => format!(
-                "{start}; report back with SendMessage (to: {name}): {what}. If SendMessage fails, end your turn anyway: \
-                 oso tells {name} that your turn ended."
-            ),
-            Back::Report => format!(
-                "{start}. When you finish or cannot go on, file a report with the oso tool session_report, then end your \
-                 turn: oso tells {name}. Use SendMessage only for a question that cannot wait. If session_report \
-                 fails, report back with SendMessage (to: {name}) instead: {what}."
-            ),
-        });
+    if let Some(line) = handoff.and_then(|handoff| report_line(header.driver, handoff)) {
+        head.push('\n');
+        head.push_str(&line);
     }
     // The header and the facts are text oso composed from names and paths others chose: escaped
     // as all such text is (ADR 0121, "An agent's brief, as amended"); the brief after them is
     // the person's, or escaped by the start as an agent's.
-    let mut out = for_claude(&head, None).into_owned();
+    let mut out = escaped(header.driver, &head).into_owned();
     let fixed = out.len() + 2 + brief.len();
     if fixed > MAX_BRIEF {
         return Err(BriefError::TooLong);
@@ -311,7 +303,7 @@ pub fn compose(
         loop {
             written.clear();
             facts.write(&mut written);
-            let escaped = for_claude(&written, None);
+            let escaped = escaped(header.driver, &written);
             if fixed + escaped.len() <= MAX_BRIEF || !facts.drop_one() {
                 out.push_str(&escaped);
                 break;
@@ -321,6 +313,67 @@ pub fn compose(
     out.push_str("\n\n");
     out.push_str(brief);
     Ok(out)
+}
+
+/// `text`, which oso composed, as a session on `driver` is given it. opencode reads no `@` or `!`
+/// in it, and would show the agent an escape as text; a `/` counts at its start alone.
+fn escaped(driver: Driver, text: &str) -> Cow<'_, str> {
+    match driver {
+        Driver::Claude => for_claude(text, None),
+        Driver::Opencode => Cow::Borrowed(text),
+    }
+}
+
+/// The line that says who handed the work over and how to report: by `SendMessage` between two
+/// sessions on Claude Code, if the one that handed it over is live and named, else as a report that
+/// oso keeps (ADR 0352). Where the person made the worktree there is none to file: then it says who handed it over.
+fn report_line(driver: Driver, handoff: &Handoff<'_>) -> Option<String> {
+    if (driver, handoff.driver) != (Driver::Claude, Driver::Claude) {
+        return match handoff.by_person {
+            true => handoff.name.map(handed_line),
+            false => Some(filed_line(handoff.name)),
+        };
+    }
+    let name = clean(handoff.name?);
+    let (what, start) = (
+        "what you finished, what is left, and anything in oso or the environment that stopped you",
+        format!("This work was handed to you by session {name}"),
+    );
+    Some(match handoff.back {
+        Back::Message => format!(
+            "{start}; report back with SendMessage (to: {name}): {what}. If SendMessage finds no {name}, oso may be \
+             restarting it: send again in a minute."
+        ),
+        Back::MessageAndWake => format!(
+            "{start}; report back with SendMessage (to: {name}): {what}. If SendMessage fails, end your turn anyway: \
+             oso tells {name} that your turn ended."
+        ),
+        Back::Report => format!(
+            "{start}. When you finish or cannot go on, file a report with the oso tool session_report, then end your \
+             turn: oso tells {name}. Use SendMessage only for a question that cannot wait. If session_report \
+             fails, report back with SendMessage (to: {name}) instead: {what}."
+        ),
+    })
+}
+
+/// Who handed the work over: a name as [`filed_line`] has it.
+fn handed_line(name: &str) -> String {
+    format!("This work was handed to you by session {}.", quoted(name))
+}
+
+/// The line for a report that oso keeps, whose turn's end wakes no one: it says who can read it.
+/// `name` is a person's or an agent's text inside oso's line, so it is quoted and cut.
+fn filed_line(name: Option<&str>) -> String {
+    const FILE: &str = "When you finish or cannot go on, file a report with the oso tool \
+                        session_report, then end your turn:";
+    match name {
+        Some(name) => format!(
+            "{} {FILE} the person and session {} can read it.",
+            handed_line(name),
+            quoted(name)
+        ),
+        None => format!("{FILE} the person can read it."),
+    }
 }
 
 /// The first prompt of a session that session `by`, named as `sessions::tools::quoted` does,

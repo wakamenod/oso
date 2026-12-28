@@ -305,7 +305,7 @@ impl App {
 }
 
 /// Whether `brief` says anything: a blank one is none, and starts nothing natively on its own.
-pub(super) fn has_brief(brief: Option<&str>) -> bool {
+pub(in crate::app::sessions::hosting) fn has_brief(brief: Option<&str>) -> bool {
     brief.is_some_and(|brief| !brief.trim().is_empty())
 }
 
