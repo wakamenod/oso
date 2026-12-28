@@ -8,6 +8,7 @@
 //! - Nothing is cut silently: a field past its limit refuses the call and names the field.
 //! - A session keeps one report, the newest. Its number says how many it filed.
 
+pub mod page;
 pub mod record;
 pub mod reply;
 
@@ -93,7 +94,7 @@ pub struct Report {
     pub number: u64,
     /// When it was filed, as the caller writes a time.
     pub filed: String,
-    /// The orchestrator or the person has read it.
+    /// The orchestrator, or another session, has read it.
     pub read: bool,
     pub words: Words,
 }

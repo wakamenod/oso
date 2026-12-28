@@ -16,11 +16,12 @@ use std::time::Instant;
 
 use oso_core::syntax::Highlight;
 
+use super::cells::{cut_to, first_line};
 use super::marks::{LIT_CELLS, lit_bytes, lit_cells, loud, rolled};
 use super::push::edge_faces;
 use super::{
-    Entry, Fold, Group, Key, LEAD, Line, List, Rendered, SPINNER, age, cells, cut, cut_middle,
-    mark, rank, unmarked,
+    Entry, Fold, Group, Key, LEAD, Line, List, Rendered, SPINNER, age, cells, cut, mark, rank,
+    unmarked,
 };
 use crate::sessions::native::doing::word as doing;
 use crate::sessions::recap::clean;
@@ -380,6 +381,11 @@ impl<'l> Page<'l> {
         if !ours && self.in_space {
             tags.insert(0, Tag::warning("outside"));
         }
+        tags.extend(
+            entry
+                .report
+                .map(|number| Tag::telling(format!("report {number}"))),
+        );
         let (right, place) = self.says(entry);
         let first = self.out.lines.len();
         if spin.is_some() {
@@ -541,22 +547,6 @@ impl<'l> Page<'l> {
         self.out
             .push_marked(&text, row.line.clone(), &spans, &[own, ours]);
     }
-}
-
-/// A row is one line, whatever a name read from elsewhere holds.
-fn first_line(text: &str) -> &str {
-    text.lines().next().unwrap_or_default()
-}
-
-/// `text`, one line of `takes` cells, cut in the middle to `room` of them, and the cells it then
-/// takes.
-fn cut_to(text: &str, takes: usize, room: usize) -> (Cow<'_, str>, usize) {
-    if takes <= room {
-        return (Cow::Borrowed(text), takes);
-    }
-    let cut = cut_middle(text, room);
-    let takes = cells(&cut);
-    (Cow::Owned(cut), takes)
 }
 
 /// What the right edge of a native session at work may say, `does` in oso's words, and the cells

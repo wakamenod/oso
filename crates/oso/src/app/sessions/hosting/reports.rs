@@ -93,6 +93,27 @@ impl Hosting {
         }
     }
 
+    /// The number of session `id`'s report, for its row, until its orchestrator or the person has read it.
+    pub(in crate::app) fn report_to_read(&self, id: &SessionId) -> Option<u64> {
+        match self.reports.last(id) {
+            Last::Filed(filed) if !filed.seen && !filed.report.read => Some(filed.report.number),
+            _ => None,
+        }
+    }
+
+    /// The person sees session `id`'s report. Its orchestrator is told of it all the same.
+    pub(in crate::app) fn report_seen(&mut self, id: &SessionId) {
+        if let Last::Filed(filed) = self.reports.last(id)
+            && !filed.seen
+        {
+            let filed = Filed {
+                seen: true,
+                ..filed.clone()
+            };
+            self.keep_report(id, filed);
+        }
+    }
+
     /// A wake tells, or will tell, of session `id`'s report.
     pub(in crate::app) fn report_told(&mut self, id: &SessionId) {
         if let Last::Filed(filed) = self.reports.last(id) {

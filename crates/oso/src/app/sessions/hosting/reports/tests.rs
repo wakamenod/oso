@@ -48,6 +48,7 @@ fn filed(number: u64) -> Filed {
         tree: Err("oso could not read it as the report was filed"),
         files: None,
         told: false,
+        seen: false,
     }
 }
 
@@ -146,4 +147,20 @@ fn a_worker_archived_before_oso_started_has_nothing_written_until_it_is_brought_
     let now = kept(&hosting).unwrap();
     assert_eq!(now.filed, Some(filed(2)));
     assert!(now.commands.is_some());
+}
+
+/// The person's look clears the row's word only: the turn's end still tells the orchestrator of the report.
+#[test]
+fn a_look_of_the_persons_is_not_the_orchestrators() {
+    let mut hosting = Hosting::new(None);
+    let id = SessionId::from_random([2; 16]);
+    worker(&mut hosting, &id, false);
+    hosting.keep_report(&id, filed(2));
+    assert_eq!(hosting.report_to_read(&id), Some(2));
+    hosting.report_seen(&id);
+    assert_eq!(hosting.report_to_read(&id), None);
+    assert_eq!(hosting.new_report(&id), Some(2), "a wake still tells of it");
+    // The next one says so on the row again.
+    hosting.keep_report(&id, filed(3));
+    assert_eq!(hosting.report_to_read(&id), Some(3));
 }

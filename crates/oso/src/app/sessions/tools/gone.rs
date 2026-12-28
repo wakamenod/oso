@@ -22,7 +22,8 @@ impl App {
             .jobs
             .iter()
             .filter(|(_, job)| {
-                !matches!(job, Job::Creating(_) | Job::Removing(_)) && ours(job.connection())
+                !matches!(job, Job::Creating(_) | Job::Removing(_))
+                    && job.connection().is_some_and(ours)
             })
             .map(|(&token, _)| token)
             .collect();

@@ -342,7 +342,7 @@ pub(super) fn command(command: &Command) -> Value {
 }
 
 /// Another agent's text on its lines, with every other character that does not show escaped.
-fn shown(text: &str) -> String {
+pub(super) fn shown(text: &str) -> String {
     let lines = text.split('\n').map(|line| {
         let parts = line.split('\t').map(|part| printable(part, usize::MAX));
         parts.collect::<Vec<_>>().join("\t")
@@ -351,6 +351,6 @@ fn shown(text: &str) -> String {
 }
 
 /// A path or a name as one line.
-fn line(text: &str) -> String {
+pub(super) fn line(text: &str) -> String {
     printable(text, usize::MAX)
 }

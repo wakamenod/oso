@@ -60,6 +60,7 @@ pub(super) fn has_highlights(mode: Mode) -> bool {
         | Mode::SpaceFinish
         | Mode::SpaceDelete
         | Mode::SessionHosts
+        | Mode::Report
         | Mode::PdfOutline
         | Mode::PdfOccur
         | Mode::SearchResults

@@ -3,6 +3,8 @@
 //!
 //! Must not depend on: anything but oso-core's cell classes; plain text in, text out.
 
+use std::borrow::Cow;
+
 use oso_core::display_map::cell::{Clusters, classify};
 
 use super::MARKS;
@@ -141,6 +143,22 @@ pub fn cut_middle(text: &str, width: usize) -> String {
     out.push('…');
     out.extend(tail.into_iter().rev());
     out
+}
+
+/// A row is one line, whatever a name read from elsewhere holds.
+pub(super) fn first_line(text: &str) -> &str {
+    text.lines().next().unwrap_or_default()
+}
+
+/// `text`, one line of `takes` cells, cut in the middle to `room` of them, and the cells it then
+/// takes.
+pub(super) fn cut_to(text: &str, takes: usize, room: usize) -> (Cow<'_, str>, usize) {
+    if takes <= room {
+        return (Cow::Borrowed(text), takes);
+    }
+    let cut = cut_middle(text, room);
+    let takes = cells(&cut);
+    (Cow::Owned(cut), takes)
 }
 
 #[cfg(test)]

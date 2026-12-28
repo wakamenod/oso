@@ -521,3 +521,17 @@ The wake of section 6 and the brief of section 9.
   false the tool asks for a `SendMessage`.
 - **Corrected beside it:** `session_wake` no longer replies that only a native worker wakes a native orchestrator. That was wrong
   since ADR 0302's step 4.
+
+## Step 6, as built (2026-12-28)
+
+What the person sees, section 10.
+
+- **The person's look is not the orchestrator's.** It takes `report N` off the row, and the wake tells of the report all the same.
+  So the report's file has one field more, `seen`, beside `read`.
+- **The workers strip of ADR 0307 is not built yet,** so the word is in `*Spaces*` only. The strip takes it from the same place.
+- **`*report: NAME*`** is written at once from what oso keeps, with "oso compares the files now", and again when git has answered.
+  It is made from the values of the orchestrator's reply. Only oso's own lines begin at the left edge: a worker's text is set in, so
+  none of it can look like a heading of oso's.
+- **The commands** are the newest that one reply gives; the buffer says so where there are older ones.
+- **`RET`** opens a file only where its path stays under the worktree, as the list is read from a file that any program can write.
+- **No keys of its own outside the buffer:** `M-x session-report-show`, on the row or in the session's buffer.

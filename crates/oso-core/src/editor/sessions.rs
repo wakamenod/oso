@@ -146,6 +146,10 @@ pub enum SessionRequest {
     /// Attach the orphaned host at point in `*Session Hosts*` (`session-host-attach`, ADR 0312,
     /// step 7a).
     HostAttach,
+    /// In `*report: NAME*`, compare the worker's files again (`session-report-refresh`, ADR 0352).
+    ReportRefresh,
+    /// In `*report: NAME*`, open the file on line `line` (`session-report-visit`).
+    ReportVisit { line: usize },
     /// List the selected project's linked worktrees in `*Worktrees*` (`worktree-list`).
     WorktreeList,
     /// Remove a linked worktree once every check holds: this directory, else the row at point
@@ -434,6 +438,8 @@ pub enum RowAction {
     /// Turn the wakes of the space's orchestrator, which the session is, off, or back on
     /// (`session-wakes-toggle`, ADR 0302).
     WakesToggle,
+    /// Show the session's report in `*report: NAME*` (`session-report-show`, ADR 0352).
+    Report,
 }
 
 /// What an approved plan leaves the session's permission mode at (ADR 0165, part 3d), as the

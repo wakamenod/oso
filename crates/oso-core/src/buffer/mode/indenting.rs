@@ -66,6 +66,7 @@ impl Mode {
             | Self::SpaceFinish
             | Self::SpaceDelete
             | Self::SessionHosts
+            | Self::Report
             | Self::PdfOutline
             | Self::PdfOccur
             | Self::SearchResults
@@ -197,6 +198,7 @@ impl Mode {
             | Self::SpaceFinish
             | Self::SpaceDelete
             | Self::SessionHosts
+            | Self::Report
             | Self::PdfOutline
             | Self::PdfOccur
             | Self::SearchResults

@@ -381,6 +381,7 @@ impl App {
                 stale_screen: false,
                 doing: None,
                 parent: None,
+                report: None,
                 dir: external.place.clone(),
                 repo: external.repo.clone(),
             });
@@ -449,6 +450,7 @@ impl App {
                     stale_screen: self.stale_screen(session),
                     doing: self.hosting.natives.word(session.key),
                     parent,
+                    report: self.hosting.report_to_read(&session.id),
                     dir: Some(session.directory.clone()),
                     repo: None,
                 }

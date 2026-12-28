@@ -39,6 +39,7 @@ pub(in crate::sessions::list) fn session(key: u64, name: &str, state: State, dir
         stale_screen: false,
         doing: None,
         parent: None,
+        report: None,
         dir: Some(PathBuf::from(dir)),
         repo: None,
     }

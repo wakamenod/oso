@@ -115,6 +115,7 @@ pub(super) fn quotes(mode: Mode) -> Option<Quotes> {
         | Mode::SpaceFinish
         | Mode::SpaceDelete
         | Mode::SessionHosts
+        | Mode::Report
         | Mode::PdfOutline
         | Mode::PdfOccur
         | Mode::SearchResults

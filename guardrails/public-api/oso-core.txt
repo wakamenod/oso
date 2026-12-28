@@ -156,6 +156,7 @@ pub oso_core::buffer::Mode::Previews
 pub oso_core::buffer::Mode::Python
 pub oso_core::buffer::Mode::Questions
 pub oso_core::buffer::Mode::RenamePreview
+pub oso_core::buffer::Mode::Report
 pub oso_core::buffer::Mode::Request
 pub oso_core::buffer::Mode::Review
 pub oso_core::buffer::Mode::ReviewCommits
@@ -3895,6 +3896,7 @@ pub oso_core::editor::RowAction::Move
 pub oso_core::editor::RowAction::Pin
 pub oso_core::editor::RowAction::Pull(oso_core::editor::PullAct)
 pub oso_core::editor::RowAction::Rename
+pub oso_core::editor::RowAction::Report
 pub oso_core::editor::RowAction::Resume
 pub oso_core::editor::RowAction::Show
 pub oso_core::editor::RowAction::Stop
@@ -4181,6 +4183,9 @@ pub oso_core::editor::SessionRequest::ReadConversation::session: alloc::string::
 pub oso_core::editor::SessionRequest::Refresh
 pub oso_core::editor::SessionRequest::Regroup
 pub oso_core::editor::SessionRequest::RenameTo(alloc::string::String)
+pub oso_core::editor::SessionRequest::ReportRefresh
+pub oso_core::editor::SessionRequest::ReportVisit
+pub oso_core::editor::SessionRequest::ReportVisit::line: usize
 pub oso_core::editor::SessionRequest::RequestText(alloc::string::String)
 pub oso_core::editor::SessionRequest::Resume(oso_core::buffer::BufferId)
 pub oso_core::editor::SessionRequest::Row

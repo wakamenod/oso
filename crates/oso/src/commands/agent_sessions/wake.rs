@@ -78,7 +78,7 @@ fn wakes_toggle(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 /// Asks the host to do `action` to the session on point's row of `*Spaces*`, or whose buffer
 /// this is.
-fn here(ctx: &mut Ctx<'_>, action: RowAction) -> Result<(), CommandError> {
+pub(super) fn here(ctx: &mut Ctx<'_>, action: RowAction) -> Result<(), CommandError> {
     super::super::not_in_prompt(ctx)?;
     if ctx.editor.current().1.mode() == Mode::Sessions {
         let line = ctx.editor.cursor_line();
