@@ -22,6 +22,7 @@ use oso_platform::process::{self, Carried, Child, Executable, Sink, Source, Spaw
 use super::build_dir::BuildDir;
 use super::draws::Ends;
 use super::family::Family;
+use super::steps::Steps;
 use crate::git::{Long, Next, TrustedRoot, printable};
 
 /// How long a build has.
@@ -147,6 +148,16 @@ impl Tool {
         })
     }
 
+    /// The same with `limit`, if its own is not shorter.
+    pub(super) fn within(&self, limit: Duration) -> Self {
+        Self {
+            program: self.program.clone(),
+            first: self.first.clone(),
+            limit: self.limit.min(limit),
+            set: self.set.clone(),
+        }
+    }
+
     /// A test's: `/bin/sh` runs `script`.
     #[cfg(test)]
     pub(super) fn fake(script: &Path, limit: Duration) -> Self {
@@ -176,8 +187,8 @@ fn dev_xcrun() -> Option<OsString> {
     None
 }
 
-/// Builds `target` of the project `trust` stands for in `place`, with the files of `overlay`. It says how
-/// that went if `xcodebuild` ended by itself.
+/// Builds `target` of the project `trust` stands for in `place`, with the files of `overlay`, and gives
+/// `steps` its log. It says how that went if `xcodebuild` ended by itself.
 ///
 /// # Errors
 ///
@@ -187,6 +198,7 @@ pub(super) fn build(
     target: &Target,
     trust: &TrustedRoot,
     (place, overlay): (&BuildDir, &Path),
+    steps: &mut Steps,
     handle: &Handle,
 ) -> Result<Result<(), Failed>, Failed> {
     let args =
@@ -194,6 +206,7 @@ pub(super) fn build(
     let mut errors = Errors::new(trust.path());
     let done = run(tool, &args, (&target.dir, trust), handle, &mut |piece| {
         errors.take(piece);
+        steps.take(piece);
     })?;
     match done {
         Some(0) => Ok(Ok(())),

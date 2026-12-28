@@ -28,6 +28,8 @@ pub(super) use swift::sweep_after_start;
 #[cfg(not(unix))]
 use {none as compose, none as waiting};
 
+#[cfg(target_os = "macos")]
+mod again;
 #[cfg(unix)]
 mod answer;
 mod asks;
@@ -55,13 +57,6 @@ mod picture;
 #[cfg(unix)]
 mod pictures;
 #[cfg(target_os = "macos")]
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "called once a picture is drawn after an edit (ADR 0360, step 6c)"
-    )
-)]
 mod quick;
 mod save;
 #[cfg(target_os = "macos")]
@@ -70,13 +65,6 @@ mod scheme;
 mod shelf;
 mod shown;
 #[cfg(target_os = "macos")]
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "called once a picture is drawn after an edit (ADR 0360, step 6c)"
-    )
-)]
 mod steps;
 #[cfg_attr(not(target_os = "macos"), path = "previews/none_swift.rs")]
 mod swift;

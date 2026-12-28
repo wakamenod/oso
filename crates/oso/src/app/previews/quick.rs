@@ -81,6 +81,13 @@ pub(super) struct Plan {
     pub(super) libraries: Vec<(PathBuf, PathBuf)>,
 }
 
+/// The list of the files of a compiler's `step`, which is in the build's folder `data`.
+pub(super) fn files_of<'a>(step: &'a Step, data: &Path) -> Option<&'a Path> {
+    let mut lists = step.args.iter().filter_map(|arg| arg.strip_prefix('@'));
+    let list = lists.next().filter(|list| is_below(list, data))?;
+    lists.next().is_none().then_some(Path::new(list))
+}
+
 /// What asks the compiler for the commands of `module`, one for each file.
 pub(super) fn asks(steps: &Steps, module: &str, folders: Folders<'_>) -> Option<Step> {
     let mut step = steps.all()?.0.get(module)?.clone();
@@ -304,14 +311,14 @@ fn is_below(path: &str, folder: &Path) -> bool {
 }
 
 /// `path` as Xcode writes it, which leaves out the `/private` of the system's folders.
-fn plain(path: &Path) -> PathBuf {
+pub(super) fn plain(path: &Path) -> PathBuf {
     match path.strip_prefix("/private") {
         Ok(rest) => Path::new("/").join(rest),
         Err(_) => path.to_owned(),
     }
 }
 
-fn unescaped(file: &str) -> String {
+pub(super) fn unescaped(file: &str) -> String {
     file.replace("\\ ", " ")
 }
 

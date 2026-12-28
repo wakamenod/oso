@@ -252,6 +252,14 @@ fn apps(products: &Path) -> Vec<App> {
         .collect()
 }
 
+/// The library with the code of each app that was built in `data`.
+pub(super) fn libraries(data: &Path) -> Vec<PathBuf> {
+    let library = |app: App| app.path.join("Contents/MacOS").join(app.library());
+    (apps(&data.join("Build/Products/Debug")).into_iter())
+        .map(library)
+        .collect()
+}
+
 /// Makes the copy of `app` in `folder` and draws from it: the drawing's exit code, and what it said.
 fn draw_from(
     app: &App,

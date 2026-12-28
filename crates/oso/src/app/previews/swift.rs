@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, SystemTime};
 
+use super::again::Last;
 use super::build::{self, Failed, Handle, Tool};
 use super::build_dir::{BUILDS, BuildDir};
 use super::copies::{self, Not, Wanted};
@@ -45,7 +46,25 @@ pub(super) struct Job {
 /// This oso's folder for pictures, and whose turn it is.
 pub(super) struct Place {
     pictures: Pictures,
-    turn: Mutex<()>,
+    /// What is known of the builds, for the one whose turn it is: by the build folder, the last used last.
+    turn: Mutex<Vec<(PathBuf, Last)>>,
+}
+
+/// Of how many build folders the builds are remembered, some MB each.
+const MAX_LASTS: usize = 2;
+
+fn last_of<'a>(lasts: &'a mut Vec<(PathBuf, Last)>, folder: &Path) -> &'a mut Last {
+    let at = lasts.iter().position(|(of, _)| of == folder);
+    let own = at.map_or_else(
+        || (folder.to_owned(), Last::default()),
+        |at| lasts.remove(at),
+    );
+    if lasts.len() >= MAX_LASTS {
+        lasts.remove(0);
+    }
+    lasts.push(own);
+    let at = lasts.len() - 1;
+    &mut lasts[at].1
 }
 
 impl Default for Place {
@@ -125,7 +144,7 @@ fn draw(
     handle: &Handle,
     folder: &mut Option<Arc<Folder>>,
 ) -> Result<PathBuf, Failed> {
-    let _turn = place.turn.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut lasts = place.turn.lock().unwrap_or_else(PoisonError::into_inner);
     let stopped = || handle.stopped() || job.trust.revoked();
     if stopped() {
         return Err(Failed::Stopped);
@@ -153,9 +172,21 @@ fn draw(
     let overlay = (&own, made.overlay.as_path());
     own.begins().map_err(Failed::Because)?;
     // One that did not end by itself leaves its number, whatever the files say.
-    let built = build::build(&tools.xcrun, target, &job.trust, overlay, handle)?;
+    let last = last_of(&mut lasts, own.path());
+    let begun = SystemTime::now();
+    let built = build::build(
+        &tools.xcrun,
+        target,
+        &job.trust,
+        overlay,
+        last.begins(),
+        handle,
+    )?;
     if copies::unchanged(root, &made.texts) {
         own.same();
+        if built.is_ok() {
+            last.went(&own.data(), begun);
+        }
     }
     built?;
     let picture = Picture {
