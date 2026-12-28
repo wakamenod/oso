@@ -176,11 +176,11 @@ fn what_is_read_applies_only_while_the_file_is_where_it_was_asked_about() {
 }
 
 /// ADR 0364: a `.m` file whose text says another language leaves Objective-C mode once it is all in,
-/// but not a mode set by hand.
+/// but not a mode set by hand; and a `.h` file of Objective-C's enters it so.
 #[test]
-fn a_loaded_dot_m_file_of_another_language_is_fundamental() {
-    let load = |text: &str, by_hand: Option<Mode>| {
-        let path = PathBuf::from("/p/add.m");
+fn a_loaded_file_of_objective_c_s_names_goes_by_its_text() {
+    let load_as = |name: &str, text: &str, by_hand: Option<Mode>| {
+        let path = PathBuf::from("/p").join(name);
         let mut buffer = Buffer::visiting(path.clone());
         buffer.judge_secret(Some(&[path]));
         buffer.apply_load(decode_all(text.as_bytes(), TabWidth::default()));
@@ -192,10 +192,15 @@ fn a_loaded_dot_m_file_of_another_language_is_fundamental() {
         editor.loaded(id);
         editor.buffer(id).unwrap().mode()
     };
+    let load = |text: &str, by_hand| load_as("add.m", text, by_hand);
     let matlab = "% Adds.\nfunction y = add(a)\n";
     assert_eq!(load(matlab, None), Mode::Fundamental);
     assert_eq!(load(matlab, Some(Mode::Python)), Mode::Python);
     assert_eq!(load("#import \"A.h\"\n", None), Mode::ObjectiveC);
+    let header = "@class Tide;\n";
+    assert_eq!(load_as("a.h", header, None), Mode::ObjectiveC);
+    assert_eq!(load_as("a.h", header, Some(Mode::C)), Mode::C);
+    assert_eq!(load_as("a.h", "class Tide;\n", None), Mode::Cpp);
 }
 
 /// ADR 0192, step 6: a file whose name gives no mode takes its shebang's once its text is all

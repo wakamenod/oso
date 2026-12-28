@@ -59,8 +59,8 @@ impl Buffer {
     /// PNG, JPEG, GIF or WebP, read when its text was all in and judged ordinary (ADR 0231), and
     /// diff mode when its first lines say a unified diff, read so too (ADR 0334), and XML mode
     /// when it starts with an XML declaration (ADR 0362). A `.m` file whose start says another language
-    /// than Objective-C is Fundamental (ADR 0364). A buffer that
-    /// may hold secrets shows no hint of its text in its mode, which agents see; and an edit of
+    /// than Objective-C is Fundamental, and a `.h` file whose start is Objective-C's is that (ADR 0364).
+    /// A buffer that may hold secrets shows no hint of its text in its mode, which agents see; and an edit of
     /// the line, which an agent can make, changes nothing until a write under a new name.
     /// Fundamental with no file.
     pub fn file_mode(&self) -> Mode {
@@ -72,7 +72,7 @@ impl Buffer {
             .map_or_else(|| Mode::for_path(path), super::mode::mode_of_interpreter);
         match self.leading {
             Some(leading)
-                if (mode == Mode::Fundamental || objc::asks_the_text(path))
+                if (mode == Mode::Fundamental || objc::head_max(path).is_some())
                     && self.is_ordinary() =>
             {
                 leading
@@ -121,7 +121,8 @@ impl Buffer {
 
     /// Reads which interpreter its first line names, once its text is all in, where a shebang
     /// may give its mode, and which picture its leading bytes say, for a file judged ordinary;
-    /// otherwise forgets them. At most 129 bytes of the text are read, and of a `.m` file 4 KiB.
+    /// otherwise forgets them. At most 129 bytes of the text are read, and of a `.m` file
+    /// 4 KiB, of a `.h` file 16 KiB.
     pub(crate) fn read_shebang(&mut self) {
         let mut line = [0; super::mode::FIRST_LINE_MAX + 1];
         self.shebang = (self.loading.is_none() && self.may_take_shebang())
@@ -134,8 +135,9 @@ impl Buffer {
         } else {
             Vec::new()
         };
-        if judged && self.path.as_deref().is_some_and(objc::asks_the_text) {
-            self.leading = objc::is_anothers(&self.start_of_text()).then_some(Mode::Fundamental);
+        let path = self.path.as_deref().filter(|_| judged);
+        if let Some((path, max)) = path.and_then(|path| Some((path, objc::head_max(path)?))) {
+            self.leading = objc::mode_of_head(path, &self.start_of_text(max));
             return;
         }
         self.leading = match ImageFormat::of_leading_bytes(&leading) {
@@ -146,11 +148,9 @@ impl Buffer {
         };
     }
 
-    /// The start of its text, at most [`objc::HEAD_MAX`] bytes.
-    fn start_of_text(&self) -> String {
-        let end = self
-            .text
-            .clip_offset(objc::HEAD_MAX.min(self.text.len()), Bias::Left);
+    /// The start of its text, at most `max` bytes.
+    fn start_of_text(&self, max: usize) -> String {
+        let end = (self.text).clip_offset(max.min(self.text.len()), Bias::Left);
         self.text.chunks_in_range(0..end).collect()
     }
 
@@ -338,6 +338,50 @@ mod tests {
         let far = format!("{}% a\n", "x\n".repeat(4096));
         assert_eq!(of("/p/a.m", &far, true), Mode::ObjectiveC);
         assert_eq!(of("/p/a.m", &"é".repeat(5000), true), Mode::ObjectiveC);
+    }
+
+    #[test]
+    fn a_header_is_objective_cs_when_its_text_says_so() {
+        let of = |path: &str, text: &str, judged: bool| loaded(path, text, judged).file_mode();
+        let far = |lines: usize| format!("{}@class A;\n", "int a;\n".repeat(lines));
+        for text in [
+            "#import <Foundation/Foundation.h>\n",
+            "/* a\n * b */\n\n@class Tide, Port;\n",
+            "#ifdef __OBJC__\n  @import Foundation;\n#endif\n",
+            "#include <a.h>\r\nNS_ASSUME_NONNULL_BEGIN\r\n",
+            "@interface Tide (Port)\n",
+            "char *a = \"/*\";\n@protocol Port;\n",
+            "/* a */ // /*\n@protocol Port\n",
+            "/* a\n*/ @interface Tide\n",
+            &far(2000),
+        ] {
+            assert_eq!(of("/p/a.h", text, true), Mode::ObjectiveC, "{text:?}");
+            // Any other name of a header is C++'s, and the mode of one that may hold secrets says
+            // nothing of its text.
+            assert_eq!(of("/p/a.hpp", text, true), Mode::Cpp, "{text:?}");
+            assert_eq!(of("/p/a.h", text, false), Mode::Cpp, "unjudged");
+            assert_eq!(of("/p/.ssh/a.h", text, true), Mode::Cpp, "secret");
+        }
+        for text in [
+            "",
+            "#include <stdio.h>\nint a(void);\n",
+            "class A {};\n",
+            // A comment that tells of a class.
+            "/**\n@class A\n  @interface B\n*/\nclass A;\n",
+            "int a; /* b\n#import <A.h>\n*/\n",
+            "// @class A\n",
+            "#important\n@classes\nNS_ASSUME_NONNULL_BEGINS\n",
+            "int a; @class B;\n",
+            &far(4000),
+        ] {
+            assert_eq!(of("/p/a.h", text, true), Mode::Cpp, "{text:?}");
+        }
+        assert_eq!(of("/p/a.h", &"é".repeat(9000), true), Mode::Cpp);
+        // One long line costs its length.
+        for piece in ["/*", "\"", "/", "\\", "/**/", "@class"] {
+            let text = format!("x{}", piece.repeat(20_000));
+            assert_eq!(of("/p/a.h", &text, true), Mode::Cpp, "{piece:?}");
+        }
     }
 
     #[test]

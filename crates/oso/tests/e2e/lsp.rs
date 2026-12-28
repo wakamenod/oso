@@ -582,7 +582,8 @@ fn a_swift_server_is_told_of_the_files_changed_on_disk() {
 }
 
 /// ADR 0364, step 4: in a project not trusted a `.m` file starts nothing; trusted, one
-/// sourcekit-lsp follows it, a `.mm` and a Swift file, each under its own language.
+/// sourcekit-lsp follows it, a `.mm`, a header of Objective-C's and a Swift file, each under its own
+/// language, and no clangd starts for the header.
 #[cfg(unix)]
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
@@ -601,6 +602,7 @@ fn an_objective_c_file_shares_swift_s_server_in_a_trusted_project() {
     project(&scratch, "proj-other", &[]);
     let plain = scratch.write("proj-objc/Tide.m", b"@implementation Tide\n@end\n");
     let mixed = scratch.write("proj-objc/Port.mm", b"int port;\n");
+    let header = scratch.write("proj-objc/Tide.h", b"@class Tide;\n");
     let swift = scratch.write("proj-objc/App.swift", b"let a = 1\n");
     let root = project(&scratch, "proj-objc", &[]);
     let record = scratch.write("conf/trusted-projects", record_line(&root).as_bytes());
@@ -608,10 +610,11 @@ fn an_objective_c_file_shares_swift_s_server_in_a_trusted_project() {
     let mut app = App::start_with_file_config_and_env(&other, scratch.path(), &config, &[]);
     app.wait_until_ready();
     std::thread::sleep(Duration::from_millis(500));
-    for file in [&plain, &mixed, &swift] {
+    for file in [&plain, &mixed, &header, &swift] {
         app.open_file(file);
     }
-    let log = lsp_log_with(&mut app, "App.swift", "stderr: doc ", 3);
+    let log = lsp_log_with(&mut app, "App.swift", "stderr: doc ", 4);
+    assert!(!log.contains("clangd"), "{log}");
     assert_eq!(
         log.matches("[sourcekit-lsp proj-objc] started").count(),
         1,
@@ -620,6 +623,7 @@ fn an_objective_c_file_shares_swift_s_server_in_a_trusted_project() {
     for (name, language) in [
         ("Tide.m", "objective-c"),
         ("Port.mm", "objective-cpp"),
+        ("Tide.h", "objective-cpp"),
         ("App.swift", "swift"),
     ] {
         let opened = |line: &str| {

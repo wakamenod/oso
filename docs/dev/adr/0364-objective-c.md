@@ -1,6 +1,6 @@
 # 0364. Objective-C
 
-- Status: Accepted (the author, 2026-12-26), with the answers below. Steps 1 to 4 are built.
+- Status: Accepted (the author, 2026-12-26), with the answers below. All its steps are built.
 - Date: 2026-12-26
 
 ## Context
@@ -56,15 +56,19 @@ The rule for `.h` is last, as a header has colours, indentation and `clangd` in 
 
 ## Consequences
 
-- The rule for `.h`, tried on 2026-12-27 on the macOS SDK: of 6,378 headers of its frameworks, 3,886 are Objective-C by it. It misses 7 that have a class far down, in a header that is C for the
-  most part. Of 4,583 headers of C and C++, it takes 10 for Objective-C.
+- **The rule for `.h`** is the author's choice (Q6, 2026-12-26). That it passes over comments is oso's own refinement of it. Tried on 2026-12-27 on the macOS SDK:
+  - Of 6,386 headers of its frameworks, 3,840 are Objective-C by it. **It misses** 5 that have some of Objective-C far down, none of them a class.
+  - **It takes, with no Objective-C of their own,** 296 of these for an `#import` alone: 252 hold nothing but imports and macros, and 44 have C or C++ in them. The mode reads both. Without a look at comments it
+    would also take 45 that only speak of a class.
+  - Of 3,099 headers in `usr/include` it takes 9, two of which are C with an `#import`.
 - A header with only C in it, in an Objective-C project, opens as C++.
 - A list of files knows only names, so it shows a MATLAB file as Objective-C.
 - `#pragma mark` is coloured but not in the outline: moves by defun would stop at it.
 - What a macro stands for is not known: a class or a function that one writes is not listed.
 - A trusted project that has a `.m` or `.mm` file runs its code once one is opened, as a Swift package's does, also if it was trusted before this step.
 - With no compile flags the server guesses them, and holds back the errors it finds (read from its source).
-- A header is C++ until step 5, so a project may run `clangd` beside `sourcekit-lsp`.
+- A header with only C in it is C++'s, so a project may run `clangd` beside `sourcekit-lsp`.
+- Where only a name is known, as in a list of files, a `.h` is C++.
 - `@interface`, `@property`, a method and `@end` go to column 0. A class's variables in `{ }` go one level in, and `@private` and its kin to the `{`'s column, which is oso's own choice, not asked about.
 - Lines in `@{ }` and `@[ ]` go one level in from the line the opener ends, which is oso's own choice too.
 - A part whose name is too long for the colons goes as far left as it can: a method's to column 0, a message's to the column of its line.
