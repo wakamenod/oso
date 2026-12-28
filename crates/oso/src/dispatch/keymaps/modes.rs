@@ -408,7 +408,7 @@ impl Modes {
             Mode::GitCommit => Some(&self.git_commit),
             Mode::GitLog => Some(&self.git_log),
             Mode::ShellOutput => Some(&self.shell_output),
-            Mode::Run => Some(&self.run),
+            Mode::Run | Mode::Tests => Some(&self.run),
             Mode::FlutterLog => Some(&self.flutter_log),
             Mode::Device => Some(&self.device),
             Mode::Previews => Some(&self.previews),

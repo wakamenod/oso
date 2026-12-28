@@ -129,6 +129,14 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "run-toggle-output",
+        doc: "Show all that a run of tests wrote in place of the tests that failed, or those again.\n\nAs tests end, `*tests: NAME*` takes the output's place in its window: how many failed and passed, and of each that failed its name, its place and why. A failure opens it if you are in that project; tests that all passed open nothing. There `n` and `p` go by the tests, and the code beside follows; `RET` goes to the code, `g` runs them again, and `q` closes the window and puts the code back where it was. The output shows at the test the cursor is at.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: toggle,
+        state: None,
+    },
+    Command {
         name: "next-error",
         doc: "Go to the next error of the last run of this buffer's project, in its file.\n\nWarnings and notes are passed over, and so is an error whose file is not in the project. In a buffer of a project with no run, it goes by the run started last. The run's buffer, where it shows, follows. `xref-go-back` goes back. With a numeric argument, go that many errors on, or back if it is negative.",
         args: ArgSpec::Count,
@@ -194,7 +202,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "compilation-next-error",
-        doc: "Go to the next line of this run's output that names a place in a file, a warning's too.",
+        doc: "Go to the next line of this run's output that names a place in a file, a warning's too.\n\nIn a run's failed tests, go to the next one, whose place the code beside shows.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: next_line,
@@ -202,7 +210,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "compilation-previous-error",
-        doc: "Go to the previous line of this run's output that names a place in a file, a warning's too.",
+        doc: "Go to the previous line of this run's output that names a place in a file, a warning's too.\n\nIn a run's failed tests, go to the previous one, whose place the code beside shows.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: previous_line,
@@ -339,6 +347,13 @@ fn show(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     ask(ctx, |buffer| RunRequest::Show { buffer })
 }
 
+fn toggle(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    run_here(ctx)?;
+    let window = ctx.editor.window().id();
+    ctx.editor.request_run(RunRequest::Turn { window });
+    Ok(())
+}
+
 fn list(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     ask(ctx, |buffer| RunRequest::List { buffer })
 }
@@ -394,11 +409,11 @@ fn ask(
     Ok(())
 }
 
-/// The run's buffer in the selected window, and the cursor's offset.
+/// The run's buffer in the selected window, or that of its failed tests, and the cursor's offset.
 fn run_here(ctx: &Ctx<'_>) -> Result<(BufferId, usize), CommandError> {
     super::not_in_prompt(ctx)?;
     let (window, buffer) = ctx.editor.current();
-    if buffer.mode() != Mode::Run {
+    if !matches!(buffer.mode(), Mode::Run | Mode::Tests) {
         return Err(CommandError::new("Not in a run's output"));
     }
     Ok((window.buffer(), window.selections.primary().cursor))
@@ -406,8 +421,16 @@ fn run_here(ctx: &Ctx<'_>) -> Result<(BufferId, usize), CommandError> {
 
 fn goto_error(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     let (run, cursor) = run_here(ctx)?;
-    let place = (ctx.editor.run_place_at(run, cursor))
-        .ok_or(CommandError::new("This line names no place in a file"))?;
+    let (run, place) = if ctx.editor.current().1.mode() == Mode::Tests {
+        let place = (ctx.editor.run_failure_at(run, cursor))
+            .and_then(|at| ctx.editor.run_failure(run, at)?.place)
+            .ok_or(CommandError::new("This test told no place in a file"))?;
+        (ctx.editor.run_output(run).unwrap_or(run), place)
+    } else {
+        let place = (ctx.editor.run_place_at(run, cursor))
+            .ok_or(CommandError::new("This line names no place in a file"))?;
+        (run, place)
+    };
     ctx.editor.request_run(RunRequest::Visit {
         run,
         place,
@@ -426,12 +449,41 @@ fn previous_line(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn go_by_lines(ctx: &mut Ctx<'_>, forward: bool) -> Result<(), CommandError> {
     let (run, cursor) = run_here(ctx)?;
+    if ctx.editor.current().1.mode() == Mode::Tests {
+        return go_by_tests(ctx, run, cursor, forward);
+    }
     let to =
         (ctx.editor.run_place_near(run, cursor, forward)).ok_or(CommandError::new(if forward {
             "No later place"
         } else {
             "No earlier place"
         }))?;
+    ctx.editor.current_mut().0.selections = SelectionSet::new(to);
+    ctx.request_redraw();
+    Ok(())
+}
+
+fn go_by_tests(
+    ctx: &mut Ctx<'_>,
+    view: BufferId,
+    cursor: usize,
+    forward: bool,
+) -> Result<(), CommandError> {
+    let start = |at: usize| Some(ctx.editor.run_failure(view, at)?.start);
+    let to = ctx.editor.run_failure_at(view, cursor).and_then(|at| {
+        // Above them all the first is the next one.
+        let here = start(at)?;
+        match forward {
+            true if here > cursor => Some(here),
+            true => start(at + 1),
+            false => start(at.checked_sub(1)?),
+        }
+    });
+    let to = to.ok_or(CommandError::new(if forward {
+        "No later test that failed"
+    } else {
+        "No earlier test that failed"
+    }))?;
     ctx.editor.current_mut().0.selections = SelectionSet::new(to);
     ctx.request_redraw();
     Ok(())

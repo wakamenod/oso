@@ -180,8 +180,8 @@ pub use pairs::NoPair;
 pub use peek::Peek;
 pub use registers::RegisterError;
 pub use runs::{
-    NamedTest, RunOpen, RunPlace, RunRequest, RunSeverity, RunState, RunText, RunTrace, RunUnsaved,
-    RunWords, TestsAsked,
+    NamedTest, RunFailure, RunOpen, RunPlace, RunRequest, RunSeverity, RunState, RunText, RunTrace,
+    RunUnsaved, RunView, RunWords, TestsAsked,
 };
 pub use shell_command::{MAX_ASYNC_OUTPUT, PlacesLost, ShellCommandRequest, ShellPlaces};
 pub use tangle::TangleRequest;

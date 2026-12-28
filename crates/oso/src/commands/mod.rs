@@ -584,6 +584,7 @@ mod tests {
         "run-test-all",
         "run-test-at-point",
         "run-test-file",
+        "run-toggle-output",
         // Who may drive the editor.
         "agent-channel-allow",
         "agent-channel-start",

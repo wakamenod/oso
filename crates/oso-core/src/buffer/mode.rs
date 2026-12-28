@@ -204,6 +204,9 @@ pub enum Mode {
     /// `*run: NAME*`, what a run of `compile` wrote, which oso writes (ADR 0361): `n` and `p` go
     /// by the places it names, `RET` opens one and `g` runs again.
     Run,
+    /// `*tests: NAME*`, the tests that failed in such a run, which oso writes (ADR 0361): `n` and
+    /// `p` go by them, `RET` opens one's place, and `o` shows the run's output in its place.
+    Tests,
     /// `*flutter: PACKAGE*`, what `flutter run` and the app it runs wrote, which oso writes
     /// (ADR 0343): `q` quits the window, never the app.
     FlutterLog,
@@ -333,6 +336,7 @@ impl Mode {
             Self::GitLog => "Git Log",
             Self::ShellOutput => "Shell Output",
             Self::Run => "Run",
+            Self::Tests => "Tests",
             Self::FlutterLog => "Flutter Log",
             Self::Device => "device",
             Self::Previews => "previews",

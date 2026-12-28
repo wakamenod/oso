@@ -304,6 +304,7 @@ impl Editor {
             | Mode::GitLog
             | Mode::ShellOutput
             | Mode::Run
+            | Mode::Tests
             | Mode::FlutterLog
             | Mode::Device
             | Mode::Previews

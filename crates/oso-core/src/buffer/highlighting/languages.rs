@@ -85,6 +85,7 @@ pub(super) fn has_highlights(mode: Mode) -> bool {
         | Mode::GitLog
         | Mode::ShellOutput
         | Mode::Run
+        | Mode::Tests
         | Mode::FlutterLog
         | Mode::Device
         | Mode::Previews

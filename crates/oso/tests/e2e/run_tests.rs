@@ -24,6 +24,21 @@ fn asks(state: &Value) -> bool {
     (state["prompts"].as_array()).is_some_and(|all| !all.is_empty())
 }
 
+const TESTS: &str = "*tests: shop*";
+
+fn windows(state: &Value) -> usize {
+    state["windows"].as_array().map_or(0, Vec::len)
+}
+
+/// The line that the window of the code is on.
+fn code_row(state: &Value) -> Option<u64> {
+    let mut buffers = state["buffers"].as_array()?.iter();
+    let id = &buffers.find(|buffer| buffer["name"] == "lib.rs")?["id"];
+    let mut windows = state["windows"].as_array()?.iter();
+    let code = windows.find(|window| window["buffer"] == *id)?;
+    code["selections"][0]["row"].as_u64()
+}
+
 struct Flow {
     scratch: Scratch,
     asked: PathBuf,
@@ -70,6 +85,13 @@ impl Flow {
             asked,
             app,
         }
+    }
+
+    /// Waits until the cursor is on `row` of the buffer `name`.
+    fn at(&mut self, what: &str, name: &str, row: u64) {
+        self.app.wait_for(what, |state| {
+            state["buffer"]["name"] == name && state["cursor"]["row"] == row
+        });
     }
 
     /// Waits until the stand-in was asked for `runs`, a line of words for each.
@@ -163,9 +185,71 @@ fn a_test_program_that_ended_early_is_no_pass_though_cargo_ends_well() {
     // The line that tells the end is withheld, and the state has no modeline beside it.
     (flow.app).wait_for("the end", |state| state["modeline"].is_null());
     flow.app.send_keys("C-n");
-    flow.app.wait_for("the failure in the header", |state| {
-        state["modeline"].to_string().contains("✗ failed")
+    flow.app
+        .wait_for("the failures' window", |state| windows(state) == 2);
+    flow.app.send_keys("C-x o");
+    flow.at("the program that ended early", TESTS, 3);
+}
+
+/// Two tests that failed: the code beside follows a move between them, `o` turns to the output and
+/// back, and `q` puts the code where it was. Mended, the window says so.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn the_failures_take_the_output_s_place_and_the_code_follows_them() {
+    let mut flow = Flow::new("run-tests-view", true);
+    flow.scratch.write("fail", b"");
+    let two = FAILED.replace(
+        "---- sums stdout ----",
+        "---- adds stdout ----\n\nthread 'adds' (1) panicked at src/lib.rs:5:5:\nno\n\n\
+         ---- sums stdout ----",
+    );
+    flow.scratch.write("failed", two.as_bytes());
+    flow.app.send_keys("C-n");
+    flow.shows("C-c c f", "cargo test --lib");
+    flow.app.send_keys("RET");
+    flow.app
+        .wait_for("the run's window", |state| windows(state) == 2);
+    flow.app.send_keys("C-x o");
+    flow.at("the first failure", TESTS, 3);
+    flow.app.send_keys("n");
+    flow.at("the second failure", TESTS, 6);
+    let follows = |flow: &mut Flow, row| {
+        flow.app.wait_for("the code beside", |state| {
+            state["buffer"]["name"] == TESTS && code_row(state) == Some(row)
+        });
+    };
+    follows(&mut flow, 9);
+    flow.app.send_keys("o");
+    flow.app.wait_for("the output at that test", |state| {
+        state["buffer"]["name"] == "*run: shop*" && state["cursor"]["row"].as_u64() > Some(6)
     });
+    flow.app.send_keys("o");
+    flow.at("the same failure", TESTS, 6);
+    flow.app.send_keys("p");
+    follows(&mut flow, 4);
+    flow.app.send_keys("q");
+    flow.at("the code as it was", "lib.rs", 1);
+    flow.app.wait_for("one window", |state| windows(state) == 1);
+
+    // `RET` goes there, and `M-,` back to the code as it was before it followed.
+    flow.app.send_keys("C-c c v");
+    flow.app
+        .wait_for("the failures again", |state| windows(state) == 2);
+    flow.app.send_keys("C-x o");
+    flow.at("the first failure", TESTS, 3);
+    // By itself: the move is seen once the keys sent together are done.
+    flow.app.send_keys("n");
+    follows(&mut flow, 9);
+    flow.app.send_keys("RET");
+    flow.at("the failure's line", "lib.rs", 9);
+    flow.app.send_keys("M-,");
+    flow.at("the code as it was", "lib.rs", 1);
+
+    std::fs::remove_file(flow.scratch.path().join("fail")).unwrap();
+    flow.app.send_keys("C-c c f");
+    flow.ran(&["test --lib", "test --lib"]);
+    flow.app.send_keys("C-x o");
+    flow.at("the tests that passed", TESTS, 0);
 }
 
 #[test]

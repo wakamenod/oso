@@ -56,6 +56,7 @@ pub(super) fn styled(buffer: &Buffer) -> bool {
                 | Mode::GitIssueList
                 | Mode::Request
                 | Mode::Run
+                | Mode::Tests
                 | Mode::SearchResults
                 | Mode::Report
         )

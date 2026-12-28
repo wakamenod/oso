@@ -178,7 +178,13 @@ impl Reader {
             return;
         }
         let place = self.place(&key.0, &words);
-        let (of, name) = if key.1.is_empty() {
+        let early = key.1.is_empty();
+        let line = if early {
+            format!("FAIL\t{}", key.0)
+        } else {
+            format!("--- FAIL: {} ", key.1)
+        };
+        let (of, name) = if early {
             self.results.early += 1;
             (String::new(), key.0)
         } else {
@@ -191,6 +197,8 @@ impl Reader {
             name,
             message: words.trim_end().to_owned(),
             place,
+            line,
+            early,
         });
     }
 

@@ -125,9 +125,9 @@ fn cargo_s_text_tells_the_counts_and_each_failure() {
     assert_eq!(
         failures(&results),
         [
-            "src/lib.rs|tests::no_panic|test did not panic as expected|a/src/lib.rs:13:8",
-            "src/lib.rs|tests::result|Error: \"bad\"|",
-            "src/lib.rs|tests::adds|assertion `left == right` failed: sum\n  left: 1\n right: 2|a/src/lib.rs:5:17",
+            "src/lib.rs (a_pkg)|tests::no_panic|test did not panic as expected|a/src/lib.rs:13:8",
+            "src/lib.rs (a_pkg)|tests::result|Error: \"bad\"|",
+            "src/lib.rs (a_pkg)|tests::adds|assertion `left == right` failed: sum\n  left: 1\n right: 2|a/src/lib.rs:5:17",
             "tests/whole.rs|it|two\nlines|a/tests/whole.rs:2:11",
         ]
     );
@@ -197,14 +197,25 @@ fn a_program_with_no_result_of_its_tests_ended_early() {
     assert_eq!((results.passed, results.failed, results.early), (1, 1, 2));
     let words = "assertion `left == right` failed\n  left: 1\n right: 2";
     let told = [
-        format!("src/lib.rs|adds|{words}|a/src/lib.rs:4:11"),
-        "|tests/whole.rs||".to_owned(),
-        "|src/lib.rs||".to_owned(),
+        format!("src/lib.rs (a)|adds|{words}|a/src/lib.rs:4:11"),
+        "|tests/whole.rs|signal: 6, SIGABRT: process abort signal\n\
+         2 tests were to run, 0 told a result|"
+            .to_owned(),
+        "|src/lib.rs (c)|1 test was to run, 0 told a result|".to_owned(),
     ];
     assert_eq!(failures(&results), told);
+    let lines: Vec<&str> = (results.failures.iter())
+        .map(|failure| failure.line.as_str())
+        .collect();
+    let binary = "Running tests/whole.rs (target/debug/deps/whole-b964e2e70abe094f)";
+    assert_eq!(lines[..2], ["---- adds ", binary]);
+    assert!(lines.iter().all(|line| EARLY.contains(line)));
     // The last one of all, and doc tests.
     let results = cargo("   Doc-tests a\n\nrunning 3 tests\ntest a.rs - x (line 1) ... ok\n");
-    assert_eq!(failures(&results), ["|the doc tests of a||"]);
+    assert_eq!(
+        failures(&results),
+        ["|the doc tests of a|3 tests were to run, 1 told a result|"]
+    );
     assert_eq!(results.early, 1);
 }
 

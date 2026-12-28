@@ -73,7 +73,18 @@ impl Editor {
     /// that stays forgets where it was in it, as Emacs's `unrecord-window-buffer`, so that a
     /// second `q` does not go back to it. Returns it, for `C-u q` to kill; `None` when nothing
     /// changed, with no other buffer to show.
+    ///
+    /// From a run's failed tests, the window that followed them shows again what it did (ADR 0361).
     pub fn quit_window(&mut self) -> Option<BufferId> {
+        let window = self.windows[self.tree_index()].id();
+        let left = self.quit_tree_window();
+        if left.is_some() {
+            self.put_followed_back(window);
+        }
+        left
+    }
+
+    fn quit_tree_window(&mut self) -> Option<BufferId> {
         let index = self.tree_index();
         let here = self.windows[index].buffer();
         let (first, prev) = self.windows[index].quit_restore();

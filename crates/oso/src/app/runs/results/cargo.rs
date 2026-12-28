@@ -10,6 +10,7 @@
 //!   ended early, also where cargo takes it as passed, as after `exit(0)` in a test. A harness of the
 //!   project's own is not judged, unless it writes such a line. A test may write any of these lines
 //!   itself, so all of it is a hint and no proof.
+//! - How such a program ended is what cargo says of it below, before the next one.
 //! - Within the blocks nothing else is read, until the list of names that ends them.
 
 use super::{Failure, Results, add_line, cut, place_at};
@@ -35,6 +36,12 @@ pub(in crate::app) struct Reader {
     documented: bool,
     /// Whether it said how many tests it runs, and not yet how they did.
     awaited: bool,
+    /// How many tests it was to run, and how many told how they did.
+    asked: usize,
+    told: usize,
+    /// The line that named it, and how it ended, if cargo said so before its tests told.
+    named: String,
+    reason: String,
     /// The failure whose block it is, and whether the test's own panic was told in it.
     now: Option<(Failure, bool)>,
     /// How many tests ended with a line of their own, and the last of them.
@@ -53,6 +60,7 @@ impl Reader {
                 let failure = Failure {
                     of: self.program.clone(),
                     name: cut(name).to_owned(),
+                    line: format!("---- {} ", cut(name)),
                     ..Failure::default()
                 };
                 self.now = Some((failure, false));
@@ -74,9 +82,19 @@ impl Reader {
             self.part = Part::Running;
             self.awaited = false;
             self.count(result);
-        } else if is_start(line) {
+        } else if let Some(count) = started(line) {
             self.awaited = true;
+            (self.asked, self.told) = (count, 0);
+        } else if let Some(end) = line.strip_prefix(NOT_WELL) {
+            // `PROGRAM` (signal: 6, SIGABRT: process abort signal)
+            let reason = end
+                .rsplit_once("` (")
+                .and_then(|(_, of)| of.strip_suffix(')'));
+            if self.awaited {
+                cut(reason.unwrap_or_default()).clone_into(&mut self.reason);
+            }
         } else if let Some(test) = line.strip_prefix("test ") {
+            self.told = (self.told).saturating_add(usize::from(test.contains(" ... ")));
             if let Some((name, "ok" | "FAILED")) = test.rsplit_once(" ... ") {
                 self.ended = self.ended.saturating_add(1);
                 // Said of a test, not in its name.
@@ -85,11 +103,12 @@ impl Reader {
         } else if let Some(program) = line.strip_prefix("     Running ") {
             self.end_program();
             self.documented = false;
-            let program = program.rsplit_once(" (").map_or(program, |(of, _)| of);
-            cut(program.trim_start_matches("unittests ")).clone_into(&mut self.program);
+            cut(line.trim_start()).clone_into(&mut self.named);
+            self.program = program_of(program);
         } else if let Some(tested) = line.strip_prefix("   Doc-tests ") {
             self.end_program();
             self.documented = true;
+            cut(line.trim_start()).clone_into(&mut self.named);
             cut(tested).clone_into(&mut self.program);
         }
     }
@@ -160,8 +179,22 @@ impl Reader {
             (true, of) => format!("the doc tests of {of}"),
             (false, program) => program.to_owned(),
         };
+        let mut message = String::new();
+        if !self.reason.is_empty() {
+            add_line(&mut message, &std::mem::take(&mut self.reason));
+        }
+        let (asked, told) = (self.asked, self.told);
+        let tests = if asked == 1 {
+            "1 test was"
+        } else {
+            &format!("{asked} tests were")
+        };
+        message += &format!("{tests} to run, {told} told a result");
         self.results.fail(Failure {
             name,
+            message,
+            line: self.named.clone(),
+            early: true,
             ..Failure::default()
         });
     }
@@ -176,11 +209,29 @@ impl Reader {
     }
 }
 
-/// Whether `line` is the harness's `running 2 tests`.
-fn is_start(line: &str) -> bool {
+/// What a line of cargo's holds before the program that ended otherwise than with 0, and how it did.
+const NOT_WELL: &str = "  process didn't exit successfully: `";
+
+/// The program that `named` tells, `unittests src/lib.rs (target/debug/deps/shop-1a2b)`, as it is
+/// said: `src/lib.rs (shop)`, as each crate of a workspace has a file of that name.
+fn program_of(named: &str) -> String {
+    let (file, binary) = named.rsplit_once(" (").unwrap_or((named, ""));
+    let Some(file) = file.strip_prefix("unittests ") else {
+        return cut(file).to_owned();
+    };
+    let binary = binary.trim_end_matches(')');
+    let binary = binary.rsplit(['/', '\\']).next().unwrap_or(binary);
+    match binary.rsplit_once('-') {
+        Some((of, _)) if !of.is_empty() => format!("{} ({})", cut(file), cut(of)),
+        _ => cut(file).to_owned(),
+    }
+}
+
+/// How many tests the harness says it runs, if `line` is its `running 2 tests`.
+fn started(line: &str) -> Option<usize> {
     let count = (line.strip_prefix("running ")).and_then(|of| {
         of.strip_suffix(" tests")
             .or_else(|| of.strip_suffix(" test"))
     });
-    count.is_some_and(|count| count.parse::<usize>().is_ok())
+    count?.parse().ok()
 }
