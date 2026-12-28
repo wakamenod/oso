@@ -6,7 +6,8 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use super::{Entry, Group, Key, Line, List, age, cells, cut, cut_middle};
+use super::cells::cut_middle;
+use super::{Entry, Group, Key, Line, List, age, cells, cut};
 use crate::sessions::state::{Reason, State};
 use oso_core::syntax::Highlight;
 
@@ -30,6 +31,7 @@ pub(super) fn entry(key: u64, name: &str, state: State, since: Instant) -> Entry
         stale_screen: false,
         doing: None,
         parent: None,
+        report: None,
         dir: Some(PathBuf::from("/w/oso")),
         repo: None,
     }

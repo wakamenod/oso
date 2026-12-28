@@ -112,6 +112,8 @@ pub enum Mode {
     /// `*Session Hosts*`, the native sessions' hosts in oso's private directory (ADR 0312,
     /// step 6b).
     SessionHosts,
+    /// `*report: NAME*`, a worker's report, which the host writes (ADR 0352).
+    Report,
     /// A review's buffer (ADR 0122).
     Review,
     /// A review's files pane: one row a file (ADR 0122, step 6b).
@@ -309,6 +311,7 @@ impl Mode {
             Self::SpaceFinish => "Finish",
             Self::SpaceDelete => "Delete Spaces",
             Self::SessionHosts => "Session Hosts",
+            Self::Report => "Report",
             Self::Review => "Review",
             Self::ReviewFiles => "Review Files",
             Self::ReviewCommits => "Review Commits",

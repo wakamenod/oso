@@ -47,6 +47,8 @@ pub(super) struct Modes {
     space_delete: Keymap,
     /// `*Session Hosts*`' own keys, above the global ones in it (ADR 0312, step 6b).
     session_hosts: Keymap,
+    /// `*report: NAME*` (ADR 0352).
+    report: Keymap,
     /// A review buffer's own keys, above the global ones (ADR 0122).
     review: Keymap,
     /// A directory listing's own keys, above the global ones (ADR 0134), and those while its
@@ -139,6 +141,8 @@ impl Modes {
         let space_delete = Keymap::from_table(registry, delete).unwrap_or_default();
         let hosts = crate::commands::agent_sessions::HOST_KEYS;
         let session_hosts = Keymap::from_table(registry, hosts).unwrap_or_default();
+        let report = crate::commands::agent_sessions::REPORT_KEYS;
+        let report = Keymap::from_table(registry, report).unwrap_or_default();
         Self {
             copy: [list, copy],
             markdown: bindings::markdown_keymaps(registry),
@@ -155,6 +159,7 @@ impl Modes {
             space_finish,
             space_delete,
             session_hosts,
+            report,
             review: bindings::review_keymap(registry),
             dired: bindings::dired_keymaps(registry),
             rename_preview: bindings::rename_preview_keymap(registry),
@@ -206,7 +211,7 @@ impl Modes {
         clippy::too_many_lines,
         reason = "one line for each keymap, so that none is left out"
     )]
-    pub(super) fn all(&self) -> [&Keymap; 63] {
+    pub(super) fn all(&self) -> [&Keymap; 64] {
         let Self {
             copy: [list, copy],
             markdown: [markdown, code_block],
@@ -220,6 +225,7 @@ impl Modes {
             space_finish,
             space_delete,
             session_hosts,
+            report,
             review,
             dired: [dired, wdired],
             rename_preview,
@@ -280,6 +286,7 @@ impl Modes {
             space_finish,
             space_delete,
             session_hosts,
+            report,
             review,
             dired,
             wdired,
@@ -428,6 +435,7 @@ impl Modes {
             Mode::SpaceFinish => Some(&self.space_finish),
             Mode::SpaceDelete => Some(&self.space_delete),
             Mode::SessionHosts => Some(&self.session_hosts),
+            Mode::Report => Some(&self.report),
             Mode::CopyList => Some(&self.copy[0]),
             Mode::CopyView => Some(&self.copy[1]),
             Mode::Page => Some(&self.page),

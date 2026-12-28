@@ -108,6 +108,8 @@ pub(in crate::app) struct Tools {
     /// The look of an agent's restart that runs, and the last look's token (ADR 0230).
     restart_look: Option<restart::Looking>,
     restart_token: u64,
+    /// The reports shown to the person (ADR 0352).
+    reports: report::Pages,
 }
 
 /// A call whose reply waits.
@@ -165,14 +167,15 @@ enum Job {
 }
 
 impl Job {
-    fn connection(&self) -> Connection {
-        match self {
+    /// Whose call it is; `None` for the person's.
+    fn connection(&self) -> Option<Connection> {
+        Some(match self {
             Self::Prepared(preparing) => preparing.pending.connection,
             Self::Creating(creating) => creating.pending.connection,
             Self::Listing(listing) => listing.pending.connection,
             Self::Removing(removing) => removing.connection,
-            Self::Report(asked) => asked.connection(),
-        }
+            Self::Report(asked) => return asked.connection(),
+        })
     }
 }
 

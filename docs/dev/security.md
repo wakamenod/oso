@@ -2390,7 +2390,8 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     orchestrator of its space and to the session that started it, and to nobody else; a worker reads its own report,
     without the commands. A session the person started is no worker, so its commands are given to no one. What a
     command printed is never kept, so never given. The number of a worker's last report, and whether it was read, are
-    in `session_list` and `session_state` for every caller. A command that may hold a secret is given without its text; this
+    in `session_list` and `session_state` for every caller. The person reads the same in `*report: NAME*`, which is
+    withheld from agents. A command that may hold a secret is given without its text; this
     is told by its look and misses some, so it keeps secrets from spreading by oso's hand and is no boundary. The
     worker's words and its commands stand in parts of their own, which the tool calls data and no instruction. A
     branch, a path and a directory in oso's own part are names the worker could have chosen.

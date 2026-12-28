@@ -6,7 +6,10 @@
 //!
 //! - **It is information:** nothing here starts, stops, answers or removes anything.
 //! - A report is filed whatever git says. What oso could not see is "not known", with why.
+//! - `page` shows it to the person, by the same reads (section 10).
 //! - The rules are `sessions::tools::report`'s: this gives them the facts and carries out what they allow.
+
+mod page;
 
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
@@ -29,14 +32,17 @@ use crate::sessions::worker::SessionKey;
 use crate::sessions::worktree::jobs::{Read, Report};
 use crate::sessions::worktree::seen::Seen;
 
+pub(super) use page::Pages;
+
 const NOT_TRUSTED: &str = "the project is not trusted";
 const TOO_SLOW: &str = "git took too long";
 const NOT_READ_YET: &str = "oso still reads the reports it kept; try again in a moment";
 
-/// A call that waits for what git says.
+/// What waits for what git says.
 #[derive(Debug)]
 pub(super) struct Asked {
-    pending: Pending,
+    /// The call to answer; `None` for the person, whose buffer is written.
+    pending: Option<Pending>,
     /// The worker the report is of.
     of: Of,
     started: Instant,
@@ -59,11 +65,16 @@ enum What {
         part: Part,
         before: Option<u64>,
     },
+    /// For the person's buffer, at their look of this number.
+    Show {
+        filed: Box<Filed>,
+        look: u64,
+    },
 }
 
 impl Asked {
-    pub(super) fn connection(&self) -> Connection {
-        self.pending.connection
+    pub(super) fn connection(&self) -> Option<Connection> {
+        self.pending.as_ref().map(|pending| pending.connection)
     }
 
     pub(super) fn slow(&self) -> bool {
@@ -110,7 +121,7 @@ impl App {
             Err(why) => return pending.answer(Err(why)),
         };
         let asked = Asked {
-            pending,
+            pending: Some(pending),
             of: Of {
                 key: caller.key,
                 id: caller.id.clone(),
@@ -166,10 +177,8 @@ impl App {
             }
             Last::Filed(filed) => Box::new(filed.clone()),
         };
-        let files = filed.files.clone();
-        let unseen = filed.tree.as_ref().err().copied();
         let asked = Asked {
-            pending,
+            pending: Some(pending),
             of,
             started: Instant::now(),
             what: What::Read {
@@ -178,10 +187,20 @@ impl App {
                 before,
             },
         };
-        match (files, self.caller_trust(&worker)) {
+        self.compare_files(asked, &worker);
+    }
+
+    /// Asks git what changed since the report that `asked` shows was filed by `worker`.
+    fn compare_files(&mut self, asked: Asked, worker: &Caller) {
+        let (What::Read { filed, .. } | What::Show { filed, .. }) = &asked.what else {
+            return;
+        };
+        let files = filed.files.clone();
+        let unseen = filed.tree.as_ref().err().copied();
+        match (files, self.caller_trust(worker)) {
             (Some(files), Ok(trust)) => {
                 let token = self.wait_for_files(asked);
-                (self.worktree_jobs()).since(token, trust, worker.runs_in, files);
+                (self.worktree_jobs()).since(token, trust, worker.runs_in.clone(), files);
             }
             (None, _) => {
                 self.report_answered(asked, Err(unseen.unwrap_or("oso kept too little of it")))
@@ -231,16 +250,14 @@ impl App {
                 filed,
                 part,
                 before,
-            } => {
-                let since = match read {
-                    Ok(Read::Since(since)) => since,
-                    Ok(Read::Seen(_)) => not_known(TOO_SLOW),
-                    Err(why) => not_known(why),
-                };
-                self.give_report(&of, &filed, since, (part, before))
+            } => self.give_report(&of, &filed, compared(read), (part, before)),
+            What::Show { filed, look } => {
+                return self.write_report_page(&of, &filed, compared(read), look);
             }
         };
-        pending.answer(Ok(answer));
+        if let Some(pending) = pending {
+            pending.answer(Ok(answer));
+        }
     }
 
     /// Files `words` as the report of `of`, whose files are as `seen`, and says so to it.
@@ -275,6 +292,7 @@ impl App {
             tree,
             files,
             told: false,
+            seen: false,
         };
         self.hosting.keep_report(&of.id, filed);
         answer
@@ -336,6 +354,14 @@ impl App {
     /// What `read` makes of `of`'s record; of an empty one with a gap where oso has none.
     fn with_record_of<T>(&self, of: &Of, read: impl Fn(&Record) -> T) -> T {
         (self.hosting.with_record(of.key, &read)).unwrap_or_else(|| read(&Record::default()))
+    }
+}
+
+fn compared(read: Result<Read, &'static str>) -> Compared {
+    match read {
+        Ok(Read::Since(since)) => since,
+        Ok(Read::Seen(_)) => not_known(TOO_SLOW),
+        Err(why) => not_known(why),
     }
 }
 

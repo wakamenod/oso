@@ -126,6 +126,8 @@ impl App {
             SessionRequest::RenameTo(name) => self.session_rename_answered(&name),
             SessionRequest::VisitPick(picked) => self.visit_picked(&picked),
             SessionRequest::RequestText(text) => self.request_written(&text),
+            SessionRequest::ReportRefresh => self.compare_report_again(),
+            SessionRequest::ReportVisit { line } => self.visit_reported(line),
             SessionRequest::Usage => self.usage_show(),
             SessionRequest::UsageRefresh => self.usage_refresh(),
             SessionRequest::UsageBreakdown => self.usage_toggle_breakdown(),
@@ -385,10 +387,14 @@ impl App {
                     .editor
                     .message("R renames a session; the space menu's n renames a space");
             }
-            _ if matches!(action, RowAction::Wake(_) | RowAction::WakesToggle)
-                && !matches!(row, Line::Session(_)) =>
+            _ if matches!(
+                action,
+                RowAction::Wake(_) | RowAction::WakesToggle | RowAction::Report
+            ) && !matches!(row, Line::Session(_)) =>
             {
-                return self.editor.message("Wakes are a session's: on its row");
+                return self
+                    .editor
+                    .message("Wakes and reports are a session's: on its row");
             }
             Line::Header(_) if action == RowAction::Fold => {
                 return self.watch.list.fold(&row);
@@ -463,6 +469,7 @@ impl App {
             RowAction::Rename => self.ask_session_rename(key),
             RowAction::Wake(name) => self.set_session_wake(key, name),
             RowAction::WakesToggle => self.toggle_session_wakes(key),
+            RowAction::Report => self.show_report(key),
             // A row's pull request is its worktree's, which a row of `*Spaces*` names.
             RowAction::Pull(_) => self.editor.message("o and y act on a row of *Spaces*"),
             // A space's row only, which `on_row` takes.

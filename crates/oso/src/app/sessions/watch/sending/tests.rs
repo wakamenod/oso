@@ -28,6 +28,7 @@ fn entry(key: Key, name: &str, state: State, archived: bool) -> Entry {
         stale_screen: false,
         doing: None,
         parent: None,
+        report: None,
         dir: None,
         repo: None,
     }

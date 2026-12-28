@@ -263,6 +263,7 @@ const TABLES: &[&[Command]] = &[
     agent_sessions::HOST_COMMANDS,
     agent_sessions::COMPOSER_COMMANDS,
     agent_sessions::PLAN_COMMANDS,
+    agent_sessions::REPORT_COMMANDS,
     agent_sessions::REQUEST_COMMANDS,
     agent_sessions::SEARCH_COMMANDS,
     agent_sessions::SEND_COMMANDS,
@@ -1018,6 +1019,10 @@ mod tests {
         // What wakes an orchestrator's turn is the person's to choose (ADR 0302).
         "session-wake",
         "session-wakes-toggle",
+        // A worker's report, whose buffer is withheld from agents (ADR 0352).
+        "session-report-show",
+        "session-report-visit",
+        "session-report-refresh",
         "sessions-show",
         // Archives sessions, closing their buffers (ADR 0275).
         "sessions-tidy",

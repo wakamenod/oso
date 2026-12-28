@@ -70,6 +70,7 @@ fn filed_value(filed: &Filed, list: bool) -> Value {
         "time": time,
         "read": read,
         "told": filed.told,
+        "seen": filed.seen,
         "words": words_value(words),
         "tree": filed.tree.as_ref().ok().map(tree_value),
         "files": filed.files.as_ref().map(|files| files.kept(list)),
@@ -89,8 +90,9 @@ fn filed_of(value: &Value) -> Option<Filed> {
         },
         tree: value.get("tree").and_then(tree_of).ok_or(NOT_READ),
         files: value.get("files").and_then(Files::again),
-        // One written before wakes told of reports was told of by none.
+        // Older files have neither.
         told: value.get("told").and_then(Value::as_bool).unwrap_or(false),
+        seen: value.get("seen").and_then(Value::as_bool).unwrap_or(false),
     })
 }
 

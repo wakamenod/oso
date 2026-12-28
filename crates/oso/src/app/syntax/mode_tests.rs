@@ -66,6 +66,7 @@ every_mode!(
     SpaceFinish,
     SpaceDelete,
     SessionHosts,
+    Report,
     PdfOutline,
     PdfOccur,
     SearchResults,

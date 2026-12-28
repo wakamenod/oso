@@ -2156,6 +2156,13 @@ and the echo area says so. A terminal worker's note says only that its turn ende
 failed. An end you caused wakes no one: Esc or C-c in its terminal while it works, a stop, or an
 `/exit`. While a space's orchestrator does not run, its row in `*Spaces*` says `(wake waits)`.
 
+A worker's row says `report 2` when it has filed a report that neither you nor its orchestrator has read. `M-x
+session-report-show`, on the row or in the worker's buffer, shows it in `*report: NAME*`. First comes what oso saw itself: the
+commit, the files that differ from the branch the work lands on, whether they changed since the report, and how each command
+the report names ended. Then come the worker's own words, which oso did not check, and then the commands it ran. `RET` on a
+file opens it, and `g` compares the files again. Agents cannot read the buffer. That you read a report changes nothing for the
+orchestrator: oso still tells it.
+
 `agents_start_without_asking` lets a session you started, with a key or a `y`, start sessions
 through `start_worktree_session` and `session_start`, and a space's orchestrator resume a stopped
 session of its space, an archived one too, through `session_resume`, without asking you, in a trusted project

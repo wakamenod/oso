@@ -85,6 +85,7 @@ fn filed(number: u64, read: bool) -> Filed {
             json!({ "a.rs": format!("100644 {}", "3".repeat(40)) }),
         )),
         told: true,
+        seen: true,
     }
 }
 

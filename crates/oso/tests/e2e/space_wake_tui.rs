@@ -21,6 +21,7 @@ use serde_json::{Value, json};
 use super::git_agent::{END, echo};
 use super::harness::App;
 use super::session_tools::{Bridge, Run, answer as agent_answer, print, run_in, turn};
+use super::sessions_tree::point_at;
 use super::spaces::{PrivateRoot, answer, space};
 use super::worktrees::{DEADLINE, Flow, keys, terminal};
 
@@ -374,6 +375,37 @@ fn with_a_report(test: &str, mode: &str) -> (Flow, PrivateRoot, App, Run, (Bridg
     (flow, spaces, app, worker, (bridge, own))
 }
 
+/// The person looks at the report from its row, which says so no more: their look is not the orchestrator's.
+fn looked_at(app: &mut App) {
+    let rows = |app: &mut App| {
+        let rows = app.call("get-text", Some(json!({ "start_row": 0, "rows": 200 })));
+        let rows = rows["rows"].as_array().expect("the rows").iter();
+        rows.map(|row| row.as_str().expect("a row").to_owned())
+            .collect::<Vec<_>>()
+    };
+    app.send_keys("C-c a o");
+    app.wait_for("the list", |state| state["buffer"]["name"] == "*Spaces*");
+    let listed = rows(app);
+    let row = listed.iter().position(|row| row.contains("report 1"));
+    point_at(
+        app,
+        row.unwrap_or_else(|| panic!("no word of it: {listed:?}")),
+    );
+    app.send_keys(&format!("M-x {} RET", keys("session-report-show")));
+    app.wait_for("the report", |state| {
+        state["buffer"]["name"] == "*report: proj*"
+    });
+    app.send_keys("q C-c a o");
+    app.wait_for("the list again", |state| {
+        state["buffer"]["name"] == "*Spaces*"
+    });
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while rows(app).iter().any(|row| row.contains("report 1")) {
+        assert!(Instant::now() < deadline, "its row says so still");
+        thread::sleep(Duration::from_millis(100));
+    }
+}
+
 /// The one wake of a report, and the report as the orchestrator then reads it.
 fn told_once(flow: &Flow, app: &mut App, orchestrator: &mut Bridge) {
     let sent = sent_until(flow, 1);
@@ -401,6 +433,7 @@ fn a_native_workers_report_wakes_its_orchestrator_once_as_its_turn_ends() {
     // Filed, but its turn runs on: nothing is told yet.
     thread::sleep(Duration::from_secs(2));
     assert!(sent_until(&flow, 0).is_empty());
+    looked_at(&mut app);
     flow.scratch.write("work", b"");
     told_once(&flow, &mut app, &mut bridge);
 }

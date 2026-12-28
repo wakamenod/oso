@@ -52,6 +52,8 @@ pub struct Filed {
     pub files: Option<Files>,
     /// A wake told its orchestrator of it, or will.
     pub told: bool,
+    /// The person has seen it, which is not its orchestrator's reading of it.
+    pub seen: bool,
 }
 
 /// What one session's file holds.

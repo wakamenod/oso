@@ -72,6 +72,8 @@ pub struct Entry {
     pub doing: Option<String>,
     /// The session that started it.
     pub parent: Option<Key>,
+    /// The number of a report it filed that neither its orchestrator nor the person has read (ADR 0352).
+    pub report: Option<u64>,
     /// The directory it runs in, as the tree places it (ADR 0131): a hosted session's own, an
     /// external one's as the worker resolved it.
     pub dir: Option<PathBuf>,
@@ -427,7 +429,7 @@ mod push;
 mod tree;
 
 use cells::cells;
-pub use cells::{cut, cut_middle, unmarked};
+pub use cells::{cut, unmarked};
 use folds::{Extent, Fold, Folds};
 pub use lines::{Group, Line, point_line, same_line};
 pub use marks::{NEW_MARK, mark, mark_face};
