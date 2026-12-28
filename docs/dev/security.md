@@ -2450,6 +2450,12 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     prompt injection that reaches such an orchestrator does is remove its space's worktrees,
     whose commits stay on their branches and whose uncommitted files stay in patches; what git
     ignores goes, as with every removal.
+  - **What oso sees of a worker's files** (ADR 0352, section 3) is read in the same way, only in a trusted project:
+    a copy of the index and an object directory of oso's own under the state directory, gone when the read ends, with
+    the repository's objects as the alternate. The repository gains no object, but a clean filter it configures runs
+    here too. A file whose path matches the secret patterns is not added to that copy: it is counted, and its name
+    is not told. Why something is not known is said in oso's words, never in git's. The paths and the branch's name
+    that are told are names the worker could have chosen.
   - A listing's merge forecast of a branch not merged (`git merge-tree --write-tree`, ADR
     [0287](adr/0287-a-merge-forecast-for-worktrees.md)) writes no ref, index or work tree, and
     its objects go to a fresh directory under oso's state directory, with the repository's

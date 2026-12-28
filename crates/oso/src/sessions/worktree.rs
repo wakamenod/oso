@@ -27,6 +27,7 @@
 //! - `foreign`: the sessions of drivers this oso does not know, which hold a worktree (ADR 0341).
 //! - `patch`: a worktree's uncommitted work saved before an orchestrator's unasked removal (ADR
 //!   0331).
+//! - `seen`: what oso sees of a worker's files as it files a report, and whether they changed since (ADR 0352).
 //! - `create`: making a worktree for a session.
 //! - `prepare`: what an agent's session tool needs to know before the person is asked.
 //! - `pool`: the `oso-sessions-git` threads, and `jobs`: the jobs the app asks for on them,
@@ -51,6 +52,7 @@ pub mod patch;
 pub mod pool;
 pub mod porcelain;
 pub mod prepare;
+pub mod seen;
 pub mod slug;
 pub mod steer;
 pub mod transcript;

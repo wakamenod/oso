@@ -200,6 +200,13 @@ pub enum Report {
     /// job that reached its repository, a stopped one too; one that could not open the
     /// repository sends [`Report::Listed`] with an error instead.
     ListEnded { token: u64 },
+    /// What oso sees of a worker's files (ADR 0352, section 3).
+    // Step 4 of ADR 0352 brings what asks.
+    #[cfg_attr(
+        not(all(test, unix)),
+        expect(dead_code, reason = "used once the tools are there")
+    )]
+    Files { token: u64, read: Read },
     /// What an agent's session tool needs to know before the person is asked (ADR 0121,
     /// step 6).
     ///
@@ -211,28 +218,6 @@ pub enum Report {
         token: u64,
         result: Result<(Prepared, Option<TrustedRoot>, Vec<Member>), String>,
     },
-}
-
-/// What a tree's read of pull requests first found (ADR 0243): the repository asked about,
-/// `HOST/OWNER/NAME`, its open pull requests, and the worktrees that those whose head branch is
-/// no worktree's by name may be of.
-#[derive(Clone, Debug)]
-pub struct TreeRead {
-    pub repo: String,
-    pub open: Vec<super::git::OpenPull>,
-    /// Whether `gh` gave as many as it was asked for, so that there may be more.
-    pub full: bool,
-    pub ties: Vec<super::open_pulls::tie::Tie>,
-}
-
-/// What it then found of those a space's record knows: the state of each followed up by number.
-#[derive(Clone, Debug)]
-pub struct TreeFollowed {
-    pub repo: String,
-    pub statuses: Vec<(u64, Result<crate::vcs::pr::status::PullStatus, String>)>,
-    /// What the merged ones were judged, landed or not, and why a fetch first failed (ADR 0275).
-    pub judged: Vec<crate::sessions::spaces::pulls::Judged>,
-    pub fetch_failed: Option<String>,
 }
 
 /// What a removal's checks found, once none refuses.
@@ -587,9 +572,12 @@ fn check(
 mod judge;
 mod list;
 mod reading;
+mod seen;
+pub use seen::Read;
 mod remove;
 mod snapshot;
 mod tree;
+pub use tree::{TreeFollowed, TreeRead};
 
 #[cfg(test)]
 pub use remove::Phase;

@@ -524,7 +524,8 @@ impl App {
             | Report::GithubOf { .. }
             | Report::MergedPull { .. }
             | Report::Pulls { .. }
-            | Report::WorkMerged { .. } => {
+            | Report::WorkMerged { .. }
+            | Report::Files { .. } => {
                 return Some(report);
             }
         };
