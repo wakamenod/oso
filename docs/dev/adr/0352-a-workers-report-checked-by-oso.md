@@ -459,3 +459,20 @@ the records; until then nothing shows them.
   a restart its hook, still told the old process's id, found the new oso, whose record had a gap; and a hook with another parent was
   turned away.
 - **Linux was not tried.**
+
+## Step 3, as built (2026-12-28)
+
+What section 3 reads from git, on a worktree job's thread; `unsaved` and `shared` are the app's and come with step 4, as do the tools
+that ask. Until then nothing asks.
+
+- **How many files changed since** is counted from a list, as the objects of the first read are gone by then: each file that differed
+  from the commit checked out, with its mode and its object's id, at most 2,000. Past that, `unchanged` is still told, and a change is
+  "not known: too many files differ to count them". The same holds once that commit is gone.
+- **Committing changes no file,** so it leaves `unchanged`.
+- **A file that may hold secrets** is not added to oso's copy, so a change of it alone is not told by `since`. It counts among
+  `uncommitted`.
+- **A repository of its own inside the work tree** counts among those not looked at.
+- **With no landing branch** the files are compared with `HEAD`, which shows only what is not committed. Work on `main` itself is
+  compared with the remote's `main`.
+- **Measured:** the same git runs in this repository, 37 files changed, the machine busy (load 33): 0.26 to 0.28 s, the first time
+  0.55 s.

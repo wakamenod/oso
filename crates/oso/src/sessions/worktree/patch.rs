@@ -118,7 +118,7 @@ pub fn build(repo: &Repo, worktree: &Path, state: &Path, limit: usize) -> Result
 
 /// A new directory in `scratch` for one build, named by this oso's process id: the first name
 /// not taken, as creating a directory takes one name once.
-fn fresh_dir(scratch: &Path) -> Result<PathBuf, String> {
+pub(super) fn fresh_dir(scratch: &Path) -> Result<PathBuf, String> {
     for n in 0..1000 {
         let dir = scratch.join(format!("{}-{n}", std::process::id()));
         match std::fs::create_dir(&dir) {

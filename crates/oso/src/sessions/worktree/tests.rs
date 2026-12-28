@@ -542,6 +542,7 @@ mod prepare;
 mod pulls;
 mod registry;
 mod saving;
+mod seen;
 mod stop;
 mod ties;
 mod unmerged;

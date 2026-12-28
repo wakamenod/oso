@@ -16,7 +16,7 @@ use std::sync::Arc;
 use std::time::SystemTime;
 
 use super::reading::Reading;
-use super::{Jobs, Report, TreeFollowed, TreeRead, Trust};
+use super::{Jobs, Report, Trust};
 use crate::git::{Gh, GhRepo, ListedWorktree};
 use crate::sessions::list::Worktree;
 use crate::sessions::spaces::pulls::{Judged, ReadAsked, ToJudge};
@@ -24,6 +24,28 @@ use crate::sessions::worktree::git::{self, MergedPr};
 use crate::sessions::worktree::landing::Due;
 use crate::sessions::worktree::merged::PullJudge;
 use crate::sessions::worktree::open_pulls::{self, tie};
+
+/// What a tree's read of pull requests first found (ADR 0243): the repository asked about,
+/// `HOST/OWNER/NAME`, its open pull requests, and the worktrees that those whose head branch is
+/// no worktree's by name may be of.
+#[derive(Clone, Debug)]
+pub struct TreeRead {
+    pub repo: String,
+    pub open: Vec<git::OpenPull>,
+    /// Whether `gh` gave as many as it was asked for, so that there may be more.
+    pub full: bool,
+    pub ties: Vec<tie::Tie>,
+}
+
+/// What it then found of those a space's record knows: the state of each followed up by number.
+#[derive(Clone, Debug)]
+pub struct TreeFollowed {
+    pub repo: String,
+    pub statuses: Vec<(u64, Result<crate::vcs::pr::status::PullStatus, String>)>,
+    /// What the merged ones were judged, landed or not, and why a fetch first failed (ADR 0275).
+    pub judged: Vec<Judged>,
+    pub fetch_failed: Option<String>,
+}
 
 impl Jobs {
     /// Lists the worktrees of the repository at `root`, under `trust`, for the tree; then, if
