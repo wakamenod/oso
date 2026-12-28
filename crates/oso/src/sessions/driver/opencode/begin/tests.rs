@@ -138,6 +138,23 @@ fn a_slow_start_is_said_once_and_ends_at_the_limit() {
     assert_eq!(clock.due(now + LIMIT), Some(Due::Over));
 }
 
+/// A time that came is over once it was acted on, or the loop that waits for it would never rest: at most two
+/// come at once, and the limit ends the start itself.
+#[test]
+fn no_time_that_came_stays() {
+    let now = Instant::now();
+    let at = [0, 500, 999, 1_000, 9_999, 10_000, 10_500, 119_999].map(Duration::from_millis);
+    for (refused, looked) in at
+        .iter()
+        .flat_map(|refused| at.map(|looked| (*refused, looked)))
+    {
+        let mut clock = Clock::new(now);
+        clock.waits(now + refused);
+        let _ = (clock.due(now + looked), clock.due(now + looked));
+        assert!(clock.next() > now + looked, "{refused:?} {looked:?}");
+    }
+}
+
 /// The refusal of a conversation that moved, as measured, says where it works now.
 #[test]
 fn a_conversation_that_works_elsewhere_says_where() {

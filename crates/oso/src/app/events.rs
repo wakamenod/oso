@@ -382,6 +382,11 @@ impl App {
         self.page_calls_due();
         self.take_hidden_snapshots();
         self.handover_due();
+        // A turn's end that waited for its time is one like any other, with all that follows it.
+        if self.opencode_is_due() {
+            self.after_event(event_loop);
+            self.request_redraw();
+        }
         self.sessions_due();
         self.notice_due();
         self.run_states_due();

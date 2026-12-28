@@ -52,6 +52,8 @@ const UNREADABLE: &str = "opencode asked something oso could not read whole, so 
 pub(super) struct Watch {
     /// Its start's time, until it takes messages.
     clock: Option<Clock>,
+    /// When it has something to do with no event, as the last look at it left it.
+    next: Option<Instant>,
     /// What its stream was told of the plugin's word.
     told: bool,
     /// It is being stopped, so nothing more is said or told of it.
@@ -92,6 +94,7 @@ impl Watch {
     fn new(now: Instant, own: bool) -> Self {
         Self {
             clock: Some(Clock::new(now)),
+            next: None,
             told: false,
             ended: false,
             failed: false,
@@ -390,34 +393,44 @@ impl App {
                 }
             }
         }
-    }
-
-    /// When [`App::sync_opencode`] has something to do with no event.
-    pub(in crate::app) fn opencode_deadline(&self) -> Option<Instant> {
-        let now = Instant::now();
-        let mut next = self.hosting.natives.permissions.plugins.held_until();
-        let mut by = |at: Instant| next = Some(next.map_or(at, |next| next.min(at)));
         for key in self.hosting.natives.permissions.plugins.keys() {
-            let Some(native) = self.hosting.natives.map.get(&key) else {
-                continue;
-            };
-            let Some(watch) = native.opencode.as_ref().filter(|watch| !watch.ended) else {
-                continue;
-            };
-            if native.stream.is_none() {
-                continue;
-            }
-            if let Some(clock) = &watch.clock {
-                by(clock.next());
-            }
-            if let Some(at) = watch.turning.deadline() {
-                by(at);
-            }
-            if let Some(at) = (self.hosting.natives.permissions.plugins).changes_at(key, now) {
-                by(at);
+            let next = self.next_of_opencode(key);
+            let native = self.hosting.natives.map.get_mut(&key);
+            if let Some(watch) = native.and_then(|native| native.opencode.as_mut()) {
+                watch.next = next;
             }
         }
+    }
+
+    /// Whether a time that [`App::sync_opencode`] waits for came: the look at it is one of an event's.
+    pub(in crate::app) fn opencode_is_due(&self) -> bool {
+        (self.opencode_deadline()).is_some_and(|at| at <= Instant::now())
+    }
+
+    /// When [`App::sync_opencode`] has something to do with no event. A time that came stays until then,
+    /// though [`App::next_of_opencode`] does not name one that is past.
+    pub(in crate::app) fn opencode_deadline(&self) -> Option<Instant> {
+        let plugins = &self.hosting.natives.permissions.plugins;
+        let mut next = plugins.held_until();
+        for key in plugins.keys() {
+            let native = self.hosting.natives.map.get(&key);
+            let watch = native.and_then(|native| native.opencode.as_ref());
+            let kept = (watch.filter(|watch| !watch.ended)).and_then(|watch| watch.next);
+            let times = [next, kept, self.next_of_opencode(key)];
+            next = times.into_iter().flatten().min();
+        }
         next
+    }
+
+    /// The next time that something changes for native session `key` on opencode with nothing heard.
+    fn next_of_opencode(&self, key: SessionKey) -> Option<Instant> {
+        let native = self.hosting.natives.map.get(&key)?;
+        let watch = native.opencode.as_ref().filter(|watch| !watch.ended)?;
+        native.stream.as_ref()?;
+        let plugin = (self.hosting.natives.permissions.plugins).changes_at(key, Instant::now());
+        let start = watch.clock.as_ref().map(Clock::next);
+        let times = [start, watch.turning.deadline(), plugin];
+        times.into_iter().flatten().min()
     }
 
     /// Ends native session `key`, as `why` says, in its transcript and the echo area.
