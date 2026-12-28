@@ -37,7 +37,7 @@ impl App {
         let Base::Blob(old) = picked.shape.base() else {
             return self
                 .editor
-                .message("A new file: M-x delete-file removes it");
+                .message("A new file: k in M-x git-status removes it");
         };
         let Some(old) = Id::parse(old) else {
             return self.editor.message("Not shown as text: nothing to decide");

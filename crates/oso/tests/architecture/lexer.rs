@@ -1,6 +1,7 @@
 //! A small Rust lexer for the architecture checks. It drops comments, string
 //! and character literals, lifetimes and numbers, so the checks see only
-//! identifiers and punctuation, each with its line.
+//! identifiers and punctuation, each with its line. A check of what oso says reads
+//! the string literals beside them, from [`tokenize_with_strings`].
 //!
 //! Must not depend on: the other check modules or the file system.
 
@@ -13,7 +14,7 @@ pub enum Tok {
     Punct(char),
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Token {
     pub tok: Tok,
     /// 1-based.
@@ -30,16 +31,33 @@ impl Token {
     }
 }
 
+/// A string literal: a plain one or a raw one, not one of bytes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Text {
+    /// What stands between its quotes, a plain one's escapes as they are written.
+    pub written: String,
+    /// The line of its opening quote, 1-based.
+    pub line: usize,
+    /// How many tokens stand before it.
+    pub at: usize,
+}
+
 /// The tokens of `src`.
 pub fn tokenize(src: &str) -> Vec<Token> {
+    tokenize_with_strings(src).0
+}
+
+/// The tokens of `src`, and its string literals in order.
+pub fn tokenize_with_strings(src: &str) -> (Vec<Token>, Vec<Text>) {
     let mut lexer = Lexer {
         chars: src.chars().collect(),
         pos: 0,
         line: 1,
         tokens: Vec::new(),
+        texts: Vec::new(),
     };
     lexer.run();
-    lexer.tokens
+    (lexer.tokens, lexer.texts)
 }
 
 fn is_ident_char(c: char) -> bool {
@@ -51,6 +69,7 @@ struct Lexer {
     pos: usize,
     line: usize,
     tokens: Vec<Token>,
+    texts: Vec<Text>,
 }
 
 impl Lexer {
@@ -71,13 +90,26 @@ impl Lexer {
         self.tokens.push(Token { tok, line });
     }
 
+    /// Keeps the string literal between `from` and `to`, whose quote is on `line`.
+    fn keep(&mut self, (from, to): (usize, usize), line: usize) {
+        self.texts.push(Text {
+            written: self.chars[from..to].iter().collect(),
+            line,
+            at: self.tokens.len(),
+        });
+    }
+
     fn run(&mut self) {
         while let Some(c) = self.peek(0) {
             let line = self.line;
             match c {
                 '/' if self.peek(1) == Some('/') => self.skip_line(),
                 '/' if self.peek(1) == Some('*') => self.skip_block_comment(),
-                '"' => self.skip_string(),
+                '"' => {
+                    let from = self.pos + 1;
+                    self.skip_string();
+                    self.keep((from, self.pos.saturating_sub(1).max(from)), line);
+                }
                 '\'' => self.skip_char_or_lifetime(),
                 ':' if self.peek(1) == Some(':') => {
                     self.pos += 2;
@@ -178,7 +210,16 @@ impl Lexer {
         let next = self.peek(0);
         let raw_prefix = matches!(word.as_str(), "r" | "br" | "cr");
         if raw_prefix && (next == Some('"') || self.raw_string_hashes()) {
+            let opened = self.pos;
             self.skip_raw_string();
+            if word == "r" {
+                let hashes = (self.chars[opened..].iter())
+                    .take_while(|&&c| c == '#')
+                    .count();
+                let from = opened + hashes + 1;
+                let to = self.pos.saturating_sub(hashes + 1).max(from);
+                self.keep((from, to), line);
+            }
         } else if matches!(word.as_str(), "b" | "c") && next == Some('"') {
             self.skip_string();
         } else if word == "b" && next == Some('\'') {
@@ -311,7 +352,7 @@ pub fn test_item_lines(tokens: &[Token]) -> Vec<(usize, usize)> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Tok, test_item_lines, tokenize};
+    use super::{Tok, test_item_lines, tokenize, tokenize_with_strings};
 
     fn idents(src: &str) -> Vec<String> {
         tokenize(src)
@@ -338,6 +379,20 @@ mod tests {
         let names = idents(src);
         assert!(!names.iter().any(|n| n.starts_with("hidden")), "{names:?}");
         assert!(names.contains(&"keep".to_owned()));
+    }
+
+    #[test]
+    fn string_literals_are_kept_beside_the_tokens() {
+        let src = "f(\"a \\\" b\",\n r#\"c \" d\"#, b\"no\", r\"\", 'x', \"\") // \"no\"\n";
+        let (tokens, texts) = tokenize_with_strings(src);
+        assert_eq!(tokens, tokenize(src));
+        let kept: Vec<_> = (texts.iter())
+            .map(|text| (text.written.as_str(), text.line, text.at))
+            .collect();
+        assert_eq!(
+            kept,
+            [("a \\\" b", 1, 2), ("c \" d", 2, 3), ("", 2, 5), ("", 2, 7)]
+        );
     }
 
     #[test]

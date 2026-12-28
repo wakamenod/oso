@@ -542,7 +542,7 @@ fn a_hunk_is_viewed_accepted_rejected_and_each_undone() {
     app.send_keys("N A");
     assert_eq!(
         app.state()["echo"],
-        "A new file: M-x delete-file removes it"
+        "A new file: k in M-x git-status removes it"
     );
 
     // Rejected while a.rs holds an unsaved edit: asked first, then reverted and saved whole.
