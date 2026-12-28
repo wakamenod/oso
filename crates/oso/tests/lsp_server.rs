@@ -3900,7 +3900,8 @@ fn a_code_left_out_in_a_mode_goes_from_both_kinds_of_report_of_its_files_alone()
             starts(seen, 1) == [0, 1, 2, 3] && starts(seen, 2) == template
         });
         let closed = |seen: &Seen, file: &str| {
-            let at = dir.join(file);
+            // As a URI reads back: on Windows, with no `\\?\` prefix, which `canonicalize` gives.
+            let at = oso_lsp::uri::to_path(&uri(file)).unwrap();
             seen.diagnosed
                 .iter()
                 .rev()
