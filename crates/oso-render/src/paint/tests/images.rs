@@ -76,6 +76,7 @@ fn a_devices_picture_has_the_round_corners_of_its_screen() {
         content: PaneContent::Device(DeviceView {
             frame,
             image: Some(&Picture::Still(image)),
+            finger: None,
             words: &[],
         }),
         ..pane(0, (0, 0, 5, 10), 0, Some(Face::Text), &[])
@@ -121,6 +122,7 @@ fn a_live_pictures_next_frame_is_written_over_the_last_in_one_texture() {
         let view = DeviceView {
             frame,
             image,
+            finger: None,
             words: &[],
         };
         let pane = Pane {

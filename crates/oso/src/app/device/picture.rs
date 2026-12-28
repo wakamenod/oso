@@ -10,9 +10,11 @@ use std::time::Instant;
 
 use oso_core::buffer::BufferId;
 use oso_core::frame::PixelGrid;
+use oso_device::message::Point;
 use oso_render::{DeviceFrame, PaneImage, Picture as Drawn};
 use oso_view::client::{Answer, Ask};
 
+use super::Devices;
 use super::shown::{Picture, Shown, State};
 use super::words::{Word, laid_out};
 use crate::app::App;
@@ -96,7 +98,8 @@ impl App {
         }
         let now = Instant::now();
         let mut asks = Vec::new();
-        for shown in &mut self.devices.shown {
+        let Devices { shown, touch, .. } = &mut self.devices;
+        for shown in shown {
             if !shown.framed() {
                 continue;
             }
@@ -112,7 +115,8 @@ impl App {
                     largest = Some(area);
                 }
                 let cells = (regions.text.rows, regions.text.columns);
-                if let Some(device) = drawn(shown, area, cells, now) {
+                let held = touch.held(*window, shown.buffer);
+                if let Some(device) = drawn(shown, area, cells, held, now) {
                     out.push(ImageDrawn {
                         window: *window,
                         shows: ImageShows::Device(device),
@@ -191,11 +195,13 @@ impl App {
     }
 }
 
-/// `shown` in a window of `area` pixels and `cells`, its rows and columns.
+/// `shown` in a window of `area` pixels and `cells`, its rows and columns, with the button's
+/// finger `held` there.
 fn drawn(
     shown: &Shown,
     area: (u32, u32),
     cells: (usize, usize),
+    held: Option<Point>,
     now: Instant,
 ) -> Option<DeviceDrawn> {
     let frame = DeviceFrame::fitted(area, shown.shape())?;
@@ -208,7 +214,12 @@ fn drawn(
             placed(&laid_out(&shown.says(now), (screen[2], screen[3]))?, screen)
         }
     };
-    Some(DeviceDrawn { frame, image, rows })
+    Some(DeviceDrawn {
+        frame,
+        image,
+        finger: held.map(|at| frame.place((at.x, at.y))),
+        rows,
+    })
 }
 
 /// The whole cells within `frame`'s screen, a margin at its sides left free: the first row and

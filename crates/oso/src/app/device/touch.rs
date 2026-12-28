@@ -96,6 +96,13 @@ impl Touch {
         (self.down.as_ref()).map(|down| (&down.target, down.by == By::Button))
     }
 
+    /// Where the button holds the finger on the device of `buffer` in `window`.
+    pub(super) fn held(&self, window: WindowId, buffer: BufferId) -> Option<Point> {
+        let down = (self.down.as_ref()).filter(|down| down.by == By::Button)?;
+        let on = (down.target.window, down.target.buffer);
+        (on == (window, buffer)).then_some(down.at)
+    }
+
     /// The button goes down at `at` of `target`'s screen.
     pub(super) fn presses(&mut self, target: Target, at: Point, send: &mut dyn FnMut(Sent)) {
         self.goes_down(target, at, By::Button, send);

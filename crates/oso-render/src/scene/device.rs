@@ -1,6 +1,6 @@
 //! A device's frame, its screen and the words on it (ADR 0357): two rounded boxes, the frame's and
 //! an empty screen's, with the picture over them and the words' glyphs in fixed light colours, as
-//! what is under them is black in every theme.
+//! what is under them is black in every theme. A finger's circle goes over the picture.
 //!
 //! Must not depend on: `text_pane` or `grid_pane`, `paint` or a font backend.
 
@@ -15,6 +15,8 @@ use crate::rows::Rows;
 use crate::shape::MAX_ROUNDED;
 use crate::text::Layout;
 use crate::theme::decode;
+
+mod finger;
 
 /// The colours, in sRGB: the frame, the line around it, an empty screen, its words and its keys.
 const BLACK: [u8; 3] = [0, 0, 0];
@@ -71,6 +73,9 @@ pub(super) fn draw_device<G: GlyphSource>(
     (draws.rounded).extend(around.into_iter().chain(empty).take(room));
     if let Some(picture) = view.image {
         draw_picture(draws, picture, frame, (layout, region));
+        if let Some(at) = view.finger {
+            finger::draw_finger(draws, at, frame, (layout, region));
+        }
     }
     // Undimmed, so that a key's glyphs are told by the colour they are drawn in: the frame's words
     // stay as they are in a window not in use.
@@ -142,6 +147,10 @@ mod tests {
 
     /// A pane of 20 rows of 20 px by 40 cells of 10 and what it draws in the theme at `theme`.
     fn drawn(theme: usize, image: Option<&Picture>, dim: f32) -> Scene {
+        touched(theme, image, None, dim)
+    }
+
+    fn touched(theme: usize, image: Option<&Picture>, finger: Option<[u32; 2]>, dim: f32) -> Scene {
         let words: [&[Span<'_>]; 2] = [
             &[Span {
                 text: "off",
@@ -155,6 +164,7 @@ mod tests {
         let view = DeviceView {
             frame: DeviceFrame::fitted((400, 400), (402, 874)).unwrap(),
             image,
+            finger,
             words: if image.is_some() { &[] } else { &words },
         };
         let mut device = pane(0, rect(0, 0, 20, 40), 0, PaneContent::Device(view));
@@ -183,16 +193,42 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_picture_fills_the_screen_inside_the_frame() {
-        let still = Picture::Still(PaneImage {
+    fn still() -> Picture {
+        Picture::Still(PaneImage {
             id: 1,
             version: 1,
             keep: false,
             width: 2,
             height: 4,
             pixels: vec![255; 32].into(),
-        });
+        })
+    }
+
+    #[test]
+    fn a_finger_is_a_picture_over_the_devices_around_its_point_and_none_without_a_picture() {
+        let still = still();
+        let scene = touched(0, Some(&still), Some([200, 100]), 0.0);
+        let [picture, finger] = scene.images() else {
+            panic!("the device's and the finger's");
+        };
+        let [x, y, width, height] = finger.instance.rect;
+        assert_eq!(width, height);
+        let [left, top, ..] = DeviceFrame::fitted((400, 400), (402, 874)).unwrap().screen;
+        let [screen_x, screen_y, ..] = picture.instance.rect;
+        let pane = [screen_x - left as f32, screen_y - top as f32];
+        let middle = [x + width / 2.0 - pane[0], y + height / 2.0 - pane[1]];
+        assert_eq!(middle, [200.0, 100.0]);
+        assert_eq!(finger.instance.radius, 0.0, "it is round by itself");
+        // At the pane's corner a quarter of it is left.
+        let corner = touched(0, Some(&still), Some([0, 0]), 0.0);
+        let [_, _, quarter, _] = corner.images()[1].instance.rect;
+        assert_eq!(quarter, width / 2.0);
+        assert!(touched(0, None, Some([200, 100]), 0.0).images().is_empty());
+    }
+
+    #[test]
+    fn a_picture_fills_the_screen_inside_the_frame() {
+        let still = still();
         let scene = drawn(0, Some(&still), 0.0);
         assert_eq!(scene.rounded().len(), 1, "no empty screen under it");
         let [picture] = scene.images() else {
