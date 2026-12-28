@@ -639,7 +639,8 @@ features beyond the browser (T11).
   downloads it: with none there, no server starts. On Windows, which has no owners to check
   here, the link is not followed.
 - sourcekit-lsp ([ADR 0346](adr/0346-swift.md)) starts for a trusted project alone, as every server
-  does, and **trusting a Swift project runs its code**: the server builds a package in the background,
+  does, for a Swift or an Objective-C file ([ADR 0364](adr/0364-objective-c.md)), and **trusting such a project
+  runs its code**: the server builds a package in the background,
   which runs its `Package.swift` and its plugins, and may fetch its dependencies. oso sends it
   `bypassWorkspaceTrust = true`, so it takes these files of the project with no question of its own:
   - `.bsp/*.json` names any program, by path, and the server runs it as this user;
@@ -654,6 +655,21 @@ features beyond the browser (T11).
   `XDG_CONFIG_HOME`. When the program found is the system's `/usr/bin/sourcekit-lsp` and the toolchain
   it would take is not there, by metadata alone, nothing starts, as it could open an installer. An
   Xcode project that nothing serves is told by names alone, from the file's directory up to the root.
+
+  For Objective-C it starts the `clangd` of its toolchain, never one of the project. Read from the public
+  source of both, not tried: that `clangd` takes its flags from the server, not from the project's
+  `compile_commands.json` itself, but the server reads that file, or a `compile_flags.txt`, and hands the
+  flags on. It also reads the project's `.clangd` and `.clang-tidy`. What a project can do by these, next to
+  oso's own `clangd` for C and C++:
+  - **Flags:** set them, as for oso's own. A flag can name any file of this user to be read as a header.
+  - **Plugins:** none, as in oso's own: `clangd` clears each `-fplugin` and `-load` before it parses.
+  - **A server on the network:** none, as in oso's own: `clangd` refuses an index server that a project's
+    `.clangd` names.
+  - **Another compiler to run:** by `.clangd` or the flags alone none, as in oso's own: `clangd` runs the
+    compiler a command names only for a `--query-driver`, and neither oso nor the server passes one.
+    **But `.sourcekit-lsp/config.json` can add any argument to `clangd`'s,** `--query-driver` among them, and
+    so have it run a program the project names, or ask an index server. oso's own `clangd` has no such file.
+    It is no more than `.bsp/` gives, and `bypassWorkspaceTrust = false` passes over both.
 
   `swift-bind-xcode` (`Reach::Person`) runs `xcode-build-server`, a program of others, which writes
   `buildServer.json` in the project. It is found on `PATH`, never in the project, and starts only for

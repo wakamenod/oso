@@ -11,6 +11,19 @@ use oso_core::load::decode_all;
 
 use super::*;
 
+#[test]
+fn objective_c_is_named_by_its_file() {
+    for (name, language) in [
+        ("Tide.m", "objective-c"),
+        ("TIDE.M", "objective-c"),
+        ("Tide.mm", "objective-cpp"),
+        ("Tide.h", "objective-cpp"),
+    ] {
+        let path = std::path::Path::new(name);
+        assert_eq!(language_id(Mode::ObjectiveC, path), language, "{name}");
+    }
+}
+
 /// A buffer visiting `name` in a project, loaded, its file on the disk if `there`.
 fn visited(name: &str, there: bool) -> Buffer {
     let root = if cfg!(windows) { "C:/w" } else { "/w" };

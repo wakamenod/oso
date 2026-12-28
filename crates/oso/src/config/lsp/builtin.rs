@@ -307,7 +307,7 @@ fn dart() -> Entry {
     }
 }
 
-/// sourcekit-lsp for Swift (ADR 0346).
+/// sourcekit-lsp for Swift (ADR 0346) and Objective-C (ADR 0364).
 fn sourcekit_lsp() -> Entry {
     Entry {
         // The toolchain and SDK the person chose, and where the server's own settings are.
@@ -326,7 +326,11 @@ fn sourcekit_lsp() -> Entry {
         xcode: true,
         // It builds a module again only once told that a file of it changed.
         watches: true,
-        ..entry("sourcekit-lsp", &[Mode::Swift], &["sourcekit-lsp"])
+        ..entry(
+            "sourcekit-lsp",
+            &[Mode::Swift, Mode::ObjectiveC],
+            &["sourcekit-lsp"],
+        )
     }
 }
 

@@ -1,6 +1,6 @@
 # 0364. Objective-C
 
-- Status: Accepted (the author, 2026-12-26), with the answers below. Steps 1 to 3 are built.
+- Status: Accepted (the author, 2026-12-26), with the answers below. Steps 1 to 4 are built.
 - Date: 2026-12-26
 
 ## Context
@@ -30,7 +30,7 @@ The author asked on 2026-12-26 for Objective-C. A `.m` or `.mm` file opened in F
     C++'s classes and namespaces. A method is listed as it is written, `setObject:(id)a forKey:`.
   - **What a message says** is a function's name: in `[…]`, a name before a `:`, or the last one before the `]`.
   - **Each branch of an `#if`** starts with the brackets the first one did, and a class with none, so what one of those leaves open spoils nothing after it.
-- **`sourcekit-lsp`** (Q7), which oso has for Swift.
+- **`sourcekit-lsp`** (Q7), which oso has for Swift: one server for the files of both in a project. It starts for a trusted project alone.
 - **Indentation** by C++'s rules ([ADR 0215](0215-indenting-ruby-c-c-plus-plus-and-bash.md)), four columns, with what is Objective-C's own (the author, 2026-12-27):
   - **A message and a method over lines** line up by their colons.
   - **When the first part starts a line of its own,** the next ones go to its column.
@@ -62,7 +62,9 @@ The rule for `.h` is last, as a header has colours, indentation and `clangd` in 
 - A list of files knows only names, so it shows a MATLAB file as Objective-C.
 - `#pragma mark` is coloured but not in the outline: moves by defun would stop at it.
 - What a macro stands for is not known: a class or a function that one writes is not listed.
-- The mode has no server until the next step.
+- A trusted project that has a `.m` or `.mm` file runs its code once one is opened, as a Swift package's does, also if it was trusted before this step.
+- With no compile flags the server guesses them, and holds back the errors it finds (read from its source).
+- A header is C++ until step 5, so a project may run `clangd` beside `sourcekit-lsp`.
 - `@interface`, `@property`, a method and `@end` go to column 0. A class's variables in `{ }` go one level in, and `@private` and its kin to the `{`'s column, which is oso's own choice, not asked about.
 - Lines in `@{ }` and `@[ ]` go one level in from the line the opener ends, which is oso's own choice too.
 - A part whose name is too long for the colons goes as far left as it can: a method's to column 0, a message's to the column of its line.
