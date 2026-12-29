@@ -58,7 +58,11 @@ pub(in crate::app::sessions::hosting::native) type Stood = Vec<(Reference, Refer
 
 impl Read {
     fn of(text: &str, id: BufferId, revision: u64) -> Self {
-        let names = send::names(text);
+        // A shell command's `@` is its own (ADR 0374).
+        let names = match send::shell::command(text) {
+            Some(_) => Names::default(),
+            None => send::names(text),
+        };
         let command = starts_command(text.trim_start().chars()) && side::typed(text).is_none();
         // What is put after it would be inside.
         let refuses = if command || names.named.is_empty() {

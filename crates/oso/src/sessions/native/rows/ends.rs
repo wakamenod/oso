@@ -50,8 +50,12 @@ impl Rows {
 
     /// The row of the newest end that came, unless a message came after it.
     fn newest_end_row(&self) -> Option<usize> {
-        let at = (self.rows.iter())
-            .rposition(|row| !matches!(row.kind, Kind::Note(_) | Kind::Compacted { .. }))?;
+        let at = (self.rows.iter()).rposition(|row| {
+            !matches!(
+                row.kind,
+                Kind::Note(_) | Kind::Shelled(_) | Kind::Compacted { .. }
+            )
+        })?;
         matches!(self.rows[at].kind, Kind::Result(_)).then_some(at)
     }
 

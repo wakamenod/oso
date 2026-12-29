@@ -28,7 +28,12 @@ impl Rows {
     /// Whether any row is of the conversation: a note of oso's, or a line that did not read,
     /// is not.
     pub fn holds_conversation(&self) -> bool {
-        (self.rows.iter()).any(|row| !matches!(row.kind, Kind::Note(_) | Kind::Unreadable(_)))
+        (self.rows.iter()).any(|row| {
+            !matches!(
+                row.kind,
+                Kind::Note(_) | Kind::Shelled(_) | Kind::Unreadable(_)
+            )
+        })
     }
 
     /// The ids of the session's own newest messages, the newest first: those its transcript's

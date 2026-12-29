@@ -14,6 +14,8 @@
 //!   ends, as if its buffer were killed, once its project is no longer trusted.
 //! - A run of `compile` (ADR 0361, `runs`) is one of these commands too, in a buffer of its own:
 //!   what ends an `M-&`, and what names it as oso quits or restarts, holds for it.
+//! - A command from a session's composer (ADR 0374) is one too, in a hidden buffer of its own that its
+//!   session keeps: `composer::shell` starts it, and is told what it wrote and how it ended.
 //! - An output buffer killed while its command runs ends it, as `C-g` does; quitting oso ends
 //!   every command's group at once.
 //! - When a command ends, each listing of the directory it ran in is listed again.
@@ -275,6 +277,35 @@ impl App {
         self.start_run(job, output, None)
     }
 
+    /// Starts `command` of a session's composer in `directory`, its output streamed into `output`
+    /// (ADR 0374); whether it started, which is said if not.
+    pub(super) fn start_composer_command(
+        &mut self,
+        command: String,
+        directory: PathBuf,
+        output: BufferId,
+    ) -> bool {
+        if self.too_many_async() {
+            return false;
+        }
+        self.editor.set_shell_run_command(output, command.clone());
+        let job = Job {
+            project: None,
+            said: command.clone(),
+            what: What::Shell(command),
+            directory,
+            compiling: None,
+        };
+        self.start_run(job, output, None)
+    }
+
+    /// Stops the command that runs in `buffer`, at once with `kill`.
+    pub(super) fn stop_command_in(&self, buffer: BufferId, kill: bool) {
+        if let Some(run) = self.shells.runs.iter().find(|run| run.buffer == buffer) {
+            run.send(if kill { Control::Kill } else { Control::Stop });
+        }
+    }
+
     /// Starts `job`'s thread, writing in `output`; whether it started.
     fn start_run(&mut self, job: Job, output: BufferId, sync: Option<Sync>) -> bool {
         let Job {
@@ -365,6 +396,7 @@ impl App {
                     self.editor.run_told(buffer, std::time::SystemTime::now());
                 } else {
                     self.editor.append_shell_output(buffer, &text.text);
+                    self.composer_command_wrote(buffer, None);
                 }
                 self.request_redraw();
             }
@@ -496,8 +528,10 @@ impl App {
         if !rest.is_empty() && !rest.ends_with('\n') {
             rest.push('\n');
         }
-        rest.push_str(&text::async_end_line(end));
         self.editor.append_shell_output(run.buffer, &rest);
+        self.composer_command_wrote(run.buffer, Some(end));
+        self.editor
+            .append_shell_output(run.buffer, &text::async_end_line(end));
         self.editor
             .echo_withheld_text(text::async_end_said(&run.said, end));
     }

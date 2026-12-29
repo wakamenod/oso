@@ -231,6 +231,10 @@ impl App {
         if let Some(draft) = native.composing.buffer {
             self.editor.kill_buffer(draft);
         }
+        // Their commands end with them (ADR 0374).
+        for id in native.composing.command_buffers() {
+            self.editor.remove_internal_buffer(id);
+        }
         // An internal buffer no kill takes away.
         for id in [native.line, native.questions].into_iter().flatten() {
             self.editor.remove_internal_buffer(id);
@@ -278,6 +282,7 @@ impl App {
         self.sync_native_widths();
         // After the widths: the queue's rows are cut to the width they are drawn for.
         self.sync_queue_looks();
+        self.sync_composer_commands();
         self.sync_recaps();
         self.sync_restart_resumes();
     }

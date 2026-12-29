@@ -3099,6 +3099,21 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     a send that stopped, that stands for what the row last said. A buffer that may hold secrets gives
     its place alone, and none of its diagnostics. Places, code and messages are escaped as above, and
     what is sent holds no name that a second pass would read.
+- A draft in a native session's composer that begins with `!` is a shell command
+  ([ADR 0374](adr/0374-a-shell-command-from-the-composer.md)), run as `M-!`'s are, by the person's shell and with none of the
+  agent's permissions.
+  - The text alone never runs at one press: the person's own key must have put the `!` there, which the dispatcher marks as
+    it is typed. A paste, a dictation, an undo, a macro, a past message, a restart's draft or text of oso's own leaves no mark. Its
+    first press says what would run and where, and only a next one, with the draft unchanged, runs it. The history's file is
+    one of these, as any process of the person's can write to it.
+  - A held key's repeat and a macro's play are no such press. A command that the composer does not show whole, or that holds
+    a control, bidirectional or invisible character, is told first too, however it was typed.
+  - oso puts none of its own text into a `!` draft, nor any that would make a draft one (`composer/composed.rs`).
+  - Only the composer's send looks for a `!`. An agent cannot change a composer, and a brief, a wake, another session's
+    message, a review's question and a queued message go by other paths, as text.
+  - The command and its output are withheld from agents, in the conversation, in its buffer and in the echo area. The
+    buffer is named after the session, as a refused restart tells an agent that name. A command that looks like it holds a secret is not
+    written to the history's file. While it runs, any program of the person's can read it among the processes.
 - The agent channel's `diagnostics` (ADR 0138, step 11) gives the servers' text to the agent
   escaped as above, the messages, sources and codes and the paths a server names alike, at most
   500 entries and 40 KiB, made off the UI thread. It refuses a buffer that may hold secrets or

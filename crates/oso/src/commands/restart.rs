@@ -71,7 +71,8 @@ fn question(editor: &Editor, carries: bool) -> Option<String> {
         what.push(format!("git runs in {}", names(&runs)));
     }
     if !shells.is_empty() {
-        what.push(format!("a shell command runs in {}", names(&shells)));
+        let shells = super::session::running(editor, &shells);
+        what.push(format!("a shell command runs in {shells}"));
     }
     if !apps.is_empty() {
         what.push(format!("a Flutter app runs in {}", names(&apps)));

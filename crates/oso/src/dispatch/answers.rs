@@ -26,7 +26,7 @@ impl Dispatcher {
             () if !ANSWERS.contains(&name) => return None,
             () if macro_runs => MACRO,
             () if self.runs_held => HELD,
-            () if self.key_repeats => REPEATS,
+            () if self.presses.repeats => REPEATS,
             () => return None,
         };
         Some(ExecuteError::Failed {
@@ -55,7 +55,7 @@ impl Dispatcher {
 
     /// Whether the key handled next is the repeat of one held down, as the host was told.
     pub fn set_key_repeats(&mut self, repeats: bool) {
-        self.key_repeats = repeats;
+        self.presses.repeats = repeats;
     }
 
     /// Runs `run`, which handles input held until now.

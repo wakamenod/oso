@@ -1421,6 +1421,9 @@ The UI thread never blocks on I/O or parsing:
   and put in by `sessions/send/expanded.rs`, both pure, as the message is sent, from what
   `commands/agent_sessions/references.rs` reads of the editor. `composer/references.rs` stops a send
   whose names the person was not told of (ADR 0373);
+  a draft that begins with `!` is no message but a shell command
+  ([ADR 0374](adr/0374-a-shell-command-from-the-composer.md)): `dispatch/slash/sign.rs` marks a typed `!`, `sessions/send/shell.rs`, pure, says
+  what a press does, and `composer/shell.rs` runs it by `app/shell_command.rs` and keeps its row;
   `App::send_to_session` does so and shows the session. The submits, for a review's question
   the person confirmed in oso's prompt (`review-ask`, ADR 0163), are `App::submit_paste`, an
   Enter of its own after the same refusals, and a native session's `App::send_confirmed`, which

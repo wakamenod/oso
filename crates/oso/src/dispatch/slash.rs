@@ -15,6 +15,9 @@ use super::Dispatcher;
 use crate::commands::agent_sessions::{SLASH_LIST, composer_argument};
 
 mod references;
+mod sign;
+
+pub(super) use sign::Presses;
 
 /// The command whose prompt lists the slash commands.
 const SLASH_COMMAND: &str = "native-composer-command";
@@ -23,6 +26,7 @@ impl Dispatcher {
     /// After command `id` ran: the person's `/` that left the composer holding only it opens
     /// the slash commands' prompt.
     pub(super) fn complete_slash(&mut self, editor: &mut Editor, id: CommandId) -> Effects {
+        self.note_sign(editor, id);
         let listed = self.complete_reference(editor, id);
         if listed.redraw {
             return listed;

@@ -129,6 +129,17 @@ pub(in crate::app) fn async_end_line(end: &End) -> String {
     }
 }
 
+/// How `end` is said on the row of a composer's command (ADR 0374), and whether it ended well.
+pub(in crate::app) fn row_end(end: &End) -> (bool, String) {
+    match end {
+        End::Code(0) => (true, "done".to_owned()),
+        End::Code(code) => (false, format!("exit {code}")),
+        End::Signal(name) => (false, format!("killed by {name}")),
+        End::Stopped | End::Cut => (false, "stopped".to_owned()),
+        End::Failed(why) => (false, format!("could not start: {why}")),
+    }
+}
+
 /// What the echo area says as an `M-&` ends: `COMMAND: finished.`, the command cut to
 /// [`MAX_COMMAND_SAID`] characters.
 pub(in crate::app) fn async_end_said(command: &str, end: &End) -> String {

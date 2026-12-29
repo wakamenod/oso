@@ -1,5 +1,5 @@
 //! What stands after a native session's rows in its transcript, at its end (ADR 0182, "The
-//! block"): the messages being sent (ADR 0165), a compaction under way, the queue's rows, then the block of the request that waits for the person, each part
+//! block"): the messages being sent (ADR 0165), the person's shell commands (ADR 0374), a compaction under way, the queue's rows, then the block of the request that waits for the person, each part
 //! with runs of its own. What draws, counts, colours or finds what stands there goes through
 //! here.
 //!
@@ -21,6 +21,8 @@ pub type Run = (usize, Option<Highlight>);
 pub enum Part {
     /// The messages oso sent that the CLI has not replayed (ADR 0165).
     Sending,
+    /// The person's shell commands that run, or that ended while the turn goes on (ADR 0374).
+    Shell,
     /// The line of a compaction under way (ADR 0165, "A compaction under way").
     Working,
     /// The rows of the messages that wait (ADR 0165, step 2).
@@ -33,8 +35,9 @@ pub enum Part {
 }
 
 impl Part {
-    const ALL: [Self; 5] = [
+    const ALL: [Self; 6] = [
         Self::Sending,
+        Self::Shell,
         Self::Working,
         Self::Queue,
         Self::Title,
@@ -118,8 +121,9 @@ mod tests {
     }
 
     /// The parts, each with a highlight of its own.
-    const PARTS: [(Part, Highlight); 5] = [
+    const PARTS: [(Part, Highlight); 6] = [
         (Part::Sending, Highlight::SessionPrompt),
+        (Part::Shell, Highlight::SessionIconShell),
         (Part::Working, Highlight::SessionWorking),
         (Part::Queue, Highlight::SessionQuiet),
         (Part::Title, Highlight::RequestTitle),
@@ -144,14 +148,14 @@ mod tests {
             let (part, highlight) = PARTS[part];
             tail.put(part, text.to_owned(), runs(text, highlight))
         };
-        assert_eq!(put(&mut tail, 4, "  ls\n"), Some(0..0));
-        assert_eq!(put(&mut tail, 3, "\n⚠ asks\n"), Some(0..0));
-        assert_eq!(put(&mut tail, 2, "Queued (1)\n"), Some(0..0));
-        assert_eq!(put(&mut tail, 2, "Queued (1)\n"), None);
+        assert_eq!(put(&mut tail, 5, "  ls\n"), Some(0..0));
+        assert_eq!(put(&mut tail, 4, "\n⚠ asks\n"), Some(0..0));
+        assert_eq!(put(&mut tail, 3, "Queued (1)\n"), Some(0..0));
+        assert_eq!(put(&mut tail, 3, "Queued (1)\n"), None);
         assert_eq!(put(&mut tail, 0, "…  a\n"), Some(0..0));
-        assert_eq!(put(&mut tail, 1, "… 3s\n"), Some(7..7));
+        assert_eq!(put(&mut tail, 2, "… 3s\n"), Some(7..7));
         let places = PARTS.map(|(part, _)| tail.place(part));
-        assert_eq!(places, [0..7, 7..14, 14..25, 25..35, 35..40]);
+        assert_eq!(places, [0..7, 7..7, 7..14, 14..25, 25..35, 35..40]);
         assert_eq!(at(&tail, 13), Some((Part::Working, 6)));
         assert_eq!(at(&tail, 24), Some((Part::Queue, 10)));
         assert_eq!(at(&tail, 25), Some((Part::Title, 0)));
@@ -159,12 +163,16 @@ mod tests {
         assert_eq!((at(&tail, 40), tail.len()), (None, 40));
         let all: Vec<Run> = tail.runs().collect();
         let wanted =
-            [(7, 0), (7, 1), (11, 2), (10, 3), (5, 4)].map(|(len, at)| (len, Some(PARTS[at].1)));
+            [(7, 0), (7, 2), (11, 3), (10, 4), (5, 5)].map(|(len, at)| (len, Some(PARTS[at].1)));
         assert_eq!(all, wanted);
+        // A command stands under what is sent (ADR 0374).
+        assert_eq!(put(&mut tail, 1, "! ls\n"), Some(7..7));
+        assert_eq!(at(&tail, 7), Some((Part::Shell, 0)));
+        assert_eq!(put(&mut tail, 1, ""), Some(7..12));
         // A second more is as long: only its bytes change.
-        assert_eq!(put(&mut tail, 1, "… 4s\n"), Some(7..14));
-        assert_eq!(put(&mut tail, 1, ""), Some(7..14));
-        assert_eq!(put(&mut tail, 2, ""), Some(7..18));
+        assert_eq!(put(&mut tail, 2, "… 4s\n"), Some(7..14));
+        assert_eq!(put(&mut tail, 2, ""), Some(7..14));
+        assert_eq!(put(&mut tail, 3, ""), Some(7..18));
         assert_eq!(put(&mut tail, 0, ""), Some(0..7));
         assert_eq!(at(&tail, 0), Some((Part::Title, 0)));
     }
@@ -176,7 +184,7 @@ mod tests {
         let id = editor.add_native_session_buffer("*claude: s*");
         editor.show(id);
         let mut tail = Tail::default();
-        for (at, text) in [(3, "\n"), (4, "\n"), (3, "\n\n")] {
+        for (at, text) in [(4, "\n"), (5, "\n"), (4, "\n\n")] {
             let (part, highlight) = PARTS[at];
             if text == "\n\n" {
                 editor.current_mut().0.selections.move_primary(1);
@@ -225,7 +233,7 @@ mod tests {
             for change in changes {
                 // The person goes to a row under the title; the end follows, which is no place.
                 let body = tail.place(Part::Body);
-                let its = texts[4].split_inclusive('\n').take(row).map(str::len).sum::<usize>();
+                let its = texts[Part::Body as usize].split_inclusive('\n').take(row).map(str::len).sum::<usize>();
                 let held = (its < body.len() && body.start > tail.place(Part::Title).start).then_some(its);
                 let goes = held.map_or(rows.len() + tail.len(), |at| rows.len() + body.start + at);
                 editor.current_mut().0.selections.move_primary(goes);

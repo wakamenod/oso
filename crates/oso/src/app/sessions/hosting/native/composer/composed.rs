@@ -17,6 +17,8 @@
 //!   edits, or writes, into a command is theirs.
 //! - What goes at a draft's end never joins it, and nothing of Claude's goes after a command,
 //!   as its argument.
+//! - Nothing of oso's goes into a `!` command, nor makes a draft one, as the person's shell would
+//!   run it (ADR 0374).
 
 use oso_core::buffer::{Buffer, BufferId, Mode, Replacement};
 use oso_core::editor::Editor;
@@ -58,6 +60,13 @@ fn makes_command(driver: Driver, before: &str, text: &str, after: &str) -> Optio
         return None;
     }
     driver.refuses_composed(&format!("{text}{after}"))
+}
+
+/// Whether `text`, escaped, put in after `before`, would be part of a shell command (ADR 0374):
+/// of the person's, or one that it makes.
+fn in_shell_command(before: &str, text: &str) -> bool {
+    let first = if before.is_empty() { text } else { before };
+    send::shell::command(first).is_some()
 }
 
 /// `text`, escaped, as it goes at the end of `buffer`, a session's composer, or why it does
@@ -186,14 +195,17 @@ impl App {
             .map(|window| window.selections.primary().cursor);
         let at = cursor.map_or(len, |cursor| cursor.min(len));
         let after: String = buffer.text().chunks_in_range(at..len).collect();
+        let before: String = buffer.text().chunks_in_range(0..at).collect();
         let driver = self.hosting.natives.map[&key].driver;
-        if let Outgoing::Composed(text) = text {
-            let before: String = buffer.text().chunks_in_range(0..at).collect();
-            if let Some(why) = makes_command(driver, &before, text, &after) {
-                return Err(format!("{why}: nothing was put in"));
-            }
+        if let Outgoing::Composed(text) = text
+            && let Some(why) = makes_command(driver, &before, text, &after)
+        {
+            return Err(format!("{why}: nothing was put in"));
         }
         let text = text.escaped(driver, after.chars().next());
+        if in_shell_command(&before, &text) {
+            return Err("The draft would run it in a shell: nothing was put in".to_owned());
+        }
         if len.saturating_add(text.len()) > MAX_MESSAGE {
             return Err(too_much());
         }
@@ -285,6 +297,23 @@ mod tests {
         assert!(!opencode("", "a.rs:3", "/init"));
         // Claude Code's is escaped.
         assert!(!on(Driver::Claude, "", "/init", ""));
+    }
+
+    #[test]
+    fn nothing_of_osos_goes_into_a_shell_command_nor_makes_one() {
+        for before in ["!", "! ls ", "!ls\n"] {
+            assert!(in_shell_command(before, "a.rs:3"), "{before:?}");
+        }
+        // opencode's text has no escape.
+        for driver in [Driver::Claude, Driver::Opencode] {
+            let text = Outgoing::Composed("!ls").escaped(driver, None);
+            let makes_one = driver == Driver::Opencode;
+            assert_eq!(in_shell_command("", &text), makes_one, "{driver:?}");
+            assert!(!in_shell_command("see ", &text));
+        }
+        // Before the person's `!`, which then begins nothing; and after one sent as text.
+        assert!(!in_shell_command("", "a.rs:3 "));
+        assert!(!in_shell_command(" ! ls ", "a.rs:3"));
     }
 
     #[test]

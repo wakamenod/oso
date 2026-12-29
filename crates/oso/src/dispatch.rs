@@ -27,7 +27,7 @@ mod buffers;
 pub use crate::terminal::route::ToProgram as TerminalSend;
 pub use agent::{Unshowable, unshowable};
 pub use args::Given;
-pub(crate) use buffers::{picked_kind, size};
+pub(crate) use buffers::{abbreviated, picked_kind, size};
 mod clipboard;
 mod describe;
 mod device;
@@ -165,8 +165,8 @@ pub struct Dispatcher {
     binding_waits: bool,
     /// What runs now was held until now, and answers no request (ADR 0182).
     runs_held: bool,
-    /// The key being handled is the repeat of one held down.
-    key_repeats: bool,
+    /// Whether the key being handled, and the last command, are the person's press.
+    presses: slash::Presses,
     /// A command ran for the agent channel since the host last asked: what it queued is the
     /// agent's, so the saves it queued are checked as the channel's (ADR 0108).
     ran_for_agent: bool,
@@ -244,7 +244,7 @@ impl Dispatcher {
             code_actions_wait: false,
             binding_waits: false,
             runs_held: false,
-            key_repeats: false,
+            presses: slash::Presses::default(),
             ran_for_agent: false,
             terminal_keys: std::collections::HashMap::new(),
             terminal_sends: Vec::new(),

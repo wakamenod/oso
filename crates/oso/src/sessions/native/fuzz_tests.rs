@@ -162,6 +162,7 @@ fn only_oso_stands_first(row: &Row, rendered: &Rendered) -> bool {
             Kind::Thinking { .. } => &["… ", "· ", "▸ ", "▾ "],
             Kind::Tools(_) => &["… ", "✗ ", "· ", "▸ ", "▾ ", GUIDE],
             Kind::Compacted { .. } => &["──"],
+            Kind::Shelled(_) => &["! "],
             Kind::Unreadable(_) => &["⚠ "],
         };
         let stands = first.trim().is_empty() || own == "│" || said.contains(&first.as_str());
