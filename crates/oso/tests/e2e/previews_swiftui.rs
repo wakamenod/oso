@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use super::config::set_mode;
 use super::harness::{App, Scratch, process_exists};
 use super::images::{PICTURES, bmp};
-use super::previews_compose::{SIZE, has_picture, list_says, wait_for_colour};
+use super::previews_compose::{SIZE, has_picture, list_says, started_once, wait_for_colour};
 use super::starts::{project, record_line};
 
 const RED: [u8; 3] = [255, 0, 0];
@@ -67,6 +67,7 @@ impl Flow {
         set_mode(scratch.path(), 0o700);
         let xcrun = scratch.write("tool/xcrun", XCRUN.as_bytes());
         set_mode(&xcrun, 0o755);
+        started_once(&xcrun);
         scratch.write("tool/mode", b"draws");
         scratch.write("tool/red.bmp", &bmp(SIZE, RED));
         scratch.write("tool/blue.bmp", &bmp(SIZE, BLUE));

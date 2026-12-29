@@ -7,13 +7,13 @@
 //! does: it builds nothing and reaches nothing.
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
 use super::config::set_mode;
-use super::harness::{App, Scratch, process_exists};
+use super::harness::{App, Scratch, output_of, process_exists};
 use super::images::{PICTURES, bmp};
 use super::png::{PICTURE_LEVELS, near};
 use super::starts::{project, record_line};
@@ -26,8 +26,10 @@ const CODE: &str =
     "package a\n\n@Preview\n@Composable\nfun Card() {}\n\n@Preview\n@Composable\nfun Other() {}\n";
 
 /// `android`: a line in `log` for each start, then what `mode` says: a slow one, a build that
-/// fails, the two pictures of `@PreviewLightDark`, or a picture, blue once the code says so.
+/// fails, the two pictures of `@PreviewLightDark`, or a picture, blue once the code says so. With no
+/// argument it does nothing.
 const ANDROID: &str = r#"#!/bin/sh
+[ $# = 0 ] && exit
 here=$(dirname "$0"); while [ $# -gt 0 ]; do case $1 in --fqn) of=$2;; --output) out=$2;; esac; shift; done
 echo "$of $$" >> "$here/log"
 case $(cat "$here/mode") in
@@ -54,6 +56,7 @@ impl Flow {
         set_mode(scratch.path(), 0o700);
         let android = scratch.write("tool/android", ANDROID.as_bytes());
         set_mode(&android, 0o755);
+        started_once(&android);
         scratch.write("tool/mode", b"draws");
         scratch.write("tool/red.bmp", &bmp(SIZE, RED));
         scratch.write("tool/blue.bmp", &bmp(SIZE, BLUE));
@@ -117,6 +120,13 @@ impl Flow {
         assert_eq!(log.len(), count, "{log:?}");
         log[count - 1].clone()
     }
+}
+
+/// Starts the stand-in at `path` once with no argument, before oso does: macOS checks a new file as it
+/// first runs, which took 9 s once and may take longer than a flow waits for a picture.
+pub(super) fn started_once(path: &Path) {
+    let path = path.to_str().expect("the scratch folder's name is text");
+    output_of("sh", &["-c", "\"$0\"", path]).expect("the stand-in does nothing");
 }
 
 /// The list is shown, and says `words`. It is the selected window's buffer.
