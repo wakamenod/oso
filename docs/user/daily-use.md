@@ -639,7 +639,7 @@ typescript-language-server for a TypeScript before 7 (the project's in `node_mod
 one on `PATH`) or `tsc --lsp` for TypeScript 7 or a project with none (the project's, or the one
 on `PATH`, unless that one is before 7, when typescript-language-server on `PATH` runs instead; Vue files are below),
 texlab, sourcekit-lsp for Swift and Objective-C, taplo, marksman, ruby-lsp, clangd for C and C++, and bash-language-server
-for shell scripts but zsh's, ty and ruff for Python, the Dart SDK's own server, jdtls for Java, kotlin-lsp for Kotlin, `phpantom_lsp` for PHP and Blade and `lemminx` for XML (all below). One that is not installed is said once. ruby-lsp writes `.ruby-lsp/` into the project and
+for shell scripts but zsh's, ty and ruff for Python, the Dart SDK's own server, jdtls for Java, kotlin-lsp for Kotlin, haskell-language-server for Haskell, `phpantom_lsp` for PHP and Blade and `lemminx` for XML (all below). One that is not installed is said once. ruby-lsp writes `.ruby-lsp/` into the project and
 installs its own gems there with Bundler, which can reach rubygems.org. bash-language-server
 runs ShellCheck and shfmt when they are on `PATH`, and oso says once a project which one is not
 installed. clangd reads the project's `compile_commands.json` (CMake writes one with
@@ -816,6 +816,32 @@ project uses it; on a function's it finds nothing. Agents cannot read these buff
 `JAVA_HOME` is not passed on; `env = ["JAVA_HOME"]` in `[lsp.servers.kotlin-lsp]` passes it, for a build that
 needs an older Java. Builds of the server are reported to stop working some weeks after their release: `*LSP*`
 then shows what it says as it ends, and `brew upgrade` gets a new one. oso was tried with it on macOS.
+
+For a Haskell file, the server is `haskell-language-server`, by the `haskell-language-server-wrapper` on
+`PATH`; oso does not install it. It needs `ghc`, and `cabal` or `stack`, on `PATH` too, and a build of the
+server for the very GHC your project uses. If none fits, the echo area shows what the server says, and it does
+nothing more. Before you trust a Haskell project, know this:
+
+- **Opening a Haskell file in a trusted project runs its code.** The server runs the project's build with Cabal or
+  Stack, any program its `hie.yaml` names, and the Template Haskell in its files. That may download packages and,
+  with Stack, a compiler. Trust only what you would build yourself. In a restricted project nothing starts.
+- **It takes about 1.3 GB of memory** for a project, however small, and each worktree is one. While it loaded a
+  bigger one, it and the programs it ran took 5.5 GB for a moment.
+- **It checks the files you open,** not the whole project.
+- **Its caches** are in `hie-bios` and `ghcide` in `~/.cache`, or in `XDG_CACHE_HOME`, and stay there when the project is gone.
+- **`M-.` stays in the project:** it does not open a library's code.
+- **A `.hsc` file** gets no server.
+
+Its style hints, from `hlint`, are among the errors and warnings. To turn them off:
+
+```toml
+[lsp.servers.haskell-language-server.options.plugin.hlint]
+globalOn = false
+```
+
+With Stack's own defaults the server asks the network for a list of compilers even when the right one is
+installed. `system-ghc: true` and `install-ghc: false` in your own Stack configuration make it use yours.
+oso was tried with version 2.15.0.0 and GHC 9.12.4 on macOS.
 
 For an SQL file, the server is `sql-language-server`, the one on `PATH`, then `~/.local/bin`'s, never
 one from the project. It is the program from

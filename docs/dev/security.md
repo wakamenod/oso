@@ -798,6 +798,24 @@ features beyond the browser (T11).
   jdtls's, but one for a root: a second server waits up to 15 s for it, unless it is
   stopped or the project's trust is taken back meanwhile. The server keeps its index, which holds
   the project's names, in the user's cache directory, wherever oso points it; oso does not remove that.
+- haskell-language-server ([ADR 0375](adr/0375-haskell.md)), Haskell's server, starts for a trusted project alone,
+  as every server does, from `PATH`, never from the project. **Trusting a Haskell project means that opening a file
+  of it runs its code,** at every start of the server and with no question:
+  - the project's build, by Cabal or Stack, with what a `Setup.hs` or a `configure` does;
+  - any program or shell line that its `hie.yaml` names;
+  - the Template Haskell in its files and in its packages, each time a file is checked. It may do what the person may.
+
+  No setting of the server that stops this was found.
+  - The build may download packages. With Stack, the server runs `stack setup`, which may download and install the
+    compiler the project names.
+  - An agent that can write in a trusted project can write such code, and the server runs it as it checks the file
+    or at its next start.
+  - oso turns off the server's `eval`, which offers to run the code in a comment, and has it check only what is open.
+  - A server's question is shown and gets none of its choices, so oso takes no offer of its own accord.
+
+  It gets the base variables and those that say where the person's compilers, packages, settings and caches are
+  (`GHCUP_*`, `CABAL_*`, `STACK_*`, `HIE_BIOS_CACHE_DIR` and `XDG_*`), and is told of files changed on disk. It keeps
+  its builds and an index of the project's code in the user's cache directory. oso does not remove them.
 - sql-language-server ([ADR 0348](adr/0348-sql.md)), SQL's server, starts for a trusted project alone,
   as every server does, from `PATH` or `~/.local/bin`, never from the project, with the base variables
   alone. It reads the project's `.sql` files. By its documentation it reads no settings from the

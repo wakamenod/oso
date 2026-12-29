@@ -8,6 +8,7 @@ use oso_core::buffer::Mode;
 use serde_json::json;
 
 mod docker;
+mod haskell;
 mod hints;
 mod java;
 mod just;
@@ -265,7 +266,8 @@ fn bad_values_are_reported_and_left_out() {
             "just-lsp",
             "docker-langserver",
             "jdtls",
-            "kotlin-lsp"
+            "kotlin-lsp",
+            "haskell-language-server"
         ],
         "only the built-in table: none of the bad ones"
     );
