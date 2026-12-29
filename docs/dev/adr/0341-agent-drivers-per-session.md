@@ -1210,8 +1210,9 @@ with 2.6.7). The points below are the implementation's.
   profile that exports one of these variables itself still outranks oso (section 4). It writes one row into opencode's
   database: when the project was last used.
 - **It is the program that the one at work runs,** as the system names it, of the process proven by its ID and its start, and
-  proven again once the name is read. Another version is not started, as it could change the database under the one at
-  work: `--version` says it before, and the answer to `initialize` again.
+  proven again once the name is read. So where `[sessions] opencode` names a wrapper, the wrapper is not run for the reading: the
+  opencode that it started is (the author, 2026-12-29). Another version is not started, as it could change the database under
+  the one at work: `--version` says it before, and the answer to `initialize` again.
 - **It starts under a resume's trust,** judged anew for each reading and looked at before each of the two starts, and never in a
   space's directory. `acp` starts through the person's login shell, as each start does, and `--version` with no shell.
 - **It ends** once it answered, or after 30 s: its input closes, its group gets `SIGTERM`, and 2 s later `SIGKILL`. One
@@ -1664,6 +1665,18 @@ with Claude Code, whose call asks once. The agent then said that the person had 
   without what the call would do.
 
 Read in opencode 2.6.7's source: it sends the requests of a session one at a time, the next once the last is answered.
+
+## A worker reports unasked, and a turn that a denial ended says so (2026-12-29)
+
+- **`session_report` goes unasked in a session that another session started,** as it does for Claude Code (ADR 0352, section 8; the
+  author, 2026-12-29). It is the one tool of oso's that changes something and does so; an answer of 2026-12-27 had left only those
+  that read. A policy allows it for such a session alone, and the plugin's list has its name. In any other session it asks, and oso
+  refuses it. With `opencode_permissions = "own"` opencode's configuration decides, which no agent's start has.
+- **A turn that opencode ended because the person denied a request says so,** in a row (the author, 2026-12-29): "opencode ended the
+  turn because you denied its request. To let it go on, deny with a reason: C-c D". opencode stops the turn at each denial, but
+  in a script that catches it. oso sends no reason by itself.
+- **Not said:** where the turn went on and ended by itself, where the person interrupted it, where they wrote a reason, and where
+  oso or a space's orchestrator refused.
 
 ## Changes to accepted ADRs
 

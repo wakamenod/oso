@@ -496,7 +496,7 @@ fn a_request_withdrawn_as_it_is_answered_gets_one_answer() {
 }
 
 /// What the end of a turn says, which `then` acts in, and which `answer` ends.
-fn ends(then: impl FnOnce(&mut Reader), answer: &Value) -> (How, usize) {
+fn ends(then: impl FnOnce(&mut Reader), answer: &Value) -> (How, u32, bool) {
     let mut reader = reader();
     // A turn before it whose request was refused, too.
     for before in [true, false] {
@@ -512,7 +512,7 @@ fn ends(then: impl FnOnce(&mut Reader), answer: &Value) -> (How, usize) {
     line["id"] = json!(2);
     let gave = give(&mut reader, &line);
     match events(&gave).pop() {
-        Some(Event::TurnEnded { turn, .. }) => (turn.how, turn.denials),
+        Some(Event::TurnEnded { turn, .. }) => (turn.how, turn.denials, turn.by_denial),
         other => panic!("{other:?}"),
     }
 }
@@ -540,13 +540,15 @@ fn a_turn_is_interrupted_only_where_oso_sent_a_cancel() {
         refuse(reader);
         cancel(reader);
     };
-    assert_eq!(ends(refuse, &cancelled), (How::Done, 2));
-    assert_eq!(ends(nothing, &cancelled), (How::Done, 0));
-    assert_eq!(ends(cancel, &cancelled), (How::Interrupted, 0));
-    assert_eq!(ends(both, &cancelled), (How::Interrupted, 2));
-    assert_eq!(ends(cancel, &error), (How::Interrupted, 0));
-    assert_eq!(ends(nothing, &error), (failed, 0));
+    assert_eq!(ends(refuse, &cancelled), (How::Done, 2, true));
+    assert_eq!(ends(nothing, &cancelled), (How::Done, 0, false));
+    assert_eq!(ends(cancel, &cancelled), (How::Interrupted, 0, false));
+    assert_eq!(ends(both, &cancelled), (How::Interrupted, 2, false));
+    assert_eq!(ends(cancel, &error), (How::Interrupted, 0, false));
+    assert_eq!(ends(nothing, &error), (failed, 0, false));
     // One that ended by itself before the cancel came to it.
     let done = json!({ "result": { "stopReason": "end_turn" } });
-    assert_eq!(ends(cancel, &done), (How::Done, 0));
+    assert_eq!(ends(cancel, &done), (How::Done, 0, false));
+    // One that went on after the refusal, as a script may, and ended by itself.
+    assert_eq!(ends(refuse, &done), (How::Done, 2, false));
 }

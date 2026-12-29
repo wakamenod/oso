@@ -47,6 +47,8 @@ fn runs_by_osos_rules(config: &Value, repository: &Path) {
     let policies = config["policies"].to_string();
     assert!(policies.contains("oso_space_status"), "{config}");
     assert!(!policies.contains("oso_session_start"), "{config}");
+    // The person started it, so it has no report to file.
+    assert!(!policies.contains("\"oso_session_report:*\""), "{config}");
 }
 
 #[test]

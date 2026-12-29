@@ -267,6 +267,7 @@ impl App {
         why: &str,
     ) {
         log::warn!("native sessions: a request refused unasked: {why}");
+        self.denied_plainly(key, false);
         self.native_note_row(
             key,
             &format!("oso refused a request without asking you: {why}"),

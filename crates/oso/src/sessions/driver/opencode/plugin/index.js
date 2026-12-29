@@ -31,7 +31,7 @@ const LOOK = 2000
 // What may run unasked: reading, searching, the agent's questions, and starting a subagent, whose
 // own requests are judged in turn; and those of oso's tools that only read, which the policies allow a space's
 // orchestrator alone. Every other request that opencode would allow is asked.
-const FREE = new Set(["read", "glob", "grep", "question", "subagent", "oso_session_list", "oso_session_state", "oso_space_status", "oso_worktree_list", "oso_session_report_read"])
+const FREE = new Set(["read", "glob", "grep", "question", "subagent", "oso_session_list", "oso_session_state", "oso_space_status", "oso_worktree_list", "oso_session_report_read", "oso_session_report"])
 // A file whose reading asks; and a search's path or file filter, which may be a pattern: ".env*".
 const SECRET = /(^|\/)[^/]*\.env(\.[^/]*)?$/i
 const NAMED = /\.env(?![a-z])/i

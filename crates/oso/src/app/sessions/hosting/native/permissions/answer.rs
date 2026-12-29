@@ -188,6 +188,9 @@ impl App {
         let Some(mut ask) = self.hosting.natives.permissions.asks.take_shown(key, by) else {
             return;
         };
+        if let Answer::Deny(_, _, by) = &answer {
+            self.denied_plainly(key, matches!(by, By::Person));
+        }
         let call = (ask.call.tool_name.clone(), std::mem::take(&mut ask.input));
         let (reply, mark, said) = replied(call, answer);
         self.agent_log(&format!(

@@ -168,6 +168,7 @@ pub(super) fn launch_of(
         reads: &extra.add_dirs,
         in_space,
         orders: orders.as_ref(),
+        reports: order.reports,
     })
     .map_err(|_| failed("a path oso gives opencode is not UTF-8"))?;
     let args = ARGUMENTS.map(OsString::from).to_vec();

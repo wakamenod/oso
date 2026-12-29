@@ -76,7 +76,9 @@ pub struct TurnEnded {
     /// What the session cost so far, its earlier turns and processes counted: not the turn's own.
     pub cost_usd: Option<f64>,
     /// How many of its calls were denied.
-    pub denials: usize,
+    pub denials: u32,
+    /// Its backend ended it because one of them was.
+    pub by_denial: bool,
     /// The id of the conversation it ended in, which may be another than it started in.
     pub conversation: String,
     /// The ids of the messages of oso's it answered, where its backend says them (ADR 0303).

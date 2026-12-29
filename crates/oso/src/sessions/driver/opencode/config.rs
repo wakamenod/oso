@@ -75,6 +75,10 @@ pub const READS_OF_OSO: [&str; 5] = [
     "oso_session_report_read",
 ];
 
+/// The one tool of oso's that changes something and goes unasked, in a session that another session started
+/// alone: it files its report (ADR 0352, section 8). It is in the plugin's list too, as [`READS_OF_OSO`] are.
+pub const REPORT_OF_OSO: &str = "oso_session_report";
+
 /// The plugins of opencode's that bring its own tools for sessions, worktrees and automations. Those
 /// tools do not ask, and no policy shuts them.
 const TOOLS: [&str; 4] = [
@@ -124,6 +128,8 @@ pub struct Parts<'a> {
     /// What a space's orchestrator is told, in files, by their whole paths; `None` for any other session. With
     /// them [`READS_OF_OSO`] go unasked.
     pub orders: Option<&'a [PathBuf; 2]>,
+    /// Another session started it, so [`REPORT_OF_OSO`] goes unasked. Heard only where oso decides what asks.
+    pub reports: bool,
 }
 
 /// A path that JSON cannot hold.
@@ -223,7 +229,7 @@ fn content(parts: &Parts<'_>) -> Result<String, NotUtf8> {
     if hook {
         let reads = (parts.reads.iter()).map(|dir| text(dir));
         let reads = reads.collect::<Result<Vec<String>, NotUtf8>>()?;
-        config["policies"] = policies(&reads, parts.orders.is_some());
+        config["policies"] = policies(&reads, parts.orders.is_some(), parts.reports);
         if !reads.is_empty() {
             config["plugins"][0]["options"]["reads"] = reads.into();
         }
@@ -244,14 +250,17 @@ fn content(parts: &Parts<'_>) -> Result<String, NotUtf8> {
 
 /// Nothing is allowed unasked but [`FREE`], and what the plugin's hook lets through below `reads`: a policy
 /// takes a path as a pattern and as it is written, so it alone would allow more. One that `orchestrates` has
-/// [`READS_OF_OSO`] too. No approval is saved or used.
-fn policies(reads: &[String], orchestrates: bool) -> Value {
+/// [`READS_OF_OSO`] too, and one that `reports` [`REPORT_OF_OSO`]. No approval is saved or used.
+fn policies(reads: &[String], orchestrates: bool, reports: bool) -> Value {
     let rule = |action: &str, resource: &str, effect: &str| json!({ "action": action, "resource": resource, "effect": effect });
     let auto = "experimental.tool.auto";
     let mut rules = vec![rule(auto, "*", "deny")];
     rules.extend(FREE.map(|name| rule(auto, &format!("{name}:*"), "allow")));
     if orchestrates {
         rules.extend(READS_OF_OSO.map(|name| rule(auto, &format!("{name}:*"), "allow")));
+    }
+    if reports {
+        rules.push(rule(auto, &format!("{REPORT_OF_OSO}:*"), "allow"));
     }
     let outside = |dir: &String| rule(auto, &format!("external_directory:{dir}/*"), "allow");
     rules.extend(reads.iter().map(outside));
@@ -268,7 +277,7 @@ mod tests {
     use super::{
         ARGUMENTS, CONTENT_VARIABLE, DIRECTORY_VARIABLE, FILE_VARIABLE, FLAGS_VARIABLE, FREE,
         NO_CLAUDE_VARIABLE, NO_MODELS_VARIABLE, NO_PROJECT_VARIABLES, NO_UPDATE_VARIABLE, Parts,
-        Permissions, READS_OF_OSO, SET, Tools, flags, reading, variables,
+        Permissions, READS_OF_OSO, REPORT_OF_OSO, SET, Tools, flags, reading, variables,
     };
     use crate::sessions::identity::{Origin, SessionId};
 
@@ -330,6 +339,7 @@ mod tests {
             reads,
             in_space: false,
             orders: None,
+            reports: false,
         })
         .unwrap()
     }
@@ -482,7 +492,7 @@ mod tests {
     fn an_orchestrator_is_told_its_orders_and_calls_the_tools_that_only_read_unasked() {
         let session = SessionId::from_random([7; 16]);
         let orders = ["/state/a/orders.md", "/state/a/space.md"].map(PathBuf::from);
-        let of = |in_space, orders| {
+        let of = |in_space, orders, reports| {
             let set = variables(&Parts {
                 oso: Path::new("/oso"),
                 oso_pid: 1,
@@ -494,6 +504,7 @@ mod tests {
                 reads: &[],
                 in_space,
                 orders,
+                reports,
             })
             .unwrap();
             let content: Value = serde_json::from_str(set[0].1.to_str().unwrap()).unwrap();
@@ -509,16 +520,22 @@ mod tests {
         let named = |names: &[&str]| -> Vec<String> {
             names.iter().map(|name| format!("{name}:*")).collect()
         };
-        let (plain, set) = of(false, None);
+        let (plain, set) = of(false, None, false);
         assert_eq!((&plain["instructions"], set.len()), (&Value::Null, 0));
         assert_eq!(allowed(&plain), named(&FREE));
-        let (before, set) = of(true, None);
+        let (before, set) = of(true, None, false);
         assert_eq!(before, plain, "one that orchestrated before");
         assert_eq!(set, NO_PROJECT_VARIABLES);
-        let (now, set) = of(true, Some(&orders));
+        let (now, set) = of(true, Some(&orders), false);
         assert_eq!(set, NO_PROJECT_VARIABLES);
         assert_eq!(now["instructions"], json!(orders));
         assert_eq!(allowed(&now), [named(&FREE), named(&READS_OF_OSO)].concat());
+        // One that another session started files its report unasked, and has nothing else for it.
+        let (worker, _) = of(false, None, true);
+        assert_eq!(
+            allowed(&worker),
+            [named(&FREE), named(&[REPORT_OF_OSO])].concat()
+        );
         // Nothing is allowed after a rule that denies all: the later one counts.
         assert_eq!(now["policies"][0]["effect"], "deny");
     }
@@ -540,6 +557,7 @@ mod tests {
             reads: &[],
             in_space: false,
             orders: None,
+            reports: false,
         };
         assert!(variables(&good).is_ok());
         let odd_read = [PathBuf::from(odd)];

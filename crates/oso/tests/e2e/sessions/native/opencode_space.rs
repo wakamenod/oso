@@ -47,6 +47,9 @@ fn reads(app: &mut App, dir: &Path) -> Vec<String> {
         .map(|dir| dir.trim_end_matches("/*").to_owned())
         .collect();
     assert_eq!(told, allowed, "{config}");
+    // Another session started it, so it files its report unasked, also once the person resumed it.
+    let policies = config["policies"].to_string();
+    assert!(policies.contains("\"oso_session_report:*\""), "{config}");
     told
 }
 
