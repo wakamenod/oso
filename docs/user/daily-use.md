@@ -3051,6 +3051,33 @@ one of symbols, is not listed.
 Unlike in Emacs, `M--` and `M-0` begin no numeric argument: use `C-u -` and `C-u 0`. `M-1` to `M-9`
 do, and `M-1 M-0` is still 10.
 
+## Themes
+
+`M-x load-theme` lists the themes and draws the frame in the one selected. `RET` keeps it, also
+for the next start, and `C-g` goes back to the one before. `<f5>` switches between `dark` and
+`light`. To start with another theme until you pick one, or to switch between two others:
+
+```toml
+[theme]
+default = "amber"
+pair = ["dracula", "alucard"]
+```
+
+These are oso's own. The text you read has a contrast of at least 7:1 in them:
+
+- `dark`, near-black, which oso starts with
+- `light`
+- `dusk`, dark grey
+- `amber`, near-black under warm text
+
+These have a palette that others made and gave away under a free licence. Code is in the palette's
+own colours, some of them fainter than in oso's own themes:
+
+| Theme | | Palette | Licence |
+|---|---|---|---|
+| `dracula` | dark | Dracula Classic, by Dracula Theme, with lighter comments | MIT |
+| `alucard` | light | Alucard Classic, by Dracula Theme | MIT |
+
 ## Windows as cards
 
 Each window is drawn as a card: a thin rounded edge goes around its text, line numbers and
@@ -3498,8 +3525,8 @@ after a quit. `C-0` forgets it. While a page is not at 100%, its state says how 
 `125%`. A page with no site, such as a `data:` page, zooms alone until it loads another address.
 An agent's page is always at 100%; a page you lend keeps your zoom.
 
-A page that has dark colours of its own uses them while your theme is a dark one (`dark` or
-`dusk`), and its light ones with `light`, whatever your Mac is set to. Open pages follow when you
+A page that has dark colours of its own uses them while your theme is a dark one, such as `dark`,
+and its light ones with a light one, such as `light`, whatever your Mac is set to. Open pages follow when you
 switch with `<f5>` or `M-x load-theme`, without loading again. A page with only light colours
 stays as it is. The page can tell which of the two it is asked for, and so can a page an agent opened.
 

@@ -1592,7 +1592,9 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
 
 [ADR 0089](adr/0089-built-in-themes-switched-at-run-time.md):
 
-- Three themes: `dark` (near-black, the default), `light`, and `dusk` (dark grey).
+- Four themes of oso's own: `dark` (near-black, the default), `light`, `dusk` (dark grey) and
+  `amber` (near-black under warm text). Two with a palette of others: `dracula`, dark, and
+  `alucard`, light ([ADR 0376](adr/0376-themes-from-free-palettes.md)).
 - `M-x load-theme` picks one through a completion. It opens on the current theme and draws the
   frame in the theme selected; `RET` keeps it, and any other way out draws the theme from
   before ([ADR 0291](adr/0291-load-theme-previews-the-selected-theme.md)). `<f5>`
@@ -1604,8 +1606,10 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
 - The app's own appearance is the theme's kind, dark or light, so web pages with dark colours use
   them in a dark theme, and open ones follow a switch
   ([ADR 0329](adr/0329-web-pages-follow-osos-dark-or-light-theme.md)).
-- A switch redraws once. In every theme, text that is read keeps 7:1 contrast and secondary
-  labels 4.5:1, and a question's label has a colour no buffer text has.
+- A switch redraws once. In oso's own themes, text that is read keeps 7:1 contrast and secondary
+  labels 4.5:1. In one with a palette of others, code keeps the palette's colours: at least 3:1 on
+  the background, and on each band no less than the theme's own floor. In every theme, a
+  question's label has a colour no buffer text has.
 
 ## Paragraphs, sentences and pages
 

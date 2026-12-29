@@ -1,7 +1,9 @@
 # 0089. Built-in themes, switched at run time
 
 - Status: Accepted, amended by 0097, 0108, 0111, 0165, 0201, 0260, 0291,
-  0329 (the app looks dark or light as the theme is) and 0351 (the floors of Markdown's marks)
+  0329 (the app looks dark or light as the theme is), 0351 (the floors of Markdown's marks)
+  and 0376 (palettes of others, freely licensed, are taken in and need not reach 7:1; the
+  author, 2026-12-29)
 - Date: 2026-11-08
 
 ## Context

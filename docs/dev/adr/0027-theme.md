@@ -1,6 +1,7 @@
 # 0027. Theme
 
-- Status: Accepted, amended by 0089 and 0111
+- Status: Accepted, amended by 0089, 0111 and 0376 (palettes of others, freely licensed, are
+  taken in and need not reach 7:1; the author, 2026-12-29)
 - Date: 2026-11-03
 
 ## Context

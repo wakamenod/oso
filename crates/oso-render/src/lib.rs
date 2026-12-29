@@ -349,6 +349,12 @@ impl RenderState {
         Some(Redraw::Needed)
     }
 
+    /// The theme drawn in, as [`RenderState::set_theme`] last set it: what is drawn beside a frame,
+    /// as a web page's chips, is in the frame's own, and makes no theme again (ADR 0376).
+    pub fn theme(&self) -> &Theme {
+        &self.themes[self.theme]
+    }
+
     /// Where the frame's cells are on the surface, and how large a scaled line's are
     /// (ADR 0246).
     pub fn pixel_grid(&self) -> PixelGrid {

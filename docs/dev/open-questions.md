@@ -462,7 +462,9 @@ item notes when it must be settled.
   ([ADR 0120](adr/0120-the-terminal.md), step 1 as built).
 - Shipping the licence notices of libghostty-vt and what it bundles beside oso's binary, with
   the two texts its tarballs leave out (simdutf's, uucode's Unicode-3.0), when oso is packaged
-  ([`crates/oso-term/third-party.md`](../../crates/oso-term/third-party.md)).
+  ([`crates/oso-term/third-party.md`](../../crates/oso-term/third-party.md)). The same for the
+  themes' palettes and the icons
+  ([`crates/oso-render/third-party.md`](../../crates/oso-render/third-party.md)).
 - Reusing a terminal's shaped rows by what they hold, so that a scroll shapes only the rows
   that came, and a path that places a simple cell's glyph without shaping, for a large
   terminal printing without pause ([ADR 0120](adr/0120-the-terminal.md), step 4a as built).

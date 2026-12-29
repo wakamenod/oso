@@ -10,6 +10,8 @@ five shapes of [Material Design Icons](https://pictogrammers.com/library/mdi/) a
 files' languages (both [ADR 0355](../../docs/dev/adr/0355-marks-and-icons.md)). They are files, not
 crates, so `cargo deny` does not see them; this list keeps track of them by hand.
 
+Some of its themes copy a palette of others too: see [Theme palettes](#theme-palettes).
+
 ## How Lucide's are kept
 
 - **As released:** each file in `src/sprite/lucide/` is the icon of that name from the npm
@@ -137,3 +139,21 @@ One shape, from the tag `v3.5.1` (commit `b894ea7803af6aade63d60a4381e006098ec9c
 | Icon | Files |
 |---|---|
 | `toml_nf` | TOML |
+
+## Theme palettes
+
+Colour values, copied by hand into `src/theme/palettes/`
+([ADR 0376](../../docs/dev/adr/0376-themes-from-free-palettes.md)). No file of theirs is embedded.
+
+- **As released:** in each theme's file, the constants are the palette's colours by its own names,
+  unchanged. Every other colour there is oso's, worked out from them.
+- **Their licences:** each repository's licence file, unchanged, is in `licenses/`.
+- **A test keeps this list:** a theme with a palette of others and no row here, or no licence text,
+  fails it (`src/theme/borrowed.rs`).
+- **At an update:** read the licence again at the new revision, then change the colours, the row and
+  the test's list together.
+
+| Theme | Palette and author | Repository, revision read | Licence | What oso changed |
+|---|---|---|---|---|
+| `dracula` | Dracula Classic, by Dracula Theme | `dracula/dracula-theme`, `f7dd2bb6a8a35637a398e8a8a3a0bab5174aa18d` | MIT, `licenses/dracula-MIT.txt` | comments are lighter: `#8390b7` for `#6272a4` |
+| `alucard` | Alucard Classic, by Dracula Theme | `dracula/dracula-theme`, `f7dd2bb6a8a35637a398e8a8a3a0bab5174aa18d` | MIT, `licenses/dracula-MIT.txt` | nothing |

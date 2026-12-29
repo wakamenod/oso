@@ -936,6 +936,7 @@ pub fn oso_render::RenderState::set_cards(&mut self, core::option::Option<oso_co
 pub fn oso_render::RenderState::set_text_system(&mut self, alloc::boxed::Box<dyn oso_platform::text::TextSystem>, alloc::boxed::Box<dyn oso_platform::text::TextSystem>) -> oso_render::Redraw
 pub fn oso_render::RenderState::set_theme(&mut self, &str) -> core::option::Option<oso_render::Redraw>
 pub fn oso_render::RenderState::surface_size(&self) -> (u32, u32)
+pub fn oso_render::RenderState::theme(&self) -> &oso_render::theme::Theme
 impl oso_render::RenderState
 pub fn oso_render::RenderState::capture(&mut self, (&[oso_render::Pane<'_>], oso_render::Origins<'_>), core::option::Option<oso_core::frame::pixels::PixelRect>) -> core::result::Result<oso_render::Capture, oso_render::CaptureError>
 pub fn oso_render::RenderState::capture_as_presented(&mut self, (&[oso_render::Pane<'_>], oso_render::Origins<'_>), core::option::Option<oso_core::frame::pixels::PixelRect>) -> core::result::Result<oso_render::Capture, oso_render::CaptureError>
