@@ -17,9 +17,12 @@ use super::runs::in_root;
 use super::shell_command::MAX_ASYNC_OUTPUT;
 use crate::buffer::{Buffer, BufferId, Mode, Unplaced};
 
+mod handed;
 mod marks;
 mod window;
 
+use handed::Hands;
+pub use handed::{Handed, HandedStop, SendStopped};
 use marks::Shown;
 pub use marks::{DebugRows, DebugState, Debugged, LineMark};
 pub(super) use marks::{Says, display_row};
@@ -81,6 +84,7 @@ pub(super) struct Debugging {
     /// How often the person set or took away breakpoints.
     changed: u64,
     shown: Shown,
+    hands: Hands,
 }
 
 impl Editor {

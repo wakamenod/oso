@@ -2151,7 +2151,7 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
 
 oso runs a program under a debugger, stops it at your breakpoints and steps through it: Rust, C, C++, Swift and
 Objective-C, on macOS and Linux. It uses the `lldb-dap` that comes with Xcode, its Command Line Tools or LLDB, and installs
-nothing.
+nothing. It was tried with a real debugger on macOS only; on Linux its tests use a stand-in.
 
 - `C-c b` opens the debugger's menu. `d` asks for the program, such as `target/debug/shop --port 80`, and then for the command
   that builds it. The last command you ran for the project is filled in. The program starts once the build passed.
@@ -2182,7 +2182,8 @@ nothing.
   build, the next build places it.
 - One program runs for a project, and two in all. `C-x C-c` and `oso-restart` name one that is debugged, and end it.
 - macOS may ask for an administrator's password the first time. That is macOS, not oso.
-- Agents never start, step or read a program under the debugger. The program has your rights, as a run does.
+- Agents never start, step or read a program under the debugger. You can hand one what you see, by `@stack` and `@variables` in a
+  session's message. The program has your rights, as a run does.
 
 ## Breakpoints
 
@@ -2486,17 +2487,19 @@ escaped as below; after a command (`/`, `!` or `#` first), or an `@"` not closed
 composer puts it in too. When you come back to a session that finished
 while you were elsewhere, the echo area says the first sentence of its last reply, as `NAME (last reply): …`.
 
-To ask about what is in your editor, type `@` in the composer. A list opens with three names, and what each stands for at
+To ask about what is in your editor, type `@` in the composer. A list opens with five names, and what each stands for at
 its right:
 
 - `@cursor`: the line your cursor is on and three lines either side
 - `@region`: the region, or each of several
 - `@diagnostics`: the file's errors and warnings
+- `@stack`: the calls that led to where the program you [debug](#debugging-a-program) stands
+- `@variables`: the variables of the call you look at, as far as you opened them
 
 They mean the file you used last in this space's windows. `RET` puts the name in your message, and `C-g` leaves what you
 typed. `C-c .` opens the list too. In a shell command, a message that begins with `!`, neither does.
 
-After the three names the list has your project's files. Type part of a path, and `RET` puts the file in as `@src/walk.rs`.
+After the five names the list has your project's files. Type part of a path, and `RET` puts the file in as `@src/walk.rs`.
 The row under the text then says `Claude Code reads src/walk.rs, 14 KB`. Of a very large file Claude Code reads only the
 first part. If the file is gone when you send, the message stays and oso says so.
 
@@ -2504,13 +2507,19 @@ Only the path goes in, without the `@`, and nothing in the file is sent, for a f
 yanked a secret into and have open, for a name with a sign such as `#`, and in a session on opencode. Links and ignored
 files are not listed.
 
-The name `@cursor` or another of the three stays in your message as you wrote it: a row under the text says what goes with
+The name `@cursor` or another of the five stays in your message as you wrote it: a row under the text says what goes with
 it, such as `src/walk.rs:13-19 goes with it`, and follows your cursor until you send. The conversation then shows the whole
 message, code included.
 
 oso sends nothing you have not seen. If a name did not come from the list, stands for another place than the row last said, or the
 window is too narrow for the row to name the file and its lines, the first `C-c C-c` sends nothing and says what would go; press it again to send. A name with nothing behind it, such as `@region`
 with no region, stops the message and says why. From a file that may hold secrets only the place goes, never the text.
+
+**A variable's value can be a password or a token, and what you send reaches the maker of the model.** oso cannot tell which values are
+secret. `@variables` sends what the debugger's window shows and nothing that is closed there: at most 100 values, then how many more there are,
+and 200 characters of each. Before it goes, the row says the place and the names of the outer variables, such as
+`src/shop.c:41: 3 values (cart, sum, first) go with it`. While the program runs, and while the debugger is still asked for what a name
+stands for, the message stops and says so.
 
 To run a shell command beside the conversation, type `!` first, as in `! cargo test`. The composer's edge turns pink, and the row under your
 text says `shell` and where the command runs. `C-c C-c` runs it with your shell, as `M-&` does

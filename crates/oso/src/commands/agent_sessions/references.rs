@@ -1,10 +1,12 @@
-//! What `@cursor`, `@region` and `@diagnostics` in a native session's composer stand for (ADR
-//! 0373): the parts of a send, read from the last source buffer the person used.
+//! What `@cursor`, `@region`, `@diagnostics`, `@stack` and `@variables` in a native session's composer stand
+//! for (ADR 0373): the parts of a send, read from the last source buffer the person used.
 //!
 //! Must not depend on: winit, the GPU, `bindings` or `sessions`; it reads the editor, and the
 //! host puts the text together, as it does a send's.
 //!
 //! - Bytes are counted from bounds before any text is copied, against the room the draft has.
+//! - A debugged program's calls and variables are those the host put together (ADR 0371). No value is
+//!   among what is said of them.
 //! - A buffer that may hold secrets gives its place only, and none of its diagnostics (ADR 0121).
 
 mod file;
@@ -17,7 +19,10 @@ use std::ops::Range;
 use oso_core::buffer::{Buffer, BufferId, Mode};
 use oso_core::command::{Args, CommandError, Ctx};
 use oso_core::diagnostic::{Diagnostic, Diagnostics, Severity, first_line};
-use oso_core::editor::{Editor, ReferenceRow, SendDiagnostic, SendExcerpt, SendPart, Source};
+use oso_core::editor::{
+    Editor, Handed, HandedStop, ReferenceRow, SendDiagnostic, SendExcerpt, SendPart, SendStopped,
+    Source,
+};
 use oso_core::sum_tree::Bias;
 use oso_core::syntax::Highlight;
 
@@ -38,11 +43,21 @@ pub enum Reference {
     Region,
     /// The file's errors and warnings.
     Diagnostics,
+    /// The calls of the program that stands under the debugger.
+    Stack,
+    /// The variables of the call looked at that show in the debugger's window.
+    Variables,
 }
 
 impl Reference {
     /// Every one, in the order the list shows them.
-    pub const ALL: [Self; 3] = [Self::Cursor, Self::Region, Self::Diagnostics];
+    pub const ALL: [Self; 5] = [
+        Self::Cursor,
+        Self::Region,
+        Self::Diagnostics,
+        Self::Stack,
+        Self::Variables,
+    ];
 
     /// Its name, without the `@`.
     pub const fn name(self) -> &'static str {
@@ -50,6 +65,8 @@ impl Reference {
             Self::Cursor => "cursor",
             Self::Region => "region",
             Self::Diagnostics => "diagnostics",
+            Self::Stack => "stack",
+            Self::Variables => "variables",
         }
     }
 
@@ -70,6 +87,11 @@ impl Reference {
             Some(c) => !c.is_ascii_alphanumeric(),
             None => true,
         }
+    }
+
+    /// Whether a debugger told what it stands for: its names are withheld from agents and logs.
+    pub const fn is_debugged(self) -> bool {
+        matches!(self, Self::Stack | Self::Variables)
     }
 }
 
@@ -142,6 +164,12 @@ fn row(source: Option<&Source<'_>>, reference: Reference) -> ReferenceRow {
 
 /// `walk.rs:13-19`, or what of `walk.rs` there is, for a row.
 fn said(source: &Source<'_>, stands: &Standing) -> String {
+    if let Some((place, said)) = &stands.told {
+        let file = place.as_ref().and_then(|at| at.path.as_ref()?.file_name());
+        let file = file.map(|name| name.to_string_lossy());
+        let line = place.as_ref().map_or(0, |at| at.first);
+        return file.map_or(said.clone(), |file| format!("{file}:{line}: {said}"));
+    }
     let name = source.buffer.name();
     if let Some((_, errors, warnings)) = &stands.found {
         return format!("{name}: {}", counted(*errors, *warnings));
@@ -174,6 +202,10 @@ fn preview(source: &Source<'_>, reference: Reference, stands: &Standing) -> (Str
     let (mut shown, mut runs) = (String::new(), Runs::new());
     if stands.withheld {
         return (shown, runs);
+    }
+    if reference.is_debugged() {
+        let text = told(source, reference).map(|(_, _, handed)| handed.text.clone());
+        return (text.unwrap_or_default(), runs);
     }
     if let Ok(Some(ranges)) = ranges(source, reference) {
         let text = source.buffer.text();
@@ -223,6 +255,9 @@ pub struct Standing {
     pub places: Vec<SendExcerpt>,
     /// The file the diagnostics are of, and how many errors and warnings it has.
     pub found: Option<(SendExcerpt, u32, u32)>,
+    /// The line of the call looked at, if known, and what is said of the calls or variables that go. Their
+    /// change's number stands for the text in `revision`.
+    pub told: Option<(Option<SendExcerpt>, String)>,
     /// The buffer may hold secrets: the places go alone.
     pub withheld: bool,
     /// The buffer holds what its file does not.
@@ -238,12 +273,26 @@ pub struct Standing {
 /// Why there is nothing behind it.
 pub fn standing(source: &Source<'_>, reference: Reference) -> Result<Standing, CommandError> {
     let buffer = source.buffer;
+    if reference.is_debugged() {
+        let (change, stop, handed) = told(source, reference)?;
+        return Ok(Standing {
+            buffer: source.id,
+            revision: change,
+            places: Vec::new(),
+            found: None,
+            told: Some((stop.place.clone(), handed.said.clone())),
+            withheld: false,
+            unsaved: false,
+            bytes: handed.text.len(),
+        });
+    }
     let withheld = buffer.is_secret();
     let mut standing = Standing {
         buffer: source.id,
         revision: buffer.revision(),
         places: Vec::new(),
         found: None,
+        told: None,
         withheld,
         unsaved: unsaved(buffer),
         bytes: 0,
@@ -264,7 +313,26 @@ pub fn standing(source: &Source<'_>, reference: Reference) -> Result<Standing, C
     Ok(standing)
 }
 
-/// The text `reference` gives of `source`, or `None` for the diagnostics.
+/// Where the program debugged in the project of `source` stands, and what `reference` gives of it, with the
+/// number of its last change; or why nothing goes.
+fn told<'a>(
+    source: &Source<'a>,
+    reference: Reference,
+) -> Result<(u64, &'a HandedStop, &'a Handed), CommandError> {
+    let (change, stop) = source.stopped.ok_or_else(|| {
+        let name = source.buffer.name();
+        CommandError::new(format!("No program is debugged in the project of {name}"))
+    })?;
+    let stop = stop.as_ref().map_err(|why| CommandError::new(*why))?;
+    let handed = match reference {
+        Reference::Stack => &stop.stack,
+        _ => &stop.variables,
+    };
+    let handed = handed.as_ref().map_err(|why| CommandError::new(*why))?;
+    Ok((change, stop, handed))
+}
+
+/// The text `reference` gives of `source`, or `None` for one that is no part of its text.
 fn ranges(
     source: &Source<'_>,
     reference: Reference,
@@ -276,7 +344,7 @@ fn ranges(
             source.buffer.name()
         ))),
         Reference::Region => Ok(Some(source.regions.clone())),
-        Reference::Diagnostics => Ok(None),
+        Reference::Diagnostics | Reference::Stack | Reference::Variables => Ok(None),
     }
 }
 
@@ -297,6 +365,23 @@ pub fn referred(
     room: usize,
 ) -> Result<Referred, CommandError> {
     let buffer = source.buffer;
+    if reference.is_debugged() {
+        let (_, stop, handed) = told(source, reference)?;
+        if !place_only {
+            fits(handed.text.len(), room)?;
+        }
+        let stopped = SendStopped {
+            what: reference.name(),
+            place: stop.place.clone(),
+            text: (!place_only).then(|| handed.text.clone()),
+        };
+        return Ok(Referred {
+            parts: vec![SendPart::Stopped(stopped)],
+            unsaved: false,
+            more: 0,
+            mode: Mode::Fundamental,
+        });
+    }
     let (parts, more) = match ranges(source, reference)? {
         Some(ranges) => (excerpts(buffer, ranges, place_only, room)?, 0),
         None => {
@@ -420,6 +505,7 @@ mod tests {
             buffer,
             cursor,
             regions,
+            stopped: None,
         }
     }
 
@@ -488,7 +574,7 @@ mod tests {
     fn what_stands_is_what_is_given_without_its_text() {
         let buffer = diagnosed(numbered(9), &[(0..1, Severity::Error, "bad")]);
         let at = source(&buffer, 0, vec![0..4, 6..7]);
-        for reference in Reference::ALL {
+        for reference in Reference::ALL.into_iter().filter(|of| !of.is_debugged()) {
             let stands = standing(&at, reference).unwrap();
             assert_eq!(stands, standing(&at, reference).unwrap());
             let given = referred(&at, reference, true, ROOM).unwrap();
@@ -519,6 +605,42 @@ mod tests {
         assert_ne!(standing(&after, Reference::Region).unwrap(), stood);
         let moved = source(&buffer, 0, vec![0..4, 6..8]);
         assert_ne!(standing(&moved, Reference::Region).unwrap(), stood);
+    }
+
+    #[test]
+    fn a_debugged_program_gives_what_was_put_together_or_says_why_not() {
+        let buffer = numbered(9);
+        let handed = |said: &str, text: &str| Handed {
+            said: said.into(),
+            text: text.into(),
+        };
+        let stop = Ok(HandedStop {
+            place: Some(excerpt(&buffer, 0..1, None)),
+            stack: Ok(handed("1 call", "main  n.rs:1\n")),
+            variables: Err("The variables are still asked for"),
+        });
+        let mut at = source(&buffer, 0, vec![]);
+        let why = |at: &Source<'_>, of| standing(at, of).unwrap_err().to_string();
+        assert_eq!(
+            why(&at, Reference::Stack),
+            "No program is debugged in the project of n.rs"
+        );
+        at.stopped = Some((7, &stop));
+        assert_eq!(
+            why(&at, Reference::Variables),
+            "The variables are still asked for"
+        );
+        let stands = standing(&at, Reference::Stack).unwrap();
+        assert_eq!(preview(&at, Reference::Stack, &stands).0, "main  n.rs:1\n");
+        let given = referred(&at, Reference::Stack, false, ROOM).unwrap();
+        let [SendPart::Stopped(sent)] = &given.parts[..] else {
+            panic!("{given:?}");
+        };
+        assert_eq!(sent.text.as_deref(), Some("main  n.rs:1\n"));
+        assert!(referred(&at, Reference::Stack, false, 3).is_err());
+        // Another change of what the debugger told is another thing, whatever is said of it.
+        at.stopped = Some((8, &stop));
+        assert_ne!(standing(&at, Reference::Stack).unwrap(), stands);
     }
 
     #[test]

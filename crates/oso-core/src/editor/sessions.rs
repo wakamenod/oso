@@ -11,7 +11,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use super::Editor;
+use super::{Editor, SendStopped};
 use crate::buffer::BufferId;
 use crate::complete::Candidate;
 use crate::complete::Candidates;
@@ -372,6 +372,8 @@ pub enum SendPart {
         diagnostic: SendDiagnostic,
         around: SendExcerpt,
     },
+    /// The calls or the variables of a program that stands under the debugger (ADR 0371, ADR 0373).
+    Stopped(SendStopped),
 }
 
 /// A language server's diagnostic of a buffer, as a send gives it: where it starts, its line

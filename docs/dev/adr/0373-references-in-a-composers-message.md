@@ -1,6 +1,6 @@
 # 0373. References in a composer's message
 
-- Status: Proposed. The choices marked so are the author's, 2026-12-28. Amended by 0374 (a command's output is folded)
+- Status: Proposed. The choices marked so are the author's, 2026-12-28 and 2026-12-29. Amended by 0374 (a command's output is folded)
 - Date: 2026-12-28
 
 ## Context
@@ -18,7 +18,7 @@
 **`@cursor`, `@region` and `@diagnostics` in a native session's composer stand for something in the editor.** The draft keeps the
 name as written. The code goes with the message as it is sent (the author).
 
-### 1. The three names
+### 1. The names
 
 - **`@cursor`:** the cursor's line and three either side.
 - **`@region`:** the active regions, an excerpt each. A hidden mark is no region.
@@ -29,6 +29,19 @@ name as written. The code goes with the message as it is sent (the author).
   passed over. A file of another space is never meant.
 - **The cursor's place at the send counts** (the author).
 - **A buffer that may hold secrets** gives its place only, and none of its diagnostics.
+
+**`@stack` and `@variables`** (the author, 2026-12-29, from pictures; [ADR 0371](0371-a-debugger.md)) give a program that stands under the
+debugger in the project of that file:
+
+- **`@stack`:** the calls of the thread looked at, the innermost first, by name and line. Those outside the project are counted. No value.
+- **`@variables`:** the variables of the call looked at, **only what the debugger's window shows.** A closed one says `(not opened)`.
+- **At most 100 values go, then how many more there are,** and at most 100 calls. A name or a value longer than 200 characters is cut and
+  says so.
+- **The row says the place and the names of the outer variables,** never a value: `shop.c:41: 3 values (cart, sum, first) go with it`. Where the
+  names do not fit, the first press stops and the echo area says them.
+- Both stop every press, with the reason, where no program is debugged, while it runs, and while its calls or values are asked for.
+- Lines are those of the text that the program was built from, as in the window.
+- What a stopped press says of them is not in `*Messages*`, as agents read that.
 
 ### 2. Where a name starts and ends
 
@@ -86,7 +99,7 @@ name as written. The code goes with the message as it is sent (the author).
 
 ### 6. The project's files
 
-- **The same list offers the files of the session's project,** after the three names, as `project-find-file` walks them ([ADR
+- **The same list offers the files of the session's project,** after the names, as `project-find-file` walks them ([ADR
   0114](0114-projects-trust-finding-files-and-searching-a-project.md)): ignored files are left out, and the walk stops when the list closes.
 - **A file goes in as `@PATH` and a space,** written from where the session runs, or whole if it is outside. Claude Code reads the file as
   it reads the message; oso sends the path. Of a file too large for it, it reads the first part only: the first 2,000 lines of one with 40,000
@@ -129,7 +142,7 @@ name as written. The code goes with the message as it is sent (the author).
 ## Consequences
 
 - A question about what is on screen needs no trip back to its window.
-- A decorator pasted outside a code block, if it is exactly one of the three names, is taken for a name. The first press stops and shows it.
+- A decorator pasted outside a code block, if it is exactly one of the names, is taken for a name. The first press stops and shows it.
 - The composer is read through once each time it changes. Finding the names in 64 KiB takes at most 0.25 ms, measured on an Apple
   silicon Mac under load.
 - The names are not known in a terminal session, whose input box is Claude Code's.

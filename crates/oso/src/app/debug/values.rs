@@ -5,7 +5,8 @@
 //!
 //! - The parts of a value are asked for only once it is opened. What was open stays so over a step, known by
 //!   the names on the way to it, as the debugger's numbers hold for one stop alone.
-//! - After a step the values before it stay, dim, until those now are there, so that nothing flickers.
+//! - After a step the values before it stay, dim, until those now are there, so that nothing flickers. Those of
+//!   another call stay only for a moment, and never stand under the calls of one whose values are late.
 //! - A changed value is marked only if it had one at the stop before, in the same call.
 //! - They are kept in memory alone, and go with the stop after.
 
@@ -15,6 +16,8 @@ use oso_core::syntax::Highlight;
 use oso_dap::answer::{Scope, Variable, Variables};
 
 use super::stack::{Row, Shown};
+
+mod listed;
 
 /// The most values kept of one call.
 const MAX_VALUES: usize = 2000;
@@ -209,6 +212,10 @@ impl Values {
     /// Those shown are of a stop before, and are for now all there is.
     pub(super) fn fade(&mut self) {
         self.dim = true;
+        // No answer comes any more while the program runs.
+        if self.shown.is_none() {
+            self.coming = None;
+        }
     }
 
     /// The program stands where it did, as a step was refused. Whether all that was asked for is there, as
@@ -252,11 +259,15 @@ impl Values {
         self.coming.is_some()
     }
 
-    /// They are asked for since a while: what is there is shown, and else the old ones are dim.
+    /// They are asked for since a while: what is there is shown, and else the old ones are dim, or gone if
+    /// they are another call's.
     pub(super) fn late(&mut self) {
         self.late = true;
         self.settle();
-        self.dim |= self.coming.is_some();
+        if let Some(coming) = &self.coming {
+            self.dim = true;
+            self.shown.take_if(|shown| shown.of != coming.of);
+        }
     }
 
     /// The scopes of the call `frame`: the first that is not slow is opened. What to ask for.

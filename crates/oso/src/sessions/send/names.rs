@@ -1,5 +1,5 @@
-//! Where a draft for a native session names something in the editor: `@cursor`, `@region` and
-//! `@diagnostics` (ADR 0373).
+//! Where a draft for a native session names something in the editor: `@cursor`, `@region`, `@diagnostics`,
+//! `@stack` and `@variables` (ADR 0373).
 //!
 //! Must not depend on: the app, the terminal or I/O; pure functions over the text.
 //!

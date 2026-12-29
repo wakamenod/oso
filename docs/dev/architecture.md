@@ -1417,10 +1417,11 @@ The UI thread never blocks on I/O or parsing:
   (`sessions/send.rs::refusal`, pure) and pastes with the terminal's own paste, not submitted,
   or puts it into a native session's composer at point, not sent
   (`app/sessions/hosting/native/composer/composed.rs`, ADR 0165 part 2f);
-  `@cursor`, `@region` and `@diagnostics` in a composer's draft are found by `sessions/send/names.rs`
+  `@cursor`, `@region`, `@diagnostics`, `@stack` and `@variables` in a composer's draft are found by `sessions/send/names.rs`
   and put in by `sessions/send/expanded.rs`, both pure, as the message is sent, from what
-  `commands/agent_sessions/references.rs` reads of the editor. `composer/references.rs` stops a send
-  whose names the person was not told of (ADR 0373). The project's files in the same list are the walk's
+  `commands/agent_sessions/references.rs` reads of the editor. What a debugged program gives is put together by
+  `app/debug/hand_over.rs` at each change of its window and kept in the editor (`editor/debugging/handed.rs`).
+  `composer/references.rs` stops a send whose names the person was not told of (ADR 0373). The project's files in the same list are the walk's
   (`oso-core`'s `editor/reference_list/files.rs`), and `commands/agent_sessions/references/file.rs`, pure,
   says what each puts in the draft. The thread that watches open files looks at those a draft names,
   and the row says their sizes;

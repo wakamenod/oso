@@ -1,12 +1,13 @@
 //! The debugger in the running app (ADR 0371): `debug` asks for the program and its build, starts it by the
 //! adapter with the breakpoints, goes to the line where it stops, steps, and shows what it printed once it
 //! failed; what the adapter gets of oso's environment and where it runs; and that nothing is left once the
-//! output's buffer is killed or oso quits. The adapter is the dev-only `fake-debug-adapter`,
+//! output's buffer is killed or oso quits; and what of a stop goes to a session, a fake one, by name. The adapter is the dev-only `fake-debug-adapter`,
 //! which a dev build takes from `OSO_DEV_LLDB_DAP` and then looks for no other, on every system: no real
 //! debugger and no program is started.
 //!
 //! Must not depend on: the app's internals, or what the tests of the client and the editor check.
 
+use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -106,20 +107,27 @@ impl Flow {
     /// Starts oso at the source, with a breakpoint at its third line, and a token and a session's variables
     /// in its environment.
     fn start(&self) -> App {
+        self.start_with(&[])
+    }
+
+    /// As [`Flow::start`], with `more` in its environment.
+    fn start_with(&self, more: &[(&str, &OsStr)]) -> App {
         let (fake, dev) = (self.at("fake/lldb-dap"), self.at("dev"));
         assert!(fake.is_file() && dev.join("usr/bin/lldb-dap").is_file());
+        let mut set = vec![
+            ("OSO_DEV_LLDB_DAP", fake.as_os_str()),
+            ("DEVELOPER_DIR", dev.as_os_str()),
+            ("GITHUB_TOKEN", "seen-token".as_ref()),
+            ("CLAUDE_CODE_SESSION_ID", "seen-session".as_ref()),
+            ("OSO_SEEN", "seen-own".as_ref()),
+            ("DATABASE_URL", "seen-shell".as_ref()),
+        ];
+        set.extend_from_slice(more);
         let mut app = App::start_with_file_config_and_env(
             &self.root.join("main.txt"),
             self.scratch.path(),
             &self.config,
-            &[
-                ("OSO_DEV_LLDB_DAP", fake.as_os_str()),
-                ("DEVELOPER_DIR", dev.as_os_str()),
-                ("GITHUB_TOKEN", "seen-token".as_ref()),
-                ("CLAUDE_CODE_SESSION_ID", "seen-session".as_ref()),
-                ("OSO_SEEN", "seen-own".as_ref()),
-                ("DATABASE_URL", "seen-shell".as_ref()),
-            ],
+            &set,
         );
         app.wait_until_ready();
         app.wait_for("the trusted project in the modeline", |state| {
@@ -431,6 +439,116 @@ fn a_step_refused_late_leaves_the_window_as_it_was() {
     app.send_keys("C-n C-n C-n RET");
     asked(3, 1);
     assert_eq!(parts(20), 2, "it was asked for once more than needed");
+}
+
+/// Keeps each message in `sent.N` of `DIR` and answers it. Never a real `claude`.
+const FAKE_CLAUDE: &str = r#"#!/bin/sh
+printf '{"type":"system","subtype":"init","cwd":"/w","session_id":"s","model":"m"}\n'
+n=0
+while IFS= read -r line; do
+  case "$line" in *'"control_request"'*) continue ;; esac
+  n=$((n+1))
+  printf '%s\n' "$line" > 'DIR/tmp'
+  mv 'DIR/tmp' "DIR/sent.$n"
+  printf '{"type":"result","subtype":"success","duration_ms":10}\n'
+done
+"#;
+
+/// Types `@` and `name` in the composer, and takes the name from the list, or closes that and leaves the name
+/// as typed.
+fn name_in_draft(app: &mut App, name: &str, take: bool) {
+    let listing = |state: &Value| state["prompts"][0]["prompt"] == "Reference:";
+    app.send_keys("@");
+    app.wait_for("the list of names", listing);
+    app.send_keys(&typing(name));
+    let started = Instant::now();
+    while listing(&app.state()) {
+        assert!(started.elapsed() < Duration::from_secs(20), "it stays open");
+        app.send_keys(if take { "RET" } else { "C-g" });
+    }
+}
+
+/// `@variables` sends what the debugger's window shows, told by the place and the outer names; `@stack`, typed
+/// and not chosen, stops the first press; and a name of a program that ended sends nothing.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_stop_goes_to_a_session_by_name_and_not_once_the_program_ended() {
+    let flow = Flow::new("debug-hand");
+    let at = flow.scratch.path().display().to_string();
+    let fake = (flow.scratch).write("fake-claude", FAKE_CLAUDE.replace("DIR", &at).as_bytes());
+    set_mode(&fake, 0o700);
+    let sessions = format!(
+        "[sessions]\nhost = false\nclaude = \"{}\"\n",
+        fake.display()
+    );
+    fs::write(&flow.config, sessions).unwrap();
+    let home = flow.at("home");
+    fs::create_dir_all(&home).unwrap();
+    let mut app = flow.start_with(&[("HOME", home.as_os_str())]);
+    flow.debug(&mut app);
+    asked_last(&flow, "variables", 1, "variablesReference");
+    beside_is(&mut app, "*debug: proj-debug*");
+    // `cart` is opened, and the one in it is not.
+    app.send_keys("C-x o M-< C-n C-n C-n C-n C-n C-n C-n RET");
+    assert_eq!(asked_last(&flow, "variables", 2, "variablesReference"), 20);
+    app.send_keys("C-x o");
+    flow.stands(&mut app, 2);
+
+    let sent = |nth: usize| {
+        let started = Instant::now();
+        loop {
+            let text = flow.read(&format!("sent.{nth}"));
+            if !text.is_empty() {
+                return text;
+            }
+            assert!(started.elapsed() < Duration::from_secs(20), "no {nth}");
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    };
+    let drafts = |state: &Value, draft: &str| {
+        let rows = state["text"]["rows"].as_array();
+        state["buffer"]["name"] == "*compose: proj-debug*"
+            && rows.is_some_and(|rows| rows.iter().any(|row| row == draft))
+    };
+    app.run_command("claude", None).unwrap();
+    app.wait_for("the composer", |state| {
+        state["buffer"]["name"] == "*compose: proj-debug*"
+    });
+    app.send_keys(&format!("{} SPC", typing("why")));
+    name_in_draft(&mut app, "variables", true);
+    app.wait_for("the row", |state| {
+        (state["composer"]["goes"].as_str())
+            .is_some_and(|goes| goes.contains("main.txt:3: 4 values (a, cart)"))
+    });
+    app.send_keys("C-c C-c");
+    let first = sent(1);
+    assert!(first.contains("why the variables at main.txt:3"), "{first}");
+    let values = r"a = 1\ncart: Cart\n  a = 1\n  cart: Cart  (not opened)\n";
+    assert!(first.contains(values), "{first}");
+    assert!(!first.contains("Registers"), "{first}");
+
+    name_in_draft(&mut app, "stack", false);
+    app.send_keys("C-c C-c");
+    app.wait_for("the draft kept", |state| drafts(state, "@stack"));
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(!flow.at("sent.2").exists(), "nothing told what goes");
+    app.send_keys("C-c C-c");
+    let second = sent(2);
+    let calls = r"(1 call outside the project)\nmain  main.txt:3\nstart  main.txt:5\n";
+    assert!(second.contains(calls), "{second}");
+
+    app.send_keys(&format!("M-x {} RET", typing("debug-continue")));
+    is_gone(flow.adapter());
+    name_in_draft(&mut app, "variables", false);
+    for _ in 0..2 {
+        app.send_keys("C-c C-c");
+        app.wait_for("the draft kept", |state| drafts(state, "@variables"));
+    }
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(
+        !flow.at("sent.3").exists(),
+        "values of a program that ended"
+    );
 }
 
 #[test]

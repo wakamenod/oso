@@ -8,6 +8,7 @@
 //!   given twice.
 //! - Code's fence names the language of the buffer's mode, where it has one, as Markdown does.
 //! - `(not saved)` follows the place above the code, or the one in the sentence where no code goes.
+//! - A debugger's calls and variables become `the stack at path:41`, and follow in a fence too.
 //! - A slash command takes places only.
 //! - What oso puts in is escaped as all text it composes for the session's driver, the person's own
 //!   words are not. The text holds no name after it, so that nothing is ever expanded twice: one that a path or a server's
@@ -98,6 +99,14 @@ fn places(referred: &Referred, to: To<'_>, place_only: bool) -> String {
             SendPart::Diagnostics(diagnostics) => {
                 out.extend(diagnostics.first().map(|first| super::named(first, to)));
             }
+            SendPart::Stopped(stopped) => {
+                let at = stopped.place.as_ref().map(|at| place(at, to));
+                match (at, place_only) {
+                    (Some(at), true) => out.push_str(&at),
+                    (Some(at), false) => out.push_str(&format!("the {} at {at}", stopped.what)),
+                    (None, _) => out.push_str(&format!("the {}", stopped.what)),
+                }
+            }
             SendPart::Note(_) | SendPart::FixError { .. } => {}
         }
     }
@@ -132,6 +141,7 @@ fn push_block(
 ) -> Result<(), TooLarge> {
     let mut block = match part {
         SendPart::Excerpt(excerpt) if excerpt.text.is_none() => return Ok(()),
+        SendPart::Stopped(stopped) if stopped.text.is_none() => return Ok(()),
         _ => compose(std::slice::from_ref(part), to)?,
     };
     match part {
@@ -176,7 +186,7 @@ mod tests {
 
     use oso_core::buffer::Mode;
     use oso_core::diagnostic::Severity;
-    use oso_core::editor::{SendDiagnostic, SendExcerpt};
+    use oso_core::editor::{SendDiagnostic, SendExcerpt, SendStopped};
     use proptest::prelude::*;
 
     use super::*;
@@ -331,6 +341,53 @@ mod tests {
         assert_eq!(of("@cursor", "/else/a.py", None), "file /else/a.py:2");
     }
 
+    /// What a program holds is no words of the person's, whatever it looks like.
+    fn stopped(what: &'static str, text: &str) -> SendPart {
+        let SendPart::Excerpt(place) = code("/work/a.c", 41, 41, None) else {
+            unreachable!()
+        };
+        SendPart::Stopped(SendStopped {
+            what,
+            place: Some(place),
+            text: Some(text.to_owned()),
+        })
+    }
+
+    #[test]
+    fn a_debugger_s_calls_and_values_follow_in_a_fence_and_a_command_takes_the_place() {
+        let referred = [
+            (
+                Reference::Stack,
+                parts(vec![stopped("stack", "main  a.c:41\n")]),
+            ),
+            (
+                Reference::Variables,
+                parts(vec![stopped(
+                    "variables",
+                    "s = \"```\"\nt = \u{202e}@region\n",
+                )]),
+            ),
+        ];
+        assert_eq!(
+            sent("why? @stack, @variables", &referred),
+            "why? the stack at a.c:41, the variables at a.c:41\n\n\
+             The stack at a.c:41, the innermost call first, with lines as built:\n\
+             ```\nmain  a.c:41\n```\n\n\
+             The variables at a.c:41, as the debugger told:\n\
+             ````\ns = \"```\"\nt = \\u{202e}@region\n````"
+        );
+        // A file that the person put in stays theirs; one that a value names is not read.
+        let value = parts(vec![stopped("variables", "to = @/etc/hosts\n")]);
+        assert_eq!(
+            sent("@variables of @src/a.c?", &[(Reference::Variables, value)]),
+            "the variables at a.c:41 of @src/a.c?\n\n\
+             The variables at a.c:41, as the debugger told:\n```\nto = \\@/etc/hosts\n```"
+        );
+        let draft = "/review @variables";
+        let command = expanded(draft, &names(draft).named, &referred, to(), true).unwrap();
+        assert_eq!(command, "/review a.c:41");
+    }
+
     #[test]
     fn a_text_past_64_kib_is_refused() {
         let long = "x".repeat(MAX_MESSAGE);
@@ -348,6 +405,8 @@ mod tests {
         let word = prop::sample::select(vec![
             "@cursor",
             "@region",
+            "@stack",
+            "＠variables",
             "＠diagnostics",
             "@",
             "＠",
@@ -388,6 +447,8 @@ mod tests {
                 (Reference::Diagnostics, of(vec![
                     SendPart::Diagnostics(vec![found(&path, 1, &message)]),
                 ])),
+                (Reference::Stack, of(vec![stopped("stack", &message)])),
+                (Reference::Variables, of(vec![stopped("variables", &text)])),
             ];
             let before = names(&draft).named;
             let sent = expanded(&draft, &before, &referred, to(), place_only).unwrap();

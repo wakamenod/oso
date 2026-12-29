@@ -280,3 +280,91 @@ fn a_step_refused_makes_the_values_true_again_unless_some_were_on_their_way() {
     values.parts(ask(20, 0), told(&[("member", "true", 0)]));
     assert!(!dim(&values) && values.stay());
 }
+
+#[test]
+fn values_that_are_late_never_leave_those_of_another_call_in_their_place() {
+    let text = |values: &Values| {
+        let mut shown = Shown::default();
+        values.rows(&mut shown);
+        shown.text
+    };
+    let mut values = Values::default();
+    stop(&mut values, 10, &[("sum", "1", 0)]);
+    values.look_at(of("pack"), 7);
+    assert!(
+        text(&values).contains("sum"),
+        "for a moment, so that nothing flickers"
+    );
+    values.late();
+    let late = text(&values);
+    assert!(late.contains("pack") && late.contains("asking"), "{late}");
+    assert!(!late.contains("sum") && !late.contains("total"), "{late}");
+
+    // Its answer still counts, and one that never comes is not waited for once the program runs.
+    values.scopes(7, Ok(vec![scope("Locals", 10, false)]));
+    values.parts(ask(10, 0), told(&[("box", "2", 0)]));
+    assert!(text(&values).contains("box"));
+    values.look_at(of("total"), 8);
+    values.late();
+    values.fade();
+    assert!(!text(&values).contains("asking"));
+    assert!(!values.stay(), "after a refusal they are asked for again");
+
+    // The same call after a step keeps its values, dim.
+    stop(&mut values, 10, &[("sum", "1", 0)]);
+    values.stopped();
+    values.look_at(of("total"), 1);
+    values.late();
+    assert!(text(&values).contains("sum"));
+}
+
+#[test]
+fn only_what_the_window_shows_goes_to_a_session_and_nothing_while_it_is_asked_for() {
+    let mut values = Values::default();
+    assert!(values.handed().is_err());
+    let all = [("sum", "1080", 0), ("cart", "0x10", 20), ("user", "", 30)];
+    stop(&mut values, 10, &all);
+    let handed = values.handed().unwrap();
+    assert_eq!(handed.said, "3 values (sum, cart, user)");
+    assert_eq!(
+        handed.text,
+        "sum = 1080\ncart = 0x10  (not opened)\nuser: T  (not opened)\n"
+    );
+
+    let cart = at(&values, "cart");
+    values.turn(cart).unwrap();
+    assert!(values.handed().is_err(), "its parts are asked for");
+    let long = "x".repeat(300);
+    values.parts(ask(20, 0), told(&[("name", &long, 0), ("count", "9", 0)]));
+    let handed = values.handed().unwrap();
+    assert_eq!(handed.said, "5 values (sum, cart, user)");
+    let cut = format!("  name = {}\u{2026} (cut)\n  count = 9\n", "x".repeat(200));
+    assert!(handed.text.contains(&cut), "{}", handed.text);
+
+    // Closed again, its parts are known and do not show.
+    let cart = at(&values, "cart");
+    values.turn(cart).unwrap();
+    assert!(!values.handed().unwrap().text.contains("count"));
+
+    values.look_at(of("main"), 2);
+    assert!(values.handed().is_err(), "another call's are asked for");
+    values.stopped();
+    assert!(values.handed().is_err(), "they are of the stop before");
+}
+
+#[test]
+fn a_hundred_values_go_and_the_rest_is_counted() {
+    let names: Vec<String> = (0..100).map(|nth| format!("v{nth}")).collect();
+    let mut all: Vec<(&str, &str, i64)> = vec![("list", "", 20)];
+    all.extend(names[..9].iter().map(|name| (name.as_str(), "1", 0)));
+    let mut values = Values::default();
+    stop(&mut values, 10, &all);
+    let list = at(&values, "list");
+    values.turn(list).unwrap();
+    let parts: Vec<(&str, &str, i64)> = names.iter().map(|name| (name.as_str(), "1", 0)).collect();
+    values.parts(ask(20, 0), told(&parts));
+    let handed = values.handed().unwrap();
+    assert_eq!(handed.said, "100 of 110 values (list)");
+    assert_eq!(handed.text.lines().count(), 101);
+    assert!(handed.text.ends_with("and 10 more\n"));
+}

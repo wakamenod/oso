@@ -4259,6 +4259,7 @@ pub oso_core::editor::SendPart::FixError
 pub oso_core::editor::SendPart::FixError::around: oso_core::editor::SendExcerpt
 pub oso_core::editor::SendPart::FixError::diagnostic: oso_core::editor::SendDiagnostic
 pub oso_core::editor::SendPart::Note(alloc::string::String)
+pub oso_core::editor::SendPart::Stopped(oso_core::editor::SendStopped)
 impl core::clone::Clone for oso_core::editor::SendPart
 pub fn oso_core::editor::SendPart::clone(&self) -> oso_core::editor::SendPart
 impl core::cmp::Eq for oso_core::editor::SendPart
@@ -6092,6 +6093,8 @@ pub fn oso_core::editor::Editor::open_waiting_prompt(&mut self) -> core::result:
 pub fn oso_core::editor::Editor::waiting_prompts(&self) -> &[oso_core::minibuffer::Prompt]
 pub fn oso_core::editor::Editor::withdraw_agent_question(&mut self, oso_core::minibuffer::PromptId) -> bool
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::hand_debugged(&mut self, &std::path::Path, core::option::Option<core::result::Result<oso_core::editor::HandedStop, &'static str>>)
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::hidden_commands(&self) -> &alloc::sync::Arc<[&'static str]>
 pub fn oso_core::editor::Editor::set_hidden_commands(&mut self, alloc::sync::Arc<[&'static str]>)
 impl oso_core::editor::Editor
@@ -6644,6 +6647,29 @@ impl core::default::Default for oso_core::editor::Gutter
 pub fn oso_core::editor::Gutter::default() -> oso_core::editor::Gutter
 impl core::fmt::Debug for oso_core::editor::Gutter
 pub fn oso_core::editor::Gutter::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct oso_core::editor::Handed
+pub oso_core::editor::Handed::said: alloc::string::String
+pub oso_core::editor::Handed::text: alloc::string::String
+impl core::clone::Clone for oso_core::editor::Handed
+pub fn oso_core::editor::Handed::clone(&self) -> oso_core::editor::Handed
+impl core::cmp::Eq for oso_core::editor::Handed
+impl core::cmp::PartialEq for oso_core::editor::Handed
+pub fn oso_core::editor::Handed::eq(&self, &oso_core::editor::Handed) -> bool
+impl core::fmt::Debug for oso_core::editor::Handed
+pub fn oso_core::editor::Handed::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::Handed
+pub struct oso_core::editor::HandedStop
+pub oso_core::editor::HandedStop::place: core::option::Option<oso_core::editor::SendExcerpt>
+pub oso_core::editor::HandedStop::stack: core::result::Result<oso_core::editor::Handed, &'static str>
+pub oso_core::editor::HandedStop::variables: core::result::Result<oso_core::editor::Handed, &'static str>
+impl core::clone::Clone for oso_core::editor::HandedStop
+pub fn oso_core::editor::HandedStop::clone(&self) -> oso_core::editor::HandedStop
+impl core::cmp::Eq for oso_core::editor::HandedStop
+impl core::cmp::PartialEq for oso_core::editor::HandedStop
+pub fn oso_core::editor::HandedStop::eq(&self, &oso_core::editor::HandedStop) -> bool
+impl core::fmt::Debug for oso_core::editor::HandedStop
+pub fn oso_core::editor::HandedStop::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::HandedStop
 pub struct oso_core::editor::HintSettings
 pub oso_core::editor::HintSettings::modes: core::option::Option<alloc::vec::Vec<oso_core::buffer::Mode>>
 pub oso_core::editor::HintSettings::show: bool
@@ -7525,6 +7551,18 @@ pub fn oso_core::editor::SendExcerpt::eq(&self, &oso_core::editor::SendExcerpt) 
 impl core::fmt::Debug for oso_core::editor::SendExcerpt
 pub fn oso_core::editor::SendExcerpt::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::SendExcerpt
+pub struct oso_core::editor::SendStopped
+pub oso_core::editor::SendStopped::place: core::option::Option<oso_core::editor::SendExcerpt>
+pub oso_core::editor::SendStopped::text: core::option::Option<alloc::string::String>
+pub oso_core::editor::SendStopped::what: &'static str
+impl core::clone::Clone for oso_core::editor::SendStopped
+pub fn oso_core::editor::SendStopped::clone(&self) -> oso_core::editor::SendStopped
+impl core::cmp::Eq for oso_core::editor::SendStopped
+impl core::cmp::PartialEq for oso_core::editor::SendStopped
+pub fn oso_core::editor::SendStopped::eq(&self, &oso_core::editor::SendStopped) -> bool
+impl core::fmt::Debug for oso_core::editor::SendStopped
+pub fn oso_core::editor::SendStopped::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::SendStopped
 pub struct oso_core::editor::SessionMarks
 pub oso_core::editor::SessionMarks::dark: bool
 pub oso_core::editor::SessionMarks::done: u16
@@ -7583,6 +7621,7 @@ pub oso_core::editor::Source::buffer: &'a oso_core::buffer::Buffer
 pub oso_core::editor::Source::cursor: usize
 pub oso_core::editor::Source::id: oso_core::buffer::BufferId
 pub oso_core::editor::Source::regions: alloc::vec::Vec<core::ops::range::Range<usize>>
+pub oso_core::editor::Source::stopped: core::option::Option<(u64, &'a core::result::Result<oso_core::editor::HandedStop, &'static str>)>
 impl core::fmt::Debug for oso_core::editor::Source<'_>
 pub fn oso_core::editor::Source<'_>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'a> core::clone::Clone for oso_core::editor::Source<'a>

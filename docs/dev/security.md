@@ -849,9 +849,9 @@ features beyond the browser (T11).
     calls are withheld, and so is what the echo area says of a stop. A stop moves the cursor, which an agent can see. A path that the
     adapter names opens by itself only if it is a regular file under the root. One outside it opens only when the person goes to
     its call.
-  - **A variable's value can be a secret,** and is as withheld as the calls it stands under: no message or log has one. The values are
-    in memory alone, at most 2,000 of a call and 4 KiB each. Those of a stop stay to be compared with the next one's, and all go when
-    the program ends. What has parts is asked for only once the person opens it, and what they opened again at the next stop.
+  - **A variable's value can be a secret,** and is as withheld as the calls it stands under: no message of oso's or log has one, and it goes
+    to a session only by the person's `@variables` (below). The values are in memory alone, at most 2,000 of a call and 4 KiB each.
+    Those of a stop stay to be compared with the next one's, and all go when the program ends. What has parts is asked for only once the person opens it, and what they opened again at the next stop.
   - **macOS may ask for an administrator's password** the first time in a login session. oso neither sees nor answers that.
   - **A gate of the caller's is asked on the session's thread just before the start.** One that says no, or an end asked for
     by then, starts nothing. The adapter is never started again by itself. It gets the process module's environment and a
@@ -3131,6 +3131,16 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     sizes. Claude Code reads a file as it is then: a secret saved in it by another program goes too,
     as does one saved in it before its buffer was closed, which oso no longer knows of. An `@PATH`
     typed by hand, or brought back in a message, goes as typed.
+  - **`@stack` and `@variables` send what the debugger's window shows** of the program that stands in that file's project
+    ([ADR 0371](adr/0371-a-debugger.md)). **A value can be a secret, oso cannot tell, and what goes reaches the model's maker.**
+    - It goes only by a name in the person's own message, under the rule above. The person is told the place, how many values go
+      and the outer ones' names, never a value. If the program went on or a value changed since, the send stops.
+    - Only what is open in the window goes: at most 100 values and 100 calls, 200 characters of each name and value. Calls outside the
+      project are counted. Nothing goes while the program runs or a value is asked for.
+    - Names and values are the program's, which can hold text written to steer the agent. They go in a fence, with control, bidi and
+      invisible characters written as `\u{…}`, under a line that says where they are from.
+    - What a send that stopped says of them is withheld from agents and is in no log. Once sent, they are part of the conversation: the
+      agent's own program keeps them in its transcript, and a message that waits is kept over a restart as any other.
 - A draft in a native session's composer that begins with `!` is a shell command
   ([ADR 0374](adr/0374-a-shell-command-from-the-composer.md)), run as `M-!`'s are, by the person's shell and with none of the
   agent's permissions.

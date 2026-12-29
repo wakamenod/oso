@@ -18,7 +18,7 @@ use oso_core::editor::SendExcerpt;
 use oso_core::minibuffer::cells_of;
 
 use crate::commands::agent_sessions::{Reference, Standing, counted};
-use crate::sessions::send::{To, place};
+use crate::sessions::send::{To, escaped, place};
 use crate::sessions::stream::MAX_MESSAGE;
 
 /// What each name in a draft stands for, once each, in the draft's order, or why nothing.
@@ -147,18 +147,45 @@ pub fn attaches(stands: &Stands, draft: &Draft<'_>) -> Option<Attaches> {
     if let Some(why) = draft.refuses {
         return warns(why);
     }
-    let first = goes[0];
-    let whole = labels(&goes, draft.to, false);
+    // What a debugger told is no text of a buffer that may hold secrets, and goes beside one's place.
+    let mixed = !draft.command
+        && goes.iter().any(|it| it.told.is_some())
+        && goes.iter().any(|it| it.withheld);
+    let naming = Label {
+        to: draft.to,
+        places: draft.command,
+        mixed,
+        names: true,
+    };
+    let whole = labels(&goes, naming, false);
     let bytes = goes.iter().map(|standing| standing.bytes).sum::<usize>();
     if !draft.command && draft.bytes.saturating_add(bytes) > MAX_MESSAGE {
         return warns(&format!("Over 64 KiB with {whole}"));
     }
+    let names = names_go(&goes, naming, &whole);
+    Some(match read {
+        Some(read) => names.and(&read),
+        None => names,
+    })
+}
+
+/// What is said of `goes`, which has some, `whole` its longest label.
+fn names_go(goes: &[&Standing], naming: Label<'_>, whole: &str) -> Attaches {
+    let (first, command) = (goes[0], naming.places);
     let several = goes.len() > 1
         || goes
             .iter()
-            .any(|it| it.found.is_some() || it.places.len() > 1);
-    let verb = if several { "go" } else { "goes" };
-    let (says, why) = match (first.withheld, draft.command) {
+            .any(|it| it.found.is_some() || it.told.is_some() || it.places.len() > 1);
+    // A stop's place is one, whatever a command leaves out of it.
+    let is_one = |it: &Standing| {
+        (it.told.as_ref()).is_some_and(|(_, told)| command || told.starts_with("1 "))
+    };
+    let verb = if several && !(goes.len() == 1 && is_one(first)) {
+        "go"
+    } else {
+        "goes"
+    };
+    let (says, why) = match (first.withheld && !naming.mixed, command) {
         (true, _) => (format!("{verb} as a place only"), ": it may hold secrets"),
         (_, true) => (
             format!("{verb} as a place only"),
@@ -166,13 +193,21 @@ pub fn attaches(stands: &Stands, draft: &Draft<'_>) -> Option<Attaches> {
         ),
         _ => (format!("{verb} with it"), ""),
     };
-    let short = labels(&goes, draft.to, true);
+    let short = labels(goes, naming, true);
     let mut forms = vec![format!("{whole} {says}{why}"), format!("{short} {says}")];
     let mut telling = forms.len();
     if several {
+        // Without the variables' names it does not tell what goes.
+        if !command && goes.iter().any(|it| it.told.is_some()) {
+            let naming = Label {
+                names: false,
+                ..naming
+            };
+            forms.push(format!("{} {says}", labels(goes, naming, true)));
+        }
         let count: usize = goes.iter().map(|it| it.places.len().max(1)).sum();
         forms.push(match count {
-            1 => format!("1 reference {says}"),
+            1 => format!("1 reference {}", says.replacen("go ", "goes ", 1)),
             _ => format!("{count} references {says}"),
         });
     } else {
@@ -182,15 +217,11 @@ pub fn attaches(stands: &Stands, draft: &Draft<'_>) -> Option<Attaches> {
         telling += 1;
         forms.extend(lines);
     }
-    let names = Attaches {
+    Attaches {
         forms,
         telling,
         warns: false,
-    };
-    Some(match read {
-        Some(read) => names.and(&read),
-        None => names,
-    })
+    }
 }
 
 /// What is said of the files of `draft`, which has some.
@@ -253,8 +284,21 @@ fn size(bytes: u64) -> String {
     }
 }
 
+/// How what goes is named.
+#[derive(Clone, Copy)]
+struct Label<'a> {
+    to: To<'a>,
+    /// Places alone go.
+    places: bool,
+    /// Some of it goes as a place only, which says so itself.
+    mixed: bool,
+    /// The variables' names are said beside how many go.
+    names: bool,
+}
+
 /// What each of `goes` is, with the directories before a file's name cut if `short`.
-fn labels(goes: &[&Standing], to: To<'_>, short: bool) -> String {
+fn labels(goes: &[&Standing], says: Label<'_>, short: bool) -> String {
+    let to = says.to;
     let shown = |excerpt: &SendExcerpt| {
         let place = place(excerpt, to);
         match place.rfind('/').filter(|_| short) {
@@ -263,6 +307,16 @@ fn labels(goes: &[&Standing], to: To<'_>, short: bool) -> String {
         }
     };
     let label = |standing: &&Standing| {
+        if let Some((at, told)) = &standing.told {
+            let at = at.as_ref().map(shown);
+            let count = told.split(" (").next().filter(|_| !says.names);
+            let told = escaped(count.unwrap_or(told));
+            return match at {
+                Some(at) if says.places => at,
+                Some(at) => format!("{at}: {told}"),
+                None => told,
+            };
+        }
         let mut label = match &standing.found {
             Some((file, errors, warnings)) => {
                 let file = shown(file);
@@ -276,6 +330,9 @@ fn labels(goes: &[&Standing], to: To<'_>, short: bool) -> String {
         };
         if standing.unsaved {
             label.push_str(" (not saved)");
+        }
+        if says.mixed && standing.withheld {
+            label.push_str(" (place only)");
         }
         label
     };
@@ -441,6 +498,7 @@ mod tests {
             buffer,
             cursor: 0,
             regions: vec![],
+            stopped: None,
         };
         let of = |&reference| {
             let stands = standing(&source, reference).map_err(|why| why.to_string());
@@ -540,6 +598,70 @@ mod tests {
             said(&one, &command)[0],
             "a.rs:3 goes as a place only: a command takes no code"
         );
+    }
+
+    /// As `@variables` stands at line 41 of `a.rs`, with what is `said` of them.
+    fn variables(said: &str) -> (Reference, Result<Standing, String>) {
+        let (_, stands) = lines("/work/src/a.rs", &[(41, 41)]);
+        let mut standing = stands.unwrap();
+        standing.told = Some((standing.places.pop(), said.to_owned()));
+        (Reference::Variables, Ok(standing))
+    }
+
+    #[test]
+    fn variables_are_told_by_place_and_names_and_beside_a_secret_file_s_place() {
+        let one = vec![variables("2 values (sum, to\u{202e}ken)")];
+        assert_eq!(
+            said(&one, &plain()),
+            [
+                "src/a.rs:41: 2 values (sum, to\\u{202e}ken) go with it",
+                "…/a.rs:41: 2 values (sum, to\\u{202e}ken) go with it",
+                "…/a.rs:41: 2 values go with it",
+                "1 reference goes with it",
+            ]
+        );
+        let attaches = attaches(&one, &plain()).unwrap();
+        assert!(
+            !attaches.tells(33),
+            "without the names it does not tell what goes"
+        );
+        let command = Draft {
+            command: true,
+            ..plain()
+        };
+        assert_eq!(
+            said(&one, &command)[0],
+            "src/a.rs:41 goes as a place only: a command takes no code"
+        );
+        assert_eq!(
+            said(&vec![variables("1 call")], &plain())[0],
+            "src/a.rs:41: 1 call goes with it"
+        );
+        let both = vec![lines("/work/.env", &[(1, 2)]), variables("1 value (sum)")];
+        assert_eq!(
+            said(&both, &plain())[0],
+            ".env:1-2 (place only) · src/a.rs:41: 1 value (sum) go with it"
+        );
+    }
+
+    #[test]
+    fn variables_beside_a_file_are_told_with_it_and_not_without_their_names() {
+        let files = [named("/work/src/b.rs", Ok(Some(14_000)))];
+        let draft = Draft {
+            files: &files,
+            ..plain()
+        };
+        let one = vec![variables("2 values (sum, cart)")];
+        assert_eq!(
+            said(&one, &draft),
+            [
+                "src/a.rs:41: 2 values (sum, cart) go with it · Claude Code reads src/b.rs, 14 KB",
+                "…/a.rs:41: 2 values (sum, cart) go with it · Claude Code reads …/b.rs, 14 KB",
+                "1 reference goes with it · Claude Code reads …/b.rs, 14 KB",
+            ]
+        );
+        let attaches = attaches(&one, &draft).unwrap();
+        assert!(attaches.tells(80) && !attaches.tells(60));
     }
 
     #[test]
