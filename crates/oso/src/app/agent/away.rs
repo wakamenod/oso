@@ -1,8 +1,9 @@
 //! What the agent channel does for a hosted session whose space is open and not in front
 //! (ADR 0292): its `open` and the commands it runs act on that space's tree, put in the frame
 //! for a visit within the event ([`crate::sessions::spaces::visit`]); its `state` and `screen`
-//! read that tree, `screen` by `sight`'s rule as in front; its `screenshot` is refused; and the
-//! front, as the person sees it, stays as it was.
+//! read that tree, `screen` by `sight`'s rule as in front, and so do `text` of the region and
+//! `diagnostics` with no buffer named; its `screenshot` is refused; and the front, as the person
+//! sees it, stays as it was.
 //!
 //! Must not depend on: sockets, threads or the loader; the channel's own checks come first, as
 //! for any request.
@@ -161,12 +162,13 @@ const OPENED_AWAY: &str = "your session's space is not in front: the file is sho
 /// What the agent hears of a visit that could not be made.
 const NO_VISIT: &str = "your session's space cannot be reached now; try again in a moment";
 
-/// What the agent hears of a command it may not run while its space is away.
-fn refused(name: &str, space: &str) -> String {
+/// What the agent hears of a command it may not run while its space is away, spaces `off` or on.
+fn refused(name: &str, space: &str, off: bool) -> String {
+    let on = if off { " and turn spaces on" } else { "" };
     format!(
         "{name} runs only while space {space} is in front: it may ask the person, start work \
          that shows later, or act on the frame or the browser area; use `open` for files, or \
-         ask the person to go to space {space}"
+         ask the person to go to space {space}{on}"
     )
 }
 
@@ -194,7 +196,11 @@ impl App {
             return Ok(Some(at));
         }
         self.agent_log(&format!("run: refused: {name} away"));
-        Err(refused(name, &self.away_label(at)))
+        Err(refused(
+            name,
+            &self.away_label(at),
+            self.watch.spaces().is_off(),
+        ))
     }
 
     /// Space `at`'s name, as the echo area and a reply say it.
@@ -313,6 +319,20 @@ impl App {
         })
     }
 
+    /// What `read` gives for `connection`: in its space's tree while that space is away, if it
+    /// reads what is `selected` there, else in the frame.
+    pub(super) fn of_selected_for<R>(
+        &mut self,
+        connection: Connection,
+        selected: bool,
+        read: impl FnOnce(&mut Self) -> Result<R, String>,
+    ) -> Result<R, String> {
+        match self.away_space(connection).filter(|_| selected) {
+            Some(at) => self.in_space_away(at, read)?.0,
+            None => read(self),
+        }
+    }
+
     /// `state` for `connection`, as [`Self::agent_read_for`] reads it.
     pub(super) fn agent_state_for(&mut self, connection: Connection, offset: usize) -> Reply {
         self.agent_read_for(connection, |app| app.agent_state(offset))
@@ -370,8 +390,9 @@ impl App {
         let name = (self.editor.buffer(buffer)).map(|b| b.name().to_owned());
         let shown_name = crate::git::printable(name.as_deref().unwrap_or(""), MOST_NAMED);
         let space = self.away_label(at);
+        let way = self.way_to_spaces();
         self.editor
-            .message(format!("Opened {shown_name} in space {space}"));
+            .message(format!("Opened {shown_name} in space {space}{way}"));
         self.agent_log(&format!("open {shown_name}: ok, in space {space}"));
         // What opening it would have started waits for the person, as for a file shown in
         // front (ADR 0118, Q6).

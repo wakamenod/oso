@@ -45,6 +45,10 @@
 //! space; its `change` then acts on that file there, its `state` reads its own space, and a
 //! command that needs its space in front and `screenshot` are refused, the front still as it
 //! was; once its space is in front the file shows as the agent left it (ADR 0292).
+//! With spaces off, its `open` leaves the frame's windows as they were too, and the file waits
+//! beside it in its space until spaces are on; a file an agent outside oso opens shows in the
+//! frame. After a start with spaces off, the space adopted as they come on shows the file its
+//! session opened meanwhile (ADR 0292, as amended).
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test: which repository
 //! `repo` names and the scope have their own tests.
@@ -250,6 +254,21 @@ fn buffer_name(state: &Value, id: u64) -> String {
         .to_owned()
 }
 
+/// `text` of the region and `diagnostics` with no buffer named, from a session whose space is away:
+/// its own space's selected window's, which shows `buffer` with the cursor before "two".
+fn reads_what_its_own_space_selects(bridge: &mut Bridge, buffer: &Value) {
+    for name in ["set-mark-command", "move-end-of-line"] {
+        let (said, error) = bridge.tool_when_free("look", &json!({ "name": name }));
+        assert!(!error, "{said}");
+    }
+    let (region, error) = bridge.tool_when_free("text", &json!({ "region": true }));
+    assert!(!error, "{region}");
+    assert_eq!(region["region"], "two", "{region}");
+    let (said, error) = bridge.tool_when_free("diagnostics", &json!({}));
+    assert!(!error, "{said}");
+    assert_eq!(said["buffer"], *buffer, "{said}");
+}
+
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn an_orchestrators_open_goes_to_its_own_space_while_another_is_in_front() {
@@ -303,6 +322,7 @@ fn an_orchestrators_open_goes_to_its_own_space_while_another_is_in_front() {
         .map(|window| window["buffer"].clone());
     assert_eq!(selected, Some(opened["buffer"].clone()), "{own}");
     assert!(own["text"].to_string().contains("Xtwo"), "{own}");
+    reads_what_its_own_space_selects(&mut bridge, &opened["buffer"]);
     // What needs its space in front is refused, naming that.
     let (said, error) = bridge.tool_when_free("look", &json!({ "name": "describe-mode" }));
     assert!(
@@ -334,8 +354,107 @@ fn an_orchestrators_open_goes_to_its_own_space_while_another_is_in_front() {
         (shown[0].0.as_str(), shown[0].2),
         ("*claude: fix-login*", true)
     );
-    // At line 2, after "one\n" and the "X" put in.
-    assert_eq!(shown[1], ("notes.md".to_owned(), 5, false), "{state}");
+    // At line 2's end, after "one\n", the "X" put in and "two".
+    assert_eq!(shown[1], ("notes.md".to_owned(), 8, false), "{state}");
+    flow.exit_with(0);
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn an_orchestrators_open_goes_to_its_own_space_while_spaces_are_off() {
+    let spaces = PrivateRoot::new("space-off");
+    let config = format!("\n[spaces]\nroot = \"{}\"\n", spaces.0.display());
+    let flow = Flow::with_fake("space-off", &config, FAKE);
+    let (mut app, mut bridge, _) = orchestrated(&flow, &spaces);
+    let repo = fs::canonicalize(&flow.repo).unwrap();
+    let (notes, theirs) = (repo.join("notes.md"), repo.join("theirs.md"));
+    fs::write(&notes, "one\ntwo\nthree\n").unwrap();
+    fs::write(&theirs, "theirs\n").unwrap();
+
+    // From a file: a terminal takes the keys itself.
+    show_readme(&mut app);
+    app.send_keys("C-c t s");
+    app.wait_for("spaces off", |state| {
+        state["sessions"]["spaces_on"] == false && state["buffer"]["name"] == "*scratch*"
+    });
+    app.send_keys("C-x 2");
+    let state = app.wait_for("two plain windows", |state| tree_windows(state).len() == 2);
+    let before = tree_windows(&state);
+
+    // The space it left is the orchestrator's own: the file goes there all the same.
+    let (opened, error) = bridge.tool_when_free(
+        "open",
+        &json!({ "path": notes.display().to_string(), "line": 2 }),
+    );
+    assert!(!error, "{opened}");
+    assert_eq!(opened["shown"], false, "{opened}");
+    let state = app.wait_for("the note", |state| {
+        let said = echo(state);
+        said.starts_with("Opened notes.md in space ") && said.ends_with("; C-c t s turns spaces on")
+    });
+    assert_eq!(state["sessions"]["spaces_on"], false);
+    assert_eq!(tree_windows(&state), before, "nothing in the frame moved");
+
+    // An agent of no session: its file shows in the frame, as before.
+    let mut outside = super::agent::let_in(&mut app);
+    let shown = outside
+        .call("open", Some(json!({ "path": theirs })))
+        .expect("the file opens");
+    assert_eq!(shown["shown"], Value::Null, "{shown}");
+    app.wait_for("the other file in the frame", |state| {
+        state["buffer"]["name"] == "theirs.md"
+    });
+
+    app.send_keys("C-c t s");
+    let state = app.wait_for("the file in its space", |state| {
+        state["sessions"]["spaces_on"] == true && state["buffer"]["name"] == "notes.md"
+    });
+    let names: Vec<String> = (tree_windows(&state).iter())
+        .map(|&(buffer, _, _)| buffer_name(&state, buffer))
+        .collect();
+    assert!(
+        names.iter().any(|name| name == "*claude: fix-login*"),
+        "beside its session: {names:?}"
+    );
+    assert!(
+        names.iter().all(|name| name != "theirs.md"),
+        "the frame's own file stays with it: {names:?}"
+    );
+    let _ = app.exchange("exit", None);
+    app.wait_for_exit();
+    flow.exit_with(0);
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_file_opened_after_a_start_with_spaces_off_shows_as_they_come_on() {
+    let flow = Flow::with_fake("space-start-off", "\n[spaces]\nenabled = false\n", FAKE);
+    let mut app = flow.start_again();
+    app.wait_for("spaces off from the start", |state| {
+        state["sessions"]["spaces_on"] == false
+    });
+    app.run_command("claude", None).unwrap();
+    let mut bridge = Bridge::start(&flow, &run_in(&flow, &flow.repo));
+    app.wait_for("its space, which is not in front", |state| {
+        space(state, "repo").is_some() && state["sessions"]["space"].is_null()
+    });
+    let notes = fs::canonicalize(&flow.repo).unwrap().join("notes.md");
+    fs::write(&notes, "one\n").unwrap();
+    let before = tree_windows(&app.state());
+    let (opened, error) =
+        bridge.tool_when_free("open", &json!({ "path": notes.display().to_string() }));
+    assert!(!error, "{opened}");
+    assert_eq!(opened["shown"], false, "{opened}");
+    assert_eq!(tree_windows(&app.state()), before, "the frame stays");
+
+    // No space was in front as spaces went off: the one adopted shows its own windows.
+    app.run_command("spaces-mode", None).unwrap();
+    let state = app.wait_for("the file in its space", |state| {
+        state["sessions"]["space"] == "repo" && state["buffer"]["name"] == "notes.md"
+    });
+    assert_eq!(tree_windows(&state).len(), 2, "beside its session: {state}");
+    let _ = app.exchange("exit", None);
+    app.wait_for_exit();
     flow.exit_with(0);
 }
 

@@ -232,11 +232,11 @@ impl App {
                 }
                 match op {
                     // These reply later: once the text is copied, or the file shown.
-                    Op::Text(of) => self.agent_text(of, reply),
+                    Op::Text(of) => self.agent_text(connection, of, reply),
                     Op::Open { path, line } => {
                         self.agent_open(connection, path, line, false, reply)
                     }
-                    Op::Diagnostics(of) => self.agent_diagnostics(of, reply),
+                    Op::Diagnostics(of) => self.agent_diagnostics(connection, of, reply),
                     Op::Outline { path } => self.agent_outline(path, reply),
                     Op::Picture { window } => self.agent_picture(connection, window, reply),
                     // Each replies when it can: at once, after a job, or after the person's

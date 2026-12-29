@@ -2,7 +2,7 @@
 
 - Status: Accepted (the author, 2026-12-08, through the orchestrator); amended by 0297; amended
   2026-12-28 (`C-x b` in the area, see "Amendment (2026-12-28)"; the list of every page, see "The
-  list of pages")
+  list of pages"); "A session's page while spaces are off, as amended" (2026-12-29)
 - Date: 2026-12-08
 
 ## Context
@@ -824,3 +824,21 @@ points:
 does not have makes it that side's too, as `RET` in the list of every page does (Q16). The page is
 then in both spaces, so a later `C-x k` closes it for both, as a kill does today; `k` in a space's
 list takes it from that space alone. A page only previewed changes no owner.
+
+## A session's page while spaces are off, as amended
+
+Amended on 2026-12-29, the author's choice. "A page a session shows" (2026-12-09) left spaces off
+"as before": the page went to the frame's own area, in the view of a person who was doing
+something else. That is reversed:
+
+- **With spaces off, a page a hosted session shows goes to its space's area,** asked or unasked,
+  as it does while another space is in front. That holds for the space the person was in as they
+  turned spaces off too, as no space is in front then. The frame does not change.
+- **The echo area** says "Opened HOST in space NAME; C-c t s turns spaces on", with the keys
+  `spaces-mode` is bound to. The person finds the page in the space once spaces are on, and in the
+  list of every page (`C-u C-c w t`) before that.
+- **As before:** a session in no space or whose space is closed, an agent from outside oso, a
+  site for Brave, what the person opens, and the `y` question, which shows in the frame.
+- **As spaces come on with none to go back to** (a start or a restart with them off, or that
+  space closed meanwhile), the first session's space comes in front with its own area, if the
+  frame's is empty. Before, the frame's empty area took its place.

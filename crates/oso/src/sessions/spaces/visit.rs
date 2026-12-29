@@ -31,7 +31,7 @@ pub struct Visit {
 }
 
 impl Spaces {
-    /// Puts space `at`'s tree in the frame for a visit, if it is open and away, with spaces on.
+    /// Puts space `at`'s tree in the frame for a visit, if it is open and away, spaces on or off.
     ///
     /// # Errors
     ///

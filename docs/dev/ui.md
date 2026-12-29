@@ -3187,8 +3187,10 @@ a switch made with its command stands until that setting changes in the file
   shows the plain side's windows, `*scratch*` alone the first time: oso is plain Emacs, with no
   space in front. On again, the spaces' windows come back exactly as left, and `*Spaces*` with
   them unless it was hidden; off again, the plain side's do. Each side keeps its own zoom and
-  review layout; buffers are both sides'. While off, sessions run on and agents' tools work, a
-  session shown or started comes up in the frame's windows, and `C-c a s`, `space-switch`,
+  review layout; buffers are both sides'. While off, sessions run on, a
+  session shown or started comes up in the frame's windows, a page a session shows, a file it
+  opens and what it runs go to its space's windows (ADR 0253, ADR 0292), and `C-c a s`,
+  `space-switch`,
   `space-new` and the space menu's commands say "Spaces are off; C-c t s turns them on". A
   restart keeps whether spaces are off and the side in front; a quit forgets it.
 - The selected window's header has a chip of what waits for the person, `⚠ fix-login approval · +2  C-c C-j`, and `● N` for

@@ -512,9 +512,7 @@ impl Spaces {
             return Ok(());
         }
         let Some(from) = self.current else {
-            self.adopt(at);
-            self.adopt_area(editor, at);
-            return Ok(());
+            return self.adopt_own(editor, at);
         };
         if from == at || at >= self.spaces.len() {
             return Ok(());

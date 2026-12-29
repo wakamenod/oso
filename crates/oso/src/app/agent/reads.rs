@@ -10,15 +10,26 @@ use std::path::Path;
 use std::sync::mpsc::Sender;
 
 use super::super::App;
+use crate::channel::Connection;
 use crate::channel::protocol::{DiagnosticsOf, TextOf};
 use crate::channel::server::Reply;
 
 impl App {
-    /// The channel's `text`: checked here, and the rows copied on a thread of its own.
-    pub(in crate::app) fn agent_text(&mut self, of: TextOf, reply: Sender<Reply>) {
+    /// The channel's `text`: checked here, and the rows copied on a thread of its own. The
+    /// selected window's region is that of `connection`'s space while it is away (ADR 0292).
+    pub(in crate::app) fn agent_text(
+        &mut self,
+        connection: Connection,
+        of: TextOf,
+        reply: Sender<Reply>,
+    ) {
         self.agent_log_often("text");
-        let screen = |id, ask| self.terminal_screen(id, ask);
-        match crate::channel::text::start(&self.editor, &screen, of) {
+        let selected = matches!(of, TextOf::Region);
+        let started = self.of_selected_for(connection, selected, |app| {
+            let screen = |id, ask| app.terminal_screen(id, ask);
+            crate::channel::text::start(&app.editor, &screen, of)
+        });
+        match started {
             Ok(job) => job.spawn(reply),
             Err(why) => {
                 let _ = reply.send(Err(why));
@@ -53,16 +64,22 @@ impl App {
 
     /// The agent channel's `diagnostics`: checked here and taken from the editor and the
     /// project's servers' reports of files no buffer holds, all shared, and answered on a
-    /// thread of its own.
-    pub(in crate::app) fn agent_diagnostics(&mut self, of: DiagnosticsOf, reply: Sender<Reply>) {
+    /// thread of its own. With no buffer named, the selected one is that of `connection`'s space
+    /// while it is away (ADR 0292).
+    pub(in crate::app) fn agent_diagnostics(
+        &mut self,
+        connection: Connection,
+        of: DiagnosticsOf,
+        reply: Sender<Reply>,
+    ) {
         self.agent_log_often("diagnostics");
-        let files = |root: &Path| self.file_reports(root);
-        match crate::channel::diagnostics::start(
-            &self.editor,
-            &files,
-            crate::loader::file_may_hold_secrets,
-            of,
-        ) {
+        let selected = of.buffer.is_none();
+        let started = self.of_selected_for(connection, selected, |app| {
+            let files = |root: &Path| app.file_reports(root);
+            let secret = crate::loader::file_may_hold_secrets;
+            crate::channel::diagnostics::start(&app.editor, &files, secret, of)
+        });
+        match started {
             Ok(job) => job.spawn(reply),
             Err(why) => {
                 let _ = reply.send(Err(why));

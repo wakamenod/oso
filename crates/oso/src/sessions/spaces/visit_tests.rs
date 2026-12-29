@@ -42,9 +42,8 @@ fn only_a_space_away_is_visited() {
         "the space in front"
     );
     assert!(spaces.visit(&mut editor, 9).is_err(), "no such space");
-    let scratch = editor.add_buffer(Buffer::new(oso_core::editor::SCRATCH));
-    spaces.turn_off(&mut editor, scratch).unwrap();
-    assert!(spaces.visit(&mut editor, two).is_err(), "spaces off");
+    spaces.archive(&mut editor, two, 1).unwrap();
+    assert!(spaces.visit(&mut editor, two).is_err(), "closed");
 }
 
 #[test]
