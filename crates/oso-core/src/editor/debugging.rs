@@ -1,5 +1,5 @@
 //! What commands ask of the host for the debugger (ADR 0371): starting a program with the build before
-//! it, its steps and its end; and the buffers its output goes to.
+//! it, its steps and its end, and the window of its calls; and the buffers its output goes to.
 //!
 //! Must not depend on: `command` or `keymap`, or the host's threads, files or processes; the host runs
 //! the build, finds and starts the adapter, and reads what it sends.
@@ -18,6 +18,7 @@ use super::shell_command::MAX_ASYNC_OUTPUT;
 use crate::buffer::{Buffer, BufferId, Mode, Unplaced};
 
 mod marks;
+mod window;
 
 use marks::Shown;
 pub use marks::{DebugRows, DebugState, Debugged, LineMark};
@@ -41,6 +42,14 @@ pub enum DebugRequest {
     Quit { buffer: BufferId },
     /// Show that program's output, or that of the last one.
     ShowOutput { buffer: BufferId },
+    /// Show the window of that program's calls.
+    ShowWindow { buffer: BufferId },
+    /// Do what `RET` does on the line `row` of the window's buffer `buffer`.
+    Visit { buffer: BufferId, row: usize },
+    /// Go to the caller of the call looked at, or back towards where the program stands.
+    Climb { buffer: BufferId, up: bool },
+    /// Show the output in the place of the window's buffer `buffer`, or that in the place of the output.
+    TurnOutput { buffer: BufferId },
 }
 
 /// How a program under the debugger goes on, or stops.

@@ -155,6 +155,7 @@ fn language_id(mode: Mode, path: &std::path::Path) -> &'static str {
         | Mode::Tests
         | Mode::FlutterLog
         | Mode::DebugOutput
+        | Mode::Debug
         | Mode::Device
         | Mode::Previews
         | Mode::Jejeje

@@ -308,6 +308,7 @@ impl Editor {
             | Mode::Tests
             | Mode::FlutterLog
             | Mode::DebugOutput
+            | Mode::Debug
             | Mode::Device
             | Mode::Previews
             | Mode::Jejeje

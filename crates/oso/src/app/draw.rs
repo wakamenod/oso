@@ -1722,6 +1722,7 @@ mod tests {
         editor.buffer_mut(buffer).unwrap().toggle_breakpoint(1);
         let rows = DebugRows {
             stopped: Some(0),
+            caller: Some(1),
             refused: Vec::new(),
         };
         editor.set_debug_rows(vec![(buffer, rows)]);
@@ -1732,8 +1733,11 @@ mod tests {
                 let id = tiled::pane_id(window, tiled::Part::Signs);
                 let signs = panes.iter().find(|pane| pane.id == id).unwrap();
                 let band = panes.iter().any(|pane| match &pane.content {
-                    PaneContent::Text(view) => (view.fills.iter())
-                        .any(|(face, cells)| *face == Face::StoppedLine && !cells.is_empty()),
+                    PaneContent::Text(view) => {
+                        [Face::StoppedLine, Face::CallerLine].iter().all(|of| {
+                            (view.fills.iter()).any(|(face, cells)| face == of && !cells.is_empty())
+                        })
+                    }
                     _ => false,
                 });
                 let (bars, dots) = match &signs.content {

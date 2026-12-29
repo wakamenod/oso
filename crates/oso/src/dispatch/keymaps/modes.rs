@@ -72,6 +72,8 @@ pub(super) struct Modes {
     flutter_log: Keymap,
     /// A debugged program's output's own keys, above the global ones (ADR 0371).
     debug_output: Keymap,
+    /// The keys of the window of a debugged program's calls, above the global ones (ADR 0371).
+    debug: Keymap,
     /// A device's own keys, above the global ones (ADR 0357).
     device: Keymap,
     /// The list of a file's previews' own keys, above the global ones (ADR 0360).
@@ -173,6 +175,7 @@ impl Modes {
             run: Keymap::from_table(registry, bindings::runs::RUN).unwrap_or_default(),
             flutter_log: Keymap::from_table(registry, bindings::flutter::LOG).unwrap_or_default(),
             debug_output: Keymap::from_table(registry, bindings::debug::OUTPUT).unwrap_or_default(),
+            debug: Keymap::from_table(registry, bindings::debug::CALLS).unwrap_or_default(),
             // Empty for a registry without its commands: they are there on macOS only.
             device: Keymap::from_table(registry, bindings::device::KEYS).unwrap_or_default(),
             previews: Keymap::from_table(registry, bindings::previews::KEYS).unwrap_or_default(),
@@ -214,7 +217,7 @@ impl Modes {
         clippy::too_many_lines,
         reason = "one line for each keymap, so that none is left out"
     )]
-    pub(super) fn all(&self) -> [&Keymap; 65] {
+    pub(super) fn all(&self) -> [&Keymap; 66] {
         let Self {
             copy: [list, copy],
             markdown: [markdown, code_block],
@@ -240,6 +243,7 @@ impl Modes {
             run,
             flutter_log,
             debug_output,
+            debug,
             device,
             previews,
             usage,
@@ -303,6 +307,7 @@ impl Modes {
             run,
             flutter_log,
             debug_output,
+            debug,
             device,
             previews,
             usage,
@@ -417,6 +422,7 @@ impl Modes {
             Mode::Run | Mode::Tests => Some(&self.run),
             Mode::FlutterLog => Some(&self.flutter_log),
             Mode::DebugOutput => Some(&self.debug_output),
+            Mode::Debug => Some(&self.debug),
             Mode::Device => Some(&self.device),
             Mode::Previews => Some(&self.previews),
             Mode::Jejeje => Some(&self.jejeje),

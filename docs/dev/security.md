@@ -845,9 +845,10 @@ features beyond the browser (T11).
     `DEVELOPER_DIR` are all there is.
   - **LLDB** takes no script from a program's debug information, and downloads none. The person's own `~/.lldbinit` is read.
     oso sends no expression.
-  - **What the program prints and where it stops is told to no agent:** the output's buffer is withheld, and so is what the
-    echo area says of it. A stop moves the cursor, which an agent can see. A path that the adapter names opens by itself only
-    if it is a regular file under the root.
+  - **What the program prints, where it stops and what called it is told to no agent:** the output's buffer and the one of the
+    calls are withheld, and so is what the echo area says of a stop. A stop moves the cursor, which an agent can see. A path that the
+    adapter names opens by itself only if it is a regular file under the root. One outside it opens only when the person goes to
+    its call.
   - **macOS may ask for an administrator's password** the first time in a login session. oso neither sees nor answers that.
   - **A gate of the caller's is asked on the session's thread just before the start.** One that says no, or an end asked for
     by then, starts nothing. The adapter is never started again by itself. It gets the process module's environment and a
@@ -2464,8 +2465,8 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     prompt says its kind, and its label only for a question the agent caused; the echo area
     is withheld as `state` withholds it.
   - **No breakpoint is told** ([ADR 0371](adr/0371-a-debugger.md)): their commands are `Person`, `state` and the screen as
-    text leave them out, a picture for an agent is drawn without the debugger's marks and the band of the line where
-    a program stands. Why one was not placed is withheld where it is said, and their list withholds its text. An agent
+    text leave them out, a picture for an agent is drawn without the debugger's marks and the bands of the lines where
+    a program stands and of a caller looked at. Why one was not placed is withheld where it is said, and their list withholds its text. An agent
     can guess that a file has one, or that a program stands in it, not where: in a file with no language server the text
     is a cell narrower while either is so, and a list's buffer is named as any other.
   - The dev socket's screenshots, restart handoff, timings and hot reload stay dev-only. A

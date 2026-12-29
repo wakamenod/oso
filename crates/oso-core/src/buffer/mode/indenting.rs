@@ -96,6 +96,7 @@ impl Mode {
             | Self::Tests
             | Self::FlutterLog
             | Self::DebugOutput
+            | Self::Debug
             | Self::Device
             | Self::Previews
             | Self::Jejeje
@@ -229,6 +230,7 @@ impl Mode {
             | Self::Tests
             | Self::FlutterLog
             | Self::DebugOutput
+            | Self::Debug
             | Self::Device
             | Self::Previews
             | Self::Jejeje
