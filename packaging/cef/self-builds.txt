@@ -6,7 +6,6 @@
 #
 # self VERSION API_MIN API_LAST FILE SIZE SHA256 BUILT EXPIRES
 #
-# CEF branch 8195, commit 958fac9a, Chromium 160.0.8195.7; its record is
-# self-built/160.0.2+g958fac9+chromium-160.0.8195.7.md. Made by
-#   python3 -I packaging/cef/list.py self <tarball> --built 2026-12-11T05:17:54Z
-self 160.0.2+g958fac9+chromium-160.0.8195.7 13300 15800 cef_binary_160.0.2+g958fac9+chromium-160.0.8195.7_macosarm64_minimal.tar.bz2 143729714 76160fa44b473f65193dc5a607b0aa73c74322739ddefbec8ee0f7cd4c0eee47 2026-12-11T05:17:54Z 2027-01-10
+# CEF branch 8195, commit 2ac1e63c, Chromium 160.0.8195.19; its record is
+# self-built/160.1.0+g2ac1e63+chromium-160.0.8195.19.md. Made by the nightly job (ADR 0267).
+self 160.1.0+g2ac1e63+chromium-160.0.8195.19 13300 16000 cef_binary_160.1.0+g2ac1e63+chromium-160.0.8195.19_macosarm64_minimal.tar.bz2 143879965 1cd6ce4dbbdd6933439e6e6bc80fc1d2dd5b61bc3c276c40e2ea57cedc9b0c2d 2026-12-29T20:16:56Z 2027-01-28
