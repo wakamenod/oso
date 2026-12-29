@@ -1456,7 +1456,8 @@ own, resumed. Not measured: `cd` to another computer.
 
 ## The tools that oso does not know (2026-12-28)
 
-In opencode each tool asks by itself. oso's plugin asks beside it about each call of a tool that oso does not know as opencode's
+In opencode each tool asks by itself. For a call that a script makes, oso's plugin asks first, and passes the person's yes on
+("oso says which call of a script asks" below). It asks beside it about each call of a tool that oso does not know as opencode's
 own, in the hook that opencode waits for before a tool runs:
 
 - **Whoever makes the call:** the agent, a script in `execute`, or a subagent.
@@ -1677,6 +1678,37 @@ Read in opencode 2.6.7's source: it sends the requests of a session one at a tim
   in a script that catches it. oso sends no reason by itself.
 - **Not said:** where the turn went on and ended by itself, where the person interrupted it, where they wrote a reason, and where
   oso or a space's orchestrator refused.
+
+## oso says which call of a script asks, and gives the person's yes on (2026-12-29)
+
+opencode's request about a call within a script shows the script and does not say which of its calls asks. So oso's plugin asks
+first, and names the call.
+
+- **oso answers opencode by itself here.** After the person's yes opencode asks about the same call once more, and oso
+  answers that second question, one for each yes (the author, 2026-12-29). oso's plugin gives the answer, as it alone sees
+  the request's ID and what it is about: with "once", to no other request, and never with "always".
+- **The policy stays.** oso's policy makes opencode ask for each call but the free ones, whatever a hook says. So opencode's
+  second request cannot be left out by a hook. It is also what holds when the plugin fails or is not there: opencode then
+  asks the person itself. Without it a project's configuration could let calls run unasked.
+- **A yes is for one request.** It is given on only if the session, the message, the script, the action, the targets and the
+  details are the same as in what the person said yes to, and if no other open call of the message could have made that
+  request. It is dropped once used, when a call of the session ends, when the turn ends, and after 5 s.
+- **What cannot be told apart is asked twice:** the same call twice at once, commands at once that differ in their directory
+  alone or of which one holds the other's text, edits at once, and any call beside one that asks for a directory outside.
+- **The question** shows the action, its targets, for a file the change, and else what the script gave the call, a command's
+  directory with it; the script comes after. Where more than one open call can have asked, a command's directory is said not
+  to be known.
+- **What stays open:** opencode's shell has a hook of its own, later than the one oso uses, by which another plugin can move
+  the directory of a command after the person has seen it. The request does not say so. A plugin is code that the person let
+  run.
+- **A no may end other calls too:** opencode then refuses every request that waits from the same message, as it does today.
+- **opencode's second request is not shown at once.** It is mostly taken back within milliseconds, as the plugin has answered
+  it. So oso holds a plain request about a script's call for 300 ms, while its plugin is known to be loaded, and shows it
+  then if it was not taken back. It is always shown, also where the connection or the session's host fails to say more.
+  Counts, sounds and what an orchestrator sees follow the shown card, not the held one.
+- A question over 60,000 bytes is not asked, and the call does not run.
+- With `opencode_permissions = "own"` the hook is off, and opencode's request comes as it is.
+- With each new version of opencode this is measured again.
 
 ## Changes to accepted ADRs
 

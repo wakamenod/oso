@@ -1,6 +1,6 @@
 // Runs oso's plugin for opencode (crates/oso/src/sessions/driver/opencode/plugin/index.js) with a stand-in for
 // opencode, and checks which reads and searches its hook makes a question (ADR 0341, "Where a read leads"), and which
-// calls it asks about itself ("The tools that opencode does not have"). It makes a project of its own in a temporary directory, with a socket, and one file in /tmp. It starts no process and
+// calls it asks about itself ("The tools that opencode does not have", "oso says which call of a script asks"). It makes a project of its own in a temporary directory, with a socket, and one file in /tmp. It starts no process and
 // reaches no network. `just opencode-plugin` runs it.
 import fs from "node:fs/promises";
 import { realpathSync, mkdtempSync, rmSync } from "node:fs";
@@ -33,7 +33,17 @@ const usual = async () => [{ name: "read" }, { name: "shell" }];
 async function hook(directory, project, tools = usual, reads = undefined) {
   let judge;
   let before;
+  let after;
   const asked = [];
+  // What the plugin answers by itself, and the events it hears.
+  const replies = [];
+  let heard = () => {};
+  const events = [];
+  const emit = async (type, data) => {
+    events.push({ type, data });
+    heard();
+    await new Promise((done) => setTimeout(done, 5));
+  };
   const { default: plugin } = await import(pathToFileURL(at("plugin.mjs")));
   const end = await plugin.setup({
     options: { socket: at("sock"), hook: true, reads },
@@ -46,8 +56,9 @@ async function hook(directory, project, tools = usual, reads = undefined) {
         { name: "untold" },
       ] }),
     },
-    tool: { list: tools, hook: async (name, given) => name === "execute.before" && (before = given) },
+    tool: { list: tools, hook: async (name, given) => name === "execute.before" ? (before = given) : (after = given) },
     permission: {
+      reply: async (reply) => void replies.push(reply),
       hook: async (_, given) => (judge = given),
       // As opencode does with a request that its rules allow: the hook's word counts, and the person answers a question.
       async assert(request) {
@@ -59,12 +70,16 @@ async function hook(directory, project, tools = usual, reads = undefined) {
     },
     event: {
       async *subscribe({ signal }) {
-        await new Promise((done) => signal.addEventListener("abort", done));
+        const stopped = new Promise((done) => signal.addEventListener("abort", done));
+        while (!signal.aborted) {
+          while (events.length > 0) yield events.shift();
+          await Promise.race([stopped, new Promise((done) => (heard = done))]);
+        }
       },
     },
     session: { interrupt: async () => {}, wait: async () => {}, context: async () => wrote.messages },
   });
-  return { judge, end, asked, before };
+  return { judge, end, asked, before, after, replies, emit };
 }
 const answers = { yes: true };
 // What the agent wrote, as opencode keeps it.
@@ -376,6 +391,7 @@ try {
   await runs("execute", { code: "b()" }, {}, { name: "execute", input: { code: "a()" } });
   tell("an added one in a changed script", await runs("db_drop", {}, { codemode: true, id: "call_2" }), 2);
   tell("which is said first", says().tool, "execute");
+  added.after({ sessionID: "ses_1", id: "call_1" });
   list.push({ id: "patch", name: "patch", input: schema });
   const patched = { name: "patch", input: { patchText: "a" } };
   await runs("patch", { patchText: "a" }, {}, patched);
@@ -403,6 +419,98 @@ try {
   const mark = { action: "grep", resources: ["*"], metadata: { oso: "x" } };
   await expect(added.judge, "tools, a made-up mark", "allow", { "a search": mark });
   added.end();
+
+  // A script's call: oso asks first and says which it is, and gives the person's yes to opencode's own request, once.
+  const script = await hook(at("p"), at("p"), async () => list);
+  const code = { code: "c()" };
+  const start = async (id, tool, input, codemode = true) => {
+    if (!codemode) wrote.messages = [{ id: "msg_1", content: [{ id, name: tool, state: { input } }] }];
+    const info = list.find((it) => it.id === tool);
+    await script.before({ tool, input, info, codemode, sessionID: "ses_1", messageID: "msg_1", id });
+  };
+  const over = (id) => script.after({ sessionID: "ses_1", id });
+  const source = { type: "tool", messageID: "msg_1", id: "call_1" };
+  const wants = (command) => ({ action: "shell", resources: [command], sessionID: "ses_1", source });
+  // opencode's own request, made after the hook has let it go on.
+  let requests = 0;
+  const comes = (request) => {
+    requests += 1;
+    // The mark of a policy that asks.
+    const made = { ...request, id: `per_${requests}`, metadata: { ...request.metadata, required: true } };
+    return script.emit("permission.asked", made);
+  };
+  const said = () => {
+    const { patch } = script.asked.at(-1).metadata.files[0];
+    return JSON.parse(patch.split("\n+")[2].split("\n")[0]);
+  };
+  const answered = () => script.replies.splice(0).map(({ requestID, decision }) => [requestID, decision]);
+  const ls = { command: "ls", workdir: at("p/sub") };
+  // The ids of the calls above are used again here, which opencode never does.
+  over("call_1");
+  await start("call_1", "execute", code, false);
+  await start("in_1", "shell", ls);
+  tell("a script's call", await outcome(script.judge, wants("ls")), "ask");
+  const asks = { tool: "shell", input: { resources: ["ls"], call: ls }, script: true, changed: false, known: true };
+  tell("what oso says of it", said(), asks);
+  await comes(wants("ls"));
+  tell("the yes is given on", answered(), [["per_1", "once"]]);
+  await comes(wants("ls"));
+  tell("and once", answered(), []);
+  await outcome(script.judge, wants("ls"));
+  await comes(wants("rm a"));
+  tell("not to another request", answered(), []);
+  await comes({ ...wants("ls"), sessionID: "ses_2" });
+  tell("nor to another session's", answered(), []);
+  await comes(wants("ls"));
+  tell("the one it was for", answered(), [["per_5", "once"]]);
+  answers.yes = false;
+  tell("a no", await outcome(script.judge, wants("ls")), "fails");
+  await comes(wants("ls"));
+  tell("a no is not given on", answered(), []);
+  answers.yes = true;
+  // Two that cannot be told apart: neither is said to be the one, and both are asked twice.
+  await start("in_2", "shell", { command: "ls", workdir: at("out") });
+  await outcome(script.judge, wants("ls"));
+  tell("one of two alike", said().input, { resources: ["ls"] });
+  await comes(wants("ls"));
+  tell("a yes to one of two alike", answered(), []);
+  over("in_2");
+  // A second one that comes between the yes and opencode's request.
+  await outcome(script.judge, wants("ls"));
+  await start("in_3", "shell", ls);
+  await comes(wants("ls"));
+  tell("a yes with another since", answered(), []);
+  over("in_3");
+  // A yes does not outlive a call, five seconds or the turn.
+  await start("in_6", "shell", { command: "pwd" });
+  await outcome(script.judge, wants("ls"));
+  over("in_6");
+  await comes(wants("ls"));
+  tell("a yes with another call over since", answered(), []);
+  await outcome(script.judge, wants("ls"));
+  over("in_1");
+  await start("in_4", "shell", ls);
+  await comes(wants("ls"));
+  tell("a yes of a call that is over", answered(), []);
+  await outcome(script.judge, wants("ls"));
+  const { now } = Date;
+  Date.now = () => now() + 5001;
+  await comes(wants("ls"));
+  Date.now = now;
+  tell("a yes that is old", answered(), []);
+  await outcome(script.judge, wants("ls"));
+  await script.emit("session.execution.succeeded", { sessionID: "ses_1" });
+  await start("call_1", "execute", code, false);
+  await start("in_5", "shell", ls);
+  await comes(wants("ls"));
+  tell("a yes of a turn that is over", answered(), []);
+  // The agent's own call is opencode's to ask about.
+  over("call_1");
+  over("in_5");
+  const before = script.asked.length;
+  await start("call_1", "shell", ls, false);
+  tell("the agent's own call", [await outcome(script.judge, wants("ls")), script.asked.length], ["ask", before]);
+  script.end();
 
   // A session below its project's root, whose reads reach the whole project, and one in no project.
   const below = await hook(at("p/sub"), at("p"));
@@ -493,4 +601,4 @@ try {
   rmSync(shared, { force: true });
 }
 if (failed) process.exit(1);
-console.log("The plugin asks for each read that leads out of the project, and for each tool that opencode does not have.");
+console.log("The plugin asks for each read that leads out of the project, for each tool that opencode does not have, and for a script's call first.");

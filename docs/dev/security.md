@@ -2074,7 +2074,14 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     - The list of opencode's own tools, and which of them opencode shows so, is looked at again with each new version.
   - **A call that a plugin changed asks about what would run.** opencode's request shows what the agent wrote, so oso's plugin
     asks first, with both, and the tool's own request shows both too. A changed read is judged as it would run.
-    - It does not cover a plugin that changes a call within a script, or one that adds its hook while the session runs.
+    - It does not cover a plugin that changes a call within a script, or one that adds its hook while the session runs. For a
+      script's call that asks, the question shows what opencode is to judge, after such a change.
+  - **For a call within a script oso answers opencode's request by itself, after the person's yes to oso's own question about
+    the same call.** It is the one place where oso says yes to opencode without a key of the person's for that request. The
+    plugin does it by the request's ID, once, and only if the request is the same in all that it holds and no other open call
+    could have made it. oso's policy, by which opencode asks for each call, stands behind it: with no plugin, or one that
+    says nothing, opencode's question goes to the person. Another plugin may move a command's directory after the question,
+    and oso cannot tell.
   - With `opencode_permissions = "own"` what runs unasked is for opencode's own configuration to say, links that lead out
     too, and the footer says so in the alarm colour.
   - Every other turn that runs in the process (step 6.8), one that opencode started itself or a subagent's, is

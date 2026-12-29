@@ -7,8 +7,8 @@ use std::time::{Duration, Instant};
 use serde_json::json;
 
 use super::{
-    Answerer, Ask, Asks, Block, Denied, FIND_WITHIN, Given, Look, MAX_GIVEN, MAX_PER_SESSION, Made,
-    Outcome, Process, Refused, RequestId,
+    Answerer, Ask, Asks, Block, Denied, FIND_WITHIN, Given, HOLD_FOR, Look, MAX_GIVEN,
+    MAX_PER_SESSION, Made, Outcome, Process, Refused, RequestId,
 };
 use crate::channel::protocol::permission::Call;
 use crate::sessions::driver::event::ask::Plan;
@@ -37,6 +37,7 @@ pub(crate) fn ask(from: u32, key: u64, id: &str, came: Instant) -> Ask {
         once: true,
         task: None,
         came,
+        held: None,
         made: Made::Call(Box::new(Block::call("Bash", None, came))),
         asked: None,
         shown: None,
@@ -549,4 +550,47 @@ fn a_calls_answer_leaves_the_plan_behind_it_unread() {
     let next = asks.unshown().next().unwrap();
     let reading = next.plan().unwrap().plan().reading();
     assert!(!reading.may_ask() && !reading.allows());
+}
+
+/// opencode's own request about a script's call, which oso's plugin mostly answers, is held: until then nothing counts,
+/// shows or tells it, and one that is never taken back is asked by the clock alone (ADR 0341).
+#[test]
+fn a_held_request_is_asked_when_it_is_not_taken_back() {
+    let now = Instant::now();
+    let held = |request: &str, came: Instant| Ask {
+        once: false,
+        request_id: request.into(),
+        held: Some(came + HOLD_FOR),
+        ..ask(1, 7, "script", came)
+    };
+    let mut asks = Asks::default();
+    assert_eq!(push(&mut asks, held("1", now)), None);
+    let unseen = |asks: &mut Asks, at: Instant| {
+        assert!(asks.look(at, |_| Look::Made(None)).is_empty());
+        assert_eq!((asks.count(7), asks.unshown().count()), (0, 0));
+        assert!(!asks.asks_about(7, "script") && asks.shown(7).is_none());
+    };
+    unseen(&mut asks, now);
+    assert_eq!(asks.deadline(), Some(now + HOLD_FOR));
+    unseen(&mut asks, now + HOLD_FOR - Duration::from_millis(1));
+    // Nothing came of it but the time.
+    let outcomes = asks.look(now + HOLD_FOR, |_| Look::Made(None));
+    assert!(matches!(outcomes[..], [Outcome::Found(7)]));
+    assert_eq!((asks.count(7), asks.unshown().count()), (1, 1));
+    assert_eq!(asks.deadline(), None);
+
+    // One taken back leaves with nothing asked, and the next is asked at once.
+    let mut asks = Asks::default();
+    assert_eq!(push(&mut asks, held("1", now)), None);
+    unseen(&mut asks, now);
+    let gone = asks.cancelled(Process(1), "1").unwrap();
+    assert!(gone.asked.is_none() && gone.shown.is_none());
+    assert!(asks.is_empty());
+
+    // One whose call does not show is denied when any is, held or not.
+    assert_eq!(push(&mut asks, held("2", now)), None);
+    assert!(asks.look(now + HOLD_FOR, |_| Look::NotWaiting).is_empty());
+    assert_eq!(asks.deadline(), Some(now + FIND_WITHIN));
+    let outcomes = asks.look(now + FIND_WITHIN, |_| Look::NotWaiting);
+    assert_eq!(denied(&outcomes), [("script".to_owned(), Denied::NotFound)]);
 }

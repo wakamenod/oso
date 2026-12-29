@@ -218,23 +218,92 @@ const marks = new Set()
 async function ask(ctx, call, changed, known) {
   const { tool, info, input, codemode, sessionID, agent, messageID, id } = call
   if (!codemode) shown(info?.id ?? info?.name ?? tool)
-  const said = JSON.stringify({ tool, input: input ?? {}, script: codemode === true, changed, known })
-  if (Buffer.byteLength(said) > LONGEST) throw new Error(`oso does not ask about a call with so long an input: ${tool}`)
+  const said = { tool, input: input ?? {}, script: codemode === true, changed, known }
+  await question(ctx, { sessionID, agent, action: tool, source: { type: "tool", messageID, id } }, said)
+}
+
+// Puts `said` to the person as a request of oso's own, made as `its` says. It fails if they refuse, or if it cannot ask.
+async function question(ctx, its, note) {
+  const said = JSON.stringify(note)
+  if (Buffer.byteLength(said) > LONGEST) throw new Error(`oso does not ask about a call with so long an input: ${note.tool}`)
   const mark = randomUUID()
   const patch = `--- /dev/null\n+++ b/oso\n@@ -0,0 +1 @@\n+${said}\n\\ No newline at end of file\n`
   marks.add(mark)
   try {
     await ctx.permission.assert({
-      sessionID,
-      agent,
-      action: tool,
+      ...its,
       resources: ["*"],
-      source: { type: "tool", messageID, id },
       metadata: { oso: mark, files: [{ file: NOTE, patch, status: "added", additions: 1, deletions: 0 }] },
     })
   } finally {
     marks.delete(mark)
   }
+}
+
+// The calls of `execute` that run. opencode's request about a call that a script makes names the script's call, and does
+// not say which of its calls asks. So oso asks first, and says so.
+const scripts = new Set()
+// The calls that scripts make and that are not over, each by its own ID, with what the script gave it.
+const open = new Map()
+// What the person said yes to there. opencode asks about the same once more, as oso's policy has it ask always, and no
+// hook can change that. That one request is answered by the yes, if it is the same in all that it holds and no other open
+// call could have made it; any other, and each that no yes was given for, is the person's.
+const yeses = new Set()
+// The longest that a yes waits for its request, in milliseconds.
+const FRESH = 5000
+
+// All that a request of opencode's says of what would run, without the one mark that a policy adds.
+const says = ({ sessionID, action, resources, metadata, source }) => {
+  const { required, ...rest } = metadata ?? {}
+  return JSON.parse(JSON.stringify([sessionID, source?.messageID, source?.id, action, resources, rest]))
+}
+
+// The open calls that may have made `request`: those that it does not rule out.
+function makers({ sessionID, action, resources, metadata, source }) {
+  const text = (value) => (typeof value === "string" ? value : "")
+  const could = ({ tool, input }) => {
+    if (action === "shell") return tool === "shell" && resources.every((its) => text(input?.command).includes(its))
+    if (action === "webfetch") return tool === "webfetch" && resources.includes(input?.url)
+    // Its files may be named in more than one way.
+    if (action === "edit") return ["edit", "write", "patch"].includes(tool)
+    if (action === OUTSIDE) return true
+    return tool === action && (metadata?.input === undefined || same(metadata.input, input ?? {}))
+  }
+  return [...open.values()].filter((it) => it.sessionID === sessionID && it.messageID === source?.messageID && could(it))
+}
+
+// Asks the person about `request`, which a script's call made, with what opencode would judge it by. `call` is what the
+// script gave that call, where it can be only one: a request does not say in which directory a command runs.
+async function inside(ctx, request) {
+  const { sessionID, agent, action, resources, metadata, source } = request
+  const asks = says(request)
+  const [it, other] = makers(request)
+  const one = other ? undefined : it
+  const input = { resources: [...resources], ...(metadata && { metadata }), ...(one && !metadata?.files && { call: one.input }) }
+  await question(ctx, { sessionID, agent, action, source }, { tool: action, input, script: true, changed: false, known: true })
+  if (one && open.has(one.id)) yeses.add({ sessionID, asks, maker: one.id, until: Date.now() + FRESH })
+}
+
+// Answers `request`, which opencode has made, if the person's yes was to the same. A yes is for one request.
+function answered(ctx, request) {
+  for (const yes of yeses) {
+    if (Date.now() > yes.until) yeses.delete(yes)
+    else if (isDeepStrictEqual(yes.asks, says(request))) {
+      yeses.delete(yes)
+      const [it, other] = makers(request)
+      if (other || it?.id !== yes.maker) return
+      ctx.permission.reply({ sessionID: request.sessionID, requestID: request.id, decision: "once" }).catch(() => {})
+      return
+    }
+  }
+}
+
+// A call of `session` is over: no yes of its outlives it, as the call may have been the one it was for.
+function over(session, id) {
+  rewritten.delete(at(session, id))
+  scripts.delete(at(session, id))
+  open.delete(id)
+  for (const yes of yeses) if (yes.sessionID === session) yeses.delete(yes)
 }
 
 // The calls that run with another input than the agent wrote, or by another tool: opencode sets some right, and a plugin
@@ -275,12 +344,15 @@ async function changed(ctx, { sessionID, messageID, id, tool, input }) {
 
 // A call about to run: asks about it where that is oso's to do.
 async function before(ctx, call) {
+  // The call itself, so that what a later hook makes of it is seen too.
+  if (call.codemode) open.set(call.id, call)
   const its = ({ id, name }) => (id ?? name) === call.tool
   // Another plugin's hook may have named another tool.
   const tool = call.info && its(call.info) ? call.info : (await ctx.tool.list()).find(its)
   // One that is not there does not run.
   if (tool === undefined) return
   const { sessionID, messageID, id, codemode } = call
+  if (!codemode && call.tool === "execute") scripts.add(at(sessionID, id))
   // What a script gives a tool is the script's to say, and that a plugin changed it cannot be told.
   const other = !codemode && (await changed(ctx, call))
   if (await asks(ctx, tool)) {
@@ -304,8 +376,11 @@ async function decide(ctx, reads, request) {
   // A tool that has the name of a free one, of opencode's or of oso's, is not free by it.
   if (ours && request.effect === "allow") request.effect = "ask"
   await judge(request, ctx.location, reads, ctx.tool.list)
-  const it = rewritten.get(at(request.sessionID, request.source?.id))
-  if (!ours && it && request.effect === "ask") await tell(ctx, it)
+  if (ours || request.effect !== "ask") return
+  const id = at(request.sessionID, request.source?.id)
+  const it = rewritten.get(id)
+  if (it) await tell(ctx, it)
+  if (scripts.has(id)) await inside(ctx, request)
 }
 
 // What oso is told again on each connection. It outlives a reload of this file, which opencode does
@@ -320,6 +395,9 @@ const asked = known("oso.asked")
 function ended(session) {
   running.delete(session)
   for (const [call, { sessionID }] of rewritten) if (sessionID === session) rewritten.delete(call)
+  for (const call of scripts) if (JSON.parse(call)[0] === session) scripts.delete(call)
+  for (const [call, its] of open) if (its.sessionID === session) open.delete(call)
+  for (const yes of yeses) if (yes.sessionID === session) yeses.delete(yes)
   for (const [request, its] of asked) if (its === session) asked.delete(request)
 }
 
@@ -334,7 +412,7 @@ export default {
     if (hook) {
       await ctx.permission.hook("evaluate", (request) => decide(ctx, reads, request))
       await ctx.tool.hook("execute.before", (call) => before(ctx, call))
-      await ctx.tool.hook("execute.after", ({ sessionID, id }) => void rewritten.delete(at(sessionID, id)))
+      await ctx.tool.hook("execute.after", ({ sessionID, id }) => over(sessionID, id))
     }
 
     const stop = new AbortController()
@@ -385,6 +463,7 @@ export default {
         }
         if (type === "permission.asked") {
           asked.set(data.id, session)
+          answered(ctx, data)
           say({ type: "asked", session })
         }
         if (type === "permission.replied") asked.delete(data.requestID)

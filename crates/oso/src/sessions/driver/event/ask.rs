@@ -127,6 +127,8 @@ pub struct Asked {
     pub person_only: bool,
     /// Whether the auto mode's classifier handed the call to the person.
     pub classifier: bool,
+    /// The driver's side may answer it itself in a moment, and then takes it back: it need not be shown at once.
+    pub passing: bool,
     /// The task of the subagent that made the call, where the request itself says it.
     pub task: Option<String>,
 }
@@ -337,6 +339,33 @@ pub enum Part {
     },
     /// The parts after it are the call as the agent wrote it.
     Wrote { input: bool },
+    /// What a call that a script makes asks for, before the parts that say it.
+    Inside(Inside),
+    /// In which directory a script's command runs.
+    In(Where),
+    /// The script that makes the call: its text, or the parts after it.
+    Script(Option<String>),
+}
+
+/// What a script's call asks for, with the name of its action.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Inside {
+    Runs(String),
+    /// To change files.
+    Changes(String),
+    /// To reach a directory outside the project.
+    Outside,
+}
+
+/// Where a script's command runs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Where {
+    /// In this directory, as the script wrote it.
+    Directory(String),
+    /// The script names none.
+    Session,
+    /// More than one of the script's calls may have asked.
+    Unknown,
 }
 
 /// A field's value.

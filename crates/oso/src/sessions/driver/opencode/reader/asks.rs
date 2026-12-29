@@ -11,6 +11,10 @@
 //!   ([`Note`]): that is shown, as opencode's own word is the call as the agent wrote it. It asks so too about a
 //!   call that is not as the agent wrote it, before the tool's own request, which then shows the same. A request
 //!   whose note cannot be read may only be denied.
+//! - It asks before opencode does about a call that a script makes, and says which one it is ([`inside`]). opencode's
+//!   own request about it, which shows the script alone, is one that the plugin mostly answers ([`Asked::passing`]).
+
+mod inside;
 
 use serde_json::{Map, Value, json};
 
@@ -27,6 +31,8 @@ use crate::sessions::driver::event::call::Kind;
 const NOTE: &str = "oso\0asks";
 /// The field by which each of opencode's tools names its file or directory.
 const PATH: &str = "path";
+/// The name of the tool that runs a script.
+const EXECUTE: &str = "execute";
 /// The longest name of a tool in a note, in bytes.
 const MAX_TOOL: usize = 256;
 
@@ -102,9 +108,10 @@ impl Note {
         let (script, changed, known) = (is("script")?, is("changed")?, is("known")?);
         let plain = |byte: u8| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-');
         let named = (1..=MAX_TOOL).contains(&tool.len()) && tool.bytes().all(plain);
-        // It says of opencode's own tools only what a change makes of them, and of a script's call never a change.
+        // It says of opencode's own tools only what a change makes of them or what a script's call asks, and of a
+        // script's call never a change.
         let sent = if known {
-            changed && !script
+            changed != script
         } else {
             !(changed && script)
         };
@@ -139,6 +146,12 @@ fn shown_of(
         return Some(whole(changed));
     };
     let given = !note.run.input.is_empty();
+    if note.script && note.known {
+        (name == EXECUTE).then_some(())?;
+        let mut all = inside::parts(&note.run.tool, &note.run.input)?;
+        all.extend(inside::script(whole(changed)));
+        return Some(all);
+    }
     if note.script {
         let mut all = whole(changed);
         all.push(Part::Added {
@@ -192,8 +205,20 @@ pub(super) fn asked(ask: &Ask, changed: Option<&Run>, hooked: bool) -> Option<As
         input: input.clone(),
         person_only: false,
         classifier: false,
+        passing: passing(ask, hooked),
         task: None,
     })
+}
+
+/// Whether oso's plugin may answer `ask` in a moment, as the person's yes was to the same: one of opencode's own
+/// about a script's call.
+fn passing(ask: &Ask, hooked: bool) -> bool {
+    let of_script = ask
+        .call
+        .name
+        .as_ref()
+        .is_some_and(|name| name.text == EXECUTE);
+    hooked && of_script && matches!(Note::of(ask, hooked), Ok(None))
 }
 
 /// The files and directories that `parts`, all that `ask` shows, name, and those the request says it is about.
@@ -235,6 +260,7 @@ pub(super) fn ungiven(ask: &Ask) -> Option<Asked> {
         input: Value::Null,
         person_only: false,
         classifier: false,
+        passing: false,
         task: None,
     })
 }

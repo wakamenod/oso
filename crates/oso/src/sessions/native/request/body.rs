@@ -25,7 +25,7 @@ use oso_core::minibuffer::cut_to;
 
 use super::subagent::{MAX_TASK, TASK};
 use crate::review::diff::hunks;
-use crate::sessions::driver::event::ask::{Choices, Leads, Part, Shown};
+use crate::sessions::driver::event::ask::{Choices, Leads, Part, Shown, Where};
 use crate::sessions::driver::event::call::MAX_INPUT;
 use crate::sessions::native::render::{Face, Rendered};
 
@@ -181,6 +181,15 @@ pub(super) fn body(
             Part::Changed { tool, input } => body.say(&changed(tool.as_deref(), *input)),
             Part::Wrote { input: true } => body.say("What the agent asked for:"),
             Part::Wrote { input: false } => body.say("The agent gave it no input"),
+            // The title says it.
+            Part::Inside(_) => {}
+            Part::In(place) => body.say(&runs_in(place)),
+            Part::Script(code) => {
+                body.say("The script that makes the call:");
+                if let Some(code) = code {
+                    body.text(INDENT, code, None);
+                }
+            }
         }
         body.fields = matches!(part, Part::Field(..));
         // A field's lines say which are its own.
@@ -200,16 +209,29 @@ pub(super) fn body(
     (body.out, body.count, hidden)
 }
 
-/// The words on where a path leads. A path that could be read on into oso's words, or that a display
-/// would not show as it is, is JSON.
-fn leads_to(leads: &Leads) -> String {
-    let shown = |path: &str| {
-        let plain = |c: char| !(c.is_control() || c.is_whitespace() || matches!(c, ',' | '"'));
-        match path.chars().all(|c| plain(c) || c == ' ') && path.trim() == path && !joins(path) {
-            true => path.to_owned(),
-            false => quoted(path),
-        }
+/// The words on where a script's command runs.
+fn runs_in(place: &Where) -> String {
+    let place = match place {
+        // One with a space could read as oso's words.
+        Where::Directory(path) if path.is_empty() || path.contains(' ') => quoted(path),
+        Where::Directory(path) => shown(path),
+        Where::Session => "the session's directory".to_owned(),
+        Where::Unknown => "not known, as more than one call of the script may ask this".to_owned(),
     };
+    format!("in: {place}")
+}
+
+/// `path` among oso's words. One that could be read on into them, or that a display would not show as it is, is JSON.
+fn shown(path: &str) -> String {
+    let plain = |c: char| !(c.is_control() || c.is_whitespace() || matches!(c, ',' | '"'));
+    match path.chars().all(|c| plain(c) || c == ' ') && path.trim() == path && !joins(path) {
+        true => path.to_owned(),
+        false => quoted(path),
+    }
+}
+
+/// The words on where a path leads.
+fn leads_to(leads: &Leads) -> String {
     match leads {
         Leads::To(to) => match &to.project {
             Some(path) => format!("A link: it leads to {}, in the project", shown(path)),
