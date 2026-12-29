@@ -110,7 +110,8 @@ pub(super) fn press_at_once(app: &mut App, key: &str) {
     while let Err(why) = app.try_call("send-keys", Some(json!({ "keys": key }))) {
         assert!(why.contains("it was not drawn"), "{why}");
         assert!(started.elapsed() < Duration::from_secs(20), "{why}");
-        thread::sleep(Duration::from_millis(5));
+        // Long enough for oso to be done with the last request and draw, on a slow machine too.
+        thread::sleep(Duration::from_millis(50));
     }
 }
 

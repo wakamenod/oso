@@ -12,6 +12,7 @@ use super::super::super::agent::{Agent, press_at_once};
 use super::super::super::harness::App;
 use super::super::super::worktrees::keys;
 use super::cards::{CARDS_FAKE, ask};
+use super::no_wait::press;
 use super::point::end;
 use super::request::Keyboard::Plain;
 use super::request::keyboard;
@@ -60,14 +61,8 @@ fn goes_to_question(app: &mut App) {
 
 /// Denies the request point is at, with the next key: again only while no frame showed it.
 fn deny(app: &mut App) {
-    loop {
-        app.send_keys("n");
-        let state = app.state();
-        if state["request"]["refused"] != "Not drawn yet: press it again" {
-            assert!(state["request"]["refused"].is_null(), "{state}");
-            return;
-        }
-    }
+    let state = press(app, "n");
+    assert!(state["request"]["refused"].is_null(), "{state}");
 }
 
 #[test]
