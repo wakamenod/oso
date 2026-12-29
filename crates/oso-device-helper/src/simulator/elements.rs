@@ -1,11 +1,13 @@
-//! Asking a simulator what is on its screen (ADR 0357, step 5): its service for accessibility, and
-//! the questions and answers, which are archived objects of a second private framework.
+//! Asking a simulator what is on its screen (ADR 0357, steps 5 and 7): its service for
+//! accessibility, and the questions and answers, which are archived objects of a second private
+//! framework.
 //!
 //! Must not depend on: how the service's connection is got, what is looked for, or what oso is told.
 //!
 //! - The framework is a part of macOS, loaded from the system's own place, and only for the first
 //!   search. As with the simulator's calls, each class and call is looked up by name and type first.
-//! - Only places and kinds are asked for: no label, value, name or description.
+//! - A search asks for places and kinds only. A look of an agent's asks for names too, and for a value
+//!   where [`names`](crate::search::names()) says so, which is never a password field.
 //! - An answer is not trusted: one over [`LARGEST`] is refused unread, and the others are unarchived
 //!   in Apple's secure way for their one class. Values of another class than expected are none. An
 //!   exception ends the search alone.
@@ -33,7 +35,7 @@ use oso_platform::library::Library;
 
 use super::calls::{class_object, items, knows};
 use super::xpc::{Answer, Connection, Object, Xpc};
-use crate::search::{Element, Fault, Frame, Id, Service, Wait};
+use crate::search::{Element, Fault, Frame, Id, Says, Service, Wait};
 use crate::turn::Turn;
 
 /// The simulator's service for accessibility.
@@ -60,6 +62,15 @@ const SUBROLE: i32 = 51;
 const REMOTE: i32 = 66;
 const TRAITS: i32 = 77;
 const ALL: [i32; 7] = [CHILDREN, FRAME, ENABLED, ROLE, SUBROLE, REMOTE, TRAITS];
+
+/// The name a screen reader says, which a real simulator gave for this number alone, never with a
+/// value in it, and the numbers of the value (tried on 2026-12-29).
+const NAME: i32 = 33;
+const VALUES: [i32; 3] = [53, 54, 64];
+
+/// The most UTF-16 units that are read of a name, of which far less is told, and of a value.
+const LONGEST_NAME: usize = 4096;
+const LONGEST_VALUE: usize = 1 << 16;
 
 /// The device's own display.
 const OWN: i32 = 0;
@@ -352,6 +363,20 @@ impl Asking {
     }
 }
 
+/// What a name or a value is in words, which may be of any class, and whether it goes on after `most`
+/// UTF-16 units.
+fn words(value: &AnyObject, most: usize) -> Option<(String, bool)> {
+    if let Some(number) = value.downcast_ref::<NSNumber>() {
+        return Some((number.as_i64().to_string(), false));
+    }
+    let text = value.downcast_ref::<NSString>()?;
+    let len = text.len_utf16();
+    // Unit by unit: a half pair of units makes the whole no UTF-8.
+    let units = (0..len.min(most)).map(|at| text.characterAtIndex(at));
+    let chars = char::decode_utf16(units).map(|c| c.unwrap_or(char::REPLACEMENT_CHARACTER));
+    Some((chars.collect(), len > most))
+}
+
 const CLASS: &std::ffi::CStr = c"SimAccessibility_PayloadClassName";
 const PAYLOAD: &std::ffi::CStr = c"SimAccessibility_Payload";
 
@@ -409,6 +434,39 @@ impl Service for Asking {
             let said = said.and_then(|said| said.downcast::<NSDictionary>().ok());
             Ok(said.map(|said| self.element_of(&said)))
         })
+    }
+
+    fn says(&mut self, id: Id, value: bool, wait: Wait<'_>) -> Result<Says, Fault> {
+        safely(|| {
+            let Some(element) = self.known.get(&id).cloned() else {
+                return Ok(Says::default());
+            };
+            let values = if value { &VALUES[..] } else { &[] };
+            let numbers = [NAME].iter().chain(values).copied();
+            let numbers: Vec<_> = numbers.map(NSNumber::new_i32).collect();
+            let all = parameters(&[("attributes", &NSArray::from_retained_slice(&numbers))]);
+            let said = self.ask(ATTRIBUTES, Some(&element), &all, wait)?;
+            let said = said.and_then(|said| said.downcast::<NSDictionary>().ok());
+            let of = |number: i32, most: usize| {
+                let value = said.as_ref()?.objectForKey(&NSNumber::new_i32(number))?;
+                words(&value, most)
+            };
+            let values = values
+                .iter()
+                .filter_map(|&number| of(number, LONGEST_VALUE));
+            let (values, cut): (_, Vec<_>) = values.unzip();
+            Ok(Says {
+                name: of(NAME, LONGEST_NAME).unwrap_or_default().0,
+                values,
+                cut: cut.contains(&true),
+            })
+        })
+    }
+
+    fn settles(&mut self, until: Instant) {
+        while self.owed.load(Ordering::Acquire) > 0 && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(5));
+        }
     }
 
     fn at(&mut self, x: f64, y: f64, wait: Wait<'_>) -> Result<Option<Id>, Fault> {

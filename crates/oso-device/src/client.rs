@@ -34,9 +34,11 @@ use crate::limits::{EARLY, EARLY_ENDS, FIRST_FRAME, Layout};
 use crate::message::{Asked, Button, Finger, Point, Typed, Words};
 
 mod elements;
+mod names;
 mod serve;
 
 pub use elements::{Elements, Found, Look};
+pub use names::{Names, Things};
 
 /// A whole frame of a device's.
 #[derive(Debug)]
@@ -292,6 +294,9 @@ struct Seen {
     /// The search of its screen that is not over, and the number of the last one.
     search: Option<elements::Search>,
     searches: u32,
+    /// The same of a look for names.
+    names: Option<names::Looks>,
+    looks: u32,
     /// The newest version given, also when its frame is gone.
     version: u64,
     /// News was told, and nobody has looked yet.
@@ -311,6 +316,8 @@ impl Default for Seen {
             keys: 0,
             search: None,
             searches: 0,
+            names: None,
+            looks: 0,
             version: 0,
             told: false,
             closed: false,
@@ -372,8 +379,13 @@ impl Shared {
     fn ask(&self, asked: Asked) -> bool {
         let stream = {
             let mut seen = self.seen();
-            let ends = matches!(asked, Asked::Forget | Asked::Leave { .. });
-            let takes = ends || seen.hands == Some(true);
+            let ends = matches!(
+                asked,
+                Asked::Forget | Asked::Leave { .. } | Asked::LeaveNames { .. }
+            );
+            // To look takes no touch, only a screen that is there.
+            let looks = matches!(asked, Asked::Names { .. }) && seen.state == State::Live;
+            let takes = ends || looks || seen.hands == Some(true);
             let running = seen.running.as_ref().filter(|_| takes);
             let stream = running.and_then(|running| running.stream.try_clone().ok());
             // Counted first, as the helper may be done with it before the write returns.
@@ -463,7 +475,7 @@ fn turn(shared: &Shared, xcode: &OsStr, started: Instant) -> Turn {
         let mut seen = shared.seen();
         let touches = seen.hands.take() == Some(true);
         seen.keys = 0;
-        seen.search = None;
+        (seen.search, seen.names) = (None, None);
         (seen.running.take(), seen.closed, touches)
     };
     if let Some(mut running) = running {

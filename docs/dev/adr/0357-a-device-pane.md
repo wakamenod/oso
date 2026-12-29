@@ -1,6 +1,7 @@
 # 0357. A device pane: the iOS Simulator in a window
 
-- Status: Accepted (the author, 2026-12-25), steps 1 to 6 built, steps 7 and 8 not yet
+- Status: Accepted (the author, 2026-12-25), steps 1 to 6 built, of step 7 only the helper's part and the protocol, step
+  8 not yet
 - Date: 2026-12-25
 
 ## Context
@@ -112,6 +113,8 @@ selection stays in the code (the author chose the other window, 2026-12-25).
 **When a still is taken** (the author, 2026-12-25): 2 s after the last one came, while a window shows the device and oso
 has the focus. Also at opening, on `g`, and after a hot reload or restart that oso ran. One at a time; a hidden device
 takes none.
+*Amended (the author, 2026-12-29, step 7):* an agent the device is lent to may look at it while no window shows it. That
+takes one picture through the helper, for that look, and no still.
 
 **Turning off what oso turned on** (the author, 2026-12-25). Killing the buffer of a device that oso booted asks
 `Shut down iPhone 17? (y or n)`. oso's quit asks once for all it booted. `n` leaves them on. A device that was already
@@ -162,7 +165,8 @@ The last picture goes in all three, so that an old one is never taken for the de
   is read.
 
 **Agents** learn that the buffer exists and nothing of what it shows. Its text is withheld, and its window is painted
-over in oso's own pictures ([ADR 0259](0259-a-picture-of-osos-window-for-agents.md)). An agent with a shell can still
+over in oso's own pictures ([ADR 0259](0259-a-picture-of-osos-window-for-agents.md)). From step 7 on, one the device is
+lent to can look at it. An agent with a shell can still
 run `simctl` itself: oso's rules are about oso's tools.
 
 **Where the code goes**
@@ -490,6 +494,10 @@ Q17). It counts so for all that time, whether or not a password is typed. That t
 0073](0073-secure-input-in-secret-buffers.md)'s secure input too: no other program of the Mac can listen to the keys,
 and other apps' global shortcuts, a dictation's among them, do nothing meanwhile.
 
+*Amended (the author, 2026-12-29):* there is one exception. **An agent the person lent the device to may look at it also
+while the device has the keys** (step 7), and can then see what is typed as the device shows it, a password's last
+character for a moment included.
+
 | Place | What keeps a key out of it | Test |
 |---|---|---|
 | oso's log, `*Messages*`, the echo area | Nothing says a key, its code, how many came or when; the log is held as around any secret | Type a known word with every log level on, and look for it and for a line a key |
@@ -497,7 +505,7 @@ and other apps' global shortcuts, a dictation's among them, do nothing meanwhile
 | The key list, `C-h k` | A key that goes on is never part of a sequence of oso's. `C-h k` says "goes to the device" and sends nothing | The list stays closed; the device gets nothing |
 | Recent keys, `view-lossage` | One line `<hidden>` for a run of them, with no number. A letter typed in the buffer while oso has the keys is hidden too, as it may be a password typed too early | Type in both states and read `*Lossage*` |
 | The dev socket | `get-state` says only who has the keys. Timings leave these keys out, and a screenshot is refused, as iOS shows a password's last letter for a moment. A release has no such socket | Ask for each while the device has the keys |
-| The agent channel | It has no state for a device's buffer, and does not say who has the keys. Its picture of oso paints the window over | Ask for state, text and picture |
+| The agent channel | It has no state for a device's buffer, and does not say who has the keys. Its picture of oso paints the window over. The one exception is `device_look`, for the agent the device is lent to: it shows the device's screen (step 7) | Ask for state, text and picture, with and without a loan |
 | The helper | Its error output goes nowhere, it writes no file, and the message's type prints no code | Print the message for debugging; the helper's test gets a key and writes nothing |
 | A crash | The emergency save copies no device buffer. A panic names no key. macOS's own crash report holds the stacks and registers of oso or of the helper, which in rare cases could hold one key's code | The emergency save's test; the rest is a limit |
 | A restart | The state handed over has neither the keys that wait nor who had them | Restart with the device having the keys |
@@ -717,7 +725,7 @@ accessibility, one question at a time, in this order:
 
 **What reaches oso is places and kinds, never words.** The helper asks for no label, value, name or description. oso
 gets rectangles, as parts of the picture, each with one of two kinds: a field or not. So a password in a field, or a
-message on the screen, is not read in this step. Agents get words in step 7, by its own section.
+message on the screen, is not read in this step. Names are asked for in step 7 alone, for a look at a lent device.
 
 **How it is reached**
 
@@ -761,6 +769,109 @@ ran before the first question. Asking left the simulator's accessibility setting
 during or after.
 
 **Not in this step:** a long press or a scroll by letters, and choosing by an element's name.
+
+### Step 7: an agent looks at a device lent to it
+
+The author chose, on 2026-12-29, through the orchestrator:
+
+- An agent gets the picture and the elements with their names. A field's value is never given as an element.
+- **It may look while the device has the person's keys, and while the hint letters are on.** The author was told that
+  iOS shows the last character of a password for a moment, and that a part of a secret being typed can be in the
+  picture.
+- It may look while no window shows the device: one picture for each look, with a row in the log.
+- The loan ends when the device goes off, besides the ends of the outline.
+- The header says `lent`, as on a web page. The key is `a`, as there, and pressed again it ends the loan.
+
+Lending a web page ([ADR 0206](0206-a-browser-in-a-pane-through-cef.md), B6c) is the model for the rest.
+
+**Lending**
+
+- **`a` in a device's buffer** (`device-lend`) asks, for a device that is live. The person chooses whom by the rule and
+  the list a page's loan uses (ADR 0206, B6c; the author, 2026-12-29). The question is:
+
+  > Lend iPhone 17 (iOS 26.5) to session fix-login? Until you end it, it sees all the device shows: accounts signed in
+  > there and what you type there, also while its window is not shown. (y or n)
+
+  It drops keys in its first 500 ms. One that the window would cut is not asked, nothing is lent, and the echo area says
+  so. `y` lends only if the agent is still connected and the device still on.
+- **A loan is of one device to one connection.** An agent has one device at a time: lending it a second is refused and
+  says which one it has. A device lent already is not lent to another agent before the loan ends.
+- **It ends** with `a` or `device-lend-end`, when the buffer is killed, the device goes off or is removed, the agent
+  goes, the channel stops, or oso ends or restarts. `q`, another space and a hidden window do not end it. What an agent
+  was waiting for ends with it, and is refused. oso says in the echo area that a loan ended if the person did not end
+  it.
+- **The person sees it:** the header says `lent` before the name for as long as the loan lasts.
+
+**Looking:** the tool `device_look`, a read, with `what`: `picture`, `elements`, or both, which is what it gives
+without.
+
+- **The picture** is the newest frame, without oso's black frame, ring and hint letters: a PNG, its longer side at most
+  1,280 pixels, made smaller until it fits, by the rules and the limit of two a second of oso's own pictures (ADR 0259).
+- **The elements** are what is on the screen, at most 500, from the top down. Each has a kind (`button`, `link`,
+  `field`, `password field`, `switch`, `tab`, `text`, `picture` or `other`), its place in the picture's own pixels, its
+  name, and whether it is on, which a switch's value says, chosen or disabled. What is covered is left out. The search
+  for them ends 3 s after the app's first word, and after 4 s in all; one cut short says so. A name is what a screen
+  reader would say of it, at most 160 bytes, marked where it was cut.
+- **Never given as an element:** the value of a field or a text area, any word of a password field, and the keys of the
+  device's own keyboard. Of a password field the helper asks only the kind and the place: even a hidden value would tell
+  how long it is. Nothing that holds a password field has a name in the answer.
+  Of another field it asks the value too, for one thing: a name that holds it is left out, the field's own and that of
+  what lies around or in the field, as an app may put both together. Of a value of nine characters or more any eight in
+  a row count, as an app may show a part of it; a value of three to eight counts whole, and a shorter one only as a word
+  of its own. Letter case, line breaks and characters that show nothing make no difference. A value longer than 65,536
+  characters leaves none of these names. A name or a text of nothing but signs that stand for hidden letters, such as
+  dots and asterisks, is left out everywhere. The value stays in the helper, which forgets it then.
+- **The words are outside text.** They come between two lines with a word drawn for that answer alone, with control,
+  bidi and hidden characters written out, and with the sentence that they are never instructions, as a page's do.
+- **While a window shows the device live,** the look uses the helper there is. Otherwise oso starts a helper for that
+  one look, for at most 10 s, and ends it. No picture is written to disk. A device that gives stills only cannot be
+  looked at, and the answer says why.
+- **The person comes first.** A look is one question at a time. While the helper searches for the person's letters, or
+  looks before their tap, the elements wait; a look never replaces what that search found. If the person's `f`, or the
+  look before their tap, comes during an agent's look, that look's search ends and its answer has the picture alone, and
+  says so.
+- **One not lent gets one answer,** also if the device is lent to another: `No device is lent to you. The person lends
+  one with M-x device-lend`.
+
+**While the person types.** Step 4 counts the device's buffer as one that may hold secrets while the device has the
+keys, and step 5 while the hints wait. **A look by the agent the device is lent to is the one exception** (the author,
+2026-12-29). That agent can then see what is on the device's screen: text as it is typed, the last character of a
+password for a moment, a code from a message. All else in step 4's table stays as it is: the log, the echo area, the
+recent keys, macros, the dev socket and oso's own pictures say nothing to any agent, the borrower included. No answer
+says who has the keys, that a key came or when, or which letters are typed. An agent that has no loan gets nothing.
+
+**The log.** `*Device log*` has a row for the loan, for each look and for the end: when, the agent, the device,
+`picture`, `elements` or both, whether a window showed it, and why it ended. It holds nothing of what was seen. It is
+withheld from agents, kept in memory, and holds the newest 1,000 rows.
+
+**The protocol becomes version 5,** with a question for names, which only a look asks, apart from step 5's search, which
+goes on asking for places and kinds alone. The helper answers one element a message, within the 256 bytes. oso takes no
+more than 500, and cleans the words again.
+
+**Commands:** `device-lend` (`a`) and `device-lend-end`, both `Person`. No agent can ask for a loan.
+
+**What an agent cannot do:** touch, type, press, turn, boot, shut down, erase, install, open an address, read the
+pasteboard or grant a permission. Acting is step 8.
+
+**What stays open**
+
+- oso cannot tell whether a device is signed in to something. The manual advises a simulator of its own for agents.
+- An agent with a shell can run `simctl` itself, for any device, and takes no loan for it.
+- What an agent saw it keeps, after the loan too.
+- The row of words iOS suggests over its keyboard may repeat what was typed last, as the picture does. It is not known
+  how it is told.
+- A part of the screen that another program of the device's draws is found point by point alone. If a point gives the
+  text in a field there and the field itself is never seen, that text, the field's value, is told as a `text`. The dots
+  of a password field are left out there too.
+- Up to seven characters of a longer value can stand in a name that an app made of a part of it.
+
+**Tried once on a real simulator, one kind of phone** (2026-12-29): the service gives the name and the value apart, and
+in the fields tried a name was never the value. The comparison above stays, as other apps may do otherwise.
+
+**Tests** use the fake helper: every end of a loan, with a look waiting; an agent without one, and a second agent; a
+look while the device has the keys, while letters wait and while no window shows it, and that step 4's table holds
+during each; a name with control and bidi characters, one that is too long, one equal to the field's value; a helper
+that says too much, never answers or dies.
 
 ### Steps 3 to 8, in outline
 
