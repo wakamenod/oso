@@ -15,23 +15,28 @@ use oso_core::buffer::{Buffer, BufferId, Mode};
 use oso_core::editor::{Editor, VisitColumn};
 use oso_core::frame::Way;
 use oso_core::window::{Window, WindowId};
-use oso_dap::answer::Thread;
 use oso_dap::session::{Order, State};
 
 use super::sessions::Live;
 use super::stack::{Head, Row, Stack};
+use super::values::Values;
 use crate::app::App;
 use crate::app::other_window::{ACROSS, other_or_split};
 use crate::app::shell_command::shows_output;
 
-/// How long a program runs before the window says that it does.
-const STEP: Duration = Duration::from_millis(300);
+mod variables;
+
+/// How long a program runs, or the values are asked for, before the window says so.
+pub(super) const STEP: Duration = Duration::from_millis(300);
 
 /// The window of the programs of one root.
 pub(super) struct Calls {
     pub(super) root: PathBuf,
     buffer: BufferId,
     stack: Stack,
+    values: Values,
+    /// Since when the values of the call looked at are asked for, if the window does not say so yet.
+    asked: Option<Instant>,
     rows: Vec<Row>,
     /// The row of the call looked at.
     chosen: Option<usize>,
@@ -40,6 +45,11 @@ pub(super) struct Calls {
 }
 
 impl Calls {
+    /// Since when the values are asked for, while the window does not say so yet.
+    pub(super) fn asked(&self) -> Option<Instant> {
+        self.asked
+    }
+
     pub(super) fn buffer(&self) -> BufferId {
         self.buffer
     }
@@ -75,19 +85,46 @@ impl App {
                 root: root.to_owned(),
                 buffer,
                 stack: Stack::default(),
+                values: Values::default(),
+                asked: None,
                 rows: Vec::new(),
                 chosen: None,
                 offered: false,
             });
         }
-        self.change_calls(root, |stack| *stack = Stack::default());
+        self.calls_over(root, Head::Starts);
         if let Some(calls) = self.calls_of(root) {
             calls.offered = false;
         }
     }
 
-    /// Changes what the window of `root` says, and writes it.
+    /// Nothing is known any more of the program of `root`, but how it does.
+    pub(super) fn calls_over(&mut self, root: &Path, head: Head) {
+        self.change_window(root, |calls| {
+            calls.stack = Stack {
+                head,
+                ..Stack::default()
+            };
+            calls.values = Values::default();
+            calls.asked = None;
+        });
+    }
+
+    /// Changes the calls that the window of `root` shows, and writes it.
     pub(super) fn change_calls(&mut self, root: &Path, change: impl FnOnce(&mut Stack)) {
+        self.change_window(root, |calls| change(&mut calls.stack));
+    }
+
+    /// Changes what the window of `root` says, and writes it. A cursor on a value stays on it.
+    fn change_window(&mut self, root: &Path, change: impl FnOnce(&mut Calls)) {
+        self.change_window_if(root, |calls| {
+            change(calls);
+            true
+        });
+    }
+
+    /// As [`App::change_window`], but it is written only if `change` says that something shown changed.
+    fn change_window_if(&mut self, root: &Path, change: impl FnOnce(&mut Calls) -> bool) {
         let Some(at) = (self.debugger.windows.iter()).position(|calls| calls.root == root) else {
             return;
         };
@@ -99,11 +136,24 @@ impl App {
             self.debugger.windows[at].buffer = self.editor.add_debug_window(root);
         }
         let calls = &mut self.debugger.windows[at];
-        change(&mut calls.stack);
-        let shown = calls.stack.shown();
+        let on = calls.on_values(&self.editor);
+        if !change(calls) {
+            return;
+        }
+        let mut shown = calls.stack.shown();
+        calls.values.rows(&mut shown);
         (calls.rows, calls.chosen) = (shown.rows, shown.chosen);
         let buffer = calls.buffer;
         (self.editor).write_debug_window(buffer, &shown.text, &shown.marks);
+        for (window, way) in on {
+            let is = |row: &Row| match row {
+                Row::Value(at) => calls.values.way(*at) == Some(&way),
+                _ => false,
+            };
+            if let Some(row) = calls.rows.iter().position(is) {
+                self.editor.put_on_debug_row(window, row);
+            }
+        }
     }
 
     /// Has the windows say of each program that runs for longer than a step takes that it does, so that
@@ -117,19 +167,16 @@ impl App {
         };
         let roots: Vec<_> = self.debugger.live.iter_mut().filter_map(long).collect();
         for root in &roots {
-            self.change_calls(root, |stack| stack.head = Head::Runs);
+            self.change_window(root, |calls| {
+                calls.stack.head = Head::Runs;
+                calls.values.fade();
+            });
         }
-        if !roots.is_empty() {
+        let waited = self.values_say_late(now);
+        if waited || !roots.is_empty() {
             self.show_debug_rows();
             self.request_redraw();
         }
-    }
-
-    /// Says which of `threads` the one that stopped is.
-    pub(super) fn calls_threads(&mut self, root: &Path, stopped: Option<i64>, threads: &[Thread]) {
-        let at = (threads.iter()).position(|thread| Some(thread.id) == stopped);
-        let thread = at.map(|at| (at + 1, threads.len()));
-        self.change_calls(root, |stack| stack.thread = thread);
     }
 
     /// At a stop that the person looks at: opens the window if this start has not.
@@ -176,14 +223,29 @@ impl App {
                 self.look_at_call(&root, at, true);
             }
             Some(Row::Outside(first)) => {
-                let first = *first;
+                let (first, was) = (*first, calls.stack.chosen);
                 self.change_calls(&root, |stack| stack.turn(first));
+                if (self.calls_of(&root)).is_some_and(|calls| calls.stack.chosen != was) {
+                    self.look_at_values(&root);
+                }
             }
             Some(Row::More) => {
                 let from = u32::try_from(calls.stack.calls.len()).unwrap_or(u32::MAX);
                 self.ask_for_calls(&root, from);
             }
-            Some(Row::Words) | None => self.editor.echo("No call is on this line"),
+            Some(Row::Value(at)) => {
+                let at = *at;
+                self.turn_value(&root, at);
+            }
+            Some(Row::MoreValues(at)) => {
+                let at = *at;
+                self.more_values(&root, at);
+            }
+            Some(Row::Thread(at)) => {
+                let at = *at;
+                self.choose_thread(&root, at);
+            }
+            Some(Row::Words) | None => self.editor.echo("Nothing to go to or to open on this line"),
         }
     }
 
@@ -192,7 +254,7 @@ impl App {
         let live = (self.debugger.live.iter()).find(|live| live.root() == root);
         if let Some(live) = live
             && let State::Standing(stand) = live.state()
-            && let Some(thread) = stand.stopped.thread
+            && let Some(thread) = live.thread(stand)
         {
             live.order(stand.number, Order::Frames { thread, from });
         }
@@ -220,15 +282,21 @@ impl App {
         if !matches!(calls.stack.head, Head::Stands(_)) {
             return self.editor.echo("The program does not stand here any more");
         }
-        let place = calls
-            .stack
-            .calls
-            .get(at)
-            .and_then(|call| call.place.clone());
+        let other = calls.stack.chosen != at;
         self.change_calls(root, |stack| stack.chosen = at);
         self.choose_row(root);
-        let Some((path, row)) = place else {
-            return self.editor.echo("The debugger names no file for this call");
+        if other {
+            self.look_at_values(root);
+        }
+        self.show_call(root, at, select);
+    }
+
+    /// Shows the line of the call `at` in the code's window, which is selected if `select`.
+    pub(super) fn show_call(&mut self, root: &Path, at: usize, select: bool) {
+        let calls = self.calls_of(root);
+        let call = calls.and_then(|calls| calls.stack.calls.get(at));
+        let Some((path, row)) = call.and_then(|call| call.place.clone()) else {
+            return (self.editor).echo_withheld_text("The debugger names no file for this call");
         };
         let here = self.editor.tiled().0.id();
         let Some(code) = code_window(&mut self.editor) else {
@@ -261,9 +329,27 @@ impl App {
         }
     }
 
-    /// Once the calls of a stop are known: the cursors of the window are where the program stands.
+    /// Once the calls of a stop are known: the cursors of the window are where the program stands, but one on
+    /// a value, which stays there as one steps.
     pub(super) fn calls_stopped(&mut self, root: &Path) {
-        self.choose_row(root);
+        let Some(calls) = self
+            .debugger
+            .windows
+            .iter()
+            .find(|calls| calls.root == root)
+        else {
+            return;
+        };
+        let on: Vec<_> = (calls.on_values(&self.editor).into_iter())
+            .map(|(window, _)| window)
+            .collect();
+        let (buffer, chosen) = (calls.buffer, calls.chosen);
+        for window in showing(&self.editor, buffer) {
+            if let Some(row) = chosen.filter(|_| !on.contains(&window)) {
+                self.editor.put_on_debug_row(window, row);
+            }
+        }
+        self.look_at_values(root);
     }
 
     /// `debug-toggle-output`: the output in the window's place, or back.

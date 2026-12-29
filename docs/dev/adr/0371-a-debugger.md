@@ -155,6 +155,7 @@ The author, 2026-12-28, took the proposal for each of the nine questions.
 - The line of a caller that the person went up to has a grey band and no arrow. The yellow band stays where the program stands.
 - Neighbouring calls outside the project are one row, which `RET` opens.
 - A value that changed since the last stop has a yellow `*` before its name.
+- While the program runs, the rows of the last stop stay, dim, until the next one.
 
 **Rust's enums** (the author, 2026-12-28, after the trial below): a small formatter of oso's own shows them, and says "not known"
 wherever it is not sure of the variant. Until a trial has tested it, Rust's values are shown by the toolchain's formatters without

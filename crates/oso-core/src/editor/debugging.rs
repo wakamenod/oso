@@ -50,6 +50,8 @@ pub enum DebugRequest {
     Climb { buffer: BufferId, up: bool },
     /// Show the output in the place of the window's buffer `buffer`, or that in the place of the output.
     TurnOutput { buffer: BufferId },
+    /// Show or hide the program's threads in that window.
+    TurnThreads { buffer: BufferId },
 }
 
 /// How a program under the debugger goes on, or stops.

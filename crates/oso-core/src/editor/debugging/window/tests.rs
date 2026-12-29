@@ -29,6 +29,7 @@ fn it_is_withheld_and_named_by_the_project_and_has_its_faces() {
     let buffer = editor.buffer(id).unwrap();
     assert_eq!(buffer.name(), "*debug: shop*");
     assert!(buffer.withheld_from_agents());
+    assert!(!buffer.wraps());
     let faces = buffer.highlights().unwrap();
     assert_eq!(faces.at(8), Some(Highlight::SessionQuiet));
     assert_eq!(faces.at(0), None);

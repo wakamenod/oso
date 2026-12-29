@@ -608,6 +608,7 @@ mod tests {
         "debug-up",
         "debug-down",
         "debug-toggle-output",
+        "debug-toggle-threads",
         // Who may drive the editor.
         "agent-channel-allow",
         "agent-channel-start",

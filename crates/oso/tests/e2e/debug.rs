@@ -51,6 +51,18 @@ impl Flow {
             ]},
             {"on": "stackTrace", "nth": 1, "do": stack(3)},
             {"on": "stackTrace", "nth": 2, "do": stack(4)},
+            {"on": "stackTrace", "do": stack(5)},
+            {"on": "threads", "do": [{"reply": {"threads": [
+                {"id": 5, "name": "main"}, {"id": 6, "name": "pool"}
+            ]}}]},
+            {"on": "scopes", "do": [{"reply": {"scopes": [
+                {"name": "Locals", "variablesReference": 1},
+                {"name": "Registers", "variablesReference": 3, "expensive": true}
+            ]}}]},
+            {"on": "variables", "do": [{"reply": {"variables": [
+                {"name": "a", "value": "1", "type": "int", "variablesReference": 0},
+                {"name": "cart", "value": "", "type": "Cart", "variablesReference": 20}
+            ]}}]},
             {"on": "next", "nth": 1, "do": [{"fail": "not now"}]},
             {"on": "next", "do": [
                 {"reply": null},
@@ -297,6 +309,78 @@ fn the_calls_show_beside_the_code_and_are_gone_to_and_stay_closed() {
     // It opens on the call where the program stands: `RET` goes there from another line.
     app.send_keys("M-< C-x o RET");
     flow.stands(&mut app, 3);
+}
+
+/// Waits until the debugger was asked `command` at least `times` times, and says the last one's `key`.
+#[track_caller]
+fn asked_last(flow: &Flow, command: &str, times: usize, key: &str) -> Value {
+    let started = Instant::now();
+    loop {
+        let asked = flow.asked(command);
+        if let Some(last) = asked.last().filter(|_| asked.len() >= times) {
+            return last[key].clone();
+        }
+        assert!(started.elapsed() < Duration::from_secs(20), "{asked:?}");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// At a stop the call's first scope is asked for and no slow one, a value's parts only once it is opened, and
+/// again at the next stop; a caller's values as one goes to it; and a thread chosen is the one stepped.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn values_are_asked_for_as_they_are_opened_and_a_chosen_thread_is_stepped() {
+    let flow = Flow::new("debug-values");
+    let mut app = flow.start();
+    flow.debug(&mut app);
+    assert_eq!(asked_last(&flow, "scopes", 1, "frameId"), 2);
+    assert_eq!(asked_last(&flow, "variables", 1, "variablesReference"), 1);
+    beside_is(&mut app, "*debug: proj-debug*");
+
+    // Its rows: the state, the stack's four, `Variables`, `a`, and `cart`.
+    app.send_keys("C-x o M-< C-n C-n C-n C-n C-n C-n C-n RET");
+    assert_eq!(asked_last(&flow, "variables", 2, "variablesReference"), 20);
+    app.send_keys("u");
+    assert_eq!(asked_last(&flow, "scopes", 2, "frameId"), 3);
+    app.send_keys("j");
+    assert_eq!(asked_last(&flow, "scopes", 3, "frameId"), 2);
+
+    // The adapter refuses the first step.
+    let started = Instant::now();
+    while flow.asked("next").len() < 2 {
+        assert!(started.elapsed() < Duration::from_secs(20), "no step");
+        app.send_keys("n");
+        std::thread::sleep(Duration::from_millis(300));
+    }
+    asked_last(&flow, "scopes", 4, "frameId");
+    // The code follows, and one is still in the window.
+    beside_is(&mut app, "main.txt");
+    app.send_keys("C-x o");
+    flow.stands(&mut app, 3);
+    app.send_keys("C-x o");
+    let opened = flow.asked("variables");
+    let again = opened.iter().filter(|of| of["variablesReference"] == 20);
+    assert!(again.count() >= 2, "{opened:?}");
+    assert!(opened.iter().all(|of| of["variablesReference"] != 3));
+
+    let stacks = flow.asked("stackTrace").len();
+    // Apart, as the list is there only once the first key is done.
+    app.send_keys("t");
+    app.send_keys("C-n RET");
+    assert_eq!(asked_last(&flow, "stackTrace", stacks + 1, "threadId"), 6);
+    app.send_keys("C-x o");
+    flow.stands(&mut app, 4);
+    app.send_keys("C-x o n");
+    let steps = flow.asked("next").len();
+    let started = Instant::now();
+    while flow
+        .asked("next")
+        .last()
+        .is_none_or(|of| of["threadId"] != 6)
+    {
+        assert!(started.elapsed() < Duration::from_secs(20), "{steps} steps");
+        std::thread::sleep(Duration::from_millis(50));
+    }
 }
 
 #[test]

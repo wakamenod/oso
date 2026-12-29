@@ -1,7 +1,8 @@
 //! The debugger in the app (ADR 0371): which adapter there is (`find`), what the person named to be
 //! debugged (`program`), whether a build made it (`made`), what is looked at on the disk before a start
 //! (`look`), the way to a start (`start`), the sessions that go on (`sessions`), what the windows show of them
-//! (`shown`), and the window of a program's calls (`window`) with its rows (`stack`).
+//! (`shown`), and the window of a program's calls (`window`) with its rows (`stack`) and its
+//! variables' (`values`).
 //!
 //! Must not depend on: the window system or the drawing.
 //!
@@ -28,6 +29,7 @@ mod sessions;
 mod shown;
 mod stack;
 mod start;
+mod values;
 mod window;
 
 /// The most programs debugged at once.
@@ -78,6 +80,7 @@ impl App {
                 DebugRequest::Visit { buffer, row } => self.visit_call(buffer, row),
                 DebugRequest::Climb { buffer, up } => self.climb(buffer, up),
                 DebugRequest::TurnOutput { buffer } => self.turn_calls(buffer),
+                DebugRequest::TurnThreads { buffer } => self.turn_threads(buffer),
             }
             self.request_redraw();
         }

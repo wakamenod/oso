@@ -2552,10 +2552,13 @@ and then for its build. A stop moves the cursor to its line if the selected wind
 is open; else the echo area says it, a toast under toasts, and names the menu's key. The program's output is a buffer of its own, `*debug output: NAME*`, which opens by itself
 only when the program failed, in the window of the build's output if there is one.
 
-`*debug: NAME*` is the window of the calls. Its first line says `running`, `stopped` with why and the thread, or how the program ended.
+`*debug: NAME*` is the window of the calls and the variables. Its first line says `running`, `stopped` with why and the thread, or how the program ended.
 A call of the project has a row each, with `▶` where the program stands and the grey band on the one looked at. Neighbours outside the
 project share a row, `12 more, outside the project`. The rows are dim while the program runs for longer than a step takes. It opens
 beside the code at the first stop of a start, by the rules of the ADR, and the output takes its place and gives it back with `o`.
+The variables of the call looked at are below: a value beside its name, or its type if the debugger gives no value, with `▸` before one
+that has parts and `▾` once it is open. A yellow `*` right before the name marks one that changed since the last stop. While others are
+asked for, the ones before stay, and get dim after 0.3 s. Lines do not wrap there. `t` lists the threads under the first line.
 
 None of these is remembered across starts. Each starts as `[aids]` in `config.toml` says, and
 a switch made with its command stands until that setting changes in the file
