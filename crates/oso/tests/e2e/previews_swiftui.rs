@@ -23,14 +23,14 @@ const CODE: &str = "import SwiftUI\n\n#Preview(\"Card\") {\n  Text(\"a\")\n}\n";
 /// `xcrun`: `xcodebuild` notes its scheme in `log`, then does what `mode` says. The scheme `Tool`
 /// has no app. The drawing program it "compiles" copies a picture: a blue one from code that the
 /// compiler and the linker made of one file alone, by the commands in the build's log. Its whole screen is
-/// `whole.bmp`, which a flow may give it.
+/// `whole.bmp` and its dark one `dark.bmp`, which a flow may give it.
 const XCRUN: &str = r#"#!/bin/sh
 here=$(dirname "$0")
 case "$*" in *-driver-print-jobs*) cat "$here/jobs"; exit ;; esac
 case "$1 $2" in
 "swiftc --version") echo "Swift 1 of a test" ;;
 swiftc*) while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done
-    printf '#!/bin/sh\ncp "%s/$(cat "$1").bmp" "$3"; cp "%s/whole.bmp" "$5"; exit 0\n' "$here" "$here" > "$out"
+    printf '#!/bin/sh\ncp "%s/$(cat "$1").bmp" "$3"; cd "%s"; cp whole.bmp "$5"; cp dark.bmp "$6"; exit 0\n' "$here" "$here" > "$out"
     chmod 700 "$out" ;;
 "swift-frontend "*|"clang "*) while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done
     echo blue > "$out" ;;
@@ -295,4 +295,46 @@ fn z_shows_the_whole_screen_and_goes_back() {
     app.wait_for("no words", |state| !is_whole(state));
     app.send_keys("z z");
     echoes(&mut app, "There is no picture of the whole screen");
+}
+
+/// `d` shows the dark picture that the same drawing gave, and the light one again. With `z` too, and no dark
+/// picture of the whole screen, the dark view alone stays.
+#[test]
+#[ignore = "opens a window; run with `just e2e`"]
+fn d_shows_the_dark_picture_and_goes_back() {
+    let flow = Flow::new("previews-dark", &["Shop"]);
+    flow.scratch.write("tool/whole.bmp", &bmp(SIZE, GREEN));
+    flow.scratch.write("tool/dark.bmp", &bmp(SIZE, BLUE));
+    let mut app = flow.start();
+    app.run_command("preview-open", None).unwrap();
+    asks(&mut app, "oso builds its scheme Shop");
+    app.send_keys("y");
+    wait_for_colour(&mut app, RED);
+    app.send_keys("C-x o d");
+    wait_for_colour(&mut app, BLUE);
+    list_says(&mut app, "dark · d goes back");
+    app.send_keys("z");
+    app.wait_for("no dark whole screen", |state| {
+        (state["echo"].as_str())
+            .is_some_and(|echo| echo.contains("There is no picture of the whole screen"))
+    });
+    wait_for_colour(&mut app, BLUE);
+    app.send_keys("d");
+    wait_for_colour(&mut app, GREEN);
+    list_says(&mut app, "whole screen · z goes back");
+    app.send_keys("z");
+    wait_for_colour(&mut app, RED);
+    flow.wait_for_builds(1);
+
+    // A drawing that gives no dark picture shows the light one.
+    fs::remove_file(flow.scratch.path().join("tool/dark.bmp")).unwrap();
+    app.send_keys("d");
+    wait_for_colour(&mut app, BLUE);
+    app.send_keys("g");
+    flow.wait_for_builds(2);
+    wait_for_colour(&mut app, RED);
+    app.send_keys("d d");
+    app.wait_for("no dark picture", |state| {
+        (state["echo"].as_str()).is_some_and(|echo| echo.contains("There is no dark picture"))
+    });
 }

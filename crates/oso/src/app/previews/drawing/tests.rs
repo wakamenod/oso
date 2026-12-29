@@ -103,12 +103,17 @@ impl Project {
 
 #[test]
 fn the_copy_draws_and_the_built_app_stays() {
-    let project = Project::new("draws", "echo png > \"$3\"; echo page > \"$5\"");
+    let project = Project::new(
+        "draws",
+        "echo png > \"$3\"; echo page > \"$5\"; echo dark > \"$6\"; echo night > \"$7\"",
+    );
     let built = project.built("Card");
     let picture = project.draw().unwrap();
     assert!(picture.is_file());
-    let whole = whole_of(&picture);
-    assert_eq!(fs::read_to_string(&whole).unwrap(), "page\n");
+    let others = Kind::OTHERS.map(|kind| kind.file(&picture));
+    let texts = others.each_ref().map(|to| fs::read_to_string(to).unwrap());
+    assert_eq!(texts, ["page\n", "dark\n", "night\n"]);
+    let [whole, dark, night] = &others;
 
     let own = project.place.path();
     let contents = own.join("drawn/App.app/Contents");
@@ -122,6 +127,8 @@ fn the_copy_draws_and_the_built_app_stays() {
         picture.to_str().unwrap(),
         "2",
         whole.to_str().unwrap(),
+        dark.to_str().unwrap(),
+        night.to_str().unwrap(),
         "-AppleLanguages",
         "(de)",
     ]
@@ -177,7 +184,7 @@ fn a_quick_library_takes_the_place_of_the_builds_in_the_copy_alone() {
     let first = own.join("quick/Build/Products/Debug").join(framework);
     assert!(
         said.contains(&format!(
-            ".whole.png\n-OsoFirst\n{}\n-Apple",
+            ".dark.whole.png\n-OsoFirst\n{}\n-Apple",
             first.display()
         )),
         "{said}"
@@ -479,4 +486,15 @@ fn a_link_inside_the_app_stays() {
         Path::new("A")
     );
     assert_eq!(fs::read_to_string(copy.join("Kit")).unwrap(), "code");
+}
+
+/// The first picture is there whole or not at all, so what goes wrong with the other kinds does not lose it.
+#[test]
+fn a_crash_after_the_first_picture_keeps_it() {
+    let crash = "echo png > \"$3\"; echo 'Fatal error: no dark look' >&2; exit 5";
+    let project = Project::new("crash-after", crash);
+    project.built("Card");
+    let picture = project.draw().unwrap();
+    assert_eq!(fs::read_to_string(&picture).unwrap(), "png\n");
+    assert!(!Kind::OTHERS[0].file(&picture).exists());
 }

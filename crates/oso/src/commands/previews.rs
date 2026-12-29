@@ -61,6 +61,11 @@ pub(super) const COMMANDS: &[Command] = &[
         |ctx, _| in_list(ctx, PreviewRequest::Refresh),
     ),
     command(
+        "preview-dark",
+        "Show the SwiftUI previews of the list in dark mode, or in light mode again.\n\nIt holds for every preview of the list. `preview-save-picture` saves the one that is shown. A Compose preview is dark where the code says so, as with `@PreviewLightDark` above its function.",
+        |ctx, _| in_list(ctx, PreviewRequest::Dark),
+    ),
+    command(
         "preview-whole-screen",
         "Show the whole screen that a small SwiftUI preview stands on, or the view alone again.\n\nIt holds for every preview of the list. `preview-save-picture` saves the one that is shown. A Compose preview has its own size only.",
         |ctx, _| in_list(ctx, PreviewRequest::WholeScreen),

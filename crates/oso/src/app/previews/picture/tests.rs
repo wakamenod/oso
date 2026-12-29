@@ -3,7 +3,7 @@
 //! Must not depend on: a decoder or who draws.
 
 use super::{
-    Arc, Drawings, Drawn, Duration, Folder, Instant, Key, Look, NO_PICTURE, OLD_AFTER, Shows,
+    Arc, Drawings, Drawn, Duration, Folder, Instant, Key, Kind, Look, NO_PICTURE, OLD_AFTER, Shows,
     thread,
 };
 use crate::saver::tests::Scratch;
@@ -304,14 +304,17 @@ fn a_folder_goes_once_no_picture_of_it_is_held() {
 
 /// The whole screen has a file of its own beside the view alone, until it cannot be read.
 #[test]
-fn a_picture_turns_to_the_whole_screen_and_back() {
+fn a_picture_turns_to_another_kind_and_back() {
     let mut all = Drawings::default();
     all.drew(key(), Drawn::Picture("a/picture.png".into()), None);
     let drawing = all.get_mut(&key()).unwrap();
     let ends = |path: std::path::PathBuf, name: &str| path.ends_with(name);
     let coming = drawing.turned().unwrap();
-    assert!(ends(coming.file(false), "picture.png") && ends(coming.seen(), "picture.png"));
-    coming.is_whole = true;
+    assert!(
+        ends(coming.file(Kind::default()), "picture.png") && ends(coming.seen(), "picture.png")
+    );
+    let (whole, dark) = (Kind::new(false, true), Kind::new(true, false));
+    coming.kind = whole;
     assert!(ends(coming.seen(), "picture.whole.png"));
     drawing.arrived();
     let shown = drawing.turned().unwrap();
@@ -319,9 +322,16 @@ fn a_picture_turns_to_the_whole_screen_and_back() {
         ends(shown.seen(), "picture.whole.png"),
         "it comes as it was turned"
     );
-    shown.no_whole = true;
+    shown.missing.push(whole);
     assert!(
-        ends(shown.file(true), "picture.png"),
+        ends(shown.file(whole), "picture.png"),
         "the view alone is still there"
     );
+    let both = Kind::new(true, true);
+    assert!(ends(shown.file(dark), "picture.dark.png"));
+    assert!(ends(shown.file(both), "picture.dark.whole.png"));
+    shown.missing.push(both);
+    assert_eq!(shown.nearest(both), dark, "the look counts before the size");
+    shown.missing.push(dark);
+    assert_eq!(shown.nearest(both), Kind::default());
 }
