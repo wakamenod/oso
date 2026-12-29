@@ -2257,6 +2257,8 @@ steps 3 to 6) and draws the chosen one below the list.
   g draws it`.
 - **A small SwiftUI view is shown at its own size.** `z` shows the whole screen it stands on, marked `whole screen · z goes
   back`, and `z` again the view alone. It holds for all previews of the list. A Compose preview has its own size only.
+- **`d` shows the SwiftUI previews of the list in dark mode,** marked `dark · d goes back`, and `d` again the light ones.
+  Nothing is drawn for it. For Compose it names the annotation to write, `@PreviewLightDark`.
 - `s` saves the picture that is shown as a new PNG file.
 - There is one list. Run in another file, `preview-open` lists that one. A restart does not bring it back.
 - Agents do not see it.

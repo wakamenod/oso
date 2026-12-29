@@ -13,7 +13,7 @@ use oso_core::buffer::Mode;
 use oso_core::display_map::Block;
 
 use super::List;
-use super::picture::{Drawing, Drawn, Folder, Key, Picture, Shows};
+use super::picture::{Drawing, Drawn, Folder, Key, Kind, Picture, Shows};
 use crate::app::App;
 use crate::app::draw::{Room, ThumbDrawn, block_key, room_of};
 use crate::app::inline_images::InlineSize;
@@ -22,11 +22,23 @@ use crate::app::inline_images::InlineSize;
 const OLD_FADED: f32 = 0.6;
 /// The column a picture starts at, the rows' own.
 const COLUMN: usize = 1;
-/// What is said where there is only the view alone.
+/// What is said where there is only the view alone, or the light one.
 const NO_WHOLE: &str = "There is no picture of the whole screen";
+const NO_DARK: &str = "There is no dark picture";
+/// And in a Compose list, where the code says what `android` draws.
 const OWN_SIZE: &str = "`android` draws a Compose preview at its own size";
+const ANNOTATE: &str = "For a dark Compose preview, put @PreviewLightDark above the function";
 /// The least of the window's height a picture may take; past the window, it scrolls.
 const LEAST: f32 = 0.4;
+
+/// What to say where the kind `wanted` is not there and `given` takes its place.
+fn lacks(wanted: Kind, given: Kind) -> Option<&'static str> {
+    match (wanted.dark && !given.dark, wanted.whole && !given.whole) {
+        (true, _) => Some(NO_DARK),
+        (false, true) => Some(NO_WHOLE),
+        (false, false) => None,
+    }
+}
 
 impl List {
     /// The line that the picture stands below.
@@ -125,14 +137,15 @@ impl App {
         let Some(coming) = list.drawings.get(key).and_then(|d| d.coming()).cloned() else {
             return;
         };
-        let (is_whole, file) = (list.whole && !coming.no_whole, coming.file(list.whole));
+        let kind = coming.nearest(list.wants);
+        let file = kind.file(&coming.path);
         let fitted = match self.images.inline_size(coming.owner, &file) {
             InlineSize::Unasked => return self.want_inline(coming.owner, vec![file]),
             InlineSize::Waiting => return,
             // The view alone may still be there.
-            InlineSize::Failed if is_whole => {
+            InlineSize::Failed if kind != Kind::default() => {
                 if let Some(coming) = list.drawings.get_mut(key).and_then(Drawing::turned) {
-                    coming.no_whole = true;
+                    coming.missing.push(kind);
                 }
                 return self.request_redraw();
             }
@@ -152,7 +165,7 @@ impl App {
                     return;
                 }
                 if let Some(coming) = drawing.turned() {
-                    coming.is_whole = is_whole;
+                    coming.kind = kind;
                 }
                 drawing.arrived().into_iter().collect()
             }
@@ -161,27 +174,30 @@ impl App {
         self.note_previews(false);
     }
 
-    /// Turns the picture of `key` that shows to the whole screen or back, once that is decoded, so that
-    /// nothing blinks between them.
+    /// Turns the picture of `key` that shows to the kind the person wants, once that is decoded, so
+    /// that nothing blinks between them.
     fn turn_shown(&mut self, key: &Key, (room, rows): (Room, usize)) {
         let Some(list) = &mut self.previews.list else {
             return;
         };
-        let wanted = list.whole;
+        let wanted = list.wants;
         let Some(shown) = (list.drawings.get_mut(key))
             .filter(|drawing| drawing.coming().is_none() && drawing.shown().is_some())
             .and_then(Drawing::turned)
-            .filter(|shown| shown.is_whole != (wanted && !shown.no_whole))
+            .filter(|shown| shown.kind != shown.nearest(wanted))
         else {
             return;
         };
-        let (owner, file) = (shown.owner, shown.file(wanted));
+        let kind = shown.nearest(wanted);
+        let (owner, file) = (shown.owner, kind.file(&shown.path));
         match self.images.inline_size(owner, &file) {
             InlineSize::Unasked => return self.want_inline(owner, vec![file]),
             InlineSize::Waiting => return,
-            InlineSize::Failed if wanted => {
-                shown.no_whole = true;
-                self.editor.echo(NO_WHOLE);
+            InlineSize::Failed if kind != Kind::default() => {
+                shown.missing.push(kind);
+                if let Some(why) = lacks(kind, shown.nearest(wanted)) {
+                    self.editor.echo(why);
+                }
                 return self.request_redraw();
             }
             InlineSize::Failed => {}
@@ -194,38 +210,51 @@ impl App {
                 }
             }
         }
-        shown.is_whole = wanted;
+        shown.kind = kind;
         self.note_previews(false);
     }
 
-    /// Shows the whole screen that the list's small previews stand on, or the views alone again.
-    pub(super) fn turn_previews(&mut self) {
+    /// Shows the list's previews dark, or light again; or, if not `dark`, the whole screen that the
+    /// small ones stand on, or the views alone again.
+    pub(super) fn turn_previews(&mut self, dark: bool) {
         let Some(list) = &mut self.previews.list else {
             return;
         };
         if (self.editor.buffer(list.of)).is_some_and(|file| file.mode() == Mode::Kotlin) {
-            return self.editor.echo(OWN_SIZE);
+            return self.editor.echo(if dark { ANNOTATE } else { OWN_SIZE });
         }
-        list.whole = !list.whole;
+        let wants = &mut list.wants;
+        let turned = if dark {
+            &mut wants.dark
+        } else {
+            &mut wants.whole
+        };
+        *turned = !*turned;
+        let (is_on, wants) = (*turned, *wants);
         let shown = (list.choice.key())
             .and_then(|key| list.drawings.get(&key))
             .and_then(Drawing::shown);
         match shown {
-            None if list.whole => self.editor.echo("The whole screen shows once it is drawn"),
-            Some(shown) if list.whole && shown.no_whole => self.editor.echo(NO_WHOLE),
+            None if is_on && dark => self.editor.echo("The dark picture shows once it is drawn"),
+            None if is_on => self.editor.echo("The whole screen shows once it is drawn"),
+            Some(shown) if is_on => {
+                if let Some(why) = lacks(wants, shown.nearest(wants)) {
+                    self.editor.echo(why);
+                }
+            }
             _ => {}
         }
         self.request_redraw();
     }
 
     /// The thumbnail of the chosen preview's picture that shows next, to be decoded before it does: a
-    /// new one, or the whole screen of the one that shows, or its view alone.
+    /// new one, or another kind of the one that shows.
     pub(in crate::app) fn coming_preview(&self) -> Option<u64> {
         let list = self.previews.list.as_ref()?;
         self.columns_of(list.buffer)?;
         let drawing = list.drawings.get(&list.choice.key()?)?;
         let next = drawing.coming().or(drawing.shown())?;
-        match self.images.inline_size(next.owner, &next.file(list.whole)) {
+        match self.images.inline_size(next.owner, &next.file(list.wants)) {
             InlineSize::Read { serial, .. } => Some(serial),
             _ => None,
         }

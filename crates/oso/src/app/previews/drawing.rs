@@ -26,7 +26,7 @@ use super::again::Rebuilt;
 use super::build::{Failed, Handle, Tool, run};
 use super::build_dir::BuildDir;
 use super::copy::PROGRAM;
-use super::picture::whole_of;
+use super::picture::Kind;
 use super::quick::plain;
 use super::shelf::{Shelf, Taken};
 use crate::app::servers::hash_of;
@@ -79,7 +79,7 @@ pub(super) struct Picture<'a> {
     pub(super) function: &'a str,
     /// How many pixels a point has.
     pub(super) scale: u8,
-    /// The file it is written to, which is not there yet. That of the whole screen goes beside it.
+    /// The file it is written to, which is not there yet. Its other kinds go beside it.
     pub(super) to: &'a Path,
     /// What was built again since the whole build: it is drawn from the app that is for alone.
     pub(super) again: Option<&'a Rebuilt>,
@@ -139,15 +139,15 @@ pub(super) fn draw(
     let is_for =
         |app: &App| (picture.again).is_none_or(|again| plain(&again.app) == plain(&app.code()));
     for app in apps.into_iter().filter(is_for) {
-        let (code, said) = draw_from(&app, &program, tools, (place.path(), picture), by)?;
+        let drew = draw_from(&app, &program, tools, (place.path(), picture), by);
+        // It is there whole or not at all. A crash or a hang after it costs only its other kinds.
+        let is_there = fs::symlink_metadata(picture.to).is_ok_and(|found| found.is_file());
+        if is_there && !matches!(drew, Err(Failed::Stopped)) {
+            return Ok(());
+        }
+        let (code, said) = drew?;
         match code {
-            Some(0) => {
-                let whole = fs::symlink_metadata(picture.to).is_ok_and(|found| found.is_file());
-                return match whole {
-                    true => Ok(()),
-                    false => Err(because("The drawing gave no picture.")),
-                };
-            }
+            Some(0) => return Err(because("The drawing gave no picture.")),
             // Another app of the scheme may have it.
             Some(NOT_THERE) => {}
             _ => {
@@ -314,7 +314,7 @@ fn draw_from(
     let tool = Tool::at(&own, &home, LIMIT).map_err(because)?;
     let mut args: Vec<OsString> = vec![code.join(app.library()).into(), picture.function.into()];
     args.extend([picture.to.into(), picture.scale.to_string().into()]);
-    args.push(whole_of(picture.to).into());
+    args.extend(Kind::OTHERS.map(|kind| kind.file(picture.to).into()));
     args.extend((frameworks.into_iter()).flat_map(|new| [FIRST.into(), new.into()]));
     args.extend(["-AppleLanguages".into(), format!("({language})").into()]);
     by.tool(&tool, folder, &args)

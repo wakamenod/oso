@@ -43,7 +43,7 @@ esac
 const DRAWER: &str = "#!/bin/sh\necho \"$2 $4\" > \"$3\"
 case \"$(cat \"$1\")\" in
 code) if [ -e \"$3.pipes\" ]; then rm \"$(dirname \"$3\")/quick.png\"; mkfifo \"$(dirname \"$3\")/quick.png\"; : > \"$3\"; fi ;;
-pipes) : > \"$(dirname \"$3\")/picture.png.pipes\" ;; crash) kill -9 $$ ;; *) cat \"$1\" >> \"$3\" ;; esac\n";
+pipes) : > \"$(dirname \"$3\")/picture.png.pipes\" ;; crash) rm \"$3\"; kill -9 $$ ;; *) cat \"$1\" >> \"$3\" ;; esac\n";
 
 struct Project {
     scratch: Scratch,

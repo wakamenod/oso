@@ -1,6 +1,6 @@
 # 0360. Previews beside the code: SwiftUI and Compose
 
-- Status: Accepted (the author, 2026-12-25); amended the same day, after the trials: oso draws SwiftUI itself; amended after two real projects, and on what draws (the author, 2026-12-26); amended on packages, what is left and kept, and the quick picture (the author, 2026-12-27)
+- Status: Accepted (the author, 2026-12-25); amended the same day, after the trials: oso draws SwiftUI itself; amended after two real projects, and on what draws (the author, 2026-12-26); amended on packages, what is left and kept, and the quick picture (the author, 2026-12-27); amended on dark mode (the author, 2026-12-29)
 - Date: 2026-12-25
 
 ## Context
@@ -90,6 +90,7 @@ selection stays in the code. The chosen preview is the one the cursor is in, els
 | `preview-next`, `preview-previous` | `n`, `p` | Another preview |
 | `preview-visit` | `RET` | Go to it in the code |
 | `preview-refresh` | `g` | Draw it again |
+| `preview-dark` | `d` | Dark mode, or light mode again |
 | `preview-whole-screen` | `z` | The whole screen a small view stands on, or the view alone |
 | `preview-save-picture` | `s` | Save the PNG |
 | `quit-window` | `q` | Close the window |
@@ -104,6 +105,15 @@ All are `Person`.
 - **A small view is cut to its own size** (the author, 2026-12-26). A key shows the whole screen, and the same key goes
   back. On the Mac that is the page of 800 × 600 points that a view is offered. The drawing program writes both pictures in
   one start. The key holds for the whole list. `android` draws a Compose preview at its own size, and nothing larger.
+- **`d` shows the list's SwiftUI previews in dark mode,** one picture in the other's place, and `d` again the light ones (the
+  author, 2026-12-29).
+  - The same start of the drawing program writes the dark pictures too, after the light ones, so the key draws nothing
+    (the author, 2026-12-29). On a small sample both dark ones took 0.16 s after the light ones.
+  - A preview that sets its own look, as with `.preferredColorScheme(.light)`, keeps it: its two pictures are the same.
+  - What comes after the first picture, the light view alone, has 2 s. If the preview crashes or hangs there, that picture
+    stays, and oso says what there is no picture of.
+- **For Compose `d` draws nothing and names the annotation to write,** `@PreviewLightDark` (the author, 2026-12-29).
+  `android` has no option for the look: it draws what the code says, also for the text size and the device.
 - **The chosen preview does not change while its row is missing for a moment,** as while a bracket is open. It gives way
   once the file is saved without it.
 
@@ -393,9 +403,11 @@ Before step 6 or 7 lands, `security.md` gets what that step starts, writes and s
 | 5 | Compose pictures | 3 and 4; the rest of its section here |
 | 6 | SwiftUI pictures, on the Mac | 3 |
 | 7 | SwiftUI pictures, in a simulator | 6 |
-| 8 | Dark mode, text size and device | 5 to 7 |
+| 8a | Dark mode for SwiftUI on the Mac | 6 |
+| 8b | Text size and device for SwiftUI: on the Mac a text ignores its size setting | 7 |
 
-Step 5 and steps 6 and 7 do not wait for each other.
+Step 5 and steps 6 and 7 do not wait for each other. Step 8 was one step, and was divided when it came before step 7 (the
+author, 2026-12-29).
 
 ## Changes to accepted ADRs
 

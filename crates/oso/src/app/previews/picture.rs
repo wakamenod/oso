@@ -121,30 +121,66 @@ pub(super) struct Picture {
     /// Held for as long as the picture is.
     pub(super) folder: Option<Arc<Folder>>,
     check: Check,
-    /// The whole screen shows, and not the view alone.
-    pub(super) is_whole: bool,
-    /// The whole screen could not be read.
-    pub(super) no_whole: bool,
+    /// Which one shows.
+    pub(super) kind: Kind,
+    /// Those that could not be read.
+    pub(super) missing: Vec<Kind>,
+}
+
+/// Which of the pictures that one start of the SwiftUI drawing program gives.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct Kind {
+    pub(super) dark: bool,
+    /// The whole screen, and not the view alone.
+    pub(super) whole: bool,
+}
+
+impl Kind {
+    /// Those beside the light view alone, as the drawing program gets their files.
+    #[cfg(target_os = "macos")]
+    pub(super) const OTHERS: [Self; 3] = [
+        Self::new(false, true),
+        Self::new(true, false),
+        Self::new(true, true),
+    ];
+
+    pub(super) const fn new(dark: bool, whole: bool) -> Self {
+        Self { dark, whole }
+    }
+
+    /// Its file, where the light view alone is at `path`.
+    pub(super) fn file(self, path: &Path) -> PathBuf {
+        match (self.dark, self.whole) {
+            (false, false) => path.to_owned(),
+            (false, true) => path.with_extension("whole.png"),
+            (true, false) => path.with_extension("dark.png"),
+            (true, true) => path.with_extension("dark.whole.png"),
+        }
+    }
 }
 
 impl Picture {
-    /// The file of the whole screen, if that is `wanted` and may be there, else that of the view alone.
-    pub(super) fn file(&self, wanted: bool) -> PathBuf {
-        match wanted && !self.no_whole {
-            true => whole_of(&self.path),
-            false => self.path.clone(),
-        }
+    /// The one that is `wanted`, or the nearest to it that may be there: the look counts before the size.
+    pub(super) fn nearest(&self, wanted: Kind) -> Kind {
+        [
+            wanted,
+            Kind::new(wanted.dark, false),
+            Kind::new(false, wanted.whole),
+        ]
+        .into_iter()
+        .find(|kind| !self.missing.contains(kind))
+        .unwrap_or_default()
+    }
+
+    /// The file of the one that is `wanted`, or of the nearest.
+    pub(super) fn file(&self, wanted: Kind) -> PathBuf {
+        self.nearest(wanted).file(&self.path)
     }
 
     /// The file that shows.
     pub(super) fn seen(&self) -> PathBuf {
-        self.file(self.is_whole)
+        self.kind.file(&self.path)
     }
-}
-
-/// The file of the whole screen that the SwiftUI picture at `path` was cut from.
-pub(super) fn whole_of(path: &Path) -> PathBuf {
-    path.with_extension("whole.png")
 }
 
 /// What the window shows below the list.
@@ -199,7 +235,7 @@ impl Drawing {
         self.coming.as_ref()
     }
 
-    /// The picture on its way, else the one there is, to be turned to the whole screen or back.
+    /// The picture on its way, else the one there is, to be turned to another of its kinds.
     pub(super) const fn turned(&mut self) -> Option<&mut Picture> {
         match &mut self.coming {
             Some(coming) => Some(coming),
@@ -395,8 +431,8 @@ impl Drawings {
             owner,
             folder,
             check,
-            is_whole: false,
-            no_whole: false,
+            kind: Kind::default(),
+            missing: Vec::new(),
         };
         let drawing = self.of.entry(key).or_default();
         let before = drawing.coming.replace(picture.clone());

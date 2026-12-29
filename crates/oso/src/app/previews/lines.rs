@@ -10,7 +10,7 @@ use oso_core::editor::{NamedPreview, row_text};
 use oso_core::minibuffer::{cells_of, cut_to};
 use oso_core::syntax::{Highlight, Highlights};
 
-use super::picture::Shows;
+use super::picture::{Kind, Shows};
 
 /// What stands there before the first picture, and over one of the code before.
 const DRAWING: &str = "Drawing… C-g ends it";
@@ -18,6 +18,7 @@ const OLD: &str = "old · drawing again…";
 const CHECKING: &str = "being checked";
 const UNCHECKED: &str = "not checked · g draws it";
 const WHOLE: &str = "whole screen";
+const DARK: &str = "dark";
 const STALE: &str = "old: the code changed · g draws it";
 /// What stands over the reason that there is no picture, and the most rows of it.
 const FAILED: &str = "Not drawn";
@@ -57,13 +58,19 @@ impl Page {
             .extend(face.map(|face| (start..self.text.len(), face)));
     }
 
-    /// Says that the picture is the whole screen, after what else the row below the list `shows` if
-    /// `columns` have room for both.
-    pub(super) fn is_whole(&mut self, shows: Shows<'_>, columns: usize) {
+    /// Says that the picture is dark, or the whole screen, after what else the row below the list
+    /// `shows` if `columns` have room for both.
+    pub(super) fn is_of(&mut self, kind: Kind, shows: Shows<'_>, columns: usize) {
+        let (name, back) = match (kind.dark, kind.whole) {
+            (false, false) => return,
+            (true, false) => (DARK.to_owned(), " · d goes back"),
+            (false, true) => (WHOLE.to_owned(), " · z goes back"),
+            (true, true) => (format!("{DARK} · {WHOLE}"), ""),
+        };
         let said = match shows {
-            Shows::Picture => format!(" {WHOLE} · z goes back"),
+            Shows::Picture => format!(" {name}{back}"),
             Shows::Old | Shows::Checking | Shows::Unchecked | Shows::Stale => {
-                format!(" · {WHOLE}")
+                format!(" · {name}")
             }
             Shows::Nothing | Shows::Drawing | Shows::Failed(_) => return,
         };
@@ -194,7 +201,9 @@ fn rows_of(text: &str, width: usize) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Highlight, NamedPreview, REASON_ROWS, Shows, State, cells_of, page, rows_of};
+    use super::{
+        Highlight, Kind, NamedPreview, REASON_ROWS, Shows, State, cells_of, page, rows_of,
+    };
 
     const UNDRAWN: &str = "Not drawn yet · g draws it";
 
@@ -320,13 +329,21 @@ mod tests {
         assert_eq!(said(Shows::Picture), "");
         let whole = |shows, columns| {
             let mut page = page(("a.kt", State::Known), &rows, (Some(0), shows, UNDRAWN), 60);
-            page.is_whole(shows, columns);
+            page.is_of(Kind::new(false, true), shows, columns);
             page.text.split_once('\n').unwrap().1.to_owned()
         };
         assert_eq!(whole(Shows::Picture, 10), " whole screen · z goes back");
         assert_eq!(whole(Shows::Checking, 60), " being checked · whole screen");
         assert_eq!(whole(Shows::Checking, 29), " being checked", "no room");
         assert_eq!(whole(Shows::Drawing, 60), " Drawing… C-g ends it");
+        let dark = |whole, shows| {
+            let mut page = page(("a.kt", State::Known), &rows, (Some(0), shows, UNDRAWN), 60);
+            page.is_of(Kind::new(true, whole), shows, 60);
+            page.text.split_once('\n').unwrap().1.to_owned()
+        };
+        assert_eq!(dark(false, Shows::Picture), " dark · d goes back");
+        assert_eq!(dark(true, Shows::Picture), " dark · whole screen");
+        assert_eq!(dark(false, Shows::Checking), " being checked · dark");
         assert_eq!(said(Shows::Drawing), " Drawing… C-g ends it");
         assert_eq!(said(Shows::Old), " old · drawing again…");
         assert_eq!(said(Shows::Checking), " being checked");

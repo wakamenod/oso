@@ -127,8 +127,8 @@ struct List {
     /// How often it was written: writing takes the picture's block away.
     writes: u64,
     drawings: Drawings,
-    /// The person asked for the whole screen, and not for the views alone.
-    whole: bool,
+    /// What the person asked for: dark ones, or the whole screen.
+    wants: picture::Kind,
     /// The block that was set, and the write it was set after.
     block: Option<(Option<Block>, u64)>,
     /// When the chosen one's picture begins to show as old.
@@ -158,7 +158,8 @@ impl App {
                     self.note_previews(true);
                     self.visit_preview();
                 }
-                PreviewRequest::WholeScreen => self.turn_previews(),
+                PreviewRequest::Dark => self.turn_previews(true),
+                PreviewRequest::WholeScreen => self.turn_previews(false),
                 PreviewRequest::Refresh => {
                     if let Some(list) = &mut self.previews.list {
                         list.owns.look_again();
@@ -227,7 +228,7 @@ impl App {
             written: None,
             writes: 0,
             drawings: Drawings::default(),
-            whole: false,
+            wants: picture::Kind::default(),
             block: None,
             old_at: None,
         });
@@ -387,8 +388,8 @@ impl App {
         let of = (list.name.as_str(), list.state);
         let chosen = (list.choice.at(), shows, undrawn);
         let mut page = lines::page(of, &list.rows, chosen, columns);
-        if (drawing.as_ref()).is_some_and(|drawing| drawing.shown().is_some_and(|p| p.is_whole)) {
-            page.is_whole(shows, columns);
+        if let Some(picture) = drawing.as_ref().and_then(|drawing| drawing.shown()) {
+            page.is_of(picture.kind, shows, columns);
         }
         let row_kept =
             window.buffer() != list.buffer || shown.text().offset_to_point(cursor).row == page.row;

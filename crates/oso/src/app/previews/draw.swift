@@ -2,12 +2,12 @@
 // of the built app, and starts it once for each picture. It loads the app's code, draws one preview to a PNG and ends.
 // It shows no window.
 //
-//     draw LIBRARY FUNCTION PICTURE SCALE WHOLE [-OsoFirst FRAMEWORK]… -AppleLanguages (LANGUAGE)
+//     draw LIBRARY FUNCTION PICTURE SCALE WHOLE DARK DARK_WHOLE [-OsoFirst FRAMEWORK]… -AppleLanguages (LANGUAGE)
 //
 // AppKit reads the last two itself. A FRAMEWORK is loaded before the LIBRARY, which then gets it by its name.
 //
-// PICTURE gets the view at its own size, and WHOLE then the page with the view in its middle. It ends with 0 once
-// PICTURE is written, also if there is no WHOLE. Else it says why on its error output, and ends with 3, with 4 if the
+// PICTURE gets the view at its own size, and WHOLE then the page with the view in its middle. The other two are the
+// same in dark mode. It ends with 0 once PICTURE is written, also if one of the others is not. Else it says why on its error output, and ends with 3, with 4 if the
 // app has no such function, as one inside `#if os(iOS)`, or with 5 if the preview crashed.
 import AppKit
 import Metal
@@ -18,6 +18,8 @@ import SwiftUI
 let page = CGSize(width: 800, height: 600)
 /// How long a view has to fetch what it shows. There is no sign that says when one is ready.
 let settling = 0.5
+/// How long the pictures after the first have, in seconds.
+let others = 2.0
 
 func fail(_ why: String, _ code: Int32 = 3) -> Never {
     FileHandle.standardError.write(Data("oso: \(why)\n".utf8))
@@ -118,7 +120,7 @@ func isAlone(_ path: String) -> Bool {
 
 @MainActor func draw() {
     let words = CommandLine.arguments
-    guard words.count >= 6, words[2].hasPrefix("oso_preview_"), let scale = Double(words[4]), (1...4).contains(scale) else {
+    guard words.count >= 8, words[2].hasPrefix("oso_preview_"), let scale = Double(words[4]), (1...4).contains(scale) else {
         fail("it was started wrongly")
     }
     // A framework that oso built again: loaded first, it is the one that the app's library gets by its name.
@@ -166,10 +168,22 @@ func isAlone(_ path: String) -> Bool {
         return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
     }
     guard let png = drawn(size) else { fail("the view could not be drawn") }
-    do { try png.write(to: URL(fileURLWithPath: words[3])) } catch { fail("the picture could not be written") }
+    // Whole at once: oso takes it for drawn if it is there, whatever comes after.
+    do { try png.write(to: URL(fileURLWithPath: words[3]), options: .atomic) } catch { fail("the picture could not be written") }
+    // The others may not hold it back for long.
+    Thread.detachNewThread {
+        Thread.sleep(forTimeInterval: others)
+        _exit(0)
+    }
+    func write(_ png: Data?, _ path: String) { try? png?.write(to: URL(fileURLWithPath: path), options: .atomic) }
     // One that fills the page is its own whole.
-    let whole = size == page ? png : drawn(page)
-    try? whole?.write(to: URL(fileURLWithPath: words[5]))
+    write(size == page ? png : drawn(page), words[5])
+    let dark = NSAppearance(named: .darkAqua)
+    NSApp.appearance = dark
+    window.appearance = dark
+    let night = drawn(size)
+    write(night, words[6])
+    write(size == page ? night : drawn(page), words[7])
     fflush(stdout)
     // The app's code may have started threads and handlers of its own.
     _exit(0)
