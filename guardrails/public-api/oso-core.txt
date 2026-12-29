@@ -9747,7 +9747,7 @@ pub oso_core::objc::Definition::name: core::ops::range::Range<usize>
 pub oso_core::objc::Definition::range: core::ops::range::Range<usize>
 impl oso_core::objc::Definition
 pub fn oso_core::objc::Definition::listed(self) -> core::option::Option<Self>
-pub fn oso_core::objc::Definition::read_so_far(&self) -> (oso_core::objc::Kind, u32, oso_core::objc::Read, bool)
+pub fn oso_core::objc::Definition::read_so_far(&self) -> (oso_core::objc::Kind, u32, oso_core::objc::Read, bool, usize)
 impl core::clone::Clone for oso_core::objc::Definition
 pub fn oso_core::objc::Definition::clone(&self) -> oso_core::objc::Definition
 impl core::cmp::Eq for oso_core::objc::Definition
@@ -11067,6 +11067,7 @@ pub oso_core::sql::Definition::name: core::ops::range::Range<usize>
 pub oso_core::sql::Definition::range: core::ops::range::Range<usize>
 impl oso_core::sql::Definition
 pub fn oso_core::sql::Definition::listed(self) -> core::option::Option<Self>
+pub fn oso_core::sql::Definition::read_so_far(&self) -> (oso_core::sql::Defines, bool)
 impl core::clone::Clone for oso_core::sql::Definition
 pub fn oso_core::sql::Definition::clone(&self) -> oso_core::sql::Definition
 impl core::cmp::Eq for oso_core::sql::Definition

@@ -66,6 +66,8 @@ pub struct Definition {
     read: Read,
     /// Whether it has a name.
     named: bool,
+    /// How long the name of a method is while parts may follow, which only fit up to a length.
+    name_len: usize,
 }
 
 impl Definition {
@@ -76,8 +78,13 @@ impl Definition {
     }
 
     /// What it is, as far as it was read, with all that the reader goes on from.
-    pub fn read_so_far(&self) -> (Kind, u32, Read, bool) {
-        (self.kind, self.depth, self.read, self.named)
+    pub fn read_so_far(&self) -> (Kind, u32, Read, bool, usize) {
+        let name_len = if self.read == Read::Head {
+            self.name_len
+        } else {
+            0
+        };
+        (self.kind, self.depth, self.read, self.named, name_len)
     }
 }
 
@@ -230,6 +237,7 @@ impl<F: FnMut(Definition)> Lines<'_, F> {
             depth: self.depth,
             read: Read::Head,
             named,
+            name_len: 0,
         });
     }
 
@@ -279,6 +287,7 @@ impl<F: FnMut(Definition)> Lines<'_, F> {
             if end - start <= MAX_NAME {
                 last.name = start..end;
                 last.named = true;
+                last.name_len = end - start;
             }
         }
         true

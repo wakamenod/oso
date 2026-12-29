@@ -33,7 +33,7 @@ impl line_reader::Reader for State {
 }
 
 impl line_reader::Definition for Definition {
-    type Kind = (Kind, u32, Read, bool);
+    type Kind = (Kind, u32, Read, bool, usize);
 
     fn range(&self) -> &Range<usize> {
         &self.range

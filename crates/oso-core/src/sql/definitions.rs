@@ -18,6 +18,8 @@ pub struct Definition {
     /// Its name, with its schema's; empty, at its start, where it has none.
     pub name: Range<usize>,
     pub defines: Defines,
+    /// Whether the next line may go on with its name, as one in quotes does over lines.
+    name_goes_on: bool,
 }
 
 impl Definition {
@@ -26,12 +28,18 @@ impl Definition {
             name: create.start..create.start,
             range: create,
             defines: Defines::Other,
+            name_goes_on: false,
         }
     }
 
     /// It, if it is one to list.
     pub fn listed(self) -> Option<Self> {
         (self.defines != Defines::Other).then_some(self)
+    }
+
+    /// What it is, as far as it was read, with all that the reader goes on from.
+    pub fn read_so_far(&self) -> (Defines, bool) {
+        (self.defines, self.name_goes_on)
     }
 
     /// Takes the piece `range` of its statement.
@@ -90,5 +98,9 @@ impl State {
                 }
             }
         });
+        if let Some(open) = open {
+            // As `take` joins the parts: right after the line break.
+            open.name_goes_on = !open.name.is_empty() && open.name.end + 1 == start + line.len();
+        }
     }
 }
