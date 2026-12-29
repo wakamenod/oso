@@ -30,7 +30,7 @@ use std::ops::Range;
 use std::time::Instant;
 
 use oso_core::rope::Rope;
-use oso_core::syntax::Defun;
+use oso_core::syntax::{Defun, Defuns};
 use tree_sitter::{Node, QueryCapture, Tree};
 
 use super::Document;
@@ -159,13 +159,19 @@ impl Document {
     }
 }
 
-/// What `found`, the defuns of `piece`, takes the place of.
-pub(super) fn place(language: Language, piece: &Range<usize>, found: &[Defun]) -> Range<usize> {
+/// Puts `found`, the defuns of `piece`, in `defuns` in place of those that were there.
+pub(super) fn put(
+    language: Language,
+    defuns: &mut Defuns,
+    piece: &Range<usize>,
+    found: Vec<Defun>,
+) {
     if language == Language::Haskell {
-        haskell::covered(piece, found)
-    } else {
-        piece.clone()
+        for function in haskell::reaching_out(piece, &found) {
+            defuns.replace(function, Vec::new());
+        }
     }
+    defuns.replace(piece.clone(), found);
 }
 
 /// Whether `node` stands directly in the file, and the file was read as one. It asks the root which

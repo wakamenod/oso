@@ -220,3 +220,36 @@ proptest! {
         }
     }
 }
+
+/// What a run of the property found: an edit of a signature's name alone parted it from its equation,
+/// and the outline lost the equation.
+#[test]
+fn a_renamed_signature_leaves_its_equation_in_the_outline() {
+    let batches = [
+        (vec![(584, 60, 0)], 0),
+        (vec![(892, 9, 12)], 0),
+        (vec![(660, 60, 14), (548, 0, 15)], 1_000_000),
+        (vec![(594, 1, 17)], 1_000_000),
+    ];
+    let mut text = Rope::from(EDITED);
+    let mut document = highlighted(Language::Haskell, EDITED);
+    let mut queries = Queries::new();
+    for (drawn, micros) in batches {
+        let batch = splices(&text.to_string(), &PIECES, drawn);
+        text = apply(&text, &batch);
+        let splices: Vec<Splice> = batch.iter().map(|(splice, _)| *splice).collect();
+        document.edit(&splices, &text);
+        document.highlight(&mut queries, &[], Duration::from_micros(micros), wall);
+    }
+    assert!(
+        text.to_string()
+            .ends_with("\u{e9} :: Int do\n    -> C\nf 0 = E where\n")
+    );
+    assert_eq!(
+        document.highlight(&mut queries, &[], LONG, wall),
+        Highlighted::Done
+    );
+    let fresh = highlighted(Language::Haskell, &text.to_string());
+    assert!(clean(&document) && clean(&fresh));
+    assert_eq!(found(&document), found(&fresh));
+}
