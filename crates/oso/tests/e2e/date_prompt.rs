@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 
 use super::harness::{App, Scratch};
 use super::numbered_lines;
+use super::worktrees::keys;
 
 fn date(state: &Value) -> &Value {
     &state["prompts"][0]["date"]
@@ -57,11 +58,20 @@ fn a_date_prompt_shows_a_calendar_its_keys_move_and_ret_gives_the_date() {
         moved.differs_in(&shown, 0..height) > 0,
         "the selection moved"
     );
-    // A month back and on again comes back to it, `<` and `>` typing nothing.
-    app.send_keys("< >");
-    assert_eq!(app.state()["prompts"][0]["text"], next.as_str());
 
-    // What is typed moves the calendar; what names no date says so and keeps it.
+    // What is typed moves the calendar, and a month back and on again comes back to it, `<` and `>`
+    // typing nothing. On a 15th, as every month has one: past a shorter month's end a move takes its
+    // last day, so from today the way back would be another day at the end of some months.
+    app.send_keys(&format!("C-a C-k {}", keys("2026-03-15")));
+    assert_eq!(date(&app.state())["selected"], "2026-03-15");
+    for (key, day) in [("<", "2026-02-15"), (">", "2026-03-15")] {
+        app.send_keys(key);
+        let state = app.state();
+        assert_eq!(state["prompts"][0]["text"], day, "{key}");
+        assert_eq!(date(&state)["selected"], day, "{key}");
+    }
+
+    // What names no date says so and keeps it.
     app.send_keys("C-a C-k . x");
     let state = app.state();
     assert_eq!(state["prompts"][0]["message"], "Not a date");
