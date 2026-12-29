@@ -23,6 +23,7 @@ use oso_dap::session::{Answer, News, Order, Over, Report, Session, Stand, State,
 use super::Done;
 use super::look;
 use super::program::{Named, Program};
+use super::rust::Formatters;
 use super::shown::Fates;
 use super::stack::Head;
 use crate::app::shell_command::text::Decoder;
@@ -126,14 +127,21 @@ impl Live {
     }
 }
 
+/// Whether the adapter's words `said` are commands of a file that LLDB repeats as it carries them out: the
+/// toolchain's formatters have some seventy. What a command answered is not one.
+fn is_echo(said: &str) -> bool {
+    !said.is_empty() && said.lines().all(|line| line.starts_with("(lldb) "))
+}
+
 impl App {
     /// Starts a session for `program`, which the person named `named`, by the adapter that a look found
-    /// at `adapter`. `unused` are lines on what is not used of the project's settings.
+    /// at `adapter`, with what shows its values if it is a Rust one. `unused` are lines on what is not used of
+    /// the project's settings, and on why Rust's values are not shown well.
     pub(super) fn start_debug_session(
         &mut self,
         trust: TrustedRoot,
         named: Named,
-        program: Program,
+        (program, rust): (Program, Option<Formatters>),
         adapter: &Path,
         unused: &[String],
     ) {
@@ -141,7 +149,7 @@ impl App {
         self.debugger.last += 1;
         let number = self.debugger.last;
         let name = oso_dap::limits::shown(&named.program, MAX_NAME);
-        let gate = look::gate(trust.clone(), named, program, adapter.to_owned());
+        let gate = look::gate(trust.clone(), named, program, adapter.to_owned(), rust);
         let waker = self.waker.clone();
         let wake = Box::new(move || {
             let _ = waker.send(UserEvent::Debugger(Done::News(number)));
@@ -353,6 +361,7 @@ impl App {
         for one in news {
             match one {
                 News::Output(OutputKind::Telemetry, _) => {}
+                News::Output(OutputKind::Adapter, said) if is_echo(&said) => {}
                 News::Output(_, said) => text += &live.text.feed(said.as_bytes()),
                 News::Refused(what) => {
                     let what = oso_dap::limits::shown(&what, MAX_NAME);
@@ -446,4 +455,18 @@ fn order(by: DebugStep, thread: i64) -> Order {
 /// What is said as the program `name` starts.
 fn starts(name: &str) -> String {
     format!("Debugging {name}\u{2026}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_echo;
+
+    #[test]
+    fn only_commands_that_lldb_repeats_are_left_out() {
+        assert!(is_echo("(lldb) type category enable Rust\n"));
+        assert!(is_echo("(lldb) # Vec\n(lldb) # Rc\n"));
+        assert!(!is_echo("(lldb) command source x\nerror: no such file\n"));
+        assert!(!is_echo("oso: these Rust formatters are not known\n"));
+        assert!(!is_echo(""));
+    }
 }

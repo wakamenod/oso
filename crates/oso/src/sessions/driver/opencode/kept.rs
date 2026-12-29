@@ -1,5 +1,5 @@
-//! A file of oso's that opencode reads by its path, in a private directory: whether it is right, and a new
-//! one in its place, whole or not at all.
+//! A file of oso's that another program, opencode or a debugger, reads by its path, in a private directory:
+//! whether it is right, and a new one in its place, whole or not at all.
 //!
 //! Must not depend on: `app`, threads or processes. It reads and writes the disk, so its callers
 //! run it off the UI thread.
@@ -13,7 +13,7 @@ use oso_platform::privacy::{has_one_name, is_this_users, others_can_write};
 
 /// Whether the file at `path` holds `text` and only this user can change it. A link there is not
 /// followed, and a file with a second name is not right, as it could be changed by that one.
-pub(super) fn is_right(path: &Path, text: &[u8]) -> io::Result<bool> {
+pub(crate) fn is_right(path: &Path, text: &[u8]) -> io::Result<bool> {
     let Some((file, metadata)) = open_regular_here(path)? else {
         return Ok(false);
     };
@@ -31,7 +31,7 @@ pub(super) fn is_right(path: &Path, text: &[u8]) -> io::Result<bool> {
 
 /// Puts a new file, which `fill` writes, in place of whatever is `name` in `directory`, whole or not at all.
 /// A link there is replaced, and what it leads to is not touched.
-pub(super) fn replace(
+pub(crate) fn replace(
     directory: &Path,
     name: &str,
     fill: impl FnOnce(&mut File) -> io::Result<()>,

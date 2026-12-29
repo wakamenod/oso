@@ -9,7 +9,7 @@
 
 pub mod begin;
 pub mod config;
-mod kept;
+pub(crate) mod kept;
 pub mod lines;
 pub mod orders;
 pub mod plugin;

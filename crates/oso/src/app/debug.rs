@@ -1,6 +1,6 @@
 //! The debugger in the app (ADR 0371): which adapter there is (`find`), what the person named to be
 //! debugged (`program`), the programs of a Rust project (`programs`), whether a build made it (`made`), what is looked at on the disk before a start
-//! (`look`), the way to a start (`start`), the sessions that go on (`sessions`), what the windows show of them
+//! (`look`), what shows Rust's values (`rust`), the way to a start (`start`), the sessions that go on (`sessions`), what the windows show of them
 //! (`shown`), and the window of a program's calls (`window`) with its rows (`stack`) and its
 //! variables' (`values`).
 //!
@@ -30,6 +30,7 @@ mod look;
 mod made;
 mod program;
 mod programs;
+mod rust;
 mod sessions;
 mod settings;
 mod shown;

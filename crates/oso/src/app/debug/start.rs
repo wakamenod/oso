@@ -1,8 +1,8 @@
 //! The way to a debugging session (ADR 0371): the program the person named, the session it takes the place
 //! of, the build before it, and whether that build made it, each waited for.
 //!
-//! Must not depend on: processes or the file system: `runs` runs the build, and `look` looks at the disk
-//! on a thread.
+//! Must not depend on: processes or the file system: `runs` runs the build, `look` looks at the disk on a
+//! thread, and `rust` asks for the toolchain there.
 //!
 //! - The open files' texts are kept, and then looked at on the disk with the program, right before the
 //!   build's process starts, and looked at again once it ended.
@@ -20,6 +20,7 @@ use super::cargo::{self, CargoRun};
 use super::look::{self, Looked, Wanted};
 use super::made::NoBuild;
 use super::program::{Named, Program};
+use super::rust::Formatters;
 use super::{Done, MAX_SESSIONS};
 use crate::app::App;
 use crate::app::runs::{Asked, Built};
@@ -68,6 +69,8 @@ struct Ready {
     now: Vec<(BuiltFile, DiskState)>,
     /// What is not used of the project's settings of cargo.
     unused: Vec<String>,
+    /// What shows a Rust program's values, or why nothing does.
+    rust: Option<Result<Formatters, String>>,
 }
 
 impl App {
@@ -291,7 +294,17 @@ impl App {
             below: cargo.map_or_else(String::new, |run| run.below.clone()),
             by_cargo: cargo.is_some(),
         };
-        if !self.debug_on_thread(move || Done::Looked(look::look(number, &root, &wanted, files))) {
+        // Once the build is done, as it can bring the toolchain.
+        let shows = matches!(starting.stage, Stage::After(_))
+            .then(|| (starting.trust.clone(), self.terminal_settings().env));
+        let look = move || {
+            let mut looked = look::look(number, &root, &wanted, files);
+            if let Some((trust, env)) = shows {
+                looked.find_formatters(&trust, &wanted, &env);
+            }
+            Done::Looked(looked)
+        };
+        if !self.debug_on_thread(look) {
             self.debugger.starting = None;
         }
     }
@@ -358,6 +371,7 @@ impl App {
             files,
             now: now.files,
             unused: now.unused,
+            rust: now.rust,
         };
         if made {
             return self.start_debugging(ready, true);
@@ -414,13 +428,18 @@ impl App {
         let Some(named) = starting.named else {
             return;
         };
-        self.start_debug_session(
-            starting.trust,
-            named,
-            ready.program,
-            &ready.adapter,
-            &ready.unused,
-        );
+        let Ready {
+            program,
+            adapter,
+            mut unused,
+            rust,
+            ..
+        } = ready;
+        let rust = rust.and_then(|found| {
+            let why = |why| unused.push(format!("Rust's values are shown as raw parts: {why}."));
+            found.map_err(why).ok()
+        });
+        self.start_debug_session(starting.trust, named, (program, rust), &adapter, &unused);
     }
 
     /// Gives a start up whose question was left with `C-g`, whose build was let go, or whose project is

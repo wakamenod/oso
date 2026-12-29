@@ -868,7 +868,13 @@ features beyond the browser (T11).
     refused if it is a link, another's or holds anything; the program runs in the root, or in the directory under it that `cd` names before `cargo run`. The program is a regular file under the
     root, links followed, looked at just before the start. Its words are split with no shell.
   - **Neither gets a variable of the person's shell, of oso or of an agent's session:** the process module's list and
-    `DEVELOPER_DIR` are all there is.
+    `DEVELOPER_DIR` are all there is, and for a Rust program `PYTHONDONTWRITEBYTECODE=1`, so that Python writes no file into the toolchain.
+  - **For a Rust program LLDB runs Python that oso names:** the formatters of the toolchain, and then oso's own for enums. It runs with the person's rights, as LLDB does.
+    - oso finds the toolchain by `rustc --print sysroot`, once the build is done and trust was looked at again. It is the `rustc` on `PATH`, never the project's, with no shell, five seconds at
+      most and 4 KiB of answer. It runs where cargo did, so a `rust-toolchain.toml` there can choose the toolchain, as it did for the build. `rustup` is told to download none.
+    - A formatter that lies in the project, links followed, is not loaded, and neither is one whose path holds a quote, a backslash, a backquote or a control character,
+      which LLDB would read as more than a path.
+    - oso's own is built into oso and written to a private directory of oso's, `debug/rust`. It is compared again just before each start and put right if it differs. A link there is replaced, not followed.
   - **LLDB** takes no script from a program's debug information, and downloads none. The person's own `~/.lldbinit` is read.
     oso sends no expression.
   - **What the program prints, where it stops and what called it is told to no agent:** the output's buffer and the one of the
