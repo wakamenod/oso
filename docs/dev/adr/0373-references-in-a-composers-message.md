@@ -68,7 +68,8 @@ name as written. The code goes with the message as it is sent (the author).
   draft stays. The echo area says what would go, and the next press sends it.
 - **So does a name that stands for something else than the row last said.** The person never reads one place and sends another.
 - **A name with nothing behind it stops every press,** with its reason: no region, no diagnostics, no file in this space's windows.
-  So does a code block left open, which would take in what follows, and a message that is too long. No press that stops is silent.
+  So does a code block left open, which would take in what follows, and a message that is too long. No press that stops is silent. Meanwhile the keys that send are faint in the
+  composer's last row (the author, 2026-12-29).
 - **An edit that goes into a chosen name makes it one not chosen;** text typed at its ends does not. Undo, a message brought back and a
   restart leave none chosen.
 - **A send that waits for a dictation's fix** ([ADR 0175](0175-dictation-through-typewhisper.md)) is checked as it is asked, and keeps what

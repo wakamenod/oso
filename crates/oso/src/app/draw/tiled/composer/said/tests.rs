@@ -237,3 +237,27 @@ fn the_placeholder_names_no_key() {
     let drawn = drawn(&editor, &natives, window);
     assert_eq!(drawn.placeholder, "Write to Claude");
 }
+
+/// A name with nothing behind it stops every send: the keys that send are faint then, and bright again
+/// once it is gone. The key that leaves an edit as it was still works, and stays bright.
+#[test]
+fn the_keys_that_send_are_faint_while_a_name_stops_every_send() {
+    let keys = |outcome, stopped: bool| -> Vec<Face> {
+        let (mut editor, host, composer, window) = composing(120, "why @region");
+        editor.set_attached(host, true);
+        let mut natives = NativeSessions::sending((host, composer), outcome, Some(footer("")));
+        if stopped {
+            natives = natives.stopped("No region is active");
+        }
+        let (_, spans) = drawn(&editor, &natives, window).right.expect("the keys");
+        (spans.iter().filter(|(text, _)| text.contains("C-")))
+            .map(|&(_, face)| face)
+            .collect()
+    };
+    let (key, faint) = (Face::Key, Face::SessionFaint);
+    assert_eq!(keys(Outcome::Sends, false), [key]);
+    assert_eq!(keys(Outcome::Sends, true), [faint]);
+    assert_eq!(keys(Outcome::QueuesForTurn(0), true), [faint, faint]);
+    assert_eq!(keys(Outcome::PutsBack, false), [key, key]);
+    assert_eq!(keys(Outcome::PutsBack, true), [faint, key]);
+}

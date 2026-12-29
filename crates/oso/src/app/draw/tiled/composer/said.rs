@@ -9,7 +9,8 @@
 //! - What the row says at a width is [`Footer::band`]'s: here it only gets its faces and cells.
 //! - The two sides are panes of their own, side by side, so that neither is ever over the other.
 //! - What goes with the draft has the row above (ADR 0373). A float with no room for that says it in
-//!   place of what the send key does.
+//!   place of what the send key does. While a name in the draft stops every send, the keys that send
+//!   are as faint as their words.
 
 use oso_core::buffer::BufferId;
 use oso_core::editor::Editor;
@@ -23,7 +24,7 @@ use crate::app::draw::tiled::{Part, WindowCells, footer, pane_id};
 use crate::app::sessions::{NativeSessions, Says};
 use crate::sessions::native::attaches::Attaches;
 use crate::sessions::native::footer::{BETWEEN, Band, Footer, SIDE, Sends, warning};
-use crate::sessions::native::sends::{MarkKind, Piece};
+use crate::sessions::native::sends::{MarkKind, Outcome, Piece};
 
 /// What the row starts with: its words are in line with the composer's text.
 const INDENT: &str = "  ";
@@ -114,25 +115,8 @@ fn row<'a>(editor: &Editor, natives: &'a NativeSessions, id: WindowId) -> Option
         between(!parts.mode.is_empty() || band.side, parts.model),
         faint(parts.model),
     ];
-    let mut right: [Span<'a>; RIGHT] = std::array::from_fn(|_| faint(""));
-    let mut room = right.iter_mut();
-    let mut say = |said: Span<'a>| {
-        if let Some(span) = room.next() {
-            *span = said;
-        }
-    };
-    match band.sends {
-        Sends::Warning => warning(&says.parts).into_iter().for_each(|p| say(span(p))),
-        Sends::Parts(shown) => {
-            for (index, part) in says.parts.iter().take(shown).enumerate() {
-                if index > 0 {
-                    say(faint(BETWEEN));
-                }
-                part.iter().for_each(|piece| say(span(piece)));
-            }
-        }
-    }
     let goes = natives.attaches(host);
+    let mut right = sends(&band, says, goes.is_some_and(|goes| goes.warns));
     let above = goes.and(attached_of(editor, host));
     let words = |goes: &'a Attaches, room| Span {
         text: goes.at(room),
@@ -165,6 +149,33 @@ fn row<'a>(editor: &Editor, natives: &'a NativeSessions, id: WindowId) -> Option
         right: (at(beside, width.min(taken)), right),
         attached,
     })
+}
+
+/// What the send key does, as `band` has room for it, with the keys that send faint while something in
+/// the draft has `stopped` every send.
+fn sends<'a>(band: &Band<'a>, says: &'a Says, stopped: bool) -> [Span<'a>; RIGHT] {
+    let mut right: [Span<'a>; RIGHT] = std::array::from_fn(|_| faint(""));
+    let mut room = right.iter_mut();
+    let mut say = |said: Span<'a>| {
+        if let Some(span) = room.next() {
+            *span = said;
+        }
+    };
+    match band.sends {
+        Sends::Warning => warning(&says.parts).into_iter().for_each(|p| say(span(p))),
+        Sends::Parts(shown) => {
+            for (index, part) in says.parts.iter().take(shown).enumerate() {
+                if index > 0 {
+                    say(faint(BETWEEN));
+                }
+                // Leaving an edit, its second part, sends nothing, so nothing stops it.
+                let leaves = index > 0 && says.outcome == Outcome::PutsBack;
+                let of = if stopped && !leaves { unusable } else { span };
+                part.iter().for_each(|piece| say(of(piece)));
+            }
+        }
+    }
+    right
 }
 
 /// The lines of each of `rows`.
@@ -313,6 +324,14 @@ fn span(piece: &Piece) -> Span<'_> {
     Span {
         text: piece.text(),
         face,
+    }
+}
+
+/// `piece` of what a key does that does nothing now.
+fn unusable(piece: &Piece) -> Span<'_> {
+    match piece {
+        Piece::Key(key) => faint(key),
+        Piece::Words(_) | Piece::Warning(_) => span(piece),
     }
 }
 
