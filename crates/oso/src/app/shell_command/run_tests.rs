@@ -377,3 +377,90 @@ fn a_build_of_cargo_s_gets_its_variable() {
         assert_eq!(has, there, "{text}");
     }
 }
+
+/// `swift test` runs the tests in a group of their own and ends them on `SIGINT` alone, as this stand-in does.
+/// The same one by another name is asked by `SIGTERM`, and what it started goes on: so the name is what counts.
+#[test]
+fn a_stop_asks_swift_as_it_ends_its_test_program_and_no_other_program_so() {
+    let base = std::env::temp_dir().canonicalize().unwrap();
+    let base = base.join(format!("oso-run-swift-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let (root, went_on) = (base.join("w"), base.join("went-on"));
+    std::fs::create_dir_all(&root).unwrap();
+    let script = r#"#!/bin/sh
+exec /bin/bash -c '
+    set -m
+    (sleep "$1"; touch "$2") &
+    tests=$!
+    set +m
+    trap "kill -INT -- -$tests; wait $tests; echo ended them; exit 1" INT
+    echo began
+    wait $tests
+' bash "$@"
+"#;
+    let stopped = |name: &str, seconds: &str| {
+        let program = base.join(name);
+        crate::loopback::script::write(&program, script);
+        let start = Start {
+            what: What::Named {
+                program: Program::Own(program.display().to_string()),
+                words: vec![seconds.into(), went_on.display().to_string()],
+                tests: None,
+                builds: None,
+                trust: TrustedRoot::for_tests(root.clone()),
+                trusted: Vec::new(),
+            },
+            directory: root.clone(),
+            ..start("", true)
+        };
+        let (controls, taken) = mpsc::channel();
+        let shared = Shared::default();
+        let told = std::sync::Mutex::new((String::new(), None));
+        run(&start, &taken, &shared, &|event| {
+            let mut told = told.lock().unwrap();
+            shared.in_flight.store(0, Ordering::SeqCst);
+            match event {
+                ShellEvent::Output { text, .. } => {
+                    told.0.push_str(&text.text);
+                    if text.text.contains("began") {
+                        controls.send(Control::Stop).unwrap();
+                    }
+                }
+                ShellEvent::Ended { text, end, .. } => {
+                    told.0.push_str(&text.text);
+                    told.1 = Some(end);
+                }
+                ShellEvent::Tick { .. } => {}
+            }
+            true
+        });
+        told.into_inner().unwrap()
+    };
+    let as_swift = stopped("swift", "60");
+    assert_eq!(as_swift, ("began\nended them\n".into(), Some(End::Stopped)));
+    assert!(!went_on.exists());
+    // What stays ends by itself, soon.
+    let as_another = stopped("another", "1");
+    assert_eq!(as_another, ("began\n".into(), Some(End::Stopped)));
+    let asked = Instant::now();
+    while !went_on.exists() && asked.elapsed() < Duration::from_secs(60) {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let stayed = went_on.exists();
+    let _ = std::fs::remove_dir_all(&base);
+    assert!(stayed, "SIGTERM does not reach the tests' own group");
+}
+
+#[test]
+fn only_swift_is_stopped_as_swift() {
+    use super::is_swift;
+    for name in ["swift", "/usr/bin/swift"] {
+        assert!(is_swift(&Program::Own(name.into())), "{name}");
+    }
+    assert!(is_swift(&Program::Named("swift")));
+    for name in ["swiftly", "/swift/bin/cargo", "swift/", "swift.sh", ""] {
+        assert_eq!(is_swift(&Program::Own(name.into())), name == "swift/");
+    }
+    assert!(!is_swift(&Program::Named("cargo")));
+    assert!(!is_swift(&Program::Python(Python::OnPath)));
+}

@@ -85,6 +85,7 @@ impl Row {
                 TestTool::Node { .. } | TestTool::Vitest { .. } | TestTool::Jest => "package.json",
                 // The tool gets the package's dependencies first if they are not up to date.
                 TestTool::Dart { .. } => "pubspec.yaml, may get packages",
+                TestTool::Swift { .. } => "Package.swift, may get packages",
             },
             program: command.program,
             words: command.words,

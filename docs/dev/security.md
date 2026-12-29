@@ -1007,6 +1007,19 @@ features beyond the browser (T11).
   `./` before it. A test's name stands in a pattern as for Node. **What `dart` and `flutter` get over the network was read in
   their source, not tried:** the trials had none.
 
+  **A Swift package's tests** run by `swift test` of the `swift` on `PATH`, never one in the project, under the rules for `cargo` and
+  `go` above, where the nearest `Package.swift` is, no higher than the root. `swift` runs that file and the package's plugins, which
+  are code. **It may also fetch the package's dependencies** and change `Package.resolved`; the prompt of the first time says
+  `may get packages`. That was not tried. The names of a test, of the types around it and of its target stand in a pattern, and
+  hold only letters, digits and `_`; one with another sign runs nothing at the cursor, and of a file its whole target.
+
+  **`swift` alone is asked to stop by `SIGINT`** and has 30 s before `SIGKILL`, where every other run gets `SIGTERM` and 5 s; so is a program
+  of `[run]` that is named `swift`. The signal goes to the same group, the one that oso made for the run. `swift test` runs the tests in
+  another group, which oso does not signal: `swift` ends it, and on `SIGINT` alone. **What this does not stop:** a second stop
+  sends `SIGKILL` at once, and so does the end of oso while tests run. `swift` cannot end them then, and a test that hangs goes on
+  until the person ends it. The same holds for a `swift test` that the person typed, or that a recipe, a makefile or a script of the project
+  runs, as that run gets `SIGTERM`. oso looks for no process that it did not start.
+
   **The person's own commands** of `[run]` in `config.toml` take the place of those that oso makes for tests. Nothing in a repository sets
   one. They are under the rules for `cargo` and `go` above: only in a trusted project, looked at again just before the start, with no
   shell, and shown the first time; one that is written differently since shows again. The program is a name that `PATH` finds

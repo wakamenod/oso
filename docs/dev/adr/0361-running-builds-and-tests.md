@@ -461,6 +461,33 @@ Built on 2026-12-29 from the tool's source, then tried the same day with a copy 
   passed one: a run passed only if the program ended with 0 too, and no failure was read.
 - **What rests on the source alone:** what it gets over the network, and that it builds its own tool after an upgrade.
 
+## Step 7a, as built: the tests in a Swift file
+
+Built on 2026-12-29.
+
+- **A test is** a function that `@Test` is on, or XCTest's: a method with no parameters whose name starts with `test`, in a class that
+  is of another or in an extension. Whether that other is `XCTestCase` is not known from one file.
+- **An extension holds tests,** unlike a Rust `impl`: they have the name of the type that it extends.
+
+## Step 7b, as built: the tests of a Swift package
+
+Built on 2026-12-29 from a trial of Swift 6.4.4 on a Mac, in a sandbox with no network, and from SwiftPM's source.
+
+- **The command** is `swift test` in the directory of the nearest `Package.swift`. At the cursor it has
+  `--filter '^PTests\.NewTests/adds(\(|$)'`: XCTest's name ends there, and Swift Testing's goes on with `(`. **A file** runs its types whole.
+- **The target** is the directory below `Tests/`. The manifest is not read, so a test of a target with a path of its own is not found, and
+  the end says `No test ran`.
+- **The output** is that of both libraries, one after the other. Each tells its own counts, and oso adds them up. Swift Testing names a
+  file with no directory, which is then looked for as Go's is.
+- **A crash** is told with the module and the file. That is looked for below `Tests/`, or below `Sources/` where the module's name does not end in
+  `Tests`. A file deeper in its target is not found so.
+- **A stop** sends `SIGINT` in place of `SIGTERM`, and waits 30 s: `swift test` runs the tests in a process group of their own, and ends
+  them only then. A second stop, or the end of oso, may leave a test that hangs, and so may a stop of a `swift test` that the person
+  typed or that a recipe runs.
+- **Not tried:** the pattern above as a whole, though each part follows from what was tried; the form of a compile error with swift's default
+  way to build, as the sandbox let only the older one through; Linux, whose form was read in the library's source; and a `swift` that
+  another program starts, as a version manager's does.
+
 ## Step 8a, as built: the person's own commands
 
 Built on 2026-12-29. What `oso-restart` hands over is a step of its own.

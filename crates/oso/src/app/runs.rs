@@ -67,6 +67,7 @@ pub(super) mod read;
 pub(super) mod results;
 mod ruby;
 mod shown;
+mod swift;
 mod test_command;
 mod testing;
 mod unsaved;

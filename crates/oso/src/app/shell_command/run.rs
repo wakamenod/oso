@@ -9,7 +9,8 @@
 //!   input closed and its standard error joined to its standard output. It is git's long run
 //!   (`git::Long`): a stop sends its group `SIGTERM`, then `SIGKILL` after `git::GRACE`, and
 //!   once the shell has ended what it left in the background is read for 200 ms, then left
-//!   running.
+//!   running. `swift` alone (ADR 0361, step 7) is asked by `SIGINT` and has [`SWIFT_GRACE`], as only
+//!   then it ends its test program, which is in a group of its own.
 //! - `M-&`'s output goes on in pieces of at most [`MAX_PIECE`] bytes, at most every [`TICK`],
 //!   and at most [`IN_FLIGHT`] wait for the UI thread: past that the thread stops reading, and
 //!   the command waits on its pipe. `M-!`'s is kept, the first [`MAX_SYNC_OUTPUT`] bytes of
@@ -28,7 +29,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use oso_core::editor::RunText;
-use oso_platform::process::{self, Executable, Sink, Source, Spawn};
+use oso_platform::process::{self, Executable, Signal, Sink, Source, Spawn};
 
 use super::text::{Decoder, End};
 use crate::app::runs::Results;
@@ -41,6 +42,9 @@ use crate::git::{Ender, Long, Next, TrustedRoot};
 use crate::terminal::hosted::find_shell;
 use crate::terminal::shell;
 
+/// How long `swift` has to end its test program once it is asked to stop: it kills one that takes no notice
+/// after about 24 s, and ends then.
+const SWIFT_GRACE: Duration = Duration::from_secs(30);
 /// How often output goes on, and the thread looks at what the UI thread asked.
 const TICK: Duration = Duration::from_millis(30);
 /// The most bytes of output in one piece handed on.
@@ -394,8 +398,8 @@ fn recipe_args(file: &Path, name: &str) -> Vec<OsString> {
     vec!["--justfile".into(), file.into(), name.into()]
 }
 
-/// A dev build's end-to-end flow's stand-in for `just`, `cargo` or `node`, at the absolute path that
-/// `OSO_DEV_JUST`, `OSO_DEV_CARGO` or `OSO_DEV_NODE` names, as `PATH` is the platform's own and cannot
+/// A dev build's end-to-end flow's stand-in for `just`, `cargo`, `node` or `swift`, at the absolute path that
+/// `OSO_DEV_JUST`, `OSO_DEV_CARGO`, `OSO_DEV_NODE` or `OSO_DEV_SWIFT` names, as `PATH` is the platform's own and cannot
 /// be given to an instance.
 #[cfg(feature = "dev")]
 fn dev_tool(name: &str) -> Option<Executable> {
@@ -403,6 +407,7 @@ fn dev_tool(name: &str) -> Option<Executable> {
         "just" => "OSO_DEV_JUST",
         "cargo" => "OSO_DEV_CARGO",
         "node" => "OSO_DEV_NODE",
+        "swift" => "OSO_DEV_SWIFT",
         _ => return None,
     };
     Executable::absolute(std::env::var_os(named)?).ok()
@@ -455,7 +460,23 @@ fn spawn(start: &Start) -> Result<Long, String> {
         args_logged: false,
     })
     .map_err(|e| e.to_string())?;
-    Long::adopt(child, None).map_err(|e| e.to_string())
+    let mut long = Long::adopt(child, None).map_err(|e| e.to_string())?;
+    if let What::Named { program, .. } = &start.what
+        && is_swift(program)
+    {
+        long.stops_by(Signal::Interrupt, SWIFT_GRACE);
+    }
+    Ok(long)
+}
+
+/// Whether `program` is `swift`, by its name. `swift test` runs the tests in a process group of their own,
+/// which a signal to the run's does not reach, and ends that one itself on `SIGINT` alone.
+fn is_swift(program: &Program) -> bool {
+    match program {
+        Program::Named(name) => *name == "swift",
+        Program::Own(own) => Path::new(own).file_name() == Some(OsStr::new("swift")),
+        Program::Python(_) | Program::Package(_) | Program::Dart(_) => false,
+    }
 }
 
 /// How `status` says the command ended.

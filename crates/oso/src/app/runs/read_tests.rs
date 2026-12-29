@@ -307,3 +307,16 @@ proptest! {
         }
     }
 }
+
+/// XCTest says where a test was skipped as it says where one failed.
+#[test]
+fn a_skipped_test_of_swift_s_is_no_error() {
+    let failed = "/w/p/Tests/T/a b.swift:9: error: -[T.A testA] : XCTAssertTrue failed\n";
+    assert_eq!(named(failed), one("/w/p/Tests/T/a b.swift", 9, None, Error));
+    for name in ["-[T.A testLater]", "A.testLater"] {
+        let skipped = format!("/w/p/Tests/T/a.swift:15: {name} : Test skipped - not yet\n");
+        assert_eq!(named(&skipped), one("/w/p/Tests/T/a.swift", 15, None, Note));
+    }
+    let issue = "✘ Test each(_:) recorded an issue with 1 argument n → 2 at a.swift:15:53: Expectation failed\n";
+    assert_eq!(named(issue), one("a.swift", 15, Some(53), Error));
+}

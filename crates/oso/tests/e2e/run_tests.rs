@@ -14,6 +14,7 @@ use super::harness::{App, Scratch};
 use super::starts::{project, record_line};
 
 mod own;
+mod swift;
 
 const FILE: &str = "fn code() {}\n\n#[test]\nfn adds() {\n    code();\n}\n\n#[test]\nfn sums() {\n    code();\n}\n";
 
@@ -82,10 +83,13 @@ impl Flow {
         set_mode(&cargo, 0o755);
         // The flow with Node's tests writes it.
         let node = scratch.path().join("bin/node");
+        // The flow with Swift's tests writes it.
+        let swift = scratch.path().join("bin/swift");
         let fvm = scratch.path().join("fvm");
         let set = [
             ("OSO_DEV_CARGO", cargo.as_os_str()),
             ("OSO_DEV_NODE", node.as_os_str()),
+            ("OSO_DEV_SWIFT", swift.as_os_str()),
             // The flow with Dart's tests makes it.
             ("FVM_CACHE_PATH", fvm.as_os_str()),
             // Only `[run] env` hands it on.
