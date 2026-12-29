@@ -56,7 +56,7 @@ struct Last {
 impl Output {
     /// The command, for a list of them.
     pub fn name(&self) -> String {
-        format!("! {}", one_line(&shown(&self.command)))
+        named(&self.command)
     }
 
     /// What goes of `command`, which wrote `text` and ended as `said`.
@@ -110,6 +110,11 @@ impl Output {
         let escaped = for_driver(driver, &format!("\n{out}")).into_owned();
         escaped.trim().to_owned()
     }
+}
+
+/// `command`, for a list of them.
+pub fn named(command: &str) -> String {
+    format!("! {}", one_line(&shown(command)))
 }
 
 /// The start and the end of `text` that go, cut at lines' ends where there is one near; the whole of

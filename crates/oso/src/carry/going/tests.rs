@@ -134,6 +134,7 @@ fn hello() -> Option<Hello> {
         native_pipes: false,
         session_hosts: false,
         native_drafts: false,
+        native_outputs: false,
         host_looks: false,
     })
 }
@@ -224,6 +225,7 @@ fn a_new_instance_that_says_nothing_or_reads_older_states_is_stopped() {
             native_pipes: false,
             session_hosts: false,
             native_drafts: false,
+            native_outputs: false,
             host_looks: false,
         }),
     ] {

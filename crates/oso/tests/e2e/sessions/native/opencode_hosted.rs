@@ -22,8 +22,9 @@ use super::opencode_requests::{answers, asks, chose, shell};
 use super::opencode_restart::{ENDS, WATCHED, exit, never_two, resumable, set_up, show, shows};
 use super::opencode_resume::line;
 use super::opencode_turns::says;
+use super::past::whole;
 use super::request::{allow, go, request};
-use super::{Flow, MESSAGE, in_composer};
+use super::{Flow, MESSAGE, in_composer, text};
 
 /// The branch of the worktree a first message is for.
 const BRANCH: &str = "first-work";
@@ -130,7 +131,11 @@ fn opencode(flow: &Flow) -> u32 {
     pids.lines().next().unwrap().parse().unwrap()
 }
 
-/// (a) The turn goes on in the same process, and each part of it shows once.
+/// What the command that waits over a restart shows (ADR 0374).
+const KEPT: &str = "! echo kept";
+
+/// (a) The turn goes on in the same process, and each part of it shows once. Over a restart, so does a shell
+/// command's output, whose row keeps its place above a later message.
 fn a_turn_goes_on(test: &str, goes: Goes) {
     let turn = json!([
         said("m1", "First half."),
@@ -141,6 +146,18 @@ fn a_turn_goes_on(test: &str, goes: Goes) {
     ]);
     let (flow, mut old) = at_work(test, &turn);
     shows(&mut old, "First half.");
+    let keeps = matches!(goes, Goes::Restart);
+    if keeps {
+        old.send_keys("i");
+        old.wait_for("the composer", in_composer);
+        old.send_keys(&keys(KEPT));
+        old.send_keys("C-c C-c");
+        old.wait_for("an empty composer", |state| {
+            in_composer(state) && text(state).is_empty()
+        });
+        old.send_keys("C-c C-o");
+        shows(&mut old, "goes next");
+    }
     let (_old, mut new) = next(&flow, old, goes);
     // While it runs: its end may fold what it drew.
     let shown = shows(&mut new, "Second half.");
@@ -158,10 +175,25 @@ fn a_turn_goes_on(test: &str, goes: Goes) {
     new.send_keys("i");
     new.wait_for("the composer", in_composer);
     new.send_keys(&keys("two"));
+    if keeps {
+        new.wait_for("what goes with it", |state| {
+            (state["composer"]["goes"].as_str()).is_some_and(|goes| goes.contains("goes with it"))
+        });
+    }
     new.send_keys("C-c C-c");
     new.wait_for("the second message", |_| {
         read(&flow, "session/prompt").len() == 2
     });
+    if keeps {
+        let sent = read(&flow, "session/prompt")[1].to_string();
+        assert!(sent.contains("kept"), "{sent}");
+        new.send_keys("C-c C-o");
+        new.wait_for("the transcript", |state| text(state).contains("two"));
+        let shown = whole(&mut new);
+        let row = shown.find(KEPT).expect("the command's row");
+        let message = shown.find("two").expect("the second message");
+        assert!(row < message, "it keeps its place: {shown}");
+    }
     exits(new);
 }
 

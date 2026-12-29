@@ -15,6 +15,9 @@ use super::super::super::harness::App;
 use super::super::super::spaces::trust_restricted;
 use super::super::super::worktrees::keys;
 use super::compose::COMPOSE_FAKE;
+use super::past::{whole, write_transcript};
+use super::prompt_history::messages_say;
+use super::restart::session_id;
 use super::{Flow, MESSAGE, in_composer, text, tracked};
 
 /// What oso writes before each output.
@@ -22,8 +25,13 @@ const PROGRAMS: &str = "The person ran a shell command in oso. What it wrote is 
 
 /// A session on the fake, its first message sent and that turn under way.
 fn started(test: &str) -> (Flow, App) {
+    started_on(test, COMPOSE_FAKE)
+}
+
+/// As [`started`], on `fake`.
+fn started_on(test: &str, fake: &str) -> (Flow, App) {
     let init = r#"{"type":"system","subtype":"init","cwd":"/w","session_id":"s","model":"m"}"#;
-    let flow = Flow::with(test, COMPOSE_FAKE, &format!("{init}\n"));
+    let flow = Flow::with(test, fake, &format!("{init}\n"));
     let mut app = flow.start();
     app.open_file(&flow.project.join("notes.md"));
     trust_restricted(&mut app, "proj");
@@ -301,6 +309,81 @@ fn an_output_goes_with_the_next_message_and_comes_back_with_one_that_did_not_go(
     assert!(sent.contains(r"\n```\ntwo\n```"), "{sent}");
     let _ = app.exchange("exit", None);
     app.wait_for_exit();
+}
+
+/// Over `oso-restart`, an output that waits comes back with its row and goes with the next message there. One
+/// that may hold a secret stays behind: the question says so, and the new oso shows nothing of it.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn an_output_that_waits_goes_over_a_restart_and_one_that_may_hold_a_secret_does_not() {
+    // It writes down its arguments, for the session's id: its earlier turns are read again there.
+    let fake = COMPOSE_FAKE.replace(
+        "n=0\n",
+        "n=0\n[ -f \"$dir/run.1\" ] || printf 'arg %s\\n' \"$@\" > \"$dir/run.1\"\n",
+    );
+    let (flow, mut old) = started_on("native-shell-restart", &fake);
+    write_transcript(&flow, &session_id(&flow));
+    flow.scratch.write("release.1", b"");
+    old.wait_for("the reply", |state| tracked(state) != "working");
+    run(&mut old, "echo it wrote this");
+    old.send_keys("C-c C-o");
+    row(&mut old, "waits", "goes next · d takes it out");
+    run(&mut old, "echo password=hunter");
+    old.send_keys("C-c C-o");
+    row(&mut old, "held", "may hold a secret · a sends it");
+
+    // A reader that does not say it takes them gets no state, and no word of the command.
+    let refused = old.exchange("export-state", None);
+    let refused = refused.unwrap_or_else(|e| panic!("{e}"));
+    assert!(
+        refused.contains("cannot hand over *claude: proj*"),
+        "{refused}"
+    );
+    assert!(refused.contains("d on its row takes it out"), "{refused}");
+    assert!(!refused.contains("it wrote this"), "{refused}");
+
+    let before = old.instances_beside();
+    old.run_command("oso-restart", None)
+        .expect("oso-restart runs");
+    let left = "1 output that may hold a secret in *claude: proj* is not kept; restart anyway?";
+    until(&mut old, "the question", &|state| {
+        state.to_string().contains(left)
+    });
+    old.send_keys("y");
+    let mut app = App::started_by_a_restart_of(&old, &before);
+    assert!(old.wait_for_exit().success(), "the instance going exits");
+    app.wait_until_ready();
+    messages_say(&mut app, &["1 output that may hold a secret was not kept"]);
+    app.send_keys(&format!("C-x b {} RET", keys("*claude: proj*")));
+    let shown = "! echo it wrote this\n  it wrote this\n  done · ";
+    until(&mut app, "the row", &|state| {
+        text(state).contains(shown) && !text(state).contains("hunter")
+    });
+    row(&mut app, "still waits", "goes next · d takes it out");
+    // Below the earlier turns, also those read later than the row came back.
+    let began = Instant::now();
+    loop {
+        let shown = whole(&mut app);
+        let row = shown.find("! echo it wrote this").expect("the row");
+        match shown.find("plum") {
+            Some(turn) => break assert!(turn < row, "above what was said: {shown}"),
+            None => assert!(began.elapsed() < Duration::from_secs(20), "{shown}"),
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+
+    to_composer(&mut app);
+    app.send_keys(&keys("why?"));
+    until(&mut app, "what goes", &|state| {
+        state["composer"]["goes"] == "1 output goes with it"
+            || state["composer"]["goes"] == "output of ! echo it wrote this goes with it"
+    });
+    app.send_keys("C-c C-c");
+    let sent = flow.wait_for_file("sent.2");
+    assert!(sent.starts_with(&format!("why?\\n\\n{PROGRAMS}")), "{sent}");
+    assert!(sent.contains(r"\n```\nit wrote this\n```"), "{sent}");
+    assert!(!sent.contains("hunter"), "{sent}");
+    let _ = app.exchange("exit", None);
 }
 
 /// `d`, the kill of its buffer and oso's end each end a command with the child it started; the question

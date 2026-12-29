@@ -259,6 +259,7 @@ pub(super) fn read_hello(fields: &serde_json::Map<String, Value>) -> Result<Hell
         native_pipes: fields.get("native_pipes").and_then(Value::as_u64) == Some(1),
         session_hosts: fields.get("session_hosts").and_then(Value::as_u64) == Some(1),
         native_drafts: fields.get("native_drafts").and_then(Value::as_u64) == Some(1),
+        native_outputs: fields.get("native_outputs").and_then(Value::as_u64) == Some(1),
         host_looks: fields.get("host_looks").and_then(Value::as_u64) == Some(1),
     })
 }

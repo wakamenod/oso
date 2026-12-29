@@ -152,6 +152,7 @@ impl App {
         let Some(waiting) = native.notes_after_past.take() else {
             return;
         };
+        native.composing.commands_past_is_in();
         // Read: what follows is the stream's. Not read, it is asked again at the next start.
         if past.missing.is_none() {
             native.may_have_gone_on = false;
@@ -232,6 +233,7 @@ impl App {
         let Some(waiting) = native.notes_after_past.take() else {
             return;
         };
+        native.composing.commands_past_is_in();
         // Nothing was read: a turn a carried process runs has no rows to leave open.
         native.rows.turn_goes_on(false);
         let from = native.rows.rows().len();

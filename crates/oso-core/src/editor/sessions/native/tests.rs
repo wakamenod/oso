@@ -150,6 +150,24 @@ fn a_running_native_session_with_background_work_is_listed_until_it_ends() {
 }
 
 #[test]
+fn the_outputs_a_restart_leaves_behind_are_counted_also_once_the_process_ended() {
+    let mut editor = Editor::default();
+    let first = editor.add_native_session_buffer("*claude: a*");
+    let second = editor.add_native_session_buffer("*claude: b*");
+    let shell = editor.add_terminal_buffer("*terminal*");
+    editor.set_running(second, true);
+    for (id, count) in [(first, 0), (second, 2), (shell, 3)] {
+        editor.set_session_outputs_held(id, count);
+    }
+    let held = |editor: &Editor| editor.sessions_outputs_held().collect::<Vec<_>>();
+    assert_eq!(held(&editor), [(second, 2)], "never a terminal");
+    editor.set_running(second, false);
+    assert_eq!(held(&editor), [(second, 2)]);
+    editor.set_session_outputs_held(second, 0);
+    assert_eq!(held(&editor), []);
+}
+
+#[test]
 fn a_session_the_new_oso_cannot_attach_is_listed_until_its_process_ends_or_it_can() {
     let mut editor = Editor::default();
     let first = editor.add_native_session_buffer("*claude: a*");

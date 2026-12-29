@@ -15,6 +15,7 @@ fn standing(changed: &[String]) -> Standing<'_> {
         new_binary: true,
         changed,
         ending: None,
+        left: None,
     }
 }
 
@@ -103,12 +104,14 @@ fn the_question_names_the_build_what_ends_and_what_applies_and_quotes_the_caller
     let all = Standing {
         new_binary: false,
         ending: Some("background work in *claude: a*"),
+        left: Some("1 output that may hold a secret in *claude: b* is not kept"),
         ..standing(&changed)
     };
     assert_eq!(
         question("a\u{202e}b", &all),
         "let session \"a\\u{202e}b\" restart oso with no new build installed? It ends \
-         background work in *claude: a*. It applies config.toml's [agent-channel] start = \
+         background work in *claude: a*. 1 output that may hold a secret in *claude: b* is \
+         not kept. It applies config.toml's [agent-channel] start = \
          true, [sessions] agents_restart_without_asking = true."
     );
 }
@@ -135,6 +138,7 @@ fn the_echo_area_says_who_restarts_and_how_to_stop_it() {
 struct FakeHost {
     refused: Option<String>,
     would_end: Option<String>,
+    would_leave: Option<String>,
     busy: Option<String>,
     question_waits: bool,
 }
@@ -146,6 +150,10 @@ impl Host for FakeHost {
 
     fn would_end(&self) -> Option<String> {
         self.would_end.clone()
+    }
+
+    fn would_leave(&self) -> Option<String> {
+        self.would_leave.clone()
     }
 
     fn busy(&self) -> Option<String> {
@@ -250,6 +258,23 @@ fn it_asks_goes_unasked_or_waits_for_the_person_as_the_host_stands() {
     assert_eq!(
         decide(&ending, caller, true, new_build()),
         Decision::Refused(ending_refused("git's runs in *magit: x*"))
+    );
+    // What it would not keep is said where it asks anyway, and neither asks nor refuses by itself.
+    let leaving = FakeHost {
+        would_leave: Some("2 outputs that may hold a secret in *claude: b* are not kept".into()),
+        ..FakeHost::default()
+    };
+    assert_eq!(
+        decide(&leaving, caller, false, new_build()),
+        Decision::Asks(
+            "let session \"oso-2\" restart oso into the build installed in its place? 2 outputs \
+             that may hold a secret in *claude: b* are not kept."
+                .into()
+        )
+    );
+    assert_eq!(
+        decide(&leaving, caller, true, new_build()),
+        Decision::Unasked
     );
     // A changed setting asks, and the question names it.
     let changed = ["[agent-channel] start = true".to_owned()];

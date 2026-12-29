@@ -41,6 +41,8 @@ pub(super) struct Handover {
     /// The new instance the export under way is for takes native sessions' drafts (ADR 0165,
     /// "Drafts across `oso-restart`").
     takes_drafts: bool,
+    /// It takes the output of their shell commands (ADR 0374).
+    takes_outputs: bool,
 }
 
 /// An import's reply, held until every carried buffer has a verdict.
@@ -110,6 +112,7 @@ impl App {
         self.refuse_unsent_queues()?;
         let reviews = self.reviews_to_hand_over();
         let drafts = self.handover.takes_drafts.then(|| self.drafts_to_carry());
+        let outputs = self.outputs_to_carry(self.handover.takes_outputs)?;
         let (mut state, exported) = carry::export(
             &self.editor,
             self.dispatcher.pending_to_carry(),
@@ -119,7 +122,9 @@ impl App {
             terminals,
             &reviews,
             drafts.as_deref(),
+            &outputs,
         )?;
+        carry::native_outputs::add_held(&mut state, self.outputs_held());
         // The page buffers, as their addresses and titles (ADR 0206, B2c).
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         self.carry_pages(&mut state);
@@ -160,8 +165,14 @@ impl App {
         reply: mpsc::Sender<Reply>,
         passed: Passed,
     ) -> Option<(mpsc::Sender<Reply>, Reply)> {
-        if let Op::ExportState { native_drafts, .. } = &op {
+        if let Op::ExportState {
+            native_drafts,
+            native_outputs,
+            ..
+        } = &op
+        {
             self.handover.takes_drafts = *native_drafts;
+            self.handover.takes_outputs = *native_outputs;
         }
         let result = match op {
             Op::ExportState { library: None, .. } => self.export_state(),

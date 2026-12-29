@@ -196,6 +196,10 @@ impl Host for Here<'_> {
         self.0.restart_would_end().1
     }
 
+    fn would_leave(&self) -> Option<String> {
+        crate::commands::restart::outputs_held(&self.0.editor)
+    }
+
     fn busy(&self) -> Option<String> {
         self.0.agent_waits().map(str::to_owned)
     }

@@ -87,6 +87,15 @@ sends its output with the person's next message** (the author). It is the same f
 - It goes in a fence of its own under a line that says it is a command's output and not the person's words, escaped as all text oso composes.
   How the command ended and what was left out stand outside every fence, so that no program can write them.
 - **The message sent shows it as one line that opens** (the author), as the output stands above it already.
+- **Over `oso-restart` an output that goes with the next message is carried,** with its command's row, so that `d` still takes it out. It goes
+  in the restart's state through memory, as a draft does ([ADR 0165](0165-native-claude-sessions-the-route.md), "Drafts across `oso-restart`, as amended"), and in no
+  file. The new oso has told the person nothing, so a send stops until its row says what goes. All the command wrote, its buffer, is not carried.
+  - **One held, as it may hold a secret, is not carried,** nor its row. The restart's question says how many and in which session, never the
+    command. So does the question oso asks for an agent's restart, in the same words; one that goes without asking still asks nothing
+    (the author, 2026-12-29). As not every restart asks, the new oso says how many too.
+  - An oso that does not know these outputs is not sent them: the restart is refused, and says that `d` or a send gets it on.
+  - A queued message refuses a restart, so its outputs are not lost.
+  - An output whose session does not come back is lost, and the new oso says so.
 
 ### 5. What an agent can learn beside the message
 
@@ -111,7 +120,8 @@ sends its output with the person's next message** (the author). It is the same f
   and its line only lower that risk.
 - A command and an agent can work on the same files at once: a test may read half an edit.
 - Nothing ends these commands if oso crashes, as for `M-&`.
-- Output not sent is gone once oso ends. Over a restart it is to be carried, as a last step.
+- Output not sent is gone once the person quits oso or it crashes. To keep it, oso would have to write what programs wrote to a file. No
+  question names it as oso quits; the guide says it.
 - In a terminal session `!` stays the agent's own.
 
 ## Alternatives considered

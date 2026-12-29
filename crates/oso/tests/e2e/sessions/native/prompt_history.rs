@@ -26,7 +26,7 @@ fn holds(app: &mut App, wanted: &str) {
 }
 
 /// Waits until `*Messages*`, shown, says each of `wanted`, in that order.
-fn messages_say(app: &mut App, wanted: &[&str]) {
+pub(super) fn messages_say(app: &mut App, wanted: &[&str]) {
     app.send_keys(&format!("C-x b {} RET", keys("*Messages*")));
     app.wait_for("the messages", |state| {
         state["buffer"]["name"] == "*Messages*"

@@ -17,7 +17,7 @@ use super::{Buffer, Mode};
 use crate::diagnostic::Severity;
 use crate::secret::Verdict;
 
-/// What a restart would do to a native session's process.
+/// What a restart would do to a native session.
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Native {
     /// It runs background work, such as a shell its tools left running, which ends with it
@@ -25,6 +25,9 @@ pub(super) struct Native {
     background: bool,
     /// The new oso of the last `oso-restart` could not attach its host (ADR 0312).
     unattachable: bool,
+    /// How many outputs of the person's shell commands it would not carry, as they may hold a secret (ADR
+    /// 0374).
+    outputs_held: usize,
 }
 
 /// What a buffer's modeline says after its mode, as its host sets it.
@@ -120,6 +123,16 @@ impl Buffer {
 
     pub(crate) fn set_unattachable(&mut self, unattachable: bool) {
         self.native.unattachable = unattachable;
+    }
+
+    /// How many outputs of the person's shell commands wait here that a restart does not carry, also once
+    /// the session's process ended.
+    pub(crate) fn outputs_held(&self) -> usize {
+        self.native.outputs_held
+    }
+
+    pub(crate) fn set_outputs_held(&mut self, count: usize) {
+        self.native.outputs_held = count;
     }
 
     pub(crate) fn set_mode_note(&mut self, note: String) {

@@ -388,7 +388,8 @@ fn stop_old<I: Instance>(
 /// What the old instance's `export-state` is asked for, and whether the new instance takes
 /// native sessions' pipes: the terminals go too if it says which library it reads them with,
 /// and native sessions running if it says `native_pipes: 1` (ADR 0281), and the drafts of their
-/// composers if it says `native_drafts: 1` (ADR 0165, "Drafts across `oso-restart`").
+/// composers if it says `native_drafts: 1` (ADR 0165, "Drafts across `oso-restart`"), and their shell
+/// commands' output if it says `native_outputs: 1` (ADR 0374).
 fn export_params<I: Instance>(new: &mut I) -> (Option<Value>, bool) {
     let version = new.call("version", None).ok();
     let library = (version.as_ref())
@@ -396,7 +397,7 @@ fn export_params<I: Instance>(new: &mut I) -> (Option<Value>, bool) {
     let says = |name: &str| (version.as_ref()).is_some_and(|version| version[name] == 1);
     let native_pipes = says("native_pipes");
     let mut params = library.map(|library| json!({ "terminals": { "library": library } }));
-    for name in ["native_pipes", "native_drafts"]
+    for name in ["native_pipes", "native_drafts", "native_outputs"]
         .into_iter()
         .filter(|name| says(name))
     {

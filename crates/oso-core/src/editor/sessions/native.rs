@@ -294,6 +294,25 @@ impl Editor {
         }
     }
 
+    /// Notes how many outputs of the person's shell commands wait in the native session shown in buffer
+    /// `id` that `oso-restart` does not carry, as they may hold a secret, which it says first (ADR 0374).
+    /// Nothing happens to another buffer.
+    pub fn set_session_outputs_held(&mut self, id: BufferId, count: usize) {
+        if let Some(buffer) = self
+            .buffer_mut(id)
+            .filter(|buffer| buffer.is_native_session())
+        {
+            buffer.set_outputs_held(count);
+        }
+    }
+
+    /// The native session buffers with such outputs, and how many, in the order they were made.
+    pub fn sessions_outputs_held(&self) -> impl Iterator<Item = (BufferId, usize)> + '_ {
+        (self.buffers.iter())
+            .map(|(id, buffer)| (*id, buffer.outputs_held()))
+            .filter(|(_, count)| *count > 0)
+    }
+
     /// The native session buffers whose process runs and whose host the new oso of the last
     /// `oso-restart` could not attach, in the order they were made.
     pub fn unattachable_sessions(&self) -> impl Iterator<Item = BufferId> + '_ {

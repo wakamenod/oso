@@ -191,4 +191,19 @@ impl App {
             self.editor.message(said);
         }
     }
+
+    /// The instance before left the output of `count` shell commands behind, as it may hold a secret (ADR
+    /// 0374): said here, as not every restart asks the person. With `by`, the session that asked for it, which
+    /// is said in the same place.
+    pub(in crate::app) fn outputs_left_behind(&mut self, count: usize, by: Option<&str>) {
+        let what = match count {
+            0 => return,
+            1 => "1 output that may hold a secret was not kept".to_owned(),
+            n => format!("{n} outputs that may hold a secret were not kept"),
+        };
+        let said = by.map_or("oso-restart".to_owned(), |by| {
+            crate::sessions::tools::restart::restarted_said(by)
+        });
+        self.editor.message(format!("{said}: {what}"));
+    }
 }
