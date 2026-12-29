@@ -383,7 +383,8 @@ pub(crate) fn prompt_rows(
 }
 
 /// The prompt of the command `name` opened, with a prefix argument if `prefix`: `compile`'s asks the
-/// host for the commands that the project's files offer (ADR 0361).
+/// host for the commands that the project's files offer (ADR 0361), and `debug`'s for its programs
+/// (ADR 0371).
 pub(crate) fn prompt_opened(
     editor: &mut oso_core::editor::Editor,
     name: Option<&str>,
@@ -392,6 +393,9 @@ pub(crate) fn prompt_opened(
 ) {
     if name == Some(runs::COMPILE) && !prefix {
         runs::prompt_opened(editor, prompt);
+    }
+    if name == Some(debug::DEBUG) {
+        debug::prompt_opened(editor, prompt);
     }
 }
 

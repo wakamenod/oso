@@ -656,12 +656,35 @@ fn an_unknown_program_gets_no_breakpoint_one_runs_a_project_and_trust_taken_back
     is_gone(second);
 }
 
+/// Types `line` at the debugger's prompt.
+fn debug_line(app: &mut App, line: &str) {
+    app.send_keys("M-<");
+    app.send_keys(&format!("M-x {} RET", typing("debug")));
+    prompt(app, "Debug");
+    let words: Vec<String> = line.split(' ').map(typing).collect();
+    app.send_keys(&format!("{} RET", words.join(" SPC ")));
+}
+
+/// Takes the one row `row` that the debugger's prompt lists, and types `more` after it.
+fn debug_row(app: &mut App, row: &str, more: &str) {
+    app.send_keys("M-<");
+    app.send_keys(&format!("M-x {} RET", typing("debug")));
+    app.wait_for("the program's row", |state| {
+        state["prompts"][0]["completion"]["rows"] == json!([row])
+    });
+    let words: Vec<String> = more.split(' ').map(typing).collect();
+    app.send_keys(&format!("C-n TAB SPC {} RET", words.join(" SPC ")));
+}
+
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_cargo_run_is_built_and_its_program_starts_where_a_shell_would_run_it() {
     let flow = Flow::new("debug-cargo");
     let at = flow.scratch.path().display();
     flow.scratch.write("proj-debug/tools/x/main.rs", b"");
+    let package = b"[package]\nname = \"shop\"\nedition = \"2024\"\n";
+    flow.scratch.write("proj-debug/Cargo.toml", package);
+    flow.scratch.write("proj-debug/src/main.rs", b"");
     flow.scratch.write(
         "proj-debug/.cargo/config.toml",
         b"[env]\nA = \"1\"\n[target.x]\nrunner = \"wrap\"\n",
@@ -683,22 +706,15 @@ fn a_cargo_run_is_built_and_its_program_starts_where_a_shell_would_run_it() {
     let cargo = flow.scratch.write("bin/cargo", script.as_bytes());
     set_mode(&cargo, 0o755);
     let mut app = flow.start_with(&[("OSO_DEV_CARGO", cargo.as_os_str())]);
-    let debug = |app: &mut App, line: &str| {
-        app.send_keys("M-<");
-        app.send_keys(&format!("M-x {} RET", typing("debug")));
-        prompt(app, "Debug");
-        let words: Vec<String> = line.split(' ').map(typing).collect();
-        app.send_keys(&format!("{} RET", words.join(" SPC ")));
-    };
 
-    debug(&mut app, "cargo run --config x");
+    debug_line(&mut app, "cargo run --config x");
     // What is said holds what the person typed, so it is withheld.
     app.wait_for("the word refused", |state| {
         state["prompts"].as_array().is_none_or(Vec::is_empty) && state.get("echo").is_none()
     });
     assert!(!flow.at("built").exists());
 
-    debug(&mut app, "cd tools/x && cargo run --bin shop -- --port 80");
+    debug_line(&mut app, "cd tools/x && cargo run --bin shop -- --port 80");
     flow.stands(&mut app, 2);
     let first = flow.adapter();
     let place = flow.root.join("tools/x");
@@ -715,8 +731,8 @@ fn a_cargo_run_is_built_and_its_program_starts_where_a_shell_would_run_it() {
     assert_eq!(flow.asked("setBreakpoints").len(), 1);
 
     // Cargo compiled nothing, and the program is known from the first start: no question but the one about
-    // the session that goes on.
-    debug(&mut app, "cd tools/x && cargo run --bin shop");
+    // the session that goes on. The project's program is a row, taken to add an argument.
+    debug_row(&mut app, "cargo run --bin shop", "-- 81");
     prompt(&mut app, "prog is being debugged here");
     app.send_keys("y");
     is_gone(first);
@@ -726,11 +742,14 @@ fn a_cargo_run_is_built_and_its_program_starts_where_a_shell_would_run_it() {
         std::thread::sleep(Duration::from_millis(50));
     }
     let second = flow.adapter();
+    let launch = &flow.asked("launch")[1];
+    assert_eq!(launch["args"], json!(["81"]));
+    assert_eq!(launch["cwd"], json!(flow.root));
     app.send_keys(&format!("M-x {} RET", typing("debug-quit")));
     is_gone(second);
 
     // Two programs: none is started, and no start waits any more.
-    debug(&mut app, "cargo run");
+    debug_line(&mut app, "cargo run");
     let started = Instant::now();
     while flow.read("built").lines().count() < 3 {
         assert!(started.elapsed() < Duration::from_secs(20), "no build");

@@ -1,5 +1,5 @@
 //! The debugger in the app (ADR 0371): which adapter there is (`find`), what the person named to be
-//! debugged (`program`), whether a build made it (`made`), what is looked at on the disk before a start
+//! debugged (`program`), the programs of a Rust project (`programs`), whether a build made it (`made`), what is looked at on the disk before a start
 //! (`look`), the way to a start (`start`), the sessions that go on (`sessions`), what the windows show of them
 //! (`shown`), and the window of a program's calls (`window`) with its rows (`stack`) and its
 //! variables' (`values`).
@@ -13,7 +13,9 @@ use std::path::{Path, PathBuf};
 use std::thread;
 
 use oso_core::buffer::BufferId;
+use oso_core::complete::Candidate;
 use oso_core::editor::DebugRequest;
+use oso_core::minibuffer::{Prompt, PromptId};
 
 use super::{App, UserEvent};
 use made::Known;
@@ -27,6 +29,7 @@ mod hand_over;
 mod look;
 mod made;
 mod program;
+mod programs;
 mod sessions;
 mod settings;
 mod shown;
@@ -61,6 +64,8 @@ pub(super) struct Debugger {
 pub enum Done {
     /// The files that a start asked to look at.
     Looked(look::Looked),
+    /// The programs of the project at this root, for the prompt that asked for them.
+    Programs(PromptId, PathBuf, Vec<programs::Offered>),
     /// The session of this number has something to report.
     News(u64),
     /// Where a program stands, among the project's files.
@@ -73,6 +78,7 @@ impl App {
         for request in self.editor.take_debug_requests() {
             match request {
                 DebugRequest::Start { buffer, line } => self.debug(buffer, line),
+                DebugRequest::Offer { buffer, prompt } => self.offer_programs(buffer, prompt),
                 DebugRequest::Build { command } => self.debug_after(&command),
                 DebugRequest::Made(made) => self.debug_made(made),
                 DebugRequest::Replace => self.debug_instead(),
@@ -97,10 +103,36 @@ impl App {
     pub(super) fn debugger_done(&mut self, done: Done) {
         match done {
             Done::Looked(looked) => self.debug_looked(looked),
+            Done::Programs(prompt, root, found) => self.list_programs(prompt, &root, &found),
             Done::News(number) => self.debug_news(number),
             Done::Stands(place) => self.debug_stands(place),
         }
         self.request_redraw();
+    }
+
+    /// Reads which programs the project of `buffer` has, for the prompt `prompt`, if it is trusted.
+    fn offer_programs(&mut self, buffer: BufferId, prompt: PromptId) {
+        let root = self.debug_root(buffer);
+        let from = self.editor.process_directory(buffer);
+        let Some(trust) = self.run_trust(&root) else {
+            return;
+        };
+        self.debug_on_thread(move || {
+            let trusted = trust.check().is_ok();
+            let found = trusted.then(|| programs::programs(&root, &from));
+            Done::Programs(prompt, root, found.unwrap_or_default())
+        });
+    }
+
+    /// Lists the programs `found` under their prompt, if it is still the innermost. None is chosen until
+    /// the person moves to it.
+    fn list_programs(&mut self, prompt: PromptId, root: &Path, found: &[programs::Offered]) {
+        let open = self.editor.prompt().map(Prompt::id) == Some(prompt);
+        if open && !found.is_empty() && self.run_trust(root).is_some() {
+            let rows = found.iter();
+            let rows = rows.map(|of| Candidate::new(of.line.as_str(), "", of.file.as_str()));
+            self.editor.list_under_text(prompt, rows.collect(), false);
+        }
     }
 
     /// The root that `buffer` is for: that of the programs that print or have their calls in it, or its

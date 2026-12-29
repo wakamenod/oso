@@ -207,6 +207,38 @@ fn what_the_files_offer_is_asked_for_only_in_a_trusted_project() {
     assert!(asked(&mut editor, "C-x p c"));
 }
 
+/// The debugger's prompt asks for the project's programs as `compile`'s does (ADR 0371).
+#[cfg(unix)]
+#[test]
+fn the_project_s_programs_are_asked_for_only_in_a_trusted_project() {
+    use oso_core::editor::DebugRequest;
+
+    let (mut d, mut editor) = in_oso(Some(""));
+    let buffer = editor.window().buffer();
+    let mut asked = |editor: &mut Editor| {
+        send(&mut d, editor, "C-c b d");
+        let prompt = editor.prompt().unwrap().id();
+        send(&mut d, editor, "C-g");
+        match &editor.take_debug_requests()[..] {
+            [] => false,
+            [DebugRequest::Offer { prompt: of, .. }] => *of == prompt,
+            other => panic!("{other:?}"),
+        }
+    };
+    let id = editor.tiled().1.project().unwrap();
+    let file = std::path::PathBuf::from("/home/me/src/oso/a.rs");
+    let judge = |editor: &mut Editor| {
+        let shown = editor.buffer_mut(buffer).unwrap();
+        shown.judge_secret(Some(std::slice::from_ref(&file)));
+    };
+    judge(&mut editor);
+    assert!(!asked(&mut editor));
+    assert!(editor.trust_project(id, false).is_err(), "it asks first");
+    editor.trust_project(id, true).unwrap();
+    judge(&mut editor);
+    assert!(asked(&mut editor));
+}
+
 #[test]
 fn a_command_with_a_secret_leaves_the_prompt_with_no_rows_and_no_default() {
     let (mut d, mut editor) = at("alpha\n", &[0]);

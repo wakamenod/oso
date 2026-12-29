@@ -859,6 +859,10 @@ features beyond the browser (T11).
     It gets a few known words of cargo's; any other is refused, as `--config` can name a program to run. One variable is added, `CARGO_PROFILE_DEV_DEBUG` or that of the
     profile asked for. Cargo runs the project's build scripts, as any build of it does. The program that cargo names passes the same look as one that the person names. A
     `runner` in the project's settings is not started. oso looks into those files under the root alone, passes over one larger than 256 KiB, and says only that one holds a runner or variables.
+  - **The list of programs in the prompt** is read only in a trusted project, on a thread: the `Cargo.toml` files of the root, of at most 500 members and of the
+    directories above the person's file, all under the root, links followed, none larger than 256 KiB, and the names of files. Nothing is run. Names of programs and packages
+    have only letters, digits, `-` and `_`; directories also `.` and `/`, and features those and `+`. Any other is left out, and so is one that begins with `-`, so that none can
+    add a word to the line. No row is chosen until the person moves to it, and what runs is the line that they see.
   - **The adapter is `lldb-dap`** from the chosen developer directory or the Command Line Tools, else from `PATH` without the
     project. It is found by metadata, and nothing is run to find it. It runs in an empty directory of oso's, made private and
     refused if it is a link, another's or holds anything; the program runs in the root, or in the directory under it that `cd` names before `cargo run`. The program is a regular file under the

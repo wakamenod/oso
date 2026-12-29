@@ -2230,6 +2230,8 @@ nothing. It was tried with a real debugger on macOS only; on Linux its tests use
   information and debugs what cargo built, and asks for no command. It takes `--bin`, `--example`, `-p`, `--features`, `--all-features`,
   `--no-default-features`, `--release`, `--profile`, `--locked`, `--offline` and `--frozen`. For a package further down, type `cd tools/x &&` before it. If the package has
   several programs, name one with `--bin`.
+- **The prompt lists the project's Rust programs** as such lines, those of your file's package first. `C-n` goes to one and `RET` debugs it; `TAB` takes the
+  line to add arguments after `--`. A pattern of members that has more than `*` in it is not followed, and neither is a member that is one only as a dependency by path.
 - The program does not get what `cargo run` would give it: `CARGO_MANIFEST_DIR` and the variables of `[env]` in `.cargo/config.toml`. A `runner` there is not
   used either. The program's output says so for the project's own settings, but not for those in your `~/.cargo`.
 - **The project must be trusted** (`M-x trust-project`), and the program a file in it.
