@@ -5423,6 +5423,13 @@ pub fn oso_core::editor::Editor::take_agent_channel_request(&mut self) -> core::
 pub fn oso_core::editor::Editor::take_agents_answer(&mut self) -> bool
 pub fn oso_core::editor::Editor::withhold_prompt_label_from_agents(&mut self, oso_core::minibuffer::PromptId)
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::all_chosen_files(&self) -> impl core::iter::traits::iterator::Iterator<Item = &std::path::Path>
+pub fn oso_core::editor::Editor::chosen_files(&self, oso_core::buffer::BufferId) -> alloc::vec::Vec<&std::path::Path>
+pub fn oso_core::editor::Editor::forget_chosen(&mut self, oso_core::buffer::BufferId)
+pub fn oso_core::editor::Editor::is_chosen(&self, oso_core::buffer::BufferId, &core::ops::range::Range<usize>) -> bool
+pub fn oso_core::editor::Editor::mark_chosen(&mut self, oso_core::buffer::BufferId, core::ops::range::Range<usize>)
+pub fn oso_core::editor::Editor::withholds_file(&self, &std::path::Path) -> bool
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::allow_undo_join(&mut self)
 pub fn oso_core::editor::Editor::begin_undo_group(&mut self)
 pub fn oso_core::editor::Editor::end_undo_group(&mut self)
@@ -5765,6 +5772,8 @@ pub fn oso_core::editor::Editor::completion_typed(&self, oso_core::editor::AskAt
 pub fn oso_core::editor::Editor::note_completion_typed(&mut self)
 pub fn oso_core::editor::Editor::take_completion_typed(&mut self) -> core::option::Option<oso_core::editor::AskAt>
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::composers_files(&self, oso_core::editor::PutFile) -> core::option::Option<oso_core::editor::ReferenceFiles>
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::confirm_exit(&mut self, bool) -> core::result::Result<(), oso_core::editor::ExitRefused>
 pub fn oso_core::editor::Editor::file_changed_on_disk(&mut self, oso_core::buffer::BufferId)
 pub fn oso_core::editor::Editor::file_gone_from_disk(&mut self, oso_core::buffer::BufferId)
@@ -5981,7 +5990,7 @@ pub fn oso_core::editor::Editor::end_reference(&mut self, &'static str)
 pub fn oso_core::editor::Editor::leave_references(&mut self)
 pub fn oso_core::editor::Editor::lists_references(&self) -> bool
 pub fn oso_core::editor::Editor::note_references_drawn(&mut self)
-pub fn oso_core::editor::Editor::open_reference_list(&mut self, alloc::vec::Vec<oso_core::editor::ReferenceRow>, bool) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
+pub fn oso_core::editor::Editor::open_reference_list(&mut self, alloc::vec::Vec<oso_core::editor::ReferenceRow>, bool, core::option::Option<oso_core::editor::ReferenceFiles>) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::reference_preview(&self, u64, usize, usize) -> alloc::vec::Vec<alloc::vec::Vec<(alloc::string::String, core::option::Option<oso_core::syntax::Highlight>)>>
 pub fn oso_core::editor::Editor::reference_refused(&self, usize) -> core::option::Option<bool>
 pub fn oso_core::editor::Editor::typed_reference(&self) -> core::option::Option<(alloc::string::String, bool)>
@@ -6038,10 +6047,6 @@ pub fn oso_core::editor::Editor::scroll_screen_of(&mut self, oso_core::window::W
 pub fn oso_core::editor::Editor::scroll_view(&mut self, oso_core::window::WindowId, isize) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::follow_text(&mut self) -> bool
-impl oso_core::editor::Editor
-pub fn oso_core::editor::Editor::forget_chosen(&mut self, oso_core::buffer::BufferId)
-pub fn oso_core::editor::Editor::is_chosen(&self, oso_core::buffer::BufferId, &core::ops::range::Range<usize>) -> bool
-pub fn oso_core::editor::Editor::mark_chosen(&mut self, oso_core::buffer::BufferId, core::ops::range::Range<usize>)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::forget_recent_file(&mut self, &std::path::Path)
 pub fn oso_core::editor::Editor::note_recent_visit(&mut self, oso_core::buffer::BufferId)
@@ -6442,6 +6447,7 @@ pub fn oso_core::editor::Editor::set_session_text_centred(&mut self, bool)
 pub fn oso_core::editor::Editor::set_session_text_width(&mut self, core::option::Option<usize>)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::set_attached(&mut self, oso_core::buffer::BufferId, bool)
+pub fn oso_core::editor::Editor::set_reads_mentions(&mut self, oso_core::buffer::BufferId, bool)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::set_blocks(&mut self, oso_core::buffer::BufferId, core::ops::range::Range<usize>, &[oso_core::display_map::Block]) -> bool
 impl oso_core::editor::Editor
@@ -6523,6 +6529,17 @@ impl core::clone::Clone for oso_core::editor::FilePreviewRequest
 pub fn oso_core::editor::FilePreviewRequest::clone(&self) -> oso_core::editor::FilePreviewRequest
 impl core::fmt::Debug for oso_core::editor::FilePreviewRequest
 pub fn oso_core::editor::FilePreviewRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct oso_core::editor::FilePut
+pub oso_core::editor::FilePut::attaches: bool
+pub oso_core::editor::FilePut::text: alloc::string::String
+impl core::clone::Clone for oso_core::editor::FilePut
+pub fn oso_core::editor::FilePut::clone(&self) -> oso_core::editor::FilePut
+impl core::cmp::Eq for oso_core::editor::FilePut
+impl core::cmp::PartialEq for oso_core::editor::FilePut
+pub fn oso_core::editor::FilePut::eq(&self, &oso_core::editor::FilePut) -> bool
+impl core::fmt::Debug for oso_core::editor::FilePut
+pub fn oso_core::editor::FilePut::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::FilePut
 pub struct oso_core::editor::FirstVisit
 pub oso_core::editor::FirstVisit::candidates: alloc::vec::Vec<std::path::PathBuf>
 pub oso_core::editor::FirstVisit::column: usize
@@ -7133,6 +7150,15 @@ pub fn oso_core::editor::RecentChanges::default() -> oso_core::editor::RecentCha
 impl core::fmt::Debug for oso_core::editor::RecentChanges
 pub fn oso_core::editor::RecentChanges::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::RecentChanges
+pub struct oso_core::editor::ReferenceFiles
+pub oso_core::editor::ReferenceFiles::directory: std::path::PathBuf
+pub oso_core::editor::ReferenceFiles::mentions: bool
+pub oso_core::editor::ReferenceFiles::put: oso_core::editor::PutFile
+pub oso_core::editor::ReferenceFiles::root: std::path::PathBuf
+impl core::clone::Clone for oso_core::editor::ReferenceFiles
+pub fn oso_core::editor::ReferenceFiles::clone(&self) -> oso_core::editor::ReferenceFiles
+impl core::fmt::Debug for oso_core::editor::ReferenceFiles
+pub fn oso_core::editor::ReferenceFiles::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_core::editor::ReferenceRow
 pub oso_core::editor::ReferenceRow::colours: alloc::vec::Vec<(usize, core::option::Option<oso_core::syntax::Highlight>)>
 pub oso_core::editor::ReferenceRow::name: &'static str
@@ -7751,6 +7777,7 @@ impl core::marker::Copy for oso_core::editor::WalkEnd
 impl core::marker::StructuralPartialEq for oso_core::editor::WalkEnd
 pub struct oso_core::editor::WalkRequest
 pub oso_core::editor::WalkRequest::generation: u64
+pub oso_core::editor::WalkRequest::links: bool
 pub oso_core::editor::WalkRequest::live: alloc::sync::Arc<core::sync::atomic::AtomicU64>
 pub oso_core::editor::WalkRequest::root: std::path::PathBuf
 impl core::clone::Clone for oso_core::editor::WalkRequest
@@ -7811,6 +7838,7 @@ pub fn oso_core::editor::row_text(&str) -> alloc::string::String
 pub type oso_core::editor::BuiltRow = (usize, core::result::Result<usize, oso_core::buffer::Unplaced>)
 pub type oso_core::editor::LineMoves<'a> = &'a dyn core::ops::function::Fn(&[u8], oso_core::review::Side, u32) -> core::option::Option<u32>
 pub type oso_core::editor::PreviewNames = alloc::vec::Vec<core::option::Option<alloc::string::String>>
+pub type oso_core::editor::PutFile = fn(&oso_core::editor::ReferenceFiles, &str, bool, core::option::Option<char>) -> core::option::Option<oso_core::editor::FilePut>
 pub type oso_core::editor::RunWords = (core::ops::range::Range<usize>, oso_core::editor::RunSeverity)
 pub mod oso_core::editorconfig
 pub enum oso_core::editorconfig::IndentSize

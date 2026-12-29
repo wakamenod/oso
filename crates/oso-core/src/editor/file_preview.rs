@@ -335,6 +335,8 @@ pub(super) enum Lister {
     Diagnostics,
     /// The list of a server's places, `M-.`'s and `M-?`'s (ADR 0138, step 8b).
     Xrefs,
+    /// The project's files in the list over a session's composer (ADR 0373).
+    References,
     /// A file asked for with `C-M-n` or `C-M-p`, drawn behind the float: `C-x b`'s recent file
     /// (ADR 0232, PR B), or a row's of a list that previews only on those keys (ADR 0233, PR E).
     Keyed,
@@ -362,6 +364,8 @@ impl Editor {
             Some(Lister::Diagnostics)
         } else if self.lists_xrefs() {
             Some(Lister::Xrefs)
+        } else if self.lists_reference_files() {
+            Some(Lister::References)
         } else {
             None
         }
@@ -372,6 +376,7 @@ impl Editor {
             Lister::Search => &self.project_search.preview,
             Lister::Diagnostics => &self.servers.list.listed.preview,
             Lister::Xrefs => &self.servers.xrefs.preview,
+            Lister::References => &self.reference_preview,
             Lister::Keyed => &self.behind.file,
         }
     }
@@ -381,6 +386,7 @@ impl Editor {
             Lister::Search => &mut self.project_search.preview,
             Lister::Diagnostics => &mut self.servers.list.listed.preview,
             Lister::Xrefs => &mut self.servers.xrefs.preview,
+            Lister::References => &mut self.reference_preview,
             Lister::Keyed => &mut self.behind.file,
         }
     }
@@ -391,6 +397,7 @@ impl Editor {
             Lister::Search => self.search_wanted(),
             Lister::Diagnostics => self.diagnostic_wanted(),
             Lister::Xrefs => self.xref_wanted(),
+            Lister::References => self.reference_wanted(),
             Lister::Keyed => self.keyed_wanted(),
         }
     }
@@ -527,7 +534,9 @@ impl Editor {
         // A search's row of a conversation has no file, but has an excerpt (ADR 0145).
         let key = match lister {
             Lister::Search => self.selected_search_row()?,
-            Lister::Diagnostics | Lister::Xrefs | Lister::Keyed => self.wanted_row(lister)?.key,
+            Lister::Diagnostics | Lister::Xrefs | Lister::References | Lister::Keyed => {
+                self.wanted_row(lister)?.key
+            }
         };
         let preview = self.file_preview(lister);
         if preview.asked != Some(key) {

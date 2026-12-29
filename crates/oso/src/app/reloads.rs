@@ -4,7 +4,7 @@
 //! Must not depend on: key presses or how a frame is drawn. Files are looked at and read on
 //! the loader's threads, never here, and what a look means is the editor's to decide.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use oso_core::buffer::{Baseline, Buffer, BufferId, ChangedBy, ContentId, DiskState};
@@ -22,6 +22,9 @@ pub(super) struct Disk {
     files: Vec<(BufferId, PathBuf)>,
     /// What it last saw of them, sorted by buffer.
     seen: Vec<(BufferId, DiskState)>,
+    /// The files the messages being written name as `@PATH`, and what the watcher last saw of each, if
+    /// it has looked (ADR 0373).
+    named: Vec<(PathBuf, Option<DiskState>)>,
     /// What a language server was last told of a file that is no longer as its buffer read it
     /// (ADR 0346).
     told: super::servers::watched::Seen,
@@ -58,6 +61,12 @@ impl Disk {
         }
     }
 
+    /// What was last seen of the file at `path`, one a message names.
+    pub(super) fn seen_named(&self, path: &Path) -> Option<DiskState> {
+        let (_, seen) = self.named.iter().find(|(named, _)| named == path)?;
+        *seen
+    }
+
     /// Whether a read of `buffer`'s file again is running.
     pub(super) fn busy(&self, buffer: BufferId) -> bool {
         self.running
@@ -83,6 +92,15 @@ struct Running {
 impl App {
     /// The watcher saw something new.
     pub(super) fn watch_reported(&mut self) {
+        if let Some(seen) = self.disk.watcher.as_ref().and_then(Watcher::take_named) {
+            for (path, state) in seen {
+                let mut named = self.disk.named.iter_mut();
+                if let Some((_, last)) = named.find(|(named, _)| *named == path) {
+                    *last = Some(state);
+                }
+            }
+            self.request_redraw();
+        }
         // The directory editor's shown listings (ADR 0134).
         if let Some(seen) = self
             .disk
@@ -146,6 +164,7 @@ impl App {
         if std::mem::take(&mut self.disk.files_changed) {
             self.sync_watched_files();
         }
+        self.watch_named_files();
         if let Some(directories) = self.listings_to_watch()
             && let Some(watcher) = &self.disk.watcher
         {
@@ -166,6 +185,23 @@ impl App {
         }
         self.start_reverts();
         self.tell_reloaded();
+    }
+
+    /// Gives the watcher the files the messages being written name, when they changed.
+    fn watch_named_files(&mut self) {
+        let named = self.disk.named.iter().map(|(path, _)| path.as_path());
+        if self.editor.all_chosen_files().eq(named) {
+            return;
+        }
+        let now: Vec<PathBuf> = (self.editor.all_chosen_files())
+            .map(Path::to_owned)
+            .collect();
+        self.disk.named = (now.iter())
+            .map(|path| (path.clone(), self.disk.seen_named(path)))
+            .collect();
+        if let Some(watcher) = &self.disk.watcher {
+            watcher.watch_named(now);
+        }
     }
 
     /// Gives the watcher the paths of the buffers visiting files, when they changed.

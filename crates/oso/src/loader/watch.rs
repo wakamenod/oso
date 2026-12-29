@@ -13,6 +13,9 @@
 //! It also looks at the directories of the directory editor's shown listings (ADR 0134), one
 //! `stat` each, and reports their stamps apart: a directory's time changes as entries come and
 //! go in it.
+//!
+//! And at the files that messages being written name as `@PATH` (ADR 0373), one `stat` each, by path, as
+//! no buffer need have them open.
 
 use std::fs::Metadata;
 use std::io;
@@ -70,6 +73,10 @@ struct State {
     /// The latest look at them the UI has not taken: each one's stamp, or `None` if it could
     /// not be looked at.
     directory_report: Option<Vec<(BufferId, Option<FileStamp>)>>,
+    /// The files messages name to look at.
+    named: Arc<[PathBuf]>,
+    /// The latest look at them the UI has not taken.
+    named_report: Option<Vec<(PathBuf, DiskState)>>,
 }
 
 impl Default for State {
@@ -83,6 +90,8 @@ impl Default for State {
             report: None,
             directories: Arc::new([]),
             directory_report: None,
+            named: Arc::new([]),
+            named_report: None,
         }
     }
 }
@@ -140,6 +149,21 @@ impl Watcher {
         self.shared.state().directory_report.take()
     }
 
+    /// Looks at these files, which messages name, from now on, and at once if they changed.
+    pub fn watch_named(&self, files: Vec<PathBuf>) {
+        let mut state = self.shared.state();
+        if *state.named != *files {
+            state.named = files.into();
+            state.poked = true;
+            self.shared.wake.notify_one();
+        }
+    }
+
+    /// What the last look saw of the files messages name, if it differs from the report taken before.
+    pub fn take_named(&self) -> Option<Vec<(PathBuf, DiskState)>> {
+        self.shared.state().named_report.take()
+    }
+
     /// Looks at once, and reports what it finds even if it was reported before, as the UI
     /// forgot it, or a save of a buffer has ended. Returns the generation that look's report
     /// carries: a report of an older one was looked at before this call.
@@ -168,11 +192,13 @@ impl Drop for Watcher {
 fn run(shared: &Shared, wake: &dyn Fn() -> bool) {
     let mut last: Vec<(BufferId, DiskState)> = Vec::new();
     let mut last_directories: Vec<(BufferId, Option<FileStamp>)> = Vec::new();
+    let mut last_named: Vec<(PathBuf, DiskState)> = Vec::new();
     loop {
         let files = {
             let mut state = shared.state();
             while !state.stop && !state.poked {
-                if state.files.is_empty() && state.directories.is_empty() {
+                if state.files.is_empty() && state.directories.is_empty() && state.named.is_empty()
+                {
                     // Nothing to look at until the UI says.
                     state = shared
                         .wake
@@ -196,14 +222,16 @@ fn run(shared: &Shared, wake: &dyn Fn() -> bool) {
             if std::mem::take(&mut state.forget) {
                 last.clear();
                 last_directories.clear();
+                last_named.clear();
             }
             (
                 state.generation,
                 Arc::clone(&state.files),
                 Arc::clone(&state.directories),
+                Arc::clone(&state.named),
             )
         };
-        let (generation, files, directories) = files;
+        let (generation, files, directories, named) = files;
         let seen: Vec<(BufferId, DiskState)> = files
             .iter()
             .map(|(buffer, path)| (*buffer, state_of(std::fs::metadata(path))))
@@ -217,7 +245,14 @@ fn run(shared: &Shared, wake: &dyn Fn() -> bool) {
                 (*buffer, stamp)
             })
             .collect();
+        let seen_named: Vec<(PathBuf, DiskState)> = (named.iter())
+            .map(|path| (path.clone(), state_of(std::fs::metadata(path))))
+            .collect();
         let mut woke = false;
+        if seen_named != last_named {
+            last_named.clone_from(&seen_named);
+            woke |= shared.state().named_report.replace(seen_named).is_none();
+        }
         if seen_directories != last_directories {
             last_directories.clone_from(&seen_directories);
             woke |= shared
@@ -289,6 +324,28 @@ mod tests {
 
         std::fs::remove_file(&path).unwrap();
         assert_eq!(next(&watcher, &rx)[0].1, DiskState::Gone);
+    }
+
+    #[test]
+    fn a_file_a_message_names_is_reported_by_its_path_as_it_changes_and_goes() {
+        let path = scratch("named.txt");
+        std::fs::write(&path, "one").unwrap();
+        let (tx, rx) = mpsc::channel();
+        let watcher = Watcher::spawn(move || tx.send(()).is_ok()).unwrap();
+        let next = || {
+            rx.recv_timeout(Duration::from_secs(5)).unwrap();
+            let seen = watcher.take_named().unwrap();
+            assert_eq!(seen[0].0, path);
+            seen[0].1
+        };
+        watcher.watch_named(vec![path.clone()]);
+        assert!(matches!(next(), DiskState::File(stamp) if stamp.len == 3));
+        std::fs::write(&path, "three").unwrap();
+        // A look may see the file as it is cut, before it is written.
+        while !matches!(next(), DiskState::File(stamp) if stamp.len == 5) {}
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(next(), DiskState::Gone);
+        assert!(watcher.take().is_none(), "no buffer's file was looked at");
     }
 
     #[test]

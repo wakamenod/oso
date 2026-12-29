@@ -12,12 +12,15 @@
 //!   place: `…:13-19` alone could be of another file than the person thinks.
 //! - A send that stops says why, whatever the reason: [`Stop`] has one always.
 //! - A draft is read again only once it changed, and what its names stand for by bounds alone.
+//! - A file the list put in as `@PATH` is told as a name is: the row, or a stop, said that the session's
+//!   program reads it. Its size is told as last looked at, by the thread that watches open files, and
+//!   one that changed stops nothing. One gone, or whose open buffer holds a secret, stops every press.
 //! - The message keeps both texts (`queue::Message`): it goes as expanded, once, and comes back as
 //!   typed.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use oso_core::buffer::{Buffer, BufferId};
+use oso_core::buffer::{Buffer, BufferId, DiskState};
 use oso_core::editor::Editor;
 
 use super::{SECRET, TOO_LONG};
@@ -25,7 +28,7 @@ use crate::app::App;
 use crate::app::draw::attached_room;
 use crate::commands::agent_sessions::{NO_SOURCE, Reference, Referred, referred, standing};
 use crate::sessions::driver::Driver;
-use crate::sessions::native::attaches::{Attaches, Draft, Stands, attaches};
+use crate::sessions::native::attaches::{Attaches, Draft, FileNamed, Stands, Unread, attaches};
 use crate::sessions::native::queue::{MAX_MESSAGE, Message};
 use crate::sessions::native::side;
 use crate::sessions::send::{self, Named, Names, To, opens_mention, starts_command};
@@ -38,6 +41,8 @@ pub(in crate::app::sessions::hosting::native) struct Referring {
     read: Option<Read>,
     /// What the row, or a send that stopped, last told the person.
     said: Option<Stands>,
+    /// The files the row, or a send that stopped, last told of.
+    said_files: Vec<PathBuf>,
     /// The row's words.
     row: Option<Attaches>,
 }
@@ -50,6 +55,9 @@ struct Read {
     names: Names,
     bytes: usize,
     command: bool,
+    side: bool,
+    /// It is a shell command: neither its names nor its files are references.
+    shell: bool,
     refuses: Option<&'static str>,
 }
 
@@ -59,11 +67,13 @@ pub(in crate::app::sessions::hosting::native) type Stood = Vec<(Reference, Refer
 impl Read {
     fn of(text: &str, id: BufferId, revision: u64) -> Self {
         // A shell command's `@` is its own (ADR 0374).
-        let names = match send::shell::command(text) {
-            Some(_) => Names::default(),
-            None => send::names(text),
+        let shell = send::shell::command(text).is_some();
+        let names = match shell {
+            true => Names::default(),
+            false => send::names(text),
         };
-        let command = starts_command(text.trim_start().chars()) && side::typed(text).is_none();
+        let side = side::typed(text).is_some();
+        let command = starts_command(text.trim_start().chars()) && !side;
         // What is put after it would be inside.
         let refuses = if command || names.named.is_empty() {
             None
@@ -80,6 +90,8 @@ impl Read {
             names,
             bytes: text.len(),
             command,
+            side,
+            shell,
             refuses,
         }
     }
@@ -95,12 +107,22 @@ impl Read {
         references
     }
 
-    fn draft<'a>(&self, to: To<'a>) -> Draft<'a> {
+    /// The files the list put in it that the session's program is to read, each once, in its order.
+    fn files<'e>(&self, editor: &'e Editor) -> Vec<&'e Path> {
+        match self.shell {
+            true => Vec::new(),
+            false => editor.chosen_files(self.buffer),
+        }
+    }
+
+    fn draft<'a>(&self, to: To<'a>, files: &'a [FileNamed]) -> Draft<'a> {
         Draft {
             to,
             bytes: self.bytes,
             command: self.command,
             refuses: self.refuses,
+            files,
+            reads: !self.command && !self.side,
         }
     }
 }
@@ -167,6 +189,7 @@ impl App {
             return;
         };
         let (host, referring) = (native.buffer, &mut native.composing.referring);
+        (self.editor).set_reads_mentions(host, native.driver == Driver::Claude);
         let buffer = (native.composing.buffer)
             .and_then(|id| self.editor.buffer(id).map(|buffer| (id, buffer)));
         let Some((id, buffer)) = buffer else {
@@ -181,9 +204,11 @@ impl App {
             let text = any.then(|| sendable(buffer).ok()).flatten();
             *read = Some(Read::of(&text.unwrap_or_default(), id, revision));
         }
-        let none = read.as_ref().is_none_or(|read| read.names.named.is_empty());
+        let none = (read.as_ref())
+            .is_none_or(|read| read.names.named.is_empty() && read.files(&self.editor).is_empty());
         if none {
             (referring.said, referring.row) = (None, None);
+            referring.said_files.clear();
             return self.editor.set_attached(host, false);
         }
         let carrier = self.editor.dock_carrier(host);
@@ -191,7 +216,7 @@ impl App {
             return;
         }
         self.editor.set_attached(host, true);
-        let Some((stands, row)) = self.stand_now(key) else {
+        let Some((stands, files, row)) = self.stand_now(key) else {
             return;
         };
         let told = (carrier.and_then(|id| self.editor.frame().attached(id)))
@@ -202,13 +227,14 @@ impl App {
             referring.row = row;
             if told {
                 referring.said = Some(stands);
+                referring.said_files = files;
             }
         }
     }
 
-    /// What the names in native session `key`'s draft, as last read, stand for now, and its row's
-    /// words.
-    fn stand_now(&self, key: SessionKey) -> Option<(Stands, Option<Attaches>)> {
+    /// What the names in native session `key`'s draft, as last read, stand for now, the files the list
+    /// put in it, and its row's words.
+    fn stand_now(&self, key: SessionKey) -> Option<(Stands, Vec<PathBuf>, Option<Attaches>)> {
         let native = self.hosting.natives.map.get(&key)?;
         let read = native.composing.referring.read.as_ref()?;
         let source = self.editor.reference_source();
@@ -220,8 +246,27 @@ impl App {
             .map(|reference| (reference, stands(reference)))
             .collect();
         let to = self.composer_to(key, native.driver);
-        let row = attaches(&stands, &read.draft(to));
-        Some((stands, row))
+        let files: Vec<FileNamed> = (read.files(&self.editor).into_iter())
+            .map(|path| self.file_named(path))
+            .collect();
+        let row = attaches(&stands, &read.draft(to, &files));
+        let files = files.into_iter().map(|file| file.path).collect();
+        Some((stands, files, row))
+    }
+
+    /// The file at `path`, one a draft names, as it was last seen: nothing here waits for a disk.
+    fn file_named(&self, path: &Path) -> FileNamed {
+        let size = match self.disk.seen_named(path) {
+            _ if self.editor.withholds_file(path) => Err(Unread::Withheld),
+            Some(DiskState::Gone) => Err(Unread::Gone),
+            Some(DiskState::NotAFile) => Err(Unread::NotAFile),
+            Some(DiskState::File(stamp)) => Ok(Some(stamp.len)),
+            Some(DiskState::Unknown) | None => Ok(None),
+        };
+        FileNamed {
+            path: path.to_owned(),
+            size,
+        }
     }
 
     /// Where native session `key`, on `driver`, runs, or will once it has started: a place is said
@@ -267,11 +312,14 @@ impl App {
         let named = read.names.named.clone();
         let (references, command) = (read.references(), read.command);
         let refuses = read.refuses.is_some();
+        let no_files = read.files(&self.editor).is_empty();
         native.composing.referring.read = Some(read);
-        let Some(first) = named.first().map(|named| named.range.start) else {
+        if named.is_empty() && no_files {
             return Ok(Vec::new());
-        };
-        let (stands, row) = self.stand_now(key).ok_or(GONE)?;
+        }
+        let point = self.editor.current().0.selections.primary().cursor;
+        let first = named.first().map_or(point, |named| named.range.start);
+        let (stands, files, row) = self.stand_now(key).ok_or(GONE)?;
         let row = row.ok_or(GONE)?;
         let untold = untold(&self.editor, id, &named);
         // One the fix brought in is not among those that waited.
@@ -279,10 +327,16 @@ impl App {
             let has = |reference| held.iter().any(|(of, _)| *of == reference);
             references.iter().all(|&reference| has(reference))
         });
-        if let Some(held) = held.filter(|_| !untold && !refuses) {
+        if !untold
+            && !refuses
+            && files.is_empty()
+            && let Some(held) = held
+        {
             return Ok(held);
         }
-        if row.warns {
+        // Names that waited stand for what they did then, so only a file or the draft stops them now.
+        let lost = files.iter().any(|path| self.file_named(path).size.is_err());
+        if row.warns && (held.is_none() || refuses || lost) {
             // The name that has nothing behind it, or the first.
             let nothing = stands.iter().find(|(_, stands)| stands.is_err());
             let at = nothing
@@ -292,8 +346,12 @@ impl App {
         }
         let native = self.hosting.natives.map.get_mut(&key).ok_or(GONE)?;
         let referring = &mut native.composing.referring;
-        if untold || referring.said.as_ref() != Some(&stands) {
+        let told = |file| referring.said_files.contains(file);
+        // Without a name nothing else than the files was to be told.
+        let moved = held.is_none() && !named.is_empty() && referring.said.as_ref() != Some(&stands);
+        if untold || moved || !files.iter().all(told) {
             referring.said = Some(stands);
+            referring.said_files = files;
             let whole = row.whole().to_owned();
             referring.row = Some(row);
             for named in named {
@@ -301,6 +359,12 @@ impl App {
             }
             let send = (self.dispatcher).where_is(&self.editor, "native-composer-send");
             return Err(Stop::from(format!("{whole}: {send} sends")));
+        }
+        if let Some(held) = held {
+            return Ok(held);
+        }
+        if named.is_empty() {
+            return Ok(Vec::new());
         }
         let source = self.editor.reference_source().ok_or(NO_SOURCE)?;
         let room = MAX_MESSAGE.saturating_sub(text.len());
@@ -365,6 +429,8 @@ impl crate::app::sessions::NativeSessions {
             bytes: 0,
             command: false,
             refuses: None,
+            files: &[],
+            reads: true,
         };
         for native in self.map.values_mut() {
             let stands: Stands = vec![(Reference::Region, Err(why.to_owned()))];
@@ -376,9 +442,11 @@ impl crate::app::sessions::NativeSessions {
 
 #[cfg(test)]
 mod tests {
-    use oso_core::buffer::Replacement;
+    use oso_core::buffer::{Mode, Replacement};
+    use oso_core::editor::{ReferenceFiles, WalkEnd};
 
     use super::*;
+    use crate::commands::agent_sessions::put_file;
 
     /// The names of composer `id` as a press reads them, and whether one would stop it.
     fn press(editor: &Editor, id: BufferId) -> (usize, bool) {
@@ -413,6 +481,40 @@ mod tests {
                 .unwrap();
         }
         assert_eq!(press(&editor, id), (1, true), "typed anew: it stops once");
+    }
+
+    /// A `!` put before a chosen file makes the draft a shell command, whose `@` is its own (ADR 0374).
+    #[test]
+    fn a_shell_command_reads_no_file() {
+        let mut editor = Editor::default();
+        let mut buffer = Buffer::from_text("*compose: x*", "cat ");
+        buffer.set_mode(Mode::Composer);
+        let id = editor.add_buffer(buffer);
+        editor.show(id);
+        editor.current_mut().0.selections.move_primary(4);
+        let list = ReferenceFiles {
+            root: "/work".into(),
+            directory: "/work".into(),
+            mentions: true,
+            put: put_file,
+        };
+        (editor.open_reference_list(vec![], false, Some(list))).unwrap();
+        let walk = editor.take_walk_request().unwrap().generation;
+        editor.files_walked(walk, vec!["a.rs".into()], Some(WalkEnd { cut: false }));
+        editor.note_references_drawn();
+        editor.submit_prompt().unwrap();
+        let files = |editor: &Editor| {
+            let text = sendable(editor.buffer(id).unwrap()).unwrap();
+            Read::of(&text, id, 0).files(editor).len()
+        };
+        assert_eq!(files(&editor), 1);
+        let mut edit = |range, text| {
+            let edit = Replacement { range, text };
+            editor.apply_edits(id, &[edit]).unwrap();
+            files(&editor)
+        };
+        assert_eq!(edit(0..0, "!"), 0);
+        assert_eq!(edit(0..0, " "), 1, "a blank before it sends it as text");
     }
 
     #[test]

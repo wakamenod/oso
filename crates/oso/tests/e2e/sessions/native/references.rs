@@ -171,3 +171,80 @@ fn a_row_too_narrow_for_the_file_stops_one_press_and_no_more() {
     let _ = app.exchange("exit", None);
     app.wait_for_exit();
 }
+
+/// The project's files are listed after the names: one goes in as `@PATH`, which the session reads, and
+/// one that may hold secrets as its path alone, with nothing of it shown. A link is not listed. The row
+/// says the size of the one read, as it changes, and once it is gone no press sends.
+#[test]
+#[cfg(unix)]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_projects_file_goes_in_as_its_mention_and_a_secret_one_as_its_path() {
+    let flow = Flow::with("native-files", COMPOSE_FAKE, "");
+    fs::create_dir(flow.project.join("src")).unwrap();
+    fs::write(flow.project.join("src/walker.txt"), "walker's first line\n").unwrap();
+    fs::write(flow.project.join(".env"), "TOKEN=never-shown\n").unwrap();
+    std::os::unix::fs::symlink(".env", flow.project.join("linked.txt")).unwrap();
+    let mut app = composing(&flow, "notes.txt");
+    let lists = |state: &Value, row: &str| state["prompts"][0].to_string().contains(row);
+
+    app.send_keys(&keys("see "));
+    app.send_keys("@");
+    app.wait_for("the names and the files", |state| {
+        listing(state) && lists(state, "diagnostics") && lists(state, "src/walker.txt")
+    });
+    assert!(!lists(&app.state(), "linked.txt"), "{}", app.state());
+    app.send_keys("C-g");
+    app.wait_for("the sign alone", |state| {
+        in_composer(state) && text(state) == "see @"
+    });
+    app.send_keys("DEL");
+    choose(&mut app, "walker");
+    app.wait_for("the mention", |state| text(state) == "see @src/walker.txt ");
+    app.wait_for("its size", |state| {
+        goes(state).ends_with("/walker.txt, 20 bytes")
+    });
+    app.send_keys("C-a !");
+    app.wait_for("a shell command, which reads no file", |state| {
+        text(state) == "!see @src/walker.txt " && goes(state).is_empty()
+    });
+    app.send_keys("DEL M->");
+    app.wait_for("its size again", |state| {
+        goes(state).ends_with("/walker.txt, 20 bytes")
+    });
+
+    app.send_keys("@");
+    app.wait_for("the list", listing);
+    app.send_keys(&keys(".env"));
+    app.wait_for("the file", |state| lists(state, ".env"));
+    assert!(!app.state().to_string().contains("never-shown"));
+    app.send_keys("C-g");
+    app.wait_for("what was typed", |state| {
+        in_composer(state) && text(state) == "see @src/walker.txt @.env"
+    });
+    app.send_keys("DEL DEL DEL DEL DEL");
+    choose(&mut app, ".env");
+    let state = app.wait_for("the path alone", |state| {
+        text(state) == "see @src/walker.txt .env "
+    });
+    assert!(echoes(&state, "Only the path goes"), "{state}");
+    assert!(!goes(&state).contains(".env"), "{state}");
+
+    let walker = flow.project.join("src/walker.txt");
+    fs::remove_file(&walker).unwrap();
+    app.wait_for("the file gone", |state| goes(state).contains("is gone"));
+    app.send_keys("C-c C-c");
+    app.wait_for("the reason", |state| echoes(state, "is gone"));
+    assert_eq!(text(&app.state()), "see @src/walker.txt .env ");
+    assert!(!flow.scratch.path().join("sent.1").exists());
+    fs::write(&walker, "walker's\n").unwrap();
+    app.wait_for("its new size", |state| {
+        goes(state).ends_with("/walker.txt, 9 bytes")
+    });
+
+    app.send_keys("C-c C-c");
+    let sent = flow.wait_for_file("sent.1");
+    assert_eq!(sent.trim(), "see @src/walker.txt .env");
+    flow.scratch.write("release.1", b"");
+    let _ = app.exchange("exit", None);
+    app.wait_for_exit();
+}

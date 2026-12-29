@@ -194,7 +194,7 @@ pub use project_search::*;
 pub use projects::{ProjectRequest, TrustRefused};
 pub use prompts::Quit;
 pub use recent_files::{AskedVisit, FirstVisit, MAX_RECENT_FILES, MAX_RECENT_PATH, RecentChanges};
-pub use reference_list::ReferenceRow;
+pub use reference_list::{FilePut, PutFile, ReferenceFiles, ReferenceRow};
 pub use reload::{Leftover, ReloadOutcome};
 pub use replace::{Replace, ReplaceAnswer, ReplaceError};
 pub use results::*;
@@ -283,6 +283,8 @@ pub struct Editor {
     /// What the person sent native sessions, and the list of it (ADR 0165).
     past_prompts: past_prompts::PastPrompts,
     reference_list: Option<reference_list::ReferenceList>,
+    /// The preview of the file selected in it.
+    reference_preview: file_preview::FilePreview,
     /// The home directory, which `~` stands for, as the host read it at startup.
     home: Option<std::path::PathBuf>,
     /// The buffer a question about killing it with unsaved text was asked of (ADR 0088).
@@ -492,6 +494,7 @@ impl Editor {
             kill_list: None,
             past_prompts: past_prompts::PastPrompts::default(),
             reference_list: None,
+            reference_preview: file_preview::FilePreview::default(),
             file_list: files::FileList::default(),
             project_files: walks::ProjectFiles::default(),
             project_list: project_list::ProjectList::default(),

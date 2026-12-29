@@ -296,6 +296,10 @@ impl Editor {
         if self.lists_xrefs() {
             return self.xrefs_preview();
         }
+        // A project's file in the list over a session's composer (ADR 0373).
+        if self.selected_reference_file().is_some() {
+            return self.reference_file_preview();
+        }
         // `M-y` previews the kill its selected row names, never a secret one (ADR 0091).
         if let Some(at) = self.selected_past().or(self.selected_reference()) {
             return Some(Preview::Text { entry: at as u64 });
