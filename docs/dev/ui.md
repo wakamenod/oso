@@ -2179,7 +2179,7 @@ step 3):
 - `C-M-l` (`reposition-window`) scrolls so that the defun point is in starts at the window's
   top, its comment with it, unless point would then be below the window: then point's line is
   at the bottom.
-- With no highlights (LaTeX, Haskell, Fundamental, a buffer past 12 MiB, 2 MiB in Markdown, or
+- With no highlights (LaTeX, Fundamental, a buffer past 12 MiB, 2 MiB in Markdown, or
   before the first report), a head inside a string or a block comment that spans lines is taken
   as one. A defun's head must be among the first 512 bytes of its line. A key reads at most 4 MiB, about
   25 ms; past that it stops at the last defun it found whole and says "Count too large".
@@ -2474,8 +2474,8 @@ code in fences tagged `emacs-lisp` or `elisp`, and `lua` (ADR 0228): in Lisp the
 common macros and definers at a list's head are keywords, `:keywords`, `nil`, `t`, numbers and
 characters constants, and a definition's name a function's or a variable's; an unclosed long
 string or comment in Lua runs to the end, as Lua reads it. They have no mode command. LaTeX
-has no highlighting yet: it is there for its language server (ADR 0138). Nor has Haskell (`.hs`, `.hs-boot`, `.hsc`, and a script whose `#!` line runs
-`runghc`, `runhaskell`, `stack` or `cabal`; [ADR 0375](adr/0375-haskell.md)). Vue (`.vue`, [ADR 0367](adr/0367-vue.md)) is highlighted by its parts,
+has no highlighting yet: it is there for its language server (ADR 0138). Haskell (`.hs`, `.hs-boot`, `.hsc`, and a script whose `#!` line runs
+`runghc`, `runhaskell`, `stack` or `cabal`; [ADR 0375](adr/0375-haskell.md)) is highlighted, and in fences tagged `haskell` or `hs`; what follows an `#else` or `#elif` up to its `#endif` stays plain. Vue (`.vue`, [ADR 0367](adr/0367-vue.md)) is highlighted by its parts,
 each in its language, and in fences tagged `vue`, with the code in each `{{ }}` and directive up to 4 KiB; after the first 1,000 `{{ }}` in a file, they are read as HTML; its keys
 follow the part the cursor is in, which starts and ends at a `<script`, `<style` or `<template` tag at a line's start. A Blade template (`.blade.php`; [ADR 0372](adr/0372-blade.md))
 is highlighted as HTML and PHP, each in its place: a directive's name is a keyword and a `{{-- --}}` a comment, the PHP of an echo or a directive is coloured up to 4 KiB,

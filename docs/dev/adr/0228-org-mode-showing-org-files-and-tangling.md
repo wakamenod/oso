@@ -135,7 +135,8 @@ drawn, as oso's fonts lack the author's icon font.
   add-dependency steps with `just deny` and `just audit`, with oso's own queries.
 - They give `Language::Elisp` and `Language::Lua`, and `Mode::EmacsLisp` (`.el`; `.el.gz` is
   not opened as Lisp) and `Mode::Lua` (`.lua`). Org blocks and Markdown fences name them.
-- Haskell, XML, diff and conf blocks stay plain.
+- Haskell, XML, diff and conf blocks stay plain. (Haskell's are coloured since
+  [ADR 0375](0375-haskell.md), step 2.)
 
 ### 6. Tangle: what is supported
 

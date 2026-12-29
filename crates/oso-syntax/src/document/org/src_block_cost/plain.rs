@@ -3,7 +3,7 @@
 //! Must not depend on: a document or the worker; it holds text.
 
 /// A typical line of each grammar.
-pub(super) const PLAIN: [(&str, &str); 24] = [
+pub(super) const PLAIN: [(&str, &str); 25] = [
     (
         "rust",
         "    let value = compute(&input, 42).unwrap_or_default(); // note\n",
@@ -44,6 +44,10 @@ pub(super) const PLAIN: [(&str, &str); 24] = [
     (
         "kotlin",
         "    val value = compute(input, count = 42) ?: fallback // note\n",
+    ),
+    (
+        "haskell",
+        "value = maybe fallback (compute 42) input -- note\n",
     ),
     ("js", "const value = items.map((x) => x * 2); // note it\n"),
     (

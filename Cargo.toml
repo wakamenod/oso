@@ -6,6 +6,7 @@ exclude = [
     "patches/tree-sitter",
     "patches/tree-sitter-bash",
     "patches/tree-sitter-dart",
+    "patches/tree-sitter-haskell",
     "patches/tree-sitter-html",
     "patches/tree-sitter-lua",
     "patches/tree-sitter-make",
@@ -195,6 +196,9 @@ tree-sitter-kotlin-codanna = "=0.4.0"
 # ADR 0366. Its external scanner keeps the heredocs open, checked against tree-sitter's buffer
 # before each write. Built from oso's copy in `patches/` (see `[patch.crates-io]`).
 tree-sitter-php = "=0.26.0"
+# ADR 0375. Its external scanner keeps the layouts open, checked against tree-sitter's buffer before
+# each write. Built from oso's copy in `patches/` (see `[patch.crates-io]`).
+tree-sitter-haskell = "=0.24.1"
 
 # Deflate for the PNG of a picture of the window, for the agent channel (ADR 0259) and the
 # dev socket's screenshot. Pure Rust, forbids `unsafe`.
@@ -243,6 +247,7 @@ codegen-units = 1
 tree-sitter = { path = "patches/tree-sitter" }
 tree-sitter-bash = { path = "patches/tree-sitter-bash" }
 tree-sitter-dart = { path = "patches/tree-sitter-dart" }
+tree-sitter-haskell = { path = "patches/tree-sitter-haskell" }
 tree-sitter-html = { path = "patches/tree-sitter-html" }
 tree-sitter-lua = { path = "patches/tree-sitter-lua" }
 tree-sitter-make = { path = "patches/tree-sitter-make" }

@@ -22,6 +22,8 @@
 //! - A match with a `@top` capture counts only where that node stands directly in the file. The
 //!   query does not say so itself: a pattern that starts at the file would look at every node there
 //!   for each piece, and take time by the square of the file (ADR 0111).
+//! - Haskell's grammar has a node for a function's signature and for each equation: `haskell` makes
+//!   them one (ADR 0375).
 //! - A piece the slice stops is done again; one past the match limit finds none.
 
 use std::ops::Range;
@@ -86,6 +88,9 @@ impl Document {
             return Ok(None);
         };
         let mut found: Vec<(Defun, usize)> = Vec::new();
+        // The Haskell function found last: its other nodes give it again.
+        let mut joined = 0..0;
+        let beside = piece.clone();
         let outcome = run_by_match(
             &prepared.query,
             tree,
@@ -93,6 +98,16 @@ impl Document {
             piece,
             deadline,
             |pattern, captures| {
+                if language == Language::Haskell
+                    && let Some(node) = haskell::declaration(captures)
+                {
+                    let again = joined.start <= node.start_byte() && node.end_byte() <= joined.end;
+                    if !again && let Some(defun) = haskell::function(&self.text, node) {
+                        joined = defun.range.clone();
+                        found.push((defun, pattern));
+                    }
+                    return;
+                }
                 let elsewhere = |capture: &QueryCapture| {
                     Some(capture.index) == prepared.top && !is_top(tree, capture.node)
                 };
@@ -123,6 +138,10 @@ impl Document {
             // Past the match limit: this piece's defuns are not known, so it has none.
             Some(_) => return Ok(Some(Vec::new())),
         }
+        if language == Language::Haskell {
+            let beside = haskell::beside(&self.text, tree.root_node(), &beside);
+            found.extend(beside.into_iter().map(|defun| (defun, 0)));
+        }
         found.sort_by(|(a, first), (b, second)| {
             a.range
                 .start
@@ -131,6 +150,15 @@ impl Document {
                 .then(first.cmp(second))
         });
         Ok(Some(found.into_iter().map(|(defun, _)| defun).collect()))
+    }
+}
+
+/// What `found`, the defuns of `piece`, takes the place of.
+pub(super) fn place(language: Language, piece: &Range<usize>, found: &[Defun]) -> Range<usize> {
+    if language == Language::Haskell {
+        haskell::covered(piece, found)
+    } else {
+        piece.clone()
     }
 }
 
@@ -324,6 +352,7 @@ fn is_annotation(node: Node) -> bool {
     )
 }
 
+mod haskell;
 #[cfg(test)]
 mod marked_tests;
 #[cfg(test)]

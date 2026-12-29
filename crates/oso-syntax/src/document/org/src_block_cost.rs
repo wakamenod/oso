@@ -24,7 +24,7 @@ use plain::PLAIN;
 const SLICE: Duration = Duration::from_millis(20);
 
 /// One word for each grammar a block can name.
-const WORDS: [(&str, Language); 26] = [
+const WORDS: [(&str, Language); 27] = [
     ("vue", Language::Vue),
     ("emacs-lisp", Language::Elisp),
     ("sh", Language::Bash),
@@ -51,6 +51,7 @@ const WORDS: [(&str, Language); 26] = [
     ("java", Language::Java),
     ("kotlin", Language::Kotlin),
     ("php", Language::PhpOnly),
+    ("haskell", Language::Haskell),
 ];
 
 /// What crafted bodies are made of: the openers of every grammar. None starts a line with a

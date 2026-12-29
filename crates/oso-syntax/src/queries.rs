@@ -36,7 +36,6 @@ const TSX: &str = concat!(
     include_str!("../queries/jsx/highlights.scm"),
     include_str!("../queries/ecma/highlights.scm"),
 );
-
 const HTML: &str = include_str!("../queries/html/highlights.scm");
 const CSS: &str = include_str!("../queries/css/highlights.scm");
 const JSON: &str = include_str!("../queries/json/highlights.scm");
@@ -62,14 +61,12 @@ const JAVA: &str = include_str!("../queries/java/highlights.scm");
 const PHP: &str = include_str!("../queries/php/highlights.scm");
 const KOTLIN: &str = include_str!("../queries/kotlin/highlights.scm");
 
-/// Finds, in Markdown's block tree, the text another grammar parses, as the grammar's own
-/// injection query does: the inline grammar's text, and fenced code blocks, whose info string
-/// may name a language.
+/// Finds, in Markdown's block tree, the text another grammar parses, as the grammar's own injection
+/// query does: the inline grammar's text, and fenced code blocks, whose info string may name a language.
 const MARKDOWN_INJECTIONS: &str =
     "[(inline) (pipe_table_cell)] @inline\n(fenced_code_block) @fence";
 
-/// Finds, in HTML's tree, the elements whose text another grammar parses (ADR 0157); which one,
-/// if any, their start tag says.
+/// Finds, in HTML's tree, the elements whose text another grammar, by their start tag, may parse (ADR 0157).
 const HTML_INJECTIONS: &str = "[(script_element) (style_element)] @embedded";
 
 /// Finds, in a Dockerfile's tree, the instructions that may run a shell command (ADR 0349).
@@ -116,6 +113,8 @@ const JUST_DEFINITIONS: &str = include_str!("../queries/just/definitions.scm");
 const JAVA_DEFINITIONS: &str = include_str!("../queries/java/definitions.scm");
 const PHP_DEFINITIONS: &str = include_str!("../queries/php/definitions.scm");
 const KOTLIN_DEFINITIONS: &str = include_str!("../queries/kotlin/definitions.scm");
+const HASKELL: &str = include_str!("../queries/haskell/highlights.scm");
+const HASKELL_DEFINITIONS: &str = include_str!("../queries/haskell/definitions.scm");
 
 /// A query once compiled, with the class each of its captures names; or the note that it
 /// could not be.
@@ -177,11 +176,12 @@ pub(crate) enum Defined {
     Java,
     Kotlin,
     Php,
+    Haskell,
 }
 
 impl Defined {
     /// Every one, once each.
-    const ALL: [Self; 20] = [
+    const ALL: [Self; 21] = [
         Self::Rust,
         Self::Go,
         Self::JavaScript,
@@ -202,6 +202,7 @@ impl Defined {
         Self::Java,
         Self::Kotlin,
         Self::Php,
+        Self::Haskell,
     ];
 
     /// The one `language` is, if a query finds its defuns.
@@ -227,6 +228,7 @@ impl Defined {
             Language::Java => Some(Self::Java),
             Language::Kotlin => Some(Self::Kotlin),
             Language::Php => Some(Self::Php),
+            Language::Haskell => Some(Self::Haskell),
             Language::Markdown
             | Language::MarkdownInline
             | Language::Toml
@@ -306,6 +308,7 @@ impl Host {
             | Language::Java
             | Language::Kotlin
             | Language::PhpOnly
+            | Language::Haskell
             | Language::Org
             | Language::Diff
             | Language::Sql
@@ -474,6 +477,8 @@ fn slot(kind: Kind) -> Option<usize> {
         Kind::Highlights(Language::PhpOnly) => 51,
         Kind::Injections(Host::Php) => 52,
         Kind::Definitions(Defined::Php) => 53,
+        Kind::Highlights(Language::Haskell) => 54,
+        Kind::Definitions(Defined::Haskell) => 55,
         Kind::Highlights(Org | Diff | Sql | Xml | Groovy | Vue | Blade | ObjectiveC) => {
             return None;
         }
@@ -539,6 +544,8 @@ fn source(kind: Kind) -> Option<(tree_sitter::Language, &'static str)> {
         Kind::Highlights(Language::PhpOnly) => (Language::PhpOnly, PHP),
         Kind::Injections(Host::Php) => (Language::Php, PHP_INJECTIONS),
         Kind::Definitions(Defined::Php) => (Language::Php, PHP_DEFINITIONS),
+        Kind::Highlights(Language::Haskell) => (Language::Haskell, HASKELL),
+        Kind::Definitions(Defined::Haskell) => (Language::Haskell, HASKELL_DEFINITIONS),
         Kind::Highlights(Org | Diff | Sql | Xml | Groovy | Vue | Blade | ObjectiveC) => {
             return None;
         }

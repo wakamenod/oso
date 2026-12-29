@@ -45,7 +45,7 @@ fn plain(text: &str, part: &str) -> bool {
 
 /// Each word Org names a language oso parses by, with a body and a run of it its grammar
 /// paints.
-const WORDS: [(&str, &str, &str, Highlight); 36] = [
+const WORDS: [(&str, &str, &str, Highlight); 38] = [
     ("emacs-lisp", "(defun f () nil)\n", "defun", Keyword),
     ("elisp", "(defun f () nil)\n", "defun", Keyword),
     ("sh", "echo a # c\n", "# c", Comment),
@@ -69,6 +69,8 @@ const WORDS: [(&str, &str, &str, Highlight); 36] = [
     ("justfile", "a:\n  b\n", "a", Highlight::Function),
     ("java", "int a = 1; // c\n", "// c", Comment),
     ("kotlin", "val a = 1 // c\n", "// c", Comment),
+    ("haskell", "a = 1 -- c\n", "-- c", Comment),
+    ("hs", "a = 1 -- c\n", "-- c", Comment),
     ("js", "let a = 1; // c\n", "// c", Comment),
     ("javascript", "let a = 1; // c\n", "// c", Comment),
     ("ts", "type E = number;\n", "E", Type),

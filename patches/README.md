@@ -234,6 +234,21 @@ bytes (`.gitattributes`), never with its line breaks converted.
 - `cargo audit` does not look this crate up either: check RustSec for `tree-sitter-php` by hand, as
   for tree-sitter-yaml.
 
+## tree-sitter-haskell 0.24.1
+
+- **Source:** `tree-sitter-haskell-0.24.1.crate` from crates.io, sha256
+  `781de30e0d1ec8e6db4ed799d36ce1cedaf4684374dada45ebe2a8ea44c3f814` (the checksum crates.io's
+  index gives it), from upstream commit `97288e585b0bd44199720280d067fa35bacd81ff`
+  (`.cargo_vcs_info.json`). MIT, whose text in `LICENSE` is unchanged. The release was not compared
+  with the upstream commit.
+- **oso's change** ([ADR 0375](../docs/dev/adr/0375-haskell.md)), marked `oso:` in `src/scanner.c`: a
+  type is read at most 4,096 characters ahead for its `=>` or an operator. The scanner is asked again
+  at each token of the type, and read all that follows each time.
+- **At a bump:** as for tree-sitter-yaml above, and look for other loops in the scanner that read
+  ahead with no bound.
+- `cargo audit` does not look this crate up either: check RustSec for `tree-sitter-haskell` by hand,
+  as for tree-sitter-yaml.
+
 ## tree-sitter-html 0.23.2
 
 - **Source:** `tree-sitter-html-0.23.2.crate` from crates.io, sha256
