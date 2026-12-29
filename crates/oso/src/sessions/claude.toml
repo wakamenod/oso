@@ -1,8 +1,8 @@
 # The rules that tell a hosted Claude Code session's state from its screen (ADR 0121).
 # Written against the TUI of Claude Code 2.1.322 and the screens in `screens/`, the startup dialogs
-# (`mcp-server-approval`, `onboarding-theme`) against 2.1.346. `ask`, `plan-ready`, `permission-cut`
-# and the second choices of `permission` and the viewer are against 2.1.358 and the screens with a
-# line `=== COLUMNSxROWS`. The format is in docs/dev/agent-rules.md. A rule in
+# (`mcp-server-approval`, `onboarding-theme`) against 2.1.346. `ask`, `plan-ready`, `permission-cut`,
+# `open-view` and the second choices of `permission` and the viewer are against 2.1.358 and the
+# screens with a line `=== COLUMNSxROWS`. The format is in docs/dev/agent-rules.md. A rule in
 # agent-rules/claude.toml, in oso's configuration directory, replaces the one here of the same name,
 # and `disable = true` there removes one.
 #
@@ -261,6 +261,20 @@ regex = ['^[13](?:;|$)']
 # Views over the prompt, each told by its own footer: help, the pickers, settings. A footer
 # that only offers Esc says nothing: an unknown dialog has one too, and must stay idle. Each ends
 # the screen, on one row or, in a narrow pane, on the few that `bottom(6)` leaves room for.
+
+# The four views below as Claude Code 2.1.358 draws them: a row of `▔`, the view's title or tabs, and
+# rows to the screen's end that are not the transcript's, a rule or a prompt. The footers differ by
+# width and by what is chosen, and low panes have none. The second choice is for the settings, which
+# in a tall pane fill more than the 40 rows read, so that only their footer tells them.
+[[rule]]
+name = "open-view"
+state = "hold"
+priority = 610
+region = "bottom(40)"
+any = [
+    { regex = ['(?:\A|\n)▔{10,}\n {2}(?:Help\s+General\s+Commands\s+Custom commands|Settings\s+Status\s+Config\s+Usage\s+Stats|Select model|Resume session)(?:\n[^⏺❯─▔\n][^\n]*)*\s*\z'] },
+    { regex = ['\A(?: {2}[^\n]*\n){39} {2}(?:(?:↓ to navigate · )?↑ to switch tabs · esc to go(?: back)?|↑/↓ to navigate · space to toggle · / to search · esc to close)\s*\z'] },
+]
 
 [[rule]]
 name = "help"

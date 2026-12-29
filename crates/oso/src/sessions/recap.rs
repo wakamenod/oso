@@ -146,6 +146,11 @@ pub(crate) fn without_spinner(title: &str) -> &str {
     title.trim_start_matches(|c: char| is_spinner_frame(c) || c.is_whitespace())
 }
 
+/// Whether `title` starts with a spinner, as the TUI writes it while a turn goes on.
+pub(super) fn spins(title: &str) -> bool {
+    title.starts_with(is_spinner_frame)
+}
+
 /// Whether `c` is a frame of a title's spinner: a Braille pattern or a quarter circle.
 fn is_spinner_frame(c: char) -> bool {
     matches!(c, '\u{2800}'..='\u{28FF}' | '\u{25D0}'..='\u{25D3}')

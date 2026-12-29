@@ -9,11 +9,11 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use super::{DROP_AFTER, EVALUATE_EVERY, Job, Out, SLOW_AFTER, SessionKey, SpaceJob};
-use crate::sessions::engine::{Fallback, evaluate_within};
+use crate::sessions::engine::{Fallback, Verdict, evaluate_within};
 use crate::sessions::messages::{Seen, senders};
-use crate::sessions::recap::recap;
+use crate::sessions::recap::{recap, spins};
 use crate::sessions::rules::{BUDGET, Deadline, RuleSet, Source};
-use crate::sessions::screen::Evidence;
+use crate::sessions::screen::{Evidence, Region};
 use crate::sessions::spaces;
 use crate::sessions::state::{Target, Tracker};
 
@@ -226,9 +226,23 @@ struct Session {
     /// Whether the last look matched a hold rule; `None` before the first look judged in
     /// time, and while the newest ran out of time.
     held: Option<bool>,
+    /// Whether its title ever spun: that of Claude Code 2.1.322 never did, and rested in turns.
+    spun: bool,
+    /// Whether a rule held the last look, under a title at rest that spun before.
+    at_rest: bool,
 }
 
 impl Session {
+    /// Keeps the `verdict` of the newest look, and what its title says of the turn.
+    fn keep(&mut self, verdict: &Verdict) {
+        self.last = Some(verdict.target);
+        self.last_unknown = matches!(verdict.by, Err(Fallback::NoRule));
+        let held = verdict.target == Target::Hold && verdict.by.is_ok();
+        let title = (self.evidence.as_ref()).map_or_else(String::new, |e| e.region(Region::Title));
+        self.spun |= spins(&title);
+        self.at_rest = held && self.spun && title.starts_with('✳');
+    }
+
     /// The least time between two judgements of its screen: [`EVALUATE_EVERY`], doubled for
     /// each look in a row that ran out of time, at most [`MAX_BACKOFF`].
     fn every(&self) -> Duration {
@@ -349,6 +363,8 @@ impl Core {
             asked: false,
             messages: Seen::default(),
             held: None,
+            spun: false,
+            at_rest: false,
         };
         self.sessions.insert(key, session);
     }
@@ -504,8 +520,7 @@ impl Core {
                     recapped = kept(&mut session.recap, &mut session.asked, found);
                     (sent_by, judged) = session.after_look(rules, verdict.target, &deadline);
                 }
-                session.last = Some(verdict.target);
-                session.last_unknown = matches!(verdict.by, Err(Fallback::NoRule));
+                session.keep(&verdict);
                 Some(verdict.target)
             } else {
                 // A start's wait with no look judged yet: nothing a rule knows was seen.
@@ -513,6 +528,7 @@ impl Core {
             };
             // With no look judged yet, only a start's wait is due here.
             let change = match target {
+                Some(Target::Hold) if session.at_rest => session.tracker.held_at_rest(now),
                 Some(target) if !session.last_unknown => session.tracker.verdict(target, now),
                 _ => session.tracker.unknown(now),
             };

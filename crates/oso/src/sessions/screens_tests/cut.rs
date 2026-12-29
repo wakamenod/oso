@@ -38,6 +38,10 @@ const WAITS: Target = Target::NeedsInput(Reason::Permission);
 
 type Screen = (&'static str, &'static str, &'static str);
 
+pub(super) fn views() -> impl Iterator<Item = Screen> {
+    of(&VIEWS)
+}
+
 fn of(files: &'static [(&'static str, &'static str)]) -> impl Iterator<Item = Screen> {
     (files.iter()).flat_map(|&(name, file)| sizes(file).map(move |(size, text)| (name, size, text)))
 }

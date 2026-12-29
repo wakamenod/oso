@@ -27,6 +27,8 @@ mod cut;
 mod narrow;
 /// The plan approval as Claude Code 2.1.358 draws it.
 mod plan;
+/// The views help, model, resume and config as Claude Code 2.1.358 draws them.
+mod views;
 mod words;
 
 const IDLE: Target = Target::Idle { visible: false };
