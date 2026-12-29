@@ -77,6 +77,19 @@ impl App {
         self.change_window(root, |_| {});
     }
 
+    /// The program of `root` stands where it did, for `why`, as a step was refused: its calls and values are
+    /// true again, and values that were still asked for are asked for again.
+    pub(in crate::app::debug) fn calls_stay(&mut self, root: &Path, why: &'static str) {
+        let mut whole = true;
+        self.change_window(root, |calls| {
+            calls.stack.head = Head::Stands(why);
+            whole = calls.values.stay();
+        });
+        if !whole {
+            self.look_at_values(root);
+        }
+    }
+
     /// Asks the debugger for `orders` at the stop shown.
     fn ask_for(&self, root: &Path, orders: impl IntoIterator<Item = Order>) {
         let live = (self.debugger.live.iter()).find(|live| live.root() == root);

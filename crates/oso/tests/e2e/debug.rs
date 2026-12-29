@@ -383,6 +383,56 @@ fn values_are_asked_for_as_they_are_opened_and_a_chosen_thread_is_stepped() {
     }
 }
 
+/// A step that the debugger refuses only after the window has said that the program runs: it says again where the
+/// program stands, and a value opened right before the step, whose parts came meanwhile, is asked for again.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_step_refused_late_leaves_the_window_as_it_was() {
+    let flow = Flow::new("debug-late");
+    let mut script: Vec<Value> = serde_json::from_str(&flow.read("script.json")).unwrap();
+    script.retain(|step| step["on"] != "next" || step["nth"].is_null());
+    let late = json!([{"sleep_ms": 1200}, {"fail": "not now"}]);
+    for nth in [1, 2] {
+        script.insert(0, json!({"on": "next", "nth": nth, "do": late}));
+    }
+    let script = Value::from(script).to_string();
+    flow.scratch.write("script.json", script.as_bytes());
+    let mut app = flow.start();
+    flow.debug(&mut app);
+    asked_last(&flow, "variables", 1, "variablesReference");
+    beside_is(&mut app, "*debug: proj-debug*");
+    let parts = |of: u64| {
+        let asked = flow.asked("variables").into_iter();
+        asked
+            .filter(|asked| asked["variablesReference"] == of)
+            .count()
+    };
+    let asked = |of: u64, times: usize| {
+        let started = Instant::now();
+        while parts(of) < times {
+            assert!(
+                started.elapsed() < Duration::from_secs(20),
+                "{of} is not asked"
+            );
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    };
+
+    // On `cart`, whose parts are told only once the step was asked for.
+    app.send_keys("C-x o M-< C-n C-n C-n C-n C-n C-n C-n RET n");
+    asked(20, 2);
+
+    // Nothing is on its way at the second step. The closed scope below can be opened after it.
+    std::thread::sleep(Duration::from_millis(500));
+    app.send_keys("n");
+    asked_last(&flow, "next", 2, "threadId");
+    std::thread::sleep(Duration::from_millis(2000));
+    assert_eq!(parts(3), 0);
+    app.send_keys("C-n C-n C-n RET");
+    asked(3, 1);
+    assert_eq!(parts(20), 2, "it was asked for once more than needed");
+}
+
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_build_that_fails_starts_nothing() {

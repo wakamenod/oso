@@ -32,7 +32,7 @@ use crate::git::TrustedRoot;
 mod stops;
 
 pub use stops::StopPlace;
-use stops::is_said;
+use stops::{is_said, is_step};
 
 /// The most bytes of a program's name that are said.
 const MAX_NAME: usize = 60;
@@ -52,6 +52,8 @@ pub(super) struct Live {
     told: Option<u64>,
     /// The stop that the program was told to go on from.
     left: Option<u64>,
+    /// The stop whose calls the window shows, those of the thread looked at.
+    known: Option<u64>,
     /// The thread that the person chose at this stop, if they did.
     chosen: Option<i64>,
     ending: bool,
@@ -103,6 +105,7 @@ impl Live {
     /// The person looks at `thread` until the program stands anew.
     pub(super) fn look_at_thread(&mut self, thread: i64) {
         self.chosen = Some(thread);
+        self.known = None;
     }
 
     /// Asks the debugger for `order` at the stop `stop`.
@@ -170,6 +173,7 @@ impl App {
             state: State::Starting,
             told: None,
             left: None,
+            known: None,
             chosen: None,
             ending: false,
             text: Decoder::default(),
@@ -337,7 +341,7 @@ impl App {
             text += &format!("({lost} bytes of output are left out)\n");
         }
         let mut heard = Vec::new();
-        let mut failed = None;
+        let (mut failed, mut refused) = (None, false);
         for one in news {
             match one {
                 News::Output(OutputKind::Telemetry, _) => {}
@@ -351,6 +355,7 @@ impl App {
                     Answer::Failed(why) => {
                         // The program stands where it did, so the next key counts.
                         live.left = live.left.filter(|left| *left != told.stop);
+                        refused |= is_step(told.order);
                         failed = Some(oso_dap::limits::shown(&why, 1024));
                     }
                     _ => heard.push(told),
@@ -373,7 +378,11 @@ impl App {
         match state {
             State::Ended(over) => self.debugging_ended(at, &over, &errors),
             State::Standing(stand) => {
+                let stays = refused && live.told == Some(stand.number);
                 self.debug_stopped(at, &stand);
+                if stays {
+                    self.debug_stays(at, &stand);
+                }
                 self.debug_told(at, &stand, heard);
             }
             State::Running if !ran => self.debugger.live[at].goes = Some(Instant::now()),

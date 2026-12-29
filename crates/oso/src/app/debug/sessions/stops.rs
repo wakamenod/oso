@@ -6,6 +6,8 @@
 //! - The cursor goes to the innermost call whose file is a regular one under the root, and only while the
 //!   person is in a file of that project with no prompt open. In the debugger's window they stay there, and the
 //!   code beside it goes to the line.
+//! - A step that is refused leaves the program where it stood. What was asked before it, and told while the
+//!   program seemed to run, was let go and is asked for again.
 //! - What is told of an earlier stop, or of a thread no longer looked at, is let go.
 
 use std::path::Path;
@@ -24,6 +26,14 @@ pub(super) fn is_said(order: Order) -> bool {
     !matches!(
         order,
         Order::Threads | Order::Scopes { .. } | Order::Variables { .. }
+    )
+}
+
+/// Whether the program goes on by `order`.
+pub(super) fn is_step(order: Order) -> bool {
+    matches!(
+        order,
+        Order::Continue { .. } | Order::Next { .. } | Order::StepIn { .. } | Order::StepOut { .. }
     )
 }
 
@@ -106,6 +116,26 @@ impl App {
         self.editor.echo_withheld_text(said);
     }
 
+    /// A step was refused, and the session `at` stands at `stand` as before: the window says so again.
+    pub(super) fn debug_stays(&mut self, at: usize, stand: &Stand) {
+        let live = &self.debugger.live[at];
+        let (root, thread) = (live.root().to_owned(), live.thread(stand));
+        if live.known == Some(stand.number) {
+            let stopped = thread == stand.stopped.thread;
+            let why = if stopped {
+                words(stand.stopped.why)
+            } else {
+                ""
+            };
+            self.calls_stay(&root, why);
+            return self.show_debug_rows();
+        }
+        live.session.order(stand.number, Order::Threads);
+        if let Some(thread) = thread {
+            (live.session).order(stand.number, Order::Frames { thread, from: 0 });
+        }
+    }
+
     /// The calls of the thread that the person chose are known: shows them, and its line if it is in the
     /// project. The selection stays in the window.
     fn thread_chosen(&mut self, root: &Path, why: Why, thread: i64, calls: Vec<Call>, more: bool) {
@@ -144,6 +174,7 @@ impl App {
         let inside = calls.iter().position(|call| call.inside);
         let at = inside.and_then(|at| calls[at].place.clone());
         live.stands = at.clone().map(|at| (place.stop, at));
+        live.known = Some(place.stop);
         if live.chosen.is_some() {
             return self.thread_chosen(&root, place.why, place.thread, calls, more);
         }
