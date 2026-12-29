@@ -90,6 +90,8 @@ impl Row {
                 TestTool::Rspec => "rspec",
                 TestTool::Minitest => "minitest",
                 TestTool::Node { .. } | TestTool::Vitest { .. } | TestTool::Jest => "package.json",
+                // `dart test` gets the package's dependencies first if they are not up to date.
+                TestTool::Dart { .. } => "pubspec.yaml, may get packages",
             },
             program: command.program,
             words: command.words,

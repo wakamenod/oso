@@ -287,6 +287,10 @@ until there is something to run: a trusted project with a `pubspec.yaml` was vis
 
 ### Tests
 
+**Replaced by [ADR 0361](0361-running-builds-and-tests.md), step 6** (the author, 2026-12-29): the test at point is picked by its whole
+name, not by its line; files in `integration_test/` run nothing, and oso names `C-c c c`; the view and the keys are that ADR's. What
+follows is the plan as it was.
+
 - **`flutter test --machine`** in the package's directory, with a file, `FILE?line=N`, or nothing.
   At point, `N` is the nearest line above that starts with `test(`, `testWidgets(` or `group(`.
   With a Dart SDK alone, `dart test --reporter json`.

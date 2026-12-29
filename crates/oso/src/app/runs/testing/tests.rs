@@ -5,16 +5,14 @@
 
 use std::path::Path;
 
-use oso_core::buffer::{Buffer, Mode};
-use oso_core::editor::{Editor, NamedTest};
+use oso_core::editor::NamedTest;
 use oso_core::rope::Rope;
-use oso_core::syntax::{Defun, DefunKind, Defuns, Highlights};
 
 use super::super::offered::Row;
 use super::super::program::Program;
 use super::super::results::TestTool;
 use super::super::test_command::Not;
-use super::{Testing, Wanted, at_point, found, known_tests, past_indentation, why};
+use super::{Testing, Wanted, at_point, found, past_indentation, why};
 
 fn test(name: &str, range: std::ops::Range<usize>) -> NamedTest {
     NamedTest {
@@ -46,27 +44,6 @@ fn the_cursor_before_a_line_s_text_is_on_what_the_line_has() {
     assert_eq!([at(10), at(12), at(13)], [12, 12, 13]);
 }
 
-/// Else the key would say of a Dart test that it cannot run it, where it runs the last test again now.
-#[test]
-fn a_dart_file_is_one_with_no_tests_until_something_runs_them() {
-    let known = |mode| {
-        let text = "test('a', f)";
-        let mut buffer = Buffer::from_text("a", text);
-        buffer.set_mode(mode);
-        let revision = buffer.revision();
-        let mut defuns = Defuns::new();
-        let (range, name, kind) = (0..text.len(), 5..8, DefunKind::Case);
-        defuns.replace(0..text.len(), vec![Defun { range, name, kind }]);
-        assert!(buffer.take_highlights(revision, Highlights::new(text.len())));
-        assert!(buffer.take_defuns(revision, defuns));
-        let editor = Editor::with_buffer(buffer);
-        let id = editor.window().buffer();
-        assert_eq!(editor.named_tests(id).unwrap().len(), 1);
-        known_tests(&editor, id).unwrap().len()
-    };
-    assert_eq!([known(Mode::Dart), known(Mode::JavaScript)], [0, 1]);
-}
-
 /// A project in a directory of its own, removed at the end.
 struct Project(std::path::PathBuf);
 
@@ -84,7 +61,7 @@ impl Project {
     }
 
     fn row(&self, file: &str, wanted: &Wanted) -> Result<Row, Not> {
-        found(&self.0, &self.0.join(file), wanted, &[])
+        found(&self.0, &self.0.join(file), wanted, (None, &[]))
     }
 }
 
@@ -190,10 +167,11 @@ fn a_test_with_no_known_name_runs_nothing_in_any_language() {
         "a_spec.rb",
         "a.test.js",
         "a.ts",
+        "a_test.dart",
         "a.md",
     ] {
         for unnamed in [test("", 0..1), around.clone()] {
-            let runs = [".rs", ".go", ".py", ".rb", ".js", ".ts"]
+            let runs = [".rs", ".go", ".py", ".rb", ".js", ".ts", ".dart"]
                 .iter()
                 .any(|end| file.ends_with(end));
             let not = if runs { Not::Unnamed } else { Not::Language };

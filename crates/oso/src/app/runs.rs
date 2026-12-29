@@ -49,6 +49,7 @@ use crate::commands::runs::{COMPILE, REPLACE};
 
 mod choose;
 pub(in crate::app) mod clock;
+mod dart;
 mod debugged;
 mod ended;
 mod list;

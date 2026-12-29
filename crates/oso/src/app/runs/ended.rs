@@ -22,6 +22,9 @@ pub(super) fn tested(results: &Results, end: &End) -> Option<String> {
     let failed = results.failed > 0 || results.early > 0;
     let bad_end = matches!(end, End::Code(code) if *code != 0) || matches!(end, End::Signal(_));
     match end {
+        End::Code(code) if results.none == Some(*code) && results.none_ran() => {
+            Some("No test ran".to_owned())
+        }
         _ if failed && (bad_end || is_early(results, end)) => {
             Some(match (only, results.failures.as_slice()) {
                 (Some(only), _) if results.early + results.unbuilt == 0 => format!("{only} failed"),

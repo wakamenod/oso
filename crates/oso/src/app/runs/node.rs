@@ -249,7 +249,7 @@ fn path(parts: &[&str]) -> Result<String, Not> {
 /// `between` in between.
 ///
 /// It begins with `^`, so it is no option.
-fn pattern(names: &[&str], between: &str) -> Result<String, Not> {
+pub(super) fn pattern(names: &[&str], between: &str) -> Result<String, Not> {
     whole(names, " ")?;
     let names: Vec<String> = names.iter().map(|name| regex::escape(name)).collect();
     Ok(format!("^{}$", names.join(between)))

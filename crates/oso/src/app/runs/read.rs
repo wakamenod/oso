@@ -11,7 +11,8 @@
 //!   that began with `error`, `warning`, `note` or `help`. A place no word is told of is an error's.
 //! - Node's calls are places too, whatever signs their paths hold and also as a `file:` address, but none in
 //!   Node itself; and so is where it says a test is, `test at PATH:LINE:COLUMN`. jest's and vitest's are read
-//!   by the rules that the readers of their results go by ([`JEST_CALL`], [`vitest_call`]).
+//!   by the rules that the readers of their results go by ([`JEST_CALL`], [`vitest_call`]), and so are Dart's
+//!   ([`DART_CALL`], [`DART_FRAME`]).
 //! - Python's `File "PATH", line LINE` is a place too. The calls that led to one failure are told
 //!   as one's (`read/trace.rs`), and with each place goes the directory its tool said it is in.
 //! - Of a line, only its first [`MAX_LINE`] bytes are read. At most [`MAX_FOUND`] of each kind are
@@ -53,6 +54,14 @@ pub(super) const JEST_CALL: &str = concat!(
     r"^\s+at (?:(?:async )?|[^()]* \()",
     r"([^():]*[./][^():]*):([0-9]{1,7}):([0-9]{1,7})\)?$",
 );
+
+/// A call as Dart's `test` writes it, `test/a_test.dart 5:7  main.<fn>`: none in a package or in Dart itself,
+/// whose names have a colon.
+pub(super) const DART_CALL: &str = r"^\s*(\S[^:]*\.dart) ([0-9]{1,7}):([0-9]{1,7}) {2,}\S";
+
+/// A call as Dart itself writes it: `#0      main.<anonymous closure> (file:///w/a_test.dart:5:7)`.
+pub(super) const DART_FRAME: &str =
+    r"^\s*#[0-9]+\s+\S.*? \((file://.*):([0-9]{1,7}):([0-9]{1,7})\)\s*$";
 
 /// Where in `line` a call as vitest writes it, ` ❯ NAME PATH:5:13`, has its path, with the line and the
 /// column. A path with blanks is known only if it is `file`, whose failure is told.
@@ -99,6 +108,8 @@ struct Patterns {
     made: Option<Regex>,
     /// One as jest names a call.
     jest: Option<Regex>,
+    /// The two forms of a call in Dart.
+    dart: [Option<Regex>; 2],
     /// What a line that says how bad things are begins with, as rustc, cargo and `just` write it.
     head: Option<Regex>,
     /// What follows a place that says how bad it is.
@@ -116,6 +127,7 @@ impl Patterns {
             call: pattern(NODE_CALL),
             made: pattern(r"^test at ([^:]+):([0-9]{1,7}):([0-9]{1,7})$"),
             jest: pattern(JEST_CALL),
+            dart: [pattern(DART_CALL), pattern(DART_FRAME)],
             head: pattern(r"^(error|warning|note|help)(?:\[[^\]]*\])?:"),
             after: pattern(r"^[:,]?\s*(?i:(?:fatal )?(error)|(warning)|(note|info|help))\b"),
         }
@@ -239,15 +251,16 @@ impl Reader {
         }
     }
 
-    /// Adds the place that `line` names if Node, jest or vitest wrote it so, and says whether it is
+    /// Adds the place that `line` names if Node, jest, vitest or Dart wrote it so, and says whether it is
     /// read: one of Node's own code names none.
     fn script_s(&mut self, line: &str, of: Of, start: usize, out: &mut RunText) -> bool {
         let patterns = Arc::clone(&self.patterns);
-        for of_node in [&patterns.call, &patterns.made, &patterns.jest]
+        for form in [&patterns.call, &patterns.made, &patterns.jest]
             .into_iter()
+            .chain(&patterns.dart)
             .flatten()
         {
-            if let Some(call) = of_node.captures(line) {
+            if let Some(call) = form.captures(line) {
                 self.place(&call, 1, (RunSeverity::Error, of), start, out);
                 return true;
             }

@@ -1,14 +1,17 @@
-//! The program of a row, and which Python, vitest or jest runs a project's tests (ADR 0361, step 5).
+//! The program of a row, and which Python, vitest, jest or Dart runs a project's tests (ADR 0361, steps
+//! 5 and 6).
 //!
 //! Must not depend on: the editor, or how a process starts. It looks at the disk, so it is called off
 //! the UI thread.
 //!
 //! - A program is one of a few names that `PATH` finds, never one in the project, but for Python, whose
 //!   tests the project's own `.venv` runs, or for a worktree with none its main repository's; and for
-//!   vitest and jest, which are the project's own in `node_modules/.bin`.
+//!   vitest and jest, which are the project's own in `node_modules/.bin`. Dart's is that of the SDK which
+//!   its server is of (`flutter/find.rs`).
 //! - Nothing is passed over in silence. A `.venv` that fails a check, or a main repository that is not
 //!   trusted or does not record the worktree back, is a reason, and no other Python runs in its place.
-//! - Which one it is, is found again by the run's thread right before the start ([`Python::executable`]).
+//! - Which one it is, is found again by the run's thread right before the start ([`Python::executable`],
+//!   [`Dart::executable`]).
 
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -16,6 +19,8 @@ use std::path::{Path, PathBuf};
 use oso_platform::process::Executable;
 
 use super::python::above;
+use crate::app::flutter::find;
+use crate::app::flutter::near::Near;
 use crate::app::servers::{has_venv, interpreter, of_package};
 use crate::project::detect_root;
 
@@ -26,6 +31,17 @@ pub(in crate::app) enum Program {
     Named(&'static str),
     Python(Python),
     Package(Package),
+    Dart(Dart),
+}
+
+/// The `dart` program of the SDK for a package.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub(in crate::app) struct Dart {
+    path: PathBuf,
+    /// The package's directory, from which the SDK is looked for.
+    package: PathBuf,
+    /// `[flutter] sdk`, as it was then.
+    sdk: Option<String>,
 }
 
 /// A program of a package that the project has installed.
@@ -136,6 +152,54 @@ impl Package {
     }
 }
 
+impl Dart {
+    /// The one for the package in `package`, of the project whose real path is `root`; or why there is
+    /// none, for a person. `sdk` is `[flutter] sdk`, and `trusted` the roots that the person trusts now.
+    pub(super) fn of(
+        root: &Path,
+        package: &Path,
+        sdk: Option<&str>,
+        trusted: &[PathBuf],
+    ) -> Result<Self, String> {
+        let found = Self::found(root, package, sdk, trusted)?;
+        Ok(Self {
+            path: found.path().to_path_buf(),
+            package: package.to_path_buf(),
+            sdk: sdk.map(str::to_owned),
+        })
+    }
+
+    fn found(
+        root: &Path,
+        package: &Path,
+        sdk: Option<&str>,
+        trusted: &[PathBuf],
+    ) -> Result<Executable, String> {
+        if cfg!(not(unix)) {
+            return Err("dart is not started for tests on this system yet".into());
+        }
+        let mut passed = Vec::new();
+        let found = Near::at(package, trusted).sdk(sdk, root, &mut passed, find::dart);
+        let found = found.map_err(|why| [vec![why], passed].concat().join("; "))?;
+        Ok(found.executable)
+    }
+
+    /// The program itself for the project at `root`, looked for now, if it is still at the path
+    /// that `self` has.
+    pub(in crate::app) fn executable(
+        &self,
+        root: &Path,
+        trusted: &[PathBuf],
+    ) -> Result<Executable, String> {
+        let root = root.canonicalize().map_err(|error| error.to_string())?;
+        let now = Self::found(&root, &self.package, self.sdk.as_deref(), trusted)?;
+        if now.path() != self.path {
+            return Err("the project's Dart is another one now; ask for the tests again".into());
+        }
+        Ok(now)
+    }
+}
+
 impl Program {
     /// As a person would type it in a directory `depth` below the root.
     pub(super) fn typed(&self, depth: usize) -> String {
@@ -160,6 +224,7 @@ impl fmt::Display for Program {
             }
             Self::Python(Python::OnPath) => f.write_str(PYTHON),
             Self::Package(package) => f.write_str(&package.path()),
+            Self::Dart(dart) => write!(f, "{}", dart.path.display()),
         }
     }
 }

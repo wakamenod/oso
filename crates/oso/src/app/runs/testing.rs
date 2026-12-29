@@ -15,9 +15,9 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use oso_core::buffer::{Buffer, BufferId, Mode};
+use oso_core::buffer::{Buffer, BufferId};
 use oso_core::complete::Candidate;
-use oso_core::editor::{Editor, NamedTest, TestsAsked};
+use oso_core::editor::{NamedTest, TestsAsked};
 use oso_core::minibuffer::PromptId;
 use oso_core::rope::Rope;
 
@@ -26,7 +26,7 @@ use super::program::Program;
 use super::results::TestTool;
 use super::test_command::{Not, TestCommand, Which, test_command};
 use super::{App, Asked, NOT_TRUSTED, UserEvent};
-use super::{node, python, ruby};
+use super::{dart, node, python, ruby};
 use crate::commands::runs::COMPILE;
 
 /// What the host keeps of tests.
@@ -85,7 +85,7 @@ impl App {
             return self.editor.echo(NOT_TRUSTED);
         };
         let path = (self.editor.buffer(buffer)).and_then(|of| of.path().map(Path::to_path_buf));
-        let known = known_tests(&self.editor, buffer);
+        let known = self.editor.named_tests(buffer);
         let has_tests = path.as_deref().is_some_and(has_tests);
         if which != TestsAsked::All && has_tests && known.is_none() {
             return self
@@ -112,9 +112,10 @@ impl App {
         // All of them can be asked for where no file shows.
         let file = path.unwrap_or_else(|| self.editor.process_directory(buffer).join("-"));
         let trusted = self.trusted_roots();
+        let sdk = self.configuration.flutter().sdk.clone();
         self.look_on_thread(move |_, _| {
             let found = match trust.check() {
-                Ok(()) => found(&root, &file, &wanted, &trusted).map_err(why),
+                Ok(()) => found(&root, &file, &wanted, (sdk.as_deref(), &trusted)).map_err(why),
                 Err(_) => Err(NOT_TRUSTED.to_owned()),
             };
             UserEvent::RunTests(TestFound {
@@ -197,18 +198,10 @@ impl App {
     }
 }
 
-/// The tests in `buffer` that a command can be for. Dart's are found, but nothing runs them yet (ADR 0361,
-/// step 6): its files are as those with none.
-fn known_tests(editor: &Editor, buffer: BufferId) -> Option<Vec<NamedTest>> {
-    let known = editor.named_tests(buffer)?;
-    let is_dart = (editor.buffer(buffer)).is_some_and(|of| of.mode() == Mode::Dart);
-    Some(if is_dart { Vec::new() } else { known })
-}
-
 /// Whether oso reads the tests of files as `path`.
 fn has_tests(path: &Path) -> bool {
     let end = path.extension().and_then(|end| end.to_str());
-    matches!(end, Some("rs" | "go" | "py" | "rb")) || node::is_script(path)
+    matches!(end, Some("rs" | "go" | "py" | "rb" | "dart")) || node::is_script(path)
 }
 
 /// `cursor`, or where the text of its line begins if only blanks are before that: at the start of a
@@ -236,8 +229,13 @@ fn at_point(tests: &[NamedTest], cursor: usize) -> Option<usize> {
         .checked_sub(1)
 }
 
-/// The command for `wanted` from `file`, under `root`, as a row.
-fn found(root: &Path, file: &Path, wanted: &Wanted, trusted: &[PathBuf]) -> Result<Row, Not> {
+/// The command for `wanted` from `file`, under `root`, as a row; `sdk` is `[flutter] sdk`.
+fn found(
+    root: &Path,
+    file: &Path,
+    wanted: &Wanted,
+    (sdk, trusted): (Option<&str>, &[PathBuf]),
+) -> Result<Row, Not> {
     let real = root.canonicalize().map_err(|_| Not::Package)?;
     let which = match wanted {
         Wanted::One(test, _) => Which::One(test),
@@ -262,14 +260,17 @@ fn found(root: &Path, file: &Path, wanted: &Wanted, trusted: &[PathBuf]) -> Resu
     let of_python = || python::command(root, &real, file, which, trusted);
     let of_node = || node::command(root, &real, file, which);
     let of_ruby = || ruby::command(root, &real, file, which, line);
+    let of_dart = || dart::command(root, &real, file, which, (sdk, trusted));
     let (command, tests) = match test_command(root, file, which, &there) {
         _ if is_of("py") => of_python()?,
         _ if is_of("rb") => of_ruby()?,
         _ if node::is_script(file) => of_node()?,
+        _ if dart::is_dart(file) => of_dart()?,
         // A file of no language's asks for all of the project's.
         Err(Not::Package) if python::is_project(root, &real, file) => of_python()?,
         Err(Not::Package) if ruby::project(root, &real, file).is_some() => of_ruby()?,
         Err(Not::Package) if node::project(root, file).is_some() => of_node()?,
+        Err(Not::Package) if dart::project(root, file).is_some() => of_dart()?,
         command => {
             let command = command?;
             let tests = tool_of(&command, &real)?;
@@ -322,9 +323,9 @@ fn tool_of(command: &TestCommand, real: &Path) -> Result<TestTool, Not> {
 /// What the echo area says of tests for which there is no command.
 fn why(not: Not) -> String {
     let why = match not {
-        Not::Language => "oso runs the tests of Rust, Go, Python, Ruby and JavaScript files",
+        Not::Language => "oso runs the tests of Rust, Go, Python, Ruby, JavaScript and Dart files",
         Not::Package => {
-            "No Cargo.toml, go.mod, package.json, or file of a Python or Ruby project is above this file"
+            "No Cargo.toml, go.mod, package.json, pubspec.yaml, or file of a Python or Ruby project is above this file"
         }
         Not::Tests => "This file has no tests",
         Not::Unclear => {

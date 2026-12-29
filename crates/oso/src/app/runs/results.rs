@@ -1,5 +1,5 @@
 //! What a run of tests did (ADR 0361, step 4): how many passed, and each failure with its words and
-//! its place, from cargo's text, Go's JSON, or what Python's, Ruby's and JavaScript's tools write.
+//! its place, from cargo's text, Go's and Dart's JSON, or what Python's, Ruby's and JavaScript's tools write.
 //!
 //! Must not depend on: the editor, the file system, threads or processes; these are rules over
 //! text.
@@ -7,12 +7,13 @@
 //! - **A test writes what it likes,** so what is read here is what the tool's output says and no
 //!   proof. A caller goes by how the program ended first: a run that failed is never shown as passed.
 //! - Every list has a bound, and a line costs what it holds, whatever came before it.
-//! - Go's JSON holds text whose control characters are escaped, which the cleaning of the run's
-//!   output passes by: it is cleaned after it is read (`results/go.rs`).
+//! - Go's and Dart's JSON holds text whose control characters are escaped, which the cleaning of the
+//!   run's output passes by: it is cleaned after it is read (`results/go.rs`, `results/dart.rs`).
 
 use std::sync::Arc;
 
 mod cargo;
+mod dart;
 mod go;
 mod jest;
 mod minitest;
@@ -46,6 +47,10 @@ pub(in crate::app) enum TestTool {
         one: bool,
     },
     Jest,
+    /// Dart's, of the package in the directory `at`.
+    Dart {
+        at: String,
+    },
 }
 
 impl TestTool {
@@ -60,6 +65,7 @@ impl TestTool {
             Self::Node { file } => Reader::Node(Box::new(node::Reader::new(file.as_deref()))),
             Self::Vitest { one } => Reader::Vitest(Box::new(vitest::Reader::new(*one))),
             Self::Jest => Reader::Jest(Box::default()),
+            Self::Dart { at } => Reader::Dart(Box::new(dart::Reader::new(at))),
             Self::Go { at, module } => Reader::Go(Box::new(go::Reader::new(at, module))),
         }
     }
@@ -110,6 +116,8 @@ pub(crate) struct Results {
     pub(super) failures: Vec<Failure>,
     /// The test that ran, if it was one alone, whether it passed or failed.
     pub(super) only: Option<String>,
+    /// The code that the tool ends with when no test ran, if it has one for that.
+    pub(super) none: Option<i32>,
 }
 
 impl Results {
@@ -154,6 +162,7 @@ pub(in crate::app) enum Reader {
     Node(Box<node::Reader>),
     Vitest(Box<vitest::Reader>),
     Jest(Box<jest::Reader>),
+    Dart(Box<dart::Reader>),
 }
 
 impl Reader {
@@ -197,6 +206,7 @@ impl Reader {
                 text.lines().for_each(|line| jest.line(line));
                 show(text, None);
             }
+            Self::Dart(dart) => text.lines().for_each(|line| dart.line(line, show)),
             Self::Go(go) => text.lines().for_each(|line| go.line(line, show)),
         }
     }
@@ -212,6 +222,7 @@ impl Reader {
             Self::Node(node) => (node.finish(), String::new()),
             Self::Vitest(vitest) => (vitest.finish(), String::new()),
             Self::Jest(jest) => (jest.finish(), String::new()),
+            Self::Dart(dart) => dart.finish(),
             Self::Go(go) => go.finish(),
         }
     }
@@ -276,6 +287,8 @@ fn place_at(text: &str) -> Option<Place> {
 #[cfg(test)]
 mod tests;
 
+#[cfg(test)]
+mod dart_tests;
 #[cfg(test)]
 mod node_tests;
 #[cfg(test)]

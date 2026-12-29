@@ -53,6 +53,9 @@ pub(in crate::app) const MAX_SYNC_OUTPUT: usize = 32 * 1024 * 1024;
 #[cfg(test)]
 pub(in crate::app) const MAX_SYNC_OUTPUT: usize = 256 * 1024;
 
+/// The variables that `dart` gets besides: where its packages are kept, and come from.
+const DART_VARIABLES: [&str; 2] = ["PUB_CACHE", "PUB_HOSTED_URL"];
+
 /// What the UI thread asks of a command that runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in crate::app) enum Control {
@@ -91,8 +94,8 @@ pub(in crate::app) enum What {
         file: PathBuf,
         trust: TrustedRoot,
     },
-    /// The program `program`, one of oso's own few names or the project's Python, vitest or jest, with `words`, which a file of a project
-    /// that the person trusts named (ADR 0361).
+    /// The program `program`, one of oso's own few names or the project's Python, vitest, jest or Dart,
+    /// with `words`, which a file of a project that the person trusts named (ADR 0361).
     Named {
         program: Program,
         words: Vec<String>,
@@ -333,6 +336,7 @@ fn program(what: &What, shell: Executable) -> Result<(Executable, Vec<OsString>)
             let program = match program {
                 Program::Named(name) => trusted_program(name, trust)?,
                 Program::Package(package) => package.executable(trust.path())?,
+                Program::Dart(dart) => dart.executable(trust.path(), trusted)?,
                 Program::Python(python) => match python.executable(trust.path(), trusted)? {
                     Some(program) => program,
                     None => trusted_program(PYTHON, trust)?,
@@ -381,7 +385,14 @@ fn dev_tool(_: &str) -> Option<Executable> {
 fn spawn(start: &Start) -> Result<Long, String> {
     let found = find_shell(&start.settings).map_err(|e| format!("no shell: {e}"))?;
     let (executable, args) = program(&start.what, found.executable)?;
-    let inherit = shell::inherit(&start.settings.env);
+    let mut inherit = shell::inherit(&start.settings.env);
+    if let What::Named {
+        program: Program::Dart(_),
+        ..
+    } = &start.what
+    {
+        inherit.extend(DART_VARIABLES.map(str::to_owned));
+    }
     let inherit: Vec<&str> = inherit.iter().map(String::as_str).collect();
     let set = [
         ("SHELL", found.path.as_os_str()),
