@@ -3,13 +3,13 @@
 //! Must not depend on: a decoder or who draws.
 
 use super::{
-    Arc, Drawings, Drawn, Duration, Folder, Instant, Key, Kind, Look, NO_PICTURE, OLD_AFTER, Shows,
-    thread,
+    Arc, Drawings, Drawn, Duration, Folder, Id, Instant, Kind, Look, NO_PICTURE, OLD_AFTER, On,
+    Shows, thread,
 };
 use crate::saver::tests::Scratch;
 
-fn key() -> Key {
-    ("Card".into(), 0)
+fn key() -> Id {
+    (On::Mac, ("Card".into(), 0))
 }
 
 /// A look at the first state of the files, with nothing about to be drawn.
@@ -50,6 +50,31 @@ fn the_old_picture_stays_until_the_new_one_is_decoded_and_is_old_after_a_while()
     );
     assert_eq!(drawing.arrived(), first);
     assert_eq!(drawing.shows(at(now + OLD_AFTER)), Shows::Picture);
+}
+
+#[test]
+fn an_iphones_picture_is_beside_the_macs_and_its_first_waits_for_the_simulator() {
+    let (mut all, now) = (Drawings::default(), Instant::now());
+    let iphone = (On::IPhone, key().1);
+    all.drew(key(), Drawn::Picture("mac.png".into()), None);
+    all.began(iphone.clone(), now, 0);
+    let drawing = all.get_mut(&iphone).unwrap();
+    drawing.waits(true);
+    assert_eq!(drawing.shows(at(now)), Shows::Starting);
+    drawing.waits(false);
+    assert_eq!(drawing.shows(at(now)), Shows::Drawing);
+    drawing.waits(true);
+    // Stopped, it waits for nothing, and nor does the next at first.
+    drawing.stopped();
+    assert_eq!(drawing.shows(at(now)), Shows::Nothing);
+    all.began(iphone.clone(), now, 0);
+    assert_eq!(all.get(&iphone).unwrap().shows(at(now)), Shows::Drawing);
+    all.drew(iphone.clone(), Drawn::Picture("iphone.png".into()), None);
+    for (id, name) in [(key(), "mac.png"), (iphone, "iphone.png")] {
+        let drawing = all.get_mut(&id).unwrap();
+        drawing.arrived();
+        assert_eq!(drawing.shown().unwrap().path, std::path::Path::new(name));
+    }
 }
 
 #[test]
@@ -247,7 +272,7 @@ fn a_checked_picture_that_is_decoded_after_its_build_failed_comes_beside_the_rea
 
     // Another preview has none of it.
     let mut all = failed();
-    let other: Key = ("Other".into(), 0);
+    let other: Id = (On::Mac, ("Other".into(), 0));
     all.began(other.clone(), now, 0);
     let drawing = all.get_mut(&other).unwrap();
     assert_eq!((drawing.arrived(), drawing.shown()), (None, None));
@@ -289,10 +314,16 @@ fn a_folder_goes_once_no_picture_of_it_is_held() {
     let mut all = Drawings::default();
     for (name, file) in [("a", "a.png"), ("b", "b.png")] {
         let drawn = Drawn::Picture(path.join(file));
-        all.drew((name.into(), 0), drawn, Some(Arc::clone(&folder)));
+        all.drew(
+            (On::Mac, (name.into(), 0)),
+            drawn,
+            Some(Arc::clone(&folder)),
+        );
     }
     drop(folder);
-    all.get_mut(&("a".into(), 0)).unwrap().failed("no".into());
+    all.get_mut(&(On::Mac, ("a".into(), 0)))
+        .unwrap()
+        .failed("no".into());
     assert!(path.exists());
     drop(all.clear());
     let until = Instant::now() + Duration::from_secs(10);

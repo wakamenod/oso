@@ -91,6 +91,7 @@ selection stays in the code. The chosen preview is the one the cursor is in, els
 | `preview-visit` | `RET` | Go to it in the code |
 | `preview-refresh` | `g` | Draw it again |
 | `preview-dark` | `d` | Dark mode, or light mode again |
+| `preview-iphone` | `i` | The iPhone's look, or the Mac's again |
 | `preview-whole-screen` | `z` | The whole screen a small view stands on, or the view alone |
 | `preview-save-picture` | `s` | Save the PNG |
 | `quit-window` | `q` | Close the window |
@@ -134,7 +135,7 @@ the iPhone's look, or when the app does not build for the Mac. Both use the proj
 changed copy of the one file, so the file itself stays as it is:
 
 - **On the Mac:** a process with no window draws the view and ends.
-- **In a simulator:** the app's copy shows the view, and oso takes the picture there.
+- **In a simulator:** the app's copy shows the view there, with no window on the Mac, writes the picture and ends.
 
 Both drew all 29 previews of a real sample app on 2026-12-26. Two of them, a shop, show only that they wait for the App
 Store. "SwiftUI's drawing" below says what each starts and writes.
@@ -267,7 +268,7 @@ is no different, and without the note the next number is far above all before it
   overlay makes Xcode compile all as well, but it left 34 to 40 MB for good each time, mostly module caches.
 - **The flag comes beside those of the project** and of its packages, which stay: tried with settings in the project and
   in a `Package.swift`.
-- **A build folder is for one project and one scheme,** always for Debug and the Mac. Whoever builds holds the folder's
+- **A build folder is for one project, one scheme and one device,** the Mac or the iPhone, always for Debug. Whoever builds holds the folder's
   lock from before the number is read until after it is written, so two osos never have the same one.
 
 **What is not known**
@@ -275,7 +276,7 @@ is no different, and without the note the next number is far above all before it
 - **A project with packages from the network.** One with a package from a `file:` address was built.
 - **What else macOS may save for a previewed app** through services of its own, such as window state, web data and recent
   documents.
-- **Memory,** for the build and for the simulator. **From an edit to its picture** in the simulator.
+- **Memory,** for the build and for the simulator.
 
 **The picture**
 
@@ -301,7 +302,8 @@ is no different, and without the note the next number is far above all before it
   project's `Package.resolved`. `-disableAutomaticPackageResolution` keeps a drawing from changing those. Without that file,
   or with one that no longer fits, the build fails, and oso says to build the project in Xcode once.
 - **Before oso makes its simulator,** once: the question names the device and the iOS version, and says that it takes
-  1.6 GB or more. oso downloads no runtime. If none fits, it says so.
+  about 2 GB. oso downloads no runtime. If none fits, it says so. If the person did something else since the drawing
+  began, no question opens, and `g` asks. If another iOS is the newest by the time of the `y`, oso asks again.
 
 **What oso runs and writes**
 
@@ -313,7 +315,7 @@ is no different, and without the note the next number is far above all before it
   ID, `<the app's ID>.oso-preview.plist`, although the copy has an empty home folder. oso does not delete it (accepted by
   the author, 2026-12-27). The settings of the real app are in another file.
 - **The drawing program comes with oso as source** and is compiled once for each Xcode version. The last two are kept (the
-  author, 2026-12-27).
+  author, 2026-12-27). The iPhone has a program of its own, and its last two are kept too.
 - **The compiler's sandbox for macros stays on.** The trial had to turn it off, as a sandbox was around its whole build.
   So oso puts none around the build: it is the build the person would start.
 - **oso writes only in its own state directory,** `previews/`: one build directory for each project, the changed copy,
@@ -345,15 +347,41 @@ is no different, and without the note the next number is far above all before it
   come with step 8b. It stays that one until it is deleted, also if a newer iOS is installed. If its own iOS is gone, the
   next question is for a new one, which takes its place.
 - **`i` shows the list's SwiftUI previews as on the iPhone,** and `i` again as on the Mac. An app that does not build for the
-  Mac goes to the simulator by itself, after the one question (the author, 2026-12-29). Both come with step 7b.
+  Mac goes to the simulator by itself, after the one question (the author, 2026-12-29).
+  - The Mac's and the iPhone's pictures are kept apart, so going back draws nothing if the code is the same.
+  - For an app that does not build for the Mac, `i` says so and changes nothing. oso remembers it until it ends.
 - **One oso at a time uses it** (the author, 2026-12-29). Every oso of a person shares the state directory, and so the
   simulator. The one that uses it holds a lock, from before the start until after the shutdown. Another says that it is
   in use, and starts, shuts down and deletes nothing. A crash lets go of the lock.
-- **It starts at the first iOS drawing,** never at `preview-open` alone or for a Mac preview, and with no window.
+- **It starts at the first iOS drawing,** never at `preview-open` alone or for a Mac preview, and with no window. It turns
+  on while the app is built, and the window says so if the build is done first.
 - **It is shut down** 10 minutes after the last drawing, when the last preview window closes, and at oso's exit. After a
   crash, oso's next start shuts it down.
 - `M-x preview-delete-simulator` (`Person`) deletes it, after a question, and shuts it down first.
-- **One trace stays outside:** the runtime's "last used" time, which all device sets share.
+- **Traces stay outside:** the runtime's "last used" time, which all device sets share, and a folder of the simulator's logs
+  in `~/Library/Logs/CoreSimulator`, named by its UDID. oso does not delete them.
+
+**The picture in the simulator** (step 7b)
+
+- **`simctl` does not say how the program ended:** it gives 0 for a crash too, and not all that was written. So the program
+  writes its errors to a file in oso's folder, and what counts is whether the picture is there.
+- **A small view is measured and drawn without the safe area,** the room at the screen's top and bottom. In a first trial
+  on 2026-12-29 that room, 96 points, stayed blank in each small picture; in a later one it was gone. The whole screen
+  keeps it.
+- **A picture is taken when two in a row, 0.1 s apart, are the same,** with the app's animations off, and after 0.7 s at the
+  latest. In the first trial the glass of a tab bar was still half light in the dark picture. With this wait it was dark, in
+  the one drawing tried. No sign was found that says when the system has drawn it.
+- What comes after the first picture has 4 s here, as each of the four waits so.
+- **After an edit the file is built alone first,** as on the Mac.
+
+**Measured with this code on 2026-12-29,** once and with a small app, on a busy machine:
+
+- 35 s to the first picture, with the simulator's making, its first start (about 22 s) and the first build in it.
+- 5 s for another preview, of which 2.3 s are the program with its four pictures.
+- 4.4 and 4.0 s from an edit to its quick picture, and 9.6 and 11.1 s until the whole build had shown that it was right.
+- 14.5 s after the simulator was off. Its later start took about 6 s of it.
+- 5.3 s for a program that hangs in dark mode. As with one that crashes there, its light pictures were kept.
+- 2.0 GB of disk. The memory was not measured.
 
 ### Compose's drawing (step 5)
 
@@ -397,8 +425,6 @@ android --no-metrics preview render --daemon --format json --fqn FUNCTION --outp
   process group of a drawing of oso's and started while that ran. `android preview release` would end one that is not, so
   oso does not use it. One of oso's that the person's own `android` also uses does end, and that starts another.
 - **Else they end by themselves,** Gradle and the renderer after 10 idle minutes, also after a crash of oso.
-
-Before step 6 or 7 lands, `security.md` gets what that step starts, writes and signals.
 
 ### Steps
 

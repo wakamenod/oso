@@ -1,9 +1,10 @@
-//! Drawing a Swift file's previews on the Mac (ADR 0360, step 6): the question that names the scheme
+//! Drawing a Swift file's previews on the Mac and as on an iPhone (ADR 0360, steps 6 and 7): the question that names the scheme
 //! or asks for one, the picture below the list, another scheme after one that gives no app, a stop,
 //! a package that is in no Xcode project, and the picture of a saved file built alone with its marks.
 //!
 //! Must not depend on: Xcode, or logic a lower layer can test. A shell script this flow writes stands
-//! in for `xcrun`, and another for the drawing program: nothing is built, signed or reached.
+//! in for `xcrun`, another for `simctl` and another for the drawing program: nothing is built, signed or
+//! reached, and no simulator is made or started.
 
 use std::fs;
 use std::path::PathBuf;
@@ -29,16 +30,21 @@ here=$(dirname "$0")
 case "$*" in *-driver-print-jobs*) cat "$here/jobs"; exit ;; esac
 case "$1 $2" in
 "swiftc --version") echo "Swift 1 of a test" ;;
+"--sdk iphonesimulator") while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done; echo phone > "$out" ;;
 swiftc*) while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done
     printf '#!/bin/sh\ncp "%s/$(cat "$1").bmp" "$3"; cd "%s"; cp whole.bmp "$5"; cp dark.bmp "$6"; exit 0\n' "$here" "$here" > "$out"
     chmod 700 "$out" ;;
 "swift-frontend "*|"clang "*) while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done
     echo blue > "$out" ;;
 xcodebuild*)
+    case "$*" in *"platform=iOS Simulator"*) on=iphone ;; *) on=mac ;; esac
     while [ $# -gt 0 ]; do case $1 in -scheme) of=$2;; -derivedDataPath) data=$2;; esac; shift; done
     echo "$of $$" >> "$here/log"
     case $(cat "$here/mode") in slow) sleep 60; echo late >> "$here/log";;
-        broken) echo "error: a word too many"; exit 65;; esac
+        broken) echo "error: a word too many"; exit 65;;
+        iphone) [ $on = mac ] && { echo "xcodebuild: error: Unable to find a destination matching it:"; exit 70; };; esac
+    if [ $on = iphone ]; then app="$data/Build/Products/Debug-iphonesimulator/App.app"; mkdir -p "$app"
+        echo app > "$app/App"; echo code > "$app/App.debug.dylib"; echo plist > "$app/Info.plist"; exit 0; fi
     products="$data/Build/Products/Debug"; mkdir -p "$products"
     [ "$of" = Tool ] && exit 0
     app="$products/App.app/Contents"; mkdir -p "$app/MacOS"
@@ -68,7 +74,11 @@ impl Flow {
         let xcrun = scratch.write("tool/xcrun", XCRUN.as_bytes());
         set_mode(&xcrun, 0o755);
         started_once(&xcrun);
+        let simctl = scratch.write("tool/simctl", SIMCTL.as_bytes());
+        set_mode(&simctl, 0o755);
+        started_once(&simctl);
         scratch.write("tool/mode", b"draws");
+        scratch.write("tool/green.bmp", &bmp(SIZE, GREEN));
         scratch.write("tool/red.bmp", &bmp(SIZE, RED));
         scratch.write("tool/blue.bmp", &bmp(SIZE, BLUE));
         let file = scratch.write("proj-swift/Sources/Card.swift", CODE.as_bytes());
@@ -93,9 +103,11 @@ impl Flow {
 
     fn start(&self) -> App {
         let xcrun = self.scratch.path().join("tool/xcrun");
+        let simctl = self.scratch.path().join("tool/simctl");
         let state = self.scratch.path().join("state");
         let env = [
             ("OSO_DEV_XCRUN", xcrun.as_os_str()),
+            ("OSO_DEV_SIMCTL", simctl.as_os_str()),
             ("OSO_STATE_DIR", state.as_os_str()),
         ];
         let mut app = App::start_with_file_config_and_env(
@@ -340,19 +352,112 @@ fn d_shows_the_dark_picture_and_goes_back() {
     });
 }
 
-/// `simctl` for a set of oso's own: a device is a file in the set, named by its UDID, that says its state.
+/// `simctl` for a set of oso's own: a device is a file in the set, named by its UDID, that says its state. It
+/// starts as long as there is a file `boots`, and what is launched in it draws a green picture.
 const SIMCTL: &str = r#"#!/bin/sh
 [ $# = 0 ] && exit
-echo "$*" >> "$(dirname "$0")/calls"
+here=$(cd "$(dirname "$0")" && pwd); echo "$*" >> "$here/calls"
 [ "$2" = --set ] && cd "$3" || exit 9
 case $4 in
-list) printf '{"devices":{"R":['
+create) echo Shutdown > 0A1B2C3D-0000-4000-8000-00000000000A; echo 0A1B2C3D-0000-4000-8000-00000000000A ;;
+boot) echo Booted > "$5" ;;
+bootstatus) while [ -e "$here/boots" ]; do sleep 0.05; done ;;
+launch) cp "$here/green.bmp" "${11}" ;;
+list) [ "$6" = runtimes ] && { echo '{"runtimes":[{"platform":"iOS","name":"iOS 26.5","identifier":"R",
+        "supportedDeviceTypes":[{"name":"iPhone 17","identifier":"K"}]}]}'; exit; }
+    printf '{"devices":{"R":['
     for of in *; do [ -f "$of" ] && printf '{"udid":"%s","name":"n","state":"%s"}' "$of" "$(cat "$of")"; done
     echo ']}}' ;;
 shutdown) echo Shutdown > "$5" ;;
 delete) rm "$5" ;;
 esac
 "#;
+
+/// `i` shows the iPhone's look, in a simulator that oso makes after a question, and `i` again the Mac's, which draws
+/// nothing. Once no window shows the list, the simulator is shut down.
+#[test]
+#[ignore = "opens a window; run with `just e2e`"]
+#[cfg(target_os = "macos")]
+fn i_shows_the_iphones_look_and_goes_back() {
+    let flow = Flow::new("previews-iphone", &["Shop"]);
+    let calls = |verb: &str| {
+        let calls = fs::read_to_string(flow.scratch.path().join("tool/calls")).unwrap_or_default();
+        calls
+            .lines()
+            .filter(|call| call.split(' ').nth(3) == Some(verb))
+            .count()
+    };
+    let boots = flow.scratch.write("tool/boots", b"");
+    let mut app = flow.start();
+    app.run_command("preview-open", None).unwrap();
+    asks(&mut app, "oso builds its scheme Shop");
+    app.send_keys("y");
+    wait_for_colour(&mut app, RED);
+    assert_eq!(calls("list"), 0, "the Mac's needs no simulator");
+
+    let question =
+        "Make a simulator for previews, iPhone 17 with iOS 26.5? It takes about 2 GB of disk.";
+    app.send_keys("C-x o i");
+    asks(&mut app, question);
+    app.send_keys("n");
+    list_says(&mut app, "Not drawn yet · g draws it · iPhone");
+    assert_eq!((calls("create"), flow.log().len()), (0, 1));
+    app.send_keys("g");
+    asks(&mut app, question);
+    app.send_keys("y");
+    list_says(&mut app, "Starting the simulator… C-g ends it");
+    fs::remove_file(boots).unwrap();
+    wait_for_colour(&mut app, GREEN);
+    list_says(&mut app, "iPhone · i goes back");
+    flow.wait_for_builds(2);
+
+    app.send_keys("i");
+    wait_for_colour(&mut app, RED);
+    app.wait_for("no mark", |state| {
+        !state["text"].to_string().contains("iPhone")
+    });
+    app.send_keys("i");
+    wait_for_colour(&mut app, GREEN);
+    flow.wait_for_builds(2);
+    assert_eq!(
+        (calls("create"), calls("launch"), calls("shutdown")),
+        (1, 1, 0)
+    );
+
+    app.send_keys("q");
+    let until = Instant::now() + Duration::from_secs(20);
+    while calls("shutdown") == 0 && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(calls("shutdown"), 1);
+}
+
+/// An app that does not build for the Mac is drawn as on the iPhone by itself, after the one question.
+#[test]
+#[ignore = "opens a window; run with `just e2e`"]
+#[cfg(target_os = "macos")]
+fn an_app_for_the_iphone_alone_is_drawn_there_by_itself() {
+    let flow = Flow::new("previews-iphone-only", &["Shop"]);
+    flow.mode("iphone");
+    let mut app = flow.start();
+    app.run_command("preview-open", None).unwrap();
+    asks(&mut app, "oso builds its scheme Shop");
+    app.send_keys("y");
+    asks(&mut app, "Make a simulator for previews");
+    app.send_keys("y");
+    wait_for_colour(&mut app, GREEN);
+    app.send_keys("C-x o");
+    let state = list_says(&mut app, "iPhone");
+    assert!(!state["text"].to_string().contains("goes back"));
+    app.send_keys("i");
+    app.wait_for("no Mac", |state| {
+        (state["echo"].as_str()).is_some_and(|echo| echo.contains("does not build for the Mac"))
+    });
+    // The Mac's was tried once.
+    flow.wait_for_builds(2);
+    app.send_keys("g");
+    flow.wait_for_builds(3);
+}
 
 /// `preview-delete-simulator` asks, shuts down what is on in oso's own set and deletes it. With no such set it
 /// starts nothing.

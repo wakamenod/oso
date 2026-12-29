@@ -5,9 +5,11 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Instant;
 
 use super::compose::Handle;
-use super::picture::{Ended, Folder, Key};
+use super::picture::{Ended, Folder, Key, On, Tells};
+use crate::app::App;
 use crate::git::TrustedRoot;
 
 const NONE: &str = "oso draws SwiftUI previews on macOS only.";
@@ -55,6 +57,7 @@ pub(super) struct Job {
     pub(super) key: Key,
     pub(super) scale: u8,
     pub(super) edited: Option<PathBuf>,
+    pub(super) on: On,
 }
 
 #[derive(Default)]
@@ -70,10 +73,24 @@ impl Place {
 pub(super) fn start(
     _: Job,
     _: Arc<Place>,
-    _: impl Fn(PathBuf, Arc<Folder>) + Send + 'static,
+    _: impl Fn(Tells) + Send + 'static,
     _: impl FnOnce(Ended, Option<Arc<Folder>>) + Send + 'static,
 ) -> Result<Arc<Handle>, String> {
     Err(NONE.into())
 }
 
 pub(in crate::app) fn sweep_after_start() {}
+
+/// oso makes no simulator here.
+impl App {
+    #[expect(clippy::unused_self, reason = "it is asked on every system")]
+    pub(super) const fn simulator_used(&self, _: On) {}
+
+    #[expect(clippy::unused_self, reason = "it is asked on every system")]
+    pub(super) const fn simulator_ends(&self) -> Option<Instant> {
+        None
+    }
+
+    #[expect(clippy::unused_self, reason = "it is asked on every system")]
+    pub(super) const fn simulator_due(&self, _: Instant) {}
+}

@@ -734,8 +734,11 @@ mod tests {
         "preview-save-picture",
         "preview-whole-screen",
         "preview-dark",
+        "preview-iphone",
         "preview-draw-project",
         "preview-use-scheme",
+        #[cfg(target_os = "macos")]
+        "preview-make-simulator",
         #[cfg(target_os = "macos")]
         "preview-delete-simulator",
         #[cfg(target_os = "macos")]

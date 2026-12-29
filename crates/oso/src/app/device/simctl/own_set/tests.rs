@@ -52,7 +52,8 @@ fn every_call_names_the_set_first() {
     assert_eq!(set.devices(&handle), Ok(Vec::new()));
     let made = set.create("oso previews", &model, &handle).unwrap();
     assert_eq!(made, phone());
-    set.turn_on(&made, &handle).unwrap();
+    set.start(&made, &handle).unwrap();
+    set.wait(&made, &handle).unwrap();
     set.shut_down(&made, &handle).unwrap();
     set.delete(&made, &handle).unwrap();
     let log = fs::read_to_string(scratch.0.join("fake.log")).unwrap();

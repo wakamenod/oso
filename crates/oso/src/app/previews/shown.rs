@@ -13,7 +13,7 @@ use oso_core::buffer::Mode;
 use oso_core::display_map::Block;
 
 use super::List;
-use super::picture::{Drawing, Drawn, Folder, Key, Kind, Picture, Shows};
+use super::picture::{Drawing, Drawn, Folder, Id, Kind, On, Picture, Shows};
 use crate::app::App;
 use crate::app::draw::{Room, ThumbDrawn, block_key, room_of};
 use crate::app::inline_images::InlineSize;
@@ -28,6 +28,9 @@ const NO_DARK: &str = "There is no dark picture";
 /// And in a Compose list, where the code says what `android` draws.
 const OWN_SIZE: &str = "`android` draws a Compose preview at its own size";
 const ANNOTATE: &str = "For a dark Compose preview, put @PreviewLightDark above the function";
+const NO_IPHONE: &str = "A Compose preview is not drawn on an iPhone";
+const IPHONE_ONLY: &str =
+    "The app does not build for the Mac: its previews show on the iPhone alone";
 /// The least of the window's height a picture may take; past the window, it scrolls.
 const LEAST: f32 = 0.4;
 
@@ -49,7 +52,7 @@ impl List {
 
 impl App {
     /// The drawing of the preview `key` gave `drawn`, in `folder`.
-    pub(super) fn preview_drawn(&mut self, key: Key, drawn: Drawn, folder: Option<Arc<Folder>>) {
+    pub(super) fn preview_drawn(&mut self, key: Id, drawn: Drawn, folder: Option<Arc<Folder>>) {
         let Some(list) = &mut self.previews.list else {
             return;
         };
@@ -58,7 +61,7 @@ impl App {
     }
 
     /// The drawing of the preview `key` goes on, and gave the picture at `path`, to be checked.
-    pub(super) fn preview_checks(&mut self, key: Key, path: PathBuf, folder: Arc<Folder>) {
+    pub(super) fn preview_checks(&mut self, key: Id, path: PathBuf, folder: Arc<Folder>) {
         let list = self.previews.list.as_mut();
         if let Some((read, gone)) = list.and_then(|list| list.drawings.checks(key, path, folder)) {
             self.read_picture(Some(read), gone);
@@ -90,7 +93,7 @@ impl App {
             reason = "a scale factor fits an f32"
         )]
         let scale = view.window.scale_factor() as f32;
-        let (buffer, key) = (list.buffer, list.choice.key());
+        let (buffer, key) = (list.buffer, list.chosen());
         let Some(room) = room_of(&self.editor, grid, scale, buffer) else {
             return;
         };
@@ -130,7 +133,7 @@ impl App {
     }
 
     /// Fits the new picture of `key`, so that it is decoded, and shows it once it is.
-    fn take_coming(&mut self, key: &Key, (room, rows): (Room, usize)) {
+    fn take_coming(&mut self, key: &Id, (room, rows): (Room, usize)) {
         let Some(list) = &mut self.previews.list else {
             return;
         };
@@ -176,7 +179,7 @@ impl App {
 
     /// Turns the picture of `key` that shows to the kind the person wants, once that is decoded, so
     /// that nothing blinks between them.
-    fn turn_shown(&mut self, key: &Key, (room, rows): (Room, usize)) {
+    fn turn_shown(&mut self, key: &Id, (room, rows): (Room, usize)) {
         let Some(list) = &mut self.previews.list else {
             return;
         };
@@ -231,7 +234,7 @@ impl App {
         };
         *turned = !*turned;
         let (is_on, wants) = (*turned, *wants);
-        let shown = (list.choice.key())
+        let shown = (list.chosen())
             .and_then(|key| list.drawings.get(&key))
             .and_then(Drawing::shown);
         match shown {
@@ -247,12 +250,49 @@ impl App {
         self.request_redraw();
     }
 
+    /// Whether `list`'s app builds for the iPhone and not for the Mac, as far as is known.
+    pub(super) fn is_iphone_only(&self, list: &List) -> bool {
+        let only = &self.previews.draws.iphone_only;
+        (list.target.as_ref()).is_some_and(|target| only.contains(target))
+    }
+
+    /// Shows the list's previews as on an iPhone, or as on the Mac again. Each has its own pictures, and the
+    /// chosen one is drawn if it has none of the code as it is.
+    pub(super) fn turn_iphone(&mut self) {
+        let Some(list) = &self.previews.list else {
+            return;
+        };
+        if (self.editor.buffer(list.of)).is_some_and(|file| file.mode() == Mode::Kotlin) {
+            return self.editor.echo(NO_IPHONE);
+        }
+        if let Err(why) = self.drawn_for(list) {
+            return self.editor.echo(why);
+        }
+        if self.is_iphone_only(list) {
+            return self.editor.echo(IPHONE_ONLY);
+        }
+        let on = match list.on {
+            On::Mac => On::IPhone,
+            On::IPhone => On::Mac,
+        };
+        if let Some(list) = &mut self.previews.list {
+            list.on = on;
+        }
+        let running = self.previews.draws.running.as_ref();
+        if running.is_some_and(|running| running.on != on) {
+            self.stop_drawing();
+        }
+        self.previews.draws.edited = None;
+        self.preview_chosen();
+        self.request_redraw();
+    }
+
     /// The thumbnail of the chosen preview's picture that shows next, to be decoded before it does: a
     /// new one, or another kind of the one that shows.
     pub(in crate::app) fn coming_preview(&self) -> Option<u64> {
         let list = self.previews.list.as_ref()?;
         self.columns_of(list.buffer)?;
-        let drawing = list.drawings.get(&list.choice.key()?)?;
+        let drawing = list.drawings.get(&list.chosen()?)?;
         let next = drawing.coming().or(drawing.shown())?;
         match self.images.inline_size(next.owner, &next.file(list.wants)) {
             InlineSize::Read { serial, .. } => Some(serial),
@@ -265,7 +305,7 @@ impl App {
         let Some(list) = &self.previews.list else {
             return;
         };
-        let drawing = (list.choice.key()).and_then(|key| list.drawings.get(&key));
+        let drawing = (list.chosen()).and_then(|key| list.drawings.get(&key));
         let is_old = |shows| matches!(shows, Shows::Old | Shows::Stale | Shows::Failed(_));
         let Some(drawing) = drawing.filter(|d| is_old(d.shows(self.look(list)))) else {
             return;

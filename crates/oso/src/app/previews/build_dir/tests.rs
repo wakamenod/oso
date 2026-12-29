@@ -12,7 +12,8 @@ fn a_project_and_a_scheme_have_one_that_stays() {
     let scratch = Scratch::new("preview-dir-stays");
     let state = scratch.path().join("state");
     PrivateDir::open(&state).unwrap();
-    let take = |project: &str, scheme: &str| BuildDir::take(&state, Path::new(project), scheme);
+    let take =
+        |project: &str, scheme: &str| BuildDir::take(&state, Path::new(project), scheme, On::Mac);
     let first = take("/a/App", "App").unwrap();
     let data = first.data();
     let others = [
@@ -33,12 +34,12 @@ fn a_number_that_was_left_is_never_used_again() {
     let scratch = Scratch::new("preview-dir-note");
     let state = scratch.path().join("state");
     PrivateDir::open(&state).unwrap();
-    let take = || BuildDir::take(&state, Path::new("/a/App"), "App").unwrap();
+    let take = || BuildDir::take(&state, Path::new("/a/App"), "App", On::Mac).unwrap();
     let first = take();
     let (number, note) = (first.number, first.path().join(NOTE));
     first.begins().unwrap();
     // Another oso, or another window's drawing, gets none while this one builds.
-    let other = BuildDir::take(&state, Path::new("/a/App"), "App");
+    let other = BuildDir::take(&state, Path::new("/a/App"), "App", On::Mac);
     assert_eq!(other.unwrap_err(), IN_USE);
     first.same();
     drop(first);

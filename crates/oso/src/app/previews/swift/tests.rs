@@ -12,13 +12,15 @@ use super::super::picture::NO_PICTURE;
 use super::*;
 use crate::saver::tests::Scratch;
 
-const CARD: &str = "#Preview { Text(\"a\") }";
+pub(in crate::app::previews) const CARD: &str = "#Preview { Text(\"a\") }";
 
 /// Builds an app where it is told to, and compiles the script beside it as the drawing program.
 const XCRUN: &str = r#"
-here=$(dirname "$0"); echo "$1" >> "$here/asked"
+here=$(dirname "$0"); all="$*"; echo "$1" >> "$here/asked"
 case "$*" in *-driver-print-jobs*) cat "$here"/state/previews/swift/*/data/I/jobs; exit ;; esac
 case "$1 $2" in
+"--sdk iphonesimulator") while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; [ "$1" = -target ] && echo "$2" >> "$here/asked"; shift; done
+    echo drawer > "$out" ;;
 "swiftc --version") echo "Swift 1 of a test" ;;
 swiftc*) while [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done
     cp "$here/drawer" "$out"; chmod 700 "$out" ;;
@@ -28,8 +30,10 @@ xcodebuild*) for arg; do case "$arg" in OTHER_SWIFT_FLAGS=*) echo "$arg" >> "$he
     [ -f "$here/killed" ] && { rm "$here/killed"; kill -9 $$; }
     [ -f "$here/broken" ] && { cat "$here/broken"; exit 65; }
     while [ $# -gt 0 ]; do [ "$1" = -derivedDataPath ] && data=$2; shift; done
-    app="$data/Build/Products/Debug/Card.app/Contents"; mkdir -p "$app/MacOS"
-    echo app > "$app/MacOS/Card"; echo code > "$app/MacOS/Card.debug.dylib"; echo plist > "$app/Info.plist"
+    case "$all" in *"platform=iOS Simulator"*)
+        app="$data/Build/Products/Debug-iphonesimulator/Card.app"; code=$app; mkdir -p "$app/PlugIns/W.appex" "$app/Watch" ;;
+    *) app="$data/Build/Products/Debug/Card.app/Contents"; code="$app/MacOS"; mkdir -p "$code" ;; esac
+    echo app > "$code/Card"; echo code > "$code/Card.debug.dylib"; echo plist > "$app/Info.plist"
     if [ -f "$here/log" ]; then mkdir -p "$data/I"
         for name in Card.SwiftFileList Card.LinkFileList jobs log; do
             sed "s|DATA|$data|g;s|ROOT|$here|g" "$here/$name" | sed 's|/private/|/|g' > "$data/I/$name"
@@ -45,15 +49,15 @@ case \"$(cat \"$1\")\" in
 code) if [ -e \"$3.pipes\" ]; then rm \"$(dirname \"$3\")/quick.png\"; mkfifo \"$(dirname \"$3\")/quick.png\"; : > \"$3\"; fi ;;
 pipes) : > \"$(dirname \"$3\")/picture.png.pipes\" ;; crash) rm \"$3\"; kill -9 $$ ;; *) cat \"$1\" >> \"$3\" ;; esac\n";
 
-struct Project {
-    scratch: Scratch,
-    tools: Tools,
-    place: Place,
-    handle: Handle,
+pub(in crate::app::previews) struct Project {
+    pub(in crate::app::previews) scratch: Scratch,
+    pub(in crate::app::previews) tools: Tools,
+    pub(in crate::app::previews) place: Place,
+    pub(in crate::app::previews) handle: Handle,
 }
 
 impl Project {
-    fn new(name: &str) -> Self {
+    pub(in crate::app::previews) fn new(name: &str) -> Self {
         let scratch = Scratch::new(&format!("preview-swift-{name}"));
         fs::create_dir_all(scratch.path().join("app/Sources")).unwrap();
         scratch.file(
@@ -75,7 +79,7 @@ impl Project {
         }
     }
 
-    fn job(&self, text: &str, nth: usize) -> Job {
+    pub(in crate::app::previews) fn job(&self, text: &str, nth: usize) -> Job {
         let root = self.scratch.path().join("app");
         Job {
             target: Arc::new(Target {
@@ -91,12 +95,14 @@ impl Project {
             key: (String::new(), nth),
             scale: 2,
             edited: None,
+            on: On::Mac,
+            makes: None,
         }
     }
 
     fn draw(&self, job: &Job) -> (Result<PathBuf, Failed>, Option<Arc<Folder>>) {
         let mut folder = None;
-        let none = |_, _| panic!("nothing was edited");
+        let none = |_| panic!("nothing was edited");
         let place = (&self.place, &mut folder);
         let drew = draw(job, &self.tools, place, &self.handle, &none);
         (drew.map(|picture| picture.expect("a new one")), folder)
@@ -104,8 +110,13 @@ impl Project {
 
     /// Has the build say its commands, as Xcode does.
     fn says_commands(&self) {
+        self.says_commands_of("Debug/Card.app/Contents/MacOS");
+    }
+
+    /// The same, with the app's code in the folder `code` of the products.
+    pub(in crate::app::previews) fn says_commands_of(&self, code: &str) {
         let root = "ROOT/app/Sources/Card.swift";
-        let library = "DATA/Build/Products/Debug/Card.app/Contents/MacOS/Card.debug.dylib";
+        let library = format!("DATA/Build/Products/{code}/Card.debug.dylib");
         let log = format!(
             "\nSwiftDriver Card normal arm64\n    cd ROOT/app\n    builtin-SwiftDriver -- /X/swiftc \
              -module-name Card @DATA/I/Card.SwiftFileList \
@@ -132,7 +143,10 @@ impl Project {
         job.edited = Some(file);
         fs::write(self.scratch.path().join("asked"), "").unwrap();
         let first = std::cell::RefCell::new(None);
-        let quick = |picture: PathBuf, folder: Arc<Folder>| {
+        let quick = |tells| {
+            let Tells::Quick(picture, folder) = tells else {
+                panic!("the Mac has no simulator")
+            };
             assert!(picture.starts_with(&folder.0));
             assert!(!self.asked().contains("xcodebuild"), "before the whole one");
             *first.borrow_mut() = Some(fs::read_to_string(picture).unwrap());
@@ -142,7 +156,7 @@ impl Project {
         (first.into_inner(), told(&job.key, drew))
     }
 
-    fn asked(&self) -> String {
+    pub(in crate::app::previews) fn asked(&self) -> String {
         fs::read_to_string(self.scratch.path().join("asked")).unwrap_or_default()
     }
 }
@@ -265,7 +279,7 @@ fn a_save_during_a_build_makes_the_next_one_compile_all() {
         let (job, tools, place) = (project.job(CARD, 0), &project.tools, &project.place);
         let handle = &handle;
         let drew =
-            scope.spawn(move || super::draw(&job, tools, (place, &mut None), handle, &|_, _| {}));
+            scope.spawn(move || super::draw(&job, tools, (place, &mut None), handle, &|_| {}));
         let until = std::time::Instant::now() + Duration::from_secs(60);
         while !project.scratch.path().join("runs").exists() && std::time::Instant::now() < until {
             std::thread::sleep(Duration::from_millis(5));
@@ -278,7 +292,7 @@ fn a_save_during_a_build_makes_the_next_one_compile_all() {
     draw().unwrap();
     assert!(last_is_new());
 
-    let own = BuildDir::take(state, &root.join("Card.xcodeproj"), "Card").unwrap();
+    let own = BuildDir::take(state, &root.join("Card.xcodeproj"), "Card", On::Mac).unwrap();
     // As if oso had ended during a build.
     own.begins().unwrap();
     drop(own);

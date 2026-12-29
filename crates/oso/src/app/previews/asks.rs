@@ -21,6 +21,8 @@ use oso_core::complete::Candidate;
 use oso_core::minibuffer::PromptId;
 use oso_core::window::WindowId;
 
+use super::draws::Running;
+use super::picture::On;
 use super::swift::{self, Offers, Target};
 use super::{Done, List, What};
 use crate::app::App;
@@ -33,6 +35,11 @@ const MAX_NAME: usize = 60;
 
 const NOT_A_SCHEME: &str =
     "Not a scheme's name: it is empty, starts with - or holds a control character";
+
+const NOT_FOR_THE_IPHONE: &str =
+    "The scheme does not build for the iPhone's simulator. i shows the Mac's look again.";
+const FOR_NEITHER: &str = "The scheme builds neither for the Mac nor for the iPhone's simulator.\n\
+                           g asks for another scheme.";
 
 /// What the person agreed to.
 struct Agreed {
@@ -65,7 +72,7 @@ struct Looks {
 }
 
 /// Where the person is: the selected window, its buffer, that one's revision and the cursor.
-type At = (WindowId, BufferId, u64, usize);
+pub(super) type At = (WindowId, BufferId, u64, usize);
 
 /// What the person was asked, and said.
 #[derive(Default)]
@@ -141,7 +148,7 @@ impl App {
     }
 
     /// Where the person is, `None` in a prompt.
-    fn person_at(&self) -> Option<At> {
+    pub(super) fn person_at(&self) -> Option<At> {
         let (window, shown) = self.editor.tiled();
         let (buffer, cursor) = (window.buffer(), window.selections.primary().cursor);
         // oso itself writes the list, and puts its cursor on the chosen row.
@@ -280,9 +287,43 @@ impl App {
     /// Draws the list of the file `of`, if it is that one's still, with `target`.
     fn draw_with(&mut self, of: BufferId, target: Arc<Target>) {
         if let Some(list) = (self.previews.list.as_mut()).filter(|list| list.of == of) {
+            if self.previews.draws.iphone_only.contains(&target) {
+                list.on = On::IPhone;
+            }
             list.target = Some(target);
             self.previews.draws.wanted = Some(Instant::now());
         }
+    }
+
+    /// The scheme of `running` does not build for what it was to be drawn on. One that is not for the Mac is
+    /// drawn on the iPhone by itself (the author, 2026-12-29).
+    pub(super) fn not_built_for(&mut self, running: Running) {
+        let Some(target) = running.target.clone() else {
+            return;
+        };
+        let is_only = self.previews.draws.iphone_only.contains(&target);
+        let (on, why) = match running.on {
+            On::Mac => {
+                self.stopped_drawing(&running);
+                self.previews.draws.iphone_only.push(Arc::clone(&target));
+                let list = self.previews.list.as_mut();
+                if let Some(list) = list.filter(|list| list.target.as_ref() == Some(&target)) {
+                    list.on = On::IPhone;
+                    self.previews.draws.wanted = Some(Instant::now());
+                }
+                return;
+            }
+            On::IPhone if is_only => {
+                self.forget_scheme(Some(&target));
+                self.previews.draws.iphone_only.retain(|of| *of != target);
+                if let Some(list) = &mut self.previews.list {
+                    list.on = On::Mac;
+                }
+                (On::Mac, FOR_NEITHER)
+            }
+            On::IPhone => (On::IPhone, NOT_FOR_THE_IPHONE),
+        };
+        self.none_drawn((on, running.keys), why);
     }
 
     /// `target`'s scheme gave no app with the preview: `g` asks for another.

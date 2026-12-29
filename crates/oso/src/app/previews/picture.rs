@@ -28,6 +28,32 @@ const OWNERS: u64 = 1 << 40;
 /// A preview, as its file names it: its name, and how many of that name come before it.
 pub(super) type Key = (String, usize);
 
+/// Where a preview is drawn.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub(super) enum On {
+    /// SwiftUI's usual way, and Compose's only one.
+    #[default]
+    Mac,
+    /// oso's own simulator.
+    IPhone,
+}
+
+/// A preview as it is drawn there: each has pictures of its own.
+pub(super) type Id = (On, Key);
+
+/// What a drawing tells before it has ended.
+#[cfg_attr(
+    not(target_os = "macos"),
+    expect(dead_code, reason = "SwiftUI is drawn on macOS")
+)]
+#[derive(Debug)]
+pub(super) enum Tells {
+    /// The picture of the edited file built alone, still to be checked.
+    Quick(PathBuf, Arc<Folder>),
+    /// Whether it waits for the simulator, which turns on.
+    Waits(bool),
+}
+
 /// What a drawing gave of a preview that no text of the project names, by its name if it has one.
 pub(super) type Rest = (Option<String>, Drawn);
 
@@ -71,6 +97,15 @@ pub(super) enum Ended {
         expect(dead_code, reason = "SwiftUI is drawn on macOS")
     )]
     OtherScheme(String),
+    /// The scheme does not build for what was asked.
+    #[cfg_attr(
+        all(unix, not(target_os = "macos")),
+        expect(dead_code, reason = "SwiftUI is drawn on macOS")
+    )]
+    NotFor(On),
+    /// The person's word is needed first, to make this simulator.
+    #[cfg(target_os = "macos")]
+    Asks(crate::app::device::simctl::own_set::Model),
     /// Each preview's, and what else the drawing gave: the previews of an annotation that oso cannot
     /// read, by their names.
     Drew(Vec<(Key, Drawn)>, Vec<Rest>),
@@ -190,6 +225,8 @@ pub(super) enum Shows<'a> {
     Nothing,
     /// Its first picture is on its way.
     Drawing,
+    /// The same, and the simulator starts for it.
+    Starting,
     Picture,
     /// Its picture, of the edited file alone, while the whole build runs.
     Checking,
@@ -214,6 +251,8 @@ pub(super) struct Drawing {
     of: Option<u64>,
     /// Its picture was shown as an old one.
     faded: bool,
+    /// Its drawing waits for the simulator to start.
+    starts: bool,
 }
 
 /// What a drawing is looked at with: the time, the number of the state of the files on disk, and
@@ -248,6 +287,7 @@ impl Drawing {
         let long = |since| look.now.duration_since(since) >= OLD_AFTER;
         match (&self.failed, &self.shown) {
             (Some(why), _) => Shows::Failed(why),
+            (None, None) if self.since.is_some() && self.starts => Shows::Starting,
             (None, None) if drawn => Shows::Drawing,
             (None, None) => Shows::Nothing,
             (None, Some(shown))
@@ -263,6 +303,11 @@ impl Drawing {
             },
             (None, Some(_)) => Shows::Stale,
         }
+    }
+
+    /// Whether its drawing waits for the simulator.
+    pub(super) const fn waits(&mut self, waits: bool) {
+        self.starts = waits;
     }
 
     /// Notes how it shows.
@@ -364,31 +409,32 @@ fn being(picture: &mut Option<Picture>) -> Option<&mut Picture> {
 /// The drawings of a file's previews.
 #[derive(Default)]
 pub(super) struct Drawings {
-    of: HashMap<Key, Drawing>,
+    of: HashMap<Id, Drawing>,
     next: u64,
 }
 
 impl Drawings {
-    pub(super) fn get(&self, key: &Key) -> Option<&Drawing> {
+    pub(super) fn get(&self, key: &Id) -> Option<&Drawing> {
         self.of.get(key)
     }
 
-    pub(super) fn get_mut(&mut self, key: &Key) -> Option<&mut Drawing> {
+    pub(super) fn get_mut(&mut self, key: &Id) -> Option<&mut Drawing> {
         self.of.get_mut(key)
     }
 
     /// The drawing of `key` began, of the state `disk` of the files.
-    pub(super) fn began(&mut self, key: Key, now: Instant, disk: u64) {
+    pub(super) fn began(&mut self, key: Id, now: Instant, disk: u64) {
         let drawing = self.of.entry(key).or_default();
         drawing.since = Some(now);
         drawing.of = Some(disk);
+        drawing.starts = false;
     }
 
     /// The drawing of `key` gave `drawn`, in `folder`. Returns the picture to read, and those to
     /// forget.
     pub(super) fn drew(
         &mut self,
-        key: Key,
+        key: Id,
         drawn: Drawn,
         folder: Option<Arc<Folder>>,
     ) -> (Option<Picture>, Vec<Picture>) {
@@ -408,7 +454,7 @@ impl Drawings {
     /// drawn any more, as in a list made anew.
     pub(super) fn checks(
         &mut self,
-        key: Key,
+        key: Id,
         path: PathBuf,
         folder: Arc<Folder>,
     ) -> Option<(Picture, Vec<Picture>)> {
@@ -420,7 +466,7 @@ impl Drawings {
 
     fn comes(
         &mut self,
-        key: Key,
+        key: Id,
         path: PathBuf,
         (folder, check): (Option<Arc<Folder>>, Check),
     ) -> (Picture, Vec<Picture>) {

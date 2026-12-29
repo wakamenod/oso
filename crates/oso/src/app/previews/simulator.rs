@@ -1,28 +1,34 @@
-//! oso's own simulator for previews, on the UI thread (ADR 0360, step 7): the question before it is
-//! deleted, and what came of it. After a crash of oso it is shut down at the next start.
+//! oso's own simulator for previews, on the UI thread (ADR 0360, step 7): the questions before it is made
+//! and deleted, and when it is shut down. After a crash of oso that is at the next start.
 //!
-//! Must not depend on: `simctl` or the file system on the UI thread, which `own` touches on a thread.
+//! Must not depend on: `simctl` or the file system on the UI thread, which `own` and `phone` touch on a
+//! thread.
+//!
+//! - It is made only as the model the person agreed to. If another iOS is the newest by then, they are asked
+//!   again.
+//! - If the person did something else since the drawing began, no question opens under their keys: `g` asks.
 
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::thread;
+use std::time::{Duration, Instant};
 
 use oso_core::minibuffer::PromptId;
 
 use self::own::{Not, Own};
+use super::asks::At;
+use super::picture::On;
 use super::{Done, What};
 use crate::app::App;
+use crate::app::device::simctl::own_set::Model;
 use crate::app::device::simctl::{Handle, Simctl};
 use crate::app::user_event::UserEvent;
-use crate::commands::previews::DELETE_SIMULATOR_COMMAND;
+use crate::commands::previews::{DELETE_SIMULATOR_COMMAND, MAKE_SIMULATOR_COMMAND};
 
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the first iPhone picture makes the simulator (ADR 0360, step 7b)"
-    )
-)]
-mod own;
+pub(super) mod own;
+
+/// How long it stays on after the last drawing in it.
+const STAYS: Duration = Duration::from_secs(10 * 60);
 
 const QUESTION: &str = "Delete the simulator that oso made for previews, and all that is on it? A \
                         later iPhone preview makes a new one";
@@ -33,6 +39,19 @@ pub(super) struct Simulator {
     /// The question that is open, or has just closed.
     asked: Option<PromptId>,
     deleting: bool,
+    /// The question before it is made, and what the person agreed to.
+    makes: Option<(PromptId, Model)>,
+    agreed: Option<Model>,
+    /// Where the person was as the last drawing in it began.
+    at: Option<At>,
+    /// When it was used last, until it is shut down.
+    used: Option<Instant>,
+}
+
+impl Simulator {
+    pub(super) fn agreed(&self) -> Option<Model> {
+        self.agreed.clone()
+    }
 }
 
 /// What came of deleting it: whether there was one, or why it is still there.
@@ -40,6 +59,66 @@ pub(super) struct Simulator {
 pub(super) struct Deleted(Result<bool, String>);
 
 impl App {
+    /// A drawing on the iPhone needs one as `model`, which is not there yet.
+    pub(super) fn ask_to_make_simulator(&mut self, model: Model) {
+        let at = self.person_at();
+        if at.is_none() || at != self.previews.simulator.at {
+            let said = "Not drawn yet: in the list, g asks for a simulator";
+            return self.editor.echo(said);
+        }
+        match self
+            .editor
+            .ask(own::question(&model), MAKE_SIMULATOR_COMMAND)
+        {
+            Ok(prompt) => self.previews.simulator.makes = Some((prompt, model)),
+            Err(e) => self.editor.echo(e.to_string()),
+        }
+    }
+
+    /// That question's `y`: draws again, which makes it.
+    pub(super) fn make_simulator(&mut self) {
+        let prompts = self.editor.prompts();
+        let closed = |(asked, _): &mut (PromptId, Model)| prompts.iter().all(|p| p.id() != *asked);
+        if let Some((_, model)) = self.previews.simulator.makes.take_if(closed) {
+            self.previews.simulator.agreed = Some(model);
+            self.previews.draws.wanted = Some(Instant::now());
+        }
+    }
+
+    /// A drawing `on` it began or ended.
+    pub(super) fn simulator_used(&mut self, on: On) {
+        if on == On::IPhone {
+            if self.previews.draws.running.is_some() {
+                self.previews.simulator.at = self.person_at();
+            }
+            self.previews.simulator.used = Some(Instant::now());
+        }
+    }
+
+    /// When it is shut down: [`STAYS`] after the last drawing in it, or as soon as no window shows a preview.
+    pub(super) fn simulator_ends(&self) -> Option<Instant> {
+        let draws = &self.previews.draws;
+        let used = (self.previews.simulator.used).filter(|_| draws.running.is_none())?;
+        Some(draws.hidden.map_or(used + STAYS, |_| used))
+    }
+
+    /// Shuts it down, on a thread, if that is due.
+    pub(super) fn simulator_due(&mut self, now: Instant) {
+        if self.simulator_ends().is_none_or(|at| at > now) {
+            return;
+        }
+        self.previews.simulator.used = None;
+        let place = Arc::clone(&self.previews.draws.swift);
+        let shut = move || {
+            if let Err(e) = place.phones.shut_down() {
+                log::warn!("the simulator for previews may still be on: {e:?}");
+            }
+        };
+        if let Err(e) = (thread::Builder::new().name("oso-preview-simulator".into())).spawn(shut) {
+            log::warn!("the simulator for previews stays on: {e}");
+        }
+    }
+
     /// `preview-delete-simulator`.
     pub(super) fn ask_to_delete_simulator(&mut self) {
         if self.previews.simulator.deleting {
@@ -60,9 +139,16 @@ impl App {
         if self.previews.simulator.asked.take_if(closed).is_none() {
             return self.editor.echo("Nothing asked to delete a simulator");
         }
-        let waker = self.waker.clone();
+        let running = self.previews.draws.running.as_ref();
+        if running.is_some_and(|running| running.on == On::IPhone) {
+            self.stop_drawing();
+        }
+        // A later one is asked about again.
+        self.previews.simulator.agreed = None;
+        let (waker, place) = (self.waker.clone(), Arc::clone(&self.previews.draws.swift));
         let delete = move || {
-            let deleted = Deleted(delete(state_dir()));
+            let deleted = state_dir().map_or(Ok(false), |state| place.phones.delete(&state));
+            let deleted = Deleted(deleted.map_err(|not| not.to_string()));
             let _ = waker.send(UserEvent::Preview(Done(What::Deleted(deleted))));
         };
         match (thread::Builder::new().name("oso-preview-simulator".into())).spawn(delete) {
@@ -88,20 +174,6 @@ impl App {
 /// oso's state directory, never a test's: it must not touch the person's.
 fn state_dir() -> Option<PathBuf> {
     (!cfg!(test)).then(oso_platform::privacy::state_dir)?
-}
-
-/// Deletes it, if there is one, and says whether there was.
-fn delete(state: Option<PathBuf>) -> Result<bool, String> {
-    let Some(state) = state else {
-        return Ok(false);
-    };
-    let deleted = Simctl::find().map_err(Not::Failed).and_then(|simctl| {
-        match Own::existing(&state, simctl)? {
-            Some(own) => own.delete(&Handle::default()),
-            None => Ok(false),
-        }
-    });
-    deleted.map_err(|not| not.to_string())
 }
 
 /// Shuts it down if an oso that is gone left it on. One that another oso uses stays on.

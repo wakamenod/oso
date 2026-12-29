@@ -10,15 +10,17 @@ use oso_core::editor::{NamedPreview, row_text};
 use oso_core::minibuffer::{cells_of, cut_to};
 use oso_core::syntax::{Highlight, Highlights};
 
-use super::picture::{Kind, Shows};
+use super::picture::{Kind, On, Shows};
 
 /// What stands there before the first picture, and over one of the code before.
 const DRAWING: &str = "Drawing… C-g ends it";
+const STARTING: &str = "Starting the simulator… C-g ends it";
 const OLD: &str = "old · drawing again…";
 const CHECKING: &str = "being checked";
 const UNCHECKED: &str = "not checked · g draws it";
 const WHOLE: &str = "whole screen";
 const DARK: &str = "dark";
+const IPHONE: &str = "iPhone";
 const STALE: &str = "old: the code changed · g draws it";
 /// What stands over the reason that there is no picture, and the most rows of it.
 const FAILED: &str = "Not drawn";
@@ -58,21 +60,39 @@ impl Page {
             .extend(face.map(|face| (start..self.text.len(), face)));
     }
 
-    /// Says that the picture is dark, or the whole screen, after what else the row below the list
-    /// `shows` if `columns` have room for both.
-    pub(super) fn is_of(&mut self, kind: Kind, shows: Shows<'_>, columns: usize) {
-        let (name, back) = match (kind.dark, kind.whole) {
-            (false, false) => return,
-            (true, false) => (DARK.to_owned(), " · d goes back"),
-            (false, true) => (WHOLE.to_owned(), " · z goes back"),
-            (true, true) => (format!("{DARK} · {WHOLE}"), ""),
+    /// Says that the picture is an iPhone's, dark, or the whole screen, after what else the row below the
+    /// list `shows` if `columns` have room for both. The key back is said where it is one thing, and an
+    /// iPhone's only if the app builds for the Mac too, as `goes_back` says.
+    pub(super) fn is_of(
+        &mut self,
+        (on, goes_back): (On, bool),
+        kind: Kind,
+        shows: Shows<'_>,
+        columns: usize,
+    ) {
+        let back = if goes_back { " · i goes back" } else { "" };
+        let all = [
+            (on == On::IPhone, IPHONE, back),
+            (kind.dark, DARK, " · d goes back"),
+            (kind.whole, WHOLE, " · z goes back"),
+        ];
+        let its: Vec<_> = all.into_iter().filter(|(is, ..)| *is).collect();
+        let back = match its[..] {
+            [] => return,
+            [(_, _, back)] => back,
+            _ => "",
         };
+        let name = (its.iter().map(|(_, name, _)| *name))
+            .collect::<Vec<_>>()
+            .join(" · ");
         let said = match shows {
             Shows::Picture => format!(" {name}{back}"),
             Shows::Old | Shows::Checking | Shows::Unchecked | Shows::Stale => {
                 format!(" · {name}")
             }
-            Shows::Nothing | Shows::Drawing | Shows::Failed(_) => return,
+            // No picture yet: only whose look it will have.
+            Shows::Nothing | Shows::Drawing if on == On::IPhone => format!(" · {IPHONE}"),
+            Shows::Nothing | Shows::Drawing | Shows::Starting | Shows::Failed(_) => return,
         };
         let row = self.text.rsplit('\n').next().unwrap_or_default();
         if row.is_empty() || cells_of(row) + cells_of(&said) < columns {
@@ -155,6 +175,7 @@ pub(super) fn page(
             page.push(&format!(" {undrawn}"), faint);
         }
         Shows::Drawing => page.push(&format!(" {DRAWING}"), faint),
+        Shows::Starting => page.push(&format!(" {STARTING}"), faint),
         Shows::Picture => {}
         Shows::Old => page.push(&format!(" {OLD}"), faint),
         Shows::Checking => page.push(&format!(" {CHECKING}"), faint),
@@ -202,7 +223,7 @@ fn rows_of(text: &str, width: usize) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::{
-        Highlight, Kind, NamedPreview, REASON_ROWS, Shows, State, cells_of, page, rows_of,
+        Highlight, Kind, NamedPreview, On, REASON_ROWS, Shows, State, cells_of, page, rows_of,
     };
 
     const UNDRAWN: &str = "Not drawn yet · g draws it";
@@ -329,7 +350,7 @@ mod tests {
         assert_eq!(said(Shows::Picture), "");
         let whole = |shows, columns| {
             let mut page = page(("a.kt", State::Known), &rows, (Some(0), shows, UNDRAWN), 60);
-            page.is_of(Kind::new(false, true), shows, columns);
+            page.is_of((On::Mac, true), Kind::new(false, true), shows, columns);
             page.text.split_once('\n').unwrap().1.to_owned()
         };
         assert_eq!(whole(Shows::Picture, 10), " whole screen · z goes back");
@@ -338,12 +359,32 @@ mod tests {
         assert_eq!(whole(Shows::Drawing, 60), " Drawing… C-g ends it");
         let dark = |whole, shows| {
             let mut page = page(("a.kt", State::Known), &rows, (Some(0), shows, UNDRAWN), 60);
-            page.is_of(Kind::new(true, whole), shows, 60);
+            page.is_of((On::Mac, true), Kind::new(true, whole), shows, 60);
             page.text.split_once('\n').unwrap().1.to_owned()
         };
         assert_eq!(dark(false, Shows::Picture), " dark · d goes back");
         assert_eq!(dark(true, Shows::Picture), " dark · whole screen");
         assert_eq!(dark(false, Shows::Checking), " being checked · dark");
+        let iphone = |goes_back, kind| {
+            let mut page = page(
+                ("a.kt", State::Known),
+                &rows,
+                (Some(0), Shows::Picture, UNDRAWN),
+                60,
+            );
+            page.is_of((On::IPhone, goes_back), kind, Shows::Picture, 60);
+            page.text.split_once('\n').unwrap().1.to_owned()
+        };
+        assert_eq!(iphone(true, Kind::default()), " iPhone · i goes back");
+        assert_eq!(iphone(false, Kind::default()), " iPhone", "not for the Mac");
+        assert_eq!(
+            iphone(true, Kind::new(true, true)),
+            " iPhone · dark · whole screen"
+        );
+        assert_eq!(
+            said(Shows::Starting),
+            " Starting the simulator… C-g ends it"
+        );
         assert_eq!(said(Shows::Drawing), " Drawing… C-g ends it");
         assert_eq!(said(Shows::Old), " old · drawing again…");
         assert_eq!(said(Shows::Checking), " being checked");

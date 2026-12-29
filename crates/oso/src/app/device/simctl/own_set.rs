@@ -9,7 +9,7 @@
 //!   again, by the set's list.
 
 use std::ffi::OsString;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde_json::Value;
@@ -20,10 +20,13 @@ use oso_platform::process::Sink;
 
 /// How long the making and the deletion of a device have: each moves files.
 const LONG: Duration = Duration::from_secs(60);
+/// How long an app's installation has.
+const INSTALL: Duration = Duration::from_secs(60);
 const NO_LIST: &str = "simctl gave no list. Is Xcode installed? `xcrun simctl list` in a terminal \
                        says why";
 
 /// `simctl` in a device set of oso's own.
+#[derive(Clone)]
 pub(in crate::app) struct OwnSet(Simctl);
 
 /// A kind of iPhone, and the system it is made with.
@@ -89,8 +92,8 @@ impl OwnSet {
         made.ok_or_else(|| Failed::Said("simctl did not say which simulator it made".into()))
     }
 
-    /// Turns `udid` on, if it is not, and waits until it is.
-    pub(in crate::app) fn turn_on(&self, udid: &Udid, handle: &Handle) -> Result<(), Failed> {
+    /// Begins to turn `udid` on, if it is not, which goes on after this returns.
+    pub(in crate::app) fn start(&self, udid: &Udid, handle: &Handle) -> Result<(), Failed> {
         if let Err(failed) = self.0.boot(udid, handle) {
             // It would not: it may be on by now, or turning on.
             let is_on = |(of, _): &(Device, bool)| of.udid == *udid && of.power != Power::Off;
@@ -98,7 +101,55 @@ impl OwnSet {
                 return Err(failed);
             }
         }
+        Ok(())
+    }
+
+    /// Waits until `udid` is on.
+    pub(in crate::app) fn wait(&self, udid: &Udid, handle: &Handle) -> Result<(), Failed> {
         self.0.wait_for_boot(udid, handle, &mut || {})
+    }
+
+    /// Puts the app at `app` on `udid`, in the place of an older one with its ID.
+    pub(in crate::app) fn install(
+        &self,
+        udid: &Udid,
+        app: &Path,
+        handle: &Handle,
+    ) -> Result<(), Failed> {
+        let args = vec!["install".into(), udid.as_str().into(), app.into()];
+        self.0.act_with(args, INSTALL, handle)
+    }
+
+    /// Starts the app with this `id` on `udid` with `args` and waits for its end. How it ended is not
+    /// known: `simctl` says 0 for a crash too. What it writes is dropped.
+    pub(in crate::app) fn launch(
+        &self,
+        (udid, id): (&Udid, &str),
+        args: Vec<OsString>,
+        limit: Duration,
+        handle: &Handle,
+    ) -> Result<(), Failed> {
+        let own = ["launch", "--console", "--terminate-running-process"];
+        let mut all: Vec<OsString> = own.map(OsString::from).into();
+        all.extend([udid.as_str().into(), id.into()]);
+        all.extend(args);
+        let ran = (self.0).run(Call::new(all), (limit, None), (handle, &mut || {}))?;
+        judge(ran)
+    }
+
+    /// Ends that app, which is no child of oso's.
+    pub(in crate::app) fn terminate(
+        &self,
+        (udid, id): (&Udid, &str),
+        handle: &Handle,
+    ) -> Result<(), Failed> {
+        self.0
+            .act(&["terminate", udid.as_str(), id], self.0.limit, handle)
+    }
+
+    /// Starts `udid`'s shutdown and lets it go on by itself, as oso exits.
+    pub(in crate::app) fn shut_down_alone(&self, udid: &Udid) -> Result<(), Failed> {
+        self.0.shut_down_alone(udid)
     }
 
     pub(in crate::app) fn shut_down(&self, udid: &Udid, handle: &Handle) -> Result<(), Failed> {

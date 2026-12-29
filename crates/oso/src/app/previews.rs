@@ -25,7 +25,7 @@ use super::App;
 use super::other_window::{ACROSS, other_or_split};
 use choice::Choice;
 use draws::Draws;
-use picture::{Drawings, Shows};
+use picture::{Drawings, Id, On, Shows};
 pub(super) use swift::sweep_after_start;
 #[cfg(not(unix))]
 use {none as compose, none as waiting};
@@ -58,6 +58,8 @@ mod names;
 mod none;
 mod own;
 mod owns;
+#[cfg(target_os = "macos")]
+mod phone;
 mod picture;
 #[cfg(unix)]
 mod pictures;
@@ -88,7 +90,7 @@ enum What {
     Saved(save::Saved),
     Looked(asks::Looked),
     Drew(draws::Drew),
-    Quick(draws::Quick),
+    Told(draws::Told),
     Searched(owns::Searched),
     #[cfg(target_os = "macos")]
     Deleted(simulator::Deleted),
@@ -133,12 +135,20 @@ struct List {
     /// How often it was written: writing takes the picture's block away.
     writes: u64,
     drawings: Drawings,
-    /// What the person asked for: dark ones, or the whole screen.
+    /// What the person asked for: dark ones, or the whole screen, and as on the Mac or the iPhone.
     wants: picture::Kind,
+    on: On,
     /// The block that was set, and the write it was set after.
     block: Option<(Option<Block>, u64)>,
     /// When the chosen one's picture begins to show as old.
     old_at: Option<Instant>,
+}
+
+impl List {
+    /// The chosen preview, on the device it is shown as on.
+    fn chosen(&self) -> Option<Id> {
+        Some((self.on, self.choice.key()?))
+    }
 }
 
 impl App {
@@ -166,6 +176,7 @@ impl App {
                 }
                 PreviewRequest::Dark => self.turn_previews(true),
                 PreviewRequest::WholeScreen => self.turn_previews(false),
+                PreviewRequest::IPhone => self.turn_iphone(),
                 PreviewRequest::Refresh => {
                     if let Some(list) = &mut self.previews.list {
                         list.owns.look_again();
@@ -180,8 +191,12 @@ impl App {
                 PreviewRequest::DeleteSimulator => self.ask_to_delete_simulator(),
                 #[cfg(target_os = "macos")]
                 PreviewRequest::ConfirmDeleteSimulator => self.delete_simulator(),
+                #[cfg(target_os = "macos")]
+                PreviewRequest::MakeSimulator => self.make_simulator(),
                 #[cfg(not(target_os = "macos"))]
-                PreviewRequest::DeleteSimulator | PreviewRequest::ConfirmDeleteSimulator => {}
+                PreviewRequest::DeleteSimulator
+                | PreviewRequest::ConfirmDeleteSimulator
+                | PreviewRequest::MakeSimulator => {}
             }
         }
         self.note_previews(true);
@@ -199,7 +214,7 @@ impl App {
             What::Saved(saved) => self.preview_saved(&saved),
             What::Looked(looked) => self.preview_looked(looked),
             What::Drew(drew) => self.preview_drew(drew),
-            What::Quick(quick) => self.preview_quick(quick),
+            What::Told(told) => self.preview_told(told),
             What::Searched(searched) => self.owns_searched(searched),
             #[cfg(target_os = "macos")]
             What::Deleted(deleted) => self.simulator_deleted(deleted),
@@ -243,6 +258,7 @@ impl App {
             writes: 0,
             drawings: Drawings::default(),
             wants: picture::Kind::default(),
+            on: On::default(),
             block: None,
             old_at: None,
         });
@@ -378,13 +394,14 @@ impl App {
             return;
         };
         let (undrawn, look) = (self.undrawn(list), self.look(list));
+        let on = (list.on, !self.is_iphone_only(list));
         let editor = &mut self.editor;
         let Some(list) = &mut self.previews.list else {
             return;
         };
         let (window, shown) = editor.tiled();
         let cursor = window.selections.primary().cursor;
-        let mut drawing = (list.choice.key()).and_then(|key| list.drawings.get_mut(&key));
+        let mut drawing = (list.chosen()).and_then(|id| list.drawings.get_mut(&id));
         if let Some(drawing) = &mut drawing {
             drawing.note(look);
         }
@@ -402,9 +419,9 @@ impl App {
         let of = (list.name.as_str(), list.state);
         let chosen = (list.choice.at(), shows, undrawn);
         let mut page = lines::page(of, &list.rows, chosen, columns);
-        if let Some(picture) = drawing.as_ref().and_then(|drawing| drawing.shown()) {
-            page.is_of(picture.kind, shows, columns);
-        }
+        let picture = drawing.as_ref().and_then(|drawing| drawing.shown());
+        let kind = picture.map(|picture| picture.kind).unwrap_or_default();
+        page.is_of(on, kind, shows, columns);
         let row_kept =
             window.buffer() != list.buffer || shown.text().offset_to_point(cursor).row == page.row;
         if list.written.as_ref() == Some(&page) && row_kept {

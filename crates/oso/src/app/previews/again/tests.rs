@@ -4,6 +4,7 @@
 
 use oso_platform::privacy::PrivateDir;
 
+use super::super::picture::On;
 use super::*;
 use crate::app::previews::build::Handle;
 use crate::git::TrustedRoot;
@@ -44,7 +45,7 @@ impl Project {
         let scratch = Scratch::new(&format!("preview-again-{name}"));
         let root = fs::canonicalize(scratch.path()).unwrap();
         PrivateDir::open(root.join("state")).unwrap();
-        let place = BuildDir::take(&root.join("state"), &root.join("app"), "App").unwrap();
+        let place = BuildDir::take(&root.join("state"), &root.join("app"), "App", On::Mac).unwrap();
         let mut project = Self {
             trust: TrustedRoot::for_tests(root.join("app")),
             handle: Handle::default(),

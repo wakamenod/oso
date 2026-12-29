@@ -1300,7 +1300,7 @@ features beyond the browser (T11).
   oso writes only below `previews/` in its state directory, `0700`. The pictures are in `previews/pictures/PID-START`,
   which goes at its exit. **It deletes there,** without asking: a build folder
   in `previews/swift` that was not used for 14 days, and the ones unused for longest when there are more than 10; the
-  drawing programs in `previews/program` but the last two; and before each drawing the copy of the app and its home,
+  drawing programs in `previews/program`, and the iPhone's in `previews/program-iphone`, but the last two; and before each drawing the copy of the app and its home,
   and before each quick build the last one's `quick`. A folder goes only while oso holds its lock, so never one in use, and only one with a name of oso's kind, never through
   a link.
 
@@ -1310,8 +1310,7 @@ features beyond the browser (T11).
   itself left running is ended too, also a server that a build step started on purpose. One that lost its parent
   between two looks is not known, and stays. What the tools write is outside text: an error is cleaned and cut. At
   most 64 KiB is kept of what a tool other than the build wrote, and 16 MiB of the compiler's answer in a quick build.
-- **oso's own simulator for previews** ([ADR 0360](adr/0360-previews-beside-the-code.md), step 7a; no picture is taken in it
-  yet, so nothing makes it yet) is in a device set of its own, `previews/simulator/devices` in the state directory, in a
+- **oso's own simulator for previews** ([ADR 0360](adr/0360-previews-beside-the-code.md), step 7) is in a device set of its own, `previews/simulator/devices` in the state directory, in a
   folder that is `0700`. `xcrun simctl` starts for it as for the device pane, and **each call names that set** (`--set`). The
   calls that make and delete a device exist for this set alone, so oso cannot run them on the person's devices. It
   names the kind and the iOS from `simctl`'s own list, and takes only plain words from it.
@@ -1321,7 +1320,19 @@ features beyond the browser (T11).
   gone left on in the set, with no question; if oso never made the set, it starts nothing. One oso at a time uses the
   set, by a lock on a file beside it, and another does nothing to it. Each call has 10 s, a start 180 s, and the making
   and the deletion 60 s each. The system's simulator service does the work and may go on after a call was ended; what it
-  made then is in the set's list.
+  made then is in the set's list. It is shut down 10 minutes after the last drawing, as soon as no window shows the list, and
+  at oso's exit, which starts the shutdown and does not wait for it.
+
+  **What is drawn in it is a copy of the built app,** as on the Mac: with oso's drawing program, an ID of its own, signed for
+  this Mac alone, and without its extensions and its watch app. `simctl install` puts it there, and `simctl launch` starts it,
+  after a last look at the project's trust. **The simulator is no sandbox round the project's code:** its programs are the
+  Mac's, and run with the person's rights. The drawing program writes its pictures and its errors to paths in oso's own
+  folders. The errors are outside text: oso reads the last 64 KiB, of a plain file alone, and cleans and cuts them.
+
+  The program is no child of oso's. After 10 s, `C-g`, a closed window or lost trust, `simctl terminate` ends it, by the
+  simulator and the copy's ID, so never one in the person's simulators. If that fails, the simulator is shut down before the
+  next drawing. At oso's exit it goes with the simulator. **It leaves outside oso's folders** a folder of logs named by its
+  UDID in `~/Library/Logs/CoreSimulator`, which oso does not delete.
 - A language server starts only for a trusted project, on its own thread: before each start
   and restart, that thread checks again that the trust was not taken back and that the root
   is still the directory trusted, then finds the program. It runs in a process group of its

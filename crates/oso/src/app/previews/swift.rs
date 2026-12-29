@@ -1,4 +1,4 @@
-//! Drawing a SwiftUI preview on the Mac (ADR 0360, step 6), on a thread of its own: the changed
+//! Drawing a SwiftUI preview on the Mac or in oso's own simulator (ADR 0360, steps 6 and 7), on a thread of its own: the changed
 //! copies, the build, and the picture from the built app.
 //!
 //! Must not depend on: the editor or the UI thread, which only stops a drawing or leaves it.
@@ -21,8 +21,10 @@ use super::build::{self, Failed, Handle, Tool};
 use super::build_dir::{BUILDS, BuildDir};
 use super::copies::{self, Not, Wanted};
 use super::drawing::{self, Picture, Run, Tools};
-use super::picture::{Drawn, Ended, Folder, Key, Kind, fallen_too};
+use super::phone::{Phone, Phones, Turn};
+use super::picture::{Drawn, Ended, Folder, Key, Kind, On, Tells, fallen_too};
 use super::pictures::Pictures;
+use crate::app::device::simctl::own_set::Model;
 use crate::git::TrustedRoot;
 
 pub(super) use super::build::Target;
@@ -52,14 +54,18 @@ pub(super) struct Job {
     /// The one file the person saved, if that is why it is drawn: then the picture of that file built
     /// alone may come first.
     pub(super) edited: Option<PathBuf>,
+    pub(super) on: On,
+    /// The simulator that the person agreed to, if there is none yet.
+    pub(super) makes: Option<Model>,
 }
 
-/// Gets the picture of the edited file built alone, before the whole build runs.
-type Quick<'a> = &'a dyn Fn(PathBuf, Arc<Folder>);
+/// Gets what is known before the drawing has ended.
+type Telling<'a> = &'a dyn Fn(Tells);
 
 /// This oso's folder for pictures, and whose turn it is.
 pub(super) struct Place {
     pictures: Pictures,
+    pub(super) phones: Phones,
     /// What is known of the builds, for the one whose turn it is: by the build folder, the last used last.
     turn: Mutex<Vec<(PathBuf, Last)>>,
 }
@@ -85,24 +91,26 @@ impl Default for Place {
     fn default() -> Self {
         Self {
             pictures: Pictures::new(PICTURES),
+            phones: Phones::default(),
             turn: Mutex::default(),
         }
     }
 }
 
 impl Place {
-    /// Removes the pictures at oso's exit.
+    /// Removes the pictures at oso's exit, and begins to shut the simulator down.
     pub(super) fn remove(&self) {
+        self.phones.leave();
         self.pictures.remove();
     }
 }
 
 /// Draws `job` on a thread of its own, and gives `ended` what it came to, with the folder its
-/// picture is in. Before that, `quick` may get a picture that is still to be checked.
+/// picture is in. Before that, `tells` may get a picture that is still to be checked.
 pub(super) fn start(
     job: Job,
     place: Arc<Place>,
-    quick: impl Fn(PathBuf, Arc<Folder>) + Send + 'static,
+    tells: impl Fn(Tells) + Send + 'static,
     ended: impl FnOnce(Ended, Option<Arc<Folder>>) + Send + 'static,
 ) -> Result<Arc<Handle>, String> {
     let handle = Arc::new(Handle::default());
@@ -120,7 +128,7 @@ pub(super) fn start(
                 Err(why) => return ended(Ended::Failed(why), None),
             };
             let draws = |folder: &mut _| {
-                let drew = draw(&job, &tools, (&place, folder), &theirs, &quick);
+                let drew = draw(&job, &tools, (&place, folder), &theirs, &tells);
                 told(&job.key, drew)
             };
             let (drew, folder) = fallen_too(draws);
@@ -145,23 +153,25 @@ pub(in crate::app) fn sweep_after_start() {
     }
 }
 
-fn told(key: &Key, drew: Result<Option<PathBuf>, Failed>) -> Ended {
+pub(super) fn told(key: &Key, drew: Result<Option<PathBuf>, Failed>) -> Ended {
     match drew {
         Ok(None) => Ended::Same(key.clone()),
         Ok(Some(picture)) => Ended::Drew(vec![(key.clone(), Drawn::Picture(picture))], Vec::new()),
         Err(Failed::Stopped) => Ended::Stopped,
         Err(Failed::Because(why)) => Ended::Failed(why),
         Err(Failed::Scheme(why)) => Ended::OtherScheme(why),
+        Err(Failed::NotFor(on)) => Ended::NotFor(on),
+        Err(Failed::Asks(model)) => Ended::Asks(model),
     }
 }
 
-/// Draws `job` to a file in a new `folder`. `None` if that is the picture that `quick` got.
-fn draw(
+/// Draws `job` to a file in a new `folder`. `None` if that is the picture that `tells` got.
+pub(super) fn draw(
     job: &Job,
     tools: &Tools,
     (place, folder): (&Place, &mut Option<Arc<Folder>>),
     handle: &Handle,
-    quick: Quick<'_>,
+    tells: Telling<'_>,
 ) -> Result<Option<PathBuf>, Failed> {
     let mut lasts = place.turn.lock().unwrap_or_else(PoisonError::into_inner);
     let stopped = || handle.stopped() || job.trust.revoked();
@@ -182,8 +192,16 @@ fn draw(
         &tools.state,
         &target.dir.join(&target.project),
         &target.scheme,
+        job.on,
     )
     .map_err(Failed::Because)?;
+    // Before the build, as it turns on meanwhile, and the person may have to be asked.
+    let turn = (job.on == On::IPhone)
+        .then(|| (place.phones).take(&tools.state, job.makes.as_ref(), &handle.simctl))
+        .transpose()?;
+    let phone = turn.as_ref().and_then(Turn::phone);
+    let waits = |waits| tells(Tells::Waits(waits));
+    let ready = || phone.map_or(Ok(()), |phone| phone.wait(&handle.simctl, &waits));
     let begun = SystemTime::now();
     let made = copies::make(root, &wanted, &own.copies, &stopped).map_err(|not| match not {
         Not::Stopped => Failed::Stopped,
@@ -194,9 +212,16 @@ fn draw(
         handle,
     };
     let last = last_of(&mut lasts, own.path());
-    let first = alone(job, tools, (&own, last), (&made.function, &out.0), by)?;
+    let first = alone(
+        job,
+        tools,
+        (&own, last),
+        (&made.function, &out.0),
+        (phone, &ready),
+        by,
+    )?;
     if let Some(first) = &first {
-        quick(first.clone(), Arc::clone(&out));
+        tells(Tells::Quick(first.clone(), Arc::clone(&out)));
     }
     let overlay = (&own, made.overlay.as_path());
     own.begins().map_err(Failed::Because)?;
@@ -219,16 +244,21 @@ fn draw(
         scale: job.scale,
         to: &to,
         again: None,
+        phone,
     };
+    ready()?;
     drawing::draw(tools, &own, &picture, by)?;
-    let same = first.is_some_and(|first| {
-        let as_first = |kind: Kind| {
-            let other = kind.file(&to);
-            !other.exists() || same_bytes(&kind.file(&first), &other)
-        };
-        same_bytes(&first, &to) && Kind::OTHERS.into_iter().all(as_first)
-    });
+    let same = first.is_some_and(|first| all_same(&first, &to));
     Ok((!same).then_some(to))
+}
+
+/// Whether the drawing to `to` gave what the one to `first` did.
+fn all_same(first: &Path, to: &Path) -> bool {
+    let as_first = |kind: Kind| {
+        let other = kind.file(to);
+        !other.exists() || same_bytes(&kind.file(first), &other)
+    };
+    same_bytes(first, to) && Kind::OTHERS.into_iter().all(as_first)
 }
 
 /// Draws `function` in `folder` once only the edited file is built again. `None` if only the whole build
@@ -238,6 +268,7 @@ fn alone(
     tools: &Tools,
     (own, last): (&BuildDir, &Last),
     (function, folder): (&str, &Path),
+    (phone, ready): (Option<&Phone>, &dyn Fn() -> Result<(), Failed>),
     by: Run<'_>,
 ) -> Result<Option<PathBuf>, Failed> {
     let root = job.trust.path();
@@ -254,7 +285,9 @@ fn alone(
         scale: job.scale,
         to: &to,
         again: Some(&again),
+        phone,
     };
+    ready()?;
     match drawing::draw(tools, own, &picture, by) {
         Ok(()) => Ok(Some(to)),
         Err(Failed::Stopped) => Err(Failed::Stopped),
@@ -286,4 +319,4 @@ fn within(file: &Path, root: &Path) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

@@ -10,7 +10,7 @@ use super::*;
 
 /// A device is a file in the set, named by its UDID, that holds its state. `gone` beside the script
 /// says that its system is, and `none` that there is no system.
-const SIMCTL: &str = r#"
+pub(in crate::app::previews) const SIMCTL: &str = r#"
 here=$(dirname "$0"); echo "$3 $4" >> "$here/log"
 [ "$1" = --set ] || exit 9
 cd "$2" || exit 9; shift 2
@@ -23,9 +23,13 @@ case "$1 $3" in
         printf '%s{"udid":"%s","name":"n","state":"%s","isAvailable":%s}' "$comma" "$of" "$(cat "$of")" $can; comma=,
     done; echo ']}}' ;;
 create*) rm -f "$here/gone"; echo Shutdown > 0A1B2C3D-0000-4000-8000-00000000000A; echo 0A1B2C3D-0000-4000-8000-00000000000A ;;
-boot*) [ "$1" = bootstatus ] && exit; [ "$(cat "$2")" = Booted ] && { echo "already on" >&2; exit 1; }; echo Booted > "$2" ;;
+boot*) [ "$1" = bootstatus ] && { [ "$(cat "$2")" = Booted ]; exit; }; [ -e "$here/boots-not" ] && { mv "$here/boots-not" "$here/asked-to"; exec sleep 300; }; [ "$(cat "$2")" = Booted ] && { echo "already on" >&2; exit 1; }; echo Booted > "$2" ;;
 shutdown*) [ "$(cat "$2")" = Booted ] || { echo "already off" >&2; exit 1; }; echo Shutdown > "$2" ;;
 delete*) rm "$2" ;;
+install*) rm -rf "$here/installed"; cp -R "$3" "$here/installed" ;;
+launch*) [ "$(cat "$4")" = Booted ] || { echo "it is off" >&2; exit 1; }
+    echo "$5 $6 ${10} ${11} ${12}" > "$here/launched"; for said; do :; done; cp "$here/says" "$said" 2>/dev/null
+    [ -e "$here/hangs" ] && exec sleep 300; [ -e "$here/draws-not" ] || echo "$7 $9" > "$8" ;;
 esac
 "#;
 
@@ -92,9 +96,11 @@ fn it_is_made_once_and_found_again() {
     let own = place.take().unwrap();
     assert_eq!(own.made(&handle), Ok(None));
     let udid = made(&own);
-    own.turn_on(&udid, &handle).unwrap();
+    own.set().start(&udid, &handle).unwrap();
+    own.set().wait(&udid, &handle).unwrap();
     // On already, which is as good.
-    own.turn_on(&udid, &handle).unwrap();
+    own.set().start(&udid, &handle).unwrap();
+    own.set().wait(&udid, &handle).unwrap();
     assert_eq!(place.devices(), ["Booted\n"]);
     own.shut_down(&handle).unwrap();
     assert_eq!(place.devices(), ["Shutdown\n"]);
@@ -115,6 +121,20 @@ fn another_oso_has_none_until_the_first_lets_go() {
     assert_eq!(before, "", "the one that waited called nothing");
 }
 
+/// As a lock just dropped, of which a child that is starting still has a copy.
+#[test]
+fn a_lock_that_is_let_go_a_moment_later_is_waited_for() {
+    let place = Place::new("moment");
+    let first = place.take().unwrap();
+    std::thread::scope(|scope| {
+        scope.spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            drop(first);
+        });
+        assert!(place.existing().unwrap().is_some());
+    });
+}
+
 /// With no folder there was never one, and looking for it makes none and calls nothing.
 #[test]
 fn looking_for_one_that_was_never_made_leaves_nothing() {
@@ -129,7 +149,8 @@ fn one_that_was_left_on_is_shut_down_and_one_that_is_off_is_let_be() {
     let (place, handle) = (Place::new("left"), Handle::default());
     let own = place.take().unwrap();
     let udid = made(&own);
-    own.turn_on(&udid, &handle).unwrap();
+    own.set().start(&udid, &handle).unwrap();
+    own.set().wait(&udid, &handle).unwrap();
     // As after a crash.
     drop(own);
     for _ in 0..2 {
@@ -150,7 +171,8 @@ fn a_deletion_shuts_it_down_first_and_says_whether_there_was_one() {
     let own = place.take().unwrap();
     assert_eq!(own.delete(&handle), Ok(false));
     let udid = made(&own);
-    own.turn_on(&udid, &handle).unwrap();
+    own.set().start(&udid, &handle).unwrap();
+    own.set().wait(&udid, &handle).unwrap();
     assert_eq!(own.delete(&handle), Ok(true));
     assert!(place.devices().is_empty());
     assert_eq!(own.made(&handle), Ok(None));

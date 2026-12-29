@@ -22,7 +22,7 @@ impl App {
     /// Copies the picture the window shows to the new file at `path`.
     pub(super) fn save_preview(&mut self, path: String) {
         let shown = (self.previews.list.as_ref())
-            .and_then(|list| list.drawings.get(&list.choice.key()?)?.shown())
+            .and_then(|list| list.drawings.get(&list.chosen()?)?.shown())
             .map(super::picture::Picture::seen);
         let Some(from) = shown else {
             return self.editor.echo("There is no picture to save");

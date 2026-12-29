@@ -25,13 +25,14 @@ const LOCK: &str = "lock";
 const SET: &str = "devices";
 /// What it is called in the set.
 const NAME: &str = "oso previews";
-/// How long another oso is waited for.
+/// How long another oso is waited for. A lock this oso has just let go of may look taken for some
+/// milliseconds too: a child that is starting holds a copy of the file until it runs its program.
 const WAIT: Duration = Duration::from_secs(2);
 
 /// What the person is asked before it is made.
 pub(super) fn question(model: &Model) -> String {
     format!(
-        "Make a simulator for previews, {} with {}? It takes 1.6 GB of disk or more. Yours in Xcode stay \
+        "Make a simulator for previews, {} with {}? It takes about 2 GB of disk. Yours in Xcode stay \
          as they are",
         model.name, model.system
     )
@@ -39,7 +40,7 @@ pub(super) fn question(model: &Model) -> String {
 
 /// Why there is none, or why it did not do what it was asked.
 #[derive(Debug, PartialEq, Eq)]
-pub(super) enum Not {
+pub(in crate::app::previews) enum Not {
     InUse,
     /// No iOS that has a plain iPhone is installed.
     NoSystem,
@@ -67,22 +68,25 @@ impl From<Failed> for Not {
 }
 
 /// The place of the simulator, for this oso alone until it is dropped.
-pub(super) struct Own {
+pub(in crate::app::previews) struct Own {
     set: OwnSet,
     _lock: File,
 }
 
 impl Own {
     /// The one in the state directory `state`, whose folder is made if need be.
-    pub(super) fn take(state: &Path, simctl: Simctl) -> Result<Self, Not> {
+    pub(in crate::app::previews) fn take(state: &Path, simctl: Simctl) -> Result<Self, Not> {
         let folder = PrivateDir::open(state.join(FOLDER)).map_err(|e| no_folder(&e))?;
         Self::lock(&folder, simctl, WAIT)
     }
 
-    /// The same if oso ever made the folder. It waits for no other oso.
-    pub(super) fn existing(state: &Path, simctl: Simctl) -> Result<Option<Self>, Not> {
+    /// The same if oso ever made the folder.
+    pub(in crate::app::previews) fn existing(
+        state: &Path,
+        simctl: Simctl,
+    ) -> Result<Option<Self>, Not> {
         let folder = PrivateDir::existing(state.join(FOLDER)).map_err(|e| no_folder(&e))?;
-        (folder.map(|folder| Self::lock(&folder, simctl, Duration::ZERO))).transpose()
+        (folder.map(|folder| Self::lock(&folder, simctl, WAIT))).transpose()
     }
 
     fn lock(folder: &PrivateDir, simctl: Simctl, wait: Duration) -> Result<Self, Not> {
@@ -96,29 +100,33 @@ impl Own {
     }
 
     /// The simulator, if there is one that can be used.
-    pub(super) fn made(&self, handle: &Handle) -> Result<Option<Udid>, Not> {
+    pub(in crate::app::previews) fn made(&self, handle: &Handle) -> Result<Option<Udid>, Not> {
         let mut all = self.set.devices(handle)?.into_iter();
         Ok(all.find_map(|(device, usable)| usable.then_some(device.udid)))
     }
 
     /// What a new one would be, for the question before it is made.
-    pub(super) fn model(&self, handle: &Handle) -> Result<Model, Not> {
+    pub(in crate::app::previews) fn model(&self, handle: &Handle) -> Result<Model, Not> {
         self.set.newest(handle)?.ok_or(Not::NoSystem)
     }
 
     /// Makes it, off, in the place of those whose system is gone.
-    pub(super) fn make(&self, model: &Model, handle: &Handle) -> Result<Udid, Not> {
+    pub(in crate::app::previews) fn make(
+        &self,
+        model: &Model,
+        handle: &Handle,
+    ) -> Result<Udid, Not> {
         self.delete(handle)?;
         Ok(self.set.create(NAME, model, handle)?)
     }
 
-    /// Turns it on and waits until it is, which takes about half a minute the first time.
-    pub(super) fn turn_on(&self, udid: &Udid, handle: &Handle) -> Result<(), Not> {
-        Ok(self.set.turn_on(udid, handle)?)
+    /// The calls for what is drawn in it.
+    pub(in crate::app::previews) const fn set(&self) -> &OwnSet {
+        &self.set
     }
 
     /// Shuts down what is on in the set.
-    pub(super) fn shut_down(&self, handle: &Handle) -> Result<(), Not> {
+    pub(in crate::app::previews) fn shut_down(&self, handle: &Handle) -> Result<(), Not> {
         for (device, _) in self.set.devices(handle)? {
             if device.power != Power::Off {
                 self.set.shut_down(&device.udid, handle)?;
@@ -128,7 +136,7 @@ impl Own {
     }
 
     /// Deletes all that is in the set, and says whether there was any.
-    pub(super) fn delete(&self, handle: &Handle) -> Result<bool, Not> {
+    pub(in crate::app::previews) fn delete(&self, handle: &Handle) -> Result<bool, Not> {
         self.shut_down(handle)?;
         let all = self.set.devices(handle)?;
         for (device, _) in &all {
@@ -146,4 +154,4 @@ fn no_folder(e: &io::Error) -> Not {
 }
 
 #[cfg(test)]
-mod tests;
+pub(in crate::app::previews) mod tests;
