@@ -26,6 +26,9 @@ use oso_platform::control::Peer;
 
 mod admit;
 mod away;
+// Its first caller is the browser: another that lends widens this.
+#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+pub(super) mod borrowers;
 mod browser;
 mod code;
 mod open;

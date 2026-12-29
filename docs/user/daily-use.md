@@ -3461,7 +3461,7 @@ letter is the page's.
 | `t` | The page's text in a buffer of its own |
 | `w` | Copy the page's address |
 | `&` | Open the page in Brave |
-| `a` | Lend the page to an agent, or end its loan |
+| `a` | Lend the page to an agent or a session, or end its loan |
 | `T`, `C-c t` | The list of this space's pages, as `C-c w t` |
 | `D` | Bookmark the page |
 | `J` | This run's downloads, as `C-c w d` |
@@ -3611,8 +3611,12 @@ not typed or used the mouse for 5 seconds, so that your first page opens at once
 240 MB and a few helper processes while it waits. `[browser] start = "first-page"` starts it
 only when a page asks for it, and `"ahead"` starts it ahead even if you have not used it lately.
 
-Agents read and act on a page of yours only while you lend it (`a`). To let every agent read
-your pages on some sites unlent, list them in `config.toml`:
+Agents read and act on a page of yours only while you lend it (`a`). When there is more than one
+to lend to, a list reads which: the session on the screen first, then those of this space, those
+of other spaces, and agents from outside oso. A session marked `tools not connected yet` cannot
+borrow at that moment: ask it to look at oso's browser pages, then press `a` again.
+
+To let every agent read your pages on some sites unlent, list them in `config.toml`:
 
 ```toml
 [browser]

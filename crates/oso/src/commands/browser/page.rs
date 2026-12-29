@@ -43,6 +43,9 @@ pub const GO_ANSWER: &str = "browser-go-address";
 /// The command the host's prompt of which agent to lend a page to runs with the row chosen.
 pub const LEND_ANSWER: &str = "browser-lend-to";
 
+/// What that prompt says.
+pub const LEND_PROMPT: &str = "Lend this page to: ";
+
 /// The command `y` to the host's question whether to lend a page runs.
 pub const LEND_YES: &str = "browser-lend-page-confirmed";
 
@@ -323,7 +326,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "browser-lend-page",
-        doc: "Lend the selected web page to an agent the agent channel let in, to read and act on it as the person; on a lent page, end its loan.\n\nWith one agent connected, the page goes to it; with several, a prompt reads which. oso asks first, y or n. The agent reads the page's text and tree, with the fields' values left out, and its picture, which shows what the page shows; it clicks, types and scrolls, but types in no password or payment card field, opens no other address in the page and never closes it. For a second after each of its acts, the page opens no window or download and asks nothing. The loan ends when the page goes to another host or port, when the agent leaves, when the page closes, at a restart and with browser-end-loan; *Browser log* lists what the agent did.",
+        doc: "Lend the selected web page to an agent the agent channel let in, to read and act on it as the person; on a lent page, end its loan.\n\nA prompt reads which when there are several: the session on the screen first, then those of this space, of other spaces, and agents from outside oso. A running session that has not connected its tools yet is listed too, and choosing it lends nothing and says what to do. oso asks first, y or n. The agent reads the page's text and tree, with the fields' values left out, and its picture, which shows what the page shows; it clicks, types and scrolls, but types in no password or payment card field, opens no other address in the page and never closes it. For a second after each of its acts, the page opens no window or download and asks nothing. The loan ends when the page goes to another host or port, when the agent leaves, when the page closes, at a restart and with browser-end-loan; *Browser log* lists what the agent did.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: lend,
@@ -339,9 +342,9 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: LEND_ANSWER,
-        doc: "Lend the selected web page to the agent chosen, which browser-lend-page reads when several are connected.\n\nRun by itself, it reads the agent with no completion; oso asks y or n first.",
+        doc: "Lend the selected web page to the agent chosen, which browser-lend-page reads when there are several.\n\nRun by itself, it reads the agent with no completion; oso asks y or n first.",
         args: ArgSpec::Text {
-            prompt: "Lend to agent: ",
+            prompt: LEND_PROMPT,
             history: "",
         },
         reach: Reach::Person,

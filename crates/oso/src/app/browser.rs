@@ -54,7 +54,7 @@ mod hints;
 mod history;
 mod input;
 mod leave;
-mod names;
+pub(super) mod names;
 mod other;
 mod own;
 mod owners;
