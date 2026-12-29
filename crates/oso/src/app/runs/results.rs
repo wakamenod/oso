@@ -1,6 +1,6 @@
 //! What a run of tests did (ADR 0361, step 4): how many passed, and each failure with its words and
 //! its place, from cargo's text, Go's and Dart's JSON, or what Python's, Ruby's, JavaScript's
-//! and Swift's tools write.
+//! and Swift's tools and `ctest` write.
 //!
 //! Must not depend on: the editor, the file system, threads or processes; these are rules over
 //! text.
@@ -14,6 +14,7 @@
 use std::sync::Arc;
 
 mod cargo;
+mod ctest;
 mod dart;
 mod go;
 mod jest;
@@ -57,6 +58,8 @@ pub(in crate::app) enum TestTool {
     Swift {
         at: String,
     },
+    /// CMake's `ctest`, after the build.
+    Ctest,
 }
 
 impl TestTool {
@@ -71,6 +74,7 @@ impl TestTool {
             Self::Node { file } => Reader::Node(Box::new(node::Reader::new(file.as_deref()))),
             Self::Vitest { one } => Reader::Vitest(Box::new(vitest::Reader::new(*one))),
             Self::Jest => Reader::Jest(Box::default()),
+            Self::Ctest => Reader::Ctest(Box::default()),
             Self::Dart { at } => Reader::Dart(Box::new(dart::Reader::new(at))),
             Self::Swift { at } => Reader::Swift(Box::new(swift::Reader::new(at))),
             Self::Go { at, module } => Reader::Go(Box::new(go::Reader::new(at, module))),
@@ -171,6 +175,7 @@ pub(in crate::app) enum Reader {
     Node(Box<node::Reader>),
     Vitest(Box<vitest::Reader>),
     Jest(Box<jest::Reader>),
+    Ctest(Box<ctest::Reader>),
     Dart(Box<dart::Reader>),
     Swift(Box<swift::Reader>),
 }
@@ -216,6 +221,10 @@ impl Reader {
                 text.lines().for_each(|line| jest.line(line));
                 show(text, None);
             }
+            Self::Ctest(ctest) => {
+                text.lines().for_each(|line| ctest.line(line));
+                show(text, None);
+            }
             Self::Dart(dart) => text.lines().for_each(|line| dart.line(line, show)),
             Self::Swift(swift) => text.lines().for_each(|line| swift.line(line, show)),
             Self::Go(go) => text.lines().for_each(|line| go.line(line, show)),
@@ -233,6 +242,7 @@ impl Reader {
             Self::Node(node) => (node.finish(), String::new()),
             Self::Vitest(vitest) => (vitest.finish(), String::new()),
             Self::Jest(jest) => (jest.finish(), String::new()),
+            Self::Ctest(ctest) => (ctest.finish(), String::new()),
             Self::Dart(dart) => dart.finish(),
             Self::Swift(swift) => (swift.finish(), String::new()),
             Self::Go(go) => go.finish(),
@@ -299,6 +309,8 @@ fn place_at(text: &str) -> Option<Place> {
 #[cfg(test)]
 mod tests;
 
+#[cfg(test)]
+mod ctest_tests;
 #[cfg(test)]
 mod dart_tests;
 #[cfg(test)]

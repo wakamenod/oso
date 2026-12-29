@@ -866,7 +866,7 @@ release-safety:
     # quick and hide stand-in commands, for end-to-end flows; and the stand-in judge page
     # jejeje's submit fills (ADR 0227).
     markers="$markers OSO_DEV_RESTART_FAIL OSO_DEV_CARRIED_ROOM OSO_DEV_GH OSO_DEV_JUST"
-    markers="$markers OSO_DEV_CARGO OSO_DEV_RUSTC OSO_DEV_NODE OSO_DEV_SWIFT OSO_DEV_ANDROID OSO_DEV_LLDB_DAP"
+    markers="$markers OSO_DEV_CARGO OSO_DEV_RUSTC OSO_DEV_NODE OSO_DEV_SWIFT OSO_DEV_CMAKE OSO_DEV_ANDROID OSO_DEV_LLDB_DAP"
     markers="$markers OSO_DEV_CONFIG_DELAY_MS"
     markers="$markers OSO_DEV_DICTATION_QUICK OSO_DEV_HIDDEN_COMMANDS OSO_DEV_JUDGE_ORIGIN"
     # The dev hooks that have an instance, or only the ones a restart starts, say no

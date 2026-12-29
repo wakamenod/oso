@@ -17,6 +17,8 @@
 //!   it, and given whole at its end, with a tick each second meanwhile.
 //! - A run of `compile` (ADR 0361) goes as an `M-&` does; the places its output names are read on
 //!   this thread (`runs::read`) and go on with it, a piece ending where a line does.
+//! - A run may have a second program (ADR 0361, step 9), as `ctest` after `cmake --build`: it starts only if
+//!   the first ended with 0 and was not asked to stop, under the same checks, and the output is one.
 //! - `just`, and each program that a project's files offer to `compile` (ADR 0361), is the one on
 //!   `PATH`, never the project's, and the project's trust is checked just before it starts.
 //! - Its argument is never logged: the spawn's log line gives only how many there are.
@@ -32,11 +34,11 @@ use oso_core::editor::RunText;
 use oso_platform::process::{self, Executable, Signal, Sink, Source, Spawn};
 
 use super::text::{Decoder, End};
-use crate::app::runs::Results;
 use crate::app::runs::built::{self, Built};
 use crate::app::runs::program::{PYTHON, Program, outside};
 use crate::app::runs::read::{Reader, split_front};
 use crate::app::runs::results::{self, TestTool};
+use crate::app::runs::{Results, Step};
 use crate::app::{UserEvent, Waker};
 use crate::git::{Ender, Long, Next, TrustedRoot};
 use crate::terminal::hosted::find_shell;
@@ -109,10 +111,36 @@ pub(in crate::app) enum What {
         /// The variable that is set to `true` for it, if it is cargo's build of a program to be debugged
         /// (ADR 0371), whose lines for programs are read and not shown.
         builds: Option<String>,
+        /// What runs after it, if it ended well.
+        then: Option<&'static Step>,
         trust: TrustedRoot,
         /// The roots that the person trusts as it starts, for a worktree's main repository.
         trusted: Vec<PathBuf>,
     },
+}
+
+impl What {
+    /// What runs once this ended well, in the same project and with the same checks.
+    fn after(&self) -> Option<Self> {
+        let Self::Named {
+            then: Some((name, words)),
+            trust,
+            trusted,
+            ..
+        } = self
+        else {
+            return None;
+        };
+        Some(Self::Named {
+            program: Program::Named(name),
+            words: words.iter().map(|word| (*word).to_owned()).collect(),
+            tests: None,
+            builds: None,
+            then: None,
+            trust: trust.clone(),
+            trusted: trusted.clone(),
+        })
+    }
 }
 
 /// What a command's thread is given.
@@ -162,7 +190,7 @@ pub(in crate::app) fn run(
     send: Send<'_>,
 ) {
     let run = start.run;
-    let mut long = match spawn(start) {
+    let mut long = match begin(start, &start.what, shared) {
         Ok(long) => long,
         Err(why) => {
             send(ShellEvent::Ended {
@@ -175,13 +203,6 @@ pub(in crate::app) fn run(
             return;
         }
     };
-    {
-        let mut ender = shared.ender.lock().unwrap_or_else(PoisonError::into_inner);
-        *ender = Some(long.ender());
-        if shared.ending.load(Ordering::SeqCst) {
-            long.kill();
-        }
-    }
     let (status, (mut text, results, built), cut) = read(&mut long, start, controls, shared, send);
     // What waits goes first, a piece at a time, so that no piece is past the limit.
     while start.streamed && text.text.len() > MAX_PIECE {
@@ -200,6 +221,17 @@ pub(in crate::app) fn run(
         results,
         built,
     });
+}
+
+/// Starts `what`, which oso ends from now on as it quits, or at once if it already does.
+fn begin(start: &Start, what: &What, shared: &Shared) -> Result<Long, String> {
+    let mut long = spawn(start, what)?;
+    let mut ender = shared.ender.lock().unwrap_or_else(PoisonError::into_inner);
+    *ender = Some(long.ender());
+    if shared.ending.load(Ordering::SeqCst) {
+        long.kill();
+    }
+    Ok(long)
 }
 
 /// The output not handed on yet, how the tests did, and what cargo built.
@@ -223,6 +255,7 @@ fn read(
     let mut kept = 0usize;
     let mut cut = false;
     let mut last_sent = Instant::now();
+    let mut after = start.what.after();
     let status = loop {
         match controls.try_recv() {
             Ok(Control::Stop) => long.stop(),
@@ -262,7 +295,15 @@ fn read(
                 }
             }
             Ok(Next::Out(_) | Next::Quiet) => {}
-            Ok(Next::Ended(status)) => break Ok(status),
+            Ok(Next::Ended(status)) => match after.take() {
+                Some(what) if status.success() && !long.stopped() && !cut => {
+                    match begin(start, &what, shared) {
+                        Ok(second) => *long = second,
+                        Err(why) => break Err(why),
+                    }
+                }
+                _ => break Ok(status),
+            },
             Err(e) => break Err(e.to_string()),
         }
     };
@@ -359,6 +400,7 @@ fn program(what: &What, shell: Executable) -> Result<(Executable, Vec<OsString>)
             trusted,
             tests: _,
             builds: _,
+            then: _,
         } => {
             trust.check()?;
             let program = match program {
@@ -401,9 +443,9 @@ fn recipe_args(file: &Path, name: &str) -> Vec<OsString> {
     vec!["--justfile".into(), file.into(), name.into()]
 }
 
-/// A dev build's end-to-end flow's stand-in for `just`, `cargo`, `rustc`, `node` or `swift`, at the absolute path
-/// that `OSO_DEV_JUST`, `OSO_DEV_CARGO`, `OSO_DEV_RUSTC`, `OSO_DEV_NODE` or `OSO_DEV_SWIFT` names, as `PATH` is the platform's own and cannot
-/// be given to an instance.
+/// A dev build's end-to-end flow's stand-in for `just`, `cargo`, `rustc`, `node`, `swift`, or `cmake` and `ctest`, at the absolute path
+/// that `OSO_DEV_JUST`, `OSO_DEV_CARGO`, `OSO_DEV_RUSTC`, `OSO_DEV_NODE`, `OSO_DEV_SWIFT` or `OSO_DEV_CMAKE` names, as `PATH` is the
+/// platform's own and cannot be given to an instance.
 #[cfg(feature = "dev")]
 fn dev_tool(name: &str) -> Option<Executable> {
     let named = match name {
@@ -412,6 +454,7 @@ fn dev_tool(name: &str) -> Option<Executable> {
         "rustc" => "OSO_DEV_RUSTC",
         "node" => "OSO_DEV_NODE",
         "swift" => "OSO_DEV_SWIFT",
+        "cmake" | "ctest" => "OSO_DEV_CMAKE",
         _ => return None,
     };
     Executable::absolute(std::env::var_os(named)?).ok()
@@ -423,14 +466,14 @@ fn dev_tool(_: &str) -> Option<Executable> {
 }
 
 /// Finds the program and starts it, or says why it could not.
-fn spawn(start: &Start) -> Result<Long, String> {
+fn spawn(start: &Start, what: &What) -> Result<Long, String> {
     let found = find_shell(&start.settings).map_err(|e| format!("no shell: {e}"))?;
-    let (executable, args) = program(&start.what, found.executable)?;
+    let (executable, args) = program(what, found.executable)?;
     let mut inherit = shell::inherit(&start.settings.env);
     if let What::Named {
         program: Program::Dart(dart),
         ..
-    } = &start.what
+    } = what
     {
         inherit.extend(dart.variables());
     }
@@ -442,7 +485,7 @@ fn spawn(start: &Start) -> Result<Long, String> {
     if let What::Named {
         builds: Some(variable),
         ..
-    } = &start.what
+    } = what
     {
         set.push((variable, OsStr::new("true")));
     }
@@ -465,7 +508,7 @@ fn spawn(start: &Start) -> Result<Long, String> {
     })
     .map_err(|e| e.to_string())?;
     let mut long = Long::adopt(child, None).map_err(|e| e.to_string())?;
-    if let What::Named { program, .. } = &start.what
+    if let What::Named { program, .. } = what
         && is_swift(program)
     {
         long.stops_by(Signal::Interrupt, SWIFT_GRACE);

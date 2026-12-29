@@ -510,6 +510,23 @@ Built on 2026-12-29. What `oso-restart` hands over is a step of its own.
   2026-12-29). Go, Node, vitest, jest and Dart are asked for a form of their own, so they have no name here yet.
 - **`[run] env`** names more variables that every run gets, also one that the person typed (the author, 2026-12-29).
 
+## Step 9a, as built: the tests of a CMake project
+
+Built on 2026-12-30 from a trial of CMake with its makefiles on a Mac, in a sandbox with no network.
+
+- **The command** is `cmake --build build`, then `ctest --test-dir build --output-on-failure` only if the build ended with 0, as one run
+  (the author, 2026-12-29). `ctest` alone runs what was built last, and passes on code that no longer compiles (tried).
+- **It is the first run of two programs.** Both show in the prompt, their output is one, and the project's trust is looked at before each.
+- **Where:** beside the nearest `build/CMakeCache.txt`. oso reads there which directory the build is for, and runs nothing for another's: a
+  build copied into a worktree would build the other tree's code. oso never sets a project up.
+- **All of the tests alone,** by `C-c c a`: a test's name is only in CMake's files.
+- **A failure's place** is the first that the test's program wrote. macOS's `assert` says `file x.c, line 3.`, which every run's output is
+  now read for.
+- **No test found** ends with 0 in `ctest`; oso says `No test ran`.
+- **Not tried:** a test that is skipped, disabled or out of time, whose words are from CMake's source; Ninja; Linux; and what a build fetches.
+- **Not done:** a build in another directory than `build/`, and one of several configurations. `--test-dir` needs CMake 3.20: an older
+  `ctest` finds no test.
+
 ## Changes to accepted ADRs
 
 Each holds from the step that builds it.

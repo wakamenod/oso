@@ -39,6 +39,7 @@ fn each_pattern_is_one_the_crate_takes() {
         arrow,
         absolute,
         python,
+        assertion,
         call,
         made,
         jest,
@@ -47,7 +48,7 @@ fn each_pattern_is_one_the_crate_takes() {
         after,
     } = Patterns::new();
     for pattern in [
-        place, arrow, absolute, python, call, made, jest, dart, frame, head, after,
+        place, arrow, absolute, python, assertion, call, made, jest, dart, frame, head, after,
     ] {
         assert!(pattern.is_some());
     }
@@ -220,6 +221,10 @@ fn a_compiler_s_line_says_how_bad_it_is() {
         (
             "/w/my app/A.swift:3:7: error: no",
             one("/w/my app/A.swift", 3, Some(7), Error),
+        ),
+        (
+            "Assertion failed: (a == b), function main, file my app/x.c, line 3.",
+            one("my app/x.c", 3, None, Error),
         ),
         (
             "make: *** [Makefile:2: all] Error 1",

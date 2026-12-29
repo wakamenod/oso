@@ -1030,6 +1030,15 @@ features beyond the browser (T11).
   until the person ends it. The same holds for a `swift test` that the person typed, or that a recipe, a makefile or a script of the project
   runs, as that run gets `SIGTERM`. oso looks for no process that it did not start.
 
+  **A CMake project's tests** run by two programs, `cmake --build build` and, only if it ended with 0 and was not stopped, `ctest`, both
+  from `PATH` and never the project's, under the rules for `cargo` and `go` above. The prompt of the first time shows both. The project's
+  trust is looked at again before each, and a stop reaches the one that runs. They run where the nearest `build/CMakeCache.txt` is, no
+  higher than the root and not by a link that leads out of it. oso reads that file, to 1 MiB, and never makes or sets up a build. One
+  that names another directory as its source, as a build copied into a worktree does, runs nothing. The words are fixed: nothing in a
+  file goes into them. **What this does not stop:** `build/` and CMake's files say which compiler, which tool and which test programs
+  run, with the person's rights. The build sets the project up again when those files changed, and that may fetch what the
+  project names; the prompt says `may get packages`. That was not tried.
+
   **The person's own commands** of `[run]` in `config.toml` take the place of those that oso makes for tests. Nothing in a repository sets
   one. They are under the rules for `cargo` and `go` above: only in a trusted project, looked at again just before the start, with no
   shell, and shown the first time; one that is written differently since shows again. The program is a name that `PATH` finds

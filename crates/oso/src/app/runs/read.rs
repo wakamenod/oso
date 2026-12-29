@@ -14,6 +14,7 @@
 //!   Node itself; and so is where it says a test is, `test at PATH:LINE:COLUMN`. jest's and vitest's are read
 //!   by the rules that the readers of their results go by ([`JEST_CALL`], [`vitest_call`]), and so are Dart's
 //!   ([`DART_CALL`], [`DART_FRAME`]).
+//! - What C's `assert` says on macOS is one too ([`ASSERTION`]).
 //! - Python's `File "PATH", line LINE` is a place too. The calls that led to one failure are told
 //!   as one's (`read/trace.rs`), and with each place goes the directory its tool said it is in.
 //! - Of a line, only its first [`MAX_LINE`] bytes are read. At most [`MAX_FOUND`] of each kind are
@@ -65,6 +66,9 @@ pub(super) const DART_CALL: &str =
 pub(super) const DART_FRAME: &str =
     r"^\s*#[0-9]+\s+\S.*? \((file://.*):([0-9]{1,7}):([0-9]{1,7})\)\s*$";
 
+/// Where C's `assert` failed, as macOS writes it: `Assertion failed: (a == b), function main, file x.c, line 3.`
+pub(super) const ASSERTION: &str = r"^Assertion failed: .*, file (.+), line ([0-9]{1,7})\.$";
+
 /// Where in `line` a call as vitest writes it, ` ❯ NAME PATH:5:13`, has its path, with the line and the
 /// column. A path with blanks is known only if it is `file`, whose failure is told.
 pub(super) fn vitest_call(line: &str, file: &str) -> Option<(Range<usize>, usize, usize)> {
@@ -105,6 +109,8 @@ struct Patterns {
     absolute: Option<Regex>,
     /// One as Python names it.
     python: Option<Regex>,
+    /// One as C's `assert` names it.
+    assertion: Option<Regex>,
     /// One as Node names a call, and where a test of its runner is made.
     call: Option<Regex>,
     made: Option<Regex>,
@@ -126,6 +132,7 @@ impl Patterns {
             arrow: pattern(r"^\s*(-->|:::)\s+(\S.*?):([0-9]{1,7})(?::([0-9]{1,7}))?\s*$"),
             absolute: pattern(r"^(/[^:]*):([0-9]{1,7})(?::([0-9]{1,7}))?:"),
             python: pattern(r#"^\s*File "([^"<]+)", line ([0-9]{1,7})\b"#),
+            assertion: pattern(ASSERTION),
             call: pattern(NODE_CALL),
             made: pattern(r"^test at ([^:]+):([0-9]{1,7}):([0-9]{1,7})$"),
             jest: pattern(JEST_CALL),
@@ -202,13 +209,10 @@ impl Reader {
         } else if let Some(at) = line.find("FAILED") {
             self.word(at..at + "FAILED".len(), RunSeverity::Error, start, out);
         }
-        if let Some(python) = self
-            .patterns
-            .python
-            .as_ref()
-            .and_then(|of| of.captures(line))
-        {
-            self.place(&python, 1, (RunSeverity::Error, of), start, out);
+        let patterns = [&self.patterns.python, &self.patterns.assertion];
+        let alone = (patterns.into_iter().flatten()).find_map(|form| form.captures(line));
+        if let Some(found) = alone {
+            self.place(&found, 1, (RunSeverity::Error, of), start, out);
             return;
         }
         if let Some(file) = vitest_file(line) {
@@ -388,7 +392,7 @@ fn severity(word: &str) -> RunSeverity {
 
 /// Whether `path`, what a number follows, may be a file: not a time, a count, a word or an
 /// address, whose `//` follows the scheme's colon.
-fn names_a_file(path: &str) -> bool {
+pub(super) fn names_a_file(path: &str) -> bool {
     !path.starts_with("//")
         && path.contains(char::is_alphabetic)
         && (path.contains(['.', '/']) || BUILD_FILES.contains(&path))

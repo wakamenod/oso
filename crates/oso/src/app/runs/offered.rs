@@ -41,6 +41,9 @@ const MAX_ABOVE: usize = 32;
 /// The most names of a directory looked through for a justfile.
 const MAX_ENTRIES: usize = 10_000;
 
+/// A second program of one run: one of oso's own few names, on `PATH`, and its words, which are oso's too.
+pub(in crate::app) type Step = (&'static str, &'static [&'static str]);
+
 /// A command that a project's file offers.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Row {
@@ -50,6 +53,8 @@ pub(super) struct Row {
     pub(super) file: &'static str,
     pub(super) program: Program,
     pub(super) words: Vec<String>,
+    /// The program that runs after it, if it ended well, and its words.
+    pub(super) then: Option<&'static Step>,
     /// The tool whose tests it runs, if they are read.
     pub(super) tests: Option<TestTool>,
     /// The one test that it runs, for a person, if one was asked for.
@@ -86,6 +91,7 @@ impl Row {
                 // The tool gets the package's dependencies first if they are not up to date.
                 TestTool::Dart { .. } => "pubspec.yaml, may get packages",
                 TestTool::Swift { .. } => "Package.swift, may get packages",
+                TestTool::Ctest => "CMakeLists.txt, may get packages",
             },
             program: command.program,
             words: command.words,
@@ -93,8 +99,18 @@ impl Row {
             one: None,
             own: None,
             builds: None,
+            then: None,
             below: below.to_owned(),
         })
+    }
+
+    /// This row with `step` after it, which runs only if the first program ended well.
+    pub(super) fn followed_by(mut self, step: &'static Step) -> Self {
+        let (program, words) = step;
+        let words: Vec<String> = words.iter().map(|word| (*word).to_owned()).collect();
+        self.text = format!("{} && {}", self.text, shown(program, &words));
+        self.then = Some(step);
+        self
     }
 
     /// The row of the person's own command `own`, whose words are now `words`, at the root. `tests` is
@@ -109,6 +125,7 @@ impl Row {
             one: None,
             own: Some(own),
             builds: None,
+            then: None,
             below: String::new(),
         }
     }
@@ -130,6 +147,7 @@ impl Row {
             one: None,
             own: None,
             builds: Some(variable.to_owned()),
+            then: None,
             below: below.to_owned(),
         }
     }
@@ -332,6 +350,7 @@ fn read_in(directory: &Path, real: &Path, below: &str, system: &str) -> Vec<Row>
             one: None,
             own: None,
             builds: None,
+            then: None,
             below: below.to_owned(),
         });
     };
