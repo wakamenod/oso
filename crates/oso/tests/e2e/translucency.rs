@@ -9,7 +9,7 @@
 //! range is in the tests of config, the clear's and the glyphs' pixels in the renderer's pixel
 //! tests, and the dimming's curve in its unit tests.
 
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::config::{replace, with_config};
 use super::harness::App;
@@ -26,13 +26,32 @@ fn focus(app: &mut App, focused: bool) {
     assert_eq!(reply["focused"], focused, "{reply}");
 }
 
+/// Whether the presented frames' background is at `alpha`.
+fn is_at(state: &Value, alpha: f64) -> bool {
+    state["background_alpha"]
+        .as_f64()
+        .is_some_and(|got| (got - alpha).abs() < 1e-3)
+}
+
 /// Waits until the presented frames' background is at `alpha`.
 fn wait_for_alpha(app: &mut App, alpha: f64, what: &str) {
-    app.wait_for(what, |state| {
-        state["background_alpha"]
-            .as_f64()
-            .is_some_and(|got| (got - alpha).abs() < 1e-3)
-    });
+    app.wait_for(what, |state| is_at(state, alpha));
+}
+
+/// [`wait_for_alpha`], while the flow's `focus` left the window unfocused. The system can give a
+/// window that just opened the keyboard only now, which undoes that: the state then says it is
+/// focused, and the loss is played again. A strength that is not applied still fails.
+fn wait_for_unfocused_alpha(app: &mut App, alpha: f64, what: &str) {
+    for _ in 0..3 {
+        let state = app.wait_for(what, |state| {
+            is_at(state, alpha) || state["sessions"]["focused"] == true
+        });
+        if state["sessions"]["focused"] == false {
+            return;
+        }
+        focus(app, false);
+    }
+    panic!("the window took the focus again and again while waiting for {what}");
 }
 
 #[test]
@@ -46,7 +65,7 @@ fn the_background_is_translucent_only_while_unfocused_and_screenshots_stay_opaqu
     let focused = app.screenshot();
 
     focus(&mut app, false);
-    wait_for_alpha(
+    wait_for_unfocused_alpha(
         &mut app,
         0.5,
         "translucent while unfocused, at the file's strength",
@@ -88,14 +107,14 @@ fn a_new_strength_applies_at_once_while_unfocused() {
     let mut app = App::start_with_config(None, scratch.path(), &config);
     app.wait_until_ready();
     focus(&mut app, false);
-    wait_for_alpha(&mut app, 0.5, "translucent while unfocused");
+    wait_for_unfocused_alpha(&mut app, 0.5, "translucent while unfocused");
 
     replace(&config, "[ui]\nunfocused_translucency = 0.2\n");
-    wait_for_alpha(&mut app, 0.8, "the new strength, while still unfocused");
+    wait_for_unfocused_alpha(&mut app, 0.8, "the new strength, while still unfocused");
     replace(&config, "[ui]\nunfocused_translucency = 0\n");
-    wait_for_alpha(&mut app, 1.0, "off, while still unfocused");
+    wait_for_unfocused_alpha(&mut app, 1.0, "off, while still unfocused");
     replace(&config, "[ui]\n");
-    wait_for_alpha(&mut app, 0.6, "the default, while still unfocused");
+    wait_for_unfocused_alpha(&mut app, 0.6, "the default, while still unfocused");
 
     focus(&mut app, true);
     wait_for_alpha(&mut app, 1.0, "opaque again on focus");
@@ -124,7 +143,7 @@ fn a_terminal_beside_a_window_keeps_screenshots_opaque_and_unchanged() {
     let focused = app.screenshot();
 
     focus(&mut app, false);
-    wait_for_alpha(&mut app, 0.6, "translucent at the default strength");
+    wait_for_unfocused_alpha(&mut app, 0.6, "translucent at the default strength");
     let unfocused = app.screenshot();
     assert!(
         unfocused.rgba.chunks_exact(4).all(|pixel| pixel[3] == 255),
@@ -167,7 +186,7 @@ fn text_dims_while_unfocused_and_comes_back_on_focus() {
         state["text"]["rows"][2] == "MMMMMMMM MMMMMMMM"
     });
     focus(&mut app, false);
-    wait_for_alpha(&mut app, 0.6, "translucent at the file's strength");
+    wait_for_unfocused_alpha(&mut app, 0.6, "translucent at the file's strength");
     let opaque = app.screenshot();
     let shown = presented(&mut app);
     assert_eq!((shown.width, shown.height), (opaque.width, opaque.height));
