@@ -1,5 +1,6 @@
 //! The directory of oso's own that a project's previews are built in (ADR 0360, step 6):
-//! `previews/swift/<hash>` in oso's state directory, one for each scheme of a project.
+//! `previews/swift/<hash>` in oso's state directory, one for each scheme of a project, and for the Mac
+//! and the iPhone each.
 //!
 //! Must not depend on: the editor, or what is built: it reads and writes the disk, so it belongs
 //! on a thread.
@@ -19,6 +20,7 @@ use std::time::{Duration, SystemTime};
 use oso_platform::file_meta::open_regular_here;
 use oso_platform::privacy::PrivateDir;
 
+use super::picture::On;
 use super::shelf::{Shelf, Taken};
 use crate::app::servers::hash_of;
 use crate::sessions::record::replace_file;
@@ -46,24 +48,31 @@ pub(super) struct BuildDir {
     taken: Taken,
     /// What gets the changed copies, and nothing else.
     pub(super) copies: PrivateDir,
+    /// What it builds for.
+    pub(super) on: On,
     number: u64,
 }
 
 impl BuildDir {
-    /// The one for `scheme` of `project`, a full path, in the state directory `state`.
+    /// The one for `scheme` of `project`, a full path, built for `on`, in the state directory `state`.
     ///
     /// # Errors
     ///
     /// Why there is none, for a person.
-    pub(super) fn take(state: &Path, project: &Path, scheme: &str) -> Result<Self, String> {
+    pub(super) fn take(state: &Path, project: &Path, scheme: &str, on: On) -> Result<Self, String> {
         let failed = |e: io::Error| match e.kind() {
             io::ErrorKind::WouldBlock => IN_USE.into(),
             _ => failed(&e),
         };
-        let name = hash_of(&format!("{}\n{scheme}", project.to_string_lossy()));
+        let its = match on {
+            On::Mac => "",
+            On::IPhone => "\niPhone",
+        };
+        let name = hash_of(&format!("{}\n{scheme}{its}", project.to_string_lossy()));
         let taken = BUILDS.take(state, &name, WAIT).map_err(failed)?;
         Ok(Self {
             copies: PrivateDir::open(taken.dir.path().join("copies")).map_err(failed)?,
+            on,
             number: noted(taken.dir.path()).unwrap_or_else(unused),
             taken,
         })
@@ -107,6 +116,14 @@ impl BuildDir {
     /// Where Xcode builds.
     pub(super) fn data(&self) -> PathBuf {
         self.path().join("data")
+    }
+
+    /// Where the built apps are there.
+    pub(super) fn products(&self) -> PathBuf {
+        self.data().join("Build/Products").join(match self.on {
+            On::Mac => "Debug",
+            On::IPhone => "Debug-iphonesimulator",
+        })
     }
 }
 

@@ -3732,6 +3732,8 @@ pub oso_core::editor::PreviewRequest::ConfirmDeleteSimulator
 pub oso_core::editor::PreviewRequest::Dark
 pub oso_core::editor::PreviewRequest::DeleteSimulator
 pub oso_core::editor::PreviewRequest::Draw
+pub oso_core::editor::PreviewRequest::IPhone
+pub oso_core::editor::PreviewRequest::MakeSimulator
 pub oso_core::editor::PreviewRequest::Open
 pub oso_core::editor::PreviewRequest::Refresh
 pub oso_core::editor::PreviewRequest::SavePicture(alloc::string::String)

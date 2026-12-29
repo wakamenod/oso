@@ -17,7 +17,7 @@ use oso_core::editor::NamedPreview;
 use super::asks::Asks;
 use super::learned::Began;
 use super::names::{self, Own};
-use super::picture::{Drawn, Ended, Folder, Key, Look};
+use super::picture::{Drawn, Ended, Folder, Key, Look, On, Tells};
 use super::{Done, List, What, compose, real_place, swift};
 use crate::app::App;
 use crate::app::user_event::UserEvent;
@@ -53,15 +53,17 @@ pub(super) struct Draws {
     /// The file the person saved last, until a drawing starts: that one may be built alone first. `g`
     /// forgets it, as its picture is the whole build's alone (the author, 2026-12-27).
     pub(super) edited: Option<PathBuf>,
-    running: Option<Running>,
+    pub(super) running: Option<Running>,
     pub(super) failures: usize,
     next: u64,
     compose: Arc<compose::Place>,
-    swift: Arc<swift::Place>,
+    pub(super) swift: Arc<swift::Place>,
+    /// The schemes that build for the iPhone and not for the Mac.
+    pub(super) iphone_only: Vec<Arc<swift::Target>>,
     /// The project a Compose drawing was started for, whose tools wait for the next one.
     waits: Option<TrustedRoot>,
     /// Since when no window shows the list.
-    hidden: Option<Instant>,
+    pub(super) hidden: Option<Instant>,
 }
 
 /// How a drawing that runs is ended, from the UI thread.
@@ -72,13 +74,14 @@ pub(super) trait Ends {
     fn end(&self);
 }
 
-struct Running {
+pub(super) struct Running {
     number: u64,
+    pub(super) on: On,
     trust: TrustedRoot,
     /// What it builds, for SwiftUI.
-    target: Option<Arc<swift::Target>>,
-    handle: Arc<dyn Ends>,
-    keys: Vec<Key>,
+    pub(super) target: Option<Arc<swift::Target>>,
+    pub(super) handle: Arc<dyn Ends>,
+    pub(super) keys: Vec<Key>,
     /// What a library's annotation has of the function.
     began: Began,
 }
@@ -91,13 +94,12 @@ pub(super) struct Drew {
     folder: Option<Arc<Folder>>,
 }
 
-/// The drawing of this number goes on, and gave a picture to be checked.
+/// The drawing of this number, of `key`, goes on, and tells this.
 #[derive(Debug)]
-pub(super) struct Quick {
+pub(super) struct Told {
     number: u64,
     key: Key,
-    picture: PathBuf,
-    folder: Arc<Folder>,
+    tells: Tells,
 }
 
 impl App {
@@ -137,7 +139,7 @@ impl App {
         let Some(list) = &self.previews.list else {
             return;
         };
-        let key = list.choice.key();
+        let key = list.chosen();
         let drawn =
             (key.and_then(|key| list.drawings.get(&key))).is_some_and(|d| d.is_of(list.disk));
         self.previews.draws.wanted = (!drawn && self.draws_itself()).then(|| Instant::now() + REST);
@@ -226,7 +228,7 @@ impl App {
         let ends = (draws.hidden)
             .filter(|_| draws.waits.is_some() && draws.running.is_none())
             .map(|since| since + WAITS);
-        [self.old_deadline(), starts, ends]
+        [self.old_deadline(), starts, ends, self.simulator_ends()]
             .into_iter()
             .flatten()
             .min()
@@ -244,6 +246,7 @@ impl App {
             draws.waits = None;
             self.end_waiting();
         }
+        self.simulator_due(now);
         if self.previews.draws.wanted.is_some_and(|at| at <= now) && self.chosen_row().is_some() {
             self.previews.draws.wanted = None;
             self.start_drawing();
@@ -273,12 +276,12 @@ impl App {
         let (previews, libraries) = self.of_function(list, row);
         let has_twin = self.has_twin(list, row);
         if has_twin && previews.is_empty() {
-            self.none_drawn(libraries, TWINS);
+            self.none_drawn((On::Mac, libraries), TWINS);
             return;
         }
         let mut keys: Vec<Key> = previews.iter().map(|(key, _)| key.clone()).collect();
         keys.extend(libraries.iter().cloned());
-        let disk = list.disk;
+        let (disk, on) = (list.disk, list.on);
         let began = Began {
             function: (row.function.clone(), row.nth),
             has_twin,
@@ -286,22 +289,14 @@ impl App {
             disk,
         };
         let number = self.previews.draws.next;
-        let waker = self.waker.clone();
-        let ended = move |ended, folder| {
-            let drew = Drew {
-                number,
-                ended,
-                folder,
-            };
-            let _ = waker.send(UserEvent::Preview(Done(What::Drew(drew))));
-        };
+        let ended = self.ended_of(number);
         let target = list.target.clone();
         let started = match target.clone() {
             Some(target) => (self.swift_job(row, list.of, target, trust.clone()))
                 .and_then(|job| {
                     let job = swift::Job { edited, ..job };
-                    let quick = self.quick_of(number, job.key.clone());
-                    swift::start(job, Arc::clone(&self.previews.draws.swift), quick, ended)
+                    let tells = self.told_of(number, job.key.clone());
+                    swift::start(job, Arc::clone(&self.previews.draws.swift), tells, ended)
                 })
                 .map(|handle| handle as Arc<dyn Ends>),
             None => (self.function_of(list, row).map_err(str::to_owned))
@@ -319,7 +314,7 @@ impl App {
         self.previews.draws.next += 1;
         if let Some(list) = &mut self.previews.list {
             for key in &keys {
-                list.drawings.began(key.clone(), Instant::now(), disk);
+                list.drawings.began((on, key.clone()), Instant::now(), disk);
             }
         }
         match started {
@@ -330,6 +325,7 @@ impl App {
                 }
                 draws.running = Some(Running {
                     number,
+                    on,
                     trust,
                     target,
                     handle,
@@ -337,21 +333,34 @@ impl App {
                     began,
                 });
             }
-            Err(why) => self.none_drawn(keys, &why),
+            Err(why) => self.none_drawn((on, keys), &why),
+        }
+        self.simulator_used(on);
+    }
+
+    /// What tells that the drawing `number` ended.
+    fn ended_of(&self, number: u64) -> impl FnOnce(Ended, Option<Arc<Folder>>) + Send + 'static {
+        let waker = self.waker.clone();
+        move |ended, folder| {
+            let drew = Drew {
+                number,
+                ended,
+                folder,
+            };
+            let _ = waker.send(UserEvent::Preview(Done(What::Drew(drew))));
         }
     }
 
-    /// What tells of a picture of the drawing `number`, of `key`, that is to be checked.
-    fn quick_of(&self, number: u64, key: Key) -> impl Fn(PathBuf, Arc<Folder>) + Send + 'static {
+    /// What tells of the drawing `number`, of `key`, while it goes on.
+    fn told_of(&self, number: u64, key: Key) -> impl Fn(Tells) + Send + 'static {
         let waker = self.waker.clone();
-        move |picture, folder| {
-            let quick = Quick {
+        move |tells| {
+            let told = Told {
                 number,
                 key: key.clone(),
-                picture,
-                folder,
+                tells,
             };
-            let _ = waker.send(UserEvent::Preview(Done(What::Quick(quick))));
+            let _ = waker.send(UserEvent::Preview(Done(What::Told(told))));
         }
     }
 
@@ -381,6 +390,9 @@ impl App {
             nth: list.rows.iter().filter(before).count(),
             text: own,
             edited: None,
+            on: list.on,
+            #[cfg(target_os = "macos")]
+            makes: self.previews.simulator.agreed(),
             key: super::choice::key_of(&list.rows, at),
             scale: match scale {
                 small if small <= 1.0 => 1,
@@ -456,14 +468,24 @@ impl App {
         })
     }
 
-    /// A drawing goes on, and gave a picture to be checked.
-    pub(super) fn preview_quick(&mut self, quick: Quick) {
+    /// A drawing goes on, and tells something.
+    pub(super) fn preview_told(&mut self, told: Told) {
         let running = self.previews.draws.running.as_ref();
-        if running.is_some_and(|running| running.number == quick.number) {
-            self.preview_checks(quick.key, quick.picture, quick.folder);
-            self.note_previews(false);
-            self.request_redraw();
+        let Some(running) = running.filter(|running| running.number == told.number) else {
+            return;
+        };
+        let id = (running.on, told.key);
+        match told.tells {
+            Tells::Quick(picture, folder) => self.preview_checks(id, picture, folder),
+            Tells::Waits(waits) => {
+                let list = self.previews.list.as_mut();
+                if let Some(drawing) = list.and_then(|list| list.drawings.get_mut(&id)) {
+                    drawing.waits(waits);
+                }
+            }
         }
+        self.note_previews(false);
+        self.request_redraw();
     }
 
     /// A drawing ended.
@@ -475,24 +497,25 @@ impl App {
         else {
             return;
         };
+        let on = running.on;
+        self.simulator_used(on);
         match drew.ended {
-            Ended::Stopped => {
-                for key in &running.keys {
-                    if let Some(list) = &mut self.previews.list
-                        && let Some(drawing) = list.drawings.get_mut(key)
-                    {
-                        drawing.stopped();
-                    }
-                }
-            }
-            Ended::Failed(why) => self.none_drawn(running.keys, &why),
+            Ended::Stopped => self.stopped_drawing(&running),
+            Ended::Failed(why) => self.none_drawn((on, running.keys), &why),
             Ended::OtherScheme(why) => {
                 self.forget_scheme(running.target.as_ref());
-                self.none_drawn(running.keys, &format!("{why}\ng asks for another scheme."));
+                let why = format!("{why}\ng asks for another scheme.");
+                self.none_drawn((on, running.keys), &why);
+            }
+            Ended::NotFor(_) => self.not_built_for(running),
+            #[cfg(target_os = "macos")]
+            Ended::Asks(model) => {
+                self.stopped_drawing(&running);
+                self.ask_to_make_simulator(model);
             }
             Ended::Same(key) => {
                 let list = self.previews.list.as_mut();
-                let drawing = list.and_then(|list| list.drawings.get_mut(&key));
+                let drawing = list.and_then(|list| list.drawings.get_mut(&(on, key)));
                 let gone = drawing.map(super::picture::Drawing::is_right);
                 self.forget_pictures(gone.into_iter().flatten().flatten().collect());
                 self.count_drawing(false);
@@ -502,13 +525,13 @@ impl App {
                 let failed = !all.into_iter().any(|d| matches!(d, Drawn::Picture(_)));
                 if running.began.has_twin {
                     for key in running.began.keys {
-                        self.preview_drawn(key, Drawn::Failed(TWINS.to_owned()), None);
+                        self.preview_drawn((on, key), Drawn::Failed(TWINS.to_owned()), None);
                     }
                 } else if running.target.is_none() {
                     self.previews_learned(&running.began, rest, drew.folder.as_ref());
                 }
                 for (key, drawn) in drawn {
-                    self.preview_drawn(key, drawn, drew.folder.clone());
+                    self.preview_drawn((on, key), drawn, drew.folder.clone());
                 }
                 self.count_drawing(failed);
             }
@@ -517,9 +540,20 @@ impl App {
         self.request_redraw();
     }
 
-    fn none_drawn(&mut self, keys: Vec<Key>, why: &str) {
+    /// The drawing `running` ended with nothing to show.
+    pub(super) fn stopped_drawing(&mut self, running: &Running) {
+        for key in &running.keys {
+            if let Some(list) = &mut self.previews.list
+                && let Some(drawing) = list.drawings.get_mut(&(running.on, key.clone()))
+            {
+                drawing.stopped();
+            }
+        }
+    }
+
+    pub(super) fn none_drawn(&mut self, (on, keys): (On, Vec<Key>), why: &str) {
         for key in keys {
-            self.preview_drawn(key, Drawn::Failed(why.to_owned()), None);
+            self.preview_drawn((on, key), Drawn::Failed(why.to_owned()), None);
         }
         self.count_drawing(true);
     }

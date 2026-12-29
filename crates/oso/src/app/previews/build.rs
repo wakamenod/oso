@@ -5,7 +5,7 @@
 //!
 //! - It builds the project and runs its build steps, so the project's trust is checked just before.
 //! - What it starts ends with it, as `family` says: after a stop, and what a build that ended left.
-//! - It builds into oso's own directory, for Debug and this Mac, and signs nothing.
+//! - It builds into oso's own directory, for Debug and this Mac or the iPhone's simulator, and signs nothing.
 //! - **Xcode may fetch the packages the project names,** in the versions of its `Package.resolved`
 //!   alone, which a build for a drawing does not change.
 //! - An error is the first one the compiler gave, with the person's own file and line.
@@ -22,7 +22,9 @@ use oso_platform::process::{self, Carried, Child, Executable, Sink, Source, Spaw
 use super::build_dir::BuildDir;
 use super::draws::Ends;
 use super::family::Family;
+use super::picture::On;
 use super::steps::Steps;
+use crate::app::device::simctl::{self, own_set::Model};
 use crate::git::{Long, Next, TrustedRoot, printable};
 
 /// How long a build has.
@@ -35,8 +37,6 @@ const MAX_SAID: usize = 400;
 /// The person's choice of an Xcode, on top of the base variables.
 const VARIABLES: [&str; 1] = ["DEVELOPER_DIR"];
 
-const NOT_FOR_THE_MAC: &str =
-    "The scheme does not build for the Mac. oso draws SwiftUI previews only on the Mac yet.";
 const NOT_RESOLVED: &str = "The project's Package.resolved is missing or does not fit its packages. \
      Build the project in Xcode once, which writes it.";
 
@@ -58,6 +58,10 @@ pub(super) enum Failed {
     Because(String),
     /// Another scheme may do.
     Scheme(String),
+    /// The scheme does not build for it.
+    NotFor(On),
+    /// The person's word is needed first, to make this simulator.
+    Asks(Model),
 }
 
 /// How the UI thread ends what a drawing runs.
@@ -65,15 +69,19 @@ pub(super) enum Failed {
 pub(super) struct Handle {
     stopped: AtomicBool,
     family: Mutex<Option<Family>>,
+    /// The same for its calls of `simctl`.
+    pub(super) simctl: simctl::Handle,
 }
 
 impl Ends for Handle {
     fn stop(&self) {
         self.stopped.store(true, Ordering::SeqCst);
+        self.simctl.stop();
     }
 
     fn end(&self) {
         self.stop();
+        self.simctl.end();
         if let Some(family) = &mut *locked(&self.family) {
             family.leave();
         }
@@ -201,9 +209,8 @@ pub(super) fn build(
     steps: &mut Steps,
     handle: &Handle,
 ) -> Result<Result<(), Failed>, Failed> {
-    let args =
-        arguments(target, &place.data(), (overlay, &place.flag())).map_err(Failed::Because)?;
-    let mut errors = Errors::new(trust.path());
+    let args = arguments(target, place, overlay).map_err(Failed::Because)?;
+    let mut errors = Errors::new(trust.path(), place.on);
     let done = run(tool, &args, (&target.dir, trust), handle, &mut |piece| {
         errors.take(piece);
         steps.take(piece);
@@ -216,11 +223,7 @@ pub(super) fn build(
 }
 
 /// Everything `xcodebuild` is given: no shell reads it.
-fn arguments(
-    target: &Target,
-    data: &Path,
-    (overlay, flag): (&Path, &str),
-) -> Result<Vec<OsString>, String> {
+fn arguments(target: &Target, place: &BuildDir, overlay: &Path) -> Result<Vec<OsString>, String> {
     for name in [&target.project, &target.scheme] {
         if name.is_empty() || name.starts_with('-') || name.contains(char::is_control) {
             let name = printable(name, 60);
@@ -235,9 +238,14 @@ fn arguments(
         true => "-workspace",
         false => "-project",
     };
-    let arch = match std::env::consts::ARCH {
-        "aarch64" => "arm64",
-        other => other,
+    let (arch, flag) = (arch(), place.flag());
+    let places: Vec<OsString> = match place.on {
+        On::Mac => vec![format!("platform=macOS,arch={arch}").into()],
+        // Names none, so that no simulator is started or asked for.
+        On::IPhone => vec![
+            "generic/platform=iOS Simulator".into(),
+            format!("ARCHS={arch}").into(),
+        ],
     };
     let mut args: Vec<OsString> = [
         "xcodebuild",
@@ -249,10 +257,9 @@ fn arguments(
     .map(OsString::from)
     .into();
     args.extend(["-configuration", "Debug", "-derivedDataPath"].map(OsString::from));
-    args.push(data.into());
+    args.extend([place.data().into(), "-destination".into()]);
+    args.extend(places);
     args.extend([
-        "-destination".into(),
-        format!("platform=macOS,arch={arch}").into(),
         // Puts the app's code in a library, which the drawing program loads.
         "ENABLE_DEBUG_DYLIB=YES".into(),
         "CODE_SIGNING_ALLOWED=NO".into(),
@@ -261,6 +268,14 @@ fn arguments(
         "build".into(),
     ]);
     Ok(args)
+}
+
+/// This Mac's, as Apple's tools call it.
+pub(super) fn arch() -> &'static str {
+    match std::env::consts::ARCH {
+        "aarch64" => "arm64",
+        other => other,
+    }
 }
 
 /// Runs `tool` to its end, giving `each` what it writes, and says its exit code, `None` if a signal
@@ -373,13 +388,14 @@ struct Errors {
     other: Option<String>,
     /// The next line says more of `other`.
     goes_on: bool,
-    not_for_the_mac: bool,
+    on: On,
+    not_for_it: bool,
     no_scheme: bool,
     not_resolved: bool,
 }
 
 impl Errors {
-    fn new(root: &Path) -> Self {
+    fn new(root: &Path, on: On) -> Self {
         let root = format!("{}/", root.display());
         let short = root.strip_prefix("/private").map(str::to_owned);
         Self {
@@ -388,7 +404,8 @@ impl Errors {
             placed: None,
             other: None,
             goes_on: false,
-            not_for_the_mac: false,
+            on,
+            not_for_it: false,
             no_scheme: false,
             not_resolved: false,
         }
@@ -408,7 +425,7 @@ impl Errors {
         let line = std::mem::take(&mut self.line);
         let line = String::from_utf8_lossy(&line);
         let line = line.trim_end();
-        self.not_for_the_mac |= line.contains("Unable to find a destination matching");
+        self.not_for_it |= line.contains("Unable to find a destination matching");
         self.no_scheme |= line.contains("does not contain a scheme named");
         self.not_resolved |= line.contains("when automatic dependency resolution is disabled");
         if self.goes_on && !line.is_empty() {
@@ -442,7 +459,8 @@ impl Errors {
     /// How the build failed.
     fn failed(mut self) -> Failed {
         self.read_line();
-        match self.not_for_the_mac || self.no_scheme {
+        match self.no_scheme {
+            _ if self.not_for_it => Failed::NotFor(self.on),
             true => Failed::Scheme(self.said()),
             false => Failed::Because(self.said()),
         }
@@ -451,9 +469,6 @@ impl Errors {
     /// Why the build failed.
     fn said(mut self) -> String {
         self.read_line();
-        if self.not_for_the_mac {
-            return NOT_FOR_THE_MAC.into();
-        }
         if self.not_resolved {
             return NOT_RESOLVED.into();
         }

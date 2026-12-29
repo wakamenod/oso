@@ -10,6 +10,7 @@ pub const KEYS: &[(&str, &str)] = &[
     ("g", "preview-refresh"),
     ("d", "preview-dark"),
     ("z", "preview-whole-screen"),
+    ("i", "preview-iphone"),
     ("s", "preview-save-picture"),
     ("q", "quit-window"),
 ];

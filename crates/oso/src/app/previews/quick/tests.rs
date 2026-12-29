@@ -7,6 +7,7 @@ use super::*;
 const DATA: &str = "/private/tmp/data";
 const FOLDERS: fn() -> Folders<'static> = || Folders {
     data: Path::new(DATA),
+    products: Path::new("/private/tmp/data/Build/Products/Debug"),
     own: Path::new("/private/tmp/own"),
 };
 

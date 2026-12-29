@@ -46,7 +46,7 @@ impl Project {
         scratch.file("drawer", format!("{DRAWER}{drawer}\n").as_bytes());
         let xcrun = Tool::fake(&scratch.file("xcrun", XCRUN.as_bytes()), LIMIT);
         let project = Self {
-            place: BuildDir::take(&state, &root.join("app"), "App").unwrap(),
+            place: BuildDir::take(&state, &root.join("app"), "App", On::Mac).unwrap(),
             tools: Tools { xcrun, state },
             trust: TrustedRoot::for_tests(root.join("app")),
             handle: Handle::default(),
@@ -87,6 +87,7 @@ impl Project {
             scale: 2,
             to: &to,
             again,
+            phone: None,
         };
         let by = Run {
             trust: &self.trust,
@@ -325,8 +326,11 @@ fn another_app_of_the_scheme_is_tried_if_the_first_has_no_such_preview() {
     // One whose code is in its program alone cannot be drawn from.
     let bare = project.app("Bare");
     fs::remove_file(bare.join("MacOS/Bare.debug.dylib")).unwrap();
-    let products = project.place.data().join("Build/Products/Debug");
-    let found: Vec<String> = apps(&products).into_iter().map(|app| app.program).collect();
+    let products = project.place.products();
+    let found: Vec<String> = apps(&project.place)
+        .into_iter()
+        .map(|app| app.program)
+        .collect();
     assert_eq!(found, ["Card", "Watch"]);
     fs::remove_dir_all(products).unwrap();
     assert_eq!(project.draw(), Err(Failed::Scheme(NO_APP.into())));
@@ -387,18 +391,23 @@ fn a_copy_keeps_modes_and_ends_at_its_limits() {
     let scratch = Scratch::new("preview-drawing-copy");
     let from = scratch.path().join("from");
     fs::create_dir(&from).unwrap();
+    let app = App {
+        path: from.clone(),
+        program: String::new(),
+        on: On::Mac,
+    };
     let program = from.join("program");
     fs::write(&program, "").unwrap();
     fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
     let to = scratch.path().join("to");
-    copy_app(&from, &to, &|| false).unwrap();
+    copy_app(&app, &to, &|| false).unwrap();
     let mode = fs::metadata(to.join("program"))
         .unwrap()
         .permissions()
         .mode();
     assert_eq!(mode & 0o777, 0o755);
     assert!(
-        copy_app(&from, &to, &|| false).is_err(),
+        copy_app(&app, &to, &|| false).is_err(),
         "over nothing that is there"
     );
     let mut left = 0;

@@ -30,6 +30,10 @@ pub const SCHEMES_LIST: &str = "preview-schemes";
 #[cfg(target_os = "macos")]
 pub const DELETE_SIMULATOR_COMMAND: &str = "preview-delete-simulator-confirm";
 
+/// What the question before the simulator is made runs with `y`.
+#[cfg(target_os = "macos")]
+pub const MAKE_SIMULATOR_COMMAND: &str = "preview-make-simulator";
+
 /// Whether the prompt over `list` shows its rows as they come, the likeliest first, and takes other
 /// text too: a scheme Xcode made by itself has no file.
 pub(crate) fn lists_schemes(list: &str) -> bool {
@@ -74,6 +78,11 @@ pub(super) const COMMANDS: &[Command] = &[
         |ctx, _| in_list(ctx, PreviewRequest::WholeScreen),
     ),
     command(
+        "preview-iphone",
+        "Show the SwiftUI previews of the list as on an iPhone, or as on the Mac again.\n\nThey are drawn in a simulator of oso's own, which shows no window. Before oso makes it, it asks. The simulators you made in Xcode are never touched. An app that does not build for the Mac is drawn there by itself. It is shut down 10 minutes after the last drawing, once no window shows the list, and when oso ends. `preview-delete-simulator` deletes it.",
+        |ctx, _| in_list(ctx, PreviewRequest::IPhone),
+    ),
+    command(
         DRAW_COMMAND,
         "Agree that this project's previews are drawn, as the question before its first drawing asks.\n\nThe question runs it with `y`; it does nothing when nothing waits.",
         |ctx, _| ask(ctx, PreviewRequest::Draw),
@@ -101,6 +110,12 @@ pub(super) const COMMANDS: &[Command] = &[
         run: save_picture,
         state: None,
     },
+    #[cfg(target_os = "macos")]
+    command(
+        MAKE_SIMULATOR_COMMAND,
+        "Agree that oso makes a simulator for iPhone previews, as a question asks before the first.\n\nThe question runs it with `y`; it does nothing when nothing waits.",
+        |ctx, _| ask(ctx, PreviewRequest::MakeSimulator),
+    ),
     #[cfg(target_os = "macos")]
     command(
         "preview-delete-simulator",

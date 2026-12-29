@@ -2236,7 +2236,7 @@ step 3):
 ## Previews of a Swift or Kotlin file
 
 `M-x preview-open` lists the file's previews in the other window ([ADR 0360](adr/0360-previews-beside-the-code.md),
-steps 3 to 6) and draws the chosen one below the list.
+steps 3 to 7) and draws the chosen one below the list.
 
 - With one window, that is split, to the right if it has 80 columns or more, else below. The selection stays in the code.
 - In Swift a preview is a `#Preview`, or a type that is a `PreviewProvider`. In Kotlin it is each `@Preview` of
@@ -2280,6 +2280,12 @@ steps 3 to 6) and draws the chosen one below the list.
   back`, and `z` again the view alone. It holds for all previews of the list. A Compose preview has its own size only.
 - **`d` shows the SwiftUI previews of the list in dark mode,** marked `dark · d goes back`, and `d` again the light ones.
   Nothing is drawn for it. For Compose it names the annotation to write, `@PreviewLightDark`.
+- **`i` shows the SwiftUI previews of the list as on an iPhone,** marked `iPhone · i goes back`, and `i` again as on the Mac.
+  Each look has its own pictures. An app that does not build for the Mac is shown so by itself, marked `iPhone`. With `d` or
+  `z` too, the mark names each, as `iPhone · dark`.
+- **An iPhone's are drawn in a simulator of oso's own,** which shows no window. Before oso makes it, it asks once, and says that
+  it takes about 2 GB. While the drawing waits for it, the window says `Starting the simulator… C-g ends it`. It is shut down 10
+  minutes after the last drawing, once no window shows the list, and at oso's exit.
 - `s` saves the picture that is shown as a new PNG file.
 - `M-x preview-delete-simulator`, on macOS, deletes the simulator that oso made for previews, after a question. It never
   touches the person's own.

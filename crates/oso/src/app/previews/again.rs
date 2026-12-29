@@ -137,8 +137,10 @@ impl Last {
             Err(e) if e.kind() != io::ErrorKind::NotFound => return None,
             _ => fs::create_dir(&own).ok()?,
         }
+        let products = place.products();
         let folders = Folders {
             data: &data,
+            products: &products,
             own: &own,
         };
         let start = |step: &Step, said: &mut dyn FnMut(&[u8])| {
@@ -174,7 +176,7 @@ impl Last {
             let in_time = |list: &Path| {
                 (Instant::now() < until && !by.handle.stopped()).then(|| read(list))?
             };
-            let plan = libraries(&data).into_iter().find_map(|app| {
+            let plan = libraries(place).into_iter().find_map(|app| {
                 let plan = quick::links(&self.steps, &object, &app, folders, &in_time)?;
                 Some((app, plan))
             });

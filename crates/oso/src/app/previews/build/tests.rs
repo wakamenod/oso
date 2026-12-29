@@ -30,7 +30,7 @@ impl Project {
         let tool = Tool::fake(&scratch.file("xcrun", script.as_bytes()), limit);
         Self {
             tool,
-            place: BuildDir::take(&state, &root.join("app"), "App").unwrap(),
+            place: BuildDir::take(&state, &root.join("app"), "App", On::Mac).unwrap(),
             trust: TrustedRoot::for_tests(root.join("app")),
             handle: Arc::default(),
             scratch,
@@ -115,25 +115,49 @@ fn apples_tools_are_found_through_xcrun() {
 
 #[test]
 fn names_that_would_be_something_else_are_refused() {
-    let (data, overlay) = (Path::new("/d"), Path::new("/o"));
+    let place = Project::new("names", "", LIMIT).place;
+    let overlay = Path::new("/o");
     let dir = Path::new("/p");
     for scheme in ["", "-quiet", "a\nb"] {
         assert!(
-            arguments(&target(dir, scheme), data, (overlay, "-DA")).is_err(),
+            arguments(&target(dir, scheme), &place, overlay).is_err(),
             "{scheme:?}"
         );
     }
     for overlay in ["/a\"b", "/a$(HOME)", "/a\\b", "/a'b"] {
-        assert!(arguments(&target(dir, "App"), data, (Path::new(overlay), "-DA")).is_err());
+        assert!(arguments(&target(dir, "App"), &place, Path::new(overlay)).is_err());
     }
     let workspace = Target {
         workspace: true,
         ..target(dir, "My App")
     };
-    let args = arguments(&workspace, data, (Path::new("/with space"), "-DA_1")).unwrap();
+    let args = arguments(&workspace, &place, Path::new("/with space")).unwrap();
     assert!(args.contains(&"-workspace".into()) && args.contains(&"My App".into()));
-    let flags = "OTHER_SWIFT_FLAGS=$(inherited) -vfsoverlay \"/with space\" -DA_1";
+    let flags = format!(
+        "OTHER_SWIFT_FLAGS=$(inherited) -vfsoverlay \"/with space\" {}",
+        place.flag()
+    );
     assert!(args.contains(&flags.into()));
+}
+
+/// No simulator is named, so none is started or looked for.
+#[test]
+fn an_iphones_is_built_for_every_simulator_beside_the_macs() {
+    let project = Project::new("iphone", "", LIMIT);
+    let root = fs::canonicalize(project.scratch.path()).unwrap();
+    let take = |on| BuildDir::take(&root.join("state"), &root.join("app"), "App", on);
+    // The Mac's is in use, and is another.
+    let place = take(On::IPhone).unwrap();
+    assert_ne!(place.data(), project.place.data());
+    let args = arguments(&target(&root, "App"), &place, Path::new("/o")).unwrap();
+    let at = (args.iter().position(|arg| arg == "-destination")).unwrap();
+    assert_eq!(args[at + 1], "generic/platform=iOS Simulator");
+    assert_eq!(args[at + 2], format!("ARCHS={}", arch()).as_str());
+    assert!(
+        place
+            .products()
+            .ends_with("Build/Products/Debug-iphonesimulator")
+    );
 }
 
 #[test]
@@ -160,7 +184,7 @@ fn the_first_error_is_told_with_its_place() {
         because("Sources/Card.swift:9:32: cannot find 'extra' in scope")
     );
     let errors = |text: &str| {
-        let mut errors = Errors::new(Path::new("/private/tmp/app"));
+        let mut errors = Errors::new(Path::new("/private/tmp/app"), On::Mac);
         // In pieces, as they come.
         for piece in text.as_bytes().chunks(7) {
             errors.take(piece);
@@ -184,28 +208,26 @@ fn the_first_error_is_told_with_its_place() {
         errors("** BUILD FAILED **\n"),
         "The build failed and named no error."
     );
-    assert_eq!(
-        errors("xcodebuild: error: Unable to find a destination matching the provided one:\n"),
-        NOT_FOR_THE_MAC
-    );
     for (said, other_scheme) in [
-        (
-            "xcodebuild: error: Unable to find a destination matching the provided one:\n",
-            true,
-        ),
         (
             "xcodebuild: error: The project named \"App\" does not contain a scheme named \"Shop\".\n",
             true,
         ),
         ("error: no such module 'X'\n", false),
     ] {
-        let mut errors = Errors::new(Path::new("/tmp/app"));
+        let mut errors = Errors::new(Path::new("/tmp/app"), On::Mac);
         errors.take(said.as_bytes());
         assert_eq!(
             matches!(errors.failed(), Failed::Scheme(_)),
             other_scheme,
             "{said}"
         );
+    }
+    for on in [On::Mac, On::IPhone] {
+        let mut errors = Errors::new(Path::new("/tmp/app"), on);
+        errors
+            .take(b"xcodebuild: error: Unable to find a destination matching the provided one:\n");
+        assert_eq!(errors.failed(), Failed::NotFor(on));
     }
     // What Xcode wrote for a project with a package, once with no `Package.resolved`, once with an old one.
     for why in [

@@ -62,6 +62,8 @@ const LINKED: &[&str] = &["-F", "-L", "-add_ast_path", "-filelist", "-rpath"];
 pub(super) struct Folders<'a> {
     /// `xcodebuild`'s, from which all is read.
     pub(super) data: &'a Path,
+    /// Where the apps are in it.
+    pub(super) products: &'a Path,
     /// This one's, which is made anew each time.
     pub(super) own: &'a Path,
 }
@@ -174,7 +176,7 @@ pub(super) fn links(
     for link in steps.all()?.1 {
         let output = link.after("-o")?;
         let is_part = link.args.iter().any(|arg| arg == "-r");
-        let packages = folders.data.join("Build/Products/Debug/PackageFrameworks");
+        let packages = folders.products.join("PackageFrameworks");
         let is_library = plain(Path::new(output)) == plain(library) || is_below(output, &packages);
         if is_of_another(output, library) {
             continue;

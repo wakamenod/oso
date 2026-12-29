@@ -85,6 +85,8 @@ pub enum PreviewRequest {
     Dark,
     /// Show the whole screen that small ones stand on, or the views alone again.
     WholeScreen,
+    /// Show them as on an iPhone, or as on the Mac again.
+    IPhone,
     /// Go to the chosen one in the code.
     Visit,
     /// Draw the chosen one again.
@@ -97,6 +99,8 @@ pub enum PreviewRequest {
     Stop,
     /// Save the chosen one's picture to the new file at this path.
     SavePicture(String),
+    /// The person agreed that oso makes a simulator for them: the `y` of the host's question.
+    MakeSimulator,
     /// Delete the simulator oso made for previews, after a question.
     DeleteSimulator,
     /// That question's `y`.
