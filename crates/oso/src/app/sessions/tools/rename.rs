@@ -28,7 +28,8 @@ use crate::sessions::worker::SessionKey;
 /// What a rename did, for its reply.
 struct Renamed {
     old: String,
-    messaging: String,
+    /// The name `SendMessage` knows it by; none on opencode, which that never reaches.
+    messaging: Option<String>,
     note: Option<String>,
 }
 
@@ -201,7 +202,7 @@ impl App {
             (self.hosting.table().get(key)).map_or(messaging, |s| self.messaging_name(s));
         Some(Renamed {
             old,
-            messaging,
+            messaging: (driver == Driver::Claude).then_some(messaging),
             note,
         })
     }

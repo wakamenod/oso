@@ -1,15 +1,44 @@
-//! The reports that turns left, in the wakes (ADR 0352, section 6): an end tells of a new one with it, and one that
-//! the person's own interrupt ended lists it for the next wake.
+//! What a worker told its orchestrator, in the wakes: whether it wrote to it with `SendMessage` (ADR 0302), and the reports
+//! that turns left (ADR 0352, section 6). An end tells of a new one with it, and one that the person's own interrupt ended
+//! lists it for the next wake.
 //!
 //! Must not depend on: key presses or how a frame is drawn, or a report's words: only its number is told.
 
 use super::{Ending, State};
 use crate::app::App;
+use crate::sessions::driver::Driver;
 use crate::sessions::hosted::Hosted;
 use crate::sessions::wake::Rule;
 use crate::sessions::worker::SessionKey;
 
 impl App {
+    /// Whether one of `sent_to`, the names that `worker` wrote to with `SendMessage`, is its orchestrator's. `None` where that
+    /// is not known, or where no `SendMessage` could reach one: a wake says nothing of it then.
+    pub(super) fn wrote_to_orchestrator(
+        &self,
+        at: usize,
+        worker: &Hosted,
+        sent_to: Option<&[String]>,
+    ) -> Option<bool> {
+        let sent = sent_to?;
+        let names = self.orchestrator_names(at, worker);
+        (!names.is_empty()).then(|| sent.iter().any(|to| names.contains(to)))
+    }
+
+    /// The names a worker's `SendMessage` reaches its orchestrator by: the space `at`'s current
+    /// orchestrator's and the one that started `worker`'s, as Claude Code knows them.
+    fn orchestrator_names(&self, at: usize, worker: &Hosted) -> Vec<String> {
+        let current = (self.watch.spaces().stored(at)).and_then(|s| s.orchestrator.clone());
+        let table = self.hosting.table();
+        [current.as_ref(), worker.parent.as_ref()]
+            .into_iter()
+            .flatten()
+            .filter_map(|id| table.iter().find(|session| session.id == *id))
+            .filter(|session| session.driver == Driver::Claude)
+            .map(|session| self.messaging_name(session))
+            .collect()
+    }
+
     /// The native turns that the person ended since the last look: a report each left is listed.
     pub(super) fn list_reports_of_ended(&mut self) {
         let ended: Vec<SessionKey> = (self.hosting.natives.map.iter_mut())

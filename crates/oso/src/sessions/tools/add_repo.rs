@@ -5,6 +5,7 @@
 //! Must not depend on: the app or threads; the rules are plain data and functions.
 
 use super::quoted;
+use crate::sessions::driver::Driver;
 use crate::sessions::spaces::stored::MAX_MEMBERS;
 
 /// Whether a space takes one more repository, or why not: it is open, does not have it, and
@@ -91,7 +92,10 @@ impl AddDir {
 
     /// What the reply tells the agent of the repository at `path`, a `native` orchestrator's
     /// resume said in place of the typed command (ADR 0176, part O-2).
-    pub fn note(self, path: &str, native: bool) -> String {
+    pub fn note(self, path: &str, native: bool, driver: Driver) -> String {
+        if driver == Driver::Opencode {
+            return self.on_opencode(path);
+        }
         match self {
             Self::Queued => format!(
                 "oso types /add-dir {path} into your input and sends it once this turn ends and \
@@ -122,6 +126,29 @@ impl AddDir {
                 "you run as a native session, which takes no /add-dir, and oso cannot resume \
                  you with this path now: oso gives you {path} with --add-dir when you are \
                  resumed next. Workers you start with this repo can use it now."
+            ),
+        }
+    }
+}
+
+impl AddDir {
+    /// [`Self::note`] to an orchestrator on opencode, always native, which has no `--add-dir` (ADR 0341, step 9.5).
+    fn on_opencode(self, path: &str) -> String {
+        const WORKERS: &str = "Workers you start with this repo can use it now.";
+        match self {
+            Self::Given => "you read it without being asked already.".to_owned(),
+            Self::WaitsForTrust => format!(
+                "oso does not trust it: it is restricted, with no worktrees or workers, until the person trusts \
+                 it with trust-project in oso; oso then resumes you once your turn ends, and you read {path} \
+                 without being asked."
+            ),
+            Self::Queued | Self::ResumeQueued => format!(
+                "oso resumes you once this turn ends, your conversation kept: from then you read {path} without \
+                 being asked, and until then each read there asks the person. {WORKERS}"
+            ),
+            Self::NotQueued | Self::NextResume => format!(
+                "oso cannot resume you now: you read {path} without being asked once you are resumed next, and \
+                 until then each read there asks the person. {WORKERS}"
             ),
         }
     }

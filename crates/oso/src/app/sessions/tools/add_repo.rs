@@ -21,6 +21,7 @@ use super::asks::{Plan, Words};
 use super::question::details;
 use super::{Caller, Pending, shown};
 use crate::channel::Connection;
+use crate::sessions::driver::Driver;
 use crate::sessions::spaces::stored::{is_plain, same};
 use crate::sessions::spaces::{Member, SpaceId};
 use crate::sessions::tools::{self as rules, Refusal, Tool};
@@ -315,7 +316,9 @@ impl App {
         let name = (self.watch.spaces().member_names(at).into_iter())
             .find(|(_, member)| same(member, &root))
             .map(|(name, _)| name);
-        let note = add_dir.note(&path, native);
+        let runs_on = (self.hosting.table().get(adding.caller))
+            .map_or(Driver::Claude, |session| session.driver);
+        let note = add_dir.note(&path, native, runs_on);
         let note = if pending.unasked {
             format!("{note} Added without asking, as the person's config.toml allows.")
         } else {

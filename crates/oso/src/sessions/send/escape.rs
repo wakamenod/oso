@@ -35,6 +35,17 @@ use std::path::Path;
 
 use oso_core::display_map::cell::is_invisible;
 
+use crate::sessions::driver::Driver;
+
+/// `text`, which oso composed, as a session on `driver` is given it. opencode reads no `@` or `!`
+/// in it, and would show the agent an escape as text; a `/` counts at its start alone, which its caller sees to.
+pub fn for_driver(driver: Driver, text: &str) -> Cow<'_, str> {
+    match driver {
+        Driver::Claude => for_claude(text, None),
+        Driver::Opencode => Cow::Borrowed(text),
+    }
+}
+
 /// `text`, composed by oso, as it goes in before `next`, escaped as the module says.
 pub fn for_claude(text: &str, next: Option<char>) -> Cow<'_, str> {
     let leading = starts_command(text.chars());

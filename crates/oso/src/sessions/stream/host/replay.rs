@@ -75,6 +75,16 @@ impl Replay {
             })
             .collect()
     }
+
+    /// The uuid of each message in it that the CLI says it took, if it has one.
+    pub(super) fn taken(&self) -> Vec<String> {
+        (self.lines.iter())
+            .filter_map(|line| match &line.event {
+                Some(Event::User { message, .. }) if message.taken => message.uuid.clone(),
+                _ => None,
+            })
+            .collect()
+    }
 }
 
 /// A line replayed, with what it says if it is the CLI's.

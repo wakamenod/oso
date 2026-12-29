@@ -94,6 +94,31 @@ fn only_a_request_still_open_is_not_dealt_with() {
     );
 }
 
+/// Each end and each message that the CLI took is known by its id before anything is handed on; its other lines are not.
+#[test]
+fn what_is_said_again_is_known_by_its_ids() {
+    let user = |id: &str, taken: bool| {
+        let message = json!({ "role": "user", "content": "go" });
+        json!({ "type": "user", "uuid": id, "isReplay": taken, "message": message }).to_string()
+    };
+    let end = |id: &str, subtype: &str, failed: bool| {
+        json!({ "type": "result", "uuid": id, "subtype": subtype, "is_error": failed }).to_string()
+    };
+    let lines = [
+        user("taken", true),
+        user("other", false),
+        end("done", "success", false),
+        end("failed", "error_during_execution", true),
+        end("cut", "error_max_turns", true),
+    ];
+    let lines = (1..)
+        .zip(&lines)
+        .map(|(seq, text)| line(seq, Kind::Out, text));
+    let replay = settle(Lines::Claude, lines.collect(), 0, Vec::new());
+    assert_eq!(replay.results(), ["done", "failed", "cut"]);
+    assert_eq!(replay.taken(), ["taken"]);
+}
+
 /// The ids of oso's requests among the lines it wrote say which to ask next after; the
 /// person's messages are read back as the CLI would replay them.
 #[test]

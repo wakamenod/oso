@@ -65,6 +65,8 @@ pub struct Found {
     pub asked: Option<u64>,
     /// What names each turn's end its host replays that has a name.
     pub results: Vec<String>,
+    /// What names each message its host replays that Claude Code says it took.
+    pub taken: Vec<String>,
     /// Of one on opencode, whether a message went to it.
     pub prompted: bool,
     /// The conversation its host's log names, of one on opencode.
@@ -506,6 +508,7 @@ fn taken(attached: Attached, sessions: &HashSet<String>) -> Result<Looked, Taken
         orphaned: Duration::from_millis(hello.orphaned_ms),
         asked: replay.asked,
         results: replay.results,
+        taken: replay.taken,
         prompted: replay.prompted,
         conversation: replay.conversation,
         stream,

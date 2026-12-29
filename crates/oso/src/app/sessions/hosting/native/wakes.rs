@@ -176,8 +176,7 @@ impl App {
             return;
         }
         let rule = worker.wake.rule.unwrap_or(configured);
-        let names = self.orchestrator_names(at, worker);
-        let reported = sent_to.map(|sent| sent.iter().any(|to| names.contains(to)));
+        let reported = self.wrote_to_orchestrator(at, worker, sent_to);
         let ending = Ending {
             worker: worker.id.clone(),
             name: worker.name.clone(),
@@ -276,19 +275,6 @@ impl App {
                 .find(|&at| (spaces.stored(at)).is_some_and(|s| s.earlier.contains(parent)))
         })?;
         Some((at, spaces.stored(at)?.id.clone()))
-    }
-
-    /// The names a worker's `SendMessage` reaches its orchestrator by: the space `at`'s current
-    /// orchestrator's and the one that started `worker`'s, as Claude Code knows them.
-    fn orchestrator_names(&self, at: usize, worker: &Hosted) -> Vec<String> {
-        let current = (self.watch.spaces().stored(at)).and_then(|s| s.orchestrator.clone());
-        let table = self.hosting.table();
-        [current.as_ref(), worker.parent.as_ref()]
-            .into_iter()
-            .flatten()
-            .filter_map(|id| table.iter().find(|session| session.id == *id))
-            .map(|session| self.messaging_name(session))
-            .collect()
     }
 
     /// After each event, once the person's queues went: each space's wake that is due goes to

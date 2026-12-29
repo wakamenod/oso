@@ -151,15 +151,16 @@ impl App {
                 (session.name.clone(), state, session.directory.clone())
             })
             .collect();
-        // Composed by oso of names agents choose: escaped as composed text is (ADR 0121,
-        // "An agent's brief, as amended").
+        // Composed by oso of names agents choose: escaped, for what the successor runs on, as composed text is (ADR
+        // 0121, "An agent's brief, as amended"). It begins with oso's words, so with no command.
         let brief = takeover_brief(
             &space_name,
             (&renamed, old.as_str()),
             transcript.as_deref(),
             &sessions,
         );
-        let brief = crate::sessions::send::for_claude(&brief, None).into_owned();
+        let brief = crate::sessions::send::for_driver(self.configuration.orchestrators(), &brief)
+            .into_owned();
         let key = (table.iter())
             .find(|session| session.id == old)
             .map(|session| (session.key, session.runs() && session.buffer.is_some()));

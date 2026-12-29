@@ -1,4 +1,4 @@
-//! The rules of an agent's message to a worker on opencode (ADR 0370, sections 1 and 2): who may write to whom, what a
+//! The rules of an agent's message to a worker that oso carries (ADR 0370, sections 1 and 2): who may write to whom, what a
 //! text may be, and the text as the worker is given it, below a line of oso's own.
 //!
 //! Must not depend on: the app, threads or files; the rules are plain data and functions.
@@ -18,6 +18,7 @@ use super::Tool;
 use crate::sessions::driver::Driver;
 use crate::sessions::identity::cleaned;
 use crate::sessions::native::letters::Outcome;
+use crate::sessions::send::for_driver;
 use crate::sessions::wake::Why;
 
 /// `session_message`'s rules: no question, as a start of that worker asked none, and counted toward the rate as a call that
@@ -56,6 +57,8 @@ pub struct Writable {
     /// What the sender runs on, and what it runs on.
     pub from: Driver,
     pub to: Driver,
+    /// oso runs it natively, not in a terminal.
+    pub native: bool,
     /// Its process runs, or starts.
     pub runs: bool,
 }
@@ -92,9 +95,16 @@ pub fn writable(at: Writable) -> Result<Sender, &'static str> {
     };
     match (at.from, at.to) {
         (Driver::Claude | Driver::Opencode, Driver::Opencode) => {}
-        (Driver::Claude | Driver::Opencode, Driver::Claude) => {
+        (Driver::Claude, Driver::Claude) => {
             return Err(
-                "session_message reaches a session on opencode alone, and that one runs on Claude Code: use SendMessage",
+                "you and that session both run on Claude Code, where session_message does not go: use SendMessage",
+            );
+        }
+        // One on opencode has no `SendMessage` (step 9.5 of ADR 0341).
+        (Driver::Opencode, Driver::Claude) if at.native => {}
+        (Driver::Opencode, Driver::Claude) => {
+            return Err(
+                "that session runs in a terminal, where oso writes for no agent: ask the person to tell it",
             );
         }
     }
@@ -167,15 +177,20 @@ pub fn outcome_said(outcome: Outcome) -> &'static str {
             "it could not be written, or the session ended first; oso does not send it again"
         }
         Outcome::Unconfirmed => {
-            "it was written, and the session failed or ended before it said that it took it: it may have been read, so look \
-             before you send it again"
+            "it was written, but a turn or the session ended before it said that it took it: it may have been read. Look at \
+             its state first, never send it again unseen"
         }
     }
 }
 
-/// The message as the worker is given it: oso's line, which says that the session `name` of the id `id` wrote it as
-/// `sender`, then `text`.
-pub fn message(sender: Sender, name: &str, id: &str, text: &str) -> String {
+/// The message as a worker on `driver` is given it: [`message`], escaped where a name in it could load a file or a line run
+/// a command of the agent's program.
+pub fn given(driver: Driver, sender: Sender, name: &str, id: &str, text: &str) -> String {
+    for_driver(driver, &message(sender, name, id, text)).into_owned()
+}
+
+/// The message: oso's line, which says that the session `name` of the id `id` wrote it as `sender`, then `text`.
+fn message(sender: Sender, name: &str, id: &str, text: &str) -> String {
     let name = shown_name(name, id);
     let who = match sender {
         Sender::Orchestrator => ORCHESTRATOR,

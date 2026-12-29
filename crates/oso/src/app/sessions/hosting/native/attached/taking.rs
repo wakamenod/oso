@@ -256,7 +256,7 @@ impl App {
             attaching.replaying.insert(key, Replaying::default());
         }
         self.follow_oso(blob.oso);
-        self.let_through(key, past, found.stream, found.gate);
+        self.let_through(key, past, found);
         self.hosting
             .table
             .get(key)
@@ -275,14 +275,20 @@ impl App {
     }
 
     /// Reads session `key`'s earlier turns as `past` says on `oso-native-attach-past`, then
-    /// lets through what its `stream` read, held by `gate`, and hands the stream over.
+    /// lets through what the stream of `found` read, held by its gate, and hands the stream over. Its messages know by then
+    /// what the host says again.
     fn let_through(
         &mut self,
         key: SessionKey,
         past: Option<crate::sessions::native::past::PastAsk>,
-        stream: stream::Stream,
-        gate: found::Gate,
+        found: found::Found,
     ) {
+        // Before anything goes through: a message may go before the first of it comes.
+        if let Some(native) = self.hosting.natives.map.get_mut(&key) {
+            let again = found.results.into_iter().chain(found.taken);
+            native.composing.letters.said_before(again);
+        }
+        let (stream, gate) = (found.stream, found.gate);
         let places = (self.hosting.table.get(key))
             .map(|session| (session.directory.clone(), session.root.clone()));
         let (waker, adopted) = (self.waker.clone(), self.waker.clone());

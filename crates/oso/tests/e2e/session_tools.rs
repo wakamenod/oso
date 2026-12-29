@@ -152,27 +152,45 @@ impl Bridge {
             .unwrap_or_else(|| panic!("no --mcp-config in {:?}", run.args));
         let config: Value = serde_json::from_str(config).expect("--mcp-config is JSON");
         let server = &config["mcpServers"]["oso"];
+        let command = std::iter::once(&server["command"])
+            .chain(server["args"].as_array().into_iter().flatten());
+        Self::serve(dir, &run.pid.to_string(), &server["env"], command)
+    }
+
+    /// Runs the server that the configuration in `dir` names, below the fake opencode started last there.
+    #[cfg(target_os = "macos")]
+    pub(super) fn start_on_opencode(dir: &Path) -> Bridge {
+        let read = |name: &str| fs::read_to_string(dir.join(name)).unwrap();
+        let config: Value = serde_json::from_str(&read("config.json")).unwrap();
+        let server = &config["mcp"]["servers"]["oso"];
+        let command = server["command"].as_array().expect("the server's command");
+        let env = &server["environment"];
+        Self::serve(dir, &read("opencode.pid"), env, command.iter())
+    }
+
+    /// Runs `command` with `env` as the child of the fake that is process `pid`, which writes its files in `dir`.
+    fn serve<'a>(
+        dir: &Path,
+        pid: &str,
+        env: &Value,
+        command: impl Iterator<Item = &'a Value>,
+    ) -> Bridge {
         let mut script = String::new();
-        for (name, value) in server["env"].as_object().into_iter().flatten() {
+        for (name, value) in env.as_object().into_iter().flatten() {
             let value = value.as_str().expect("an environment value is text");
             script.push_str(&format!("export {name}={}\n", quoted(value)));
         }
-        let command = server["command"].as_str().expect("the server's command");
-        let args: Vec<String> = server["args"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_str)
-            .map(quoted)
+        let words: Vec<String> = command
+            .map(|word| quoted(word.as_str().expect("a word of the command is text")))
             .collect();
-        script.push_str(&format!("exec {} {}\n", quoted(command), args.join(" ")));
+        script.push_str(&format!("exec {}\n", words.join(" ")));
         // Written whole before the fake looks for it.
-        let ready = dir.join(format!("bridge-tmp.{}", run.pid));
+        let ready = dir.join(format!("bridge-tmp.{pid}"));
         fs::write(&ready, script).unwrap();
-        fs::rename(&ready, dir.join(format!("bridge.{}", run.pid))).unwrap();
+        fs::rename(&ready, dir.join(format!("bridge.{pid}"))).unwrap();
         // Opening a FIFO waits for its reader: on a thread, so that a fake that never reads
         // fails the flow instead of hanging it.
-        let fifo = dir.join(format!("in.{}", run.pid));
+        let fifo = dir.join(format!("in.{pid}"));
         let (opened, open) = mpsc::channel();
         thread::spawn(move || {
             let _ = opened.send(OpenOptions::new().write(true).open(fifo));
@@ -183,8 +201,8 @@ impl Bridge {
             .expect("cannot open the bridge's stdin");
         let mut bridge = Bridge {
             input,
-            output: dir.join(format!("out.{}", run.pid)),
-            errors: dir.join(format!("err.{}", run.pid)),
+            output: dir.join(format!("out.{pid}")),
+            errors: dir.join(format!("err.{pid}")),
             next: 1,
         };
         let id = bridge.send(

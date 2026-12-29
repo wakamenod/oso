@@ -1,4 +1,4 @@
-//! An agent's `session_message` to a worker on opencode (ADR 0370): the message is put where it waits, and goes at once if
+//! An agent's `session_message` to a worker (ADR 0370): the message is put where it waits, and goes at once if
 //! nothing holds it; and who a session is to one that it would write to, as the app knows them now.
 //!
 //! Must not depend on: key presses or how a frame is drawn.
@@ -100,6 +100,7 @@ impl App {
             sender_former: (caller.space.as_ref()).is_some_and(|space| space.role == Role::Former),
             from: sender.driver,
             to: session.driver,
+            native: session.native,
             runs: matches!(session.run, Run::Starting | Run::Running { .. }),
         }
     }

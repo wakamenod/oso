@@ -36,7 +36,7 @@ use crate::sessions::worker::SessionKey;
 /// What is sent to a session, which says how it is escaped.
 #[derive(Clone, Copy, Debug)]
 pub(in crate::app) enum Outgoing<'a> {
-    /// Text oso composed, from what others wrote too: escaped (`sessions::send::for_claude`).
+    /// Text oso composed, from what others wrote too: escaped for Claude Code (`sessions::send::for_claude`).
     Composed(&'a str),
     /// oso's own reference, a kept image's `@PATH` (ADR 0142): as it is, but that it makes no
     /// `@` after it the start of a word (`sessions::send::reference`).
@@ -51,9 +51,15 @@ pub(in crate::app) enum Outgoing<'a> {
 }
 
 impl<'a> Outgoing<'a> {
-    /// The text as it goes in before `next`, what follows it where it goes.
-    pub(in crate::app) fn escaped(self, next: Option<char>) -> std::borrow::Cow<'a, str> {
+    /// The text as it goes into a session on `driver` before `next`, what follows it where it goes.
+    pub(in crate::app) fn escaped(
+        self,
+        driver: Driver,
+        next: Option<char>,
+    ) -> std::borrow::Cow<'a, str> {
         match self {
+            // It reads no `@`, and would show the agent an escape as text.
+            Self::Composed(text) if driver == Driver::Opencode => text.into(),
             Self::Composed(text) => send::for_claude(text, next),
             Self::Reference(text) => send::reference(text, next),
             Self::Command(command) => std::borrow::Cow::Borrowed(command.as_str()),
@@ -210,7 +216,7 @@ impl App {
             return self.compose_into(key, text, shown == Shown::Session);
         }
         let buffer = self.paste_target(key)?;
-        if !self.paste(buffer, text.escaped(None).into_owned()) {
+        if !self.paste(buffer, text.escaped(Driver::Claude, None).into_owned()) {
             return Err("Nothing was pasted".to_owned());
         }
         if shown == Shown::Session {

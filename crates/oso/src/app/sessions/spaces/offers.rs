@@ -18,6 +18,7 @@ use std::path::{Path, PathBuf};
 use oso_core::minibuffer::PromptId;
 
 use crate::app::App;
+use crate::sessions::driver::Driver;
 use crate::sessions::send::Command;
 use crate::sessions::spaces::SpaceId;
 use crate::sessions::spaces::stored::same;
@@ -96,10 +97,14 @@ impl App {
         let Some(key) = self.live_orchestrator(at) else {
             let stopped = (self.orchestrator_of(at))
                 .and_then(|key| self.hosting.table().get(key))
-                .map(|session| session.name.clone());
-            if let Some(name) = stopped {
+                .map(|session| (session.name.clone(), session.driver));
+            if let Some((name, driver)) = stopped {
+                let with = match driver {
+                    Driver::Claude => " with --add-dir",
+                    Driver::Opencode => "",
+                };
                 self.editor.message(format!(
-                    "{name} is not running: it gets {} with --add-dir when it starts",
+                    "{name} is not running: it gets {}{with} when it starts",
                     root.display()
                 ));
             }

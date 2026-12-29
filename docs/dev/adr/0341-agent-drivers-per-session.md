@@ -1597,8 +1597,8 @@ makes from one. An orchestrator on opencode came with step 9.5.
 
 ## As built, step 9.5, first part (2026-12-28)
 
-A space's orchestrator runs on opencode where the person's setting says so. How it is woken, asks for a review, is
-succeeded and writes to a worker on Claude Code is the second part.
+A space's orchestrator runs on opencode where the person's setting says so. How it is woken, is asked for a review, is
+succeeded and writes to a worker on Claude Code is the second part, below.
 
 - **`[spaces] orchestrator-driver`** is `"claude"`, the default, or `"opencode"` (the author, 2026-12-28). It is read
   at oso's start only and never from a file that a group can change; an agent's restart names a change of it. It
@@ -1632,6 +1632,21 @@ succeeded and writes to a worker on Claude Code is the second part.
 
 **What it cannot promise:** that the agent follows the text. Another process of this user can change the files after
 oso read them back.
+
+## As built, step 9.5, second part (2026-12-28)
+
+- **A wake reaches it as a prompt of its own,** by the rules of [ADR 0302](0302-a-workers-turn-end-wakes-its-orchestrator.md).
+  The wake says nothing of `SendMessage` where neither the space's orchestrator nor the session that started the worker runs
+  on Claude Code, as none could have come.
+- **It writes to a worker on Claude Code with `session_message`** (the author, 2026-12-28), if oso runs that worker natively:
+  [ADR 0370](0370-an-orchestrator-writes-to-a-worker-on-opencode.md), "A worker on Claude Code". Such a worker's brief says
+  that these messages may come, and names no `SendMessage`.
+- **Text that oso composed is escaped for Claude Code alone:** a successor's brief goes by what the successor runs on, and
+  a review's question by the session it is put into. opencode would show the agent the escape.
+- **A repository added to the space** is given to it by a resume, as to any native orchestrator: its files and its
+  configuration are made again. What it and the person are told names no `--add-dir`.
+- **It has no `messaging_name`,** in `session_list` and in `session_rename`'s reply: `SendMessage` does not reach it. The
+  reply of `space_new` names the tool that does.
 
 ## Changes to accepted ADRs
 
