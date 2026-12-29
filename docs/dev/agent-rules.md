@@ -66,7 +66,7 @@ recap_region = "after_last_rule"                 # optional: where recap looks; 
 | `needs_input` | needs input, with its `reason`. Set it only for a dialog you know: an unknown prompt must stay idle. |
 | `working` | working |
 | `idle` | idle. With `visible = true`, the rule is a sure sign of it, and a turn ends at once. Without it, a turn ends after 3 looks 100 ms apart, or after 700 ms. |
-| `hold` | the state stays as it was: for full-screen views, such as the transcript viewer, help or a picker. Rank hold rules below needs-input rules, so that a view never hides a dialog. |
+| `hold` | the state stays as it was: for full-screen views, such as the transcript viewer, help or a picker. A turn under way still ends when the title, having spun before in this session, rests at `✳`. Rank hold rules below needs-input rules, so that a view never hides a dialog. |
 
 No rule gives done, ready for review, failed or stopped:
 - done and ready for review come from a turn's end: ready for review when the directory has

@@ -569,4 +569,5 @@ fn a_recall_migrates_the_identities_kept_and_writes_them_back() {
     let _ = fs::remove_dir_all(&base);
 }
 
+mod behind_a_view;
 mod startup;

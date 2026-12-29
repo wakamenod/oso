@@ -22,7 +22,8 @@
   "The plan approval's new dialog, as amended" (2026-12-29);
   "Permissions and the viewer in a narrow pane, as amended" (2026-12-29);
   "A permission taller than its pane, as amended" (2026-12-29);
-  "A bridge connects again by itself" (2026-12-29)
+  "A bridge connects again by itself" (2026-12-29);
+  "The views of Claude Code 2.1.358, as amended" (2026-12-29)
 - Date: 2026-11-12
 
 ## Context
@@ -2449,3 +2450,25 @@ below that row. So oso missed such a wait: a short permission in panes of 8 to 1
 - **Open too:** a cut that takes the question and the option at `❯` as well is missed. One recorded pane has it, of 24
   columns and 12 rows, where the options wrap onto most rows.
 - **It was recorded** in 22 panes, from 100 columns to 24 and from 50 rows to 8 (`screens/permission-cut/`).
+
+## The views of Claude Code 2.1.358, as amended
+
+2026-12-29. The views help, model, resume and config have other footers in Claude Code 2.1.358, and low panes show none.
+oso knew them at no size, so a session with an open view was idle, unless its title still said that a turn goes on.
+
+- **One hold rule, `open-view`, knows all four** by their top: a row of `▔`, then the view's title or tabs, and below
+  them no row of the transcript's, no rule and no prompt. An open view keeps the state before it. The older rules stay.
+- **The settings in a tall pane** fill more than the 40 rows read. There their footer tells them, if all 40 rows are the
+  view's.
+- **Missed:** help and config in a pane of 24 columns and 50 rows, which show no footer in those 40 rows.
+- **A turn that ends behind a view is told.** A hold alone would keep `working` until the view is closed, and nothing else
+  ends it, as no hook reports a terminal session's state. So while a hold rule matches and the state is working, a title
+  at rest (`✳`) counts as an idle look without a sign: three of them end the turn. This goes for all views, the
+  transcript viewer among them. The view still holds for a paste, which stays refused, and a wait is never ended so.
+  - It counts only if the session's title was seen to spin before. In the recording of 2.1.322 the title rested in turns
+    too, so there it says nothing.
+  - It rests on this: a title that spins never rests while a turn runs. So it was in both turns recorded for this with
+    2.1.358, 16 screens and all titles between them; but in neither was a view open.
+- **Not known:** what the screen shows when a permission is asked behind an open view; it was not recorded. If the view
+  hides it and the title rests, it is told as the turn's end, not as a wait. Every hold rule ranks below every rule for a
+  wait, so a dialog that is drawn is still seen.

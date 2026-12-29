@@ -342,6 +342,17 @@ impl Tracker {
         self.judge(target, now)
     }
 
+    /// A look at `now` that a view holds, under a title that rests after it spun: a turn under
+    /// way ends as an idle look without a sign ends it; any other state is held.
+    pub fn held_at_rest(&mut self, now: Instant) -> Option<Change> {
+        let target = if self.state == State::Working {
+            Target::Idle { visible: false }
+        } else {
+            Target::Hold
+        };
+        self.verdict(target, now)
+    }
+
     fn judge(&mut self, target: Target, now: Instant) -> Option<Change> {
         if self.state.ended() {
             return None;
