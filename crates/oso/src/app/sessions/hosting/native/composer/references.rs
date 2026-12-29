@@ -349,6 +349,25 @@ impl crate::app::sessions::NativeSessions {
         let native = self.map.values().find(|native| native.buffer == host)?;
         native.composing.referring.row.as_ref()
     }
+
+    /// These sessions, each with a name in its draft that has nothing behind it, for the reason `why`.
+    #[cfg(test)]
+    pub(in crate::app) fn stopped(mut self, why: &str) -> Self {
+        let draft = Draft {
+            to: To {
+                directory: Path::new(""),
+                driver: Driver::Claude,
+            },
+            bytes: 0,
+            command: false,
+            refuses: None,
+        };
+        for native in self.map.values_mut() {
+            let stands: Stands = vec![(Reference::Region, Err(why.to_owned()))];
+            native.composing.referring.row = attaches(&stands, &draft);
+        }
+        self
+    }
 }
 
 #[cfg(test)]
