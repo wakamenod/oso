@@ -11,15 +11,18 @@ use crate::buffer::{Buffer, BufferId, Mode, Replacement};
 use crate::editor::{Editor, Preview, WalkEnd};
 use crate::minibuffer::PromptError;
 use crate::secret::Verdict;
+use crate::window::DockSlot;
 
-/// As a host might: a secret by its name goes as its path, and a name with a line break not at all.
+/// As a host might: a secret by its name goes as its path, as any file does for a session that reads no
+/// `@PATH`, and a name with a line break not at all.
 fn put(
     files: &ReferenceFiles,
     path: &str,
     withheld: bool,
     before: Option<char>,
 ) -> Option<FilePut> {
-    let secret = withheld || Buffer::name_may_hold_secrets(&files.root.join(path));
+    let secret =
+        withheld || !files.mentions || Buffer::name_may_hold_secrets(&files.root.join(path));
     let gap = if before.is_some_and(|c| !c.is_whitespace()) {
         " "
     } else {
@@ -203,4 +206,36 @@ fn a_list_still_being_filled_may_match() {
     let walk = editor.take_walk_request().unwrap();
     editor.files_walked(walk.generation, vec![], Some(WalkEnd { cut: false }));
     assert_eq!(editor.typed_reference(), Some(("a b".into(), false)));
+}
+
+/// The host says as it draws a frame whether the session reads an `@PATH`: a list opened before the
+/// composer's first goes by it too, and one over another session's composer does not.
+#[test]
+fn a_list_opened_before_the_host_said_what_the_session_reads_goes_by_it() {
+    for (its_own, put_in) in [(true, "@src/a.rs "), (false, "src/a.rs ")] {
+        let mut editor = Editor::with_buffer(Buffer::from_text("*claude: x*", ""));
+        let host = editor.window().buffer();
+        let other = editor.add_buffer(Buffer::from_text("*claude: y*", ""));
+        let mut buffer = Buffer::from_text("*compose: x*", "");
+        buffer.set_mode(Mode::Composer);
+        let id = editor.add_buffer(buffer);
+        editor.set_dock(host, DockSlot::Composer, Some(id));
+        editor.select_window(editor.dock_window(host, DockSlot::Composer).unwrap());
+        let files = ReferenceFiles {
+            root: "/work".into(),
+            directory: "/work".into(),
+            mentions: editor.reads_mentions(host),
+            put,
+        };
+        assert!(!files.mentions, "nothing said yet");
+        editor
+            .open_reference_list(vec![], false, Some(files))
+            .unwrap();
+        let walk = editor.take_walk_request().unwrap().generation;
+        editor.files_walked(walk, vec!["src/a.rs".into()], Some(WalkEnd { cut: false }));
+        editor.set_reads_mentions(if its_own { host } else { other }, true);
+        editor.note_references_drawn();
+        editor.submit_prompt().unwrap();
+        assert_eq!(draft(&editor, id), put_in);
+    }
 }

@@ -25,7 +25,7 @@ impl Editor {
     }
 
     /// Whether `host`'s session reads the file an `@PATH` in a message names: until the host says so,
-    /// the list over its composer puts in paths alone.
+    /// the list over its composer puts in paths alone. A list open already goes by it too.
     pub fn set_reads_mentions(&mut self, host: BufferId, reads: bool) {
         if self.reads_mentions(host) == reads {
             return;
@@ -36,6 +36,7 @@ impl Editor {
             hosts.push(host);
         }
         self.sessions.docks.mentions = hosts;
+        self.list_reads_mentions(host, reads);
     }
 
     pub(in crate::editor) fn reads_mentions(&self, host: BufferId) -> bool {

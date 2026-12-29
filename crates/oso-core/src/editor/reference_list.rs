@@ -58,6 +58,8 @@ impl std::fmt::Debug for ReferenceRow {
 pub(super) struct ReferenceList {
     prompt: PromptId,
     buffer: BufferId,
+    /// The session's transcript, which the composer is docked under.
+    host: Option<BufferId>,
     rows: Vec<ReferenceRow>,
     /// The `@` is in the composer already.
     typed: bool,
@@ -97,6 +99,7 @@ impl Editor {
             .map(|row| Candidate::new(row.name, "", row.said.clone()))
             .collect();
         let buffer = self.current().0.buffer();
+        let host = self.current().0.docked().map(|(host, _)| host);
         let style = CompletionStyle {
             // A walk puts what it finds in an order of its own.
             given_order: files.is_none(),
@@ -110,6 +113,7 @@ impl Editor {
         self.reference_list = Some(ReferenceList {
             prompt,
             buffer,
+            host,
             rows,
             typed,
             files,
