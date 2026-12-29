@@ -1,6 +1,6 @@
 # 0375. Haskell
 
-- Status: Accepted (the author, 2026-12-29), with the answers below. Steps 1 and 2 are built.
+- Status: Accepted (the author, 2026-12-29), with the answers below. Steps 1 to 3 are built.
 - Date: 2026-12-29
 
 ## Context
@@ -63,7 +63,6 @@ All by the author, 2026-12-29.
 
 ## Consequences
 
-- The mode has no indentation rules until step 3: a new line keeps the indentation of the one before.
 - A pragma just below a function, with no blank line before the next one, is marked with the next one by `C-M-h`.
 - `Mode::Haskell`, `sexp::Table::Haskell`, `Icon::Haskell` and `Language::Haskell` join the public API.
 
@@ -81,6 +80,18 @@ All by the author, 2026-12-29.
 - **The outline** has types, classes, instances and functions; a signature and its equations are one, as by the lines, up to 1,024 declarations and comments to each side. A function longer than that
   is shown in parts.
 - **An edit between two equations** makes them one function or two, though neither changed: a piece of the text also looks at the functions beside it.
+
+## Step 3 as built (2026-12-29)
+
+- **Rules by hand, as every mode's** (`oso_core::indent::haskell`): they follow the blocks by the column of their first item, as the language does, and the open brackets.
+- **`RET`:** one level in after what opens something (`do`, `of`, `where`, `let`, `\case`, `then`, `else`, `in`, `=`, `->`, `<-`); after an operator on with the line; otherwise to the column of the block's
+  items. After a file's `module … where` it is column 0. Text after the cursor goes on with its item, so that a split line means what it did.
+- **In a bracket,** a line goes under the line before if one started in it, and otherwise under what comes first.
+- **`TAB`'s places:** one level in from the line before and from the item, the line before's column, each open block's column, where the text after the last `=`, `<-` or `->` starts, the bracket's, and 0.
+  The deepest comes first, but `where`, `then`, `else`, `deriving`, `|` and `=` have a likelier one that does.
+- **No line with text is moved** by `RET`, a typed closer, `C-M-\` or a save. A `where` typed at the wrong place stays there until `TAB`.
+- **Not followed:** `if |`, and a block that ends in the middle of a line by GHC's rule for errors, but for one in a bracket. `TAB` has then a place too many or too few.
+- **In Org blocks** of Haskell, `RET` and `TAB` go by the same rules; `TAB` there gives the first place.
 
 ## Alternatives considered
 

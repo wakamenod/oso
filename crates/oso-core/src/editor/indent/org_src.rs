@@ -11,7 +11,7 @@
 //!   step, as one command's edits are.
 //! - `RET`, as Org's, takes the blanks before the break away and then indents the new line;
 //!   in a list item, a new line with text is indented as if empty, the text coming after.
-//! - A Python line that starts a statement goes to the deepest level it could have (ADR 0347):
+//! - A Python line that starts a statement, and a Haskell line, goes to the deepest level it could have (ADR 0347, ADR 0375):
 //!   it is put at the block's base first, so there is no cycle.
 //! - `C-M-\` takes Org's own columns first, then indents the whole code of every block it
 //!   reaches, as one edit after the other in one step.
@@ -43,6 +43,7 @@ pub(in crate::editor) fn src_mode(word: Option<&str>) -> Mode {
         "dart" => Mode::Dart,
         "swift" => Mode::Swift,
         "python" | "py" | "python3" => Mode::Python,
+        "haskell" | "hs" => Mode::Haskell,
         "dockerfile" | "docker" | "containerfile" => Mode::Dockerfile,
         "make" | "makefile" => Mode::Makefile,
         "just" | "justfile" => Mode::Just,
@@ -244,9 +245,11 @@ impl Editor {
         let (native, rules) = self.native_of(&line, buffer.indent_settings().style());
         let settings = native.language;
         let text: String = rope.chunks_in_range(code.clone()).collect();
-        let python = src_mode(line.language.as_deref()) == Mode::Python;
+        let places = super::python::places_in(src_mode(line.language.as_deref()));
         let column = |copy: &Rope, at: usize| {
-            if python && let Some(column) = super::python::deepest(copy, settings, at, budget) {
+            if let Some(places) = places
+                && let Some(column) = super::python::deepest(places, copy, settings, at, budget)
+            {
                 return Answer::Column(column);
             }
             rules(copy, settings, &[Line::Row(at)], budget)

@@ -181,6 +181,7 @@ impl Mode {
             Self::ObjectiveC => Some(indent::objc),
             // ADR 0347.
             Self::Python => Some(indent::python),
+            Self::Haskell => Some(indent::haskell),
             Self::Sql => Some(indent::sql),
             // ADR 0349.
             Self::Blade => Some(indent::blade),
@@ -197,7 +198,6 @@ impl Mode {
             | Self::ReviewMessage
             | Self::Latex
             | Self::Makefile
-            | Self::Haskell
             | Self::EmacsLisp
             | Self::Lua => Some(indent::fundamental),
             Self::CopyList

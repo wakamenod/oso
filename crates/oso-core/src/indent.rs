@@ -10,7 +10,7 @@
 //! outside any string or comment, at most [`LINE_LOOKBACK`] back from the line; the lines of one
 //! command share one pass, in order, and at most [`COMMAND_READ`] across all of them. Past
 //! either, a new line takes the indentation of the nearest non-blank line before it (in the
-//! languages of brackets and tags, and in Blade, Ruby, C, C++, Bash, Dart, Swift, Python, SQL, Java, Kotlin, Groovy, Objective-C and XML, a level more
+//! languages of brackets and tags, and in Blade, Ruby, C, C++, Bash, Dart, Swift, Python, Haskell, SQL, Java, Kotlin, Groovy, Objective-C and XML, a level more
 //! after an opener and one less before a closer, ADR 0164, ADR 0215, ADR 0343, ADR 0346, ADR 0347,
 //! ADR 0348, ADR 0356, ADR 0359, ADR 0362, ADR 0363, ADR 0364 and ADR 0372), and an existing line keeps its own.
 
@@ -21,6 +21,7 @@ mod dart;
 mod dockerfile;
 mod fundamental;
 mod groovy;
+mod haskell;
 mod java;
 mod just;
 mod kotlin;
@@ -32,6 +33,7 @@ mod org_src;
 mod origin;
 mod pass;
 mod php;
+mod places;
 mod python;
 mod ruby;
 mod rust;
@@ -385,15 +387,23 @@ pub fn swift(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budge
 }
 
 /// The answers of Python's rules for `lines`, as [`rust`] (ADR 0347): a new line goes where the
-/// statement before it leaves it, and an existing one moves only if it goes on with a statement,
-/// as the indentation of one that starts a statement is what the program means.
+/// statement before leaves it, and an existing one moves only if it goes on with a statement.
 pub fn python(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget) -> Vec<Answer> {
     pass::answers::<python::Python>(rope, settings, lines, budget)
 }
 
-/// The answers of SQL's rules for `lines`, as [`rust`] (ADR 0348): a query's clause words at its
-/// statement's column and what follows them one level in, what a bracket, a `CASE` or a routine's
-/// block holds one level in, and a line inside a string, a comment or `COPY`'s data kept.
+/// The answers of Haskell's rules for `lines`, as [`rust`] (ADR 0375): no line with text moves.
+pub fn haskell(
+    rope: &Rope,
+    settings: Settings,
+    lines: &[Line],
+    budget: &mut Budget,
+) -> Vec<Answer> {
+    pass::answers::<haskell::Haskell>(rope, settings, lines, budget)
+}
+
+/// The answers of SQL's rules for `lines`, as [`rust`] (ADR 0348): clause words at their statement's
+/// column, what follows them and what a block holds one level in, and strings and data kept.
 pub fn sql(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget) -> Vec<Answer> {
     pass::answers::<sql::Sql>(rope, settings, lines, budget)
 }
@@ -425,17 +435,6 @@ pub(crate) fn just_places(
     budget: &mut Budget,
 ) -> Vec<Option<JustPlace>> {
     just::places(rope, settings, ats, budget)
-}
-
-/// The columns each of `rows`, ascending, of a Python buffer could take, in one pass; none
-/// inside a string, or past the budget.
-pub(crate) fn python_places(
-    rope: &Rope,
-    settings: Settings,
-    rows: &[usize],
-    budget: &mut Budget,
-) -> Vec<Option<PythonPlaces>> {
-    python::places(rope, settings, rows, budget)
 }
 
 /// The answers of Org's rules for `lines` (ADR 0228): the column Org's `org-indent-line`
@@ -543,9 +542,8 @@ pub(crate) use makefile::{
 pub(crate) use nesting::{is_void, tag_name_of};
 pub(crate) use org_src::{CodeLine, Native, code_line, region_blocks};
 pub(crate) use pass::MAX_COLUMN;
-pub(crate) use python::{
-    Places as PythonPlaces, may_start_with_clause as python_may_start_with_clause,
-};
+pub(crate) use places::{PlacesOf, haskell_places, python_places};
+pub(crate) use python::may_start_with_clause as python_may_start_with_clause;
 #[cfg(test)]
 pub(crate) use ruby::ENDS_SCAN_READ as ruby_ends_scan_read;
 pub(crate) use ruby::ends as ruby_ends;
@@ -586,6 +584,8 @@ pub(crate) fn indentation<'a>(
 mod comment_tests;
 #[cfg(test)]
 mod groovy_tests;
+#[cfg(test)]
+mod haskell_tests;
 #[cfg(test)]
 mod java_tests;
 #[cfg(test)]

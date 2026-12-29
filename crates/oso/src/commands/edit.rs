@@ -59,7 +59,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "delete-backward-char",
-        doc: "Delete the N characters before every cursor (after it if N is negative), or the region if it shows.\n\nWith `electric-pair-mode` on and N of 1, a cursor between an empty pair, such as `()` or `\"\"`, deletes both. In Python, with N of 1, a cursor in its line's indentation goes back to the level before. Characters are counted as in `forward-char`. A cursor with fewer than N characters before it deletes nothing and signals \"Beginning of buffer\"; other cursors still delete. So does one a count would read too much for, signaling \"Count too large\".\n\nIn an Org buffer, at a fold, Org's check comes first (`org-fold-catch-invisible-edits`): the entry there shows, and the edit goes on or is refused until repeated.",
+        doc: "Delete the N characters before every cursor (after it if N is negative), or the region if it shows.\n\nWith `electric-pair-mode` on and N of 1, a cursor between an empty pair, such as `()` or `\"\"`, deletes both. In Python and Haskell, with N of 1, a cursor in its line's indentation goes back to the level before. Characters are counted as in `forward-char`. A cursor with fewer than N characters before it deletes nothing and signals \"Beginning of buffer\"; other cursors still delete. So does one a count would read too much for, signaling \"Count too large\".\n\nIn an Org buffer, at a fold, Org's check comes first (`org-fold-catch-invisible-edits`): the entry there shows, and the edit goes on or is refused until repeated.",
         args: ArgSpec::Count,
         reach: Reach::Change,
         run: delete_backward_char,

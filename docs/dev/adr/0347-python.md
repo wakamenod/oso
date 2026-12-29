@@ -126,7 +126,8 @@ correct one.
 - **`TAB`** (Q6) goes to the deepest level the line could have. Each `TAB` after it goes one level
   out, and from column 0 to the deepest again, as in YAML. In a bracket or a string there is one
   place, and no cycle.
-- **`DEL`** (Q7) in a line's indentation goes back to the level before, in Python only. In the text,
+- **`DEL`** (Q7) in a line's indentation goes back to the level before, in Python only (and in Haskell
+  since [ADR 0375](0375-haskell.md), step 3). In the text,
   with a count or with a region shown, it is as everywhere. At several cursors each goes by its own
   line.
 - **`C-M-\` and `[save] indent` never move a line that starts a statement:** that could change what

@@ -1,6 +1,6 @@
-//! Python's keys (ADR 0347): `TAB`, which cycles each cursor's line through the levels it could
+//! Python's keys (ADR 0347), and Haskell's (ADR 0375), whose indentation is what a program means too: `TAB`, which cycles each cursor's line through the levels it could
 //! take; `DEL` in a line's indentation, which goes back to the level before; and what `RET` does
-//! to a line that starts with `else` or its kin, and to one it only pushes down.
+//! to a line that starts with Python's `else` or its kin, and to one it only pushes down.
 //!
 //! Must not depend on: `command` or `keymap`; the commands call this.
 //!
@@ -13,17 +13,32 @@ use std::ops::Range;
 use super::newline::Break;
 use super::yaml::next_stop;
 use super::{Budget, blanks_before, leading, text_of};
-use crate::buffer::{EditError, Mode};
+use crate::buffer::{Buffer, EditError, Mode};
 use crate::display_map::TabWidth;
 use crate::editor::Editor;
-use crate::indent::{self, Answer, Settings};
+use crate::indent::{self, Answer, PlacesOf, Settings};
 use crate::rope::Rope;
 
+/// What tells the columns a line of `mode` could take, in the modes whose indentation is what the
+/// program means.
+pub(super) fn places_in(mode: Mode) -> Option<PlacesOf> {
+    match mode {
+        Mode::Python => Some(indent::python_places),
+        Mode::Haskell => Some(indent::haskell_places),
+        _ => None,
+    }
+}
+
+/// [`places_in`] of the person's own `buffer`.
+pub(super) fn places_of(buffer: &Buffer) -> Option<PlacesOf> {
+    places_in(buffer.mode()).filter(|_| !buffer.is_internal())
+}
+
 impl Editor {
-    /// `TAB` in Python: each cursor's line goes to the next of its stops, and a line at none of
-    /// them to the first, the deepest. One edit; a cursor inside the indentation of a line cycled
+    /// `TAB` in Python and Haskell: each cursor's line goes to the next of its stops, and a line at none of
+    /// them to the first, in Python the deepest. One edit; a cursor inside the indentation of a line cycled
     /// goes to its end.
-    pub(super) fn python_tab(&mut self) -> Result<(), EditError> {
+    pub(super) fn tab_through(&mut self, places: PlacesOf) -> Result<(), EditError> {
         let (window, buffer) = self.current();
         if let Some(reason) = buffer.read_only() {
             return Err(EditError::ReadOnly(reason));
@@ -36,7 +51,7 @@ impl Editor {
             .map(|selection| rope.offset_to_point(selection.cursor).row)
             .collect();
         rows.dedup();
-        let places = indent::python_places(rope, settings, &rows, &mut Budget::new());
+        let places = places(rope, settings, &rows, &mut Budget::new());
         let columns: Vec<(usize, usize)> = rows
             .into_iter()
             .zip(places)
@@ -74,15 +89,15 @@ impl Editor {
         self.set_columns(&columns)
     }
 
-    /// For `DEL` in Python: for each cursor of the selected window, in order, what it replaces
+    /// For `DEL` in Python and Haskell: for each cursor of the selected window, in order, what it replaces
     /// and with what, if it is in its line's indentation, where it goes back to the level
     /// before. None for a cursor `DEL` deletes at as everywhere, and nothing at all in another
     /// mode.
     pub fn deletes_to_level(&self) -> Vec<Option<(Range<usize>, String)>> {
         let (window, buffer) = self.current();
-        if buffer.mode() != Mode::Python || buffer.is_internal() {
+        let Some(places) = places_of(buffer) else {
             return Vec::new();
-        }
+        };
         let rope = buffer.text();
         let settings = buffer.indent_settings();
         // Each cursor's row and its line's start, if only blanks are between: the first on the
@@ -101,8 +116,7 @@ impl Editor {
             })
             .collect();
         let rows: Vec<usize> = cursors.iter().flatten().map(|&(row, _)| row).collect();
-        let mut places =
-            indent::python_places(rope, settings, &rows, &mut Budget::new()).into_iter();
+        let mut places = places(rope, settings, &rows, &mut Budget::new()).into_iter();
         cursors
             .into_iter()
             .map(|cursor| {
@@ -144,7 +158,7 @@ fn back_to_level(
     (blanks.start + kept..blanks.end, " ".repeat(level - column))
 }
 
-/// The answer for the new line `RET` starts at `spot`, given the rules' `answer`: in Python, a
+/// The answer for the new line `RET` starts at `spot`, given the rules' `answer`: in Python and Haskell, a
 /// line whose text is pushed down whole, with only blanks before the cursor, keeps its column, as
 /// its indentation is what it means.
 pub(super) fn pushed_down(
@@ -156,15 +170,20 @@ pub(super) fn pushed_down(
 ) -> Answer {
     let start = rope.line_start(rope.offset_to_point(spot.range.start).row);
     let text_after = !matches!(rope.byte_at(spot.range.end), None | Some(b'\n' | b'\r'));
-    if mode != Mode::Python || answer == Answer::Keep || spot.range.start != start || !text_after {
+    if places_in(mode).is_none()
+        || answer == Answer::Keep
+        || spot.range.start != start
+        || !text_after
+    {
         return answer;
     }
     Answer::Column(leading(rope, start, settings.tab_width()).1)
 }
 
-/// The deepest place line `row` of `code`, a Python src block's, could take, if it has text: a
+/// The deepest place line `row` of `code`, a src block's whose lines have `places`, could take, if it has text: a
 /// blank one goes where the rules put a new line.
 pub(super) fn deepest(
+    places: PlacesOf,
     code: &Rope,
     settings: Settings,
     row: usize,
@@ -175,7 +194,7 @@ pub(super) fn deepest(
     if matches!(code.byte_at(text), None | Some(b'\n' | b'\r')) {
         return None;
     }
-    let places = indent::python_places(code, settings, &[row], budget).pop()??;
+    let places = places(code, settings, &[row], budget).pop()??;
     places.stops.first().copied()
 }
 

@@ -135,6 +135,7 @@ fn reindenting(buffer: &Buffer) -> Option<Rules> {
             | Mode::Groovy
             | Mode::ObjectiveC
             | Mode::Python
+            | Mode::Haskell
             | Mode::Sql
             | Mode::Dockerfile
             | Mode::Just
@@ -192,14 +193,14 @@ impl Editor {
     /// cursor inside the indentation goes to its end, and one in the text keeps its place in
     /// it. A line already right does not change. In Org, by `org-indent-line`'s rule (ADR 0228),
     /// which Org's `TAB` runs where it neither cycles nor moves anything. In Markdown it cycles each line through the
-    /// columns its list gives it, and in YAML and Python through the levels the lines before allow. In a
+    /// columns its list gives it, and in YAML, Python and Haskell through the levels the lines before allow. In a
     /// Makefile it gives a recipe line the TAB it lacks, and in a Justfile a line its recipe's
     /// indentation (ADR 0349). In
     /// Fundamental mode and internal buffers it runs [`Editor::tab_to_tab_stop`].
     pub fn indent_for_tab(&mut self) -> Result<(), EditError> {
         let (window, buffer) = self.current();
-        if buffer.mode() == Mode::Python && !buffer.is_internal() {
-            return self.python_tab();
+        if let Some(places) = python::places_of(buffer) {
+            return self.tab_through(places);
         }
         if keeps_recipe_tabs(buffer) {
             return self.makefile_tab();
@@ -423,6 +424,8 @@ mod dart_tests;
 mod dockerfile_tests;
 #[cfg(test)]
 mod groovy_tests;
+#[cfg(test)]
+mod haskell_tests;
 #[cfg(test)]
 mod java_tests;
 #[cfg(test)]

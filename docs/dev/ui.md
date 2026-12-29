@@ -1780,6 +1780,23 @@ starts a statement ([ADR 0347](adr/0347-python.md)):
 - `C-M-\` and `[save] indent` set only the lines that go on with a statement, and empty the blank
   ones.
 
+## Indentation in Haskell
+
+As in Python, a line's indentation is what it means, and often several places are right. oso offers one
+and never moves a line that has text ([ADR 0375](adr/0375-haskell.md)):
+
+- `RET` goes one level in after `do`, `of`, `where`, `let`, `\case`, `then`, `else`, `in`, `=`, `->` and
+  `<-`, on with the line after an operator, and otherwise to the column of the block's items, as another
+  one is the most likely. Text after the cursor goes on with its item, one level in. Before a line's
+  text, it moves the line down and keeps its indentation.
+- In a bracket, a line goes under the line before, or under what comes first in it; the closer goes
+  under the opener, or back to the line of one that ends its line.
+- `TAB` goes through the places the line could take, and from the last to the first again. For `where`,
+  `then`, `else`, `deriving`, `|` and `=` the likeliest comes first; for others the deepest.
+- `DEL` in a line's indentation goes one place outwards. In the text, in a string or a comment, with a
+  count or with a region shown, it deletes as everywhere.
+- `C-M-\` and `[save] indent` only empty the blank lines.
+
 ## Indentation in SQL
 
 By oso's own rules, the same in every dialect ([ADR 0348](adr/0348-sql.md)):
