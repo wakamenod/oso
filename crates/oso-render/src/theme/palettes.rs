@@ -8,13 +8,35 @@ use super::{Color, rgb, rgba};
 mod ages;
 mod alucard;
 mod amber;
+mod catppuccin_mocha;
+mod cyberdream;
 mod dracula;
+mod everforest_dark_hard;
+mod flexoki_light;
+mod gruvbox_dark_hard;
+mod kanagawa_dragon;
+mod moonfly;
 mod org;
+mod oxocarbon;
+mod rose_pine;
+mod tokyo_night;
+mod vague;
 use ages::{DARK_AGES, DUSK_AGES, LIGHT_AGES, age};
 pub(super) use alucard::alucard;
 pub(super) use amber::amber;
+pub(super) use catppuccin_mocha::catppuccin_mocha;
+pub(super) use cyberdream::cyberdream;
 pub(super) use dracula::dracula;
+pub(super) use everforest_dark_hard::everforest_dark_hard;
+pub(super) use flexoki_light::flexoki_light;
+pub(super) use gruvbox_dark_hard::gruvbox_dark_hard;
+pub(super) use kanagawa_dragon::kanagawa_dragon;
+pub(super) use moonfly::moonfly;
 use org::{DARK_ORG_LEVELS, DUSK_ORG_LEVELS, LIGHT_ORG_LEVELS, org_level};
+pub(super) use oxocarbon::oxocarbon;
+pub(super) use rose_pine::rose_pine;
+pub(super) use tokyo_night::tokyo_night;
+pub(super) use vague::vague;
 
 /// The names of a palette's colours. A face map refers to these, and each theme's palette
 /// gives every one a colour (ADR 0027's two layers).

@@ -13,10 +13,11 @@ mod edges;
 mod faces;
 mod order;
 mod palettes;
+mod sources;
 
-use faces::faces;
 use order::{FACES, index};
-use palettes::{Name, alucard, amber, dark, dracula, dusk, light};
+use palettes::Name;
+use sources::{SOURCES, Source};
 
 /// Whether a theme is drawn on a dark background or a light one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -140,15 +141,6 @@ const SIZES: FloatStyle = FloatStyle {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct TextGamma {
     pub(crate) strength: f32,
-}
-
-/// What a theme is made of, before it is resolved into linear colours.
-pub(crate) struct Source {
-    name: &'static str,
-    kind: Kind,
-    palette: fn(Name) -> Color,
-    faces: fn(Face) -> (Name, Name),
-    text: TextGamma,
 }
 
 /// A theme, resolved: every face's colours in linear RGB. It is small and holds nothing on the
@@ -514,27 +506,6 @@ pub(crate) const SYNTAX_FILLS: [Face; 40] = [
     Face::GitAge16,
     Face::GitAge17,
     Face::GitUncommitted,
-];
-
-/// `name`'s theme, with text gamma off until its strength is picked beside the OS's text.
-const fn source(name: &'static str, kind: Kind, palette: fn(Name) -> Color) -> Source {
-    Source {
-        name,
-        kind,
-        palette,
-        faces,
-        text: TextGamma { strength: 0.0 },
-    }
-}
-
-/// The built-in themes, the default first (ADR 0089).
-const SOURCES: [Source; 6] = [
-    source("dark", Kind::Dark, dark),
-    source("light", Kind::Light, light),
-    source("dusk", Kind::Dark, dusk),
-    source("amber", Kind::Dark, amber),
-    source("dracula", Kind::Dark, dracula),
-    source("alucard", Kind::Light, alucard),
 ];
 
 /// The built-in themes, the default first, in linear colours. The renderer makes them once and
@@ -1628,7 +1599,18 @@ pub(crate) mod tests {
                 ("dusk", Kind::Dark),
                 ("amber", Kind::Dark),
                 ("dracula", Kind::Dark),
-                ("alucard", Kind::Light)
+                ("alucard", Kind::Light),
+                ("tokyo-night", Kind::Dark),
+                ("catppuccin-mocha", Kind::Dark),
+                ("kanagawa-dragon", Kind::Dark),
+                ("rose-pine", Kind::Dark),
+                ("gruvbox-dark-hard", Kind::Dark),
+                ("moonfly", Kind::Dark),
+                ("oxocarbon", Kind::Dark),
+                ("vague", Kind::Dark),
+                ("cyberdream", Kind::Dark),
+                ("flexoki-light", Kind::Light),
+                ("everforest-dark-hard", Kind::Dark),
             ]
         );
     }
@@ -1662,7 +1644,18 @@ pub(crate) mod tests {
                 [0x47, 0x49, 0x59],
                 [0x18, 0x14, 0x0c],
                 [0x32, 0x34, 0x3f],
-                [0xf0, 0xec, 0xdb]
+                [0xf0, 0xec, 0xdb],
+                [0x16, 0x16, 0x1e],
+                [0x18, 0x18, 0x25],
+                [0x0d, 0x0c, 0x0c],
+                [0x1f, 0x1d, 0x2e],
+                [0x31, 0x2d, 0x2b],
+                [0x12, 0x12, 0x12],
+                [0x26, 0x26, 0x26],
+                [0x1c, 0x1c, 0x24],
+                [0x1e, 0x21, 0x24],
+                [0xf5, 0xf3, 0xe8],
+                [0x2e, 0x38, 0x3c],
             ]
         );
     }
@@ -2709,7 +2702,8 @@ pub(crate) mod tests {
                 theme.name(),
                 at(0.4)
             );
-            assert!(at(0.4) >= 5.0, "{}: {}", theme.name(), at(0.4));
+            let floor = borrowed::dimmed_floor(&theme, Face::Text, 5.0);
+            assert!(at(0.4) >= floor, "{}: {}", theme.name(), at(0.4));
             assert!(at(0.9) >= 3.5, "{}: {}", theme.name(), at(0.9));
         }
     }
@@ -2729,8 +2723,17 @@ pub(crate) mod tests {
                 }
                 let at = |t| contrast(unfocused_ink(ink, paper, dim_at(t)), paper);
                 let name = theme.name();
-                assert!(at(0.4) >= 2.3, "{name} {face:?} at 0.4: {:.2}", at(0.4));
-                assert!(at(0.9) >= 1.9, "{name} {face:?} at 0.9: {:.2}", at(0.9));
+                let floor = |floor| borrowed::dimmed_floor(&theme, face, floor);
+                assert!(
+                    at(0.4) >= floor(2.3),
+                    "{name} {face:?} at 0.4: {:.2}",
+                    at(0.4)
+                );
+                assert!(
+                    at(0.9) >= floor(1.9),
+                    "{name} {face:?} at 0.9: {:.2}",
+                    at(0.9)
+                );
             }
         }
     }

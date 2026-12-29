@@ -157,3 +157,14 @@ Colour values, copied by hand into `src/theme/palettes/`
 |---|---|---|---|---|
 | `dracula` | Dracula Classic, by Dracula Theme | `dracula/dracula-theme`, `f7dd2bb6a8a35637a398e8a8a3a0bab5174aa18d` | MIT, `licenses/dracula-MIT.txt` | comments are lighter: `#8390b7` for `#6272a4` |
 | `alucard` | Alucard Classic, by Dracula Theme | `dracula/dracula-theme`, `f7dd2bb6a8a35637a398e8a8a3a0bab5174aa18d` | MIT, `licenses/dracula-MIT.txt` | nothing |
+| `tokyo-night` | Tokyo Night, by Folke Lemaitre, after the theme by Enkia | `folke/tokyonight.nvim`, `590951094a8f0b422b17c45788500fd719de86aa`; `enkia/tokyo-night-vscode-theme`, `7c0f11eaef322f293621ca7befe462214b7ea468` | Apache License 2.0, `licenses/tokyonight-Apache-2.0.txt`; Enkia's theme MIT, `licenses/tokyo-night-MIT.txt` | comments are lighter: `#7b82a3` for `#565f89` |
+| `catppuccin-mocha` | Catppuccin Mocha, by Catppuccin | `catppuccin/palette`, `07d02aa110ef9eb7e7427afca5c73ba9cf7f8ebd` | MIT, `licenses/catppuccin-MIT.txt` | nothing |
+| `kanagawa-dragon` | Kanagawa Dragon, by Tommaso Laurenzi | `rebelot/kanagawa.nvim`, `bb85e4bfc8d89b0e62c8fa53ccdd13d12e2f77b3` | MIT, `licenses/kanagawa-MIT.txt` | comments are lighter: `#7a837a` for `#737c73` |
+| `rose-pine` | Rosé Pine, by Rosé Pine | `rose-pine/neovim`, `ff483051a47e27d84bdef47703538df1ed9f4a47` | MIT, `licenses/rose-pine-MIT.txt` | nothing |
+| `gruvbox-dark-hard` | Gruvbox, dark hard, by morhetz, from the port by NpX | `ellisonleao/gruvbox.nvim`, `48262cda6a8a921b159c8ec3e21b48ccd870b7b2`; `morhetz/gruvbox`, `ef8864bb42bf244f0295d1c5a403b27e3d139695` | MIT, `licenses/gruvbox-MIT.txt`; morhetz's, which has no licence file, says MIT/X11 in its readme | comments are lighter: `#938475` for `#928374` |
+| `moonfly` | moonfly, by vim-moonfly-colors authors | `bluz71/vim-moonfly-colors`, `2b11ac6a8c9c1befac06c0069d0c465991b06340` | MIT, `licenses/moonfly-MIT.txt` | nothing |
+| `oxocarbon` | oxocarbon, by Riccardo Mazzarini | `nyoom-engineering/oxocarbon.nvim`, `cd6523a0836d6e8ee823d343149fd06c7b71fdde` | MIT, `licenses/oxocarbon-MIT.txt` | comments are lighter: `#7f7f7f` for `#525252`; a terminal's colours 1, 2, 3 and 5 are other colours of the palette than in its editor theme |
+| `vague` | vague, by Alberto Hernandez | `vague-theme/vague.nvim`, `73f8aaa866bf3d14dd0b0ab9e48c11794c1cb7ab` | MIT, `licenses/vague-MIT.txt` | comments are lighter: `#7d7d91` for `#606079` |
+| `cyberdream` | cyberdream, by Scott McKendry | `scottmckendry/cyberdream.nvim`, `70626af44ea8bca570851411f812a3fbda0855cd` | MIT, `licenses/cyberdream-MIT.txt` | nothing |
+| `flexoki-light` | Flexoki light, by Steph Ango | `kepano/flexoki`, `8d723bac4a9ac46adfdf99d42155286977aac72a` | MIT, `licenses/flexoki-MIT.txt` | nothing |
+| `everforest-dark-hard` | Everforest, dark hard, by sainnhe | `sainnhe/everforest`, `755cfac99d7390ca5c23de120a5145267e73f496` | MIT, `licenses/everforest-MIT.txt` | comments are lighter: `#8b978f` for `#859289` |

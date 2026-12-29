@@ -1,6 +1,6 @@
 # 0376. Themes from freely licensed palettes, and a theme's font
 
-- Status: Accepted (the author, 2026-12-29)
+- Status: Accepted (the author, 2026-12-29); "What the eleven others needed, as amended" (the author, 2026-12-30)
 - Date: 2026-12-29
 
 ## Context
@@ -93,6 +93,23 @@ Fourteen beside `dark`, `light` and `dusk`:
   [ADR 0338](0338-set-font-picks-an-installed-family.md) says.
 - **`load-theme`'s preview shows the colours alone.** The font follows on `RET`: a first load takes up to 11 ms and empties the glyph atlas.
 - **oso ships no font and fetches none.** A family that is not installed is passed over for the next in the order, and oso says so once.
+
+### 7. What the eleven others needed, as amended
+
+*Accepted, 2026-12-30.* Their palettes were read again, value by value, at the revisions named in `third-party.md`. Unchanged, they do not
+meet four of the rules above and of the tests. Each is loosened as little as it must be, for palettes of others alone; oso's own themes
+keep every number.
+
+- **`oxocarbon`'s terminal has its red, green and yellow where a program expects them.** Its editor theme gives a terminal a blue for red
+  (`#33b1ff`), a purple for green and a green for yellow, so that a failed test would be printed in blue. oso puts the palette's `#ee5396`,
+  `#42be65` and `#ff7eb6` there, and its purple `#be95ff` for magenta. In every other theme the colours 1 to 6 are where the palette's author has them.
+- **`gruvbox-dark-hard`'s terminal red is `#cc241d`, at 2.996:1 on the background.** So "at least 3:1" is meant rounded; the test asks 2.99:1.
+- **Text in a window without focus, dimmed:** the tests ask 2.3:1 of every colour at the default translucency and 1.9:1 at the most.
+  - A palette's code colours are asked 2.2:1 and 1.8:1. `rose-pine`'s keywords (`#31748f`) have 2.29:1 and 1.88:1. `flexoki-light`'s yellow
+    (`#ad8301`) has 2.26:1 and 1.87:1, and its comments (`#878580`) 2.29:1 and 1.88:1.
+  - The text itself is asked 5.0:1 at the default. `everforest-dark-hard`'s (`#d3c6aa`) has 4.82:1, and a palette's is asked 4.8:1.
+- **On a review's bands** the lowest is no longer `dracula`'s: `rose-pine`'s keywords, 3.4:1 on the background, are 2.5:1 there, and
+  `flexoki-light`'s comments 2.85:1.
 
 ## Changes to accepted ADRs
 
