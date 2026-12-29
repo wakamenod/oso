@@ -104,13 +104,10 @@ impl Spaces {
         }
     }
 
-    /// Space `at`'s side while it is away: open, with spaces on and another side in front, as
-    /// a page its hosted session shows goes there (ADR 0253), and a file its `open` brings
-    /// (ADR 0292). None when the page or file goes to the side in front.
+    /// Space `at`'s side while it is away: open, with another side in front, spaces off among
+    /// them, as a page its hosted session shows goes there (ADR 0253), and a file its `open`
+    /// brings (ADR 0292). None when the page or file goes to the side in front.
     pub fn away_side(&self, at: usize) -> Option<AreaSide> {
-        if self.is_off() {
-            return None;
-        }
         let space = self.spaces.get(at).filter(|space| space.is_open())?;
         let side = AreaSide::Space(space.stored.id.clone());
         (self.area_side() != side).then_some(side)

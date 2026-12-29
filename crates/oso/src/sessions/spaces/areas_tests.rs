@@ -266,7 +266,7 @@ fn a_page_taken_from_a_side_leaves_the_other_s_windows_and_the_frame() {
 }
 
 #[test]
-fn a_space_is_away_only_while_open_not_in_front_and_with_spaces_on() {
+fn a_space_is_away_while_open_and_not_in_front_spaces_off_too() {
     let mut editor = editor();
     let scratch = editor.add_buffer(Buffer::new(SCRATCH));
     let mut spaces = Spaces::default();
@@ -281,7 +281,53 @@ fn a_space_is_away_only_while_open_not_in_front_and_with_spaces_on() {
     assert_eq!(spaces.away_side(three), None, "closed");
     assert_eq!(spaces.away_side(9), None, "no such space");
     spaces.turn_off(&mut editor, scratch).unwrap();
-    assert_eq!(spaces.away_side(two), None, "spaces off");
+    // Spaces off: none is in front, the one that was included (ADR 0253, as amended).
+    assert_eq!(spaces.away_side(one), Some(side(&spaces, one)));
+    assert_eq!(spaces.away_side(two), Some(side(&spaces, two)));
+    assert_eq!(spaces.away_side(three), None, "closed");
+}
+
+#[test]
+fn a_page_placed_while_spaces_are_off_waits_in_its_space_s_area() {
+    let mut editor = editor();
+    let scratch = editor.add_buffer(Buffer::new(SCRATCH));
+    let mut spaces = Spaces::default();
+    let one = add(&mut spaces, "/src/one");
+    let two = add(&mut spaces, "/src/two");
+    spaces.adopt(one);
+    page(&mut editor, "*web: a*");
+    spaces.turn_off(&mut editor, scratch).unwrap();
+    for (at, name) in [(one, "*web: b*"), (two, "*web: c*")] {
+        let buffer = editor.add_page_buffer(name);
+        let side = spaces.away_side(at).unwrap();
+        assert!(spaces.place_page_away(&mut editor, side, buffer).is_some());
+    }
+    assert!(!editor.area_shown(), "the plain side's area stays empty");
+    spaces.turn_on(&mut editor, scratch).unwrap();
+    assert_eq!(area(&editor), ["*web: a*", "*web: b*"]);
+    spaces.turn_off(&mut editor, scratch).unwrap();
+    assert!(!editor.area_shown());
+    spaces.turn_on(&mut editor, scratch).unwrap();
+    spaces.enter(&mut editor, two).unwrap();
+    assert_eq!(area(&editor), ["*web: c*"]);
+}
+
+/// Oso started with spaces off, so that none was in front as they came on: the space adopted
+/// then shows the page its session put there.
+#[test]
+fn a_page_placed_after_a_start_with_spaces_off_shows_as_its_space_is_adopted() {
+    let mut editor = editor();
+    let scratch = editor.add_buffer(Buffer::new(SCRATCH));
+    let mut spaces = Spaces::default();
+    spaces.start_off();
+    let one = add(&mut spaces, "/src/one");
+    let buffer = editor.add_page_buffer("*web: b*");
+    let side = spaces.away_side(one).unwrap();
+    assert!(spaces.place_page_away(&mut editor, side, buffer).is_some());
+    spaces.turn_on(&mut editor, scratch).unwrap();
+    assert!(!editor.area_shown(), "no space in front yet");
+    spaces.adopt_own(&mut editor, one).unwrap();
+    assert_eq!(area(&editor), ["*web: b*"]);
 }
 
 /// A page the person killed while its side was away: its window there shows another page of that

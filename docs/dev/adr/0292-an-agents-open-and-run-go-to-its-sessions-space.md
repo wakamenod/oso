@@ -1,7 +1,7 @@
 # 0292. An agent's open and run go to its session's space
 
 - Status: Accepted (the author, 2026-12-13, through the orchestrator); step 1 amended by
-  step 2, the same day
+  step 2, the same day; "While spaces are off, as amended" (2026-12-29)
 - Date: 2026-12-13
 
 ## Context
@@ -136,3 +136,34 @@ and never touch the front's view.
   put the orchestrator back over the file in a one-window tree.
 - **Replacing the selected window on entry** instead of splitting beside the session. That
   hides the orchestrator that ADR 0254's switch just showed.
+
+## While spaces are off, as amended
+
+Amended on 2026-12-29, the author's choice. "Whose space" (2026-12-13) left spaces off "as before":
+a session's file landed in the frame, and what it ran acted on the frame's selected window. That is
+reversed:
+
+- **With spaces off, a hosted session whose space is open is away,** as with another space in
+  front, the space the person was in as they turned spaces off included. Its `open`, `run` (the
+  `look` and `change` tools), `state` and `screen` go to its space's tree, and `screenshot` is
+  refused.
+- **What such a session can no longer do while spaces are off:** read the windows the person looks
+  at with `state` or `screen`, act on them, take a picture of them, or run a command that is not on
+  the list in `app/agent/away.rs`. With `[spaces] enabled = false` that holds all the time. The
+  tools that name a buffer or a file work as before.
+- **What reads the selected window reads the space's,** with spaces on or off: `text` with
+  `region`, and `diagnostics` with no buffer named. Until now both read the person's.
+- **Why all of them and not `open` alone:** a session that opened a file would next insert its
+  text in the buffer the person has selected.
+- **As before:** a session in no space or whose space is closed, and an agent from outside oso,
+  act on the frame.
+- **The echo area** says "Opened NAME in space SPACE; C-c t s turns spaces on", with the keys
+  `spaces-mode` is bound to. A refused command says to ask the person "to go to space SPACE and
+  turn spaces on".
+- **As spaces come on,** the space the person left has the file in its tree. Where there is none to
+  go back to (a start or a restart with spaces off, or that space closed meanwhile), the first
+  session's space comes in front (`Spaces::adopt_own`): with its own tree if the frame shows
+  `*scratch*` alone, else with the frame's, so that the person's windows from before any space
+  stay. The file is then open, but in no window.
+- **A restart** carries the file's buffer, not its place in the space's tree, as for every tree
+  out of the frame ([ADR 0194](0194-spaces-on-and-off.md), "Restarts").

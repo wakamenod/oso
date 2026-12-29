@@ -73,7 +73,8 @@ impl App {
                 .or_else(|| self.hosting.table().iter().next())
                 .and_then(|session| self.space_of_session(session));
             if let Some(at) = first {
-                self.watch.spaces.adopt(at);
+                // Refused while a prompt is open: placed again at the sessions' next change.
+                let _ = self.watch.spaces.adopt_own(&mut self.editor, at);
             }
         }
         if self.watch.spaces.wants_ids()
@@ -158,8 +159,8 @@ impl App {
     }
 
     /// The side `connection`'s page or file goes to instead of the side in front, and that
-    /// space's place among the spaces: its hosted session's space, while spaces are on and it
-    /// is open and not in front (ADR 0253, ADR 0292).
+    /// space's place among the spaces: its hosted session's space, while it is open and not in
+    /// front, as no space is while spaces are off (ADR 0253, ADR 0292).
     pub(in crate::app) fn session_space_away(
         &self,
         connection: Connection,
@@ -167,6 +168,16 @@ impl App {
         let session = self.hosting.table().by_connection(connection)?;
         let at = self.space_of_session(session)?;
         Some((self.watch.spaces.away_side(at)?, at))
+    }
+
+    /// What the echo area adds of a page or a file that went to a space while spaces are off: the
+    /// keys that turn them on, as bound now. Nothing while they are on.
+    pub(in crate::app) fn way_to_spaces(&self) -> String {
+        if !self.watch.spaces.is_off() {
+            return String::new();
+        }
+        let keys = self.dispatcher.where_is(&self.editor, "spaces-mode");
+        format!("; {keys} turns spaces on")
     }
 
     /// The space hosted session `session` is in: the one its record names, else the one it

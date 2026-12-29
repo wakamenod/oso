@@ -9,6 +9,8 @@ use oso_core::frame::Way;
 use oso_core::selection::SelectionSet;
 use oso_core::window::WindowId;
 
+use super::super::beside::show_beside_session;
+use super::super::beside::tests::two_spaces;
 use super::super::tests::{add, editor, shown};
 use super::super::{Refused, Spaces, Zoom};
 
@@ -285,4 +287,91 @@ fn each_side_keeps_its_own_browser_area() {
     assert!(!editor.area_shown(), "hidden as it was left");
     assert!(editor.set_area_shown(true));
     assert_eq!(editor.area_windows(), [off]);
+}
+
+/// Opens a file called `name` in space `at`, beside `session`, as its agent's `open` does.
+fn open_away(
+    editor: &mut Editor,
+    spaces: &mut Spaces,
+    at: usize,
+    (name, session): (&str, BufferId),
+) {
+    let file = editor.add_buffer(Buffer::from_text(name, "n"));
+    let visit = spaces.visit(editor, at).unwrap();
+    show_beside_session(editor, file, Some(session), |id| id == session);
+    spaces.end_visit(editor, visit);
+}
+
+#[test]
+fn a_file_opened_while_off_waits_in_its_space_and_the_frame_stays() {
+    let mut editor = editor();
+    let scratch = scratch(&mut editor);
+    let (mut spaces, one, two, session) = two_spaces(&mut editor);
+    let ones = editor.add_buffer(Buffer::from_text("*claude: one*", "c"));
+    editor.split_window(Way::Down, false).unwrap();
+    editor.show(ones);
+    let before = shown(&editor);
+    assert_eq!(before, ["*claude: one*", "a.rs"]);
+    spaces.turn_off(&mut editor, scratch).unwrap();
+    editor.split_window(Way::Across, false).unwrap();
+    let plain = layout(&editor);
+
+    // For the space that was in front, and for another.
+    open_away(&mut editor, &mut spaces, one, ("one.md", ones));
+    open_away(&mut editor, &mut spaces, two, ("two.md", session));
+    assert_eq!(layout(&editor), plain, "nothing in the frame moved");
+    assert_eq!((spaces.is_off(), spaces.current()), (true, None));
+
+    for _ in 0..2 {
+        spaces.turn_on(&mut editor, scratch).unwrap();
+        assert_eq!(spaces.current(), Some(one));
+        assert_eq!(shown(&editor), ["*claude: one*", "one.md"]);
+        assert_eq!(editor.shown(editor.window()).name(), "one.md");
+        spaces.turn_off(&mut editor, scratch).unwrap();
+        assert_eq!(layout(&editor), plain);
+    }
+    spaces.turn_on(&mut editor, scratch).unwrap();
+    spaces.enter(&mut editor, two).unwrap();
+    assert_eq!(shown(&editor), ["*claude: two*", "two.md"]);
+}
+
+/// A start with spaces off has no space to go back to: the one adopted as they come on shows
+/// the file its session opened meanwhile, not `*scratch*`.
+#[test]
+fn a_file_opened_after_a_start_with_spaces_off_shows_as_its_space_is_adopted() {
+    let mut editor = editor();
+    let scratch = scratch(&mut editor);
+    let mut spaces = Spaces::default();
+    spaces.start_off();
+    let one = add(&mut spaces, "/src/one");
+    let session = editor.add_buffer(Buffer::from_text("*claude: one*", "c"));
+    open_away(&mut editor, &mut spaces, one, ("one.md", session));
+    spaces.turn_on(&mut editor, scratch).unwrap();
+    assert_eq!(shown(&editor), [SCRATCH]);
+    editor.ask("Question?", "save-buffer").unwrap();
+    assert_eq!(spaces.adopt_own(&mut editor, one), Err(Refused));
+    assert_eq!(spaces.current(), None);
+    let _ = editor.quit();
+    spaces.adopt_own(&mut editor, one).unwrap();
+    assert_eq!(spaces.current(), Some(one));
+    assert_eq!(shown(&editor), ["*claude: one*", "one.md"]);
+}
+
+/// The person's own windows, from before any space, stay as a space adopts them, though its
+/// session opened a file while spaces were off.
+#[test]
+fn the_persons_windows_from_before_any_space_stay_as_one_is_adopted() {
+    let mut editor = editor();
+    let scratch = scratch(&mut editor);
+    let mut spaces = Spaces::default();
+    editor.split_window(Way::Down, false).unwrap();
+    let before = layout(&editor);
+    spaces.turn_off(&mut editor, scratch).unwrap();
+    let one = add(&mut spaces, "/src/one");
+    let session = editor.add_buffer(Buffer::from_text("*claude: one*", "c"));
+    open_away(&mut editor, &mut spaces, one, ("one.md", session));
+    spaces.turn_on(&mut editor, scratch).unwrap();
+    spaces.adopt_own(&mut editor, one).unwrap();
+    assert_eq!(layout(&editor), before);
+    assert_eq!(spaces.current(), Some(one));
 }

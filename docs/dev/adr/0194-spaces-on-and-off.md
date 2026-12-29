@@ -1,7 +1,8 @@
 # 0194. Spaces on and off
 
 - Status: Accepted, amended by 0234 and 0253; by 0140's "`C-c a s` shows and hides, `C-u` enters,
-  as amended" (2026-12-21)
+  as amended" (2026-12-21); by 0253's "A session's page while spaces are off, as amended" and
+  0292's "While spaces are off, as amended" (2026-12-29)
 - Date: 2026-11-29
 
 ## Context
@@ -143,3 +144,17 @@ behind it (a zoom, the review layout).
   space by the usual rule.
 - **Switch on a reload of the configuration** (Q8 (b)): an edit to a file would move the frame
   under the person.
+
+## A hosted session's tools act on its space, as amended
+
+Amended on 2026-12-29, the author's choice. "While spaces are off" (2026-11-29) said that agents'
+tools work as they do now, that `look` and `state` see the frame, and that a file opened while off
+opens in the frame's tree. For a hosted session whose space is open, that is reversed: its page and
+file go to its space, its `look`, `change`, `state` and `screen` act on and read that space's
+windows, never the frame the person looks at, and `screenshot` is refused
+([ADR 0253](0253-a-browser-area-for-each-space.md), "A session's page while spaces are off, as
+amended"; [ADR 0292](0292-an-agents-open-and-run-go-to-its-sessions-space.md), "While spaces are
+off, as amended"). The session tools stay as they were. So do a file the person opens, an agent
+from outside oso and a session in no open space, which act on the frame. Where the spaces side has
+no space to go back to, the space adopted shows its own tree, if it has one, in place of
+`*scratch*` alone.

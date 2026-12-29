@@ -5,8 +5,8 @@
 //! Must not depend on: CEF's own types beyond opening a browser; how a frame is drawn.
 //!
 //! - **Whose:** only `browser_show`'s page, asked or unasked, of a session oso hosts whose
-//!   space is open and not in front, with spaces on. Any other page goes to the side in front,
-//!   as before.
+//!   space is open and not in front, as none is while spaces are off. Any other page goes to the
+//!   side in front.
 //! - **The front stays:** no window, selection or area in the frame changes; the echo area
 //!   says the host and the space, never the page's title.
 //! - **Loading:** its browser opens in a hidden view the size of the area's window in front,
@@ -66,7 +66,8 @@ impl App {
         let space = super::names::one_line(&self.space_label(at));
         let said = (Label::default().say("Opened ").site(&host))
             .say(&format!(" in space {space}"))
-            .then(&note);
+            .then(&note)
+            .say(&self.way_to_spaces());
         self.echo_as(echo, self.noticed(&said));
         self.request_redraw();
         true

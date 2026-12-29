@@ -1521,12 +1521,20 @@ back exactly as you left them, and `*Spaces*` with them unless you had hidden it
 plain windows do. Each side keeps its own zoom and review layout, and buffers are the same on
 both.
 
-Sessions run on while spaces are off, and agents' tools work as before. `C-c a b`, `n` and `d`
-show a session in the windows you are in, and a session you start comes up there too; it joins
-a space as usual and is listed there once spaces are on. `C-c a s`, `C-c a j`, `C-c a O` and the
-space menu say that spaces are off. Set `[spaces] enabled = false` in `config.toml` to start oso
-with spaces off; a change of it applies at the next start. `oso-restart` keeps whether spaces
-are off; a quit forgets it.
+Sessions run on while spaces are off. `C-c a b`, `n` and `d` show a session in the windows you
+are in, and a session you start comes up there too; it joins a space as usual and is listed there
+once spaces are on. `C-c a s`, `C-c a j`, `C-c a O` and the space menu say that spaces are off. Set
+`[spaces] enabled = false` in `config.toml` to start oso with spaces off; a change of it applies at
+the next start. `oso-restart` keeps whether spaces are off; a quit forgets it.
+
+A page a session shows you and a file it opens go to the session's space, not to the windows you
+are in. The echo area says so, as in "Opened notes.md in space docs; C-c t s turns spaces on".
+You find them there once spaces are on, and the page in the list of every page (`C-u C-c w t`)
+before that. The session's other tools act on its space's windows too. So while spaces are off,
+a session in a space cannot read the screen you look at, act on your windows or take a picture
+of them, as while you are in another space. If you want it to, turn spaces on and go to its
+space. A session in no space, and an agent you started outside oso, still act on the windows you
+are in.
 
 ### Send work to a session
 
@@ -3712,10 +3720,10 @@ area as you left it, hidden or not, or none if it never had a page. Each keeps i
 which oso remembers for the next start; a space that never set one takes the width you set
 last. Closing a space takes its area with it.
 
-A page a session shows you while you are in another space goes to the area of the session's
-space, not to the one in front: what you see does not change, and the echo area says the site
-and the space, such as "Opened example.com in space docs". The page loads meanwhile, and is
-shown there when you go back.
+A page a session shows you while you are in another space, or while spaces are off, goes to the
+area of the session's space, not to the one in front: what you see does not change, and the echo
+area says the site and the space, such as "Opened example.com in space docs". The page loads
+meanwhile, and is shown there when you go back.
 
 ### Bookmarks
 
