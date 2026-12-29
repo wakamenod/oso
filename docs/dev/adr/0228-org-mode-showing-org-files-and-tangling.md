@@ -1,7 +1,8 @@
 # 0228. Org mode: showing .org files and tangling
 
 - Status: Accepted, amended by 0240, 0246, 0348 (a src block in SQL, which has no grammar) and 0351
-  (the colours of emphasis, bullets, markers and code, and level 2's size)
+  (the colours of emphasis, bullets, markers and code, and level 2's size); the colours of heading
+  levels 2 to 6 in `dark` and `light`, as amended (2026-12-29)
 - Date: 2026-12-05
 
 ## Context
@@ -398,22 +399,23 @@ Approved through the orchestrator (2026-12-05).
   (`Strike` was too, until step 13 drew it struck), in the prompt's colour, and are held to 4.5:1 on
   every background a text row can have; the rest are held to the syntax classes' contrast.
 - Levels 2 to 8 take a palette token of their own, `OrgLevel(n)`. In `dark` and `light`, levels
-  2 to 6 are the author's Emacs's: modus-vivendi's and modus-operandi's `outline-2` to
-  `outline-6` (modus-themes 5.3.0, as Emacs ships it), which read at 7.7:1 or more on every
-  band; level 1 is the text's colour, as modus's `outline-1` is its `fg-main`. Levels 7 and 8
+  2 to 6 are oso's own colours, as amended: made from each theme's gold, accent, function pink,
+  added green and error red, about as strong on the background as the colours before them.
+  **This undoes the author's earlier wish for their Emacs's heading colours** (the author,
+  2026-12-29; proposed by the session that built it). Until then these levels were modus-vivendi's and
+  modus-operandi's `outline-2` to `outline-6`, and the modus themes are GPL, so that ADR 0027's
+  rule that none of their palette data is copied did not hold. In `dark`, levels 4 and 6 are
+  nearer each other than they were, 0.066 for 0.103.
+  Level 1 is the text's colour. Levels 7 and 8
   are the terminal colours cyan and bright magenta, made to read at 7:1. In `dusk`, levels 2 to
   7 are its terminal colours yellow, blue, magenta, green, red and cyan made lighter, and level
   8 a pale yellow, as its bright magenta lightened to 7:1 is the same colour as level 4. Tests
   hold each level at least 0.04 apart in OKLab from the levels beside it, 8 from 1 included;
   `dusk`'s pale levels 3 and 4 are the closest, 0.047.
-- Highlighted text stands 0.10 apart in OKLab from an escape's label, but three heading levels,
-  which the author asked to be their Emacs's colours, are closer to the escape's orange:
-  `dark`'s level 2 (0.062) and level 6 (0.075), and `light`'s level 2 (0.077). The author's Emacs
-  is as close (modus-vivendi's `escape-glyph`, #00bcff, is 0.073 from its `outline-3`), and an
-  escape's label (`^A`, `\377`) is unlike a heading in shape and place. The test lists the three
-  pairs, so no other comes near unnoticed; the levels keep 0.05 from a question and the marks.
-  Escape's colours are unchanged: modus's would have touched every buffer's escapes, and its
-  vivendi blue fails oso's contrast on the current match and refined bands.
+- Highlighted text stands 0.10 apart in OKLab from an escape's label, and so does every heading
+  level in every theme, as amended (2026-12-29): the three exceptions that the earlier colours
+  needed, `dark`'s levels 2 and 6 and `light`'s level 2, are gone. In those two
+  the nearest are now 0.101, `dark`'s level 4 and `light`'s level 2. The levels keep 0.05 from a question and the marks.
 - The key benchmark gains `syntax_org_*`, typing in the middle of a 1 MiB synthetic `.org`,
   reported and not gated.
 
