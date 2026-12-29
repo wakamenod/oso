@@ -1,6 +1,6 @@
 # 0373. References in a composer's message
 
-- Status: Proposed. The choices marked so are the author's, 2026-12-28
+- Status: Proposed. The choices marked so are the author's, 2026-12-28. Amended by 0374 (a command's output is folded)
 - Date: 2026-12-28
 
 ## Context

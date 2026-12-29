@@ -261,3 +261,40 @@ fn a_device_with_the_keys_beside_a_buffer_that_may_hold_secrets_holds_the_window
     assert!(editor.give_device_keys());
     assert!(held(Now::of(&editor)).is_some());
 }
+
+/// A command from a session's composer (ADR 0374): neither it nor what it wrote is in the state, its list
+/// of buffers or a picture, which shows only a window that is read; the person's question alone names it.
+#[test]
+fn a_composers_command_and_its_output_are_told_to_no_agent() {
+    let mut editor = Editor::with_buffer(Buffer::from_text("a.txt", "a"));
+    let id = editor.add_shell_output_buffer("*! s*");
+    editor.set_shell_run_command(id, "deploy --now");
+    editor.set_shell_running(id, true);
+    editor.append_shell_output(id, "wrote this\n");
+    editor.echo_withheld_text("deploy --now: finished.");
+    let composer = editor.add_internal_buffer("*compose: s*", Mode::Composer);
+    editor.buffer_mut(composer).unwrap().withhold_from_agents();
+    for shown in [None, Some(id)] {
+        if let Some(id) = shown {
+            editor.show(id);
+        }
+        let state = crate::channel::state::state(&editor, None, 0, (&|_| None, None));
+        let told = state.to_string();
+        assert!(
+            !told.contains("deploy") && !told.contains("wrote this"),
+            "{told}"
+        );
+        let listed = state["buffers"].as_array().unwrap();
+        assert!(
+            listed.iter().all(|buffer| buffer["name"] != "*! s*"),
+            "{told}"
+        );
+    }
+    assert!(super::buffers(&editor).all(|(listed, _)| listed != id));
+    let seen = buffer_seen(editor.buffer(id).unwrap());
+    assert!(matches!(seen, Seen::Withheld { .. }), "{seen:?}");
+    assert_eq!(super::echo(&editor), None);
+    assert_eq!(editor.shell_run_command(id), Some("deploy --now"));
+    editor.set_shell_running(id, false);
+    assert_eq!(editor.shell_run_command(id), None);
+}

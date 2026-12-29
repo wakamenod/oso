@@ -292,7 +292,7 @@ pub(crate) fn size(bytes: usize) -> String {
 }
 
 /// `path` with the home directory written as `~`.
-pub(super) fn abbreviated(path: &Path, home: Option<&Path>) -> String {
+pub(crate) fn abbreviated(path: &Path, home: Option<&Path>) -> String {
     match home.and_then(|home| path.strip_prefix(home).ok()) {
         Some(rest) if rest.as_os_str().is_empty() => "~".to_owned(),
         Some(rest) => format!("~/{}", rest.display()),

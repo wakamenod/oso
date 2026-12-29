@@ -2057,7 +2057,7 @@ output in the order written.
 - `M-&`, or a command that ends in `&`, runs in the background: its output streams into
   `*Async Shell Command*`, shown in another window, which says how it ended. `C-c C-c` there
   interrupts it, and `C-x k` asks before ending it. Another `M-&` while one runs there asks
-  whether to use a new buffer. At most 8 run at once, a Justfile's recipes among them.
+  whether to use a new buffer. At most 8 run at once, a Justfile's recipes and a session's `!` commands among them.
 - When a command ends, a dired listing of its directory is listed again.
 - `C-x C-c` and `oso-restart` name the commands that run, and end them. A command that asks for
   a password fails at once, as there is no terminal to ask on: run it in `M-x terminal`.
@@ -2488,6 +2488,15 @@ message, code included.
 oso sends nothing you have not seen. If a name did not come from the list, stands for another place than the row last said, or the
 window is too narrow for the row to name the file and its lines, the first `C-c C-c` sends nothing and says what would go; press it again to send. A name with nothing behind it, such as `@region`
 with no region, stops the message and says why. From a file that may hold secrets only the place goes, never the text.
+
+To run a shell command beside the conversation, type `!` first, as in `! cargo test`. `C-c C-c` runs it with your shell, as `M-&` does
+(see [Shell commands](#shell-commands)), in the directory the session started in, at once even while Claude works. The conversation shows the
+command, the last lines it wrote and how it ended. On it, `RET` shows all it wrote and `d` stops it; a second `d` kills it at once. Neither the
+command nor its output goes to Claude, whose permissions are not asked either.
+
+oso runs at one press only what you typed. If the `!` was pasted, dictated, or brought back by `M-p`, an undo or a restart, the first
+`C-c C-c` runs nothing and says what would run and where; press it again to run it. The same goes for a command that the composer does
+not show whole, or that holds characters that do not show. A space before the `!` sends it to Claude as text.
 
 A message you send while Claude is working goes into the turn: Claude reads it after the tool calls it is
 making now, without stopping. Until then it shows after `↳` at the end of the conversation. If the turn

@@ -60,6 +60,7 @@ mod joined;
 mod over;
 mod past;
 mod sent;
+mod shelled;
 mod turns;
 
 pub use calls::Answered;
@@ -69,6 +70,7 @@ use changes::{ends, grow};
 pub use joined::Unread;
 pub use sent::Sending;
 use sent::Sent;
+pub use shelled::{How, Shelled};
 pub use turns::{TurnPictures, Worked};
 
 /// The width a session's rows are drawn for before a window shows it, in cells.
@@ -135,6 +137,8 @@ pub enum Kind {
     Compacted { pre: Option<u64>, post: Option<u64> },
     /// A turn ended.
     Result(Box<Ended>),
+    /// A shell command the person ran from the composer, which ended (ADR 0374).
+    Shelled(Box<Shelled>),
     /// A line that did not read: its length.
     Unreadable(usize),
 }

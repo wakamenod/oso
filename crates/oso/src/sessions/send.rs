@@ -496,6 +496,7 @@ fn hint(text: &str) -> bool {
 mod escape;
 mod expanded;
 mod names;
+pub mod shell;
 
 pub use escape::{
     Command, after_draft, for_claude, for_driver, opens_mention, reference, starts_command,

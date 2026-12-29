@@ -40,6 +40,8 @@ pub const COMMANDS: &[Command] = &[
 
 /// The most buffers a list in an exit's question names; the rest are counted.
 const NAMED: usize = 3;
+/// The most characters of a command a question names.
+const MAX_NAMED_COMMAND: usize = 60;
 
 fn keyboard_quit(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     // Whatever else it does, a person's `C-g` drops a search for cursors (ADR 0091).
@@ -145,11 +147,11 @@ fn shells_running(editor: &Editor, shells: &[BufferId]) -> Option<String> {
         0 => None,
         1 => Some(format!(
             "1 shell command running in {}",
-            names(editor, shells)
+            running(editor, shells)
         )),
         n => Some(format!(
             "{n} shell commands running in {}",
-            names(editor, shells)
+            running(editor, shells)
         )),
     }
 }
@@ -364,6 +366,34 @@ pub(crate) fn names(editor: &Editor, ids: &[BufferId]) -> String {
         0 => named.join(", "),
         more => format!("{} and {more} more", named.join(", ")),
     }
+}
+
+/// The output buffers `ids`, as [`names`] has them, each with the command that runs there where it
+/// was kept (ADR 0374): for a question to the person alone, never for what an agent is told.
+pub(crate) fn running(editor: &Editor, ids: &[BufferId]) -> String {
+    let named: Vec<String> = (ids.iter().take(NAMED))
+        .filter_map(|id| {
+            let name = editor.buffer(*id)?.name();
+            Some(match editor.shell_run_command(*id) {
+                Some(command) => format!("{name} ({})", brief(command)),
+                None => name.to_owned(),
+            })
+        })
+        .collect();
+    match ids.len().saturating_sub(NAMED) {
+        0 => named.join(", "),
+        more => format!("{} and {more} more", named.join(", ")),
+    }
+}
+
+/// `command` on one line, cut to [`MAX_NAMED_COMMAND`] characters.
+pub(crate) fn brief(command: &str) -> String {
+    let mut chars = (command.chars()).map(|c| if c.is_control() { ' ' } else { c });
+    let mut said: String = chars.by_ref().take(MAX_NAMED_COMMAND).collect();
+    if chars.next().is_some() {
+        said.push('…');
+    }
+    said
 }
 
 /// Asks `question`, whose `y` runs `command`, and shows it, with `verbs` saying what `y`

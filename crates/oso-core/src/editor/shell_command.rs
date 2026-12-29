@@ -74,6 +74,8 @@ pub(super) struct Shells {
     requests: Vec<ShellCommandRequest>,
     /// The output buffers a command runs in, in the order they began.
     running: Vec<BufferId>,
+    /// The commands of those the person is told by name, not by the buffer alone (ADR 0374).
+    commands: Vec<(BufferId, String)>,
 }
 
 impl Editor {
@@ -124,7 +126,22 @@ impl Editor {
         self.shells.running.retain(|of| *of != id);
         if running {
             self.shells.running.push(id);
+        } else {
+            self.shells.commands.retain(|(of, _)| *of != id);
         }
+    }
+
+    /// Keeps `command` as what runs in the output buffer `id`, until it ends: a question to the
+    /// person names it, and nothing an agent is told does (ADR 0374).
+    pub fn set_shell_run_command(&mut self, id: BufferId, command: impl Into<String>) {
+        self.shells.commands.retain(|(of, _)| *of != id);
+        self.shells.commands.push((id, command.into()));
+    }
+
+    /// The command that runs in the output buffer `id`, if it was kept, for the person alone.
+    pub fn shell_run_command(&self, id: BufferId) -> Option<&str> {
+        (self.shells.commands.iter())
+            .find_map(|(of, command)| (*of == id).then_some(command.as_str()))
     }
 
     /// The output buffers a command runs in now, still there, in the order they began.

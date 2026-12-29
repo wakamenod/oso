@@ -1,0 +1,265 @@
+//! `!` at the start of a native session's composer runs a shell command (ADR 0374), with the
+//! composer's fake `claude -p`, which writes down each message it is sent: none of a command.
+//!
+//! Must not depend on: the app's internals; the rule of a press and the typed sign's mark have
+//! tests of their own.
+
+use std::fs;
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+use super::super::super::harness::App;
+use super::super::super::spaces::trust_restricted;
+use super::super::super::worktrees::keys;
+use super::compose::COMPOSE_FAKE;
+use super::{Flow, MESSAGE, in_composer, text, tracked};
+
+/// A session on the fake, its first message sent and that turn under way.
+fn started(test: &str) -> (Flow, App) {
+    let init = r#"{"type":"system","subtype":"init","cwd":"/w","session_id":"s","model":"m"}"#;
+    let flow = Flow::with(test, COMPOSE_FAKE, &format!("{init}\n"));
+    let mut app = flow.start();
+    app.open_file(&flow.project.join("notes.md"));
+    trust_restricted(&mut app, "proj");
+    app.wait_for("the project trusted", |state| {
+        (state["modeline"].as_str()).is_some_and(|modeline| !modeline.contains("restricted"))
+    });
+    app.run_command("claude", None).unwrap();
+    app.wait_for("the composer", in_composer);
+    app.send_keys(&keys(MESSAGE));
+    app.send_keys("C-c C-c");
+    assert_eq!(flow.wait_for_file("sent.1").trim(), MESSAGE);
+    app.wait_for("the turn under way", |state| tracked(state) == "working");
+    (flow, app)
+}
+
+/// Goes to the composer, where the keys stay after a send: `i` there would be typed.
+fn to_composer(app: &mut App) {
+    if !in_composer(&app.state()) {
+        app.send_keys("i");
+    }
+    app.wait_for("the composer", in_composer);
+}
+
+/// Types `command` after a `!` in the composer and runs it.
+fn run(app: &mut App, command: &str) {
+    to_composer(app);
+    app.send_keys(&keys(&format!("! {command}")));
+    app.send_keys("C-c C-c");
+    app.wait_for("an empty composer", |state| {
+        in_composer(state) && text(state).is_empty()
+    });
+}
+
+/// Runs a command whose child writes a line in the file `name` each second as long as it lives.
+fn beats(flow: &Flow, app: &mut App, name: &str) -> PathBuf {
+    run(
+        app,
+        &format!("(while :;do echo>>{name};sleep 1;done)& wait"),
+    );
+    let beat = flow.project.join(name);
+    let began = Instant::now();
+    while size(&beat) < 2 {
+        assert!(began.elapsed() < Duration::from_secs(20), "{name} beats");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    beat
+}
+
+fn size(beat: &std::path::Path) -> u64 {
+    fs::metadata(beat).map_or(0, |file| file.len())
+}
+
+/// That the child which writes in `beat` ended: nothing comes for 3 s, looked at for 20 s.
+fn ends(beat: &std::path::Path, by: &str) {
+    let began = Instant::now();
+    loop {
+        let was = size(beat);
+        std::thread::sleep(Duration::from_secs(3));
+        if size(beat) == was {
+            return;
+        }
+        assert!(
+            began.elapsed() < Duration::from_secs(20),
+            "it outlived {by}"
+        );
+    }
+}
+
+/// Goes to the running command's row at the conversation's end.
+fn to_running_row(app: &mut App) {
+    app.send_keys("C-c C-o");
+    app.wait_for("the row", |state| text(state).contains("\n  running · "));
+    app.send_keys("M-> C-p");
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_typed_command_runs_at_once_and_one_brought_back_at_the_second_press() {
+    let (flow, mut app) = started("native-shell");
+    let ran = || {
+        let ran = fs::read_to_string(flow.project.join("ran")).unwrap_or_default();
+        ran.lines().count()
+    };
+
+    // While the turn runs, a typed one runs at one press, in the session's directory.
+    to_composer(&mut app);
+    app.send_keys(&keys("! echo once >> ran; echo it wrote this"));
+    app.send_keys("C-c C-c");
+    app.wait_for("an empty composer", |state| {
+        in_composer(state) && text(state).is_empty()
+    });
+    app.send_keys("C-c C-o");
+    let state = app.wait_for("the command's end", |state| {
+        text(state).contains("\n  it wrote this\n  done · ")
+    });
+    assert!(text(&state).contains("! echo once >> ran"), "{state}");
+    assert_eq!(ran(), 1);
+
+    // The turn ends: the command's row stays, below the reply.
+    flow.scratch.write("release.1", b"");
+    let state = app.wait_for("the reply above the command", |state| {
+        let text = text(state);
+        (text.find("reply 1").zip(text.find("! echo"))).is_some_and(|(reply, echo)| reply < echo)
+    });
+    assert_eq!(text(&state).matches("! echo").count(), 1, "{state}");
+
+    // From the history, the first press runs nothing and leaves it there; the next runs it.
+    to_composer(&mut app);
+    app.send_keys("M-p");
+    app.wait_for("the past command", |state| {
+        text(state).starts_with("! echo once")
+    });
+    app.send_keys("C-c C-c");
+    let state = app.state();
+    assert!(text(&state).starts_with("! echo once"), "{state}");
+    assert_eq!(ran(), 1, "the first press runs nothing");
+    app.send_keys("C-c C-c");
+    app.wait_for("an empty composer", |state| {
+        in_composer(state) && text(state).is_empty()
+    });
+    app.send_keys("C-c C-o");
+    app.wait_for("the second command's end", |state| {
+        text(state).matches("it wrote this\n  done").count() == 2
+    });
+    assert_eq!(ran(), 2);
+
+    // One that runs on: a restart that did not ask is refused, naming its buffer and no command.
+    to_composer(&mut app);
+    app.send_keys(&keys("! sleep 600"));
+    app.send_keys("C-c C-c");
+    app.wait_for("an empty composer", |state| {
+        in_composer(state) && text(state).is_empty()
+    });
+    let refused = app
+        .exchange("check-handover", None)
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert!(refused.contains("a shell command runs in *! "), "{refused}");
+    assert!(!refused.contains("sleep"), "{refused}");
+    // `d` on its row stops it.
+    app.send_keys("C-c C-o");
+    app.wait_for("the row", |state| {
+        text(state).contains("! sleep 600\n  running")
+    });
+    app.send_keys("M-> C-p d");
+    app.wait_for("the command stopped", |state| {
+        text(state).contains("! sleep 600\n  stopped · ")
+    });
+
+    // No command went to the session, and a space before the sign sends it.
+    assert!(!flow.scratch.path().join("sent.2").exists());
+    to_composer(&mut app);
+    app.send_keys(&keys(" ! echo no"));
+    app.send_keys("C-c C-c");
+    assert_eq!(flow.wait_for_file("sent.2").trim(), "! echo no");
+    assert_eq!(ran(), 2);
+    let _ = app.exchange("exit", None);
+    app.wait_for_exit();
+}
+
+/// `d`, the kill of its buffer and oso's end each end a command with the child it started; the question
+/// that oso asks before it ends names the command.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_command_ends_with_its_children_by_d_by_its_buffers_kill_and_as_oso_quits() {
+    let (flow, mut app) = started("native-shell-ends");
+    let beat = beats(&flow, &mut app, "by-d");
+    to_running_row(&mut app);
+    app.send_keys("d");
+    ends(&beat, "d");
+    app.wait_for("it stopped", |state| text(state).contains("\n  stopped · "));
+
+    let beat = beats(&flow, &mut app, "by-kill");
+    to_running_row(&mut app);
+    let windows = |state: &serde_json::Value| {
+        let windows = state["windows"].as_array().into_iter().flatten();
+        windows.filter(|window| window["docked"].is_null()).count()
+    };
+    let before = windows(&app.state());
+    app.send_keys("RET");
+    let state = app.state();
+    // Another window shows it.
+    assert_eq!(
+        windows(&state),
+        before + 1,
+        "{}: {} {}",
+        state["echo"],
+        state["text"],
+        state["windows"]
+    );
+    app.send_keys("C-x b");
+    app.send_keys(&keys("*! proj*<2>"));
+    app.send_keys("RET");
+    app.wait_for("its buffer selected", |state| {
+        state["buffer"]["name"] == "*! proj*<2>"
+    });
+    app.send_keys("C-x k RET");
+    app.wait_for("the question", |state| state["prompts"][0].is_object());
+    app.send_keys("y");
+    ends(&beat, "its buffer's kill");
+    app.send_keys("C-x b");
+    app.send_keys(&keys("*claude: proj*"));
+    app.send_keys("RET");
+    app.wait_for("the conversation", |state| {
+        state["buffer"]["name"] == "*claude: proj*"
+    });
+    app.send_keys("C-x 1");
+
+    let beat = beats(&flow, &mut app, "by-quit");
+    app.send_keys("C-x C-c");
+    let state = app.wait_for("the question", |state| state["prompts"][0].is_object());
+    let asked = state["prompts"][0]["prompt"].as_str().unwrap_or_default();
+    assert!(asked.contains("(while :;do echo>>by-quit;"), "{asked}");
+    app.send_keys("y");
+    app.wait_for_exit();
+    ends(&beat, "oso");
+}
+
+/// The session's end, by its buffer's kill, ends its command and takes the command's buffer.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_command_ends_with_its_children_as_its_session_does() {
+    let (flow, mut app) = started("native-shell-session");
+    flow.scratch.write("release.1", b"");
+    app.wait_for("the turn's end", |state| {
+        !matches!(tracked(state).as_str(), "" | "working")
+    });
+    let beat = beats(&flow, &mut app, "by-session");
+    app.send_keys("C-c C-o");
+    let gone = |state: &serde_json::Value| state["buffer"]["name"] != "*claude: proj*";
+    app.wait_for("the conversation", |state| !gone(state));
+    app.send_keys("C-x k RET");
+    let state = app.wait_for("a question or the kill", |state| {
+        state["prompts"][0].is_object() || gone(state)
+    });
+    if state["prompts"][0].is_object() {
+        app.send_keys("y");
+    }
+    app.wait_for("the session gone", gone);
+    ends(&beat, "its session");
+    let log = app.stop_and_read_log();
+    assert!(
+        !log.contains("by-session"),
+        "the log holds the command: {log}"
+    );
+}

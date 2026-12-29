@@ -20,6 +20,7 @@
 //! - What `@cursor` and the like in a draft stand for, and the send that puts it in, is
 //!   `references`' (ADR 0373).
 //! - What an empty composer's placeholder says is `placeholder`'s (ADR 0170).
+//! - A draft that begins with `!` is a shell command, which `shell` runs (ADR 0374).
 //! - Which window carries it, and going there and back, is `windows`'.
 
 mod composed;
@@ -31,6 +32,7 @@ mod queue_log;
 mod queued;
 mod references;
 mod says;
+mod shell;
 mod steering;
 mod windows;
 
@@ -92,6 +94,8 @@ pub(super) struct Composing {
     referring: references::Referring,
     /// What was typed for each of the last messages sent into a turn with such a name, by its id.
     steered: steering::Steered,
+    /// The shell commands run from it (ADR 0374).
+    shell: shell::Commands,
     /// What it says its send key does (ADR 0305), as the last frame had it.
     says: Option<says::Says>,
     /// What the row above it says its session does, as the last frame had it (`doing`).
@@ -239,6 +243,8 @@ impl App {
             NativeAction::Suggestion => self.suggestion_to_composer(key),
             // The transcript's and the composer's `S-TAB` (part 3b).
             NativeAction::CycleMode => self.native_cycle_mode(key),
+            NativeAction::Open if self.shell_row_opens(key, offset) => {}
+            NativeAction::DropQueued if self.shell_row_stops(key, offset) => {}
             NativeAction::Open => match offset.and_then(|at| self.queued_at(key, at)) {
                 Some(id) => self.queued_take_back(key, id),
                 None => return false,
@@ -326,6 +332,9 @@ impl App {
             return self.editor.message(TOO_LONG);
         }
         let typed = buffer.text().to_string();
+        if self.command_from_composer(key, id, &typed, held.is_some()) {
+            return;
+        }
         // What its names stand for goes with it (ADR 0373).
         let Some(message) =
             (self.names_agreed(key, held)).and_then(|stood| self.put_together(key, typed, &stood))

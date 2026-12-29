@@ -209,7 +209,7 @@ impl Rows {
         while start < to
             && matches!(
                 self.rows[start].kind,
-                Kind::Note(_) | Kind::Compacted { .. } | Kind::Pictures(_)
+                Kind::Note(_) | Kind::Compacted { .. } | Kind::Pictures(_) | Kind::Shelled(_)
             )
         {
             start += 1;
@@ -367,6 +367,7 @@ fn may_end(row: &Row) -> bool {
                 | Kind::Peer { .. }
                 | Kind::Wake { .. }
                 | Kind::Note(_)
+                | Kind::Shelled(_)
                 | Kind::Pictures(_)
                 | Kind::Result(_)
                 | Kind::Compacted { .. }

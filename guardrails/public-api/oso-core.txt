@@ -5378,8 +5378,10 @@ pub fn oso_core::editor::Editor::drop_shell_places(&mut self, &oso_core::editor:
 pub fn oso_core::editor::Editor::hold_shell_places(&mut self) -> core::result::Result<oso_core::editor::ShellPlaces, oso_core::buffer::EditError>
 pub fn oso_core::editor::Editor::insert_shell_output(&mut self, &oso_core::editor::ShellPlaces, &str) -> core::result::Result<(), oso_core::editor::PlacesLost>
 pub fn oso_core::editor::Editor::request_shell_command(&mut self, oso_core::editor::ShellCommandRequest)
+pub fn oso_core::editor::Editor::set_shell_run_command(&mut self, oso_core::buffer::BufferId, impl core::convert::Into<alloc::string::String>)
 pub fn oso_core::editor::Editor::set_shell_running(&mut self, oso_core::buffer::BufferId, bool)
 pub fn oso_core::editor::Editor::shell_output_named(&self, &str) -> core::option::Option<oso_core::buffer::BufferId>
+pub fn oso_core::editor::Editor::shell_run_command(&self, oso_core::buffer::BufferId) -> core::option::Option<&str>
 pub fn oso_core::editor::Editor::shell_runs(&self) -> impl core::iter::traits::iterator::Iterator<Item = oso_core::buffer::BufferId> + '_
 pub fn oso_core::editor::Editor::take_shell_command_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::ShellCommandRequest>
 impl oso_core::editor::Editor

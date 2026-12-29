@@ -718,6 +718,7 @@ mod restart_wait;
 mod resume;
 mod sending;
 mod sent_files;
+mod shell;
 mod side;
 mod slash;
 mod space;

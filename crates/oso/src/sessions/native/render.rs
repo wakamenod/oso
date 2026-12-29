@@ -35,6 +35,7 @@ mod queued;
 mod reply;
 mod runs;
 mod sending;
+mod shelled;
 mod signs;
 mod thought;
 mod tools;
@@ -46,6 +47,7 @@ pub use queued::{QueueKeys, queue_rows};
 pub(super) use reply::{break_face, reply_lines};
 pub use reply::{tables, tail};
 pub use sending::sending_rows;
+pub use shelled::shelled_rows;
 pub use signs::Sign;
 pub(super) use thought::first_line;
 #[cfg(test)]
@@ -276,6 +278,7 @@ pub fn render_with(row: &Row, directory: &Path, (width, pictures): (usize, bool)
         Kind::Note(text) => out.lines(text, &follow, Some(Face::Dim), Some(Face::Dim)),
         Kind::Pictures(images) => pictures::labels(&mut out, images, (None, true), "  "),
         Kind::Peer { .. } | Kind::Wake { .. } => not_the_persons(&mut out, row, width),
+        Kind::Shelled(command) => shelled::shelled_row(&mut out, command),
         Kind::Compacted { pre, post } => compacted(&mut out, *pre, *post),
         Kind::Result(ended) => {
             let face = if ended.result.failed() {
