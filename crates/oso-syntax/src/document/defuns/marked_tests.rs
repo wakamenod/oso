@@ -15,13 +15,17 @@ use crate::language::Language;
 
 /// The tests in `document`, as the editor reads them from its definitions and marks.
 fn tests(document: &Document) -> Vec<String> {
+    tests_in(document, Mode::Rust)
+}
+
+/// The same in a buffer of `mode`, where that matters.
+fn tests_in(document: &Document, mode: Mode) -> Vec<String> {
     let text = document.text.to_string();
     let defuns = document.defuns();
     let marks = [DefunKind::Test, DefunKind::Case, DefunKind::Suite];
     assert!((defuns.iter()).all(|defun| !marks.contains(&defun.kind)));
     let mut buffer = Buffer::from_text("a", &text);
-    // A mode whose text is parsed; which one it is does not matter here.
-    buffer.set_mode(Mode::Rust);
+    buffer.set_mode(mode);
     let revision = buffer.revision();
     assert!(buffer.take_highlights(revision, Highlights::new(text.len())));
     assert!(buffer.take_defuns(revision, defuns.clone()));
@@ -74,6 +78,40 @@ fn a_go_test_is_one_by_the_rule_of_its_testing_package() {
         "ExampleAdd_more",
     ];
     assert_eq!(tests(&highlighted(Language::Go, text)), found);
+}
+
+/// XCTest's are methods of a class or an extension by their names, Swift Testing's what `@Test` is on.
+#[test]
+fn a_swift_test_is_one_of_either_library() {
+    let text = "import Testing\nimport XCTest\n\
+                @Test func free() {}\n@Test(\"a title\", .tags(.x)) func titled() async throws {}\n\
+                @MainActor @Test\npublic func marked() {}\n@Testing.Test func whole() {}\n\
+                @Test func `a raw name`() {}\nfunc testNothing() {}\n@Tested func no() {}\n\
+                final class OldTests: XCTestCase {\n  func testAdds() {}\n  func testWaits() async throws {}\n\
+                \x20 override func setUp() {}\n  func testHelper(_ n: Int) {}\n  func helper() { func testIn() {} }\n\
+                \x20 static func attest() {}\n}\n\
+                class Plain {\n  func testNo() {}\n}\n\
+                extension OldTests {\n  func testMore() {}\n  private func aHelper() {}\n}\n\
+                @Suite struct NewTests {\n  @Test func adds() {}\n  @Test(arguments: [1, 2]) func each(_ n: Int) {}\n\
+                \x20 func testNo() {}\n  struct Inner {\n    @Test func deep() {}\n  }\n}\n\
+                extension NewTests.Inner {\n  @Test func deeper() {}\n}\n\
+                // @Test func commented() {}\nlet s = \"@Test func text() {}\"\n";
+    let document = highlighted(Language::Swift, text);
+    let found = [
+        "free",
+        "titled",
+        "marked",
+        "whole",
+        "`a raw name`",
+        "OldTests::testAdds",
+        "OldTests::testWaits",
+        "OldTests::testMore",
+        "NewTests::adds",
+        "NewTests::each",
+        "NewTests::Inner::deep",
+        "NewTests::Inner::deeper",
+    ];
+    assert_eq!(tests_in(&document, Mode::Swift), found);
 }
 
 /// Puts `put` in place of `find` in `document`, and highlights that.

@@ -32,7 +32,7 @@ fn defuns(text: &str, found: Vec<Defun>) -> Defuns {
 
 /// Each test's modules and name, as one text.
 fn named(text: &str, found: Vec<Defun>) -> Vec<String> {
-    (tests_of(&Rope::from(text), &defuns(text, found)).into_iter())
+    (tests_of(&Rope::from(text), &defuns(text, found), Mode::Rust).into_iter())
         .map(|test| [test.modules, vec![test.name]].concat().join("::"))
         .collect()
 }
@@ -71,6 +71,24 @@ fn a_test_has_the_modules_around_it_and_is_in_nothing_else() {
     let at = CODE.find("b { #").unwrap();
     found[1].name = at..at + 1;
     assert_eq!(named(CODE, found), ["top", "a::b::deep", "a::less", "end"]);
+}
+
+/// Swift's extension holds tests as its type does, one of a type in another by both names.
+#[test]
+fn an_extension_holds_tests_in_swift_alone() {
+    let text = "extension A . B { func adds() {} }";
+    let adds = "func adds() {}";
+    let found = vec![
+        part(text, text, "A . B", Implementation),
+        part(text, adds, "adds", Method),
+        part(text, adds, "adds", Test),
+    ];
+    assert!(named(text, found.clone()).is_empty());
+    let tests = tests_of(&Rope::from(text), &defuns(text, found), Mode::Swift);
+    assert_eq!(
+        (&tests[0].modules[..], &tests[0].name[..]),
+        (&["A".into(), "B".into()][..], "adds")
+    );
 }
 
 #[test]
@@ -163,7 +181,7 @@ fn a_method_in_a_class_is_a_test_and_a_call_is_one_by_itself() {
         nameless(text, "it(b)"),
         part(text, "it('c')", "'c'", Case),
     ];
-    let tests = tests_of(&Rope::from(text), &defuns(text, found.clone()));
+    let tests = tests_of(&Rope::from(text), &defuns(text, found.clone()), Mode::Rust);
     assert!(tests.iter().all(|test| test.call));
     assert_eq!(tests[1].range, found[2].range);
     assert_eq!(named(text, found), ["s::a", "s::", "c"]);

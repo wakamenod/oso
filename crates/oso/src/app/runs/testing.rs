@@ -26,7 +26,7 @@ use super::program::Program;
 use super::results::TestTool;
 use super::test_command::{Not, TestCommand, Which, test_command};
 use super::{App, Asked, NOT_TRUSTED, UserEvent};
-use super::{dart, node, own, python, ruby};
+use super::{dart, node, own, python, ruby, swift};
 use crate::commands::runs::COMPILE;
 use crate::config::{Flutter, OwnCommand, RunSettings};
 
@@ -213,7 +213,7 @@ impl App {
 /// Whether oso reads the tests of files as `path`.
 fn has_tests(path: &Path) -> bool {
     let end = path.extension().and_then(|end| end.to_str());
-    matches!(end, Some("rs" | "go" | "py" | "rb" | "dart")) || node::is_script(path)
+    matches!(end, Some("rs" | "go" | "py" | "rb" | "dart" | "swift")) || node::is_script(path)
 }
 
 /// `cursor`, or where the text of its line begins if only blanks are before that: at the start of a
@@ -279,16 +279,19 @@ fn found(
     let of_node = || node::command(root, &real, file, which);
     let of_ruby = || ruby::command(root, &real, file, which, line);
     let of_dart = || dart::command(root, &real, file, which, (flutter, trusted));
+    let of_swift = || swift::command(root, &real, file, which);
     let (command, tests) = match test_command(root, file, which, &there) {
         _ if is_of("py") => of_python()?,
         _ if is_of("rb") => of_ruby()?,
         _ if node::is_script(file) => of_node()?,
         _ if dart::is_dart(file) => of_dart()?,
+        _ if swift::is_swift(file) => of_swift()?,
         // A file of no language's asks for all of the project's.
         Err(Not::Package) if python::is_project(root, &real, file) => of_python()?,
         Err(Not::Package) if ruby::project(root, &real, file).is_some() => of_ruby()?,
         Err(Not::Package) if node::project(root, file).is_some() => of_node()?,
         Err(Not::Package) if dart::project(root, file).is_some() => of_dart()?,
+        Err(Not::Package) if swift::project(root, &real, file).is_some() => of_swift()?,
         command => {
             let command = command?;
             let tests = tool_of(&command, &real)?;
@@ -314,6 +317,7 @@ fn named(test: &NamedTest, tool: &TestTool) -> String {
     let between = match tool {
         TestTool::Pytest => "::",
         TestTool::Minitest if !test.call => "#",
+        TestTool::Swift { .. } => "/",
         _ => " ",
     };
     let names: Vec<&str> = (test.modules.iter().chain([&test.name]))
@@ -346,9 +350,11 @@ fn tool_of(command: &TestCommand, real: &Path) -> Result<TestTool, Not> {
 /// What the echo area says of tests for which there is no command.
 fn why(not: Not) -> String {
     let why = match not {
-        Not::Language => "oso runs the tests of Rust, Go, Python, Ruby, JavaScript and Dart files",
+        Not::Language => {
+            "oso runs the tests of Rust, Go, Python, Ruby, JavaScript, Dart and Swift files"
+        }
         Not::Package => {
-            "No Cargo.toml, go.mod, package.json, pubspec.yaml, or file of a Python or Ruby project is above this file"
+            "No Cargo.toml, go.mod, package.json, pubspec.yaml, Package.swift, or file of a Python or Ruby project is above this file"
         }
         Not::Tests => "This file has no tests",
         Not::Unclear => {

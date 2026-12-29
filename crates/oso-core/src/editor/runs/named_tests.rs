@@ -5,7 +5,7 @@
 //!
 //! - A test is the function that a mark of the worker's report is on or before, or a call that is one
 //!   by itself, as `it("adds", …)`: nothing is parsed here, and a buffer that may hold secrets has none.
-//! - One inside a function or an `impl` is no test, as no harness runs it. One under a
+//! - One inside a function or an `impl` is no test, as no harness runs it; one in a Swift extension is. One under a
 //!   `cfg` is, on or off: whether it is built is the tool's to know.
 //! - A name too long, or in too many modules, is left out, never cut: a part of a name is another
 //!   test's. A call whose name is made as it runs, or is too long, is one with an empty name: left out,
@@ -14,7 +14,7 @@
 use std::iter::Peekable;
 use std::ops::Range;
 
-use crate::buffer::BufferId;
+use crate::buffer::{BufferId, Mode};
 use crate::editor::Editor;
 use crate::rope::Rope;
 use crate::syntax::{Defun, DefunKind, Defuns};
@@ -47,14 +47,15 @@ impl Editor {
     /// that is not known: before the first report, and in a buffer that may hold secrets.
     pub fn named_tests(&self, buffer: BufferId) -> Option<Vec<NamedTest>> {
         let buffer = self.buffer(buffer)?;
-        Some(tests_of(buffer.text(), buffer.defuns()?))
+        Some(tests_of(buffer.text(), buffer.defuns()?, buffer.mode()))
     }
 }
 
 /// The tests that `defuns` marks in `text`.
-fn tests_of(text: &Rope, defuns: &Defuns) -> Vec<NamedTest> {
+fn tests_of(text: &Rope, defuns: &Defuns, mode: Mode) -> Vec<NamedTest> {
     let mut functions = Functions {
         text,
+        extensions: mode == Mode::Swift,
         coming: defuns.iter().peekable(),
         around: Vec::new(),
         last: None,
@@ -91,6 +92,8 @@ fn tests_of(text: &Rope, defuns: &Defuns) -> Vec<NamedTest> {
 /// Finds the functions that marks say are tests, for one mark after the other.
 struct Functions<'a, I: Iterator<Item = &'a Defun>> {
     text: &'a Rope,
+    /// Whether an extension holds tests, as Swift's does. A Rust `impl` holds none.
+    extensions: bool,
     coming: Peekable<I>,
     /// What the mark at hand is in, the outermost first.
     around: Vec<&'a Defun>,
@@ -113,7 +116,12 @@ impl<'a, I: Iterator<Item = &'a Defun>> Functions<'a, I> {
             matches!(own.kind, DefunKind::Function | DefunKind::Method)
                 && around.last().is_none_or(inside)
         })?;
-        let holds = |outer: &&Defun| matches!(outer.kind, DefunKind::Module | DefunKind::Type);
+        let extensions = self.extensions;
+        let holds = |outer: &&Defun| match outer.kind {
+            DefunKind::Module | DefunKind::Type => true,
+            DefunKind::Implementation => extensions,
+            _ => false,
+        };
         if self.last.replace(own.range.start) == Some(own.range.start)
             || around.len() > MAX_MODULES
             || !around.iter().all(holds)
@@ -125,6 +133,13 @@ impl<'a, I: Iterator<Item = &'a Defun>> Functions<'a, I> {
             fits.then(|| self.text.slice(range.clone()).to_string())
         };
         let modules: Option<Vec<String>> = around.iter().map(|outer| name(&outer.name)).collect();
+        // An extension of a type in another names both.
+        let modules = modules.map(|names| match extensions {
+            true => (names.iter().flat_map(|name| name.split('.')))
+                .map(|name| name.trim().to_owned())
+                .collect(),
+            false => names,
+        });
         Some(NamedTest {
             name: name(&own.name)?,
             modules: modules?,

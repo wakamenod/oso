@@ -183,10 +183,11 @@ fn a_test_with_no_known_name_runs_nothing_in_any_language() {
         "a.test.js",
         "a.ts",
         "a_test.dart",
+        "a.swift",
         "a.md",
     ] {
         for unnamed in [test("", 0..1), around.clone()] {
-            let runs = [".rs", ".go", ".py", ".rb", ".js", ".ts", ".dart"]
+            let runs = [".rs", ".go", ".py", ".rb", ".js", ".ts", ".dart", ".swift"]
                 .iter()
                 .any(|end| file.ends_with(end));
             let not = if runs { Not::Unnamed } else { Not::Language };
@@ -231,4 +232,24 @@ fn a_python_row_says_the_path_of_its_program() {
     );
     let all = project.row("a/notes.md", &Wanted::All).unwrap();
     assert_eq!(all.text, "cd a && ../.venv/bin/python -m unittest -v");
+}
+
+#[test]
+fn a_swift_row_says_its_pattern_quoted_and_its_test_as_a_person_would() {
+    let files = [("a/Package.swift", ""), ("a/Tests/T/a.swift", "")];
+    let project = Project::new("swift", &files);
+    let mut one = test("adds", 0..1);
+    one.modules = vec!["A".into()];
+    let row = project
+        .row("a/Tests/T/a.swift", &Wanted::One(one, 1))
+        .unwrap();
+    let shown = r"cd a && swift test --filter '^T\.A/adds(\(|$)'";
+    assert_eq!(
+        (row.text.as_str(), row.one.as_deref()),
+        (shown, Some("A/adds"))
+    );
+    assert_eq!(row.file, "Package.swift, may get packages");
+    // From a file of no language's too.
+    let all = project.row("a/notes.md", &Wanted::All).unwrap();
+    assert_eq!(all.text, "cd a && swift test");
 }

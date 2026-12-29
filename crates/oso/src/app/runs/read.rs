@@ -8,7 +8,8 @@
 //!   count is none. A path with blanks is read where it is alone: after rustc's `-->` and `:::`, or
 //!   absolute, at the start of a line, with a colon after the numbers.
 //! - **How bad it is** the line says: `PATH:LINE: warning: …`, or for rustc's `-->` the last line
-//!   that began with `error`, `warning`, `note` or `help`. A place no word is told of is an error's.
+//!   that began with `error`, `warning`, `note` or `help`. A place no word is told of is an error's, but
+//!   where XCTest says that a test was skipped.
 //! - Node's calls are places too, whatever signs their paths hold and also as a `file:` address, but none in
 //!   Node itself; and so is where it says a test is, `test at PATH:LINE:COLUMN`. jest's and vitest's are read
 //!   by the rules that the readers of their results go by ([`JEST_CALL`], [`vitest_call`]), and so are Dart's
@@ -130,7 +131,9 @@ impl Patterns {
             jest: pattern(JEST_CALL),
             dart: [pattern(DART_CALL), pattern(DART_FRAME)],
             head: pattern(r"^(error|warning|note|help)(?:\[[^\]]*\])?:"),
-            after: pattern(r"^[:,]?\s*(?i:(?:fatal )?(error)|(warning)|(note|info|help))\b"),
+            after: pattern(
+                r"^[:,]?\s*(?i:(?:fatal )?(error)|(warning)|(note|info|help)|(?:-\[\S+ \S+\]|\S+) : Test (skipped))\b",
+            ),
         }
     }
 }

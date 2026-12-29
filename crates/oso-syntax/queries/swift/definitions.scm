@@ -67,3 +67,31 @@
     (init_declaration name: "init" @name)
     (subscript_declaration "subscript" @name)
   ] @definition.method)
+
+; A test (ADR 0361), as a mark beside its function's definition: one that `@Test` is on, or XCTest's, a
+; method of a class or an extension whose name starts with `test` and that takes nothing. Whether the
+; class is a test case is not told here, as its own superclass may be in another file.
+((function_declaration
+  (modifiers
+    (attribute
+      (user_type
+        (type_identifier) @_test .)))
+  "func" . name: _ @name) @definition.test
+  (#eq? @_test "Test"))
+
+((class_declaration
+  declaration_kind: "class"
+  (inheritance_specifier)
+  body: (class_body
+    (function_declaration
+      "func" . name: (simple_identifier) @name
+      . "(" . ")") @definition.test))
+  (#match? @name "^test"))
+
+((class_declaration
+  declaration_kind: "extension"
+  body: (class_body
+    (function_declaration
+      "func" . name: (simple_identifier) @name
+      . "(" . ")") @definition.test))
+  (#match? @name "^test"))

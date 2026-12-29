@@ -77,6 +77,9 @@ pub(crate) struct Long {
     pieces: Receiver<Piece>,
     /// The streams not yet at their end.
     open: u8,
+    /// What asks it to stop, and how long it then has before `SIGKILL`.
+    ask: Signal,
+    grace: Duration,
     /// When it was asked to stop, and whether `SIGKILL` followed.
     stopping: Option<Instant>,
     killed: bool,
@@ -148,6 +151,8 @@ impl Long {
             child: Arc::new(Mutex::new(child)),
             pieces,
             open,
+            ask: Signal::Terminate,
+            grace: GRACE,
             stopping: None,
             killed: false,
             exited: None,
@@ -230,7 +235,7 @@ impl Long {
         }
         if let Some(since) = self.stopping
             && !self.killed
-            && since.elapsed() >= GRACE
+            && since.elapsed() >= self.grace
         {
             self.killed = true;
             let _ = locked(&self.child).signal_group(Signal::Kill);
@@ -296,12 +301,18 @@ impl Long {
         child.try_wait()
     }
 
-    /// Asks the run to stop: `SIGTERM` to its group now, and `SIGKILL` once git has ended or
-    /// [`GRACE`] has passed, as [`Long::next`] is called.
+    /// Has a stop send `ask` in place of `SIGTERM`, and wait `grace` before `SIGKILL`: for a program that
+    /// ends what it started in other groups only when it is asked so (ADR 0361, step 7).
+    pub(crate) fn stops_by(&mut self, ask: Signal, grace: Duration) {
+        (self.ask, self.grace) = (ask, grace);
+    }
+
+    /// Asks the run to stop: `SIGTERM` to its group now, or what [`Long::stops_by`] says, and `SIGKILL`
+    /// once git has ended or [`GRACE`] has passed, as [`Long::next`] is called.
     pub(crate) fn stop(&mut self) {
         if self.stopping.is_none() && self.exited.is_none() {
             self.stopping = Some(Instant::now());
-            let _ = locked(&self.child).signal_group(Signal::Terminate);
+            let _ = locked(&self.child).signal_group(self.ask);
         }
     }
 
@@ -340,10 +351,10 @@ impl Drop for Long {
             return;
         }
         self.stop();
-        let child = Arc::clone(&self.child);
+        let (child, grace) = (Arc::clone(&self.child), self.grace);
         let reaped = thread::Builder::new()
             .name("oso-git-reap".into())
-            .spawn(move || reap(&child));
+            .spawn(move || reap(&child, grace));
         if reaped.is_err() {
             let _ = locked(&self.child).signal_group(Signal::Kill);
         }
@@ -351,9 +362,9 @@ impl Drop for Long {
 }
 
 /// Waits for a run that was asked to stop, killing its group once git has ended, before it is
-/// reaped, or after [`GRACE`].
-fn reap(child: &Mutex<Child>) {
-    let deadline = Instant::now() + GRACE;
+/// reaped, or after `grace`.
+fn reap(child: &Mutex<Child>, grace: Duration) {
+    let deadline = Instant::now() + grace;
     loop {
         let mut child = locked(child);
         let ended = !matches!(child.exited(), Ok(false));
