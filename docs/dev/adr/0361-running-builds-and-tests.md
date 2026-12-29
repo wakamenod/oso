@@ -461,6 +461,28 @@ Built on 2026-12-29 from the tool's source, then tried the same day with a copy 
   passed one: a run passed only if the program ended with 0 too, and no failure was read.
 - **What rests on the source alone:** what it gets over the network, and that it builds its own tool after an upgrade.
 
+## Step 8a, as built: the person's own commands
+
+Built on 2026-12-29. What `oso-restart` hands over is a step of its own.
+
+- **`[run.tests.LANGUAGE]`** has `at-point`, `file` and `all`, each a program and its words. One takes the place of oso's own command; what
+  is not named stays oso's. The language is any mode of oso's but Fundamental, so one that oso knows no tool for gets a command too.
+- **`[run.projects."ROOT"]`** has the same for one project, and goes before the language's. A worktree has those of its main repository, if
+  the person trusts that and it records the worktree back. Its `compile` is a command as the person types it: a row of `compile`'s
+  prompt, first or below what ran before, and their shell runs it. An empty answer takes it only where nothing ran before.
+- **`{file}` is the path from the root, `{test}` the test's name** with the modules, classes or calls around it in the file. They are read
+  once, with the file, and what is put in is never read again. A command with another `{name}` is told and left out. So is an `at-point`
+  with no `{test}` or a `file` with no `{file}`, which would run other tests than those asked for.
+- **No option by accident:** a path that begins with `-`, `@` or `+` gets `./` before it. A test's name that begins so at the start of a word
+  runs nothing.
+- **It runs at the root,** with no shell and only in a trusted project, and shows the first time. It shows again once it is written
+  differently in `config.toml`.
+- **The program is a name on `PATH` or an absolute path,** never one in the project (the author, 2026-12-29). `./gradlew` comes with Gradle.
+- **`reads = "pytest"`** says which tool writes the output: `cargo`, `unittest`, `pytest`, `rspec` or `minitest`. Without it oso
+  finds the places of errors and says how the program ended, but counts no tests. It never guesses by the program's name (the author,
+  2026-12-29). Go, Node, vitest, jest and Dart are asked for a form of their own, so they have no name here yet.
+- **`[run] env`** names more variables that every run gets, also one that the person typed (the author, 2026-12-29).
+
 ## Changes to accepted ADRs
 
 Each holds from the step that builds it.

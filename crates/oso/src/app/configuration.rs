@@ -165,6 +165,11 @@ impl Configuration {
         &self.in_force.flutter
     }
 
+    /// `[run]` in force, for the next run (ADR 0361).
+    pub(super) fn run(&self) -> &crate::config::RunSettings {
+        &self.in_force.run
+    }
+
     /// `[enghi]` in force: whether enghi is set up, and for its next call (ADR 0191).
     pub(super) fn enghi(&self) -> &crate::config::Enghi {
         &self.in_force.enghi

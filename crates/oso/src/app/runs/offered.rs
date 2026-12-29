@@ -30,7 +30,8 @@ use super::named::{MAX_BYTES, Reads, is_name, names};
 use super::program::Program;
 use super::results::TestTool;
 use super::test_command::TestCommand;
-use super::{App, UserEvent};
+use super::{App, UserEvent, own};
+use crate::config::OwnCommand;
 use crate::git::TrustedRoot;
 
 /// The most rows of a project.
@@ -53,6 +54,8 @@ pub(super) struct Row {
     pub(super) tests: Option<TestTool>,
     /// The one test that it runs, for a person, if one was asked for.
     pub(super) one: Option<String>,
+    /// The person's own command that it is, as `[run]` has it.
+    pub(super) own: Option<OwnCommand>,
     /// Where it runs, from the root: what the row says after `cd`.
     below: String,
 }
@@ -65,21 +68,8 @@ impl Row {
         if !(below.is_empty() || is_name(below)) {
             return None;
         }
-        // As a person would type it: the words with `^`, `$` or `|` are quoted there.
-        let quoted = |word: &str| {
-            let plain = |c: char| c.is_alphanumeric() || "_-.:/#".contains(c);
-            if word.chars().all(plain) {
-                word.to_owned()
-            } else {
-                format!("'{}'", word.replace('\'', r"'\''"))
-            }
-        };
         let depth = Path::new(below).components().count();
-        let words = command.words.iter().map(|word| quoted(word));
-        let shown: Vec<String> = ([quoted(&command.program.typed(depth))].into_iter())
-            .chain(words)
-            .collect();
-        let shown = shown.join(" ");
+        let shown = shown(&command.program.typed(depth), &command.words);
         Some(Self {
             text: in_directory(below, &shown),
             file: match tests {
@@ -97,8 +87,24 @@ impl Row {
             words: command.words,
             tests: Some(tests),
             one: None,
+            own: None,
             below: below.to_owned(),
         })
+    }
+
+    /// The row of the person's own command `own`, whose words are now `words`, at the root. `tests` is
+    /// the tool whose output it writes, if they said so.
+    pub(super) fn of_own(own: OwnCommand, words: Vec<String>, tests: Option<TestTool>) -> Self {
+        Self {
+            text: shown(&own.program, &words),
+            file: "config.toml",
+            program: Program::Own(own.program.clone()),
+            words,
+            tests,
+            one: None,
+            own: Some(own),
+            below: String::new(),
+        }
     }
 
     /// Where it runs, for a run in `base`.
@@ -139,7 +145,15 @@ impl Ran {
 #[derive(Debug, Default)]
 pub(super) struct Offered {
     root: PathBuf,
+    /// The person's own `compile` for the project, which their shell runs.
+    compile: Option<String>,
     rows: Vec<Row>,
+}
+
+impl Offered {
+    fn is_empty(&self) -> bool {
+        self.compile.is_none() && self.rows.is_empty()
+    }
 }
 
 /// The rows of `root` for the prompt `prompt`, from their thread.
@@ -163,15 +177,24 @@ impl App {
         let Some(trust) = self.run_trust(&root) else {
             return;
         };
+        let run = self.configuration.run().clone();
+        let trusted = self.trusted_roots();
         self.look_on_thread(move |_, _| {
-            let rows = if trust.check().is_ok() {
-                read(&root, &from, std::env::consts::OS)
-            } else {
-                Vec::new()
-            };
+            let (mut rows, mut compile) = (Vec::new(), None);
+            if trust.check().is_ok() {
+                rows = read(&root, &from, std::env::consts::OS);
+                compile =
+                    own::project(&run, &root, &trusted).and_then(|project| project.compile.clone());
+            }
+            // One that reads the same is the person's, not the file's.
+            rows.retain(|row| Some(&row.text) != compile.as_ref());
             UserEvent::RunRows(RowsRead {
                 prompt,
-                offered: Offered { root, rows },
+                offered: Offered {
+                    root,
+                    compile,
+                    rows,
+                },
             })
         });
     }
@@ -180,7 +203,7 @@ impl App {
     pub(in crate::app) fn run_rows_read(&mut self, read: RowsRead) {
         let RowsRead { prompt, offered } = read;
         let open = self.editor.prompt().map(oso_core::minibuffer::Prompt::id) == Some(prompt);
-        if !open || offered.rows.is_empty() || self.run_trust(&offered.root).is_none() {
+        if !open || offered.is_empty() || self.run_trust(&offered.root).is_none() {
             return;
         }
         let before = self.editor.run_commands(&offered.root).to_vec();
@@ -194,8 +217,13 @@ impl App {
             .iter()
             .filter(|row| !before.contains(&row.text));
         let new = new.map(|row| Candidate::new(row.text.as_str(), "", row.file));
-        let rows: Arc<[Candidate]> = earlier.chain(new).collect();
-        if self.editor.list_under_text(prompt, rows, last) {
+        let compile = (offered.compile.as_ref())
+            .filter(|compile| !before.contains(compile))
+            .map(|compile| Candidate::new(compile.as_str(), "", "config.toml"));
+        // An empty answer is the last command, else the person's own: never one of a file's.
+        let first = last || compile.is_some();
+        let rows: Arc<[Candidate]> = earlier.chain(compile).chain(new).collect();
+        if self.editor.list_under_text(prompt, rows, first) {
             self.runs.offered = offered;
             self.request_redraw();
         }
@@ -239,6 +267,21 @@ fn read(root: &Path, from: &Path, system: &str) -> Vec<Row> {
     rows
 }
 
+/// `program` and `words` as a person would type them: those with `^`, `$` or `|` are quoted there.
+fn shown(program: &str, words: &[String]) -> String {
+    let quoted = |word: &str| {
+        let plain = |c: char| c.is_alphanumeric() || "_-.:/#".contains(c);
+        if !word.is_empty() && word.chars().all(plain) {
+            word.to_owned()
+        } else {
+            format!("'{}'", word.replace('\'', r"'\''"))
+        }
+    };
+    let words = words.iter().map(String::as_str);
+    let shown: Vec<String> = [program].into_iter().chain(words).map(quoted).collect();
+    shown.join(" ")
+}
+
 /// `command` as a row says it that runs `below` the root.
 fn in_directory(below: &str, command: &str) -> String {
     if below.is_empty() {
@@ -260,6 +303,7 @@ fn read_in(directory: &Path, real: &Path, below: &str, system: &str) -> Vec<Row>
             words,
             tests: None,
             one: None,
+            own: None,
             below: below.to_owned(),
         });
     };

@@ -42,6 +42,7 @@ mod outcome;
 mod paths;
 mod problems;
 mod projects;
+mod run;
 mod save;
 mod session_driver;
 mod session_mode;
@@ -92,6 +93,7 @@ pub use outcome::{group_writes_note, outcome};
 pub use paths::expand;
 pub use problems::Problem;
 pub use projects::Projects;
+pub use run::{OwnCommand, OwnProject, OwnTests, Part, Reads, RunSettings};
 pub use session_driver::AgentDrivers;
 pub use settings::Settings;
 #[cfg(test)]
@@ -281,6 +283,7 @@ fn apply(
             "enghi" => settings.enghi = enghi::enghi(value, found),
             "flutter" => settings.flutter = flutter::flutter(value, found),
             "sql" => settings.sql = sql::sql(value, found),
+            "run" => settings.run = run::run(value, found),
             "projects" => settings.projects = projects::projects(value, found),
             "browser" => settings.browser = browser::browser(value, found),
             other => found.at(
@@ -409,6 +412,8 @@ mod menus_tests;
 mod org_tests;
 #[cfg(test)]
 mod projects_tests;
+#[cfg(test)]
+mod run_tests;
 #[cfg(test)]
 mod save_tests;
 #[cfg(test)]

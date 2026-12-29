@@ -32,7 +32,7 @@ use oso_platform::process::{self, Executable, Sink, Source, Spawn};
 
 use super::text::{Decoder, End};
 use crate::app::runs::Results;
-use crate::app::runs::program::{PYTHON, Program};
+use crate::app::runs::program::{PYTHON, Program, outside};
 use crate::app::runs::read::{Reader, split_front};
 use crate::app::runs::results::{self, TestTool};
 use crate::app::{UserEvent, Waker};
@@ -91,8 +91,9 @@ pub(in crate::app) enum What {
         file: PathBuf,
         trust: TrustedRoot,
     },
-    /// The program `program`, one of oso's own few names or the project's Python, vitest, jest, Dart
-    /// or Flutter, with `words`, which a file of a project that the person trusts named (ADR 0361).
+    /// The program `program`, one of oso's own few names, the project's Python, vitest, jest, Dart
+    /// or Flutter, or the person's own of `[run]`, with `words`, for a project that the person trusts
+    /// (ADR 0361).
     Named {
         program: Program,
         words: Vec<String>,
@@ -332,6 +333,14 @@ fn program(what: &What, shell: Executable) -> Result<(Executable, Vec<OsString>)
             trust.check()?;
             let program = match program {
                 Program::Named(name) => trusted_program(name, trust)?,
+                Program::Own(own) => {
+                    let program = if Path::new(own).is_absolute() {
+                        Executable::absolute(own).map_err(|e| e.to_string())?
+                    } else {
+                        trusted_program(own, trust)?
+                    };
+                    outside(program, trust.path())?
+                }
                 Program::Package(package) => package.executable(trust.path())?,
                 Program::Dart(dart) => dart.executable(trust.path(), trusted)?,
                 Program::Python(python) => match python.executable(trust.path(), trusted)? {

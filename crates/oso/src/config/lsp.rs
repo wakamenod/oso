@@ -356,7 +356,7 @@ fn server(
         match key.get_ref().as_ref() {
             "enabled" => change.enabled = switch(value, &label, "enabled", found),
             "modes" => change.modes = modes(value, &label, found),
-            "command" => change.command = command(value, &label, found),
+            "command" => change.command = command(value, &format!("{label} command"), found),
             "env" => change.env = Some(env_names(value, &label, found)),
             "options" => change.options = options(value, &label, found),
             "leave-out" => change.leaves_out = leave_out::leave_out(value, &label, found),
@@ -399,12 +399,16 @@ fn modes(value: &Spanned<DeValue<'_>>, label: &str, found: &mut Found) -> Option
     (!kept.is_empty()).then_some(kept)
 }
 
-/// `command`: a program, a name on `PATH` or an absolute path, then its arguments.
-fn command(value: &Spanned<DeValue<'_>>, label: &str, found: &mut Found) -> Option<Vec<String>> {
+/// `label`'s command: a program, a name on `PATH` or an absolute path, then its arguments.
+pub(super) fn command(
+    value: &Spanned<DeValue<'_>>,
+    label: &str,
+    found: &mut Found,
+) -> Option<Vec<String>> {
     let refuse = |found: &mut Found, what: &str| {
         found.at(
             value.span().start,
-            format_args!("{label} command takes a list of words, the program first: {what}"),
+            format_args!("{label} takes a list of words, the program first: {what}"),
         );
         None
     };

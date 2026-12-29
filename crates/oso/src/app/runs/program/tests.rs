@@ -7,7 +7,9 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-use super::{Dart, Package, Program, Python, SdkTool};
+use oso_platform::process::Executable;
+
+use super::{Dart, Package, Program, Python, SdkTool, outside};
 use crate::config::Flutter;
 
 /// A main repository and a worktree of it, as git leaves them.
@@ -242,5 +244,30 @@ fn a_dart_at_another_path_than_the_one_shown_does_not_start() {
             variables.extend(["FLUTTER_STORAGE_BASE_URL", "HTTPS_PROXY"]);
         }
         assert_eq!(now.variables(), variables);
+    }
+}
+
+/// The person's own program is one outside the project, whatever way its path takes there.
+#[test]
+fn a_program_of_the_person_s_own_is_never_in_the_project() {
+    let trees = Trees::new("own");
+    let program = |path: &Path| {
+        fs::write(path, "").unwrap();
+        mode(path, 0o755);
+    };
+    let (out, within) = (trees.base.join("tool"), trees.tree.join("tool"));
+    program(&out);
+    program(&within);
+    let link = trees.base.join("link");
+    std::os::unix::fs::symlink(&within, &link).unwrap();
+    let asked = |path: &Path| outside(Executable::absolute(path).unwrap(), &trees.tree);
+    assert_eq!(asked(&out).unwrap().path(), out);
+    for path in [&within, &link, &trees.base.join("main/../tree/tool")] {
+        let why = asked(path).unwrap_err();
+        assert!(
+            why.contains("is in the project"),
+            "{}: {why}",
+            path.display()
+        );
     }
 }

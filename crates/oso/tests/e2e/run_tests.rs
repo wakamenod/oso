@@ -4,7 +4,7 @@
 //! Must not depend on: a `cargo` installed. A script that a dev build takes from `OSO_DEV_CARGO` stands
 //! in for it, as no test may set the app's `PATH`.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
@@ -12,6 +12,8 @@ use serde_json::Value;
 use super::config::set_mode;
 use super::harness::{App, Scratch};
 use super::starts::{project, record_line};
+
+mod own;
 
 const FILE: &str = "fn code() {}\n\n#[test]\nfn adds() {\n    code();\n}\n\n#[test]\nfn sums() {\n    code();\n}\n";
 
@@ -48,6 +50,11 @@ struct Flow {
 impl Flow {
     /// The app visiting `src/lib.rs` of a project with two tests, which is trusted if `trusted`.
     fn new(name: &str, trusted: bool) -> Self {
+        Self::with_config(name, trusted, |_| String::new())
+    }
+
+    /// The same, with the configuration that `config` makes for the scratch directory.
+    fn with_config(name: &str, trusted: bool, config: impl Fn(&Path) -> String) -> Self {
         let scratch = Scratch::new(name);
         set_mode(scratch.path(), 0o700);
         let root = project(&scratch, "shop", &["lib.rs"]);
@@ -60,7 +67,7 @@ impl Flow {
         };
         let record = scratch.write("conf/trusted-projects", line.as_bytes());
         set_mode(&record, 0o600);
-        let config = scratch.write("conf/config.toml", b"");
+        let config = scratch.write("conf/config.toml", config(scratch.path()).as_bytes());
         set_mode(&config, 0o600);
         scratch.write("failed", FAILED.as_bytes());
         let asked = scratch.path().join("asked");
@@ -81,6 +88,8 @@ impl Flow {
             ("OSO_DEV_NODE", node.as_os_str()),
             // The flow with Dart's tests makes it.
             ("FVM_CACHE_PATH", fvm.as_os_str()),
+            // Only `[run] env` hands it on.
+            ("OSO_FLOW_VALUE", "handed".as_ref()),
         ];
         let mut app = App::start_with_file_config_and_env(&file, scratch.path(), &config, &set);
         app.wait_until_ready();

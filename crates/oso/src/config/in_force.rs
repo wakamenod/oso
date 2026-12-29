@@ -200,6 +200,8 @@ pub struct InForce {
     pub jejeje: super::Jejeje,
     /// `[flutter]`, read when a Flutter command runs (ADR 0343).
     pub flutter: super::Flutter,
+    /// `[run]`, read when a run starts or is asked for (ADR 0361).
+    pub run: super::RunSettings,
     /// `[sql]` (ADR 0348).
     pub sql: super::Sql,
     /// `[enghi]`, read when enghi's commands are hidden or shown and when one runs (ADR 0191).
@@ -307,6 +309,7 @@ impl InForce {
             dictation: super::Dictation::default(),
             jejeje: super::Jejeje::default(),
             flutter: super::Flutter::default(),
+            run: super::RunSettings::default(),
             sql: super::Sql::default(),
             enghi: super::Enghi::default(),
             projects: super::Projects::default(),
@@ -387,6 +390,7 @@ impl InForce {
             dictation: settings.dictation.clone(),
             jejeje: settings.jejeje.clone(),
             flutter: settings.flutter.clone(),
+            run: settings.run.clone(),
             sql: settings.sql.clone(),
             enghi: settings.enghi.clone(),
             projects: settings.projects.clone(),
@@ -661,6 +665,7 @@ mod tests {
                 dictation: crate::config::Dictation::default(),
                 jejeje: crate::config::Jejeje::default(),
                 flutter: crate::config::Flutter::default(),
+                run: crate::config::RunSettings::default(),
                 sql: crate::config::Sql::default(),
                 enghi: crate::config::Enghi::default(),
                 projects: crate::config::Projects::default(),
@@ -794,6 +799,7 @@ mod tests {
                 dictation: crate::config::Dictation::default(),
                 jejeje: crate::config::Jejeje::default(),
                 flutter: crate::config::Flutter::default(),
+                run: crate::config::RunSettings::default(),
                 sql: crate::config::Sql::default(),
                 enghi: crate::config::Enghi::default(),
                 projects: crate::config::Projects::default(),

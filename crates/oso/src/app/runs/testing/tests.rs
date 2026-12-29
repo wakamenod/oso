@@ -5,14 +5,15 @@
 
 use std::path::Path;
 
+use oso_core::buffer::Mode;
 use oso_core::editor::NamedTest;
 use oso_core::rope::Rope;
 
 use super::super::offered::Row;
-use super::super::program::Program;
 use super::super::results::TestTool;
 use super::super::test_command::Not;
-use super::{Testing, Wanted, at_point, found, past_indentation, why};
+use super::{Testing, Wanted, agreed, at_point, found, past_indentation, why};
+use crate::config::{Flutter, OwnCommand, Part, RunSettings};
 
 fn test(name: &str, range: std::ops::Range<usize>) -> NamedTest {
     NamedTest {
@@ -63,9 +64,9 @@ impl Project {
     fn row(&self, file: &str, wanted: &Wanted) -> Result<Row, Not> {
         found(
             &self.0,
-            &self.0.join(file),
+            (&self.0.join(file), Mode::Fundamental),
             wanted,
-            (&crate::config::Flutter::default(), &[]),
+            (&RunSettings::default(), &Flutter::default(), &[]),
         )
     }
 }
@@ -137,17 +138,26 @@ fn a_command_that_ran_is_agreed_to_and_kept_for_its_project_alone() {
     testing.ran(here, &plain);
     assert!(testing.agreed.is_empty() && testing.last.is_empty());
     testing.ran(here, &row);
-    assert!(
-        testing
-            .agreed
-            .contains(&(here.into(), Program::Named("cargo")))
-    );
-    assert!(
-        !testing
-            .agreed
-            .contains(&(there.into(), Program::Named("cargo")))
-    );
+    assert!(testing.agreed.contains(&agreed(here, &row)));
+    assert!(!testing.agreed.contains(&agreed(there, &row)));
     assert_eq!(testing.last.get(here), Some(&row));
+}
+
+/// The person's own command shows again once `[run]` has another, though its program is the same.
+#[test]
+fn a_command_of_the_person_s_is_agreed_to_as_it_is_written() {
+    let own = |word: &str| {
+        let own = OwnCommand {
+            program: "just".into(),
+            words: vec![vec![Part::Text(word.into())]],
+        };
+        Row::of_own(own, vec![word.into()], None)
+    };
+    let (mut testing, here) = (Testing::default(), Path::new("/w"));
+    testing.ran(here, &own("test"));
+    assert!(testing.agreed.contains(&agreed(here, &own("test"))));
+    assert!(!testing.agreed.contains(&agreed(here, &own("deploy"))));
+    assert_eq!(testing.last.get(here), Some(&own("test")));
 }
 
 /// A name that only running tells is no name to run: left to a tool, an empty one means every test.

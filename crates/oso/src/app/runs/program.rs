@@ -8,6 +8,8 @@
 //!   tests the project's own `.venv` runs, or for a worktree with none its main repository's; and for
 //!   vitest and jest, which are the project's own in `node_modules/.bin`. Dart's and Flutter's are of the
 //!   SDK which Dart's server is of (`flutter/find.rs`).
+//! - The person's own command of `[run]` names its program, on `PATH` or by an absolute path, and never one in
+//!   the project.
 //! - Nothing is passed over in silence. A `.venv` that fails a check, or a main repository that is not
 //!   trusted or does not record the worktree back, is a reason, and no other Python runs in its place.
 //! - Which one it is, is found again by the run's thread right before the start ([`Python::executable`],
@@ -30,6 +32,8 @@ use crate::project::detect_root;
 pub(in crate::app) enum Program {
     /// One of oso's own few names, on `PATH`.
     Named(&'static str),
+    /// The person's own of `[run]`: a name on `PATH`, or an absolute path.
+    Own(String),
     Python(Python),
     Package(Package),
     Dart(Dart),
@@ -229,6 +233,20 @@ impl Dart {
     }
 }
 
+/// `program`, which the person's configuration names, unless it is in the project at `root`, by its path or
+/// by where a link leads.
+pub(in crate::app) fn outside(program: Executable, root: &Path) -> Result<Executable, String> {
+    let real = |path: &Path| path.canonicalize().map_err(|error| error.to_string());
+    let (at, root_at) = (real(program.path())?, real(root)?);
+    if program.path().starts_with(root) || at.starts_with(root_at) {
+        return Err(format!(
+            "{} is in the project; [run] takes one outside it",
+            program.path().display()
+        ));
+    }
+    Ok(program)
+}
+
 impl Program {
     /// As a person would type it in a directory `depth` below the root.
     pub(super) fn typed(&self, depth: usize) -> String {
@@ -247,6 +265,7 @@ impl fmt::Display for Program {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Named(name) => f.write_str(name),
+            Self::Own(program) => f.write_str(program),
             Self::Python(Python::Own) => f.write_str(".venv/bin/python"),
             Self::Python(Python::Main(main)) => {
                 write!(f, "{}", main.join(".venv/bin/python").display())
