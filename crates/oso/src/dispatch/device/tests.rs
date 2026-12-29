@@ -65,6 +65,33 @@ fn what_oso_does_not_keep_goes_to_the_device_in_order() {
     assert!(d.device_has_keys(&editor));
 }
 
+/// While its hint letters are asked for, and while they show (step 5).
+#[test]
+fn every_key_goes_to_the_hint_letters_and_none_runs_a_command() {
+    for text in [true, false] {
+        let (mut d, mut editor, id) = device(false);
+        assert!(editor.hint_device(text));
+        assert!(
+            !d.device_has_keys(&editor),
+            "the header says so of the device"
+        );
+        let typed = "s h k 1 DEL ESC RET C-x C-c C-g C-q C-u C-h M-x M-v s-d";
+        for one in typed.split(' ') {
+            send(&mut d, &mut editor, one);
+        }
+        d.insert_text(&mut editor, "ab");
+        assert_eq!(sent(&mut editor), keys(&format!("{typed} a b")), "{text}");
+        assert_eq!(editor.device_hinted(), Some(id), "the host ends them");
+        assert!(editor.prompt().is_none() && !d.waits_for_clipboard());
+        editor.take_device_keys_back();
+        send(&mut d, &mut editor, "C-h");
+        send(&mut d, &mut editor, "l");
+        let lines = shown(&editor, "*Lossage*");
+        assert!(!lines.contains('1'), "{lines}");
+        assert!(!text || !lines.contains("C-x"), "{lines}");
+    }
+}
+
 #[test]
 fn each_key_oso_keeps_reaches_the_device_after_c_q_alone() {
     let kept = [

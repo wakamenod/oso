@@ -33,7 +33,7 @@ pub(super) fn listed_in_given_order(list: &str) -> bool {
 pub(super) const COMMANDS: &[Command] = &[
     Command {
         name: "device-open",
-        doc: "Show an iOS simulator beside the code: a still picture, about two seconds behind.\n\nIt asks which one, those that are on first, and turns one on that is off, which takes most of a minute the first time. No Apple window opens. The device shows in the other window, in the buffer `*device: NAME*`, and the selection stays where it is. With one window, that is split, to the right if it has 80 columns or more, else below.\n\nA new still comes 2 seconds after the last one, while a window shows the device and oso has the focus. There, `g` takes one now, `s` saves one, `k` shuts the device down and `q` closes the window. While its picture is live, the mouse touches it: a click is a tap, a drag a drag, and the wheel a drag under the pointer. `h` presses its home button and `l` its lock button. `o` turns it on its side and back. `i` or `RET` gives it your keys, `C-g` takes them back, and `M-v` pastes into it. oso asks before it shuts down what it turned on: when the buffer is killed and when you leave oso.\n\n`flutter-run` takes the simulator shown here when its package has no device of its own. It runs `xcrun simctl`, and `xcrun devicectl` to turn a device, which come with Xcode.",
+        doc: "Show an iOS simulator beside the code: a still picture, about two seconds behind.\n\nIt asks which one, those that are on first, and turns one on that is off, which takes most of a minute the first time. No Apple window opens. The device shows in the other window, in the buffer `*device: NAME*`, and the selection stays where it is. With one window, that is split, to the right if it has 80 columns or more, else below.\n\nA new still comes 2 seconds after the last one, while a window shows the device and oso has the focus. There, `g` takes one now, `s` saves one, `k` shuts the device down and `q` closes the window. While its picture is live, the mouse touches it: a click is a tap, a drag a drag, and the wheel a drag under the pointer. `h` presses its home button and `l` its lock button. `o` turns it on its side and back. `f` puts letters on what can be pressed. `i` or `RET` gives it your keys, `C-g` takes them back, and `M-v` pastes into it. oso asks before it shuts down what it turned on: when the buffer is killed and when you leave oso.\n\n`flutter-run` takes the simulator shown here when its package has no device of its own. It runs `xcrun simctl`, and `xcrun devicectl` to turn a device, which come with Xcode.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: open,
@@ -109,6 +109,14 @@ pub(super) const COMMANDS: &[Command] = &[
         args: ArgSpec::None,
         reach: Reach::Person,
         run: hand_over,
+        state: None,
+    },
+    Command {
+        name: "device-hints",
+        doc: "Put letters on what can be pressed on the device in this window, and tap what you choose by them.\n\nThe device's screen is searched first, which takes about a second, and the header says `looking`. Then the letters show, and typing them taps. Letters typed before they show count too: if they name one thing, it is tapped at once. A text field gets your keys as well, as by `device-hand-over`, and what you typed after its letters. `DEL` takes the last letter back, `C-g` or `ESC` ends it, and so does any key that is no letter of a hint; it does nothing else.\n\nThe device must be live, as its header says. Not while a keyboard macro is recorded or runs.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: hints,
         state: None,
     },
     Command {
@@ -220,6 +228,16 @@ fn hand_over(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
         ctx.editor.give_device_keys();
     }
     ask(ctx, DeviceRequest::HandOver(buffer))
+}
+
+fn hints(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let buffer = shown(ctx)?;
+    no_macro(ctx)?;
+    // At once, as in `hand_over`: a key that comes with this one is the letters'.
+    if ctx.editor.current().1.mode_note() == OSO_KEYS {
+        ctx.editor.hint_device(true);
+    }
+    ask(ctx, DeviceRequest::Hints(buffer))
 }
 
 fn paste(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
@@ -351,11 +369,25 @@ mod tests {
     }
 
     #[test]
+    fn the_letters_read_the_keys_at_once_on_a_live_device_alone() {
+        let (mut editor, id) = live();
+        run(&mut editor, "device-hints", Args::NONE).0.unwrap();
+        assert_eq!(editor.device_hinted(), Some(id));
+        assert!(editor.shows_secret(), "text for a field may come");
+        assert_eq!(editor.take_device_requests(), [DeviceRequest::Hints(id)]);
+        editor.take_device_keys_back();
+        editor.set_mode_note(id, "still 14:26:05".to_owned());
+        run(&mut editor, "device-hints", Args::NONE).0.unwrap();
+        assert_eq!(editor.device_hinted(), None, "the host says why");
+        assert_eq!(editor.take_device_requests(), [DeviceRequest::Hints(id)]);
+    }
+
+    #[test]
     fn neither_the_keys_nor_a_paste_goes_to_a_device_around_a_keyboard_macro() {
         let (mut editor, _) = live();
         kill(&mut editor, "text", false);
         let refused = |editor: &mut Editor, when: &str| {
-            for name in ["device-hand-over", "device-paste"] {
+            for name in ["device-hand-over", "device-paste", "device-hints"] {
                 let said = run(editor, name, Args::NONE).0.unwrap_err();
                 assert!(said.contains("keyboard macro"), "{when}: {name}: {said}");
             }
@@ -419,7 +451,7 @@ mod tests {
         let commands: Vec<_> = (super::COMMANDS.iter())
             .map(|command| (command.name, command.reach))
             .collect();
-        assert!(commands.len() >= 15);
+        assert!(commands.len() >= 16);
         for (name, reach) in commands {
             assert_eq!(reach, super::Reach::Person, "{name}");
         }

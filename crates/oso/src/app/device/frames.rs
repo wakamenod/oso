@@ -8,7 +8,7 @@ use std::time::Instant;
 
 use oso_device::message::{Button, Typed};
 
-use super::live::{Came, Frames, why};
+use super::live::{Came, Frames, Press, why};
 use super::picture::live_id;
 use super::shown::{Due, Shown, Watch};
 use super::simctl::Udid;
@@ -54,6 +54,13 @@ impl Live {
     pub(super) fn key(&self, udid: Udid, run: u64, key: Typed, number: u64) {
         if let Some(frames) = &self.frames {
             frames.key(udid, run, key, number);
+        }
+    }
+
+    /// `press` is done for the search of this number on the device whose picture is `run`.
+    pub(super) fn search(&self, udid: Udid, run: u64, number: u64, press: Press) {
+        if let Some(frames) = &self.frames {
+            frames.search(udid, run, number, press);
         }
     }
 
@@ -154,6 +161,10 @@ impl App {
                     self.keys_done(number);
                     self.request_redraw();
                 }
+                false
+            }
+            Came::Elements(number, seen) => {
+                self.elements_came(number, seen, now);
                 false
             }
             Came::Stopped => {

@@ -27,6 +27,9 @@ pub struct DeviceView<'a> {
     /// Rows over the screen, from the pane's top row and first column, in light colours whatever
     /// the theme: a [`Face::Key`](super::Face::Key)'s in blue, any other's in grey.
     pub words: &'a [&'a [Span<'a>]],
+    /// Hint letters over the picture (step 5), and the left upper corner of each one's box, in pixels
+    /// from the pane's top left. Printable ASCII, in the colours of a web page's.
+    pub letters: &'a [([u32; 2], String)],
 }
 
 /// A picture as it goes to the GPU: one that stays as it is, or a frame of one that moves. The

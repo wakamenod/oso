@@ -272,6 +272,12 @@ impl Editor {
         self.echo_alone(text.into(), false, Said::Tell);
     }
 
+    /// [`Editor::echo_as_tell`], kept from the control socket and the agent channel, as
+    /// [`Editor::echo_withheld_text`]'s is: such as the letters typed at a device's hints (ADR 0357).
+    pub fn echo_as_withheld_tell(&mut self, text: impl Into<String>) {
+        self.echo_alone(text.into(), true, Said::Tell);
+    }
+
     /// Shows `text` in the echo area alone, as [`Editor::echo`] does, and leaves it out of
     /// what the control socket and the agent channel read: for text out of a buffer withheld
     /// from agents, such as a native session's recap (ADR 0165).

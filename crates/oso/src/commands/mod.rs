@@ -702,6 +702,8 @@ mod tests {
         #[cfg(target_os = "macos")]
         "device-hand-over",
         #[cfg(target_os = "macos")]
+        "device-hints",
+        #[cfg(target_os = "macos")]
         "device-home",
         #[cfg(target_os = "macos")]
         "device-lock",

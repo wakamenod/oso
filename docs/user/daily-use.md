@@ -971,11 +971,23 @@ finger is. A click on the black frame only selects the window.
 | `l` | press the lock button: the screen goes off, or dims, or comes on again | `device-lock` |
 | `o` | turn it on its side, or upright again | `device-rotate` |
 | `s` | save a picture as a new PNG file, without the frame | `device-save-picture` |
+| `f` | put letters on what can be pressed, and tap by them | `device-hints` |
 | `i`, `RET` | give the device your keys | `device-hand-over` |
 | `C-g` | take them back | `device-take-back` |
 | `M-v` | paste into the device | `device-paste` |
 | `k` | shut the device down, after a question | `device-shutdown` |
 | `q` | close the window; the device stays on | `quit-window` |
+
+`f` searches the device's screen for buttons, fields and the like, which takes about a second, while the
+header says `looking`. Then each has a letter or more at its corner, and typing them taps it.
+
+- A text field gets your keys too, as after `i`: `f`, its letters, and then type. `C-g` takes them back.
+- You need not wait for the letters: what you type meanwhile counts. If it names one thing, that is tapped at
+  once, and what follows goes into it if it is a field. That can press something you have not seen yet.
+- `DEL` takes the last letter back. `C-g`, `ESC`, a click and any key that is no letter end it, and such a key
+  does nothing else.
+- `It moved: nothing was tapped` means that the thing is no longer where its letters were: press `f` again.
+- What the app does not mark as something to press gets no letter; the mouse still reaches it.
 
 After `i` or `RET`, what you type goes to the device, and the name in the header and a ring around the
 device are orange. oso cannot tell whether a field is for a password.

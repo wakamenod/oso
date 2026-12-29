@@ -40,7 +40,7 @@ mod host;
 pub use hold_all::{Cancelled, holds_input};
 pub use key_list::{KeyListEntry, KeyListShown};
 mod jump;
-mod kept;
+pub(crate) mod kept;
 mod key_list;
 mod keymaps;
 mod lossage;

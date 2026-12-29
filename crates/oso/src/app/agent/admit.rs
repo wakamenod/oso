@@ -30,7 +30,7 @@ fn question_waits(editor: &Editor, typing: bool) -> bool {
         || editor.macro_replaying()
         || crate::dispatch::holds_input(editor)
         // A device has the keys: a question would take the next letters (ADR 0357, step 4).
-        || editor.device_with_keys().is_some()
+        || editor.device_typed_at().is_some()
 }
 
 /// A connection the person let in, as the system named it when it came.

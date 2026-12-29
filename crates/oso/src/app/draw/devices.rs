@@ -20,6 +20,8 @@ pub(in crate::app) struct DeviceDrawn {
     /// The rows over the screen, from the window's first: each its pieces, and whether each is a
     /// key.
     pub(in crate::app) rows: Vec<Vec<(String, bool)>>,
+    /// The hint letters over the picture, and where each begins, in pixels from the pane's top left.
+    pub(in crate::app) letters: Vec<([u32; 2], String)>,
 }
 
 impl DeviceDrawn {
@@ -82,6 +84,7 @@ pub(super) fn show<'a>(
                 finger: device.finger,
                 ring: device.ring,
                 words,
+                letters: &device.letters,
             });
         }
     }

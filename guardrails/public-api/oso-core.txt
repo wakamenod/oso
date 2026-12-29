@@ -2504,6 +2504,7 @@ pub enum oso_core::editor::DeviceRequest
 pub oso_core::editor::DeviceRequest::Choose(alloc::string::String)
 pub oso_core::editor::DeviceRequest::ConfirmShutDown
 pub oso_core::editor::DeviceRequest::HandOver(oso_core::buffer::BufferId)
+pub oso_core::editor::DeviceRequest::Hints(oso_core::buffer::BufferId)
 pub oso_core::editor::DeviceRequest::Home(oso_core::buffer::BufferId)
 pub oso_core::editor::DeviceRequest::Key
 pub oso_core::editor::DeviceRequest::Key::buffer: oso_core::buffer::BufferId
@@ -5227,12 +5228,15 @@ pub fn oso_core::editor::Editor::turn_debug_window(&mut self, oso_core::window::
 pub fn oso_core::editor::Editor::write_debug_window(&mut self, oso_core::buffer::BufferId, &str, &[(core::ops::range::Range<usize>, oso_core::syntax::Highlight)])
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::add_device(&mut self, impl core::convert::Into<alloc::string::String>, impl core::convert::Into<alloc::string::String>) -> oso_core::buffer::BufferId
+pub fn oso_core::editor::Editor::device_hinted(&self) -> core::option::Option<oso_core::buffer::BufferId>
 pub fn oso_core::editor::Editor::device_key_quoted(&self) -> bool
 pub fn oso_core::editor::Editor::device_reads_keys(&self) -> core::option::Option<oso_core::buffer::BufferId>
+pub fn oso_core::editor::Editor::device_typed_at(&self) -> core::option::Option<oso_core::buffer::BufferId>
 pub fn oso_core::editor::Editor::device_waits(&self) -> bool
 pub fn oso_core::editor::Editor::device_with_keys(&self) -> core::option::Option<oso_core::buffer::BufferId>
 pub fn oso_core::editor::Editor::devices_turned_on(&self) -> &[alloc::string::String]
 pub fn oso_core::editor::Editor::give_device_keys(&mut self) -> bool
+pub fn oso_core::editor::Editor::hint_device(&mut self, bool) -> bool
 pub fn oso_core::editor::Editor::quote_device_key(&mut self, bool)
 pub fn oso_core::editor::Editor::request_device(&mut self, oso_core::editor::DeviceRequest)
 pub fn oso_core::editor::Editor::set_device_waits(&mut self, bool)
@@ -5529,6 +5533,7 @@ pub fn oso_core::editor::Editor::clear_echo(&mut self)
 pub fn oso_core::editor::Editor::clear_echo_saying(&mut self, &str)
 pub fn oso_core::editor::Editor::echo(&mut self, impl core::convert::Into<alloc::string::String>)
 pub fn oso_core::editor::Editor::echo_as_tell(&mut self, impl core::convert::Into<alloc::string::String>)
+pub fn oso_core::editor::Editor::echo_as_withheld_tell(&mut self, impl core::convert::Into<alloc::string::String>)
 pub fn oso_core::editor::Editor::echo_unless_news(&mut self, &str, impl core::convert::Into<alloc::string::String>)
 pub fn oso_core::editor::Editor::echo_withheld(&self) -> bool
 pub fn oso_core::editor::Editor::echo_withheld_text(&mut self, impl core::convert::Into<alloc::string::String>)
@@ -7780,6 +7785,7 @@ pub const oso_core::editor::COMPLETION_LABEL_MAX: usize
 pub const oso_core::editor::COMPLETION_POPUP_COLUMNS: usize
 pub const oso_core::editor::COMPLETION_POPUP_ROWS: usize
 pub const oso_core::editor::DEVICE_KEYS: &str
+pub const oso_core::editor::DEVICE_LOOKING: &str
 pub const oso_core::editor::DEVICE_STILL: &str
 pub const oso_core::editor::LISTED_LINE_BYTES: usize
 pub const oso_core::editor::MAX_ASYNC_OUTPUT: usize

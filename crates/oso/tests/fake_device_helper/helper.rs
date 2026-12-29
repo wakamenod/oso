@@ -1,4 +1,4 @@
-//! oso's fake device helper, for tests only (ADR 0357, steps 2 to 4): it speaks the device
+//! oso's fake device helper, for tests only (ADR 0357, steps 2 to 5): it speaks the device
 //! helper's protocol over its descriptor 3, with a made-up picture, and reaches no simulator. A
 //! binary of dev builds only, so it never ships (`just release-safety`).
 //!
@@ -13,6 +13,12 @@
 //! - `off`, `missing`: it says so, and waits for its end. `dies`: it ends at once. `dies-once`: the
 //!   first helper does, and those after it are as with `red`.
 //! - `never-done`: as `red`, and it says of no key that it is done with it.
+//!
+//! What a search of the screen finds is in the file `device-elements`, looked at again and again too
+//! (step 5): the number of things, four in a row, and then what holds of them: `field N`, `cut`, `moves`.
+//! Or `waits`, until it says otherwise, or `missing`, `silent` or `busy`. With no such file there is
+//! nothing to press. `device-still` says of the look before a tap `gone`, `silent` or `waits`; with no such
+//! file the thing is still there. `device-searched` gets a line for each search, look and leave.
 //!
 //! `device-log` beside it gets a line at each start, `started` with its process ID and arguments.
 //! `device-touched` gets one for each touch, as `down 50 25`, its place in hundredths of the
@@ -34,7 +40,9 @@ mod macos {
 
     use oso_device::channel::Channel;
     use oso_device::limits::Layout;
-    use oso_device::message::{Asked, PROTOCOL_VERSION, Told, Words};
+    use oso_device::message::{
+        Asked, NoElements, PART_PLACES, PROTOCOL_VERSION, Part, Place, Point, Told, Words,
+    };
     use oso_platform::control::ControlStream;
     use oso_platform::shared_map::SharedMapWriter;
 
@@ -80,6 +88,106 @@ mod macos {
         log.and_then(|mut log| log.write_all(line.as_bytes()))
     }
 
+    /// The search and the look not answered yet.
+    #[derive(Default)]
+    struct Searches {
+        search: Option<u32>,
+        look: Option<(u32, u16)>,
+    }
+
+    impl Searches {
+        /// Notes `asked` if it is of a search, and whether it was.
+        fn takes(&mut self, asked: &Asked, does: &Path) -> std::io::Result<bool> {
+            let line = match *asked {
+                Asked::Elements { search } => {
+                    self.search = Some(search);
+                    "search".to_owned()
+                }
+                Asked::Still { search, at } => {
+                    self.look = Some((search, at));
+                    format!("look {at}")
+                }
+                Asked::Leave { .. } => "leave".to_owned(),
+                _ => return Ok(false),
+            };
+            let log = std::fs::File::options()
+                .create(true)
+                .append(true)
+                .open(does.with_file_name("device-searched"));
+            log.and_then(|mut log| writeln!(log, "{line}"))?;
+            Ok(true)
+        }
+
+        /// Answers what the files say an answer to.
+        fn answer(&mut self, channel: &Channel, does: &Path) -> std::io::Result<()> {
+            let word =
+                |name| std::fs::read_to_string(does.with_file_name(name)).unwrap_or_default();
+            if let Some((search, at)) = self.look {
+                let there = match word("device-still").trim() {
+                    "waits" => return Ok(()),
+                    "gone" => Some(false),
+                    "silent" => None,
+                    _ => Some(true),
+                };
+                self.look = None;
+                channel.tell(&Told::Still { search, at, there })?;
+            }
+            let Some(search) = self.search else {
+                return Ok(());
+            };
+            let found = word("device-elements");
+            if found.trim() == "waits" {
+                return Ok(());
+            }
+            self.search = None;
+            for part in parts(found.trim()) {
+                channel.tell(&Told::Elements { search, part })?;
+            }
+            Ok(())
+        }
+    }
+
+    /// What a search tells whose file says `found`.
+    fn parts(found: &str) -> Vec<Part> {
+        let none = match found {
+            "missing" => Some(NoElements::Missing),
+            "silent" => Some(NoElements::Silent),
+            "busy" => Some(NoElements::Busy),
+            _ => None,
+        };
+        if let Some(why) = none {
+            return vec![Part::None(why)];
+        }
+        let words: Vec<&str> = found.split_whitespace().collect();
+        let number = |at: usize| words.get(at).and_then(|word| word.parse::<u16>().ok());
+        let field = (words.iter().position(|word| *word == "field")).and_then(|at| number(at + 1));
+        let places: Vec<Place> = (0..number(0).unwrap_or(0))
+            .filter_map(|n| {
+                // In hundredths of the screen: the middle of the first is at 11, 7.
+                let part = |of: u16| of * 655;
+                let (left, top) = (5 + n % 4 * 25, 5 + n / 4 * 10);
+                let from = Point {
+                    x: part(left),
+                    y: part(top),
+                };
+                let to = Point {
+                    x: part(left + 12),
+                    y: part(top + 4),
+                };
+                Place::new(from, to, Some(n) == field)
+            })
+            .collect();
+        let mut chunks: Vec<Vec<Place>> =
+            places.chunks(PART_PLACES).map(<[Place]>::to_vec).collect();
+        let last = chunks.pop().unwrap_or_default();
+        let last = Part::Last {
+            places: last,
+            whole: !words.contains(&"cut"),
+            moved: words.contains(&"moves"),
+        };
+        chunks.into_iter().map(Part::More).chain([last]).collect()
+    }
+
     fn serve(does: &Path, touched: &Path, first: bool) -> std::io::Result<()> {
         let channel = Channel::new(ControlStream::inherited()?)?;
         let reader = Channel::new(channel.stream().try_clone()?)?;
@@ -92,7 +200,9 @@ mod macos {
         let mut free = [true; 3];
         let mut grey = 0;
         let mut hands = None;
+        let mut searches = Searches::default();
         loop {
+            searches.answer(&channel, does)?;
             let word = std::fs::read_to_string(does).unwrap_or_default();
             let takes = word.trim() != "no-touch";
             if hands.replace(takes) != Some(takes) {
@@ -146,6 +256,7 @@ mod macos {
             }
             match news.recv_timeout(PACE) {
                 Ok((Asked::Free { place }, _)) => free[usize::from(place)] = true,
+                Ok((asked, _)) if searches.takes(&asked, does)? => {}
                 Ok((asked, _)) => {
                     note(&asked, touched)?;
                     if matches!(asked, Asked::Key(_)) && word.trim() != "never-done" {

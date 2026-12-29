@@ -13,6 +13,8 @@
 //! - A key goes to the picture of its run too, unless the keys that waited were dropped since it was
 //!   sent, which holds also for those that wait here. Up to which number the helper is done is
 //!   told, and no key.
+//! - What can be pressed on a device is searched for by its helper (step 5): what comes of it is told
+//!   once, by the number of the search.
 //! - Each picture asked for has a number, a `run`, which what is told of it names: what comes
 //!   after its device was hidden is known by it.
 
@@ -24,7 +26,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::Duration;
 
 pub(super) use oso_device::client::End;
-use oso_device::client::{Frame, Live, Lives, State, Why};
+use oso_device::client::{Elements, Frame, Live, Lives, State, Why};
 use oso_device::limits::FIRST_FRAME;
 use oso_device::message::{Button, Finger, Point, Typed};
 use oso_platform::process::Executable;
@@ -32,6 +34,10 @@ use oso_render::{LiveFrames, LiveImage, NotWritten};
 
 use super::simctl::Udid;
 use super::touch::Sent;
+use elements::Search;
+pub(super) use elements::{Press, Seen};
+
+mod elements;
 
 /// The helper's name, beside oso.
 const HELPER: &str = "oso-device-helper";
@@ -55,6 +61,8 @@ pub(in crate::app) enum Came<I = LiveImage> {
     Hands(Option<bool>),
     /// The helper is done with the keys up to this number.
     Keys(u64),
+    /// What came of the search of this number.
+    Elements(u64, Seen),
     /// Its helper ended, and starts again.
     Stopped,
     /// It ended, and nothing starts by itself.
@@ -115,6 +123,8 @@ enum Order<I> {
     },
     /// The keys sent before this are dropped.
     Forget(Udid, u64),
+    /// For the search of what can be pressed of this number, on the device of this run.
+    Search(Udid, u64, u64, Press),
     /// There is news of a helper, or a buffer is free.
     Look,
     Leave,
@@ -187,6 +197,10 @@ impl Frames {
         });
     }
 
+    pub(super) fn search(&self, udid: Udid, run: u64, number: u64, press: Press) {
+        let _ = self.0.send(Order::Search(udid, run, number, press));
+    }
+
     pub(super) fn forget(&self, udid: Udid, run: u64) {
         self.1.fetch_add(1, Ordering::Release);
         let _ = self.0.send(Order::Forget(udid, run));
@@ -214,6 +228,11 @@ trait Pictures {
     /// How many keys the helper that runs is not done with.
     fn keys_wait(&self) -> u64;
     fn forget_keys(&self);
+    fn find_elements(&self) -> Option<u32>;
+    fn elements(&self, search: u32) -> Option<Elements>;
+    fn look_at(&self, search: u32, at: u16) -> bool;
+    fn look(&self, search: u32) -> Option<elements::Look>;
+    fn leave_elements(&self, search: u32);
 }
 
 impl Pictures for Live {
@@ -253,6 +272,26 @@ impl Pictures for Live {
 
     fn forget_keys(&self) {
         self.forget_keys();
+    }
+
+    fn find_elements(&self) -> Option<u32> {
+        self.find_elements()
+    }
+
+    fn elements(&self, search: u32) -> Option<Elements> {
+        self.elements(search)
+    }
+
+    fn look_at(&self, search: u32, at: u16) -> bool {
+        self.look_at(search, at)
+    }
+
+    fn look(&self, search: u32) -> Option<elements::Look> {
+        self.look(search)
+    }
+
+    fn leave_elements(&self, search: u32) {
+        self.leave_elements(search);
     }
 }
 
@@ -313,6 +352,7 @@ struct Feed<I> {
     hands: Option<bool>,
     /// The number of the last key that came, and up to which the helper is done, as last told.
     keys: (u64, u64),
+    search: Option<Search>,
     /// Frames come: its helper was not said to have stopped since the last.
     moving: bool,
 }
@@ -429,6 +469,11 @@ impl<I> Serving<I> {
                             feed.pictures.forget_keys();
                         }
                     }
+                    Order::Search(udid, run, number, press) => {
+                        if let Some(feed) = self.feed_mut(&udid, run) {
+                            feed.searches(number, press);
+                        }
+                    }
                     Order::Show { udid, run, write } => self.show(udid, run, write),
                     Order::Hide(udid) => self.feeds.retain(|feed| feed.udid != udid),
                     Order::Look => {}
@@ -453,6 +498,7 @@ impl<I> Serving<I> {
                 written: None,
                 hands: None,
                 keys: (0, 0),
+                search: None,
                 moving: false,
             }),
             Err(ended) => {
@@ -484,6 +530,9 @@ impl<I> Serving<I> {
             let hands = feed.pictures.hands();
             if std::mem::replace(&mut feed.hands, hands) != hands {
                 tell(feed.udid.clone(), feed.run, Came::Hands(hands));
+            }
+            if let Some((number, seen)) = feed.found() {
+                tell(feed.udid.clone(), feed.run, Came::Elements(number, seen));
             }
             let came = match feed.look() {
                 Look::Nothing => None,
