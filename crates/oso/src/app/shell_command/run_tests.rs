@@ -185,6 +185,7 @@ fn a_named_program_gets_its_words_with_no_shell_and_only_while_trusted() {
             words: vec!["$HOME;".to_owned(), "a b".to_owned()],
             tests: None,
             builds: None,
+            then: None,
             trust: trust.clone(),
             trusted: Vec::new(),
         },
@@ -217,6 +218,7 @@ fn a_run_of_tests_is_read_as_it_is_shown() {
                 module: "ex.com/m".into(),
             }),
             builds: None,
+            then: None,
             trust: TrustedRoot::for_tests(base.clone()),
             trusted: Vec::new(),
         },
@@ -279,6 +281,7 @@ fn a_project_s_python_starts_by_its_link_and_only_if_it_passes_the_check() {
             words: vec!["-m".into(), "pytest".into()],
             tests: None,
             builds: None,
+            then: None,
             trust: TrustedRoot::for_tests(root.clone()),
             trusted: Vec::new(),
         },
@@ -317,6 +320,7 @@ fn a_build_of_cargo_s_is_read_and_its_machine_lines_are_not_shown() {
             words: vec![written.to_owned()],
             tests: None,
             builds: Some("CARGO_PROFILE_DEV_DEBUG".to_owned()),
+            then: None,
             trust: TrustedRoot::for_tests(base.clone()),
             trusted: Vec::new(),
         },
@@ -364,6 +368,7 @@ fn a_build_of_cargo_s_gets_its_variable() {
                 words: Vec::new(),
                 tests: None,
                 builds,
+                then: None,
                 trust: TrustedRoot::for_tests(base.clone()),
                 trusted: Vec::new(),
             },
@@ -407,6 +412,7 @@ exec /bin/bash -c '
                 words: vec![seconds.into(), went_on.display().to_string()],
                 tests: None,
                 builds: None,
+                then: None,
                 trust: TrustedRoot::for_tests(root.clone()),
                 trusted: Vec::new(),
             },
@@ -463,4 +469,88 @@ fn only_swift_is_stopped_as_swift() {
     }
     assert!(!is_swift(&Program::Named("cargo")));
     assert!(!is_swift(&Program::Python(Python::OnPath)));
+}
+
+/// A second program runs in the same run, its output after the first's, only if the first ended well.
+#[test]
+fn a_second_program_runs_only_after_a_good_end_of_the_first() {
+    let base = std::env::temp_dir().canonicalize().unwrap();
+    let base = base.join(format!("oso-run-second-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(base.join("w")).unwrap();
+    let first = base.join("first");
+    crate::loopback::script::write(&first, "#!/bin/sh\necho first\nsleep $2\nexit $1\n");
+    let trust = TrustedRoot::for_tests(base.join("w"));
+    let asked = |code: &str, seconds: &str| Start {
+        what: What::Named {
+            program: Program::Own(first.display().to_string()),
+            words: vec![code.into(), seconds.into()],
+            tests: None,
+            builds: None,
+            then: Some(&("echo", &["$HOME;", "second"])),
+            trust: trust.clone(),
+            trusted: Vec::new(),
+        },
+        directory: base.join("w"),
+        ..start("", true)
+    };
+    let (text, end, _, _) = ran(&asked("0", "0"), None);
+    assert_eq!(
+        (text.as_str(), end),
+        ("first\n$HOME; second\n", End::Code(0))
+    );
+    let (text, end, _, _) = ran(&asked("3", "0"), None);
+    assert_eq!((text.as_str(), end), ("first\n", End::Code(3)));
+    // Stopped in the first, nothing follows.
+    let stop = Some((Duration::from_millis(300), Control::Stop));
+    let (text, end, _, _) = ran(&asked("0", "60"), stop);
+    assert!(!text.contains("second"), "{text}");
+    assert_eq!(end, End::Stopped);
+    // The trust is looked at again before the second.
+    let start = asked("0", "2");
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            std::thread::sleep(Duration::from_secs(1));
+            trust.revoke();
+        });
+        let (text, end, _, _) = ran(&start, None);
+        assert!(!text.contains("second"), "{text}");
+        assert!(
+            matches!(&end, End::Failed(why) if why.contains("no longer trusted")),
+            "{end:?}"
+        );
+    });
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// A stop reaches the second program as it does the first.
+#[test]
+fn a_stop_reaches_the_second_program() {
+    let base = std::env::temp_dir().canonicalize().unwrap();
+    let start = Start {
+        what: What::Named {
+            program: Program::Named("echo"),
+            words: vec!["first".into()],
+            tests: None,
+            builds: None,
+            then: Some(&("sleep", &["60"])),
+            trust: TrustedRoot::for_tests(base.clone()),
+            trusted: Vec::new(),
+        },
+        directory: base,
+        ..start("", true)
+    };
+    let (controls, taken) = mpsc::channel();
+    let shared = Shared::default();
+    let ends = std::sync::Mutex::new(None);
+    run(&start, &taken, &shared, &|event| {
+        shared.in_flight.store(0, Ordering::SeqCst);
+        match event {
+            ShellEvent::Output { .. } => controls.send(Control::Stop).unwrap(),
+            ShellEvent::Ended { end, .. } => *ends.lock().unwrap() = Some(end),
+            ShellEvent::Tick { .. } => {}
+        }
+        true
+    });
+    assert_eq!(ends.into_inner().unwrap(), Some(End::Stopped));
 }

@@ -50,6 +50,7 @@ use crate::commands::runs::{COMPILE, REPLACE};
 pub(in crate::app) mod built;
 mod choose;
 pub(in crate::app) mod clock;
+mod cmake;
 mod dart;
 mod debugged;
 mod ended;
@@ -81,8 +82,8 @@ use list::Listing;
 pub(crate) use list::RunListed;
 use moved::At;
 pub(crate) use offered::RowsRead;
-pub(super) use offered::bytes_of;
 use offered::{Offered, Ran, Row};
+pub(super) use offered::{Step, bytes_of};
 use places::Want;
 pub(crate) use results::Results;
 use shown::AtFailure;
@@ -312,6 +313,7 @@ impl App {
                     words: row.words.clone(),
                     tests: row.tests.clone(),
                     builds: row.builds.clone(),
+                    then: row.then,
                     trust,
                 }
             }

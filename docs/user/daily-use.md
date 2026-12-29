@@ -2141,7 +2141,7 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
   match: `C-n` moves to a row. oso forgets them when it ends, and never lists one that you yanked a secret into.
 - **In a project you trust,** the commands that its files name come below: the recipes of a `justfile`, the targets of a
   `Makefile`, the scripts of `package.json`, and the build and tests of cargo, go and swift. The row is just what runs.
-- **Tests** of Rust, Go, Python, Ruby, JavaScript, Dart and Swift run by those languages' own tools, only in a project you trust. The first time in a project oso shows the command, and
+- **Tests** of Rust, Go, Python, Ruby, JavaScript, Dart, Swift and C or C++ run by those languages' own tools, only in a project you trust. The first time in a project oso shows the command, and
   `RET` runs it; `C-u C-c c t` always shows it. With no test at the cursor or above it, the test command that ran last runs
   again, so you can mend the code and press `C-c c t` there. The end says what ran: `a::tests::adds passed`, `2 failed, 14 passed`
   or `No test ran: 1 ignored`. In Rust a file's tests are those whose path has the file's module, so those of `ba::x` run with `a`'s.
@@ -2160,6 +2160,10 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
   file must be in `Tests/TARGET/`. A test with its name in backquotes is not run at the cursor: `C-c c f` runs the file. Stopping
   can take up to 30 s, as `swift` ends the tests itself; **stop it a second time, and a test that hangs may go on without it.** So may
   one of a `swift test` that you typed, or that a recipe runs. The tests of an Xcode project with no `Package.swift` are not run.
+- **The tests of a CMake project**, for C and C++, run by `C-c c a`: `cmake --build build`, then `ctest` if that went well. The project must be
+  set up in `build/` first, with `cmake -B build`; oso says so if it is not. A build may get what the project depends on. The name of a
+  test is only in CMake's files, so none runs at the cursor or by its file. A failure has a place if the test's program wrote one. A
+  build with several configurations, as Xcode's, runs nothing here: `C-c c c` runs a command.
 - **Your own commands** can take the place of these: see [Your own test commands](#your-own-test-commands).
 - **A test whose name is made as it runs,** such as `it "each #{n}"`, is not run at the cursor: oso says so, and `C-c c f` runs the file.
 - **When tests end,** `*tests: NAME*` takes the output's place: how many failed and passed, and of each test that failed its name,

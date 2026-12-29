@@ -26,7 +26,7 @@ use super::program::Program;
 use super::results::TestTool;
 use super::test_command::{Not, TestCommand, Which, test_command};
 use super::{App, Asked, NOT_TRUSTED, UserEvent};
-use super::{dart, node, own, python, ruby, swift};
+use super::{cmake, dart, node, own, python, ruby, swift};
 use crate::commands::runs::COMPILE;
 use crate::config::{Flutter, OwnCommand, RunSettings};
 
@@ -280,18 +280,22 @@ fn found(
     let of_ruby = || ruby::command(root, &real, file, which, line);
     let of_dart = || dart::command(root, &real, file, which, (flutter, trusted));
     let of_swift = || swift::command(root, &real, file, which);
+    let of_cmake = || cmake::command(root, &real, file, which);
+    let is_cmake = || cmake::is_project(root, &real, file);
     let (command, tests) = match test_command(root, file, which, &there) {
         _ if is_of("py") => of_python()?,
         _ if is_of("rb") => of_ruby()?,
         _ if node::is_script(file) => of_node()?,
         _ if dart::is_dart(file) => of_dart()?,
         _ if swift::is_swift(file) => of_swift()?,
+        _ if cmake::is_c(mode) && is_cmake() => of_cmake()?,
         // A file of no language's asks for all of the project's.
         Err(Not::Package) if python::is_project(root, &real, file) => of_python()?,
         Err(Not::Package) if ruby::project(root, &real, file).is_some() => of_ruby()?,
         Err(Not::Package) if node::project(root, file).is_some() => of_node()?,
         Err(Not::Package) if dart::project(root, file).is_some() => of_dart()?,
         Err(Not::Package) if swift::project(root, &real, file).is_some() => of_swift()?,
+        Err(Not::Package) if is_cmake() => of_cmake()?,
         command => {
             let command = command?;
             let tests = tool_of(&command, &real)?;
@@ -299,7 +303,11 @@ fn found(
         }
     };
     let one = one_of(wanted, Some(&tests));
+    let after = (tests == TestTool::Ctest).then_some(cmake::TESTS);
     let mut row = Row::of_tests(root, command, tests).ok_or(Not::Unclear)?;
+    if let Some(step) = after {
+        row = row.followed_by(step);
+    }
     row.one = one;
     Ok(row)
 }
@@ -351,10 +359,10 @@ fn tool_of(command: &TestCommand, real: &Path) -> Result<TestTool, Not> {
 fn why(not: Not) -> String {
     let why = match not {
         Not::Language => {
-            "oso runs the tests of Rust, Go, Python, Ruby, JavaScript, Dart and Swift files"
+            "oso runs the tests of Rust, Go, Python, Ruby, JavaScript, Dart and Swift files, and CMake's by C-c c a"
         }
         Not::Package => {
-            "No Cargo.toml, go.mod, package.json, pubspec.yaml, Package.swift, or file of a Python or Ruby project is above this file"
+            "No Cargo.toml, go.mod, package.json, pubspec.yaml, Package.swift, CMakeLists.txt, or file of a Python or Ruby project is above this file"
         }
         Not::Tests => "This file has no tests",
         Not::Unclear => {

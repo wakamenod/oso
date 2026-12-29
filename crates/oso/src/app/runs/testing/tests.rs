@@ -253,3 +253,30 @@ fn a_swift_row_says_its_pattern_quoted_and_its_test_as_a_person_would() {
     let all = project.row("a/notes.md", &Wanted::All).unwrap();
     assert_eq!(all.text, "cd a && swift test");
 }
+
+/// The row says both programs, and a C file's own tests are not known.
+#[test]
+fn a_row_of_cmake_s_says_the_build_and_the_tests_after_it() {
+    let project = Project::new("cmake", &[("a/CMakeLists.txt", ""), ("a/src/x.c", "")]);
+    let home = project.0.join("a");
+    let cache = format!(
+        "CMAKE_GENERATOR:INTERNAL=Ninja\nCMAKE_HOME_DIRECTORY:INTERNAL={}\n",
+        home.display()
+    );
+    std::fs::create_dir(home.join("build")).unwrap();
+    std::fs::write(home.join("build/CMakeCache.txt"), cache).unwrap();
+    let shown = "cd a && cmake --build build && ctest --test-dir build --output-on-failure";
+    for file in ["a/src/x.c", "a/CMakeLists.txt"] {
+        let row = project.row(file, &Wanted::All).unwrap();
+        assert_eq!(row.text, shown);
+        assert_eq!(row.file, "CMakeLists.txt, may get packages");
+        assert_eq!(row.then.map(|(program, _)| *program), Some("ctest"));
+    }
+    let of_file = found(
+        &project.0,
+        (&home.join("src/x.c"), Mode::C),
+        &Wanted::File(Vec::new()),
+        (&RunSettings::default(), &Flutter::default(), &[]),
+    );
+    assert!(why(of_file.unwrap_err()).contains("C-c c a runs all"));
+}

@@ -13,6 +13,7 @@ use super::config::set_mode;
 use super::harness::{App, Scratch};
 use super::starts::{project, record_line};
 
+mod cmake;
 mod own;
 mod swift;
 
@@ -85,11 +86,14 @@ impl Flow {
         let node = scratch.path().join("bin/node");
         // The flow with Swift's tests writes it.
         let swift = scratch.path().join("bin/swift");
+        // The flow with CMake's tests writes it.
+        let cmake = scratch.path().join("bin/cmake");
         let fvm = scratch.path().join("fvm");
         let set = [
             ("OSO_DEV_CARGO", cargo.as_os_str()),
             ("OSO_DEV_NODE", node.as_os_str()),
             ("OSO_DEV_SWIFT", swift.as_os_str()),
+            ("OSO_DEV_CMAKE", cmake.as_os_str()),
             // The flow with Dart's tests makes it.
             ("FVM_CACHE_PATH", fvm.as_os_str()),
             // Only `[run] env` hands it on.
