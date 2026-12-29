@@ -28,8 +28,9 @@ fn asks_of(state: &Value, tool: &str) -> bool {
 }
 
 /// Sends `key` to the line at once, again only while it says that no frame showed it yet: whatever else
-/// it says of the last one.
-fn press(app: &mut App, key: &str) -> Value {
+/// it says of the last one. The pauses between let a frame come: oso draws once nothing it was sent
+/// waits, and a next request that comes while it still works after the last holds that back.
+pub(super) fn press(app: &mut App, key: &str) -> Value {
     let started = Instant::now();
     loop {
         app.send_keys(key);
@@ -38,6 +39,7 @@ fn press(app: &mut App, key: &str) -> Value {
             return state;
         }
         assert!(started.elapsed() < Duration::from_secs(20), "{state}");
+        thread::sleep(Duration::from_millis(50));
     }
 }
 
