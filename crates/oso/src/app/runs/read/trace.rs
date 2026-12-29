@@ -5,7 +5,7 @@
 //!
 //! - **A trace** is told by its first line, or by the form of its calls, and ends at the first line
 //!   that is none of it. Each call's place is one of the same failure's.
-//! - Python tells the call that failed last; Node, Java, Ruby and Go tell it first. A Rust
+//! - Python tells the call that failed last; Node, Java, Ruby, Go and Dart tell it first. A Rust
 //!   backtrace's calls are notes, as the panic's own line has named its place.
 //! - Of one trace, the first [`MAX_CALLS`] calls count, but all of Python's, whose last counts
 //!   most.
@@ -31,6 +31,8 @@ enum Kind {
     Ruby,
     /// A goroutine's, up to an empty line; one that did not fail is not `running`.
     Go { running: bool },
+    /// Dart's, as itself or its `test` package writes them.
+    Dart,
     /// A Rust backtrace.
     Rust,
 }
@@ -126,6 +128,8 @@ fn begins(words: &str, column: usize) -> Option<Kind> {
         Some(Kind::At)
     } else if is_ruby(words) {
         Some(Kind::Ruby)
+    } else if is_dart(words) {
+        Some(Kind::Dart)
     } else {
         None
     }
@@ -137,6 +141,7 @@ fn goes_on(kind: Kind, words: &str, column: usize) -> bool {
         Kind::Python(head) => !words.trim_end().is_empty() && column > head,
         Kind::At => is_at(words) || words.starts_with("Caused by: ") || words.starts_with("... "),
         Kind::Ruby => is_ruby(words),
+        Kind::Dart => is_dart(words) || words.contains("asynchronous gap"),
         Kind::Go { .. } => !words.trim_end().is_empty() && !words.starts_with("goroutine "),
         Kind::Rust => {
             words.starts_with("at ")
@@ -154,6 +159,23 @@ fn is_at(words: &str) -> bool {
 /// Whether `words` are a call as Ruby writes it.
 fn is_ruby(words: &str) -> bool {
     words.contains(":in '") || words.contains(":in `")
+}
+
+/// Whether `words` are a call as Dart or its `test` package writes it: `#0  NAME (ADDRESS:LINE:COLUMN)`,
+/// `PATH LINE:COLUMN  NAME`, or with no line for calls in a package that are told as one.
+fn is_dart(words: &str) -> bool {
+    let of_others = ["package:", "dart:"];
+    if words.starts_with('#') {
+        return words.contains(".dart:") || words.contains("(dart:");
+    }
+    let Some((file, _)) = words.split_once("  ") else {
+        return false;
+    };
+    let numbers = |text: &str| text.bytes().all(|b| b.is_ascii_digit() || b == b':');
+    match file.rsplit_once(".dart ") {
+        Some((_, place)) => place.contains(':') && numbers(place),
+        None => !file.contains(' ') && of_others.iter().any(|of| file.starts_with(of)),
+    }
 }
 
 #[cfg(test)]

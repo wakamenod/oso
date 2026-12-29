@@ -75,9 +75,12 @@ impl Flow {
         set_mode(&cargo, 0o755);
         // The flow with Node's tests writes it.
         let node = scratch.path().join("bin/node");
+        let fvm = scratch.path().join("fvm");
         let set = [
             ("OSO_DEV_CARGO", cargo.as_os_str()),
             ("OSO_DEV_NODE", node.as_os_str()),
+            // The flow with Dart's tests makes it.
+            ("FVM_CACHE_PATH", fvm.as_os_str()),
         ];
         let mut app = App::start_with_file_config_and_env(&file, scratch.path(), &config, &set);
         app.wait_until_ready();
@@ -407,6 +410,69 @@ fn a_project_s_own_vitest_and_jest_run_its_tests() {
     set_mode(&programs[1], 0o775);
     flow.says_to("C-c c t", "others can change it");
     flow.ran(&[vitest, jest]);
+}
+
+/// The `dart` of the SDK that the project's link leads to runs the tests of a plain package, by the path that
+/// the prompt shows; a failure in its events is gone to. A Flutter package's, and those of a device, run
+/// nothing.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn the_sdk_s_dart_runs_a_plain_package_s_tests() {
+    let mut flow = Flow::new("run-tests-dart", true);
+    let at = flow.scratch.path().display().to_string();
+    let test =
+        r#"{"id":2,"name":"outer adds","suiteID":0,"line":3,"column":5,"url":"package:a/a.dart"}"#;
+    let trace = r"package:matcher  expect\ntest/a_test.dart 4:7  main.<fn>.<fn>\n";
+    let failed = format!(
+        "Resolving dependencies...\n{{\"protocolVersion\":\"0.1.1\",\"type\":\"start\"}}\n\
+         {{\"suite\":{{\"id\":0,\"path\":\"test/a_test.dart\"}},\"type\":\"suite\"}}\n\
+         {{\"test\":{test},\"type\":\"testStart\"}}\n\
+         {{\"testID\":2,\"error\":\"Expected: <2>\",\"stackTrace\":\"{trace}\",\"type\":\"error\"}}\n\
+         {{\"testID\":2,\"result\":\"failure\",\"hidden\":false,\"type\":\"testDone\"}}\n\
+         {{\"success\":false,\"type\":\"done\"}}\n"
+    );
+    flow.scratch.write("failed", failed.as_bytes());
+    // Dart's server is of this program too: it stays, and says nothing.
+    let script = format!(
+        "#!/bin/sh\n[ \"$1\" = test ] || exec cat > /dev/null\necho \"$*\" >> '{at}/asked'\n\
+         cat '{at}/failed'\nexit 1\n"
+    );
+    let sdk = "fvm/versions/9.9.9";
+    let dart = (flow.scratch).write(
+        &format!("{sdk}/bin/cache/dart-sdk/bin/dart"),
+        script.as_bytes(),
+    );
+    set_mode(&dart, 0o755);
+    let link = flow.scratch.path().join("shop/.fvm");
+    std::fs::create_dir(&link).expect("the link's directory");
+    std::os::unix::fs::symlink(flow.scratch.path().join(sdk), link.join("flutter_sdk"))
+        .expect("the link");
+    (flow.scratch).write("shop/app/pubspec.yaml", b"name: app\n");
+    let text = "void main() {\n  group('outer', () {\n    test('adds', () {\n      expect(1, 2);\n    });\n  });\n}\n";
+    flow.visit("shop/app/test/a_test.dart", text);
+    flow.app.send_keys("C-n C-n C-n");
+    let dart = dart.canonicalize().expect("the stand-in");
+    let words = "test '--reporter=json' '--name=^outer adds$' test/a_test.dart";
+    flow.shows("C-c c t", &format!("cd app && {} {words}", dart.display()));
+    flow.app.send_keys("RET");
+    let ran = "test --reporter=json --name=^outer adds$ test/a_test.dart";
+    flow.ran(&[ran]);
+    flow.app
+        .wait_for("the run's window", |state| windows(state) == 2);
+    flow.app.send_keys("C-x o");
+    flow.at("the failure", TESTS, 3);
+    flow.app.send_keys("RET");
+    flow.at("the line that failed", "a_test.dart", 3);
+
+    flow.visit("shop/app/integration_test/b_test.dart", text);
+    flow.says_to("C-c c f", "run on a device; C-c c c");
+    (flow.scratch).write(
+        "shop/app/pubspec.yaml",
+        b"dependencies:\n  flutter:\n    sdk: flutter\n",
+    );
+    flow.visit("shop/app/test/c_test.dart", text);
+    flow.says_to("C-c c f", "does not run a Flutter package's tests yet");
+    flow.ran(&[ran]);
 }
 
 const PYTHON: &str = "import unittest\n\nclass Adds(unittest.TestCase):\n    def test_a(self):\n        self.fail()\n";

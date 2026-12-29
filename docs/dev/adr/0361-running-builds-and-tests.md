@@ -417,13 +417,35 @@ Built on 2026-12-29. Nothing runs them yet, and in a Dart file the keys for test
   lines in three quotes, or no literal at all.
 - **Not seen:** a computed name with a function named elsewhere, a call through an import's prefix, as `t.test`, and tests that another function makes.
 
+## Step 6b, as built: the tests of a plain Dart package
+
+Built on 2026-12-29, **from the tool's source and its protocol's description alone: no `dart` was run.** The author, 2026-12-29: the
+test at the cursor runs by its whole name; files in `integration_test/` run nothing; and the tool gets packages itself, which the first
+prompt says. The first two are not what ADR 0343 planned. A trial with a real SDK is to come, and mends what it shows.
+
+- **The program** is the SDK's own `dart`, found as Dart's server is, and looked for again right before the start. If it is at another
+  path by then, nothing runs. The prompt shows its path, and beside it `pubspec.yaml, may get packages`.
+- **The command** runs in the nearest directory with a `pubspec.yaml`: `dart test --reporter=json '--name=^outer adds$' test/a_test.dart`.
+  Two tests of one whole name both run.
+- **A Flutter package** is one whose `pubspec.yaml` has `sdk: flutter` for a dependency, read by lines. oso says that it does not run
+  its tests yet, and names `C-c c c`; so it does for a file in `integration_test/` of any package.
+- **A path** has a command only if it holds letters, digits, blanks and `_ - . ~ + @ , = ( )`: the tool reads it as an address.
+- **The output shown** is the text in the events, with a line `error in NAME` before each error, which oso adds.
+- **How a test ended counts,** not that an error was told: one tried again may pass. An error after a test had passed makes it a failed one.
+- **A run passed only if** the tool said so in its last event and ended with 0. Without that event it is `ended early`. Code 79 is `No test ran`.
+- **A failure's place** is the first call in the test's own file, else where the test begins, which oso adds as a line `(the test)`.
+- **What rests on the source alone:** the form of the calls in a trace, the events and their fields, code 79, how a path and a name are read,
+  that packages are got first, and how a file that does not compile is told.
+- **Not done:** a call in `package:NAME/…` is no place to go to, and nothing runs on Windows.
+
 ## Changes to accepted ADRs
 
 Each holds from the step that builds it.
 
 - **ADR 0138** (step 2): `M-g n` and `M-g p` go by a failed run's errors until it passes or `M-g d` is used (A).
 - **ADR 0343, step 9** (step 6): Flutter's tests are run and shown by this feature, and its Q9 no longer lets agents read
-  their results (A).
+  their results (A). The test at the cursor runs by its whole name, not by its line, and files in `integration_test/` run nothing, not
+  on the chosen device (the author, 2026-12-29).
 
 ## Consequences
 

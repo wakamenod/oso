@@ -963,6 +963,20 @@ features beyond the browser (T11).
   one that begins with `-` gets `./` before it. A test's name stands in a pattern as for Node. This was tried with vitest
   5.1.2 and jest 30.5.2 on macOS.
 
+  **A plain Dart package's tests** run by the `dart` program of the SDK that Dart's server uses, found and checked in the same way
+  (above, "Dart's server comes from"), so a link in the project can choose among the SDKs that the version manager has installed, and no
+  other. It is looked for as the command is made, and again right before each start: if it is then at another path than the
+  one the prompt showed, nothing runs. `[flutter] sdk` counts there as it was when the command was made. `pubspec.yaml` tells whether the package is Flutter's, whose tests run nothing yet; it is only read.
+  Nothing runs for a file in `integration_test/`, nor on Windows.
+
+  **A run may reach the network:** `dart test` gets the package's dependencies first if they are not up to date, and may then change
+  `pubspec.lock`. The prompt of the first time says `may get packages`. It gets the variables that `M-&` does, and `PUB_CACHE` and
+  `PUB_HOSTED_URL`. **What this does not stop:** the tests, the packages and `dart_test.yaml` are the project's code or choose what
+  runs, with the person's rights.
+
+  A path runs nothing if it has another sign than letters, digits, blanks and `_ - . ~ + @ , = ( )`; one that begins with `-` gets `./`
+  before it. A test's name stands in a pattern as for Node. **What is said here of `dart` was read in its source, not tried.**
+
   Before it starts, `y` to a question saves the project's unsaved files, as `C-x s` does; that question too is the person's alone.
 
   **The build runs the project's code with the person's rights,** outside any limit an agent works under. An agent that may

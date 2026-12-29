@@ -2089,7 +2089,7 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
   match: `C-n` moves to a row. oso forgets them when it ends, and never lists one that you yanked a secret into.
 - **In a project you trust,** the commands that its files name come below: the recipes of a `justfile`, the targets of a
   `Makefile`, the scripts of `package.json`, and the build and tests of cargo, go and swift. The row is just what runs.
-- **Tests** of Rust, Go, Python, Ruby and JavaScript run by those languages' own tools, only in a project you trust. The first time in a project oso shows the command, and
+- **Tests** of Rust, Go, Python, Ruby, JavaScript and Dart run by those languages' own tools, only in a project you trust. The first time in a project oso shows the command, and
   `RET` runs it; `C-u C-c c t` always shows it. With no test at the cursor or above it, the test command that ran last runs
   again, so you can mend the code and press `C-c c t` there. The end says what ran: `a::tests::adds passed`, `2 failed, 14 passed`
   or `No test ran: 1 ignored`. In Rust a file's tests are those whose path has the file's module, so those of `ba::x` run with `a`'s.
@@ -2102,6 +2102,8 @@ session's worktree, so you can check what an agent wrote. `C-c c` opens a menu o
   more in the script, oso says that it does not know it, and `C-c c c` runs it. If it is `node --test` with files, `C-c c a` runs
   nothing. vitest and jest are the project's own, in `node_modules/.bin`; if others can change one, oso says so and runs nothing.
   **vitest also runs other files whose path holds this file's path,** as `sub/a.test.js` for `a.test.js`; the end says how many files ran.
+- **Dart's tests** run by `dart test` of the SDK that Dart's server uses. It may get the package's dependencies first, as the prompt says.
+  The tests of a Flutter package and files in `integration_test/` are not run: oso says so, and `C-c c c` runs a command.
 - **A test whose name is made as it runs,** such as `it "each #{n}"`, is not run at the cursor: oso says so, and `C-c c f` runs the file.
 - **When tests end,** `*tests: NAME*` takes the output's place: how many failed and passed, and of each test that failed its name,
   its place and the first 8 lines of why. There `n` and `p` go by the tests, and the code beside follows; `RET` goes to the code,

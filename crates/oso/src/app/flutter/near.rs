@@ -40,6 +40,14 @@ impl Near {
         }
     }
 
+    /// What is known of the directory `from`, `trusted` being the roots that the person trusts.
+    pub(in crate::app) fn at(from: &Path, trusted: &[PathBuf]) -> Self {
+        Self {
+            from: Some(from.to_owned()),
+            trusted: trusted.to_vec(),
+        }
+    }
+
     /// The file's directory, its links followed, or `root` when it has none.
     pub(in crate::app) fn directory(&self, root: &Path) -> PathBuf {
         let from = self.from.as_deref().and_then(real);

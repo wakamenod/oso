@@ -42,13 +42,43 @@ fn each_pattern_is_one_the_crate_takes() {
         call,
         made,
         jest,
+        dart: [dart, frame],
         head,
         after,
     } = Patterns::new();
     for pattern in [
-        place, arrow, absolute, python, call, made, jest, head, after,
+        place, arrow, absolute, python, call, made, jest, dart, frame, head, after,
     ] {
         assert!(pattern.is_some());
+    }
+}
+
+/// None in a package or in Dart itself is a place, and prose that ends as one is none.
+#[test]
+fn dart_s_calls_are_places_in_files_alone() {
+    let whole = "#1      main.<anonymous closure> (file:///w/a%20b_test.dart:5:10)";
+    for (call, path) in [
+        ("test/a_test.dart 5:10  main.<fn>", "test/a_test.dart"),
+        (
+            "  a b/(c)_test.dart 5:10       (the test)",
+            "a b/(c)_test.dart",
+        ),
+        (whole, "/w/a b_test.dart"),
+    ] {
+        assert_eq!(named(call), one(path, 5, Some(10), Error), "{call}");
+    }
+    for call in [
+        "package:matcher  expect",
+        "package:a/a.dart 5:10  f",
+        "dart:async/zone.dart 5:10  f",
+        "#0      fail (package:matcher/a.dart:5:10)",
+        "see a.dart 5:10 there",
+    ] {
+        let places = named(call);
+        assert!(
+            places.iter().all(|(path, ..)| path != "a.dart"),
+            "{call}: {places:?}"
+        );
     }
 }
 
