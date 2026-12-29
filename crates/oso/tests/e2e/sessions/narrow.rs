@@ -58,6 +58,20 @@ fn size(state: &Value) -> Option<(usize, usize)> {
     Some((cells("rows")?, cells("columns")?))
 }
 
+/// Whether the session's terminal has the width of its window, the only one that shows it. A split's
+/// halves can differ by a column, and the terminal takes its window's width after a moment: until
+/// then it has the width of the window that showed it before.
+fn settled(state: &Value) -> bool {
+    let id = terminal(state, BUFFER).map(|terminal| &terminal["id"]);
+    let mut shown = (state["windows"].as_array().into_iter().flatten())
+        .filter(|window| id == Some(&window["buffer"]));
+    match (shown.next(), shown.next()) {
+        (Some(window), None) => size(state)
+            .is_some_and(|(_, columns)| window["columns"].as_u64() == Some(columns as u64)),
+        _ => false,
+    }
+}
+
 /// The screen from its first rule on, a dialog or the prompt box, in rows of at most `columns`:
 /// rules cut, and other rows wrapped between words with their indent kept.
 fn wrapped(screen: &str, columns: usize) -> Vec<String> {
@@ -141,7 +155,7 @@ fn a_session_whose_dialogs_wrap_needs_input_until_it_is_answered() {
         state["buffer"]["name"] == BUFFER
     });
     let state = app.wait_for("a narrow terminal", |state| {
-        size(state).is_some_and(|(_, columns)| columns <= wide / 2)
+        settled(state) && size(state).is_some_and(|(_, columns)| columns <= wide / 2)
     });
     let size = size(&state).unwrap();
 
