@@ -285,6 +285,47 @@ fn lock_path() -> std::path::PathBuf {
     std::env::temp_dir().join(format!("oso-lsp-lock-{}", std::process::id()))
 }
 
+/// ADR 0138, Bounds: a question of the server's is answered with none of its choices and its text is
+/// shown, cut and logged as a message's, also before the server's first answer.
+#[test]
+fn a_servers_question_is_shown_and_answered_with_nothing() {
+    let ask = |message: &str| {
+        let params = json!({"type": 1, "message": message, "actions": [{"title": "again"}]});
+        json!({"request": {"method": "window/showMessageRequest", "params": params}})
+    };
+    let first =
+        json!({"capabilities": {"positionEncoding": "utf-8"}, "serverInfo": {"name": "fake"}});
+    let script = json!({"start": [], "log_answers": true, "rules": [
+        {"method": "initialize", "do": [
+            ask("no build fits"), ask(&"x".repeat(3000)), {"reply": first},
+        ]},
+    ]});
+    let mut seen = started("question", &script, open());
+    let answered = |seen: &Seen| {
+        let answers = seen.log.iter();
+        answers
+            .filter_map(|line| line.strip_prefix("stderr: answer: "))
+            .map(|answer| serde_json::from_str::<Value>(answer).unwrap())
+            .collect::<Vec<_>>()
+    };
+    seen.until(LIMIT, |seen| {
+        seen.state() == Some(State::Ready) && answered(seen).len() == 2
+    });
+    assert_eq!(seen.shown[0], (Severity::Error, "no build fits".to_owned()));
+    let at = |part: &str| {
+        seen.log
+            .iter()
+            .position(|line| line.contains(part))
+            .unwrap()
+    };
+    assert!(at("message: no build fits") < at("initialized as fake"));
+    let cut = format!("message: {}", "x".repeat(oso_lsp::limits::SHOWN_BYTES_MAX));
+    assert!(seen.log.contains(&cut), "{:?}", seen.log);
+    for answer in answered(&seen) {
+        assert_eq!(answer.get("result"), Some(&Value::Null), "{answer}");
+    }
+}
+
 #[test]
 fn a_server_starts_answers_and_shuts_down() {
     let mut seen = started(
