@@ -26,8 +26,8 @@ fn model(project: &Project) -> Model {
     }
 }
 
-/// Draws the card on the iPhone, and says what was told meanwhile.
-fn drawn(project: &Project, makes: Option<Model>) -> (Result<PathBuf, Failed>, Vec<&'static str>) {
+/// Draws the card on the iPhone: the picture's text, and what was told meanwhile.
+fn drawn(project: &Project, makes: Option<Model>) -> (Result<String, Failed>, Vec<&'static str>) {
     let job = Job {
         on: On::IPhone,
         makes,
@@ -36,7 +36,7 @@ fn drawn(project: &Project, makes: Option<Model>) -> (Result<PathBuf, Failed>, V
     job_drawn(project, &job)
 }
 
-fn job_drawn(project: &Project, job: &Job) -> (Result<PathBuf, Failed>, Vec<&'static str>) {
+fn job_drawn(project: &Project, job: &Job) -> (Result<String, Failed>, Vec<&'static str>) {
     let told = RefCell::new(Vec::new());
     let tells = |tells| {
         told.borrow_mut().push(match tells {
@@ -45,9 +45,13 @@ fn job_drawn(project: &Project, job: &Job) -> (Result<PathBuf, Failed>, Vec<&'st
             Tells::Quick(..) => "quick",
         });
     };
-    let place = (&project.place, &mut None);
+    // The picture goes with its folder, on a thread, so it is read while that is held.
+    let mut folder = None;
+    let place = (&project.place, &mut folder);
     let drew = draw(job, &project.tools, place, &project.handle, &tells);
-    (drew.map(|new| new.expect("a new one")), told.into_inner())
+    let text = drew.map(|new| fs::read_to_string(new.expect("a new one")).unwrap());
+    drop(folder);
+    (text, told.into_inner())
 }
 
 fn read(project: &Project, name: &str) -> String {
@@ -72,11 +76,7 @@ fn it_is_made_only_after_a_yes_to_that_model_and_stays_on_for_the_next() {
     );
 
     let (picture, told) = drawn(&project, Some(model));
-    assert!(
-        fs::read_to_string(picture.unwrap())
-            .unwrap()
-            .starts_with("oso_preview_")
-    );
+    assert!(picture.unwrap().starts_with("oso_preview_"));
     assert_eq!(told, ["waits", "is on"]);
     // The copy has an ID of its own, and none of the other programs.
     let launched = read(&project, "launched");
@@ -264,6 +264,6 @@ fn a_mac_and_an_iphone_say_apart_what_they_are_not_for() {
     let mac = job_drawn(&project, &project.job(CARD, 0)).0;
     assert_eq!(mac, Err(Failed::NotFor(On::Mac)));
     let key = (String::new(), 0);
-    let ended = super::super::swift::told(&key, mac.map(Some));
+    let ended = super::super::swift::told(&key, mac.map(|_| None));
     assert_eq!(ended, Ended::NotFor(On::Mac));
 }
