@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::ReferenceRow;
-use crate::buffer::Buffer;
+use crate::buffer::{Buffer, BufferId};
 use crate::editor::file_preview::{Lister, PreviewAt, Wanted};
 use crate::editor::visits::VisitColumn;
 use crate::editor::{Editor, Preview};
@@ -74,6 +74,15 @@ impl Editor {
             mentions: self.reads_mentions(host),
             put,
         })
+    }
+
+    /// The host said whether `host`'s session reads the file an `@PATH` names: a list open over its
+    /// composer goes by that too, as one opened before the composer's first frame was told nothing.
+    pub(in crate::editor) fn list_reads_mentions(&mut self, host: BufferId, reads: bool) {
+        let list = (self.reference_list.as_mut()).filter(|list| list.host == Some(host));
+        if let Some(files) = list.and_then(|list| list.files.as_mut()) {
+            files.mentions = reads;
+        }
     }
 
     /// Whether the innermost prompt lists names for a composer with a project's files.
