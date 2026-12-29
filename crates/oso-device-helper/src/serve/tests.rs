@@ -16,10 +16,11 @@ use oso_device::message::{
 use oso_platform::control::ControlStream;
 use oso_platform::shared_map::SharedMap;
 
-use super::{News, NoScreen, Now, Screen, serve};
+use super::{News, NoScreen, Now, SETTLES, Screen, serve_with};
 use crate::search::Service;
 
 mod elements;
+mod settles;
 
 /// What the made-up screen shows, which the test changes, and its picture's number.
 type Shown = Arc<Mutex<(Now, u64)>>;
@@ -107,11 +108,16 @@ struct Oso {
 impl Oso {
     /// With a helper whose device shows `now`, past its hello.
     fn new(now: Now) -> Self {
+        Self::settling(now, SETTLES)
+    }
+
+    /// The same, where a key waits until the finger is up for `settles`.
+    fn settling(now: Now, settles: Duration) -> Self {
         let shown = Arc::new(Mutex::new((now, 1)));
         let hands = Hands::default();
         let service = Asks::default();
         let screen = MadeUp(Arc::clone(&shown), Arc::clone(&hands), Arc::clone(&service));
-        let (channel, news, ended) = start(|| Ok(Box::new(screen)));
+        let (channel, news, ended) = start_with(settles, || Ok(Box::new(screen)));
         Self {
             channel,
             shown,
@@ -185,11 +191,18 @@ fn told(channel: &Channel) -> Told {
 fn start(
     screen: impl FnOnce() -> Result<Box<dyn Screen>, NoScreen> + Send + 'static,
 ) -> (Channel, News, Receiver<()>) {
+    start_with(SETTLES, screen)
+}
+
+fn start_with(
+    settles: Duration,
+    screen: impl FnOnce() -> Result<Box<dyn Screen>, NoScreen> + Send + 'static,
+) -> (Channel, News, Receiver<()>) {
     let (ours, theirs) = ControlStream::pair().unwrap();
     let ((say_news, news), (say_ended, ended)) = (channel(), channel());
     std::thread::spawn(move || {
         let theirs = Channel::new(theirs).unwrap();
-        serve(theirs, move |news| {
+        serve_with(theirs, settles, move |news| {
             say_news.send(news).unwrap();
             screen()
         })

@@ -177,7 +177,7 @@ fn each_end_of_a_search_taps_nothing_and_a_late_answer_shows_nothing() {
     }
     assert!(flow.touched(0).is_empty());
 
-    // Nothing answers: 2 seconds, and it is said.
+    // Nothing answers: 4.5 seconds, and it is said.
     flow.finds("device-elements", "waits");
     flow.app.send_keys("f");
     flow.counts(true);
@@ -197,6 +197,50 @@ fn each_end_of_a_search_taps_nothing_and_a_late_answer_shows_nothing() {
         .run_command("other-window", None)
         .expect("another window");
     assert!(!flow.letters_show());
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn an_app_that_is_slow_to_answer_is_waited_for_and_each_end_still_ends_it() {
+    // Longer than a search that goes as ever.
+    let long = || std::thread::sleep(Duration::from_millis(2500));
+    let mut flow = Flow::new("device-hints-slow", Some("red"));
+    flow.finds("device-elements", "waits");
+    flow.shows(RED);
+    flow.header("live · keys: oso");
+    // What is typed is kept for the field, and the second `f` is text and no second search.
+    flow.app.send_keys("f a q f");
+    long();
+    flow.counts(true);
+    assert!(flow.app.state().get("echo").is_none());
+    flow.searched(&["search"]);
+    flow.finds("device-elements", "3 field 1");
+    let got = flow.touched(4);
+    assert_eq!(got, [SECOND[0], SECOND[1], "key 20", "key 9"]);
+    flow.app.send_keys("C-g");
+    flow.counts(false);
+
+    flow.finds("device-elements", "waits");
+    flow.app.send_keys("f s");
+    long();
+    flow.app.send_keys("C-g");
+    flow.said("Quit");
+    flow.counts(false);
+    flow.searched(&["search", "look 1", "leave", "search", "leave"]);
+    flow.finds("device-elements", "3");
+    std::thread::sleep(Duration::from_millis(200));
+    assert!(!flow.letters_show() && flow.touched(0).is_empty());
+
+    // A screen that turns ends it.
+    flow.finds("device-elements", "waits");
+    flow.app.send_keys("f s");
+    long();
+    flow.counts(true);
+    flow.does("turned");
+    flow.counts(false);
+    flow.finds("device-elements", "3");
+    std::thread::sleep(Duration::from_millis(200));
+    assert!(!flow.letters_show() && flow.touched(0).is_empty());
 }
 
 #[test]

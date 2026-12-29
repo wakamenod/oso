@@ -10,6 +10,8 @@
 //!   first: a search cut short is coarse everywhere, and not blind at the bottom.
 //! - What went, or moved, by the second look says that the screen moves: then all is searched once
 //!   more, in the time that is left. What is covered in its middle is left out.
+//! - An app that says nothing yet is waited for, up to [`FIRST`]. The other limits begin with its
+//!   first word.
 //! - The time is the service's own, so that tests need none.
 
 use std::collections::HashMap;
@@ -17,8 +19,10 @@ use std::time::{Duration, Instant};
 
 use oso_device::message::{MAX_PLACES, Place, Point};
 
-/// How long the way down and the points may take, and how long the whole may.
-const FINDS: Duration = Duration::from_secs(1);
+/// How long the app in front may take to say its first word: the first question to an app can take
+/// longer than all those after it. The whole ends then too.
+const FIRST: Duration = Duration::from_secs(4);
+/// How long the whole may take from there on. The way down and the points have two thirds of it.
 const WHOLE: Duration = Duration::from_millis(1500);
 /// How long the look before a tap may take.
 const LOOKS: Duration = Duration::from_millis(500);
@@ -268,22 +272,30 @@ impl Found {
     }
 }
 
-/// Finds what can be pressed, in [`WHOLE`] at most, until `stopped`.
+/// Finds what can be pressed, in [`WHOLE`] at most once the app in front said a first word, and in
+/// [`FIRST`] at most with that, until `stopped`.
 ///
 /// # Errors
 ///
 /// If the service did not answer before anything was found for sure, or it was stopped.
 pub fn search(service: &mut dyn Service, stopped: &dyn Fn() -> bool) -> Result<Found, Fault> {
+    let last = service.now() + FIRST;
+    let waits = Wait {
+        until: last,
+        stopped,
+    };
+    if let Some(app) = service.front(waits)? {
+        service.element(app, waits)?;
+    }
     let start = service.now();
-    let until = start + WHOLE;
-    let first = round(service, start + FINDS, Wait { until, stopped })?;
+    let until = last.min(start + WHOLE);
+    let finds = |from: Instant| from + (until - from) * 2 / 3;
+    let first = round(service, finds(start), Wait { until, stopped })?;
     let now = service.now();
     if !first.moved || now >= until {
         return Ok(first);
     }
-    // The second look has a third of the time, as at first.
-    let finds = now + (until - now) * 2 / 3;
-    match round(service, finds, Wait { until, stopped }) {
+    match round(service, finds(now), Wait { until, stopped }) {
         Ok(again) if again.whole || !again.things.is_empty() => Ok(again),
         Err(Fault::Stopped) => Err(Fault::Stopped),
         _ => Ok(first),

@@ -603,7 +603,8 @@ choosing that opens Device Hub.
   `iOS Simulator`, which it does if Xcode is there. So a Mac without Xcode gets no call.
 - **Agents:** nothing changes. `flutter-select-device` and `flutter-run` are `Person`.
 
-**Not tried with a real simulator or SDK yet:** that waits for the author.
+**Tried once with a real simulator and SDK** (2026-12-29): `flutter daemon` told of a new simulator by its UDID, as one
+of `apple_ios_simulator`, while it was still turning on. Running an app this way was not tried yet.
 
 ### Step 5: hint letters on the device's elements
 
@@ -640,12 +641,15 @@ accessibility, one question at a time, in this order:
 4. **A second look** at each thing found: whether it is where it was, and whether the point in its middle gives it, or
    something in it. What is covered goes here.
 
-- **The time.** Steps 1 to 3 end after 1 s at most, and the whole after 1.5 s at most, with what is found by then. If
+- **The time.** The app in front has to say a first word, which it is waited for. From then on steps 1 to 3 end after
+  1 s at most, and the whole after 1.5 s at most, with what is found by then. If
   the points were not all asked, or not everything found got its second look, the echo area says `Not the whole screen
-  was searched`; what got no second look has no letter. oso itself waits 2 s, and then says that the device did not
-  answer.
-- **How long it takes is not known yet.** Others measured about 640 ms for some 700 points. An iPhone's screen has about
-  360 of ours, an iPad mini's about 860.
+  was searched`; what got no second look has no letter. **An app that says nothing at all yet is waited for longer,** up
+  to 4 s for the whole (the author, 2026-12-29), as the very first question to an app can take that long. All that holds
+  during the wait holds then too. oso itself waits 4.5 s, and then says that the device did not answer.
+- **How long it took,** tried once on one kind of phone (2026-12-29): about 0.2 s in Settings, 0.3 s in Safari and 0.6
+  to 1.1 s on the home screen. The first search of all got no answer in 1.5 s. An iPhone's screen has about 360 of our
+  points, an iPad mini's about 860.
 - **A question the service does not answer** cannot be taken back, and the service answers it before any later one. So
   the helper starts no other search until that answer came, and `f` says so meanwhile.
 
@@ -693,8 +697,12 @@ accessibility, one question at a time, in this order:
   covered or gives no answer, nothing is tapped, and the echo area says `It moved: nothing was tapped`, or that the
   device did not answer. oso itself waits 1 s for the look. Between it and the tap a screen can still change, as
   between a look and a click by hand.
-- **The tap** is a finger down and up again with no pause between. Whether a device takes that as a tap, and gets the
-  keys that follow it at once into the field, was not tried on one yet.
+- **The tap** is a finger down and up again with no pause between. A device took that as one tap, tried once on one kind
+  of phone (2026-12-29).
+- **A key waits until the finger is up for 300 ms.** In that trial the keys sent right behind the tap were lost, though
+  the field had the focus, and those 100 ms later arrived. The helper holds the key back, and what oso asks for after
+  it, so the order stays. Pictures go on, and `C-g` drops the key. This holds for every finger that comes up, by the
+  letters or by the mouse. A key typed later waits for nothing.
 
 **A text field**
 
@@ -741,14 +749,16 @@ command, and are in no log, echo area, recent keys or dev socket.
 
 **Not known, and to be tried on a real simulator with the author's word:**
 
-- **Whether asking turns the simulator's own accessibility on, and leaves it on.** That could change how its apps act.
-  oso itself writes no setting in the device. If asking does it, the author decides whether the step stays as it is.
-- Whether the service answers the helper, and an app that was running before the first question.
-- How long a search takes, and what the service does while an app is busy or stopped in a debugger.
+- Whether the look right before the tap goes as it should: the one trial did not ask for it.
+- What the service does while an app is busy or stopped in a debugger.
 - In which way round places come from a device on its side.
 - Which kinds real apps give, Flutter's among them. Its engine always tells its elements on a simulator, as its source
   says (read on 2026-12-29).
-- Whether keys sent right after the tap arrive, or the field needs a moment first.
+- Whether 300 ms are enough for the field of every app.
+
+**Tried once on a real simulator, one kind of phone** (2026-12-29): the service answers the helper, also for an app that
+ran before the first question. Asking left the simulator's accessibility settings as they were: there were none before,
+during or after.
 
 **Not in this step:** a long press or a scroll by letters, and choosing by an element's name.
 

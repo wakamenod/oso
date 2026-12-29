@@ -24,16 +24,20 @@
 //!   begun. The thread that reads sees that, so it holds also while a call of the screen's hangs.
 //!   oso is told of each key once this is done with it, pressed or dropped. No key is written
 //!   anywhere.
+//! - The first key after a tap waits until the finger is up for [`SETTLES`]: a field that was just
+//!   tapped takes none at once. What is asked for after it waits too, but the memory's places that
+//!   come back: so pictures go on.
 //! - A thread that cannot start, or panics, ends the channel, with its reason. The channel has a lock
 //!   of its own for that, held for a write alone: the screen's may be held by a call that hangs.
 //! - The helper goes when its channel ends, whatever hangs, within [`LEAVE`]. After it said that the
 //!   device is off, or why there is no picture, it waits for that.
 
+use std::collections::VecDeque;
 use std::io;
 use std::os::fd::OwnedFd;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak, mpsc};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use oso_device::channel::Channel;
 use oso_device::limits::{Layout, PLACES};
@@ -47,6 +51,11 @@ use crate::search::Service;
 
 /// How long the screen has to let go of its device once the channel ended.
 const LEAVE: Duration = Duration::from_millis(500);
+/// How long the finger is up before a key is pressed. On a real simulator the keys right behind a
+/// tap were lost, and those 100 ms after it arrived (ADR 0357, step 5).
+const SETTLES: Duration = Duration::from_millis(300);
+/// How often it is looked meanwhile whether the key is still wanted.
+const SLICE: Duration = Duration::from_millis(10);
 
 /// What a [`Screen`] shows now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -136,6 +145,15 @@ pub fn serve(
     channel: Channel,
     start: impl FnOnce(News) -> Result<Box<dyn Screen>, NoScreen> + Send + 'static,
 ) -> io::Result<()> {
+    serve_with(channel, SETTLES, start)
+}
+
+/// [`serve`], where a finger is up for `settles` before a key is pressed.
+fn serve_with(
+    channel: Channel,
+    settles: Duration,
+    start: impl FnOnce(News) -> Result<Box<dyn Screen>, NoScreen> + Send + 'static,
+) -> io::Result<()> {
     let reader = Channel::new(channel.stream().try_clone()?)?;
     channel.tell(&Told::Hello {
         version: PROTOCOL_VERSION,
@@ -153,6 +171,8 @@ pub fn serve(
         memory: None,
         hands: None,
         finger: None,
+        lifted: None,
+        settles,
         over: false,
     }));
     let starts = Arc::downgrade(&serving);
@@ -174,13 +194,7 @@ pub fn serve(
         std::thread::Builder::new().spawn(move || {
             let _falls = its_fall;
             does_what_is_asked(&serving, asks, &searches, &left, &forgot);
-            let mut ended = lock(&serving);
-            ended.over = true;
-            ended.lift();
-            let screen = ended.screen.take();
-            // Its end may wait for news under way, which waits for the lock: so not under it.
-            drop(ended);
-            drop(screen);
+            ends(&serving);
             let _ = say_gone.send(());
         })
     });
@@ -227,18 +241,35 @@ pub fn serve(
 /// Does what oso asks, in its order, until the channel ends. With each comes how often oso had taken
 /// the keys back by then, and `forgot` says how often it has by now.
 fn does_what_is_asked(
-    serving: &Mutex<Serving>,
+    shared: &Mutex<Serving>,
     asks: mpsc::Receiver<(Asked, Option<OwnedFd>, u64)>,
     searches: &mpsc::Sender<Job>,
     left: &AtomicBool,
     forgot: &AtomicU64,
 ) {
-    for (asked, fd, of) in asks {
-        let mut serving = lock(serving);
+    // What came while a key was held.
+    let mut behind = VecDeque::new();
+    while let Some((asked, fd, of)) = behind.pop_front().or_else(|| asks.recv().ok()) {
+        let mut serving = lock(shared);
         if left.load(Ordering::Relaxed) {
             serving.late(asked);
         } else if let Asked::Key(key) = asked {
-            serving.key(key, || forgot.load(Ordering::Acquire) == of);
+            let counts = || forgot.load(Ordering::Acquire) == of && !left.load(Ordering::Relaxed);
+            // Not under the lock, for new pictures.
+            while counts() && holds(serving.lifted, Instant::now(), serving.settles) {
+                drop(serving);
+                match asks.recv_timeout(SLICE) {
+                    Ok((asked @ (Asked::Free { .. } | Asked::Memory { .. }), fd, _)) => {
+                        lock(shared).asked(asked, fd);
+                    }
+                    Ok(other) => behind.push_back(other),
+                    Err(mpsc::RecvTimeoutError::Timeout) => {}
+                    // oso went, and is seen to have gone in a moment.
+                    Err(mpsc::RecvTimeoutError::Disconnected) => std::thread::sleep(SLICE),
+                }
+                serving = lock(shared);
+            }
+            serving.key(key, counts);
         } else if let Some(job) = serving.search(asked) {
             // It fails only once the thread is gone, which ends the channel too.
             let _ = searches.send(job);
@@ -246,6 +277,22 @@ fn does_what_is_asked(
             serving.asked(asked, fd);
         }
     }
+}
+
+/// Lifts the finger and lets the screen go.
+fn ends(shared: &Mutex<Serving>) {
+    let mut ended = lock(shared);
+    ended.over = true;
+    ended.lift();
+    let screen = ended.screen.take();
+    // Its end may wait for news under way, which waits for the lock: so not under it.
+    drop(ended);
+    drop(screen);
+}
+
+/// Whether a key waits yet, the finger having come up at `lifted`.
+fn holds(lifted: Option<Instant>, now: Instant, settles: Duration) -> bool {
+    lifted.is_some_and(|up| now.saturating_duration_since(up) < settles)
 }
 
 /// Held by a thread of [`serve`]'s: if that panics, oso is told, unless the last word was said, and
@@ -305,6 +352,10 @@ struct Serving {
     hands: Option<bool>,
     /// Where the finger is, while it is down.
     finger: Option<Point>,
+    /// When it came up last.
+    lifted: Option<Instant>,
+    /// How long it is up before a key is pressed.
+    settles: Duration,
     /// The last word was said, or the channel ended: nothing more is done.
     over: bool,
 }
@@ -462,6 +513,9 @@ impl Serving {
         if let Some(screen) = self.hand() {
             screen.touch(finger, at);
             self.finger = (finger != Finger::Up).then_some(at);
+            if finger == Finger::Up {
+                self.lifted = Some(Instant::now());
+            }
         }
     }
 

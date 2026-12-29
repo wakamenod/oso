@@ -25,8 +25,9 @@ use crate::dispatch::kept::oso_keeps;
 
 /// The letters names are made of, a web page's hints' (ADR 0206, B4b).
 const ALPHABET: &[u8] = b"sadfjklewcmpgh";
-/// How long a search is waited for. The helper ends one after 1.5 s.
-const SEARCH: Duration = Duration::from_secs(2);
+/// How long a search is waited for. The helper ends one after 4 s, and after 1.5 s unless the app was
+/// slow to say its first word.
+const SEARCH: Duration = Duration::from_millis(4500);
 /// How long the look before a tap is waited for. The helper ends one after 0.5 s.
 const LOOK: Duration = Duration::from_secs(1);
 
